@@ -27,20 +27,21 @@ import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.unit.LayoutDirection
-import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.LargeTest
 import androidx.test.filters.SdkSuppress
 import androidx.test.screenshot.AndroidXScreenshotTestRule
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.junit.runners.Parameterized
 
 @LargeTest
-@RunWith(AndroidJUnit4::class)
+@RunWith(Parameterized::class)
 @SdkSuppress(minSdkVersion = 35, maxSdkVersion = 35)
-class AlertDialogScreenshotTest {
+class AlertDialogScreenshotTest(private val isAlertDialogStylingFixEnabled: Boolean) {
 
     @get:Rule val composeTestRule = createComposeRule()
+    @get:Rule val dialogStylingRule = alertDialogStylingFixRule(isAlertDialogStylingFixEnabled)
 
     @get:Rule val screenshotRule = AndroidXScreenshotTestRule(GOLDEN_MATERIAL3)
 
@@ -196,9 +197,21 @@ class AlertDialogScreenshotTest {
     }
 
     private fun assertAlertDialogAgainstGolden(goldenIdentifier: String) {
+        val identifier =
+            if (isAlertDialogStylingFixEnabled) {
+                "${goldenIdentifier}_stylingFix"
+            } else {
+                goldenIdentifier
+            }
         composeTestRule
             .onNode(isDialog())
             .captureToImage()
-            .assertAgainstGolden(screenshotRule, goldenIdentifier)
+            .assertAgainstGolden(screenshotRule, identifier)
+    }
+
+    companion object {
+        @JvmStatic
+        @Parameterized.Parameters(name = "isAlertDialogStylingFixEnabled-{0}")
+        fun parameters(): Collection<Array<Any>> = listOf(arrayOf(true), arrayOf(false))
     }
 }

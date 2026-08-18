@@ -41,7 +41,6 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.takeOrElse
 import androidx.compose.ui.window.DialogProperties
 
 /**
@@ -109,16 +108,9 @@ public actual fun DatePickerDialog(
                         contentColor = DialogTokens.ActionLabelTextColor.value,
                         textStyle = DialogTokens.ActionLabelTextFont.value,
                     ) {
-                        val buttonPaddingFromMICS =
-                            LocalMinimumInteractiveComponentSize.current.takeOrElse { 0.dp } -
-                                ButtonDefaults.MinHeight
                         AlertDialogFlowRow(
                             mainAxisSpacing = DialogButtonsMainAxisSpacing,
-                            crossAxisSpacing =
-                                (DialogButtonsCrossAxisSpacing - buttonPaddingFromMICS).coerceIn(
-                                    0.dp,
-                                    DialogButtonsCrossAxisSpacing,
-                                ),
+                            crossAxisSpacing = DialogButtonsCrossAxisSpacing,
                         ) {
                             // We need to change the focus order via tabbing since visually the
                             // dismiss button comes before the confirm button.

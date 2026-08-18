@@ -29,20 +29,38 @@ import androidx.compose.material3.internal.getString
 import androidx.compose.material3.tokens.DialogTokens
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.layout.AlignmentLine
+import androidx.compose.ui.layout.IntrinsicMeasurable
+import androidx.compose.ui.layout.IntrinsicMeasureScope
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.Measurable
+import androidx.compose.ui.layout.MeasurePolicy
+import androidx.compose.ui.layout.MeasureResult
+import androidx.compose.ui.layout.MeasureScope
+import androidx.compose.ui.layout.Placeable
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.constrainHeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.isSpecified
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.unit.takeOrElse
+import androidx.compose.ui.util.fastForEach
+import androidx.compose.ui.util.fastForEachIndexed
+import androidx.compose.ui.util.fastMaxOfOrNull
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import kotlin.math.max
+import kotlin.math.min
 
 /**
  * [Material Design basic dialog](https://m3.material.io/components/dialogs/overview)
@@ -257,16 +275,11 @@ internal fun AlertDialogImpl(
     ) {
         AlertDialogContent(
             buttons = {
-                val buttonPaddingFromMICS =
-                    LocalMinimumInteractiveComponentSize.current.takeOrElse { 0.dp } -
-                        ButtonDefaults.MinHeight
                 AlertDialogFlowRow(
                     mainAxisSpacing = ButtonsMainAxisSpacing,
-                    crossAxisSpacing =
-                        (ButtonsCrossAxisSpacing - buttonPaddingFromMICS).coerceIn(
-                            0.dp,
-                            ButtonsCrossAxisSpacing,
-                        ),
+                    crossAxisSpacing = ButtonsCrossAxisSpacing,
+                    // Apply the dialog paddings to the visual bounds of the buttons.
+                    excludeOuterMinimumInteractiveSpace = true,
                 ) {
                     confirmButton()
                     dismissButton?.invoke()
@@ -376,35 +389,238 @@ internal fun AlertDialogContent(
 }
 
 /**
- * [FlowRow] for dialog buttons. The confirm button is expected to be the first child of [content].
+ * Flow layout for dialog buttons. The confirm button is expected to be the first child of
+ * [content]. It comes before the dismiss button when the buttons are stacked vertically, but after
+ * the dismiss button when they are placed on the same row.
+ *
+ * With [ComposeMaterial3Flags.isAlertDialogStylingFixEnabled], [crossAxisSpacing] applies between
+ * the visual bounds of the rows, excluding the space added by [minimumInteractiveComponentSize].
+ * The spacing can be larger for short buttons, because their touch targets never overlap.
+ *
+ * @param excludeOuterMinimumInteractiveSpace whether to also exclude that space above the first row
+ *   and below the last row from the bounds of this layout, so that the paddings around it are
+ *   applied to the visual bounds of the buttons. The touch targets of the buttons are not affected.
  */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun AlertDialogFlowRow(
     mainAxisSpacing: Dp,
     crossAxisSpacing: Dp,
+    excludeOuterMinimumInteractiveSpace: Boolean = false,
     content: @Composable () -> Unit,
 ) {
-    val originalLayoutDirection = LocalLayoutDirection.current
-    // The confirm button comes BEFORE the dismiss button when stacked vertically,
-    // but AFTER the dismiss button when stacked horizontally.
-    CompositionLocalProvider(LocalLayoutDirection provides originalLayoutDirection.flip()) {
-        FlowRow(
-            horizontalArrangement = Arrangement.spacedBy(mainAxisSpacing),
-            verticalArrangement = Arrangement.spacedBy(crossAxisSpacing),
+    val minimumInteractiveComponentSize = LocalMinimumInteractiveComponentSize.current
+    if (!ComposeMaterial3Flags.isAlertDialogStylingFixEnabled) {
+        val buttonPaddingFromMICS =
+            minimumInteractiveComponentSize.takeOrElse { 0.dp } - ButtonDefaults.MinHeight
+        val spacing = (crossAxisSpacing - buttonPaddingFromMICS).coerceIn(0.dp, crossAxisSpacing)
+        val direction = LocalLayoutDirection.current
+        // Reverse the row order, but keep the original layout direction inside each button.
+        val reversed =
+            if (direction == LayoutDirection.Ltr) LayoutDirection.Rtl else LayoutDirection.Ltr
+        CompositionLocalProvider(LocalLayoutDirection provides reversed) {
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(mainAxisSpacing),
+                verticalArrangement = Arrangement.spacedBy(spacing),
+            ) {
+                CompositionLocalProvider(LocalLayoutDirection provides direction, content = content)
+            }
+        }
+        return
+    }
+    val measurePolicy =
+        remember(
+            mainAxisSpacing,
+            crossAxisSpacing,
+            excludeOuterMinimumInteractiveSpace,
+            minimumInteractiveComponentSize,
         ) {
-            CompositionLocalProvider(
-                LocalLayoutDirection provides originalLayoutDirection,
-                content = content,
+            AlertDialogFlowRowMeasurePolicy(
+                mainAxisSpacing,
+                crossAxisSpacing,
+                excludeOuterMinimumInteractiveSpace,
+                minimumInteractiveComponentSize,
             )
         }
+    Layout(content = content, measurePolicy = measurePolicy)
+}
+
+private class AlertDialogFlowRowMeasurePolicy(
+    private val mainAxisSpacing: Dp,
+    private val crossAxisSpacing: Dp,
+    private val excludeOuterMinimumInteractiveSpace: Boolean,
+    private val minimumInteractiveComponentSize: Dp,
+) : MeasurePolicy {
+
+    override fun MeasureScope.measure(
+        measurables: List<Measurable>,
+        constraints: Constraints,
+    ): MeasureResult {
+        val mainAxisSpacingPx = mainAxisSpacing.roundToPx()
+        val crossAxisSpacingPx = crossAxisSpacing.roundToPx()
+        val minInteractiveSizePx =
+            if (
+                minimumInteractiveComponentSize.isSpecified &&
+                    minimumInteractiveComponentSize > 0.dp
+            ) {
+                minimumInteractiveComponentSize.roundToPx()
+            } else {
+                0
+            }
+        val childConstraints = constraints.copy(minWidth = 0, minHeight = 0)
+
+        // Break the buttons into rows that fit the available width.
+        val rows = mutableListOf<MutableList<Placeable>>()
+        var rowWidth = 0
+        var width = constraints.minWidth
+        measurables.fastForEach {
+            val placeable = it.measure(childConstraints)
+            if (placeable.width == 0 && placeable.height == 0) return@fastForEach
+            val nextWidth = combinedWidth(rowWidth, mainAxisSpacingPx, placeable.width)
+            if (rows.isNotEmpty() && nextWidth <= constraints.maxWidth) {
+                rows.last().add(placeable)
+                rowWidth = nextWidth
+            } else {
+                rows.add(mutableListOf(placeable))
+                rowWidth = placeable.width
+            }
+            width = max(width, rowWidth)
+        }
+
+        // Stack the rows so that the spacing between their visual bounds is crossAxisSpacing.
+        val rowsY = IntArray(rows.size)
+        var height = 0
+        var topSpace = 0
+        var bottomSpace = 0
+        rows.fastForEachIndexed { index, row ->
+            val rowHeight = row.fastMaxOfOrNull { it.height } ?: 0
+            var rowTopSpace = rowHeight
+            var rowVisualBottom = 0
+            row.fastForEach {
+                if (it.height > 0) {
+                    val space = it.minimumInteractiveVerticalSpace(minInteractiveSizePx)
+                    rowTopSpace = min(rowTopSpace, space)
+                    rowVisualBottom = max(rowVisualBottom, it.height - space)
+                }
+            }
+            if (index == 0) {
+                topSpace = rowTopSpace
+            } else {
+                height += (crossAxisSpacingPx - bottomSpace - rowTopSpace).coerceAtLeast(0)
+            }
+            rowsY[index] = height
+            height += rowHeight
+            bottomSpace = rowHeight - rowVisualBottom
+        }
+        if (!excludeOuterMinimumInteractiveSpace) {
+            topSpace = 0
+            bottomSpace = 0
+        }
+
+        return layout(width, constraints.constrainHeight(height - topSpace - bottomSpace)) {
+            rows.fastForEachIndexed { index, row ->
+                // The confirm button is placed at the end of the row, and the dismiss button
+                // before it.
+                var x = width
+                row.fastForEach {
+                    x -= it.width
+                    it.placeRelative(x, rowsY[index] - topSpace)
+                    x -= mainAxisSpacingPx
+                }
+            }
+        }
+    }
+
+    // A child can report Constraints.Infinity during intrinsic measurement. Saturate the sum
+    // so that it fits an unbounded row but never wraps around to fit a bounded one.
+    private fun combinedWidth(rowWidth: Int, spacing: Int, childWidth: Int): Int =
+        (rowWidth.toLong() + spacing + childWidth)
+            .coerceAtMost(Constraints.Infinity.toLong())
+            .toInt()
+
+    override fun IntrinsicMeasureScope.minIntrinsicWidth(
+        measurables: List<IntrinsicMeasurable>,
+        height: Int,
+    ): Int = measurables.fastMaxOfOrNull { it.minIntrinsicWidth(height) } ?: 0
+
+    override fun IntrinsicMeasureScope.maxIntrinsicWidth(
+        measurables: List<IntrinsicMeasurable>,
+        height: Int,
+    ): Int {
+        val spacing = mainAxisSpacing.roundToPx()
+        var width = 0
+        var hasChild = false
+        measurables.fastForEach {
+            val childWidth = it.maxIntrinsicWidth(height)
+            if (childWidth == 0 && it.maxIntrinsicHeight(0) == 0) return@fastForEach
+            width = if (hasChild) combinedWidth(width, spacing, childWidth) else childWidth
+            hasChild = true
+        }
+        return width
+    }
+
+    override fun IntrinsicMeasureScope.minIntrinsicHeight(
+        measurables: List<IntrinsicMeasurable>,
+        width: Int,
+    ): Int =
+        intrinsicHeight(measurables, width) { measurable, w -> measurable.minIntrinsicHeight(w) }
+
+    override fun IntrinsicMeasureScope.maxIntrinsicHeight(
+        measurables: List<IntrinsicMeasurable>,
+        width: Int,
+    ): Int =
+        intrinsicHeight(measurables, width) { measurable, w -> measurable.maxIntrinsicHeight(w) }
+
+    /**
+     * Returns the total height of the rows that the buttons are broken into for the given [width].
+     * Alignment lines are not available during intrinsic measurements, so the space added by
+     * [Modifier.minimumInteractiveComponentSize] is not excluded here.
+     */
+    private inline fun IntrinsicMeasureScope.intrinsicHeight(
+        measurables: List<IntrinsicMeasurable>,
+        width: Int,
+        childHeight: (IntrinsicMeasurable, Int) -> Int,
+    ): Int {
+        val mainAxisSpacingPx = mainAxisSpacing.roundToPx()
+        val crossAxisSpacingPx = crossAxisSpacing.roundToPx()
+        var height = 0
+        var rowWidth = 0
+        var rowHeight = 0
+        var hasChild = false
+        measurables.fastForEach { measurable ->
+            val w = min(measurable.maxIntrinsicWidth(Constraints.Infinity), width)
+            val h = childHeight(measurable, w)
+            if (w == 0 && h == 0) return@fastForEach
+            val nextWidth = combinedWidth(rowWidth, mainAxisSpacingPx, w)
+            if (hasChild && nextWidth <= width) {
+                rowWidth = nextWidth
+                rowHeight = max(rowHeight, h)
+            } else {
+                if (hasChild) height += rowHeight + crossAxisSpacingPx
+                rowWidth = w
+                rowHeight = h
+            }
+            hasChild = true
+        }
+        return height + rowHeight
     }
 }
 
-private fun LayoutDirection.flip(): LayoutDirection =
-    when (this) {
-        LayoutDirection.Ltr -> LayoutDirection.Rtl
-        LayoutDirection.Rtl -> LayoutDirection.Ltr
+/**
+ * Returns the space added above (and below) this placeable by
+ * [Modifier.minimumInteractiveComponentSize], or 0 if there is none.
+ *
+ * When a child has outer vertical padding or composite content around an interactive element, its
+ * height differs from [minInteractiveSizePx] and [MinimumInteractiveTopAlignmentLine] includes the
+ * offset of that outer content rather than only symmetric touch-target padding. In that case,
+ * return 0 to avoid over-subtracting outer spacing or shrinking the layout past the child.
+ */
+private fun Placeable.minimumInteractiveVerticalSpace(minInteractiveSizePx: Int): Int {
+    if (minInteractiveSizePx <= 0 || height != minInteractiveSizePx) return 0
+    return this[MinimumInteractiveTopAlignmentLine].let {
+        if (it == AlignmentLine.Unspecified) 0 else it.coerceIn(0, height / 2)
     }
+}
 
 internal val DialogMinWidth
     get() = 280.dp
