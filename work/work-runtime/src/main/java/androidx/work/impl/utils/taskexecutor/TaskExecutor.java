@@ -61,6 +61,14 @@ public interface TaskExecutor {
      */
     @NonNull CoroutineScope getCoroutineScope();
 
+    /**
+     * Returns a {@link CoroutineDispatcher} backed by {@link #getSerialTaskExecutor()}.
+     *
+     * <p>Implementations may route delayed tasks and {@code withTimeout} cancellations back
+     * through the serial executor when the underlying executor supports scheduling, so
+     * {@code withTimeout} cannot interrupt a non-suspending task already running on this
+     * dispatcher.
+     */
     default @NonNull CoroutineDispatcher getTaskCoroutineDispatcher() {
         return ExecutorsKt.from(getSerialTaskExecutor());
     }
@@ -68,7 +76,8 @@ public interface TaskExecutor {
     /**
      * Dispatcher for event listener hooks e.g. {@link Configuration#getExecutionEventListener()}.
      * These events maintain an ordering guarantee with each other but not necessarily with any
-     * other tasks on the task executor.
+     * other tasks on the task executor. Shares the same {@code withTimeout} queuing behavior as
+     * {@link #getTaskCoroutineDispatcher()}.
      *
      * @return The {@link CoroutineDispatcher} for running event listener hooks
      */
