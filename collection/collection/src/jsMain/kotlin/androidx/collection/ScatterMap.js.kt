@@ -207,7 +207,7 @@ public actual class MutableScatterMap<K, V> private constructor(delegate: Mutabl
     }
 
     public actual fun remove(key: K, value: V): Boolean {
-        if (delegate[key] == value) {
+        if (delegate[key] == value && (value != null || delegate.containsKey(key))) {
             delegate.remove(key)
             return true
         }

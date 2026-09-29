@@ -606,6 +606,22 @@ class ScatterMapTest {
     }
 
     @Test
+    fun conditionalRemoveAbsentKeyWithNullValue() {
+        val map = MutableScatterMap<String, String?>()
+        map["Hello"] = "World"
+        assertFalse(map.remove("Bonjour", null))
+        assertEquals(1, map.size)
+    }
+
+    @Test
+    fun conditionalRemoveNullValue() {
+        val map = MutableScatterMap<String, String?>()
+        map["Hello"] = null
+        assertTrue(map.remove("Hello", null))
+        assertFalse(map.containsKey("Hello"))
+    }
+
+    @Test
     fun insertManyEntries() {
         val map = MutableScatterMap<String, String>()
 
