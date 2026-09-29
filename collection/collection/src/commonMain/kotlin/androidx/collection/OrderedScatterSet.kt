@@ -139,7 +139,8 @@ public fun <E> OrderedScatterSet<E>.toMutableOrderedScatterSet(): MutableOrdered
  * added elements to the set.
  *
  * This implementation guarantees the order of the elements when iterating over them using [forEach]
- * or the iterator provided by [asSet].
+ * or the iterator provided by [asSet]. Insertion order is not affected if an element is re-inserted
+ * into the set.
  *
  * Though [OrderedScatterSet] offers a read-only interface, it is always backed by a
  * [MutableOrderedScatterSet]. Read operations alone are thread-safe. However, any mutations done
@@ -583,7 +584,8 @@ public sealed class OrderedScatterSet<E> {
  * accommodate newly added elements to the set.
  *
  * This implementation guarantees the order of the elements when iterating over them using [forEach]
- * or the iterator provided by [asMutableSet].
+ * or the iterator provided by [asMutableSet]. Insertion order is not affected if an element is
+ * re-inserted into the set.
  *
  * This implementation is not thread-safe: if multiple threads access this container concurrently,
  * and one or more threads modify the structure of the set (insertion or removal for instance), the
@@ -657,8 +659,11 @@ public class MutableOrderedScatterSet<E>(initialCapacity: Int = DefaultScatterCa
         val oldSize = size
         val index = findAbsoluteInsertIndex(element)
         elements[index] = element
-        moveNodeToHead(index)
-        return size != oldSize
+        if (size != oldSize) {
+            moveNodeToHead(index)
+            return true
+        }
+        return false
     }
 
     /**
@@ -667,9 +672,12 @@ public class MutableOrderedScatterSet<E>(initialCapacity: Int = DefaultScatterCa
      * @param element The element to add to the set.
      */
     public operator fun plusAssign(element: E) {
+        val oldSize = size
         val index = findAbsoluteInsertIndex(element)
         elements[index] = element
-        moveNodeToHead(index)
+        if (size != oldSize) {
+            moveNodeToHead(index)
+        }
     }
 
     /**
