@@ -38,8 +38,8 @@ val Material3Demos =
                     ComposableDemo("CarouselParallaxScrollEffectColumn") {
                         CarouselParallaxScrollEffectColumnDemo()
                     },
-                    ComposableDemo("FadingCarouselParallaxScrollEffectRow") {
-                        FadingCarouselParallaxScrollEffectRowDemo()
+                    ComposableDemo("CarouselParallaxScrollEffectWithBorders") {
+                        CarouselParallaxScrollEffectRowWithBordersDemo()
                     },
                     ComposableDemo("CarouselParallaxScrollEffectHorizontalGrid") {
                         CarouselParallaxScrollEffectHorizontalGridDemo()

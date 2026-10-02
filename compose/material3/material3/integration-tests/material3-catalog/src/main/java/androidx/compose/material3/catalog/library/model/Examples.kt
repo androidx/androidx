@@ -46,6 +46,8 @@ import androidx.compose.material3.samples.ButtonSample
 import androidx.compose.material3.samples.ButtonWithAnimatedShapeSample
 import androidx.compose.material3.samples.ButtonWithIconSample
 import androidx.compose.material3.samples.CardSample
+import androidx.compose.material3.samples.CarouselParallaxScrollEffectHorizontalGridSample
+import androidx.compose.material3.samples.CarouselParallaxScrollEffectRowSample
 import androidx.compose.material3.samples.CarouselWithShowAllButtonSample
 import androidx.compose.material3.samples.CenteredHorizontalFloatingToolbarWithFabSample
 import androidx.compose.material3.samples.CenteredSliderSample
@@ -190,7 +192,6 @@ import androidx.compose.material3.samples.MenuWithScrollStateSample
 import androidx.compose.material3.samples.ModalBottomSheetSample
 import androidx.compose.material3.samples.ModalNavigationDrawerSample
 import androidx.compose.material3.samples.ModalWideNavigationRailSample
-import androidx.compose.material3.samples.MultiAspectCarouselRowSample
 import androidx.compose.material3.samples.MultiAutocompleteExposedDropdownMenuSample
 import androidx.compose.material3.samples.MultiSelectConnectedButtonGroupSample
 import androidx.compose.material3.samples.MultiSelectionListItemSample
@@ -725,12 +726,20 @@ val CarouselExamples =
             HorizontalCenteredHeroCarouselSample()
         },
         Example(
-            name = "MultiAspectCarouselRowSample",
+            name = "CarouselParallaxScrollEffectRowSample",
             description = CarouselExampleDescription,
             sourceUrl = CarouselExampleSourceUrl,
             isExpressive = false,
         ) {
-            MultiAspectCarouselRowSample()
+            CarouselParallaxScrollEffectRowSample()
+        },
+        Example(
+            name = "CarouselParallaxScrollEffectHorizontalGridSample",
+            description = CarouselExampleDescription,
+            sourceUrl = CarouselExampleSourceUrl,
+            isExpressive = false,
+        ) {
+            CarouselParallaxScrollEffectHorizontalGridSample()
         },
         Example(
             name = "FadingHorizontalMultiBrowseCarouselSample",

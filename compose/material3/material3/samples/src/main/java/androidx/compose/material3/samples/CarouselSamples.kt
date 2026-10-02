@@ -38,7 +38,10 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyHorizontalGrid
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.itemsIndexed
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
@@ -53,7 +56,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.carousel.CarouselParallaxScrollEffectState
+import androidx.compose.material3.carousel.CarouselParallaxScrollEffectLayoutInfoProvider
 import androidx.compose.material3.carousel.HorizontalCenteredHeroCarousel
 import androidx.compose.material3.carousel.HorizontalMultiBrowseCarousel
 import androidx.compose.material3.carousel.HorizontalUncontainedCarousel
@@ -218,7 +221,7 @@ fun HorizontalCenteredHeroCarouselSample() {
 @Preview
 @Sampled
 @Composable
-fun MultiAspectCarouselRowSample() {
+fun CarouselParallaxScrollEffectRowSample() {
     data class CarouselItem(
         val id: Int,
         @DrawableRes val imageResId: Int,
@@ -261,10 +264,11 @@ fun MultiAspectCarouselRowSample() {
         )
 
     val state = rememberLazyListState()
-    val effectState = remember(state) { CarouselParallaxScrollEffectState(state) }
+    val layoutInfoProvider =
+        remember(state) { CarouselParallaxScrollEffectLayoutInfoProvider(state) }
     LazyRow(
         state = state,
-        contentPadding = PaddingValues(16.dp),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         modifier = Modifier.fillMaxWidth().height(221.dp),
     ) {
@@ -277,7 +281,111 @@ fun MultiAspectCarouselRowSample() {
                         .height(205.dp)
                         .carouselParallaxScrollEffect(
                             i,
-                            effectState,
+                            layoutInfoProvider,
+                            MaterialTheme.shapes.extraLarge,
+                        ),
+                contentScale = ContentScale.Crop,
+            )
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Preview
+@Sampled
+@Composable
+fun CarouselParallaxScrollEffectHorizontalGridSample() {
+    data class CarouselItem(
+        val id: Int,
+        @DrawableRes val imageResId: Int,
+        @StringRes val contentDescriptionResId: Int,
+        val mainAxisSize: Dp,
+    )
+
+    val items =
+        listOf(
+            CarouselItem(
+                0,
+                R.drawable.carousel_image_1,
+                R.string.carousel_image_1_description,
+                305.dp,
+            ),
+            CarouselItem(
+                1,
+                R.drawable.carousel_image_2,
+                R.string.carousel_image_2_description,
+                205.dp,
+            ),
+            CarouselItem(
+                2,
+                R.drawable.carousel_image_3,
+                R.string.carousel_image_3_description,
+                275.dp,
+            ),
+            CarouselItem(
+                3,
+                R.drawable.carousel_image_4,
+                R.string.carousel_image_4_description,
+                350.dp,
+            ),
+            CarouselItem(
+                4,
+                R.drawable.carousel_image_5,
+                R.string.carousel_image_5_description,
+                100.dp,
+            ),
+            CarouselItem(
+                5,
+                R.drawable.carousel_image_1,
+                R.string.carousel_image_1_description,
+                100.dp,
+            ),
+            CarouselItem(
+                6,
+                R.drawable.carousel_image_2,
+                R.string.carousel_image_2_description,
+                225.dp,
+            ),
+            CarouselItem(
+                7,
+                R.drawable.carousel_image_3,
+                R.string.carousel_image_3_description,
+                85.dp,
+            ),
+            CarouselItem(
+                8,
+                R.drawable.carousel_image_4,
+                R.string.carousel_image_4_description,
+                175.dp,
+            ),
+            CarouselItem(
+                9,
+                R.drawable.carousel_image_5,
+                R.string.carousel_image_5_description,
+                300.dp,
+            ),
+        )
+
+    val state = rememberLazyGridState()
+    val layoutInfoProvider =
+        remember(state) { CarouselParallaxScrollEffectLayoutInfoProvider(state) }
+    LazyHorizontalGrid(
+        rows = GridCells.Fixed(2),
+        state = state,
+        contentPadding = PaddingValues(16.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+        modifier = Modifier.fillMaxWidth().height(400.dp),
+    ) {
+        itemsIndexed(items) { i, item ->
+            Image(
+                painter = painterResource(id = item.imageResId),
+                contentDescription = stringResource(item.contentDescriptionResId),
+                modifier =
+                    Modifier.width(item.mainAxisSize)
+                        .carouselParallaxScrollEffect(
+                            i,
+                            layoutInfoProvider,
                             MaterialTheme.shapes.extraLarge,
                         ),
                 contentScale = ContentScale.Crop,

@@ -3882,15 +3882,6 @@
 
     <issue
         id="StateHolderMissingStabilityAnnotation"
-        message="State holder class &apos;CarouselParallaxScrollEffectState&apos; should be annotated with @Stable or @Immutable"
-        errorLine1="public interface CarouselParallaxScrollEffectState {"
-        errorLine2="                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/commonMain/kotlin/androidx/compose/material3/carousel/CarouselParallaxScrollEffect.kt"/>
-    </issue>
-
-    <issue
-        id="StateHolderMissingStabilityAnnotation"
         message="State holder class &apos;CarouselState&apos; should be annotated with @Stable or @Immutable"
         errorLine1="public class CarouselState("
         errorLine2="             ~~~~~~~~~~~~~">
