@@ -75,6 +75,21 @@ public class Account {
         mAccountId = Preconditions.checkNotNull(accountId);
     }
 
+    /**
+     * Copy constructor for {@link Account}.
+     *
+     * @param account The existing {@link Account} to copy values from.
+     */
+    @ExperimentalAppSearchApi
+    public Account(@NonNull Account account) {
+        Preconditions.checkNotNull(account);
+        mNamespace = account.mNamespace;
+        mId = account.mId;
+        mAccountType = account.mAccountType;
+        mAccountName = account.mAccountName;
+        mAccountId = account.mAccountId;
+    }
+
     /** Returns the namespace (or logical grouping) for this item.     */
     public @NonNull String getNamespace() {
         return mNamespace;

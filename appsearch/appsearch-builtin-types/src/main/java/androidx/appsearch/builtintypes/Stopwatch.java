@@ -29,6 +29,7 @@ import androidx.appsearch.utils.BootCountUtil;
 import androidx.core.util.Preconditions;
 
 import org.jspecify.annotations.NonNull;
+import org.jspecify.annotations.Nullable;
 
 import java.lang.annotation.Retention;
 import java.lang.annotation.RetentionPolicy;
@@ -80,15 +81,31 @@ public class Stopwatch extends Thing {
      *
      * @param builder The builder to construct the {@link Stopwatch} from.
      */
-    @ExperimentalAppSearchApi
-    public Stopwatch(@NonNull BuilderBase<?> builder) {
-        super(builder);
+    @OptIn(markerClass = ExperimentalAppSearchApi.class)
+    Stopwatch(@NonNull Builder builder) {
+        super(builder.mThingBuilder);
         mBaseTimeMillis = builder.mBaseTimeMillis;
         mBaseTimeMillisInElapsedRealtime = builder.mBaseTimeMillisInElapsedRealtime;
         mBootCount = builder.mBootCount;
         mStatus = builder.mStatus;
         mAccumulatedDurationMillis = builder.mAccumulatedDurationMillis;
         mLaps = Preconditions.checkNotNull(builder.mLaps);
+    }
+
+    /**
+     * Copy constructor for {@link Stopwatch}.
+     *
+     * @param stopwatch The existing {@link Stopwatch} to copy values from.
+     */
+    @ExperimentalAppSearchApi
+    public Stopwatch(@NonNull Stopwatch stopwatch) {
+        super(Preconditions.checkNotNull(stopwatch));
+        mBaseTimeMillis = stopwatch.mBaseTimeMillis;
+        mBaseTimeMillisInElapsedRealtime = stopwatch.mBaseTimeMillisInElapsedRealtime;
+        mBootCount = stopwatch.mBootCount;
+        mStatus = stopwatch.mStatus;
+        mAccumulatedDurationMillis = stopwatch.mAccumulatedDurationMillis;
+        mLaps = stopwatch.mLaps;
     }
 
     /**
@@ -193,30 +210,8 @@ public class Stopwatch extends Thing {
 
     /** Builder for {@link Stopwatch}. */
     @Document.BuilderProducer
-    @OptIn(markerClass = ExperimentalAppSearchApi.class)
-    public static final class Builder extends BuilderBase<Builder> {
-        /**
-         * Constructor for {@link Stopwatch.Builder}.
-         *
-         * @param namespace Namespace for the Document. See {@link Document.Namespace}.
-         * @param id Unique identifier for the Document. See {@link Document.Id}.
-         */
-        public Builder(@NonNull String namespace, @NonNull String id) {
-            super(namespace, id);
-        }
-
-        /**
-         * Constructor for {@link Stopwatch.Builder} with all the existing values.
-         */
-        public Builder(@NonNull Stopwatch stopwatch) {
-            super(stopwatch);
-        }
-    }
-
-    @SuppressWarnings("unchecked")
-    @ExperimentalAppSearchApi
-    public static class BuilderBase<T extends Stopwatch.BuilderBase<T>> extends
-            Thing.BuilderBase<T> {
+    public static final class Builder {
+        private final Thing.Builder mThingBuilder;
         private long mBaseTimeMillis;
         private long mBaseTimeMillisInElapsedRealtime;
         private int mBootCount;
@@ -225,25 +220,25 @@ public class Stopwatch extends Thing {
         private List<StopwatchLap> mLaps;
 
         /**
-         * Constructor for {@link Stopwatch.BuilderBase}.
+         * Constructor for {@link Stopwatch.Builder}.
          *
          * @param namespace Namespace for the Document. See {@link Document.Namespace}.
          * @param id Unique identifier for the Document. See {@link Document.Id}.
          */
-        public BuilderBase(@NonNull String namespace, @NonNull String id) {
-            super(namespace, id);
+        public Builder(@NonNull String namespace, @NonNull String id) {
+            mThingBuilder = new Thing.Builder(namespace, id);
 
             // Default empty laps
             mLaps = Collections.emptyList();
         }
 
         /**
-         * Constructor for {@link Stopwatch.BuilderBase} with all the existing values.
+         * Constructor for {@link Stopwatch.Builder} with all the existing values.
          *
          * @param stopwatch The existing {@link Stopwatch} to copy values from.
          */
-        public BuilderBase(@NonNull Stopwatch stopwatch) {
-            super(stopwatch);
+        public Builder(@NonNull Stopwatch stopwatch) {
+            mThingBuilder = new Thing.Builder(stopwatch);
             mBaseTimeMillis = stopwatch.getBaseTimeMillis();
             mBaseTimeMillisInElapsedRealtime =
                     stopwatch.getBaseTimeMillisInElapsedRealtime();
@@ -251,6 +246,119 @@ public class Stopwatch extends Thing {
             mStatus = stopwatch.getStatus();
             mAccumulatedDurationMillis = stopwatch.getAccumulatedDurationMillis();
             mLaps = stopwatch.getLaps();
+        }
+
+        /**
+         * Sets the user-provided opaque document score of the current AppSearch document, which can
+         * be used for ranking using
+         * {@link androidx.appsearch.app.SearchSpec.RankingStrategy#RANKING_STRATEGY_DOCUMENT_SCORE}.
+         *
+         * <p>See {@link Document.Score} for more information on score.
+         */
+        @SuppressWarnings("MissingGetterMatchingBuilder")
+        public @NonNull Builder setDocumentScore(int documentScore) {
+            mThingBuilder.setDocumentScore(documentScore);
+            return this;
+        }
+
+        /**
+         * Sets the creation timestamp of the current AppSearch entity, in milliseconds using the
+         * {@link System#currentTimeMillis()} time base.
+         *
+         * <p>This timestamp refers to the creation time of the AppSearch entity, not when the
+         * document is written into AppSearch.
+         *
+         * <p>If not set, then the current timestamp will be used.
+         *
+         * <p>See {@link androidx.appsearch.annotation.Document.CreationTimestampMillis} for more
+         * information on creation timestamp.
+         */
+        @SuppressWarnings("MissingGetterMatchingBuilder")
+        public @NonNull Builder setCreationTimestampMillis(long creationTimestampMillis) {
+            mThingBuilder.setCreationTimestampMillis(creationTimestampMillis);
+            return this;
+        }
+
+        /**
+         * Sets the time-to-live (TTL) of the current AppSearch document as a duration in
+         * milliseconds.
+         *
+         * <p>The document will be automatically deleted when the TTL expires.
+         *
+         * <p>If not set, then the document will never expire.
+         *
+         * <p>See {@link androidx.appsearch.annotation.Document.TtlMillis} for more information on
+         * TTL.
+         */
+        @SuppressWarnings("MissingGetterMatchingBuilder")
+        public @NonNull Builder setDocumentTtlMillis(long documentTtlMillis) {
+            mThingBuilder.setDocumentTtlMillis(documentTtlMillis);
+            return this;
+        }
+
+        /** Sets the name of the item. */
+        public @NonNull Builder setName(@Nullable String name) {
+            mThingBuilder.setName(name);
+            return this;
+        }
+
+        /** Adds an alias for the item. */
+        public @NonNull Builder addAlternateName(@NonNull String alternateName) {
+            mThingBuilder.addAlternateName(alternateName);
+            return this;
+        }
+
+        /** Sets a list of aliases for the item. */
+        public @NonNull Builder setAlternateNames(@Nullable List<String> alternateNames) {
+            mThingBuilder.setAlternateNames(alternateNames);
+            return this;
+        }
+
+        /** Clears the aliases for the item. */
+        public @NonNull Builder clearAlternateNames() {
+            mThingBuilder.clearAlternateNames();
+            return this;
+        }
+
+        /** Sets a description of the item. */
+        public @NonNull Builder setDescription(@Nullable String description) {
+            mThingBuilder.setDescription(description);
+            return this;
+        }
+
+        /** Sets an image of the item. */
+        @ExperimentalAppSearchApi
+        public @NonNull Builder setImage(@Nullable String image) {
+            mThingBuilder.setImage(image);
+            return this;
+        }
+
+        /** Sets the URL of the item. */
+        public @NonNull Builder setUrl(@Nullable String url) {
+            mThingBuilder.setUrl(url);
+            return this;
+        }
+
+        /** Adds a potential action for the item. */
+        @ExperimentalAppSearchApi
+        public @NonNull Builder addPotentialAction(@NonNull PotentialAction potentialAction) {
+            mThingBuilder.addPotentialAction(potentialAction);
+            return this;
+        }
+
+        /** Sets a list of potential actions for the item. */
+        @ExperimentalAppSearchApi
+        public @NonNull Builder setPotentialActions(
+                @Nullable List<PotentialAction> potentialActions) {
+            mThingBuilder.setPotentialActions(potentialActions);
+            return this;
+        }
+
+        /** Clears the potential actions for the item. */
+        @ExperimentalAppSearchApi
+        public @NonNull Builder clearPotentialActions() {
+            mThingBuilder.clearPotentialActions();
+            return this;
         }
 
         /**
@@ -268,12 +376,12 @@ public class Stopwatch extends Thing {
          * @param bootCount The current boot count of the device. See
          * {@link android.provider.Settings.Global#BOOT_COUNT}.
          */
-        public @NonNull T setBaseTimeMillis(long baseTimeMillis,
+        public @NonNull Builder setBaseTimeMillis(long baseTimeMillis,
                 long baseTimeMillisInElapsedRealtime, int bootCount) {
             mBaseTimeMillis = baseTimeMillis;
             mBaseTimeMillisInElapsedRealtime = baseTimeMillisInElapsedRealtime;
             mBootCount = bootCount;
-            return (T) this;
+            return this;
         }
 
         /**
@@ -287,7 +395,7 @@ public class Stopwatch extends Thing {
          * @param baseTimeMillisInElapsedRealtime The base time in milliseconds using the
          * {@link android.os.SystemClock#elapsedRealtime()} time base.
          */
-        public @NonNull T setBaseTimeMillis(@NonNull Context context, long baseTimeMillis,
+        public @NonNull Builder setBaseTimeMillis(@NonNull Context context, long baseTimeMillis,
                 long baseTimeMillisInElapsedRealtime) {
             int bootCount = BootCountUtil.getCurrentBootCount(context);
             return setBaseTimeMillis(baseTimeMillis, baseTimeMillisInElapsedRealtime, bootCount);
@@ -297,24 +405,25 @@ public class Stopwatch extends Thing {
          * Sets the point in time that the {@link Stopwatch} counts up from. In milliseconds using
          * the {@link System#currentTimeMillis()} time base.
          */
-        public @NonNull T setBaseTimeMillis(long baseTimeMillis) {
+        public @NonNull Builder setBaseTimeMillis(long baseTimeMillis) {
             mBaseTimeMillis = baseTimeMillis;
-            return (T) this;
+            return this;
         }
 
         /**
          * Sets the point in time that the {@link Stopwatch} counts up from. In milliseconds using
          * the {@link android.os.SystemClock#elapsedRealtime()} time base.
          */
-        public @NonNull T setBaseTimeMillisInElapsedRealtime(long baseTimeMillisInElapsedRealtime) {
+        public @NonNull Builder setBaseTimeMillisInElapsedRealtime(
+                long baseTimeMillisInElapsedRealtime) {
             mBaseTimeMillisInElapsedRealtime = baseTimeMillisInElapsedRealtime;
-            return (T) this;
+            return this;
         }
 
         /** Sets the boot count of the device. */
-        public @NonNull T setBootCount(int bootCount) {
+        public @NonNull Builder setBootCount(int bootCount) {
             mBootCount = bootCount;
-            return (T) this;
+            return this;
         }
 
         /**
@@ -323,28 +432,27 @@ public class Stopwatch extends Thing {
          * <p>Status can be {@link Stopwatch#STATUS_UNKNOWN}, {@link Stopwatch#STATUS_RESET},
          * {@link Stopwatch#STATUS_RUNNING}, or {@link Stopwatch#STATUS_PAUSED}.
          */
-        public @NonNull T setStatus(@Status int status) {
+        public @NonNull Builder setStatus(@Status int status) {
             mStatus = Preconditions.checkArgumentInRange(status, STATUS_UNKNOWN, STATUS_PAUSED,
                     "status");
-            return (T) this;
+            return this;
         }
 
         /**
          * Sets the total duration in milliseconds accumulated by the {@link Stopwatch}.
          */
-        public @NonNull T setAccumulatedDurationMillis(long accumulatedDurationMillis) {
+        public @NonNull Builder setAccumulatedDurationMillis(long accumulatedDurationMillis) {
             mAccumulatedDurationMillis = accumulatedDurationMillis;
-            return (T) this;
+            return this;
         }
 
         /** Sets all the {@link StopwatchLap} instances. */
-        public @NonNull T setLaps(@NonNull List<StopwatchLap> laps) {
+        public @NonNull Builder setLaps(@NonNull List<StopwatchLap> laps) {
             mLaps = Preconditions.checkNotNull(laps);
-            return (T) this;
+            return this;
         }
 
         /** Builds the {@link Stopwatch}. */
-        @Override
         public @NonNull Stopwatch build() {
             return new Stopwatch(this);
         }

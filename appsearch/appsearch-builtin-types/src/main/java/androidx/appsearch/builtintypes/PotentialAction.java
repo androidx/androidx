@@ -52,10 +52,10 @@ import org.jspecify.annotations.Nullable;
 @Document(name = "builtin:PotentialAction")
 public class PotentialAction {
     @Document.Namespace
-    final String mNamespace;
+    final @NonNull String mNamespace;
 
     @Document.Id
-    final String mId;
+    final @NonNull String mId;
 
     @Document.StringProperty
     private final String mName;
@@ -73,6 +73,21 @@ public class PotentialAction {
         mName = name;
         mDescription = description;
         mUri = uri;
+    }
+
+    /**
+     * Copy constructor for {@link PotentialAction}.
+     *
+     * @param potentialAction The existing {@link PotentialAction} to copy values from.
+     */
+    @ExperimentalAppSearchApi
+    public PotentialAction(@NonNull PotentialAction potentialAction) {
+        Preconditions.checkNotNull(potentialAction);
+        mNamespace = potentialAction.mNamespace;
+        mId = potentialAction.mId;
+        mName = potentialAction.mName;
+        mDescription = potentialAction.mDescription;
+        mUri = potentialAction.mUri;
     }
 
     /** Returns a string describing the action. */
@@ -105,7 +120,11 @@ public class PotentialAction {
     }
 
     /** Builder for {@link PotentialAction}. */
-    public static final class Builder extends BuilderImpl<Builder> {
+    public static final class Builder {
+        private @Nullable String mName;
+        private @Nullable String mDescription;
+        private @Nullable String mUri;
+
         /**
          * Constructor for {@link PotentialAction.Builder}.
          *
@@ -121,34 +140,21 @@ public class PotentialAction {
          * namespace.
          */
         public Builder(@NonNull PotentialAction potentialAction) {
-            super(potentialAction);
-        }
-    }
-
-    @SuppressWarnings("unchecked")
-    static class BuilderImpl<T extends BuilderImpl<T>> {
-        protected @Nullable String mName;
-        protected @Nullable String mDescription;
-        protected @Nullable String mUri;
-
-        BuilderImpl() { }
-
-        BuilderImpl(@NonNull PotentialAction potentialAction) {
             mName = potentialAction.getName();
             mDescription = potentialAction.getDescription();
             mUri = potentialAction.getUri();
         }
 
         /** Sets the name of the action. */
-        public @NonNull T setName(@Nullable String name) {
+        public @NonNull Builder setName(@Nullable String name) {
             mName = name;
-            return (T) this;
+            return this;
         }
 
         /** Sets the description of the action, such as "Call". */
-        public @NonNull T setDescription(@Nullable String description) {
+        public @NonNull Builder setDescription(@Nullable String description) {
             mDescription = description;
-            return (T) this;
+            return this;
         }
 
         /**
@@ -162,9 +168,9 @@ public class PotentialAction {
          * and adding intent extras, can be done by building an intent and calling
          * {@link android.content.Intent#toUri}.
          */
-        public @NonNull T setUri(@Nullable String uri) {
+        public @NonNull Builder setUri(@Nullable String uri) {
             mUri = uri;
-            return (T) this;
+            return this;
         }
 
         /** Builds the {@link PotentialAction}. */

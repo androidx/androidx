@@ -299,4 +299,45 @@ public class ThingTest {
                 document.toDocumentClass(Thing.class));
         assertThat(newDocument).isEqualTo(document);
     }
+
+    private static class CustomThing extends Thing {
+        private final String mCustomField;
+
+        CustomThing(Thing thing, String customField) {
+            super(thing);
+            mCustomField = customField;
+        }
+
+        public String getCustomField() {
+            return mCustomField;
+        }
+    }
+
+    @Test
+    public void testCopyConstructorAndSubclassing() {
+        long now = System.currentTimeMillis();
+        Thing thing = new Thing.Builder("namespace", "thing1")
+                .setDocumentScore(1)
+                .setCreationTimestampMillis(now)
+                .setDocumentTtlMillis(30000)
+                .setName("my first thing")
+                .addAlternateName("my first object")
+                .setDescription("this is my first schema.org object")
+                .setImage("content://images/thing1")
+                .setUrl("content://things/1")
+                .build();
+
+        CustomThing customThing = new CustomThing(thing, "customValue");
+        assertThat(customThing.getNamespace()).isEqualTo("namespace");
+        assertThat(customThing.getId()).isEqualTo("thing1");
+        assertThat(customThing.getDocumentScore()).isEqualTo(1);
+        assertThat(customThing.getCreationTimestampMillis()).isEqualTo(now);
+        assertThat(customThing.getDocumentTtlMillis()).isEqualTo(30000);
+        assertThat(customThing.getName()).isEqualTo("my first thing");
+        assertThat(customThing.getAlternateNames()).containsExactly("my first object");
+        assertThat(customThing.getDescription()).isEqualTo("this is my first schema.org object");
+        assertThat(customThing.getImage()).isEqualTo("content://images/thing1");
+        assertThat(customThing.getUrl()).isEqualTo("content://things/1");
+        assertThat(customThing.getCustomField()).isEqualTo("customValue");
+    }
 }

@@ -18,7 +18,6 @@ package androidx.appsearch.builtintypes;
 
 import android.net.Uri;
 
-import androidx.annotation.OptIn;
 import androidx.appsearch.annotation.CanIgnoreReturnValue;
 import androidx.appsearch.annotation.CurrentTimeMillisLong;
 import androidx.appsearch.annotation.Document;
@@ -70,9 +69,8 @@ public class MobileApplication extends Thing {
      *
      * @param builder The builder to construct the {@link MobileApplication} from.
      */
-    @ExperimentalAppSearchApi
-    public MobileApplication(@NonNull BuilderBase<?> builder) {
-        super(builder);
+    MobileApplication(@NonNull Builder builder) {
+        super(builder.mThingBuilder);
         mPackageName = Preconditions.checkNotNull(builder.mPackageName);
         mDisplayName = builder.mDisplayName;
         mAlternateNames = super.getAlternateNames();
@@ -80,6 +78,23 @@ public class MobileApplication extends Thing {
         mSha256Certificate = Preconditions.checkNotNull(builder.mSha256Certificate);
         mUpdatedTimestampMillis = builder.mUpdatedTimestampMillis;
         mClassName = builder.mClassName;
+    }
+
+    /**
+     * Copy constructor for {@link MobileApplication}.
+     *
+     * @param mobileApplication The existing {@link MobileApplication} to copy values from.
+     */
+    @ExperimentalAppSearchApi
+    public MobileApplication(@NonNull MobileApplication mobileApplication) {
+        super(Preconditions.checkNotNull(mobileApplication));
+        mPackageName = mobileApplication.mPackageName;
+        mDisplayName = mobileApplication.mDisplayName;
+        mAlternateNames = super.getAlternateNames();
+        mIconUri = mobileApplication.mIconUri;
+        mSha256Certificate = mobileApplication.mSha256Certificate;
+        mUpdatedTimestampMillis = mobileApplication.mUpdatedTimestampMillis;
+        mClassName = mobileApplication.mClassName;
     }
 
     /**
@@ -145,35 +160,8 @@ public class MobileApplication extends Thing {
 
     /** Builder class for {@link MobileApplication}. */
     @Document.BuilderProducer
-    @OptIn(markerClass = ExperimentalAppSearchApi.class)
-    public static final class Builder extends BuilderBase<Builder> {
-        /**
-         * Constructor for {@link Builder}.
-         *
-         * @param namespace The namespace of the document.
-         * @param id The id of the document.
-         * @param packageName The package name of the application.
-         * @param sha256Certificate The SHA-256 certificate of the application.
-         */
-        public Builder(@NonNull String namespace, @NonNull String id, @NonNull String packageName,
-                byte @NonNull [] sha256Certificate) {
-            super(Preconditions.checkNotNull(namespace), Preconditions.checkNotNull(id),
-                    Preconditions.checkNotNull(packageName),
-                    Preconditions.checkNotNull(sha256Certificate));
-        }
-
-        /**
-         * Constructor for {@link Builder} with all the existing values of a {@link
-         * MobileApplication}.
-         */
-        public Builder(@NonNull MobileApplication mobileApplication) {
-            super(Preconditions.checkNotNull(mobileApplication));
-        }
-    }
-
-    @SuppressWarnings("unchecked")
-    @ExperimentalAppSearchApi
-    public static class BuilderBase<T extends BuilderBase<T>> extends Thing.BuilderBase<T> {
+    public static final class Builder {
+        private final Thing.Builder mThingBuilder;
         private final String mPackageName;
         private String mDisplayName;
         private Uri mIconUri;
@@ -182,28 +170,29 @@ public class MobileApplication extends Thing {
         private String mClassName;
 
         /**
-         * Constructor for {@link MobileApplication.BuilderBase}.
+         * Constructor for {@link Builder}.
          *
          * @param namespace The namespace of the document.
          * @param id The id of the document.
          * @param packageName The package name of the application.
          * @param sha256Certificate The SHA-256 certificate of the application.
          */
-        public BuilderBase(@NonNull String namespace, @NonNull String id,
+        public Builder(@NonNull String namespace, @NonNull String id,
                 @NonNull String packageName, byte @NonNull [] sha256Certificate) {
-            super(namespace, id);
+            mThingBuilder = new Thing.Builder(
+                    Preconditions.checkNotNull(namespace), Preconditions.checkNotNull(id));
             mPackageName = Preconditions.checkNotNull(packageName);
             mSha256Certificate = Preconditions.checkNotNull(sha256Certificate);
         }
 
         /**
-         * Constructor for {@link MobileApplication.BuilderBase} with all the existing values of a
+         * Constructor for {@link Builder} with all the existing values of a
          * {@link MobileApplication}.
          *
          * @param mobileApplication The existing {@link MobileApplication} to copy values from.
          */
-        public BuilderBase(@NonNull MobileApplication mobileApplication) {
-            super(Preconditions.checkNotNull(mobileApplication));
+        public Builder(@NonNull MobileApplication mobileApplication) {
+            mThingBuilder = new Thing.Builder(Preconditions.checkNotNull(mobileApplication));
             mPackageName = mobileApplication.mPackageName;
             mDisplayName = mobileApplication.mDisplayName;
             mIconUri = mobileApplication.mIconUri;
@@ -212,43 +201,165 @@ public class MobileApplication extends Thing {
             mClassName = mobileApplication.mClassName;
         }
 
+        /**
+         * Sets the user-provided opaque document score of the current AppSearch document, which can
+         * be used for ranking using
+         * {@link androidx.appsearch.app.SearchSpec.RankingStrategy#RANKING_STRATEGY_DOCUMENT_SCORE}.
+         *
+         * <p>See {@link androidx.appsearch.annotation.Document.Score} for more information on
+         * score.
+         */
+        public @NonNull Builder setDocumentScore(int documentScore) {
+            mThingBuilder.setDocumentScore(documentScore);
+            return this;
+        }
+
+        /**
+         * Sets the creation timestamp for the current AppSearch entity, in milliseconds using the
+         * {@link System#currentTimeMillis()} time base.
+         *
+         * <p>This timestamp refers to the creation time of the AppSearch entity, not when the
+         * document is written into AppSearch.
+         *
+         * <p>If not set, then the current timestamp will be used.
+         *
+         * <p>See {@link androidx.appsearch.annotation.Document.CreationTimestampMillis} for more
+         * information on creation timestamp.
+         */
+        public @NonNull Builder setCreationTimestampMillis(long creationTimestampMillis) {
+            mThingBuilder.setCreationTimestampMillis(creationTimestampMillis);
+            return this;
+        }
+
+        /**
+         * Sets the time-to-live (TTL) for the current AppSearch document as a duration in
+         * milliseconds.
+         *
+         * <p>The document will be automatically deleted when the TTL expires.
+         *
+         * <p>If not set, then the document will never expire.
+         *
+         * <p>See {@link androidx.appsearch.annotation.Document.TtlMillis} for more information on
+         * TTL.
+         */
+        public @NonNull Builder setDocumentTtlMillis(long documentTtlMillis) {
+            mThingBuilder.setDocumentTtlMillis(documentTtlMillis);
+            return this;
+        }
+
+        /** Sets the name of the item. */
+        public @NonNull Builder setName(@Nullable String name) {
+            mThingBuilder.setName(name);
+            return this;
+        }
+
+        /** Adds an alias for the item. */
+        public @NonNull Builder addAlternateName(@NonNull String alternateName) {
+            mThingBuilder.addAlternateName(alternateName);
+            return this;
+        }
+
+        /** Sets a list of aliases for the item. */
+        public @NonNull Builder setAlternateNames(@Nullable List<String> alternateNames) {
+            mThingBuilder.setAlternateNames(alternateNames);
+            return this;
+        }
+
+        /** Clears the aliases, if any, for the item. */
+        public @NonNull Builder clearAlternateNames() {
+            mThingBuilder.clearAlternateNames();
+            return this;
+        }
+
+        /** Sets the description for the item. */
+        public @NonNull Builder setDescription(@Nullable String description) {
+            mThingBuilder.setDescription(description);
+            return this;
+        }
+
+        /** Sets the URL for an image of the item. */
+        @ExperimentalAppSearchApi
+        public @NonNull Builder setImage(@Nullable String image) {
+            mThingBuilder.setImage(image);
+            return this;
+        }
+
+        /**
+         * Sets the deeplink URL of the item.
+         *
+         * <p>If this item can be displayed by any system UI surface, or can be read by another
+         * Android package, through one of the
+         * {@link androidx.appsearch.app.SetSchemaRequest.Builder} methods, this {@code url}
+         * should act as a deeplink into the activity that can open it. Callers should be able to
+         * construct an {@link android.content.Intent#ACTION_VIEW} intent with the {@code url} as
+         * the {@link android.content.Intent#setData(Uri)} to view the item inside your application.
+         *
+         * <p>See <a href="//training/basics/intents/filters">Allowing Other Apps to Start Your
+         * Activity</a> for more details on how to make activities in your app open for use by other
+         * apps by defining intent filters.
+         */
+        public @NonNull Builder setUrl(@Nullable String url) {
+            mThingBuilder.setUrl(url);
+            return this;
+        }
+
+        /**
+         * Add a new action to the list of potential actions for this document.
+         */
+        @ExperimentalAppSearchApi
+        public @NonNull Builder addPotentialAction(@NonNull PotentialAction newPotentialAction) {
+            mThingBuilder.addPotentialAction(newPotentialAction);
+            return this;
+        }
+
+        /** Sets a list of potential actions for this document. */
+        @ExperimentalAppSearchApi
+        public @NonNull Builder setPotentialActions(
+                @Nullable List<PotentialAction> newPotentialActions) {
+            mThingBuilder.setPotentialActions(newPotentialActions);
+            return this;
+        }
+
+        /**
+         * Clear all the potential actions for this document.
+         */
+        @ExperimentalAppSearchApi
+        public @NonNull Builder clearPotentialActions() {
+            mThingBuilder.clearPotentialActions();
+            return this;
+        }
+
         /** Sets the display name. */
         @CanIgnoreReturnValue
-        public @NonNull T setDisplayName(@NonNull String displayName) {
-            resetIfBuilt();
+        public @NonNull Builder setDisplayName(@NonNull String displayName) {
             mDisplayName = Preconditions.checkNotNull(displayName);
-            return (T) this;
+            return this;
         }
 
         /** Sets the icon uri. */
         @CanIgnoreReturnValue
-        public @NonNull T setIconUri(@NonNull Uri iconUri) {
-            resetIfBuilt();
+        public @NonNull Builder setIconUri(@NonNull Uri iconUri) {
             mIconUri = Preconditions.checkNotNull(iconUri);
-            return (T) this;
+            return this;
         }
 
         /** Sets the last time the app was installed or updated on the device. */
         @CanIgnoreReturnValue
-        public @NonNull T setUpdatedTimestampMillis(
+        public @NonNull Builder setUpdatedTimestampMillis(
                 @CurrentTimeMillisLong long updatedTimestampMillis) {
-            resetIfBuilt();
             mUpdatedTimestampMillis = updatedTimestampMillis;
-            return (T) this;
+            return this;
         }
 
         /** Sets the class name. */
         @CanIgnoreReturnValue
-        public @NonNull T setClassName(@NonNull String className) {
-            resetIfBuilt();
+        public @NonNull Builder setClassName(@NonNull String className) {
             mClassName = Preconditions.checkNotNull(className);
-            return (T) this;
+            return this;
         }
 
         /** Builds the {@link MobileApplication}. */
-        @Override
         public @NonNull MobileApplication build() {
-            super.build();
             return new MobileApplication(this);
         }
     }

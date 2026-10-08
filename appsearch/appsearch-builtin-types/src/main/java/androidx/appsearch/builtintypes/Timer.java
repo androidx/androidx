@@ -26,12 +26,14 @@ import androidx.appsearch.annotation.Document;
 import androidx.appsearch.annotation.HideInPlatform;
 import androidx.appsearch.app.ExperimentalAppSearchApi;
 import androidx.appsearch.utils.BootCountUtil;
+import androidx.core.util.Preconditions;
 
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 
 import java.lang.annotation.Retention;
 import java.lang.annotation.RetentionPolicy;
+import java.util.List;
 
 /**
  * AppSearch document representing a {@link Timer} entity.
@@ -93,9 +95,9 @@ public class Timer extends Thing {
      *
      * @param builder The builder to construct the {@link Timer} from.
      */
-    @ExperimentalAppSearchApi
-    public Timer(@NonNull BuilderBase<?> builder) {
-        super(builder);
+    @OptIn(markerClass = ExperimentalAppSearchApi.class)
+    Timer(@NonNull Builder builder) {
+        super(builder.mThingBuilder);
         mDurationMillis = builder.mDurationMillis;
         mOriginalDurationMillis = builder.mOriginalDurationMillis;
         mStartTimeMillis = builder.mStartTimeMillis;
@@ -106,6 +108,26 @@ public class Timer extends Thing {
         mRingtone = builder.mRingtone;
         mStatus = builder.mStatus;
         mShouldVibrate = builder.mShouldVibrate;
+    }
+
+    /**
+     * Copy constructor for {@link Timer}.
+     *
+     * @param timer The existing {@link Timer} to copy values from.
+     */
+    @ExperimentalAppSearchApi
+    public Timer(@NonNull Timer timer) {
+        super(Preconditions.checkNotNull(timer));
+        mDurationMillis = timer.mDurationMillis;
+        mOriginalDurationMillis = timer.mOriginalDurationMillis;
+        mStartTimeMillis = timer.mStartTimeMillis;
+        mBaseTimeMillis = timer.mBaseTimeMillis;
+        mBaseTimeMillisInElapsedRealtime = timer.mBaseTimeMillisInElapsedRealtime;
+        mBootCount = timer.mBootCount;
+        mRemainingDurationMillis = timer.mRemainingDurationMillis;
+        mRingtone = timer.mRingtone;
+        mStatus = timer.mStatus;
+        mShouldVibrate = timer.mShouldVibrate;
     }
 
     /**
@@ -291,29 +313,8 @@ public class Timer extends Thing {
 
     /** Builder for {@link Timer}. */
     @Document.BuilderProducer
-    @OptIn(markerClass = ExperimentalAppSearchApi.class)
-    public static final class Builder extends BuilderBase<Builder> {
-        /**
-         * Constructor for {@link Timer.Builder}.
-         *
-         * @param namespace Namespace for the Document. See {@link Document.Namespace}.
-         * @param id Unique identifier for the Document. See {@link Document.Id}.
-         */
-        public Builder(@NonNull String namespace, @NonNull String id) {
-            super(namespace, id);
-        }
-
-        /**
-         * Constructor for {@link Timer.Builder} with all the existing values.
-         */
-        public Builder(@NonNull Timer timer) {
-            super(timer);
-        }
-    }
-
-    @SuppressWarnings("unchecked")
-    @ExperimentalAppSearchApi
-    public static class BuilderBase<T extends BuilderBase<T>> extends Thing.BuilderBase<T> {
+    public static final class Builder {
+        private final Thing.Builder mThingBuilder;
         private long mDurationMillis;
         private long mOriginalDurationMillis;
         private long mStartTimeMillis;
@@ -326,22 +327,22 @@ public class Timer extends Thing {
         private boolean mShouldVibrate;
 
         /**
-         * Constructor for {@link Timer.BuilderBase}.
+         * Constructor for {@link Timer.Builder}.
          *
          * @param namespace Namespace for the Document. See {@link Document.Namespace}.
          * @param id Unique identifier for the Document. See {@link Document.Id}.
          */
-        public BuilderBase(@NonNull String namespace, @NonNull String id) {
-            super(namespace, id);
+        public Builder(@NonNull String namespace, @NonNull String id) {
+            mThingBuilder = new Thing.Builder(namespace, id);
         }
 
         /**
-         * Constructor for {@link Timer.BuilderBase} with all the existing values.
+         * Constructor for {@link Timer.Builder} with all the existing values.
          *
          * @param timer The existing {@link Timer} to copy values from.
          */
-        public BuilderBase(@NonNull Timer timer) {
-            super(timer);
+        public Builder(@NonNull Timer timer) {
+            mThingBuilder = new Thing.Builder(timer);
 
             mDurationMillis = timer.getDurationMillis();
             mOriginalDurationMillis = timer.getOriginalDurationMillis();
@@ -356,19 +357,132 @@ public class Timer extends Thing {
         }
 
         /**
+         * Sets the user-provided opaque document score of the current AppSearch document, which can
+         * be used for ranking using
+         * {@link androidx.appsearch.app.SearchSpec.RankingStrategy#RANKING_STRATEGY_DOCUMENT_SCORE}.
+         *
+         * <p>See {@link Document.Score} for more information on score.
+         */
+        @SuppressWarnings("MissingGetterMatchingBuilder")
+        public @NonNull Builder setDocumentScore(int documentScore) {
+            mThingBuilder.setDocumentScore(documentScore);
+            return this;
+        }
+
+        /**
+         * Sets the creation timestamp of the current AppSearch entity, in milliseconds using the
+         * {@link System#currentTimeMillis()} time base.
+         *
+         * <p>This timestamp refers to the creation time of the AppSearch entity, not when the
+         * document is written into AppSearch.
+         *
+         * <p>If not set, then the current timestamp will be used.
+         *
+         * <p>See {@link androidx.appsearch.annotation.Document.CreationTimestampMillis} for more
+         * information on creation timestamp.
+         */
+        @SuppressWarnings("MissingGetterMatchingBuilder")
+        public @NonNull Builder setCreationTimestampMillis(long creationTimestampMillis) {
+            mThingBuilder.setCreationTimestampMillis(creationTimestampMillis);
+            return this;
+        }
+
+        /**
+         * Sets the time-to-live (TTL) of the current AppSearch document as a duration in
+         * milliseconds.
+         *
+         * <p>The document will be automatically deleted when the TTL expires.
+         *
+         * <p>If not set, then the document will never expire.
+         *
+         * <p>See {@link androidx.appsearch.annotation.Document.TtlMillis} for more information on
+         * TTL.
+         */
+        @SuppressWarnings("MissingGetterMatchingBuilder")
+        public @NonNull Builder setDocumentTtlMillis(long documentTtlMillis) {
+            mThingBuilder.setDocumentTtlMillis(documentTtlMillis);
+            return this;
+        }
+
+        /** Sets the name of the item. */
+        public @NonNull Builder setName(@Nullable String name) {
+            mThingBuilder.setName(name);
+            return this;
+        }
+
+        /** Adds an alias for the item. */
+        public @NonNull Builder addAlternateName(@NonNull String alternateName) {
+            mThingBuilder.addAlternateName(alternateName);
+            return this;
+        }
+
+        /** Sets a list of aliases for the item. */
+        public @NonNull Builder setAlternateNames(@Nullable List<String> alternateNames) {
+            mThingBuilder.setAlternateNames(alternateNames);
+            return this;
+        }
+
+        /** Clears the aliases for the item. */
+        public @NonNull Builder clearAlternateNames() {
+            mThingBuilder.clearAlternateNames();
+            return this;
+        }
+
+        /** Sets a description of the item. */
+        public @NonNull Builder setDescription(@Nullable String description) {
+            mThingBuilder.setDescription(description);
+            return this;
+        }
+
+        /** Sets an image of the item. */
+        @ExperimentalAppSearchApi
+        public @NonNull Builder setImage(@Nullable String image) {
+            mThingBuilder.setImage(image);
+            return this;
+        }
+
+        /** Sets the URL of the item. */
+        public @NonNull Builder setUrl(@Nullable String url) {
+            mThingBuilder.setUrl(url);
+            return this;
+        }
+
+        /** Adds a potential action for the item. */
+        @ExperimentalAppSearchApi
+        public @NonNull Builder addPotentialAction(@NonNull PotentialAction potentialAction) {
+            mThingBuilder.addPotentialAction(potentialAction);
+            return this;
+        }
+
+        /** Sets a list of potential actions for the item. */
+        @ExperimentalAppSearchApi
+        public @NonNull Builder setPotentialActions(
+                @Nullable List<PotentialAction> potentialActions) {
+            mThingBuilder.setPotentialActions(potentialActions);
+            return this;
+        }
+
+        /** Clears the potential actions for the item. */
+        @ExperimentalAppSearchApi
+        public @NonNull Builder clearPotentialActions() {
+            mThingBuilder.clearPotentialActions();
+            return this;
+        }
+
+        /**
          * Sets the total duration in milliseconds, including additional time added by the user.
          */
-        public @NonNull T setDurationMillis(long durationMillis) {
+        public @NonNull Builder setDurationMillis(long durationMillis) {
             mDurationMillis = durationMillis;
-            return (T) this;
+            return this;
         }
 
         /**
          * Sets the original duration in milliseconds when the {@link Timer} was first created.
          */
-        public @NonNull T setOriginalDurationMillis(long originalDurationMillis) {
+        public @NonNull Builder setOriginalDurationMillis(long originalDurationMillis) {
             mOriginalDurationMillis = originalDurationMillis;
-            return (T) this;
+            return this;
         }
 
         /**
@@ -378,9 +492,9 @@ public class Timer extends Thing {
          * <p>The start time is the first time that a new Timer, or a Timer that has been reset is
          * started. Pausing and resuming should not change its start time.
          */
-        public @NonNull T setStartTimeMillis(long startTimeMillis) {
+        public @NonNull Builder setStartTimeMillis(long startTimeMillis) {
             mStartTimeMillis = startTimeMillis;
-            return (T) this;
+            return this;
         }
 
         /**
@@ -402,12 +516,12 @@ public class Timer extends Thing {
          * @param bootCount The current boot count of the device. See
          * {@link android.provider.Settings.Global#BOOT_COUNT}.
          */
-        public @NonNull T setBaseTimeMillis(long baseTimeMillis,
+        public @NonNull Builder setBaseTimeMillis(long baseTimeMillis,
                 long baseTimeMillisInElapsedRealtime, int bootCount) {
             mBaseTimeMillis = baseTimeMillis;
             mBaseTimeMillisInElapsedRealtime = baseTimeMillisInElapsedRealtime;
             mBootCount = bootCount;
-            return (T) this;
+            return this;
         }
 
         /**
@@ -425,7 +539,7 @@ public class Timer extends Thing {
          * @param baseTimeMillisInElapsedRealtime The base time in milliseconds using the
          * {@link android.os.SystemClock#elapsedRealtime()} time base.
          */
-        public @NonNull T setBaseTimeMillis(@NonNull Context context, long baseTimeMillis,
+        public @NonNull Builder setBaseTimeMillis(@NonNull Context context, long baseTimeMillis,
                 long baseTimeMillisInElapsedRealtime) {
             int bootCount = BootCountUtil.getCurrentBootCount(context);
             return setBaseTimeMillis(baseTimeMillis, baseTimeMillisInElapsedRealtime, bootCount);
@@ -436,9 +550,9 @@ public class Timer extends Thing {
          * {@link #setRemainingDurationMillis(long)}. In milliseconds using the
          * {@link System#currentTimeMillis()} time base.
          */
-        public @NonNull T setBaseTimeMillis(long baseTimeMillis) {
+        public @NonNull Builder setBaseTimeMillis(long baseTimeMillis) {
             mBaseTimeMillis = baseTimeMillis;
-            return (T) this;
+            return this;
         }
 
         /**
@@ -446,15 +560,16 @@ public class Timer extends Thing {
          * {@link #setRemainingDurationMillis(long)}. In milliseconds using the
          * {@link android.os.SystemClock#elapsedRealtime()} time base.
          */
-        public @NonNull T setBaseTimeMillisInElapsedRealtime(long baseTimeMillisInElapsedRealtime) {
+        public @NonNull Builder setBaseTimeMillisInElapsedRealtime(
+                long baseTimeMillisInElapsedRealtime) {
             mBaseTimeMillisInElapsedRealtime = baseTimeMillisInElapsedRealtime;
-            return (T) this;
+            return this;
         }
 
         /** Sets the boot count of the device. */
-        public @NonNull T setBootCount(int bootCount) {
+        public @NonNull Builder setBootCount(int bootCount) {
             mBootCount = bootCount;
-            return (T) this;
+            return this;
         }
 
         /**
@@ -464,18 +579,18 @@ public class Timer extends Thing {
          * <p>The expire time of the Timer can be calculated using the sum of its base time and
          * remaining time.
          */
-        public @NonNull T setRemainingDurationMillis(long remainingDurationMillis) {
+        public @NonNull Builder setRemainingDurationMillis(long remainingDurationMillis) {
             mRemainingDurationMillis = remainingDurationMillis;
-            return (T) this;
+            return this;
         }
 
         /**
          * Sets the content URI for the ringtone to be played, or
          * {@link android.provider.AlarmClock#VALUE_RINGTONE_SILENT} if no ringtone will be played.
          */
-        public @NonNull T setRingtone(@Nullable String ringtone) {
+        public @NonNull Builder setRingtone(@Nullable String ringtone) {
             mRingtone = ringtone;
-            return (T) this;
+            return this;
         }
 
         /**
@@ -485,19 +600,18 @@ public class Timer extends Thing {
          * {@link #STATUS_PAUSED}, {@link #STATUS_EXPIRED}, {@link #STATUS_MISSED}, or
          * {@link #STATUS_RESET}.
          */
-        public @NonNull T setStatus(@Status int status) {
+        public @NonNull Builder setStatus(@Status int status) {
             mStatus = status;
-            return (T) this;
+            return this;
         }
 
         /** Sets whether or not to activate the device vibrator when the {@link Timer} expires. */
-        public @NonNull T setShouldVibrate(boolean shouldVibrate) {
+        public @NonNull Builder setShouldVibrate(boolean shouldVibrate) {
             mShouldVibrate = shouldVibrate;
-            return (T) this;
+            return this;
         }
 
         /** Builds the {@link Timer}. */
-        @Override
         public @NonNull Timer build() {
             return new Timer(this);
         }
