@@ -118,8 +118,6 @@ import androidx.compose.ui.autofill.populateViewStructure
 import androidx.compose.ui.contentcapture.AndroidContentCaptureManager
 import androidx.compose.ui.contentcapture.ContentCaptureSessionWrapper
 import androidx.compose.ui.draganddrop.AndroidDragAndDropManager
-import androidx.compose.ui.draganddrop.ComposeDragShadowBuilder
-import androidx.compose.ui.draganddrop.DragAndDropTransferData
 import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusDirection.Companion.Down
 import androidx.compose.ui.focus.FocusDirection.Companion.Enter
@@ -140,12 +138,10 @@ import androidx.compose.ui.focus.toAndroidFocusDirection
 import androidx.compose.ui.focus.toFocusDirection
 import androidx.compose.ui.focus.toLayoutDirection
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Canvas
 import androidx.compose.ui.graphics.CanvasHolder
 import androidx.compose.ui.graphics.GraphicsContext
 import androidx.compose.ui.graphics.Matrix
-import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.layer.GraphicsLayer
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.setFrom
@@ -580,7 +576,7 @@ internal class AndroidComposeView(context: Context, composeViewContext: ComposeV
     override var coroutineContext: CoroutineContext =
         composeViewContext.compositionContext.effectCoroutineContext
 
-    override val dragAndDropManager = AndroidDragAndDropManager(::startDrag)
+    override val dragAndDropManager = AndroidDragAndDropManager(view = this, density = { density })
 
     @OptIn(ExperimentalComposeUiApi::class)
     override val windowInfo: WindowInfo
@@ -1878,29 +1874,6 @@ internal class AndroidComposeView(context: Context, composeViewContext: ComposeV
         if (listener !in endApplyChangesListeners) {
             endApplyChangesListeners += listener
         }
-    }
-
-    private fun startDrag(
-        transferData: DragAndDropTransferData,
-        decorationSize: Size,
-        drawDragDecoration: DrawScope.() -> Unit,
-    ): Boolean {
-        val density =
-            with(context.resources) {
-                Density(density = displayMetrics.density, fontScale = configuration.fontScale)
-            }
-        val shadowBuilder =
-            ComposeDragShadowBuilder(
-                density = density,
-                decorationSize = decorationSize,
-                drawDragDecoration = drawDragDecoration,
-            )
-        return startDragAndDrop(
-            transferData.clipData,
-            shadowBuilder,
-            transferData.localState,
-            transferData.flags,
-        )
     }
 
     private fun clearChildInvalidObservations(viewGroup: ViewGroup) {
