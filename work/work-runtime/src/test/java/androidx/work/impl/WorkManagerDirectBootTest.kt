@@ -59,10 +59,6 @@ import org.robolectric.shadows.ShadowUserManager
 @RunWith(RobolectricTestRunner::class)
 class WorkManagerDirectBootTest {
 
-    companion object {
-        private const val TEST_TIMEOUT_SECONDS = 30L
-    }
-
     private lateinit var realContext: Context
     private lateinit var contextWithConfiguration: ContextWithConfiguration
     private lateinit var shadowUserManager: ShadowUserManager
@@ -116,33 +112,23 @@ class WorkManagerDirectBootTest {
                 @Suppress("DEPRECATION")
                 WorkManagerImpl.getInstance()?.let { wm ->
                     try {
-                        drainWorkManager(wm)
+                        wm.drainExecutors()
                     } finally {
                         wm.close()
                     }
                 }
                 shadowOf(Looper.getMainLooper()).idle()
-                taskExecutor.submit {}.get(TEST_TIMEOUT_SECONDS, TimeUnit.SECONDS)
+                taskExecutor.submit {}.get(DEFAULT_TEST_TIMEOUT_SECONDS, TimeUnit.SECONDS)
                 taskExecutor.shutdown()
-                assertTrue(taskExecutor.awaitTermination(TEST_TIMEOUT_SECONDS, TimeUnit.SECONDS))
+                assertTrue(
+                    taskExecutor.awaitTermination(DEFAULT_TEST_TIMEOUT_SECONDS, TimeUnit.SECONDS)
+                )
             } finally {
                 taskExecutor.shutdownNow()
             }
         } finally {
             WorkManagerImpl.resetInstanceForTesting()
         }
-    }
-
-    private fun drainWorkManager(wm: WorkManagerImpl) {
-        do {
-            shadowOf(Looper.getMainLooper()).idle()
-            val latch = CountDownLatch(1)
-            wm.workTaskExecutor.executeOnTaskThread { latch.countDown() }
-            assertTrue(latch.await(TEST_TIMEOUT_SECONDS, TimeUnit.SECONDS))
-        } while (
-            wm.workTaskExecutor.serialTaskExecutor.hasPendingTasks() ||
-                !shadowOf(Looper.getMainLooper()).isIdle
-        )
     }
 
     @Test
@@ -157,7 +143,10 @@ class WorkManagerDirectBootTest {
         // Unlocking and calling a public API lazily initializes the underlying WorkManagerImpl
         shadowUserManager.setUserUnlocked(true)
         val request = OneTimeWorkRequest.Builder(TestWorker::class.java).build()
-        retrievedInstance.enqueue(request).result.get(TEST_TIMEOUT_SECONDS, TimeUnit.SECONDS)
+        retrievedInstance
+            .enqueue(request)
+            .result
+            .get(DEFAULT_TEST_TIMEOUT_SECONDS, TimeUnit.SECONDS)
         assertTrue(WorkManager.isInitialized())
         @Suppress("DEPRECATION") assertSame(retrievedInstance, WorkManager.getInstance())
         assertNull(initializationException)
@@ -211,7 +200,7 @@ class WorkManagerDirectBootTest {
         assertEquals(configuration, wm.configuration)
 
         val request = OneTimeWorkRequest.Builder(TestWorker::class.java).build()
-        wm.enqueue(request).result.get(TEST_TIMEOUT_SECONDS, TimeUnit.SECONDS)
+        wm.enqueue(request).result.get(DEFAULT_TEST_TIMEOUT_SECONDS, TimeUnit.SECONDS)
         assertNull(initializationException)
     }
 
@@ -229,7 +218,7 @@ class WorkManagerDirectBootTest {
         assertSame(configuration, deferredWrapper.configuration)
 
         val request = OneTimeWorkRequest.Builder(TestWorker::class.java).build()
-        deferredWrapper.enqueue(request).result.get(TEST_TIMEOUT_SECONDS, TimeUnit.SECONDS)
+        deferredWrapper.enqueue(request).result.get(DEFAULT_TEST_TIMEOUT_SECONDS, TimeUnit.SECONDS)
         assertNull(initializationException)
     }
 
@@ -241,7 +230,7 @@ class WorkManagerDirectBootTest {
         assertFalse(WorkManager.isInitialized())
 
         val request = OneTimeWorkRequest.Builder(TestWorker::class.java).build()
-        wm.enqueue(request).result.get(TEST_TIMEOUT_SECONDS, TimeUnit.SECONDS)
+        wm.enqueue(request).result.get(DEFAULT_TEST_TIMEOUT_SECONDS, TimeUnit.SECONDS)
         assertTrue(initializationException is IllegalStateException)
         assertTrue(initializationException!!.message!!.contains("direct boot"))
     }
@@ -254,7 +243,7 @@ class WorkManagerDirectBootTest {
         assertTrue(WorkManager.isInitialized())
 
         val request = OneTimeWorkRequest.Builder(TestWorker::class.java).build()
-        wm.enqueue(request).result.get(TEST_TIMEOUT_SECONDS, TimeUnit.SECONDS)
+        wm.enqueue(request).result.get(DEFAULT_TEST_TIMEOUT_SECONDS, TimeUnit.SECONDS)
         assertNull(initializationException)
     }
 
@@ -297,7 +286,10 @@ class WorkManagerDirectBootTest {
                                 WorkManager.getInstance(contextWithConfiguration)
                             }
                         observedCallers.add(caller)
-                        caller.enqueue(request).result.get(TEST_TIMEOUT_SECONDS, TimeUnit.SECONDS)
+                        caller
+                            .enqueue(request)
+                            .result
+                            .get(DEFAULT_TEST_TIMEOUT_SECONDS, TimeUnit.SECONDS)
                     } catch (t: Throwable) {
                         caughtExceptions.add(t)
                     } finally {
@@ -306,11 +298,11 @@ class WorkManagerDirectBootTest {
                 }
             }
 
-            assertTrue(readyLatch.await(TEST_TIMEOUT_SECONDS, TimeUnit.SECONDS))
+            assertTrue(readyLatch.await(DEFAULT_TEST_TIMEOUT_SECONDS, TimeUnit.SECONDS))
             startLatch.countDown()
-            assertTrue(doneLatch.await(TEST_TIMEOUT_SECONDS, TimeUnit.SECONDS))
+            assertTrue(doneLatch.await(DEFAULT_TEST_TIMEOUT_SECONDS, TimeUnit.SECONDS))
             executors.shutdown()
-            assertTrue(executors.awaitTermination(TEST_TIMEOUT_SECONDS, TimeUnit.SECONDS))
+            assertTrue(executors.awaitTermination(DEFAULT_TEST_TIMEOUT_SECONDS, TimeUnit.SECONDS))
         } finally {
             executors.shutdownNow()
         }
@@ -333,7 +325,7 @@ class WorkManagerDirectBootTest {
         assertSame(wm, WorkManager.getInstance(contextWithConfiguration))
         val recordedWorkInfos =
             wm.getWorkInfos(WorkQuery.fromIds(expectedWorkIds))
-                .get(TEST_TIMEOUT_SECONDS, TimeUnit.SECONDS)
+                .get(DEFAULT_TEST_TIMEOUT_SECONDS, TimeUnit.SECONDS)
         assertEquals(expectedWorkIds.toSet(), recordedWorkInfos.map { it.id }.toSet())
     }
 
@@ -380,12 +372,16 @@ class WorkManagerDirectBootTest {
             assertSame(config2, wm2.configuration)
 
             val request = OneTimeWorkRequest.Builder(TestWorker::class.java).build()
-            wm1.enqueue(request).result.get(TEST_TIMEOUT_SECONDS, TimeUnit.SECONDS)
+            wm1.enqueue(request).result.get(DEFAULT_TEST_TIMEOUT_SECONDS, TimeUnit.SECONDS)
             assertNotNull(
-                impl1.getWorkInfoById(request.id).get(TEST_TIMEOUT_SECONDS, TimeUnit.SECONDS)
+                impl1
+                    .getWorkInfoById(request.id)
+                    .get(DEFAULT_TEST_TIMEOUT_SECONDS, TimeUnit.SECONDS)
             )
             assertNull(
-                impl2.getWorkInfoById(request.id).get(TEST_TIMEOUT_SECONDS, TimeUnit.SECONDS)
+                impl2
+                    .getWorkInfoById(request.id)
+                    .get(DEFAULT_TEST_TIMEOUT_SECONDS, TimeUnit.SECONDS)
             )
         } finally {
             try {
@@ -393,13 +389,13 @@ class WorkManagerDirectBootTest {
             } finally {
                 try {
                     try {
-                        drainWorkManager(impl1)
+                        impl1.drainExecutors()
                     } finally {
                         impl1.close()
                     }
                 } finally {
                     try {
-                        drainWorkManager(impl2)
+                        impl2.drainExecutors()
                     } finally {
                         impl2.close()
                     }
@@ -446,7 +442,7 @@ class WorkManagerDirectBootTest {
                 WorkManagerImpl.setDelegate(null)
             } finally {
                 try {
-                    drainWorkManager(overrideImpl)
+                    overrideImpl.drainExecutors()
                 } finally {
                     overrideImpl.close()
                 }
@@ -559,11 +555,11 @@ class WorkManagerDirectBootTest {
                 }
             }
 
-            assertTrue(readyLatch.await(TEST_TIMEOUT_SECONDS, TimeUnit.SECONDS))
+            assertTrue(readyLatch.await(DEFAULT_TEST_TIMEOUT_SECONDS, TimeUnit.SECONDS))
             startLatch.countDown()
-            assertTrue(doneLatch.await(TEST_TIMEOUT_SECONDS, TimeUnit.SECONDS))
+            assertTrue(doneLatch.await(DEFAULT_TEST_TIMEOUT_SECONDS, TimeUnit.SECONDS))
             executors.shutdown()
-            assertTrue(executors.awaitTermination(TEST_TIMEOUT_SECONDS, TimeUnit.SECONDS))
+            assertTrue(executors.awaitTermination(DEFAULT_TEST_TIMEOUT_SECONDS, TimeUnit.SECONDS))
         } finally {
             executors.shutdownNow()
         }
