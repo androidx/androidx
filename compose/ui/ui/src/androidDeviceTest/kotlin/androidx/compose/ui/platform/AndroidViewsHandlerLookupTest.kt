@@ -32,9 +32,11 @@ import androidx.compose.ui.node.LayoutNode
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.compose.ui.viewinterop.AndroidViewHolder
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.MediumTest
 import com.google.common.truth.Truth.assertThat
+import kotlin.test.assertNotNull
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -47,7 +49,7 @@ class AndroidViewsHandlerLookupTest {
 
     @Test
     fun semanticsIdToView_resolvesViewAndRemovesWhenDetached() {
-        var androidComposeView: AndroidComposeView? = null
+        lateinit var androidComposeView: AndroidComposeView
         var includeAndroidView by mutableStateOf(true)
         var capturedSemanticsId = -1
 
@@ -61,28 +63,26 @@ class AndroidViewsHandlerLookupTest {
         }
 
         rule.runOnIdle {
-            val view = androidComposeView!!
-            val handler = view.androidViewsHandler!!
-            val entry = handler.layoutNodeToHolder.entries.first()
-            capturedSemanticsId = entry.key.semanticsId
-            val expectedViewHolder = entry.value
+            val handler = assertNotNull(androidComposeView.androidViewsHandler)
+            val entry = handler.firstHolder()
+            capturedSemanticsId = entry.layoutNode.semanticsId
+            val expectedViewHolder = entry
 
-            assertThat(view.semanticsIdToView(capturedSemanticsId))
+            assertThat(androidComposeView.semanticsIdToView(capturedSemanticsId))
                 .isSameInstanceAs(expectedViewHolder)
-            assertThat(view.semanticsIdToView(-9999)).isNull()
+            assertThat(androidComposeView.semanticsIdToView(-9999)).isNull()
 
             includeAndroidView = false
         }
 
         rule.runOnIdle {
-            val view = androidComposeView!!
-            assertThat(view.semanticsIdToView(capturedSemanticsId)).isNull()
+            assertThat(androidComposeView.semanticsIdToView(capturedSemanticsId)).isNull()
         }
     }
 
     @Test
     fun semanticsIdToView_updatesMappingAcrossLayoutNodeOnReuse() {
-        var androidComposeView: AndroidComposeView? = null
+        lateinit var androidComposeView: AndroidComposeView
         var reuseKey by mutableIntStateOf(0)
 
         rule.setContent {
@@ -97,15 +97,15 @@ class AndroidViewsHandlerLookupTest {
         }
 
         var oldSemanticsId = -1
-        var expectedViewHolder: View? = null
+        lateinit var expectedViewHolder: View
 
         rule.runOnIdle {
-            val view = androidComposeView!!
-            val entry = view.androidViewsHandler!!.layoutNodeToHolder.entries.first()
-            oldSemanticsId = entry.key.semanticsId
-            expectedViewHolder = entry.value
+            val entry = checkNotNull(androidComposeView.androidViewsHandler).firstHolder()
+            oldSemanticsId = entry.layoutNode.semanticsId
+            expectedViewHolder = entry
 
-            assertThat(view.semanticsIdToView(oldSemanticsId)).isSameInstanceAs(expectedViewHolder)
+            assertThat(androidComposeView.semanticsIdToView(oldSemanticsId))
+                .isSameInstanceAs(expectedViewHolder)
 
             // Trigger LayoutNode.onReuse(), which assigns a new semanticsId without calling
             // addAndroidView again.
@@ -113,21 +113,25 @@ class AndroidViewsHandlerLookupTest {
         }
 
         rule.runOnIdle {
-            val view = androidComposeView!!
-            val entry = view.androidViewsHandler!!.layoutNodeToHolder.entries.first()
-            val newSemanticsId = entry.key.semanticsId
+            val handler = assertNotNull(androidComposeView.androidViewsHandler)
+            val entry = handler.firstHolder()
+            val newSemanticsId = entry.layoutNode.semanticsId
 
             assertThat(newSemanticsId).isNotEqualTo(oldSemanticsId)
-            assertThat(view.semanticsIdToView(oldSemanticsId)).isNull()
-            assertThat(view.semanticsIdToView(newSemanticsId)).isSameInstanceAs(expectedViewHolder)
+            assertThat(handler.layoutInfoOf(expectedViewHolder)?.semanticsId)
+                .isEqualTo(newSemanticsId)
+            assertThat(androidComposeView.semanticsIdToView(oldSemanticsId)).isNull()
+            assertThat(androidComposeView.semanticsIdToView(newSemanticsId))
+                .isSameInstanceAs(expectedViewHolder)
         }
     }
 
     @Test
     fun semanticsIdToView_returnsNullWhenLayoutNodeIsDeactivated() {
-        var androidComposeView: AndroidComposeView? = null
+        lateinit var androidComposeView: AndroidComposeView
         var active by mutableStateOf(true)
         var capturedSemanticsId = -1
+        lateinit var capturedHolder: View
         lateinit var capturedNode: LayoutNode
         val state = SubcomposeLayoutState(SubcomposeSlotReusePolicy(1))
 
@@ -152,11 +156,11 @@ class AndroidViewsHandlerLookupTest {
         }
 
         rule.runOnIdle {
-            val view = androidComposeView!!
-            val entry = view.androidViewsHandler!!.layoutNodeToHolder.entries.first()
-            capturedNode = entry.key
+            val entry = checkNotNull(androidComposeView.androidViewsHandler).firstHolder()
+            capturedHolder = entry
+            capturedNode = entry.layoutNode
             capturedSemanticsId = capturedNode.semanticsId
-            assertThat(view.semanticsIdToView(capturedSemanticsId)).isNotNull()
+            assertThat(androidComposeView.semanticsIdToView(capturedSemanticsId)).isNotNull()
 
             // Deactivating the SubcomposeLayout slot calls LayoutNode.onDeactivate(), keeping the
             // LayoutNode attached in the reuse pool while removing the inner View.
@@ -164,11 +168,77 @@ class AndroidViewsHandlerLookupTest {
         }
 
         rule.runOnIdle {
-            val view = androidComposeView!!
+            val handler = assertNotNull(androidComposeView.androidViewsHandler)
             assertThat(capturedNode.isAttached).isTrue()
             assertThat(capturedNode.isDeactivated).isTrue()
-            assertThat(view.androidViewsHandler!!.layoutNodeToHolder).containsKey(capturedNode)
-            assertThat(view.semanticsIdToView(capturedSemanticsId)).isNull()
+            assertThat(handler.layoutInfoOf(capturedHolder)?.semanticsId)
+                .isEqualTo(capturedSemanticsId)
+            assertThat(androidComposeView.semanticsIdToView(capturedSemanticsId)).isNull()
+        }
+    }
+
+    @Test
+    fun semanticsIdToView_updatesMappingWhenDeactivatedLayoutNodeIsReused() {
+        lateinit var androidComposeView: AndroidComposeView
+        var slotId by mutableStateOf<String?>("first")
+        var oldSemanticsId = -1
+        lateinit var expectedViewHolder: View
+        lateinit var capturedNode: LayoutNode
+        val state = SubcomposeLayoutState(SubcomposeSlotReusePolicy(1))
+
+        rule.setContent {
+            androidComposeView = LocalView.current as AndroidComposeView
+            SubcomposeLayout(state, Modifier.size(100.dp)) { constraints ->
+                val currentSlotId = slotId
+                val placeables =
+                    if (currentSlotId != null) {
+                        subcompose(currentSlotId) {
+                                AndroidView(
+                                    factory = { View(it) },
+                                    onReset = {},
+                                    modifier = Modifier.size(50.dp),
+                                )
+                            }
+                            .map { it.measure(constraints) }
+                    } else {
+                        emptyList()
+                    }
+                layout(100, 100) { placeables.forEach { it.place(0, 0) } }
+            }
+        }
+
+        rule.runOnIdle {
+            val entry = checkNotNull(androidComposeView.androidViewsHandler).firstHolder()
+            capturedNode = entry.layoutNode
+            oldSemanticsId = capturedNode.semanticsId
+            expectedViewHolder = entry
+
+            // Deactivate the slot: the LayoutNode stays attached in the reuse pool.
+            slotId = null
+        }
+
+        rule.runOnIdle {
+            assertThat(capturedNode.isDeactivated).isTrue()
+
+            // Composing a different slot reuses the deactivated LayoutNode, which calls
+            // LayoutNode.onReuse() and assigns a new semanticsId.
+            slotId = "second"
+        }
+
+        rule.runOnIdle {
+            val handler = assertNotNull(androidComposeView.androidViewsHandler)
+            val newSemanticsId = capturedNode.semanticsId
+
+            assertThat(capturedNode.isDeactivated).isFalse()
+            assertThat(newSemanticsId).isNotEqualTo(oldSemanticsId)
+            assertThat(handler.layoutInfoOf(expectedViewHolder)?.semanticsId)
+                .isEqualTo(newSemanticsId)
+            assertThat(androidComposeView.semanticsIdToView(oldSemanticsId)).isNull()
+            assertThat(androidComposeView.semanticsIdToView(newSemanticsId))
+                .isSameInstanceAs(expectedViewHolder)
         }
     }
 }
+
+private fun AndroidViewsHandler.firstHolder(): AndroidViewHolder =
+    getChildAt(0) as AndroidViewHolder

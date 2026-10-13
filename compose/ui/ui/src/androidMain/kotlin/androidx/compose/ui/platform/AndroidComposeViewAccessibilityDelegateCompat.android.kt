@@ -1217,7 +1217,7 @@ internal class AndroidComposeViewAccessibilityDelegateCompat(val view: AndroidCo
         childDrawingOrder: Int,
     ) {
         val child = childNodeWithBounds.semanticsNode
-        val holder = view.androidViewsHandler?.layoutNodeToHolder[child.layoutNode]
+        val holder = view.semanticsIdToView(child.id)
         if (holder != null) {
             info.addChild(holder)
         } else {
@@ -2380,7 +2380,7 @@ internal class AndroidComposeViewAccessibilityDelegateCompat(val view: AndroidCo
         // Iterate front-to-back until we find a node with semantics that are important-for-a11y
         for (i in hitSemanticsEntities.lastIndex downTo 0) {
             val layoutNode = hitSemanticsEntities[i].requireLayoutNode()
-            val androidView = view.androidViewsHandler?.layoutNodeToHolder[layoutNode]
+            val androidView = view.semanticsIdToView(layoutNode.semanticsId)
 
             if (!layoutNode.nodes.has(Nodes.Semantics)) {
                 continue
@@ -2614,7 +2614,7 @@ internal class AndroidComposeViewAccessibilityDelegateCompat(val view: AndroidCo
             return
         }
         // Android Views will send proper events themselves.
-        if (view.androidViewsHandler?.layoutNodeToHolder?.contains(layoutNode) == true) {
+        if (view.semanticsIdToView(layoutNode.semanticsId) != null) {
             return
         }
 
@@ -2653,7 +2653,7 @@ internal class AndroidComposeViewAccessibilityDelegateCompat(val view: AndroidCo
             return
         }
         // Android Views will send proper events themselves.
-        if (view.androidViewsHandler?.layoutNodeToHolder?.contains(layoutNode) == true) {
+        if (view.semanticsIdToView(layoutNode.semanticsId) != null) {
             return
         }
 

@@ -46,7 +46,7 @@ import androidx.compose.ui.node.UiApplier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
-import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.platform.LocalOwner
 import androidx.compose.ui.platform.ViewRootForInspector
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
@@ -255,7 +255,7 @@ private fun <T : View> createAndroidViewNodeFactory(factory: (Context) -> T): ()
     val context = LocalContext.current
     val parentReference = rememberCompositionContext()
     val stateRegistry = LocalSaveableStateRegistry.current
-    val ownerView = LocalView.current
+    val owner = LocalOwner.current
 
     return {
         ViewFactoryHolder(
@@ -264,7 +264,7 @@ private fun <T : View> createAndroidViewNodeFactory(factory: (Context) -> T): ()
                 parentContext = parentReference,
                 saveStateRegistry = stateRegistry,
                 compositeKeyHash = compositeKeyHash,
-                owner = ownerView as Owner,
+                owner = owner,
             )
             .layoutNode
     }

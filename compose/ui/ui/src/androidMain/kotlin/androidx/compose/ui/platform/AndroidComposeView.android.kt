@@ -191,6 +191,7 @@ import androidx.compose.ui.layout.areWindowInsetsRulersEnabled
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.modifier.ModifierLocalManager
+import androidx.compose.ui.node.AndroidOwner
 import androidx.compose.ui.node.LayoutModifierNode
 import androidx.compose.ui.node.LayoutNode
 import androidx.compose.ui.node.LayoutNode.UsageByParent
@@ -217,7 +218,7 @@ import androidx.compose.ui.semantics.EmptySemanticsModifier
 import androidx.compose.ui.semantics.SemanticsOwner
 import androidx.compose.ui.semantics.SemanticsPropertyProvider
 import androidx.compose.ui.semantics.SemanticsPropertyReceiver
-import androidx.compose.ui.semantics.findClosestParentNode
+import androidx.compose.ui.semantics.semanticsConfiguration
 import androidx.compose.ui.spatial.ExecuteDelayed
 import androidx.compose.ui.spatial.RectManager
 import androidx.compose.ui.text.font.Font
@@ -235,7 +236,6 @@ import androidx.compose.ui.util.fastIsFinite
 import androidx.compose.ui.util.fastLastOrNull
 import androidx.compose.ui.util.fastRoundToInt
 import androidx.compose.ui.util.trace
-import androidx.compose.ui.viewinterop.AndroidViewHolder
 import androidx.compose.ui.viewinterop.InteropView
 import androidx.core.content.ContextCompat
 import androidx.core.graphics.withClip
@@ -277,7 +277,7 @@ private const val ONE_FRAME_120_HERTZ_IN_MILLISECONDS = 8L
 @OptIn(InternalComposeUiApi::class, ExperimentalComposeUiHostApi::class)
 internal class AndroidComposeView(context: Context, composeViewContext: ComposeViewContext) :
     ViewGroup(context),
-    Owner,
+    AndroidOwner,
     PlatformFocusOwner,
     ViewRootForTest,
     MatrixPositionCalculator,
@@ -289,6 +289,9 @@ internal class AndroidComposeView(context: Context, composeViewContext: ComposeV
     FocusListener,
     ExecuteDelayed,
     ComposeUiHost {
+
+    override val composeUiHost: ComposeUiHost
+        get() = this
 
     override fun <T : ObservationTarget> observeReads(
         target: T,
@@ -336,24 +339,6 @@ internal class AndroidComposeView(context: Context, composeViewContext: ComposeV
 
     override fun clearHostFocus() {
         clearOwnerFocus()
-    }
-
-    override fun addAndroidView(view: View, semanticsId: Int, invalidateMeasurement: () -> Unit) {
-        if (view is AndroidViewHolder) {
-            addAndroidView(view, view.layoutNode)
-        }
-    }
-
-    override fun removeAndroidView(view: View, semanticsId: Int) {
-        if (view is AndroidViewHolder) {
-            removeAndroidView(view)
-        }
-    }
-
-    override fun drawAndroidView(view: View, canvas: Canvas) {
-        if (view is AndroidViewHolder) {
-            drawAndroidView(view, canvas.nativeCanvas)
-        }
     }
 
     // AndroidComposeView observes its own LayoutNodes directly, so the ComposeUiHost
@@ -933,14 +918,15 @@ internal class AndroidComposeView(context: Context, composeViewContext: ComposeV
             }
         }
 
-    /**
-     * Retrieves the [View] corresponding to a [semanticsId] in O(1) time via [layoutNodes] and
-     * [androidViewsHandler].
-     */
+    /** Retrieves the embedded wrapper [View] corresponding to [semanticsId] in O(1) time. */
     internal fun semanticsIdToView(semanticsId: Int): View? {
+        // Use the getter so disabling isDelayAndroidViewsHandlerCreationEnabled still creates
+        // AndroidViewsHandler on semantics/accessibility lookups.
+        val viewsHandler = androidViewsHandler
+        if (viewsHandler == null || viewsHandler.childCount == 0) return null
         val layoutNode = layoutNodes[semanticsId] ?: return null
         if (layoutNode.isDeactivated) return null
-        return androidViewsHandler?.layoutNodeToHolder?.get(layoutNode)
+        return layoutNode.interopViewFactoryHolder
     }
 
     private var viewLayersContainer: DrawChildContainer? = null
@@ -1280,14 +1266,7 @@ internal class AndroidComposeView(context: Context, composeViewContext: ComposeV
      *   View to be laid out so that a subsequent requestLayout() call will trigger remeasurement.
      */
     private val layoutChildViewsIfNeeded: () -> Unit = {
-        _androidViewsHandler?.let { viewsHandler ->
-            for (i in 0 until viewsHandler.childCount) {
-                val child = viewsHandler.getChildAt(i) as? AndroidViewHolder ?: continue
-                if (child.isLayoutRequested) {
-                    child.layout(child.left, child.top, child.right, child.bottom)
-                }
-            }
-        }
+        _androidViewsHandler?.layoutChildViewsIfNeeded()
     }
 
     /**
@@ -1946,7 +1925,7 @@ internal class AndroidComposeView(context: Context, composeViewContext: ComposeV
      * hierarchy.
      */
     @OptIn(ExperimentalComposeUiApi::class)
-    fun addAndroidView(view: AndroidViewHolder, layoutNode: LayoutNode) {
+    override fun addAndroidView(view: View, layoutInfo: LayoutInfo) {
         val androidViewsHandler =
             if (AndroidComposeUiFlags.isDelayAndroidViewsHandlerCreationEnabled) {
                 _androidViewsHandler
@@ -1965,9 +1944,9 @@ internal class AndroidComposeView(context: Context, composeViewContext: ComposeV
                 this.androidViewsHandler!!
             }
 
-        androidViewsHandler.holderToLayoutNode[view] = layoutNode
+        androidViewsHandler.registerHolder(view, layoutInfo)
+
         androidViewsHandler.addView(view)
-        androidViewsHandler.layoutNodeToHolder[layoutNode] = view
         // Fetching AccessibilityNodeInfo from a View which is not set to
         // IMPORTANT_FOR_ACCESSIBILITY_YES will return null.
         view.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_YES)
@@ -1989,15 +1968,23 @@ internal class AndroidComposeView(context: Context, composeViewContext: ComposeV
                         info.isVisibleToUser = false
                     }
 
-                    var parentId =
-                        layoutNode
-                            .findClosestParentNode { it.nodes.has(Nodes.Semantics) }
-                            ?.semanticsId
-                    if (parentId == null || parentId == semanticsOwner.rootInfo.semanticsId) {
-                        parentId = AccessibilityNodeProviderCompat.HOST_VIEW_ID
-                    }
+                    // The semantics id changes when the layout node is reused, so read the
+                    // current id from the registered LayoutInfo.
+                    val currentLayoutInfo = androidViewsHandler.layoutInfoOf(host) ?: return
+                    val semanticsId = currentLayoutInfo.semanticsId
+
+                    val semanticsParentId = findSemanticsParentId(currentLayoutInfo)
+                    val parentId =
+                        if (
+                            semanticsParentId ==
+                                AndroidComposeViewAccessibilityDelegateCompat.InvalidId ||
+                                semanticsParentId == semanticsOwner.rootInfo.semanticsId
+                        ) {
+                            AccessibilityNodeProviderCompat.HOST_VIEW_ID
+                        } else {
+                            semanticsParentId
+                        }
                     info.setParent(thisView, parentId)
-                    val semanticsId = layoutNode.semanticsId
 
                     val beforeId =
                         composeAccessibilityDelegate.idToBeforeMap.getOrDefault(semanticsId, -1)
@@ -2040,22 +2027,36 @@ internal class AndroidComposeView(context: Context, composeViewContext: ComposeV
     }
 
     /**
+     * Returns the semantics id of the closest ancestor of [layoutInfo] that has semantics, or
+     * [AndroidComposeViewAccessibilityDelegateCompat.InvalidId] if there is none.
+     */
+    private fun findSemanticsParentId(layoutInfo: LayoutInfo): Int {
+        var parent = layoutInfo.parentInfo
+        while (parent != null) {
+            if (parent.semanticsConfiguration != null) return parent.semanticsId
+            parent = parent.parentInfo
+        }
+        return AndroidComposeViewAccessibilityDelegateCompat.InvalidId
+    }
+
+    /**
      * Called to inform the owner that an Android [View] was [detached][Owner.onDetach] from the
      * hierarchy.
      */
-    fun removeAndroidView(view: AndroidViewHolder) {
+    override fun removeAndroidView(view: View) {
         val androidViewsHandler = _androidViewsHandler ?: return
         androidViewsHandler.removeViewInLayout(view)
-        androidViewsHandler.layoutNodeToHolder.remove(
-            androidViewsHandler.holderToLayoutNode.remove(view)
-        )
+        androidViewsHandler.unregisterHolder(view)
         view.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_AUTO)
     }
 
     /** Called to ask the owner to draw a child Android [View] to [canvas]. */
-    fun drawAndroidView(view: AndroidViewHolder, canvas: android.graphics.Canvas) {
-        _androidViewsHandler?.drawView(view, canvas)
+    override fun drawAndroidView(view: View, canvas: Canvas) {
+        _androidViewsHandler?.drawView(view, canvas.nativeCanvas)
     }
+
+    override val isAndroidViewHoverHandled: Boolean
+        get() = isTouchExplorationEnabled
 
     private fun scheduleMeasureAndLayout(nodeToRemeasure: LayoutNode? = null) {
         if (!isLayoutRequested && isAttachedToWindow) {

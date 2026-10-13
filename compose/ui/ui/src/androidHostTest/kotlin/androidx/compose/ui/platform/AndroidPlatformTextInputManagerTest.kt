@@ -670,11 +670,14 @@ private class RecordingInputMethodHost(override val view: View) : ComposeUiHost 
 
     override fun clearHostFocus() {}
 
-    override fun addAndroidView(view: View, semanticsId: Int, invalidateMeasurement: () -> Unit) {}
+    override fun addAndroidView(view: View, layoutInfo: LayoutInfo) {}
 
-    override fun removeAndroidView(view: View, semanticsId: Int) {}
+    override fun removeAndroidView(view: View) {}
 
     override fun drawAndroidView(view: View, canvas: Canvas) {}
+
+    override val isAndroidViewHoverHandled: Boolean
+        get() = false
 
     override fun onLayoutChanged(node: LayoutInfo) {}
 

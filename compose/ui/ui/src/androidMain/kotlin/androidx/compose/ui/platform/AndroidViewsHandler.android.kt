@@ -24,8 +24,10 @@ import android.view.View
 import android.view.View.MeasureSpec.EXACTLY
 import android.view.View.MeasureSpec.getMode
 import android.view.ViewGroup
+import androidx.collection.MutableScatterMap
+import androidx.collection.mutableScatterMapOf
 import androidx.compose.ui.internal.requirePrecondition
-import androidx.compose.ui.node.LayoutNode
+import androidx.compose.ui.layout.LayoutInfo
 import androidx.compose.ui.viewinterop.AndroidViewHolder
 
 /**
@@ -38,8 +40,20 @@ internal class AndroidViewsHandler(context: Context) : ViewGroup(context) {
         clipChildren = false
     }
 
-    val holderToLayoutNode = hashMapOf<AndroidViewHolder, LayoutNode>()
-    val layoutNodeToHolder = hashMapOf<LayoutNode, AndroidViewHolder>()
+    private val holderToLayoutInfo: MutableScatterMap<View, LayoutInfo> = mutableScatterMapOf()
+
+    /** Registers [view] as the holder for [layoutInfo]. */
+    fun registerHolder(view: View, layoutInfo: LayoutInfo) {
+        holderToLayoutInfo[view] = layoutInfo
+    }
+
+    /** Removes the mapping registered for [view] by [registerHolder]. */
+    fun unregisterHolder(view: View) {
+        holderToLayoutInfo.remove(view)
+    }
+
+    /** Returns the [LayoutInfo] of the layout node containing [view], or `null` if unregistered. */
+    fun layoutInfoOf(view: View): LayoutInfo? = holderToLayoutInfo[view]
 
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
         // Layout will be handled by component nodes. However, we act like proper measurement
@@ -54,17 +68,49 @@ internal class AndroidViewsHandler(context: Context) : ViewGroup(context) {
             MeasureSpec.getSize(widthMeasureSpec),
             MeasureSpec.getSize(heightMeasureSpec),
         )
-        // Remeasure children, such that, if ViewRootImpl did forceLayout(), the holders
-        // will be set PFLAG_LAYOUT_REQUIRED and they will be relaid out during the next layout.
-        // This will ensure that the need relayout flags will be cleared correctly.
-        holderToLayoutNode.keys.forEach { it.remeasure() }
+        // Remeasure children that need layout, such that, if ViewRootImpl did forceLayout(), the
+        // holders will be set PFLAG_LAYOUT_REQUIRED and they will be relaid out during the next
+        // layout. This will ensure that the need relayout flags will be cleared correctly.
+        holderToLayoutInfo.forEachKey { view ->
+            if (view.isLayoutRequested) {
+                if (view is AndroidViewHolder) {
+                    view.remeasure()
+                } else {
+                    view.measure(
+                        MeasureSpec.makeMeasureSpec(view.measuredWidth, EXACTLY),
+                        MeasureSpec.makeMeasureSpec(view.measuredHeight, EXACTLY),
+                    )
+                }
+            }
+        }
     }
 
     override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) {
         // Layout was already handled by component nodes, but replace here because
         // the View system has forced relayout on children. This method will only be called
         // when forceLayout is called on the Views hierarchy.
-        holderToLayoutNode.keys.forEach { it.layout(it.left, it.top, it.right, it.bottom) }
+        holderToLayoutInfo.forEachKey { view -> layoutChild(view) }
+    }
+
+    /**
+     * Lays out any child whose [isLayoutRequested] flag is still set after a Compose measure pass
+     * without placement, so subsequent `requestLayout()` calls continue to reach Compose.
+     */
+    fun layoutChildViewsIfNeeded() {
+        for (i in 0 until childCount) {
+            val child = getChildAt(i)
+            if (child.isLayoutRequested) {
+                layoutChild(child)
+            }
+        }
+    }
+
+    private fun layoutChild(view: View) {
+        if (view is AndroidViewHolder) {
+            view.relayout()
+        } else {
+            view.layout(view.left, view.top, view.right, view.bottom)
+        }
     }
 
     // No call to super to avoid invalidating the AndroidComposeView and the handler, and rely on
@@ -75,30 +121,18 @@ internal class AndroidViewsHandler(context: Context) : ViewGroup(context) {
     @Deprecated("Super method is deprecated")
     override fun invalidateChildInParent(location: IntArray?, dirty: Rect?) = null
 
-    fun drawView(view: AndroidViewHolder, canvas: Canvas) {
+    fun drawView(view: View, canvas: Canvas) {
         view.draw(canvas)
     }
 
     // Touch events forwarding will be handled by component nodes.
     override fun dispatchTouchEvent(ev: MotionEvent?) = true
 
-    // No call to super to avoid invalidating the AndroidComposeView and rely on
-    // component nodes logic.
-    @SuppressLint("MissingSuperCall")
-    override fun requestLayout() {
-        // Hack to cleanup the dirty layout flag on ourselves, such that this method continues
-        // to be called for further children requestLayout().
-        cleanupLayoutState(this)
-        // requestLayout() was called by a child, so we have to request remeasurement for
-        // their corresponding layout node.
-        for (i in 0 until childCount) {
-            val child = getChildAt(i)
-            val node = holderToLayoutNode[child]
-            if (child.isLayoutRequested && node != null) {
-                node.requestRemeasure()
-            }
-        }
-    }
+    // No call to super to avoid invalidating the AndroidComposeView and rely on component nodes
+    // logic. The holder invalidates its LayoutNode directly in requestLayout(), and leaving this
+    // empty avoids clearing PFLAG_FORCE_LAYOUT set by View.forceLayout() if a child is added before
+    // onMeasure().
+    @SuppressLint("MissingSuperCall") override fun requestLayout() {}
 
     override fun shouldDelayChildPressedState(): Boolean = false
 
