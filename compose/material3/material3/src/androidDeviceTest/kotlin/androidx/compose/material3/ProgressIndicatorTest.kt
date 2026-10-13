@@ -16,6 +16,7 @@
 package androidx.compose.material3
 
 import android.os.Build
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.size
@@ -24,6 +25,8 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
@@ -40,6 +43,10 @@ import androidx.compose.ui.unit.toSize
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.LargeTest
 import androidx.test.filters.SdkSuppress
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.roundToInt
+import kotlin.math.sin
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -246,6 +253,73 @@ class ProgressIndicatorTest {
         rule.mainClock.advanceTimeByFrame() // Kick off the animation
 
         contentToTest.assertIsSquareWithSize(CircularIndicatorDiameter)
+    }
+
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.O)
+    @Test
+    fun indeterminateCircularProgressIndicator_rotatedTrackAndGap() {
+        val tag = "circular"
+        val indicatorSize = 100.dp
+        val strokeWidth = 10.dp
+        val gapSize = 18.dp
+        val indicatorColor = Color.Blue
+        val trackColor = Color.Red
+        val backgroundColor = Color.White
+
+        rule.mainClock.autoAdvance = false
+        rule.setMaterialContent(lightColorScheme()) {
+            Box(Modifier.background(backgroundColor).testTag(tag)) {
+                CircularProgressIndicator(
+                    modifier = Modifier.size(indicatorSize),
+                    color = indicatorColor,
+                    strokeWidth = strokeWidth,
+                    trackColor = trackColor,
+                    strokeCap = StrokeCap.Butt,
+                    gapSize = gapSize,
+                )
+            }
+        }
+
+        // Kick off the infinite transition on frame 1, then advance by an exact 16ms frame
+        // multiple (48 * 16ms = 768ms):
+        // - globalRotation = (768 / 6000) * 1080° = 138.24°
+        // - additionalRotation = 90° (held constant between 300ms and 1500ms)
+        // Total rotation = 228.24° (non-axis-aligned: 228.24 % 90 == 48.24°).
+        rule.mainClock.advanceTimeByFrame()
+        val elapsedMs = 768L
+        rule.mainClock.advanceTimeBy(elapsedMs)
+
+        val pixelMap = rule.onNodeWithTag(tag).captureToImage().toPixelMap()
+        val centerX = pixelMap.width / 2f
+        val centerY = pixelMap.height / 2f
+        val strokeWidthPx = with(rule.density) { strokeWidth.toPx() }
+        val ringRadius = (pixelMap.width - strokeWidthPx) / 2f
+
+        fun assertColorAtAngle(expected: Color, angleDeg: Float) {
+            val rad = angleDeg * (PI / 180.0)
+            val x = (centerX + ringRadius * cos(rad)).roundToInt()
+            val y = (centerY + ringRadius * sin(rad)).roundToInt()
+            val actual = pixelMap[x, y]
+            val tolerance = 0.02f
+            assertEquals("red at ${angleDeg}°", expected.red, actual.red, tolerance)
+            assertEquals("green at ${angleDeg}°", expected.green, actual.green, tolerance)
+            assertEquals("blue at ${angleDeg}°", expected.blue, actual.blue, tolerance)
+            assertEquals("alpha at ${angleDeg}°", expected.alpha, actual.alpha, tolerance)
+        }
+
+        val rotationDeg =
+            (elapsedMs.toFloat() / CircularAnimationProgressDuration) *
+                CircularGlobalRotationDegreesTarget + 90f
+        val gapSizeSweepDeg = (gapSize.value / (PI * indicatorSize.value).toFloat()) * 360f
+
+        // Well inside the active indicator arc past rotationDeg.
+        assertColorAtAngle(indicatorColor, rotationDeg + 20f)
+        // Midpoint of the leading gap before rotationDeg: background color.
+        assertColorAtAngle(backgroundColor, rotationDeg - gapSizeSweepDeg / 2f)
+        // Well inside the track arc before the leading gap.
+        assertColorAtAngle(trackColor, rotationDeg - gapSizeSweepDeg - 20f)
+        // Opposite side of the circle (90°): track arc.
+        assertColorAtAngle(trackColor, 90f)
     }
 
     @SdkSuppress(minSdkVersion = Build.VERSION_CODES.O)

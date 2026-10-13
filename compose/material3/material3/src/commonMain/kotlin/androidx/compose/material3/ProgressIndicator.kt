@@ -41,7 +41,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
@@ -662,16 +661,18 @@ public fun CircularProgressIndicator(
                 gapSize + strokeWidth
             }
         val gapSizeSweep = (adjustedGapSize.value / (PI * size.width.toDp().value).toFloat()) * 360f
-
-        rotate(globalRotation.value + additionalRotation.value) {
-            drawCircularIndicator(
-                sweep + min(sweep, gapSizeSweep),
-                360f - sweep - min(sweep, gapSizeSweep) * 2,
-                trackColor,
-                stroke,
-            )
-            drawDeterminateCircularIndicator(startAngle = 0f, sweep, color, stroke)
-        }
+        // Apply rotation via startAngle instead of Canvas/DrawScope.rotate(...) so the arcs stay
+        // axis-aligned in canvas coordinates. Wrapping in rotate(...) introduces a non-identity
+        // matrix on frame 2+, which triggers an extra Skia shader/pipeline compilation on cold
+        // startup.
+        val rotation = globalRotation.value + additionalRotation.value
+        drawCircularIndicator(
+            rotation + sweep + min(sweep, gapSizeSweep),
+            360f - sweep - min(sweep, gapSizeSweep) * 2,
+            trackColor,
+            stroke,
+        )
+        drawDeterminateCircularIndicator(startAngle = rotation, sweep, color, stroke)
     }
 }
 
