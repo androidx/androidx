@@ -1016,6 +1016,35 @@ final class androidx.compose.ui.graphics/SweepGradient : androidx.compose.ui.gra
     final fun toString(): kotlin/String // androidx.compose.ui.graphics/SweepGradient.toString|toString(){}[0]
 }
 
+final class androidx.compose.ui.graphics/TextureAtlas { // androidx.compose.ui.graphics/TextureAtlas|null[0]
+    constructor <init>(androidx.compose.ui.graphics/ImageBitmap, kotlin.collections/List<androidx.compose.ui.unit/IntRect>) // androidx.compose.ui.graphics/TextureAtlas.<init>|<init>(androidx.compose.ui.graphics.ImageBitmap;kotlin.collections.List<androidx.compose.ui.unit.IntRect>){}[0]
+
+    final val image // androidx.compose.ui.graphics/TextureAtlas.image|{}image[0]
+        final fun <get-image>(): androidx.compose.ui.graphics/ImageBitmap // androidx.compose.ui.graphics/TextureAtlas.image.<get-image>|<get-image>(){}[0]
+    final val spriteCount // androidx.compose.ui.graphics/TextureAtlas.spriteCount|{}spriteCount[0]
+        final fun <get-spriteCount>(): kotlin/Int // androidx.compose.ui.graphics/TextureAtlas.spriteCount.<get-spriteCount>|<get-spriteCount>(){}[0]
+
+    final fun equals(kotlin/Any?): kotlin/Boolean // androidx.compose.ui.graphics/TextureAtlas.equals|equals(kotlin.Any?){}[0]
+    final fun getSpriteBottom(kotlin/Int): kotlin/Int // androidx.compose.ui.graphics/TextureAtlas.getSpriteBottom|getSpriteBottom(kotlin.Int){}[0]
+    final fun getSpriteLeft(kotlin/Int): kotlin/Int // androidx.compose.ui.graphics/TextureAtlas.getSpriteLeft|getSpriteLeft(kotlin.Int){}[0]
+    final fun getSpriteOffset(kotlin/Int): androidx.compose.ui.unit/IntOffset // androidx.compose.ui.graphics/TextureAtlas.getSpriteOffset|getSpriteOffset(kotlin.Int){}[0]
+    final fun getSpriteRight(kotlin/Int): kotlin/Int // androidx.compose.ui.graphics/TextureAtlas.getSpriteRight|getSpriteRight(kotlin.Int){}[0]
+    final fun getSpriteSize(kotlin/Int): androidx.compose.ui.unit/IntSize // androidx.compose.ui.graphics/TextureAtlas.getSpriteSize|getSpriteSize(kotlin.Int){}[0]
+    final fun getSpriteTop(kotlin/Int): kotlin/Int // androidx.compose.ui.graphics/TextureAtlas.getSpriteTop|getSpriteTop(kotlin.Int){}[0]
+    final fun hashCode(): kotlin/Int // androidx.compose.ui.graphics/TextureAtlas.hashCode|hashCode(){}[0]
+    final fun toString(): kotlin/String // androidx.compose.ui.graphics/TextureAtlas.toString|toString(){}[0]
+}
+
+final class androidx.compose.ui.graphics/TextureAtlasScope { // androidx.compose.ui.graphics/TextureAtlasScope|null[0]
+    final val density // androidx.compose.ui.graphics/TextureAtlasScope.density|{}density[0]
+        final fun <get-density>(): androidx.compose.ui.unit/Density // androidx.compose.ui.graphics/TextureAtlasScope.density.<get-density>|<get-density>(){}[0]
+    final val layoutDirection // androidx.compose.ui.graphics/TextureAtlasScope.layoutDirection|{}layoutDirection[0]
+        final fun <get-layoutDirection>(): androidx.compose.ui.unit/LayoutDirection // androidx.compose.ui.graphics/TextureAtlasScope.layoutDirection.<get-layoutDirection>|<get-layoutDirection>(){}[0]
+
+    final fun addImage(androidx.compose.ui.graphics/ImageBitmap, androidx.compose.ui.unit/DpSize = ...) // androidx.compose.ui.graphics/TextureAtlasScope.addImage|addImage(androidx.compose.ui.graphics.ImageBitmap;androidx.compose.ui.unit.DpSize){}[0]
+    final fun addSprite(androidx.compose.ui.unit/DpSize = ..., kotlin/Function1<androidx.compose.ui.graphics.drawscope/DrawScope, kotlin/Unit>) // androidx.compose.ui.graphics/TextureAtlasScope.addSprite|addSprite(androidx.compose.ui.unit.DpSize;kotlin.Function1<androidx.compose.ui.graphics.drawscope.DrawScope,kotlin.Unit>){}[0]
+}
+
 final class androidx.compose.ui.graphics/Vertices { // androidx.compose.ui.graphics/Vertices|null[0]
     constructor <init>(androidx.compose.ui.graphics/VertexMode, kotlin.collections/List<androidx.compose.ui.geometry/Offset>, kotlin.collections/List<androidx.compose.ui.geometry/Offset>, kotlin.collections/List<androidx.compose.ui.graphics/Color>, kotlin.collections/List<kotlin/Int>) // androidx.compose.ui.graphics/Vertices.<init>|<init>(androidx.compose.ui.graphics.VertexMode;kotlin.collections.List<androidx.compose.ui.geometry.Offset>;kotlin.collections.List<androidx.compose.ui.geometry.Offset>;kotlin.collections.List<androidx.compose.ui.graphics.Color>;kotlin.collections.List<kotlin.Int>){}[0]
     constructor <init>(androidx.compose.ui.graphics/VertexMode, kotlin/FloatArray, kotlin/FloatArray, kotlin/IntArray, kotlin/ShortArray) // androidx.compose.ui.graphics/Vertices.<init>|<init>(androidx.compose.ui.graphics.VertexMode;kotlin.FloatArray;kotlin.FloatArray;kotlin.IntArray;kotlin.ShortArray){}[0]
@@ -2093,6 +2122,8 @@ final val androidx.compose.ui.graphics/androidx_compose_ui_graphics_ShaderBrush$
 final val androidx.compose.ui.graphics/androidx_compose_ui_graphics_Shadow$stableprop // androidx.compose.ui.graphics/androidx_compose_ui_graphics_Shadow$stableprop|#static{}androidx_compose_ui_graphics_Shadow$stableprop[0]
 final val androidx.compose.ui.graphics/androidx_compose_ui_graphics_SolidColor$stableprop // androidx.compose.ui.graphics/androidx_compose_ui_graphics_SolidColor$stableprop|#static{}androidx_compose_ui_graphics_SolidColor$stableprop[0]
 final val androidx.compose.ui.graphics/androidx_compose_ui_graphics_SweepGradient$stableprop // androidx.compose.ui.graphics/androidx_compose_ui_graphics_SweepGradient$stableprop|#static{}androidx_compose_ui_graphics_SweepGradient$stableprop[0]
+final val androidx.compose.ui.graphics/androidx_compose_ui_graphics_TextureAtlas$stableprop // androidx.compose.ui.graphics/androidx_compose_ui_graphics_TextureAtlas$stableprop|#static{}androidx_compose_ui_graphics_TextureAtlas$stableprop[0]
+final val androidx.compose.ui.graphics/androidx_compose_ui_graphics_TextureAtlasScope$stableprop // androidx.compose.ui.graphics/androidx_compose_ui_graphics_TextureAtlasScope$stableprop|#static{}androidx_compose_ui_graphics_TextureAtlasScope$stableprop[0]
 final val androidx.compose.ui.graphics/androidx_compose_ui_graphics_Vertices$stableprop // androidx.compose.ui.graphics/androidx_compose_ui_graphics_Vertices$stableprop|#static{}androidx_compose_ui_graphics_Vertices$stableprop[0]
 final val androidx.compose.ui.graphics/difference // androidx.compose.ui.graphics/difference|@androidx.compose.ui.graphics.PathOperation.Companion{}difference[0]
     final fun (androidx.compose.ui.graphics/PathOperation.Companion).<get-difference>(): androidx.compose.ui.graphics/PathOperation // androidx.compose.ui.graphics/difference.<get-difference>|<get-difference>@androidx.compose.ui.graphics.PathOperation.Companion(){}[0]
@@ -2229,7 +2260,10 @@ final fun androidx.compose.ui.graphics/androidx_compose_ui_graphics_ShaderBrush$
 final fun androidx.compose.ui.graphics/androidx_compose_ui_graphics_Shadow$stableprop_getter(): kotlin/Int // androidx.compose.ui.graphics/androidx_compose_ui_graphics_Shadow$stableprop_getter|androidx_compose_ui_graphics_Shadow$stableprop_getter(){}[0]
 final fun androidx.compose.ui.graphics/androidx_compose_ui_graphics_SolidColor$stableprop_getter(): kotlin/Int // androidx.compose.ui.graphics/androidx_compose_ui_graphics_SolidColor$stableprop_getter|androidx_compose_ui_graphics_SolidColor$stableprop_getter(){}[0]
 final fun androidx.compose.ui.graphics/androidx_compose_ui_graphics_SweepGradient$stableprop_getter(): kotlin/Int // androidx.compose.ui.graphics/androidx_compose_ui_graphics_SweepGradient$stableprop_getter|androidx_compose_ui_graphics_SweepGradient$stableprop_getter(){}[0]
+final fun androidx.compose.ui.graphics/androidx_compose_ui_graphics_TextureAtlas$stableprop_getter(): kotlin/Int // androidx.compose.ui.graphics/androidx_compose_ui_graphics_TextureAtlas$stableprop_getter|androidx_compose_ui_graphics_TextureAtlas$stableprop_getter(){}[0]
+final fun androidx.compose.ui.graphics/androidx_compose_ui_graphics_TextureAtlasScope$stableprop_getter(): kotlin/Int // androidx.compose.ui.graphics/androidx_compose_ui_graphics_TextureAtlasScope$stableprop_getter|androidx_compose_ui_graphics_TextureAtlasScope$stableprop_getter(){}[0]
 final fun androidx.compose.ui.graphics/androidx_compose_ui_graphics_Vertices$stableprop_getter(): kotlin/Int // androidx.compose.ui.graphics/androidx_compose_ui_graphics_Vertices$stableprop_getter|androidx_compose_ui_graphics_Vertices$stableprop_getter(){}[0]
+final fun androidx.compose.ui.graphics/buildTextureAtlas(androidx.compose.ui.unit/Density, androidx.compose.ui.unit/LayoutDirection, kotlin/Function1<androidx.compose.ui.graphics/TextureAtlasScope, kotlin/Unit>): androidx.compose.ui.graphics/TextureAtlas // androidx.compose.ui.graphics/buildTextureAtlas|buildTextureAtlas(androidx.compose.ui.unit.Density;androidx.compose.ui.unit.LayoutDirection;kotlin.Function1<androidx.compose.ui.graphics.TextureAtlasScope,kotlin.Unit>){}[0]
 final fun androidx.compose.ui.graphics/computeCubicVerticalBounds(kotlin/Float, kotlin/Float, kotlin/Float, kotlin/Float, kotlin/FloatArray, kotlin/Int = ...): androidx.collection/FloatFloatPair // androidx.compose.ui.graphics/computeCubicVerticalBounds|computeCubicVerticalBounds(kotlin.Float;kotlin.Float;kotlin.Float;kotlin.Float;kotlin.FloatArray;kotlin.Int){}[0]
 final fun androidx.compose.ui.graphics/computeHorizontalBounds(androidx.compose.ui.graphics/PathSegment, kotlin/FloatArray, kotlin/Int = ...): androidx.collection/FloatFloatPair // androidx.compose.ui.graphics/computeHorizontalBounds|computeHorizontalBounds(androidx.compose.ui.graphics.PathSegment;kotlin.FloatArray;kotlin.Int){}[0]
 final fun androidx.compose.ui.graphics/degrees(kotlin/Float): kotlin/Float // androidx.compose.ui.graphics/degrees|degrees(kotlin.Float){}[0]
