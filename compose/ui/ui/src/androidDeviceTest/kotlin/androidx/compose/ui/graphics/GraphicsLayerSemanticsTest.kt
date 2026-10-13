@@ -1187,7 +1187,6 @@ class GraphicsLayerSemanticsTest(private val modifierVariant: ModifierVariant) {
     private fun AndroidComposeView.createAccessibilityNodeInfo(
         semanticsId: Int
     ): AccessibilityNodeInfoCompat {
-        onSemanticsChange()
         val accNodeInfo = accessibilityNodeProvider.createAccessibilityNodeInfo(semanticsId)
         checkNotNull(accNodeInfo) { "Could not find semantics node with id = $semanticsId" }
         return AccessibilityNodeInfoCompat.wrap(accNodeInfo)

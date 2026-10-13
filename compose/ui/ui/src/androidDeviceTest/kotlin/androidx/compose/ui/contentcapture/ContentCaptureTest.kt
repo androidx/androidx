@@ -770,6 +770,8 @@ class ContentCaptureTest {
             androidComposeView = LocalView.current as AndroidComposeView
             androidComposeView.contentCaptureManager
                 .SendRecurringContentCaptureEventsIntervalMillis = 0L
+            // The initial composition runs before the manager starts observing the lifecycle, so
+            // the session is injected before onStart reads it.
             androidComposeView.contentCaptureManager.onContentCaptureSession = {
                 contentCaptureSessionWrapper
             }
@@ -822,7 +824,7 @@ class ContentCaptureTest {
         rule.runOnUiThread {
             val view = rule.createAndroidComposeView(coroutineContext = Dispatchers.Main)
             val manager =
-                AndroidContentCaptureManager(view = view, onContentCaptureSession = { null })
+                AndroidContentCaptureManager(host = view, onContentCaptureSession = { null })
             manager.onViewDetachedFromWindow(view)
         }
     }
@@ -839,7 +841,7 @@ class ContentCaptureTest {
 
             val mockSession = mock<ContentCaptureSessionWrapper>()
             val manager =
-                AndroidContentCaptureManager(view = view, onContentCaptureSession = { mockSession })
+                AndroidContentCaptureManager(host = view, onContentCaptureSession = { mockSession })
 
             // Trigger onStart to initialize the session so isEnabled is true
             manager.onStart(mock())

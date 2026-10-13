@@ -16,9 +16,15 @@
 
 package androidx.compose.ui.contentcapture
 
+import android.os.Build.VERSION.SDK_INT
+import android.view.View
 import android.view.ViewStructure
 import android.view.autofill.AutofillId
+import androidx.annotation.DoNotInline
+import androidx.annotation.RequiresApi
 import androidx.annotation.RestrictTo
+import androidx.core.view.ViewCompat
+import androidx.core.view.contentcapture.ContentCaptureSessionCompat
 
 /**
  * Interface for content capture sessions.
@@ -93,4 +99,61 @@ public interface ContentCaptureSessionWrapper {
      * @see android.view.contentcapture.ContentCaptureSession.notifyViewTextChanged
      */
     public fun notifyViewTextChanged(id: AutofillId, text: CharSequence?)
+}
+
+internal fun View.getContentCaptureSessionCompat(): ContentCaptureSessionWrapper? {
+    ViewCompat.setImportantForContentCapture(this, ViewCompat.IMPORTANT_FOR_CONTENT_CAPTURE_YES)
+    return ViewCompat.getContentCaptureSession(this)?.let { ComposeContentCaptureSession(it) }
+}
+
+private class ComposeContentCaptureSession(private val sessionCompat: ContentCaptureSessionCompat) :
+    ContentCaptureSessionWrapper {
+    override fun newAutofillId(virtualChildId: Long) = sessionCompat.newAutofillId(virtualChildId)
+
+    override fun newVirtualViewStructure(parentId: AutofillId, virtualId: Long): ViewStructure? {
+        // Direct call to platform ContentCaptureSession to avoid transient allocation of
+        // ViewStructureCompat per virtual node, while continuing to use sessionCompat for
+        // compatibility polyfills (e.g. flush, notifyViewsAppeared).
+        return if (SDK_INT >= 29) {
+            ContentCaptureApi29Impl.newVirtualViewStructure(sessionCompat, parentId, virtualId)
+        } else {
+            null
+        }
+    }
+
+    override fun notifyViewAppeared(node: ViewStructure) {
+        sessionCompat.notifyViewAppeared(node)
+    }
+
+    override fun flush() {
+        sessionCompat.flush()
+    }
+
+    override fun notifyViewsAppeared(appearedNodes: @JvmSuppressWildcards List<ViewStructure>) {
+        sessionCompat.notifyViewsAppeared(appearedNodes)
+    }
+
+    override fun notifyViewsDisappeared(virtualIds: LongArray) {
+        sessionCompat.notifyViewsDisappeared(virtualIds)
+    }
+
+    override fun notifyViewDisappeared(id: AutofillId) {
+        sessionCompat.notifyViewDisappeared(id)
+    }
+
+    override fun notifyViewTextChanged(id: AutofillId, text: CharSequence?) {
+        sessionCompat.notifyViewTextChanged(id, text)
+    }
+}
+
+@RequiresApi(29)
+private object ContentCaptureApi29Impl {
+    @JvmStatic
+    @DoNotInline
+    fun newVirtualViewStructure(
+        sessionCompat: ContentCaptureSessionCompat,
+        parentId: AutofillId,
+        virtualId: Long,
+    ): ViewStructure =
+        sessionCompat.toContentCaptureSession().newVirtualViewStructure(parentId, virtualId)
 }

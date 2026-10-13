@@ -41,6 +41,7 @@ import android.view.accessibility.AccessibilityNodeInfo.EXTRA_DATA_RENDERING_INF
 import android.view.accessibility.AccessibilityNodeInfo.EXTRA_DATA_TEXT_CHARACTER_LOCATION_ARG_LENGTH
 import android.view.accessibility.AccessibilityNodeInfo.EXTRA_DATA_TEXT_CHARACTER_LOCATION_ARG_START_INDEX
 import android.view.accessibility.AccessibilityNodeInfo.EXTRA_DATA_TEXT_CHARACTER_LOCATION_KEY
+import android.view.accessibility.AccessibilityRecord
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -50,6 +51,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
@@ -72,6 +74,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.geometry.toRect
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Outline
@@ -91,6 +94,7 @@ import androidx.compose.ui.platform.AndroidComposeViewAccessibilityDelegateCompa
 import androidx.compose.ui.platform.AndroidComposeViewAccessibilityDelegateCompat.Companion.ExtraDataShapeRegionKey
 import androidx.compose.ui.platform.AndroidComposeViewAccessibilityDelegateCompat.Companion.ExtraDataShapeTypeKey
 import androidx.compose.ui.platform.AndroidComposeViewAccessibilityDelegateCompat.Companion.InvalidId
+import androidx.compose.ui.platform.ExperimentalComposeUiHostApi
 import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalInputModeManager
@@ -198,6 +202,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 
+@OptIn(ExperimentalComposeUiHostApi::class)
 @MediumTest
 @RunWith(AndroidJUnit4::class)
 class AndroidComposeViewAccessibilityDelegateCompatTest {
@@ -1450,6 +1455,48 @@ class AndroidComposeViewAccessibilityDelegateCompatTest {
             assertThat(info.extras.containsKey(ExtraDataShapeTypeKey)).isFalse()
             assertThat(info.extras.containsKey(ExtraDataShapeRectCornersKey)).isFalse()
             assertThat(info.extras.containsKey(ExtraDataShapeRegionKey)).isFalse()
+        }
+    }
+
+    @Test
+    @SdkSuppress(minSdkVersion = 26)
+    fun testPopulateShapeExtras_unmatchedShapeOnPaddedNode_usesOuterBounds() {
+        // Arrange. A new Shape instance on every applySemantics call can't be matched to the
+        // semantics modifier that provides it, so the shape falls back to the layout's outer
+        // bounds (including padding), relative to the node bounds.
+        rule.setContentWithAccessibilityEnabled {
+            Box(
+                Modifier.size(30.toDp()).padding(5.toDp()).semantics {
+                    testTag = tag
+                    shape =
+                        object : Shape {
+                            override fun createOutline(
+                                size: Size,
+                                layoutDirection: LayoutDirection,
+                                density: Density,
+                            ): Outline = Outline.Rectangle(size.toRect())
+                        }
+                }
+            )
+        }
+        val virtualViewId = rule.onNodeWithTag(tag).semanticsId()
+        val info = rule.runOnIdle { androidComposeView.createAccessibilityNodeInfo(virtualViewId) }
+
+        // Act.
+        androidComposeView.composeAccessibilityDelegate
+            .getAccessibilityNodeProvider(androidComposeView)
+            .addExtraDataToAccessibilityNodeInfo(
+                virtualViewId,
+                info,
+                ExtraDataShapeRectKey,
+                Bundle(),
+            )
+
+        // Assert.
+        rule.runOnIdle {
+            @Suppress("DEPRECATION")
+            assertThat(info.extras.getParcelable<Rect>(ExtraDataShapeRectKey))
+                .isEqualTo(Rect(-5, -5, 25, 25))
         }
     }
 
@@ -3091,6 +3138,36 @@ class AndroidComposeViewAccessibilityDelegateCompatTest {
 
     @Test
     @SdkSuppress(minSdkVersion = 24)
+    fun testHitTest_skipsInlineLinkMarker() {
+        // Arrange. Inline text links are exposed as spans, so hover goes to the text node.
+        rule.setContentWithAccessibilityEnabled {
+            Box(
+                Modifier.size(100.toDp()).semantics {
+                    testTag = tag
+                    contentDescription = "text"
+                }
+            ) {
+                Box(
+                    Modifier.size(100.toDp()).semantics {
+                        this[SemanticsProperties.LinkTestMarker] = Unit
+                        onClick { true }
+                    }
+                )
+            }
+        }
+        val textId = rule.onNodeWithTag(tag).semanticsId()
+        val delegate = androidComposeView.composeAccessibilityDelegate
+
+        // Act.
+        val hitPx = with(rule.density) { 50.toDp().toPx() }
+        val hitId = rule.runOnIdle { delegate.hitTestSemanticsAt(hitPx, hitPx) }
+
+        // Assert.
+        rule.runOnIdle { assertThat(hitId).isEqualTo(textId) }
+    }
+
+    @Test
+    @SdkSuppress(minSdkVersion = 24)
     fun testHideFromAccessibility_propagatesToFakeNodes() {
         // Arrange.
         val tagParent = "parent"
@@ -3233,6 +3310,59 @@ class AndroidComposeViewAccessibilityDelegateCompatTest {
         // events as we are want the assertions to check the events that were generated later.
         runOnIdle { mainClock.advanceTimeBy(accessibilityEventLoopIntervalMs) }
         runOnIdle { dispatchedAccessibilityEvents.clear() }
+    }
+
+    // previousSemanticsRoot starts as a copy of the root without children, so the first semantics
+    // check reports the initial content as a subtree change of the root, next to the subtree
+    // changes of the nodes that were laid out.
+    @Test
+    fun firstSemanticsCheck_sendsSubtreeChangeForRoot() {
+        rule.setContent {
+            androidComposeView = LocalView.current as AndroidComposeView
+            with(androidComposeView.composeAccessibilityDelegate) {
+                accessibilityForceEnabledForTesting = true
+                onSendAccessibilityEvent = {
+                    dispatchedAccessibilityEvents += it
+                    false
+                }
+            }
+            Column {
+                Box(Modifier.size(10.dp).testTag("first").semantics { contentDescription = "1" })
+                Box(Modifier.size(10.dp).testTag("second").semantics { contentDescription = "2" })
+            }
+        }
+        val firstId = rule.onNodeWithTag("first").semanticsId()
+        val secondId = rule.onNodeWithTag("second").semanticsId()
+        val getSourceNodeIdMethod =
+            AccessibilityRecord::class.java.getDeclaredMethod("getSourceNodeId").apply {
+                isAccessible = true
+            }
+
+        // The first pass runs the semantics check, the second sends the batched subtree change.
+        repeat(2) {
+            rule.mainClock.advanceTimeBy(accessibilityEventLoopIntervalMs)
+            rule.waitForIdle()
+        }
+
+        rule.runOnIdle {
+            val subtreeSourceIds =
+                dispatchedAccessibilityEvents
+                    .filter {
+                        it.eventType == TYPE_WINDOW_CONTENT_CHANGED &&
+                            (it.contentChangeTypes and
+                                AccessibilityEvent.CONTENT_CHANGE_TYPE_SUBTREE) != 0
+                    }
+                    .map { ((getSourceNodeIdMethod.invoke(it) as Long) shr 32).toInt() }
+            // On API < 26, AccessibilityRecord encodes HOST_VIEW_ID (-1) as UNDEFINED_ITEM_ID
+            // (Int.MAX_VALUE) in the upper 32 bits of getSourceNodeId().
+            val expectedHostVirtualId =
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                    AccessibilityNodeProviderCompat.HOST_VIEW_ID
+                } else {
+                    Int.MAX_VALUE
+                }
+            assertThat(subtreeSourceIds).containsExactly(firstId, expectedHostVirtualId, secondId)
+        }
     }
 
     @Test
@@ -3586,7 +3716,6 @@ class AndroidComposeViewAccessibilityDelegateCompatTest {
     private fun AndroidComposeView.createAccessibilityNodeInfo(
         semanticsId: Int
     ): AccessibilityNodeInfoCompat {
-        onSemanticsChange()
         val accNodeInfo = accessibilityNodeProvider.createAccessibilityNodeInfo(semanticsId)
         checkNotNull(accNodeInfo) { "Could not find semantics node with id = $semanticsId" }
         return AccessibilityNodeInfoCompat.wrap(accNodeInfo)
