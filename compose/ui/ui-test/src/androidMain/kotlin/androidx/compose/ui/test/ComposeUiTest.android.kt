@@ -37,6 +37,7 @@ import androidx.compose.ui.input.InputMode
 import androidx.compose.ui.node.RootForTest
 import androidx.compose.ui.node.RootForTest.UncaughtExceptionHandler
 import androidx.compose.ui.platform.InfiniteAnimationPolicy
+import androidx.compose.ui.platform.TestMode
 import androidx.compose.ui.platform.ViewRootForTest
 import androidx.compose.ui.platform.WindowRecomposerPolicy
 import androidx.compose.ui.semantics.SemanticsNode
@@ -679,7 +680,9 @@ internal constructor(
     private fun createRecomposer() {
         recomposerCoroutineScope =
             CoroutineScope(
-                config.effectContext +
+                // A TestMode in config.effectContext replaces this one.
+                TestMode.Default +
+                    config.effectContext +
                     recomposerContinuationInterceptor +
                     frameClock +
                     infiniteAnimationPolicy +

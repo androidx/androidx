@@ -33,10 +33,13 @@ import kotlinx.coroutines.test.TestDispatcher
  * initial input mode.
  *
  * @property effectContext The [CoroutineContext] used to run the composition. The context for
- *   `LaunchedEffect`s and `rememberCoroutineScope` will be derived from this context. If this
- *   context contains a [TestDispatcher] or [TestCoroutineScheduler] (in that order), it will be
- *   used for composition and the [androidx.compose.ui.test.MainTestClock]. Defaults to
- *   [EmptyCoroutineContext].
+ *   `LaunchedEffect`s and `rememberCoroutineScope` will be derived from this context. Compositions
+ *   run with [androidx.compose.ui.platform.TestMode.Default], so code can tell that it runs under a
+ *   test. Pass [androidx.compose.ui.platform.TestMode.Disabled] to disable test mode, or custom
+ *   [androidx.compose.ui.platform.TestMode.Element]s read via
+ *   [androidx.compose.ui.platform.TestMode.current]. If this context contains a [TestDispatcher] or
+ *   [TestCoroutineScheduler] (in that order), it will be used for composition and the
+ *   [androidx.compose.ui.test.MainTestClock]. Defaults to [EmptyCoroutineContext].
  * @property runTestContext The [CoroutineContext] used to create the context to run the test block.
  *   By default, test block will run using [kotlinx.coroutines.test.StandardTestDispatcher].
  *   [runTestContext] and [effectContext] must not share [TestCoroutineScheduler]. Defaults to

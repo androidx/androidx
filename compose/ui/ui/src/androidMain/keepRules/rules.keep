@@ -53,3 +53,9 @@
     *;
 }
 
+# In builds optimized by R8, currentTestMode() always returns null, so R8 removes test-only code.
+# Builds that run Compose UI tests can keep TestMode with the rule in its KDoc.
+-assumevalues class androidx.compose.ui.platform.TestModeKt {
+    boolean isTestModeEnabledDefault return false;
+}
+

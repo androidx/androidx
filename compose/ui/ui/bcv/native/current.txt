@@ -1061,6 +1061,29 @@ abstract interface androidx.compose.ui.platform/TaskDispatchers { // androidx.co
         abstract fun <get-IO>(): kotlinx.coroutines/CoroutineDispatcher // androidx.compose.ui.platform/TaskDispatchers.IO.<get-IO>|<get-IO>(){}[0]
 }
 
+abstract interface androidx.compose.ui.platform/TestMode : kotlin.coroutines/CoroutineContext.Element { // androidx.compose.ui.platform/TestMode|null[0]
+    open val key // androidx.compose.ui.platform/TestMode.key|{}key[0]
+        open fun <get-key>(): kotlin.coroutines/CoroutineContext.Key<*> // androidx.compose.ui.platform/TestMode.key.<get-key>|<get-key>(){}[0]
+
+    abstract interface Element : kotlin.coroutines/CoroutineContext.Element // androidx.compose.ui.platform/TestMode.Element|null[0]
+
+    final object Companion { // androidx.compose.ui.platform/TestMode.Companion|null[0]
+        final val Default // androidx.compose.ui.platform/TestMode.Companion.Default|{}Default[0]
+            final fun <get-Default>(): androidx.compose.ui.platform/TestMode // androidx.compose.ui.platform/TestMode.Companion.Default.<get-Default>|<get-Default>(){}[0]
+        final val Disabled // androidx.compose.ui.platform/TestMode.Companion.Disabled|{}Disabled[0]
+            final fun <get-Disabled>(): androidx.compose.ui.platform/TestMode // androidx.compose.ui.platform/TestMode.Companion.Disabled.<get-Disabled>|<get-Disabled>(){}[0]
+
+        final fun <#A2: androidx.compose.ui.platform/TestMode.Element> current(androidx.compose.ui.node/DelegatableNode, kotlin.coroutines/CoroutineContext.Key<#A2>): #A2? // androidx.compose.ui.platform/TestMode.Companion.current|current(androidx.compose.ui.node.DelegatableNode;kotlin.coroutines.CoroutineContext.Key<0:0>){0§<androidx.compose.ui.platform.TestMode.Element>}[0]
+        final fun <#A2: androidx.compose.ui.platform/TestMode.Element> current(kotlin.coroutines/CoroutineContext.Key<#A2>, androidx.compose.runtime/Composer?, kotlin/Int): #A2? // androidx.compose.ui.platform/TestMode.Companion.current|current(kotlin.coroutines.CoroutineContext.Key<0:0>;androidx.compose.runtime.Composer?;kotlin.Int){0§<androidx.compose.ui.platform.TestMode.Element>}[0]
+        final fun current(androidx.compose.runtime/Composer?, kotlin/Int): androidx.compose.ui.platform/TestMode? // androidx.compose.ui.platform/TestMode.Companion.current|current(androidx.compose.runtime.Composer?;kotlin.Int){}[0]
+        final fun current(androidx.compose.ui.node/DelegatableNode): androidx.compose.ui.platform/TestMode? // androidx.compose.ui.platform/TestMode.Companion.current|current(androidx.compose.ui.node.DelegatableNode){}[0]
+        final fun isInTestMode(androidx.compose.runtime/Composer?, kotlin/Int): kotlin/Boolean // androidx.compose.ui.platform/TestMode.Companion.isInTestMode|isInTestMode(androidx.compose.runtime.Composer?;kotlin.Int){}[0]
+        final fun isInTestMode(androidx.compose.ui.node/DelegatableNode): kotlin/Boolean // androidx.compose.ui.platform/TestMode.Companion.isInTestMode|isInTestMode(androidx.compose.ui.node.DelegatableNode){}[0]
+    }
+
+    final object Key : kotlin.coroutines/CoroutineContext.Key<androidx.compose.ui.platform/TestMode> // androidx.compose.ui.platform/TestMode.Key|null[0]
+}
+
 abstract interface androidx.compose.ui.platform/TextToolbar { // androidx.compose.ui.platform/TextToolbar|null[0]
     abstract val status // androidx.compose.ui.platform/TextToolbar.status|{}status[0]
         abstract fun <get-status>(): androidx.compose.ui.platform/TextToolbarStatus // androidx.compose.ui.platform/TextToolbar.status.<get-status>|<get-status>(){}[0]
@@ -4206,6 +4229,7 @@ final val androidx.compose.ui.platform/androidx_compose_ui_platform_InspectableM
 final val androidx.compose.ui.platform/androidx_compose_ui_platform_InspectorInfo$stableprop // androidx.compose.ui.platform/androidx_compose_ui_platform_InspectorInfo$stableprop|#static{}androidx_compose_ui_platform_InspectorInfo$stableprop[0]
 final val androidx.compose.ui.platform/androidx_compose_ui_platform_InspectorValueInfo$stableprop // androidx.compose.ui.platform/androidx_compose_ui_platform_InspectorValueInfo$stableprop|#static{}androidx_compose_ui_platform_InspectorValueInfo$stableprop[0]
 final val androidx.compose.ui.platform/androidx_compose_ui_platform_NativeClipboard$stableprop // androidx.compose.ui.platform/androidx_compose_ui_platform_NativeClipboard$stableprop|#static{}androidx_compose_ui_platform_NativeClipboard$stableprop[0]
+final val androidx.compose.ui.platform/androidx_compose_ui_platform_TestMode_Key$stableprop // androidx.compose.ui.platform/androidx_compose_ui_platform_TestMode_Key$stableprop|#static{}androidx_compose_ui_platform_TestMode_Key$stableprop[0]
 final val androidx.compose.ui.platform/androidx_compose_ui_platform_ValueElement$stableprop // androidx.compose.ui.platform/androidx_compose_ui_platform_ValueElement$stableprop|#static{}androidx_compose_ui_platform_ValueElement$stableprop[0]
 final val androidx.compose.ui.platform/androidx_compose_ui_platform_ValueElementSequence$stableprop // androidx.compose.ui.platform/androidx_compose_ui_platform_ValueElementSequence$stableprop|#static{}androidx_compose_ui_platform_ValueElementSequence$stableprop[0]
 final val androidx.compose.ui.semantics/androidx_compose_ui_semantics_AccessibilityAction$stableprop // androidx.compose.ui.semantics/androidx_compose_ui_semantics_AccessibilityAction$stableprop|#static{}androidx_compose_ui_semantics_AccessibilityAction$stableprop[0]
@@ -4714,6 +4738,7 @@ final fun androidx.compose.ui.platform/androidx_compose_ui_platform_InspectableM
 final fun androidx.compose.ui.platform/androidx_compose_ui_platform_InspectorInfo$stableprop_getter(): kotlin/Int // androidx.compose.ui.platform/androidx_compose_ui_platform_InspectorInfo$stableprop_getter|androidx_compose_ui_platform_InspectorInfo$stableprop_getter(){}[0]
 final fun androidx.compose.ui.platform/androidx_compose_ui_platform_InspectorValueInfo$stableprop_getter(): kotlin/Int // androidx.compose.ui.platform/androidx_compose_ui_platform_InspectorValueInfo$stableprop_getter|androidx_compose_ui_platform_InspectorValueInfo$stableprop_getter(){}[0]
 final fun androidx.compose.ui.platform/androidx_compose_ui_platform_NativeClipboard$stableprop_getter(): kotlin/Int // androidx.compose.ui.platform/androidx_compose_ui_platform_NativeClipboard$stableprop_getter|androidx_compose_ui_platform_NativeClipboard$stableprop_getter(){}[0]
+final fun androidx.compose.ui.platform/androidx_compose_ui_platform_TestMode_Key$stableprop_getter(): kotlin/Int // androidx.compose.ui.platform/androidx_compose_ui_platform_TestMode_Key$stableprop_getter|androidx_compose_ui_platform_TestMode_Key$stableprop_getter(){}[0]
 final fun androidx.compose.ui.platform/androidx_compose_ui_platform_ValueElement$stableprop_getter(): kotlin/Int // androidx.compose.ui.platform/androidx_compose_ui_platform_ValueElement$stableprop_getter|androidx_compose_ui_platform_ValueElement$stableprop_getter(){}[0]
 final fun androidx.compose.ui.platform/androidx_compose_ui_platform_ValueElementSequence$stableprop_getter(): kotlin/Int // androidx.compose.ui.platform/androidx_compose_ui_platform_ValueElementSequence$stableprop_getter|androidx_compose_ui_platform_ValueElementSequence$stableprop_getter(){}[0]
 final fun androidx.compose.ui.semantics/androidx_compose_ui_semantics_AccessibilityAction$stableprop_getter(): kotlin/Int // androidx.compose.ui.semantics/androidx_compose_ui_semantics_AccessibilityAction$stableprop_getter|androidx_compose_ui_semantics_AccessibilityAction$stableprop_getter(){}[0]
