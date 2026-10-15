@@ -31,6 +31,7 @@ import androidx.camera.core.CameraXConfig
 import androidx.camera.core.ConcurrentCamera.SingleCameraConfig
 import androidx.camera.core.InitializationException
 import androidx.camera.core.Preview
+import androidx.camera.core.RetryPolicy
 import androidx.camera.core.SessionConfig
 import androidx.camera.core.UseCase
 import androidx.camera.core.UseCaseGroup
@@ -46,6 +47,9 @@ import androidx.camera.core.impl.ForwardingCameraInfo
 import androidx.camera.core.impl.Identifier
 import androidx.camera.core.impl.MutableOptionsBundle
 import androidx.camera.core.impl.UseCaseConfigFactory
+import androidx.camera.core.impl.utils.executor.CameraXExecutors
+import androidx.camera.core.impl.utils.futures.FutureCallback
+import androidx.camera.core.impl.utils.futures.Futures
 import androidx.camera.testing.fakes.FakeAppConfig
 import androidx.camera.testing.fakes.FakeCamera
 import androidx.camera.testing.fakes.FakeCameraInfoInternal
@@ -61,7 +65,10 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.core.internal.os.HandlerExecutor
 import androidx.testutils.assertThrows
 import com.google.common.truth.Truth.assertThat
+import com.google.common.util.concurrent.ListenableFuture
 import java.util.concurrent.Executor
+import java.util.concurrent.Executors
+import java.util.concurrent.RejectedExecutionException
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -959,6 +966,312 @@ class ProcessCameraProviderTest {
             assertThat(previewDefault.physicalCameraId).isNull()
         }
 
+    @Test
+    fun initAsyncFails_shutsDownFailedCameraXAndAllowsSubsequentReinit() = runTest {
+        val failingProvider = LifecycleCameraProviderImpl()
+        var factoryShutdownCount = 0
+        val noCameraFactory = createFakeCameraFactory(frontCamera = false, backCamera = false)
+        val trackingFactory =
+            object : CameraFactory by noCameraFactory {
+                override fun shutdown() {
+                    factoryShutdownCount++
+                    noCameraFactory.shutdown()
+                }
+            }
+        val failingConfig =
+            CameraXConfig.Builder.fromConfig(createCameraXConfig(cameraFactory = trackingFactory))
+                .setCameraExecutor(handlerExecutor)
+                .setSchedulerHandler(handler)
+                .setCameraProviderInitRetryPolicy(RetryPolicy.NEVER)
+                .build()
+
+        val initFuture = failingProvider.initAsync(context, failingConfig)
+        shadowOf(handler.looper).idle()
+        assertThrows<InitializationException> { initFuture.await() }
+
+        // The failed CameraX must be shut down by the provider itself, without relying on
+        // shutdownAsync(), since apps never call shutdown after getInstance() fails.
+        shadowOf(handler.looper).idle()
+        assertThat(factoryShutdownCount).isEqualTo(1)
+
+        // Subsequent initAsync with valid config must succeed
+        failingProvider.shutdownAsync().await()
+        failingProvider.initAsync(context, FakeAppConfig.create()).await()
+        assertThat(failingProvider.availableCameraInfos).isNotEmpty()
+        failingProvider.shutdownAsync().await()
+    }
+
+    @Test
+    fun shutdownAsyncAbortsInitWhilePreviousShutdownPending_waitsForPreviousShutdown() = runTest {
+        val testProvider = LifecycleCameraProviderImpl()
+        // CameraX #1 runs on a manually drained executor so its shutdown can be held pending.
+        val pausedExecutor = QueueExecutor()
+        var factory1ShutdownCount = 0
+        val factory1 = createFakeCameraFactory(frontCamera = true, backCamera = true)
+        val trackingFactory1 =
+            object : CameraFactory by factory1 {
+                override fun shutdown() {
+                    factory1ShutdownCount++
+                    factory1.shutdown()
+                }
+            }
+        val config1 =
+            CameraXConfig.Builder.fromConfig(createCameraXConfig(cameraFactory = trackingFactory1))
+                .setCameraExecutor(pausedExecutor)
+                .setSchedulerHandler(handler)
+                .build()
+        val initFuture1 = testProvider.initAsync(context, config1)
+        drain(pausedExecutor)
+        initFuture1.await()
+
+        // Shut down CameraX #1 but keep its teardown pending on the paused executor.
+        val shutdownFuture1 = testProvider.shutdownAsync()
+        shadowOf(handler.looper).idle()
+        assertThat(shutdownFuture1.isDone).isFalse()
+
+        // Start CameraX #2 and abort it via shutdownAsync() while #1 is still shutting down.
+        val config2 =
+            CameraXConfig.Builder.fromConfig(
+                    createCameraXConfig(
+                        cameraFactory =
+                            createFakeCameraFactory(frontCamera = true, backCamera = true)
+                    )
+                )
+                .setCameraExecutor(handlerExecutor)
+                .setSchedulerHandler(handler)
+                .build()
+        val initFuture2 = testProvider.initAsync(context, config2)
+        val shutdownFuture2 = testProvider.shutdownAsync()
+
+        // CameraX #2 is aborted and shut down on the main looper, but the provider's shutdown and
+        // init futures must keep waiting for CameraX #1 to release its resources.
+        shadowOf(handler.looper).idle()
+        assertThat(factory1ShutdownCount).isEqualTo(0)
+        assertThat(shutdownFuture2.isDone).isFalse()
+        assertThat(initFuture2.isDone).isFalse()
+
+        drain(pausedExecutor)
+        assertThat(factory1ShutdownCount).isEqualTo(1)
+        shutdownFuture1.await()
+        shutdownFuture2.await()
+        assertThrows<InitializationException> { initFuture2.await() }
+        assertThat(testProvider.availableCameraInfos).isEmpty()
+    }
+
+    @Test
+    fun shutdownAsyncWhileInitAsyncInFlight_shutsDownPendingCameraXAndAllowsReinit() = runTest {
+        val testProvider = LifecycleCameraProviderImpl()
+        var factoryShutdownCount = 0
+        val noCameraFactory = createFakeCameraFactory(frontCamera = false, backCamera = false)
+        val trackingFactory =
+            object : CameraFactory by noCameraFactory {
+                override fun shutdown() {
+                    factoryShutdownCount++
+                    noCameraFactory.shutdown()
+                }
+            }
+        val retryingConfig =
+            CameraXConfig.Builder.fromConfig(createCameraXConfig(cameraFactory = trackingFactory))
+                .setCameraExecutor(handlerExecutor)
+                .setSchedulerHandler(handler)
+                .setCameraProviderInitRetryPolicy(RetryPolicy.DEFAULT)
+                .build()
+
+        val initFuture = testProvider.initAsync(context, retryingConfig)
+        shadowOf(handler.looper).idle()
+        assertThat(initFuture.isDone).isFalse()
+
+        val shutdownFuture = testProvider.shutdownAsync()
+        shadowOf(handler.looper).idle()
+
+        assertThrows<InitializationException> { initFuture.await() }
+        shutdownFuture.await()
+        assertThat(factoryShutdownCount).isEqualTo(1)
+        assertThat(testProvider.availableCameraInfos).isEmpty()
+
+        testProvider.initAsync(context, FakeAppConfig.create()).await()
+        assertThat(testProvider.availableCameraInfos).isNotEmpty()
+        testProvider.shutdownAsync().await()
+    }
+
+    @Test
+    fun initAsync_cancellingSecondCallerFuture_doesNotCancelFirstCaller() = runTest {
+        val testProvider = LifecycleCameraProviderImpl()
+        val pausedExecutor = QueueExecutor()
+        val config =
+            CameraXConfig.Builder.fromConfig(
+                    createCameraXConfig(
+                        cameraFactory =
+                            createFakeCameraFactory(frontCamera = true, backCamera = true)
+                    )
+                )
+                .setCameraExecutor(pausedExecutor)
+                .setSchedulerHandler(handler)
+                .build()
+
+        val initFuture1 = testProvider.initAsync(context, config)
+        val initFuture2 = testProvider.initAsync(context, config)
+        assertThat(initFuture1.isDone).isFalse()
+        assertThat(initFuture2.isDone).isFalse()
+
+        initFuture2.cancel(true)
+        assertThat(initFuture2.isCancelled).isTrue()
+        assertThat(initFuture1.isCancelled).isFalse()
+
+        drain(pausedExecutor)
+        initFuture1.await()
+        assertThat(testProvider.availableCameraInfos).isNotEmpty()
+
+        val shutdownFuture = testProvider.shutdownAsync()
+        drain(pausedExecutor)
+        shutdownFuture.await()
+    }
+
+    @Test
+    fun shutdownAsync_cancellingReturnedFuture_doesNotPoisonSubsequentShutdownAsync() = runTest {
+        val testProvider = LifecycleCameraProviderImpl()
+        val pausedExecutor = QueueExecutor()
+        val config =
+            CameraXConfig.Builder.fromConfig(
+                    createCameraXConfig(
+                        cameraFactory =
+                            createFakeCameraFactory(frontCamera = true, backCamera = true)
+                    )
+                )
+                .setCameraExecutor(pausedExecutor)
+                .setSchedulerHandler(handler)
+                .build()
+        val initFuture = testProvider.initAsync(context, config)
+        drain(pausedExecutor)
+        initFuture.await()
+
+        val firstShutdownFuture = testProvider.shutdownAsync()
+        assertThat(firstShutdownFuture.isDone).isFalse()
+        firstShutdownFuture.cancel(true)
+        assertThat(firstShutdownFuture.isCancelled).isTrue()
+
+        val secondShutdownFuture = testProvider.shutdownAsync()
+        assertThat(secondShutdownFuture.isCancelled).isFalse()
+        assertThat(secondShutdownFuture.isDone).isFalse()
+
+        val thirdShutdownFuture = testProvider.shutdownAsync()
+        assertThat(thirdShutdownFuture).isSameInstanceAs(secondShutdownFuture)
+
+        drain(pausedExecutor)
+        secondShutdownFuture.await()
+        assertThat(thirdShutdownFuture.isDone).isTrue()
+
+        testProvider.shutdownAsync().await()
+    }
+
+    @Test
+    fun reentrantInitAsync_fromDirectExecutorFailureListenerDuringShutdownAsync_waitsForShutdown() =
+        runTest {
+            val testProvider = LifecycleCameraProviderImpl()
+            val pausedExecutor = QueueExecutor()
+            var factory1ShutdownCount = 0
+            val factory1 = createFakeCameraFactory(frontCamera = false, backCamera = false)
+            val trackingFactory1 =
+                object : CameraFactory by factory1 {
+                    override fun shutdown() {
+                        factory1ShutdownCount++
+                        factory1.shutdown()
+                    }
+                }
+            val config1 =
+                CameraXConfig.Builder.fromConfig(
+                        createCameraXConfig(cameraFactory = trackingFactory1)
+                    )
+                    .setCameraExecutor(pausedExecutor)
+                    .setSchedulerHandler(handler)
+                    .setCameraProviderInitRetryPolicy(RetryPolicy.DEFAULT)
+                    .build()
+            val config2 =
+                CameraXConfig.Builder.fromConfig(
+                        createCameraXConfig(
+                            cameraFactory =
+                                createFakeCameraFactory(frontCamera = true, backCamera = true)
+                        )
+                    )
+                    .setCameraExecutor(handlerExecutor)
+                    .setSchedulerHandler(handler)
+                    .build()
+
+            val initFuture1 = testProvider.initAsync(context, config1)
+            // Run attempt 1 so CameraX #1 enters INITIALIZING waiting for retry on scheduler.
+            pausedExecutor.runQueuedTasks()
+            shadowOf(handler.looper).idle()
+
+            var reentrantInitFuture: ListenableFuture<Void>? = null
+            var failureCallbackInvoked = false
+            Futures.addCallback(
+                initFuture1,
+                object : FutureCallback<Void?> {
+                    override fun onSuccess(result: Void?) {}
+
+                    override fun onFailure(t: Throwable) {
+                        failureCallbackInvoked = true
+                        reentrantInitFuture = testProvider.initAsync(context, config2)
+                    }
+                },
+                CameraXExecutors.directExecutor(),
+            )
+
+            val shutdownFuture1 = testProvider.shutdownAsync()
+            shadowOf(handler.looper).idle()
+
+            assertThat(failureCallbackInvoked).isTrue()
+            val nextInitFuture = requireNotNull(reentrantInitFuture)
+            assertThat(factory1ShutdownCount).isEqualTo(0)
+            assertThat(shutdownFuture1.isDone).isFalse()
+            assertThat(nextInitFuture.isDone).isFalse()
+
+            drain(pausedExecutor)
+            assertThat(factory1ShutdownCount).isEqualTo(1)
+            shutdownFuture1.await()
+            nextInitFuture.await()
+            assertThat(testProvider.availableCameraInfos).isNotEmpty()
+
+            testProvider.shutdownAsync().await()
+        }
+
+    @Test
+    fun initAsync_withRejectingCameraExecutor_completesShutdownAndAllowsSubsequentInit() = runTest {
+        val testProvider = LifecycleCameraProviderImpl()
+        val rejectingExecutor = Executors.newSingleThreadExecutor().apply { shutdown() }
+        val failingConfig =
+            CameraXConfig.Builder.fromConfig(
+                    createCameraXConfig(
+                        cameraFactory =
+                            createFakeCameraFactory(frontCamera = true, backCamera = true)
+                    )
+                )
+                .setCameraExecutor(rejectingExecutor)
+                .setSchedulerHandler(handler)
+                .build()
+
+        val initFuture = testProvider.initAsync(context, failingConfig)
+        assertThrows<RejectedExecutionException> { initFuture.await() }
+
+        // onFailure's shutdown must complete via the I/O executor fallback rather than hanging,
+        // allowing shutdownAsync() and subsequent initAsync() with a valid config to succeed.
+        testProvider.shutdownAsync().await()
+
+        val validConfig =
+            CameraXConfig.Builder.fromConfig(
+                    createCameraXConfig(
+                        cameraFactory =
+                            createFakeCameraFactory(frontCamera = true, backCamera = true)
+                    )
+                )
+                .setCameraExecutor(handlerExecutor)
+                .setSchedulerHandler(handler)
+                .build()
+        testProvider.initAsync(context, validConfig).await()
+        assertThat(testProvider.availableCameraInfos).isNotEmpty()
+        testProvider.shutdownAsync().await()
+    }
+
     private fun createSelector(
         lensFacing: Int = CameraSelector.LENS_FACING_BACK,
         category: Int? = null,
@@ -1125,6 +1438,32 @@ class ProcessCameraProviderTest {
             }
             cameraFactory.cameraCoordinator = FakeCameraCoordinator()
         }
+
+    /** An [Executor] that only runs queued tasks when [runQueuedTasks] is invoked. */
+    private class QueueExecutor : Executor {
+        private val tasks = ArrayDeque<Runnable>()
+
+        val isEmpty: Boolean
+            get() = tasks.isEmpty()
+
+        override fun execute(command: Runnable) {
+            tasks.addLast(command)
+        }
+
+        fun runQueuedTasks() {
+            while (tasks.isNotEmpty()) {
+                tasks.removeFirst().run()
+            }
+        }
+    }
+
+    /** Runs [executor] and the main looper until neither has pending work. */
+    private fun drain(executor: QueueExecutor) {
+        do {
+            executor.runQueuedTasks()
+            shadowOf(handler.looper).idle()
+        } while (!executor.isEmpty)
+    }
 
     private fun TestScope.simulateSystemTimeIncrease() = async {
         val startTimeMs = SystemClock.elapsedRealtime()
