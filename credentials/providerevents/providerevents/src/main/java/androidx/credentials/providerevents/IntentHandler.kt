@@ -156,6 +156,11 @@ public class IntentHandler {
          * that is passed in. This intent and [Activity.RESULT_OK] should be set as the result of
          * the activity that was invoked for credential transfer.
          *
+         * Prefer passing a fresh `Intent()`. If the activity's launch intent is reused, the import
+         * request data it carries (the importer-provided `Uri` and its permission grant flags, the
+         * export entry id, the request JSON and the importer's identity) is removed so that it is
+         * not returned to the importer as part of the result.
+         *
          * @param context the context
          * @param uri the uri that was provided by the importer
          * @param intent the intent to be set on the result of the [Activity]
@@ -169,6 +174,7 @@ public class IntentHandler {
             response: ImportCredentialsResponse,
         ) {
             writeToUri(uri, response.responseJson, context)
+            clearImportCredentialsRequestData(intent)
         }
 
         /**
@@ -182,6 +188,9 @@ public class IntentHandler {
          * caller. If both a valid response and an exception are found, then the exception will be
          * returned to the caller.
          *
+         * Prefer passing a fresh `Intent()`. If the activity's launch intent is reused, the import
+         * request data it carries is removed as described in [setImportCredentialsResponse].
+         *
          * @param intent the result `Intent` to which the exception will be added.
          * @param exception the exception to be returned to the importer.
          */
@@ -190,10 +199,39 @@ public class IntentHandler {
             intent: Intent,
             exception: ImportCredentialsException,
         ) {
+            clearImportCredentialsRequestData(intent)
             intent.putExtra(
                 EXTRA_IMPORT_CREDENTIALS_EXCEPTION,
                 ImportCredentialsException.toBundle(exception),
             )
+        }
+
+        /**
+         * Removes the import request data that the credential selector places on the exporter's
+         * launch intent, so that an exporter which echoes its launch intent back as the activity
+         * result does not forward it to the importer. The export entry id in particular is the
+         * secret the exporter uses to recognize launches from the selector and must never reach
+         * another app.
+         */
+        private fun clearImportCredentialsRequestData(intent: Intent) {
+            intent.data = null
+            intent.clipData = null
+            intent.flags =
+                intent.flags and
+                    (Intent.FLAG_GRANT_READ_URI_PERMISSION or
+                            Intent.FLAG_GRANT_WRITE_URI_PERMISSION or
+                            Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION or
+                            Intent.FLAG_GRANT_PREFIX_URI_PERMISSION)
+                        .inv()
+            intent.removeExtra(EXTRA_CRED_ID)
+            intent.removeExtra(EXTRA_REQUEST_JSON)
+            intent.removeExtra(EXTRA_PACKAGE_NAME)
+            intent.removeExtra(EXTRA_SIGNING_INFO)
+            intent.removeExtra(EXTRA_SIGNATURE_COUNT)
+            intent.extras
+                ?.keySet()
+                ?.filter { it.startsWith(EXTRA_SIGNATURE_PREFIX) }
+                ?.forEach { intent.removeExtra(it) }
         }
 
         @JvmStatic

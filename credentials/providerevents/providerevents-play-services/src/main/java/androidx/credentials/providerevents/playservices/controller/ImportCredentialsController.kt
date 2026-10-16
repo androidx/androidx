@@ -48,6 +48,7 @@ import androidx.credentials.providerevents.transfer.ImportCredentialsRequest
 import androidx.credentials.providerevents.transfer.ProviderImportCredentialsResponse
 import com.google.android.gms.identitycredentials.IdentityCredentialManager
 import java.io.File
+import java.io.IOException
 import java.util.concurrent.Executor
 
 @RequiresApi(Build.VERSION_CODES.O)
@@ -59,8 +60,8 @@ internal class ImportCredentialsController(
     val callback:
         CredentialManagerCallback<ProviderImportCredentialsResponse, ImportCredentialsException>,
 ) {
-    private lateinit var uri: Uri
-    private lateinit var tempFile: File
+    internal lateinit var uri: Uri
+    internal lateinit var tempFile: File
     private val resultReceiver =
         object : ResultReceiver(Handler(Looper.getMainLooper())) {
             override fun onReceiveResult(resultCode: Int, resultData: Bundle) {
@@ -104,6 +105,10 @@ internal class ImportCredentialsController(
                 uri,
                 Intent.FLAG_GRANT_WRITE_URI_PERMISSION,
             )
+            // Results that arrive after cancellation are dropped by
+            // cancelOrCallbackExceptionOrResult,
+            // so the transfer medium must be cleaned up from the cancellation itself.
+            cancellationSignal?.setOnCancelListener { cleanUpTransferMedium() }
             context.startActivity(intent)
         }
         task.addOnFailureListener {
@@ -121,7 +126,7 @@ internal class ImportCredentialsController(
         }
     }
 
-    private fun handleImportCredentialsResponse(resultCode: Int, data: Intent?) {
+    internal fun handleImportCredentialsResponse(resultCode: Int, data: Intent?) {
         if (
             maybeReportErrorResultCode(
                 resultCode,
@@ -148,7 +153,34 @@ internal class ImportCredentialsController(
             }
             return
         }
-        val response = IntentHandler.retrieveProviderImportCredentialsResponse(context, data, uri)
+        val response =
+            try {
+                IntentHandler.retrieveProviderImportCredentialsResponse(context, data, uri)
+            } catch (e: IOException) {
+                // The exporter controls what is written to the transfer medium; an unreadable or
+                // oversized payload is reported as an error rather than crashing the importer.
+                Log.e(TAG, "Failed to read the credential transfer payload", e)
+                cancelOrCallbackExceptionOrResult(cancellationSignal) {
+                    cleanUpAndReportError(
+                        ImportCredentialsSystemErrorException(
+                            "Failed to read the credential transfer payload"
+                        )
+                    )
+                }
+                return
+            } catch (e: IllegalArgumentException) {
+                // The exporter controls what is written to the transfer medium; an empty or
+                // malformed payload is reported as an error rather than crashing the importer.
+                Log.e(TAG, "Received an invalid credential transfer payload", e)
+                cancelOrCallbackExceptionOrResult(cancellationSignal) {
+                    cleanUpAndReportError(
+                        ImportCredentialsUnknownErrorException(
+                            "Received an invalid credential transfer payload"
+                        )
+                    )
+                }
+                return
+            }
         if (response == null) {
             cancelOrCallbackExceptionOrResult(cancellationSignal) {
                 cleanUpAndReportError(
@@ -174,31 +206,34 @@ internal class ImportCredentialsController(
         return true
     }
 
-    private fun cleanUpAndReportError(e: ImportCredentialsException) {
+    /**
+     * Revokes the selector's write grant and deletes the transfer file. Invoked on every terminal
+     * outcome, including cancellation, so that plaintext credentials never outlive the flow.
+     */
+    private fun cleanUpTransferMedium() {
         try {
-            context.revokeUriPermission(
-                GMS_PACKAGE_NAME,
-                uri,
-                Intent.FLAG_GRANT_WRITE_URI_PERMISSION,
-            )
-            tempFile.delete()
+            if (this::uri.isInitialized) {
+                context.revokeUriPermission(
+                    GMS_PACKAGE_NAME,
+                    uri,
+                    Intent.FLAG_GRANT_WRITE_URI_PERMISSION,
+                )
+            }
+            if (this::tempFile.isInitialized) {
+                tempFile.delete()
+            }
         } catch (e: Exception) {
             Log.e(TAG, "Caught exception while trying to clean up the transfer medium.", e)
         }
+    }
+
+    private fun cleanUpAndReportError(e: ImportCredentialsException) {
+        cleanUpTransferMedium()
         executor.execute { callback.onError(e) }
     }
 
     private fun cleanUpAndReportResponse(response: ProviderImportCredentialsResponse) {
-        try {
-            context.revokeUriPermission(
-                GMS_PACKAGE_NAME,
-                uri,
-                Intent.FLAG_GRANT_WRITE_URI_PERMISSION,
-            )
-            tempFile.delete()
-        } catch (e: Exception) {
-            Log.e(TAG, "Caught exception while trying to clean up the transfer medium.", e)
-        }
+        cleanUpTransferMedium()
         executor.execute { callback.onResult(response) }
     }
 

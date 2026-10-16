@@ -17,21 +17,31 @@
 package androidx.credentials.providerevents.playservices.controller
 
 import android.app.Activity
+import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.os.CancellationSignal
+import androidx.annotation.RequiresApi
+import androidx.credentials.CredentialManagerCallback
 import androidx.credentials.providerevents.IntentHandler
 import androidx.credentials.providerevents.exception.ImportCredentialsCancellationException
+import androidx.credentials.providerevents.exception.ImportCredentialsException
 import androidx.credentials.providerevents.exception.ImportCredentialsNoExportOptionException
+import androidx.credentials.providerevents.exception.ImportCredentialsSystemErrorException
+import androidx.credentials.providerevents.exception.ImportCredentialsUnknownErrorException
 import androidx.credentials.providerevents.playservices.controller.ImportCredentialsController.Companion.maybeReportErrorResultCode
 import androidx.credentials.providerevents.transfer.CredentialTypes
 import androidx.credentials.providerevents.transfer.ImportCredentialsRequest
 import androidx.credentials.providerevents.transfer.KnownExtensions
+import androidx.credentials.providerevents.transfer.ProviderImportCredentialsResponse
+import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.SdkSuppress
 import com.google.common.truth.Truth.assertThat
 import java.io.File
+import java.util.concurrent.Executor
 import org.junit.Assert
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -141,5 +151,107 @@ class ImportCredentialsControllerTest {
                 Intent().apply { IntentHandler.setImportCredentialsException(this, exception) },
             )
         assertThat(result).isTrue()
+    }
+
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.P)
+    @Test
+    fun handleImportCredentialsResponse_emptyPayload_reportsUnknownErrorAndDeletesTempFile() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val tempFile = File.createTempFile("empty_payload", ".tmp", context.cacheDir)
+        var capturedError: ImportCredentialsException? = null
+        val controller = createController(context, tempFile) { capturedError = it }
+
+        controller.handleImportCredentialsResponse(Activity.RESULT_OK, createResultIntent(context))
+
+        assertThat(capturedError).isInstanceOf(ImportCredentialsUnknownErrorException::class.java)
+        assertThat(tempFile.exists()).isFalse()
+    }
+
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.P)
+    @Test
+    fun handleImportCredentialsResponse_malformedJsonPayload_reportsUnknownErrorAndDeletesTempFile() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val tempFile =
+            File.createTempFile("bad_json", ".tmp", context.cacheDir).apply {
+                writeText("not-valid-json")
+            }
+        var capturedError: ImportCredentialsException? = null
+        val controller = createController(context, tempFile) { capturedError = it }
+
+        controller.handleImportCredentialsResponse(Activity.RESULT_OK, createResultIntent(context))
+
+        assertThat(capturedError).isInstanceOf(ImportCredentialsUnknownErrorException::class.java)
+        assertThat(tempFile.exists()).isFalse()
+    }
+
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.P)
+    @Test
+    fun handleImportCredentialsResponse_missingTransferFile_reportsSystemError() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val missingFile = File(context.cacheDir, "does_not_exist_transfer.tmp").apply { delete() }
+        var capturedError: ImportCredentialsException? = null
+        val controller = createController(context, missingFile) { capturedError = it }
+
+        controller.handleImportCredentialsResponse(Activity.RESULT_OK, createResultIntent(context))
+
+        assertThat(capturedError).isInstanceOf(ImportCredentialsSystemErrorException::class.java)
+    }
+
+    @RequiresApi(Build.VERSION_CODES.O)
+    private fun createController(
+        context: Context,
+        file: File,
+        onError: (ImportCredentialsException) -> Unit,
+    ): ImportCredentialsController {
+        val request =
+            ImportCredentialsRequest(
+                setOf(CredentialTypes.CREDENTIAL_TYPE_BASIC_AUTH),
+                setOf(KnownExtensions.KNOWN_EXTENSION_SHARED),
+            )
+        val callback =
+            object :
+                CredentialManagerCallback<
+                    ProviderImportCredentialsResponse,
+                    ImportCredentialsException,
+                > {
+                override fun onResult(result: ProviderImportCredentialsResponse) {
+                    Assert.fail("Expected error callback, got result: $result")
+                }
+
+                override fun onError(e: ImportCredentialsException) {
+                    onError(e)
+                }
+            }
+        return ImportCredentialsController(
+                context = context,
+                request = request,
+                cancellationSignal = null,
+                executor = Executor { it.run() },
+                callback = callback,
+            )
+            .apply {
+                tempFile = file
+                uri = Uri.fromFile(file)
+            }
+    }
+
+    @RequiresApi(Build.VERSION_CODES.P)
+    @Suppress("DEPRECATION")
+    private fun createResultIntent(context: Context): Intent {
+        val pkgInfo =
+            context.packageManager.getPackageInfo(
+                context.packageName,
+                PackageManager.GET_SIGNING_CERTIFICATES,
+            )
+        return Intent().apply {
+            putExtra(
+                "androidx.credentials.providerevents.extra.CALLING_PACKAGE_NAME",
+                context.packageName,
+            )
+            putExtra(
+                "androidx.credentials.providerevents.extra.SIGNING_INFO",
+                pkgInfo.signingInfo,
+            )
+        }
     }
 }
