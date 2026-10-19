@@ -17,8 +17,10 @@
 package androidx.xr.compose.subspace.animation.follow
 
 import androidx.xr.compose.spatial.ExperimentalFollowingSubspaceApi
+import androidx.xr.runtime.math.Pose
+import androidx.xr.runtime.math.Quaternion
+import androidx.xr.runtime.math.Vector3
 import com.google.common.truth.Truth.assertThat
-import kotlin.test.assertFalse
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.junit.runners.JUnit4
@@ -82,8 +84,8 @@ class TrackedDimensionsTest {
     fun trackedDimensions_equals_nullOrDifferentType_returnsFalse() {
         val dimensions = TrackedDimensions.All
 
-        assertFalse(dimensions.equals(null))
-        assertFalse(dimensions.equals("Dummy String"))
+        assertThat(dimensions).isNotEqualTo(null)
+        assertThat(dimensions).isNotEqualTo("Dummy String")
     }
 
     @Test
@@ -116,5 +118,68 @@ class TrackedDimensionsTest {
         val dim2 = TrackedDimensions.RotationOnly
 
         assertThat(dim1.hashCode()).isNotEqualTo(dim2.hashCode())
+    }
+
+    @Test
+    fun getPoseByTrackedDimensions_allTracked_returnsCurrentPose() {
+        val currentPose =
+            Pose(
+                translation = Vector3(1f, 2f, 3f),
+                rotation = Quaternion.fromEulerAngles(pitch = 15f, yaw = 30f, roll = 45f),
+            )
+        val fallbackPose =
+            Pose(
+                translation = Vector3(10f, 20f, 30f),
+                rotation = Quaternion.fromEulerAngles(pitch = 0f, yaw = 0f, roll = 0f),
+            )
+
+        val result = TrackedDimensions.All.getPoseByTrackedDimensions(currentPose, fallbackPose)
+
+        assertThat(result.translation).isEqualTo(currentPose.translation)
+        assertThat(result.rotation).isEqualTo(currentPose.rotation)
+    }
+
+    @Test
+    fun getPoseByTrackedDimensions_noneTracked_returnsFallbackPose() {
+        val currentPose =
+            Pose(
+                translation = Vector3(1f, 2f, 3f),
+                rotation = Quaternion.fromEulerAngles(pitch = 15f, yaw = 30f, roll = 45f),
+            )
+        val fallbackPose =
+            Pose(
+                translation = Vector3(10f, 20f, 30f),
+                rotation = Quaternion.fromEulerAngles(pitch = 90f, yaw = 45f, roll = 15f),
+            )
+
+        val result = TrackedDimensions().getPoseByTrackedDimensions(currentPose, fallbackPose)
+
+        assertThat(result.translation).isEqualTo(fallbackPose.translation)
+        assertThat(result.rotation).isEqualTo(fallbackPose.rotation)
+    }
+
+    @Test
+    fun getPoseByTrackedDimensions_partialTranslation_mergesAxes() {
+        val currentPose = Pose(translation = Vector3(1f, 2f, 3f))
+        val fallbackPose = Pose(translation = Vector3(10f, 20f, 30f))
+        val dimensions = TrackedDimensions(isXTracked = true, isYTracked = false, isZTracked = true)
+
+        val result = dimensions.getPoseByTrackedDimensions(currentPose, fallbackPose)
+
+        assertThat(result.translation).isEqualTo(Vector3(1f, 20f, 3f))
+    }
+
+    @Test
+    fun getPoseByTrackedDimensions_partialRotation_mergesEulerAngles() {
+        val currentPose =
+            Pose(rotation = Quaternion.fromEulerAngles(pitch = 20f, yaw = 40f, roll = 60f))
+        val fallbackPose =
+            Pose(rotation = Quaternion.fromEulerAngles(pitch = 0f, yaw = 10f, roll = 0f))
+        val dimensions = TrackedDimensions(isYawTracked = true)
+        val result = dimensions.getPoseByTrackedDimensions(currentPose, fallbackPose)
+
+        val expectedRotation = Quaternion.fromEulerAngles(pitch = 0f, yaw = 40f, roll = 0f)
+
+        assertThat(Quaternion.angle(result.rotation, expectedRotation)).isWithin(0.01f).of(0f)
     }
 }

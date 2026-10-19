@@ -38,7 +38,6 @@ import androidx.xr.runtime.math.Vector3
  * @param isYawTracked Whether to track yaw rotation.
  * @param isRollTracked Whether to track roll rotation.
  */
-// TODO(b/550528756): Add unit tests for TrackedDimensions
 @ExperimentalFollowingSubspaceApi
 public class TrackedDimensions(
     public val isXTracked: Boolean = false,
@@ -48,34 +47,51 @@ public class TrackedDimensions(
     public val isYawTracked: Boolean = false,
     public val isRollTracked: Boolean = false,
 ) {
+    /**
+     * Returns a [Pose] combining tracked dimensions from [pose] and untracked dimensions from
+     * [fallbackPose].
+     *
+     * @param pose the target's current pose used for tracked dimensions
+     * @param fallbackPose the initial pose retained for untracked dimensions
+     * @return a [Pose] with tracked axes from [pose] and untracked axes from [fallbackPose]
+     */
     internal fun getPoseByTrackedDimensions(pose: Pose, fallbackPose: Pose): Pose {
         // TODO(b/531806536): Check for Gimbal lock issues
         val translation =
-            Vector3(
-                x =
-                    getTrackedValue(
-                        isTracked = isXTracked,
-                        currentValue = pose.translation.x,
-                        fallbackValue = fallbackPose.translation.x,
-                    ),
-                y =
-                    getTrackedValue(
-                        isTracked = isYTracked,
-                        currentValue = pose.translation.y,
-                        fallbackValue = fallbackPose.translation.y,
-                    ),
-                z =
-                    getTrackedValue(
-                        isTracked = isZTracked,
-                        currentValue = pose.translation.z,
-                        fallbackValue = fallbackPose.translation.z,
-                    ),
-            )
+            if (isXTracked && isYTracked && isZTracked) {
+                pose.translation
+            } else if (!isXTracked && !isYTracked && !isZTracked) {
+                fallbackPose.translation
+            } else {
+                Vector3(
+                    x =
+                        getTrackedValue(
+                            isTracked = isXTracked,
+                            currentValue = pose.translation.x,
+                            fallbackValue = fallbackPose.translation.x,
+                        ),
+                    y =
+                        getTrackedValue(
+                            isTracked = isYTracked,
+                            currentValue = pose.translation.y,
+                            fallbackValue = fallbackPose.translation.y,
+                        ),
+                    z =
+                        getTrackedValue(
+                            isTracked = isZTracked,
+                            currentValue = pose.translation.z,
+                            fallbackValue = fallbackPose.translation.z,
+                        ),
+                )
+            }
 
         val rotation =
             if (isPitchTracked && isYawTracked && isRollTracked) {
                 // Avoids conversion to Euler and back if avoidable.
                 pose.rotation
+            } else if (!isPitchTracked && !isYawTracked && !isRollTracked) {
+                // Avoids conversion to Euler and back when rotation is untracked.
+                fallbackPose.rotation
             } else {
                 val currentEuler = pose.rotation.eulerAngles
                 val fallbackEuler = fallbackPose.rotation.eulerAngles
