@@ -21,6 +21,7 @@ import androidx.compose.foundation.demos.draganddrop.DragAndDropMultiAppDemo
 import androidx.compose.foundation.demos.draganddrop.DragAndDropNestedDemo
 import androidx.compose.foundation.demos.focus.FocusGroupDemo
 import androidx.compose.foundation.demos.pager.PagerDemos
+import androidx.compose.foundation.demos.particles.ParticlesDemos
 import androidx.compose.foundation.demos.relocation.BringIntoViewAndroidInteropDemo
 import androidx.compose.foundation.demos.relocation.BringIntoViewDemo
 import androidx.compose.foundation.demos.relocation.BringIntoViewResponderDemo
@@ -122,5 +123,6 @@ val FoundationDemos =
             DemoCategory("Context Menu", ContextMenuDemos),
             ComposableDemo("Interaction Sounds") { InteractionSoundDemos() },
             ComposableDemo("Input Debugger") { InputDebuggerDemo() },
+            DemoCategory("Particles", ParticlesDemos),
         ),
     )
