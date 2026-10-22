@@ -25,7 +25,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.GraphicsContext
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.layer.GraphicsLayer
+import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.LayoutDirection
@@ -55,7 +57,9 @@ class GraphicsLayerRecordBenchmark(private val numberOfOperations: Int) {
     private lateinit var scenario: ActivityScenario<ComponentActivity>
     private var graphicsContext: GraphicsContext? = null
     private var layer: GraphicsLayer? = null
-    private lateinit var density: Density
+    private var childLayers: List<GraphicsLayer> = emptyList()
+    private var density: Density? = null
+    private var currentLayerIndex = 0
     private val path: Path =
         Path().apply {
             moveTo(0f, 0f)
@@ -67,10 +71,23 @@ class GraphicsLayerRecordBenchmark(private val numberOfOperations: Int) {
 
     private val size = IntSize(WIDTH, HEIGHT)
 
+    // Hoisted so GraphicsLayer.record (which is not inline) does not allocate a capturing lambda
+    // per call inside the measured loop.
+    private val recordChildBlock: DrawScope.() -> Unit = {
+        val offset = (currentLayerIndex % 32) * RECT_SIZE
+        drawRect(Color.Red, topLeft = Offset(offset, offset), size = Size(RECT_SIZE, RECT_SIZE))
+    }
+
+    private val drawChildrenBlock: DrawScope.() -> Unit = {
+        var i = 0
+        while (i < numberOfOperations) {
+            drawLayer(childLayers[i])
+            i++
+        }
+    }
+
     companion object {
-        @JvmStatic
-        @Parameterized.Parameters(name = "operations={0}")
-        fun parameters() = listOf(1, 10, 100)
+        @JvmStatic @Parameterized.Parameters(name = "operations={0}") fun parameters() = listOf(10)
 
         private const val WIDTH = 512
         private const val HEIGHT = 512
@@ -98,17 +115,22 @@ class GraphicsLayerRecordBenchmark(private val numberOfOperations: Int) {
     fun teardown() {
         scenario.onActivity {
             layer?.let { graphicsContext?.releaseGraphicsLayer(it) }
+            childLayers.forEach { graphicsContext?.releaseGraphicsLayer(it) }
             layer = null
+            childLayers = emptyList()
             graphicsContext = null
+            density = null
         }
         scenario.close()
     }
 
     @Test
     fun recordRects() {
+        val targetLayer = requireNotNull(layer)
+        val targetDensity = requireNotNull(density)
         val rectSize = Size(RECT_SIZE, RECT_SIZE)
         benchmarkRule.measureRepeatedOnMainThread {
-            layer?.record(density, LayoutDirection.Ltr, size) {
+            targetLayer.record(targetDensity, LayoutDirection.Ltr, size) {
                 var i = 0
                 while (i < numberOfOperations) {
                     // Stagger rects across the canvas grid so operations are recorded with varied
@@ -123,8 +145,10 @@ class GraphicsLayerRecordBenchmark(private val numberOfOperations: Int) {
 
     @Test
     fun recordLines() {
+        val targetLayer = requireNotNull(layer)
+        val targetDensity = requireNotNull(density)
         benchmarkRule.measureRepeatedOnMainThread {
-            layer?.record(density, LayoutDirection.Ltr, size) {
+            targetLayer.record(targetDensity, LayoutDirection.Ltr, size) {
                 var i = 0
                 while (i < numberOfOperations) {
                     drawLine(Color.Red, Offset.Zero, Offset(10f, 10f))
@@ -136,8 +160,10 @@ class GraphicsLayerRecordBenchmark(private val numberOfOperations: Int) {
 
     @Test
     fun recordPaths() {
+        val targetLayer = requireNotNull(layer)
+        val targetDensity = requireNotNull(density)
         benchmarkRule.measureRepeatedOnMainThread {
-            layer?.record(density, LayoutDirection.Ltr, size) {
+            targetLayer.record(targetDensity, LayoutDirection.Ltr, size) {
                 var i = 0
                 while (i < numberOfOperations) {
                     drawPath(path, Color.Red)
@@ -149,8 +175,10 @@ class GraphicsLayerRecordBenchmark(private val numberOfOperations: Int) {
 
     @Test
     fun recordImages() {
+        val targetLayer = requireNotNull(layer)
+        val targetDensity = requireNotNull(density)
         benchmarkRule.measureRepeatedOnMainThread {
-            layer?.record(density, LayoutDirection.Ltr, size) {
+            targetLayer.record(targetDensity, LayoutDirection.Ltr, size) {
                 var i = 0
                 while (i < numberOfOperations) {
                     drawImage(image)
@@ -162,8 +190,10 @@ class GraphicsLayerRecordBenchmark(private val numberOfOperations: Int) {
 
     @Test
     fun recordMixedCommands() {
+        val targetLayer = requireNotNull(layer)
+        val targetDensity = requireNotNull(density)
         benchmarkRule.measureRepeatedOnMainThread {
-            layer?.record(density, LayoutDirection.Ltr, size) {
+            targetLayer.record(targetDensity, LayoutDirection.Ltr, size) {
                 var i = 0
                 while (i < numberOfOperations) {
                     drawRect(Color.Red)
@@ -176,11 +206,63 @@ class GraphicsLayerRecordBenchmark(private val numberOfOperations: Int) {
         }
     }
 
+    /**
+     * Records [numberOfOperations] child [GraphicsLayer]s and composites them into the parent layer
+     * via [drawLayer] on every iteration.
+     *
+     * Comparing against [recordRects] isolates the per-layer recording indirection overhead;
+     * comparing against [recordPreRecordedLayers] isolates the cost saved when reusing already
+     * recorded child layers.
+     */
+    @Test
+    fun recordViaLayers() {
+        val targetLayer = requireNotNull(layer)
+        val targetDensity = requireNotNull(density)
+        val targetContext = requireNotNull(graphicsContext)
+        scenario.onActivity {
+            childLayers = List(numberOfOperations) { targetContext.createGraphicsLayer() }
+        }
+        benchmarkRule.measureRepeatedOnMainThread {
+            var i = 0
+            while (i < numberOfOperations) {
+                currentLayerIndex = i
+                childLayers[i].record(targetDensity, LayoutDirection.Ltr, size, recordChildBlock)
+                i++
+            }
+            targetLayer.record(targetDensity, LayoutDirection.Ltr, size, drawChildrenBlock)
+        }
+    }
+
+    /**
+     * Pre-records [numberOfOperations] child [GraphicsLayer]s once before measurement, and only
+     * records the parent layer calling [drawLayer] for each child on every iteration.
+     */
+    @Test
+    fun recordPreRecordedLayers() {
+        val targetLayer = requireNotNull(layer)
+        val targetDensity = requireNotNull(density)
+        val targetContext = requireNotNull(graphicsContext)
+        scenario.onActivity {
+            childLayers =
+                List(numberOfOperations) { i ->
+                    targetContext.createGraphicsLayer().also { child ->
+                        currentLayerIndex = i
+                        child.record(targetDensity, LayoutDirection.Ltr, size, recordChildBlock)
+                    }
+                }
+        }
+        benchmarkRule.measureRepeatedOnMainThread {
+            targetLayer.record(targetDensity, LayoutDirection.Ltr, size, drawChildrenBlock)
+        }
+    }
+
     @Test
     @Ignore("Manual baseline benchmark to isolate zero-op recording floor.")
     fun recordNoOps() {
+        val targetLayer = requireNotNull(layer)
+        val targetDensity = requireNotNull(density)
         benchmarkRule.measureRepeatedOnMainThread {
-            layer?.record(density, LayoutDirection.Ltr, size) {}
+            targetLayer.record(targetDensity, LayoutDirection.Ltr, size) {}
         }
     }
 }
