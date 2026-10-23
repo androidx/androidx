@@ -237,6 +237,53 @@ class StreamSharingTest {
             .isTrue()
     }
 
+    @Test
+    fun previewOnlyEffectWithVideoCaptureChild_onlyPreviewGetsResolutionValidator() {
+        val preview = Preview.Builder().build()
+        val videoCapture = VideoCapture.Builder(Recorder.Builder().build()).build()
+        val previewValidator = Predicate<Size> { true }
+        val previewEffect =
+            object : FakeSurfaceEffect(PREVIEW, effectProcessor) {
+                override fun getResolutionValidator() = previewValidator
+            }
+
+        streamSharing = createStreamSharing(setOf(preview, videoCapture), listOf(previewEffect))
+
+        assertThat(
+                streamSharing.virtualCameraAdapter.hasSameChildrenEffectResolutionValidators(
+                    mapOf(preview to previewValidator)
+                )
+            )
+            .isTrue()
+        assertThat(
+                streamSharing.virtualCameraAdapter.hasSameChildrenEffectResolutionValidators(
+                    mapOf(preview to previewValidator, videoCapture to previewValidator)
+                )
+            )
+            .isFalse()
+    }
+
+    @Test
+    fun previewOnlyEffectWithMultiplePreviews_allPreviewsInheritResolutionValidator() {
+        val preview1 = Preview.Builder().build()
+        val preview2 = Preview.Builder().build()
+        val previewValidator = Predicate<Size> { true }
+        val previewEffect =
+            object : FakeSurfaceEffect(PREVIEW, effectProcessor) {
+                override fun getResolutionValidator() = previewValidator
+            }
+
+        streamSharing = createStreamSharing(setOf(preview1, preview2), listOf(previewEffect))
+
+        assertThat(streamSharing.isEffectTargetsSupported(PREVIEW)).isTrue()
+        assertThat(
+                streamSharing.virtualCameraAdapter.hasSameChildrenEffectResolutionValidators(
+                    mapOf(preview1 to previewValidator, preview2 to previewValidator)
+                )
+            )
+            .isTrue()
+    }
+
     private fun createStreamSharing(
         children: Set<UseCase>,
         effects: List<CameraEffect>,
@@ -707,6 +754,67 @@ class StreamSharingTest {
         assertThat(streamSharing.isEffectTargetsSupported(IMAGE_CAPTURE)).isFalse()
         assertThat(streamSharing.isEffectTargetsSupported(PREVIEW)).isTrue()
         assertThat(streamSharing.isEffectTargetsSupported(VIDEO_CAPTURE)).isFalse()
+    }
+
+    @Test
+    fun verifySupportedEffects_withPreviewAndVideoCaptureChildren() {
+        val preview = Preview.Builder().build()
+        val videoCapture = VideoCapture.Builder(Recorder.Builder().build()).build()
+        streamSharing = createStreamSharing(setOf(preview, videoCapture), emptyList())
+
+        assertThat(streamSharing.isEffectTargetsSupported(PREVIEW)).isFalse()
+        assertThat(streamSharing.isEffectTargetsSupported(VIDEO_CAPTURE)).isFalse()
+        assertThat(streamSharing.isEffectTargetsSupported(IMAGE_CAPTURE)).isFalse()
+        assertThat(streamSharing.isEffectTargetsSupported(PREVIEW or VIDEO_CAPTURE)).isTrue()
+        assertThat(
+                streamSharing.isEffectTargetsSupported(PREVIEW or VIDEO_CAPTURE or IMAGE_CAPTURE)
+            )
+            .isTrue()
+    }
+
+    @Test
+    fun verifySupportedEffects_withMultiplePreviewChildren() {
+        val preview1 = Preview.Builder().build()
+        val preview2 = Preview.Builder().build()
+        streamSharing = createStreamSharing(setOf(preview1, preview2), emptyList())
+
+        assertThat(streamSharing.isEffectTargetsSupported(PREVIEW)).isTrue()
+        assertThat(streamSharing.isEffectTargetsSupported(VIDEO_CAPTURE)).isFalse()
+        assertThat(streamSharing.isEffectTargetsSupported(IMAGE_CAPTURE)).isFalse()
+        assertThat(streamSharing.isEffectTargetsSupported(PREVIEW or VIDEO_CAPTURE)).isTrue()
+        assertThat(
+                streamSharing.isEffectTargetsSupported(PREVIEW or VIDEO_CAPTURE or IMAGE_CAPTURE)
+            )
+            .isTrue()
+    }
+
+    @Test
+    fun verifySupportedEffects_withImageCaptureChild() {
+        val preview = Preview.Builder().build()
+        val videoCapture = VideoCapture.Builder(Recorder.Builder().build()).build()
+        val imageCapture = ImageCapture.Builder().build()
+
+        val testCases =
+            listOf(
+                Pair(setOf(preview, videoCapture, imageCapture), false),
+                Pair(setOf(preview, imageCapture), true),
+            )
+        for ((children, supportsPreviewAndImage) in testCases) {
+            streamSharing = createStreamSharing(children, emptyList())
+
+            assertThat(streamSharing.isEffectTargetsSupported(PREVIEW)).isFalse()
+            assertThat(streamSharing.isEffectTargetsSupported(VIDEO_CAPTURE)).isFalse()
+            assertThat(streamSharing.isEffectTargetsSupported(IMAGE_CAPTURE)).isFalse()
+            assertThat(streamSharing.isEffectTargetsSupported(PREVIEW or VIDEO_CAPTURE)).isFalse()
+            assertThat(streamSharing.isEffectTargetsSupported(PREVIEW or IMAGE_CAPTURE))
+                .isEqualTo(supportsPreviewAndImage)
+            assertThat(
+                    streamSharing.isEffectTargetsSupported(
+                        PREVIEW or VIDEO_CAPTURE or IMAGE_CAPTURE
+                    )
+                )
+                .isTrue()
+        }
     }
 
     @Test
@@ -1763,6 +1871,53 @@ class StreamSharingTest {
         assertThat(transformationInfoCount).isEqualTo(countBefore)
     }
 
+    @Test
+    fun previewOnlyEffectWithVideoCaptureChild_effectRunsOnlyOnPreview() {
+        // Arrange: a Preview child and an active VideoCapture child share a single StreamSharing
+        // parent while a PREVIEW-only effect is resolved using CameraUseCaseAdapter rules.
+        val previewEffect = FakeSurfaceEffect(PREVIEW, effectProcessor)
+        val preview = Preview.Builder().build()
+        preview.setSurfaceProvider(mainThreadExecutor(), ::provideTestSurface)
+        val videoCapture = createVideoCapture(::provideTestSurface)
+        val children = setOf(preview, videoCapture)
+        streamSharing =
+            StreamSharing(
+                camera,
+                null,
+                CompositionSettings.DEFAULT,
+                CompositionSettings.DEFAULT,
+                children,
+                listOf(previewEffect),
+                useCaseConfigFactory,
+            )
+        val resolvedEffects =
+            androidx.camera.core.internal.CameraUseCaseAdapter.resolveEffects(
+                listOf(previewEffect),
+                listOf(streamSharing),
+                children,
+            )
+        streamSharing.effect = resolvedEffects[streamSharing]
+        preview.effect = resolvedEffects[preview]
+        videoCapture.effect = resolvedEffects[videoCapture]
+
+        // Act.
+        bindAndStartSession(camera)
+
+        // Assert: StreamSharing declines the PREVIEW-only effect and copies frames to both
+        // children, while effectProcessor runs only on Preview and never gets VIDEO_CAPTURE output.
+        assertThat(streamSharing.effect).isNull()
+        assertThat(preview.effect).isEqualTo(previewEffect)
+        assertThat(videoCapture.effect).isNull()
+        assertThat(sharingProcessor.surfaceRequest).isNotNull()
+        assertThat(sharingProcessor.surfaceOutputs.keys).containsExactly(PREVIEW, VIDEO_CAPTURE)
+        assertThat(effectProcessor.surfaceRequest).isNotNull()
+        assertThat(effectProcessor.surfaceOutputs.keys).containsExactly(PREVIEW)
+        assertThat(streamSharing.virtualCameraAdapter.mChildrenEdges[preview]?.hasProvider())
+            .isTrue()
+        assertThat(streamSharing.virtualCameraAdapter.mChildrenEdges[videoCapture]?.hasProvider())
+            .isTrue()
+    }
+
     private fun createSingleCameraStreamSharing(
         parentCamera: FakeCamera,
         children: Set<UseCase>,
@@ -1789,11 +1944,13 @@ class StreamSharingTest {
         }
     }
 
-    private fun createVideoCapture(): VideoCapture<VideoOutput> {
+    private fun createVideoCapture(
+        onSurfaceRequested: (SurfaceRequest) -> Unit = { it.willNotProvideSurface() }
+    ): VideoCapture<VideoOutput> {
         val videoOutput: VideoOutput =
             object : VideoOutput {
                 override fun onSurfaceRequested(request: SurfaceRequest) {
-                    request.willNotProvideSurface()
+                    onSurfaceRequested(request)
                 }
 
                 override fun getMediaSpec(): Observable<MediaSpec> {

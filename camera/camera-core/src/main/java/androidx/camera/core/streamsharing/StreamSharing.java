@@ -16,6 +16,7 @@
 
 package androidx.camera.core.streamsharing;
 
+import static androidx.camera.core.CameraEffect.IMAGE_CAPTURE;
 import static androidx.camera.core.CameraEffect.PREVIEW;
 import static androidx.camera.core.CameraEffect.VIDEO_CAPTURE;
 import static androidx.camera.core.MirrorMode.MIRROR_MODE_ON_FRONT_ONLY;
@@ -31,6 +32,7 @@ import static androidx.camera.core.impl.utils.TransformUtils.getRotatedSize;
 import static androidx.camera.core.impl.utils.TransformUtils.sizeToRect;
 import static androidx.core.util.Preconditions.checkNotNull;
 
+import static java.util.Collections.singleton;
 import static java.util.Collections.singletonList;
 import static java.util.Objects.requireNonNull;
 
@@ -92,6 +94,7 @@ import java.util.Set;
 public class StreamSharing extends UseCase {
     private static final String TAG = "StreamSharing";
     private final @NonNull StreamSharingConfig mDefaultConfig;
+    private final @NonNull Set<Integer> mSupportedEffectTargets;
 
     private final @NonNull VirtualCameraAdapter mVirtualCameraAdapter;
     // The composition settings of primary camera in dual camera case.
@@ -160,6 +163,9 @@ public class StreamSharing extends UseCase {
             @NonNull UseCaseConfigFactory useCaseConfigFactory) {
         super(getDefaultConfig(children));
         mDefaultConfig = getDefaultConfig(children);
+        // Must initialize before VirtualCameraAdapter, whose validator resolution queries
+        // isEffectTargetsSupported() on this StreamSharing instance.
+        mSupportedEffectTargets = resolveSupportedEffectTargets(children);
         mCompositionSettings = compositionSettings;
         mSecondaryCompositionSettings = secondaryCompositionSettings;
         mVirtualCameraAdapter = new VirtualCameraAdapter(
@@ -334,8 +340,9 @@ public class StreamSharing extends UseCase {
      *
      * <p>Only this {@link StreamSharing} is passed as the camera {@link UseCase}. Other app camera
      * {@link UseCase}s cannot use an effect that targets only the children: such an effect targets
-     * {@link CameraEffect#VIDEO_CAPTURE} or {@link CameraEffect#IMAGE_CAPTURE}, and another camera
-     * {@link UseCase} of the same type would either become a child itself or be rejected by
+     * {@link CameraEffect#PREVIEW}, {@link CameraEffect#VIDEO_CAPTURE}, or
+     * {@link CameraEffect#IMAGE_CAPTURE}, and another app {@link UseCase} of the same type would
+     * either become a child itself or be rejected by
      * {@code CameraUseCaseAdapter.isStreamSharingChildrenCombinationValid()}. The internal
      * Extensions placeholder is not considered.
      *
@@ -363,15 +370,34 @@ public class StreamSharing extends UseCase {
     }
 
     /**
-     * StreamSharing supports [PREVIEW], [PREVIEW, VIDEO_CAPTURE] or [PREVIEW, VIDEO_CAPTURE,
-     * IMAGE_CAPTURE].
+     * Returns the effect target combinations supported by this {@link StreamSharing}.
+     *
+     * <p>An effect applied to {@link StreamSharing} processes the shared stream upstream of all
+     * children, so its targets must cover every child's target type: {@link CameraEffect#PREVIEW}
+     * plus {@link CameraEffect#VIDEO_CAPTURE} and/or {@link CameraEffect#IMAGE_CAPTURE} when
+     * present among the children. An effect that targets only a subset (such as a
+     * {@link CameraEffect#PREVIEW}-only effect when a child is a {@code VideoCapture}) is
+     * excluded here so it applies only to the matching child.
      */
     @Override
     public @NonNull Set<Integer> getSupportedEffectTargets() {
-        Set<Integer> targets = new HashSet<>();
-        targets.add(PREVIEW);
-        targets.add(PREVIEW | VIDEO_CAPTURE);
-        return targets;
+        return mSupportedEffectTargets;
+    }
+
+    private static @NonNull Set<Integer> resolveSupportedEffectTargets(
+            @NonNull Set<UseCase> children) {
+        // Require PREVIEW plus any non-preview child targets so a narrower effect does not leak
+        // onto unrelated child streams (e.g., a PREVIEW-only effect reaching VideoCapture).
+        int targets = PREVIEW;
+        for (UseCase child : children) {
+            if (child.isEffectTargetsSupported(VIDEO_CAPTURE)) {
+                targets |= VIDEO_CAPTURE;
+            }
+            if (child.isEffectTargetsSupported(IMAGE_CAPTURE)) {
+                targets |= IMAGE_CAPTURE;
+            }
+        }
+        return singleton(targets);
     }
 
     @MainThread
