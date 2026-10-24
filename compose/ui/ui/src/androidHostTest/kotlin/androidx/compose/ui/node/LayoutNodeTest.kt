@@ -82,6 +82,7 @@ import androidx.compose.ui.semantics.SemanticsModifier
 import androidx.compose.ui.semantics.SemanticsOwner
 import androidx.compose.ui.semantics.SemanticsPropertyReceiver
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.spatial.RectManager
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
@@ -2325,6 +2326,79 @@ class LayoutNodeTest {
         assertTrue(layoutNode2.innerCoordinator.isTransparent())
     }
 
+    @Test
+    fun layerAlphaCrossingZeroCallsOnLayerTransparencyChanged_notOnLayoutChange() {
+        val node = LayoutNode(20, 20, 100, 100, Modifier.graphicsLayer())
+        val owner = MockOwner()
+        node.attach(owner)
+        node.place(0, 0)
+        // Initialize the layer on innerCoordinator, then reset the counts.
+        node.innerCoordinator.updateLayerBlock({ alpha = 0.8f })
+        owner.layoutChangeCount = 0
+        owner.layerTransparencyChangeCount = 0
+
+        // Intermediate opaque-to-opaque alpha changes fire neither callback.
+        node.innerCoordinator.updateLayerBlock({ alpha = 0.5f })
+        assertEquals(0, owner.layerTransparencyChangeCount)
+
+        // Crossing into <= 0f fires onLayerTransparencyChanged.
+        node.innerCoordinator.updateLayerBlock({ alpha = 0f })
+        assertEquals(1, owner.layerTransparencyChangeCount)
+        node.innerCoordinator.updateLayerBlock({ alpha = 0f })
+        assertEquals(1, owner.layerTransparencyChangeCount)
+
+        // Crossing back to > 0f fires onLayerTransparencyChanged.
+        node.innerCoordinator.updateLayerBlock({ alpha = 0.25f })
+        assertEquals(2, owner.layerTransparencyChangeCount)
+
+        // A crossing alone never fires onLayoutChange, which accessibility listens to.
+        node.innerCoordinator.updateLayerBlock({ alpha = 0f })
+        assertEquals(3, owner.layerTransparencyChangeCount)
+        assertEquals(0, owner.layoutChangeCount)
+
+        // Destroying the layer fires onLayoutChange as before. It also resets lastLayerAlpha, so a
+        // recreated 0f layer fires onLayerTransparencyChanged again.
+        node.innerCoordinator.updateLayerBlock(null)
+        assertEquals(1, owner.layoutChangeCount)
+        assertEquals(3, owner.layerTransparencyChangeCount)
+        node.innerCoordinator.updateLayerBlock({ alpha = 0f })
+        assertEquals(4, owner.layerTransparencyChangeCount)
+        assertEquals(1, owner.layoutChangeCount)
+    }
+
+    @Test
+    fun findCoordinatorToGetBounds_usesOutermostSemanticsCoordinator() {
+        val root = LayoutNode().apply { this.modifier = Modifier.drawBehind {} }
+        val layerBeforeSemantics =
+            LayoutNode().apply {
+                this.modifier = Modifier.graphicsLayer {}.semantics { contentDescription = "leaf" }
+            }
+        val layerAfterSemantics =
+            LayoutNode().apply {
+                this.modifier =
+                    Modifier.semantics { contentDescription = "parent" }.graphicsLayer {}
+            }
+        val noSemantics = LayoutNode().apply { this.modifier = Modifier.graphicsLayer {} }
+        val owner = MockOwner()
+
+        root.insertAt(0, layerBeforeSemantics)
+        root.insertAt(1, layerAfterSemantics)
+        root.insertAt(2, noSemantics)
+        root.attach(owner)
+
+        // Modifier.graphicsLayer places its layer on outerCoordinator.wrapped, so semantics after
+        // the layer reports bounds from inside it and semantics before the layer from outside it.
+        assertSame(
+            layerBeforeSemantics.outerCoordinator.wrapped,
+            layerBeforeSemantics.findCoordinatorToGetBounds(),
+        )
+        assertSame(
+            layerAfterSemantics.outerCoordinator,
+            layerAfterSemantics.findCoordinatorToGetBounds(),
+        )
+        assertSame(noSemantics.innerCoordinator, noSemantics.findCoordinatorToGetBounds())
+    }
+
     private fun createSimpleLayout(): Triple<LayoutNode, LayoutNode, LayoutNode> {
         val layoutNode = ZeroSizedLayoutNode()
         val child1 = ZeroSizedLayoutNode()
@@ -3477,6 +3551,7 @@ internal open class MockOwner(
     val onDetachParams = mutableListOf<LayoutNode>()
     val requestAutofillParams = mutableListOf<LayoutNode>()
     var layoutChangeCount = 0
+    var layerTransparencyChangeCount = 0
 
     override val rootForTest: RootForTest
         get() = TODO("Not yet implemented")
@@ -3709,6 +3784,10 @@ internal open class MockOwner(
 
     override fun onLayoutChange(layoutNode: LayoutNode) {
         layoutChangeCount++
+    }
+
+    override fun onLayerTransparencyChanged(layoutNode: LayoutNode) {
+        layerTransparencyChangeCount++
     }
 
     override fun onLayoutNodeDeactivated(layoutNode: LayoutNode) {}

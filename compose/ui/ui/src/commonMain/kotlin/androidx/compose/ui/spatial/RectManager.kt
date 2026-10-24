@@ -534,6 +534,28 @@ internal class RectManager(
         rects.withRectAt(cachedNode.indexInRectList(), block)
     }
 
+    inline fun withCoordinatorRect(
+        layoutNode: LayoutNode,
+        coordinator: NodeCoordinator,
+        block: (Int, Int, Int, Int) -> Unit,
+    ) {
+        if (!layoutNode.inRectList()) return
+        if (coordinator === layoutNode.outerCoordinator) {
+            rects.withRectAt(layoutNode.indexInRectList(), block)
+        } else {
+            val rect = coordinatorRectInRoot(coordinator)
+            block(rect.left.toInt(), rect.top.toInt(), rect.right.toInt(), rect.bottom.toInt())
+        }
+    }
+
+    internal fun coordinatorRectInRoot(coordinator: NodeCoordinator): MutableRect {
+        val rect = cachedRect
+        val size = coordinator.size
+        rect.set(0f, 0f, size.width.toFloat(), size.height.toFloat())
+        coordinator.boundingRectInRoot(rect)
+        return rect
+    }
+
     /**
      * For occlusion calculation, returns whether the [LayoutNode] corresponding to [targetId] is
      * drawn first compared to the [LayoutNode] corresponding to [otherId].

@@ -74,6 +74,8 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import org.junit.After
+import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -95,6 +97,7 @@ import org.mockito.kotlin.verifyNoMoreInteractions
 import org.mockito.kotlin.whenever
 
 // TODO(mnuzen): move this test file to a sub package androidx.compose.ui.contentcapture
+@OptIn(ExperimentalComposeUiApi::class)
 @MediumTest
 @SdkSuppress(minSdkVersion = 31)
 @RunWith(AndroidJUnit4::class)
@@ -105,6 +108,18 @@ class ContentCaptureTest {
     private lateinit var androidComposeView: AndroidComposeView
     private lateinit var contentCaptureSessionWrapper: ContentCaptureSessionWrapper
     private lateinit var viewStructure: ViewStructure
+    private var savedV2Flag: Boolean = false
+
+    @Before
+    fun setUp() {
+        savedV2Flag = AndroidComposeUiFlags.isContentCaptureV2Enabled
+        AndroidComposeUiFlags.isContentCaptureV2Enabled = false
+    }
+
+    @After
+    fun tearDown() {
+        AndroidComposeUiFlags.isContentCaptureV2Enabled = savedV2Flag
+    }
 
     @Test
     @SdkSuppress(minSdkVersion = 29)

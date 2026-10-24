@@ -99,6 +99,87 @@ public interface ContentCaptureSessionWrapper {
      * @see android.view.contentcapture.ContentCaptureSession.notifyViewTextChanged
      */
     public fun notifyViewTextChanged(id: AutofillId, text: CharSequence?)
+
+    /**
+     * Returns the content capture API version active for this session ([VERSION_1] or [VERSION_2]).
+     */
+    public val contentCaptureVersion: Int
+        get() = VERSION_1
+
+    /**
+     * Notifies the Content Capture Service that a node has appeared or that one or more of its
+     * properties have changed in the v2 content capture tree.
+     *
+     * Only the properties flagged in [changed] ([CHANGED_TEXT], [CHANGED_CONTENT_DESCRIPTION],
+     * [CHANGED_PARENT_ID], [CHANGED_BOUNDS], or [CHANGED_ALL]) are reported; unflagged properties
+     * are left untouched on the platform side. When [CHANGED_TEXT] or [CHANGED_CONTENT_DESCRIPTION]
+     * is set, a `null` value clears any previously reported value.
+     *
+     * When [CHANGED_PARENT_ID] is set, [parentId] must be non-null and identify the parent of the
+     * node: a node reported before it, or the host view for a node directly under the host. The
+     * platform makes a node without a parent a separate root of the tree, so every node names one.
+     * Bounds are relative to the parent.
+     */
+    public fun notifyNodeAppearedOrChanged(
+        id: AutofillId,
+        parentId: AutofillId? = null,
+        left: Int = 0,
+        top: Int = 0,
+        right: Int = 0,
+        bottom: Int = 0,
+        text: CharSequence? = null,
+        contentDescription: CharSequence? = null,
+        changed: Int,
+    ) {}
+
+    /**
+     * Notifies the Content Capture Service that a node has been removed from the v2 content capture
+     * tree.
+     */
+    public fun notifyNodeDisappeared(id: AutofillId) {}
+
+    public companion object {
+        /**
+         * Legacy [android.view.ViewStructure]-based Content Capture; see [contentCaptureVersion].
+         */
+        public const val VERSION_1: Int = 1
+
+        /** Incremental `notifyNode*` Content Capture (SDK 37.2+); see [contentCaptureVersion]. */
+        public const val VERSION_2: Int = 2
+
+        /**
+         * Flag for the `changed` argument of [notifyNodeAppearedOrChanged]: the text changed. Set
+         * by `ContentCaptureV2Reporter`; implementations report only the flagged properties so that
+         * unchanged ones are left untouched on the platform side.
+         */
+        public const val CHANGED_TEXT: Int = 1
+
+        /**
+         * Flag for the `changed` argument of [notifyNodeAppearedOrChanged]: the content description
+         * changed. Set by `ContentCaptureV2Reporter`; implementations report only the flagged
+         * properties so that unchanged ones are left untouched on the platform side.
+         */
+        public const val CHANGED_CONTENT_DESCRIPTION: Int = 2
+
+        /**
+         * Flag for the `changed` argument of [notifyNodeAppearedOrChanged]: the parent [AutofillId]
+         * changed (including initial appearance and in-place reparenting).
+         */
+        public const val CHANGED_PARENT_ID: Int = 4
+
+        /**
+         * Flag for the `changed` argument of [notifyNodeAppearedOrChanged]: the node's
+         * parent-relative bounds changed.
+         */
+        public const val CHANGED_BOUNDS: Int = 8
+
+        /**
+         * Flag mask for [notifyNodeAppearedOrChanged] indicating that all node properties (text,
+         * content description, parent id, and bounds) are provided.
+         */
+        public const val CHANGED_ALL: Int =
+            CHANGED_TEXT or CHANGED_CONTENT_DESCRIPTION or CHANGED_PARENT_ID or CHANGED_BOUNDS
+    }
 }
 
 internal fun View.getContentCaptureSessionCompat(): ContentCaptureSessionWrapper? {
