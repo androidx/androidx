@@ -119,7 +119,7 @@ internal class AnnotationToolbarTouchHandler(
                     // No - Op
                 }
             },
-            /* myLocalState = */ null,
+            /* myLocalState = */ toolbarView,
             /* flags =*/ 0,
         )
     }
