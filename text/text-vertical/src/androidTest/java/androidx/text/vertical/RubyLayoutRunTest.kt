@@ -263,12 +263,12 @@ class RubyLayoutRunTest {
         RubyLayoutRun(TEXT, LATIN_START, LATIN_END, TextOrientation.Mixed, PAINT, rubySpan).run {
             assertThat(start).isEqualTo(LATIN_START)
             assertThat(end).isEqualTo(LATIN_END)
-            assertThat(width).isEqualTo(ONE_EM * 1.3f) // 1em for base text, 0.5em for ruby.
-            // The ruby text is layout with Upright orientation. Therefore, the vertical advance
-            // is used for the height.
+            assertThat(width).isEqualTo(ONE_EM * 1.3f) // 1em for base text, 0.3em for ruby.
+            // The ruby text is laid out with Mixed orientation, so the Latin ruby rotates and the
+            // horizontal advance is used for the height.
             assertThat(height).isEqualTo(getHorizontalAdvance(LONG_RUBY_TEXT, 0.3f /* scale */))
             assertThat(leftSideOffset).isEqualTo(-HALF_EM) // leftSide is half of 1em
-            // right half of 1em + 0.5em for ruby width.
+            // right half of 1em + 0.3em for ruby width.
             assertThat(rightSideOffset).isEqualTo(HALF_EM + 0.3f * ONE_EM)
 
             val mock = MockCanvas()

@@ -29,7 +29,7 @@ private const val SPAN_FLAG = SpannableString.SPAN_INCLUSIVE_EXCLUSIVE
 
 @RunWith(AndroidJUnit4::class)
 @SmallTest
-class LineLayoutRunTest {
+class LineLayoutTest {
     private val PREFIX = "PREFIX_PREFIX_PREFIX"
     private val SUFFIX = "SUFFIX_SUFFIX_SUFFIX"
     private val JAPANESE_TEXT = "あいうえお"

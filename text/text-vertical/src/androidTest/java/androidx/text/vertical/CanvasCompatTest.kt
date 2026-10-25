@@ -23,6 +23,7 @@ import android.text.TextPaint
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.SdkSuppress
 import androidx.test.filters.SmallTest
+import com.google.common.truth.Truth.assertThat
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.mockito.kotlin.any
@@ -73,8 +74,6 @@ class CanvasCompatTest {
 
         // The captured Y coordinate should match our calculated expectedYOffset
         val capturedY = yCaptor.firstValue
-        assert(Math.abs(capturedY - expectedYOffset) < 0.01f) {
-            "Expected Y offset: $expectedYOffset, but got: $capturedY"
-        }
+        assertThat(capturedY).isWithin(0.01f).of(expectedYOffset)
     }
 }
