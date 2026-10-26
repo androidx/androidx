@@ -25,6 +25,7 @@ import androidx.compose.integration.hero.common.macrobenchmark.HeroMacrobenchmar
 import androidx.test.filters.LargeTest
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
+import androidx.test.uiautomator.BySelector
 import androidx.test.uiautomator.Direction
 import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.UiObject2
@@ -40,12 +41,12 @@ import org.junit.runner.RunWith
 import org.junit.runners.Parameterized
 
 /**
- * Scrolls a social feed, whose items are each shown by a ComposeView in a RecyclerView, as apps
- * built with views show Compose content.
+ * Scrolls a social feed, shown by a [Host]: ComposeViews in a RecyclerView, as apps built with
+ * views show Compose content, or a LazyColumn.
  */
 @LargeTest
 @RunWith(Parameterized::class)
-class SocialFeedScrollBenchmark(private val scroll: Scroll) {
+class SocialFeedScrollBenchmark(private val host: Host, private val scroll: Scroll) {
     @get:Rule val benchmarkRule = MacrobenchmarkRule()
 
     private val device = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
@@ -65,19 +66,28 @@ class SocialFeedScrollBenchmark(private val scroll: Scroll) {
                 // Each iteration starts in a new process, so that it doesn't share caches or work
                 // with the previous ones.
                 killProcess()
-                startActivityAndWait(Intent(RecyclerViewAction))
+                startActivityAndWait(Intent("$PackageName.${host.activityAction}"))
                 // The feed shows its first items before the scroll is measured.
-                device.waitOrThrow(Until.hasObject(By.res(PackageName, FeedId)), 5_000) {
+                device.waitOrThrow(Until.hasObject(host.feed), 5_000) {
                     "The feed isn't shown"
                 }
                 device.waitForIdle()
             },
         ) {
-            val feed = device.findObjectOrThrow(By.res(PackageName, FeedId))
+            val feed = device.findObjectOrThrow(host.feed)
             // Setting a gesture margin is important otherwise gesture nav is triggered.
             feed.setGestureMargin(device.displayWidth / 5)
             scroll.scroll(feed, device)
         }
+    }
+
+    /** What shows the feed. */
+    enum class Host(val activityAction: String, val feed: BySelector) {
+        /** A RecyclerView, which shows each item in a ComposeView. */
+        RecyclerView("SOCIAL_FEED_RECYCLER_VIEW_ACTIVITY", By.res(PackageName, "feed")),
+
+        /** A LazyColumn, whose tag is exposed as a resource id. */
+        LazyColumn("SOCIAL_FEED_LAZY_COLUMN_ACTIVITY", By.res("feed")),
     }
 
     /** How the feed is scrolled. */
@@ -132,12 +142,13 @@ class SocialFeedScrollBenchmark(private val scroll: Scroll) {
     companion object {
         private const val PackageName =
             "androidx.compose.integration.hero.socialfeed.macrobenchmark.target"
-        private const val RecyclerViewAction = "$PackageName.SOCIAL_FEED_RECYCLER_VIEW_ACTIVITY"
-        private const val FeedId = "feed"
         private const val DragSpeedDpPerSecond = 2_500
 
-        @Parameterized.Parameters(name = "scroll={0}")
+        @Parameterized.Parameters(name = "host={0},scroll={1}")
         @JvmStatic
-        fun parameters() = Scroll.entries.map { arrayOf<Any>(it) }
+        fun parameters() =
+            Host.entries.flatMap { host ->
+                Scroll.entries.map { scroll -> arrayOf<Any>(host, scroll) }
+            }
     }
 }

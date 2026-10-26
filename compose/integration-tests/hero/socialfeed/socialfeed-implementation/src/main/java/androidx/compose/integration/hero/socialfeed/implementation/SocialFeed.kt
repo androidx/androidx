@@ -17,6 +17,7 @@
 package androidx.compose.integration.hero.socialfeed.implementation
 
 import androidx.activity.ComponentActivity
+import androidx.compose.integration.hero.socialfeed.implementation.hosts.SocialFeedLazyColumn
 import androidx.compose.integration.hero.socialfeed.implementation.hosts.createSocialFeedRecyclerView
 import androidx.compose.integration.hero.socialfeed.implementation.images.FeedImageLoader
 import androidx.compose.integration.hero.socialfeed.implementation.images.LocalImageLoader
@@ -29,8 +30,8 @@ import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
 
 /**
- * A social feed, like the ones social apps show, in a RecyclerView
- * ([createSocialFeedRecyclerView]). It follows the lifecycle of [activity], which shows it.
+ * A social feed, like the ones social apps show, in a RecyclerView ([createSocialFeedRecyclerView])
+ * or a LazyColumn ([SocialFeedLazyColumn]). It follows the lifecycle of [activity], which shows it.
  */
 class SocialFeed(activity: ComponentActivity) : DefaultLifecycleObserver {
     internal val images = FeedImageLoader(activity)
@@ -50,7 +51,13 @@ class SocialFeed(activity: ComponentActivity) : DefaultLifecycleObserver {
     }
 }
 
-/** What the items of [feed] need around them: the theme and the feed's image loader. */
+/**
+ * What the items of [feed] need around them: the theme and the feed's image loader.
+ *
+ * Each ComposeView of a RecyclerView sets it up around its item, Surface included, on purpose: each
+ * ComposeView of an app built with views sets up its own theme. A LazyColumn sets it up once,
+ * around all its items.
+ */
 @Composable
 internal fun SocialFeedContent(feed: SocialFeed, content: @Composable () -> Unit) {
     CompositionLocalProvider(LocalImageLoader provides feed.images) {
