@@ -38,6 +38,9 @@ import androidx.compose.integration.hero.socialfeed.implementation.ActionsUiStat
 import androidx.compose.integration.hero.socialfeed.implementation.CommentUiState
 import androidx.compose.integration.hero.socialfeed.implementation.FeedItemUiState
 import androidx.compose.integration.hero.socialfeed.implementation.LikedByUiState
+import androidx.compose.integration.hero.socialfeed.implementation.LocalAnalyticsContext
+import androidx.compose.integration.hero.socialfeed.implementation.LocalLogger
+import androidx.compose.integration.hero.socialfeed.implementation.LocalSession
 import androidx.compose.integration.hero.socialfeed.implementation.PostContext
 import androidx.compose.integration.hero.socialfeed.implementation.PostText
 import androidx.compose.integration.hero.socialfeed.implementation.R
@@ -241,6 +244,10 @@ private fun PostText(text: PostText) {
 @Composable
 internal fun Actions(actions: ActionsUiState) {
     var liked by remember(actions) { mutableStateOf(actions.isLiked) }
+    // Logged with the app's contexts, like apps log interactions.
+    val logger = LocalLogger.current
+    val session = LocalSession.current
+    val analytics = LocalAnalyticsContext.current
     val likesFromOthers = actions.likeCount - if (actions.isLiked) 1 else 0
     Row(
         Modifier.padding(top = 4.dp).offset(x = (-8).dp),
@@ -251,7 +258,11 @@ internal fun Actions(actions: ActionsUiState) {
             stringResource(R.string.like),
             count = likesFromOthers + if (liked) 1 else 0,
             tint = if (liked) LikedColor else MaterialTheme.colorScheme.onSurface,
-            onClick = { liked = !liked },
+            onClick = {
+                liked = !liked
+                val event = if (liked) "like" else "unlike"
+                logger.log("$event screen=${analytics.screen} user=${session.userId}")
+            },
         )
         Action(
             Icons.Outlined.MailOutline,

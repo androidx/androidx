@@ -40,6 +40,7 @@ import androidx.lifecycle.LifecycleOwner
  */
 class SocialFeed(private val activity: ComponentActivity, busyApp: Boolean) :
     DefaultLifecycleObserver {
+    internal val app = AppServices()
     internal val images = FeedImageLoader(activity)
     internal val pages = FeedPages(FeedRepository())
     internal val videos = VideoAutoplay(activity)
@@ -95,7 +96,8 @@ class SocialFeed(private val activity: ComponentActivity, busyApp: Boolean) :
 }
 
 /**
- * What the items of [feed] need around them: the theme, and the feed's images and videos.
+ * What the items of [feed] need around them: the app's root, the theme, and the feed's images and
+ * videos.
  *
  * Each ComposeView of a RecyclerView sets it up around its item, Surface included, on purpose: each
  * ComposeView of an app built with views sets up its own theme. A LazyColumn sets it up once,
@@ -103,11 +105,13 @@ class SocialFeed(private val activity: ComponentActivity, busyApp: Boolean) :
  */
 @Composable
 internal fun SocialFeedContent(feed: SocialFeed, content: @Composable () -> Unit) {
-    CompositionLocalProvider(
-        LocalImageLoader provides feed.images,
-        LocalVideoAutoplay provides feed.videos,
-    ) {
-        MaterialTheme(colorScheme = FeedColorScheme) { Surface(content = content) }
+    AppRoot(feed.app) {
+        CompositionLocalProvider(
+            LocalImageLoader provides feed.images,
+            LocalVideoAutoplay provides feed.videos,
+        ) {
+            MaterialTheme(colorScheme = FeedColorScheme) { Surface(content = content) }
+        }
     }
 }
 
