@@ -27,6 +27,7 @@ import androidx.compose.integration.hero.socialfeed.implementation.SocialFeedCon
 import androidx.compose.integration.hero.socialfeed.implementation.images.ItemRecycling
 import androidx.compose.integration.hero.socialfeed.implementation.images.LocalItemRecycling
 import androidx.compose.integration.hero.socialfeed.implementation.items.FeedItem
+import androidx.compose.integration.hero.socialfeed.implementation.items.contentType
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.ComposeView
 import androidx.recyclerview.widget.LinearLayoutManager
@@ -77,4 +78,6 @@ private class SocialFeedAdapter(private val feed: SocialFeed) :
     }
 
     override fun getItemCount() = feed.items.size
+
+    override fun getItemViewType(position: Int) = feed.items[position].contentType
 }

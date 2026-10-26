@@ -72,7 +72,7 @@ internal class FeedPictures(context: Context) {
 
     private companion object {
         // The sizes of the feed's images.
-        val SizesPx = intArrayOf(160, 720)
+        val SizesPx = intArrayOf(160, 240, 720)
 
         // As many as the looks that paintPicture paints: 4 palettes, by 5 positions of the sun.
         const val Looks = 20

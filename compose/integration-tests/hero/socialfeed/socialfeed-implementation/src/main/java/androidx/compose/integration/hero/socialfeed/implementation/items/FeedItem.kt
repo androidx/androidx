@@ -23,5 +23,16 @@ import androidx.compose.runtime.Composable
 internal fun FeedItem(item: FeedItemUiState) {
     when (item) {
         is FeedItemUiState.Post -> Post(item)
+        is FeedItemUiState.SuggestedAccounts -> SuggestedAccounts(item)
+        is FeedItemUiState.Ad -> Ad(item)
     }
 }
+
+/** Which kind of item [this] is, for the hosts to reuse items of the same kind. */
+internal val FeedItemUiState.contentType: Int
+    get() =
+        when (this) {
+            is FeedItemUiState.Post -> 0
+            is FeedItemUiState.SuggestedAccounts -> 1
+            is FeedItemUiState.Ad -> 2
+        }

@@ -17,6 +17,7 @@
 package androidx.compose.integration.hero.socialfeed.implementation
 
 import androidx.compose.runtime.Immutable
+import androidx.compose.ui.graphics.Color
 
 /** An item of the feed, with what its UI shows. */
 @Immutable
@@ -28,10 +29,38 @@ internal sealed interface FeedItemUiState {
         override val id: Long,
         val author: UserUiState,
         val timeAgo: String,
+        val context: PostContext?,
         val text: PostText,
         val media: MediaUiState,
         val actions: ActionsUiState,
+        val topComments: List<CommentUiState>,
+        val likedBy: LikedByUiState,
     ) : FeedItemUiState
+
+    @Immutable
+    data class SuggestedAccounts(override val id: Long, val accounts: List<AccountUiState>) :
+        FeedItemUiState
+
+    @Immutable
+    data class Ad(
+        override val id: Long,
+        val brand: UserUiState,
+        val image: ImageUiState,
+        val callToAction: String,
+        /** The color the call to action takes once the ad was seen. */
+        val brandColor: Color,
+        val caption: String,
+        val actions: ActionsUiState,
+    ) : FeedItemUiState
+}
+
+/** The line below the author of a post. */
+@Immutable
+internal sealed interface PostContext {
+    @Immutable data class Text(val text: String) : PostContext
+
+    /** The song a post uses and where it was taken, which take turns. */
+    @Immutable data class SongAndPlace(val song: String, val place: String) : PostContext
 }
 
 @Immutable
@@ -48,6 +77,19 @@ internal data class UserUiState(
 @Immutable
 internal sealed interface MediaUiState {
     @Immutable data class Image(val image: ImageUiState, val aspectRatio: Float) : MediaUiState
+
+    @Immutable data class Carousel(val pages: List<CarouselPage>) : MediaUiState
+
+    @Immutable data class QuotedPost(val author: UserUiState, val text: String) : MediaUiState
+
+    @Immutable
+    data class LinkPreview(val image: ImageUiState, val title: String, val domain: String) :
+        MediaUiState
+}
+
+@Immutable
+internal sealed interface CarouselPage {
+    @Immutable data class Image(val image: ImageUiState) : CarouselPage
 }
 
 @Immutable
@@ -73,3 +115,21 @@ internal sealed interface TextSegment {
 
     @Immutable data class Link(override val text: String) : TextSegment
 }
+
+@Immutable
+internal data class CommentUiState(
+    val author: UserUiState,
+    val timeAgo: String,
+    val text: String,
+    val isLiked: Boolean,
+)
+
+/** The friends of the viewer who liked a post, and how many replies it has. */
+@Immutable internal data class LikedByUiState(val friends: List<UserUiState>, val replyCount: Int)
+
+@Immutable
+internal data class AccountUiState(
+    val user: UserUiState,
+    val followedBy: UserUiState,
+    val isFollowing: Boolean,
+)

@@ -16,7 +16,15 @@
 
 package androidx.compose.integration.hero.socialfeed.implementation.items
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -27,7 +35,10 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.integration.hero.socialfeed.implementation.ActionsUiState
+import androidx.compose.integration.hero.socialfeed.implementation.CommentUiState
 import androidx.compose.integration.hero.socialfeed.implementation.FeedItemUiState
+import androidx.compose.integration.hero.socialfeed.implementation.LikedByUiState
+import androidx.compose.integration.hero.socialfeed.implementation.PostContext
 import androidx.compose.integration.hero.socialfeed.implementation.PostText
 import androidx.compose.integration.hero.socialfeed.implementation.R
 import androidx.compose.integration.hero.socialfeed.implementation.TextSegment
@@ -48,6 +59,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -55,8 +67,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -65,21 +80,40 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.delay
 
 @Composable
 internal fun Post(post: FeedItemUiState.Post) {
+    val threadColor = MaterialTheme.colorScheme.outlineVariant
     Column {
-        // Like posts in apps, which open when tapped; the feed doesn't open them.
-        Column(Modifier.fillMaxWidth().clickable {}.padding(horizontal = 16.dp, vertical = 12.dp)) {
+        Column(
+            Modifier.fillMaxWidth()
+                // Like posts in apps, which open when tapped; the feed doesn't open them.
+                .clickable {}
+                .drawBehind {
+                    // The thread line, from the author's avatar down to the friends who liked it.
+                    val x = (16 + 20).dp.toPx()
+                    drawLine(
+                        threadColor,
+                        Offset(x, 64.dp.toPx()),
+                        Offset(x, size.height - 40.dp.toPx()),
+                        strokeWidth = 2.dp.toPx(),
+                    )
+                }
+                .padding(horizontal = 16.dp, vertical = 12.dp)
+        ) {
             Row {
                 Avatar(post.author, 40.dp)
                 Column(Modifier.padding(start = 12.dp).weight(1f)) {
-                    Header(post.author, post.timeAgo)
+                    Header(post.author, post.timeAgo, post.context)
                     PostText(post.text)
                     PostMedia(post.media)
                     Actions(post.actions)
+                    TopComments(post)
                 }
             }
+            LikedBy(post.likedBy)
         }
         FeedDivider()
     }
@@ -100,35 +134,75 @@ internal fun FeedDivider() {
 }
 
 @Composable
-private fun Header(author: UserUiState, timeAgo: String) {
+private fun Header(author: UserUiState, timeAgo: String, context: PostContext?) {
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                author.name,
-                style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.SemiBold,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f, fill = false),
-            )
-            if (author.isVerified) {
-                Icon(
-                    Icons.Filled.CheckCircle,
-                    contentDescription = stringResource(R.string.verified),
-                    tint = VerifiedColor,
-                    modifier = Modifier.padding(start = 4.dp).size(14.dp),
+        Column(Modifier.weight(1f)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    author.name,
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f, fill = false),
+                )
+                if (author.isVerified) {
+                    Icon(
+                        Icons.Filled.CheckCircle,
+                        contentDescription = stringResource(R.string.verified),
+                        tint = VerifiedColor,
+                        modifier = Modifier.padding(start = 4.dp).size(14.dp),
+                    )
+                }
+                Text(
+                    timeAgo,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(start = 8.dp),
                 )
             }
-            Text(
-                timeAgo,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(start = 8.dp),
-            )
+            when (context) {
+                is PostContext.Text -> ContextLine(context.text)
+                is PostContext.SongAndPlace -> SongAndPlace(context)
+                null -> {}
+            }
         }
         IconButton(onClick = {}, modifier = Modifier.size(32.dp)) {
             Icon(Icons.Filled.MoreVert, contentDescription = stringResource(R.string.more))
         }
+    }
+}
+
+@Composable
+internal fun ContextLine(text: String) {
+    Text(
+        text,
+        style = MaterialTheme.typography.labelSmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+    )
+}
+
+/** Rolls between the song and the place every few seconds. */
+@Composable
+private fun SongAndPlace(context: PostContext.SongAndPlace) {
+    var showsSong by remember(context) { mutableStateOf(true) }
+    LaunchedEffect(context) {
+        while (true) {
+            delay(3_000)
+            showsSong = !showsSong
+        }
+    }
+    AnimatedContent(
+        showsSong,
+        transitionSpec = {
+            (slideInVertically { it } + fadeIn()) togetherWith
+                (slideOutVertically { -it } + fadeOut())
+        },
+        label = "SongAndPlace",
+    ) { song ->
+        ContextLine(if (song) context.song else context.place)
     }
 }
 
@@ -216,6 +290,92 @@ private fun Action(
                 modifier = Modifier.width(32.dp),
             )
         }
+    }
+}
+
+@Composable
+private fun TopComments(post: FeedItemUiState.Post) {
+    Column(Modifier.padding(top = 4.dp)) {
+        for (comment in post.topComments) {
+            Comment(comment)
+        }
+    }
+}
+
+@Composable
+private fun Comment(comment: CommentUiState) {
+    var liked by remember(comment) { mutableStateOf(comment.isLiked) }
+    Row(Modifier.padding(vertical = 4.dp), verticalAlignment = Alignment.Top) {
+        Avatar(comment.author, 24.dp)
+        Column(Modifier.padding(start = 8.dp).weight(1f)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    comment.author.name,
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.SemiBold,
+                )
+                Text(
+                    comment.timeAgo,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(start = 6.dp),
+                )
+            }
+            Text(
+                comment.text,
+                style = MaterialTheme.typography.bodySmall,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        IconButton(onClick = { liked = !liked }, modifier = Modifier.size(28.dp)) {
+            Icon(
+                if (liked) Icons.Filled.Favorite else Icons.Outlined.FavoriteBorder,
+                contentDescription = stringResource(R.string.like_comment),
+                modifier = Modifier.size(14.dp),
+            )
+        }
+    }
+}
+
+@Composable
+private fun LikedBy(likedBy: LikedByUiState) {
+    Row(Modifier.padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.width(40.dp), contentAlignment = Alignment.Center) {
+            Row(horizontalArrangement = Arrangement.spacedBy((-6).dp)) {
+                for (friend in likedBy.friends) {
+                    Avatar(friend, 16.dp)
+                }
+            }
+        }
+        val friendName = likedBy.friends.first().name
+        val text =
+            pluralStringResource(
+                R.plurals.liked_by,
+                likedBy.replyCount,
+                friendName,
+                likedBy.replyCount,
+            )
+        Text(
+            remember(text, friendName) {
+                buildAnnotatedString {
+                    append(text)
+                    val start = text.indexOf(friendName)
+                    if (start >= 0) {
+                        addStyle(
+                            SpanStyle(fontWeight = FontWeight.SemiBold),
+                            start,
+                            start + friendName.length,
+                        )
+                    }
+                }
+            },
+            style = MaterialTheme.typography.bodySmall.copy(fontSize = 13.sp),
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(start = 12.dp),
+        )
     }
 }
 

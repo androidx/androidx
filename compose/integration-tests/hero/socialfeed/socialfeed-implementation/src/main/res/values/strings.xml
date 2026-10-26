@@ -23,4 +23,15 @@
     <string name="repost">Repost</string>
     <string name="share">Share</string>
     <string name="save">Save</string>
+    <string name="like_comment">Like comment</string>
+    <string name="sponsored">Sponsored</string>
+    <string name="suggested_for_you">Suggested for you</string>
+    <string name="see_all">See all</string>
+    <string name="followed_by">Followed by %1$s</string>
+    <string name="follow">Follow</string>
+    <string name="following">Following</string>
+    <plurals name="liked_by">
+        <item quantity="one">Liked by %1$s and others · View %2$d reply</item>
+        <item quantity="other">Liked by %1$s and others · View all %2$d replies</item>
+    </plurals>
 </resources>
