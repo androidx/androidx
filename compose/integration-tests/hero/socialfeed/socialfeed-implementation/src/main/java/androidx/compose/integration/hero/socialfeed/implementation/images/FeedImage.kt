@@ -24,9 +24,11 @@ import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.painter.BitmapPainter
 import androidx.compose.ui.graphics.painter.ColorPainter
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onVisibilityChanged
 
 internal val LocalImageLoader =
     staticCompositionLocalOf<FeedImageLoader> { error("SocialFeedContent provides it") }
@@ -43,6 +45,16 @@ internal fun FeedImage(image: ImageUiState, contentDescription: String?, modifie
     val loader = LocalImageLoader.current
     val recycling = LocalItemRecycling.current
     val request = remember(loader, image, recycling) { FeedImageRequest(loader, image, recycling) }
+    // Counts as shown as soon as any of it is visible.
+    val tracked =
+        modifier
+            .onVisibilityChanged(minFractionVisible = 0f, callback = request::onVisibilityChanged)
+            .drawWithContent {
+                drawContent()
+                if (request.bitmap != null) {
+                    request.onBitmapDrawn()
+                }
+            }
     // The same node shows the placeholder and then the image, so that loading the image doesn't
     // replace it.
     val bitmap = request.bitmap
@@ -53,5 +65,5 @@ internal fun FeedImage(image: ImageUiState, contentDescription: String?, modifie
         } else {
             remember(placeholder) { ColorPainter(placeholder) }
         }
-    Image(painter, contentDescription, modifier, contentScale = ContentScale.Crop)
+    Image(painter, contentDescription, tracked, contentScale = ContentScale.Crop)
 }

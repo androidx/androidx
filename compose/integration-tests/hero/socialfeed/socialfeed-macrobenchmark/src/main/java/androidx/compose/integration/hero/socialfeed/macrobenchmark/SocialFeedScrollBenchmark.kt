@@ -34,6 +34,7 @@ import androidx.testutils.defaultComposeScrollingMetrics
 import androidx.testutils.defaultMemoryMetrics
 import androidx.testutils.findObjectOrThrow
 import androidx.testutils.waitOrThrow
+import androidx.testutils.waitUntilGoneOrThrow
 import kotlin.math.roundToInt
 import org.junit.Rule
 import org.junit.Test
@@ -42,7 +43,8 @@ import org.junit.runners.Parameterized
 
 /**
  * Scrolls a social feed, shown by a [Host]: ComposeViews in a RecyclerView, as apps built with
- * views show Compose content, or a LazyColumn.
+ * views show Compose content, or a LazyColumn. The feed loads its pages and images with the latency
+ * they have in production, and [ImageLoadMetric] reports how often images were ready when shown.
  */
 @LargeTest
 @RunWith(Parameterized::class)
@@ -59,7 +61,8 @@ class SocialFeedScrollBenchmark(private val host: Host, private val scroll: Scro
             metrics =
                 defaultComposeScrollingMetrics() +
                     FrameTimingGfxInfoMetric() +
-                    defaultMemoryMetrics(),
+                    defaultMemoryMetrics() +
+                    ImageLoadMetric(),
             compilationMode = CompilationMode.Full(),
             iterations = HeroMacrobenchmarkDefaults.ITERATIONS,
             setupBlock = {
@@ -77,17 +80,26 @@ class SocialFeedScrollBenchmark(private val host: Host, private val scroll: Scro
             val feed = device.findObjectOrThrow(host.feed)
             // Setting a gesture margin is important otherwise gesture nav is triggered.
             feed.setGestureMargin(device.displayWidth / 5)
-            scroll.scroll(feed, device)
+            scroll.scroll(feed, device, host.loading)
         }
     }
 
     /** What shows the feed. */
-    enum class Host(val activityAction: String, val feed: BySelector) {
+    enum class Host(
+        val activityAction: String,
+        val feed: BySelector,
+        /** The indicator shown at the end of the feed while the next page loads. */
+        val loading: BySelector,
+    ) {
         /** A RecyclerView, which shows each item in a ComposeView. */
-        RecyclerView("SOCIAL_FEED_RECYCLER_VIEW_ACTIVITY", By.res(PackageName, "feed")),
+        RecyclerView(
+            "SOCIAL_FEED_RECYCLER_VIEW_ACTIVITY",
+            By.res(PackageName, "feed"),
+            By.res(PackageName, "loading"),
+        ),
 
-        /** A LazyColumn, whose tag is exposed as a resource id. */
-        LazyColumn("SOCIAL_FEED_LAZY_COLUMN_ACTIVITY", By.res("feed")),
+        /** A LazyColumn, whose tags are exposed as resource ids. */
+        LazyColumn("SOCIAL_FEED_LAZY_COLUMN_ACTIVITY", By.res("feed"), By.res("loading")),
     }
 
     /** How the feed is scrolled. */
@@ -125,8 +137,11 @@ class SocialFeedScrollBenchmark(private val host: Host, private val scroll: Scro
 
         abstract fun gesture(feed: UiObject2, device: UiDevice)
 
-        fun scroll(feed: UiObject2, device: UiDevice) {
+        fun scroll(feed: UiObject2, device: UiDevice, loading: BySelector) {
             repeat(gestures) {
+                // A gesture that starts while the next page loads would stop at the end of the
+                // feed, so it waits for the page, which takes up to about 18 seconds.
+                device.waitUntilGoneOrThrow(loading, 30_000) { "The next page didn't load" }
                 val before = device.avatarPositions()
                 gesture(feed, device)
                 device.waitForIdle()

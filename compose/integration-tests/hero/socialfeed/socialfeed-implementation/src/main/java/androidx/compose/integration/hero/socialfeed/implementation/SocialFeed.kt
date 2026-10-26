@@ -30,24 +30,25 @@ import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
 
 /**
- * A social feed, like the ones social apps show, in a RecyclerView ([createSocialFeedRecyclerView])
- * or a LazyColumn ([SocialFeedLazyColumn]). It follows the lifecycle of [activity], which shows it.
+ * A social feed, like the ones social apps show, loaded page by page, in a RecyclerView
+ * ([createSocialFeedRecyclerView]) or a LazyColumn ([SocialFeedLazyColumn]). It follows the
+ * lifecycle of [activity], which shows it.
  */
 class SocialFeed(activity: ComponentActivity) : DefaultLifecycleObserver {
     internal val images = FeedImageLoader(activity)
-    internal val items: List<FeedItemUiState> =
-        FeedRepository().let { repository -> List(ItemCount) { repository.item(it) } }
+    internal val pages = FeedPages(FeedRepository())
+
+    /** The items loaded so far. */
+    internal val items: List<FeedItemUiState>
+        get() = pages.items
 
     init {
         activity.lifecycle.addObserver(this)
     }
 
     override fun onDestroy(owner: LifecycleOwner) {
+        pages.release()
         images.release()
-    }
-
-    private companion object {
-        const val ItemCount = 1_000
     }
 }
 

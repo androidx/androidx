@@ -17,4 +17,6 @@
 <resources>
     <!-- The view showing the feed, which the benchmark scrolls. -->
     <item name="feed" type="id" />
+    <!-- The indicator shown while the next page loads, which the benchmark waits for. -->
+    <item name="loading" type="id" />
 </resources>

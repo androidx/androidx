@@ -17,10 +17,14 @@
 package androidx.compose.integration.hero.socialfeed.implementation.hosts
 
 import android.content.Context
+import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
+import android.widget.FrameLayout
+import android.widget.ProgressBar
+import androidx.compose.integration.hero.socialfeed.implementation.FeedPages
 import androidx.compose.integration.hero.socialfeed.implementation.R
 import androidx.compose.integration.hero.socialfeed.implementation.SocialFeed
 import androidx.compose.integration.hero.socialfeed.implementation.SocialFeedContent
@@ -30,22 +34,45 @@ import androidx.compose.integration.hero.socialfeed.implementation.items.FeedIte
 import androidx.compose.integration.hero.socialfeed.implementation.items.contentType
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.ComposeView
+import androidx.recyclerview.widget.ConcatAdapter
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 
-/** Shows [feed] in a RecyclerView, each item in a ComposeView. */
-fun createSocialFeedRecyclerView(context: Context, feed: SocialFeed): View =
-    RecyclerView(context).apply {
-        id = R.id.feed
-        // Scrolls under the system bars, with its first and last items clear of them.
-        fitsSystemWindows = true
-        clipToPadding = false
-        // The end of the feed would show overscroll, whose frames cost more: off, as in the other
-        // hero benchmarks.
-        overScrollMode = View.OVER_SCROLL_NEVER
-        layoutManager = LinearLayoutManager(context)
-        adapter = SocialFeedAdapter(feed)
-    }
+/**
+ * Shows [feed] in a RecyclerView, each item in a ComposeView, and a progress indicator at its end
+ * while a page loads.
+ */
+fun createSocialFeedRecyclerView(context: Context, feed: SocialFeed): View {
+    val items = SocialFeedAdapter(feed)
+    val loading = LoadingAdapter()
+    val recycler =
+        RecyclerView(context).apply {
+            id = R.id.feed
+            // Scrolls under the system bars, with its first and last items clear of them.
+            fitsSystemWindows = true
+            clipToPadding = false
+            // The end of the loaded pages would show overscroll, whose frames cost more: off, as in
+            // the other hero benchmarks.
+            overScrollMode = View.OVER_SCROLL_NEVER
+            layoutManager = LinearLayoutManager(context)
+            // Like the LazyColumn, whose items don't animate, so that both do the same work.
+            itemAnimator = null
+            adapter = ConcatAdapter(items, loading)
+        }
+    feed.pages.listener =
+        object : FeedPages.Listener {
+            override fun onLoadingChanged() {
+                // Pages start loading while items are bound, in a layout or a prefetch, when the
+                // adapters can't change.
+                recycler.post { loading.isShown = feed.pages.isLoading }
+            }
+
+            override fun onPageLoaded(start: Int, count: Int) {
+                items.notifyItemRangeInserted(start, count)
+            }
+        }
+    return recycler
+}
 
 private class SocialFeedHolder(val host: ComposeView) : RecyclerView.ViewHolder(host) {
     var recycling = ItemRecycling()
@@ -71,6 +98,7 @@ private class SocialFeedAdapter(private val feed: SocialFeed) :
                 CompositionLocalProvider(LocalItemRecycling provides recycling) { FeedItem(item) }
             }
         }
+        feed.pages.onItemBound(position)
     }
 
     override fun onViewRecycled(holder: SocialFeedHolder) {
@@ -80,4 +108,36 @@ private class SocialFeedAdapter(private val feed: SocialFeed) :
     override fun getItemCount() = feed.items.size
 
     override fun getItemViewType(position: Int) = feed.items[position].contentType
+}
+
+private class LoadingAdapter : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
+    var isShown = false
+        set(value) {
+            if (value == field) {
+                return
+            }
+            field = value
+            if (value) {
+                notifyItemInserted(0)
+            } else {
+                notifyItemRemoved(0)
+            }
+        }
+
+    override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): RecyclerView.ViewHolder {
+        val indicator =
+            FrameLayout(parent.context).apply {
+                layoutParams = RecyclerView.LayoutParams(MATCH_PARENT, WRAP_CONTENT)
+                addView(
+                    // The benchmark waits until it is gone before it scrolls.
+                    ProgressBar(parent.context).apply { id = R.id.loading },
+                    FrameLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT, Gravity.CENTER),
+                )
+            }
+        return object : RecyclerView.ViewHolder(indicator) {}
+    }
+
+    override fun onBindViewHolder(holder: RecyclerView.ViewHolder, position: Int) = Unit
+
+    override fun getItemCount() = if (isShown) 1 else 0
 }
