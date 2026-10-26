@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.integration.hero.socialfeed.implementation.SocialFeed
 import androidx.compose.integration.hero.socialfeed.implementation.SocialFeedContent
 import androidx.compose.integration.hero.socialfeed.implementation.items.FeedItem
@@ -32,6 +33,8 @@ import androidx.compose.integration.hero.socialfeed.implementation.items.content
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
@@ -47,10 +50,15 @@ import androidx.compose.ui.unit.dp
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
 fun SocialFeedLazyColumn(feed: SocialFeed) {
+    val state = rememberLazyListState()
+    LaunchedEffect(state, feed) {
+        snapshotFlow { state.isScrollInProgress }.collect(feed::onScrollingChanged)
+    }
     SocialFeedContent(feed) {
         LazyColumn(
             // The benchmark finds the feed by its tag.
             Modifier.fillMaxSize().semantics { testTagsAsResourceId = true }.testTag("feed"),
+            state = state,
             contentPadding = WindowInsets.systemBars.asPaddingValues(),
             // The end of the loaded pages would show overscroll, whose frames cost more: off, as
             // in the other hero benchmarks.
@@ -65,7 +73,7 @@ fun SocialFeedLazyColumn(feed: SocialFeed) {
                 // Once it enters composition, which is when a RecyclerView would bind it, also in
                 // prefetch.
                 DisposableEffect(position) {
-                    feed.pages.onItemBound(position)
+                    feed.onItemBound(position)
                     onDispose {}
                 }
             }

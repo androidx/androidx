@@ -58,6 +58,13 @@ fun createSocialFeedRecyclerView(context: Context, feed: SocialFeed): View {
             // Like the LazyColumn, whose items don't animate, so that both do the same work.
             itemAnimator = null
             adapter = ConcatAdapter(items, loading)
+            addOnScrollListener(
+                object : RecyclerView.OnScrollListener() {
+                    override fun onScrollStateChanged(recyclerView: RecyclerView, newState: Int) {
+                        feed.onScrollingChanged(newState != RecyclerView.SCROLL_STATE_IDLE)
+                    }
+                }
+            )
         }
     feed.pages.listener =
         object : FeedPages.Listener {
@@ -89,6 +96,7 @@ private class SocialFeedAdapter(private val feed: SocialFeed) :
     }
 
     override fun onBindViewHolder(holder: SocialFeedHolder, position: Int) {
+        feed.onItemBound(position)
         val item = feed.items[position]
         val recycling = ItemRecycling()
         holder.recycling = recycling
@@ -98,7 +106,6 @@ private class SocialFeedAdapter(private val feed: SocialFeed) :
                 CompositionLocalProvider(LocalItemRecycling provides recycling) { FeedItem(item) }
             }
         }
-        feed.pages.onItemBound(position)
     }
 
     override fun onViewRecycled(holder: SocialFeedHolder) {

@@ -19,7 +19,6 @@ package androidx.compose.integration.hero.socialfeed.macrobenchmark.target
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
-import androidx.compose.integration.hero.socialfeed.implementation.SocialFeed
 import androidx.compose.integration.hero.socialfeed.implementation.hosts.SocialFeedLazyColumn
 import androidx.core.view.WindowCompat
 
@@ -28,7 +27,7 @@ class SocialFeedLazyColumnActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         WindowCompat.enableEdgeToEdge(window)
-        val feed = SocialFeed(this)
+        val feed = createSocialFeed()
         setContent { SocialFeedLazyColumn(feed) }
     }
 }

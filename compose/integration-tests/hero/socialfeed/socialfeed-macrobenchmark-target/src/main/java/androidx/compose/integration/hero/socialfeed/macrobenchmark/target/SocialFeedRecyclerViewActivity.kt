@@ -18,7 +18,6 @@ package androidx.compose.integration.hero.socialfeed.macrobenchmark.target
 
 import android.os.Bundle
 import androidx.activity.ComponentActivity
-import androidx.compose.integration.hero.socialfeed.implementation.SocialFeed
 import androidx.compose.integration.hero.socialfeed.implementation.hosts.createSocialFeedRecyclerView
 import androidx.core.view.WindowCompat
 
@@ -27,6 +26,6 @@ class SocialFeedRecyclerViewActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         WindowCompat.enableEdgeToEdge(window)
-        setContentView(createSocialFeedRecyclerView(this, SocialFeed(this)))
+        setContentView(createSocialFeedRecyclerView(this, createSocialFeed()))
     }
 }

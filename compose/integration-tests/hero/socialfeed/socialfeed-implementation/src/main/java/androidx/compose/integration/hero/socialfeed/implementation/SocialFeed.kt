@@ -17,6 +17,7 @@
 package androidx.compose.integration.hero.socialfeed.implementation
 
 import androidx.activity.ComponentActivity
+import androidx.compose.integration.hero.socialfeed.implementation.appwork.SimulatedAppWork
 import androidx.compose.integration.hero.socialfeed.implementation.hosts.SocialFeedLazyColumn
 import androidx.compose.integration.hero.socialfeed.implementation.hosts.createSocialFeedRecyclerView
 import androidx.compose.integration.hero.socialfeed.implementation.images.FeedImageLoader
@@ -34,12 +35,20 @@ import androidx.lifecycle.LifecycleOwner
 /**
  * A social feed, like the ones social apps show, loaded page by page, in a RecyclerView
  * ([createSocialFeedRecyclerView]) or a LazyColumn ([SocialFeedLazyColumn]). It follows the
- * lifecycle of [activity], which shows it.
+ * lifecycle of [activity], which shows it. With [busyApp], the app also does the main thread work
+ * of a busy production app while the feed scrolls (see [SimulatedAppWork]).
  */
-class SocialFeed(activity: ComponentActivity) : DefaultLifecycleObserver {
+class SocialFeed(private val activity: ComponentActivity, busyApp: Boolean) :
+    DefaultLifecycleObserver {
     internal val images = FeedImageLoader(activity)
     internal val pages = FeedPages(FeedRepository())
     internal val videos = VideoAutoplay(activity)
+    private val appWork =
+        if (busyApp) {
+            SimulatedAppWork.busy(activity)
+        } else {
+            SimulatedAppWork.none()
+        }
 
     /** The items loaded so far. */
     internal val items: List<FeedItemUiState>
@@ -49,8 +58,27 @@ class SocialFeed(activity: ComponentActivity) : DefaultLifecycleObserver {
         activity.lifecycle.addObserver(this)
     }
 
+    /** Called when a host binds the item at [position], before it shows it. */
+    internal fun onItemBound(position: Int) {
+        appWork.onItemBound()
+        pages.onItemBound(position)
+    }
+
+    /** Called on the main thread when the feed starts or stops [scrolling]. */
+    internal fun onScrollingChanged(scrolling: Boolean) {
+        appWork.onScrollingChanged(scrolling)
+    }
+
     override fun onStart(owner: LifecycleOwner) {
         videos.start()
+    }
+
+    override fun onResume(owner: LifecycleOwner) {
+        appWork.start(activity.window.decorView)
+    }
+
+    override fun onPause(owner: LifecycleOwner) {
+        appWork.stop()
     }
 
     override fun onStop(owner: LifecycleOwner) {

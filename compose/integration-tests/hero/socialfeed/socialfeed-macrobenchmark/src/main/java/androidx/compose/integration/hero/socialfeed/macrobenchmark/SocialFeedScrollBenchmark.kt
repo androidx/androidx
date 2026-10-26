@@ -20,6 +20,7 @@ import android.content.Intent
 import androidx.benchmark.macro.CompilationMode
 import androidx.benchmark.macro.ExperimentalMetricApi
 import androidx.benchmark.macro.FrameTimingGfxInfoMetric
+import androidx.benchmark.macro.TraceSectionMetric
 import androidx.benchmark.macro.junit4.MacrobenchmarkRule
 import androidx.compose.integration.hero.common.macrobenchmark.HeroMacrobenchmarkDefaults
 import androidx.test.filters.LargeTest
@@ -45,10 +46,18 @@ import org.junit.runners.Parameterized
  * Scrolls a social feed, shown by a [Host]: ComposeViews in a RecyclerView, as apps built with
  * views show Compose content, or a LazyColumn. The feed loads its pages and images with the latency
  * they have in production, and [ImageLoadMetric] reports how often images were ready when shown.
+ *
+ * With [busyApp], the app also does the main thread work of a busy production app while it scrolls,
+ * which leaves less of each frame for showing items: in production traces of a large feed, about a
+ * third of the main thread's busy time while scrolling isn't showing items but the app's own work.
  */
 @LargeTest
 @RunWith(Parameterized::class)
-class SocialFeedScrollBenchmark(private val host: Host, private val scroll: Scroll) {
+class SocialFeedScrollBenchmark(
+    private val host: Host,
+    private val scroll: Scroll,
+    private val busyApp: Boolean,
+) {
     @get:Rule val benchmarkRule = MacrobenchmarkRule()
 
     private val device = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
@@ -62,14 +71,21 @@ class SocialFeedScrollBenchmark(private val host: Host, private val scroll: Scro
                 defaultComposeScrollingMetrics() +
                     FrameTimingGfxInfoMetric() +
                     defaultMemoryMetrics() +
-                    ImageLoadMetric(),
+                    ImageLoadMetric() +
+                    TraceSectionMetric(
+                        "SimulatedAppWork",
+                        label = "SimulatedAppWork",
+                        mode = TraceSectionMetric.Mode.Sum,
+                    ),
             compilationMode = CompilationMode.Full(),
             iterations = HeroMacrobenchmarkDefaults.ITERATIONS,
             setupBlock = {
                 // Each iteration starts in a new process, so that it doesn't share caches or work
                 // with the previous ones.
                 killProcess()
-                startActivityAndWait(Intent("$PackageName.${host.activityAction}"))
+                startActivityAndWait(
+                    Intent("$PackageName.${host.activityAction}").putExtra("BUSY_APP", busyApp)
+                )
                 // The feed shows its first items before the scroll is measured.
                 device.waitOrThrow(Until.hasObject(host.feed), 5_000) {
                     "The feed isn't shown"
@@ -159,11 +175,13 @@ class SocialFeedScrollBenchmark(private val host: Host, private val scroll: Scro
             "androidx.compose.integration.hero.socialfeed.macrobenchmark.target"
         private const val DragSpeedDpPerSecond = 2_500
 
-        @Parameterized.Parameters(name = "host={0},scroll={1}")
+        @Parameterized.Parameters(name = "host={0},scroll={1},busyApp={2}")
         @JvmStatic
         fun parameters() =
             Host.entries.flatMap { host ->
-                Scroll.entries.map { scroll -> arrayOf<Any>(host, scroll) }
+                Scroll.entries.flatMap { scroll ->
+                    listOf(false, true).map { busyApp -> arrayOf<Any>(host, scroll, busyApp) }
+                }
             }
     }
 }
