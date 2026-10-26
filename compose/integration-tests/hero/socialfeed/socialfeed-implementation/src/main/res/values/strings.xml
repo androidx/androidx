@@ -30,6 +30,8 @@
     <string name="followed_by">Followed by %1$s</string>
     <string name="follow">Follow</string>
     <string name="following">Following</string>
+    <string name="play">Play</string>
+    <string name="tagged_people">Tagged people</string>
     <plurals name="liked_by">
         <item quantity="one">Liked by %1$s and others · View %2$d reply</item>
         <item quantity="other">Liked by %1$s and others · View all %2$d replies</item>

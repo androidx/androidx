@@ -21,6 +21,8 @@ import androidx.compose.integration.hero.socialfeed.implementation.hosts.SocialF
 import androidx.compose.integration.hero.socialfeed.implementation.hosts.createSocialFeedRecyclerView
 import androidx.compose.integration.hero.socialfeed.implementation.images.FeedImageLoader
 import androidx.compose.integration.hero.socialfeed.implementation.images.LocalImageLoader
+import androidx.compose.integration.hero.socialfeed.implementation.video.LocalVideoAutoplay
+import androidx.compose.integration.hero.socialfeed.implementation.video.VideoAutoplay
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.lightColorScheme
@@ -37,6 +39,7 @@ import androidx.lifecycle.LifecycleOwner
 class SocialFeed(activity: ComponentActivity) : DefaultLifecycleObserver {
     internal val images = FeedImageLoader(activity)
     internal val pages = FeedPages(FeedRepository())
+    internal val videos = VideoAutoplay(activity)
 
     /** The items loaded so far. */
     internal val items: List<FeedItemUiState>
@@ -46,14 +49,23 @@ class SocialFeed(activity: ComponentActivity) : DefaultLifecycleObserver {
         activity.lifecycle.addObserver(this)
     }
 
+    override fun onStart(owner: LifecycleOwner) {
+        videos.start()
+    }
+
+    override fun onStop(owner: LifecycleOwner) {
+        videos.stop()
+    }
+
     override fun onDestroy(owner: LifecycleOwner) {
         pages.release()
         images.release()
+        videos.release()
     }
 }
 
 /**
- * What the items of [feed] need around them: the theme and the feed's image loader.
+ * What the items of [feed] need around them: the theme, and the feed's images and videos.
  *
  * Each ComposeView of a RecyclerView sets it up around its item, Surface included, on purpose: each
  * ComposeView of an app built with views sets up its own theme. A LazyColumn sets it up once,
@@ -61,7 +73,10 @@ class SocialFeed(activity: ComponentActivity) : DefaultLifecycleObserver {
  */
 @Composable
 internal fun SocialFeedContent(feed: SocialFeed, content: @Composable () -> Unit) {
-    CompositionLocalProvider(LocalImageLoader provides feed.images) {
+    CompositionLocalProvider(
+        LocalImageLoader provides feed.images,
+        LocalVideoAutoplay provides feed.videos,
+    ) {
         MaterialTheme(colorScheme = FeedColorScheme) { Surface(content = content) }
     }
 }

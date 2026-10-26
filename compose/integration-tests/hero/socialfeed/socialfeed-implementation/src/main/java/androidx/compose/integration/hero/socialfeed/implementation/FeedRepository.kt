@@ -73,7 +73,12 @@ internal class FeedRepository {
             2 ->
                 MediaUiState.Carousel(
                     List(random.nextInt(3, 6)) { page ->
-                        CarouselPage.Image(image("posts/$position/$page", sizePx = 720))
+                        // Every other carousel starts with a video.
+                        if (page == 0 && position % 12 == 2) {
+                            CarouselPage.Video(video(position, random))
+                        } else {
+                            CarouselPage.Image(image("posts/$position/$page", sizePx = 720))
+                        }
                     }
                 )
             3 ->
@@ -81,12 +86,20 @@ internal class FeedRepository {
                     author = user(random),
                     text = sentences(random, count = 1..2),
                 )
+            4 -> MediaUiState.Video(video(position, random))
             else ->
                 MediaUiState.Image(
                     image("posts/$position", sizePx = 720),
                     aspectRatio = if (random.nextInt(4) == 0) 0.8f else 1.33f,
                 )
         }
+
+    private fun video(position: Int, random: Random) =
+        VideoUiState(
+            id = position.toLong(),
+            durationMillis = random.nextLong(10_000, 60_000),
+            firstFrame = image("videos/$position", sizePx = 720),
+        )
 
     private fun suggestedAccounts(position: Int, random: Random) =
         FeedItemUiState.SuggestedAccounts(

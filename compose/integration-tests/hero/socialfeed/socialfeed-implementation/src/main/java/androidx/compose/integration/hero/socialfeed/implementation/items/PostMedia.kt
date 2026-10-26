@@ -34,6 +34,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.integration.hero.socialfeed.implementation.CarouselPage
 import androidx.compose.integration.hero.socialfeed.implementation.MediaUiState
 import androidx.compose.integration.hero.socialfeed.implementation.images.FeedImage
+import androidx.compose.integration.hero.socialfeed.implementation.video.Video
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -52,6 +53,11 @@ internal fun PostMedia(media: MediaUiState) {
         is MediaUiState.Carousel -> Carousel(media)
         is MediaUiState.QuotedPost -> QuotedPost(media)
         is MediaUiState.LinkPreview -> LinkPreview(media)
+        is MediaUiState.Video ->
+            Video(
+                media.video,
+                Modifier.padding(top = 8.dp).fillMaxWidth().aspectRatio(0.8f).clip(MediaShape),
+            )
     }
 }
 
@@ -86,6 +92,8 @@ private fun Carousel(media: MediaUiState.Carousel) {
                         contentDescription = null,
                         modifier = Modifier.fillMaxWidth().aspectRatio(1f),
                     )
+                // Plays only while its page is shown, as the others aren't visible.
+                is CarouselPage.Video -> Video(page.video, Modifier.fillMaxWidth().aspectRatio(1f))
             }
         }
         Row(

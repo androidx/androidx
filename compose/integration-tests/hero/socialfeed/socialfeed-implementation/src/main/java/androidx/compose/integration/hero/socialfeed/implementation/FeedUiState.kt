@@ -85,12 +85,23 @@ internal sealed interface MediaUiState {
     @Immutable
     data class LinkPreview(val image: ImageUiState, val title: String, val domain: String) :
         MediaUiState
+
+    @Immutable data class Video(val video: VideoUiState) : MediaUiState
 }
 
 @Immutable
 internal sealed interface CarouselPage {
     @Immutable data class Image(val image: ImageUiState) : CarouselPage
+
+    @Immutable data class Video(val video: VideoUiState) : CarouselPage
 }
+
+@Immutable
+internal data class VideoUiState(
+    val id: Long,
+    val durationMillis: Long,
+    val firstFrame: ImageUiState,
+)
 
 @Immutable
 internal data class ActionsUiState(
