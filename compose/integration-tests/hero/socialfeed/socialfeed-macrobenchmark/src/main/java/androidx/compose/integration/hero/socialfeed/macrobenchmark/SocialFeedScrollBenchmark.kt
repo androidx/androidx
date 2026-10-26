@@ -1,0 +1,143 @@
+/*
+ * Copyright 2026 The Android Open Source Project
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *      http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+package androidx.compose.integration.hero.socialfeed.macrobenchmark
+
+import android.content.Intent
+import androidx.benchmark.macro.CompilationMode
+import androidx.benchmark.macro.ExperimentalMetricApi
+import androidx.benchmark.macro.FrameTimingGfxInfoMetric
+import androidx.benchmark.macro.junit4.MacrobenchmarkRule
+import androidx.compose.integration.hero.common.macrobenchmark.HeroMacrobenchmarkDefaults
+import androidx.test.filters.LargeTest
+import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.uiautomator.By
+import androidx.test.uiautomator.Direction
+import androidx.test.uiautomator.UiDevice
+import androidx.test.uiautomator.UiObject2
+import androidx.test.uiautomator.Until
+import androidx.testutils.defaultComposeScrollingMetrics
+import androidx.testutils.defaultMemoryMetrics
+import androidx.testutils.findObjectOrThrow
+import androidx.testutils.waitOrThrow
+import kotlin.math.roundToInt
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.junit.runners.Parameterized
+
+/**
+ * Scrolls a social feed, whose items are each shown by a ComposeView in a RecyclerView, as apps
+ * built with views show Compose content.
+ */
+@LargeTest
+@RunWith(Parameterized::class)
+class SocialFeedScrollBenchmark(private val scroll: Scroll) {
+    @get:Rule val benchmarkRule = MacrobenchmarkRule()
+
+    private val device = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
+
+    @OptIn(ExperimentalMetricApi::class)
+    @Test
+    fun scroll() {
+        benchmarkRule.measureRepeated(
+            packageName = PackageName,
+            metrics =
+                defaultComposeScrollingMetrics() +
+                    FrameTimingGfxInfoMetric() +
+                    defaultMemoryMetrics(),
+            compilationMode = CompilationMode.Full(),
+            iterations = HeroMacrobenchmarkDefaults.ITERATIONS,
+            setupBlock = {
+                // Each iteration starts in a new process, so that it doesn't share caches or work
+                // with the previous ones.
+                killProcess()
+                startActivityAndWait(Intent(RecyclerViewAction))
+                // The feed shows its first items before the scroll is measured.
+                device.waitOrThrow(Until.hasObject(By.res(PackageName, FeedId)), 5_000) {
+                    "The feed isn't shown"
+                }
+                device.waitForIdle()
+            },
+        ) {
+            val feed = device.findObjectOrThrow(By.res(PackageName, FeedId))
+            // Setting a gesture margin is important otherwise gesture nav is triggered.
+            feed.setGestureMargin(device.displayWidth / 5)
+            scroll.scroll(feed, device)
+        }
+    }
+
+    /** How the feed is scrolled. */
+    enum class Scroll(private val gestures: Int) {
+        /** A third of the screen at a time, letting the feed settle in between. */
+        Drag(gestures = 20) {
+            override fun gesture(feed: UiObject2, device: UiDevice) {
+                // From center we scroll 2/3 of it which is 1/3 of the screen. A swipe, as
+                // UiObject2.drag starts with a long press, which holds still and can show a ripple
+                // on the item under it.
+                val density =
+                    InstrumentationRegistry.getInstrumentation()
+                        .context
+                        .resources
+                        .displayMetrics
+                        .density
+                val center = feed.visibleCenter
+                val endY = center.y / 3
+                // UiObject2.drag's speed; each step of a swipe takes about 5ms.
+                val seconds = (center.y - endY) / (DragSpeedDpPerSecond * density)
+                val steps = (seconds / 0.005f).roundToInt().coerceAtLeast(1)
+                device.swipe(center.x, center.y, center.x, endY, steps)
+            }
+        },
+
+        /**
+         * Many items in quick succession. Enough flings that a few long frames don't swing the
+         * per-minute rates from one run to the next.
+         */
+        Fling(gestures = 15) {
+            override fun gesture(feed: UiObject2, device: UiDevice) {
+                feed.fling(Direction.DOWN)
+            }
+        };
+
+        abstract fun gesture(feed: UiObject2, device: UiDevice)
+
+        fun scroll(feed: UiObject2, device: UiDevice) {
+            repeat(gestures) {
+                val before = device.avatarPositions()
+                gesture(feed, device)
+                device.waitForIdle()
+                // So that the iteration measures scrolling, not a feed that didn't move, and the
+                // next gesture starts on a feed that stopped.
+                checkOrDump(device, device.settledAvatarPositions() != before) {
+                    "The feed didn't scroll"
+                }
+            }
+        }
+    }
+
+    companion object {
+        private const val PackageName =
+            "androidx.compose.integration.hero.socialfeed.macrobenchmark.target"
+        private const val RecyclerViewAction = "$PackageName.SOCIAL_FEED_RECYCLER_VIEW_ACTIVITY"
+        private const val FeedId = "feed"
+        private const val DragSpeedDpPerSecond = 2_500
+
+        @Parameterized.Parameters(name = "scroll={0}")
+        @JvmStatic
+        fun parameters() = Scroll.entries.map { arrayOf<Any>(it) }
+    }
+}

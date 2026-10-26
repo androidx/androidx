@@ -1,0 +1,3 @@
+# Obfuscating doesn't impact performance in a meaningful way. Not obfuscating keeps class and
+# method names readable in traces, e.g. which classes load while the feed scrolls.
+-dontobfuscate
