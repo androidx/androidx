@@ -29,6 +29,7 @@ import androidx.text.vertical.PixelTestUtils.INVISIBLE_CHAR
 import androidx.text.vertical.PixelTestUtils.RUBY_SCALE
 import androidx.text.vertical.PixelTestUtils.VISIBLE_CHAR
 import com.google.common.truth.Truth.assertThat
+import org.junit.After
 import org.junit.Test
 import org.junit.runner.RunWith
 
@@ -77,6 +78,13 @@ private const val ONE_SPAN_WIDTH = 150
 class HorizontalRubyAnnotationPositionTest {
 
     private val paint = PixelTestUtils.newPaint()
+    private var canvasBitmap: Bitmap? = null
+
+    @After
+    fun recycleCanvasBitmap() {
+        canvasBitmap?.recycle()
+        canvasBitmap = null
+    }
 
     // ---------------------------------------------------------------------------------------
     // AnnotationPosition.Before: the ruby annotation belongs above the base text.
@@ -240,6 +248,7 @@ class HorizontalRubyAnnotationPositionTest {
         val layout = layoutOf(baseText, rubyText, position)
 
         val bitmap = Bitmap.createBitmap(BITMAP_SIZE, BITMAP_SIZE, Bitmap.Config.ARGB_8888)
+        canvasBitmap = bitmap
         Canvas(bitmap).apply {
             drawColor(Color.WHITE)
             translate(0f, DRAW_ORIGIN_Y.toFloat())

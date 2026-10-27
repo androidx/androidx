@@ -27,6 +27,7 @@ import androidx.text.vertical.PixelTestUtils.ANTIALIAS_MARGIN
 import androidx.text.vertical.PixelTestUtils.INVISIBLE_CHAR
 import androidx.text.vertical.PixelTestUtils.VISIBLE_CHAR
 import com.google.common.truth.Truth.assertThat
+import org.junit.After
 import org.junit.Test
 import org.junit.runner.RunWith
 
@@ -98,6 +99,14 @@ class RubyAnnotationPositionTest {
             color = Color.BLACK
             isAntiAlias = true
         }
+
+    private var canvasBitmap: Bitmap? = null
+
+    @After
+    fun recycleCanvasBitmap() {
+        canvasBitmap?.recycle()
+        canvasBitmap = null
+    }
 
     @Test
     fun positionBefore_rubyIsDrawnRightOfBaseText() {
@@ -204,6 +213,7 @@ class RubyAnnotationPositionTest {
         assertThat(layout.width).isEqualTo(LAYOUT_W.toFloat())
 
         return Bitmap.createBitmap(LAYOUT_W, BITMAP_H, Bitmap.Config.ARGB_8888).also {
+            canvasBitmap = it
             val canvas = Canvas(it)
             canvas.drawColor(Color.WHITE)
             // The drawing origin of a vertical layout is the top-RIGHT corner.
