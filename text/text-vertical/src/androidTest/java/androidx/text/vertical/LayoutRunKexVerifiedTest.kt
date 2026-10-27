@@ -162,8 +162,13 @@ class LayoutRunKexVerifiedTest {
         }
     }
 
+    // =========================================================================================
+    // Target 1: createLayoutRun dispatch
+    // =========================================================================================
+
+    // Branch: createLayoutRun maps Rotate, Upright, and TateChuYoko to their LayoutRun subclasses.
     @Test
-    fun createLayoutRun_dispatchesAllResolvedOrientations() {
+    fun kex_createLayoutRun_dispatchesAllResolvedOrientations() {
         val text = "ab"
         assertThat(createLayoutRun(text, 0, 2, paint, Rotate))
             .isInstanceOf(RotateLayoutRun::class.java)
@@ -173,8 +178,14 @@ class LayoutRunKexVerifiedTest {
             .isInstanceOf(TateChuYokoLayoutRun::class.java)
     }
 
+    // =========================================================================================
+    // Target 2: TateChuYokoLayoutRun bounds, emphasis, and getCharAdvances
+    // =========================================================================================
+
+    // Branch: w < textWidth <= w * 1.1f in TateChuYokoLayoutRun widens both side offsets by 1.1f
+    // and keeps textScaleX at 1f.
     @Test
-    fun tateChuYoko_widthExceedsByUpToTenPercent_expandsBoundsWithoutShrinkingScaleX() {
+    fun kex_tateChuYoko_widthExceedsByUpToTenPercent_expandsBoundsWithoutShrinkingScaleX() {
         val bigEm = 100f
         val bigPaint =
             TextPaint().apply {
@@ -206,8 +217,10 @@ class LayoutRunKexVerifiedTest {
         }
     }
 
+    // Branch: EmphasisSpan Before reserves the right side and After reserves the left side; the
+    // last EmphasisSpan wins and FontShearSpan skews the body draw.
     @Test
-    fun tateChuYoko_emphasisBeforeAndAfter_reservesSpaceAndDrawsLastSpanWithShear() {
+    fun kex_tateChuYoko_emphasisBeforeAndAfter_reservesSpaceAndDrawsLastSpanWithShear() {
         val beforeSpan =
             EmphasisSpan(
                 EmphasisStyle.Dot,
@@ -260,8 +273,10 @@ class LayoutRunKexVerifiedTest {
             .of(expectedVerticalMarkX(50f - oneEm * 0.75f, afterMarkHalfAdvance))
     }
 
+    // Branch: TateChuYokoLayoutRun.getCharAdvances writes the run height to the first slot and 0f
+    // to every other slot.
     @Test
-    fun tateChuYoko_getCharAdvances_singleAndMultiCharRanges() {
+    fun kex_tateChuYoko_getCharAdvances_singleAndMultiCharRanges() {
         val singleRun = TateChuYokoLayoutRun("1", 0, 1, paint)
         val singleOut = FloatArray(1) { -1f }
         singleRun.getCharAdvances(singleOut, paint)
@@ -275,8 +290,14 @@ class LayoutRunKexVerifiedTest {
         assertThat(multiOut[2]).isEqualTo(0f)
     }
 
+    // =========================================================================================
+    // Target 3: RotateLayoutRun draw and getCharAdvances
+    // =========================================================================================
+
+    // Branch: RotateLayoutRun.draw splits on FontShearSpan style runs and applies skewX only to the
+    // sheared run; getCharAdvances sums to the run height.
     @Test
-    fun rotateLayoutRun_drawWithFontShear_andGetCharAdvances() {
+    fun kex_rotateLayoutRun_drawWithFontShear_andGetCharAdvances() {
         val text =
             SpannableString("ab").apply {
                 setSpan(FontShearSpan(0.3f), 0, 1, Spanned.SPAN_INCLUSIVE_EXCLUSIVE)
@@ -298,8 +319,15 @@ class LayoutRunKexVerifiedTest {
         assertThat(advances.sum()).isWithin(1e-3f).of(run.height)
     }
 
+    // =========================================================================================
+    // Target 4: UprightLayoutRun emphasis, surrogate pairs, and shear
+    // =========================================================================================
+
+    // Branch: UprightLayoutRun places EmphasisSpan Before on the right and After on the left, and
+    // draws one mark per target grapheme. Skips zero-advance low surrogates and non-target
+    // punctuation, and applies FontShearSpan as skewY.
     @Test
-    fun uprightLayoutRun_emphasisBeforeAndAfter_surrogatePairAndPunctuationSkip_andFontShear() {
+    fun kex_uprightLayoutRun_emphasisBeforeAndAfter_surrogatePairAndPunctuationSkip_andFontShear() {
         // "𠮟。あ" has a surrogate pair at [0, 2), punctuation at [2, 3), and hiragana at [3, 4).
         val raw = "𠮟。あ"
         val markPaint = TextPaint(paint).apply { textSize = oneEm * 0.5f }
@@ -371,8 +399,14 @@ class LayoutRunKexVerifiedTest {
         assertThat(advances.sum()).isWithin(1e-3f).of(run.height)
     }
 
+    // =========================================================================================
+    // Target 5: forStyleRuns
+    // =========================================================================================
+
+    // Branch: forStyleRuns yields one run for a plain String, zero runs for a Spanned with
+    // start == end, and the last FontShearSpan and EmphasisSpan when spans overlap.
     @Test
-    fun forStyleRuns_plainStringEmptyRangeAndOverlappingSpans() {
+    fun kex_forStyleRuns_plainStringEmptyRangeAndOverlappingSpans() {
         val plainCalls = mutableListOf<Triple<Int, Int, Int>>()
         val bgPaint = TextPaint(paint).apply { bgColor = Color.GREEN }
         "plain"
@@ -415,9 +449,15 @@ class LayoutRunKexVerifiedTest {
         assertThat(observedColor).isEqualTo(Color.RED)
     }
 
+    // =========================================================================================
+    // Target 6: withVerticalFlag and tempPaint
+    // =========================================================================================
+
+    // Branch: withVerticalFlag sets VERTICAL_TEXT_FLAG inside the block and restores the original
+    // flags on normal exit and on throw.
     @Test
     @SdkSuppress(minSdkVersion = Build.VERSION_CODES.BAKLAVA)
-    fun withVerticalFlag_setsFlagDuringBlockAndRestoresOriginalFlags() {
+    fun kex_withVerticalFlag_setsFlagDuringBlockAndRestoresOriginalFlags() {
         val workPaint = Paint()
         workPaint.flags = workPaint.flags and Paint.VERTICAL_TEXT_FLAG.inv()
         val originalFlags = workPaint.flags
@@ -441,8 +481,10 @@ class LayoutRunKexVerifiedTest {
         assertThat(workPaint.flags).isEqualTo(originalFlags)
     }
 
+    // Branch: tempPaint returns the pooled paint to the pool on normal exit and on throw, hands out
+    // distinct paints when nested, and caps the pool at three entries.
     @Test
-    fun tempPaint_reusesPooledPaintAndCapsPoolSize() {
+    fun kex_tempPaint_reusesPooledPaintAndCapsPoolSize() {
         var firstPaint: TextPaint? = null
         tempPaint { firstPaint = it }
         tempPaint { secondPaint -> assertThat(secondPaint).isSameInstanceAs(firstPaint) }
@@ -486,8 +528,14 @@ class LayoutRunKexVerifiedTest {
         assertThat(reusedPaints[3]).isNotIn(nestedPaints)
     }
 
+    // =========================================================================================
+    // Target 7: isEmphasisTarget
+    // =========================================================================================
+
+    // Branch: isEmphasisTarget returns false for every excluded Unicode category and true for
+    // letters and digits.
     @Test
-    fun isEmphasisTarget_returnsFalseForAllExcludedCategoriesAndTrueForTargets() {
+    fun kex_isEmphasisTarget_returnsFalseForAllExcludedCategoriesAndTrueForTargets() {
         // Excluded Unicode categories:
         assertThat(isEmphasisTarget(0x0000)).isFalse() // CONTROL
         assertThat(isEmphasisTarget(0x200B)).isFalse() // FORMAT

@@ -79,8 +79,14 @@ class RubyLayoutRunKexVerifiedTest {
         }
     }
 
+    // =========================================================================================
+    // Target 1: forEachRubySpanTransition
+    // =========================================================================================
+
+    // Branch: a plain CharSequence yields one null transition; a single RubySpan yields the ranges
+    // before, inside, and after the span in order.
     @Test
-    fun forEachRubySpanTransition_plainAndSingleRubySpan_yieldsExpectedTransitions() {
+    fun kex_forEachRubySpanTransition_plainAndSingleRubySpan_yieldsExpectedTransitions() {
         val plainTransitions = mutableListOf<Triple<Int, Int, RubySpan?>>()
         forEachRubySpanTransition("漢字", 0, 2) { rStart, rEnd, span ->
             plainTransitions.add(Triple(rStart, rEnd, span))
@@ -105,8 +111,10 @@ class RubyLayoutRunKexVerifiedTest {
             .inOrder()
     }
 
+    // Branch: two RubySpans whose ranges overlap make forEachRubySpanTransition throw
+    // IllegalArgumentException.
     @Test
-    fun forEachRubySpanTransition_overlappingRubySpans_throwsIllegalArgumentException() {
+    fun kex_forEachRubySpanTransition_overlappingRubySpans_throwsIllegalArgumentException() {
         val spanned =
             SpannableString("漢字").apply {
                 setSpan(RubySpan("かん"), 0, 2, Spanned.SPAN_INCLUSIVE_EXCLUSIVE)
@@ -120,8 +128,14 @@ class RubyLayoutRunKexVerifiedTest {
         assertThat(exception).hasMessageThat().contains("RubySpan cannot be overlapped")
     }
 
+    // =========================================================================================
+    // Target 2: RubyLayoutRun init and buildStyledRubyText
+    // =========================================================================================
+
+    // Branch: a RubySpan whose ruby text carries its own RubySpan makes RubyLayoutRun.init throw
+    // IllegalArgumentException.
     @Test
-    fun rubyLayoutRun_initWithNestedRubySpan_throwsIllegalArgumentException() {
+    fun kex_rubyLayoutRun_initWithNestedRubySpan_throwsIllegalArgumentException() {
         val nestedRubyText =
             SpannableString("かな").apply {
                 setSpan(RubySpan("inner"), 0, 2, Spanned.SPAN_INCLUSIVE_EXCLUSIVE)
@@ -135,8 +149,10 @@ class RubyLayoutRunKexVerifiedTest {
         assertThat(exception).hasMessageThat().contains("Ruby cannot be nested")
     }
 
+    // Branch: buildStyledRubyText returns rubyText unchanged when rubyText or coveringSpans is
+    // empty; empty ruby text reserves zero ruby width and draws only the body.
     @Test
-    fun rubyLayoutRun_emptyRubyTextOrEmptyCoveringSpans_preservesExpectedText() {
+    fun kex_rubyLayoutRun_emptyRubyTextOrEmptyCoveringSpans_preservesExpectedText() {
         val emptyRuby = RubySpan("")
         val body =
             SpannableString("漢字").apply {
@@ -166,8 +182,14 @@ class RubyLayoutRunKexVerifiedTest {
         assertThat(plainCanvas.drawnCharSequences.any { it === plainRubyText }).isTrue()
     }
 
+    // =========================================================================================
+    // Target 3: RubyLayoutRun.getCharAdvances
+    // =========================================================================================
+
+    // Branch: RubyLayoutRun.getCharAdvances writes the run height to the first slot and 0f to
+    // every other slot.
     @Test
-    fun rubyLayoutRun_getCharAdvances_singleAndMultiCharRanges() {
+    fun kex_rubyLayoutRun_getCharAdvances_singleAndMultiCharRanges() {
         val rubySpan = RubySpan("かな")
         val singleRun = RubyLayoutRun("漢", 0, 1, TextOrientation.Upright, paint, rubySpan)
         val singleOut = FloatArray(1) { -1f }
@@ -182,8 +204,15 @@ class RubyLayoutRunKexVerifiedTest {
         assertThat(multiOut[2]).isEqualTo(0f)
     }
 
+    // =========================================================================================
+    // Target 4: ScaledCoveringCharacterStyle
+    // =========================================================================================
+
+    // Branch: ScaledCoveringCharacterStyle scales the size the underlying span sets by rubyScale
+    // in updateMeasureState and updateDrawState, and takes the else branch of
+    // withUnscaledTextSize when rubyScale is 0f.
     @Test
-    fun scaledCoveringCharacterStyle_updateMeasureStateDrawStateAndUnderlying_handlesZeroAndPositiveScale() {
+    fun kex_scaledCoveringCharacterStyle_updateMeasureStateDrawStateAndUnderlying_handlesZeroAndPositiveScale() {
         val sizeSpan = AbsoluteSizeSpan(40)
         val relSizeSpan = RelativeSizeSpan(2f)
         val styleSpan = StyleSpan(Typeface.BOLD)
