@@ -22,13 +22,8 @@ import android.text.StaticLayout
 import android.text.TextPaint
 import com.google.common.truth.Truth.assertWithMessage
 
-/**
- * Shared fixtures for the horizontal ruby [AnnotationPosition] pixel tests.
- *
- * Grouped into an object rather than declared at the top level because the sibling vertical suites
- * already use some of these names as file-private constants.
- */
-internal object RubyPixel {
+/** Shared fixtures for the vertical and horizontal pixel tests. */
+internal object PixelTestUtils {
     const val TEXT_SIZE = 100f
     const val RUBY_SCALE = 0.5f
 
@@ -43,6 +38,13 @@ internal object RubyPixel {
 
     /** U+3000 IDEOGRAPHIC SPACE: advances a full em but paints nothing. */
     const val INVISIBLE_CHAR = "\u3000"
+
+    /**
+     * Two U+3000 IDEOGRAPHIC SPACE characters.
+     *
+     * Each character advances one full em without drawing glyph pixels.
+     */
+    const val INVISIBLE_STRING = "\u3000\u3000"
 
     /** U+3042 HIRAGANA LETTER A. */
     const val VISIBLE_CHAR = "\u3042"
@@ -106,7 +108,8 @@ internal class RubyRender(
         assertBandIsInsideBitmap(rows)
         // Shrink the band so that antialiasing at an adjacent glyph's edge cannot bleed in.
         val inset =
-            (rows.first + RubyPixel.ANTIALIAS_MARGIN)..(rows.last - RubyPixel.ANTIALIAS_MARGIN)
+            (rows.first + PixelTestUtils.ANTIALIAS_MARGIN)..(rows.last -
+                    PixelTestUtils.ANTIALIAS_MARGIN)
         assertWithMessage("expected rows %s to be free of painted pixels", inset)
             .that(foregroundPixelsIn(inset))
             .isEqualTo(0)
@@ -133,7 +136,7 @@ internal class RubyRender(
         var count = 0
         for (y in rows) {
             for (x in 0 until bitmap.width) {
-                if (Color.red(bitmap.getPixel(x, y)) < RubyPixel.FOREGROUND_THRESHOLD) count++
+                if (Color.red(bitmap.getPixel(x, y)) < PixelTestUtils.FOREGROUND_THRESHOLD) count++
             }
         }
         return count

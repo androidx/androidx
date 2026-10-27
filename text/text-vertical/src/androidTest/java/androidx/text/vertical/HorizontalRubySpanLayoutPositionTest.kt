@@ -25,10 +25,10 @@ import android.text.SpannedString
 import android.text.TextPaint
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.SmallTest
-import androidx.text.vertical.RubyPixel.BITMAP_SIZE
-import androidx.text.vertical.RubyPixel.INVISIBLE_CHAR
-import androidx.text.vertical.RubyPixel.RUBY_SCALE
-import androidx.text.vertical.RubyPixel.VISIBLE_CHAR
+import androidx.text.vertical.PixelTestUtils.BITMAP_SIZE
+import androidx.text.vertical.PixelTestUtils.INVISIBLE_CHAR
+import androidx.text.vertical.PixelTestUtils.RUBY_SCALE
+import androidx.text.vertical.PixelTestUtils.VISIBLE_CHAR
 import com.google.common.truth.Truth.assertThat
 import com.google.common.truth.Truth.assertWithMessage
 import org.junit.Test
@@ -53,16 +53,17 @@ private const val BASELINE_Y = 200
  *
  * ## How a drawing case proves placement
  *
- * Exactly one of the base text and the ruby text is set to [RubyPixel.INVISIBLE_CHAR], so there is
- * only a single source of pixels. That makes it possible to assert both that the expected band is
- * painted *and* that the opposite band is empty. Asserting only the former would pass even against
- * the unfixed code, because the base glyph alone paints into the body band regardless of position.
+ * Exactly one of the base text and the ruby text is set to [PixelTestUtils.INVISIBLE_CHAR], so
+ * there is only a single source of pixels. That makes it possible to assert both that the expected
+ * band is painted *and* that the opposite band is empty. Asserting only the former would pass even
+ * against the unfixed code, because the base glyph alone paints into the body band regardless of
+ * position.
  */
 @RunWith(AndroidJUnit4::class)
 @SmallTest
 class HorizontalRubySpanLayoutPositionTest {
 
-    private val paint = RubyPixel.newPaint()
+    private val paint = PixelTestUtils.newPaint()
 
     // ---------------------------------------------------------------------------------------
     // Drawing
@@ -210,8 +211,8 @@ class HorizontalRubySpanLayoutPositionTest {
 
     private fun assertMetrics(position: AnnotationPosition, expectRubyAbove: Boolean) {
         val layout = layoutOf(VISIBLE_CHAR, VISIBLE_CHAR, position)
-        val (bodyAscent, bodyDescent) = RubyPixel.lineMetrics(paint, VISIBLE_CHAR, 1f)
-        val (rubyAscent, rubyDescent) = RubyPixel.lineMetrics(paint, VISIBLE_CHAR, RUBY_SCALE)
+        val (bodyAscent, bodyDescent) = PixelTestUtils.lineMetrics(paint, VISIBLE_CHAR, 1f)
+        val (rubyAscent, rubyDescent) = PixelTestUtils.lineMetrics(paint, VISIBLE_CHAR, RUBY_SCALE)
         val rubyLineHeight = rubyDescent - rubyAscent
 
         // Seed every field with a value the layout must overwrite. The box is deliberately taller
@@ -250,8 +251,8 @@ class HorizontalRubySpanLayoutPositionTest {
             layout.draw(this, 0f, BASELINE_Y.toFloat(), paint)
         }
 
-        val (bodyAscent, bodyDescent) = RubyPixel.lineMetrics(paint, baseText, 1f)
-        val (rubyAscent, rubyDescent) = RubyPixel.lineMetrics(paint, rubyText, RUBY_SCALE)
+        val (bodyAscent, bodyDescent) = PixelTestUtils.lineMetrics(paint, baseText, 1f)
+        val (rubyAscent, rubyDescent) = PixelTestUtils.lineMetrics(paint, rubyText, RUBY_SCALE)
 
         return RubyRender(
             bitmap = bitmap,

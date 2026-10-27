@@ -33,10 +33,10 @@ import android.text.style.MetricAffectingSpan
 import android.text.style.ReplacementSpan
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.SmallTest
-import androidx.text.vertical.RubyPixel.ANTIALIAS_MARGIN
-import androidx.text.vertical.RubyPixel.FOREGROUND_THRESHOLD
-import androidx.text.vertical.RubyPixel.RUBY_SCALE
-import androidx.text.vertical.RubyPixel.VISIBLE_CHAR
+import androidx.text.vertical.PixelTestUtils.ANTIALIAS_MARGIN
+import androidx.text.vertical.PixelTestUtils.FOREGROUND_THRESHOLD
+import androidx.text.vertical.PixelTestUtils.RUBY_SCALE
+import androidx.text.vertical.PixelTestUtils.VISIBLE_CHAR
 import com.google.common.truth.Truth.assertThat
 import com.google.common.truth.Truth.assertWithMessage
 import kotlin.math.ceil
@@ -227,7 +227,7 @@ class HorizontalSpanBackgroundTest {
             SpannableString(VISIBLE_CHAR).apply {
                 setSpan(StrokeSpan(), 0, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
             }
-        val strokePaint = RubyPixel.newPaint()
+        val strokePaint = PixelTestUtils.newPaint()
         UprightLayoutRun(strokeText, 0, strokeText.length, strokePaint)
             .draw(Canvas(), 0f, 0f, strokePaint)
 
@@ -399,7 +399,7 @@ class HorizontalSpanBackgroundTest {
         }
         spannable.setSpan(span, 1, text.length, Spanned.SPAN_INCLUSIVE_EXCLUSIVE)
 
-        val paint = RubyPixel.newPaint()
+        val paint = PixelTestUtils.newPaint()
         val layout =
             StaticLayout.Builder.obtain(spannable, 0, spannable.length, paint, BITMAP_WIDTH).build()
         assertWithMessage("the layout must have one line").that(layout.lineCount).isEqualTo(1)
@@ -480,8 +480,8 @@ class HorizontalSpanBackgroundTest {
     ) {
         /** Returns the boxes of a [RubySpan], measured the way [HorizontalRubySpanLayout] does. */
         fun rubyBoxes(rubyText: String, position: AnnotationPosition): RubyBoxes {
-            val (bodyAscent, bodyDescent) = RubyPixel.lineMetrics(paint, bodyText, 1f)
-            val (rubyAscent, rubyDescent) = RubyPixel.lineMetrics(paint, rubyText, RUBY_SCALE)
+            val (bodyAscent, bodyDescent) = PixelTestUtils.lineMetrics(paint, bodyText, 1f)
+            val (rubyAscent, rubyDescent) = PixelTestUtils.lineMetrics(paint, rubyText, RUBY_SCALE)
             val rubyLineHeight = rubyDescent - rubyAscent
             val rubyPaint = TextPaint(paint).apply { textSize *= RUBY_SCALE }
             val bodyWidth = ceil(Layout.getDesiredWidth(bodyText, paint)).toInt()

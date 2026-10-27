@@ -23,6 +23,7 @@ import android.text.Spanned
 import android.text.TextPaint
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.SmallTest
+import androidx.text.vertical.PixelTestUtils.VISIBLE_CHAR
 import com.google.common.truth.Truth.assertThat
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -41,9 +42,6 @@ private const val HALF_EM = ONE_EM * 0.5f
 
 /** The default filled [EmphasisStyle.Dot] maps to U+2022 BULLET. */
 private const val MARK_LETTER = "\u2022"
-
-/** U+3042 HIRAGANA LETTER A. */
-private const val VISIBLE_CHAR = "\u3042"
 
 /** The run origin used by the draw tests. Mark offsets are read relative to it. */
 private const val ORIGIN = 0f

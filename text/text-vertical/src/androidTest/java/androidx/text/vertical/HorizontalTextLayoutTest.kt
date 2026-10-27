@@ -27,8 +27,8 @@ import android.text.TextPaint
 import android.text.style.ForegroundColorSpan
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.SmallTest
-import androidx.text.vertical.RubyPixel.ANTIALIAS_MARGIN
-import androidx.text.vertical.RubyPixel.VISIBLE_CHAR
+import androidx.text.vertical.PixelTestUtils.ANTIALIAS_MARGIN
+import androidx.text.vertical.PixelTestUtils.VISIBLE_CHAR
 import com.google.common.truth.Truth.assertThat
 import kotlin.math.ceil
 import kotlin.math.max
@@ -204,7 +204,7 @@ class HorizontalTextLayoutTest {
                 )
             }
         val renderPaint =
-            RubyPixel.newPaint().apply {
+            PixelTestUtils.newPaint().apply {
                 color = Color.TRANSPARENT
                 bgColor = Color.YELLOW
             }

@@ -35,8 +35,8 @@ import android.text.style.SubscriptSpan
 import android.text.style.SuperscriptSpan
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.SmallTest
-import androidx.text.vertical.RubyPixel.ANTIALIAS_MARGIN
-import androidx.text.vertical.RubyPixel.VISIBLE_CHAR
+import androidx.text.vertical.PixelTestUtils.ANTIALIAS_MARGIN
+import androidx.text.vertical.PixelTestUtils.VISIBLE_CHAR
 import com.google.common.truth.Truth.assertThat
 import org.junit.After
 import org.junit.Test
@@ -496,7 +496,7 @@ class PlainTextBackgroundRectsTest {
                 )
             }
         val prepared = prepareHorizontalText(source)
-        val renderPaint = RubyPixel.newPaint().apply { color = Color.TRANSPARENT }
+        val renderPaint = PixelTestUtils.newPaint().apply { color = Color.TRANSPARENT }
         val layout =
             StaticLayout.Builder.obtain(prepared, 0, prepared.length, renderPaint, BITMAP_WIDTH)
                 .build()
