@@ -20,8 +20,10 @@ package androidx.compose.ui.semantics
 
 import android.os.Build
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
@@ -49,6 +51,7 @@ import androidx.compose.ui.autofill.ContentDataType
 import androidx.compose.ui.autofill.ContentType
 import androidx.compose.ui.autofill.FillableData
 import androidx.compose.ui.autofill.createFromText
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.MutableRect
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
@@ -95,6 +98,7 @@ import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.roundToIntRect
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.util.fastForEach
 import androidx.compose.ui.util.fastMap
@@ -103,6 +107,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.MediumTest
 import androidx.test.filters.SdkSuppress
 import com.google.common.truth.Truth.assertThat
+import com.google.common.truth.Truth.assertWithMessage
 import kotlin.math.max
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -1482,13 +1487,18 @@ class SemanticsTests {
                 LocalDensity provides Density(1f, 1f),
                 LocalViewConfiguration provides newConfig,
             ) {
-                Column(
-                    Modifier.height(100.dp).verticalScroll(rememberScrollState())
-                ) { // scrolling container
-                    Box(Modifier.size(200.dp).semantics(true) {}) { // merging parent
-                        Box(
-                            Modifier.size(20.dp).offset(10.dp, 90.dp).clickable {}.testTag("child1")
-                        )
+                Box(Modifier.height(200.dp)) {
+                    Column(
+                        Modifier.height(100.dp).verticalScroll(rememberScrollState())
+                    ) { // scrolling container
+                        Box(Modifier.size(200.dp).semantics(true) {}) { // merging parent
+                            Box(
+                                Modifier.size(20.dp)
+                                    .offset(10.dp, 90.dp)
+                                    .clickable {}
+                                    .testTag("child1")
+                            )
+                        }
                     }
                 }
             }
@@ -1501,6 +1511,107 @@ class SemanticsTests {
             nodes.forEachValue { if (it.semanticsNode.isTestTag("child1")) childNode = it }
             // Child is at 10, 90 with size 20x20.
             // Minimum touch target size is 40x40.
+            assertThat(childNode?.adjustedBounds).isEqualTo(IntRect(0, 80, 40, 120))
+        }
+    }
+
+    @Test
+    fun getSemanticNodes_partiallyVisibleClickableMergingParent_fullyVisibleChildAtEdge_reportsTouchBounds() {
+        fullyVisibleChildAtParentEdge_reportsTouchBounds(clickableParent = true)
+    }
+
+    @Test
+    fun getSemanticNodes_partiallyVisibleMergingParent_fullyVisibleChildAtEdge_reportsTouchBounds() {
+        fullyVisibleChildAtParentEdge_reportsTouchBounds(clickableParent = false)
+    }
+
+    private fun fullyVisibleChildAtParentEdge_reportsTouchBounds(clickableParent: Boolean) {
+        lateinit var semanticsOwner: SemanticsOwner
+        rule.setContent {
+            semanticsOwner = (LocalView.current as RootForTest).semanticsOwner
+            val viewConfig = LocalViewConfiguration.current
+            val newConfig =
+                object : ViewConfiguration by viewConfig {
+                    override val minimumTouchTargetSize: DpSize
+                        get() = DpSize(40.dp, 40.dp)
+                }
+            CompositionLocalProvider(
+                LocalDensity provides Density(1f, 1f),
+                LocalViewConfiguration provides newConfig,
+            ) {
+                Box(Modifier.height(200.dp)) {
+                    Column(
+                        Modifier.width(100.dp).height(100.dp).verticalScroll(rememberScrollState())
+                    ) { // scrolling container (0-100)
+                        Box(Modifier.size(100.dp, 70.dp))
+                        // Merging parent at 70-120. Visible part: 70-100.
+                        val parentModifier =
+                            if (clickableParent) Modifier.clickable {}
+                            else Modifier.semantics(true) {}
+                        Box(Modifier.size(100.dp, 50.dp).then(parentModifier)) {
+                            // Fully visible 20x20 clickable child at 75-95 whose 40x40 touch target
+                            // (65-105) extends above the parent's top edge.
+                            Box(
+                                Modifier.offset(40.dp, 5.dp)
+                                    .size(20.dp)
+                                    .clickable {}
+                                    .testTag("child")
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        rule.runOnIdle {
+            val nodes = semanticsOwner.getAllUncoveredSemanticsNodesToIntObjectMap(0) { false }
+            var childNode: AdjustedSemanticsNode? = null
+            nodes.forEachValue { if (it.semanticsNode.isTestTag("child")) childNode = it }
+            val expected = childNode!!.semanticsNode.touchBoundsInRoot.roundToIntRect()
+            // A fully visible child keeps reporting its touchBoundsInRoot, same as it would
+            // outside of a partially visible merging parent.
+            assertThat(childNode?.adjustedBounds).isEqualTo(expected)
+        }
+    }
+
+    @Test
+    fun getSemanticNodes_partiallyVisibleClickableMergingParent_partiallyVisibleChild_usesTouchTarget() {
+        lateinit var semanticsOwner: SemanticsOwner
+        rule.setContent {
+            semanticsOwner = (LocalView.current as RootForTest).semanticsOwner
+            val viewConfig = LocalViewConfiguration.current
+            val newConfig =
+                object : ViewConfiguration by viewConfig {
+                    override val minimumTouchTargetSize: DpSize
+                        get() = DpSize(40.dp, 40.dp)
+                }
+            CompositionLocalProvider(
+                LocalDensity provides Density(1f, 1f),
+                LocalViewConfiguration provides newConfig,
+            ) {
+                Box(Modifier.height(200.dp)) {
+                    Column(
+                        Modifier.height(100.dp).verticalScroll(rememberScrollState())
+                    ) { // scrolling container
+                        Box(Modifier.size(200.dp).clickable {}) { // clickable merging parent
+                            Box(
+                                Modifier.size(20.dp)
+                                    .offset(10.dp, 90.dp)
+                                    .clickable {}
+                                    .testTag("child1")
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        val nodes = semanticsOwner.getAllUncoveredSemanticsNodesToIntObjectMap(0) { false }
+        var childNode: AdjustedSemanticsNode? = null
+
+        rule.runOnIdle {
+            nodes.forEachValue { if (it.semanticsNode.isTestTag("child1")) childNode = it }
+            // Same as the non-clickable parent case: child keeps its minimum touch target bounds.
             assertThat(childNode?.adjustedBounds).isEqualTo(IntRect(0, 80, 40, 120))
         }
     }
@@ -1536,6 +1647,211 @@ class SemanticsTests {
             // Child is fully offscreen in the scrolling container.
             // We expect it to be reported with its unclipped bounds.
             assertThat(childNode?.adjustedBounds).isEqualTo(IntRect(0, 100, 100, 200))
+        }
+    }
+
+    @Test
+    fun getSemanticNodes_partiallyVisibleClickableMergingParent_fullyOffscreenChild() {
+        lateinit var semanticsOwner: SemanticsOwner
+        rule.setContent {
+            semanticsOwner = (LocalView.current as RootForTest).semanticsOwner
+            CompositionLocalProvider(LocalDensity provides Density(1f, 1f)) {
+                Column(
+                    Modifier.width(100.dp).height(100.dp).verticalScroll(rememberScrollState())
+                ) { // scrolling container (0-100)
+                    Box(Modifier.size(100.dp, 75.dp))
+                    // Clickable merging parent (like a Button) at 75-125. Visible part: 75-100.
+                    Box(Modifier.size(50.dp).clickable {}.testTag("button")) {
+                        // Child at 105-125 (y = 30 inside the button), fully offscreen.
+                        Box(
+                            Modifier.size(50.dp, 20.dp)
+                                .offset(0.dp, 30.dp)
+                                .importantWithTestTag("text")
+                        )
+                    }
+                }
+            }
+        }
+
+        val nodes = semanticsOwner.getAllUncoveredSemanticsNodesToIntObjectMap(0) { false }
+        var buttonNode: AdjustedSemanticsNode? = null
+        var textNode: AdjustedSemanticsNode? = null
+
+        rule.runOnIdle {
+            nodes.forEachValue {
+                if (it.semanticsNode.isTestTag("button")) buttonNode = it
+                if (it.semanticsNode.isTestTag("text")) textNode = it
+            }
+            // Button is reported with its visible bounds.
+            assertThat(buttonNode?.adjustedBounds).isEqualTo(IntRect(0, 75, 50, 100))
+            // Text is fully offscreen but its clickable merging parent is partially visible, so
+            // it's still reported with its unclipped bounds.
+            assertThat(textNode?.adjustedBounds).isEqualTo(IntRect(0, 105, 50, 125))
+        }
+    }
+
+    @Test
+    fun getSemanticNodes_partiallyVisibleClickableMergingParent_partiallyVisibleChild() {
+        lateinit var semanticsOwner: SemanticsOwner
+        rule.setContent {
+            semanticsOwner = (LocalView.current as RootForTest).semanticsOwner
+            CompositionLocalProvider(LocalDensity provides Density(1f, 1f)) {
+                Column(
+                    Modifier.width(100.dp).height(100.dp).verticalScroll(rememberScrollState())
+                ) { // scrolling container (0-100)
+                    Box(Modifier.size(100.dp, 75.dp))
+                    // Clickable merging parent at 75-125. Visible part: 75-100.
+                    Box(Modifier.size(50.dp).clickable {}) {
+                        // Child at 85-105. Visible part: 85-100.
+                        Box(
+                            Modifier.size(50.dp, 20.dp)
+                                .offset(0.dp, 10.dp)
+                                .importantWithTestTag("text")
+                        )
+                    }
+                }
+            }
+        }
+
+        val nodes = semanticsOwner.getAllUncoveredSemanticsNodesToIntObjectMap(0) { false }
+        var textNode: AdjustedSemanticsNode? = null
+
+        rule.runOnIdle {
+            nodes.forEachValue { if (it.semanticsNode.isTestTag("text")) textNode = it }
+            // Partially visible child keeps reporting its clipped bounds.
+            assertThat(textNode?.adjustedBounds).isEqualTo(IntRect(0, 85, 50, 100))
+        }
+    }
+
+    @Test
+    fun getSemanticNodes_partiallyVisibleClickableMergingParent_visibleAndOffscreenChildren() {
+        lateinit var semanticsOwner: SemanticsOwner
+        rule.setContent {
+            semanticsOwner = (LocalView.current as RootForTest).semanticsOwner
+            CompositionLocalProvider(LocalDensity provides Density(1f, 1f)) {
+                Column(
+                    Modifier.width(100.dp).height(100.dp).verticalScroll(rememberScrollState())
+                ) { // scrolling container (0-100)
+                    Box(Modifier.size(100.dp, 50.dp))
+                    // Clickable merging parent at 50-150. Visible part: 50-100.
+                    Column(Modifier.size(100.dp).clickable {}) {
+                        // 50-70, fully visible.
+                        Box(Modifier.size(100.dp, 20.dp).importantWithTestTag("title"))
+                        Box(Modifier.size(100.dp, 40.dp))
+                        // 110-130, fully offscreen.
+                        Box(Modifier.size(100.dp, 20.dp).importantWithTestTag("subtitle"))
+                    }
+                }
+            }
+        }
+
+        val nodes = semanticsOwner.getAllUncoveredSemanticsNodesToIntObjectMap(0) { false }
+        var titleNode: AdjustedSemanticsNode? = null
+        var subtitleNode: AdjustedSemanticsNode? = null
+
+        rule.runOnIdle {
+            nodes.forEachValue {
+                if (it.semanticsNode.isTestTag("title")) titleNode = it
+                if (it.semanticsNode.isTestTag("subtitle")) subtitleNode = it
+            }
+            assertThat(titleNode?.adjustedBounds).isEqualTo(IntRect(0, 50, 100, 70))
+            assertThat(subtitleNode?.adjustedBounds).isEqualTo(IntRect(0, 110, 100, 130))
+        }
+    }
+
+    @Test
+    fun getSemanticNodes_fullyOffscreenClickableMergingParent_parentAndChildrenIgnored() {
+        fullyOffscreenMergingParent_parentAndChildrenIgnored(clickableParent = true)
+    }
+
+    @Test
+    fun getSemanticNodes_fullyOffscreenMergingParent_parentAndChildrenIgnored() {
+        fullyOffscreenMergingParent_parentAndChildrenIgnored(clickableParent = false)
+    }
+
+    private fun fullyOffscreenMergingParent_parentAndChildrenIgnored(clickableParent: Boolean) {
+        lateinit var semanticsOwner: SemanticsOwner
+        rule.setContent {
+            semanticsOwner = (LocalView.current as RootForTest).semanticsOwner
+            CompositionLocalProvider(LocalDensity provides Density(1f, 1f)) {
+                Column(
+                    Modifier.width(100.dp).height(100.dp).verticalScroll(rememberScrollState())
+                ) { // scrolling container (0-100)
+                    Box(Modifier.size(100.dp, 120.dp))
+                    // Merging parent at 120-170, fully offscreen.
+                    val parentModifier =
+                        if (clickableParent) Modifier.clickable {} else Modifier.semantics(true) {}
+                    Box(Modifier.size(50.dp).then(parentModifier).testTag("parent")) {
+                        Box(Modifier.size(50.dp, 20.dp).importantWithTestTag("text"))
+                    }
+                }
+            }
+        }
+
+        rule.runOnIdle {
+            val nodes = semanticsOwner.getAllUncoveredSemanticsNodesToIntObjectMap(0) { false }
+            var parentNode: AdjustedSemanticsNode? = null
+            var textNode: AdjustedSemanticsNode? = null
+            nodes.forEachValue {
+                if (it.semanticsNode.isTestTag("parent")) parentNode = it
+                if (it.semanticsNode.isTestTag("text")) textNode = it
+            }
+            // A fully offscreen merging node is ignored altogether, including its children.
+            assertThat(parentNode).isNull()
+            assertThat(textNode).isNull()
+        }
+    }
+
+    @Test
+    fun getSemanticNodes_fullyVisibleClickableMergingParentAtEdge_usesRegularPath() {
+        fullyVisibleMergingParentAtEdge_usesRegularPath(clickableParent = true)
+    }
+
+    @Test
+    fun getSemanticNodes_fullyVisibleMergingParentAtEdge_usesRegularPath() {
+        fullyVisibleMergingParentAtEdge_usesRegularPath(clickableParent = false)
+    }
+
+    private fun fullyVisibleMergingParentAtEdge_usesRegularPath(clickableParent: Boolean) {
+        lateinit var semanticsOwner: SemanticsOwner
+        rule.setContent {
+            semanticsOwner = (LocalView.current as RootForTest).semanticsOwner
+            CompositionLocalProvider(LocalDensity provides Density(1f, 1f)) {
+                Column(
+                    Modifier.width(100.dp).height(100.dp).verticalScroll(rememberScrollState())
+                ) { // scrolling container (0-100)
+                    Box(Modifier.size(100.dp, 50.dp))
+                    // Merging parent at 50-100, fully visible and touching the bottom edge.
+                    val parentModifier =
+                        if (clickableParent) Modifier.clickable {} else Modifier.semantics(true) {}
+                    Box(Modifier.size(100.dp, 50.dp).then(parentModifier).testTag("parent")) {
+                        // 50-70, fully visible.
+                        Box(Modifier.size(100.dp, 20.dp).importantWithTestTag("title"))
+                        // Drawn outside of the parent at 110-130, fully offscreen. Since the
+                        // parent is fully visible, the special offscreen handling must not kick in.
+                        Box(
+                            Modifier.offset(0.dp, 60.dp)
+                                .size(100.dp, 20.dp)
+                                .importantWithTestTag("overflow")
+                        )
+                    }
+                }
+            }
+        }
+
+        rule.runOnIdle {
+            val nodes = semanticsOwner.getAllUncoveredSemanticsNodesToIntObjectMap(0) { false }
+            var parentNode: AdjustedSemanticsNode? = null
+            var titleNode: AdjustedSemanticsNode? = null
+            var overflowNode: AdjustedSemanticsNode? = null
+            nodes.forEachValue {
+                if (it.semanticsNode.isTestTag("parent")) parentNode = it
+                if (it.semanticsNode.isTestTag("title")) titleNode = it
+                if (it.semanticsNode.isTestTag("overflow")) overflowNode = it
+            }
+            assertThat(parentNode?.adjustedBounds).isEqualTo(IntRect(0, 50, 100, 100))
+            assertThat(titleNode?.adjustedBounds).isEqualTo(IntRect(0, 50, 100, 70))
+            assertThat(overflowNode).isNull()
         }
     }
 
@@ -2072,6 +2388,476 @@ class SemanticsTests {
             .assertWidthIsEqualTo(100.dp)
             .assertHeightIsEqualTo(100.dp)
         rule.onNodeWithContentDescription("Reusable Box").assertExists()
+    }
+
+    // Partially visible merging node in a scrolling container: edge cases.
+
+    private lateinit var mergingSemanticsOwner: SemanticsOwner
+
+    private fun setMergingContent(minTouchTarget: DpSize? = null, content: @Composable () -> Unit) {
+        rule.setContent {
+            mergingSemanticsOwner = (LocalView.current as RootForTest).semanticsOwner
+            val viewConfig = LocalViewConfiguration.current
+            val config =
+                if (minTouchTarget == null) {
+                    viewConfig
+                } else {
+                    object : ViewConfiguration by viewConfig {
+                        override val minimumTouchTargetSize: DpSize
+                            get() = minTouchTarget
+                    }
+                }
+            CompositionLocalProvider(
+                LocalDensity provides Density(1f, 1f),
+                LocalViewConfiguration provides config,
+            ) {
+                content()
+            }
+        }
+    }
+
+    private fun uncoveredNodesByTag(): Map<String, AdjustedSemanticsNode> {
+        val result = mutableMapOf<String, AdjustedSemanticsNode>()
+        rule.runOnIdle {
+            mergingSemanticsOwner
+                .getAllUncoveredSemanticsNodesToIntObjectMap(0) { false }
+                .forEachValue {
+                    val tag = it.semanticsNode.unmergedConfig.getOrNull(SemanticsProperties.TestTag)
+                    if (tag != null) result[tag] = it
+                }
+        }
+        return result
+    }
+
+    /** Same predicate as `setInvisibleIfEmptyBounds` in the accessibility delegate. */
+    private val AdjustedSemanticsNode.visibleToUser: Boolean
+        get() = !semanticsNode.clippedTouchBoundsInRoot.isEmpty
+
+    @Test
+    fun getSemanticNodes_partiallyVisibleMergingParent_offscreenChildDoesNotShrinkNodeOutsideContainer() {
+        setMergingContent {
+            Column(Modifier.width(100.dp)) {
+                // 0-100, outside (above) the scrolling container.
+                Box(Modifier.size(100.dp, 100.dp).importantWithTestTag("above"))
+                // Scrolling container at 100-200, scrolled by 50.
+                Box(Modifier.size(100.dp).verticalScroll(rememberScrollState(50))) {
+                    Column {
+                        // Merging parent at 50-150 in root. Visible part: 100-150.
+                        Column(Modifier.size(100.dp).semantics(true) {}) {
+                            // 50-100: fully clipped by the container, overlaps "above".
+                            Box(Modifier.size(100.dp, 50.dp).importantWithTestTag("offscreen"))
+                            // 100-150: visible.
+                            Box(Modifier.size(100.dp, 50.dp).importantWithTestTag("visible"))
+                        }
+                        Box(Modifier.size(100.dp, 200.dp))
+                    }
+                }
+            }
+        }
+
+        val nodes = uncoveredNodesByTag()
+        assertThat(nodes["offscreen"]?.adjustedBounds).isEqualTo(IntRect(0, 50, 100, 100))
+        assertThat(nodes["offscreen"]!!.visibleToUser).isFalse()
+        assertThat(nodes["visible"]?.adjustedBounds).isEqualTo(IntRect(0, 100, 100, 150))
+        // "above" is not covered by anything that is actually on screen.
+        assertThat(nodes["above"]?.adjustedBounds).isEqualTo(IntRect(0, 0, 100, 100))
+    }
+
+    @Test
+    fun getSemanticNodes_partiallyVisibleMergingParent_offscreenChildDoesNotRemoveNodeOutsideContainer() {
+        setMergingContent {
+            Column(Modifier.width(100.dp)) {
+                // 0-100, outside (above) the scrolling container.
+                Box(Modifier.size(100.dp, 100.dp).importantWithTestTag("above"))
+                // Scrolling container at 100-200, scrolled by 100.
+                Box(Modifier.size(100.dp).verticalScroll(rememberScrollState(100))) {
+                    Column {
+                        // Merging parent at 0-200 in root. Visible part: 100-200.
+                        Column(Modifier.size(100.dp, 200.dp).semantics(true) {}) {
+                            // 0-100: fully clipped, exactly on top of "above".
+                            Box(Modifier.size(100.dp, 100.dp).importantWithTestTag("offscreen"))
+                            Box(Modifier.size(100.dp, 100.dp).importantWithTestTag("visible"))
+                        }
+                        Box(Modifier.size(100.dp, 200.dp))
+                    }
+                }
+            }
+        }
+
+        val nodes = uncoveredNodesByTag()
+        assertThat(nodes["offscreen"]?.adjustedBounds).isEqualTo(IntRect(0, 0, 100, 100))
+        assertWithMessage("node outside of the scrolling container must still be reported")
+            .that(nodes["above"]?.adjustedBounds)
+            .isEqualTo(IntRect(0, 0, 100, 100))
+    }
+
+    @Test
+    fun getSemanticNodes_partiallyVisibleMergingParent_visibleChildTouchPaddingDoesNotShrinkNodeOutsideContainer() {
+        setMergingContent(minTouchTarget = DpSize(40.dp, 40.dp)) {
+            Column(Modifier.width(100.dp)) {
+                // x 60-80, y 0-100, outside (above) the scrolling container.
+                Box(Modifier.offset(x = 60.dp).size(20.dp, 100.dp).importantWithTestTag("above"))
+                // Scrolling container at 100-200, scrolled by 30.
+                Box(Modifier.size(100.dp).verticalScroll(rememberScrollState(30))) {
+                    Column {
+                        // Merging parent at 70-130 in root. Visible part: 100-130.
+                        Box(Modifier.size(100.dp, 60.dp).semantics(true) {}) {
+                            // x 0-40, y 70-100: fully clipped, does not overlap "above".
+                            Box(Modifier.size(40.dp, 30.dp).importantWithTestTag("offscreen"))
+                            // x 60-80, y 100-120: visible. Its 40x40 touch target (90-130) extends
+                            // 10px above the scrolling container, over "above".
+                            Box(
+                                Modifier.offset(60.dp, 30.dp)
+                                    .size(20.dp)
+                                    .clickable {}
+                                    .testTag("icon")
+                            )
+                        }
+                        Box(Modifier.size(100.dp, 200.dp))
+                    }
+                }
+            }
+        }
+
+        val nodes = uncoveredNodesByTag()
+        assertThat(nodes["icon"]!!.visibleToUser).isTrue()
+        // Like in the regular path, only the *clipped* touch bounds occlude other nodes.
+        assertThat(nodes["above"]?.adjustedBounds).isEqualTo(IntRect(60, 0, 80, 100))
+    }
+
+    @Test
+    fun getSemanticNodes_partiallyVisibleMergingParent_visibleChildPartiallyCoveredByOverlay() {
+        setMergingContent {
+            Box(Modifier.size(100.dp)) {
+                Box(Modifier.size(100.dp).verticalScroll(rememberScrollState(50))) {
+                    Column {
+                        // Merging parent at -50..50 in root. Visible part: 0-50.
+                        Column(Modifier.size(100.dp).semantics(true) {}) {
+                            Box(Modifier.size(100.dp, 50.dp).importantWithTestTag("offscreen"))
+                            // 0-50, visible, lower half covered by the overlay.
+                            Box(Modifier.size(100.dp, 50.dp).importantWithTestTag("visible"))
+                        }
+                        Box(Modifier.size(100.dp, 200.dp))
+                    }
+                }
+                // Overlay drawn on top at 25-50.
+                Box(Modifier.offset(y = 25.dp).size(100.dp, 25.dp).importantWithTestTag("overlay"))
+            }
+        }
+
+        val nodes = uncoveredNodesByTag()
+        assertThat(nodes["offscreen"]?.adjustedBounds).isEqualTo(IntRect(0, -50, 100, 0))
+        // Same result as the regular path would give.
+        assertThat(nodes["visible"]?.adjustedBounds).isEqualTo(IntRect(0, 0, 100, 25))
+    }
+
+    @Test
+    fun getSemanticNodes_partiallyVisibleMergingParent_visibleChildFullyCoveredByOverlay_pruned() {
+        setMergingContent {
+            Box(Modifier.size(100.dp)) {
+                Box(Modifier.size(100.dp).verticalScroll(rememberScrollState(50))) {
+                    Column {
+                        // Merging parent at -50..50 in root. Visible part: 0-50.
+                        Box(Modifier.size(100.dp).semantics(true) {}.testTag("parent")) {
+                            Box(Modifier.size(100.dp, 50.dp).importantWithTestTag("offscreen"))
+                            // x 0-50, y 0-50: visible but fully covered by the overlay.
+                            Box(
+                                Modifier.offset(y = 50.dp)
+                                    .size(50.dp, 50.dp)
+                                    .importantWithTestTag("covered")
+                            )
+                        }
+                        Box(Modifier.size(100.dp, 200.dp))
+                    }
+                }
+                // Overlay drawn on top at x 0-50, y 0-50.
+                Box(Modifier.size(50.dp, 50.dp).importantWithTestTag("overlay"))
+            }
+        }
+
+        val nodes = uncoveredNodesByTag()
+        assertThat(nodes["parent"]).isNotNull()
+        assertThat(nodes["offscreen"]).isNotNull()
+        assertThat(nodes["covered"]).isNull()
+    }
+
+    @Test
+    fun getSemanticNodes_mergingParentClippedByOuterScrollOfNestedScroll_reportsOffscreenChild() {
+        setMergingContent {
+            // Outer vertical scrolling container 0-100.
+            Column(Modifier.size(100.dp).verticalScroll(rememberScrollState())) {
+                // Inner horizontal scrolling container; it is itself only partially visible.
+                Row(Modifier.horizontalScroll(rememberScrollState())) {
+                    // Merging parent at 0-150, fully inside the Row, partially visible in the
+                    // outer container.
+                    Box(Modifier.size(100.dp, 150.dp).semantics(true) {}.testTag("parent")) {
+                        Box(Modifier.size(100.dp, 50.dp).importantWithTestTag("top"))
+                        // 120-140: clipped by the outer container.
+                        Box(
+                            Modifier.offset(y = 120.dp)
+                                .size(100.dp, 20.dp)
+                                .importantWithTestTag("bottom")
+                        )
+                    }
+                }
+            }
+        }
+
+        val nodes = uncoveredNodesByTag()
+        assertThat(nodes["parent"]?.adjustedBounds).isEqualTo(IntRect(0, 0, 100, 100))
+        assertThat(nodes["top"]?.adjustedBounds).isEqualTo(IntRect(0, 0, 100, 50))
+        assertThat(nodes["bottom"]?.adjustedBounds).isEqualTo(IntRect(0, 120, 100, 140))
+        assertThat(nodes["bottom"]!!.visibleToUser).isFalse()
+    }
+
+    @Test
+    fun getSemanticNodes_partiallyVisibleMergingParent_nestedFullyOffscreenMergingChild_reported() {
+        setMergingContent(minTouchTarget = DpSize(40.dp, 40.dp)) {
+            Column(Modifier.size(100.dp).verticalScroll(rememberScrollState())) {
+                Box(Modifier.size(100.dp, 75.dp))
+                // Merging card at 75-175. Visible part: 75-100.
+                Column(Modifier.size(100.dp).semantics(true) {}.testTag("card")) {
+                    Box(Modifier.size(100.dp, 20.dp).importantWithTestTag("title")) // 75-95
+                    Box(Modifier.size(100.dp, 15.dp))
+                    // Nested clickable merging node at 110-150, fully offscreen.
+                    Box(Modifier.size(100.dp, 40.dp).clickable {}.testTag("button")) {
+                        Box(Modifier.size(100.dp, 20.dp).importantWithTestTag("label")) // 110-130
+                    }
+                }
+            }
+        }
+
+        val nodes = uncoveredNodesByTag()
+        assertThat(nodes["card"]?.adjustedBounds).isEqualTo(IntRect(0, 75, 100, 100))
+        assertThat(nodes["title"]?.adjustedBounds).isEqualTo(IntRect(0, 75, 100, 95))
+        assertThat(nodes["title"]!!.visibleToUser).isTrue()
+        assertThat(nodes["button"]?.adjustedBounds).isEqualTo(IntRect(0, 110, 100, 150))
+        assertThat(nodes["button"]!!.visibleToUser).isFalse()
+        assertThat(nodes["label"]?.adjustedBounds).isEqualTo(IntRect(0, 110, 100, 130))
+        assertThat(nodes["label"]!!.visibleToUser).isFalse()
+    }
+
+    @Test
+    fun getSemanticNodes_partiallyVisibleMergingParent_nestedPartiallyVisibleMergingChild() {
+        setMergingContent(minTouchTarget = DpSize(40.dp, 40.dp)) {
+            Box(Modifier.height(200.dp)) {
+                Column(Modifier.size(100.dp).verticalScroll(rememberScrollState())) {
+                    Box(Modifier.size(100.dp, 50.dp))
+                    // Merging card at 50-150. Visible part: 50-100.
+                    Column(Modifier.size(100.dp).semantics(true) {}) {
+                        Box(Modifier.size(100.dp, 20.dp).importantWithTestTag("title")) // 50-70
+                        Box(Modifier.size(100.dp, 20.dp)) // 70-90
+                        // Nested clickable at 90-130, partially visible (90-100).
+                        Box(Modifier.size(100.dp, 40.dp).clickable {}.testTag("button")) {
+                            // 90-100 visible.
+                            Box(Modifier.size(100.dp, 10.dp).importantWithTestTag("icon"))
+                            // 110-130 offscreen.
+                            Box(
+                                Modifier.offset(y = 20.dp)
+                                    .size(100.dp, 20.dp)
+                                    .importantWithTestTag("label")
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        val nodes = uncoveredNodesByTag()
+        // Same as the regular path: touchBoundsInRoot of a clickable may extend past the
+        // container's clip, and that is what gets reported.
+        assertThat(nodes["button"]?.adjustedBounds)
+            .isEqualTo(nodes["button"]!!.semanticsNode.touchBoundsInRoot.roundToIntRect())
+        assertThat(nodes["button"]!!.visibleToUser).isTrue()
+        assertThat(nodes["icon"]?.adjustedBounds).isEqualTo(IntRect(0, 90, 100, 100))
+        assertThat(nodes["icon"]!!.visibleToUser).isTrue()
+        assertThat(nodes["label"]?.adjustedBounds).isEqualTo(IntRect(0, 110, 100, 130))
+        assertThat(nodes["label"]!!.visibleToUser).isFalse()
+    }
+
+    @Test
+    fun getSemanticNodes_partiallyVisibleMergingParent_offscreenGrandchildUnderVisibleChild() {
+        setMergingContent {
+            Column(Modifier.size(100.dp).verticalScroll(rememberScrollState())) {
+                Box(Modifier.size(100.dp, 50.dp))
+                // Merging card at 50-150. Visible part: 50-100.
+                Box(Modifier.size(100.dp).semantics(true) {}) {
+                    // Partially visible intermediate node at 50-150.
+                    Box(Modifier.size(100.dp).semantics { testTag = "group" }) {
+                        Box(Modifier.size(100.dp, 20.dp).importantWithTestTag("visible")) // 50-70
+                        Box(
+                            Modifier.offset(y = 60.dp)
+                                .size(100.dp, 20.dp)
+                                .importantWithTestTag("offscreen") // 110-130
+                        )
+                    }
+                }
+            }
+        }
+
+        val nodes = uncoveredNodesByTag()
+        assertThat(nodes["group"]?.adjustedBounds).isEqualTo(IntRect(0, 50, 100, 100))
+        assertThat(nodes["visible"]?.adjustedBounds).isEqualTo(IntRect(0, 50, 100, 70))
+        assertThat(nodes["offscreen"]?.adjustedBounds).isEqualTo(IntRect(0, 110, 100, 130))
+        assertThat(nodes["offscreen"]!!.visibleToUser).isFalse()
+    }
+
+    @Test
+    fun getSemanticNodes_partiallyVisibleClickableMergingParent_horizontalScroll_offscreenChild() {
+        setMergingContent {
+            Row(Modifier.size(100.dp).horizontalScroll(rememberScrollState())) {
+                Box(Modifier.size(75.dp, 100.dp))
+                // Clickable merging parent at x 75-125. Visible part: 75-100.
+                Box(Modifier.size(50.dp).clickable {}.testTag("button")) {
+                    // x 105-125: fully offscreen.
+                    Box(Modifier.offset(x = 30.dp).size(20.dp, 50.dp).importantWithTestTag("text"))
+                }
+            }
+        }
+
+        val nodes = uncoveredNodesByTag()
+        assertThat(nodes["button"]?.adjustedBounds).isEqualTo(IntRect(75, 0, 100, 50))
+        assertThat(nodes["text"]?.adjustedBounds).isEqualTo(IntRect(105, 0, 125, 50))
+        assertThat(nodes["text"]!!.visibleToUser).isFalse()
+    }
+
+    @Test
+    fun getSemanticNodes_partiallyVisibleHiddenMergingParent_descendantsMarkedHidden() {
+        setMergingContent {
+            Column(Modifier.size(100.dp).verticalScroll(rememberScrollState())) {
+                Box(Modifier.size(100.dp, 75.dp))
+                Box(
+                    Modifier.size(50.dp)
+                        .semantics(true) { hideFromAccessibility() }
+                        .testTag("button")
+                ) {
+                    Box(Modifier.size(50.dp, 10.dp).importantWithTestTag("visible")) // 75-85
+                    Box(
+                        Modifier.offset(y = 30.dp)
+                            .size(50.dp, 20.dp)
+                            .importantWithTestTag("offscreen") // 105-125
+                    )
+                }
+            }
+        }
+
+        val nodes = uncoveredNodesByTag()
+        assertThat(nodes["button"]!!.isInMergingHiddenSubtree).isTrue()
+        assertThat(nodes["visible"]!!.isInMergingHiddenSubtree).isTrue()
+        assertThat(nodes["offscreen"]?.adjustedBounds).isEqualTo(IntRect(0, 105, 50, 125))
+        assertThat(nodes["offscreen"]!!.isInMergingHiddenSubtree).isTrue()
+    }
+
+    @Test
+    fun getSemanticNodes_mergingParentLaidOutOffscreen_touchPaddingVisible_treatedAsPartiallyVisible() {
+        setMergingContent(minTouchTarget = DpSize(40.dp, 40.dp)) {
+            Column(Modifier.size(100.dp).verticalScroll(rememberScrollState())) {
+                Box(Modifier.size(100.dp, 102.dp))
+                // Clickable merging node laid out at 102-122 (fully below the container), but
+                // its 40x40 touch target (92-132) reaches into the visible area.
+                Box(Modifier.size(20.dp).clickable {}.testTag("button")) {
+                    Box(Modifier.size(20.dp).importantWithTestTag("text"))
+                }
+            }
+        }
+
+        val nodes = uncoveredNodesByTag()
+        // touchBoundsInRoot is not empty, so this is the partially visible case.
+        assertThat(nodes["button"]!!.visibleToUser).isTrue()
+        assertThat(nodes["text"]?.adjustedBounds).isEqualTo(IntRect(0, 102, 20, 122))
+        assertThat(nodes["text"]!!.visibleToUser).isFalse()
+    }
+
+    @Test
+    fun getSemanticNodes_fullyOffscreenMergingParent_childDrawnBackIntoViewport_ignored() {
+        setMergingContent {
+            Column(Modifier.size(100.dp).verticalScroll(rememberScrollState())) {
+                Box(Modifier.size(100.dp, 120.dp))
+                // Merging parent at 120-170, fully offscreen.
+                Box(Modifier.size(50.dp).semantics(true) {}.testTag("parent")) {
+                    // Drawn outside of the parent, at 60-80 (inside the viewport).
+                    Box(
+                        Modifier.offset(y = (-60).dp)
+                            .size(50.dp, 20.dp)
+                            .importantWithTestTag("text")
+                    )
+                }
+            }
+        }
+
+        val nodes = uncoveredNodesByTag()
+        assertThat(nodes["parent"]).isNull()
+        assertThat(nodes["text"]).isNull()
+    }
+
+    @Test
+    fun getSemanticNodes_partiallyVisibleMergingParent_clipToBoundsContainerAtScrollEdge_reportsOffscreenText() {
+        setMergingContent(minTouchTarget = DpSize(48.dp, 48.dp)) {
+            Box(Modifier.height(200.dp)) {
+                // Scrolling container viewport: y 0-100.
+                Column(Modifier.size(100.dp).verticalScroll(rememberScrollState())) {
+                    Box(Modifier.size(100.dp, 84.dp))
+                    // Merging card at y 84-164. Only its top 16dp sliver (84-100) is visible.
+                    Box(
+                        Modifier.size(100.dp, 80.dp)
+                            .semantics(mergeDescendants = true) {}
+                            .testTag("card")
+                    ) {
+                        // Intermediate container with clipToBounds() (isImportantForBounds = false)
+                        // followed by top padding matching the visible sliver, so its inner content
+                        // starts right at the scrolling container's bottom edge (y = 100).
+                        Column(Modifier.size(100.dp, 80.dp).clipToBounds().padding(top = 16.dp)) {
+                            // Fully below the scrolling container (y 100-120).
+                            BasicText("Label", Modifier.size(100.dp, 20.dp).testTag("label"))
+                        }
+                    }
+                }
+            }
+        }
+
+        val nodes = uncoveredNodesByTag()
+        assertThat(nodes["card"]?.adjustedBounds).isEqualTo(IntRect(0, 84, 100, 100))
+        assertWithMessage("offscreen Text inside clipToBounds container must be reported")
+            .that(nodes["label"]?.adjustedBounds)
+            .isEqualTo(IntRect(0, 100, 100, 120))
+        assertThat(nodes["label"]!!.visibleToUser).isFalse()
+    }
+
+    @Test
+    fun getSemanticNodes_partiallyVisibleMergingParent_clickableChildAtScrollEdge_reportedAsOffscreen() {
+        setMergingContent(minTouchTarget = DpSize(48.dp, 48.dp)) {
+            Box(Modifier.height(200.dp)) {
+                // Scrolling container viewport: y 0-100.
+                Column(Modifier.size(100.dp).verticalScroll(rememberScrollState())) {
+                    Box(Modifier.size(100.dp, 80.dp))
+                    // Merging card at y 80-160. Visible part: 80-100.
+                    Box(
+                        Modifier.size(100.dp, 80.dp)
+                            .semantics(mergeDescendants = true) {}
+                            .testTag("card")
+                    ) {
+                        // Clickable child at y 100-160 (right at the scroll edge, within the 48dp
+                        // touch overhang): touchBoundsInRoot is non-empty (100-148) while
+                        // clippedTouchBoundsInRoot is empty.
+                        Box(
+                            Modifier.offset(y = 20.dp)
+                                .size(100.dp, 60.dp)
+                                .clickable {}
+                                .testTag("button")
+                        ) {
+                            BasicText("Action", Modifier.size(100.dp, 20.dp).testTag("label"))
+                        }
+                    }
+                }
+            }
+        }
+
+        val nodes = uncoveredNodesByTag()
+        assertThat(nodes["card"]?.adjustedBounds).isEqualTo(IntRect(0, 80, 100, 100))
+        assertThat(nodes["button"]?.adjustedBounds).isEqualTo(IntRect(0, 100, 100, 160))
+        assertThat(nodes["button"]!!.visibleToUser).isFalse()
+        assertThat(nodes["label"]?.adjustedBounds).isEqualTo(IntRect(0, 100, 100, 120))
+        assertThat(nodes["label"]!!.visibleToUser).isFalse()
     }
 }
 

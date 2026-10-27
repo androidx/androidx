@@ -1033,7 +1033,14 @@ internal abstract class NodeCoordinator(override val layoutNode: LayoutNode) :
     fun touchBoundsInRoot(): Rect =
         touchBoundsInRoot(clipToParentIfLargerThanMinTouchTarget = false)
 
-    internal fun touchBoundsInRoot(clipToParentIfLargerThanMinTouchTarget: Boolean): Rect {
+    /**
+     * Returns the bounds of this [NodeCoordinator], including the minimum touch target. If
+     * [clipBounds] is false, no clipping from ancestors (e.g. scrolling containers) is applied.
+     */
+    internal fun touchBoundsInRoot(
+        clipToParentIfLargerThanMinTouchTarget: Boolean,
+        clipBounds: Boolean = true,
+    ): Rect {
         if (!isAttached) {
             return Rect.Zero
         }
@@ -1057,10 +1064,10 @@ internal abstract class NodeCoordinator(override val layoutNode: LayoutNode) :
             coordinator.rectInParent(
                 bounds,
                 clipBounds = false,
-                clipToMinimumTouchTargetSize = true,
+                clipToMinimumTouchTargetSize = clipBounds,
                 clipToParentIfLargerThanMinTouchTarget = clipToParentIfLargerThanMinTouchTarget,
             )
-            if (bounds.isEmpty) {
+            if (clipBounds && bounds.isEmpty) {
                 return Rect.Zero
             }
 
