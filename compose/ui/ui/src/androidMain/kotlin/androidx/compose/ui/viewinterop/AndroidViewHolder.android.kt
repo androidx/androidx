@@ -811,6 +811,13 @@ internal open class AndroidViewHolder(
         )
     }
 
+    // Under Content Capture v2, ContentCaptureV2Reporter reports this holder's AutofillId under its
+    // Compose parent so the hosted View's self-reported tree attaches in the right place instead of
+    // under AndroidViewsHandler.
+    @OptIn(ExperimentalComposeUiApi::class)
+    override fun isContentCaptureSelfReportingEnabled(): Boolean =
+        !AndroidComposeUiFlags.isContentCaptureV2Enabled
+
     companion object {
         private val OnCommitAffectingUpdate: (AndroidViewHolder) -> Unit = {
             it.handler.post(it.runUpdate)
