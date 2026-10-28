@@ -44,6 +44,7 @@ import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.pointer.pointerInteropFilter
 import androidx.compose.ui.internal.checkPrecondition
+import androidx.compose.ui.isInUserInteractionDisabledSubtree
 import androidx.compose.ui.layout.IntrinsicMeasurable
 import androidx.compose.ui.layout.IntrinsicMeasureScope
 import androidx.compose.ui.layout.Measurable
@@ -107,6 +108,8 @@ internal open class AndroidViewHolder(
     ComposeNodeLifecycleCallback,
     ObservationTarget,
     OnApplyWindowInsetsListener {
+
+    private var isLayoutNodeInitialized = false
 
     init {
         // Any [Abstract]ComposeViews that are descendants of this view will host
@@ -353,6 +356,13 @@ internal open class AndroidViewHolder(
         }
     }
 
+    override fun getDescendantFocusability(): Int =
+        if (isLayoutNodeInitialized && layoutNode.isInUserInteractionDisabledSubtree()) {
+            FOCUS_BLOCK_DESCENDANTS
+        } else {
+            super.getDescendantFocusability()
+        }
+
     // Always mark the region of the View to not be transparent to disable an optimisation which
     // would otherwise cause certain buggy drawing scenarios. For example, Compose drawing on top
     // of SurfaceViews included in Compose would sometimes not be displayed, as the drawing is
@@ -519,6 +529,10 @@ internal open class AndroidViewHolder(
                 }
             }
         layoutNode
+    }
+
+    init {
+        isLayoutNodeInitialized = true
     }
 
     /**

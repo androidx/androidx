@@ -26,6 +26,7 @@ import androidx.compose.ui.geometry.MutableRect
 import androidx.compose.ui.graphics.Matrix
 import androidx.compose.ui.graphics.isIdentity
 import androidx.compose.ui.internal.requirePrecondition
+import androidx.compose.ui.isInUserInteractionDisabledSubtree
 import androidx.compose.ui.node.DelegatableNode
 import androidx.compose.ui.node.DelegatableNode.RegistrationHandle
 import androidx.compose.ui.node.LayoutNode
@@ -594,6 +595,7 @@ internal class RectManager(
         containerId: Int,
     ): FocusTargetModifierNode? {
         val container = layoutNodes[containerId] ?: return null
+        if (container.isInUserInteractionDisabledSubtree()) return null
         val currentlyFocusedId =
             container
                 .requireOwner()
@@ -613,7 +615,11 @@ internal class RectManager(
                 // We want to find the "highest" focusable node that intersects, which means the
                 // smallest depth. We also want to constrain the results to only those which are
                 // inside of the container.
-                if (node.depth < bestDepth && node.isDescendantOf(container)) {
+                if (
+                    node.depth < bestDepth &&
+                        node.isDescendantOf(container) &&
+                        !node.isInUserInteractionDisabledSubtree()
+                ) {
                     val target = node.nodes.head(Nodes.FocusTarget)
                     if (target != null && target.intersects(left, top, right, bottom)) {
                         bestTarget = target

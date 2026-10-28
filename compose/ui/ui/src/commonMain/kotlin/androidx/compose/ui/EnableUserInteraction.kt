@@ -17,6 +17,8 @@
 package androidx.compose.ui
 
 import androidx.compose.runtime.Stable
+import androidx.compose.ui.focus.FocusTargetNode
+import androidx.compose.ui.focus.invalidateFocusTarget
 import androidx.compose.ui.node.LayoutNode
 import androidx.compose.ui.node.ModifierNodeElement
 import androidx.compose.ui.node.Nodes
@@ -36,6 +38,12 @@ import androidx.compose.ui.semantics.SemanticsPropertyReceiver
  * - **Pointer input:** Touch, mouse, stylus, and hover events pass through this subtree during hit
  *   testing. Any active pointer gesture within this subtree when [enabled] becomes `false` is
  *   immediately cancelled.
+ * - **Focus, key, and rotary input:** Focusable targets in this subtree are skipped during
+ *   keyboard, D-pad, and rotary focus traversal and reject programmatic
+ *   [requestFocus][androidx.compose.ui.focus.FocusRequester.requestFocus] calls. If a node in this
+ *   subtree currently holds focus when [enabled] becomes `false`, focus is immediately cleared
+ *   (preventing key, rotary, or indirect pointer events from reaching it) and is not automatically
+ *   restored when [enabled] returns to `true`.
  * - **Accessibility:** This component and its descendants are pruned from the accessibility tree
  *   and skipped during accessibility hit testing so screen readers cannot focus or announce them,
  *   while their [SemanticsNode][androidx.compose.ui.semantics.SemanticsNode]s remain intact in the
@@ -141,7 +149,12 @@ internal class UserInteractionNode(var enabled: Boolean) : Modifier.Node(), Sema
     }
 
     private fun onUserInteractionDisabled() {
-        requireLayoutNode().cancelActivePointerInputInSubtree()
+        val thisLayoutNode = requireLayoutNode()
+        val activeTarget = requireOwner().focusOwner.activeFocusTargetNode
+        if (activeTarget != null && activeTarget.isInSubtreeOf(thisLayoutNode)) {
+            activeTarget.invalidateFocusTarget()
+        }
+        thisLayoutNode.cancelActivePointerInputInSubtree()
     }
 
     // Empty implementation forces this LayoutNode to generate a SemanticsNode,
@@ -169,6 +182,18 @@ internal fun LayoutNode.isInUserInteractionDisabledSubtree(): Boolean {
 internal fun SemanticsNode.isInUserInteractionDisabledSubtree(): Boolean {
     val targetLayoutNode = (if (isFake) parent?.layoutNode else layoutNode) ?: return false
     return targetLayoutNode.isInUserInteractionDisabledSubtree()
+}
+
+internal fun FocusTargetNode.isInUserInteractionDisabledSubtree(): Boolean =
+    coordinator?.layoutNode?.isInUserInteractionDisabledSubtree() == true
+
+private fun FocusTargetNode.isInSubtreeOf(ancestor: LayoutNode): Boolean {
+    var curr: LayoutNode? = coordinator?.layoutNode
+    while (curr != null) {
+        if (curr === ancestor) return true
+        curr = curr.parent
+    }
+    return false
 }
 
 private fun LayoutNode.cancelActivePointerInputInSubtree() {

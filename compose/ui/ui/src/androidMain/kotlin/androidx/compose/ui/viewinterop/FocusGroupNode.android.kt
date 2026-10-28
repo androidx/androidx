@@ -38,6 +38,7 @@ import androidx.compose.ui.focus.focusTarget
 import androidx.compose.ui.focus.performRequestFocus
 import androidx.compose.ui.focus.requestInteropFocus
 import androidx.compose.ui.focus.toAndroidFocusDirection
+import androidx.compose.ui.isInUserInteractionDisabledSubtree
 import androidx.compose.ui.layout.LocalPinnableContainer
 import androidx.compose.ui.layout.PinnableContainer
 import androidx.compose.ui.node.CompositionLocalConsumerModifierNode
@@ -240,10 +241,15 @@ private class FocusGroupPropertiesNode :
             }
             subViewGotFocus -> {
                 // Focus moved to the embedded view.
-                focusedChild = newFocus
                 val focusTargetNode = getFocusTargetOfEmbeddedViewWrapper()
-                if (!focusTargetNode.focusState.hasFocus) {
-                    focusTargetNode.performRequestFocus()
+                if (focusTargetNode.isInUserInteractionDisabledSubtree()) {
+                    newFocus.clearFocus()
+                    focusedChild = null
+                } else {
+                    focusedChild = newFocus
+                    if (!focusTargetNode.focusState.hasFocus) {
+                        focusTargetNode.performRequestFocus()
+                    }
                 }
             }
             subViewLostFocus -> {

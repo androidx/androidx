@@ -17,6 +17,7 @@
 package androidx.compose.ui
 
 import android.graphics.Matrix
+import android.graphics.Rect as AndroidRect
 import android.os.Build
 import android.os.Bundle
 import android.os.LocaleList
@@ -31,21 +32,40 @@ import android.view.translation.TranslationResponseValue
 import android.view.translation.ViewTranslationRequest
 import android.view.translation.ViewTranslationRequest.ID_TEXT
 import android.view.translation.ViewTranslationResponse
+import android.widget.EditText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.ReusableContent
+import androidx.compose.runtime.ReusableContentHost
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.autofill.ContentDataType
+import androidx.compose.ui.focus.FocusDirection
+import androidx.compose.ui.focus.FocusManager
+import androidx.compose.ui.focus.FocusOwner
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.FocusTargetNode
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.focusTarget
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.focus.requestFocusForChildInLocalBounds
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.input.key.KeyEvent
+import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.pointer.PointerEvent
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.node.DelegatingNode
+import androidx.compose.ui.node.LayoutNode
+import androidx.compose.ui.node.MockOwner
 import androidx.compose.ui.node.ModifierNodeElement
 import androidx.compose.ui.node.Nodes
+import androidx.compose.ui.node.Owner
 import androidx.compose.ui.node.PointerInputModifierNode
 import androidx.compose.ui.node.RootForTest
 import androidx.compose.ui.node.SemanticsModifierNode
@@ -53,6 +73,7 @@ import androidx.compose.ui.platform.AndroidComposeView
 import androidx.compose.ui.platform.ExperimentalComposeUiHostApi
 import androidx.compose.ui.platform.InspectableValue
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.ValueElement
 import androidx.compose.ui.platform.isDebugInspectorInfoEnabled
@@ -85,6 +106,7 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.viewinterop.AndroidView
 import com.google.common.truth.Truth.assertThat
 import org.junit.After
 import org.junit.Before
@@ -308,61 +330,187 @@ class EnableUserInteractionHostTest {
     @Test
     fun delegatingSemanticsNode_beforeDisabledModifier_stillBlocksInteraction() {
         var clicked = false
+        val focusRequester = FocusRequester()
+        var focused = false
         lateinit var semanticsOwner: SemanticsOwner
 
-        rule.setContent {
+        rule.setHostFocusableContent {
             semanticsOwner = (LocalView.current as RootForTest).semanticsOwner
-            CompositionLocalProvider(LocalDensity provides Density(1f, 1f)) {
-                SimpleBox(
-                    sizePx = 100,
-                    modifier =
-                        Modifier.testTag("target")
-                            .then(DelegatingSemanticsElement("delegated"))
-                            .enableUserInteraction(false)
-                            .simpleClickable { clicked = true },
-                )
-            }
+            SimpleBox(
+                sizePx = 100,
+                modifier =
+                    Modifier.testTag("target")
+                        .then(DelegatingSemanticsElement("delegated"))
+                        .enableUserInteraction(false)
+                        .focusRequester(focusRequester)
+                        .onFocusChanged { focused = it.isFocused }
+                        .focusTarget()
+                        .simpleClickable { clicked = true },
+            )
         }
 
         rule.onNodeWithTag("target").performTouchInput { click(Offset(50f, 50f)) }
+        val focusGranted = rule.runOnIdle { focusRequester.requestFocus() }
 
         rule.runOnIdle {
             assertThat(clicked).isFalse()
+            assertThat(focusGranted).isFalse()
+            assertThat(focused).isFalse()
             val uncovered = semanticsOwner.getAllUncoveredSemanticsNodesToIntObjectMap(0) { false }
             assertThat(uncovered.findByTag("target")).isNull()
         }
     }
 
     @Test
+    fun focusSearch_disabledSkipsSubtree_andDoesNotBlockSiblingsBehind() {
+        val (button1, button2, button3) = FocusRequester.createRefs()
+        var button2Focused = false
+        var button3Focused = false
+        lateinit var focusManager: FocusManager
+
+        rule.setHostFocusableContent {
+            focusManager = LocalFocusManager.current
+            SimpleBox(sizePx = 200) {
+                SimpleBox(sizePx = 10, modifier = Modifier.focusRequester(button1).focusTarget())
+
+                SimpleBox(
+                    sizePx = 100,
+                    modifier = Modifier.pxOffset(20, 0).enableUserInteraction(false),
+                ) {
+                    SimpleBox(
+                        sizePx = 50,
+                        modifier =
+                            Modifier.focusRequester(button2)
+                                .onFocusChanged { button2Focused = it.isFocused }
+                                .focusTarget(),
+                    )
+                }
+
+                SimpleBox(
+                    sizePx = 20,
+                    modifier =
+                        Modifier.pxOffset(150, 0)
+                            .focusRequester(button3)
+                            .onFocusChanged { button3Focused = it.isFocused }
+                            .focusTarget(),
+                )
+
+                // Disabled overlay sibling in front does not occlude button3 behind it.
+                SimpleBox(sizePx = 200, modifier = Modifier.enableUserInteraction(false))
+            }
+        }
+
+        rule.runOnIdle { assertThat(button1.requestFocus()).isTrue() }
+        val moved = rule.runOnIdle { focusManager.moveFocus(FocusDirection.Next) }
+
+        rule.runOnIdle {
+            assertThat(moved).isTrue()
+            assertThat(button2Focused).isFalse()
+            assertThat(button3Focused).isTrue()
+        }
+    }
+
+    @Test
+    fun focusAndKeyInput_clearedWhenDisabled_andCannotBeOverriddenByChildTrue() {
+        val button = FocusRequester()
+        var buttonFocused = false
+        var keyReceived = false
+        var enabled by mutableStateOf(true)
+        lateinit var focusOwner: FocusOwner
+
+        rule.setHostFocusableContent {
+            focusOwner = LocalFocusManager.current as FocusOwner
+            SimpleBox(sizePx = 200, modifier = Modifier.enableUserInteraction(enabled)) {
+                SimpleBox(sizePx = 100, modifier = Modifier.enableUserInteraction(true)) {
+                    SimpleBox(
+                        sizePx = 50,
+                        modifier =
+                            Modifier.focusRequester(button)
+                                .onFocusChanged { buttonFocused = it.isFocused }
+                                .onKeyEvent {
+                                    keyReceived = true
+                                    true
+                                }
+                                .focusTarget(),
+                    )
+                }
+            }
+        }
+
+        rule.runOnIdle {
+            assertThat(button.requestFocus()).isTrue()
+            assertThat(buttonFocused).isTrue()
+            val downEvent =
+                KeyEvent(
+                    android.view.KeyEvent(
+                        android.view.KeyEvent.ACTION_DOWN,
+                        android.view.KeyEvent.KEYCODE_A,
+                    )
+                )
+            assertThat(focusOwner.dispatchKeyEvent(downEvent)).isTrue()
+            assertThat(keyReceived).isTrue()
+        }
+
+        keyReceived = false
+        rule.runOnIdle { enabled = false }
+
+        rule.runOnIdle {
+            assertThat(buttonFocused).isFalse()
+            assertThat(button.requestFocus()).isFalse()
+            val downEvent =
+                KeyEvent(
+                    android.view.KeyEvent(
+                        android.view.KeyEvent.ACTION_DOWN,
+                        android.view.KeyEvent.KEYCODE_A,
+                    )
+                )
+            assertThat(focusOwner.dispatchKeyEvent(downEvent)).isFalse()
+            assertThat(keyReceived).isFalse()
+        }
+
+        // Re-enabling does not auto-restore focus, but explicit requestFocus succeeds again.
+        rule.runOnIdle { enabled = true }
+        rule.runOnIdle { assertThat(buttonFocused).isFalse() }
+        rule.runOnIdle {
+            assertThat(button.requestFocus()).isTrue()
+            assertThat(buttonFocused).isTrue()
+        }
+    }
+
+    @Test
     fun clippedAndUnclippedOutOfBoundsScene_disabledSubtreeBlocksAllGatesWithoutGeometryLeak() {
         // Reproduces the SystemUI multi-scene layout where a child's unclipped bounds extend
-        // outside a smaller parent container (e.g., fillMaxSize / translated scene).
+        // outside a clipped parent container (e.g., fillMaxSize / translated scene).
         var outOfBoundsClicked = false
+        val outOfBoundsFocus = FocusRequester()
+        var outOfBoundsFocused = false
         lateinit var semanticsOwner: SemanticsOwner
 
-        rule.setContent {
+        rule.setHostFocusableContent {
             semanticsOwner = (LocalView.current as RootForTest).semanticsOwner
-            CompositionLocalProvider(LocalDensity provides Density(1f, 1f)) {
-                SimpleBox(sizePx = 200) {
+            SimpleBox(sizePx = 200) {
+                SimpleBox(
+                    sizePx = 100,
+                    modifier =
+                        Modifier.semantics {
+                            testTag = "activeSibling"
+                            contentDescription = "activeSibling"
+                        },
+                )
+                // Clipped/smaller parent (100x100) with a child extending to (0..300)
+                SimpleBox(sizePx = 100, modifier = Modifier.enableUserInteraction(false)) {
                     SimpleBox(
-                        sizePx = 100,
+                        sizePx = 300,
                         modifier =
-                            Modifier.semantics {
-                                testTag = "activeSibling"
-                                contentDescription = "activeSibling"
-                            },
+                            Modifier.simpleClickable { outOfBoundsClicked = true }
+                                .focusRequester(outOfBoundsFocus)
+                                .onFocusChanged { outOfBoundsFocused = it.isFocused }
+                                .focusTarget()
+                                .semantics {
+                                    testTag = "overflowingDisabledChild"
+                                    contentDescription = "overflowingDisabledChild"
+                                },
                     )
-                    SimpleBox(sizePx = 100, modifier = Modifier.enableUserInteraction(false)) {
-                        SimpleBox(
-                            sizePx = 300,
-                            modifier =
-                                Modifier.simpleClickable { outOfBoundsClicked = true }
-                                    .semantics {
-                                        testTag = "overflowingDisabledChild"
-                                        contentDescription = "overflowingDisabledChild"
-                                    },
-                        )
-                    }
                 }
             }
         }
@@ -373,11 +521,619 @@ class EnableUserInteractionHostTest {
 
         rule.runOnIdle {
             assertThat(outOfBoundsClicked).isFalse()
+            assertThat(outOfBoundsFocus.requestFocus()).isFalse()
+            assertThat(outOfBoundsFocused).isFalse()
             val uncovered = semanticsOwner.getAllUncoveredSemanticsNodesToIntObjectMap(0) { false }
             assertThat(uncovered.findByTag("activeSibling")).isNotNull()
             assertThat(uncovered.findByTag("overflowingDisabledChild")).isNull()
         }
         rule.onNodeWithTag("overflowingDisabledChild").assertExists()
+    }
+
+    @Test
+    fun disabledUserInteractionCount_tracksMultipleSubtreesUpdatesAndDetach() {
+        lateinit var owner: Owner
+        var firstEnabled by mutableStateOf(true)
+        var secondEnabled by mutableStateOf(true)
+        var attachSecond by mutableStateOf(true)
+        val firstRequester = FocusRequester()
+        val secondRequester = FocusRequester()
+
+        rule.setHostFocusableContent {
+            owner = LocalView.current as Owner
+            SimpleBox(sizePx = 50, modifier = Modifier.enableUserInteraction(firstEnabled)) {
+                SimpleBox(
+                    sizePx = 50,
+                    modifier = Modifier.focusRequester(firstRequester).focusTarget(),
+                )
+            }
+            SimpleBox(
+                sizePx = 50,
+                modifier =
+                    if (attachSecond) Modifier.enableUserInteraction(secondEnabled) else Modifier,
+            ) {
+                SimpleBox(
+                    sizePx = 50,
+                    modifier = Modifier.focusRequester(secondRequester).focusTarget(),
+                )
+            }
+        }
+
+        rule.runOnIdle {
+            // Attached with enabled = true must not increment disabled count.
+            assertThat(owner.disabledUserInteractionCount).isEqualTo(0)
+            assertThat(firstRequester.requestFocus()).isTrue()
+        }
+
+        rule.runOnIdle { firstEnabled = false }
+        rule.runOnIdle {
+            assertThat(owner.disabledUserInteractionCount).isEqualTo(1)
+            assertThat(firstRequester.requestFocus()).isFalse()
+            assertThat(secondRequester.requestFocus()).isTrue()
+        }
+
+        rule.runOnIdle { secondEnabled = false }
+        rule.runOnIdle {
+            assertThat(owner.disabledUserInteractionCount).isEqualTo(2)
+            assertThat(firstRequester.requestFocus()).isFalse()
+            assertThat(secondRequester.requestFocus()).isFalse()
+        }
+
+        // Re-enabling first subtree keeps count > 0 so second subtree stays blocked.
+        rule.runOnIdle { firstEnabled = true }
+        rule.runOnIdle {
+            assertThat(owner.disabledUserInteractionCount).isEqualTo(1)
+            assertThat(firstRequester.requestFocus()).isTrue()
+            assertThat(secondRequester.requestFocus()).isFalse()
+        }
+
+        // Detaching second modifier while disabled decrements count back to 0.
+        rule.runOnIdle { attachSecond = false }
+        rule.runOnIdle {
+            assertThat(owner.disabledUserInteractionCount).isEqualTo(0)
+            assertThat(secondRequester.requestFocus()).isTrue()
+        }
+    }
+
+    @Test
+    fun disabledUserInteractionCount_reusableContentDeactivateAndReuse() {
+        lateinit var owner: Owner
+        var active by mutableStateOf(true)
+        var reuseKey by mutableStateOf(0)
+        var enabled by mutableStateOf(false)
+
+        rule.setContent {
+            owner = LocalView.current as Owner
+            ReusableContentHost(active) {
+                ReusableContent(reuseKey) {
+                    SimpleBox(sizePx = 50, modifier = Modifier.enableUserInteraction(enabled))
+                }
+            }
+        }
+
+        rule.runOnIdle { assertThat(owner.disabledUserInteractionCount).isEqualTo(1) }
+
+        // Deactivating into the reuse pool detaches nodes so fast path (count == 0) re-engages.
+        rule.runOnIdle { active = false }
+        rule.runOnIdle { assertThat(owner.disabledUserInteractionCount).isEqualTo(0) }
+
+        // Reactivating re-attaches and restores exact count.
+        rule.runOnIdle { active = true }
+        rule.runOnIdle { assertThat(owner.disabledUserInteractionCount).isEqualTo(1) }
+
+        // Direct slot reuse with same disabled state preserves count == 1 without double-counting.
+        rule.runOnIdle { reuseKey = 1 }
+        rule.runOnIdle { assertThat(owner.disabledUserInteractionCount).isEqualTo(1) }
+
+        // Direct slot reuse updating enabled = true decrements count cleanly to 0.
+        rule.runOnIdle {
+            reuseKey = 2
+            enabled = true
+        }
+        rule.runOnIdle { assertThat(owner.disabledUserInteractionCount).isEqualTo(0) }
+    }
+
+    @Test
+    fun untrackedOwnerDefault_fallsBackToSubtreeCheckWithoutShortCircuiting() {
+        lateinit var realFocusOwner: FocusOwner
+        rule.setContent { realFocusOwner = LocalFocusManager.current as FocusOwner }
+
+        rule.runOnIdle {
+            val root = LayoutNode()
+            val untrackedOwner =
+                object : MockOwner(root = root) {
+                    override val focusOwner: FocusOwner
+                        get() = realFocusOwner
+                }
+            assertThat(untrackedOwner.disabledUserInteractionCount).isEqualTo(-1)
+
+            val focusTarget = FocusTargetNode()
+            val focusElement =
+                object : ModifierNodeElement<FocusTargetNode>() {
+                    override fun create(): FocusTargetNode = focusTarget
+
+                    override fun update(node: FocusTargetNode) {}
+
+                    override fun hashCode(): Int = focusTarget.hashCode()
+
+                    override fun equals(other: Any?): Boolean = other === this
+                }
+
+            val parent = LayoutNode().apply { modifier = Modifier.enableUserInteraction(false) }
+            val child = LayoutNode().apply { modifier = focusElement }
+            parent.insertAt(0, child)
+            root.insertAt(0, parent)
+            root.attach(untrackedOwner)
+
+            assertThat(focusTarget.isInUserInteractionDisabledSubtree()).isTrue()
+
+            parent.modifier = Modifier.enableUserInteraction(true)
+            assertThat(focusTarget.isInUserInteractionDisabledSubtree()).isFalse()
+
+            root.detach()
+        }
+    }
+
+    @Test
+    fun requestFocus_inDisabledSubtree_doesNotRunCustomExitOrEnterCallbacks() {
+        val activeTarget = FocusRequester()
+        val redirectTarget = FocusRequester()
+        val disabledGroup = FocusRequester()
+        val disabledChild = FocusRequester()
+        var activeFocused = false
+        var redirectFocused = false
+        var onExitCalls = 0
+        var onEnterCalls = 0
+
+        rule.setHostFocusableContent {
+            SimpleBox(sizePx = 200) {
+                SimpleBox(
+                    sizePx = 40,
+                    modifier =
+                        Modifier.focusProperties {
+                                canFocus = false
+                                onExit = {
+                                    onExitCalls++
+                                    redirectTarget.requestFocus()
+                                }
+                            }
+                            .focusTarget(),
+                ) {
+                    SimpleBox(
+                        sizePx = 40,
+                        modifier =
+                            Modifier.focusRequester(activeTarget)
+                                .onFocusChanged { activeFocused = it.isFocused }
+                                .focusTarget(),
+                    )
+                }
+
+                SimpleBox(
+                    sizePx = 40,
+                    modifier =
+                        Modifier.pxOffset(50, 0)
+                            .focusRequester(redirectTarget)
+                            .onFocusChanged { redirectFocused = it.isFocused }
+                            .focusTarget(),
+                )
+
+                SimpleBox(
+                    sizePx = 60,
+                    modifier =
+                        Modifier.pxOffset(100, 0)
+                            .enableUserInteraction(false)
+                            .focusRequester(disabledGroup)
+                            .focusProperties {
+                                canFocus = false
+                                onEnter = {
+                                    onEnterCalls++
+                                    redirectTarget.requestFocus()
+                                }
+                            }
+                            .focusTarget(),
+                ) {
+                    SimpleBox(
+                        sizePx = 40,
+                        modifier = Modifier.focusRequester(disabledChild).focusTarget(),
+                    )
+                }
+            }
+        }
+
+        rule.runOnIdle {
+            assertThat(activeTarget.requestFocus()).isTrue()
+            assertThat(activeFocused).isTrue()
+        }
+
+        rule.runOnIdle {
+            assertThat(disabledChild.requestFocus()).isFalse()
+            assertThat(disabledGroup.requestFocus()).isFalse()
+            assertThat(onExitCalls).isEqualTo(0)
+            assertThat(onEnterCalls).isEqualTo(0)
+            assertThat(activeFocused).isTrue()
+            assertThat(redirectFocused).isFalse()
+        }
+    }
+
+    @Test
+    fun twoDimensionalFocusSearch_singleChildInDisabledSubtree_returnsFalseAndSkipsEnter() {
+        lateinit var hostView: View
+        lateinit var focusOwner: FocusOwner
+        val groupRequester = FocusRequester()
+        var enabled by mutableStateOf(false)
+        var onEnterCalls = 0
+        var childFocused = false
+
+        rule.setContent {
+            hostView = LocalView.current
+            focusOwner = LocalFocusManager.current as FocusOwner
+            CompositionLocalProvider(LocalDensity provides Density(1f, 1f)) {
+                SimpleBox(
+                    sizePx = 100,
+                    modifier =
+                        Modifier.focusRequester(groupRequester)
+                            .focusProperties {
+                                canFocus = false
+                                onEnter = { onEnterCalls++ }
+                            }
+                            .focusTarget(),
+                ) {
+                    SimpleBox(sizePx = 50, modifier = Modifier.enableUserInteraction(enabled)) {
+                        SimpleBox(
+                            sizePx = 50,
+                            modifier =
+                                Modifier.onFocusChanged { childFocused = it.isFocused }
+                                    .focusTarget(),
+                        )
+                    }
+                }
+            }
+        }
+
+        rule.runOnIdle {
+            assertThat(focusOwner.focusSearch(FocusDirection.Down, null) { true }).isFalse()
+
+            val rect = AndroidRect()
+            hostView.getFocusedRect(rect)
+            assertThat(rect)
+                .isEqualTo(AndroidRect(Int.MIN_VALUE, Int.MIN_VALUE, Int.MIN_VALUE, Int.MIN_VALUE))
+
+            assertThat(groupRequester.requestFocus()).isFalse()
+            assertThat(onEnterCalls).isEqualTo(0)
+            assertThat(childFocused).isFalse()
+        }
+
+        rule.runOnIdle { enabled = true }
+        rule.runOnIdle {
+            assertThat(focusOwner.focusSearch(FocusDirection.Down, null) { true }).isTrue()
+            assertThat(groupRequester.requestFocus()).isTrue()
+            assertThat(childFocused).isTrue()
+        }
+    }
+
+    @Test
+    fun hasFocusableContent_allTargetsDisabled_returnsFalseAndExcludesFromAddFocusables() {
+        lateinit var hostView: View
+        lateinit var focusOwner: FocusOwner
+        var enabled by mutableStateOf(false)
+
+        rule.setContent {
+            hostView = LocalView.current
+            focusOwner = LocalFocusManager.current as FocusOwner
+            CompositionLocalProvider(LocalDensity provides Density(1f, 1f)) {
+                SimpleBox(sizePx = 100, modifier = Modifier.enableUserInteraction(enabled)) {
+                    SimpleBox(sizePx = 50, modifier = Modifier.focusTarget())
+                }
+            }
+        }
+
+        rule.runOnIdle {
+            assertThat(focusOwner.hasFocusableContent()).isFalse()
+            assertThat(focusOwner.hasNonInteropFocusableContent()).isFalse()
+
+            val focusables = ArrayList<View?>()
+            hostView.addFocusables(focusables, View.FOCUS_DOWN, View.FOCUSABLES_ALL)
+            assertThat(focusables).isEmpty()
+        }
+
+        rule.runOnIdle { enabled = true }
+        rule.runOnIdle {
+            assertThat(focusOwner.hasFocusableContent()).isTrue()
+            assertThat(focusOwner.hasNonInteropFocusableContent()).isTrue()
+
+            val focusables = ArrayList<View?>()
+            hostView.addFocusables(focusables, View.FOCUS_DOWN, View.FOCUSABLES_ALL)
+            assertThat(focusables).contains(hostView)
+        }
+    }
+
+    @Test
+    fun embeddedAndroidView_inDisabledSubtree_blocksFocusAndEvictsActiveFocus() {
+        lateinit var hostView: View
+        lateinit var focusOwner: FocusOwner
+        lateinit var editText: EditText
+        var enabled by mutableStateOf(false)
+
+        rule.setContent {
+            hostView = LocalView.current
+            focusOwner = LocalFocusManager.current as FocusOwner
+            CompositionLocalProvider(LocalDensity provides Density(1f, 1f)) {
+                SimpleBox(sizePx = 200, modifier = Modifier.enableUserInteraction(enabled)) {
+                    AndroidView(
+                        factory = { context ->
+                            EditText(context).apply {
+                                isFocusable = true
+                                isFocusableInTouchMode = true
+                                editText = this
+                            }
+                        }
+                    )
+                }
+            }
+        }
+
+        rule.runOnIdle {
+            assertThat(focusOwner.hasFocusableContent()).isFalse()
+
+            val focusables = ArrayList<View?>()
+            hostView.addFocusables(focusables, View.FOCUS_DOWN, View.FOCUSABLES_ALL)
+            assertThat(focusables).doesNotContain(editText)
+            assertThat(focusables).doesNotContain(hostView)
+
+            assertThat(editText.requestFocus()).isFalse()
+            assertThat(editText.isFocused).isFalse()
+            assertThat(focusOwner.activeFocusTargetNode).isNull()
+        }
+
+        // Re-enable and verify embedded View becomes focusable again.
+        rule.runOnIdle { enabled = true }
+        rule.runOnIdle {
+            assertThat(focusOwner.hasFocusableContent()).isTrue()
+
+            val focusables = ArrayList<View?>()
+            hostView.addFocusables(focusables, View.FOCUS_DOWN, View.FOCUSABLES_ALL)
+            assertThat(focusables).contains(editText)
+
+            assertThat(editText.requestFocus()).isTrue()
+            assertThat(editText.isFocused).isTrue()
+            assertThat(focusOwner.activeFocusTargetNode).isNotNull()
+        }
+
+        // Disabling while the embedded View holds focus evicts both View and Compose focus.
+        rule.runOnIdle { enabled = false }
+        rule.runOnIdle {
+            assertThat(editText.isFocused).isFalse()
+            assertThat(focusOwner.activeFocusTargetNode).isNull()
+            assertThat(editText.requestFocus()).isFalse()
+        }
+    }
+
+    @Test
+    fun embeddedAndroidView_withEnabledComposeSibling_excludedFromAddFocusables() {
+        lateinit var hostView: View
+        lateinit var focusOwner: FocusOwner
+        lateinit var editText: EditText
+        var enabled by mutableStateOf(false)
+
+        rule.setContent {
+            hostView = LocalView.current
+            focusOwner = LocalFocusManager.current as FocusOwner
+            CompositionLocalProvider(LocalDensity provides Density(1f, 1f)) {
+                SimpleBox(sizePx = 200) {
+                    SimpleBox(sizePx = 50, modifier = Modifier.focusTarget())
+                    SimpleBox(
+                        sizePx = 100,
+                        modifier = Modifier.pxOffset(60, 0).enableUserInteraction(enabled),
+                    ) {
+                        AndroidView(
+                            factory = { context ->
+                                EditText(context).apply {
+                                    isFocusable = true
+                                    isFocusableInTouchMode = true
+                                    editText = this
+                                }
+                            }
+                        )
+                    }
+                }
+            }
+        }
+
+        rule.runOnIdle {
+            assertThat(focusOwner.hasFocusableContent()).isTrue()
+
+            val focusables = ArrayList<View?>()
+            hostView.addFocusables(focusables, View.FOCUS_DOWN, View.FOCUSABLES_ALL)
+            assertThat(focusables).contains(hostView)
+            assertThat(focusables).doesNotContain(editText)
+        }
+
+        rule.runOnIdle { enabled = true }
+        rule.runOnIdle {
+            val focusables = ArrayList<View?>()
+            hostView.addFocusables(focusables, View.FOCUS_DOWN, View.FOCUSABLES_ALL)
+            assertThat(focusables).contains(hostView)
+            assertThat(focusables).contains(editText)
+        }
+    }
+
+    @Test
+    fun requestFocus_singleChildFocusGroup_fromSideEffectBeforeFirstLayout_succeeds() {
+        val groupRequester = FocusRequester()
+        var showGroup by mutableStateOf(false)
+        var requestResult: Boolean? = null
+        var childFocused = false
+
+        rule.setHostFocusableContent {
+            SimpleBox(sizePx = 200) {
+                if (showGroup) {
+                    SimpleBox(
+                        sizePx = 100,
+                        modifier =
+                            Modifier.focusRequester(groupRequester)
+                                .focusProperties { canFocus = false }
+                                .focusTarget(),
+                    ) {
+                        SimpleBox(
+                            sizePx = 50,
+                            modifier =
+                                Modifier.onFocusChanged { childFocused = it.isFocused }
+                                    .focusTarget(),
+                        )
+                    }
+                    SideEffect { requestResult = groupRequester.requestFocus() }
+                }
+            }
+        }
+
+        rule.runOnIdle { showGroup = true }
+        rule.runOnIdle {
+            assertThat(requestResult).isTrue()
+            assertThat(childFocused).isTrue()
+        }
+    }
+
+    @Test
+    fun requestFocusForChildInBounds_skipsDisabledSubtreeAndFocusesDeeperEnabledChild() {
+        var disabledFocused = false
+        var enabledFocused = false
+        var containerEnabled by mutableStateOf(true)
+
+        rule.setHostFocusableContent {
+            SimpleBox(
+                sizePx = 200,
+                modifier = Modifier.testTag("container").enableUserInteraction(containerEnabled),
+            ) {
+                // Shallower disabled target overlapping the same bounds.
+                SimpleBox(
+                    sizePx = 100,
+                    modifier =
+                        Modifier.enableUserInteraction(false)
+                            .onFocusChanged { disabledFocused = it.isFocused }
+                            .focusTarget(),
+                )
+                // Deeper enabled target inside the same bounds.
+                SimpleBox(sizePx = 100) {
+                    SimpleBox(
+                        sizePx = 100,
+                        modifier =
+                            Modifier.onFocusChanged { enabledFocused = it.isFocused }.focusTarget(),
+                    )
+                }
+            }
+        }
+
+        val containerNode = rule.onNodeWithTag("container").fetchSemanticsNode().layoutNode
+        rule.runOnIdle {
+            val granted = containerNode.nodes.head.requestFocusForChildInLocalBounds(0, 0, 50, 50)
+            assertThat(granted).isTrue()
+            assertThat(disabledFocused).isFalse()
+            assertThat(enabledFocused).isTrue()
+        }
+
+        rule.runOnIdle { containerEnabled = false }
+        rule.runOnIdle {
+            assertThat(enabledFocused).isFalse()
+            val granted = containerNode.nodes.head.requestFocusForChildInLocalBounds(0, 0, 50, 50)
+            assertThat(granted).isFalse()
+            assertThat(disabledFocused).isFalse()
+            assertThat(enabledFocused).isFalse()
+        }
+    }
+
+    @Test
+    fun focusSearch_customDestinationInDisabledSubtree_returnsFalseForProbeAndMoveFocus() {
+        val (activeRequester, disabledRequester) = FocusRequester.createRefs()
+        var enabled by mutableStateOf(false)
+        var activeFocused = false
+        var destFocused = false
+        lateinit var focusOwner: FocusOwner
+
+        rule.setHostFocusableContent {
+            focusOwner = LocalFocusManager.current as FocusOwner
+            SimpleBox(sizePx = 200) {
+                SimpleBox(
+                    sizePx = 40,
+                    modifier =
+                        Modifier.focusRequester(activeRequester)
+                            .focusProperties {
+                                next = disabledRequester
+                                down = disabledRequester
+                            }
+                            .onFocusChanged { activeFocused = it.isFocused }
+                            .focusTarget(),
+                )
+                SimpleBox(
+                    sizePx = 40,
+                    modifier = Modifier.pxOffset(0, 60).enableUserInteraction(enabled),
+                ) {
+                    SimpleBox(
+                        sizePx = 40,
+                        modifier =
+                            Modifier.focusRequester(disabledRequester)
+                                .onFocusChanged { destFocused = it.isFocused }
+                                .focusTarget(),
+                    )
+                }
+            }
+        }
+
+        rule.runOnIdle {
+            assertThat(activeRequester.requestFocus()).isTrue()
+            assertThat(activeFocused).isTrue()
+            assertThat(focusOwner.focusSearch(FocusDirection.Next, null) { true }).isFalse()
+            assertThat(focusOwner.focusSearch(FocusDirection.Down, null) { true }).isFalse()
+            assertThat(focusOwner.moveFocus(FocusDirection.Down)).isFalse()
+            assertThat(destFocused).isFalse()
+            assertThat(activeFocused).isTrue()
+        }
+
+        rule.runOnIdle { enabled = true }
+        rule.runOnIdle {
+            assertThat(focusOwner.focusSearch(FocusDirection.Down, null) { true }).isTrue()
+            assertThat(focusOwner.moveFocus(FocusDirection.Down)).isTrue()
+            assertThat(destFocused).isTrue()
+        }
+    }
+
+    @Test
+    fun capturedFocus_inDisabledSubtree_isForcefullyCleared() {
+        val button = FocusRequester()
+        var isFocused = false
+        var isCaptured = false
+        var enabled by mutableStateOf(true)
+        lateinit var focusOwner: FocusOwner
+
+        rule.setHostFocusableContent {
+            focusOwner = LocalFocusManager.current as FocusOwner
+            SimpleBox(sizePx = 200, modifier = Modifier.enableUserInteraction(enabled)) {
+                SimpleBox(
+                    sizePx = 50,
+                    modifier =
+                        Modifier.focusRequester(button)
+                            .onFocusChanged {
+                                isFocused = it.isFocused
+                                isCaptured = it.isCaptured
+                            }
+                            .focusTarget(),
+                )
+            }
+        }
+
+        rule.runOnIdle {
+            assertThat(button.requestFocus()).isTrue()
+            assertThat(button.captureFocus()).isTrue()
+            assertThat(isFocused).isTrue()
+            assertThat(isCaptured).isTrue()
+        }
+
+        rule.runOnIdle { enabled = false }
+        rule.runOnIdle {
+            assertThat(isFocused).isFalse()
+            assertThat(isCaptured).isFalse()
+            assertThat(focusOwner.activeFocusTargetNode).isNull()
+            assertThat(focusOwner.isFocusCaptured).isFalse()
+        }
     }
 
     @Test
@@ -862,6 +1618,20 @@ class EnableUserInteractionHostTest {
             }
         }
         return found
+    }
+
+    private fun androidx.compose.ui.test.junit4.ComposeContentTestRule.setHostFocusableContent(
+        content: @Composable () -> Unit
+    ) {
+        setContent {
+            CompositionLocalProvider(LocalDensity provides Density(1f, 1f)) {
+                SimpleBox(sizePx = 400) {
+                    // Initial focus target outside test subtree, matching setFocusableContent.
+                    SimpleBox(sizePx = 10, modifier = Modifier.focusTarget())
+                    SimpleBox(sizePx = 300, modifier = Modifier.pxOffset(20, 0), content = content)
+                }
+            }
+        }
     }
 }
 

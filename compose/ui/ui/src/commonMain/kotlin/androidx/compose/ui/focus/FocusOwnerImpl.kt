@@ -47,6 +47,7 @@ import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.rotary.RotaryScrollEvent
 import androidx.compose.ui.internal.requirePrecondition
+import androidx.compose.ui.isInUserInteractionDisabledSubtree
 import androidx.compose.ui.node.DelegatableNode
 import androidx.compose.ui.node.ModifierNodeElement
 import androidx.compose.ui.node.NodeKind
@@ -354,7 +355,10 @@ internal class FocusOwnerImpl(
                     Default -> {
                         /* Do Nothing */
                     }
-                    else -> return customDest.findFocusTarget(onFound)
+                    else ->
+                        return customDest.findFocusTarget {
+                            !it.isInUserInteractionDisabledSubtree() && onFound(it)
+                        }
                 }
             }
 
@@ -546,7 +550,11 @@ internal class FocusOwnerImpl(
         if (!rootFocusNode.isAttached) return false
 
         rootFocusNode.visitSubtree(Nodes.FocusTarget) {
-            if (it.isAttached && it.fetchFocusProperties().canFocus) {
+            if (
+                it.isAttached &&
+                    !it.isInUserInteractionDisabledSubtree() &&
+                    it.fetchFocusProperties().canFocus
+            ) {
                 return true
             }
         }
@@ -557,7 +565,7 @@ internal class FocusOwnerImpl(
         if (!rootFocusNode.isAttached) return false
 
         rootFocusNode.visitSubtree(Nodes.FocusTarget) {
-            if (!it.isAttached) {
+            if (!it.isAttached || it.isInUserInteractionDisabledSubtree()) {
                 return@visitSubtree
             }
             val focusProperties = it.fetchFocusProperties()

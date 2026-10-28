@@ -32,6 +32,7 @@ import androidx.compose.ui.focus.FocusStateImpl.ActiveParent
 import androidx.compose.ui.focus.FocusStateImpl.Captured
 import androidx.compose.ui.focus.FocusStateImpl.Inactive
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.isInUserInteractionDisabledSubtree
 import androidx.compose.ui.node.Nodes
 import androidx.compose.ui.node.nearestAncestor
 import androidx.compose.ui.node.observeReads
@@ -47,7 +48,7 @@ import androidx.compose.ui.node.visitAncestors
  * [properties][FocusProperties] have been specified.
  */
 internal fun FocusTargetNode.performRequestFocus(): Boolean {
-    if (isOccludedByInteractionBarrier()) return false
+    if (isOccludedByInteractionBarrier() || isInUserInteractionDisabledSubtree()) return false
 
     val focusOwner = requireOwner().focusOwner
     val previousActiveNode = focusOwner.activeFocusTargetNode
