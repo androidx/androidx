@@ -19,15 +19,25 @@ package androidx.compose.integration.hero.socialfeed.macrobenchmark.target
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.foundation.lazy.layout.LazyLayoutCacheWindow
 import androidx.compose.integration.hero.socialfeed.implementation.hosts.SocialFeedLazyColumn
 import androidx.core.view.WindowCompat
 
-/** Shows the social feed in a LazyColumn. */
+/**
+ * Shows the social feed in a LazyColumn. With the `CACHE_WINDOW` extra of the intent that started
+ * it, the LazyColumn prefetches a whole viewport ahead of the scroll instead of its default window.
+ */
 class SocialFeedLazyColumnActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         WindowCompat.enableEdgeToEdge(window)
         val feed = createSocialFeed()
-        setContent { SocialFeedLazyColumn(feed) }
+        val cacheWindow =
+            if (intent.getBooleanExtra("CACHE_WINDOW", false)) {
+                LazyLayoutCacheWindow(aheadFraction = 1f)
+            } else {
+                null
+            }
+        setContent { SocialFeedLazyColumn(feed, cacheWindow) }
     }
 }

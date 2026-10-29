@@ -90,7 +90,9 @@ class SocialFeedScrollBenchmark(
                 // with the previous ones.
                 killProcess()
                 startActivityAndWait(
-                    Intent("$PackageName.${host.activityAction}").putExtra("BUSY_APP", busyApp)
+                    Intent("$PackageName.${host.activityAction}")
+                        .putExtra("BUSY_APP", busyApp)
+                        .putExtra("CACHE_WINDOW", host.cacheWindow)
                 )
                 // The feed shows its first items before the scroll is measured.
                 device.waitOrThrow(Until.hasObject(host.feed), 5_000) {
@@ -112,6 +114,7 @@ class SocialFeedScrollBenchmark(
         val feed: BySelector,
         /** The indicator shown at the end of the feed while the next page loads. */
         val loading: BySelector,
+        val cacheWindow: Boolean = false,
     ) {
         /** A RecyclerView, which shows each item in a ComposeView. */
         RecyclerView(
@@ -122,6 +125,14 @@ class SocialFeedScrollBenchmark(
 
         /** A LazyColumn, whose tags are exposed as resource ids. */
         LazyColumn("SOCIAL_FEED_LAZY_COLUMN_ACTIVITY", By.res("feed"), By.res("loading")),
+
+        /** A LazyColumn that prefetches a whole viewport ahead of the scroll. */
+        LazyColumnCacheWindow(
+            "SOCIAL_FEED_LAZY_COLUMN_ACTIVITY",
+            By.res("feed"),
+            By.res("loading"),
+            cacheWindow = true,
+        ),
     }
 
     /** How the feed is scrolled. */

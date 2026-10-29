@@ -24,7 +24,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListDefaults
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.layout.LazyLayoutCacheWindow
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.integration.hero.socialfeed.implementation.SocialFeed
 import androidx.compose.integration.hero.socialfeed.implementation.SocialFeedContent
@@ -45,11 +47,12 @@ import androidx.compose.ui.unit.dp
 
 /**
  * Shows [feed] in a LazyColumn, with the same items as [createSocialFeedRecyclerView], and a
- * progress indicator at its end while a page loads.
+ * progress indicator at its end while a page loads. Items ahead of the scroll are prefetched within
+ * [cacheWindow], or the LazyColumn's default one.
  */
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
-fun SocialFeedLazyColumn(feed: SocialFeed) {
+fun SocialFeedLazyColumn(feed: SocialFeed, cacheWindow: LazyLayoutCacheWindow? = null) {
     val state = rememberLazyListState()
     LaunchedEffect(state, feed) {
         snapshotFlow { state.isScrollInProgress }.collect(feed::onScrollingChanged)
@@ -63,6 +66,7 @@ fun SocialFeedLazyColumn(feed: SocialFeed) {
             // The end of the loaded pages would show overscroll, whose frames cost more: off, as
             // in the other hero benchmarks.
             overscrollEffect = null,
+            cacheWindow = cacheWindow ?: LazyListDefaults.cacheWindow(state),
         ) {
             itemsIndexed(
                 feed.items,
