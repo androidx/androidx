@@ -72,15 +72,6 @@ public object AndroidComposeUiFlags {
     @JvmField
     public var isDelayAndroidViewsHandlerCreationEnabled: Boolean = true
 
-    /**
-     * This flag forces scroll capture to center the content being rendered even if it's already
-     * visible.
-     */
-    // TODO: remove and close b/509934021
-    @field:Suppress("MutableBareField")
-    @JvmField
-    public var isAlwaysScrollDuringScrollCaptureEnabled: Boolean = true
-
     /** Enables using out of frame scheduler instead of Choreographer for text input events. */
     // TODO(b/513525072): Cleanup once proven stable.
     @field:Suppress("MutableBareField")

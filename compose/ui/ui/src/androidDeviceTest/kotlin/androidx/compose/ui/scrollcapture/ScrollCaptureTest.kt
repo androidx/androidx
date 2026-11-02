@@ -32,8 +32,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.ui.AndroidComposeUiFlags.isAlwaysScrollDuringScrollCaptureEnabled
-import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.geometry.Offset
@@ -349,7 +347,6 @@ class ScrollCaptureTest {
         }
     }
 
-    @OptIn(ExperimentalComposeUiApi::class)
     @Test
     fun callbackOnImageCapture_scrollsBackwardsThenForwards() = captureTester.runTest {
         expectingScrolls(rule) {
@@ -369,13 +366,11 @@ class ScrollCaptureTest {
             val target = captureTester.findCaptureTargets().single()
             captureTester.capture(target, captureWindowHeight = halfSize) {
                 // First request is at origin
-                if (isAlwaysScrollDuringScrollCaptureEnabled) {
-                    // Scroll requested but doesn't actually go anywhere since we're at the top.
-                    expectScrollRequest(
-                        Offset(0f, -centeringOffset.toFloat()),
-                        consume = Offset.Zero,
-                    )
-                }
+                // Scroll requested but doesn't actually go anywhere since we're at the top.
+                expectScrollRequest(
+                    Offset(0f, -centeringOffset.toFloat()),
+                    consume = Offset.Zero,
+                )
                 assertThat(performCaptureDiscardingBitmap()).isEqualTo(Rect(0, 0, size, halfSize))
                 assertNoPendingScrollRequests()
 
@@ -388,26 +383,15 @@ class ScrollCaptureTest {
                 assertThat(performCaptureDiscardingBitmap()).isEqualTo(Rect(0, -4, size, 0))
 
                 // Forward one half-page – already in viewport
-                if (isAlwaysScrollDuringScrollCaptureEnabled) {
-                    expectScrollRequest(Offset(0f, 4f - centeringOffset))
-                }
+                expectScrollRequest(Offset(0f, 4f - centeringOffset))
                 shiftWindowBy(halfSize)
                 assertThat(performCaptureDiscardingBitmap()).isEqualTo(Rect(0, 0, size, halfSize))
                 assertNoPendingScrollRequests()
 
                 // Forward another half-page
-                expectScrollRequest(
-                    Offset(
-                        0f,
-                        if (isAlwaysScrollDuringScrollCaptureEnabled) {
-                            // Previous tile was centered, scrooll by halfSize to put the next
-                            // one in the center.
-                            halfSize.toFloat()
-                        } else {
-                            4f + centeringOffset
-                        },
-                    )
-                )
+                // Previous tile was centered, scroll by halfSize to put the next
+                // one in the center.
+                expectScrollRequest(Offset(0f, halfSize.toFloat()))
                 shiftWindowBy(halfSize)
                 assertThat(performCaptureDiscardingBitmap())
                     .isEqualTo(Rect(0, halfSize, size, size))
@@ -427,7 +411,6 @@ class ScrollCaptureTest {
         }
     }
 
-    @OptIn(ExperimentalComposeUiApi::class)
     @Test
     fun callbackOnImageCapture_scrollsBackwardsThenForwards_reverseScrolling() =
         captureTester.runTest {
@@ -449,13 +432,11 @@ class ScrollCaptureTest {
                 val target = captureTester.findCaptureTargets().single()
                 captureTester.capture(target, captureWindowHeight = halfSize) {
                     // First request is at origin
-                    if (isAlwaysScrollDuringScrollCaptureEnabled) {
-                        // Scroll requested but doesn't actually go anywhere since we're at the top.
-                        expectScrollRequest(
-                            Offset(0f, centeringOffset.toFloat()),
-                            consume = Offset.Zero,
-                        )
-                    }
+                    // Scroll requested but doesn't actually go anywhere since we're at the top.
+                    expectScrollRequest(
+                        Offset(0f, centeringOffset.toFloat()),
+                        consume = Offset.Zero,
+                    )
                     assertThat(performCaptureDiscardingBitmap())
                         .isEqualTo(Rect(0, 0, size, halfSize))
                     assertNoPendingScrollRequests()
@@ -469,25 +450,14 @@ class ScrollCaptureTest {
                     assertThat(performCaptureDiscardingBitmap()).isEqualTo(Rect(0, -4, size, 0))
 
                     // Forward one half-page – already in viewport
-                    if (isAlwaysScrollDuringScrollCaptureEnabled) {
-                        expectScrollRequest(Offset(0f, -4f + centeringOffset))
-                    }
+                    expectScrollRequest(Offset(0f, -4f + centeringOffset))
                     shiftWindowBy(halfSize)
                     assertThat(performCaptureDiscardingBitmap())
                         .isEqualTo(Rect(0, 0, size, halfSize))
                     assertNoPendingScrollRequests()
 
                     // Forward another half-page. This time we need to scroll.
-                    expectScrollRequest(
-                        Offset(
-                            0f,
-                            if (isAlwaysScrollDuringScrollCaptureEnabled) {
-                                -halfSize.toFloat()
-                            } else {
-                                -4f - centeringOffset
-                            },
-                        )
-                    )
+                    expectScrollRequest(Offset(0f, -halfSize.toFloat()))
                     shiftWindowBy(halfSize)
                     assertThat(performCaptureDiscardingBitmap())
                         .isEqualTo(Rect(0, halfSize, size, size))
