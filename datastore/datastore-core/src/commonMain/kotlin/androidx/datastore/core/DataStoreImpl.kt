@@ -515,6 +515,8 @@ internal class DataStoreImpl<T>(
                                 version = writeData(newData, updateCache = true)
                             }
                         }
+                    } catch (cancelEx: CancellationException) {
+                        throw cancelEx
                     } catch (writeEx: Throwable) {
                         // If we fail to write the handled data, add the new exception as a
                         // suppressed
