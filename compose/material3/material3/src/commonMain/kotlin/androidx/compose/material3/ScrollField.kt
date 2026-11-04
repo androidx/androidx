@@ -15,8 +15,10 @@
  */
 package androidx.compose.material3
 
-import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.FiniteAnimationSpec
+import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
@@ -31,8 +33,11 @@ import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.VerticalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.Stable
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -173,6 +178,10 @@ public fun rememberScrollFieldState(itemCount: Int, index: Int = 0): ScrollField
  * ScrollField for unit selection:
  *
  * @sample androidx.compose.material3.samples.UnitScrollFieldSample
+ *
+ * ScrollField with overshoot selection animation spec:
+ *
+ * @sample androidx.compose.material3.samples.OvershootScrollFieldSample
  * @param state the state object to be used to control or observe the pager's state.
  * @param contentDescription text used by accessibility services to describe what this field
  *   selects. This should include the available range when it is not obvious from context (e.g.,
@@ -187,6 +196,7 @@ public fun rememberScrollFieldState(itemCount: Int, index: Int = 0): ScrollField
  *   announced for the option at the given index. It should match the text rendered by [field].
  * @param interactionSource [MutableInteractionSource] for observing and controlling the
  *   interactions with the scroll field.
+ * @param selectionAnimationSpec the [FiniteAnimationSpec] used for the item selection animation.
  * @param field the composable used to render each item in the wheel. Each item is centered in its
  *   slot. Content taller than the slot isn't clipped and overlaps the neighboring items.
  *
@@ -201,11 +211,13 @@ public fun ScrollField(
     colors: ScrollFieldColors = ScrollFieldDefaults.colors(),
     fieldAccessibilityDescription: (index: Int) -> String = { index -> index.toLocalString() },
     interactionSource: MutableInteractionSource? = null,
+    selectionAnimationSpec: FiniteAnimationSpec<Float> = ScrollFieldDefaults.selectionAnimationSpec,
     field: @Composable (index: Int, selected: Boolean, enabled: Boolean) -> Unit =
         { index, selected, enabled ->
             ScrollFieldDefaults.Item(
                 index = index,
                 selected = selected,
+                modifier = Modifier,
                 enabled = enabled,
                 colors = colors,
             )
@@ -219,9 +231,46 @@ public fun ScrollField(
         colors = colors,
         fieldAccessibilityDescription = fieldAccessibilityDescription,
         interactionSource = interactionSource,
+        selectionAnimationSpec = selectionAnimationSpec,
         field = field,
     )
 }
+
+@Deprecated(
+    message = "Maintained for binary compatibility",
+    level = DeprecationLevel.HIDDEN,
+)
+@Composable
+public fun ScrollField(
+    state: ScrollFieldState,
+    contentDescription: String?,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    colors: ScrollFieldColors = ScrollFieldDefaults.colors(),
+    fieldAccessibilityDescription: (index: Int) -> String = { index -> index.toLocalString() },
+    interactionSource: MutableInteractionSource? = null,
+    field: @Composable (index: Int, selected: Boolean, enabled: Boolean) -> Unit =
+        { index, selected, enabled ->
+            ScrollFieldDefaults.Item(
+                index = index,
+                selected = selected,
+                modifier = Modifier,
+                enabled = enabled,
+                colors = colors,
+            )
+        },
+): Unit =
+    ScrollField(
+        state = state,
+        contentDescription = contentDescription,
+        modifier = modifier,
+        enabled = enabled,
+        colors = colors,
+        fieldAccessibilityDescription = fieldAccessibilityDescription,
+        interactionSource = interactionSource,
+        selectionAnimationSpec = ScrollFieldDefaults.selectionAnimationSpec,
+        field = field,
+    )
 
 /**
  * [ScrollField] implementation with a configurable [itemHeight], which is the height of each item's
@@ -237,87 +286,96 @@ internal fun ScrollFieldImpl(
     fieldAccessibilityDescription: (index: Int) -> String = { index -> index.toLocalString() },
     itemHeight: Dp = ScrollFieldDefaults.ItemHeight,
     interactionSource: MutableInteractionSource? = null,
+    selectionAnimationSpec: FiniteAnimationSpec<Float> = ScrollFieldDefaults.selectionAnimationSpec,
     field: @Composable (index: Int, selected: Boolean, enabled: Boolean) -> Unit =
         { index, selected, enabled ->
             ScrollFieldDefaults.Item(
                 index = index,
                 selected = selected,
+                modifier = Modifier,
                 enabled = enabled,
                 colors = colors,
             )
         },
 ) {
-    val interactionSource = interactionSource ?: remember { MutableInteractionSource() }
-    val scope = rememberCoroutineScope()
+    CompositionLocalProvider(LocalSelectionAnimationSpec provides selectionAnimationSpec) {
+        val interactionSource = interactionSource ?: remember { MutableInteractionSource() }
+        val scope = rememberCoroutineScope()
 
-    VerticalPager(
-        state = state.pagerState,
-        userScrollEnabled = enabled,
-        modifier =
-            modifier
-                .clip(ScrollFieldDefaults.shape)
-                .indication(interactionSource, ripple(focusRingShape = ScrollFieldDefaults.shape))
-                .background(
-                    color = if (enabled) colors.containerColor else colors.disabledContainerColor,
-                    shape = ScrollFieldDefaults.shape,
-                )
-                .onKeyEvent { event ->
-                    if (event.type != KeyEventType.KeyDown) return@onKeyEvent false
-                    val direction =
-                        when (event.key) {
-                            Key.DirectionDown -> 1
-                            Key.DirectionUp -> -1
-                            else -> return@onKeyEvent false
-                        }
-                    val nextPage = state.pagerState.targetPage + direction
-                    scope.launch { state.pagerState.animateScrollToPage(nextPage) }
-                    true
-                }
-                .focusable(interactionSource = interactionSource, enabled = enabled)
-                .clearAndSetSemantics {
-                    if (contentDescription != null) {
-                        this.contentDescription = contentDescription
-                    }
-                    stateDescription = fieldAccessibilityDescription(state.targetOption)
-                    progressBarRangeInfo =
-                        ProgressBarRangeInfo(
-                            current = state.pagerState.targetPage.toFloat(),
-                            range = 0f..(InfinitePageCount - 1).toFloat(),
-                            steps = InfinitePageCount - 2,
-                        )
-
-                    setProgress { targetValue ->
-                        val targetPage = targetValue.roundToInt()
-                        if (targetPage != state.pagerState.targetPage) {
-                            scope.launch { state.pagerState.animateScrollToPage(targetPage) }
-                            true
-                        } else {
-                            false
-                        }
-                    }
-                },
-        pageSize = PageSize.Fixed(itemHeight),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        snapPosition = SnapPosition.Center,
-    ) { page ->
-        val index = page % state.itemCount
-        val isSelected = state.pagerState.currentPage == page
-        Box(
+        VerticalPager(
+            state = state.pagerState,
+            userScrollEnabled = enabled,
             modifier =
-                Modifier.fillMaxHeight()
-                    .focusProperties { canFocus = false }
-                    .clickable(interactionSource = null, indication = null, enabled = enabled) {
-                        scope.launch { state.animateScrollToOption(index) }
+                modifier
+                    .clip(ScrollFieldDefaults.shape)
+                    .indication(
+                        interactionSource,
+                        ripple(focusRingShape = ScrollFieldDefaults.shape),
+                    )
+                    .background(
+                        color =
+                            if (enabled) colors.containerColor else colors.disabledContainerColor,
+                        shape = ScrollFieldDefaults.shape,
+                    )
+                    .onKeyEvent { event ->
+                        if (event.type != KeyEventType.KeyDown) return@onKeyEvent false
+                        val direction =
+                            when (event.key) {
+                                Key.DirectionDown -> 1
+                                Key.DirectionUp -> -1
+                                else -> return@onKeyEvent false
+                            }
+                        val nextPage = state.pagerState.targetPage + direction
+                        scope.launch { state.pagerState.animateScrollToPage(nextPage) }
+                        true
                     }
-                    .semantics { selected = isSelected }
-                    // Must be the last modifier. It lets content taller than the slot, like the
-                    // larger selected text, stay centered and overlap the neighbors instead of
-                    // being clipped. The modifiers above still use the slot height, so the click
-                    // area and semantics bounds stay one slot tall.
-                    .wrapContentHeight(unbounded = true),
-            contentAlignment = Alignment.Center,
-        ) {
-            field(index, isSelected, enabled)
+                    .focusable(interactionSource = interactionSource, enabled = enabled)
+                    .clearAndSetSemantics {
+                        if (contentDescription != null) {
+                            this.contentDescription = contentDescription
+                        }
+                        stateDescription = fieldAccessibilityDescription(state.targetOption)
+                        progressBarRangeInfo =
+                            ProgressBarRangeInfo(
+                                current = state.pagerState.targetPage.toFloat(),
+                                range = 0f..(InfinitePageCount - 1).toFloat(),
+                                steps = InfinitePageCount - 2,
+                            )
+
+                        setProgress { targetValue ->
+                            val targetPage = targetValue.roundToInt()
+                            if (targetPage != state.pagerState.targetPage) {
+                                scope.launch { state.pagerState.animateScrollToPage(targetPage) }
+                                true
+                            } else {
+                                false
+                            }
+                        }
+                    },
+            pageSize = PageSize.Fixed(itemHeight),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            snapPosition = SnapPosition.Center,
+        ) { page ->
+            val index = page % state.itemCount
+            val isSelected = state.pagerState.currentPage == page
+            Box(
+                modifier =
+                    Modifier.fillMaxHeight()
+                        .focusProperties { canFocus = false }
+                        .clickable(interactionSource = null, indication = null, enabled = enabled) {
+                            scope.launch { state.animateScrollToOption(index) }
+                        }
+                        .semantics { selected = isSelected }
+                        // Must be the last modifier. It lets content taller than the slot, like the
+                        // larger selected text, stay centered and overlap the neighbors instead of
+                        // being clipped. The modifiers above still use the slot height, so the
+                        // click
+                        // area and semantics bounds stay one slot tall.
+                        .wrapContentHeight(unbounded = true),
+                contentAlignment = Alignment.Center,
+            ) {
+                field(index, isSelected, enabled)
+            }
         }
     }
 }
@@ -464,49 +522,90 @@ public object ScrollFieldDefaults {
                     .also { defaultScrollFieldColorsCached = it }
         }
 
+    /** Default selection animation spec used in [ScrollField]. */
+    /** The default selection animation spec for [ScrollField]. */
+    @get:ReadOnlyComposable
+    @get:Composable
+    public val selectionAnimationSpec: FiniteAnimationSpec<Float>
+        get() = MaterialTheme.motionScheme.fastSpatialSpec()
+
+    /** An overshoot selection animation spec for [ScrollField]. */
+    @get:ReadOnlyComposable
+    @get:Composable
+    public val overshootSelectionAnimationSpec: FiniteAnimationSpec<Float>
+        get() = spring(dampingRatio = 0.4f, stiffness = Spring.StiffnessMediumLow)
+
     /**
      * The default item implementation for [ScrollField].
      *
      * @param index the current item index.
      * @param selected whether this item is currently selected (centered).
+     * @param modifier the [Modifier] to be applied to the item.
      * @param enabled whether this item is currently enabled.
+     * @param selectionAnimationSpec the [FiniteAnimationSpec] used for the item selection
+     *   animation.
      * @param colors the colors to use for the text content.
      */
     @Composable
     public fun Item(
         index: Int,
         selected: Boolean,
+        modifier: Modifier = Modifier,
         enabled: Boolean = true,
+        selectionAnimationSpec: FiniteAnimationSpec<Float> =
+            LocalSelectionAnimationSpec.current ?: ScrollFieldDefaults.selectionAnimationSpec,
         colors: ScrollFieldColors = colors(),
     ) {
-        val targetColor =
-            when {
-                enabled && selected -> colors.selectedContentColor
-                enabled && !selected -> colors.contentColor
-                !enabled && selected -> colors.disabledSelectedContentColor
-                else -> colors.disabledContentColor
-            }
-
         val selectionFraction by
             animateFloatAsState(
                 targetValue = if (selected) 1f else 0f,
-                animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(),
-            )
-        val color by
-            animateColorAsState(
-                targetValue = targetColor,
-                animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(),
+                animationSpec = selectionAnimationSpec,
             )
 
+        val startColor = if (enabled) colors.contentColor else colors.disabledContentColor
+        val endColor =
+            if (enabled) colors.selectedContentColor else colors.disabledSelectedContentColor
+        val color =
+            androidx.compose.ui.graphics.lerp(
+                startColor,
+                endColor,
+                selectionFraction,
+            )
+
+        val text = remember(index) { index.toLocalString(minDigits = 2) }
+
         Text(
-            text = index.toLocalString(minDigits = 2),
+            text = text,
+            modifier = modifier,
             style =
                 lerp(
                     MaterialTheme.typography.displayMedium,
                     MaterialTheme.typography.displayLargeEmphasized,
-                    selectionFraction.coerceIn(0f, 1f),
+                    selectionFraction.coerceAtLeast(0f),
                 ),
             color = color,
         )
     }
+
+    /** The default item implementation for [ScrollField]. */
+    @Deprecated(
+        message = "Maintained for binary compatibility",
+        level = DeprecationLevel.HIDDEN,
+    )
+    @Composable
+    public fun Item(
+        index: Int,
+        selected: Boolean,
+        enabled: Boolean = true,
+        colors: ScrollFieldColors = colors(),
+    ): Unit =
+        Item(
+            index = index,
+            selected = selected,
+            modifier = Modifier,
+            enabled = enabled,
+            colors = colors,
+        )
 }
+
+internal val LocalSelectionAnimationSpec = compositionLocalOf<FiniteAnimationSpec<Float>?> { null }

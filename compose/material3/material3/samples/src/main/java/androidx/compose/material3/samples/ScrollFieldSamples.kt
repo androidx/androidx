@@ -232,3 +232,28 @@ fun UnitScrollFieldSample() {
         )
     }
 }
+
+@Sampled
+@Composable
+@Preview
+fun OvershootScrollFieldSample() {
+    val state = rememberScrollFieldState(itemCount = 100)
+
+    Row(
+        modifier =
+            Modifier.background(
+                    MaterialTheme.colorScheme.surfaceContainerHighest,
+                    RoundedCornerShape(28.dp),
+                )
+                .padding(12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        ScrollField(
+            state = state,
+            modifier = Modifier.size(width = 100.dp, height = 120.dp),
+            contentDescription = "Overshoot scroll field",
+            selectionAnimationSpec = ScrollFieldDefaults.overshootSelectionAnimationSpec,
+        )
+    }
+}
