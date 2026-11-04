@@ -63,6 +63,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.testutils.assertContainsColor
 import androidx.compose.testutils.assertPixels
@@ -5245,6 +5246,52 @@ class SharedTransitionTest {
 
         rule.waitForIdle()
         assertEquals(false, scope?.isTransitionActive)
+    }
+
+    @Test
+    fun addingHiddenCallerManagedSharedElementWithVisibleMatchDoesNotStartTransition() {
+        // Simulates a lazy row item scrolling in hidden while a visible grid item shares its key.
+        var showHiddenElement by mutableStateOf(false)
+        val observedActive = mutableListOf<Boolean>()
+        rule.setContent {
+            SharedTransitionLayout {
+                LaunchedEffect(Unit) {
+                    snapshotFlow { isTransitionActive }.collect { observedActive.add(it) }
+                }
+                Column {
+                    Box(
+                        Modifier.size(100.dp)
+                            .sharedElementWithCallerManagedVisibility(
+                                rememberSharedContentState(key = 1),
+                                visible = true,
+                            )
+                    )
+                    if (showHiddenElement) {
+                        Box(
+                            Modifier.size(50.dp)
+                                .sharedElementWithCallerManagedVisibility(
+                                    rememberSharedContentState(key = 1),
+                                    visible = false,
+                                )
+                        )
+                    }
+                }
+            }
+        }
+        rule.waitForIdle()
+        assertEquals(listOf(false), observedActive)
+
+        rule.mainClock.autoAdvance = false
+        showHiddenElement = true
+        repeat(10) {
+            rule.mainClock.advanceTimeByFrame()
+            rule.waitForIdle()
+        }
+        rule.mainClock.autoAdvance = true
+        rule.waitForIdle()
+
+        // isTransitionActive must never have turned on.
+        assertEquals(listOf(false), observedActive)
     }
 
     @Test
