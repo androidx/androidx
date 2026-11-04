@@ -38,7 +38,11 @@ import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.yield
+import okio.BufferedSink
+import okio.BufferedSource
+import okio.FileHandle
 import okio.FileSystem
+import okio.ForwardingFileSystem
 import okio.IOException
 import okio.Path
 
@@ -340,5 +344,123 @@ class OkioStorageTest {
 
         // Succeeds without throwing "FileNotFoundException", confirm we read the value written.
         assertThat(fakeTestConnection.readData()).isEqualTo(5.toByte())
+    }
+
+    @Test
+    fun writeData_outputStream_drainsBufferedSinkBeforeCallingFileHandleFlush() =
+        testScope.runTest {
+            val payload = byteArrayOf(0x0A, 0x05, 0x68, 0x65, 0x6C, 0x6C, 0x6F)
+            val trackingFs =
+                runFlushOrderingWrite(payload) { data, sink -> sink.outputStream().write(data) }
+
+            assertThat(trackingFs.flushSizes).containsExactly(payload.size.toLong())
+            assertThat(trackingFs.lastFlushedBytes).isEqualTo(payload)
+        }
+
+    @Test
+    fun writeData_outputStream_multiSegmentPayload_drainsTrailingSegmentBeforeCallingFileHandleFlush() =
+        testScope.runTest {
+            // Crosses two 8,192-byte Okio segments with a 3,616-byte trailing partial segment.
+            val payload = ByteArray(20_000) { i -> ((i * 31 + 7) and 0xFF).toByte() }
+            val trackingFs =
+                runFlushOrderingWrite(payload) { data, sink -> sink.outputStream().write(data) }
+
+            assertThat(trackingFs.flushSizes).containsExactly(payload.size.toLong())
+            assertThat(trackingFs.lastFlushedBytes).isEqualTo(payload)
+        }
+
+    @Test
+    fun writeData_outputStream_serializerClosesStream_drainsBufferWithSingleFsync() =
+        testScope.runTest {
+            val payload = byteArrayOf(0x01, 0x02, 0x03, 0x04)
+            val trackingFs =
+                runFlushOrderingWrite(payload) { data, sink ->
+                    sink.outputStream().use { it.write(data) }
+                }
+
+            assertThat(trackingFs.flushSizes).containsExactly(payload.size.toLong())
+            assertThat(trackingFs.lastFlushedBytes).isEqualTo(payload)
+        }
+
+    private suspend fun runFlushOrderingWrite(
+        payload: ByteArray,
+        writeAction: (ByteArray, BufferedSink) -> Unit,
+    ): FsyncRecordingFileSystem {
+        val trackingFs = FsyncRecordingFileSystem(fileSystem)
+        val targetPath = testIO.newTempFile().path
+        val serializer =
+            object : OkioSerializer<ByteArray> {
+                override val defaultValue: ByteArray = ByteArray(0)
+
+                override suspend fun readFrom(source: BufferedSource): ByteArray =
+                    source.readByteArray()
+
+                override suspend fun writeTo(t: ByteArray, sink: BufferedSink) {
+                    writeAction(t, sink)
+                }
+            }
+        val storage = OkioStorage(trackingFs, serializer) { targetPath }
+        storage.createConnection().use { connection ->
+            connection.writeScope { writeData(payload) }
+        }
+        return trackingFs
+    }
+}
+
+private class FsyncRecordingFileSystem(delegate: FileSystem) : ForwardingFileSystem(delegate) {
+    private val _flushSizes = mutableListOf<Long>()
+    val flushSizes: List<Long>
+        get() = synchronized(this) { _flushSizes.toList() }
+
+    private var _lastFlushedBytes: ByteArray = ByteArray(0)
+    val lastFlushedBytes: ByteArray
+        get() = synchronized(this) { _lastFlushedBytes.copyOf() }
+
+    override fun openReadWrite(file: Path, mustCreate: Boolean, mustExist: Boolean): FileHandle {
+        val delegateHandle = super.openReadWrite(file, mustCreate, mustExist)
+        return object : FileHandle(readWrite = true) {
+            override fun protectedRead(
+                fileOffset: Long,
+                array: ByteArray,
+                arrayOffset: Int,
+                byteCount: Int,
+            ): Int = delegateHandle.read(fileOffset, array, arrayOffset, byteCount)
+
+            override fun protectedWrite(
+                fileOffset: Long,
+                array: ByteArray,
+                arrayOffset: Int,
+                byteCount: Int,
+            ) = delegateHandle.write(fileOffset, array, arrayOffset, byteCount)
+
+            override fun protectedFlush() {
+                synchronized(this@FsyncRecordingFileSystem) {
+                    delegateHandle.flush()
+                    val currentSize = delegateHandle.size()
+                    _flushSizes.add(currentSize)
+                    val snapshot = ByteArray(currentSize.toInt())
+                    var offset = 0
+                    while (offset < snapshot.size) {
+                        val read =
+                            delegateHandle.read(
+                                offset.toLong(),
+                                snapshot,
+                                offset,
+                                snapshot.size - offset,
+                            )
+                        if (read == -1) break
+                        offset += read
+                    }
+                    _lastFlushedBytes =
+                        if (offset == snapshot.size) snapshot else snapshot.copyOf(offset)
+                }
+            }
+
+            override fun protectedResize(size: Long) = delegateHandle.resize(size)
+
+            override fun protectedSize(): Long = delegateHandle.size()
+
+            override fun protectedClose() = delegateHandle.close()
+        }
     }
 }

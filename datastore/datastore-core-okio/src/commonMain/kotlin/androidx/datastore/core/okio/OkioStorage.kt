@@ -210,10 +210,10 @@ internal class OkioWriteScope<T>(
         try {
             val fileHandle = fileSystem.openReadWrite(path)
             fileHandle.use { handle ->
-                handle.sink().buffer().use { sink ->
-                    serializer.writeTo(value, sink)
-                    handle.flush()
-                }
+                // Flush the FileHandle only after the buffered sink closes so that all buffered
+                // bytes (up to one 8 KiB Okio segment) are written to the FileHandle before fsync.
+                handle.sink().buffer().use { sink -> serializer.writeTo(value, sink) }
+                handle.flush()
             }
         } catch (e: Exception) {
             throw if (e is FileNotFoundException) {
