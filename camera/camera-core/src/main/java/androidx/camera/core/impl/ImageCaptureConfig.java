@@ -68,6 +68,9 @@ public final class ImageCaptureConfig implements UseCaseConfig<ImageCapture>, Im
                     ResolutionSelector.class);
     public static final Option<Boolean> OPTION_POSTVIEW_ENABLED =
             Option.create("camerax.core.useCase.isPostviewEnabled", Boolean.class);
+    public static final Option<Boolean> OPTION_ULTRA_HIGH_RESOLUTION_SENSOR_ENABLED =
+            Option.create("camerax.core.imageCapture.ultraHighResolutionSensorEnabled",
+                    Boolean.class);
 
     // *********************************************************************************************
 
@@ -282,6 +285,21 @@ public final class ImageCaptureConfig implements UseCaseConfig<ImageCapture>, Im
      */
     public boolean isPostviewEnabled() {
         return retrieveOption(OPTION_POSTVIEW_ENABLED, false);
+    }
+
+    /**
+     * @return if ultra-high-resolution sensor mode is enabled.
+     */
+    public boolean isUltraHighResolutionSensorEnabled() {
+        return retrieveOption(OPTION_ULTRA_HIGH_RESOLUTION_SENSOR_ENABLED, false);
+    }
+
+    /**
+     * Returns whether ultra-high-resolution sensor mode is enabled on the given {@link Config}.
+     */
+    public static boolean isUltraHighResolutionSensorEnabled(@NonNull Config config) {
+        return Boolean.TRUE.equals(
+                config.retrieveOption(OPTION_ULTRA_HIGH_RESOLUTION_SENSOR_ENABLED, false));
     }
 
     // Implementations of IO default methods

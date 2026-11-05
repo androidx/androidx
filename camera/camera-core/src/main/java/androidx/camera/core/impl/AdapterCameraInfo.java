@@ -21,6 +21,7 @@ import static android.hardware.camera2.CameraMetadata.CONTROL_VIDEO_STABILIZATIO
 
 import android.util.Range;
 import android.util.Rational;
+import android.util.Size;
 
 import androidx.annotation.IntDef;
 import androidx.camera.common.UnsafeWrapper;
@@ -425,10 +426,38 @@ public class AdapterCameraInfo extends ForwardingCameraInfo implements UnsafeWra
     }
 
     @Override
+    public boolean isUltraHighResolutionSensorSupported() {
+        if (mSessionProcessor != null || mPhysicalCameraId != null) {
+            return false;
+        }
+        return super.isUltraHighResolutionSensorSupported();
+    }
+
+    @Override
+    public @NonNull List<Size> getSupportedUltraHighResolutions(int imageFormat) {
+        if (mSessionProcessor != null || mPhysicalCameraId != null) {
+            return Collections.emptyList();
+        }
+        return super.getSupportedUltraHighResolutions(imageFormat);
+    }
+
+    @Override
     public boolean isUseCaseCombinationSupported(@NonNull List<@NonNull UseCase> useCases,
             int cameraMode, boolean isFeatureComboInvocation) {
+        return isUseCaseCombinationSupported(useCases, cameraMode, isFeatureComboInvocation,
+                mCameraConfig);
+    }
+
+    @Override
+    public boolean isUseCaseCombinationSupported(@NonNull List<@NonNull UseCase> useCases,
+            int cameraMode, boolean isFeatureComboInvocation,
+            @NonNull CameraConfig cameraConfig) {
+        if ((mSessionProcessor != null || mPhysicalCameraId != null)
+                && cameraMode == CameraMode.ULTRA_HIGH_RESOLUTION_CAMERA) {
+            return false;
+        }
         return mCameraInfo.isUseCaseCombinationSupported(useCases, cameraMode,
-                isFeatureComboInvocation, mCameraConfig);
+                isFeatureComboInvocation, cameraConfig);
     }
     @Override
     public <T> @Nullable T unwrapAs(@NonNull Class<T> type) {

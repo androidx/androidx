@@ -18,6 +18,7 @@ package androidx.camera.core.internal
 
 import androidx.annotation.RestrictTo
 import androidx.camera.core.UseCase
+import androidx.camera.core.impl.CameraMode
 import androidx.camera.core.streamsharing.StreamSharing
 
 /**
@@ -35,9 +36,12 @@ import androidx.camera.core.streamsharing.StreamSharing
  *   [CameraUseCaseAdapter.ConfigPair].
  * @param primaryStreamSpecResult The primary [StreamSpecQueryResult] for the use cases.
  * @param secondaryStreamSpecResult An optional secondary [StreamSpecQueryResult] for use cases.
+ * @param cameraMode The resolved [CameraMode.Mode] used to calculate the stream specifications.
  */
 @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
-public data class CalculatedUseCaseInfo(
+public data class CalculatedUseCaseInfo
+@JvmOverloads
+constructor(
     val appUseCases: Collection<UseCase>,
     val cameraUseCases: Collection<UseCase>,
     val cameraUseCasesToAttach: List<UseCase>,
@@ -48,4 +52,5 @@ public data class CalculatedUseCaseInfo(
     val useCaseConfigs: Map<UseCase, CameraUseCaseAdapter.ConfigPair>,
     val primaryStreamSpecResult: StreamSpecQueryResult,
     val secondaryStreamSpecResult: StreamSpecQueryResult?,
+    @CameraMode.Mode val cameraMode: Int = CameraMode.DEFAULT,
 )

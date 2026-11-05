@@ -17,6 +17,7 @@
 
 package androidx.camera.camera2.adapter
 
+import android.graphics.ImageFormat
 import android.hardware.camera2.CameraCharacteristics
 import android.hardware.camera2.CameraCharacteristics.CONTROL_VIDEO_STABILIZATION_MODE_OFF
 import android.hardware.camera2.CameraCharacteristics.CONTROL_VIDEO_STABILIZATION_MODE_ON
@@ -28,6 +29,7 @@ import android.util.Size
 import android.util.SizeF
 import androidx.annotation.OptIn
 import androidx.camera.camera2.adapter.CameraInfoAdapter.Companion.unwrapAs
+import androidx.camera.camera2.impl.Camera2ImplConfig
 import androidx.camera.camera2.impl.DisplayInfoManager
 import androidx.camera.camera2.impl.ZoomControl
 import androidx.camera.camera2.internal.DOLBY_VISION_10B_UNCONSTRAINED
@@ -60,6 +62,7 @@ import androidx.camera.core.SurfaceOrientedMeteringPointFactory
 import androidx.camera.core.ZoomState
 import androidx.camera.core.impl.AdapterCameraInfo
 import androidx.camera.core.impl.CameraInfoInternal
+import androidx.camera.core.impl.CameraMode
 import androidx.camera.core.impl.ImageFormatConstants
 import androidx.camera.core.impl.ResolvedStreamInfo
 import androidx.camera.core.impl.StreamSpec
@@ -84,6 +87,7 @@ import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.internal.DoNotInstrument
 import org.robolectric.shadows.ShadowDisplayManager
+import org.robolectric.shadows.StreamConfigurationMapBuilder
 
 @RunWith(RobolectricCameraPipeTestRunner::class)
 @DoNotInstrument
@@ -982,6 +986,233 @@ class CameraInfoAdapterTest {
         assertThat(repeatingUnspecified).isNotNull()
         assertThat(requireNotNull(repeatingUnspecified).streamSpec.resolution)
             .isEqualTo(Size(640, 480))
+    }
+
+    @Config(minSdk = Build.VERSION_CODES.S)
+    @Test
+    fun returnUltraHighResolutionSensorSupported_whenCapabilityAndMaxResMapAvailable() {
+        val maxResMap =
+            StreamConfigurationMapBuilder.newBuilder()
+                // 0x21 is HAL_PIXEL_FORMAT_BLOB, which maps to ImageFormat.JPEG in
+                // StreamConfigurationMap.
+                .apply { addOutputSize(/* format= */ 0x21, Size(8000, 6000)) }
+                .build()
+        val cameraInfo: CameraInfoInternal =
+            createCameraInfoAdapter(
+                cameraProperties =
+                    createCameraProperties(
+                        mapOf(
+                            CameraCharacteristics.REQUEST_AVAILABLE_CAPABILITIES to
+                                intArrayOf(
+                                    CameraCharacteristics
+                                        .REQUEST_AVAILABLE_CAPABILITIES_ULTRA_HIGH_RESOLUTION_SENSOR
+                                ),
+                            CameraCharacteristics
+                                .SCALER_STREAM_CONFIGURATION_MAP_MAXIMUM_RESOLUTION to maxResMap,
+                        )
+                    )
+            )
+
+        assertThat(cameraInfo.isUltraHighResolutionSensorSupported).isTrue()
+    }
+
+    @Config(minSdk = Build.VERSION_CODES.S)
+    @Test
+    fun returnUltraHighResolutionSensorUnsupported_whenMaximumResolutionMapMissing() {
+        val cameraInfo: CameraInfoInternal =
+            createCameraInfoAdapter(
+                cameraProperties =
+                    createCameraProperties(
+                        mapOf(
+                            CameraCharacteristics.REQUEST_AVAILABLE_CAPABILITIES to
+                                intArrayOf(
+                                    CameraCharacteristics
+                                        .REQUEST_AVAILABLE_CAPABILITIES_ULTRA_HIGH_RESOLUTION_SENSOR
+                                ),
+                            CameraCharacteristics
+                                .SCALER_STREAM_CONFIGURATION_MAP_MAXIMUM_RESOLUTION to null,
+                        )
+                    )
+            )
+
+        assertThat(cameraInfo.isUltraHighResolutionSensorSupported).isFalse()
+        assertThat(cameraInfo.getSupportedUltraHighResolutions(ImageFormat.JPEG)).isEmpty()
+    }
+
+    @Test
+    fun returnUltraHighResolutionSensorUnsupported_whenCapabilityUnavailable() {
+        val cameraInfo: CameraInfoInternal =
+            createCameraInfoAdapter(
+                cameraProperties =
+                    createCameraProperties(
+                        mapOf(
+                            CameraCharacteristics.REQUEST_AVAILABLE_CAPABILITIES to
+                                intArrayOf(
+                                    CameraCharacteristics
+                                        .REQUEST_AVAILABLE_CAPABILITIES_BACKWARD_COMPATIBLE
+                                )
+                        )
+                    )
+            )
+
+        assertThat(cameraInfo.isUltraHighResolutionSensorSupported).isFalse()
+    }
+
+    @Config(minSdk = Build.VERSION_CODES.S)
+    @Test
+    fun returnSupportedUltraHighResolutions_whenMaximumResolutionMapAvailable() {
+        val ultraHighSize = Size(8000, 6000)
+        val defaultSize = Size(4000, 3000)
+        val defaultMap =
+            StreamConfigurationMapBuilder.newBuilder()
+                .apply { addOutputSize(/* format= */ 0x21, defaultSize) }
+                .build()
+        val maxResMap =
+            StreamConfigurationMapBuilder.newBuilder()
+                // 0x21 is HAL_PIXEL_FORMAT_BLOB, which maps to ImageFormat.JPEG in
+                // StreamConfigurationMap.
+                .apply {
+                    addOutputSize(/* format= */ 0x21, ultraHighSize)
+                    addOutputSize(/* format= */ 0x21, defaultSize)
+                }
+                .build()
+        val characteristicsOverrides =
+            mapOf(
+                CameraCharacteristics.REQUEST_AVAILABLE_CAPABILITIES to
+                    intArrayOf(
+                        CameraCharacteristics
+                            .REQUEST_AVAILABLE_CAPABILITIES_ULTRA_HIGH_RESOLUTION_SENSOR
+                    ),
+                CameraCharacteristics.SCALER_STREAM_CONFIGURATION_MAP to defaultMap,
+                CameraCharacteristics.SCALER_STREAM_CONFIGURATION_MAP_MAXIMUM_RESOLUTION to
+                    maxResMap,
+            )
+        val cameraInfo: CameraInfoInternal =
+            createCameraInfoAdapter(
+                cameraProperties = createCameraProperties(characteristicsOverrides),
+                streamConfigurationMap = defaultMap,
+            )
+
+        assertThat(cameraInfo.isUltraHighResolutionSensorSupported).isTrue()
+        // Returns all sizes reported by SCALER_STREAM_CONFIGURATION_MAP_MAXIMUM_RESOLUTION,
+        // including sizes that also appear in the default map.
+        val supportedUltraHighSizes = cameraInfo.getSupportedUltraHighResolutions(ImageFormat.JPEG)
+        assertThat(supportedUltraHighSizes).containsExactly(ultraHighSize, defaultSize)
+        assertThrows<UnsupportedOperationException> {
+            (supportedUltraHighSizes as MutableList<Size>).add(Size(100, 100))
+        }
+    }
+
+    @Config(minSdk = Build.VERSION_CODES.S)
+    @Test
+    fun returnSupportedUltraHighResolutions_preservesRawSizesLargerThanDefaultPixelArray() {
+        val ultraHighRawSize = Size(8000, 6000)
+        val maxResMap =
+            StreamConfigurationMapBuilder.newBuilder()
+                // 0x20 is HAL_PIXEL_FORMAT_RAW16, which maps to ImageFormat.RAW_SENSOR.
+                .apply { addOutputSize(/* format= */ 0x20, ultraHighRawSize) }
+                .build()
+        val cameraInfo: CameraInfoInternal =
+            createCameraInfoAdapter(
+                cameraProperties =
+                    createCameraProperties(
+                        mapOf(
+                            CameraCharacteristics.SENSOR_INFO_PIXEL_ARRAY_SIZE to Size(4000, 3000),
+                            CameraCharacteristics.REQUEST_AVAILABLE_CAPABILITIES to
+                                intArrayOf(
+                                    CameraCharacteristics
+                                        .REQUEST_AVAILABLE_CAPABILITIES_ULTRA_HIGH_RESOLUTION_SENSOR,
+                                    CameraCharacteristics.REQUEST_AVAILABLE_CAPABILITIES_RAW,
+                                ),
+                            CameraCharacteristics
+                                .SCALER_STREAM_CONFIGURATION_MAP_MAXIMUM_RESOLUTION to maxResMap,
+                        )
+                    )
+            )
+
+        assertThat(cameraInfo.getSupportedUltraHighResolutions(ImageFormat.RAW_SENSOR))
+            .containsExactly(ultraHighRawSize)
+    }
+
+    @Config(minSdk = Build.VERSION_CODES.S)
+    @Test
+    fun resolveRepeatingStream_withUltraHighResolutionImageCapture_returnsMeteringRepeating() {
+        val ultraHighSize = Size(8000, 6000)
+        val defaultMap =
+            StreamConfigurationMapBuilder.newBuilder()
+                .apply {
+                    addOutputSize(Size(1920, 1080))
+                    addOutputSize(Size(640, 480))
+                    addOutputSize(/* format= */ 0x21, Size(4000, 3000))
+                }
+                .build()
+        val maxResMap =
+            StreamConfigurationMapBuilder.newBuilder()
+                .apply { addOutputSize(/* format= */ 0x21, ultraHighSize) }
+                .build()
+        val uhrCameraInfoAdapter =
+            createCameraInfoAdapter(
+                cameraProperties =
+                    createCameraProperties(
+                        mapOf(
+                            CameraCharacteristics.REQUEST_AVAILABLE_CAPABILITIES to
+                                intArrayOf(
+                                    CameraCharacteristics
+                                        .REQUEST_AVAILABLE_CAPABILITIES_ULTRA_HIGH_RESOLUTION_SENSOR
+                                ),
+                            CameraCharacteristics.SCALER_STREAM_CONFIGURATION_MAP to defaultMap,
+                            CameraCharacteristics
+                                .SCALER_STREAM_CONFIGURATION_MAP_MAXIMUM_RESOLUTION to maxResMap,
+                        )
+                    )
+            )
+        val imageCaptureConfig =
+            FakeUseCaseConfig.Builder(CaptureType.IMAGE_CAPTURE, ImageFormat.JPEG).useCaseConfig
+        val unionInfo =
+            CalculatedUseCaseInfo(
+                emptyList(),
+                emptyList(),
+                emptyList(),
+                emptyList(),
+                emptyList(),
+                null,
+                null,
+                emptyMap(),
+                StreamSpecQueryResult(),
+                null,
+                CameraMode.ULTRA_HIGH_RESOLUTION_CAMERA,
+            )
+        val maxResOptions =
+            Camera2ImplConfig.Builder()
+                .addSensorPixelModeUsed(
+                    android.hardware.camera2.CameraMetadata.SENSOR_PIXEL_MODE_MAXIMUM_RESOLUTION
+                )
+                .build()
+
+        val resolvedRepeating =
+            uhrCameraInfoAdapter.resolveRepeatingStream(
+                unionInfo,
+                listOf(
+                    ResolvedStreamInfo(
+                        imageCaptureConfig,
+                        StreamSpec.builder(ultraHighSize)
+                            .setImplementationOptions(maxResOptions)
+                            .build(),
+                    )
+                ),
+            )
+
+        assertThat(resolvedRepeating).isNotNull()
+        assertThat(resolvedRepeating!!.useCaseConfig.captureType)
+            .isEqualTo(CaptureType.METERING_REPEATING)
+    }
+
+    @Config(maxSdk = Build.VERSION_CODES.R)
+    @Test
+    fun returnSupportedUltraHighResolutions_preS_returnsEmpty() {
+        val cameraInfo: CameraInfoInternal = createCameraInfoAdapter()
+        assertThat(cameraInfo.isUltraHighResolutionSensorSupported).isFalse()
+        assertThat(cameraInfo.getSupportedUltraHighResolutions(ImageFormat.JPEG)).isEmpty()
     }
 
     private fun createCameraProperties(

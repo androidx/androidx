@@ -312,6 +312,22 @@ internal constructor(
             builder.setPostviewEnabled(value)
         }
 
+    private var _isUltraHighResolutionSensorEnabled: Boolean = false
+
+    /**
+     * Sets or gets whether ultra-high-resolution sensor mode is enabled for this use case.
+     *
+     * @see ImageCapture.Builder.setUltraHighResolutionSensorEnabled
+     */
+    @get:RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
+    @set:RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
+    public var isUltraHighResolutionSensorEnabled: Boolean
+        get() = _isUltraHighResolutionSensorEnabled
+        set(value) {
+            _isUltraHighResolutionSensorEnabled = value
+            builder.setUltraHighResolutionSensorEnabled(value)
+        }
+
     private var _jpegQuality: Int = 100
 
     /**

@@ -24,6 +24,7 @@ import android.hardware.camera2.CameraDevice
 import android.hardware.camera2.CameraDevice.TEMPLATE_PREVIEW
 import android.hardware.camera2.CameraDevice.TEMPLATE_RECORD
 import android.hardware.camera2.CameraDevice.TEMPLATE_ZERO_SHUTTER_LAG
+import android.hardware.camera2.CameraMetadata
 import android.hardware.camera2.CaptureRequest
 import android.media.MediaCodec
 import android.os.Build
@@ -535,6 +536,64 @@ class SessionConfigAdapterTest {
         assertThat(zslAdapter.surfaceConfigOptionsMap[surface]?.streamUseCase).isNull()
     }
 
+    @Config(minSdk = Build.VERSION_CODES.TIRAMISU)
+    @Test
+    fun surfaceConfigOptionsMap_clearsStreamUseCase_whenPairedWithMaximumResolutionSessionConfig() {
+        val previewSurface = createTestDeferrableSurface()
+        val uhrSurface = createTestDeferrableSurface()
+        val previewConfig =
+            FakeUseCaseConfig.Builder(UseCaseConfigFactory.CaptureType.PREVIEW)
+                .apply {
+                    mutableConfig.insertOption(
+                        UseCaseConfig.OPTION_INPUT_FORMAT,
+                        ImageFormat.PRIVATE,
+                    )
+                }
+                .useCaseConfig
+        val previewUseCase =
+            FakeTestUseCase(previewConfig).apply {
+                setupSessionConfig(
+                    SessionConfig.Builder().apply {
+                        setTemplateType(TEMPLATE_PREVIEW)
+                        addSurface(previewSurface)
+                        addImplementationOptions(
+                            MutableOptionsBundle.create().apply {
+                                insertOption(
+                                    androidx.camera.camera2.internal.StreamUseCaseUtil
+                                        .STREAM_USE_CASE_STREAM_SPEC_OPTION,
+                                    CameraMetadata.SCALER_AVAILABLE_STREAM_USE_CASES_PREVIEW
+                                        .toLong(),
+                                )
+                            }
+                        )
+                    }
+                )
+            }
+        val uhrUseCase = createFakeTestUseCase {
+            it.setupSessionConfig(
+                SessionConfig.Builder().apply {
+                    addSurface(uhrSurface)
+                    addImplementationOptions(
+                        Camera2ImplConfig.Builder()
+                            .addSensorPixelModeUsed(
+                                CameraMetadata.SENSOR_PIXEL_MODE_MAXIMUM_RESOLUTION
+                            )
+                            .build()
+                    )
+                }
+            )
+        }
+
+        val standalonePreviewAdapter = SessionConfigAdapter(useCases = listOf(previewUseCase))
+        val combinedUhrAdapter = SessionConfigAdapter(useCases = listOf(previewUseCase, uhrUseCase))
+
+        assertThat(standalonePreviewAdapter.surfaceConfigOptionsMap[previewSurface]?.streamUseCase)
+            .isNotNull()
+        assertThat(combinedUhrAdapter.surfaceConfigOptionsMap[previewSurface]?.streamUseCase)
+            .isNull()
+        assertThat(combinedUhrAdapter.surfaceConfigOptionsMap[uhrSurface]?.streamUseCase).isNull()
+    }
+
     @Test
     fun sessionInteropConfig_withEmptyUseCases_keepsAdapterInvalid() {
         val interopConfig =
@@ -549,10 +608,105 @@ class SessionConfigAdapterTest {
         assertThat(adapter.getValidSessionConfigOrNull()).isNull()
     }
 
-    private fun createFakeTestUseCase(block: (FakeTestUseCase) -> Unit): FakeTestUseCase = run {
-        val configBuilder = FakeUseCaseConfig.Builder().setTargetName("UseCase")
-        FakeTestUseCase(configBuilder.useCaseConfig).also { block(it) }
+    @Config(minSdk = Build.VERSION_CODES.S)
+    @Test
+    fun surfaceConfigOptionsMap_containsSensorPixelModes_fromSessionConfigImplementationOptions() {
+        val testDeferrableSurface = createTestDeferrableSurface()
+        val sessionConfigBuilder =
+            SessionConfig.Builder().apply {
+                addSurface(testDeferrableSurface)
+                addImplementationOptions(
+                    Camera2ImplConfig.Builder()
+                        .addSensorPixelModeUsed(CameraMetadata.SENSOR_PIXEL_MODE_MAXIMUM_RESOLUTION)
+                        .build()
+                )
+            }
+        val fakeTestUseCase = createFakeTestUseCase {
+            it.setupSessionConfig(sessionConfigBuilder)
+        }
+
+        val sessionConfigAdapter = SessionConfigAdapter(useCases = listOf(fakeTestUseCase))
+
+        val surfaceOptions = sessionConfigAdapter.surfaceConfigOptionsMap[testDeferrableSurface]
+        assertThat(surfaceOptions).isNotNull()
+        assertThat(surfaceOptions!!.sensorPixelModes)
+            .containsExactly(CameraMetadata.SENSOR_PIXEL_MODE_MAXIMUM_RESOLUTION)
     }
+
+    @Config(minSdk = Build.VERSION_CODES.S)
+    @Test
+    fun surfaceConfigOptionsMap_containsSensorPixelModes_fromUseCaseConfig() {
+        val testDeferrableSurface = createTestDeferrableSurface()
+        val customModes =
+            setOf(
+                CameraMetadata.SENSOR_PIXEL_MODE_DEFAULT,
+                CameraMetadata.SENSOR_PIXEL_MODE_MAXIMUM_RESOLUTION,
+            )
+        val configBuilder =
+            FakeUseCaseConfig.Builder().setTargetName("UseCase").apply {
+                mutableConfig.insertOption(
+                    Camera2ImplConfig.SENSOR_PIXEL_MODES_USED_OPTION,
+                    customModes,
+                )
+            }
+        val fakeTestUseCase =
+            createFakeTestUseCase(configBuilder.useCaseConfig) {
+                it.setupSessionConfig(
+                    SessionConfig.Builder().apply { addSurface(testDeferrableSurface) }
+                )
+            }
+
+        val sessionConfigAdapter = SessionConfigAdapter(useCases = listOf(fakeTestUseCase))
+
+        val surfaceOptions = sessionConfigAdapter.surfaceConfigOptionsMap[testDeferrableSurface]
+        assertThat(surfaceOptions).isNotNull()
+        assertThat(surfaceOptions!!.sensorPixelModes).isEqualTo(customModes)
+    }
+
+    @Config(minSdk = Build.VERSION_CODES.S)
+    @Test
+    fun surfaceConfigOptionsMap_doesNotContainSensorPixelModes_whenNotConfigured() {
+        val testDeferrableSurface = createTestDeferrableSurface()
+        val fakeTestUseCase = createFakeTestUseCase {
+            it.setupSessionConfig(
+                SessionConfig.Builder().apply { addSurface(testDeferrableSurface) }
+            )
+        }
+
+        val sessionConfigAdapter = SessionConfigAdapter(useCases = listOf(fakeTestUseCase))
+
+        val surfaceOptions = sessionConfigAdapter.surfaceConfigOptionsMap[testDeferrableSurface]
+        assertThat(surfaceOptions?.sensorPixelModes).isNull()
+    }
+
+    @Config(maxSdk = Build.VERSION_CODES.R)
+    @Test
+    fun surfaceConfigOptionsMap_doesNotContainSensorPixelModes_preS() {
+        val testDeferrableSurface = createTestDeferrableSurface()
+        val sessionConfigBuilder =
+            SessionConfig.Builder().apply {
+                addSurface(testDeferrableSurface)
+                addImplementationOptions(
+                    Camera2ImplConfig.Builder()
+                        .addSensorPixelModeUsed(CameraMetadata.SENSOR_PIXEL_MODE_MAXIMUM_RESOLUTION)
+                        .build()
+                )
+            }
+        val fakeTestUseCase = createFakeTestUseCase {
+            it.setupSessionConfig(sessionConfigBuilder)
+        }
+
+        val sessionConfigAdapter = SessionConfigAdapter(useCases = listOf(fakeTestUseCase))
+
+        val surfaceOptions = sessionConfigAdapter.surfaceConfigOptionsMap[testDeferrableSurface]
+        assertThat(surfaceOptions?.sensorPixelModes).isNull()
+    }
+
+    private fun createFakeTestUseCase(
+        config: FakeUseCaseConfig =
+            FakeUseCaseConfig.Builder().setTargetName("UseCase").useCaseConfig,
+        block: (FakeTestUseCase) -> Unit,
+    ): FakeTestUseCase = FakeTestUseCase(config).also { block(it) }
 
     private fun createTestDeferrableSurface(containerClass: Class<*>? = null) =
         TestDeferrableSurface().apply {

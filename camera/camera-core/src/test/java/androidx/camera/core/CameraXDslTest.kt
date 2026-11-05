@@ -97,6 +97,7 @@ class CameraXDslTest {
             targetRotation = Surface.ROTATION_180
             resolutionSelector = selector
             isPostviewEnabled = true
+            isUltraHighResolutionSensorEnabled = true
 
             assertThat(targetName).isEqualTo("test_image_capture")
             assertThat(captureMode).isEqualTo(ImageCapture.CAPTURE_MODE_MAXIMIZE_QUALITY)
@@ -104,12 +105,15 @@ class CameraXDslTest {
             assertThat(targetRotation).isEqualTo(Surface.ROTATION_180)
             assertThat(resolutionSelector).isEqualTo(selector)
             assertThat(isPostviewEnabled).isTrue()
+            assertThat(isUltraHighResolutionSensorEnabled).isTrue()
         }
 
         assertThat(imageCapture.name).isEqualTo("test_image_capture")
         assertThat(imageCapture.captureMode).isEqualTo(ImageCapture.CAPTURE_MODE_MAXIMIZE_QUALITY)
         assertThat(imageCapture.flashMode).isEqualTo(ImageCapture.FLASH_MODE_AUTO)
         assertThat(imageCapture.isPostviewEnabled).isTrue()
+        assertThat(imageCapture.isUltraHighResolutionSensorEnabled).isTrue()
+        assertThat(imageCapture {}.isUltraHighResolutionSensorEnabled).isFalse()
 
         val config = imageCapture.currentConfig as ImageOutputConfig
         assertThat(config.getTargetRotation(Surface.ROTATION_0)).isEqualTo(Surface.ROTATION_180)

@@ -24,6 +24,7 @@ import static androidx.camera.core.DynamicRange.ENCODING_SDR;
 import static androidx.camera.core.DynamicRange.ENCODING_UNSPECIFIED;
 import static androidx.camera.core.ImageCapture.OUTPUT_FORMAT_JPEG_ULTRA_HDR;
 import static androidx.camera.core.ImageCapture.OUTPUT_FORMAT_RAW;
+import static androidx.camera.core.ImageCapture.OUTPUT_FORMAT_RAW_JPEG;
 import static androidx.camera.core.impl.ImageCaptureConfig.OPTION_OUTPUT_FORMAT;
 import static androidx.camera.core.impl.ImageOutputConfig.OPTION_RESOLUTION_SELECTOR;
 import static androidx.camera.core.impl.ImageOutputConfig.OPTION_TARGET_ASPECT_RATIO;
@@ -90,6 +91,7 @@ import androidx.camera.core.impl.SessionProcessor;
 import androidx.camera.core.impl.StreamSpec;
 import androidx.camera.core.impl.UseCaseConfig;
 import androidx.camera.core.impl.UseCaseConfigFactory;
+import androidx.camera.core.impl.stabilization.StabilizationMode;
 import androidx.camera.core.impl.utils.UseCaseUtil;
 import androidx.camera.core.impl.utils.executor.CameraXExecutors;
 import androidx.camera.core.impl.utils.futures.Futures;
@@ -598,6 +600,11 @@ public final class CameraUseCaseAdapter implements Camera {
         // meet the stream combination rules.
         StreamSharing streamSharing = createOrReuseStreamSharing(appUseCases,
                 applyStreamSharing);
+        if (streamSharing != null
+                && hasUltraHighResolutionSensorEnabled(streamSharing.getChildren())) {
+            throw new IllegalArgumentException(
+                    "Ultra-high-resolution sensor is not supported with StreamSharing.");
+        }
         UseCase placeholderForExtensions = calculatePlaceholderForExtensions(appUseCases,
                 streamSharing);
         Collection<UseCase> cameraUseCases =
@@ -622,15 +629,16 @@ public final class CameraUseCaseAdapter implements Camera {
         Map<UseCase, ConfigPair> configs = getConfigs(cameraUseCasesToAttach,
                 mCameraConfig.getUseCaseConfigFactory(), mUseCaseConfigFactory,
                 mSessionType, mFrameRate, effectResolutionValidators, effectiveColorSpace);
-        StreamSpecQueryResult primaryStreamSpecResult;
-        StreamSpecQueryResult secondaryStreamSpecResult = null;
 
         boolean isFeatureComboInvocation = isFeatureComboInvocation(cameraUseCasesToAttach,
                 cameraUseCasesToKeep);
 
+        int cameraMode = getCameraMode(cameraUseCases);
+        StreamSpecQueryResult primaryStreamSpecResult;
+        StreamSpecQueryResult secondaryStreamSpecResult = null;
         try {
             primaryStreamSpecResult = mStreamSpecsCalculator.calculateSuggestedStreamSpecs(
-                    getCameraMode(),
+                    cameraMode,
                     mCameraInternal.getCameraInfoInternal(),
                     /* newUseCases = */ cameraUseCasesToAttach,
                     /* attachedUseCases = */ cameraUseCasesToKeep,
@@ -643,7 +651,7 @@ public final class CameraUseCaseAdapter implements Camera {
                     effectiveColorSpace);
             if (mSecondaryCameraInternal != null) {
                 secondaryStreamSpecResult = mStreamSpecsCalculator.calculateSuggestedStreamSpecs(
-                        getCameraMode(),
+                        cameraMode,
                         requireNonNull(mSecondaryCameraInternal).getCameraInfoInternal(),
                         /* newUseCases = */ cameraUseCasesToAttach,
                         /* attachedUseCases = */ cameraUseCasesToKeep,
@@ -685,7 +693,8 @@ public final class CameraUseCaseAdapter implements Camera {
                 placeholderForExtensions,
                 configs,
                 primaryStreamSpecResult,
-                secondaryStreamSpecResult
+                secondaryStreamSpecResult,
+                cameraMode
         );
     }
 
@@ -843,10 +852,10 @@ public final class CameraUseCaseAdapter implements Camera {
 
     @SafeVarargs
     private static boolean isFeatureComboInvocation(
-            @NonNull List<@NonNull UseCase>... useCaseLists) {
+            @NonNull Collection<@NonNull UseCase>... useCaseCollections) {
         boolean isFeatureComboInvocation = false;
 
-        for (List<UseCase> useCases : useCaseLists) {
+        for (Collection<UseCase> useCases : useCaseCollections) {
             for (UseCase useCase : useCases) {
                 if (useCase.getFeatureGroup() != null) {
                     isFeatureComboInvocation = true;
@@ -933,18 +942,111 @@ public final class CameraUseCaseAdapter implements Camera {
         return false;
     }
 
-    private @CameraMode.Mode int getCameraMode() {
+    @CameraMode.Mode
+    private int getCameraMode(@NonNull Collection<UseCase> useCases) {
         synchronized (mLock) {
             if (mCameraCoordinator.getCameraOperatingMode()
                     == CameraCoordinator.CAMERA_OPERATING_MODE_CONCURRENT) {
                 return CameraMode.CONCURRENT_CAMERA;
             }
+            if (hasUltraHighResolutionSensorEnabled(useCases)) {
+                return CameraMode.ULTRA_HIGH_RESOLUTION_CAMERA;
+            }
         }
 
-        // TODO(b/271199876): return ULTRA_HIGH_RESOLUTION_CAMERA when it can be enabled via
-        //  Camera2Interop
-
         return CameraMode.DEFAULT;
+    }
+
+    @GuardedBy("mLock")
+    private void checkUltraHighResolutionConstraintsAndThrow(
+            @NonNull Collection<UseCase> useCases) {
+        if (!hasUltraHighResolutionSensorEnabled(useCases)) {
+            return;
+        }
+        if (mCameraCoordinator.getCameraOperatingMode()
+                == CameraCoordinator.CAMERA_OPERATING_MODE_CONCURRENT) {
+            throw new IllegalArgumentException(
+                    "Ultra-high-resolution sensor is not supported in concurrent camera mode.");
+        }
+        if (mSecondaryCameraInternal != null) {
+            throw new IllegalArgumentException(
+                    "Ultra-high-resolution sensor is not supported in dual camera mode.");
+        }
+        if (mSessionType == SESSION_TYPE_HIGH_SPEED) {
+            throw new IllegalArgumentException(
+                    "Ultra-high-resolution sensor is not supported in high-speed sessions.");
+        }
+        if (hasExtension()) {
+            throw new IllegalArgumentException(
+                    "Ultra-high-resolution sensor is not supported with Camera Extensions.");
+        }
+        if (hasPhysicalCameraId(useCases)) {
+            throw new IllegalArgumentException(
+                    "Ultra-high-resolution sensor is not supported on physical cameras.");
+        }
+        if (!mCameraInternal.getCameraInfoInternal().isUltraHighResolutionSensorSupported()) {
+            throw new IllegalArgumentException(
+                    "Ultra-high-resolution sensor is not supported on this camera.");
+        }
+        if (isFeatureComboInvocation(useCases)) {
+            throw new IllegalArgumentException(
+                    "Ultra-high-resolution sensor is not supported with feature groups.");
+        }
+        if (hasUltraHdrImageCapture(useCases)) {
+            throw new IllegalArgumentException(
+                    "Ultra-high-resolution sensor is not supported with Ultra HDR image capture.");
+        }
+        if (hasRawJpegImageCapture(useCases)) {
+            throw new IllegalArgumentException(
+                    "Ultra-high-resolution sensor is not supported with simultaneous RAW and JPEG"
+                            + " capture.");
+        }
+        if (hasPreviewStabilization(useCases)) {
+            throw new IllegalArgumentException(
+                    "Ultra-high-resolution sensor is not supported with preview stabilization.");
+        }
+        if (hasNonSdrConfig(useCases)) {
+            throw new IllegalArgumentException(
+                    "Ultra-high-resolution sensor is only supported with standard dynamic range.");
+        }
+    }
+
+    private static boolean hasPreviewStabilization(@NonNull Collection<UseCase> useCases) {
+        for (UseCase useCase : useCases) {
+            if (useCase.getCurrentConfig().getPreviewStabilizationMode()
+                    == StabilizationMode.ON) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    @GuardedBy("mLock")
+    private boolean hasPhysicalCameraId(@NonNull Collection<UseCase> useCases) {
+        CameraInfo cameraInfo = mCameraInternal.getCameraInfoInternal();
+        if (cameraInfo instanceof AdapterCameraInfo
+                && ((AdapterCameraInfo) cameraInfo).getPhysicalCameraId() != null) {
+            return true;
+        }
+        for (UseCase useCase : useCases) {
+            if (isImageCapture(useCase)
+                    && ((ImageCapture) useCase).isUltraHighResolutionSensorEnabled()
+                    && useCase.getPhysicalCameraId() != null) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static boolean hasUltraHighResolutionSensorEnabled(
+            @NonNull Collection<UseCase> useCases) {
+        for (UseCase useCase : useCases) {
+            if (isImageCapture(useCase)
+                    && ((ImageCapture) useCase).isUltraHighResolutionSensorEnabled()) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private boolean hasExtension() {
@@ -1547,6 +1649,8 @@ public final class CameraUseCaseAdapter implements Camera {
         // TODO(b/322311893): throw exception to block feature combination of effect with Ultra
         //  HDR, until ImageProcessor and SurfaceProcessor can support JPEG/R format.
         synchronized (mLock) {
+            checkUltraHighResolutionConstraintsAndThrow(useCases);
+
             if (!mEffects.isEmpty() && (hasUltraHdrImageCapture(useCases)
                     || hasRawImageCapture(useCases))) {
                 throw new IllegalArgumentException("Ultra HDR image and Raw capture does not "
@@ -1650,6 +1754,22 @@ public final class CameraUseCaseAdapter implements Camera {
         return false;
     }
 
+    private static boolean hasRawJpegImageCapture(@NonNull Collection<UseCase> useCases) {
+        for (UseCase useCase : useCases) {
+            if (!isImageCapture(useCase)) {
+                continue;
+            }
+
+            UseCaseConfig<?> config = useCase.getCurrentConfig();
+            if (config.containsOption(OPTION_OUTPUT_FORMAT)
+                    && checkNotNull(config.retrieveOption(OPTION_OUTPUT_FORMAT))
+                            == OUTPUT_FORMAT_RAW_JPEG) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     /**
      * An exception thrown when the {@link CameraUseCaseAdapter} errors in one of its operations.
      */
@@ -1692,23 +1812,33 @@ public final class CameraUseCaseAdapter implements Camera {
     @Override
     public boolean isUseCasesCombinationSupported(boolean withStreamSharing,
             UseCase @NonNull ... useCases) {
-        Collection<UseCase> useCasesToVerify = Arrays.asList(useCases);
+        Collection<UseCase> appUseCases = Arrays.asList(useCases);
+        Collection<UseCase> useCasesToVerify = appUseCases;
         if (withStreamSharing) {
             try {
                 StreamSharing streamSharing = createOrReuseStreamSharing(useCasesToVerify, true);
+                if (streamSharing != null
+                        && hasUltraHighResolutionSensorEnabled(streamSharing.getChildren())) {
+                    return false;
+                }
                 useCasesToVerify = calculateCameraUseCases(useCasesToVerify, null, streamSharing);
             } catch (IllegalArgumentException e) {
                 Logger.d(TAG, "Unable to apply StreamSharing", e);
                 return false;
             }
         }
-        boolean isSupported;
         synchronized (mLock) {
-            isSupported = mCameraInternal.getCameraInfoInternal().isUseCaseCombinationSupported(
-                    new ArrayList<>(useCasesToVerify), getCameraMode(), false, mCameraConfig);
+            try {
+                checkUltraHighResolutionConstraintsAndThrow(appUseCases);
+            } catch (IllegalArgumentException e) {
+                Logger.d(TAG, "Unsupported ultra-high-resolution combination", e);
+                return false;
+            }
+            int cameraMode = getCameraMode(useCasesToVerify);
+            return mCameraInternal.getCameraInfoInternal().isUseCaseCombinationSupported(
+                    new ArrayList<>(useCasesToVerify), cameraMode, false,
+                    mCameraConfig);
         }
-
-        return isSupported;
     }
 
     /**

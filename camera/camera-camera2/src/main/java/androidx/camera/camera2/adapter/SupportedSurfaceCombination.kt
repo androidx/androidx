@@ -36,11 +36,13 @@ import androidx.camera.camera2.adapter.SupportedSurfaceCombination.CheckingMetho
 import androidx.camera.camera2.adapter.SupportedSurfaceCombination.CheckingMethod.WITH_FEATURE_COMBO
 import androidx.camera.camera2.compat.StreamConfigurationMapCompat
 import androidx.camera.camera2.compat.getMaxFrameRate
+import androidx.camera.camera2.compat.getMaximumResolutionStreamConfigurationMapCompat
 import androidx.camera.camera2.compat.quirk.CameraQuirks
 import androidx.camera.camera2.compat.workaround.ExtraSupportedSurfaceCombinationsContainer
 import androidx.camera.camera2.compat.workaround.Hlg10UhdVideoStabilizationValidator
 import androidx.camera.camera2.compat.workaround.ResolutionCorrector
 import androidx.camera.camera2.compat.workaround.TargetAspectRatio
+import androidx.camera.camera2.impl.Camera2ImplConfig
 import androidx.camera.camera2.impl.Camera2Logger
 import androidx.camera.camera2.impl.DisplayInfoManager
 import androidx.camera.camera2.internal.ColorSpaceResolver
@@ -57,10 +59,13 @@ import androidx.camera.core.featuregroup.impl.FeatureCombinationQuery.Companion.
 import androidx.camera.core.featuregroup.impl.feature.FpsRangeFeature
 import androidx.camera.core.impl.AttachedSurfaceInfo
 import androidx.camera.core.impl.CameraMode
+import androidx.camera.core.impl.Config
 import androidx.camera.core.impl.EncoderProfilesProvider
 import androidx.camera.core.impl.FrameRates.FRAME_RATE_UNLIMITED
 import androidx.camera.core.impl.ImageCaptureConfig
 import androidx.camera.core.impl.ImageFormatConstants
+import androidx.camera.core.impl.MutableOptionsBundle
+import androidx.camera.core.impl.OptionsBundle
 import androidx.camera.core.impl.SessionConfig
 import androidx.camera.core.impl.SessionConfig.SESSION_TYPE_HIGH_SPEED
 import androidx.camera.core.impl.SessionConfig.SESSION_TYPE_REGULAR
@@ -133,12 +138,15 @@ public class SupportedSurfaceCombination(
     private var isBurstCaptureSupported = false
     private val isConcurrentCameraModeSupported: Boolean
     private val isStreamUseCaseSupported: Boolean
-    private var isUltraHighResolutionSensorSupported = false
     private var isPreviewStabilizationSupported = cameraMetadata.supportsPreviewStabilization
     private var isManualSensorSupported = false
     internal lateinit var surfaceSizeDefinition: SurfaceSizeDefinition
     private val surfaceSizeDefinitionFormats = mutableListOf<Int>()
     private val streamConfigurationMapCompat = getStreamConfigurationMapCompat()
+    private val maximumResolutionMapCompat: StreamConfigurationMapCompat? =
+        cameraMetadata.getMaximumResolutionStreamConfigurationMapCompat()
+    private val isUltraHighResolutionSensorSupported = maximumResolutionMapCompat != null
+    private val maximumResolutionSizesMap = mutableMapOf<Int, Set<Size>>()
     private val cameraQuirks = CameraQuirks(cameraMetadata, streamConfigurationMapCompat)
     private val hlg10UhdVideoStabilizationValidator =
         Hlg10UhdVideoStabilizationValidator(cameraQuirks.quirks)
@@ -403,18 +411,78 @@ public class SupportedSurfaceCombination(
         size: Size,
         streamUseCase: StreamUseCase,
         featureSettings: FeatureSettings? = null,
+        isUltraHighResolution: Boolean = false,
     ): SurfaceConfig {
         val configSource =
             featureSettings?.let { getSurfaceCombinationTable(it).configSource }
                 ?: CAPTURE_SESSION_TABLES
-        return SurfaceConfig.transformSurfaceConfig(
+        return transformSurfaceConfigInternal(
+            cameraMode = cameraMode,
             imageFormat = imageFormat,
             size = size,
-            surfaceSizeDefinition = getUpdatedSurfaceSizeDefinitionByFormat(imageFormat),
-            cameraMode = cameraMode,
-            configSource = configSource,
             streamUseCase = streamUseCase,
+            configSource = configSource,
+            isUltraHighResolution = isUltraHighResolution,
         )
+    }
+
+    private fun transformSurfaceConfigInternal(
+        cameraMode: Int,
+        imageFormat: Int,
+        size: Size,
+        streamUseCase: StreamUseCase,
+        configSource: ConfigSource,
+        isUltraHighResolution: Boolean = false,
+    ): SurfaceConfig {
+        if (isUltraHighResolution) {
+            val configSize =
+                if (
+                    cameraMode == CameraMode.ULTRA_HIGH_RESOLUTION_CAMERA &&
+                        isMaximumResolutionSize(imageFormat, size)
+                ) {
+                    ConfigSize.ULTRA_MAXIMUM
+                } else {
+                    ConfigSize.NOT_SUPPORT
+                }
+            return SurfaceConfig.create(
+                SurfaceConfig.getConfigType(imageFormat),
+                configSize,
+                streamUseCase,
+            )
+        }
+        val surfaceConfig =
+            SurfaceConfig.transformSurfaceConfig(
+                imageFormat = imageFormat,
+                size = size,
+                surfaceSizeDefinition = getUpdatedSurfaceSizeDefinitionByFormat(imageFormat),
+                cameraMode =
+                    if (cameraMode == CameraMode.ULTRA_HIGH_RESOLUTION_CAMERA) {
+                        CameraMode.DEFAULT
+                    } else {
+                        cameraMode
+                    },
+                configSource = configSource,
+                streamUseCase = streamUseCase,
+            )
+        // A non-UHR stream (isUltraHighResolution == false) must never be classified as
+        // ULTRA_MAXIMUM even when SurfaceConfig.transformSurfaceConfig falls into its
+        // ultraMaximumSize branch.
+        return if (surfaceConfig.configSize == ConfigSize.ULTRA_MAXIMUM) {
+            SurfaceConfig.create(surfaceConfig.configType, ConfigSize.NOT_SUPPORT, streamUseCase)
+        } else {
+            surfaceConfig
+        }
+    }
+
+    private fun isMaximumResolutionSize(imageFormat: Int, size: Size): Boolean {
+        val maxResMapCompat = maximumResolutionMapCompat ?: return false
+        val sizes =
+            synchronized(maximumResolutionSizesMap) {
+                maximumResolutionSizesMap.getOrPut(imageFormat) {
+                    maxResMapCompat.getAllOutputSizes(imageFormat).toSet()
+                }
+            }
+        return size in sizes
     }
 
     /**
@@ -770,7 +838,11 @@ public class SupportedSurfaceCombination(
         }
 
         val maxSupportedFps =
-            getMaxSupportedFpsFromAttachedSurfaces(attachedSurfaces, featureSettings.isHighSpeedOn)
+            getMaxSupportedFpsFromAttachedSurfaces(
+                attachedSurfaces,
+                featureSettings.isHighSpeedOn,
+                featureSettings.cameraMode,
+            )
 
         val bestSizesAndFps: BestSizesAndMaxFpsForConfigs? =
             findBestSizesAndFps(
@@ -919,6 +991,14 @@ public class SupportedSurfaceCombination(
                 "currently supported in ${CameraMode.toLabelString(cameraMode)} camera mode."
         }
 
+        require(
+            !(cameraMode == CameraMode.ULTRA_HIGH_RESOLUTION_CAMERA &&
+                videoStabilization == VideoStabilization.PREVIEW)
+        ) {
+            "Camera device Id is $cameraId. Preview stabilization is not " +
+                "currently supported in ${CameraMode.toLabelString(cameraMode)} camera mode."
+        }
+
         require(!(isHighSpeedOn && isFeatureComboInvocation)) {
             "High-speed session is not supported with feature combination"
         }
@@ -974,13 +1054,14 @@ public class SupportedSurfaceCombination(
             val imageFormat = useCaseConfig.inputFormat
             val streamUseCase = useCaseConfig.streamUseCase
             surfaceConfigs.add(
-                SurfaceConfig.transformSurfaceConfig(
+                transformSurfaceConfigInternal(
+                    cameraMode = featureSettings.cameraMode,
                     imageFormat = imageFormat,
                     size = minSize,
-                    surfaceSizeDefinition = getUpdatedSurfaceSizeDefinitionByFormat(imageFormat),
-                    cameraMode = featureSettings.cameraMode,
-                    configSource = getSurfaceCombinationTable(featureSettings).configSource,
                     streamUseCase = streamUseCase,
+                    configSource = getSurfaceCombinationTable(featureSettings).configSource,
+                    isUltraHighResolution =
+                        ImageCaptureConfig.isUltraHighResolutionSensorEnabled(useCaseConfig),
                 )
             )
         }
@@ -1158,6 +1239,7 @@ public class SupportedSurfaceCombination(
     private fun getMaxSupportedFpsFromAttachedSurfaces(
         attachedSurfaces: List<AttachedSurfaceInfo>,
         isHighSpeedOn: Boolean,
+        @CameraMode.Mode cameraMode: Int,
     ): Int {
         var existingSurfaceFrameRateCeiling = FRAME_RATE_UNLIMITED
         for (attachedSurfaceInfo in attachedSurfaces) {
@@ -1169,6 +1251,8 @@ public class SupportedSurfaceCombination(
                     attachedSurfaceInfo.size,
                     isHighSpeedOn,
                     attachedSurfaceInfo.customMaxFrameRate,
+                    cameraMode,
+                    attachedSurfaceInfo.surfaceConfig.configSize == ConfigSize.ULTRA_MAXIMUM,
                 )
         }
         return existingSurfaceFrameRateCeiling
@@ -1201,6 +1285,8 @@ public class SupportedSurfaceCombination(
         for (useCaseConfig in newUseCaseConfigsSupportedSizeMap.keys) {
             val reducedSizeList = mutableListOf<Size>()
             val configSizeUniqueMaxFpsMap = mutableMapOf<ConfigSize, MutableSet<Int>>()
+            val isUltraHighResolution =
+                ImageCaptureConfig.isUltraHighResolutionSensorEnabled(useCaseConfig)
             for (size in newUseCaseConfigsSupportedSizeMap[useCaseConfig]!!) {
                 val imageFormat = useCaseConfig.inputFormat
                 val customMaxFps = useCaseConfig.getCustomMaxFrameRate(size)
@@ -1214,6 +1300,7 @@ public class SupportedSurfaceCombination(
                     forceUniqueMaxFpsFiltering,
                     configSizeUniqueMaxFpsMap,
                     reducedSizeList,
+                    isUltraHighResolution,
                 )
             }
             filteredUseCaseConfigToSupportedSizesMap[useCaseConfig] = reducedSizeList
@@ -1230,15 +1317,16 @@ public class SupportedSurfaceCombination(
         forceUniqueMaxFpsFiltering: Boolean,
         configSizeUniqueMaxFpsMap: MutableMap<ConfigSize, MutableSet<Int>>,
         reducedSizeList: MutableList<Size>,
+        isUltraHighResolution: Boolean = false,
     ) {
         val configSize =
-            SurfaceConfig.transformSurfaceConfig(
+            transformSurfaceConfigInternal(
+                    cameraMode = featureSettings.cameraMode,
                     imageFormat = imageFormat,
                     size = size,
-                    surfaceSizeDefinition = getUpdatedSurfaceSizeDefinitionByFormat(imageFormat),
-                    cameraMode = featureSettings.cameraMode,
-                    configSource = getSurfaceCombinationTable(featureSettings).configSource,
                     streamUseCase = streamUseCase,
+                    configSource = getSurfaceCombinationTable(featureSettings).configSource,
+                    isUltraHighResolution = isUltraHighResolution,
                 )
                 .configSize
 
@@ -1248,7 +1336,14 @@ public class SupportedSurfaceCombination(
                 featureSettings.targetFpsRange != FRAME_RATE_RANGE_UNSPECIFIED ||
                     forceUniqueMaxFpsFiltering
             ) {
-                getMaxFrameRate(imageFormat, size, featureSettings.isHighSpeedOn, customMaxFps)
+                getMaxFrameRate(
+                    imageFormat,
+                    size,
+                    featureSettings.isHighSpeedOn,
+                    customMaxFps,
+                    featureSettings.cameraMode,
+                    isUltraHighResolution,
+                )
             } else {
                 FRAME_RATE_UNLIMITED
             }
@@ -1349,6 +1444,7 @@ public class SupportedSurfaceCombination(
                     useCasesPriorityOrder,
                     existingSurfaceFrameRateCeiling,
                     featureSettings.isHighSpeedOn,
+                    featureSettings.cameraMode,
                 )
             val configSupportedFpsRanges =
                 getSupportedFpsRangesFor(
@@ -1594,6 +1690,8 @@ public class SupportedSurfaceCombination(
             val resolutionForUseCase =
                 bestSizesAndMaxFps.bestSizes[useCasesPriorityOrder.indexOf(index)]
             val resolvedDynamicRange = checkNotNull(resolvedDynamicRanges[useCaseConfig])
+            val streamSpecImplementationOptions =
+                getStreamSpecImplementationOptions(useCaseConfig, featureSettings)
             val streamSpecBuilder =
                 StreamSpec.builder(resolutionForUseCase)
                     .setSessionType(
@@ -1602,10 +1700,13 @@ public class SupportedSurfaceCombination(
                     )
                     .setDynamicRange(resolvedDynamicRange)
                     .setColorSpace(featureSettings.colorSpace)
-                    .setImplementationOptions(
-                        StreamUseCaseUtil.getStreamSpecImplementationOptions(useCaseConfig)
+                    .setImplementationOptions(streamSpecImplementationOptions)
+                    // Disable ZSL in UHR mode so sibling non-UHR ZSL ImageCaptures do not attach a
+                    // reprocessing surface to a maximum-resolution capture session.
+                    .setZslDisabled(
+                        featureSettings.hasVideoCapture ||
+                            featureSettings.cameraMode == CameraMode.ULTRA_HIGH_RESOLUTION_CAMERA
                     )
-                    .setZslDisabled(featureSettings.hasVideoCapture)
 
             if (targetFrameRateForDevice != FRAME_RATE_RANGE_UNSPECIFIED) {
                 streamSpecBuilder.setExpectedFrameRateRange(targetFrameRateForDevice)
@@ -1613,6 +1714,26 @@ public class SupportedSurfaceCombination(
             suggestedStreamSpecMap[useCaseConfig] = streamSpecBuilder.build()
         }
         return suggestedStreamSpecMap
+    }
+
+    private fun getStreamSpecImplementationOptions(
+        useCaseConfig: UseCaseConfig<*>,
+        featureSettings: FeatureSettings,
+    ): Config {
+        val options = StreamUseCaseUtil.getStreamSpecImplementationOptions(useCaseConfig)
+        if (
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+                featureSettings.cameraMode == CameraMode.ULTRA_HIGH_RESOLUTION_CAMERA &&
+                ImageCaptureConfig.isUltraHighResolutionSensorEnabled(useCaseConfig)
+        ) {
+            val mutableOptions = MutableOptionsBundle.from(options)
+            mutableOptions.insertOption(
+                Camera2ImplConfig.SENSOR_PIXEL_MODES_USED_OPTION,
+                setOf(android.hardware.camera2.CameraMetadata.SENSOR_PIXEL_MODE_MAXIMUM_RESOLUTION),
+            )
+            return Camera2ImplConfig(OptionsBundle.from(mutableOptions))
+        }
+        return options
     }
 
     private fun getRequiredMaxBitDepth(
@@ -1652,13 +1773,14 @@ public class SupportedSurfaceCombination(
             val streamUseCase = newUseCase.streamUseCase
             // add new use case/size config to list of surfaces
             val surfaceConfig =
-                SurfaceConfig.transformSurfaceConfig(
+                transformSurfaceConfigInternal(
+                    cameraMode = cameraMode,
                     imageFormat = imageFormat,
                     size = size,
-                    surfaceSizeDefinition = getUpdatedSurfaceSizeDefinitionByFormat(imageFormat),
-                    cameraMode = cameraMode,
-                    configSource = configSource,
                     streamUseCase = streamUseCase,
+                    configSource = configSource,
+                    isUltraHighResolution =
+                        ImageCaptureConfig.isUltraHighResolutionSensorEnabled(newUseCase),
                 )
             surfaceConfigList.add(surfaceConfig)
             if (surfaceConfigIndexUseCaseConfigMap != null) {
@@ -1674,6 +1796,7 @@ public class SupportedSurfaceCombination(
         useCasesPriorityOrder: List<Int>,
         currentConfigFrameRateCeiling: Int,
         isHighSpeedOn: Boolean,
+        @CameraMode.Mode cameraMode: Int,
     ): Int {
         var newConfigFrameRateCeiling: Int = currentConfigFrameRateCeiling
         // Attach SurfaceConfig of new use cases
@@ -1688,6 +1811,8 @@ public class SupportedSurfaceCombination(
                     size,
                     isHighSpeedOn,
                     newUseCase.getCustomMaxFrameRate(size),
+                    cameraMode,
+                    ImageCaptureConfig.isUltraHighResolutionSensorEnabled(newUseCase),
                 )
         }
         return newConfigFrameRateCeiling
@@ -1698,19 +1823,37 @@ public class SupportedSurfaceCombination(
         size: Size,
         isHighSpeedOn: Boolean,
         customMaxFps: Int,
+        @CameraMode.Mode cameraMode: Int,
+        isUltraHighResolution: Boolean = false,
     ): Int {
         val surfaceMaxFps =
             if (isHighSpeedOn) {
                 check(imageFormat == ImageFormatConstants.INTERNAL_DEFINED_IMAGE_FORMAT_PRIVATE)
                 highSpeedResolver.getMaxFrameRate(size)
             } else {
-                getMaxFrameRate(imageFormat, size)
+                getMaxFrameRate(imageFormat, size, cameraMode, isUltraHighResolution)
             }
         return min(customMaxFps, surfaceMaxFps)
     }
 
-    private fun getMaxFrameRate(imageFormat: Int, size: Size): Int =
-        streamConfigurationMapCompat.getMaxFrameRate(imageFormat, size, isManualSensorSupported)
+    private fun getMaxFrameRate(
+        imageFormat: Int,
+        size: Size,
+        @CameraMode.Mode cameraMode: Int,
+        isUltraHighResolution: Boolean = false,
+    ): Int {
+        // Ultra-high-resolution streams are strictly one-shot (ZSL is disabled) and run in
+        // SENSOR_PIXEL_MODE_MAXIMUM_RESOLUTION, so their min frame duration does not constrain
+        // steady-state repeating requests in SENSOR_PIXEL_MODE_DEFAULT.
+        if (cameraMode == CameraMode.ULTRA_HIGH_RESOLUTION_CAMERA && isUltraHighResolution) {
+            return FRAME_RATE_UNLIMITED
+        }
+        return streamConfigurationMapCompat.getMaxFrameRate(
+            imageFormat,
+            size,
+            isManualSensorSupported,
+        )
+    }
 
     /**
      * @param range
@@ -1967,8 +2110,18 @@ public class SupportedSurfaceCombination(
         size: Size,
         isHighSpeedOn: Boolean,
         customMaxFps: Int,
+        @CameraMode.Mode cameraMode: Int,
+        isUltraHighResolution: Boolean = false,
     ): Int {
-        val surfaceMaxFps = getMaxFrameRate(imageFormat, size, isHighSpeedOn, customMaxFps)
+        val surfaceMaxFps =
+            getMaxFrameRate(
+                imageFormat,
+                size,
+                isHighSpeedOn,
+                customMaxFps,
+                cameraMode,
+                isUltraHighResolution,
+            )
         return min(combinedMaxFps, surfaceMaxFps)
     }
 
@@ -2058,11 +2211,6 @@ public class SupportedSurfaceCombination(
             isRawSupported = contains(CameraCharacteristics.REQUEST_AVAILABLE_CAPABILITIES_RAW)
             isBurstCaptureSupported =
                 contains(CameraCharacteristics.REQUEST_AVAILABLE_CAPABILITIES_BURST_CAPTURE)
-            isUltraHighResolutionSensorSupported =
-                contains(
-                    CameraCharacteristics
-                        .REQUEST_AVAILABLE_CAPABILITIES_ULTRA_HIGH_RESOLUTION_SENSOR
-                )
             isManualSensorSupported =
                 contains(CameraCharacteristics.REQUEST_AVAILABLE_CAPABILITIES_MANUAL_SENSOR)
         }
@@ -2237,16 +2385,10 @@ public class SupportedSurfaceCombination(
 
     /** Updates the ultra maximum size to the map for the specified format. */
     private fun updateUltraMaximumSizeByFormat(sizeMap: MutableMap<Int, Size>, format: Int) {
-        // Maximum resolution mode is supported since API level 31
-        if (
-            Build.VERSION.SDK_INT < Build.VERSION_CODES.S || !isUltraHighResolutionSensorSupported
-        ) {
-            return
-        }
-        val maximumResolutionMap =
-            cameraMetadata[CameraCharacteristics.SCALER_STREAM_CONFIGURATION_MAP_MAXIMUM_RESOLUTION]
-                ?: return
-        getMaxOutputSizeByFormat(maximumResolutionMap, format, true)?.let { sizeMap[format] = it }
+        maximumResolutionMapCompat
+            ?.getAllOutputSizes(format)
+            ?.maxWithOrNull(CompareSizesByArea())
+            ?.let { sizeMap[format] = it }
     }
 
     /**

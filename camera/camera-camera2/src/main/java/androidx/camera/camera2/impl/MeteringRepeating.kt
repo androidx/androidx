@@ -256,6 +256,9 @@ public class MeteringRepeating(
                 sessionSurfaceConfigsProvider?.invoke(featureSettings)
                     ?: buildList {
                         for (stream in streams) {
+                            val isUltraHighResolution =
+                                stream.streamSpec.implementationOptions
+                                    .usesMaximumResolutionPixelModeOnly()
                             for (format in stream.useCaseConfig.inputFormats) {
                                 add(
                                     supportedSurfaceCombination.transformSurfaceConfig(
@@ -264,6 +267,7 @@ public class MeteringRepeating(
                                         stream.streamSpec.resolution,
                                         stream.useCaseConfig.streamUseCase,
                                         featureSettings,
+                                        isUltraHighResolution = isUltraHighResolution,
                                     )
                                 )
                             }
@@ -429,12 +433,15 @@ public class MeteringRepeating(
         val useCaseConfig = stream.useCaseConfig
         val streamSpec = stream.streamSpec
         val surfaceResolution = streamSpec.resolution
+        val isUltraHighResolution =
+            streamSpec.implementationOptions.usesMaximumResolutionPixelModeOnly()
         val surfaceConfig =
             supportedSurfaceCombination.transformSurfaceConfig(
                 cameraMode,
                 useCaseConfig.inputFormat,
                 surfaceResolution,
                 useCaseConfig.streamUseCase,
+                isUltraHighResolution = isUltraHighResolution,
             )
         val captureTypes =
             if (useCaseConfig is StreamSharingConfig) {

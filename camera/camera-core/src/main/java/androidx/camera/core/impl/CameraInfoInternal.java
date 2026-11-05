@@ -166,6 +166,22 @@ public interface CameraInfoInternal extends CameraInfo {
     @NonNull List<Size> getSupportedHighResolutions(int format);
 
     /**
+     * Returns all distinct output sizes (both normal and high-resolution) supported in
+     * maximum-resolution sensor pixel mode for the input image format.
+     *
+     * @param format an image format from {@link ImageFormat} or {@link PixelFormat}.
+     * @return a list of maximum-resolution output sizes, or an empty list if none are supported.
+     */
+    default @NonNull List<Size> getSupportedUltraHighResolutions(int format) {
+        return Collections.emptyList();
+    }
+
+    /** Returns if ultra high resolution sensor is supported on the device. */
+    default boolean isUltraHighResolutionSensorSupported() {
+        return false;
+    }
+
+    /**
      * Returns the supported dynamic ranges of this camera.
      *
      * @return a set of supported dynamic range, or an empty set if no dynamic range is supported.
@@ -447,7 +463,7 @@ public interface CameraInfoInternal extends CameraInfo {
         useCasesWithMetering.add(placeholderPreview);
         if (!isUseCaseCombinationSupported(
                 useCasesWithMetering,
-                CameraMode.DEFAULT,
+                unionInfo.getCameraMode(),
                 /* isFeatureComboInvocation= */ false,
                 cameraConfig)) {
             return null;

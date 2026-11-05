@@ -23,6 +23,7 @@ import androidx.annotation.OptIn
 import androidx.annotation.VisibleForTesting
 import androidx.camera.camera2.impl.Camera2ImplConfig
 import androidx.camera.camera2.impl.Camera2Logger
+import androidx.camera.camera2.impl.usesMaximumResolutionPixelModeOnly
 import androidx.camera.camera2.internal.StreamUseCaseUtil
 import androidx.camera.camera2.interop.ExperimentalCamera2Interop
 import androidx.camera.camera2.pipe.OutputStream
@@ -256,6 +257,7 @@ public class SessionConfigAdapter(
             for (index in sessionConfigs.indices) {
                 val sessionConfig = sessionConfigs[index]
                 val useCaseConfig = useCaseConfigs[index]
+                val sessionCamera2Config = Camera2ImplConfig(sessionConfig.implementationOptions)
                 val camera2Config = Camera2ImplConfig(useCaseConfig)
                 val groupId =
                     camera2Config
@@ -267,6 +269,7 @@ public class SessionConfigAdapter(
                 val sensorPixelModes =
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                         camera2Config.getSensorPixelModesUsed(null)
+                            ?: sessionCamera2Config.getSensorPixelModesUsed(null)
                     } else {
                         null
                     }
@@ -312,6 +315,15 @@ public class SessionConfigAdapter(
             ) {
                 // If is ZSL, do not populate anything.
                 Camera2Logger.error { "ZSL in populateSurfaceToStreamUseCaseMapping()" }
+                return emptyMap()
+            }
+            if (
+                sessionConfigs.any {
+                    it.implementationOptions.usesMaximumResolutionPixelModeOnly()
+                }
+            ) {
+                // Stream use cases are disabled in ULTRA_HIGH_RESOLUTION_CAMERA mode; avoid
+                // carrying stale options from kept UseCases into a maximum-resolution session.
                 return emptyMap()
             }
 

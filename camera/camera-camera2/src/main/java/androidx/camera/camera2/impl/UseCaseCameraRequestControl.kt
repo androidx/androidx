@@ -684,6 +684,11 @@ constructor(
                 val timeoutMillis =
                     TimeUnit.NANOSECONDS.toMillis(timeLimitNs) + CHECK_3A_TIMEOUT_BUFFER_IN_MS
                 useGraphSessionOrFailed {
+                        useCaseCameraContext.updateActive3aRegions(
+                            aeRegions = aeRegions,
+                            afRegions = afRegions,
+                            awbRegions = awbRegions,
+                        )
                         withTimeoutOrNull(timeoutMillis) {
                             it.lock3A(
                                 aeRegions = aeRegions,
@@ -725,6 +730,11 @@ constructor(
                             session.unlock3A(ae = true, af = true, awb = true)
                         } ?: timeLimitReachedResult
                     if (aeRegions != null || afRegions != null || awbRegions != null) {
+                        useCaseCameraContext.updateActive3aRegions(
+                            aeRegions = aeRegions,
+                            afRegions = afRegions,
+                            awbRegions = awbRegions,
+                        )
                         session.update3A(
                             aeRegions = aeRegions,
                             afRegions = afRegions,
@@ -805,6 +815,11 @@ constructor(
             runCancellableOnSequential {
                 Camera2Logger.debug { "UseCaseCameraRequestControlImpl#update3aRegions" }
                 useGraphSessionOrFailed {
+                        useCaseCameraContext.updateActive3aRegions(
+                            aeRegions = aeRegions,
+                            afRegions = afRegions,
+                            awbRegions = awbRegions,
+                        )
                         it.update3A(
                             aeRegions = aeRegions,
                             afRegions = afRegions,

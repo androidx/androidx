@@ -32,6 +32,7 @@ import androidx.camera.core.AspectRatio;
 import androidx.camera.core.CameraSelector;
 import androidx.camera.core.Logger;
 import androidx.camera.core.impl.CameraInfoInternal;
+import androidx.camera.core.impl.ImageCaptureConfig;
 import androidx.camera.core.impl.ImageOutputConfig;
 import androidx.camera.core.impl.UseCaseConfig;
 import androidx.camera.core.impl.utils.AspectRatioUtil;
@@ -137,8 +138,10 @@ public class SupportedOutputSizesSorter {
         ResolutionSelector resolutionSelector = imageOutputConfig.getResolutionSelector(null);
         List<Pair<Integer, Size[]>> customResolutions =
                 imageOutputConfig.getSupportedResolutions(null);
+        boolean isUltraHighResolution =
+                ImageCaptureConfig.isUltraHighResolutionSensorEnabled(useCaseConfig);
         List<Size> candidateSizes = getResolutionCandidateList(customResolutions,
-                useCaseConfig.getInputFormat());
+                useCaseConfig.getInputFormat(), isUltraHighResolution);
 
         if (resolutionSelector == null) {
             return mSupportedOutputSizesSorterLegacy.sortSupportedOutputSizes(
@@ -147,7 +150,9 @@ public class SupportedOutputSizesSorter {
             Size maxResolution = ((ImageOutputConfig) useCaseConfig).getMaxResolution(null);
             int targetRotation = imageOutputConfig.getTargetRotation(Surface.ROTATION_0);
             // Applies the high resolution settings onto the resolution candidate list.
-            if (!useCaseConfig.isHighResolutionDisabled(false)) {
+            // Ultra-high-resolution mode already queries both normal and high-resolution sizes
+            // exclusively from SCALER_STREAM_CONFIGURATION_MAP_MAXIMUM_RESOLUTION.
+            if (!isUltraHighResolution && !useCaseConfig.isHighResolutionDisabled(false)) {
                 candidateSizes = applyHighResolutionSettings(candidateSizes,
                         resolutionSelector, useCaseConfig.getInputFormat());
             }
@@ -312,14 +317,17 @@ public class SupportedOutputSizesSorter {
      * @return the resolution candidate list sorted in descending order.
      */
     private @NonNull List<Size> getResolutionCandidateList(
-            @Nullable List<Pair<Integer, Size[]>> customResolutions, int imageFormat) {
+            @Nullable List<Pair<Integer, Size[]>> customResolutions, int imageFormat,
+            boolean isUltraHighResolution) {
         // Tries to get the custom supported resolutions list if it is set
         List<Size> resolutionCandidateList = getSizeListByFormat(customResolutions, imageFormat);
 
         // Tries to get the supported output sizes from the CameraInfoInternal if both custom
         // ordered and supported resolutions lists are not set.
         if (resolutionCandidateList == null) {
-            resolutionCandidateList = mCameraInfoInternal.getSupportedResolutions(imageFormat);
+            resolutionCandidateList = isUltraHighResolution
+                    ? mCameraInfoInternal.getSupportedUltraHighResolutions(imageFormat)
+                    : mCameraInfoInternal.getSupportedResolutions(imageFormat);
         }
 
         // CameraInfoInternal.getSupportedResolutions is not guaranteed to return a modifiable list

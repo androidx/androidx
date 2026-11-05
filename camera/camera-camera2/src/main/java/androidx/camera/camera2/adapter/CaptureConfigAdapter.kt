@@ -16,9 +16,15 @@
 
 package androidx.camera.camera2.adapter
 
+import android.graphics.Rect
+import android.hardware.camera2.CameraCharacteristics
 import android.hardware.camera2.CameraDevice
+import android.hardware.camera2.CameraMetadata
 import android.hardware.camera2.CaptureRequest
+import android.hardware.camera2.params.MeteringRectangle
+import android.os.Build
 import androidx.annotation.OptIn
+import androidx.annotation.RequiresApi
 import androidx.camera.camera2.compat.workaround.TemplateParamsOverride
 import androidx.camera.camera2.config.UseCaseCameraContext
 import androidx.camera.camera2.config.UseCaseCameraScope
@@ -27,6 +33,7 @@ import androidx.camera.camera2.impl.Camera2ImplConfig
 import androidx.camera.camera2.impl.CameraCallbackMap
 import androidx.camera.camera2.impl.CameraProperties
 import androidx.camera.camera2.impl.UseCaseThreads
+import androidx.camera.camera2.impl.createCaptureRequestOption
 import androidx.camera.camera2.impl.toParameters
 import androidx.camera.camera2.pipe.CameraMetadata.Companion.isHardwareLevelLegacy
 import androidx.camera.camera2.pipe.FrameInfo
@@ -45,6 +52,7 @@ import androidx.camera.core.impl.CaptureConfig
 import androidx.camera.core.impl.Config
 import java.util.concurrent.atomic.AtomicReference
 import javax.inject.Inject
+import kotlin.math.roundToInt
 
 /**
  * Maps a [CaptureConfig] issued by CameraX (e.g. by the image capture use case) to a [Request] that
@@ -54,7 +62,7 @@ import javax.inject.Inject
 public class CaptureConfigAdapter
 @Inject
 constructor(
-    cameraProperties: CameraProperties,
+    private val cameraProperties: CameraProperties,
     private val useCaseCameraContext: UseCaseCameraContext,
     private val zslControl: ZslControl,
     private val threads: UseCaseThreads,
@@ -124,6 +132,27 @@ constructor(
                 CaptureRequest.JPEG_QUALITY,
                 configOptions.retrieveOption(CaptureConfig.OPTION_JPEG_QUALITY)!!.toByte(),
             )
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            val hasExplicitCapturePixelMode =
+                configOptions.containsOption(
+                    CaptureRequest.SENSOR_PIXEL_MODE.createCaptureRequestOption()
+                )
+            if (!hasExplicitCapturePixelMode) {
+                val maxResSurfaces = useCaseCameraContext.maximumResolutionSurfaces
+                val usesMaximumResolution = surfaces.any { it in maxResSurfaces }
+                if (usesMaximumResolution) {
+                    check(surfaces.all { it in maxResSurfaces }) {
+                        "Capture request cannot target both maximum-resolution-only and default " +
+                            "surfaces: $surfaces"
+                    }
+                    optionBuilder.setCaptureRequestOption(
+                        CaptureRequest.SENSOR_PIXEL_MODE,
+                        CameraMetadata.SENSOR_PIXEL_MODE_MAXIMUM_RESOLUTION,
+                    )
+                    rescaleRegionsForMaximumResolution(mergedConfig, optionBuilder)
+                }
+            }
         }
 
         var inputRequest: InputRequest? = null
@@ -225,6 +254,100 @@ constructor(
                 closeImageProxy()
             }
         }
+    }
+
+    @RequiresApi(Build.VERSION_CODES.S)
+    private fun rescaleRegionsForMaximumResolution(
+        mergedConfig: Camera2ImplConfig,
+        optionBuilder: Camera2ImplConfig.Builder,
+    ) {
+        val defaultActiveArray =
+            cameraProperties.metadata[CameraCharacteristics.SENSOR_INFO_ACTIVE_ARRAY_SIZE] ?: return
+        val maxResActiveArray =
+            cameraProperties.metadata[
+                    CameraCharacteristics.SENSOR_INFO_ACTIVE_ARRAY_SIZE_MAXIMUM_RESOLUTION]
+                ?: return
+        if (
+            defaultActiveArray.width() <= 0 ||
+                defaultActiveArray.height() <= 0 ||
+                maxResActiveArray.width() <= 0 ||
+                maxResActiveArray.height() <= 0 ||
+                (defaultActiveArray.width() == maxResActiveArray.width() &&
+                    defaultActiveArray.height() == maxResActiveArray.height())
+        ) {
+            return
+        }
+        (mergedConfig.retrieveOption(
+                CaptureRequest.SCALER_CROP_REGION.createCaptureRequestOption(),
+                null,
+            ) as? Rect)
+            ?.let { cropRect ->
+                optionBuilder.setCaptureRequestOption(
+                    CaptureRequest.SCALER_CROP_REGION,
+                    cropRect.scaleToActiveArray(defaultActiveArray, maxResActiveArray),
+                )
+            }
+        rescaleMeteringRegions(
+            CaptureRequest.CONTROL_AE_REGIONS,
+            mergedConfig,
+            optionBuilder,
+            defaultActiveArray,
+            maxResActiveArray,
+        )
+        rescaleMeteringRegions(
+            CaptureRequest.CONTROL_AF_REGIONS,
+            mergedConfig,
+            optionBuilder,
+            defaultActiveArray,
+            maxResActiveArray,
+        )
+        rescaleMeteringRegions(
+            CaptureRequest.CONTROL_AWB_REGIONS,
+            mergedConfig,
+            optionBuilder,
+            defaultActiveArray,
+            maxResActiveArray,
+        )
+    }
+
+    private fun rescaleMeteringRegions(
+        key: CaptureRequest.Key<Array<MeteringRectangle>>,
+        mergedConfig: Camera2ImplConfig,
+        optionBuilder: Camera2ImplConfig.Builder,
+        from: Rect,
+        to: Rect,
+    ) {
+        val mergedRegions =
+            mergedConfig.retrieveOption(key.createCaptureRequestOption(), null) as? Array<*>
+        val regions: List<MeteringRectangle> =
+            if (mergedRegions != null) {
+                if (mergedRegions.any { it !is MeteringRectangle }) {
+                    return
+                }
+                mergedRegions.map { it as MeteringRectangle }
+            } else {
+                useCaseCameraContext.getActive3aRegions(key) ?: return
+            }
+        val scaled =
+            Array(regions.size) { index ->
+                val region = regions[index]
+                MeteringRectangle(region.rect.scaleToActiveArray(from, to), region.meteringWeight)
+            }
+        optionBuilder.setCaptureRequestOption(key, scaled)
+    }
+
+    private fun Rect.scaleToActiveArray(from: Rect, to: Rect): Rect {
+        val fromWidth = from.width()
+        val fromHeight = from.height()
+        val toWidth = to.width()
+        val toHeight = to.height()
+        val scaleX = toWidth.toDouble() / fromWidth.toDouble()
+        val scaleY = toHeight.toDouble() / fromHeight.toDouble()
+        val scaledLeft = (left * scaleX).roundToInt().coerceIn(0, toWidth)
+        val scaledTop = (top * scaleY).roundToInt().coerceIn(0, toHeight)
+        val scaledRight = (right * scaleX).roundToInt().coerceIn(scaledLeft, toWidth)
+        val scaledBottom = (bottom * scaleY).roundToInt().coerceIn(scaledTop, toHeight)
+        return Rect(scaledLeft, scaledTop, scaledRight, scaledBottom)
     }
 
     public companion object {

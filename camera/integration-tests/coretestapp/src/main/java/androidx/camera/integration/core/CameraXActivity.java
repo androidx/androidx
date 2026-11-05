@@ -83,6 +83,7 @@ import android.util.DisplayMetrics;
 import android.util.Log;
 import android.util.Range;
 import android.util.Rational;
+import android.util.Size;
 import android.view.Display;
 import android.view.GestureDetector;
 import android.view.Menu;
@@ -145,6 +146,7 @@ import androidx.camera.core.impl.CameraInfoInternal;
 import androidx.camera.core.impl.Quirks;
 import androidx.camera.core.impl.StreamSpec;
 import androidx.camera.core.impl.utils.AspectRatioUtil;
+import androidx.camera.core.impl.utils.Exif;
 import androidx.camera.core.resolutionselector.AspectRatioStrategy;
 import androidx.camera.core.resolutionselector.ResolutionSelector;
 import androidx.camera.integration.core.button.MirrorModeButton;
@@ -183,6 +185,8 @@ import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 
 import java.io.File;
+import java.io.IOException;
+import java.io.InputStream;
 import java.text.Format;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
@@ -360,6 +364,10 @@ public class CameraXActivity extends AppCompatActivity {
     // 2 = stereo; invalid values keep the Recorder default).
     @VisibleForTesting
     public static final String INTENT_EXTRA_AUDIO_CHANNEL_COUNT = "audio_channel_count";
+    // Launch the activity with ultra high resolution capture enabled.
+    @VisibleForTesting
+    public static final String INTENT_EXTRA_ULTRA_HIGH_RESOLUTION_CAPTURE =
+            "ultra_high_resolution_capture";
 
     private final AtomicLong mImageAnalysisFrameCount = new AtomicLong(0);
     private final AtomicInteger mCaptureFrameCount = new AtomicInteger(0);
@@ -529,6 +537,7 @@ public class CameraXActivity extends AppCompatActivity {
     private boolean mEnableTorchAsFlash;
     private boolean mAutoRotationEnabled = true;
     private boolean mTapToFocusAeAwbLockEnabled = false;
+    private boolean mEnableUltraHighResolutionCapture = false;
 
     private SessionMediaUriSet mSessionImagesUriSet = new SessionMediaUriSet();
     private SessionMediaUriSet mSessionVideosUriSet = new SessionMediaUriSet();
@@ -1124,8 +1133,14 @@ public class CameraXActivity extends AppCompatActivity {
 
                                     long duration =
                                             SystemClock.elapsedRealtime() - startCaptureTime;
+                                    Size size = mEnableUltraHighResolutionCapture
+                                            ? getImageDimensions(savedUri) : null;
+                                    String message = size != null
+                                            ? "Image captured: " + size + " in " + duration + " ms"
+                                            : "Image captured in " + duration + " ms";
+                                    Log.d(TAG, message);
                                     runOnUiThread(() -> Toast.makeText(CameraXActivity.this,
-                                            "Image captured in " + duration + " ms",
+                                            message,
                                             Toast.LENGTH_SHORT).show());
                                 } finally {
                                     // Count down only after recording the URI so test teardown
@@ -1168,6 +1183,24 @@ public class CameraXActivity extends AppCompatActivity {
                         }
                     }
                 });
+    }
+
+    @SuppressLint("RestrictedApiAndroidX")
+    private @Nullable Size getImageDimensions(@Nullable Uri uri) {
+        if (uri == null) {
+            return null;
+        }
+        try (InputStream is = getContentResolver().openInputStream(uri)) {
+            if (is != null) {
+                Exif exif = Exif.createFromInputStream(is);
+                if (exif.getWidth() > 0 && exif.getHeight() > 0) {
+                    return new Size(exif.getWidth(), exif.getHeight());
+                }
+            }
+        } catch (IOException e) {
+            Log.e(TAG, "Failed to read image dimensions for: " + uri, e);
+        }
+        return null;
     }
 
     @SuppressLint("RestrictedApiAndroidX")
@@ -1592,6 +1625,17 @@ public class CameraXActivity extends AppCompatActivity {
                 false);
     }
 
+    private void updateUltraHighResolutionCaptureStateByIntent(@NonNull Intent intent) {
+        Bundle bundle = intent.getExtras();
+        if (bundle == null) {
+            return;
+        }
+
+        mEnableUltraHighResolutionCapture = bundle.getBoolean(
+                INTENT_EXTRA_ULTRA_HIGH_RESOLUTION_CAPTURE,
+                false);
+    }
+
     private void updateVideoMirrorModeByIntent(@NonNull Intent intent) {
         int mirrorMode = intent.getIntExtra(INTENT_EXTRA_VIDEO_MIRROR_MODE, -1);
         if (mirrorMode != -1) {
@@ -1794,6 +1838,7 @@ public class CameraXActivity extends AppCompatActivity {
 
         updateUseCaseCombinationByIntent(getIntent());
         updateStreamSharingForceEnableStateByIntent(getIntent());
+        updateUltraHighResolutionCaptureStateByIntent(getIntent());
 
         mTakePicture = findViewById(R.id.Picture);
         mFlashButton = findViewById(R.id.flash_toggle);
@@ -2007,6 +2052,7 @@ public class CameraXActivity extends AppCompatActivity {
         return true;
     }
 
+    @SuppressLint("RestrictedApiAndroidX")
     private void updateMenuItems(Menu menu) {
         menu.findItem(requireNonNull(getKeyByValue(ID_TO_FPS_RANGE_MAP, mFpsRange))).setChecked(
                 true);
@@ -2029,6 +2075,14 @@ public class CameraXActivity extends AppCompatActivity {
         menu.findItem(R.id.view_port).setChecked(mDisableViewPort);
         menu.findItem(R.id.torch_as_flash).setChecked(mEnableTorchAsFlash);
         menu.findItem(R.id.tap_to_focus_ae_awb_lock).setChecked(mTapToFocusAeAwbLockEnabled);
+        CameraInfo cameraInfo = getCameraInfo();
+        menu.findItem(R.id.ultra_high_resolution_capture).setChecked(
+                mEnableUltraHighResolutionCapture);
+        menu.findItem(R.id.ultra_high_resolution_capture).setEnabled(
+                mPhotoToggle.isChecked()
+                        && cameraInfo != null
+                        && ImageCapture.getImageCaptureCapabilities(cameraInfo)
+                                .isUltraHighResolutionSensorSupported());
     }
 
     private static <T, E> T getKeyByValue(Map<T, E> map, E value) {
@@ -2079,6 +2133,8 @@ public class CameraXActivity extends AppCompatActivity {
             mEnableTorchAsFlash = !mEnableTorchAsFlash;
         } else if (itemId == R.id.tap_to_focus_ae_awb_lock) {
             mTapToFocusAeAwbLockEnabled = !mTapToFocusAeAwbLockEnabled;
+        } else if (itemId == R.id.ultra_high_resolution_capture) {
+            mEnableUltraHighResolutionCapture = !mEnableUltraHighResolutionCapture;
         } else {
             Log.d(TAG, "Not handling item " + item.getTitle());
             return super.onOptionsItemSelected(item);
@@ -2296,6 +2352,15 @@ public class CameraXActivity extends AppCompatActivity {
                 flashType = FLASH_TYPE_USE_TORCH_AS_FLASH;
             }
 
+            if (mEnableUltraHighResolutionCapture) {
+                CameraInfo cameraInfo = getCameraInfo();
+                if (cameraInfo == null
+                        || !ImageCapture.getImageCaptureCapabilities(cameraInfo)
+                                .isUltraHighResolutionSensorSupported()) {
+                    mEnableUltraHighResolutionCapture = false;
+                }
+            }
+
             ImageCapture.Builder builder = new ImageCapture.Builder()
                     .setFlashType(flashType)
                     .setCaptureMode(getCaptureMode())
@@ -2304,6 +2369,7 @@ public class CameraXActivity extends AppCompatActivity {
                                     .setAspectRatioStrategy(getTargetAspectRatioStrategy())
                                     .build()
                     )
+                    .setUltraHighResolutionSensorEnabled(mEnableUltraHighResolutionCapture)
                     .setOutputFormat(mImageOutputFormat)
                     .setTargetName("ImageCapture");
             setCaptureCallback(builder);
@@ -2480,7 +2546,8 @@ public class CameraXActivity extends AppCompatActivity {
     @SuppressLint("RestrictedApiAndroidX")
     private Camera bindToLifecycleSafely(List<UseCase> useCases) {
         Log.d(TAG, "bindToLifecycleSafely: mDisableViewPort = " + mDisableViewPort
-                + ", mForceEnableStreamSharing = " + mForceEnableStreamSharing);
+                + ", mForceEnableStreamSharing = " + mForceEnableStreamSharing
+                + ", mEnableUltraHighResolutionCapture = " + mEnableUltraHighResolutionCapture);
 
         SessionConfig.Builder sessionConfigBuilder = new SessionConfig.Builder(useCases);
 

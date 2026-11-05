@@ -26,6 +26,7 @@ import android.hardware.camera2.CameraDevice.TEMPLATE_MANUAL
 import android.hardware.camera2.CameraDevice.TEMPLATE_PREVIEW
 import android.hardware.camera2.CameraDevice.TEMPLATE_RECORD
 import android.hardware.camera2.CameraDevice.TEMPLATE_STILL_CAPTURE
+import android.hardware.camera2.CameraMetadata
 import android.hardware.camera2.CameraMetadata.CONTROL_AE_MODE_ON_LOW_LIGHT_BOOST_BRIGHTNESS_PRIORITY
 import android.hardware.camera2.CameraMetadata.CONTROL_CAPTURE_INTENT_PREVIEW
 import android.hardware.camera2.CameraMetadata.REQUEST_AVAILABLE_CAPABILITIES_DYNAMIC_RANGE_TEN_BIT
@@ -304,6 +305,82 @@ class UseCaseManagerTest {
         useCaseManager.activate(imageCapture)
 
         // Assert
+        val enabledUseCaseClasses =
+            useCaseManager.getRunningUseCasesForTest().map { it::class.java }
+        assertThat(enabledUseCaseClasses)
+            .containsExactly(ImageCapture::class.java, MeteringRepeating::class.java)
+    }
+
+    @Config(minSdk = Build.VERSION_CODES.S)
+    @Test
+    fun meteringRepeatingEnabled_withUltraHighResolutionImageCaptureOnly() = runTest {
+        // Arrange
+        initializeUseCaseThreads(this)
+        val ultraHighSize = Size(8000, 6000)
+        val defaultMap =
+            StreamConfigurationMapBuilder.newBuilder()
+                .apply {
+                    addOutputSize(Size(640, 480))
+                    addOutputSize(/* format= */ 0x21, Size(4000, 3000))
+                }
+                .build()
+        val maxResMap =
+            StreamConfigurationMapBuilder.newBuilder()
+                // 0x21 is HAL_PIXEL_FORMAT_BLOB, which maps to ImageFormat.JPEG.
+                .apply { addOutputSize(/* format= */ 0x21, ultraHighSize) }
+                .build()
+        val useCaseManager =
+            createUseCaseManager(
+                characteristicsMap =
+                    mapOf(
+                        CameraCharacteristics.SCALER_STREAM_CONFIGURATION_MAP to defaultMap,
+                        CameraCharacteristics.REQUEST_AVAILABLE_CAPABILITIES to
+                            intArrayOf(
+                                CameraMetadata
+                                    .REQUEST_AVAILABLE_CAPABILITIES_ULTRA_HIGH_RESOLUTION_SENSOR
+                            ),
+                        CameraCharacteristics.SCALER_STREAM_CONFIGURATION_MAP_MAXIMUM_RESOLUTION to
+                            maxResMap,
+                    )
+            )
+        val imageCapture =
+            ImageCapture.Builder()
+                .setUltraHighResolutionSensorEnabled(true)
+                .setCaptureOptionUnpacker(
+                    CameraUseCaseAdapter.DefaultCaptureOptionsUnpacker.INSTANCE
+                )
+                .setSessionOptionUnpacker(CameraUseCaseAdapter.DefaultSessionOptionsUnpacker)
+                .build()
+                .apply {
+                    bindToCamera(
+                        FakeCamera("0"),
+                        null,
+                        null,
+                        getDefaultConfig(
+                            true,
+                            CameraUseCaseAdapter(ApplicationProvider.getApplicationContext()),
+                        ),
+                    )
+                    updateSuggestedStreamSpec(
+                        StreamSpec.builder(ultraHighSize)
+                            .setImplementationOptions(
+                                Camera2ImplConfig.Builder()
+                                    .addSensorPixelModeUsed(
+                                        CameraMetadata.SENSOR_PIXEL_MODE_MAXIMUM_RESOLUTION
+                                    )
+                                    .build()
+                            )
+                            .build(),
+                        null,
+                    )
+                    useCaseList.add(this)
+                }
+
+        // Act
+        useCaseManager.attach(listOf(imageCapture))
+        useCaseManager.activate(imageCapture)
+
+        // Assert: MeteringRepeating must be added alongside the UHR ImageCapture stream.
         val enabledUseCaseClasses =
             useCaseManager.getRunningUseCasesForTest().map { it::class.java }
         assertThat(enabledUseCaseClasses)

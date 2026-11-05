@@ -50,6 +50,7 @@ import androidx.camera.camera2.adapter.GuaranteedConfigurationsUtil.getLevel3Sup
 import androidx.camera.camera2.adapter.GuaranteedConfigurationsUtil.getLimitedSupportedCombinationList
 import androidx.camera.camera2.adapter.GuaranteedConfigurationsUtil.getRAWSupportedCombinationList
 import androidx.camera.camera2.config.CameraAppComponent
+import androidx.camera.camera2.impl.Camera2ImplConfig
 import androidx.camera.camera2.impl.DisplayInfoManager
 import androidx.camera.camera2.internal.DOLBY_VISION_10B_UNCONSTRAINED
 import androidx.camera.camera2.internal.DOLBY_VISION_8B_SDR_UNCONSTRAINED
@@ -93,6 +94,7 @@ import androidx.camera.core.impl.CameraThreadConfig
 import androidx.camera.core.impl.EncoderProfilesProxy
 import androidx.camera.core.impl.EncoderProfilesProxy.VideoProfileProxy
 import androidx.camera.core.impl.FrameRates.FRAME_RATE_UNLIMITED
+import androidx.camera.core.impl.ImageCaptureConfig
 import androidx.camera.core.impl.ImageFormatConstants
 import androidx.camera.core.impl.ImageInputConfig
 import androidx.camera.core.impl.MutableOptionsBundle
@@ -1102,31 +1104,54 @@ class SupportedSurfaceCombinationTest {
             )
         assertThat(
                 supportedSurfaceCombination.transformSurfaceConfig(
-                    CameraMode.DEFAULT,
+                    CameraMode.ULTRA_HIGH_RESOLUTION_CAMERA,
                     PRIVATE,
                     ultraHighMaximumSize,
                     DEFAULT_STREAM_USE_CASE,
+                    isUltraHighResolution = true,
                 )
             )
             .isEqualTo(SurfaceConfig.create(ConfigType.PRIV, ConfigSize.ULTRA_MAXIMUM))
         assertThat(
                 supportedSurfaceCombination.transformSurfaceConfig(
-                    CameraMode.DEFAULT,
+                    CameraMode.ULTRA_HIGH_RESOLUTION_CAMERA,
                     ImageFormat.YUV_420_888,
                     ultraHighMaximumSize,
                     DEFAULT_STREAM_USE_CASE,
+                    isUltraHighResolution = true,
                 )
             )
             .isEqualTo(SurfaceConfig.create(ConfigType.YUV, ConfigSize.ULTRA_MAXIMUM))
+        assertThat(
+                supportedSurfaceCombination.transformSurfaceConfig(
+                    CameraMode.ULTRA_HIGH_RESOLUTION_CAMERA,
+                    JPEG,
+                    ultraHighMaximumSize,
+                    DEFAULT_STREAM_USE_CASE,
+                    isUltraHighResolution = true,
+                )
+            )
+            .isEqualTo(SurfaceConfig.create(ConfigType.JPEG, ConfigSize.ULTRA_MAXIMUM))
         assertThat(
                 supportedSurfaceCombination.transformSurfaceConfig(
                     CameraMode.DEFAULT,
                     JPEG,
                     ultraHighMaximumSize,
                     DEFAULT_STREAM_USE_CASE,
+                    isUltraHighResolution = true,
                 )
             )
-            .isEqualTo(SurfaceConfig.create(ConfigType.JPEG, ConfigSize.ULTRA_MAXIMUM))
+            .isEqualTo(SurfaceConfig.create(ConfigType.JPEG, ConfigSize.NOT_SUPPORT))
+        assertThat(
+                supportedSurfaceCombination.transformSurfaceConfig(
+                    CameraMode.ULTRA_HIGH_RESOLUTION_CAMERA,
+                    JPEG,
+                    ultraHighMaximumSize,
+                    DEFAULT_STREAM_USE_CASE,
+                    isUltraHighResolution = false,
+                )
+            )
+            .isEqualTo(SurfaceConfig.create(ConfigType.JPEG, ConfigSize.NOT_SUPPORT))
     }
 
     @Test
@@ -1886,6 +1911,8 @@ class SupportedSurfaceCombinationTest {
         expectedStreamUseCaseMap: Map<UseCase, StreamUseCase?>? = null,
         sessionConfigQueryVersion: Int = Build.VERSION_CODES.VANILLA_ICE_CREAM,
         availableAeModes: IntArray? = null,
+        maximumResolutionSupportedSizes: Array<Size>? = null,
+        maximumResolutionMinFrameDurationMap: Map<Size, Long> = emptyMap(),
     ): SurfaceStreamSpecQueryResult {
         setupCamera(
             hardwareLevel = hardwareLevel,
@@ -1894,6 +1921,8 @@ class SupportedSurfaceCombinationTest {
             default10BitProfile = default10BitProfile,
             supportedFormats = supportedOutputFormats,
             supportedHighSpeedSizeAndFpsMap = supportedHighSpeedSizeAndFpsMap,
+            maximumResolutionSupportedSizes = maximumResolutionSupportedSizes,
+            maximumResolutionMinFrameDurationMap = maximumResolutionMinFrameDurationMap,
             maxFpsBySizeMap = maxFpsBySizeMap,
             minFrameDurationMap = minFrameDurationMap,
             deviceFPSRanges = deviceFPSRanges,
@@ -1943,7 +1972,8 @@ class SupportedSurfaceCombinationTest {
                     .isEqualTo(compareExpectedFps)
             }
             val zslDisabled = suggestedStreamSpecsForNewUseCases[useCaseConfigMap[it]]!!.zslDisabled
-            assertThat(zslDisabled).isEqualTo(hasVideoCapture)
+            assertThat(zslDisabled)
+                .isEqualTo(hasVideoCapture || cameraMode == CameraMode.ULTRA_HIGH_RESOLUTION_CAMERA)
 
             val sessionType = suggestedStreamSpecsForNewUseCases[useCaseConfigMap[it]]!!.sessionType
             assertThat(sessionType).isEqualTo(expectedSessionType)
@@ -2167,6 +2197,302 @@ class SupportedSurfaceCombinationTest {
                 supportedOutputFormats = intArrayOf(JPEG_R),
             )
         }
+    }
+
+    @Config(minSdk = Build.VERSION_CODES.S)
+    @Test
+    fun getSuggestedStreamSpecs_ultraHighResolutionMode_setsSensorPixelModeMaximumResolution() {
+        val ultraHighSize = ultraHighMaximumSize
+        val privUseCase = createUseCase(CaptureType.PREVIEW)
+        val jpegUseCase =
+            createUseCase(CaptureType.IMAGE_CAPTURE, isUltraHighResolutionSensorEnabled = true)
+
+        val result =
+            getSuggestedSpecsAndVerify(
+                useCasesExpectedResultMap =
+                    mapOf(privUseCase to previewSize, jpegUseCase to ultraHighSize),
+                useCasesOutputSizesMap =
+                    mapOf(
+                        privUseCase to listOf(previewSize),
+                        jpegUseCase to listOf(ultraHighSize),
+                    ),
+                cameraMode = CameraMode.ULTRA_HIGH_RESOLUTION_CAMERA,
+                capabilities =
+                    intArrayOf(
+                        CameraMetadata.REQUEST_AVAILABLE_CAPABILITIES_ULTRA_HIGH_RESOLUTION_SENSOR
+                    ),
+                maximumResolutionSupportedSizes = arrayOf(ultraHighSize),
+            )
+
+        val streamSpec = result.useCaseStreamSpecs[jpegUseCase.currentConfig]!!
+        assertThat(streamSpec.zslDisabled).isTrue()
+        val camera2Config = Camera2ImplConfig(streamSpec.implementationOptions!!)
+        assertThat(camera2Config.getSensorPixelModesUsed(null))
+            .containsExactly(
+                android.hardware.camera2.CameraMetadata.SENSOR_PIXEL_MODE_MAXIMUM_RESOLUTION
+            )
+    }
+
+    @Config(minSdk = Build.VERSION_CODES.S)
+    @Test
+    fun getSuggestedStreamSpecs_maxResSizeSmallerThanDefaultMaximum_setsMaxResPixelMode() {
+        // Max-res cropped size whose area is smaller than default maximumSize (4032x3024).
+        val smallerMaxResSize = Size(3200, 1800)
+        val privUseCase = createUseCase(CaptureType.PREVIEW)
+        val jpegUseCase =
+            createUseCase(CaptureType.IMAGE_CAPTURE, isUltraHighResolutionSensorEnabled = true)
+
+        val result =
+            getSuggestedSpecsAndVerify(
+                useCasesExpectedResultMap =
+                    mapOf(privUseCase to previewSize, jpegUseCase to smallerMaxResSize),
+                useCasesOutputSizesMap =
+                    mapOf(
+                        privUseCase to listOf(previewSize),
+                        jpegUseCase to listOf(smallerMaxResSize),
+                    ),
+                cameraMode = CameraMode.ULTRA_HIGH_RESOLUTION_CAMERA,
+                capabilities =
+                    intArrayOf(
+                        CameraMetadata.REQUEST_AVAILABLE_CAPABILITIES_ULTRA_HIGH_RESOLUTION_SENSOR
+                    ),
+                maximumResolutionSupportedSizes = arrayOf(smallerMaxResSize),
+            )
+
+        val streamSpec = result.useCaseStreamSpecs[jpegUseCase.currentConfig]!!
+        val camera2Config = Camera2ImplConfig(streamSpec.implementationOptions!!)
+        assertThat(camera2Config.getSensorPixelModesUsed(null))
+            .containsExactly(
+                android.hardware.camera2.CameraMetadata.SENSOR_PIXEL_MODE_MAXIMUM_RESOLUTION
+            )
+    }
+
+    @Config(minSdk = Build.VERSION_CODES.S)
+    @Test
+    fun getSuggestedStreamSpecs_uhrMode_sizePresentInBothMaps_setsMaxResModeAndDoesNotLimitFps() {
+        // maximumSize exists in BOTH defaultMap (60 FPS) and maxResMap (15 FPS).
+        // When UHR is enabled on ImageCapture, it must be classified ULTRA_MAXIMUM, stamped with
+        // SENSOR_PIXEL_MODE_MAXIMUM_RESOLUTION, and not cap repeating FPS to 15 FPS.
+        val sharedSize = maximumSize
+        val privUseCase = createUseCase(CaptureType.PREVIEW)
+        val jpegUseCase =
+            createUseCase(CaptureType.IMAGE_CAPTURE, isUltraHighResolutionSensorEnabled = true)
+
+        val result =
+            getSuggestedSpecsAndVerify(
+                useCasesExpectedResultMap =
+                    mapOf(privUseCase to previewSize, jpegUseCase to sharedSize),
+                useCasesOutputSizesMap =
+                    mapOf(privUseCase to listOf(previewSize), jpegUseCase to listOf(sharedSize)),
+                cameraMode = CameraMode.ULTRA_HIGH_RESOLUTION_CAMERA,
+                capabilities =
+                    intArrayOf(
+                        CameraMetadata.REQUEST_AVAILABLE_CAPABILITIES_ULTRA_HIGH_RESOLUTION_SENSOR,
+                        CameraMetadata.REQUEST_AVAILABLE_CAPABILITIES_MANUAL_SENSOR,
+                    ),
+                maximumResolutionSupportedSizes = arrayOf(sharedSize),
+                // Default map reports 60 FPS, max-res map reports 15 FPS.
+                maxFpsBySizeMap = mapOf(previewSize to 60, sharedSize to 60),
+                maximumResolutionMinFrameDurationMap = mapOf(sharedSize to 66_666_667L),
+                deviceFPSRanges = arrayOf(Range(15, 15), Range(30, 30)),
+                findSupportedFrameRateRanges = true,
+            )
+
+        val streamSpec = result.useCaseStreamSpecs[jpegUseCase.currentConfig]!!
+        val camera2Config = Camera2ImplConfig(streamSpec.implementationOptions!!)
+        assertThat(camera2Config.getSensorPixelModesUsed(null))
+            .containsExactly(
+                android.hardware.camera2.CameraMetadata.SENSOR_PIXEL_MODE_MAXIMUM_RESOLUTION
+            )
+        assertThat(result.supportedFrameRateRanges).containsExactly(Range(15, 15), Range(30, 30))
+    }
+
+    @Config(minSdk = Build.VERSION_CODES.S)
+    @Test
+    fun getSuggestedStreamSpecs_ultraHighResolutionWithManualSensorAndTargetFps_doesNotLimitFps() {
+        val ultraHighSize = ultraHighMaximumSize
+        val targetFps = Range(30, 30)
+        val privUseCase = createUseCase(CaptureType.PREVIEW, targetFrameRate = targetFps)
+        val jpegUseCase =
+            createUseCase(CaptureType.IMAGE_CAPTURE, isUltraHighResolutionSensorEnabled = true)
+
+        getSuggestedSpecsAndVerify(
+            useCasesExpectedResultMap =
+                mapOf(privUseCase to previewSize, jpegUseCase to ultraHighSize),
+            useCasesOutputSizesMap =
+                mapOf(privUseCase to listOf(previewSize), jpegUseCase to listOf(ultraHighSize)),
+            compareExpectedFps = targetFps,
+            cameraMode = CameraMode.ULTRA_HIGH_RESOLUTION_CAMERA,
+            capabilities =
+                intArrayOf(
+                    CameraMetadata.REQUEST_AVAILABLE_CAPABILITIES_ULTRA_HIGH_RESOLUTION_SENSOR,
+                    CameraMetadata.REQUEST_AVAILABLE_CAPABILITIES_MANUAL_SENSOR,
+                ),
+            maximumResolutionSupportedSizes = arrayOf(ultraHighSize),
+            // Default map has no duration for ultraHighSize and max-res map reports 15 FPS;
+            // one-shot UHR capture must neither yield 0 FPS nor clamp repeating 30 FPS.
+            maximumResolutionMinFrameDurationMap = mapOf(ultraHighSize to 66_666_667L),
+        )
+    }
+
+    @Config(minSdk = Build.VERSION_CODES.S)
+    @Test
+    fun getSuggestedStreamSpecs_ultraHighResolutionWithPreviewStabilization_throws() {
+        val privUseCase = createUseCase(CaptureType.PREVIEW)
+        val jpegUseCase =
+            createUseCase(CaptureType.IMAGE_CAPTURE, isUltraHighResolutionSensorEnabled = true)
+
+        assertThrows(IllegalArgumentException::class.java) {
+            getSuggestedSpecsAndVerify(
+                useCasesExpectedResultMap =
+                    mapOf(privUseCase to previewSize, jpegUseCase to ultraHighMaximumSize),
+                useCasesOutputSizesMap =
+                    mapOf(
+                        privUseCase to listOf(previewSize),
+                        jpegUseCase to listOf(ultraHighMaximumSize),
+                    ),
+                cameraMode = CameraMode.ULTRA_HIGH_RESOLUTION_CAMERA,
+                videoStabilization = VideoStabilization.PREVIEW,
+                capabilities =
+                    intArrayOf(
+                        CameraMetadata.REQUEST_AVAILABLE_CAPABILITIES_ULTRA_HIGH_RESOLUTION_SENSOR
+                    ),
+                maximumResolutionSupportedSizes = arrayOf(ultraHighMaximumSize),
+            )
+        }
+    }
+
+    @Config(minSdk = Build.VERSION_CODES.S)
+    @Test
+    fun getSuggestedStreamSpecs_uhrMode_nonUhrImageCapture_doesNotMatchUhrSlot() {
+        // FULL hardware level guarantees (PRIV, PREVIEW) + (PRIV, RECORD) + (JPEG, RECORD) in
+        // default mode, NOT (JPEG, MAXIMUM). When a non-UHR ImageCapture is validated in UHR mode,
+        // its default MAXIMUM JPEG must NOT match the ULTRA_MAXIMUM slot and must select RECORD.
+        val previewUseCase = createUseCase(CaptureType.PREVIEW)
+        val videoUseCase = createUseCase(CaptureType.VIDEO_CAPTURE)
+        val jpegUseCase =
+            createUseCase(CaptureType.IMAGE_CAPTURE, isUltraHighResolutionSensorEnabled = false)
+
+        val result =
+            getSuggestedSpecsAndVerify(
+                useCasesExpectedResultMap =
+                    mapOf(
+                        previewUseCase to previewSize,
+                        videoUseCase to recordSize,
+                        jpegUseCase to recordSize,
+                    ),
+                useCasesOutputSizesMap =
+                    mapOf(
+                        previewUseCase to listOf(previewSize),
+                        videoUseCase to listOf(recordSize),
+                        jpegUseCase to listOf(maximumSize, recordSize),
+                    ),
+                hardwareLevel = CameraCharacteristics.INFO_SUPPORTED_HARDWARE_LEVEL_FULL,
+                cameraMode = CameraMode.ULTRA_HIGH_RESOLUTION_CAMERA,
+                hasVideoCapture = true,
+                capabilities =
+                    intArrayOf(
+                        CameraMetadata.REQUEST_AVAILABLE_CAPABILITIES_ULTRA_HIGH_RESOLUTION_SENSOR
+                    ),
+                maximumResolutionSupportedSizes = arrayOf(ultraHighMaximumSize),
+            )
+
+        val streamSpec = result.useCaseStreamSpecs[jpegUseCase.currentConfig]!!
+        val camera2Config = Camera2ImplConfig(streamSpec.implementationOptions!!)
+        assertThat(camera2Config.getSensorPixelModesUsed(null)).isNull()
+    }
+
+    @Config(minSdk = Build.VERSION_CODES.S)
+    @Test
+    fun getSuggestedStreamSpecs_uhrMode_previewVideoAndSmallerMaxResJpeg_passesQuickCheck() {
+        // On LIMITED, (PRIV, PREVIEW) + (PRIV, RECORD) + (JPEG, MAXIMUM) is NOT guaranteed in the
+        // default table, while (PRIV, PREVIEW) + (PRIV, RECORD) + (JPEG, ULTRA_MAXIMUM) IS
+        // guaranteed in the UHR table. Even when the JPEG size also exists in the default map
+        // (area <= defaultMaximumSize), isUltraHighResolutionSensorEnabled = true classifies it as
+        // ULTRA_MAXIMUM so the quick-check and full check both pass.
+        val sharedMaxResSize = maximumSize
+        val previewUseCase = createUseCase(CaptureType.PREVIEW)
+        val videoUseCase = createUseCase(CaptureType.VIDEO_CAPTURE)
+        val jpegUseCase =
+            createUseCase(CaptureType.IMAGE_CAPTURE, isUltraHighResolutionSensorEnabled = true)
+
+        val result =
+            getSuggestedSpecsAndVerify(
+                useCasesExpectedResultMap =
+                    mapOf(
+                        previewUseCase to previewSize,
+                        videoUseCase to recordSize,
+                        jpegUseCase to sharedMaxResSize,
+                    ),
+                useCasesOutputSizesMap =
+                    mapOf(
+                        previewUseCase to listOf(previewSize),
+                        videoUseCase to listOf(recordSize),
+                        jpegUseCase to listOf(sharedMaxResSize),
+                    ),
+                hardwareLevel = CameraCharacteristics.INFO_SUPPORTED_HARDWARE_LEVEL_LIMITED,
+                cameraMode = CameraMode.ULTRA_HIGH_RESOLUTION_CAMERA,
+                hasVideoCapture = true,
+                capabilities =
+                    intArrayOf(
+                        CameraMetadata.REQUEST_AVAILABLE_CAPABILITIES_ULTRA_HIGH_RESOLUTION_SENSOR
+                    ),
+                maximumResolutionSupportedSizes = arrayOf(sharedMaxResSize),
+            )
+
+        val streamSpec = result.useCaseStreamSpecs[jpegUseCase.currentConfig]!!
+        val camera2Config = Camera2ImplConfig(streamSpec.implementationOptions!!)
+        assertThat(camera2Config.getSensorPixelModesUsed(null))
+            .containsExactly(
+                android.hardware.camera2.CameraMetadata.SENSOR_PIXEL_MODE_MAXIMUM_RESOLUTION
+            )
+    }
+
+    @Config(minSdk = Build.VERSION_CODES.S)
+    @Test
+    fun getSuggestedStreamSpecs_uhrMode_attachedUhrSharedSize_doesNotLimitFps() {
+        // Partial re-bind where an attached UHR ImageCapture uses a size present in BOTH maps:
+        // default map reports 60 FPS while max-res map reports 15 FPS. The one-shot UHR surface
+        // must not clamp the repeating FPS ceiling to 15 FPS.
+        val sharedSize = maximumSize
+        val attachedUhrSurface =
+            AttachedSurfaceInfo.create(
+                SurfaceConfig.create(ConfigType.JPEG, ConfigSize.ULTRA_MAXIMUM),
+                JPEG,
+                sharedSize,
+                DynamicRange.SDR,
+                listOf(CaptureType.IMAGE_CAPTURE),
+                Camera2ImplConfig.Builder()
+                    .addSensorPixelModeUsed(
+                        android.hardware.camera2.CameraMetadata.SENSOR_PIXEL_MODE_MAXIMUM_RESOLUTION
+                    )
+                    .build(),
+                SESSION_TYPE_REGULAR,
+                FRAME_RATE_RANGE_UNSPECIFIED,
+                /* isStrictFrameRateRequired= */ false,
+                FRAME_RATE_UNLIMITED,
+            )
+        val privUseCase = createUseCase(CaptureType.PREVIEW)
+
+        val result =
+            getSuggestedSpecsAndVerify(
+                useCasesExpectedResultMap = mapOf(privUseCase to previewSize),
+                useCasesOutputSizesMap = mapOf(privUseCase to listOf(previewSize)),
+                attachedSurfaceInfoList = listOf(attachedUhrSurface),
+                cameraMode = CameraMode.ULTRA_HIGH_RESOLUTION_CAMERA,
+                capabilities =
+                    intArrayOf(
+                        CameraMetadata.REQUEST_AVAILABLE_CAPABILITIES_ULTRA_HIGH_RESOLUTION_SENSOR,
+                        CameraMetadata.REQUEST_AVAILABLE_CAPABILITIES_MANUAL_SENSOR,
+                    ),
+                maximumResolutionSupportedSizes = arrayOf(sharedSize),
+                maxFpsBySizeMap = mapOf(previewSize to 60, sharedSize to 60),
+                maximumResolutionMinFrameDurationMap = mapOf(sharedSize to 66_666_667L),
+                deviceFPSRanges = arrayOf(Range(15, 15), Range(30, 30)),
+                findSupportedFrameRateRanges = true,
+            )
+
+        assertThat(result.supportedFrameRateRanges).containsExactly(Range(15, 15), Range(30, 30))
     }
 
     // //////////////////////////////////////////////////////////////////////////////////////////
@@ -4003,6 +4329,34 @@ class SupportedSurfaceCombinationTest {
             supportedSurfaceCombination.getUpdatedSurfaceSizeDefinitionByFormat(imageFormat)
         assertThat(surfaceSizeDefinition.ultraMaximumSizeMap[imageFormat])
             .isEqualTo(ultraHighMaximumSize)
+    }
+
+    @Test
+    @Config(minSdk = 32)
+    fun correctUltraMaximumSize_withOnlyHighResolutionMaximumResolutionSizes() {
+        for ((index, normalSizes) in listOf(null, emptyArray<Size>()).withIndex()) {
+            setupCamera(
+                cameraId = CameraId(index.toString()),
+                maximumResolutionSupportedSizes = normalSizes,
+                maximumResolutionHighResolutionSupportedSizes =
+                    maximumResolutionHighResolutionSupportedSizes,
+                capabilities =
+                    intArrayOf(
+                        CameraMetadata.REQUEST_AVAILABLE_CAPABILITIES_ULTRA_HIGH_RESOLUTION_SENSOR
+                    ),
+            )
+            val supportedSurfaceCombination =
+                SupportedSurfaceCombination(
+                    context,
+                    fakeCameraMetadata,
+                    mockEncoderProfilesAdapter,
+                    NO_OP_FEATURE_COMBINATION_QUERY,
+                )
+            val surfaceSizeDefinition =
+                supportedSurfaceCombination.getUpdatedSurfaceSizeDefinitionByFormat(JPEG)
+            assertThat(surfaceSizeDefinition.ultraMaximumSizeMap[JPEG])
+                .isEqualTo(ultraHighMaximumSize)
+        }
     }
 
     @Test
@@ -5917,6 +6271,7 @@ class SupportedSurfaceCombinationTest {
         supportedHighSpeedSizeAndFpsMap: Map<Size, List<Range<Int>>>? = null,
         maximumResolutionSupportedSizes: Array<Size>? = null,
         maximumResolutionHighResolutionSupportedSizes: Array<Size>? = null,
+        maximumResolutionMinFrameDurationMap: Map<Size, Long> = emptyMap(),
         dynamicRangeProfiles: DynamicRangeProfiles? = null,
         default10BitProfile: Long? = null,
         capabilities: IntArray? = null,
@@ -6157,6 +6512,9 @@ class SupportedSurfaceCombinationTest {
                 whenever(mockMaximumResolutionMap.getHighResolutionOutputSizes(anyInt()))
                     .thenReturn(maximumResolutionHighResolutionSupportedSizes)
             }
+            maximumResolutionMinFrameDurationMap.forEach { (size, duration) ->
+                mockMaximumResolutionMap.mockOutputMinFrameDuration(size, duration)
+            }
             if (Build.VERSION.SDK_INT >= 31) {
                 shadowCharacteristics.set(
                     CameraCharacteristics.SCALER_STREAM_CONFIGURATION_MAP_MAXIMUM_RESOLUTION,
@@ -6240,6 +6598,7 @@ class SupportedSurfaceCombinationTest {
         surfaceOccupancyPriority: Int? = null,
         streamUseCase: StreamUseCase? = null,
         supportedDynamicRanges: Set<DynamicRange>? = null,
+        isUltraHighResolutionSensorEnabled: Boolean = false,
     ): UseCase {
         return createUseCase(
             captureType = captureType,
@@ -6252,6 +6611,7 @@ class SupportedSurfaceCombinationTest {
             streamUseCase = streamUseCase,
             streamUseCaseOverride = null,
             supportedDynamicRanges = supportedDynamicRanges,
+            isUltraHighResolutionSensorEnabled = isUltraHighResolutionSensorEnabled,
         )
     }
 
@@ -6274,6 +6634,7 @@ class SupportedSurfaceCombinationTest {
         streamUseCase: StreamUseCase? = null,
         streamUseCaseOverride: StreamUseCase? = null,
         supportedDynamicRanges: Set<DynamicRange>? = null,
+        isUltraHighResolutionSensorEnabled: Boolean = false,
     ): UseCase {
         val builder =
             FakeUseCaseConfig.Builder(
@@ -6321,6 +6682,12 @@ class SupportedSurfaceCombinationTest {
         }
 
         surfaceOccupancyPriority?.let { builder.setSurfaceOccupancyPriority(it) }
+        if (isUltraHighResolutionSensorEnabled) {
+            builder.mutableConfig.insertOption(
+                ImageCaptureConfig.OPTION_ULTRA_HIGH_RESOLUTION_SENSOR_ENABLED,
+                true,
+            )
+        }
 
         return builder.build()
     }

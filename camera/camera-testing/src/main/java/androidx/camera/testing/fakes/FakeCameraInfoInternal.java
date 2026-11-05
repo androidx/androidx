@@ -99,6 +99,8 @@ public final class FakeCameraInfoInternal implements CameraInfoInternal {
     private final Map<Integer, List<Size>> mSupportedResolutionMap = new HashMap<>();
     private final Map<Range<Integer>, List<Size>> mSupportedHighSpeedFpsToSizeMap = new HashMap<>();
     private final Map<Integer, List<Size>> mSupportedHighResolutionMap = new HashMap<>();
+    private final Map<Integer, List<Size>> mSupportedUltraHighResolutionMap = new HashMap<>();
+    private boolean mIsUltraHighResolutionSensorSupported = false;
     private MutableLiveData<CameraState> mCameraStateMutableLiveData;
 
     private final Set<DynamicRange> mSupportedDynamicRanges = new HashSet<>(DEFAULT_DYNAMIC_RANGES);
@@ -345,6 +347,17 @@ public final class FakeCameraInfoInternal implements CameraInfoInternal {
     }
 
     @Override
+    public @NonNull List<Size> getSupportedUltraHighResolutions(int format) {
+        List<Size> resolutions = mSupportedUltraHighResolutionMap.get(format);
+        return resolutions != null ? resolutions : Collections.emptyList();
+    }
+
+    @Override
+    public boolean isUltraHighResolutionSensorSupported() {
+        return mIsUltraHighResolutionSensorSupported;
+    }
+
+    @Override
     public @NonNull Set<DynamicRange> getSupportedDynamicRanges() {
         return mSupportedDynamicRanges;
     }
@@ -547,6 +560,16 @@ public final class FakeCameraInfoInternal implements CameraInfoInternal {
     /** Set the supported high resolutions for testing */
     public void setSupportedHighResolutions(int format, @NonNull List<Size> resolutions) {
         mSupportedHighResolutionMap.put(format, resolutions);
+    }
+
+    /** Set the supported ultra high resolutions for testing */
+    public void setSupportedUltraHighResolutions(int format, @NonNull List<Size> resolutions) {
+        mSupportedUltraHighResolutionMap.put(format, resolutions);
+    }
+
+    /** Sets if ultra high resolution sensor is supported for testing */
+    public void setUltraHighResolutionSensorSupported(boolean supported) {
+        mIsUltraHighResolutionSensorSupported = supported;
     }
 
     /** Sets the return value for {@link #isHighSpeedSupported()}}. */
