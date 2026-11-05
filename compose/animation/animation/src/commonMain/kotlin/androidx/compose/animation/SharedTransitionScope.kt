@@ -1054,6 +1054,10 @@ public interface SharedTransitionScope : LookaheadScope {
          * [DeferredTransitionBehavior.SeekToTarget] to interpolate between its initial and target
          * bounds when [MutableContentTransform.sharedElementProgress] is configured.
          *
+         * When matched outgoing and incoming shared elements configure different behaviors, the
+         * outgoing element's [DeferredTransitionBehavior] takes precedence for the deferred phase
+         * and its handoff.
+         *
          * @sample androidx.compose.animation.samples.SharedContentConfigDeferredTransitionSample
          */
         @Suppress("DEPRECATION")
