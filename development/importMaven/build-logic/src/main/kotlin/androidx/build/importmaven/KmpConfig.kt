@@ -42,9 +42,5 @@ internal object KmpConfig {
             KonanTarget.TVOS_ARM64,
             KonanTarget.TVOS_SIMULATOR_ARM64,
             KonanTarget.TVOS_X64,
-            KonanTarget.ANDROID_X86,
-            KonanTarget.ANDROID_X64,
-            KonanTarget.ANDROID_ARM32,
-            KonanTarget.ANDROID_ARM64,
         )
 }

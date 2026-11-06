@@ -70,7 +70,7 @@ abstract class CompilerTestBase {
             TestCompilationArguments(
                 listOf(kotlinSource),
                 inheritClasspath = true,
-                kotlincArguments = listOf("-language-version=2.0", "-api-version=2.0"),
+                kotlincArguments = listOf("-language-version=2.2", "-api-version=2.2"),
                 kaptProcessors = listOf(AppSearchCompiler()),
                 symbolProcessorProviders = listOf(),
                 processorOptions =

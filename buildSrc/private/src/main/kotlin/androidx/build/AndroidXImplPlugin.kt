@@ -554,6 +554,9 @@ abstract class AndroidXImplPlugin @Inject constructor() : Plugin<Project> {
                         // This warning has frequent false positives
                         // (https://youtrack.jetbrains.com/issue/KT-85719)
                         "-Xwarning-level=CAN_BE_VAL_LATEINIT:disabled",
+                        // https://youtrack.jetbrains.com/issue/KT-90674
+                        "-Xwarning-level=CAN_BE_VAL:disabled",
+                        "-Xwarning-level=CAN_BE_VAL_DELAYED_INITIALIZATION:disabled",
                     )
                 // Below language version 2.4, Kotlin metadata only records whether a function has
                 // annotations, so adding e.g. @Deprecated to an already-annotated function doesn't

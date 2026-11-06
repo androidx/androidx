@@ -66,6 +66,7 @@ class PdfComposeFragment() : Fragment() {
                 )
                 setContent {
                     val pdfViewerState = rememberPdfViewerState()
+                    @Suppress("MISSING_DEPENDENCY_CLASS_IN_PARAMETER_WITH_DEFAULT_VALUE")
                     PdfViewer(
                         state = pdfViewerState,
                         pdfDocument =

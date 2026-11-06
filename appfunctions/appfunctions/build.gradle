@@ -39,7 +39,7 @@ dependencies {
     implementation(libs.guavaAndroid) // upgrading to newer version of guava due to CVE-2023-2976
     implementation(libs.kotlinCoroutinesGuava)
     implementation("com.google.errorprone:error_prone_annotations:2.30.0")
-    kapt("androidx.appsearch:appsearch-compiler:1.1.0")
+    kapt(project(":appsearch:appsearch-compiler"))
 
     // Compiler dependencies
     // TODO(b/413622177): Enable KSP on appfunctions module to generate proxy factory.
@@ -88,5 +88,6 @@ androidx {
     type = SoftwareType.PUBLISHED_LIBRARY
     inceptionYear = "2024"
     description = "Provides the core functionality to use AppFunctions."
+    kotlinTarget = KotlinTarget.KOTLIN_2_4
     enableRobolectric()
 }

@@ -155,7 +155,7 @@ internal class PlatformAppFunctionReader(
                     Log.d(
                         APP_FUNCTIONS_TAG,
                         "Filtered out state for ${it.functionName}: caller cannot discover function " +
-                            "with accessLevel=${metadata?.accessLevel}",
+                            "with accessLevel=${metadata.accessLevel}",
                     )
                 }
             }

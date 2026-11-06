@@ -20,6 +20,8 @@
  * Please use the task when creating a new project, rather than copying an existing project and
  * modifying its settings.
  */
+
+import androidx.build.KotlinTarget
 import androidx.build.SoftwareType
 import com.google.devtools.ksp.gradle.KspAATask
 import org.jetbrains.kotlin.gradle.tasks.KotlinCompile
@@ -63,6 +65,7 @@ androidx {
     type = SoftwareType.PUBLISHED_KOTLIN_ONLY_TEST_LIBRARY
     inceptionYear = "2025"
     description = "AppFunctions Testing Library."
+    kotlinTarget = KotlinTarget.KOTLIN_2_4
     enableRobolectric()
 }
 

@@ -176,7 +176,7 @@ internal class PlatformAppFunctionManagerApi(
                                 APP_FUNCTIONS_TAG,
                                 "Filtered out $functionName from activity state " +
                                     "${activityState.activityId}: caller cannot discover function " +
-                                    "with accessLevel=${metadata?.accessLevel}",
+                                    "with accessLevel=${metadata.accessLevel}",
                             )
                         }
                     }

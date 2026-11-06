@@ -325,23 +325,19 @@ class CreateLibraryBuildInfoFileTaskTest {
                 }
                 afterEvaluate {
                     publishing {
-                        publications.withType(MavenPublication) {
-                            // This test is set up such that putting `it.artifactId` in a provider
-                            // directly means that the `MavenPublication` object no longer exists when
-                            // the provider is evaluated.
-                            def artifactId = it.artifactId
+                        publications.withType(MavenPublication) { mavenPub ->
                             CreateLibraryBuildInfoFileTaskKt.createBuildInfoTask(
                                 project,
-                                it,
+                                mavenPub,
                                 null,
-                                project.provider { artifactId },
+                                project.provider { mavenPub.artifactId },
                                 project.provider { "fakeSha" },
                                 project.provider { false }, // shouldPublishDocs
                                 true, // isKmp
                                 project.provider { "androidx" },
                                 ["linuxx64"].toSet(),
                                 project.provider { [] },
-                                it.name,
+                                mavenPub.name,
                             )
                         }
                     }
