@@ -213,6 +213,10 @@ package androidx.compose.ui {
     method @InaccessibleFromKotlin public static androidx.compose.ui.Modifier materializeModifier(androidx.compose.runtime.Composer, androidx.compose.ui.Modifier modifier);
   }
 
+  public final class EnableUserInteractionKt {
+    method @androidx.compose.runtime.Stable public static androidx.compose.ui.Modifier enableUserInteraction(androidx.compose.ui.Modifier, boolean enabled);
+  }
+
   @kotlin.jvm.JvmInline public final value class FrameRateCategory {
     method @BytecodeOnly public static androidx.compose.ui.FrameRateCategory! box-impl(float);
     method @BytecodeOnly public float unbox-impl();
@@ -232,6 +236,11 @@ package androidx.compose.ui {
     method @KotlinOnly public static androidx.compose.ui.Modifier preferredFrameRate(androidx.compose.ui.Modifier, androidx.compose.ui.FrameRateCategory frameRateCategory);
     method public static androidx.compose.ui.Modifier preferredFrameRate(androidx.compose.ui.Modifier, @FloatRange(from=0.0, to=360.0) float frameRate);
     method @BytecodeOnly public static androidx.compose.ui.Modifier preferredFrameRate-kI47g10(androidx.compose.ui.Modifier, float);
+  }
+
+  public final class InteractionBarrierKt {
+    method @androidx.compose.runtime.Stable public static androidx.compose.ui.Modifier interactionBarrier(androidx.compose.ui.Modifier, optional boolean enabled);
+    method @BytecodeOnly @androidx.compose.runtime.Stable public static androidx.compose.ui.Modifier! interactionBarrier$default(androidx.compose.ui.Modifier!, boolean, int, Object!);
   }
 
   public final class KeepScreenOnKt {

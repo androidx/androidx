@@ -38,20 +38,33 @@ import androidx.compose.ui.semantics.findSemanticsModifierNodeToGetBounds
 import androidx.compose.ui.unit.IntSize
 
 /**
- * Declares that this component blocks interaction (pointer hit testing, keyboard/D-pad focus, and
- * screen-reader accessibility) for sibling or cousin elements drawn geometrically behind its
- * clipped bounds in z-order.
+ * Acts as a spatial barrier that blocks user interaction with sibling or cousin elements drawn
+ * geometrically behind this component's clipped bounds in z-order, while leaving this component's
+ * own descendants unaffected.
  *
- * Elements occluded behind this barrier that remain visible on screen continue to be reported to
- * content capture, and autofill structures report occluded fields as disabled, while
- * semantics-driven actions (such as live translation and autofill) are not triggered on them.
+ * When [enabled] is `true`, through-interactions behind this barrier's bounds are blocked across
+ * pointer input, focus, accessibility, and other services such as autofill and content capture,
+ * without making the barrier itself clickable or focusable. Active focus on a covered element is
+ * cleared and not automatically restored when uncovered or disabled. The barrier's bounds match its
+ * position in the modifier chain.
  *
+ * **Choosing between `interactionBarrier` and [enableUserInteraction]:** Always prefer
+ * [enableUserInteraction] when you control the subtree to disable—it has better performance because
+ * it avoids geometric occlusion tracking and works reliably regardless of visual overlap or
+ * animations (for example, behind modal overlays such as dialogs or navigation drawers). Only use
+ * `interactionBarrier` for non-modal UIs when you do not control the underlying subtree or need
+ * content outside this component's bounds to stay interactive (for example, a bottom bar or
+ * floating navigation bar).
+ *
+ * @sample androidx.compose.ui.samples.InteractionBarrierSample
  * @param enabled Whether the interaction barrier is active. Defaults to `true`. When `false`, this
  *   modifier is a no-op and does not remove another active `interactionBarrier(true)` on the same
  *   modifier chain (e.g. `interactionBarrier(true).interactionBarrier(false)`) or on an ancestor.
+ * @return A [Modifier] that applies the spatial interaction barrier when [enabled] is `true`.
+ * @see enableUserInteraction
  */
 @Stable
-internal fun Modifier.interactionBarrier(enabled: Boolean = true): Modifier =
+public fun Modifier.interactionBarrier(enabled: Boolean = true): Modifier =
     if (enabled) this then InteractionBarrierElement else this
 
 private object InteractionBarrierElement : ModifierNodeElement<InteractionBarrierNode>() {
