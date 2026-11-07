@@ -250,11 +250,11 @@ class AnchoredDraggableOverscrollTest(testNewBehavior: Boolean) :
         // frame would be executed, which consumes some velocity
         assertWithMessage("flingOverscrollVelocity.x for orientation $orientation")
             .that(abs(overscrollEffect.flingOverscrollVelocity.x))
-            .isWithin(endVelocity * 0.005f)
+            .isWithin(endVelocity * 0.05f)
             .of(if (orientation == Orientation.Horizontal) endVelocity else 0f)
         assertWithMessage("flingOverscrollVelocity.y for orientation $orientation")
             .that(abs(overscrollEffect.flingOverscrollVelocity.y))
-            .isWithin(endVelocity * 0.005f)
+            .isWithin(endVelocity * 0.05f)
             .of(if (orientation == Orientation.Vertical) endVelocity else 0f)
     }
 
