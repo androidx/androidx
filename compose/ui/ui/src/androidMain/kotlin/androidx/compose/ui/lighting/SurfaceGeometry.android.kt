@@ -30,14 +30,20 @@ internal actual fun createFlatNormalShader(outline: Outline): Shader =
 internal actual fun createConvexNormalShader(outline: Outline, bevelWidth: Float): Shader =
     RuntimeShader(SurfaceGeometryShaders.ConvexSurfaceShader).apply {
         setOutline(outline)
-        setFloatUniform(SurfaceGeometryShaders.UNIFORM_BEVEL, bevelWidth)
+        setFloatUniform(
+            SurfaceGeometryShaders.UInvBevel,
+            if (bevelWidth > 0f) 1f / bevelWidth else 0f,
+        )
     }
 
 @RequiresApi(Build.VERSION_CODES.TIRAMISU)
 internal actual fun createConcaveNormalShader(outline: Outline, bevelWidth: Float): Shader =
     RuntimeShader(SurfaceGeometryShaders.ConcaveSurfaceShader).apply {
         setOutline(outline)
-        setFloatUniform(SurfaceGeometryShaders.UNIFORM_BEVEL, bevelWidth)
+        setFloatUniform(
+            SurfaceGeometryShaders.UInvBevel,
+            if (bevelWidth > 0f) 1f / bevelWidth else 0f,
+        )
     }
 
 @RequiresApi(Build.VERSION_CODES.TIRAMISU)
@@ -45,21 +51,22 @@ private fun RuntimeShader.setOutline(outline: Outline) {
     if (outline is Outline.Rounded) {
         val roundRect = outline.roundRect
         setFloatUniform(
-            SurfaceGeometryShaders.UNIFORM_CORNER_RADIUS,
+            SurfaceGeometryShaders.UCornerRadius,
             roundRect.topLeftCornerRadius.x,
             roundRect.topRightCornerRadius.x,
             roundRect.bottomRightCornerRadius.x,
             roundRect.bottomLeftCornerRadius.x,
         )
     } else {
-        setFloatUniform(SurfaceGeometryShaders.UNIFORM_CORNER_RADIUS, 0f, 0f, 0f, 0f)
+        setFloatUniform(SurfaceGeometryShaders.UCornerRadius, 0f, 0f, 0f, 0f)
     }
     val bounds = outline.bounds
+    val center = bounds.center
     setFloatUniform(
-        SurfaceGeometryShaders.UNIFORM_CORNER_POSITIONS,
-        bounds.left,
-        bounds.right,
-        bounds.top,
-        bounds.bottom,
+        SurfaceGeometryShaders.UOutlineBounds,
+        center.x,
+        center.y,
+        bounds.width / 2,
+        bounds.height / 2,
     )
 }

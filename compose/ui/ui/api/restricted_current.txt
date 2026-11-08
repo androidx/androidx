@@ -3792,27 +3792,31 @@ package androidx.compose.ui.lighting {
   }
 
   @androidx.compose.runtime.Stable public final class SpotLight extends androidx.compose.ui.lighting.Light {
-    ctor @KotlinOnly public SpotLight(androidx.compose.ui.graphics.Color color, androidx.compose.ui.lighting.LightPosition position, androidx.compose.ui.unit.DpOffset targetOffset, androidx.compose.ui.unit.Dp elevation, androidx.compose.ui.unit.Dp falloffRadius, @FloatRange(from=0.0, to=180.0) float coneAngleDegrees, @FloatRange(from=0.0) float intensity);
-    ctor @BytecodeOnly public SpotLight(long, androidx.compose.ui.lighting.LightPosition!, long, float, float, @FloatRange(from=0.0, to=180.0) float, @FloatRange(from=0.0) float, kotlin.jvm.internal.DefaultConstructorMarker!);
+    ctor @KotlinOnly public SpotLight(androidx.compose.ui.graphics.Color color, androidx.compose.ui.lighting.LightPosition position, androidx.compose.ui.unit.DpOffset targetOffset, androidx.compose.ui.unit.Dp elevation, androidx.compose.ui.unit.Dp falloffRadius, @FloatRange(from=0.0, to=90.0) float coneAngleDegrees, @FloatRange(from=0.0) float intensity, optional @FloatRange(from=0.0, to=1.0) float penumbra);
+    ctor @BytecodeOnly public SpotLight(long, androidx.compose.ui.lighting.LightPosition!, long, float, float, float, float, float, int, kotlin.jvm.internal.DefaultConstructorMarker!);
+    ctor @BytecodeOnly public SpotLight(long, androidx.compose.ui.lighting.LightPosition!, long, float, float, @FloatRange(from=0.0, to=90.0) float, @FloatRange(from=0.0) float, @FloatRange(from=0.0, to=1.0) float, kotlin.jvm.internal.DefaultConstructorMarker!);
     method @BytecodeOnly public long getColor-0d7_KjU();
     method @InaccessibleFromKotlin public float getConeAngleDegrees();
     method @BytecodeOnly public float getElevation-D9Ej5fM();
     method @BytecodeOnly public float getFalloffRadius-D9Ej5fM();
     method @InaccessibleFromKotlin public float getIntensity();
+    method @InaccessibleFromKotlin public float getPenumbra();
     method @BytecodeOnly public long getTargetOffset-RKDOV3M();
     property public androidx.compose.ui.graphics.Color color;
     property public float coneAngleDegrees;
     property public androidx.compose.ui.unit.Dp elevation;
     property public androidx.compose.ui.unit.Dp falloffRadius;
     property public float intensity;
+    property public float penumbra;
     property public androidx.compose.ui.lighting.LightPosition position;
     property public androidx.compose.ui.unit.DpOffset targetOffset;
     field public static final androidx.compose.ui.lighting.SpotLight.Companion Companion;
   }
 
   public static final class SpotLight.Companion {
-    method @KotlinOnly public androidx.compose.ui.lighting.SpotLight fromAngles(androidx.compose.ui.graphics.Color color, androidx.compose.ui.lighting.LightPosition position, float planeAngleDegrees, @FloatRange(from=0.0, to=90.0, fromInclusive=false) float elevationDegrees, androidx.compose.ui.unit.Dp elevation, androidx.compose.ui.unit.Dp falloffRadius, @FloatRange(from=0.0, to=180.0) float coneAngleDegrees, @FloatRange(from=0.0) float intensity);
-    method @BytecodeOnly public androidx.compose.ui.lighting.SpotLight fromAngles-dOjXtpA(long, androidx.compose.ui.lighting.LightPosition, float, @FloatRange(from=0.0, to=90.0, fromInclusive=false) float, float, float, @FloatRange(from=0.0, to=180.0) float, @FloatRange(from=0.0) float);
+    method @KotlinOnly public androidx.compose.ui.lighting.SpotLight fromAngles(androidx.compose.ui.graphics.Color color, androidx.compose.ui.lighting.LightPosition position, float planeAngleDegrees, @FloatRange(from=0.0, to=90.0, fromInclusive=false) float elevationDegrees, androidx.compose.ui.unit.Dp elevation, androidx.compose.ui.unit.Dp falloffRadius, @FloatRange(from=0.0, to=90.0) float coneAngleDegrees, @FloatRange(from=0.0) float intensity, optional @FloatRange(from=0.0, to=1.0) float penumbra);
+    method @BytecodeOnly public androidx.compose.ui.lighting.SpotLight fromAngles-M1kw3R4(long, androidx.compose.ui.lighting.LightPosition, float, @FloatRange(from=0.0, to=90.0, fromInclusive=false) float, float, float, @FloatRange(from=0.0, to=90.0) float, @FloatRange(from=0.0) float, @FloatRange(from=0.0, to=1.0) float);
+    method @BytecodeOnly public static androidx.compose.ui.lighting.SpotLight! fromAngles-M1kw3R4$default(androidx.compose.ui.lighting.SpotLight.Companion!, long, androidx.compose.ui.lighting.LightPosition!, float, float, float, float, float, float, float, int, Object!);
   }
 
   @androidx.compose.runtime.Immutable public abstract sealed nonexhaustive class SurfaceGeometrySpec {

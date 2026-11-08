@@ -48,6 +48,7 @@ internal abstract class BaseLightShader(
     private var currentGeometrySpec: SurfaceGeometrySpec = surfaceGeometrySpec
     private var currentLayoutDirection: LayoutDirection = layoutDirection
     private var currentSize: Size = size
+    private var currentThicknessPx: Float = 0f
 
     private var currentDensity: Density = Density(density.density, density.fontScale)
 
@@ -55,18 +56,16 @@ internal abstract class BaseLightShader(
     private val lightColors = FloatArray(LightShader.MaxLightsAllowed * LightColorComponents)
     private val lightPositions = FloatArray(LightShader.MaxLightsAllowed * LightVectorComponents)
     private val lightDirections = FloatArray(LightShader.MaxLightsAllowed * LightVectorComponents)
-    private val lightFalloffRadii = FloatArray(LightShader.MaxLightsAllowed)
-    private val lightCutoffCosines = FloatArray(LightShader.MaxLightsAllowed)
-    private val lightIntensities = FloatArray(LightShader.MaxLightsAllowed)
 
     protected val materialColor: FloatArray = FloatArray(LightColorComponents)
 
     /** Uploads the initial lights, material, and geometry uniforms to the platform shader. */
     protected fun initialize() {
-        packAndUploadLights(currentLights)
-        uploadMaterial(currentMaterial)
         val geometry =
             currentGeometrySpec.createGeometry(currentSize, currentLayoutDirection, currentDensity)
+        currentThicknessPx = geometry.thickness
+        packAndUploadLights(currentLights, currentThicknessPx)
+        uploadMaterial(currentMaterial)
         uploadGeometry(geometry)
     }
 
@@ -88,8 +87,24 @@ internal abstract class BaseLightShader(
             currentDensity = Density(density.density, density.fontScale)
         }
 
-        if (densityChanged || currentLights != lights) {
-            packAndUploadLights(lights)
+        val geometryChanged =
+            densityChanged ||
+                currentGeometrySpec != surfaceGeometrySpec ||
+                currentLayoutDirection != layoutDirection ||
+                currentSize != size
+        var thicknessChanged = false
+        if (geometryChanged) {
+            val geometry = surfaceGeometrySpec.createGeometry(size, layoutDirection, currentDensity)
+            thicknessChanged = currentThicknessPx != geometry.thickness
+            currentThicknessPx = geometry.thickness
+            currentGeometrySpec = surfaceGeometrySpec
+            currentLayoutDirection = layoutDirection
+            currentSize = size
+            uploadGeometry(geometry)
+        }
+
+        if (densityChanged || thicknessChanged || currentLights != lights) {
+            packAndUploadLights(lights, currentThicknessPx)
             currentLights.clear()
             currentLights.addAll(lights)
         }
@@ -98,22 +113,9 @@ internal abstract class BaseLightShader(
             currentMaterial = surfaceMaterial
             uploadMaterial(surfaceMaterial)
         }
-
-        val geometryChanged =
-            densityChanged ||
-                currentGeometrySpec != surfaceGeometrySpec ||
-                currentLayoutDirection != layoutDirection ||
-                currentSize != size
-        if (geometryChanged) {
-            val geometry = surfaceGeometrySpec.createGeometry(size, layoutDirection, currentDensity)
-            currentGeometrySpec = surfaceGeometrySpec
-            currentLayoutDirection = layoutDirection
-            currentSize = size
-            uploadGeometry(geometry)
-        }
     }
 
-    private fun packAndUploadLights(lights: List<Light>) {
+    private fun packAndUploadLights(lights: List<Light>, surfaceThicknessPx: Float) {
         requirePrecondition(lights.size <= LightShader.MaxLightsAllowed) {
             "At most ${LightShader.MaxLightsAllowed} lights are supported, but ${lights.size} were provided"
         }
@@ -122,22 +124,17 @@ internal abstract class BaseLightShader(
         lightColors.fill(0f)
         lightPositions.fill(0f)
         lightDirections.fill(0f)
-        lightFalloffRadii.fill(0f)
-        lightCutoffCosines.fill(0f)
-        lightIntensities.fill(0f)
 
         val density = currentDensity
         lights.fastForEachIndexed { index, light ->
             with(light) {
                 density.packUniforms(
                     index = index,
+                    surfaceThicknessPx = surfaceThicknessPx,
                     lightTypes = lightTypes,
                     lightColors = lightColors,
                     lightPositions = lightPositions,
                     lightDirections = lightDirections,
-                    lightFalloffRadii = lightFalloffRadii,
-                    lightCutoffCosines = lightCutoffCosines,
-                    lightIntensities = lightIntensities,
                 )
             }
         }
@@ -148,9 +145,6 @@ internal abstract class BaseLightShader(
             lightColors = lightColors,
             lightPositions = lightPositions,
             lightDirections = lightDirections,
-            lightFalloffRadii = lightFalloffRadii,
-            lightCutoffCosines = lightCutoffCosines,
-            lightIntensities = lightIntensities,
         )
     }
 
@@ -161,14 +155,11 @@ internal abstract class BaseLightShader(
         lightColors: FloatArray,
         lightPositions: FloatArray,
         lightDirections: FloatArray,
-        lightFalloffRadii: FloatArray,
-        lightCutoffCosines: FloatArray,
-        lightIntensities: FloatArray,
     )
 
     /** Uploads the uniforms for [material]. */
     protected abstract fun uploadMaterial(material: SurfaceMaterial)
 
-    /** Uploads the normal shader and thickness for the resolved [geometry]. */
+    /** Uploads the normal shader for the resolved [geometry]. */
     protected abstract fun uploadGeometry(geometry: SurfaceGeometry)
 }

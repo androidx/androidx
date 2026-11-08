@@ -271,6 +271,66 @@ class LightShaderTest {
     }
 
     @Test
+    fun spotLightFullPenumbraFadesFromAxisToConeEdge() {
+        val spec = SurfaceGeometrySpec.flat(RectangleShape, thickness = 0.dp)
+        // Cone radius on the surface is 40 * tan(30°) ≈ 23.1px around (50, 50).
+        val spot =
+            SpotLight(
+                color = Color.White,
+                position = LightPosition.Local(DpOffset(50.dp, 50.dp)),
+                targetOffset = DpOffset.Zero,
+                elevation = 40.dp,
+                falloffRadius = 200.dp,
+                coneAngleDegrees = 30f,
+                intensity = 1f,
+                penumbra = 1f,
+            )
+        val pixels = renderShader(listOf(spot), whiteDiffuseMaterial, spec)
+
+        assertThat(pixels[50, 50].alpha).isGreaterThan(pixels[60, 50].alpha)
+        assertThat(pixels[60, 50].alpha).isGreaterThan(pixels[68, 50].alpha)
+        assertThat(pixels[68, 50].alpha).isGreaterThan(0f)
+        assertThat(pixels[10, 50].alpha).isEqualTo(0f)
+    }
+
+    @Test
+    fun spotLightPartialPenumbraAttenuatesOnlyOuterRim() {
+        val spec = SurfaceGeometrySpec.flat(RectangleShape, thickness = 0.dp)
+        // Outer cone (30°) radius ≈ 23.1px; inner core (15° for penumbra = 0.5f) radius ≈ 10.7px.
+        val hardSpot =
+            SpotLight(
+                color = Color.White,
+                position = LightPosition.Local(DpOffset(50.dp, 50.dp)),
+                targetOffset = DpOffset.Zero,
+                elevation = 40.dp,
+                falloffRadius = 200.dp,
+                coneAngleDegrees = 30f,
+                intensity = 1f,
+                penumbra = 0f,
+            )
+        val softSpot =
+            SpotLight(
+                color = Color.White,
+                position = LightPosition.Local(DpOffset(50.dp, 50.dp)),
+                targetOffset = DpOffset.Zero,
+                elevation = 40.dp,
+                falloffRadius = 200.dp,
+                coneAngleDegrees = 30f,
+                intensity = 1f,
+                penumbra = 0.5f,
+            )
+
+        val hardPixels = renderShader(listOf(hardSpot), whiteDiffuseMaterial, spec)
+        val softPixels = renderShader(listOf(softSpot), whiteDiffuseMaterial, spec)
+
+        // Inside the inner core (8px from center): unattenuated by penumbra.
+        assertThat(softPixels[58, 50].alpha).isWithin(0.01f).of(hardPixels[58, 50].alpha)
+        // Inside the outer rim (18px from center): softened compared to hard edge.
+        assertThat(softPixels[68, 50].alpha).isLessThan(hardPixels[68, 50].alpha)
+        assertThat(softPixels[68, 50].alpha).isGreaterThan(0f)
+    }
+
+    @Test
     fun inLocalSpaceResolvesGlobalAndAnchoredCoordinatesInComposition() {
         val anchorState = LightAnchorState()
         var surfaceCoords: LayoutCoordinates? = null
@@ -331,6 +391,26 @@ class LightShaderTest {
                 globalOffset - DpOffset(litSurfaceOffset.x.toDp(), litSurfaceOffset.y.toDp())
             }
         assertThat(resolvedGlobal.position).isEqualTo(LightPosition.Local(globalToLocalOffset))
+    }
+
+    @Test
+    fun flatSurfaceDoesNotReflectWhenElevationEqualsThickness() {
+        val flatSurface = SurfaceGeometrySpec.flat(RectangleShape, thickness = 0.dp)
+
+        val zeroElevationLight =
+            PointLight(
+                color = Color.White,
+                position = LightPosition.Local(DpOffset(50.5.dp, 50.5.dp)),
+                elevation = 0.dp,
+                falloffRadius = 200.dp,
+                intensity = 1f,
+            )
+
+        val unlitPixels =
+            renderShader(listOf(zeroElevationLight), whiteDiffuseMaterial, flatSurface)
+
+        assertThat(unlitPixels[surfaceSize.width.toInt() / 2, surfaceSize.height.toInt() / 2].alpha)
+            .isEqualTo(0)
     }
 
     /** Draws a [LightShader] into a bitmap and returns its pixels. */
