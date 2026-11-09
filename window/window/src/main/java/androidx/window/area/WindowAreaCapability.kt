@@ -16,9 +16,13 @@
 
 package androidx.window.area
 
-/** Represents a capability for a [WindowArea]. */
-public class WindowAreaCapability
-internal constructor(public val operation: Operation, public val status: Status) {
+/**
+ * Describes a capability and its availability [status] for a [WindowArea].
+ *
+ * @property operation [Operation] described by this capability
+ * @property status current availability [Status] of [operation]
+ */
+public class WindowAreaCapability(public val operation: Operation, public val status: Status) {
     override fun toString(): String {
         return "WindowAreaCapability [Operation: $operation: Status: $status]"
     }

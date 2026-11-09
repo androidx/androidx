@@ -19,6 +19,7 @@ package androidx.window.area
 import androidx.annotation.RestrictTo
 import androidx.window.area.WindowAreaCapability.Status.Companion.WINDOW_AREA_STATUS_UNSUPPORTED
 import androidx.window.layout.WindowMetrics
+import java.util.Collections
 
 /**
  * The current state of a window area. The [WindowArea] can represent a part of or an entire display
@@ -40,13 +41,15 @@ constructor(
 
     /** [WindowAreaToken] token to identify the specific WindowArea */
     public val token: WindowAreaToken,
+    capabilityMap: Map<WindowAreaCapability.Operation, WindowAreaCapability>,
+) {
 
     /**
-     * Map of [WindowAreaCapability.Operation]s to their status objects that this [WindowArea]
-     * currently supports
+     * Map of [WindowAreaCapability.Operation]s to their [WindowAreaCapability] instances that this
+     * [WindowArea] currently supports.
      */
-    internal val capabilityMap: Map<WindowAreaCapability.Operation, WindowAreaCapability>,
-) {
+    public val capabilityMap: Map<WindowAreaCapability.Operation, WindowAreaCapability> =
+        Collections.unmodifiableMap(capabilityMap.toMap())
 
     /**
      * Returns the [WindowAreaCapability] corresponding to the [operation] provided. If this

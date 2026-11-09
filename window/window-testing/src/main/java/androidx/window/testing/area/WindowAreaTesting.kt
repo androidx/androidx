@@ -21,6 +21,7 @@ import android.graphics.Rect
 import android.os.Binder
 import android.os.IBinder
 import androidx.window.area.WindowArea
+import androidx.window.area.WindowAreaCapability
 import androidx.window.area.WindowAreaToken
 import androidx.window.layout.WindowMetrics
 import androidx.window.testing.layout.TestWindowMetrics
@@ -42,3 +43,38 @@ public fun WindowArea(
     type: WindowArea.Type = WindowArea.Type.TYPE_REAR_FACING,
     token: IBinder = Binder(),
 ): WindowArea = WindowArea(metrics, type, WindowAreaToken.fromBinder(token), HashMap())
+
+/**
+ * Creates a [WindowArea] instance for testing with the given [capabilities].
+ *
+ * Defaults to an empty [WindowMetrics], [WindowArea.Type.TYPE_REAR_FACING], and a new [Binder]
+ * token.
+ *
+ * ```kotlin
+ * val rearArea = WindowArea(
+ *     capabilities = mapOf(OPERATION_PRESENT_ON_AREA to WINDOW_AREA_STATUS_AVAILABLE)
+ * )
+ * ```
+ *
+ * @param capabilities map of [WindowAreaCapability.Operation] to [WindowAreaCapability.Status]
+ *   supported by the [WindowArea]
+ * @param metrics [WindowMetrics] for the [WindowArea]
+ * @param type [WindowArea.Type] of the [WindowArea]
+ * @param token identifying [IBinder] token for the [WindowArea]
+ * @return a [WindowArea] instance for testing
+ */
+@Suppress("FunctionName")
+@JvmName("createTestWindowArea")
+@JvmOverloads
+public fun WindowArea(
+    capabilities: Map<WindowAreaCapability.Operation, WindowAreaCapability.Status>,
+    metrics: WindowMetrics = TestWindowMetrics(bounds = Rect()),
+    type: WindowArea.Type = WindowArea.Type.TYPE_REAR_FACING,
+    token: IBinder = Binder(),
+): WindowArea =
+    WindowArea(
+        metrics,
+        type,
+        WindowAreaToken.fromBinder(token),
+        capabilities.mapValues { (operation, status) -> WindowAreaCapability(operation, status) },
+    )
