@@ -66,15 +66,16 @@ class CompositeKeyQueryParameterAdapter(val keyValueBinders: List<StatementValue
         scope.builder.endControlFlow()
     }
 
+    /**
+     * Declares [outputVarName] with the number of composite keys (tuplets) in [inputVarName],
+     * rather than the total number of individual bound SQL variables (`size *
+     * keyValueBinders.size`).
+     *
+     * For composite key relations, placeholders are appended as row-value tuplets via
+     * `appendRowValuePlaceholders(builder, count, columnsSize)`, which expects the number of
+     * tuplets as `count` and expands each tuplet to `columnsSize` variables.
+     */
     override fun getArgCount(inputVarName: String, outputVarName: String, scope: CodeGenScope) {
-        scope.builder.apply {
-            addLocalVal(
-                outputVarName,
-                XTypeName.PRIMITIVE_INT,
-                "%L.size * %L",
-                inputVarName,
-                keyValueBinders.size,
-            )
-        }
+        scope.builder.addLocalVal(outputVarName, XTypeName.PRIMITIVE_INT, "%L.size", inputVarName)
     }
 }
