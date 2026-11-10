@@ -157,7 +157,6 @@ import androidx.compose.ui.input.key.isShiftPressed
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.type
-import androidx.compose.ui.input.key.utf16CodePoint
 import androidx.compose.ui.input.pointer.PointerEvent
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.SuspendingPointerInputModifierNode
@@ -2041,23 +2040,6 @@ internal fun HorizontalTimePicker(
     }
 }
 
-private fun shouldSwitchFocusToMinute(
-    event: KeyEvent,
-    hourState: TextFieldState,
-    timePickerState: TimePickerState,
-): Boolean {
-    // Zero == 48, Nine == 57
-    val isDigit = event.utf16CodePoint in 48..57
-    val isCursorAtEnd = hourState.selection.start == 2 && hourState.text.length == 2
-    val hourInt = hourState.text.toString().toIntOrNull()
-    val isValidHour =
-        hourInt?.let {
-            (timePickerState.is24hour && it in 0..23) || (!timePickerState.is24hour && it in 1..12)
-        } ?: false
-
-    return isDigit && isCursorAtEnd && isValidHour
-}
-
 @Composable
 private fun TimeInputImpl(
     modifier: Modifier,
@@ -2161,17 +2143,7 @@ private fun TimeInputImpl(
         ) {
             Row {
                 TimePickerTextField(
-                    modifier =
-                        Modifier.onKeyEvent { event ->
-                            val switchFocus =
-                                shouldSwitchFocusToMinute(event, hourState, timePickerState)
-
-                            if (switchFocus && timePickerState.isHourInputValid) {
-                                timePickerState.selection = TimePickerSelectionMode.Minute
-                            }
-
-                            false
-                        },
+                    modifier = Modifier,
                     textFieldState = hourState,
                     timePickerState = timePickerState,
                     selection = TimePickerSelectionMode.Hour,
@@ -3765,6 +3737,8 @@ private class TimeInputTransformation(
 ) : InputTransformation {
 
     override fun TextFieldBuffer.transformInput() {
+        // Selection-only edits (cursor moves, taps) also run InputTransformation; ignore them.
+        if (changes.changeCount == 0) return
         if (length == 0) {
             if (timePickerSelection == TimePickerSelectionMode.Hour) {
                 val target = if (timePickerState.isPm && !timePickerState.is24hour) 12 else 0
