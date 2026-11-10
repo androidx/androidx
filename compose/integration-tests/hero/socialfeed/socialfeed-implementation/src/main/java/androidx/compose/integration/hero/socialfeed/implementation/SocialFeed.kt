@@ -43,6 +43,7 @@ class SocialFeed(private val activity: ComponentActivity, busyApp: Boolean) :
     internal val images = FeedImageLoader(activity)
     internal val pages = FeedPages(FeedRepository())
     internal val videos = VideoAutoplay(activity)
+    private val scrollTracing = FeedScrollTracing(activity)
     private val appWork =
         if (busyApp) {
             SimulatedAppWork.busy(activity)
@@ -67,6 +68,7 @@ class SocialFeed(private val activity: ComponentActivity, busyApp: Boolean) :
     /** Called on the main thread when the feed starts or stops [scrolling]. */
     internal fun onScrollingChanged(scrolling: Boolean) {
         appWork.onScrollingChanged(scrolling)
+        scrollTracing.onScrollingChanged(scrolling)
     }
 
     override fun onStart(owner: LifecycleOwner) {

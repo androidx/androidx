@@ -50,6 +50,10 @@ import org.junit.runners.Parameterized
  * With [busyApp], the app also does the main thread work of a busy production app while it scrolls,
  * which leaves less of each frame for showing items: in production traces of a large feed, about a
  * third of the main thread's busy time while scrolling isn't showing items but the app's own work.
+ *
+ * Besides the default metrics, it measures what production apps measure while their feeds scroll:
+ * frame drops and hangs per minute of scrolling and the share of scrolls without frame drops
+ * ([FrameDropMetric]), and the main thread time spent showing items ([ItemMainThreadWorkMetric]).
  */
 @LargeTest
 @RunWith(Parameterized::class)
@@ -72,6 +76,8 @@ class SocialFeedScrollBenchmark(
                     FrameTimingGfxInfoMetric() +
                     defaultMemoryMetrics() +
                     ImageLoadMetric() +
+                    FrameDropMetric() +
+                    ItemMainThreadWorkMetric() +
                     TraceSectionMetric(
                         "SimulatedAppWork",
                         label = "SimulatedAppWork",
@@ -175,13 +181,22 @@ class SocialFeedScrollBenchmark(
             "androidx.compose.integration.hero.socialfeed.macrobenchmark.target"
         private const val DragSpeedDpPerSecond = 2_500
 
+        /** The cases that run in CI: flings in both hosts, with and without a busy app. */
         @Parameterized.Parameters(name = "host={0},scroll={1},busyApp={2}")
         @JvmStatic
         fun parameters() =
-            Host.entries.flatMap { host ->
-                Scroll.entries.flatMap { scroll ->
-                    listOf(false, true).map { busyApp -> arrayOf<Any>(host, scroll, busyApp) }
-                }
+            cases(
+                hosts = listOf(Host.RecyclerView, Host.LazyColumn),
+                scrolls = listOf(Scroll.Fling),
+            )
+
+        /** Every case, more than CI runs: return it from [parameters] to run it locally. */
+        fun allParameters() = cases(hosts = Host.entries, scrolls = Scroll.entries)
+
+        private fun cases(hosts: List<Host>, scrolls: List<Scroll>) = hosts.flatMap { host ->
+            scrolls.flatMap { scroll ->
+                listOf(false, true).map { busyApp -> arrayOf<Any>(host, scroll, busyApp) }
             }
+        }
     }
 }
