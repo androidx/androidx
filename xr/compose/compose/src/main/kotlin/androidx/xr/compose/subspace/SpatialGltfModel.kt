@@ -18,12 +18,19 @@ package androidx.xr.compose.subspace
 
 import android.content.Context
 import android.net.Uri
+import android.os.Build
+import androidx.annotation.MainThread
 import androidx.annotation.RawRes
+import androidx.annotation.RequiresApi
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.MutableFloatState
+import androidx.compose.runtime.MutableIntState
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.RememberObserver
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -46,13 +53,17 @@ import androidx.xr.compose.unit.VolumeConstraints
 import androidx.xr.runtime.Session
 import androidx.xr.runtime.math.FloatSize3d
 import androidx.xr.runtime.math.Pose
+import androidx.xr.scenecore.GltfAnimation
 import androidx.xr.scenecore.GltfModel
 import androidx.xr.scenecore.GltfModelEntity
 import androidx.xr.scenecore.GltfModelNode
 import androidx.xr.scenecore.scene
 import java.nio.file.Path
 import java.util.Collections
+import java.util.function.Consumer
 import kotlin.math.roundToInt
+import kotlin.time.Duration
+import kotlin.time.toKotlinDuration
 import kotlinx.coroutines.CancellationException
 
 /**
@@ -180,11 +191,36 @@ public class SpatialGltfModelState(internal val source: SpatialGltfModelSource) 
 
     private val _nodes: SnapshotStateList<GltfModelNode> = mutableStateListOf()
 
-    // TODO (b/527562998) - Re-add the glTF animation APIs after Beta 1.0
+    /**
+     * The animations defined in the source glTF model.
+     *
+     * The returned list corresponds to the array of animations defined in the source glTF file, and
+     * the order of elements is guaranteed to match the order in the glTF file's `animations` array.
+     * If the source model does not define any animations, this list is empty.
+     *
+     * Each animation can be controlled individually, and multiple animations may play at the same
+     * time.
+     *
+     * @sample androidx.xr.compose.samples.SpatialGltfModelAnimationSample
+     */
+    @ExperimentalSpatialGltfAnimationApi
+    public val animations: List<SpatialGltfModelAnimation>
+        get() = Collections.unmodifiableList(_animations)
+
+    @kotlin.OptIn(ExperimentalSpatialGltfAnimationApi::class)
+    private val _animations: SnapshotStateList<SpatialGltfModelAnimation> = mutableStateListOf()
+
+    private var isClosed: Boolean = false
+
+    @kotlin.OptIn(ExperimentalSpatialGltfAnimationApi::class)
     internal suspend fun load(session: Session, coreModelEntity: CoreModelEntity) {
+        if (isClosed) return
         try {
             _status.value = SpatialGltfModelStatus.Loading
+            clearAnimations()
+            _nodes.clear()
             val model = source.createModel(session)
+            if (isClosed) return
             val entity =
                 GltfModelEntity.create(session, model, parent = session.scene.activitySpace)
 
@@ -192,18 +228,28 @@ public class SpatialGltfModelState(internal val source: SpatialGltfModelSource) 
 
             modelSize = coreModelEntity.modelSize
 
-            _nodes.clear()
             _nodes.addAll(coreModelEntity.nodes)
-
+            _animations.addAll(
+                coreModelEntity.animations?.fastMap(::SpatialGltfModelAnimation) ?: emptyList()
+            )
             _status.value = SpatialGltfModelStatus.Loaded
         } catch (throwable: Throwable) {
             if (throwable is CancellationException) throw throwable
+            clearAnimations()
+            _nodes.clear()
             _status.value = SpatialGltfModelStatus.Failed(throwable.cause ?: throwable)
         }
     }
 
     override fun close() {
-        // Reserved for future cleanup
+        isClosed = true
+        clearAnimations()
+    }
+
+    @kotlin.OptIn(ExperimentalSpatialGltfAnimationApi::class)
+    private fun clearAnimations() {
+        _animations.toList().fastForEach { it.close() }
+        _animations.clear()
     }
 }
 
@@ -401,5 +447,197 @@ private class SpatialGltfModelMeasurePolicy(private val modelSize: IntVolumeSize
 
     override fun hashCode(): Int {
         return modelSize.hashCode()
+    }
+}
+
+/**
+ * Controls and observes a single animation in a [SpatialGltfModel].
+ *
+ * Instances are owned by the [SpatialGltfModelState] that exposed them and are bound to its
+ * lifecycle. Do not use an instance after [SpatialGltfModelState.close] has been called or after
+ * the state reloads a new model, as [animationState] will stop receiving updates.
+ *
+ * @sample androidx.xr.compose.samples.SpatialGltfModelAnimationSample
+ */
+@ExperimentalSpatialGltfAnimationApi
+// Suppress NotCloseable: this class does not implement AutoCloseable because lifecycle and
+// listener cleanup are owned by SpatialGltfModelState; stop() only controls playback.
+@Suppress("NotCloseable")
+public class SpatialGltfModelAnimation internal constructor(private val animation: GltfAnimation) {
+
+    /** Playback state of a [SpatialGltfModelAnimation]. */
+    @JvmInline
+    @ExperimentalSpatialGltfAnimationApi
+    public value class AnimationState private constructor(internal val value: Int) {
+        override fun toString(): String =
+            when (this) {
+                Playing -> "Playing"
+                Stopped -> "Stopped"
+                Paused -> "Paused"
+                else -> "Unknown"
+            }
+
+        @ExperimentalSpatialGltfAnimationApi
+        public companion object {
+            /** The animation is currently playing. */
+            public val Playing: AnimationState = AnimationState(0)
+
+            /** The animation is currently stopped. */
+            public val Stopped: AnimationState = AnimationState(1)
+
+            /** The animation is currently paused. */
+            public val Paused: AnimationState = AnimationState(2)
+
+            internal fun fromInt(value: Int): AnimationState = AnimationState(value)
+
+            internal fun fromSceneCoreAnimationState(
+                state: GltfAnimation.AnimationState
+            ): AnimationState =
+                when (state) {
+                    GltfAnimation.AnimationState.PLAYING -> Playing
+                    GltfAnimation.AnimationState.PAUSED -> Paused
+                    GltfAnimation.AnimationState.STOPPED -> Stopped
+                    else -> Stopped
+                }
+        }
+    }
+
+    /**
+     * Current playback state of this animation.
+     *
+     * Backed by snapshot [androidx.compose.runtime.State] so reading this property in composition
+     * triggers recomposition when the state changes.
+     *
+     * @see AnimationState
+     */
+    public val animationState: AnimationState
+        get() = AnimationState.fromInt(_animationState.intValue)
+
+    private val _animationState: MutableIntState =
+        mutableIntStateOf(
+            AnimationState.fromSceneCoreAnimationState(animation.animationState).value
+        )
+
+    /**
+     * Name of this animation, or `null` if the animation is unnamed.
+     *
+     * Animation names are not guaranteed to be unique across all animations in a model.
+     */
+    public val name: String?
+        get() = animation.name
+
+    /** Total duration of this animation. */
+    @get:RequiresApi(Build.VERSION_CODES.O)
+    public val duration: Duration
+        get() = animation.duration.toKotlinDuration()
+
+    /**
+     * Playback speed multiplier for this animation. Defaults to `1.0f`.
+     *
+     * Backed by snapshot [androidx.compose.runtime.State] so reading this property in composition
+     * triggers recomposition when the speed changes.
+     *
+     * The speed multiplier determines the playback rate:
+     * * **1.0**: Normal speed.
+     * * **> 1.0**: Faster playback.
+     * * **> 0.0 and < 1.0**: Slower playback (e.g., 0.5 is half speed).
+     * * **0.0**: Freezes the animation at the current frame while keeping it active (unlike
+     *   [pause]).
+     * * **< 0.0**: Plays the animation in reverse.
+     *
+     * **Note on Reverse Playback:** Starting a non-looping animation via [start] with a negative
+     * [playbackSpeed] starts from the beginning and immediately reaches the end of playback. Use
+     * [loop] to play the animation in reverse continuously.
+     *
+     * Updates immediately when [animationState] is [AnimationState.Playing] or
+     * [AnimationState.Paused]. When [AnimationState.Stopped], the speed is stored and applied on
+     * the next call to [start] or [loop].
+     */
+    @set:MainThread
+    public var playbackSpeed: Float
+        get() = _playbackSpeed.floatValue
+        set(value) {
+            animation.speed = value
+            _playbackSpeed.floatValue = value
+        }
+
+    private val _playbackSpeed: MutableFloatState = mutableFloatStateOf(1.0f)
+
+    private val stateListener: Consumer<GltfAnimation.AnimationState> =
+        Consumer<GltfAnimation.AnimationState> { state ->
+            _animationState.intValue = AnimationState.fromSceneCoreAnimationState(state).value
+        }
+
+    init {
+        animation.addAnimationStateListener(stateListener)
+    }
+
+    /**
+     * Starts playing this animation once from the beginning.
+     *
+     * Transitions [animationState] to [AnimationState.Playing], then to [AnimationState.Stopped]
+     * when playback reaches [duration]. Calling [start] while already playing or paused restarts
+     * playback from the beginning without looping.
+     *
+     * **Note:** When [playbackSpeed] is negative, starting from the beginning causes playback to
+     * reach the end immediately. Use [loop] to play in reverse continuously.
+     */
+    @MainThread
+    public fun start() {
+        animation.loop = false
+        animation.speed = playbackSpeed
+        animation.start()
+    }
+
+    /**
+     * Starts playing this animation in a continuous loop from the beginning.
+     *
+     * Transitions [animationState] to [AnimationState.Playing] and repeats from the beginning each
+     * time playback reaches [duration]. Calling [loop] while already playing or paused restarts
+     * playback from the beginning with looping enabled.
+     */
+    @MainThread
+    public fun loop() {
+        animation.loop = true
+        animation.speed = playbackSpeed
+        animation.start()
+    }
+
+    /**
+     * Stops this animation and resets playback time to the beginning.
+     *
+     * Transitions [animationState] to [AnimationState.Stopped]. Has no effect if the animation is
+     * already stopped.
+     */
+    @MainThread
+    public fun stop() {
+        animation.stop()
+    }
+
+    /**
+     * Pauses this animation at the current frame.
+     *
+     * Transitions [animationState] to [AnimationState.Paused]. Has no effect if [animationState] is
+     * not [AnimationState.Playing]. Call [resume] to continue playback from the paused frame, or
+     * call [start] or [loop] to restart from the beginning.
+     */
+    @MainThread
+    public fun pause() {
+        animation.pause()
+    }
+
+    /**
+     * Resumes this animation from the frame where it was paused.
+     *
+     * Transitions [animationState] to [AnimationState.Playing]. Has no effect if [animationState]
+     * is [AnimationState.Playing] or [AnimationState.Stopped].
+     */
+    @MainThread
+    public fun resume() {
+        animation.resume()
+    }
+
+    internal fun close() {
+        animation.removeAnimationStateListener(stateListener)
     }
 }

@@ -18,9 +18,7 @@ package androidx.xr.compose.subspace.layout
 
 import android.annotation.SuppressLint
 import android.content.Intent
-import android.os.Build
 import android.view.Surface
-import androidx.annotation.RequiresApi
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -713,9 +711,8 @@ internal class CoreModelEntity(pixelDensity: PixelDensity) : CoreEntity(pixelDen
                 ?.times(2)
                 ?.toIntVolumeSize(pixelDensity) ?: IntVolumeSize.Zero
 
-    @OptIn(androidx.xr.scenecore.ExperimentalGltfAnimationApi::class)
     val animations: List<GltfAnimation>?
-        @RequiresApi(Build.VERSION_CODES.O) get() = (entity as? GltfModelEntity)?.getAnimations()
+        get() = (entity as? GltfModelEntity)?.getAnimations()
 
     /**
      * Sets [gltfUniformScale] or [userScale] for the value of [CoreEntity.scale]. Depending on

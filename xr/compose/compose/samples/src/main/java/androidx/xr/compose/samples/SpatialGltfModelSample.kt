@@ -14,11 +14,15 @@
  * limitations under the License.
  */
 
-@file:kotlin.OptIn(androidx.xr.compose.subspace.ExperimentalSpatialGltfModelApi::class)
+@file:kotlin.OptIn(
+    androidx.xr.compose.subspace.ExperimentalSpatialGltfAnimationApi::class,
+    androidx.xr.compose.subspace.ExperimentalSpatialGltfModelApi::class,
+)
 
 package androidx.xr.compose.samples
 
 import android.net.Uri
+import android.util.Log
 import androidx.annotation.Sampled
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -26,6 +30,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.shape.CornerSize
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -96,6 +102,28 @@ public fun SpatialGltfModelNodeSample() {
                     Text(text = "Head", color = Color.White, fontSize = 30.sp)
                 }
             }
+        }
+    }
+}
+
+@Sampled
+@Composable
+@SubspaceComposable
+public fun SpatialGltfModelAnimationSample() {
+    val modelState =
+        rememberSpatialGltfModelState(
+            source = SpatialGltfModelSource.fromPath(Paths.get("models", "Biped.gltf"))
+        )
+    SpatialGltfModel(state = modelState)
+
+    val animation = modelState.animations.find { it.name == "Walk" }
+    if (animation != null) {
+        val animationState = animation.animationState
+        SideEffect { Log.i("SpatialGltfModelAnimationSample", "Animation State: $animationState") }
+
+        DisposableEffect(animation) {
+            animation.loop()
+            onDispose { animation.stop() }
         }
     }
 }
