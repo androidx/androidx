@@ -1,0 +1,83 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  ~ Copyright 2026 The Android Open Source Project
+  ~ Licensed under the Apache License, Version 2.0 (the "License");
+  ~ you may not use this file except in compliance with the License.
+  ~ You may obtain a copy of the License at
+  ~
+  ~      http://www.apache.org/licenses/LICENSE-2.0
+  ~
+  ~ Unless required by applicable law or agreed to in writing, software
+  ~ distributed under the License is distributed on an "AS IS" BASIS,
+  ~ WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+  ~ See the License for the specific language governing permissions and
+  ~ limitations under the License.
+  -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/panel_rotatable"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@android:color/black"
+    android:gravity="center_vertical"
+    android:orientation="vertical"
+    android:padding="16dp">
+    <TextView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="@string/rotatable_panel_text"
+        android:textAlignment="center"
+        android:textColor="@android:color/white"
+        android:textSize="48sp" />
+    <TextView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:text="@string/rotatable_panel_instructions"
+        android:textColor="@android:color/white"
+        android:textSize="18sp" />
+    <com.google.android.material.materialswitch.MaterialSwitch
+        android:id="@+id/use_mesh_switch"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="16dp"
+        android:text="@string/rotatable_use_mesh_entity"
+        android:textSize="20sp" />
+    <com.google.android.material.materialswitch.MaterialSwitch
+        android:id="@+id/enable_rotatable_switch"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:checked="true"
+        android:text="@string/enable_rotatable_component"
+        android:textSize="20sp" />
+    <com.google.android.material.materialswitch.MaterialSwitch
+        android:id="@+id/enable_movable_switch"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="@string/rotatable_enable_movable_component"
+        android:textSize="20sp" />
+    <com.google.android.material.materialswitch.MaterialSwitch
+        android:id="@+id/enable_resizable_switch"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="@string/rotatable_enable_resizable_component"
+        android:textSize="20sp" />
+    <Button
+        android:id="@+id/reset_rotation_button"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="16dp"
+        android:text="@string/rotatable_reset_rotation" />
+    <Button
+        android:id="@+id/reset_pose_button"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:text="@string/rotatable_reset_pose" />
+    <TextView
+        android:id="@+id/rotation_readout"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="16dp"
+        android:fontFamily="monospace"
+        android:textColor="@android:color/white"
+        android:textSize="18sp" />
+</LinearLayout>
