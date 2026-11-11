@@ -47,6 +47,13 @@ import java.util.function.BiConsumer
 import kotlin.math.max
 import kotlin.math.min
 
+/** Whether [ResizableComponent.geometryGestureType] is a known, enabled gesture type. */
+internal val ResizableComponent.isGeometryGestureEnabled: Boolean
+    get() =
+        geometryGestureType == ResizableComponent.GeometryGestureType.ONE_HANDED ||
+            geometryGestureType == ResizableComponent.GeometryGestureType.TWO_HANDED ||
+            geometryGestureType == ResizableComponent.GeometryGestureType.ALL
+
 /** Implementation of ResizableComponent. */
 internal class ResizableComponentImpl(
     private val executor: ExecutorService,
@@ -60,10 +67,18 @@ internal class ResizableComponentImpl(
     // Visible for testing.
     var reformEventConsumer: Consumer<ReformEvent>? = null
     private var entity: Entity? = null
+    internal val isAttached: Boolean
+        get() = entity != null
+
+    private val Entity?.usesSystemReformOptions: Boolean
+        get() = this != null && this !is GltfEntity && this !is MeshEntity
+
+    private var isGeometryInputListenerRegistered = false
 
     /**
-     * The geometry affordance state observed on the previous input event. Only accessed from
-     * [inputEventListener], which is dispatched on [executor], and reset in [onDetach].
+     * The geometry affordance state observed on the previous input event. Only accessed on
+     * [executor]: by [inputEventListener], and by [resetAffordanceStateAfterQueuedEvents] when the
+     * geometry gesture type is disabled or the component is detached.
      */
     private var previousAffordanceState = GeometryAffordanceState.NONE
 
@@ -149,7 +164,7 @@ internal class ResizableComponentImpl(
                 updateMax = true
             }
 
-            if (entity == null) {
+            if (!entity.usesSystemReformOptions) {
                 return
             }
 
@@ -180,7 +195,7 @@ internal class ResizableComponentImpl(
                 updateMin = true
             }
 
-            if (entity == null) {
+            if (!entity.usesSystemReformOptions) {
                 return
             }
 
@@ -199,28 +214,34 @@ internal class ResizableComponentImpl(
         get() = interactionMode
         set(value) {
             interactionMode = value
-            val enabled =
-                (interactionMode == ResizableComponent.GeometryGestureType.ONE_HANDED ||
-                    interactionMode == ResizableComponent.GeometryGestureType.TWO_HANDED ||
-                    interactionMode == ResizableComponent.GeometryGestureType.ALL)
-            // TODO(b/570518850): Add/remove inputEventListener on the attached entity when toggling
-            // between NONE and an active gesture type.
-            when (entity) {
-                is GltfEntity ->
-                    (entity as GltfEntity).setReformAffordanceEnabled(
-                        enabled,
-                        ReformAffordanceFlag.RESIZABLE,
-                    )
-
-                is MeshEntity ->
-                    (entity as MeshEntity).setReformAffordanceEnabled(
-                        enabled,
-                        ReformAffordanceFlag.RESIZABLE,
-                    )
-
-                else -> {}
+            val currentEntity = entity
+            if (currentEntity is GltfEntity || currentEntity is MeshEntity) {
+                if (isGeometryGestureEnabled) {
+                    enableGeometryCollider(currentEntity)
+                    setGeometryReformAffordanceEnabled(currentEntity, enabled = true)
+                    if (!isGeometryInputListenerRegistered) {
+                        currentEntity.addInputEventListener(executor, inputEventListener)
+                        isGeometryInputListenerRegistered = true
+                    }
+                } else {
+                    setGeometryReformAffordanceEnabled(currentEntity, enabled = false)
+                    if (isGeometryInputListenerRegistered) {
+                        currentEntity.removeInputEventListener(inputEventListener)
+                        isGeometryInputListenerRegistered = false
+                    }
+                    resetAffordanceStateAfterQueuedEvents()
+                    disableGeometryColliderIfUnused(currentEntity, excludingComponent = this)
+                }
             }
         }
+
+    /**
+     * Resets [previousAffordanceState] on [executor], after any input event already queued for the
+     * removed [inputEventListener], so that such an event can't overwrite the reset.
+     */
+    private fun resetAffordanceStateAfterQueuedEvents() {
+        executor.execute { previousAffordanceState = GeometryAffordanceState.NONE }
+    }
 
     /**
      * The initializer sanitizes the provided minimum and maximum sizes to ensure they are valid.
@@ -245,7 +266,7 @@ internal class ResizableComponentImpl(
         set(value) {
             // TODO: b/350821054 - Implement synchronization policy around Entity/Component updates.
             val outOfDate = updateAndSanitizeCurrentSize(value)
-            if (!outOfDate || entity == null) {
+            if (!outOfDate || !entity.usesSystemReformOptions) {
                 return
             }
 
@@ -268,7 +289,7 @@ internal class ResizableComponentImpl(
             if (fixedAspectRatio == initialFixedAspectRatio) {
                 return
             }
-            if (entity == null) {
+            if (!entity.usesSystemReformOptions) {
                 return
             }
             (entity as AndroidXrEntity).updateReformOptions { reformOptions ->
@@ -283,8 +304,10 @@ internal class ResizableComponentImpl(
             if (entity == null || field == value) {
                 return
             }
-            (entity as AndroidXrEntity).updateReformOptions { reformOptions ->
-                reformOptions.forceShowResizeOverlay = value
+            if (entity.usesSystemReformOptions) {
+                (entity as AndroidXrEntity).updateReformOptions { reformOptions ->
+                    reformOptions.forceShowResizeOverlay = value
+                }
             }
             field = value
         }
@@ -338,9 +361,11 @@ internal class ResizableComponentImpl(
         // untouched.
         if (entity is GltfEntity || entity is MeshEntity) {
             this.entity = entity
-            if (interactionMode != ResizableComponent.GeometryGestureType.NONE) {
+            if (isGeometryGestureEnabled) {
+                enableGeometryCollider(entity)
                 setGeometryReformAffordanceEnabled(entity, enabled = true)
                 entity.addInputEventListener(executor, inputEventListener)
+                isGeometryInputListenerRegistered = true
             }
             return true
         }
@@ -391,10 +416,14 @@ internal class ResizableComponentImpl(
 
     override fun onDetach(entity: Entity) {
         if (entity is GltfEntity || entity is MeshEntity) {
-            setGeometryReformAffordanceEnabled(entity, enabled = false)
-            entity.removeInputEventListener(inputEventListener)
-            previousAffordanceState = GeometryAffordanceState.NONE
             this.entity = null
+            setGeometryReformAffordanceEnabled(entity, enabled = false)
+            if (isGeometryInputListenerRegistered) {
+                entity.removeInputEventListener(inputEventListener)
+                isGeometryInputListenerRegistered = false
+            }
+            resetAffordanceStateAfterQueuedEvents()
+            disableGeometryColliderIfUnused(entity, excludingComponent = this)
             return
         }
 
@@ -541,7 +570,7 @@ internal class ResizableComponentImpl(
             return
         }
         reformEventConsumer = localReformEventConsumer
-        if (entity == null) {
+        if (!entity.usesSystemReformOptions) {
             return
         }
         (entity as AndroidXrEntity).addReformEventConsumer(reformEventConsumer!!, this.executor)
@@ -553,7 +582,9 @@ internal class ResizableComponentImpl(
             // When the last listener is removed, unregister the consumer from the entity
             // and reset the consumer variable to null to clean up the state.
             reformEventConsumer?.let {
-                (entity as AndroidXrEntity).removeReformEventConsumer(it)
+                if (entity.usesSystemReformOptions) {
+                    (entity as AndroidXrEntity).removeReformEventConsumer(it)
+                }
                 reformEventConsumer = null
             }
         }

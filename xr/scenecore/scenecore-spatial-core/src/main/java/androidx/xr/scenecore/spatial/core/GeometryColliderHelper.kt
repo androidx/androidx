@@ -21,6 +21,7 @@ import androidx.xr.scenecore.runtime.Entity
 import androidx.xr.scenecore.runtime.GltfEntity
 import androidx.xr.scenecore.runtime.InteractableComponent
 import androidx.xr.scenecore.runtime.MeshEntity
+import androidx.xr.scenecore.runtime.ResizableComponent
 import androidx.xr.scenecore.runtime.RotatableComponent
 
 internal fun enableGeometryCollider(entity: Entity) {
@@ -43,6 +44,9 @@ internal fun disableGeometryColliderIfUnused(
                 is InteractableComponent -> true
                 is RotatableComponentImpl -> component.isAttached
                 is RotatableComponent -> true
+                is ResizableComponentImpl ->
+                    component.isAttached && component.isGeometryGestureEnabled
+                is ResizableComponent -> component.isGeometryGestureEnabled
                 else -> false
             }
         }
