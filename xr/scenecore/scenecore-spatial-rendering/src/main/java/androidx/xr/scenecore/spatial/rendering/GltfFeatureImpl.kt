@@ -184,16 +184,22 @@ internal class GltfFeatureImpl(
                         inputEvent,
                         splitEngineSubspace.subspaceId,
                     )
-                    val state = impressApi.getReformAffordanceState(modelImpressNode)
-                    entity.affordanceState = GeometryAffordanceState.fromInt(state)
+                    val affordanceState =
+                        GeometryAffordanceState.fromInt(
+                            impressApi.getReformAffordanceState(modelImpressNode)
+                        )
                     val transform = impressApi.getRecommendedAffordanceTransform(modelImpressNode)
-                    entity.recommendedAffordanceScale = transform.scale
-                    entity.recommendedAffordanceRotation = transform.rotation
-                    (entity as AndroidXrEntity).handleInputEvent(inputEvent)
+                    (entity as AndroidXrEntity).handleGeometryInputEvent(
+                        inputEvent,
+                        affordanceState,
+                        transform.scale,
+                        transform.rotation,
+                    )
                 }
             }
         } else if (!isAnyEnabled && wasAnyEnabled) {
             subspace?.subspaceNode?.stopListeningForInput()
+            (entity as AndroidXrEntity).resetGeometryAffordanceState()
         }
     }
 }

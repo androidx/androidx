@@ -29,6 +29,7 @@ import androidx.xr.scenecore.runtime.GltfFeature
 import androidx.xr.scenecore.runtime.InputEventListener
 import androidx.xr.scenecore.runtime.MaterialResource
 import androidx.xr.scenecore.runtime.ReformAffordanceFlag
+import androidx.xr.scenecore.spatial.core.AndroidXrEntity
 import androidx.xr.scenecore.spatial.core.SpatialSceneRuntime
 import androidx.xr.scenecore.spatial.rendering.impress.FakeImpressApiImpl
 import androidx.xr.scenecore.spatial.rendering.impress.GltfModel
@@ -196,6 +197,45 @@ class GltfFeatureImplTest {
         val resultNodes = gltfFeature.nodes
 
         assertThat(resultNodes).hasSize(2)
+    }
+
+    @Test
+    fun setReformAffordanceEnabled_disablingLastFlagStopsListeningAndResetsAffordanceState() {
+        val activity = Robolectric.buildActivity(Activity::class.java).create().start().get()
+        val spatialRuntime = SpatialSceneRuntime.create(activity, executor)
+        val entity =
+            spatialRuntime.createGltfEntity(
+                gltfFeature,
+                Pose.Identity,
+                spatialRuntime.activitySpace,
+            )
+
+        gltfFeature.setReformAffordanceEnabled(entity, true, ReformAffordanceFlag.MOVABLE)
+        gltfFeature.setReformAffordanceEnabled(entity, true, ReformAffordanceFlag.RESIZABLE)
+        assertThat(ShadowNode.extract(subspaceNode).inputListener).isNotNull()
+
+        entity.affordanceState = GeometryAffordanceState.TRANSLATION
+
+        // Disabling one flag while another remains enabled keeps listening and preserves state.
+        gltfFeature.setReformAffordanceEnabled(entity, false, ReformAffordanceFlag.MOVABLE)
+        assertThat(ShadowNode.extract(subspaceNode).inputListener).isNotNull()
+        assertThat(entity.affordanceState).isEqualTo(GeometryAffordanceState.TRANSLATION)
+
+        // A snapshot still queued when the last flag is disabled doesn't override the reset.
+        // Snapshots are only queued while the entity has an input listener.
+        entity.addInputEventListener(executor, InputEventListener {})
+        (entity as AndroidXrEntity).handleGeometryInputEvent(
+            ShadowInputEvent.create(Vec3(0f, 0f, 0f), Vec3(0f, 0f, -1f)),
+            GeometryAffordanceState.TRANSLATION,
+            Vector3.One,
+            Quaternion.Identity,
+        )
+
+        // Disabling the last enabled flag stops listening for input and resets state to NONE.
+        gltfFeature.setReformAffordanceEnabled(entity, false, ReformAffordanceFlag.RESIZABLE)
+        executor.runAll()
+        assertThat(ShadowNode.extract(subspaceNode).inputListener).isNull()
+        assertThat(entity.affordanceState).isEqualTo(GeometryAffordanceState.NONE)
     }
 
     @Test

@@ -96,9 +96,15 @@ private constructor(
             updatedReformEventInfo = getUpdatedReformEventPoseAndParent(moveEvent)
         } else if (systemMovable && (entity is GltfModelEntity || entity is MeshEntity)) {
             entity?.apply {
-                // TODO(b/495925250): Add SceneCore unit tests for movable glTFs
-                setPose(moveEvent.currentPose)
-                setScale(moveEvent.currentScale)
+                if (
+                    moveEvent.moveState != MoveEvent.MOVE_STATE_END ||
+                        moveEvent.currentPose != moveEvent.previousPose
+                ) {
+                    setPose(moveEvent.currentPose)
+                }
+                if (scaleInZ) {
+                    setScale(moveEvent.currentScale)
+                }
             }
         }
         moveListenersMap.forEach { (entityMoveListener, executor) ->

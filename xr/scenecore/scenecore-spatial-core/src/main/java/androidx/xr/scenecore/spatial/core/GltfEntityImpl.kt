@@ -62,6 +62,16 @@ internal class GltfEntityImpl(
 
     @Volatile override var recommendedAffordanceRotation: Quaternion = Quaternion.Identity
 
+    override fun applyGeometryAffordanceSnapshot(
+        affordanceState: GeometryAffordanceState,
+        recommendedScale: Vector3,
+        recommendedRotation: Quaternion,
+    ) {
+        this.affordanceState = affordanceState
+        recommendedAffordanceScale = recommendedScale
+        recommendedAffordanceRotation = recommendedRotation
+    }
+
     override fun setColliderEnabled(enabled: Boolean) {
         gltfFeature.setColliderEnabled(enabled)
     }

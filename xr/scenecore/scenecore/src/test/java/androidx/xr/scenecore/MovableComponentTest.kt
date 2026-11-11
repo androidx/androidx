@@ -18,6 +18,7 @@
 
 package androidx.xr.scenecore
 
+import android.net.Uri
 import android.os.SystemClock
 import android.widget.TextView
 import androidx.activity.ComponentActivity
@@ -2296,4 +2297,167 @@ class MovableComponentTest {
                 )
         }
     }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test
+    fun systemMovableGltfEntity_appliesMoveScaleOnlyWhenScaleInZ() {
+        createSession()
+        return runTest(testDispatcher) {
+            activityController.create().start().resume()
+            val gltfModel = GltfModel.create(session, Uri.parse("test.glb"))
+            val gltfEntity = GltfModelEntity.create(session, gltfModel)
+            gltfEntity.setScale(2.5f)
+
+            val movableNoScaleInZ = MovableComponent.createSystemMovable(session, scaleInZ = false)
+            assertThat(gltfEntity.addComponent(movableNoScaleInZ)).isTrue()
+
+            val rtMovable = movableNoScaleInZ.rtMovableComponent as FakeMovableComponent
+            val movedPose = Pose(Vector3(1f, 2f, -3f), Quaternion.Identity)
+            rtMovable.onMoveEvent(
+                RtMoveEvent(
+                    MoveEvent.MOVE_STATE_ONGOING,
+                    Ray(Vector3.Zero, Vector3.Forward),
+                    Ray(Vector3.Zero, Vector3.Forward),
+                    Pose.Identity,
+                    movedPose,
+                    Vector3.One,
+                    Vector3.One,
+                    checkNotNull(session.scene.activitySpace.rtEntity),
+                    updatedParent = null,
+                    disposedEntity = null,
+                )
+            )
+            // Pose updates, while scaleInZ=false does NOT overwrite the entity's 2.5f resize scale!
+            assertPose(gltfEntity.getPose(), movedPose)
+            assertThat(gltfEntity.getScale()).isWithin(1e-5f).of(2.5f)
+
+            // When scaleInZ=true, currentScale IS applied to the GltfModelEntity.
+            gltfEntity.removeComponent(movableNoScaleInZ)
+            val movableWithScaleInZ = MovableComponent.createSystemMovable(session, scaleInZ = true)
+            assertThat(gltfEntity.addComponent(movableWithScaleInZ)).isTrue()
+            val rtMovableScale = movableWithScaleInZ.rtMovableComponent as FakeMovableComponent
+            rtMovableScale.onMoveEvent(
+                RtMoveEvent(
+                    MoveEvent.MOVE_STATE_ONGOING,
+                    Ray(Vector3.Zero, Vector3.Forward),
+                    Ray(Vector3.Zero, Vector3.Forward),
+                    movedPose,
+                    movedPose,
+                    Vector3(2.5f, 2.5f, 2.5f),
+                    Vector3(1.25f, 1.25f, 1.25f),
+                    checkNotNull(session.scene.activitySpace.rtEntity),
+                    updatedParent = null,
+                    disposedEntity = null,
+                )
+            )
+            assertThat(gltfEntity.getScale()).isWithin(1e-5f).of(1.25f)
+        }
+    }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test
+    fun systemMovableGltfEntity_moveEndWithUnchangedPose_doesNotSetPose() {
+        createSession()
+        return runTest(testDispatcher) {
+            activityController.create().start().resume()
+            val gltfModel = GltfModel.create(session, Uri.parse("test.glb"))
+            val gltfEntity = GltfModelEntity.create(session, gltfModel)
+            val movable = MovableComponent.createSystemMovable(session, scaleInZ = false)
+            assertThat(gltfEntity.addComponent(movable)).isTrue()
+            val entityPose = Pose(Vector3(4f, 5f, -6f), Quaternion.Identity)
+            gltfEntity.setPose(entityPose)
+            val lastMovePose = Pose(Vector3(1f, 2f, -3f), Quaternion.Identity)
+
+            (movable.rtMovableComponent as FakeMovableComponent).onMoveEvent(
+                systemMoveEvent(MoveEvent.MOVE_STATE_END, lastMovePose, lastMovePose)
+            )
+
+            assertPose(gltfEntity.getPose(), entityPose)
+        }
+    }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test
+    fun systemMovableGltfEntity_moveEndWithChangedPose_setsPose() {
+        createSession()
+        return runTest(testDispatcher) {
+            activityController.create().start().resume()
+            val gltfModel = GltfModel.create(session, Uri.parse("test.glb"))
+            val gltfEntity = GltfModelEntity.create(session, gltfModel)
+            val movable = MovableComponent.createSystemMovable(session, scaleInZ = false)
+            assertThat(gltfEntity.addComponent(movable)).isTrue()
+            val endPose = Pose(Vector3(1f, 2f, -3f), Quaternion.Identity)
+
+            (movable.rtMovableComponent as FakeMovableComponent).onMoveEvent(
+                systemMoveEvent(MoveEvent.MOVE_STATE_END, Pose.Identity, endPose)
+            )
+
+            assertPose(gltfEntity.getPose(), endPose)
+        }
+    }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test
+    @Suppress("DEPRECATION")
+    // TODO: b/494308962 Remove references to arcore-testing Fakes
+    fun createAnchorable_gltfEntityOverPlane_anchorsOnlyOnMoveEnd() {
+        createSession()
+        return runTest(testDispatcher) {
+            activityController.create().start().resume()
+
+            val activitySpacePose = Pose(Vector3(-1f, -1f, 0f), Quaternion.Identity)
+            session.scene.activitySpace.rtEntity.setPose(activitySpacePose)
+            (session.scene.perceptionSpace.rtScenePose as FakeScenePose).activitySpacePose =
+                activitySpacePose.inverse
+            val plane =
+                androidx.xr.arcore.testing.FakeRuntimePlane(
+                    trackingState = TrackingState.TRACKING,
+                    type = Plane.Type.HORIZONTAL_UPWARD_FACING,
+                    label = Plane.Label.FLOOR,
+                    extents = FloatSize2d(5.0f, 5.0f),
+                    centerPose = Pose(Vector3(0f, 2f, 0f), Quaternion.Identity),
+                )
+            mFakePerceptionManager.addTrackable(plane)
+            advanceUntilIdle()
+
+            val gltfModel = GltfModel.create(session, Uri.parse("test.glb"))
+            val gltfEntity = GltfModelEntity.create(session, gltfModel)
+            val initialParent = gltfEntity.parent
+            val movableComponent = MovableComponent.createAnchorable(session)
+            assertThat(gltfEntity.addComponent(movableComponent)).isTrue()
+            val rtMovableComponent = movableComponent.rtMovableComponent as FakeMovableComponent
+            val proposedPose = Pose(Vector3(1f, 1f, 1f), Quaternion.Identity)
+
+            // The runtime pauses a glTF move rather than ending it while a hand is still down,
+            // e.g. during a two-handed scale, so the START and ONGOING events it emits until the
+            // final release must not anchor the entity, even over a plane.
+            rtMovableComponent.onMoveEvent(
+                systemMoveEvent(MoveEvent.MOVE_STATE_START, proposedPose, proposedPose)
+            )
+            rtMovableComponent.onMoveEvent(
+                systemMoveEvent(MoveEvent.MOVE_STATE_ONGOING, proposedPose, proposedPose)
+            )
+            assertThat(gltfEntity.parent).isEqualTo(initialParent)
+
+            rtMovableComponent.onMoveEvent(
+                systemMoveEvent(MoveEvent.MOVE_STATE_END, proposedPose, proposedPose)
+            )
+            assertThat(gltfEntity.parent).isInstanceOf(AnchorSpace::class.java)
+            anchorSpaceToDispose = gltfEntity.parent as AnchorSpace
+        }
+    }
+
+    private fun systemMoveEvent(moveState: Int, previousPose: Pose, currentPose: Pose) =
+        RtMoveEvent(
+            moveState,
+            Ray(Vector3.Zero, Vector3.Forward),
+            Ray(Vector3.Zero, Vector3.Forward),
+            previousPose,
+            currentPose,
+            Vector3.One,
+            Vector3.One,
+            checkNotNull(session.scene.activitySpace.rtEntity),
+            updatedParent = null,
+            disposedEntity = null,
+        )
 }
