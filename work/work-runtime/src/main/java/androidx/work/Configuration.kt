@@ -169,7 +169,8 @@ public class Configuration internal constructor(builder: Builder) {
      * Note: `internal` + `@JvmSynthetic` while the feature is validated, so [Configuration] gains
      * no non-synthetic accessor for it before the public API shape is finalized. Java callers in
      * `work-runtime` read it via [androidx.work.impl.IsolationInternalBridge], which (like any
-     * `@RestrictTo` API) is enforced by lint only.
+     * `@RestrictTo` API) is enforced by lint only. See the known limitations documented on
+     * [androidx.work.impl.utils.ProcessIsolationHelper] before exposing this flag.
      *
      * @return `true` if multiprocess isolation is enabled for [WorkManager].
      */

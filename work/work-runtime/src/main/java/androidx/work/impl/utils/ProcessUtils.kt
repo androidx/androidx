@@ -40,9 +40,10 @@ public fun isDefaultProcess(context: Context, configuration: Configuration): Boo
     }
 }
 
-/** @return The name of the active process. */
+/** @return The name of the active process, or `null` when it cannot be determined. */
 @SuppressLint("PrivateApi", "DiscouragedPrivateApi")
-private fun getProcessName(context: Context): String? {
+@JvmSynthetic
+internal fun getProcessName(context: Context): String? {
     if (Build.VERSION.SDK_INT >= 28) return Api28Impl.processName
 
     // Try using ActivityThread to determine the current process name.
@@ -52,21 +53,21 @@ private fun getProcessName(context: Context): String? {
 
         val currentProcessName = activityThread.getDeclaredMethod("currentProcessName")
         currentProcessName.isAccessible = true
-        val packageName = currentProcessName.invoke(null)!!
-
-        if (packageName is String) return packageName
+        (currentProcessName.invoke(null) as? String)?.let {
+            return it
+        }
     } catch (exception: Throwable) {
         Logger.get().debug(TAG, "Unable to check ActivityThread for processName", exception)
     }
 
     // Fallback to the most expensive way
     val pid = Process.myPid()
-    val am = context.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
-    return am.runningAppProcesses?.find { process -> process.pid == pid }?.processName
+    val am = context.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager
+    return am?.runningAppProcesses?.find { process -> process.pid == pid }?.processName
 }
 
 @RequiresApi(28)
 private object Api28Impl {
-    val processName: String
+    val processName: String?
         get() = Application.getProcessName()
 }
