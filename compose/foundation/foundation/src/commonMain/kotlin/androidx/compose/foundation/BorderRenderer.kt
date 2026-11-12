@@ -33,6 +33,7 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.ImageBitmapConfig
 import androidx.compose.ui.graphics.LinearGradient
 import androidx.compose.ui.graphics.Outline
+import androidx.compose.ui.graphics.Paint
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathOperation
 import androidx.compose.ui.graphics.RadialGradient
@@ -49,10 +50,12 @@ import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.layer.CompositingStrategy.Companion.Offscreen
 import androidx.compose.ui.graphics.layer.GraphicsLayer
 import androidx.compose.ui.graphics.layer.drawLayer
+import androidx.compose.ui.graphics.withSaveLayer
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.toSize
 import kotlin.math.ceil
+import kotlin.math.floor
 import kotlin.math.max
 import kotlin.math.min
 
@@ -96,7 +99,8 @@ public class BorderRenderer
 @RememberInComposition
 constructor(private val onProvideGraphicsLayer: () -> GraphicsLayer) {
     // BorderPath object that is lazily allocated depending on the type of shape
-    // This object is only used for generic shapes (where it contains the mask path) and rounded
+    // This object is only used for generic shapes (where it contains the mask path when
+    // ComposeFoundationFlags.isGenericShapeBorderAntiAliasingFixEnabled is false) and rounded
     // rectangles with different corner radius sizes (where it contains the border path).
     private var borderPath: Path? = null
     // The last stroke width drawn (if known). This is only used for generic shapes and rounded
@@ -111,9 +115,13 @@ constructor(private val onProvideGraphicsLayer: () -> GraphicsLayer) {
     // This only used for rounded rectangles.
     private var isSimpleRoundRect: Boolean = false
 
-    // Only used for generic shapes
+    // Only used for generic shapes:
     private var pathBounds: Rect = Rect.Zero
-    private var pathBoundsSize: IntSize = IntSize.Zero
+    // Outward integer-aligned bounds of pathBounds for the cached offscreen layer/bitmap.
+    // Practically an IntRect, kept as a Rect so it can reuse pathBounds directly when already
+    // integer-aligned and be passed to Canvas.withSaveLayer without allocating.
+    private var genericLayerBounds: Rect = Rect.Zero
+    private var srcInPaint: Paint? = null
 
     // Lazily allocated when offscreen ImageBitmap rendering is used for generic shapes.
     private var colorFilter: ColorFilter? = null
@@ -273,6 +281,7 @@ constructor(private val onProvideGraphicsLayer: () -> GraphicsLayer) {
      * make sense in the context of a border (ex. a figure 8 path or a non-enclosed shape) We do not
      * handle that here as we expect developers to give us enclosed, non-overlapping paths.
      */
+    @OptIn(ExperimentalFoundationApi::class)
     private fun DrawScope.drawGenericBorder(
         widthPx: Float,
         brush: Brush,
@@ -280,17 +289,40 @@ constructor(private val onProvideGraphicsLayer: () -> GraphicsLayer) {
         brushChanged: Boolean,
         outlineChanged: Boolean,
     ) {
-        // The mask path is only rebuilt when the outline changes.
-        val maskPath = obtainPath()
+        val useAntiAliasingFix = ComposeFoundationFlags.isGenericShapeBorderAntiAliasingFixEnabled
+        // TODO: Remove legacy maskPath once isGenericShapeBorderAntiAliasingFixEnabled has soaked
+        //  (b/588019717)
+        val maskPath = if (useAntiAliasingFix) null else obtainPath()
         if (outlineChanged) {
             val bounds = outline.path.getBounds()
             pathBounds = bounds
-            pathBoundsSize = IntSize(ceil(bounds.width).toInt(), ceil(bounds.height).toInt())
-            // Create a mask path that includes a rectangle with the original path cut out of it.
-            maskPath.apply {
-                reset()
-                addRect(bounds)
-                op(this, outline.path, PathOperation.Difference)
+            if (useAntiAliasingFix) {
+                // Round outward to integer pixels so the cached layer sits on whole pixels (no
+                // sub-pixel resampling) and does not clip 1px on the right/bottom.
+                val left = floor(bounds.left)
+                val top = floor(bounds.top)
+                val right = ceil(bounds.right)
+                val bottom = ceil(bounds.bottom)
+                genericLayerBounds =
+                    when {
+                        left == bounds.left &&
+                            top == bounds.top &&
+                            right == bounds.right &&
+                            bottom == bounds.bottom -> bounds
+                        left == genericLayerBounds.left &&
+                            top == genericLayerBounds.top &&
+                            right == genericLayerBounds.right &&
+                            bottom == genericLayerBounds.bottom -> genericLayerBounds
+                        else -> Rect(left, top, right, bottom)
+                    }
+            } else {
+                // Create a mask path that includes a rectangle with the original path cut out of
+                // it.
+                maskPath!!.apply {
+                    reset()
+                    addRect(bounds)
+                    op(this, outline.path, PathOperation.Difference)
+                }
             }
         }
 
@@ -314,8 +346,8 @@ constructor(private val onProvideGraphicsLayer: () -> GraphicsLayer) {
                 brush = brush,
                 outline = outline,
                 pathBounds = pathBounds,
+                genericLayerBounds = genericLayerBounds,
                 maskPath = maskPath,
-                pathBoundsSize = pathBoundsSize,
                 brushChanged = brushChanged,
                 outlineChanged = outlineChanged,
             )
@@ -325,8 +357,8 @@ constructor(private val onProvideGraphicsLayer: () -> GraphicsLayer) {
                 brush = brush,
                 outline = outline,
                 pathBounds = pathBounds,
+                genericLayerBounds = genericLayerBounds,
                 maskPath = maskPath,
-                pathBoundsSize = pathBoundsSize,
                 brushChanged = brushChanged,
                 outlineChanged = outlineChanged,
             )
@@ -338,13 +370,15 @@ constructor(private val onProvideGraphicsLayer: () -> GraphicsLayer) {
         brush: Brush,
         outline: Outline.Generic,
         pathBounds: Rect,
-        maskPath: Path,
-        pathBoundsSize: IntSize,
+        genericLayerBounds: Rect,
+        maskPath: Path?,
         brushChanged: Boolean,
         outlineChanged: Boolean,
     ) {
         val bounds = borderBounds(pathBounds)
-        if (bounds.isEmpty) return
+        // pathBounds can still be empty when isBorderMatchesOutlineBoundsFixEnabled is false
+        // (bounds falls back to DrawScope.size), which would produce a 0-sized offscreen layer.
+        if (bounds.isEmpty || pathBounds.isEmpty) return
         if (brushChanged || outlineChanged) {
             lastStrokeWidth = Float.NaN
         }
@@ -364,34 +398,36 @@ constructor(private val onProvideGraphicsLayer: () -> GraphicsLayer) {
                 lastStrokeWidth = Float.NaN
             }
             layer.compositingStrategy = Offscreen
-            translate(pathBounds.left, pathBounds.top) {
+            val translateLeft = if (maskPath == null) genericLayerBounds.left else pathBounds.left
+            val translateTop = if (maskPath == null) genericLayerBounds.top else pathBounds.top
+            translate(translateLeft, translateTop) {
                 if (lastStrokeWidth != strokeWidth) {
-                    layer.record(pathBoundsSize) {
-                        // Paths can have offsets, so translate to keep the drawn path
-                        // within the bounds of the mask
-                        translate(-pathBounds.left, -pathBounds.top) {
-                            // Draw the path with a stroke width twice the provided value.
-                            // Because strokes are centered, this will draw both and inner and
-                            // outer stroke with the desired stroke width
-                            drawPath(
-                                path = outline.path,
-                                brush = brush,
-                                style = obtainStroke(strokeWidth * 2),
+                    val layerSize =
+                        if (maskPath == null) {
+                            IntSize(
+                                genericLayerBounds.width.toInt(),
+                                genericLayerBounds.height.toInt(),
                             )
-
-                            // Scale the canvas slightly to cover the background that may be
-                            // visible after clearing the outer stroke
-                            scale(
-                                (pathBoundsSize.width + 1f) / pathBoundsSize.width,
-                                (pathBoundsSize.height + 1f) / pathBoundsSize.height,
-                            ) {
-                                // Remove the outer stroke by clearing the inverted mask path
-                                drawPath(
-                                    path = maskPath,
-                                    brush = brush,
-                                    blendMode = BlendMode.Clear,
-                                )
-                            }
+                        } else {
+                            IntSize(ceil(pathBounds.width).toInt(), ceil(pathBounds.height).toInt())
+                        }
+                    layer.record(layerSize) {
+                        if (maskPath == null) {
+                            drawGenericInnerStroke(
+                                outline = outline,
+                                brush = brush,
+                                strokeWidth = strokeWidth,
+                                genericLayerBounds = genericLayerBounds,
+                            )
+                        } else {
+                            drawGenericInnerStrokeLegacy(
+                                outline = outline,
+                                brush = brush,
+                                strokeWidth = strokeWidth,
+                                pathBounds = pathBounds,
+                                pathBoundsSize = layerSize,
+                                maskPath = maskPath,
+                            )
                         }
                     }
                     lastStrokeWidth = strokeWidth
@@ -403,21 +439,23 @@ constructor(private val onProvideGraphicsLayer: () -> GraphicsLayer) {
 
     /**
      * Fallback generic border implementation for API < 28, where [GraphicsLayer] uses the legacy
-     * OpenGL ES pipeline and rasterizes paths and [BlendMode.Clear] differently from Skia. Uses an
-     * offscreen [ImageBitmap] + [Canvas] for consistent rendering.
+     * OpenGL ES pipeline and rasterizes paths differently from Skia. Uses an offscreen
+     * [ImageBitmap] + [Canvas] for consistent rendering.
      */
     private fun DrawScope.drawGenericBorderWithImageBitmap(
         widthPx: Float,
         brush: Brush,
         outline: Outline.Generic,
         pathBounds: Rect,
-        maskPath: Path,
-        pathBoundsSize: IntSize,
+        genericLayerBounds: Rect,
+        maskPath: Path?,
         brushChanged: Boolean,
         outlineChanged: Boolean,
     ) {
         val bounds = borderBounds(pathBounds)
-        if (bounds.isEmpty) return
+        // pathBounds can still be empty when isBorderMatchesOutlineBoundsFixEnabled is false
+        // (bounds falls back to DrawScope.size), which would produce a 0-sized ImageBitmap.
+        if (bounds.isEmpty || pathBounds.isEmpty) return
         if (brushChanged) {
             if (brush is SolidColor) {
                 imageBitmapConfig = ImageBitmapConfig.Alpha8
@@ -437,39 +475,124 @@ constructor(private val onProvideGraphicsLayer: () -> GraphicsLayer) {
         if (fillArea) {
             drawPath(outline.path, brush = brush)
         } else {
+            val bitmapSize =
+                if (maskPath == null) {
+                    IntSize(genericLayerBounds.width.toInt(), genericLayerBounds.height.toInt())
+                } else {
+                    IntSize(ceil(pathBounds.width).toInt(), ceil(pathBounds.height).toInt())
+                }
             // Only re-render the cached bitmap if something changed - otherwise draw the cached
             // imageBitmap from the previous frame.
             if (lastStrokeWidth != strokeWidth || imageBitmap == null) {
-                cacheBorderToImageBitmap(pathBoundsSize, imageBitmapConfig) {
-                    translate(-pathBounds.left, -pathBounds.top) {
-                        drawPath(
-                            path = outline.path,
+                cacheBorderToImageBitmap(bitmapSize, imageBitmapConfig) {
+                    if (maskPath == null) {
+                        drawGenericInnerStroke(
+                            outline = outline,
                             brush = brush,
-                            style = obtainStroke(strokeWidth * 2),
+                            strokeWidth = strokeWidth,
+                            genericLayerBounds = genericLayerBounds,
                         )
-                        scale(
-                            (pathBoundsSize.width + 1f) / pathBoundsSize.width,
-                            (pathBoundsSize.height + 1f) / pathBoundsSize.height,
-                        ) {
-                            drawPath(
-                                path = maskPath,
-                                brush = brush,
-                                blendMode = BlendMode.Clear,
-                            )
-                        }
+                    } else {
+                        drawGenericInnerStrokeLegacy(
+                            outline = outline,
+                            brush = brush,
+                            strokeWidth = strokeWidth,
+                            pathBounds = pathBounds,
+                            pathBoundsSize = bitmapSize,
+                            maskPath = maskPath,
+                        )
                     }
                 }
                 lastStrokeWidth = strokeWidth
             }
-            translate(pathBounds.left, pathBounds.top) {
+            val translateLeft = if (maskPath == null) genericLayerBounds.left else pathBounds.left
+            val translateTop = if (maskPath == null) genericLayerBounds.top else pathBounds.top
+            translate(translateLeft, translateTop) {
                 drawImage(
                     imageBitmap!!,
-                    srcSize = pathBoundsSize,
+                    srcSize = bitmapSize,
                     colorFilter = colorFilter,
                 )
             }
         }
     }
+
+    /**
+     * Draws an inner border of [strokeWidth] for [outline] into a cached offscreen target sized to
+     * [genericLayerBounds].
+     *
+     * Because strokes are centered on the path, stroking with `strokeWidth * 2` extends
+     * `strokeWidth` inside the path and `strokeWidth` outside it. We fill [outline] first as an
+     * anti-aliased mask and draw the `2x` stroke inside a [BlendMode.SrcIn] layer, which keeps only
+     * the `1x` inner half with smooth outer anti-aliasing and clears the unstroked interior to
+     * transparent. See `AdvancedBorderRendererTest` and `BorderScreenshotTest`.
+     */
+    private fun DrawScope.drawGenericInnerStroke(
+        outline: Outline.Generic,
+        brush: Brush,
+        strokeWidth: Float,
+        genericLayerBounds: Rect,
+    ) {
+        // Clip explicitly because BlendMode.SrcIn affects transparent black, causing Skia to
+        // ignore saveLayer's bounds hint and size the temporary layer to the canvas clip.
+        clipRect {
+            // genericLayerBounds is the integer-aligned bounding box of outline.path; translate so
+            // the path starts at (0, 0) inside this offscreen layer.
+            translate(-genericLayerBounds.left, -genericLayerBounds.top) {
+                drawPath(path = outline.path, color = Color.Black)
+                drawContext.canvas.withSaveLayer(genericLayerBounds, obtainSrcInPaint()) {
+                    drawPath(
+                        path = outline.path,
+                        brush = brush,
+                        style = obtainStroke(strokeWidth * 2),
+                    )
+                }
+            }
+        }
+    }
+
+    // TODO: Remove once ComposeFoundationFlags.isGenericShapeBorderAntiAliasingFixEnabled has
+    //  soaked (b/588019717)
+    private fun DrawScope.drawGenericInnerStrokeLegacy(
+        outline: Outline.Generic,
+        brush: Brush,
+        strokeWidth: Float,
+        pathBounds: Rect,
+        pathBoundsSize: IntSize,
+        maskPath: Path,
+    ) {
+        // Paths can have offsets, so translate to keep the drawn path within the bounds of the mask
+        translate(-pathBounds.left, -pathBounds.top) {
+            // Draw the path with a stroke width twice the provided value. Because strokes are
+            // centered, this will draw both an inner and outer stroke with the desired stroke width
+            drawPath(
+                path = outline.path,
+                brush = brush,
+                style = obtainStroke(strokeWidth * 2),
+            )
+
+            // Scale the canvas slightly to cover the background that may be visible after clearing
+            // the outer stroke
+            scale(
+                (pathBoundsSize.width + 1f) / pathBoundsSize.width,
+                (pathBoundsSize.height + 1f) / pathBoundsSize.height,
+            ) {
+                // Remove the outer stroke by clearing the inverted mask path
+                drawPath(
+                    path = maskPath,
+                    brush = brush,
+                    blendMode = BlendMode.Clear,
+                )
+            }
+        }
+    }
+
+    /**
+     * @return a [Paint] configured with [BlendMode.SrcIn] for masking generic borders, reusing the
+     *   cached instance if already allocated.
+     */
+    private fun obtainSrcInPaint(): Paint =
+        srcInPaint ?: Paint().apply { blendMode = BlendMode.SrcIn }.also { srcInPaint = it }
 
     /**
      * Draws the border into the cached [imageBitmap], (re)allocating it if needed. [imageBitmap]

@@ -404,6 +404,19 @@ public object ComposeFoundationFlags {
     public var isBorderUsesGraphicsLayerForGenericShapesEnabled: Boolean = true
 
     /**
+     * Controls whether [BorderRenderer] and [border] use an updated rendering path for generic
+     * shapes / outlines ([androidx.compose.ui.graphics.Outline.Generic]) that improves outer-edge
+     * anti-aliasing and bounds alignment. When enabled, there may be minor visual differences in
+     * screenshot tests.
+     *
+     * This flag has no effect on rectangular or rounded borders.
+     */
+    // TODO: Remove this flag once it has soaked (b/588019717)
+    @field:Suppress("MutableBareField")
+    @JvmField
+    public var isGenericShapeBorderAntiAliasingFixEnabled: Boolean = false
+
+    /**
      * Controls whether [androidx.compose.foundation.text.BasicTextField] and
      * [androidx.compose.foundation.text.BasicSecureTextField] use only
      * [androidx.compose.foundation.text.input.OutputTransformation] internally for single-line line
