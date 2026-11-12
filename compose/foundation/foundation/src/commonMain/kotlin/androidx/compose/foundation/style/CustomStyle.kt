@@ -24,7 +24,8 @@ import androidx.compose.ui.unit.Density
  *
  * [CustomStyleScope] is a constraint on the [CustomStyle]'s `ScopeT` parameter which is the
  * receiver scope of the style. At minimum all style scopes used as `ScopeT` must implement
- * [CustomStyleScope] typically by delegation to a [StyleScope] received in a [Style] lambda.
+ * [CustomStyleScope] typically by delegation to a [CommonStyleScope] received in a [CommonStyle]
+ * lambda.
  *
  * By default, a [CustomStyleScope] does not include [AnimateStyleScope] and [StyleStateScope] which
  * should be added for these features to be usable in the corresponding [CustomStyle] type.

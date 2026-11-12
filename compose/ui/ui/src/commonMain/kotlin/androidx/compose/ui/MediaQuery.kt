@@ -423,7 +423,6 @@ public fun <T> computedMediaQuery(query: UiMediaScope.() -> T): State<T> {
  * If called within a snapshot-aware context, the specific property reads within the query will be
  * tracked, and the scope will be invalidated when any of those properties change.
  *
- * @sample androidx.compose.ui.samples.AdaptiveStylesSample
  * @param query A lambda expression with [UiMediaScope] as its receiver, representing the condition
  *   to evaluate.
  * @return The immediate result of the query.
