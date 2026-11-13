@@ -22,6 +22,7 @@ import android.widget.Toast
 import android.widget.photopicker.EmbeddedPhotoPickerProviderFactory
 import androidx.activity.compose.BackHandler
 import androidx.annotation.RequiresExtension
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -76,6 +77,7 @@ fun ComposePickerScreen(state: TestAppState, modifier: Modifier = Modifier) {
 
     val pickerState =
         rememberEmbeddedPhotoPickerState(
+            initialMediaSelection = state.selectedUris.toSet(),
             onError = { throwable ->
                 // Ignore errors raised while leaving the screen or during normal teardown.
                 val isTeardown =
@@ -144,23 +146,22 @@ fun ComposePickerScreen(state: TestAppState, modifier: Modifier = Modifier) {
         },
         modifier = modifier.fillMaxSize(),
     ) { innerPadding ->
-        Column(
-            modifier =
-                Modifier.fillMaxWidth()
-                    .padding(top = innerPadding.calculateTopPadding() + 16.dp)
-                    .padding(horizontal = 16.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            Text(
-                text = stringResource(R.string.hint_swipe_up),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Text(
-                text = stringResource(R.string.selected_count, state.selectedUris.size),
-                style = MaterialTheme.typography.titleMedium,
-                modifier = Modifier.padding(top = 16.dp),
-            )
+        // The preview is only useful while the sheet is collapsed; hide it when expanded.
+        AnimatedVisibility(visible = sheetState.currentValue == SheetValue.PartiallyExpanded) {
+            Column(
+                modifier =
+                    Modifier.fillMaxWidth()
+                        .padding(top = innerPadding.calculateTopPadding() + 16.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Text(
+                    text = stringResource(R.string.hint_swipe_up),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(bottom = 16.dp),
+                )
+                PreviewPager(uris = state.selectedUris)
+            }
         }
     }
 }

@@ -65,6 +65,9 @@ class TestAppState {
     // Media the user picked in the current / previous session.
     var selectedUris by mutableStateOf<List<Uri>>(emptyList())
 
+    /** When true, the next session starts with [selectedUris] already selected. */
+    var preSelectPreviousItems by mutableStateOf(false)
+
     /** Restores every option to its default value. Picked media is kept. */
     fun resetToDefaults() {
         maxSelectionLimit.setTextAndPlaceCursorAtEnd(DEFAULT_MAX_SELECTION_LIMIT.toString())
@@ -73,6 +76,14 @@ class TestAppState {
         customMimeTypes.clearText()
         accentColor = null
         themeNightMode = Configuration.UI_MODE_NIGHT_UNDEFINED
+        preSelectPreviousItems = false
+    }
+
+    /** Prepares [selectedUris] for a new session according to [preSelectPreviousItems]. */
+    fun prepareSelectionForLaunch() {
+        if (!preSelectPreviousItems) {
+            selectedUris = emptyList()
+        }
     }
 
     /** The MIME types to request, derived from [mediaTypeFilter]. */
@@ -115,6 +126,7 @@ class TestAppState {
                         state.accentColor,
                         state.themeNightMode,
                         state.selectedUris.map { it.toString() },
+                        state.preSelectPreviousItems,
                     )
                 },
                 restore = { list ->
@@ -128,6 +140,7 @@ class TestAppState {
                         themeNightMode = list[6] as Int
                         @Suppress("UNCHECKED_CAST")
                         selectedUris = (list[7] as List<String>).map { Uri.parse(it) }
+                        preSelectPreviousItems = list[8] as Boolean
                     }
                 },
             )

@@ -70,8 +70,7 @@ fun ConfigScreen(state: TestAppState, modifier: Modifier = Modifier) {
         ConfigBottomBar(
             summary = configSummary(state),
             onLaunchClicked = {
-                // Each launch starts a fresh selection.
-                state.selectedUris = emptyList()
+                state.prepareSelectionForLaunch()
                 state.currentScreen = Screen.COMPOSE_PICKER
             },
         )
@@ -122,6 +121,13 @@ private fun SelectionGroup(state: TestAppState) {
                 modifier = Modifier.fillMaxWidth(),
             )
         }
+        SwitchRow(
+            title = stringResource(R.string.label_pre_select_previous, state.selectedUris.size),
+            description = stringResource(R.string.desc_pre_select_previous),
+            checked = state.preSelectPreviousItems && state.selectedUris.isNotEmpty(),
+            onCheckedChange = { state.preSelectPreviousItems = it },
+            enabled = state.selectedUris.isNotEmpty(),
+        )
     }
 }
 
@@ -227,6 +233,9 @@ private fun configSummary(state: TestAppState): String {
     parts += stringResource(R.string.summary_limit, state.maxSelectionLimit.text.toString())
     parts += stringResource(mediaTypeLabelRes(state.mediaTypeFilter))
     if (state.orderedSelection) parts += stringResource(R.string.summary_ordered)
+    if (state.preSelectPreviousItems && state.selectedUris.isNotEmpty()) {
+        parts += stringResource(R.string.summary_pre_selected, state.selectedUris.size)
+    }
     if (state.accentColor != null) parts += stringResource(R.string.summary_accent)
     if (state.themeNightMode != Configuration.UI_MODE_NIGHT_UNDEFINED) {
         parts += stringResource(themeLabelRes(state.themeNightMode))

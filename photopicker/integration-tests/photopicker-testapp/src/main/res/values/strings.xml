@@ -59,7 +59,15 @@
 
     <!-- Picker screen -->
     <string name="hint_swipe_up">Swipe up the PhotoPicker to browse more media</string>
-    <string name="selected_count">%1$d item(s) selected</string>
     <string name="toast_selection_complete">Selection complete</string>
     <string name="toast_session_error">Session error: %1$s</string>
+
+    <!-- Selection preview -->
+    <string name="preview_title">Selected media preview (%1$d)</string>
+    <string name="preview_no_media">No media selected</string>
+    <string name="preview_loading">Loading…</string>
+    <string name="content_desc_selected_media">Selected media</string>
+    <string name="label_pre_select_previous">Pre-select previously picked items (%1$d)</string>
+    <string name="desc_pre_select_previous">Start the next session with the items picked last time already selected</string>
+    <string name="summary_pre_selected">%1$d pre-selected</string>
 </resources>
