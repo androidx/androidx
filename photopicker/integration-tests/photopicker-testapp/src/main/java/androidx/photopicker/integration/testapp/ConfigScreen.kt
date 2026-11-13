@@ -1,0 +1,252 @@
+/*
+ * Copyright 2026 The Android Open Source Project
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *      http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+package androidx.photopicker.integration.testapp
+
+import android.content.res.Configuration
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material3.Button
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.dp
+
+/** Custom accent colors offered by the config screen, in addition to the system default. */
+private val ACCENT_COLORS: LongArray = longArrayOf(0xFF007AFF, 0xFF34C759, 0xFFFF3B30, 0xFFAF52DE)
+
+/**
+ * The configuration screen. Options are grouped by what they affect (selection, appearance, ...)
+ * rather than by the SDK extension that introduced them; unsupported options stay visible but
+ * disabled with a chip naming the extension they need.
+ */
+@Composable
+fun ConfigScreen(state: TestAppState, modifier: Modifier = Modifier) {
+    Column(modifier = modifier.fillMaxSize()) {
+        Column(
+            modifier = Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            SelectionGroup(state)
+            AppearanceGroup(state)
+        }
+        ConfigBottomBar(
+            summary = configSummary(state),
+            onLaunchClicked = {
+                // Each launch starts a fresh selection.
+                state.selectedUris = emptyList()
+                state.currentScreen = Screen.COMPOSE_PICKER
+            },
+        )
+    }
+}
+
+/** Max selection limit, ordered selection and media type filter. */
+@Composable
+private fun SelectionGroup(state: TestAppState) {
+    val mediaTypeLabel = stringResource(mediaTypeLabelRes(state.mediaTypeFilter))
+    OptionGroup(
+        title = stringResource(R.string.group_selection),
+        summary =
+            listOfNotNull(
+                    stringResource(R.string.summary_limit, state.maxSelectionLimit.text.toString()),
+                    mediaTypeLabel,
+                    if (state.orderedSelection) stringResource(R.string.summary_ordered) else null,
+                )
+                .joinToString(SUMMARY_SEPARATOR),
+        initiallyExpanded = true,
+    ) {
+        OutlinedTextField(
+            state = state.maxSelectionLimit,
+            label = { Text(stringResource(R.string.label_max_selection_limit)) },
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+            inputTransformation = DigitsOnlyTransformation,
+            lineLimits = TextFieldLineLimits.SingleLine,
+            modifier = Modifier.fillMaxWidth(),
+        )
+        SwitchRow(
+            title = stringResource(R.string.label_ordered_selection),
+            description = stringResource(R.string.desc_ordered_selection),
+            checked = state.orderedSelection,
+            onCheckedChange = { state.orderedSelection = it },
+        )
+        SegmentedRow(
+            title = stringResource(R.string.label_media_types),
+            options = MediaTypeFilter.entries.map { it to stringResource(mediaTypeLabelRes(it)) },
+            selected = state.mediaTypeFilter,
+            onSelected = { state.mediaTypeFilter = it },
+        )
+        AnimatedVisibility(visible = state.mediaTypeFilter == MediaTypeFilter.CUSTOM) {
+            OutlinedTextField(
+                state = state.customMimeTypes,
+                label = { Text(stringResource(R.string.label_custom_mime_types)) },
+                placeholder = { Text(stringResource(R.string.placeholder_custom_mime_types)) },
+                lineLimits = TextFieldLineLimits.SingleLine,
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
+    }
+}
+
+/** Accent color and theme night mode. */
+@Composable
+private fun AppearanceGroup(state: TestAppState) {
+    val themeLabel = stringResource(themeLabelRes(state.themeNightMode))
+    OptionGroup(
+        title = stringResource(R.string.group_appearance),
+        summary =
+            listOf(
+                    if (state.accentColor == null) stringResource(R.string.accent_system_default)
+                    else stringResource(R.string.accent_custom),
+                    themeLabel,
+                )
+                .joinToString(SUMMARY_SEPARATOR),
+    ) {
+        AccentColorRow(selected = state.accentColor, onSelected = { state.accentColor = it })
+        SegmentedRow(
+            title = stringResource(R.string.label_theme),
+            options =
+                listOf(
+                    Configuration.UI_MODE_NIGHT_UNDEFINED to stringResource(R.string.theme_system),
+                    Configuration.UI_MODE_NIGHT_NO to stringResource(R.string.theme_light),
+                    Configuration.UI_MODE_NIGHT_YES to stringResource(R.string.theme_dark),
+                ),
+            selected = state.themeNightMode,
+            onSelected = { state.themeNightMode = it },
+        )
+    }
+}
+
+@Composable
+private fun AccentColorRow(selected: Long?, onSelected: (Long?) -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(
+            text = stringResource(R.string.label_accent_color),
+            style = MaterialTheme.typography.bodyLarge,
+        )
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            AccentSwatch(color = Color.Gray, isSelected = selected == null) { onSelected(null) }
+            ACCENT_COLORS.forEach { colorLong ->
+                AccentSwatch(color = Color(colorLong), isSelected = selected == colorLong) {
+                    onSelected(colorLong)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun AccentSwatch(color: Color, isSelected: Boolean, onClick: () -> Unit) {
+    Box(
+        modifier =
+            Modifier.size(36.dp).clip(CircleShape).background(color).clickable(onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        if (isSelected) {
+            Icon(
+                imageVector = Icons.Default.Check,
+                contentDescription = stringResource(R.string.content_desc_selected),
+                tint = Color.White,
+                modifier = Modifier.size(20.dp),
+            )
+        }
+    }
+}
+
+/** Fixed bottom bar with a one-line summary of the configuration and the launch button. */
+@Composable
+private fun ConfigBottomBar(
+    summary: String,
+    onLaunchClicked: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Column(
+        modifier =
+            modifier
+                .fillMaxWidth()
+                .background(MaterialTheme.colorScheme.surfaceContainer)
+                .padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Text(
+            text = summary,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 2,
+        )
+        Button(onClick = onLaunchClicked, modifier = Modifier.fillMaxWidth()) {
+            Text(stringResource(R.string.btn_launch_picker))
+        }
+    }
+}
+
+/** A compact description of every non-default option, shown above the launch button. */
+@Composable
+private fun configSummary(state: TestAppState): String {
+    val parts = mutableListOf<String>()
+    parts += stringResource(R.string.summary_limit, state.maxSelectionLimit.text.toString())
+    parts += stringResource(mediaTypeLabelRes(state.mediaTypeFilter))
+    if (state.orderedSelection) parts += stringResource(R.string.summary_ordered)
+    if (state.accentColor != null) parts += stringResource(R.string.summary_accent)
+    if (state.themeNightMode != Configuration.UI_MODE_NIGHT_UNDEFINED) {
+        parts += stringResource(themeLabelRes(state.themeNightMode))
+    }
+    return parts.joinToString(SUMMARY_SEPARATOR)
+}
+
+private const val SUMMARY_SEPARATOR = " · "
+
+private fun mediaTypeLabelRes(filter: MediaTypeFilter): Int =
+    when (filter) {
+        MediaTypeFilter.ALL -> R.string.media_type_all
+        MediaTypeFilter.IMAGES -> R.string.media_type_images
+        MediaTypeFilter.VIDEOS -> R.string.media_type_videos
+        MediaTypeFilter.CUSTOM -> R.string.media_type_custom
+    }
+
+private fun themeLabelRes(nightMode: Int): Int =
+    when (nightMode) {
+        Configuration.UI_MODE_NIGHT_NO -> R.string.theme_light
+        Configuration.UI_MODE_NIGHT_YES -> R.string.theme_dark
+        else -> R.string.theme_system
+    }

@@ -1,0 +1,146 @@
+/*
+ * Copyright 2026 The Android Open Source Project
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *      http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+package androidx.photopicker.integration.testapp
+
+import android.content.res.Configuration
+import android.net.Uri
+import android.os.Build
+import android.os.ext.SdkExtensions
+import android.widget.photopicker.EmbeddedPhotoPickerFeatureInfo
+import androidx.annotation.RequiresExtension
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.clearText
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.Saver
+import androidx.compose.runtime.saveable.listSaver
+import androidx.compose.runtime.setValue
+
+enum class Screen {
+    CONFIG,
+    COMPOSE_PICKER,
+}
+
+/** Media type filter presets offered by the config screen. */
+enum class MediaTypeFilter {
+    ALL,
+    IMAGES,
+    VIDEOS,
+    CUSTOM,
+}
+
+/**
+ * Holds every option the config screen exposes and builds the matching
+ * [EmbeddedPhotoPickerFeatureInfo]. Survives configuration changes via [Saver].
+ */
+class TestAppState {
+    var currentScreen by mutableStateOf(Screen.CONFIG)
+
+    // Selection
+    val maxSelectionLimit = TextFieldState(DEFAULT_MAX_SELECTION_LIMIT.toString())
+    var orderedSelection by mutableStateOf(false)
+    var mediaTypeFilter by mutableStateOf(MediaTypeFilter.ALL)
+    val customMimeTypes = TextFieldState()
+
+    // Appearance
+    var accentColor by mutableStateOf<Long?>(null) // null means default system accent
+    var themeNightMode by mutableIntStateOf(Configuration.UI_MODE_NIGHT_UNDEFINED)
+
+    // Media the user picked in the current / previous session.
+    var selectedUris by mutableStateOf<List<Uri>>(emptyList())
+
+    /** Restores every option to its default value. Picked media is kept. */
+    fun resetToDefaults() {
+        maxSelectionLimit.setTextAndPlaceCursorAtEnd(DEFAULT_MAX_SELECTION_LIMIT.toString())
+        orderedSelection = false
+        mediaTypeFilter = MediaTypeFilter.ALL
+        customMimeTypes.clearText()
+        accentColor = null
+        themeNightMode = Configuration.UI_MODE_NIGHT_UNDEFINED
+    }
+
+    /** The MIME types to request, derived from [mediaTypeFilter]. */
+    val mimeTypes: List<String>
+        get() =
+            when (mediaTypeFilter) {
+                MediaTypeFilter.ALL -> listOf("image/*", "video/*")
+                MediaTypeFilter.IMAGES -> listOf("image/*")
+                MediaTypeFilter.VIDEOS -> listOf("video/*")
+                MediaTypeFilter.CUSTOM ->
+                    customMimeTypes.text.split(",").map { it.trim() }.filter { it.isNotEmpty() }
+            }
+
+    @RequiresExtension(extension = Build.VERSION_CODES.UPSIDE_DOWN_CAKE, version = 15)
+    fun buildFeatureInfo(): EmbeddedPhotoPickerFeatureInfo {
+        val builder =
+            EmbeddedPhotoPickerFeatureInfo.Builder()
+                .setMaxSelectionLimit(
+                    maxSelectionLimit.text.toString().toIntOrNull() ?: DEFAULT_MAX_SELECTION_LIMIT
+                )
+                .setOrderedSelection(orderedSelection)
+                .setThemeNightMode(themeNightMode)
+                .setMimeTypes(mimeTypes)
+        accentColor?.let { builder.setAccentColor(it) }
+        return builder.build()
+    }
+
+    companion object {
+        const val DEFAULT_MAX_SELECTION_LIMIT = 5
+
+        val Saver: Saver<TestAppState, Any> =
+            listSaver(
+                save = { state ->
+                    listOf(
+                        state.currentScreen.name,
+                        state.maxSelectionLimit.text.toString(),
+                        state.orderedSelection,
+                        state.mediaTypeFilter.name,
+                        state.customMimeTypes.text.toString(),
+                        state.accentColor,
+                        state.themeNightMode,
+                        state.selectedUris.map { it.toString() },
+                    )
+                },
+                restore = { list ->
+                    TestAppState().apply {
+                        currentScreen = Screen.valueOf(list[0] as String)
+                        maxSelectionLimit.setTextAndPlaceCursorAtEnd(list[1] as String)
+                        orderedSelection = list[2] as Boolean
+                        mediaTypeFilter = MediaTypeFilter.valueOf(list[3] as String)
+                        customMimeTypes.setTextAndPlaceCursorAtEnd(list[4] as String)
+                        accentColor = list[5] as Long?
+                        themeNightMode = list[6] as Int
+                        @Suppress("UNCHECKED_CAST")
+                        selectedUris = (list[7] as List<String>).map { Uri.parse(it) }
+                    }
+                },
+            )
+    }
+}
+
+/** Helpers for gating options on the SDK extension level of the device. */
+object SdkExtensionsHelper {
+    private val extensionVersion: Int by lazy {
+        SdkExtensions.getExtensionVersion(Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
+    }
+
+    /** Returns true when [requiredExtension] is null or the device is at least at that level. */
+    fun isAtLeast(requiredExtension: Int?): Boolean =
+        requiredExtension == null || extensionVersion >= requiredExtension
+}

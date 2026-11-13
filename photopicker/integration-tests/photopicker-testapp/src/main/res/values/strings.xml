@@ -16,4 +16,50 @@
   -->
 <resources>
     <string name="app_label">Embedded Test Tool</string>
+    <string name="title_config">Configure Embedded PhotoPicker</string>
+    <string name="title_compose_picker">Compose Embedded Picker</string>
+    <string name="content_desc_back">Back</string>
+    <string name="content_desc_selected">Selected</string>
+    <string name="content_desc_expand">Expand</string>
+    <string name="content_desc_collapse">Collapse</string>
+    <string name="action_reset_defaults">Reset to defaults</string>
+
+    <!-- Extension gating chips -->
+    <string name="chip_ext_level">Ext %1$d+</string>
+    <string name="chip_requires_ext_level">Requires Ext %1$d</string>
+
+    <!-- Selection group -->
+    <string name="group_selection">Selection</string>
+    <string name="label_max_selection_limit">Max selection limit</string>
+    <string name="label_ordered_selection">Ordered selection</string>
+    <string name="desc_ordered_selection">Number items in the order they were picked</string>
+    <string name="label_media_types">Media types</string>
+    <string name="media_type_all">All</string>
+    <string name="media_type_images">Images</string>
+    <string name="media_type_videos">Videos</string>
+    <string name="media_type_custom">Custom</string>
+    <string name="label_custom_mime_types">Custom MIME types (comma separated)</string>
+    <string name="placeholder_custom_mime_types">e.g. image/gif, image/jpeg</string>
+
+    <!-- Appearance group -->
+    <string name="group_appearance">Appearance</string>
+    <string name="label_accent_color">Accent color</string>
+    <string name="accent_system_default">System accent</string>
+    <string name="accent_custom">Custom accent</string>
+    <string name="label_theme">Theme</string>
+    <string name="theme_system">System</string>
+    <string name="theme_light">Light</string>
+    <string name="theme_dark">Dark</string>
+
+    <!-- Summary / bottom bar -->
+    <string name="summary_limit">Limit %1$s</string>
+    <string name="summary_ordered">Ordered</string>
+    <string name="summary_accent">Custom accent</string>
+    <string name="btn_launch_picker">Launch picker</string>
+
+    <!-- Picker screen -->
+    <string name="hint_swipe_up">Swipe up the PhotoPicker to browse more media</string>
+    <string name="selected_count">%1$d item(s) selected</string>
+    <string name="toast_selection_complete">Selection complete</string>
+    <string name="toast_session_error">Session error: %1$s</string>
 </resources>
