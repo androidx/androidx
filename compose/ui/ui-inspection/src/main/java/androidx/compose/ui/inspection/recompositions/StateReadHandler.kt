@@ -128,7 +128,7 @@ internal class StateReadHandler(
     private val enteredAnchor = ThreadLocal<Any?>()
 
     // True while parameter changes are tracked with the CompositionTracer. Updated under [lock].
-    // The composition passes are only needed for parameter changes, and are skipped otherwise.
+    // A composition pass started while tracking records the parameter changes of its composables.
     @Volatile private var trackingParameterChanges = false
 
     /**
@@ -188,20 +188,28 @@ internal class StateReadHandler(
             }
 
             override fun onBeginComposition(composition: ObservableComposition) {
-                if (!trackingParameterChanges) {
+                val observing = observingStateReads
+                val passes = compositionPasses.get()
+                if (!observing && passes == null) {
                     return
                 }
-                val passes =
-                    compositionPasses.get()
-                        ?: mutableListOf<CompositionPass>().also { compositionPasses.set(it) }
-                passes.add(CompositionPass(composition, anchorMap))
+                // Keep nested sub-composition passes balanced on the stack even if observation
+                // stopped after an outer pass started on the same thread.
+                (passes ?: mutableListOf<CompositionPass>().also { compositionPasses.set(it) }).add(
+                    CompositionPass(
+                        composition = composition,
+                        anchorMap = anchorMap,
+                        observed = observing,
+                        includeParameterChanges = observing && trackingParameterChanges,
+                    )
+                )
             }
 
             override fun onScopeEnter(scope: RecomposeScope) {
+                val pass = currentObservedPass() ?: return
                 val anchor = scope.identity
                 anchor?.let { enteredAnchor.set(it) }
-                // Note: A pass only exists if parameter changes were tracked when it started.
-                currentCompositionPass()?.enterScope(anchor)
+                pass.enterScope(anchor)
             }
 
             override fun onReadInScope(scope: RecomposeScope, value: Any) {
@@ -215,27 +223,45 @@ internal class StateReadHandler(
 
             override fun onScopeExit(scope: RecomposeScope) {
                 enteredAnchor.remove()
-                currentCompositionPass()?.exitScope()
+                val pass = currentObservedPass() ?: return
+                pass.exitScope()
+                if (pass.includeParameterChanges) {
+                    // The recompositions of the pass are completed at the end of the pass, after
+                    // their parameter changes are recorded.
+                    return
+                }
+                val anchor = scope.identity ?: return
+                synchronized(lock) { completeRecomposition(anchor) }
             }
 
             override fun onEndComposition(composition: ObservableComposition) {
                 val pass = removePass(composition) ?: return
-                if (!observingStateReads || pass.dirtyBits.isEmpty() || pass.hasOpenScopes) {
-                    // Nothing to report, or the composition was aborted by an exception.
+                if (!pass.observed) {
                     return
                 }
                 // The recomposition is done.
                 // We can now read the parameter values for all the registered parameter changes.
                 // This is done outside of [lock], since it uses reflection.
-                val changes = findChangedParameterValues(pass)
-                if (changes.isNotEmpty()) {
-                    synchronized(lock) {
-                        changes.forEach { (anchor, parameterChanges) ->
-                            if (isObserved(anchor)) {
-                                cache.addParameterChanges(anchor, parameterChanges)
-                            }
+                // Note: If scopes are still open, the composition was aborted by an exception.
+                val changes =
+                    if (
+                        pass.includeParameterChanges && observingStateReads && !pass.hasOpenScopes
+                    ) {
+                        findChangedParameterValues(pass)
+                    } else {
+                        emptyList()
+                    }
+                val recompositions = pass.recompositionsToComplete
+                if (changes.isEmpty() && recompositions.isEmpty()) {
+                    return
+                }
+                synchronized(lock) {
+                    changes.forEach { (anchor, parameterChanges) ->
+                        if (isObserved(anchor)) {
+                            cache.addParameterChanges(anchor, parameterChanges)
                         }
                     }
+                    recompositions.forEach { completeRecomposition(it) }
                 }
             }
 
@@ -251,7 +277,7 @@ internal class StateReadHandler(
             override fun onScopeDisposed(scope: RecomposeScope) {}
 
             override fun traceEventStart(key: Int, dirty1: Int, dirty2: Int, info: String) {
-                currentCompositionPass()?.traceEventStart(key, dirty1, dirty2)
+                currentObservedPass()?.traceEventStart(key, dirty1, dirty2)
             }
 
             override fun traceEventEnd() {}
@@ -310,8 +336,8 @@ internal class StateReadHandler(
                     }
             if (anchorsToObserve != anchorsObserved) {
                 anchorsObserved = anchorsToObserve
-                if (anchorsToObserve.isNotEmpty()) {
-                    cache.removeAllExcept(anchorsToObserve)
+                if (anchorsToObserve.isNotEmpty() && cache.removeAllExcept(anchorsToObserve)) {
+                    hasNewRecompositions = true
                 }
             }
             val includeParameterChanges =
@@ -353,18 +379,36 @@ internal class StateReadHandler(
         // This is done outside of [lock], since only the current thread uses these.
         recordCompositionData(composer)
         // The scope is entered by the observer right before this hook is called, unless the
-        // observer is not attached (yet) to the composition being composed.
-        val entered = enteredAnchor.get() === anchor
+        // observer is not attached (yet) to the composition being composed, or the composition
+        // pass started while state reads were not observed.
+        val entered = enteredAnchor.get() === anchor && currentObservedPass() != null
         enteredAnchor.remove()
         synchronized(lock) {
-            val data = super.incrementRecompositionCount(composer, anchor) ?: return null
+            val data = recompositionData(anchor) ?: return null
             if (entered && isObserved(anchor)) {
+                // Count this recomposition when it completes, such that a client does not see it
+                // before all its state reads and parameter changes are recorded. The observer is
+                // pinned for the composition pass, so the completion is reported to the observer.
+                data.startRecomposition()
                 // Let the client tell this recomposition apart from one that did not happen yet.
                 // Not when this recomposition is not observed, since its state reads are then not
                 // recorded.
                 data.markObserved()
+            } else {
+                data.incrementCount()
             }
             return data
+        }
+    }
+
+    /**
+     * Count the recomposition in progress of the composable with [anchor], now that all its state
+     * reads and parameter changes are recorded.
+     */
+    @GuardedBy("lock")
+    private fun completeRecomposition(anchor: Any) {
+        if (counts[anchor]?.completeRecomposition() == true) {
+            hasNewRecompositions = true
         }
     }
 
@@ -381,16 +425,14 @@ internal class StateReadHandler(
      * composition among the composition roots of the Android Views on the main thread.
      */
     private fun recordCompositionData(composer: Composer) {
-        if (!trackingParameterChanges) {
-            return
-        }
-        val pass = currentCompositionPass() ?: return
-        if (pass.compositionData == null && pass.hasOpenScopes) {
+        val pass = currentObservedPass() ?: return
+        if (pass.includeParameterChanges && pass.compositionData == null && pass.hasOpenScopes) {
             pass.compositionData = composer.compositionData
         }
     }
 
-    private fun currentCompositionPass(): CompositionPass? = compositionPasses.get()?.lastOrNull()
+    private fun currentObservedPass(): CompositionPass? =
+        compositionPasses.get()?.lastOrNull()?.takeIf { it.observed }
 
     /**
      * Return true if the composable with [anchor] is being observed.
@@ -451,6 +493,9 @@ internal class StateReadHandler(
     private fun findChangedParameterValues(
         pass: CompositionPass
     ): List<Pair<Any, List<RawParameter>>> {
+        if (pass.dirtyBits.isEmpty()) {
+            return emptyList()
+        }
         val compositionData = pass.compositionData ?: return emptyList()
         val result = mutableListOf<Pair<Any, List<RawParameter>>>()
         for ((anchor, candidates) in pass.dirtyBits) {
@@ -527,7 +572,9 @@ internal class StateReadHandler(
     private fun stopObservingStateReads() {
         observingStateReads = false
         trackParameterChanges(false)
-        cache.clear()
+        if (cache.clear()) {
+            hasNewRecompositions = true
+        }
         scope.launch { stopObservingOnMainThread() }
     }
 
@@ -556,10 +603,15 @@ internal class StateReadHandler(
      * [CompositionObserver.onEndComposition].
      *
      * Instances are confined to the thread doing the composition and do not need [lock].
+     *
+     * @param observed true if state reads were observed when the pass started
+     * @param includeParameterChanges true if parameter changes were tracked when the pass started
      */
     private class CompositionPass(
         val composition: ObservableComposition,
         private val anchorMap: AnchorMap,
+        val observed: Boolean,
+        val includeParameterChanges: Boolean,
     ) {
         // The anchors of the entered scopes with the innermost scope last.
         // A null value is used for scopes that are not being observed.
@@ -585,8 +637,25 @@ internal class StateReadHandler(
         val hasOpenScopes: Boolean
             get() = scopeAnchors.isNotEmpty()
 
+        // The anchors of the observed scopes entered in this pass, when parameter changes are
+        // tracked.
+        private val enteredAnchors = mutableListOf<Any>()
+
+        /**
+         * The anchors of the recompositions to complete at the end of this pass: the observed
+         * scopes entered in this pass when parameter changes are tracked, since their
+         * recompositions are completed after their parameter changes are recorded. Otherwise the
+         * recompositions are completed when their scopes exit, and only the scopes left open by an
+         * exception are returned.
+         */
+        val recompositionsToComplete: List<Any>
+            get() = if (includeParameterChanges) enteredAnchors else scopeAnchors.filterNotNull()
+
         fun enterScope(anchor: Any?) {
             scopeAnchors.add(anchor)
+            if (includeParameterChanges) {
+                anchor?.let { enteredAnchors.add(it) }
+            }
             innermostScopeTraced = false
         }
 
@@ -600,7 +669,7 @@ internal class StateReadHandler(
         }
 
         fun traceEventStart(key: Int, dirty1: Int, dirty2: Int) {
-            if (innermostScopeTraced) {
+            if (!includeParameterChanges || innermostScopeTraced) {
                 return
             }
             val anchor = scopeAnchors.lastOrNull() ?: return
