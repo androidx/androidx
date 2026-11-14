@@ -21,6 +21,7 @@ import android.net.Uri
 import android.os.Build
 import android.os.ext.SdkExtensions
 import android.widget.photopicker.EmbeddedPhotoPickerFeatureInfo
+import androidx.annotation.ChecksSdkIntAtLeast
 import androidx.annotation.RequiresExtension
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.clearText
@@ -45,6 +46,29 @@ enum class MediaTypeFilter {
     CUSTOM,
 }
 
+/** What, if anything, the picker should highlight when it opens (SDK extension 19+). */
+enum class HighlightMode {
+    NONE,
+    SEARCH_QUERY,
+    ALBUM,
+}
+
+/** Well-known highlight album IDs plus a free-form custom entry. */
+enum class HighlightAlbum(val albumId: String) {
+    CAMERA("android.provider.media.PICK_IMAGES_HIGHLIGHT_ALBUM_CAMERA"),
+    FAVORITES("android.provider.media.PICK_IMAGES_HIGHLIGHT_ALBUM_FAVORITES"),
+    VIDEOS("android.provider.media.PICK_IMAGES_HIGHLIGHT_ALBUM_VIDEOS"),
+    SCREENSHOTS("android.provider.media.PICK_IMAGES_HIGHLIGHT_ALBUM_SCREENSHOTS"),
+    DOWNLOADS("android.provider.media.PICK_IMAGES_HIGHLIGHT_ALBUM_DOWNLOADS"),
+    CUSTOM(""),
+}
+
+/** SDK extension levels (on UPSIDE_DOWN_CAKE) that gate optional picker features. */
+object PickerExtensions {
+    const val HIGHLIGHTS = 19
+    const val LAUNCH_EXPANDED = 21
+}
+
 /**
  * Holds every option the config screen exposes and builds the matching
  * [EmbeddedPhotoPickerFeatureInfo]. Survives configuration changes via [Saver].
@@ -62,6 +86,20 @@ class TestAppState {
     var accentColor by mutableStateOf<Long?>(null) // null means default system accent
     var themeNightMode by mutableIntStateOf(Configuration.UI_MODE_NIGHT_UNDEFINED)
 
+    // Launch behaviour
+    var launchExpanded by mutableStateOf(false) // Ext 21+
+    var highlightMode by mutableStateOf(HighlightMode.NONE) // Ext 19+
+    val highlightSearchQuery = TextFieldState()
+    var highlightAlbum by mutableStateOf(HighlightAlbum.CAMERA)
+    val customHighlightAlbumId = TextFieldState()
+
+    /** The album ID to highlight, honouring the custom entry. */
+    val highlightAlbumId: String
+        get() =
+            if (highlightAlbum == HighlightAlbum.CUSTOM)
+                customHighlightAlbumId.text.trim().toString()
+            else highlightAlbum.albumId
+
     // Media the user picked in the current / previous session.
     var selectedUris by mutableStateOf<List<Uri>>(emptyList())
 
@@ -77,6 +115,11 @@ class TestAppState {
         accentColor = null
         themeNightMode = Configuration.UI_MODE_NIGHT_UNDEFINED
         preSelectPreviousItems = false
+        launchExpanded = false
+        highlightMode = HighlightMode.NONE
+        highlightSearchQuery.clearText()
+        highlightAlbum = HighlightAlbum.CAMERA
+        customHighlightAlbumId.clearText()
     }
 
     /** Prepares [selectedUris] for a new session according to [preSelectPreviousItems]. */
@@ -108,6 +151,27 @@ class TestAppState {
                 .setThemeNightMode(themeNightMode)
                 .setMimeTypes(mimeTypes)
         accentColor?.let { builder.setAccentColor(it) }
+
+        if (SdkExtensionsHelper.isAtLeast(PickerExtensions.HIGHLIGHTS)) {
+            when (highlightMode) {
+                HighlightMode.SEARCH_QUERY ->
+                    highlightSearchQuery.text
+                        .takeIf { it.isNotBlank() }
+                        ?.let {
+                            builder.setHighlightSearchMediaTextQuery(it.toString())
+                        }
+                HighlightMode.ALBUM ->
+                    highlightAlbumId
+                        .takeIf { it.isNotEmpty() }
+                        ?.let {
+                            builder.setHighlightAlbumId(it)
+                        }
+                HighlightMode.NONE -> Unit
+            }
+        }
+        if (SdkExtensionsHelper.isAtLeast(PickerExtensions.LAUNCH_EXPANDED)) {
+            builder.setPickerLaunchedInExpandedState(launchExpanded)
+        }
         return builder.build()
     }
 
@@ -127,6 +191,11 @@ class TestAppState {
                         state.themeNightMode,
                         state.selectedUris.map { it.toString() },
                         state.preSelectPreviousItems,
+                        state.launchExpanded,
+                        state.highlightMode.name,
+                        state.highlightSearchQuery.text.toString(),
+                        state.highlightAlbum.name,
+                        state.customHighlightAlbumId.text.toString(),
                     )
                 },
                 restore = { list ->
@@ -141,6 +210,11 @@ class TestAppState {
                         @Suppress("UNCHECKED_CAST")
                         selectedUris = (list[7] as List<String>).map { Uri.parse(it) }
                         preSelectPreviousItems = list[8] as Boolean
+                        launchExpanded = list[9] as Boolean
+                        highlightMode = HighlightMode.valueOf(list[10] as String)
+                        highlightSearchQuery.setTextAndPlaceCursorAtEnd(list[11] as String)
+                        highlightAlbum = HighlightAlbum.valueOf(list[12] as String)
+                        customHighlightAlbumId.setTextAndPlaceCursorAtEnd(list[13] as String)
                     }
                 },
             )
@@ -153,7 +227,11 @@ object SdkExtensionsHelper {
         SdkExtensions.getExtensionVersion(Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
     }
 
+    /** Returns true when the device's U extension level is at least [requiredExtension]. */
+    @ChecksSdkIntAtLeast(parameter = 0, extension = Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
+    fun isAtLeast(requiredExtension: Int): Boolean = extensionVersion >= requiredExtension
+
     /** Returns true when [requiredExtension] is null or the device is at least at that level. */
     fun isAtLeast(requiredExtension: Int?): Boolean =
-        requiredExtension == null || extensionVersion >= requiredExtension
+        requiredExtension == null || isAtLeast(requiredExtension)
 }

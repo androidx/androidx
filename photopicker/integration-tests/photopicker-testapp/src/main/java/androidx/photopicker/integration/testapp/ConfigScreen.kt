@@ -32,15 +32,26 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.Button
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExposedDropdownMenu
+import androidx.compose.material3.ExposedDropdownMenuAnchorType
+import androidx.compose.material3.ExposedDropdownMenuBox
+import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -66,6 +77,7 @@ fun ConfigScreen(state: TestAppState, modifier: Modifier = Modifier) {
         ) {
             SelectionGroup(state)
             AppearanceGroup(state)
+            LaunchBehaviourGroup(state)
         }
         ConfigBottomBar(
             summary = configSummary(state),
@@ -199,6 +211,95 @@ private fun AccentSwatch(color: Color, isSelected: Boolean, onClick: () -> Unit)
     }
 }
 
+/** How the picker opens: expanded or collapsed, and what it highlights first. */
+@Composable
+private fun LaunchBehaviourGroup(state: TestAppState) {
+    val summary = buildList {
+        if (state.launchExpanded) add(stringResource(R.string.summary_launch_expanded))
+        if (state.highlightMode != HighlightMode.NONE) {
+            add(stringResource(highlightModeLabelRes(state.highlightMode)))
+        }
+    }
+    OptionGroup(
+        title = stringResource(R.string.group_launch_behaviour),
+        summary = summary.joinToString(SUMMARY_SEPARATOR),
+        initiallyExpanded = true,
+    ) {
+        SwitchRow(
+            title = stringResource(R.string.label_launch_expanded),
+            description = stringResource(R.string.desc_launch_expanded),
+            checked = state.launchExpanded,
+            onCheckedChange = { state.launchExpanded = it },
+            requiredExtension = PickerExtensions.LAUNCH_EXPANDED,
+        )
+        SegmentedRow(
+            title = stringResource(R.string.label_highlight),
+            description = stringResource(R.string.desc_highlight),
+            options = HighlightMode.entries.map { it to stringResource(highlightModeLabelRes(it)) },
+            selected = state.highlightMode,
+            onSelected = { state.highlightMode = it },
+            requiredExtension = PickerExtensions.HIGHLIGHTS,
+        )
+        AnimatedVisibility(visible = state.highlightMode == HighlightMode.SEARCH_QUERY) {
+            OutlinedTextField(
+                state = state.highlightSearchQuery,
+                label = { Text(stringResource(R.string.label_highlight_search_query)) },
+                lineLimits = TextFieldLineLimits.SingleLine,
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
+        AnimatedVisibility(visible = state.highlightMode == HighlightMode.ALBUM) {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                HighlightAlbumDropdown(
+                    selected = state.highlightAlbum,
+                    onSelected = { state.highlightAlbum = it },
+                )
+                AnimatedVisibility(visible = state.highlightAlbum == HighlightAlbum.CUSTOM) {
+                    OutlinedTextField(
+                        state = state.customHighlightAlbumId,
+                        label = { Text(stringResource(R.string.label_custom_highlight_album_id)) },
+                        lineLimits = TextFieldLineLimits.SingleLine,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun HighlightAlbumDropdown(
+    selected: HighlightAlbum,
+    onSelected: (HighlightAlbum) -> Unit,
+) {
+    var expanded by remember { mutableStateOf(false) }
+    val selectedLabel = stringResource(highlightAlbumLabelRes(selected))
+    ExposedDropdownMenuBox(expanded = expanded, onExpandedChange = { expanded = it }) {
+        OutlinedTextField(
+            // Read-only anchor; recreated whenever the selection changes.
+            state = remember(selectedLabel) { TextFieldState(selectedLabel) },
+            readOnly = true,
+            label = { Text(stringResource(R.string.label_highlight_album)) },
+            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) },
+            modifier =
+                Modifier.menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable)
+                    .fillMaxWidth(),
+        )
+        ExposedDropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+            HighlightAlbum.entries.forEach { album ->
+                DropdownMenuItem(
+                    text = { Text(stringResource(highlightAlbumLabelRes(album))) },
+                    onClick = {
+                        onSelected(album)
+                        expanded = false
+                    },
+                )
+            }
+        }
+    }
+}
+
 /** Fixed bottom bar with a one-line summary of the configuration and the launch button. */
 @Composable
 private fun ConfigBottomBar(
@@ -240,10 +341,31 @@ private fun configSummary(state: TestAppState): String {
     if (state.themeNightMode != Configuration.UI_MODE_NIGHT_UNDEFINED) {
         parts += stringResource(themeLabelRes(state.themeNightMode))
     }
+    if (state.launchExpanded) parts += stringResource(R.string.summary_launch_expanded)
+    if (state.highlightMode != HighlightMode.NONE) {
+        parts += stringResource(highlightModeLabelRes(state.highlightMode))
+    }
     return parts.joinToString(SUMMARY_SEPARATOR)
 }
 
 private const val SUMMARY_SEPARATOR = " · "
+
+private fun highlightModeLabelRes(mode: HighlightMode): Int =
+    when (mode) {
+        HighlightMode.NONE -> R.string.highlight_none
+        HighlightMode.SEARCH_QUERY -> R.string.highlight_search_query
+        HighlightMode.ALBUM -> R.string.highlight_album
+    }
+
+private fun highlightAlbumLabelRes(album: HighlightAlbum): Int =
+    when (album) {
+        HighlightAlbum.CAMERA -> R.string.album_camera
+        HighlightAlbum.FAVORITES -> R.string.album_favorites
+        HighlightAlbum.VIDEOS -> R.string.album_videos
+        HighlightAlbum.SCREENSHOTS -> R.string.album_screenshots
+        HighlightAlbum.DOWNLOADS -> R.string.album_downloads
+        HighlightAlbum.CUSTOM -> R.string.album_custom
+    }
 
 private fun mediaTypeLabelRes(filter: MediaTypeFilter): Int =
     when (filter) {

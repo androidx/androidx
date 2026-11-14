@@ -51,6 +51,26 @@
     <string name="theme_light">Light</string>
     <string name="theme_dark">Dark</string>
 
+    <!-- Launch behaviour group -->
+    <string name="group_launch_behaviour">Launch behaviour</string>
+    <string name="label_launch_expanded">Start expanded</string>
+    <string name="desc_launch_expanded">Open the picker in expanded mode instead of collapsed</string>
+    <string name="label_highlight">Highlight on open</string>
+    <string name="desc_highlight">Surface search results or an album first</string>
+    <string name="highlight_none">None</string>
+    <string name="highlight_search_query">Search query</string>
+    <string name="highlight_album">Album</string>
+    <string name="label_highlight_search_query">Search query to highlight</string>
+    <string name="label_highlight_album">Album to highlight</string>
+    <string name="album_camera">Camera</string>
+    <string name="album_favorites">Favorites</string>
+    <string name="album_videos">Videos</string>
+    <string name="album_screenshots">Screenshots</string>
+    <string name="album_downloads">Downloads</string>
+    <string name="album_custom">Custom</string>
+    <string name="label_custom_highlight_album_id">Custom album ID</string>
+    <string name="summary_launch_expanded">Expanded</string>
+
     <!-- Summary / bottom bar -->
     <string name="summary_limit">Limit %1$s</string>
     <string name="summary_ordered">Ordered</string>

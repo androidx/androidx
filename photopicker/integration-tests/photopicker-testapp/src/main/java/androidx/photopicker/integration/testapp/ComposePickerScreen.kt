@@ -77,6 +77,7 @@ fun ComposePickerScreen(state: TestAppState, modifier: Modifier = Modifier) {
 
     val pickerState =
         rememberEmbeddedPhotoPickerState(
+            initialExpandedValue = state.launchExpanded,
             initialMediaSelection = state.selectedUris.toSet(),
             onError = { throwable ->
                 // Ignore errors raised while leaving the screen or during normal teardown.
@@ -111,7 +112,8 @@ fun ComposePickerScreen(state: TestAppState, modifier: Modifier = Modifier) {
 
     val sheetState =
         rememberBottomSheetState(
-            initialValue = SheetValue.PartiallyExpanded,
+            initialValue =
+                if (state.launchExpanded) SheetValue.Expanded else SheetValue.PartiallyExpanded,
             // The picker sheet is never dismissed; back / close navigates away instead.
             enabledValues = setOf(SheetValue.PartiallyExpanded, SheetValue.Expanded),
         )
