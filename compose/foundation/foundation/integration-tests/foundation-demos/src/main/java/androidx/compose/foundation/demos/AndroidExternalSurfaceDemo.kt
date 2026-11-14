@@ -16,11 +16,13 @@
 
 package androidx.compose.foundation.demos
 
+import android.os.Build
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.samples.AndroidEmbeddedExternalSurfaceColors
+import androidx.compose.foundation.samples.AndroidExternalSurfaceChildSurfaceHostSample
 import androidx.compose.foundation.samples.AndroidExternalSurfaceColors
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.Text
@@ -36,5 +38,10 @@ fun AndroidExternalSurfaceDemo() {
         Spacer(Modifier.height(50.dp))
         Text("AndroidEmbeddedExternalSurface:")
         AndroidEmbeddedExternalSurfaceColors()
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            Spacer(Modifier.height(50.dp))
+            Text("AndroidExternalSurface ChildSurfacePackage:")
+            AndroidExternalSurfaceChildSurfaceHostSample()
+        }
     }
 }
