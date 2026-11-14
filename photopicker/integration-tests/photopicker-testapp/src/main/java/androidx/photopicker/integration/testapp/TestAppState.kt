@@ -21,6 +21,7 @@ import android.net.Uri
 import android.os.Build
 import android.os.ext.SdkExtensions
 import android.widget.photopicker.EmbeddedPhotoPickerFeatureInfo
+import android.widget.photopicker.EmbeddedPhotoPickerUiCustomizationParams
 import androidx.annotation.ChecksSdkIntAtLeast
 import androidx.annotation.RequiresExtension
 import androidx.compose.foundation.text.input.TextFieldState
@@ -67,6 +68,7 @@ enum class HighlightAlbum(val albumId: String) {
 object PickerExtensions {
     const val HIGHLIGHTS = 19
     const val LAUNCH_EXPANDED = 21
+    const val UI_CUSTOMIZATION = 23
 }
 
 /**
@@ -85,13 +87,20 @@ class TestAppState {
     // Appearance
     var accentColor by mutableStateOf<Long?>(null) // null means default system accent
     var themeNightMode by mutableIntStateOf(Configuration.UI_MODE_NIGHT_UNDEFINED)
+    var gridAspectRatio by // Ext 23+
+        mutableIntStateOf(EmbeddedPhotoPickerUiCustomizationParams.ASPECT_RATIO_UNDEFINED)
 
     // Launch behaviour
     var launchExpanded by mutableStateOf(false) // Ext 21+
+    var launchTab by mutableIntStateOf(EmbeddedPhotoPickerFeatureInfo.TAB_UNSET) // Ext 23+
+    var collapsedModeScrollingEnabled by mutableStateOf(false) // Ext 23+
     var highlightMode by mutableStateOf(HighlightMode.NONE) // Ext 19+
     val highlightSearchQuery = TextFieldState()
     var highlightAlbum by mutableStateOf(HighlightAlbum.CAMERA)
     val customHighlightAlbumId = TextFieldState()
+
+    // Expanded-mode UI (Ext 23+)
+    var selectionBarVisibleInExpandedMode by mutableStateOf(true)
 
     /** The album ID to highlight, honouring the custom entry. */
     val highlightAlbumId: String
@@ -116,10 +125,14 @@ class TestAppState {
         themeNightMode = Configuration.UI_MODE_NIGHT_UNDEFINED
         preSelectPreviousItems = false
         launchExpanded = false
+        launchTab = EmbeddedPhotoPickerFeatureInfo.TAB_UNSET
+        collapsedModeScrollingEnabled = false
         highlightMode = HighlightMode.NONE
         highlightSearchQuery.clearText()
         highlightAlbum = HighlightAlbum.CAMERA
         customHighlightAlbumId.clearText()
+        gridAspectRatio = EmbeddedPhotoPickerUiCustomizationParams.ASPECT_RATIO_UNDEFINED
+        selectionBarVisibleInExpandedMode = true
     }
 
     /** Prepares [selectedUris] for a new session according to [preSelectPreviousItems]. */
@@ -172,6 +185,16 @@ class TestAppState {
         if (SdkExtensionsHelper.isAtLeast(PickerExtensions.LAUNCH_EXPANDED)) {
             builder.setPickerLaunchedInExpandedState(launchExpanded)
         }
+        if (SdkExtensionsHelper.isAtLeast(PickerExtensions.UI_CUSTOMIZATION)) {
+            builder.setLaunchTab(launchTab)
+            builder.setCollapsedModeScrollingEnabled(collapsedModeScrollingEnabled)
+            builder.setEmbeddedUiCustomizationParams(
+                EmbeddedPhotoPickerUiCustomizationParams.Builder()
+                    .setAspectRatio(gridAspectRatio)
+                    .setSelectionBarVisibleInExpandedMode(selectionBarVisibleInExpandedMode)
+                    .build()
+            )
+        }
         return builder.build()
     }
 
@@ -196,6 +219,10 @@ class TestAppState {
                         state.highlightSearchQuery.text.toString(),
                         state.highlightAlbum.name,
                         state.customHighlightAlbumId.text.toString(),
+                        state.launchTab,
+                        state.collapsedModeScrollingEnabled,
+                        state.gridAspectRatio,
+                        state.selectionBarVisibleInExpandedMode,
                     )
                 },
                 restore = { list ->
@@ -215,6 +242,10 @@ class TestAppState {
                         highlightSearchQuery.setTextAndPlaceCursorAtEnd(list[11] as String)
                         highlightAlbum = HighlightAlbum.valueOf(list[12] as String)
                         customHighlightAlbumId.setTextAndPlaceCursorAtEnd(list[13] as String)
+                        launchTab = list[14] as Int
+                        collapsedModeScrollingEnabled = list[15] as Boolean
+                        gridAspectRatio = list[16] as Int
+                        selectionBarVisibleInExpandedMode = list[17] as Boolean
                     }
                 },
             )

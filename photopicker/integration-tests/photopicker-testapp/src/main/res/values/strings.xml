@@ -70,6 +70,25 @@
     <string name="album_custom">Custom</string>
     <string name="label_custom_highlight_album_id">Custom album ID</string>
     <string name="summary_launch_expanded">Expanded</string>
+    <string name="label_launch_tab">Starting tab</string>
+    <string name="tab_default">Default</string>
+    <string name="tab_photos">Photos</string>
+    <string name="tab_albums">Albums</string>
+    <string name="label_collapsed_mode_scrolling">Allow scrolling while collapsed</string>
+    <string name="desc_collapsed_mode_scrolling">Let the media grid scroll without expanding the picker first</string>
+    <string name="summary_collapsed_scrolling">Collapsed scrolling</string>
+
+    <!-- Appearance: grid aspect ratio (Ext 23+) -->
+    <string name="label_grid_aspect_ratio">Media grid aspect ratio</string>
+    <string name="aspect_ratio_default">Default</string>
+    <string name="aspect_ratio_1_1">1:1</string>
+    <string name="aspect_ratio_9_16">9:16</string>
+
+    <!-- Expanded-mode UI group (Ext 23+) -->
+    <string name="group_expanded_mode_ui">Expanded-mode UI</string>
+    <string name="label_show_selection_bar">Show selection bar</string>
+    <string name="desc_show_selection_bar">Show the selected-items bar while the picker is expanded</string>
+    <string name="summary_selection_bar_hidden">Selection bar hidden</string>
 
     <!-- Summary / bottom bar -->
     <string name="summary_limit">Limit %1$s</string>

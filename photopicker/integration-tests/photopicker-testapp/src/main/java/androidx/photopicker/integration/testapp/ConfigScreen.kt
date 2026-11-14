@@ -17,6 +17,8 @@
 package androidx.photopicker.integration.testapp
 
 import android.content.res.Configuration
+import android.widget.photopicker.EmbeddedPhotoPickerFeatureInfo
+import android.widget.photopicker.EmbeddedPhotoPickerUiCustomizationParams
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -78,6 +80,7 @@ fun ConfigScreen(state: TestAppState, modifier: Modifier = Modifier) {
             SelectionGroup(state)
             AppearanceGroup(state)
             LaunchBehaviourGroup(state)
+            ExpandedModeUiGroup(state)
         }
         ConfigBottomBar(
             summary = configSummary(state),
@@ -169,6 +172,21 @@ private fun AppearanceGroup(state: TestAppState) {
             selected = state.themeNightMode,
             onSelected = { state.themeNightMode = it },
         )
+        SegmentedRow(
+            title = stringResource(R.string.label_grid_aspect_ratio),
+            options =
+                listOf(
+                    EmbeddedPhotoPickerUiCustomizationParams.ASPECT_RATIO_UNDEFINED to
+                        stringResource(R.string.aspect_ratio_default),
+                    EmbeddedPhotoPickerUiCustomizationParams.ASPECT_RATIO_SQUARE_1_1 to
+                        stringResource(R.string.aspect_ratio_1_1),
+                    EmbeddedPhotoPickerUiCustomizationParams.ASPECT_RATIO_PORTRAIT_9_16 to
+                        stringResource(R.string.aspect_ratio_9_16),
+                ),
+            selected = state.gridAspectRatio,
+            onSelected = { state.gridAspectRatio = it },
+            requiredExtension = PickerExtensions.UI_CUSTOMIZATION,
+        )
     }
 }
 
@@ -216,6 +234,9 @@ private fun AccentSwatch(color: Color, isSelected: Boolean, onClick: () -> Unit)
 private fun LaunchBehaviourGroup(state: TestAppState) {
     val summary = buildList {
         if (state.launchExpanded) add(stringResource(R.string.summary_launch_expanded))
+        if (state.launchTab != EmbeddedPhotoPickerFeatureInfo.TAB_UNSET) {
+            add(stringResource(launchTabLabelRes(state.launchTab)))
+        }
         if (state.highlightMode != HighlightMode.NONE) {
             add(stringResource(highlightModeLabelRes(state.highlightMode)))
         }
@@ -231,6 +252,28 @@ private fun LaunchBehaviourGroup(state: TestAppState) {
             checked = state.launchExpanded,
             onCheckedChange = { state.launchExpanded = it },
             requiredExtension = PickerExtensions.LAUNCH_EXPANDED,
+        )
+        SegmentedRow(
+            title = stringResource(R.string.label_launch_tab),
+            options =
+                listOf(
+                    EmbeddedPhotoPickerFeatureInfo.TAB_UNSET to
+                        stringResource(R.string.tab_default),
+                    EmbeddedPhotoPickerFeatureInfo.TAB_IMAGES to
+                        stringResource(R.string.tab_photos),
+                    EmbeddedPhotoPickerFeatureInfo.TAB_ALBUMS to
+                        stringResource(R.string.tab_albums),
+                ),
+            selected = state.launchTab,
+            onSelected = { state.launchTab = it },
+            requiredExtension = PickerExtensions.UI_CUSTOMIZATION,
+        )
+        SwitchRow(
+            title = stringResource(R.string.label_collapsed_mode_scrolling),
+            description = stringResource(R.string.desc_collapsed_mode_scrolling),
+            checked = state.collapsedModeScrollingEnabled,
+            onCheckedChange = { state.collapsedModeScrollingEnabled = it },
+            requiredExtension = PickerExtensions.UI_CUSTOMIZATION,
         )
         SegmentedRow(
             title = stringResource(R.string.label_highlight),
@@ -300,6 +343,25 @@ private fun HighlightAlbumDropdown(
     }
 }
 
+/** Which picker chrome is shown while expanded (EmbeddedPhotoPickerUiCustomizationParams). */
+@Composable
+private fun ExpandedModeUiGroup(state: TestAppState) {
+    OptionGroup(
+        title = stringResource(R.string.group_expanded_mode_ui),
+        summary =
+            if (state.selectionBarVisibleInExpandedMode) ""
+            else stringResource(R.string.summary_selection_bar_hidden),
+        requiredExtension = PickerExtensions.UI_CUSTOMIZATION,
+    ) {
+        SwitchRow(
+            title = stringResource(R.string.label_show_selection_bar),
+            description = stringResource(R.string.desc_show_selection_bar),
+            checked = state.selectionBarVisibleInExpandedMode,
+            onCheckedChange = { state.selectionBarVisibleInExpandedMode = it },
+        )
+    }
+}
+
 /** Fixed bottom bar with a one-line summary of the configuration and the launch button. */
 @Composable
 private fun ConfigBottomBar(
@@ -342,13 +404,41 @@ private fun configSummary(state: TestAppState): String {
         parts += stringResource(themeLabelRes(state.themeNightMode))
     }
     if (state.launchExpanded) parts += stringResource(R.string.summary_launch_expanded)
+    if (state.launchTab != EmbeddedPhotoPickerFeatureInfo.TAB_UNSET) {
+        parts += stringResource(launchTabLabelRes(state.launchTab))
+    }
+    if (state.collapsedModeScrollingEnabled) {
+        parts += stringResource(R.string.summary_collapsed_scrolling)
+    }
     if (state.highlightMode != HighlightMode.NONE) {
         parts += stringResource(highlightModeLabelRes(state.highlightMode))
+    }
+    if (state.gridAspectRatio != EmbeddedPhotoPickerUiCustomizationParams.ASPECT_RATIO_UNDEFINED) {
+        parts += stringResource(aspectRatioLabelRes(state.gridAspectRatio))
+    }
+    if (!state.selectionBarVisibleInExpandedMode) {
+        parts += stringResource(R.string.summary_selection_bar_hidden)
     }
     return parts.joinToString(SUMMARY_SEPARATOR)
 }
 
 private const val SUMMARY_SEPARATOR = " · "
+
+private fun launchTabLabelRes(tab: Int): Int =
+    when (tab) {
+        EmbeddedPhotoPickerFeatureInfo.TAB_IMAGES -> R.string.tab_photos
+        EmbeddedPhotoPickerFeatureInfo.TAB_ALBUMS -> R.string.tab_albums
+        else -> R.string.tab_default
+    }
+
+private fun aspectRatioLabelRes(aspectRatio: Int): Int =
+    when (aspectRatio) {
+        EmbeddedPhotoPickerUiCustomizationParams.ASPECT_RATIO_SQUARE_1_1 ->
+            R.string.aspect_ratio_1_1
+        EmbeddedPhotoPickerUiCustomizationParams.ASPECT_RATIO_PORTRAIT_9_16 ->
+            R.string.aspect_ratio_9_16
+        else -> R.string.aspect_ratio_default
+    }
 
 private fun highlightModeLabelRes(mode: HighlightMode): Int =
     when (mode) {
