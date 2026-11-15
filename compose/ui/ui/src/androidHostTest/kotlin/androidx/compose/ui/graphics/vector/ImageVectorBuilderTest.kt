@@ -16,6 +16,10 @@
 
 package androidx.compose.ui.graphics.vector
 
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.isSpecified
 import androidx.compose.ui.unit.dp
 import com.google.common.truth.Truth
 import org.junit.Test
@@ -118,6 +122,127 @@ class ImageVectorBuilderTest {
 
         val path5 = group4[0] as VectorPath
         Truth.assertThat(path5.name).isEqualTo("path5")
+    }
+
+    @Test
+    fun contentTintColorMatchesGroupComponentAcrossBrushesAndGroups() {
+        val singleColorVector =
+            builder()
+                .apply {
+                    addGroup("nested")
+                    addPath(
+                        pathData = listOf(PathNode.LineTo(5f, 5f)),
+                        fill = SolidColor(Color.Blue),
+                    )
+                    addPath(
+                        pathData = listOf(PathNode.LineTo(10f, 10f)),
+                        stroke = SolidColor(Color.Blue.copy(alpha = 0.5f)),
+                    )
+                    clearGroup()
+                }
+                .build()
+        assertTintParity(singleColorVector, Color.Blue)
+
+        val translucentFirstVector =
+            builder()
+                .apply {
+                    addGroup("nestedTranslucent")
+                    addPath(
+                        pathData = listOf(PathNode.LineTo(5f, 5f)),
+                        fill = SolidColor(Color.Blue.copy(alpha = 0.5f)),
+                    )
+                    clearGroup()
+                    addPath(
+                        pathData = listOf(PathNode.LineTo(10f, 10f)),
+                        fill = SolidColor(Color.Blue),
+                    )
+                }
+                .build()
+        assertTintParity(translucentFirstVector, Color.Blue)
+
+        val multiColorVector =
+            builder()
+                .apply {
+                    addPath(
+                        pathData = listOf(PathNode.LineTo(5f, 5f)),
+                        fill = SolidColor(Color.Blue),
+                    )
+                    addGroup("nestedRed")
+                    addPath(
+                        pathData = listOf(PathNode.LineTo(10f, 10f)),
+                        fill = SolidColor(Color.Red),
+                    )
+                    clearGroup()
+                }
+                .build()
+        assertTintParity(multiColorVector, Color.Unspecified)
+
+        val gradientVector =
+            builder()
+                .apply {
+                    addPath(
+                        pathData = listOf(PathNode.LineTo(10f, 10f)),
+                        fill = Brush.horizontalGradient(listOf(Color.Blue, Color.Blue)),
+                    )
+                }
+                .build()
+        assertTintParity(gradientVector, Color.Unspecified)
+
+        val nestedGradientWithSolidSiblingVector =
+            builder()
+                .apply {
+                    addGroup("nestedGradient")
+                    addPath(
+                        pathData = listOf(PathNode.LineTo(5f, 5f)),
+                        fill = Brush.horizontalGradient(listOf(Color.Blue, Color.Blue)),
+                    )
+                    clearGroup()
+                    addPath(
+                        pathData = listOf(PathNode.LineTo(10f, 10f)),
+                        fill = SolidColor(Color.Blue),
+                    )
+                }
+                .build()
+        assertTintParity(nestedGradientWithSolidSiblingVector, Color.Unspecified)
+
+        val emptyVector = builder().build()
+        assertTintParity(emptyVector, Color.Unspecified)
+
+        val differingFillAndStrokeVector =
+            builder()
+                .apply {
+                    addPath(
+                        pathData = listOf(PathNode.LineTo(10f, 10f)),
+                        fill = SolidColor(Color.Blue),
+                        stroke = SolidColor(Color.Red),
+                    )
+                }
+                .build()
+        assertTintParity(differingFillAndStrokeVector, Color.Unspecified)
+
+        val nullBrushAlongsideSolidVector =
+            builder()
+                .apply {
+                    addPath(pathData = listOf(PathNode.LineTo(24f, 24f)))
+                    addPath(
+                        pathData = listOf(PathNode.LineTo(10f, 10f)),
+                        fill = SolidColor(Color.Blue),
+                    )
+                }
+                .build()
+        assertTintParity(nullBrushAlongsideSolidVector, Color.Blue)
+    }
+
+    private fun assertTintParity(imageVector: ImageVector, expectedTintColor: Color) {
+        Truth.assertThat(imageVector.contentTintColor).isEqualTo(expectedTintColor)
+        val materializedRoot = GroupComponent().apply { createGroupComponent(imageVector.root) }
+        val materializedTintColor =
+            if (materializedRoot.isTintable && materializedRoot.tintColor.isSpecified) {
+                materializedRoot.tintColor.toOpaque()
+            } else {
+                Color.Unspecified
+            }
+        Truth.assertThat(materializedTintColor).isEqualTo(imageVector.contentTintColor)
     }
 }
 

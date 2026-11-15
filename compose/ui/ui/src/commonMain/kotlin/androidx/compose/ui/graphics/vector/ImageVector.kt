@@ -77,6 +77,12 @@ internal constructor(
     internal val genId: Int = generateImageVectorId(),
 ) {
     /**
+     * Single opaque solid RGB color shared by all paths in [root], or [Color.Unspecified] if [root]
+     * contains no specified solid color, multiple distinct RGB colors, or any non-solid brush.
+     */
+    internal val contentTintColor: Color = computeSingleTintColor(root)
+
+    /**
      * Builder used to construct a Vector graphic tree. This is useful for caching the result of
      * expensive operations used to construct a vector graphic for compose. For example, the vector
      * graphic could be serialized and downloaded from a server and represented internally in a
