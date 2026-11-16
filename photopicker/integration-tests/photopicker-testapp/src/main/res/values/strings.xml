@@ -43,6 +43,29 @@
 
     <!-- Appearance group -->
     <string name="group_appearance">Appearance</string>
+
+    <!-- Selection: location metadata (Ext 23+) -->
+    <string name="label_request_location_metadata">Request location metadata</string>
+    <string name="desc_request_location_metadata">Ask for location metadata of the selected items; the user may still decline</string>
+    <string name="summary_location">Location</string>
+
+    <!-- Selection filters group (PhotoPickerSelectionParams, Ext 22+) -->
+    <string name="group_selection_filters">Selection filters</string>
+    <string name="label_apply_selection_filters">Apply selection filters</string>
+    <string name="desc_apply_selection_filters">Restrict pickable items by duration, resolution and size. Empty fields are not sent.</string>
+    <string name="label_min_video_duration">Min video (s)</string>
+    <string name="label_max_video_duration">Max video (s)</string>
+    <string name="label_min_resolution">Min resolution (px)</string>
+    <string name="label_max_resolution">Max resolution (px)</string>
+    <string name="label_max_item_size">Max item size (MB)</string>
+    <string name="label_max_batch_size">Max batch size (MB)</string>
+    <string name="summary_filters_active">Filters</string>
+
+    <!-- Launch behaviour: highlight type (Ext 21+) -->
+    <string name="label_highlight_type">Highlight layout</string>
+    <string name="desc_highlight_type">Grid requires “Start expanded”; otherwise the picker falls back to a section</string>
+    <string name="highlight_type_section">Section</string>
+    <string name="highlight_type_grid">Grid</string>
     <string name="label_accent_color">Accent color</string>
     <string name="accent_system_default">System accent</string>
     <string name="accent_custom">Custom accent</string>

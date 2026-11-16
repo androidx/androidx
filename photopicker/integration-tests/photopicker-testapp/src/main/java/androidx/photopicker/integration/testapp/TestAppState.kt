@@ -20,8 +20,11 @@ import android.content.res.Configuration
 import android.net.Uri
 import android.os.Build
 import android.os.ext.SdkExtensions
+import android.provider.MediaStore
 import android.widget.photopicker.EmbeddedPhotoPickerFeatureInfo
 import android.widget.photopicker.EmbeddedPhotoPickerUiCustomizationParams
+import android.widget.photopicker.PhotoPickerSelectionParams
+import android.widget.photopicker.PhotoPickerUiCustomizationParams
 import androidx.annotation.ChecksSdkIntAtLeast
 import androidx.annotation.RequiresExtension
 import androidx.compose.foundation.text.input.TextFieldState
@@ -33,6 +36,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.setValue
+import java.time.Duration
 
 enum class Screen {
     CONFIG,
@@ -68,7 +72,11 @@ enum class HighlightAlbum(val albumId: String) {
 object PickerExtensions {
     const val HIGHLIGHTS = 19
     const val LAUNCH_EXPANDED = 21
+    const val HIGHLIGHT_TYPE = 21
+    const val SELECTION_PARAMS = 22
+    const val LEGACY_UI_CUSTOMIZATION = 22
     const val UI_CUSTOMIZATION = 23
+    const val LOCATION_METADATA = 23
 }
 
 /**
@@ -83,11 +91,21 @@ class TestAppState {
     var orderedSelection by mutableStateOf(false)
     var mediaTypeFilter by mutableStateOf(MediaTypeFilter.ALL)
     val customMimeTypes = TextFieldState()
+    var requestLocationMetadata by mutableStateOf(false) // Ext 23+
+
+    // Selection filters (PhotoPickerSelectionParams, Ext 22+). Empty text means "not set".
+    var selectionFiltersEnabled by mutableStateOf(false)
+    val minVideoDurationSeconds = TextFieldState()
+    val maxVideoDurationSeconds = TextFieldState()
+    val minMediaItemResolutionPixels = TextFieldState()
+    val maxMediaItemResolutionPixels = TextFieldState()
+    val maxMediaItemSizeMb = TextFieldState()
+    val maxSelectionBatchSizeMb = TextFieldState()
 
     // Appearance
     var accentColor by mutableStateOf<Long?>(null) // null means default system accent
     var themeNightMode by mutableIntStateOf(Configuration.UI_MODE_NIGHT_UNDEFINED)
-    var gridAspectRatio by // Ext 23+
+    var gridAspectRatio by // Ext 22+ (legacy params) / Ext 23+ (embedded params)
         mutableIntStateOf(EmbeddedPhotoPickerUiCustomizationParams.ASPECT_RATIO_UNDEFINED)
 
     // Launch behaviour
@@ -98,6 +116,8 @@ class TestAppState {
     val highlightSearchQuery = TextFieldState()
     var highlightAlbum by mutableStateOf(HighlightAlbum.CAMERA)
     val customHighlightAlbumId = TextFieldState()
+    var highlightType by
+        mutableIntStateOf(MediaStore.PICK_IMAGES_HIGHLIGHT_TYPE_COLLAPSED) // Ext 21+
 
     // Expanded-mode UI (Ext 23+)
     var selectionBarVisibleInExpandedMode by mutableStateOf(true)
@@ -133,6 +153,58 @@ class TestAppState {
         customHighlightAlbumId.clearText()
         gridAspectRatio = EmbeddedPhotoPickerUiCustomizationParams.ASPECT_RATIO_UNDEFINED
         selectionBarVisibleInExpandedMode = true
+        requestLocationMetadata = false
+        selectionFiltersEnabled = false
+        minVideoDurationSeconds.clearText()
+        maxVideoDurationSeconds.clearText()
+        minMediaItemResolutionPixels.clearText()
+        maxMediaItemResolutionPixels.clearText()
+        maxMediaItemSizeMb.clearText()
+        maxSelectionBatchSizeMb.clearText()
+        highlightType = MediaStore.PICK_IMAGES_HIGHLIGHT_TYPE_COLLAPSED
+    }
+
+    /** True when at least one selection filter has a usable value. */
+    val hasSelectionFilters: Boolean
+        get() =
+            selectionFiltersEnabled &&
+                listOf(
+                        minVideoDurationSeconds,
+                        maxVideoDurationSeconds,
+                        minMediaItemResolutionPixels,
+                        maxMediaItemResolutionPixels,
+                        maxMediaItemSizeMb,
+                        maxSelectionBatchSizeMb,
+                    )
+                    .any { it.text.toString().toLongOrNull() != null }
+
+    /** Builds [PhotoPickerSelectionParams] from the filter fields, or null when none is set. */
+    @RequiresExtension(
+        extension = Build.VERSION_CODES.UPSIDE_DOWN_CAKE,
+        version = PickerExtensions.SELECTION_PARAMS,
+    )
+    private fun buildSelectionParams(): PhotoPickerSelectionParams? {
+        if (!hasSelectionFilters) return null
+        val builder = PhotoPickerSelectionParams.Builder()
+        minVideoDurationSeconds.text.toString().toLongOrNull()?.let {
+            builder.setMinVideoDuration(Duration.ofSeconds(it))
+        }
+        maxVideoDurationSeconds.text.toString().toLongOrNull()?.let {
+            builder.setMaxVideoDuration(Duration.ofSeconds(it))
+        }
+        minMediaItemResolutionPixels.text.toString().toLongOrNull()?.let {
+            builder.setMinMediaItemResolutionInPixels(it)
+        }
+        maxMediaItemResolutionPixels.text.toString().toLongOrNull()?.let {
+            builder.setMaxMediaItemResolutionInPixels(it)
+        }
+        maxMediaItemSizeMb.text.toString().toLongOrNull()?.let {
+            builder.setMaxMediaItemSizeInBytes(it * BYTES_PER_MB)
+        }
+        maxSelectionBatchSizeMb.text.toString().toLongOrNull()?.let {
+            builder.setMaxSelectionBatchSizeInBytes(it * BYTES_PER_MB)
+        }
+        return builder.build()
     }
 
     /** Prepares [selectedUris] for a new session according to [preSelectPreviousItems]. */
@@ -185,9 +257,30 @@ class TestAppState {
         if (SdkExtensionsHelper.isAtLeast(PickerExtensions.LAUNCH_EXPANDED)) {
             builder.setPickerLaunchedInExpandedState(launchExpanded)
         }
+        if (
+            SdkExtensionsHelper.isAtLeast(PickerExtensions.HIGHLIGHT_TYPE) &&
+                highlightMode != HighlightMode.NONE
+        ) {
+            builder.setHighlightType(highlightType)
+        }
+        // Below Ext 23 the deprecated PhotoPickerUiCustomizationParams is the only way to set the
+        // aspect ratio. The platform ignores it when embedded params are also set, so it is only
+        // used when the embedded variant is unavailable.
+        if (SdkExtensionsHelper.isAtLeast(PickerExtensions.SELECTION_PARAMS)) {
+            builder.setSelectionParams(buildSelectionParams())
+            if (!SdkExtensionsHelper.isAtLeast(PickerExtensions.UI_CUSTOMIZATION)) {
+                @Suppress("DEPRECATION")
+                builder.setUiCustomizationParams(
+                    PhotoPickerUiCustomizationParams.Builder()
+                        .setAspectRatio(gridAspectRatio)
+                        .build()
+                )
+            }
+        }
         if (SdkExtensionsHelper.isAtLeast(PickerExtensions.UI_CUSTOMIZATION)) {
             builder.setLaunchTab(launchTab)
             builder.setCollapsedModeScrollingEnabled(collapsedModeScrollingEnabled)
+            builder.setRequestLocationMetadata(requestLocationMetadata)
             builder.setEmbeddedUiCustomizationParams(
                 EmbeddedPhotoPickerUiCustomizationParams.Builder()
                     .setAspectRatio(gridAspectRatio)
@@ -200,6 +293,7 @@ class TestAppState {
 
     companion object {
         const val DEFAULT_MAX_SELECTION_LIMIT = 5
+        private const val BYTES_PER_MB = 1024L * 1024L
 
         val Saver: Saver<TestAppState, Any> =
             listSaver(
@@ -223,6 +317,15 @@ class TestAppState {
                         state.collapsedModeScrollingEnabled,
                         state.gridAspectRatio,
                         state.selectionBarVisibleInExpandedMode,
+                        state.requestLocationMetadata,
+                        state.selectionFiltersEnabled,
+                        state.minVideoDurationSeconds.text.toString(),
+                        state.maxVideoDurationSeconds.text.toString(),
+                        state.minMediaItemResolutionPixels.text.toString(),
+                        state.maxMediaItemResolutionPixels.text.toString(),
+                        state.maxMediaItemSizeMb.text.toString(),
+                        state.maxSelectionBatchSizeMb.text.toString(),
+                        state.highlightType,
                     )
                 },
                 restore = { list ->
@@ -246,6 +349,15 @@ class TestAppState {
                         collapsedModeScrollingEnabled = list[15] as Boolean
                         gridAspectRatio = list[16] as Int
                         selectionBarVisibleInExpandedMode = list[17] as Boolean
+                        requestLocationMetadata = list[18] as Boolean
+                        selectionFiltersEnabled = list[19] as Boolean
+                        minVideoDurationSeconds.setTextAndPlaceCursorAtEnd(list[20] as String)
+                        maxVideoDurationSeconds.setTextAndPlaceCursorAtEnd(list[21] as String)
+                        minMediaItemResolutionPixels.setTextAndPlaceCursorAtEnd(list[22] as String)
+                        maxMediaItemResolutionPixels.setTextAndPlaceCursorAtEnd(list[23] as String)
+                        maxMediaItemSizeMb.setTextAndPlaceCursorAtEnd(list[24] as String)
+                        maxSelectionBatchSizeMb.setTextAndPlaceCursorAtEnd(list[25] as String)
+                        highlightType = list[26] as Int
                     }
                 },
             )

@@ -17,6 +17,7 @@
 package androidx.photopicker.integration.testapp
 
 import android.content.res.Configuration
+import android.provider.MediaStore
 import android.widget.photopicker.EmbeddedPhotoPickerFeatureInfo
 import android.widget.photopicker.EmbeddedPhotoPickerUiCustomizationParams
 import androidx.compose.animation.AnimatedVisibility
@@ -78,6 +79,7 @@ fun ConfigScreen(state: TestAppState, modifier: Modifier = Modifier) {
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             SelectionGroup(state)
+            SelectionFiltersGroup(state)
             AppearanceGroup(state)
             LaunchBehaviourGroup(state)
             ExpandedModeUiGroup(state)
@@ -143,7 +145,85 @@ private fun SelectionGroup(state: TestAppState) {
             onCheckedChange = { state.preSelectPreviousItems = it },
             enabled = state.selectedUris.isNotEmpty(),
         )
+        SwitchRow(
+            title = stringResource(R.string.label_request_location_metadata),
+            description = stringResource(R.string.desc_request_location_metadata),
+            checked = state.requestLocationMetadata,
+            onCheckedChange = { state.requestLocationMetadata = it },
+            requiredExtension = PickerExtensions.LOCATION_METADATA,
+        )
     }
+}
+
+/** Media property filters sent through PhotoPickerSelectionParams. */
+@Composable
+private fun SelectionFiltersGroup(state: TestAppState) {
+    OptionGroup(
+        title = stringResource(R.string.group_selection_filters),
+        summary =
+            if (state.hasSelectionFilters) stringResource(R.string.summary_filters_active) else "",
+        requiredExtension = PickerExtensions.SELECTION_PARAMS,
+    ) {
+        SwitchRow(
+            title = stringResource(R.string.label_apply_selection_filters),
+            description = stringResource(R.string.desc_apply_selection_filters),
+            checked = state.selectionFiltersEnabled,
+            onCheckedChange = { state.selectionFiltersEnabled = it },
+        )
+        AnimatedVisibility(visible = state.selectionFiltersEnabled) {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    NumberField(
+                        state = state.minVideoDurationSeconds,
+                        label = stringResource(R.string.label_min_video_duration),
+                        modifier = Modifier.weight(1f),
+                    )
+                    NumberField(
+                        state = state.maxVideoDurationSeconds,
+                        label = stringResource(R.string.label_max_video_duration),
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    NumberField(
+                        state = state.minMediaItemResolutionPixels,
+                        label = stringResource(R.string.label_min_resolution),
+                        modifier = Modifier.weight(1f),
+                    )
+                    NumberField(
+                        state = state.maxMediaItemResolutionPixels,
+                        label = stringResource(R.string.label_max_resolution),
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    NumberField(
+                        state = state.maxMediaItemSizeMb,
+                        label = stringResource(R.string.label_max_item_size),
+                        modifier = Modifier.weight(1f),
+                    )
+                    NumberField(
+                        state = state.maxSelectionBatchSizeMb,
+                        label = stringResource(R.string.label_max_batch_size),
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+            }
+        }
+    }
+}
+
+/** A single-line, digits-only text field; an empty field means "not set". */
+@Composable
+private fun NumberField(state: TextFieldState, label: String, modifier: Modifier = Modifier) {
+    OutlinedTextField(
+        state = state,
+        label = { Text(label) },
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+        inputTransformation = DigitsOnlyTransformation,
+        lineLimits = TextFieldLineLimits.SingleLine,
+        modifier = modifier,
+    )
 }
 
 /** Accent color and theme night mode. */
@@ -185,7 +265,7 @@ private fun AppearanceGroup(state: TestAppState) {
                 ),
             selected = state.gridAspectRatio,
             onSelected = { state.gridAspectRatio = it },
-            requiredExtension = PickerExtensions.UI_CUSTOMIZATION,
+            requiredExtension = PickerExtensions.LEGACY_UI_CUSTOMIZATION,
         )
     }
 }
@@ -307,6 +387,22 @@ private fun LaunchBehaviourGroup(state: TestAppState) {
                 }
             }
         }
+        AnimatedVisibility(visible = state.highlightMode != HighlightMode.NONE) {
+            SegmentedRow(
+                title = stringResource(R.string.label_highlight_type),
+                description = stringResource(R.string.desc_highlight_type),
+                options =
+                    listOf(
+                        MediaStore.PICK_IMAGES_HIGHLIGHT_TYPE_COLLAPSED to
+                            stringResource(R.string.highlight_type_section),
+                        MediaStore.PICK_IMAGES_HIGHLIGHT_TYPE_EXPANDED to
+                            stringResource(R.string.highlight_type_grid),
+                    ),
+                selected = state.highlightType,
+                onSelected = { state.highlightType = it },
+                requiredExtension = PickerExtensions.HIGHLIGHT_TYPE,
+            )
+        }
     }
 }
 
@@ -399,6 +495,8 @@ private fun configSummary(state: TestAppState): String {
     if (state.preSelectPreviousItems && state.selectedUris.isNotEmpty()) {
         parts += stringResource(R.string.summary_pre_selected, state.selectedUris.size)
     }
+    if (state.requestLocationMetadata) parts += stringResource(R.string.summary_location)
+    if (state.hasSelectionFilters) parts += stringResource(R.string.summary_filters_active)
     if (state.accentColor != null) parts += stringResource(R.string.summary_accent)
     if (state.themeNightMode != Configuration.UI_MODE_NIGHT_UNDEFINED) {
         parts += stringResource(themeLabelRes(state.themeNightMode))
@@ -412,6 +510,9 @@ private fun configSummary(state: TestAppState): String {
     }
     if (state.highlightMode != HighlightMode.NONE) {
         parts += stringResource(highlightModeLabelRes(state.highlightMode))
+        if (state.highlightType == MediaStore.PICK_IMAGES_HIGHLIGHT_TYPE_EXPANDED) {
+            parts += stringResource(R.string.highlight_type_grid)
+        }
     }
     if (state.gridAspectRatio != EmbeddedPhotoPickerUiCustomizationParams.ASPECT_RATIO_UNDEFINED) {
         parts += stringResource(aspectRatioLabelRes(state.gridAspectRatio))
