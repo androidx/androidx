@@ -19,6 +19,7 @@ package androidx.compose.ui.draw
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.BlurEffect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.DefaultCameraDistance
@@ -74,11 +75,13 @@ class GraphicsLayerModifierTest {
                 ValueElement("blendMode", BlendMode.SrcOver),
                 ValueElement("colorFilter", null),
                 ValueElement("outsets", LayerOutsets.Zero),
+                ValueElement("backdropRenderEffect", null),
             )
     }
 
     @Test
     fun testEquals() {
+        val blur = BlurEffect(10f, 10f)
         assertThat(
                 Modifier.graphicsLayer(
                     scaleX = 1.0f,
@@ -95,6 +98,7 @@ class GraphicsLayerModifierTest {
                     transformOrigin = TransformOrigin.Center,
                     shape = RectangleShape,
                     clip = true,
+                    backdropRenderEffect = blur,
                 )
             )
             .isEqualTo(
@@ -113,6 +117,7 @@ class GraphicsLayerModifierTest {
                     transformOrigin = TransformOrigin.Center,
                     shape = RectangleShape,
                     clip = true,
+                    backdropRenderEffect = blur,
                 )
             )
     }
@@ -123,6 +128,7 @@ class GraphicsLayerModifierTest {
         var transformOrigin = TransformOrigin.Center
         var shape = RectangleShape
         var clip = true
+        var backdropRenderEffect: BlurEffect? = null
 
         fun createGraphicsLayer() =
             Modifier.graphicsLayer(
@@ -138,6 +144,7 @@ class GraphicsLayerModifierTest {
                 transformOrigin = transformOrigin,
                 shape = shape,
                 clip = clip,
+                backdropRenderEffect = backdropRenderEffect,
             )
 
         val regularValue = createGraphicsLayer()
@@ -160,5 +167,9 @@ class GraphicsLayerModifierTest {
         clip = false
         assertThat(createGraphicsLayer()).isNotEqualTo(regularValue)
         clip = true
+
+        backdropRenderEffect = BlurEffect(10f, 10f)
+        assertThat(createGraphicsLayer()).isNotEqualTo(regularValue)
+        backdropRenderEffect = null
     }
 }

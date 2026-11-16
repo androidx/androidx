@@ -30,6 +30,7 @@ import androidx.compose.ui.graphics.Canvas
 import androidx.compose.ui.graphics.RenderEffect
 import androidx.compose.ui.graphics.layer.GraphicsLayer
 import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.util.trace
 import java.lang.ref.WeakReference
 import java.util.Collections
 import java.util.WeakHashMap
@@ -945,69 +946,72 @@ internal class BackdropHostImpl(ownerView: View) : BackdropHost {
                 return
             }
         }
-        isFlushing = true
-        hasSideEffectInFlush = false
-        var completed = false
-        try {
-            if (anyNewlyBound) syncNewlyBoundSpines()
-            for (i in 0 until captures.size) {
-                captures[i].releaseIfTargetReleased()
-            }
-            if (isGraphDirty) {
-                for (i in 0 until captures.size) {
-                    captures[i].recheckCycle(roots)
-                }
-            }
-            val unsafe = graphValidator.collectUntrackedSubtrees(untrackedRootLayers)
-            var retried = false
-            while (true) {
-                isDirty = false
-                updateCaptures(unsafe)
-                if (!isGraphDirty) break
-                isGraphDirty = false
-                if (!graphValidator.findCycles(captures)) break
-                val cycleCaptures = graphValidator.cycleCaptures
-                for (i in 0 until cycleCaptures.size) {
-                    val capture = cycleCaptures[i]
-                    if (retried) capture.clearSceneForCycle() else capture.invalidateScene()
-                }
-                if (retried) break
-                retried = true
-            }
-            // Only re-verify after the settle loop when a cycle retry, pending graph mutation, or
-            // replayed draw-block side effect could have introduced new edges since the checks
-            // above.
-            if (retried || isGraphDirty || hasSideEffectInFlush) {
-                clearUnsafeScenes()
-            }
-            isGraphDirty = false
-            completed = true
-        } finally {
-            if (!completed) {
-                passTracker.stopObservingWindowPass()
-                for (i in 0 until captures.size) captures[i].clearSceneOrDefer()
-                isDirty = true
-                isGraphDirty = true
-            }
-            graphValidator.clearTainted()
-            graphValidator.clearCycleCaptures()
-            recordedInFlush?.clear()
-            rerecordedInPhase?.clear()
-            updatingCaptureIndex = -1
+        trace("BackdropHost:flush") {
+            isFlushing = true
             hasSideEffectInFlush = false
-            isFlushing = false
-            if (hasRemovedInFlush) {
-                hasRemovedInFlush = false
-                var i = captures.size - 1
-                while (i >= 0) {
-                    if (captures[i].isReleased) captures.removeAt(i)
-                    i--
+            var completed = false
+            try {
+                if (anyNewlyBound) syncNewlyBoundSpines()
+                for (i in 0 until captures.size) {
+                    captures[i].releaseIfTargetReleased()
                 }
+                if (isGraphDirty) {
+                    for (i in 0 until captures.size) {
+                        captures[i].recheckCycle(roots)
+                    }
+                }
+                val unsafe = graphValidator.collectUntrackedSubtrees(untrackedRootLayers)
+                var retried = false
+                while (true) {
+                    isDirty = false
+                    updateCaptures(unsafe)
+                    if (!isGraphDirty) break
+                    isGraphDirty = false
+                    if (!graphValidator.findCycles(captures)) break
+                    val cycleCaptures = graphValidator.cycleCaptures
+                    for (i in 0 until cycleCaptures.size) {
+                        val capture = cycleCaptures[i]
+                        if (retried) capture.clearSceneForCycle() else capture.invalidateScene()
+                    }
+                    if (retried) break
+                    retried = true
+                }
+                // Only re-verify after the settle loop when a cycle retry, pending graph mutation,
+                // or
+                // replayed draw-block side effect could have introduced new edges since the checks
+                // above.
+                if (retried || isGraphDirty || hasSideEffectInFlush) {
+                    clearUnsafeScenes()
+                }
+                isGraphDirty = false
+                completed = true
+            } finally {
+                if (!completed) {
+                    passTracker.stopObservingWindowPass()
+                    for (i in 0 until captures.size) captures[i].clearSceneOrDefer()
+                    isDirty = true
+                    isGraphDirty = true
+                }
+                graphValidator.clearTainted()
+                graphValidator.clearCycleCaptures()
+                recordedInFlush?.clear()
+                rerecordedInPhase?.clear()
+                updatingCaptureIndex = -1
+                hasSideEffectInFlush = false
+                isFlushing = false
+                if (hasRemovedInFlush) {
+                    hasRemovedInFlush = false
+                    var i = captures.size - 1
+                    while (i >= 0) {
+                        if (captures[i].isReleased) captures.removeAt(i)
+                        i--
+                    }
+                }
+                if (captures.isEmpty() && isActive) scheduleDeactivation()
             }
-            if (captures.isEmpty() && isActive) scheduleDeactivation()
+            refreshWithheldFlag()
+            if (isDirty) requestDraw()
         }
-        refreshWithheldFlag()
-        if (isDirty) requestDraw()
     }
 
     private fun refreshWithheldFlag() {

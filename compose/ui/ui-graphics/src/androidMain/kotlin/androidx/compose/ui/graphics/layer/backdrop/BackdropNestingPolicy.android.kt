@@ -20,6 +20,14 @@ import android.os.Build
 import androidx.annotation.RequiresApi
 import androidx.collection.ObjectList
 
+/**
+ * Maximum nesting depth of backdrop layers that can observe one another, and the corresponding
+ * total weight budget (`2^(MaxDepth - 1)`).
+ *
+ * HWUI traverses display-list references without a visited set, so a chain of `d` nested backdrop
+ * layers causes `2^(d - 1)` traversals of the earliest layer's subtree. Bounding the depth to
+ * [MaxDepth] caps this exponential fan-out at [MaxWeight].
+ */
 internal const val MaxDepth = 4
 internal const val MaxWeight = 1 shl (MaxDepth - 1)
 

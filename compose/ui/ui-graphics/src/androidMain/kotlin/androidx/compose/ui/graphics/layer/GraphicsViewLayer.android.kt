@@ -100,6 +100,12 @@ internal class ViewLayer(
         this.outsetTop = outsetTop
     }
 
+    fun setOutsets(outsetLeft: Float, outsetTop: Float) {
+        this.outsetLeft = outsetLeft
+        this.outsetTop = outsetTop
+        invalidate()
+    }
+
     init {
         setWillNotDraw(false) // we WILL draw
         this.clipBounds = null
@@ -158,12 +164,7 @@ internal class ViewLayer(
             object : ViewOutlineProvider() {
                 override fun getOutline(view: View?, outline: Outline) {
                     if (view is ViewLayer) {
-                        view.layerOutline?.let { layerOutline ->
-                            outline.set(layerOutline)
-                            if (view.outsetLeft != 0f || view.outsetTop != 0f) {
-                                outline.offset(view.outsetLeft.toInt(), view.outsetTop.toInt())
-                            }
-                        }
+                        view.layerOutline?.let { layerOutline -> outline.set(layerOutline) }
                     }
                 }
             }
@@ -480,13 +481,14 @@ internal class GraphicsViewLayer(
         if (
             left != outsetLeft || top != outsetTop || right != outsetRight || bottom != outsetBottom
         ) {
-            val isPivotAffected = (left != outsetLeft || top != outsetTop)
+            val isTopLeftAffected = (left != outsetLeft || top != outsetTop)
             outsetLeft = left
             outsetTop = top
             outsetRight = right
             outsetBottom = bottom
             updateLayerLayout()
-            if (isPivotAffected) {
+            if (isTopLeftAffected) {
+                viewLayer.setOutsets(left.toFloat(), top.toFloat())
                 updatePivot()
             }
         }

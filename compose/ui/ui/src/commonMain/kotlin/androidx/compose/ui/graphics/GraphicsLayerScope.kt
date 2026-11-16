@@ -186,6 +186,37 @@ public interface GraphicsLayerScope : Density {
         set(_) {}
 
     /**
+     * Applies a [RenderEffect] to the content behind this layer.
+     *
+     * Filters content drawn before this layer within its bounds expanded by [outsets], drawing the
+     * result beneath this layer's own content. For example, a [BlurEffect] blurs content behind the
+     * layer while keeping the layer's content sharp.
+     *
+     * The filtered backdrop is composited as part of this layer: [clip], transforms, [alpha],
+     * [colorFilter], [blendMode], [renderEffect], and ancestor layer properties all apply to it.
+     *
+     * Notes:
+     * - Sampling stays within the layer's bounds and [outsets], except uniform blurs ([BlurEffect]
+     *   or [androidx.compose.ui.graphics.blur.BlurRadiusSpec.uniform]) with [TileMode.Decal], which
+     *   extend by their fade-out distance.
+     * - Captures only content drawn earlier within the same host view hierarchy. External surfaces
+     *   and content behind the host view are excluded.
+     * - Layers drawn multiple times in a single frame, or drawn off-screen into an untracked
+     *   destination, omit the backdrop.
+     * - Overlapping or nested backdrop effects are bounded; layers beyond the platform limit render
+     *   their own content without a backdrop.
+     *
+     * Defaults to `null`. On Android, supported on API 31 (Android 12) and above; ignored on older
+     * Android versions, unsupported platforms, or when [RenderEffect.isSupported] returns `false`.
+     *
+     * @sample androidx.compose.ui.samples.BackdropRenderEffectSample
+     * @sample androidx.compose.ui.samples.BackdropRenderEffectOutsetsSample
+     */
+    public var backdropRenderEffect: RenderEffect?
+        get() = null
+        set(_) {}
+
+    /**
      * BlendMode to use when drawing this layer to the destination. The default is
      * [BlendMode.SrcOver]. Any value other than [BlendMode.SrcOver] will force this
      * [GraphicsLayerScope] to use an offscreen compositing layer for rendering and is equivalent to
@@ -288,6 +319,7 @@ internal object Fields {
     const val ColorFilter: Int = 0b1 shl 18
     const val BlendMode: Int = 0b1 shl 19
     const val Outsets: Int = 0b1 shl 20
+    const val BackdropRenderEffect: Int = 0b1 shl 21
 
     const val MatrixAffectingFields =
         ScaleX or
@@ -460,6 +492,14 @@ internal class ReusableGraphicsLayerScope : GraphicsLayerScope {
             }
         }
 
+    override var backdropRenderEffect: RenderEffect? = null
+        set(value) {
+            if (field != value) {
+                mutatedFields = mutatedFields or Fields.BackdropRenderEffect
+                field = value
+            }
+        }
+
     override var colorFilter: ColorFilter? = null
         set(value) {
             if (field != value) {
@@ -496,6 +536,7 @@ internal class ReusableGraphicsLayerScope : GraphicsLayerScope {
         shape = RectangleShape
         clip = false
         renderEffect = null
+        backdropRenderEffect = null
         colorFilter = null
         blendMode = BlendMode.SrcOver
         compositingStrategy = CompositingStrategy.Auto

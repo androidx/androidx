@@ -60,6 +60,8 @@ class GraphicsLayerScopeTest {
         scope.size = Size(100f, 200f)
         scope.blendMode = BlendMode.Xor
         scope.colorFilter = LightingColorFilter(Color.LightGray, Color.Red)
+        scope.renderEffect = BlurEffect(4f, 4f)
+        scope.backdropRenderEffect = BlurEffect(8f, 8f)
         scope.reset()
         scope.assertCorrectDefaultValuesAreCorrect()
     }
@@ -91,5 +93,7 @@ class GraphicsLayerScopeTest {
         assertThat(size).isEqualTo(Size.Unspecified)
         assertThat(blendMode).isEqualTo(BlendMode.SrcOver)
         assertThat(colorFilter).isNull()
+        assertThat(renderEffect).isNull()
+        assertThat(backdropRenderEffect).isNull()
     }
 }

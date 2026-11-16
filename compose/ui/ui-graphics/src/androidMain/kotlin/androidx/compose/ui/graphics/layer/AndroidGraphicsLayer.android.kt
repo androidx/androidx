@@ -198,11 +198,27 @@ public actual class GraphicsLayer internal constructor(impl: GraphicsLayerImpl) 
         @IntRange(from = 0) right: Int,
         @IntRange(from = 0) bottom: Int,
     ) {
+        if (
+            left == outsetLeft && top == outsetTop && right == outsetRight && bottom == outsetBottom
+        ) {
+            return
+        }
+        impl.setOutsets(left, top, right, bottom)
+        val prevLeft = outsetLeft
+        val prevTop = outsetTop
         outsetLeft = left
         outsetTop = top
         outsetRight = right
         outsetBottom = bottom
-        impl.setOutsets(left, top, right, bottom)
+        if (left != prevLeft || top != prevTop) {
+            if (outlinePath == null) {
+                roundRectOutlineTopLeft +=
+                    Offset((left - prevLeft).toFloat(), (top - prevTop).toFloat())
+            }
+            internalOutline = null
+            outlineDirty = true
+            configureOutlineAndClip()
+        }
     }
 
     /**

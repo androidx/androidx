@@ -150,6 +150,7 @@ import androidx.compose.ui.graphics.layer.GraphicsLayer
 import androidx.compose.ui.graphics.setFrom
 import androidx.compose.ui.graphics.toAndroidRect
 import androidx.compose.ui.graphics.toComposeRect
+import androidx.compose.ui.graphics.withDrawPass
 import androidx.compose.ui.hapticfeedback.HapticFeedback
 import androidx.compose.ui.input.InputMode.Companion.Keyboard
 import androidx.compose.ui.input.InputMode.Companion.Touch
@@ -2420,40 +2421,56 @@ internal class AndroidComposeView(context: Context, composeViewContext: ComposeV
         if (!isAttachedToWindow) {
             invalidateLayers(root)
         }
-        measureAndLayout()
-        Snapshot.notifyObjectsInitialized()
-
-        isDrawingContent = true
-        // we don't have to observe here because the root has a layer modifier
-        // that will observe all children. The AndroidComposeView has only the
-        // root, so it doesn't have to invalidate itself based on model changes.
+        // Open the draw pass before layout so layer moves during layout are flushed in this pass.
+        var contentDrawn = false
+        var handledInDraw = false
         try {
-            trace("AndroidOwner:draw") {
-                canvasHolder.drawInto(canvas) {
-                    root.draw(
-                        canvas = this,
-                        graphicsLayer = null, // the root node will provide the root graphics layer
-                    )
-                }
+            graphicsContext.withDrawPass(canvas) {
+                measureAndLayout()
+                Snapshot.notifyObjectsInitialized()
 
-                if (dirtyLayers.isNotEmpty()) {
-                    for (i in 0 until dirtyLayers.size) {
-                        val layer = dirtyLayers[i]
-                        layer.updateDisplayList()
+                isDrawingContent = true
+                // we don't have to observe here because the root has a layer modifier
+                // that will observe all children. The AndroidComposeView has only the
+                // root, so it doesn't have to invalidate itself based on model changes.
+                try {
+                    trace("AndroidOwner:draw") {
+                        canvasHolder.drawInto(canvas) {
+                            root.draw(
+                                canvas = this,
+                                graphicsLayer =
+                                    null, // the root node will provide the root graphics layer
+                            )
+                        }
+
+                        if (dirtyLayers.isNotEmpty()) {
+                            for (i in 0 until dirtyLayers.size) {
+                                val layer = dirtyLayers[i]
+                                layer.updateDisplayList()
+                            }
+                        }
+                        if (ViewLayer.shouldUseDispatchDraw) {
+                            // We must update the display list of all children using
+                            // dispatchDraw() instead of updateDisplayList(). But since we don't
+                            // want to actually draw the contents, we will clip out everything
+                            // from the canvas.
+                            canvas.withClip(0f, 0f, 0f, 0f) { super.dispatchDraw(canvas) }
+                        }
+
+                        dirtyLayers.clear()
                     }
+                    contentDrawn = true
+                } catch (t: Throwable) {
+                    handledInDraw = true
+                    throw t
+                } finally {
+                    isDrawingContent = false
                 }
-
-                if (ViewLayer.shouldUseDispatchDraw) {
-                    // We must update the display list of all children using dispatchDraw()
-                    // instead of updateDisplayList(). But since we don't want to actually draw
-                    // the contents, we will clip out everything from the canvas.
-                    canvas.withClip(0f, 0f, 0f, 0f) { super.dispatchDraw(canvas) }
-                }
-
-                dirtyLayers.clear()
-                isDrawingContent = false
             }
         } catch (t: Throwable) {
+            // Rethrow measureAndLayout exceptions unchanged; draw-phase and post-draw backdrop
+            // flush exceptions are forwarded to uncaughtExceptionHandler.
+            if (!handledInDraw && !contentDrawn) throw t
             uncaughtExceptionHandler?.onUncaughtException(t) ?: throw t
         }
 
