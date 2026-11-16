@@ -22,6 +22,7 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.blur.BlurRadiusSpec
 import androidx.compose.ui.graphics.blur.BlurUniform
+import androidx.compose.ui.graphics.blur.isNoOpBlur
 import androidx.compose.ui.unit.Density
 
 /**
@@ -37,6 +38,9 @@ internal abstract class ProgressiveBlurRenderEffect(
     internal val density: Density,
     internal val edgeTreatment: TileMode,
 ) : RenderEffect() {
+
+    override val isBackdropCaptureRequired: Boolean
+        get() = !radius.isNoOpBlur
 
     /** False when [radius] wraps caller-mutable state that defeats structural comparison. */
     protected open val hasStructuralEquality: Boolean
@@ -81,6 +85,14 @@ internal class UniformBlurRenderEffect(
     edgeTreatment: TileMode,
 ) : ProgressiveBlurRenderEffect(spec, size, density, edgeTreatment) {
 
+    override val backdropCaptureMarginPx: Int
+        get() =
+            if (edgeTreatment == TileMode.Decal) {
+                decalBlurMarginPx(with(density) { spec.radius.toPx() })
+            } else {
+                0
+            }
+
     @RequiresApi(Build.VERSION_CODES.S)
     override fun createRenderEffect(): android.graphics.RenderEffect {
         val radiusPx = with(density) { spec.radius.toPx() }
@@ -110,6 +122,13 @@ internal abstract class RuntimeShaderBlurRenderEffect(
         get() = edgeTreatment == TileMode.Decal
 
     override fun isSupported(): Boolean = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
+
+    override fun forBackdropCapture(): RenderEffect =
+        if (edgeTreatment == TileMode.Decal) {
+            radius.createRenderEffect(size, density, TileMode.Clamp)
+        } else {
+            this
+        }
 
     @RequiresApi(Build.VERSION_CODES.S)
     final override fun createRenderEffect(): android.graphics.RenderEffect =

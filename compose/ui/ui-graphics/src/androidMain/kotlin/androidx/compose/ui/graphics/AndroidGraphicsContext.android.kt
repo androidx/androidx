@@ -28,6 +28,9 @@ import androidx.compose.ui.graphics.layer.GraphicsLayer
 import androidx.compose.ui.graphics.layer.GraphicsLayerV23
 import androidx.compose.ui.graphics.layer.GraphicsLayerV29
 import androidx.compose.ui.graphics.layer.GraphicsViewLayer
+import androidx.compose.ui.graphics.layer.backdrop.Api31BackdropUtils
+import androidx.compose.ui.graphics.layer.backdrop.BackdropHost
+import androidx.compose.ui.graphics.layer.backdrop.BackdropHostProvider
 import androidx.compose.ui.graphics.layer.view.DrawChildContainer
 import androidx.compose.ui.graphics.layer.view.ViewLayerContainer
 import androidx.compose.ui.graphics.shadow.ShadowContext
@@ -41,12 +44,60 @@ import androidx.compose.ui.graphics.shadow.ShadowContext
 public fun GraphicsContext(layerContainer: ViewGroup): GraphicsContext =
     AndroidGraphicsContext(layerContainer)
 
-private class AndroidGraphicsContext(private val ownerView: ViewGroup) : GraphicsContext {
+/**
+ * Runs [block] as a host view draw pass on [canvas].
+ *
+ * Call this from the host [ViewGroup]'s draw dispatch (for example, `dispatchDraw`) to enable
+ * [GraphicsLayer.backdropRenderEffect] updates for layers created by this [GraphicsContext]. Nested
+ * calls fold into the outermost pass, and calls outside a hardware-accelerated host view draw pass
+ * execute [block] without updating backdrops.
+ *
+ * @param canvas destination [android.graphics.Canvas] for the host view draw pass
+ * @param block draws the host view content
+ */
+public fun GraphicsContext.withDrawPass(
+    canvas: android.graphics.Canvas,
+    block: () -> Unit,
+) {
+    val host = (this as? AndroidGraphicsContext)?.activeBackdropHost
+    if (host == null) {
+        block()
+        return
+    }
+    host.onDrawPassStarted(canvas)
+    var completed = false
+    try {
+        block()
+        completed = true
+    } finally {
+        host.onDrawPassEnded(completed)
+    }
+}
+
+private class AndroidGraphicsContext(private val ownerView: ViewGroup) :
+    GraphicsContext, BackdropHostProvider {
 
     private val lock = Any()
     private var viewLayerContainer: DrawChildContainer? = null
     private var componentCallbackRegistered = false
     private var shadowCache: ShadowContext? = null
+    @Volatile private var _backdropHost: BackdropHost? = null
+
+    override val activeBackdropHost: BackdropHost?
+        get() = _backdropHost?.takeIf { it.isActive }
+
+    override fun getOrCreateBackdropHost(): BackdropHost? {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return null
+        return _backdropHost
+            ?: synchronized(lock) {
+                var host = _backdropHost
+                if (host == null) {
+                    host = Api31BackdropUtils.createBackdropHost(ownerView)
+                    _backdropHost = host
+                }
+                host
+            }
+    }
 
     private val componentCallback: ComponentCallbacks2
 
@@ -68,6 +119,7 @@ private class AndroidGraphicsContext(private val ownerView: ViewGroup) : Graphic
                     // here to release shadow dependencies
                     if (level >= ComponentCallbacks2.TRIM_MEMORY_BACKGROUND) {
                         clearShadowCache()
+                        _backdropHost?.onTrimMemory()
                     }
                 }
             }
@@ -116,7 +168,9 @@ private class AndroidGraphicsContext(private val ownerView: ViewGroup) : Graphic
             val ownerId = getUniqueDrawingId(ownerView)
             val layerImpl =
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                    GraphicsLayerV29(ownerId)
+                    val provider =
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) this else null
+                    GraphicsLayerV29(ownerId, backdropHostProvider = provider)
                 } else if (isRenderNodeCompatible) {
                     try {
                         GraphicsLayerV23(ownerView, ownerId)

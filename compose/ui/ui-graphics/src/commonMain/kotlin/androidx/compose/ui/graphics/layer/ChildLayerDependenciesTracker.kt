@@ -118,6 +118,16 @@ internal class ChildLayerDependenciesTracker {
         }
     }
 
+    /** @return true if [graphicsLayer] is a current dependency. */
+    fun contains(graphicsLayer: GraphicsLayer): Boolean =
+        dependency === graphicsLayer || dependenciesSet?.contains(graphicsLayer) == true
+
+    /** [block] will be executed for each current dependency. */
+    inline fun forEachDependency(block: (GraphicsLayer) -> Unit) {
+        dependency?.let(block)
+        dependenciesSet?.forEach(block)
+    }
+
     /** [block] will be executed for each dependency before removing it. */
     inline fun removeDependencies(block: (GraphicsLayer) -> Unit) {
         // Clear references before invoking [block] so dependencies aren't retained if it throws

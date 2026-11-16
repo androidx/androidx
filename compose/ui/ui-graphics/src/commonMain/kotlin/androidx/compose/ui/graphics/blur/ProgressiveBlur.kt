@@ -27,8 +27,10 @@ import androidx.compose.ui.graphics.requirePrecondition
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpOffset
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.isFinite
 import androidx.compose.ui.unit.isSpecified
+import androidx.compose.ui.util.fastAll
 
 /**
  * Gradient stop for progressive blur.
@@ -631,6 +633,23 @@ internal class BlurRadiusShader(val maxRadius: Dp, val shaderBlock: Density.(Siz
     override fun toString(): String =
         "BlurRadiusShader(maxRadius=$maxRadius, shaderBlock=$shaderBlock)"
 }
+
+internal val BlurRadiusSpec.isNoOpBlur: Boolean
+    get() =
+        when (this) {
+            is BlurUniform -> radius <= 0.dp
+            is BlurVerticalGradient -> start <= 0.dp && end <= 0.dp
+            is BlurHorizontalGradient -> start <= 0.dp && end <= 0.dp
+            is BlurLinearGradient -> startRadius <= 0.dp && endRadius <= 0.dp
+            is BlurRadialGradient -> startRadius <= 0.dp && endRadius <= 0.dp
+            is BlurVerticalStops -> stops.isNoOpBlur()
+            is BlurHorizontalStops -> stops.isNoOpBlur()
+            is BlurLinearStops -> stops.isNoOpBlur()
+            is BlurRadialStops -> stops.isNoOpBlur()
+            is BlurRadiusShader -> maxRadius <= 0.dp
+        }
+
+private fun List<BlurStop>.isNoOpBlur(): Boolean = fastAll { it.radius <= 0.dp }
 
 internal expect fun ActualProgressiveBlurEffect(
     spec: BlurUniform,

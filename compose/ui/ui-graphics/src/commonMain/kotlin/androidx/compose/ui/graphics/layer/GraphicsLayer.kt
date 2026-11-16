@@ -361,6 +361,38 @@ public expect class GraphicsLayer {
     public var renderEffect: RenderEffect?
 
     /**
+     * Applies a [RenderEffect] to the content behind this [GraphicsLayer].
+     *
+     * Filters content drawn before this layer within its bounds expanded by [setOutsets], drawing
+     * the result beneath this layer's own content. For example, a [BlurEffect] blurs content behind
+     * the layer while keeping the layer's content sharp.
+     *
+     * The filtered backdrop is composited as part of this layer: [clip], transforms, [alpha],
+     * [colorFilter], [blendMode], [renderEffect], and ancestor layer properties all apply to it.
+     *
+     * Notes:
+     * - Sampling stays within the layer's bounds and [setOutsets], except uniform blurs
+     *   ([BlurEffect] or [androidx.compose.ui.graphics.blur.BlurRadiusSpec.uniform]) with
+     *   [androidx.compose.ui.graphics.TileMode.Decal], which extend by their fade-out distance.
+     * - Captures only content drawn earlier within the same host view hierarchy. External surfaces
+     *   and content behind the host view are excluded.
+     * - Layers drawn multiple times in a single frame, or drawn off-screen into an untracked
+     *   destination or software canvas, omit the backdrop. Calling [toImageBitmap] includes the
+     *   captured backdrop when the layer is drawn into a hardware-accelerated host view, and omits
+     *   it otherwise.
+     * - Overlapping or nested backdrop effects are bounded; layers beyond the platform limit render
+     *   their own content without a backdrop.
+     *
+     * Defaults to `null`. Ignored on platforms or OS versions that do not support backdrop effects,
+     * where this property remains `null`. On supported platforms and OS versions, assigning a
+     * [RenderEffect] whose [RenderEffect.isSupported] returns `false` retains the value on this
+     * property without applying a backdrop effect.
+     *
+     * @sample androidx.compose.ui.graphics.samples.GraphicsLayerBackdropRenderEffectSample
+     */
+    public var backdropRenderEffect: RenderEffect?
+
+    /**
      * Determines if this [GraphicsLayer] has been released. Any attempts to use a [GraphicsLayer]
      * after it has been released is an error.
      */
