@@ -721,6 +721,30 @@ package androidx.compose.ui.draw {
     method @androidx.compose.runtime.Stable public static androidx.compose.ui.Modifier alpha(androidx.compose.ui.Modifier, float alpha);
   }
 
+  public final class BackdropBlurKt {
+    method @KotlinOnly @androidx.compose.runtime.Stable public static androidx.compose.ui.Modifier backdropBlur(androidx.compose.ui.Modifier, androidx.compose.ui.graphics.blur.BlurRadiusSpec blurRadiusSpec, optional androidx.compose.ui.draw.BlurredEdgeTreatment edgeTreatment);
+    method @KotlinOnly @androidx.compose.runtime.Stable public static androidx.compose.ui.Modifier backdropBlur(androidx.compose.ui.Modifier, androidx.compose.ui.unit.Dp radius, optional androidx.compose.ui.draw.BlurredEdgeTreatment edgeTreatment);
+    method @KotlinOnly @androidx.compose.runtime.Stable public static androidx.compose.ui.Modifier backdropBlur(androidx.compose.ui.Modifier, androidx.compose.ui.unit.Dp radiusX, androidx.compose.ui.unit.Dp radiusY, optional androidx.compose.ui.draw.BlurredEdgeTreatment edgeTreatment);
+    method @androidx.compose.runtime.Stable public static androidx.compose.ui.Modifier backdropBlur(androidx.compose.ui.Modifier, kotlin.jvm.functions.Function1<? super androidx.compose.ui.draw.BackdropBlurScope,kotlin.Unit> block);
+    method @BytecodeOnly @androidx.compose.runtime.Stable public static androidx.compose.ui.Modifier backdropBlur-1fqS-gw(androidx.compose.ui.Modifier, float, float, androidx.compose.ui.graphics.Shape);
+    method @BytecodeOnly public static androidx.compose.ui.Modifier! backdropBlur-1fqS-gw$default(androidx.compose.ui.Modifier!, float, float, androidx.compose.ui.draw.BlurredEdgeTreatment!, int, Object!);
+    method @BytecodeOnly @androidx.compose.runtime.Stable public static androidx.compose.ui.Modifier backdropBlur-F8QBwvs(androidx.compose.ui.Modifier, float, androidx.compose.ui.graphics.Shape);
+    method @BytecodeOnly public static androidx.compose.ui.Modifier! backdropBlur-F8QBwvs$default(androidx.compose.ui.Modifier!, float, androidx.compose.ui.draw.BlurredEdgeTreatment!, int, Object!);
+    method @BytecodeOnly @androidx.compose.runtime.Stable public static androidx.compose.ui.Modifier backdropBlur-n1Jfz0U(androidx.compose.ui.Modifier, androidx.compose.ui.graphics.blur.BlurRadiusSpec, androidx.compose.ui.graphics.Shape);
+    method @BytecodeOnly public static androidx.compose.ui.Modifier! backdropBlur-n1Jfz0U$default(androidx.compose.ui.Modifier!, androidx.compose.ui.graphics.blur.BlurRadiusSpec!, androidx.compose.ui.draw.BlurredEdgeTreatment!, int, Object!);
+  }
+
+  public sealed nonexhaustive interface BackdropBlurScope extends androidx.compose.ui.unit.Density {
+    method @InaccessibleFromKotlin public androidx.compose.ui.graphics.blur.BlurRadiusSpec getBlurRadiusSpec();
+    method @BytecodeOnly public androidx.compose.ui.graphics.Shape getEdgeTreatment---Goahg();
+    method @BytecodeOnly public long getSize-MYxV2XQ();
+    method @InaccessibleFromKotlin public void setBlurRadiusSpec(androidx.compose.ui.graphics.blur.BlurRadiusSpec);
+    method @BytecodeOnly public void setEdgeTreatment-JyGir4Q(androidx.compose.ui.graphics.Shape);
+    property public abstract androidx.compose.ui.graphics.blur.BlurRadiusSpec blurRadiusSpec;
+    property public abstract androidx.compose.ui.draw.BlurredEdgeTreatment edgeTreatment;
+    property public abstract androidx.compose.ui.unit.DpSize size;
+  }
+
   public final class BlurKt {
     method @KotlinOnly @androidx.compose.runtime.Stable public static androidx.compose.ui.Modifier blur(androidx.compose.ui.Modifier, androidx.compose.ui.graphics.blur.BlurRadiusSpec blurRadiusSpec, optional androidx.compose.ui.draw.BlurredEdgeTreatment edgeTreatment, optional float alpha);
     method @KotlinOnly @androidx.compose.runtime.Stable public static androidx.compose.ui.Modifier blur(androidx.compose.ui.Modifier, androidx.compose.ui.unit.Dp radius, optional androidx.compose.ui.draw.BlurredEdgeTreatment edgeTreatment);
