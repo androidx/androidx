@@ -44,6 +44,25 @@ package androidx.appfunctions.evaluation.agent {
 
 }
 
+package androidx.appfunctions.evaluation.metric {
+
+  @kotlin.jvm.JvmInline public final value class AppFunctionCallMatchMode {
+    method @BytecodeOnly public static androidx.appfunctions.evaluation.metric.AppFunctionCallMatchMode! box-impl(int);
+    method @BytecodeOnly public int unbox-impl();
+    field public static final androidx.appfunctions.evaluation.metric.AppFunctionCallMatchMode.Companion Companion;
+  }
+
+  public static final class AppFunctionCallMatchMode.Companion {
+    method @BytecodeOnly public int getAnyOrder-SmzkY9g();
+    method @BytecodeOnly public int getExact-SmzkY9g();
+    method @BytecodeOnly public int getInOrder-SmzkY9g();
+    property public androidx.appfunctions.evaluation.metric.AppFunctionCallMatchMode AnyOrder;
+    property public androidx.appfunctions.evaluation.metric.AppFunctionCallMatchMode Exact;
+    property public androidx.appfunctions.evaluation.metric.AppFunctionCallMatchMode InOrder;
+  }
+
+}
+
 package androidx.appfunctions.evaluation.model {
 
   @kotlin.jvm.JvmInline public final value class LlmErrorType {
