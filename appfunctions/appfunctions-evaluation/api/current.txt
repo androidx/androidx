@@ -17,6 +17,17 @@ package androidx.appfunctions.evaluation.model {
     property public androidx.appfunctions.evaluation.model.LlmErrorType Unknown;
   }
 
+  public final class LlmGenerationConfig {
+    ctor public LlmGenerationConfig();
+    ctor @BytecodeOnly public LlmGenerationConfig(java.util.List!, String!, int, kotlin.jvm.internal.DefaultConstructorMarker!);
+    ctor public LlmGenerationConfig(optional java.util.List<androidx.appfunctions.metadata.AppFunctionMetadata> availableAppFunctions);
+    ctor public LlmGenerationConfig(optional java.util.List<androidx.appfunctions.metadata.AppFunctionMetadata> availableAppFunctions, optional String? systemInstruction);
+    method @InaccessibleFromKotlin public java.util.List<androidx.appfunctions.metadata.AppFunctionMetadata> getAvailableAppFunctions();
+    method @InaccessibleFromKotlin public String? getSystemInstruction();
+    property public java.util.List<androidx.appfunctions.metadata.AppFunctionMetadata> availableAppFunctions;
+    property public String? systemInstruction;
+  }
+
   public abstract class LlmPart {
   }
 
