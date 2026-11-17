@@ -534,6 +534,186 @@ public class ExifInterfaceTest {
         testWritingExif(imageFile, ExpectedAttributes.WEBP_WITH_EXIF);
     }
 
+    @Test
+    @LargeTest
+    public void testWebpWithExifAndXmp() throws Throwable {
+        File imageFile =
+                copyFromResourceToFile(R.raw.webp_with_exif_and_xmp, "webp_with_exif_and_xmp.webp");
+        readFromFilesWithExif(imageFile, ExpectedAttributes.WEBP_WITH_EXIF_AND_XMP);
+        testWritingExif(imageFile, ExpectedAttributes.WEBP_WITH_EXIF_AND_XMP);
+    }
+
+    /**
+     * Old versions of {@link ExifInterface} used to only read and write XMP from inside the {@code
+     * 'EXIF'} WebP chunk (stored under IFD tag 700), instead of the standalone {@code 'XMP '}
+     * chunk.
+     *
+     * <p>The <a href="https://developers.google.com/speed/webp/docs/riff_container">WebP Container
+     * Specification</a> describes the standalone {@code 'XMP '} chunk as the location for XMP
+     * metadata.
+     *
+     * <p>This test ensures that if a file contains only XMP in Exif, it will still be read and
+     * written from there (for compatibility with previous versions of the library).
+     */
+    @Test
+    @LargeTest
+    public void testWebpWithXmpInsideExif() throws Throwable {
+        File imageFile =
+                copyFromResourceToFile(
+                        R.raw.webp_with_xmp_inside_exif, "webp_with_xmp_inside_exif.webp");
+
+        // Check the file has the properties we expect before we run the test (XMP but no 'XMP '
+        // chunk).
+        byte[] imageBytes = Files.toByteArray(imageFile);
+        assertThat(countOccurrences(imageBytes, XMP_XPACKET_BEGIN_BYTES)).isEqualTo(1);
+        assertThat(Bytes.indexOf(imageBytes, ExifInterface.WEBP_CHUNK_TYPE_XMP)).isEqualTo(-1);
+        assertThat(hasVp8xXmpFlag(imageBytes)).isFalse();
+
+        ExifInterface exifInterface = new ExifInterface(imageFile.getAbsolutePath());
+
+        String actualXmp =
+                new String(exifInterface.getAttributeBytes(ExifInterface.TAG_XMP), Charsets.UTF_8);
+        String expectedXmp =
+                ExpectedAttributes.WEBP_WITH_EXIF_AND_XMP.getXmp(
+                        getApplicationContext().getResources());
+        assertThat(actualXmp).isEqualTo(expectedXmp);
+
+        exifInterface.saveAttributes();
+
+        imageBytes = Files.toByteArray(imageFile);
+        assertThat(countOccurrences(imageBytes, XMP_XPACKET_BEGIN_BYTES)).isEqualTo(1);
+        assertThat(countOccurrences(imageBytes, ExifInterface.WEBP_CHUNK_TYPE_XMP)).isEqualTo(0);
+        assertThat(hasVp8xXmpFlag(imageBytes)).isFalse();
+
+        exifInterface.setAttribute(ExifInterface.TAG_XMP, TEST_XMP);
+        exifInterface.saveAttributes();
+
+        // Re-open the file so it gets re-parsed.
+        exifInterface = new ExifInterface(imageFile);
+
+        actualXmp =
+                new String(exifInterface.getAttributeBytes(ExifInterface.TAG_XMP), Charsets.UTF_8);
+        assertThat(actualXmp).isEqualTo(TEST_XMP);
+        imageBytes = Files.toByteArray(imageFile);
+        assertThat(countOccurrences(imageBytes, ExifInterface.WEBP_CHUNK_TYPE_XMP)).isEqualTo(0);
+        assertThat(hasVp8xXmpFlag(imageBytes)).isFalse();
+    }
+
+    /**
+     * Old versions of {@link ExifInterface} used to only read and write XMP from inside the {@code
+     * 'EXIF'} WebP chunk (stored under IFD tag 700), instead of the standalone {@code 'XMP '}
+     * chunk.
+     *
+     * <p>The <a href="https://developers.google.com/speed/webp/docs/riff_container">WebP Container
+     * Specification</a> describes the standalone {@code 'XMP '} chunk as the location for XMP
+     * metadata.
+     *
+     * <p>This test ensures that if a file contains XMP in both Exif and in {@code 'XMP '}, only the
+     * XMP in {@code 'XMP '} is exposed (and modified) via {@link ExifInterface#TAG_XMP}, but saving
+     * the file persists both.
+     *
+     * <p>{@code webp_with_xmp_in_both_exif_and_xmp_chunk.webp} contains the {@code 'XMP '} chunk
+     * from {@code webp_with_exif_and_xmp.webp}, with XMP in its {@code 'EXIF'} chunk similar to
+     * {@link #TEST_XMP} but with {@code photoshop:DateCreated} set to {@code 2024-11-11T17:44:18}.
+     */
+    @Test
+    @LargeTest
+    public void testWebpWithXmpInBothExifAndXmpChunk_xmpChunkPreferred_bothPersisted()
+            throws Throwable {
+        File imageFile =
+                copyFromResourceToFile(
+                        R.raw.webp_with_xmp_in_both_exif_and_xmp_chunk,
+                        "webp_with_xmp_in_both_exif_and_xmp_chunk.webp");
+        // Check the file has the properties we expect before we run the test.
+        byte[] imageBytes = Files.toByteArray(imageFile);
+        assertThat(countOccurrences(imageBytes, XMP_XPACKET_BEGIN_BYTES)).isEqualTo(2);
+        assertThat(Bytes.indexOf(imageBytes, ExifInterface.WEBP_CHUNK_TYPE_XMP)).isNotEqualTo(-1);
+
+        ExifInterface exifInterface = new ExifInterface(imageFile.getAbsolutePath());
+        String actualXmp =
+                new String(exifInterface.getAttributeBytes(ExifInterface.TAG_XMP), Charsets.UTF_8);
+        String expectedXmp =
+                ExpectedAttributes.WEBP_WITH_EXIF_AND_XMP.getXmp(
+                        getApplicationContext().getResources());
+        assertThat(actualXmp).isEqualTo(expectedXmp);
+
+        exifInterface.setAttribute(ExifInterface.TAG_XMP, TEST_XMP);
+        exifInterface.saveAttributes();
+
+        // Re-open the file so it gets re-parsed
+        exifInterface = new ExifInterface(imageFile);
+
+        actualXmp =
+                new String(exifInterface.getAttributeBytes(ExifInterface.TAG_XMP), Charsets.UTF_8);
+        assertThat(actualXmp).isEqualTo(TEST_XMP);
+        imageBytes = Files.toByteArray(imageFile);
+        assertThat(countOccurrences(imageBytes, XMP_XPACKET_BEGIN_BYTES)).isEqualTo(2);
+        assertThat(countOccurrences(imageBytes, TEST_XMP.getBytes(Charsets.UTF_8))).isEqualTo(1);
+        assertThat(countOccurrences(imageBytes, "2024-11-11T17:44:18".getBytes(Charsets.UTF_8)))
+                .isEqualTo(1);
+        int xmpChunkIndex = Bytes.indexOf(imageBytes, ExifInterface.WEBP_CHUNK_TYPE_XMP);
+        assertThat(xmpChunkIndex).isNotEqualTo(-1);
+        assertThat(exifInterface.getAttributeRange(ExifInterface.TAG_XMP)[0])
+                .isEqualTo(
+                        xmpChunkIndex
+                                + ExifInterface.WEBP_CHUNK_TYPE_XMP.length
+                                + 4 /* chunk size */);
+        assertThat(hasVp8xXmpFlag(imageBytes)).isTrue();
+    }
+
+    // https://issuetracker.google.com/580289629
+    @Test
+    @LargeTest
+    public void testWebpWithExifAndXmp_doesntDuplicateXmp() throws Throwable {
+        File imageFile =
+                copyFromResourceToFile(R.raw.webp_with_exif_and_xmp, "webp_with_exif_and_xmp.webp");
+        ExifInterface exifInterface = new ExifInterface(imageFile.getAbsolutePath());
+        byte[] imageBytes = Files.toByteArray(imageFile);
+        assertThat(countOccurrences(imageBytes, XMP_XPACKET_BEGIN_BYTES)).isEqualTo(1);
+
+        exifInterface.setAttribute(ExifInterface.TAG_XMP, TEST_XMP);
+        exifInterface.saveAttributes();
+
+        imageBytes = Files.toByteArray(imageFile);
+        assertThat(countOccurrences(imageBytes, XMP_XPACKET_BEGIN_BYTES)).isEqualTo(1);
+        assertThat(countOccurrences(imageBytes, ExifInterface.WEBP_CHUNK_TYPE_XMP)).isEqualTo(1);
+        assertThat(hasVp8xXmpFlag(imageBytes)).isTrue();
+
+        exifInterface.setAttribute(ExifInterface.TAG_XMP, null);
+        exifInterface.saveAttributes();
+
+        imageBytes = Files.toByteArray(imageFile);
+        assertThat(countOccurrences(imageBytes, XMP_XPACKET_BEGIN_BYTES)).isEqualTo(0);
+        assertThat(countOccurrences(imageBytes, ExifInterface.WEBP_CHUNK_TYPE_XMP)).isEqualTo(0);
+        assertThat(hasVp8xXmpFlag(imageBytes)).isFalse();
+    }
+
+    @Test
+    @LargeTest
+    public void testWebp_noXmp_addXmp_writtenInSeparateChunk() throws Throwable {
+        File imageFile = copyFromResourceToFile(R.raw.webp_without_exif, "webp_without_exif.webp");
+        ExifInterface exifInterface = new ExifInterface(imageFile.getAbsolutePath());
+        checkState(!exifInterface.hasAttribute(ExifInterface.TAG_XMP));
+
+        exifInterface.setAttribute(ExifInterface.TAG_XMP, TEST_XMP);
+        exifInterface.saveAttributes();
+
+        exifInterface = new ExifInterface(imageFile);
+        String actualXmp =
+                new String(exifInterface.getAttributeBytes(ExifInterface.TAG_XMP), Charsets.UTF_8);
+        assertThat(actualXmp).isEqualTo(TEST_XMP);
+        byte[] imageBytes = Files.toByteArray(imageFile);
+        assertThat(countOccurrences(imageBytes, XMP_XPACKET_BEGIN_BYTES)).isEqualTo(1);
+        assertThat(countOccurrences(imageBytes, ExifInterface.WEBP_CHUNK_TYPE_XMP)).isEqualTo(1);
+        int xmpChunkIndex = Bytes.indexOf(imageBytes, ExifInterface.WEBP_CHUNK_TYPE_XMP);
+        assertThat(exifInterface.getAttributeRange(ExifInterface.TAG_XMP)[0])
+                .isEqualTo(
+                        xmpChunkIndex
+                                + ExifInterface.WEBP_CHUNK_TYPE_XMP.length
+                                + 4 /* chunk size */);
+        assertThat(hasVp8xXmpFlag(imageBytes)).isTrue();
+    }
+
     // https://issuetracker.google.com/281638358
     @Test
     @LargeTest
@@ -574,9 +754,9 @@ public class ExifInterfaceTest {
     @SmallTest
     public void testWebpWithInvalidTrailingChunkSize_saveAttributesThrowsAndPreservesFile()
             throws Throwable {
-        // Corrupt trailing chunk size (-1) after Exif: getWebpAttributes succeeds because it stops
-        // after reading Exif, and saveAttributes() must reject the corrupt chunk and preserve the
-        // file.
+        // Corrupt trailing chunk size (-1) after Exif: getWebpAttributes parses Exif before hitting
+        // the corrupt 'JUNK' chunk (whose IOException is swallowed by loadAttributes), and
+        // saveAttributes() must reject the corrupt chunk and preserve the file.
         byte[] validWebpBytes =
                 Files.toByteArray(copyFromResourceToFile(R.raw.webp_with_exif, "webp_source.webp"));
         int validRiffSize =
@@ -2544,8 +2724,8 @@ public class ExifInterfaceTest {
         // * PNG (table 9)
         // * HEIF (as MP4, section 1.2.7.1)
         //
-        // The WebP spec doesn't seem to specify the character encoding for XMP, but none of the
-        // current test assets have XMP-in-WebP so we assume UTF-8 here too.
+        // The WebP spec doesn't seem to specify the character encoding for XMP, so we assume UTF-8
+        // here too.
         String xmp =
                 exifInterface.hasAttribute(ExifInterface.TAG_XMP)
                         ? new String(
@@ -2991,6 +3171,20 @@ public class ExifInterfaceTest {
         File file = tempFolder.newFile(filename);
         ExifInterfaceTestUtil.copyFromResourceToFile(resourceId, file);
         return file;
+    }
+
+    /**
+     * Returns whether the given extended-format WebP file has the XMP flag (bit 2) set in its
+     * {@code 'VP8X'} chunk.
+     */
+    private static boolean hasVp8xXmpFlag(byte[] imageBytes) {
+        // Offset 12 is the first chunk FourCC (after the 12-byte RIFF/WEBP header). Offset 20 is
+        // the flags byte of the 'VP8X' chunk (after its 8-byte chunk header), where bit 2
+        // indicates the presence of an 'XMP ' chunk.
+        return imageBytes.length > 20
+                && Arrays.equals(
+                        Arrays.copyOfRange(imageBytes, 12, 16), "VP8X".getBytes(Charsets.US_ASCII))
+                && (imageBytes[20] & ExifInterface.WEBP_VP8X_XMP_FLAG) != 0;
     }
 
     /**

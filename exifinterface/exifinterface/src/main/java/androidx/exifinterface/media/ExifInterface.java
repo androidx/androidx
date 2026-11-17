@@ -124,6 +124,19 @@ import java.util.zip.CRC32;
  *         <li>If XMP is not present in either location, and is added with {@link #setAttribute}, it
  *             is written as a standalone segment, in line with the spec described above.
  *       </ul>
+ *   <li><b>PNG &amp; WebP</b>
+ *       <ul>
+ *         <li>The XMP spec part 3 section 1.1.5 (for PNG) and the WebP Container Specification (for
+ *             WebP) define a separate chunk for XMP data (an {@code iTXt} chunk in PNG and an
+ *             {@code 'XMP '} RIFF chunk in WebP).
+ *         <li>If XMP is present in both Exif and the separate chunk, the XMP from the separate
+ *             chunk is returned from {@link #getAttributeBytes} and modifications to the XMP with
+ *             {@link #setAttribute} are written back to the separate chunk; the XMP in Exif is
+ *             preserved unmodified.
+ *         <li>If XMP is present only in Exif, it is read from and written back to Exif.
+ *         <li>If XMP is not present in either location, and is added with {@link #setAttribute}, it
+ *             is written in the separate chunk.
+ *       </ul>
  *   <li><b>HEIC & AVIF</b>
  *       <ul>
  *         <li>If XMP is present in both Exif and separate segments, the XMP from the separate
@@ -3135,6 +3148,7 @@ public class ExifInterface {
     private static final int WEBP_FILE_SIZE_BYTE_LENGTH = 4;
     private static final byte[] WEBP_CHUNK_TYPE_EXIF = new byte[]{(byte) 0x45, (byte) 0x58,
             (byte) 0x49, (byte) 0x46};
+    @VisibleForTesting static final byte[] WEBP_CHUNK_TYPE_XMP = new byte[] {'X', 'M', 'P', ' '};
     private static final byte[] WEBP_VP8_SIGNATURE = new byte[]{(byte) 0x9d, (byte) 0x01,
             (byte) 0x2a};
     private static final byte WEBP_VP8L_SIGNATURE = (byte) 0x2f;
@@ -3145,6 +3159,12 @@ public class ExifInterface {
     private static final byte[] WEBP_CHUNK_TYPE_ANMF = "ANMF".getBytes(Charset.defaultCharset());
     private static final int WEBP_VP8X_CHUNK_BYTE_LENGTH = 10;
     private static final int WEBP_CHUNK_TYPE_BYTE_LENGTH = 4;
+    // VP8X feature flags. See
+    // https://developers.google.com/speed/webp/docs/riff_container#extended_file_format
+    private static final int WEBP_VP8X_ANIMATION_FLAG = 1 << 1;
+    @VisibleForTesting static final int WEBP_VP8X_XMP_FLAG = 1 << 2;
+    private static final int WEBP_VP8X_EXIF_FLAG = 1 << 3;
+    private static final int WEBP_VP8X_ALPHA_FLAG = 1 << 4;
 
     private static final ThreadLocal<SimpleDateFormat> sFormatterPrimary =
             new ThreadLocal<SimpleDateFormat>() {
@@ -4119,10 +4139,10 @@ public class ExifInterface {
 
     /**
      * XMP data can occur as either part of the TIFF/Exif data (tag number 700), or as a separate
-     * section of the file (e.g. a separate APP1 segment in JPEG, or an iTXt chunk in PNG). XMP read
-     * from within the TIFF/Exif data is stored in {@link #mAttributes}, while XMP read from a
-     * separate section is here. If both are present, the disambiguation rules vary per file format,
-     * see {@link #getXmpHandlingForImageType(int)}.
+     * section of the file (e.g. a separate APP1 segment in JPEG, an iTXt chunk in PNG, or an 'XMP '
+     * chunk in WebP). XMP read from within the TIFF/Exif data is stored in {@link #mAttributes},
+     * while XMP read from a separate section is here. If both are present, the disambiguation rules
+     * vary per file format, see {@link #getXmpHandlingForImageType(int)}.
      */
     @Nullable private ExifAttribute mXmpFromSeparateMarker;
 
@@ -4370,15 +4390,13 @@ public class ExifInterface {
             // RAF stores XMP/Exif in JPEG, but we have no documented backwards-compat obligations
             // so we can implement the spec to store XMP in a separate APP1 segment.
             case IMAGE_TYPE_RAF:
+            case IMAGE_TYPE_WEBP:
                 return XMP_HANDLING_PREFER_SEPARATE;
             case IMAGE_TYPE_DNG:
             case IMAGE_TYPE_ORF:
             case IMAGE_TYPE_PEF:
             case IMAGE_TYPE_RW2:
             case IMAGE_TYPE_UNKNOWN:
-            // WebP supports a separate XMP chunk (so should be XMP_HANDLING_PREFER_SEPARATE), but
-            // ExifInterface doesn't currently read or write it.
-            case IMAGE_TYPE_WEBP:
             default:
                 return XMP_HANDLING_TIFF_700_ONLY;
         }
@@ -6546,7 +6564,7 @@ public class ExifInterface {
         crc.update(value);
     }
 
-    // WebP contains EXIF data as a RIFF File Format Chunk
+    // WebP contains Exif and XMP data as RIFF File Format Chunks.
     // All references below can be found in the following link.
     // https://developers.google.com/speed/webp/docs/riff_container
     private void getWebpAttributes(ByteOrderedDataInputStream in) throws IOException {
@@ -6570,7 +6588,9 @@ public class ExifInterface {
         }
 
         try {
-            while (in.position() - startPosition < fileSize) {
+            boolean foundExif = false;
+            boolean foundXmp = false;
+            while ((!foundExif || !foundXmp) && in.position() - startPosition < fileSize) {
                 // TODO: Check the first Chunk Type, and if it is VP8X, check if the chunks are
                 // ordered properly.
 
@@ -6589,7 +6609,7 @@ public class ExifInterface {
                         getPaddedWebpChunkSize(chunkSize, in.position() - startPosition, fileSize);
                 int chunkPayloadStart = in.position();
 
-                if (Arrays.equals(WEBP_CHUNK_TYPE_EXIF, code)) {
+                if (Arrays.equals(WEBP_CHUNK_TYPE_EXIF, code) && !foundExif) {
                     // Save offset to Exif data for handling thumbnail and attribute offsets.
                     mOffsetToExifData = in.position() - startPosition;
 
@@ -6610,7 +6630,16 @@ public class ExifInterface {
                     readExifSegment(payload, IFD_TYPE_PRIMARY);
 
                     setThumbnailData(new ByteOrderedDataInputStream(payload));
-                    break;
+                    foundExif = true;
+                } else if (Arrays.equals(WEBP_CHUNK_TYPE_XMP, code) && !foundXmp) {
+                    int xmpDataOffset = in.position() - startPosition;
+                    byte[] payload = new byte[chunkSize];
+                    in.readFully(payload);
+                    mXmpFromSeparateMarker =
+                            new ExifAttribute(
+                                    IFD_FORMAT_BYTE, payload.length, xmpDataOffset, payload);
+                    mFileOnDiskContainsSeparateXmpMarker = true;
+                    foundXmp = true;
                 }
 
                 // Skip to next chunk
@@ -6858,20 +6887,20 @@ public class ExifInterface {
     //   Color Profile ("ICCP") + Animation Control Data ("ANIM") + Image Data ("VP8"/"VP8L")
     //   + Exif metadata ("EXIF") + XMP metadata ("XMP")
     //
-    // And in order to have EXIF data, a WebP file must be of the second structure and thus follow
-    // the following rules:
+    // And in order to have Exif or XMP data, a WebP file must be of the second structure and thus
+    // follow the following rules:
     //   1) "VP8X" chunk as the first chunk,
-    //   2) flag for EXIF inside "VP8X" chunk set to 1, and
-    //   3) contain the "EXIF" chunk in the correct order amongst other chunks.
+    //   2) flags for Exif and/or XMP inside "VP8X" chunk set appropriately, and
+    //   3) contain the "EXIF" and/or "XMP " chunks in the correct order amongst other chunks.
     //
     // Based on these rules, this method supports two cases depending on the first chunk of the
     // original file:
     //   1) First chunk is "VP8X"
-    //     -> set Exif flag in "VP8X" chunk to 1, write the new "EXIF" chunk after the
-    //     image/animation data, and skip any old "EXIF" chunk.
+    //     -> update the Exif and XMP flags in "VP8X", write the new "EXIF" and "XMP " chunks after
+    //     the image/animation data, and skip any old "EXIF" or "XMP " chunks.
     //   2) First chunk is "VP8 " or "VP8L"
-    //     -> add "VP8X" before the "VP8 "/"VP8L" chunk (with Exif flag set to 1), and add new
-    //     "EXIF" chunk after the "VP8 "/"VP8L" chunk.
+    //     -> add "VP8X" before the "VP8 "/"VP8L" chunk (with Exif and XMP flags set), and add new
+    //     "EXIF" and "XMP " chunks after the "VP8 "/"VP8L" chunk.
     //
     // See https://developers.google.com/speed/webp/docs/riff_container for more details.
     private void saveWebpAttributes(InputStream inputStream, OutputStream outputStream)
@@ -6918,18 +6947,24 @@ public class ExifInterface {
                 totalInputStream.readFully(data);
 
                 // Set the EXIF flag to 1
-                data[0] = (byte) (data[0] | (1 << 3));
+                data[0] = (byte) (data[0] | WEBP_VP8X_EXIF_FLAG);
+                // Set or clear the XMP flag
+                if (mXmpFromSeparateMarker != null) {
+                    data[0] = (byte) (data[0] | WEBP_VP8X_XMP_FLAG);
+                } else {
+                    data[0] = (byte) (data[0] & ~WEBP_VP8X_XMP_FLAG);
+                }
 
                 // Write the updated VP8X chunk
                 nonHeaderOutputStream.write(WEBP_CHUNK_TYPE_VP8X);
                 nonHeaderOutputStream.writeInt(size);
                 nonHeaderOutputStream.write(data);
 
-                // Check Animation flag to determine where Exif data should start.
+                // Check Animation flag to determine where Exif and XMP data should start.
                 // Animation control data is composed of 1 ANIM chunk and multiple ANMF
                 // chunks and since the image data (VP8/VP8L) chunks are included in the ANMF
-                // chunks, EXIF data should come after the last ANMF chunk.
-                if (((data[0] >> 1) & 1) == 1) {
+                // chunks, Exif and XMP data should come after the last ANMF chunk.
+                if ((data[0] & WEBP_VP8X_ANIMATION_FLAG) != 0) {
                     copyChunksUpToGivenChunkType(
                             totalInputStream,
                             nonHeaderOutputStream,
@@ -7015,10 +7050,14 @@ public class ExifInterface {
                 byte[] data = new byte[WEBP_VP8X_CHUNK_BYTE_LENGTH];
                 // ALPHA flag
                 if (alpha) {
-                    data[0] = (byte) (data[0] | (1 << 4));
+                    data[0] = (byte) (data[0] | WEBP_VP8X_ALPHA_FLAG);
                 }
                 // EXIF flag
-                data[0] = (byte) (data[0] | (1 << 3));
+                data[0] = (byte) (data[0] | WEBP_VP8X_EXIF_FLAG);
+                // XMP flag
+                if (mXmpFromSeparateMarker != null) {
+                    data[0] = (byte) (data[0] | WEBP_VP8X_XMP_FLAG);
+                }
                 // VP8X stores Width - 1 and Height - 1 values
                 width -= 1;
                 height -= 1;
@@ -7046,10 +7085,13 @@ public class ExifInterface {
                 throw new IOException("Unexpected first WebP chunk type");
             }
 
-            // Write Exif chunk immediately after the image/animation data
+            // Write Exif and XMP chunks immediately after the image/animation data
             int exifOffset = writeExifSegment(nonHeaderOutputStream);
+            if (mXmpFromSeparateMarker != null) {
+                writeWebpXmpChunk(nonHeaderOutputStream);
+            }
 
-            // Copy the rest of the RIFF part of the file, skipping any old Exif chunks
+            // Copy the rest of the RIFF part of the file, skipping any old Exif or XMP chunks
             if (firstChunkAfterAnim != null) {
                 copyOrSkipWebpChunk(
                         totalInputStream, nonHeaderOutputStream, firstChunkAfterAnim, fileSize);
@@ -7064,14 +7106,26 @@ public class ExifInterface {
             totalOutputStream.writeInt(nonHeaderByteArrayOutputStream.size()
                     + WEBP_SIGNATURE_2.length);
             totalOutputStream.write(WEBP_SIGNATURE_2);
-            mOffsetToExifData = totalOutputStream.mOutputStream.size() + exifOffset;
+            int newOffsetToExifData = totalOutputStream.mOutputStream.size() + exifOffset;
             nonHeaderByteArrayOutputStream.writeTo(totalOutputStream);
             // Copy any non-RIFF trailing data
             copy(totalInputStream, totalOutputStream);
+            mOffsetToExifData = newOffsetToExifData;
+            mFileOnDiskContainsSeparateXmpMarker = mXmpFromSeparateMarker != null;
         } catch (Exception e) {
             throw new IOException("Failed to save WebP file", e);
         } finally {
             closeQuietly(nonHeaderByteArrayOutputStream);
+        }
+    }
+
+    private void writeWebpXmpChunk(ByteOrderedDataOutputStream outputStream) throws IOException {
+        byte[] xmpBytes = mXmpFromSeparateMarker.bytes;
+        outputStream.write(WEBP_CHUNK_TYPE_XMP);
+        outputStream.writeInt(xmpBytes.length);
+        outputStream.write(xmpBytes);
+        if (xmpBytes.length % 2 == 1) {
+            outputStream.writeByte(0);
         }
     }
 
@@ -7100,7 +7154,7 @@ public class ExifInterface {
             byte[] type,
             int fileSize)
             throws IOException {
-        if (Arrays.equals(type, WEBP_CHUNK_TYPE_EXIF)) {
+        if (Arrays.equals(type, WEBP_CHUNK_TYPE_EXIF) || Arrays.equals(type, WEBP_CHUNK_TYPE_XMP)) {
             int size = inputStream.readInt();
             int paddedSize = getPaddedWebpChunkSize(size, inputStream.position(), fileSize);
             inputStream.skipFully(paddedSize);
