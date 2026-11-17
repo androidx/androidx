@@ -28,6 +28,8 @@ import androidx.compose.ui.unit.sp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.MediumTest
 import androidx.test.filters.SdkSuppress
+import org.junit.Assert.assertNotSame
+import org.junit.Assert.assertSame
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -76,5 +78,53 @@ class AnimatedTextTest {
 
         rule.onNodeWithText("hey").assertExists()
         rule.onNodeWithContentDescription("test").assertExists()
+    }
+
+    @Test
+    fun getFont_fractionsWithinSameStep_returnSameInstance() {
+        lateinit var registry: AnimatedTextFontRegistry
+        rule.setContent {
+            registry =
+                rememberAnimatedTextFontRegistry(
+                    FontVariation.Settings(),
+                    FontVariation.Settings(),
+                    startFontSize = 10.sp,
+                    endFontSize = 10.sp,
+                )
+        }
+
+        rule.runOnIdle {
+            val a = registry.getFont("123", 0.500f)
+            val b = registry.getFont("123", 0.505f) // same 0.016 step
+            val c = registry.getFont("123", 0.520f) // next step
+
+            assertSame(a, b)
+            assertNotSame(a, c)
+        }
+    }
+
+    @Test
+    fun getFont_boundaryFractions_reuseStartFontAndPreserveEndFont() {
+        lateinit var registry: AnimatedTextFontRegistry
+        rule.setContent {
+            registry =
+                rememberAnimatedTextFontRegistry(
+                    FontVariation.Settings(),
+                    FontVariation.Settings(),
+                    startFontSize = 10.sp,
+                    endFontSize = 10.sp,
+                )
+        }
+
+        rule.runOnIdle {
+            val start = registry.getFont("123", 0f)
+            val withinFirstStep = registry.getFont("123", 0.005f) // snaps to step 0
+            val end = registry.getFont("123", 1f)
+            val nearEnd = registry.getFont("123", 0.995f) // snaps to 0.992, not endFont
+
+            assertSame(start, withinFirstStep)
+            assertSame(end, registry.getFont("123", 1f))
+            assertNotSame(end, nearEnd)
+        }
     }
 }
