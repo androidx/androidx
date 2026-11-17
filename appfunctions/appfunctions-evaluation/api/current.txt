@@ -61,6 +61,27 @@ package androidx.appfunctions.evaluation.metric {
     property public androidx.appfunctions.evaluation.metric.AppFunctionCallMatchMode InOrder;
   }
 
+  public abstract class MetricResult {
+  }
+
+  public static final class MetricResult.Error extends androidx.appfunctions.evaluation.metric.MetricResult {
+    ctor public MetricResult.Error(String errorMessage);
+    method @InaccessibleFromKotlin public String getErrorMessage();
+    property public String errorMessage;
+  }
+
+  public static final class MetricResult.Fail extends androidx.appfunctions.evaluation.metric.MetricResult {
+    ctor public MetricResult.Fail();
+    ctor public MetricResult.Fail(optional String? reason);
+    ctor @BytecodeOnly public MetricResult.Fail(String!, int, kotlin.jvm.internal.DefaultConstructorMarker!);
+    method @InaccessibleFromKotlin public String? getReason();
+    property public String? reason;
+  }
+
+  public static final class MetricResult.Pass extends androidx.appfunctions.evaluation.metric.MetricResult {
+    ctor public MetricResult.Pass();
+  }
+
 }
 
 package androidx.appfunctions.evaluation.model {
