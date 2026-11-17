@@ -28,6 +28,11 @@ package androidx.appfunctions.evaluation.model {
     property public String? systemInstruction;
   }
 
+  public interface LlmModel {
+    method public suspend Object? generateResponse(java.util.List<? extends androidx.appfunctions.evaluation.model.LlmPart> input, androidx.appfunctions.evaluation.model.LlmGenerationConfig config, kotlin.coroutines.Continuation<? super androidx.appfunctions.evaluation.model.LlmResponse>);
+    method public androidx.appfunctions.evaluation.model.LlmSession startSession(androidx.appfunctions.evaluation.model.LlmGenerationConfig config);
+  }
+
   public abstract class LlmPart {
   }
 
@@ -76,6 +81,10 @@ package androidx.appfunctions.evaluation.model {
     property @IntRange(from=-1L) public int inputTokens;
     property @IntRange(from=-1L) public int outputTokens;
     property public java.util.List<androidx.appfunctions.evaluation.model.LlmPart> parts;
+  }
+
+  public interface LlmSession {
+    method public suspend Object? sendMessage(java.util.List<? extends androidx.appfunctions.evaluation.model.LlmPart> input, kotlin.coroutines.Continuation<? super androidx.appfunctions.evaluation.model.LlmResponse>);
   }
 
   public abstract class LlmTurn {

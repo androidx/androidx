@@ -33,7 +33,7 @@ public value class LlmErrorType private constructor(private val value: Int) {
 
     public companion object {
         /**
-         * The cause is unknown. This is the default, for an `LlmModel` that doesn't specify the
+         * The cause is unknown. This is the default, for an [LlmModel] that doesn't specify the
          * cause.
          */
         public val Unknown: LlmErrorType = LlmErrorType(0)
