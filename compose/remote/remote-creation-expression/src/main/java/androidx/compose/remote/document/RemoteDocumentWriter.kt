@@ -2179,6 +2179,41 @@ public interface RemoteDocumentWriter {
     /** Closes the custom component opened by [startCustom]. */
     public fun endCustom()
 
+    /**
+     * Opens a text input layout: a box whose content displays [textId], which the user can edit on
+     * players with text input support. Experimental; the player writes edits back into the string.
+     *
+     * Pair every call with [endTextInputLayout].
+     *
+     * @param textId handle to the edited string; must be a plain mutable string
+     * @param keyboardType keyboard to show (`TextInputLayout.KEYBOARD_*`)
+     * @param imeAction action button of the keyboard (`TextInputLayout.IME_ACTION_*`)
+     * @param inputFlags bitmask of `TextInputLayout.FLAG_*` (single line, commit on done,
+     *   capitalization, auto correct)
+     * @param maxLength maximum number of characters, `0` for unlimited
+     * @param filter input filter applied before a keystroke reaches the string
+     *   (`TextInputLayout.FILTER_*`)
+     * @param hintId handle to the placeholder shown while the string is empty, or `null`
+     * @param contentType what the string holds, for autofill (`TextInputLayout.CONTENT_TYPE_*`)
+     * @param componentId explicit component ID, or `-1` to auto-generate one
+     * @param modifiers lambda emitting layout modifiers attached to this container
+     */
+    public fun startTextInputLayout(
+        textId: RemoteStringId,
+        keyboardType: Int,
+        imeAction: Int,
+        inputFlags: Int,
+        maxLength: Int,
+        filter: Int,
+        hintId: RemoteStringId?,
+        contentType: Int,
+        componentId: Int = -1,
+        modifiers: () -> Unit = {},
+    )
+
+    /** Closes the text input layout opened by [startTextInputLayout]. */
+    public fun endTextInputLayout()
+
     // ---- 10. Actions ----
 
     /**
