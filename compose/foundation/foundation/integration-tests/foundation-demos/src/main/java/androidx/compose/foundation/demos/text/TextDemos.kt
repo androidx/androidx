@@ -59,6 +59,7 @@ val TextDemos =
                     ComposableDemo("Stroke") { TextStrokeDemo() },
                 ),
             ),
+            ComposableDemo("DrawAnnotation") { DrawAnnotationDemos() },
             DemoCategory(
                 "Animation",
                 listOf(
