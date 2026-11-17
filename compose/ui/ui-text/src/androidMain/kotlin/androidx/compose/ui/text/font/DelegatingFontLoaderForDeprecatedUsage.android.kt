@@ -46,7 +46,9 @@ public fun createFontFamilyResolver(
     context: Context,
 ): FontFamily.Resolver {
     return FontFamilyResolverImpl(
-        DelegatingFontLoaderForBridgeUsage(fontResourceLoader, context.applicationContext)
+        DelegatingFontLoaderForBridgeUsage(fontResourceLoader, context.applicationContext),
+        platformFamilyTypefaceAdapter =
+            PlatformFontFamilyTypefaceAdapter(context.applicationContext),
     )
 }
 

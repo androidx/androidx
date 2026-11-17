@@ -18,8 +18,12 @@ package androidx.compose.ui.text.platform
 
 import android.content.Context
 import android.os.Build
+import androidx.compose.ui.text.AndroidComposeUiTextFlags
 import androidx.compose.ui.text.ExperimentalTextApi
 import androidx.compose.ui.text.FontTestData
+import androidx.compose.ui.text.InternalTextApi
+import androidx.compose.ui.text.UncachedFontFamilyResolver
+import androidx.compose.ui.text.featureFlagTest
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontListFontFamily
@@ -28,8 +32,10 @@ import androidx.compose.ui.text.font.FontMatcher
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontSynthesis
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.font.PlatformTypefaces
 import androidx.compose.ui.text.font.Typeface
 import androidx.compose.ui.text.font.getAndroidTypefaceStyle
+import androidx.compose.ui.text.font.resolveAsTypeface
 import androidx.compose.ui.text.font.toFontFamily
 import androidx.compose.ui.text.matchers.assertThat
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -572,12 +578,219 @@ class AndroidTypefaceTest {
     }
 
     @Test
-    fun typefaceWrapper_returnsExactSameInstance() {
+    fun typefaceWrapper_preservesMatchingNormal_andResolvesRequestedStyle() {
         val typeface = Typeface(android.graphics.Typeface.MONOSPACE) as AndroidTypefaceWrapper
         assertThat(
-                typeface.getNativeTypeface(FontWeight.Light, FontStyle.Italic, FontSynthesis.None)
+                typeface.getNativeTypeface(FontWeight.Normal, FontStyle.Normal, FontSynthesis.None)
             )
-            .isEqualTo(android.graphics.Typeface.MONOSPACE)
+            .isSameInstanceAs(android.graphics.Typeface.MONOSPACE)
+
+        val bold = typeface.getNativeTypeface(FontWeight.Bold, FontStyle.Italic, FontSynthesis.All)
+        assertThat(bold.isBold).isTrue()
+        assertThat(bold.isItalic).isTrue()
+    }
+
+    @Test
+    fun fontFamilyTypeface_resolvesWeightsAndSlant_evenWithFontSynthesisNone() {
+        val family = FontFamily(android.graphics.Typeface.SANS_SERIF)
+        val typeface = androidTypefaceFromFontFamily(context, family)
+
+        val normal =
+            typeface.getNativeTypeface(FontWeight.Normal, FontStyle.Normal, FontSynthesis.None)
+        val bold = typeface.getNativeTypeface(FontWeight.Bold, FontStyle.Normal, FontSynthesis.None)
+        val italic =
+            typeface.getNativeTypeface(FontWeight.Normal, FontStyle.Italic, FontSynthesis.None)
+
+        assertThat(normal).isSameInstanceAs(android.graphics.Typeface.SANS_SERIF)
+        assertThat(bold.isBold).isTrue()
+        assertThat(bold.bitmap())
+            .isEqualToBitmap(
+                android.graphics.Typeface.create(
+                        android.graphics.Typeface.SANS_SERIF,
+                        android.graphics.Typeface.BOLD,
+                    )
+                    .bitmap()
+            )
+        assertThat(bold.bitmap("MM Bold")).isNotEqualToBitmap(normal.bitmap("MM Bold"))
+        assertThat(italic.isItalic).isTrue()
+        assertThat(italic.bitmap()).isNotEqualToBitmap(normal.bitmap())
+
+        if (Build.VERSION.SDK_INT >= 28) {
+            val light =
+                typeface.getNativeTypeface(FontWeight.W300, FontStyle.Normal, FontSynthesis.None)
+            val medium =
+                typeface.getNativeTypeface(FontWeight.W500, FontStyle.Normal, FontSynthesis.None)
+            val black =
+                typeface.getNativeTypeface(FontWeight.W900, FontStyle.Normal, FontSynthesis.None)
+            assertThat(light.weight).isEqualTo(300)
+            assertThat(medium.weight).isEqualTo(500)
+            assertThat(bold.weight).isEqualTo(700)
+            assertThat(black.weight).isEqualTo(900)
+        }
+    }
+
+    @Test
+    fun fontFamilyTypeface_media3CaptionStyleTypeface_preservesBoldItalicAndBoth() {
+        // Mirrors CaptioningManager.CaptionStyle.getTypeface(): Typeface.create(raw, NORMAL).
+        val captionSerif =
+            android.graphics.Typeface.create(
+                android.graphics.Typeface.SERIF,
+                android.graphics.Typeface.NORMAL,
+            )
+        val typeface = androidTypefaceFromFontFamily(context, FontFamily(captionSerif))
+
+        val normal =
+            typeface.getNativeTypeface(FontWeight.Normal, FontStyle.Normal, FontSynthesis.All)
+        val bold = typeface.getNativeTypeface(FontWeight.Bold, FontStyle.Normal, FontSynthesis.All)
+        val italic =
+            typeface.getNativeTypeface(FontWeight.Normal, FontStyle.Italic, FontSynthesis.All)
+        val both = typeface.getNativeTypeface(FontWeight.Bold, FontStyle.Italic, FontSynthesis.All)
+
+        assertThat(normal.isBold).isFalse()
+        assertThat(normal.isItalic).isFalse()
+        assertThat(bold.isBold).isTrue()
+        assertThat(bold.bitmap()).isNotEqualToBitmap(normal.bitmap())
+        assertThat(italic.isItalic).isTrue()
+        assertThat(italic.bitmap()).isNotEqualToBitmap(normal.bitmap())
+        assertThat(both.isBold).isTrue()
+        assertThat(both.isItalic).isTrue()
+        assertThat(both.bitmap()).isNotEqualToBitmap(bold.bitmap())
+        assertThat(both.bitmap()).isNotEqualToBitmap(italic.bitmap())
+    }
+
+    @Test
+    fun typefaceWrapper_structuralEqualsAndHashCode_consistentAcrossTypefaceAndFontFamily() {
+        val family1 = FontFamily(android.graphics.Typeface.SERIF)
+        val family2 = FontFamily(android.graphics.Typeface.SERIF)
+        val wrapped1 = FontFamily(Typeface(android.graphics.Typeface.SERIF))
+
+        assertThat(family1).isEqualTo(family2)
+        assertThat(family1.hashCode()).isEqualTo(family2.hashCode())
+        assertThat(family1).isEqualTo(wrapped1)
+        assertThat(family1.hashCode()).isEqualTo(wrapped1.hashCode())
+    }
+
+    @Test
+    fun fontFamilyTypeface_defaultBold_resolvesRequestedWeightDirectly() {
+        val platformTypefaces = PlatformTypefaces(context)
+        val resolvedNormal =
+            platformTypefaces.createFromTypeface(
+                android.graphics.Typeface.DEFAULT_BOLD,
+                FontWeight.Normal,
+                FontStyle.Normal,
+            )
+        val resolvedBold =
+            platformTypefaces.createFromTypeface(
+                android.graphics.Typeface.DEFAULT_BOLD,
+                FontWeight.Bold,
+                FontStyle.Normal,
+            )
+        assertThat(resolvedNormal.isBold).isFalse()
+        assertThat(resolvedBold).isSameInstanceAs(android.graphics.Typeface.DEFAULT_BOLD)
+    }
+
+    @Test
+    fun fontFamilyTypeface_withContext_resolvesWeightsBoundariesAndStripsBoldAndItalic() {
+        val platformTypefaces = PlatformTypefaces(context)
+        val serifBoldItalic =
+            android.graphics.Typeface.create(
+                android.graphics.Typeface.SERIF,
+                android.graphics.Typeface.BOLD_ITALIC,
+            )
+        val restoredNormal =
+            platformTypefaces.createFromTypeface(
+                serifBoldItalic,
+                FontWeight.Normal,
+                FontStyle.Normal,
+            )
+        assertThat(restoredNormal.isBold).isFalse()
+        assertThat(restoredNormal.isItalic).isFalse()
+        assertThat(restoredNormal.bitmap()).isNotEqualToBitmap(serifBoldItalic.bitmap())
+
+        for (lightWeight in listOf(FontWeight.W100, FontWeight.W300, FontWeight.W500)) {
+            val upright =
+                platformTypefaces.createFromTypeface(
+                    android.graphics.Typeface.DEFAULT_BOLD,
+                    lightWeight,
+                    FontStyle.Normal,
+                )
+            val slanted =
+                platformTypefaces.createFromTypeface(
+                    android.graphics.Typeface.DEFAULT_BOLD,
+                    lightWeight,
+                    FontStyle.Italic,
+                )
+            assertThat(upright.isBold).isFalse()
+            assertThat(upright.isItalic).isFalse()
+            assertThat(slanted.isBold).isFalse()
+            assertThat(slanted.isItalic).isTrue()
+        }
+
+        val familyBases =
+            listOf(
+                android.graphics.Typeface.DEFAULT,
+                android.graphics.Typeface.SANS_SERIF,
+                android.graphics.Typeface.SERIF,
+                android.graphics.Typeface.MONOSPACE,
+            )
+        val boundaryWeights =
+            listOf(
+                FontWeight.W100,
+                FontWeight.W300,
+                FontWeight(599),
+                FontWeight(600),
+                FontWeight.W900,
+            )
+        for (base in familyBases) {
+            assertThat(
+                    platformTypefaces.createFromTypeface(base, FontWeight.Normal, FontStyle.Normal)
+                )
+                .isSameInstanceAs(base)
+            for (weight in boundaryWeights) {
+                val resolved = platformTypefaces.createFromTypeface(base, weight, FontStyle.Normal)
+                if (Build.VERSION.SDK_INT >= 26 || weight == FontWeight.Bold) {
+                    assertThat(resolved.isBold).isEqualTo(weight.weight >= FontWeight.W600.weight)
+                }
+                assertThat(resolved.isItalic).isFalse()
+                if (Build.VERSION.SDK_INT >= 28) {
+                    assertThat(resolved.weight).isEqualTo(weight.weight)
+                }
+            }
+        }
+    }
+
+    @OptIn(ExperimentalTextApi::class, InternalTextApi::class)
+    @Test
+    fun fontFamilyTypeface_flagDisabled_returnsBaseTypefaceUnchanged() {
+        val base = android.graphics.Typeface.SERIF
+        val wrapped = androidTypefaceFromFontFamily(context, FontFamily(base))
+        val platformTypefaces = PlatformTypefaces(context)
+        val uncachedResolver = UncachedFontFamilyResolver(context)
+        featureFlagTest(AndroidComposeUiTextFlags::isFontFamilyTypefaceResolutionEnabled, false) {
+            assertThat(
+                    wrapped.getNativeTypeface(
+                        FontWeight.Bold,
+                        FontStyle.Italic,
+                        FontSynthesis.All,
+                    )
+                )
+                .isSameInstanceAs(base)
+            assertThat(
+                    platformTypefaces.createFromTypeface(base, FontWeight.Bold, FontStyle.Italic)
+                )
+                .isSameInstanceAs(base)
+            assertThat(
+                    uncachedResolver
+                        .resolveAsTypeface(
+                            FontFamily(base),
+                            FontWeight.Bold,
+                            FontStyle.Italic,
+                            FontSynthesis.All,
+                        )
+                        .value
+                )
+                .isSameInstanceAs(base)
+        }
     }
 }
 
