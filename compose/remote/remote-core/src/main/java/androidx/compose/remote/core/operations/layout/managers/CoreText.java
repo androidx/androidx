@@ -219,6 +219,9 @@ public class CoreText extends LayoutManager implements VariableSupport, Accessib
                 && style.mAutosize != null) {
             mAutosize = style.mAutosize;
         }
+        if (TextStyle.PARAMETERS.isDefault(TextStyle.P_FLAGS, mFlags) && style.mFlags != null) {
+            mFlags = style.mFlags;
+        }
         mIsDynamicColorEnabled = mColorId != -1;
     }
 
@@ -802,7 +805,10 @@ public class CoreText extends LayoutManager implements VariableSupport, Accessib
         if (maxWidth < 0 || maxHeight < 0) {
             return;
         }
-        int flags = PaintContext.TEXT_MEASURE_FONT_HEIGHT | PaintContext.TEXT_MEASURE_SPACES;
+        int flags =
+                (mFlags & PaintContext.TEXT_LINE_HEIGHT_RELATIVE_TO_FONT_HEIGHT)
+                        | PaintContext.TEXT_MEASURE_FONT_HEIGHT
+                        | PaintContext.TEXT_MEASURE_SPACES;
         if (forceComplex) {
             flags |= PaintContext.TEXT_COMPLEX;
         }
@@ -1518,6 +1524,11 @@ public class CoreText extends LayoutManager implements VariableSupport, Accessib
     /** Returns {@code mLineHeightAdd}, or {@link Float#NaN} if unset. */
     public float getLineHeightAdd() {
         return mLineHeightAdd;
+    }
+
+    /** Returns {@code mFlags}. */
+    public int getFlags() {
+        return mFlags;
     }
 
     private static boolean isLineHeightUnset(float value) {

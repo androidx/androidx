@@ -67,6 +67,7 @@ class TextStyleTest {
             null,
             null,
             null,
+            null,
         )
 
         val operations = mutableListOf<Operation>()
@@ -107,6 +108,7 @@ class TextStyleTest {
             null,
             null,
             TextStyle.DEFAULT_FONT_WEIGHT,
+            null,
             null,
             null,
             null,

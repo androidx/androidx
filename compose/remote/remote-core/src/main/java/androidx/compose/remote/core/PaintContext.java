@@ -33,6 +33,11 @@ public abstract class PaintContext {
     public static final int TEXT_MEASURE_SPACES = 0x04;
     public static final int TEXT_COMPLEX = 0x08;
     public static final int TEXT_MEASURE_AUTOSIZE = 0x10;
+    /**
+     * Opts into the old line height behavior, where lineHeightMultiplier scales the font's
+     * ascent-to-descent height instead of the font size.
+     */
+    public static final int TEXT_LINE_HEIGHT_RELATIVE_TO_FONT_HEIGHT = 0x20;
     protected @NonNull RemoteContext mContext;
     private boolean mNeedsRepaint = false;
     private int mMeasureVersion = LayoutManager.DEFAULT_MEASURE_TYPE;

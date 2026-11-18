@@ -348,6 +348,20 @@ internal class ComposePaintContext(
         }
         staticLayoutBuilder.setMaxLines(maxLines)
         staticLayoutBuilder.setIncludePad(false)
+        if (!lineHeightAdd.isNaN() || !lineHeightMultiplier.isNaN()) {
+            val add = if (lineHeightAdd.isNaN()) 0f else lineHeightAdd
+            val multiplier = if (lineHeightMultiplier.isNaN()) 1f else lineHeightMultiplier
+            if ((flags and PaintContext.TEXT_LINE_HEIGHT_RELATIVE_TO_FONT_HEIGHT) != 0) {
+                staticLayoutBuilder.setLineSpacing(add, multiplier)
+            } else {
+                val fontMetrics = nativePaint.fontMetricsInt
+                val targetLineHeight = nativePaint.textSize * multiplier + add
+                staticLayoutBuilder.setLineSpacing(
+                    targetLineHeight - (fontMetrics.descent - fontMetrics.ascent),
+                    1f,
+                )
+            }
+        }
 
         val staticLayout = staticLayoutBuilder.build()
         val lineCount = staticLayout.lineCount

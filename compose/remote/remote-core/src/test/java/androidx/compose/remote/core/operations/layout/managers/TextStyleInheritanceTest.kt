@@ -336,6 +336,81 @@ class TextStyleInheritanceTest {
     }
 
     @Test
+    fun testFlagsInheritance() {
+        val parentId = 10
+        val childId = 11
+
+        val parent =
+            TextStyle().apply {
+                mId = parentId
+                mFlags = PaintContext.TEXT_LINE_HEIGHT_RELATIVE_TO_FONT_HEIGHT
+            }
+        val child =
+            TextStyle().apply {
+                mId = childId
+                mParentId = parentId
+            }
+
+        val buffer = WireBuffer()
+        parent.write(buffer)
+        child.write(buffer)
+
+        val operations = mutableListOf<Operation>()
+        buffer.reset(0)
+        buffer.readByte()
+        TextStyle.read(buffer, operations)
+        buffer.readByte()
+        TextStyle.read(buffer, operations)
+
+        val readParent = operations[0] as TextStyle
+        val readChild = operations[1] as TextStyle
+
+        val mockContext =
+            mock<RemoteContext> {
+                on { getObject(parentId) } doReturn readParent
+                on { getObject(childId) } doReturn readChild
+                on { getText(any()) } doReturn "Hello"
+            }
+
+        readParent.apply(mockContext)
+        readChild.apply(mockContext)
+
+        val coreText = coreText(textStyleId = childId)
+
+        coreText.updateVariables(mockContext)
+        assertThat(coreText.flags).isEqualTo(PaintContext.TEXT_LINE_HEIGHT_RELATIVE_TO_FONT_HEIGHT)
+    }
+
+    @Test
+    fun testCoreTextForwardsFontHeightLineHeightFlagToLayoutComplexText() {
+        val coreText = coreText(flags = PaintContext.TEXT_LINE_HEIGHT_RELATIVE_TO_FONT_HEIGHT)
+
+        val flags = argumentCaptor<Int>()
+        verify(layOutTwoLines(coreText), atLeastOnce())
+            .layoutComplexText(
+                any(),
+                any(),
+                any(),
+                any(),
+                any(),
+                any(),
+                any(),
+                any(),
+                any(),
+                any(),
+                any(),
+                any(),
+                any(),
+                any(),
+                any(),
+                any(),
+                flags.capture(),
+            )
+        assertThat(flags.lastValue and PaintContext.TEXT_LINE_HEIGHT_RELATIVE_TO_FONT_HEIGHT)
+            .isEqualTo(PaintContext.TEXT_LINE_HEIGHT_RELATIVE_TO_FONT_HEIGHT)
+    }
+
+    @Test
     fun testCoreTextKeepsExplicitLineHeightMultiplierOfOneOnWire() {
         val buffer = WireBuffer()
         coreText(lineHeightMultiplier = 1f).write(buffer)
@@ -493,6 +568,7 @@ class TextStyleInheritanceTest {
         lineHeightMultiplier: Float = Float.NaN,
         lineHeightAdd: Float = Float.NaN,
         textStyleId: Int = -1,
+        flags: Int = 0,
     ) =
         CoreText(
             null,
@@ -521,7 +597,7 @@ class TextStyleInheritanceTest {
             null,
             null,
             false,
-            0,
+            flags,
             textStyleId,
         )
 }

@@ -18,10 +18,11 @@ package androidx.compose.remote.player.compose.embedded
 
 import android.graphics.Bitmap
 import android.graphics.Color as AndroidColor
+import android.text.TextPaint
 import androidx.compose.remote.core.CoreDocument
+import androidx.compose.remote.core.PaintContext
 import androidx.compose.remote.core.operations.layout.managers.CoreText
 import androidx.compose.remote.creation.modifiers.RecordingModifier
-import androidx.compose.ui.unit.isUnspecified
 import com.google.common.truth.Truth.assertThat
 import org.junit.Rule
 import org.junit.Test
@@ -93,7 +94,7 @@ class RcPlayerTextMeasurementTest {
     }
 
     @Test
-    fun autosizeAdditiveLineHeightOnly_usesDefaultLineHeight() {
+    fun autosizeAdditiveLineHeightOnly_dropsAdditivePx() {
         val text = "AAAA\nBBBB"
         rule.renderDocument(
             textDocument(
@@ -108,7 +109,8 @@ class RcPlayerTextMeasurementTest {
 
         // The additive px can't follow the autosized size, so it is dropped rather than applied
         // to the 200px base size.
-        assertThat(style.lineHeight.isUnspecified).isTrue()
+        assertThat(style.lineHeight.isEm).isTrue()
+        assertThat(style.lineHeight.value).isEqualTo(1f)
     }
 
     @Test
@@ -126,6 +128,73 @@ class RcPlayerTextMeasurementTest {
 
         // Density is 1, so sp == px: 20 * 1.5 + 4.
         assertThat(style.lineHeight.value).isWithin(0.01f).of(34f)
+    }
+
+    @Test
+    fun explicitLineHeightMultiplierOfOne_usesFontSize() {
+        val text = "AAAA\nBBBB"
+        rule.renderDocument(textDocument(text = text, fontSize = 20f, lineHeightMultiplier = 1f))
+        val style = rule.textLayoutResultOf(text).layoutInput.style
+
+        assertThat(style.lineHeight.value).isWithin(0.01f).of(20f)
+    }
+
+    @Test
+    fun fontHeightRelativeLineHeight_scalesFontHeight() {
+        val text = "AAAA\nBBBB"
+        rule.renderDocument(
+            textDocument(
+                text = text,
+                fontSize = 20f,
+                lineHeightAdd = 4f,
+                lineHeightMultiplier = 1.5f,
+                flags = PaintContext.TEXT_LINE_HEIGHT_RELATIVE_TO_FONT_HEIGHT,
+            )
+        )
+        val style = rule.textLayoutResultOf(text).layoutInput.style
+
+        val fontMetrics = TextPaint().apply { textSize = 20f }.fontMetricsInt
+        val fontHeight = fontMetrics.descent - fontMetrics.ascent
+        assertThat(style.lineHeight.value).isWithin(0.01f).of(fontHeight * 1.5f + 4f)
+    }
+
+    @Test
+    fun fontHeightRelativeLineHeight_multiplierOfOne_matchesFontHeight() {
+        val text = "AAAA\nBBBB"
+        rule.renderDocument(
+            textDocument(
+                text = text,
+                fontSize = 21f,
+                lineHeightMultiplier = 1f,
+                flags = PaintContext.TEXT_LINE_HEIGHT_RELATIVE_TO_FONT_HEIGHT,
+            )
+        )
+        val style = rule.textLayoutResultOf(text).layoutInput.style
+
+        val fontMetrics = TextPaint().apply { textSize = 21f }.fontMetricsInt
+        assertThat(style.lineHeight.value)
+            .isEqualTo((fontMetrics.descent - fontMetrics.ascent).toFloat())
+    }
+
+    @Test
+    fun autosizeFontHeightRelativeLineHeight_usesFontHeightRatioInEm() {
+        val text = "AAAA\nBBBB"
+        rule.renderDocument(
+            textDocument(
+                text = text,
+                fontSize = 200f,
+                lineHeightMultiplier = 1.5f,
+                autosize = true,
+                flags = PaintContext.TEXT_LINE_HEIGHT_RELATIVE_TO_FONT_HEIGHT,
+                modifier = RecordingModifier().size(100, 100),
+            )
+        )
+        val style = rule.textLayoutResultOf(text).layoutInput.style
+
+        val fontMetrics = TextPaint().apply { textSize = 200f }.fontMetricsInt
+        val fontHeight = fontMetrics.descent - fontMetrics.ascent
+        assertThat(style.lineHeight.isEm).isTrue()
+        assertThat(style.lineHeight.value).isWithin(0.001f).of(1.5f * fontHeight / 200f)
     }
 
     @Test
@@ -181,10 +250,11 @@ class RcPlayerTextMeasurementTest {
         minFontSize: Float = -1f,
         maxFontSize: Float = -1f,
         letterSpacing: Float = 0f,
-        lineHeightAdd: Float = 0f,
-        lineHeightMultiplier: Float = 1f,
+        lineHeightAdd: Float = Float.NaN,
+        lineHeightMultiplier: Float = Float.NaN,
         maxLines: Int = Int.MAX_VALUE,
         autosize: Boolean = false,
+        flags: Int = 0,
         modifier: RecordingModifier = RecordingModifier().background(0xFFFF0000.toInt()),
     ): CoreDocument = buildDocument {
         val textId = addText(text)
@@ -215,7 +285,7 @@ class RcPlayerTextMeasurementTest {
                 null,
                 null,
                 autosize,
-                0,
+                flags,
             )
             endTextComponent()
         }

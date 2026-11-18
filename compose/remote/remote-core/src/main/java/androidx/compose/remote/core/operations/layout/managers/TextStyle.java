@@ -123,6 +123,7 @@ public class TextStyle extends Operation implements ComponentData, VariableProvi
     int @Nullable [] mFontAxis;
     float @Nullable [] mFontAxisValues;
     @Nullable Boolean mAutosize = null;
+    @Nullable Integer mFlags = null;
     @Nullable Integer mParentId = null;
 
     @Override
@@ -325,6 +326,7 @@ public class TextStyle extends Operation implements ComponentData, VariableProvi
             mFontAxisValues = style.mFontAxisValues;
         }
         if (mAutosize == null) mAutosize = style.mAutosize;
+        if (mFlags == null) mFlags = style.mFlags;
     }
 
     @Override
@@ -354,6 +356,7 @@ public class TextStyle extends Operation implements ComponentData, VariableProvi
                 mFontAxis,
                 mFontAxisValues,
                 mAutosize,
+                mFlags,
                 (mParentId != null && mParentId != -1) ? mParentId : null);
     }
 
@@ -399,6 +402,7 @@ public class TextStyle extends Operation implements ComponentData, VariableProvi
             int @Nullable [] fontAxis,
             float @Nullable [] fontAxisValues,
             @Nullable Boolean autosize,
+            @Nullable Integer flags,
             @Nullable Integer parentId) {
         buffer.start(Operations.TEXT_STYLE);
         int count = 0;
@@ -463,6 +467,9 @@ public class TextStyle extends Operation implements ComponentData, VariableProvi
             count++;
         }
         if (autosize != null) {
+            count++;
+        }
+        if (flags != null) {
             count++;
         }
         if (parentId != null) {
@@ -569,6 +576,10 @@ public class TextStyle extends Operation implements ComponentData, VariableProvi
         if (autosize != null) {
             buffer.writeByte(P_AUTOSIZE);
             buffer.writeBoolean(autosize);
+        }
+        if (flags != null) {
+            buffer.writeByte(P_FLAGS);
+            buffer.writeInt(flags);
         }
         if (parentId != null) {
             buffer.writeByte(P_PARENT_ID);
@@ -751,7 +762,7 @@ public class TextStyle extends Operation implements ComponentData, VariableProvi
                 fontAxisValues[i] = fontAxisValuesList.get(i);
             }
         }
-        operations.add(
+        TextStyle style =
                 new TextStyle(
                         intAttributes[0] == null ? -1 : intAttributes[0],
                         intAttributes[1],
@@ -776,7 +787,9 @@ public class TextStyle extends Operation implements ComponentData, VariableProvi
                         fontAxis,
                         fontAxisValues,
                         boolAttributes[2],
-                        intAttributes[11]));
+                        intAttributes[11]);
+        style.mFlags = intAttributes[13];
+        operations.add(style);
     }
 
     /**
@@ -836,6 +849,7 @@ public class TextStyle extends Operation implements ComponentData, VariableProvi
                 .field(DocumentedOperation.INT_ARRAY, "fontAxis", "Font axis tags")
                 .field(DocumentedOperation.FLOAT_ARRAY, "fontAxisValues", "Font axis values")
                 .field(DocumentedOperation.BOOLEAN, "autosize", "Whether to enable autosize")
+                .field(DocumentedOperation.INT, "flags", "The flags of the text style")
                 .field(DocumentedOperation.INT, "parentId", "The ID of the parent text style");
     }
 }

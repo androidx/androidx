@@ -2632,6 +2632,7 @@ public class RemoteComposeBuffer {
                 fontAxis,
                 fontAxisValues,
                 autosize,
+                null,
                 parentId);
     }
 

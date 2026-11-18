@@ -23,6 +23,7 @@ import static org.junit.Assert.assertTrue;
 
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
+import android.graphics.Paint;
 import android.graphics.Rect;
 import android.text.Layout;
 import android.text.StaticLayout;
@@ -377,7 +378,7 @@ public class AndroidPaintContextTest {
     }
 
     @Test
-    public void testLayoutComplexText_withLineHeight_setsLineSpacing() {
+    public void testLayoutComplexText_withLineHeight_setsSpacingFromFontSize() {
         mPaintContext.mPaint.setTextSize(32f);
 
         int textId = 80;
@@ -405,8 +406,12 @@ public class AndroidPaintContextTest {
                                 false,
                                 PaintContext.TEXT_COMPLEX);
 
-        assertEquals(4f, layout.get().getSpacingAdd(), 0.001f);
-        assertEquals(1.125f, layout.get().getSpacingMultiplier(), 0.001f);
+        Paint.FontMetricsInt fontMetrics = layout.get().getPaint().getFontMetricsInt();
+        assertEquals(
+                40f - (fontMetrics.descent - fontMetrics.ascent),
+                layout.get().getSpacingAdd(),
+                0.001f);
+        assertEquals(1f, layout.get().getSpacingMultiplier(), 0.001f);
     }
 
     @Test
@@ -440,5 +445,40 @@ public class AndroidPaintContextTest {
 
         assertEquals(0f, layout.get().getSpacingAdd(), 0.001f);
         assertEquals(1f, layout.get().getSpacingMultiplier(), 0.001f);
+    }
+
+    @Test
+    public void testLayoutComplexText_relativeToFontHeightFlag_setsSpacingMultiplier() {
+        mPaintContext.mPaint.setTextSize(32f);
+
+        int textId = 82;
+        String text = "A\nB";
+        mRemoteContext.loadText(textId, text);
+
+        int flags =
+                PaintContext.TEXT_COMPLEX | PaintContext.TEXT_LINE_HEIGHT_RELATIVE_TO_FONT_HEIGHT;
+        AndroidComputedTextLayout layout =
+                (AndroidComputedTextLayout)
+                        mPaintContext.layoutComplexText(
+                                textId,
+                                0,
+                                text.length(),
+                                CoreText.TEXT_ALIGN_START,
+                                CoreText.OVERFLOW_CLIP,
+                                Integer.MAX_VALUE,
+                                500f,
+                                500f,
+                                0f,
+                                0f,
+                                1.125f,
+                                0,
+                                0,
+                                0,
+                                false,
+                                false,
+                                flags);
+
+        assertEquals(0f, layout.get().getSpacingAdd(), 0.001f);
+        assertEquals(1.125f, layout.get().getSpacingMultiplier(), 0.001f);
     }
 }
