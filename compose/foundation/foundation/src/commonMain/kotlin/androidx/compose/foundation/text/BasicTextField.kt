@@ -64,12 +64,14 @@ import androidx.compose.foundation.text.selection.rememberPlatformSelectionBehav
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.State
 import androidx.compose.runtime.computedStateOf
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
@@ -293,11 +295,13 @@ internal fun BasicTextField(
     // Read in a restartable composable scope to make sure the resolved value is always up-to-date.
     val resolvedKeyboardOptions =
         keyboardOptions.fillUnspecifiedValuesWith(inputTransformation?.keyboardOptions)
+    val isPasswordInput = isPassword || resolvedKeyboardOptions.keyboardType.isPassword()
+    val isPasswordInputState = rememberUpdatedState(isPasswordInput)
 
     val coroutineScope = rememberCoroutineScope()
     @OptIn(ExperimentalFoundationApi::class)
     val platformSelectionBehaviors =
-        if (ComposeFoundationFlags.isSmartSelectionEnabled) {
+        if (ComposeFoundationFlags.isSmartSelectionEnabled && !isPasswordInput) {
             val resolvedLocaleList = textStyle.localeList ?: LocalLocaleList.current
             rememberPlatformSelectionBehaviors(SelectedTextType.EditableText, resolvedLocaleList)
         } else {
@@ -384,6 +388,7 @@ internal fun BasicTextField(
             readOnly = readOnly,
             isPassword = isPassword,
             showTextToolbar = textToolbarHandler,
+            platformSelectionBehaviors = platformSelectionBehaviors,
         )
     }
 
@@ -391,10 +396,7 @@ internal fun BasicTextField(
 
     val overscrollEffect = rememberTextFieldOverscrollEffect()
 
-    val handwritingEnabled =
-        !isPassword &&
-            keyboardOptions.keyboardType != KeyboardType.Password &&
-            keyboardOptions.keyboardType != KeyboardType.NumberPassword
+    val handwritingEnabled = !isPasswordInput
     val dragInputType = textFieldSelectionState.directDragGestureInitiator
     val decorationModifiers =
         modifier
@@ -451,7 +453,7 @@ internal fun BasicTextField(
                 overscrollEffect = overscrollEffect,
             )
             .pointerHoverIcon(PointerIcon.Text)
-            .addContextMenuComponents(textFieldSelectionState, coroutineScope)
+            .addContextMenuComponents(textFieldSelectionState, coroutineScope, isPasswordInputState)
             .textFieldOverlay(transformedState, keyboardOptions, interactionSource)
 
     Box(decorationModifiers, propagateMinConstraints = true) {
@@ -597,9 +599,14 @@ private fun Modifier.heightForSingleLineField(textLayoutState: TextLayoutState) 
 private fun Modifier.addContextMenuComponents(
     textFieldSelectionState: TextFieldSelectionState,
     coroutineScope: CoroutineScope,
+    isPassword: State<Boolean>,
 ): Modifier =
     if (ComposeFoundationFlags.isNewContextMenuEnabled)
-        addBasicTextFieldTextContextMenuComponents(textFieldSelectionState, coroutineScope)
+        addBasicTextFieldTextContextMenuComponents(
+            textFieldSelectionState,
+            coroutineScope,
+            isPassword,
+        )
     else this
 
 @Composable

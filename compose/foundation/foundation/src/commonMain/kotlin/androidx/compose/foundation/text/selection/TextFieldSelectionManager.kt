@@ -579,7 +579,10 @@ internal class TextFieldSelectionManager(val undoManager: UndoManager? = null) {
                             )
                         } ?: return@launch
                 if (
-                    newSelection != selection &&
+                    !isPassword &&
+                        this@TextFieldSelectionManager.platformSelectionBehaviors ===
+                            platformSelectionBehaviors &&
+                        newSelection != selection &&
                         value.text == text &&
                         offsetMapping === this@TextFieldSelectionManager.offsetMapping
                 ) {
@@ -1472,6 +1475,7 @@ internal fun calculateSelectionMagnifierCenterAndroid(
 internal expect fun Modifier.addBasicTextFieldTextContextMenuComponents(
     manager: TextFieldSelectionManager,
     coroutineScope: CoroutineScope,
+    isPassword: State<Boolean>,
 ): Modifier
 
 internal fun TextFieldSelectionManager.contextMenuBuilder(

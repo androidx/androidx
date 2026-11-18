@@ -20,6 +20,7 @@ import androidx.compose.foundation.implementedInJetBrainsFork
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.text.TextDragObserver
 import androidx.compose.foundation.text.selection.MouseSelectionObserver
+import androidx.compose.runtime.State
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.PointerInputScope
 import androidx.compose.ui.platform.Clipboard
@@ -28,6 +29,7 @@ import kotlinx.coroutines.CoroutineScope
 internal actual fun Modifier.addBasicTextFieldTextContextMenuComponents(
     state: TextFieldSelectionState,
     coroutineScope: CoroutineScope,
+    isPassword: State<Boolean>,
 ): Modifier = implementedInJetBrainsFork()
 
 internal actual suspend fun TextFieldSelectionState.detectTextFieldTapGestures(

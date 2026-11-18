@@ -28,6 +28,7 @@ import android.view.inputmethod.SelectGesture
 import android.view.inputmethod.SelectRangeGesture
 import androidx.annotation.RequiresApi
 import androidx.compose.foundation.text.handwriting.isStylusHandwritingSupported
+import androidx.compose.foundation.text.isPassword
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.ImeOptions
@@ -196,13 +197,7 @@ internal fun EditorInfo.update(
  * password.
  */
 private fun EditorInfo.shouldEnableStylusHandwriting(imeOptions: ImeOptions) =
-    isStylusHandwritingSupported &&
-        imeOptions.keyboardType != KeyboardType.Password &&
-        imeOptions.keyboardType != KeyboardType.PasswordVisible &&
-        imeOptions.keyboardType != KeyboardType.NumberPassword &&
-        imeOptions.keyboardType != KeyboardType.DecimalPassword &&
-        imeOptions.keyboardType != KeyboardType.NumberPasswordSigned &&
-        imeOptions.keyboardType != KeyboardType.DecimalPasswordSigned
+    isStylusHandwritingSupported && !imeOptions.keyboardType.isPassword()
 
 /**
  * This class is here to ensure that the classes that use this API will get verified and can be AOT

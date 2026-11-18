@@ -223,7 +223,9 @@ internal fun ComposeTestRule.assertContextMenuItem(label: String, state: Context
  *
  * @param itemLabels the labels of the each process text item.
  */
-class ProcessTextItemOverrideRule(private vararg val itemLabels: String) : TestRule {
+class ProcessTextItemOverrideRule(vararg itemLabels: String) : TestRule {
+    var itemLabels: List<String> = itemLabels.toList()
+
     override fun apply(base: Statement?, description: Description?): Statement? {
 
         return if (Build.VERSION.SDK_INT >= 23) {
@@ -233,11 +235,15 @@ class ProcessTextItemOverrideRule(private vararg val itemLabels: String) : TestR
                     val oldQueryLambda = ProcessTextApi23Impl.processTextActivitiesQuery
 
                     ProcessTextApi23Impl.processTextActivitiesQuery = {
-                        itemLabels.map { label -> createTestResolveInfo(label) }
+                        this@ProcessTextItemOverrideRule.itemLabels.map { label ->
+                            createTestResolveInfo(label)
+                        }
                     }
-                    base?.evaluate()
-
-                    ProcessTextApi23Impl.processTextActivitiesQuery = oldQueryLambda
+                    try {
+                        base?.evaluate()
+                    } finally {
+                        ProcessTextApi23Impl.processTextActivitiesQuery = oldQueryLambda
+                    }
                 }
             }
         } else {
