@@ -17,6 +17,9 @@
 package androidx.compose.ui.node
 
 import androidx.collection.MutableObjectList
+import androidx.compose.runtime.snapshots.Snapshot
+import androidx.compose.ui.ComposeUiFlags
+import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.graphics.GraphicsLayerScope
 import androidx.compose.ui.graphics.layer.GraphicsLayer
 import androidx.compose.ui.internal.checkPrecondition
@@ -280,6 +283,7 @@ internal class MeasurePassDelegate(private val layoutNodeLayoutDelegate: LayoutN
         }
     }
 
+    @OptIn(ExperimentalComposeUiApi::class)
     private fun markSubtreeAsNotPlaced() {
         if (isPlaced) {
             isPlaced = false
@@ -289,6 +293,15 @@ internal class MeasurePassDelegate(private val layoutNodeLayoutDelegate: LayoutN
 
                 // nodes are not placed with a layer anymore, so the layers should be released
                 it.releaseLayer()
+            }
+            if (ComposeUiFlags.isCancelPointerInputOnUnplacedEnabled) {
+                layoutNode.nodes.tailToHead(Nodes.PointerInput.mask) { node ->
+                    val listener = node.detachedListener
+                    if (listener != null) {
+                        node.detachedListener = null
+                        Snapshot.withoutReadObservation(listener)
+                    }
+                }
             }
             forEachChildDelegate { it.markSubtreeAsNotPlaced() }
         }
