@@ -747,8 +747,10 @@ public class AndroidPaintContext extends PaintContext implements CustomContext, 
             staticLayoutBuilder.setJustificationMode(justificationMode);
             useAdvancedFeatures = true;
         }
-        if (lineHeightAdd != 0f || lineHeightMultiplier != 1f) {
-            staticLayoutBuilder.setLineSpacing(lineHeightAdd, lineHeightMultiplier);
+        float add = Float.isNaN(lineHeightAdd) ? 0f : lineHeightAdd;
+        float multiplier = Float.isNaN(lineHeightMultiplier) ? 1f : lineHeightMultiplier;
+        if (add != 0f || multiplier != 1f) {
+            staticLayoutBuilder.setLineSpacing(add, multiplier);
             useAdvancedFeatures = true;
         }
 

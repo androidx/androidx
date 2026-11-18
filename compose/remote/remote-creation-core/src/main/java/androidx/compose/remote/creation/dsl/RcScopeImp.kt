@@ -531,8 +531,8 @@ internal open class RcScopeImpl(internal val writer: RemoteComposeWriter) : RcSc
             overflow.value,
             maxLines,
             0f, // letterSpacing
-            0f, // lineHeightAdd
-            1f, // lineHeightMultiplier
+            Float.NaN, // lineHeightAdd
+            Float.NaN, // lineHeightMultiplier
             0, // lineBreakStrategy
             0, // hyphenationFrequency
             0, // justificationMode

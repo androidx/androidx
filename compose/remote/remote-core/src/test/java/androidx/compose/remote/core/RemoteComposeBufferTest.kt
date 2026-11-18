@@ -126,6 +126,20 @@ class RemoteComposeBufferTest {
     }
 
     @Test
+    fun addTextComponentStart_withTextStyle_leavesLineHeightUnset() {
+        val buffer = RemoteComposeBuffer(7)
+        buffer.addTextComponentStart(-1, -1, 1, 2, 0)
+
+        val wireBuffer = buffer.getBuffer()
+        wireBuffer.reset(0)
+        wireBuffer.readByte()
+        val operations = mutableListOf<Operation>()
+        CoreText.read(wireBuffer, operations)
+
+        assertThat((operations[0] as CoreText).lineHeightMultiplier).isNaN()
+    }
+
+    @Test
     fun initCoreDocumentFromBuffer_withExperimentalFeatures() {
         val rcProfile =
             Profile(7, RcProfiles.PROFILE_ANDROIDX or RcProfiles.PROFILE_EXPERIMENTAL, rcPlatform)

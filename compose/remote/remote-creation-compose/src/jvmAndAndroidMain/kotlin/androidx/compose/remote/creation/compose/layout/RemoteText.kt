@@ -115,7 +115,7 @@ public fun RemoteText(
         else style.letterSpacing.value / resolvedFontSize.value
 
     val lineHeightMultiply =
-        if (style.lineHeight == null || !style.lineHeight.hasConstantValue) 1f.rf
+        if (style.lineHeight == null || !style.lineHeight.hasConstantValue) null
         else // default lineHeight is descent — ascent
          style.lineHeight.value / resolvedFontSize.value
     val unadjustedFontWeight = (fontWeight ?: style.fontWeight)?.weight ?: 400f.rf
@@ -165,7 +165,7 @@ internal fun RemoteText(
     maxLines: Int,
     letterSpacing: RemoteFloat,
     lineHeightAdd: Float? = null,
-    lineHeightMultiply: RemoteFloat,
+    lineHeightMultiply: RemoteFloat?,
     lineBreak: RemoteLineBreak,
     hyphens: RemoteHyphens,
     textDecoration: RemoteTextDecoration?,
@@ -217,7 +217,7 @@ internal class RemoteTextNode : RemoteComposeNode() {
     var maxFontSize: Float? = null
     var letterSpacing: RemoteFloat = 0f.rf
     var lineHeightAdd: Float? = null
-    var lineHeightMultiply: RemoteFloat = 1f.rf
+    var lineHeightMultiply: RemoteFloat? = null
     var textDecoration: RemoteTextDecoration = RemoteTextDecoration.None
     var lineBreakStrategy: Int = 0
     var hyphenationFrequency: Int = 0
@@ -256,7 +256,9 @@ internal class RemoteTextNode : RemoteComposeNode() {
         val fontSizePx = creationState.getMaybeVariableFloat(fontSize.toPx(remoteDensity))
 
         val letterSpacingValue = creationState.getMaybeVariableFloat(letterSpacing)
-        val lineHeightMultiplyValue = creationState.getMaybeVariableFloat(lineHeightMultiply)
+        val lineHeightMultiplyValue =
+            lineHeightMultiply?.let { creationState.getMaybeVariableFloat(it) }
+                ?: MaybeVariableFloat.NaN
 
         val scope = overriddenScope(remoteCanvas)
         val resolvedTextAlign =
@@ -305,7 +307,7 @@ internal class RemoteTextNode : RemoteComposeNode() {
             overflow.value,
             maxLines,
             letterSpacingValue,
-            (lineHeightAdd ?: 0f).mvf,
+            lineHeightAdd?.mvf ?: MaybeVariableFloat.NaN,
             lineHeightMultiplyValue,
             lineBreakStrategy,
             hyphenationFrequency,

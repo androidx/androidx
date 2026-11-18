@@ -29,6 +29,7 @@ import android.text.StaticLayout;
 import android.text.TextPaint;
 
 import androidx.compose.remote.core.Limits;
+import androidx.compose.remote.core.PaintContext;
 import androidx.compose.remote.core.RcPlatformServices;
 import androidx.compose.remote.core.operations.BitmapData;
 import androidx.compose.remote.core.operations.layout.managers.CoreText;
@@ -373,5 +374,71 @@ public class AndroidPaintContextTest {
         } finally {
             Limits.ENABLE_IMAGE_URLS = originalEnableImageUrls;
         }
+    }
+
+    @Test
+    public void testLayoutComplexText_withLineHeight_setsLineSpacing() {
+        mPaintContext.mPaint.setTextSize(32f);
+
+        int textId = 80;
+        String text = "A\nB";
+        mRemoteContext.loadText(textId, text);
+
+        AndroidComputedTextLayout layout =
+                (AndroidComputedTextLayout)
+                        mPaintContext.layoutComplexText(
+                                textId,
+                                0,
+                                text.length(),
+                                CoreText.TEXT_ALIGN_START,
+                                CoreText.OVERFLOW_CLIP,
+                                Integer.MAX_VALUE,
+                                500f,
+                                500f,
+                                0f,
+                                4f,
+                                1.125f,
+                                0,
+                                0,
+                                0,
+                                false,
+                                false,
+                                PaintContext.TEXT_COMPLEX);
+
+        assertEquals(4f, layout.get().getSpacingAdd(), 0.001f);
+        assertEquals(1.125f, layout.get().getSpacingMultiplier(), 0.001f);
+    }
+
+    @Test
+    public void testLayoutComplexText_withoutLineHeight_keepsDefaultSpacing() {
+        mPaintContext.mPaint.setTextSize(32f);
+
+        int textId = 81;
+        String text = "A\nB";
+        mRemoteContext.loadText(textId, text);
+
+        AndroidComputedTextLayout layout =
+                (AndroidComputedTextLayout)
+                        mPaintContext.layoutComplexText(
+                                textId,
+                                0,
+                                text.length(),
+                                CoreText.TEXT_ALIGN_START,
+                                CoreText.OVERFLOW_CLIP,
+                                Integer.MAX_VALUE,
+                                500f,
+                                500f,
+                                0f,
+                                Float.NaN,
+                                Float.NaN,
+                                0,
+                                0,
+                                0,
+                                false,
+                                false,
+                                PaintContext.TEXT_COMPLEX);
+
+        assertEquals(0f, layout.get().getSpacingAdd(), 0.001f);
+        assertEquals(1f, layout.get().getSpacingMultiplier(), 0.001f);
     }
 }
