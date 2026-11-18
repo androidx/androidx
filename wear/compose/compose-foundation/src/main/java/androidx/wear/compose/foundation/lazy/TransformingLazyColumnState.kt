@@ -421,6 +421,10 @@ constructor(initialAnchorItemIndex: Int = -1, initialAnchorItemScrollOffset: Int
         anchorItemKey = EmptyAnchorKey // reset anchorItemKey as anchorItemIndex changed
         anchorItemScrollOffset = scrollOffset
         lastMeasuredAnchorItemHeight = Int.MIN_VALUE
+        // The snap replaces the scroll position: drop any pending sub-pixel scroll, which would
+        // otherwise round to a pixel on the next measure pass (or never be consumed when the list
+        // is at a scroll bound).
+        scrollToBeConsumed = 0f
         if (forceRemeasure) {
             remeasurement?.forceRemeasure()
         }

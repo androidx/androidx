@@ -15,10 +15,13 @@
  */
 package androidx.wear.compose.foundation.lazy
 
+import androidx.compose.animation.core.AnimationConstants
 import androidx.compose.animation.core.AnimationState
 import androidx.compose.animation.core.AnimationVector1D
+import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateTo
 import androidx.compose.animation.core.copy
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.gestures.ScrollScope
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
@@ -27,6 +30,8 @@ import androidx.compose.ui.util.fastForEach
 import androidx.compose.ui.util.fastSumBy
 import kotlin.coroutines.cancellation.CancellationException
 import kotlin.math.abs
+import kotlin.math.sign
+import kotlin.math.sqrt
 
 // TODO: b/373832623 - Migrate to `LazyLayoutScrollScope` when `animateScrollToItem` is available.
 internal class TransformingLazyColumnScrollScope(
@@ -50,6 +55,11 @@ internal class TransformingLazyColumnScrollScope(
 
     val itemCount: Int
         get() = state.layoutInfo.totalItemsCount
+
+    // Opposite sign to ScrollScope.scrollBy (via ScrollableState { -onScroll(-it) }), so pending
+    // forward scroll is negative.
+    val scrollToBeConsumed: Float
+        get() = state.scrollToBeConsumed
 
     fun snapToItem(index: Int, offset: Int = 0) {
         state.snapToItemIndexInternal(index, offset)
@@ -88,6 +98,21 @@ internal class TransformingLazyColumnScrollScope(
         return direction * centerToCenter - layoutInfo.anchorItemScrollOffset + targetOffset
     }
 
+    /**
+     * Returns the scroll distance needed to position the untransformed (measured) center of the
+     * visible item at [targetIndex] at [targetOffset] relative to the viewport center, accounting
+     * for any pending sub-pixel scroll, or `null` if the item is not currently visible. Positive
+     * [targetOffset] shifts the item upward above the viewport center to `viewportCenter -
+     * targetOffset`, matching [TransformingLazyColumnState.animateScrollToItem].
+     */
+    fun visibleRemainingDistanceTo(targetIndex: Int, targetOffset: Int = 0): Float? {
+        val layoutInfo = state.layoutInfoState.value
+        val visibleItem = layoutInfo.visibleItems.findVisibleItem(targetIndex) ?: return null
+        val viewportCenter = layoutInfo.viewportSize.height / 2
+        val itemCenter = visibleItem.offset + visibleItem.measuredHeight / 2
+        return (itemCenter - viewportCenter).toFloat() + targetOffset + scrollToBeConsumed
+    }
+
     internal fun TransformingLazyColumnScrollScope.isItemVisible(index: Int): Boolean {
         return index in firstVisibleItemIndex..lastVisibleItemIndex
     }
@@ -96,15 +121,19 @@ internal class TransformingLazyColumnScrollScope(
 internal val TransformingLazyColumnMeasureResult.visibleItemsAverageHeight: Int
     get() = visibleItems.fastSumBy { it.measuredHeight } / visibleItems.size
 
-private class ItemFoundInScroll(
-    val itemOffset: Int,
-    val previousAnimation: AnimationState<Float, AnimationVector1D>,
-) : CancellationException()
+private class ItemFoundInScroll(val previousAnimation: AnimationState<Float, AnimationVector1D>) :
+    CancellationException()
 
 private val TargetDistance = 500.dp
 private val BoundDistance = 300.dp
 private val MinimumDistance = 10.dp
 private const val NumberOfItemsToTeleport = 20
+
+// Critically damped (DampingRatioNoBouncy) so that clamping initial velocity between 0 and
+// SeekSpringNaturalFrequency * distance guarantees no overshoot.
+private val SeekSpringSpec =
+    spring<Float>(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMedium)
+private val SeekSpringNaturalFrequency = sqrt(SeekSpringSpec.stiffness)
 
 private const val DEBUG = false
 
@@ -128,9 +157,8 @@ internal suspend fun TransformingLazyColumnScrollScope.animateScrollToItem(
             var loop = true
             var anim = AnimationState(0f)
             if (isItemVisible(index)) {
-                val targetItemInitialOffset = approximateDistanceTo(index)
                 // It's already visible, just animate directly
-                throw ItemFoundInScroll(targetItemInitialOffset, anim)
+                throw ItemFoundInScroll(anim)
             }
             val forward = index > anchorItemIndex
             fun isOvershot(): Boolean {
@@ -241,9 +269,8 @@ internal suspend fun TransformingLazyColumnScrollScope.animateScrollToItem(
                         cancelAnimation()
                         return@animateTo
                     } else if (isItemVisible(index)) {
-                        val targetItemOffset = approximateDistanceTo(index)
                         debugLog { "Found item" }
-                        throw ItemFoundInScroll(targetItemOffset, anim)
+                        throw ItemFoundInScroll(anim)
                     }
                 }
                 loops++
@@ -251,43 +278,88 @@ internal suspend fun TransformingLazyColumnScrollScope.animateScrollToItem(
         } catch (itemFound: ItemFoundInScroll) {
             // We found it, animate to it
             // Bring to the requested position - will be automatically stopped if not possible
-            val anim = itemFound.previousAnimation.copy(value = 0f)
-            val target = (itemFound.itemOffset + scrollOffset).toFloat()
-            var prevValue = 0f
-            debugLog { "Seeking by $target at velocity ${itemFound.previousAnimation.velocity}" }
-            anim.animateTo(target, sequentialAnimation = (anim.velocity != 0f)) {
-                // Springs can overshoot their target, clamp to the desired range
-                val coercedValue =
-                    when {
-                        target > 0 -> {
-                            value.coerceAtMost(target)
-                        }
-                        target < 0 -> {
-                            value.coerceAtLeast(target)
-                        }
-                        else -> {
-                            debugLog {
-                                "WARNING: somehow ended up seeking 0px, this shouldn't happen"
-                            }
-                            0f
-                        }
-                    }
-                val delta = coercedValue - prevValue
-                debugLog { "Seeking by $delta (coercedValue = $coercedValue)" }
-                val consumed = scrollBy(delta)
-                if (
-                    delta != consumed /* hit the end, stop */ ||
-                        coercedValue != value /* would have overshot, stop */
+            val target =
+                visibleRemainingDistanceTo(index, scrollOffset)
+                    ?: (approximateDistanceTo(index, scrollOffset) + scrollToBeConsumed)
+            // Animate the magnitude of the distance; the sign is only needed to project the
+            // carried-over velocity and to track the target's last known position.
+            val distance = abs(target)
+            if (distance > 0.5f) {
+                // Clamp the carried-over velocity between 0 and ω * distance (the critically
+                // damped spring's non-overshooting bound, where ω = sqrt(stiffness)). This zeroes
+                // opposite-sign velocity and prevents a high approach speed into a short remaining
+                // distance from overshooting on the first frame before transformed heights settle.
+                val initialVelocity =
+                    (itemFound.previousAnimation.velocity * target.sign).coerceIn(
+                        0f,
+                        SeekSpringNaturalFrequency * distance,
+                    )
+                val anim = itemFound.previousAnimation.copy(value = 0f, velocity = initialVelocity)
+                var previousProgress = 0f
+                var scrolled = 0f
+                var lastKnownTargetPosition = target
+                debugLog { "Seeking by $target at velocity $initialVelocity" }
+                anim.animateTo(
+                    targetValue = distance,
+                    animationSpec = SeekSpringSpec,
+                    // Continue on the same frame when handing over from the approach loop (even
+                    // when the carried velocity was clamped to 0f), so the seek does not stall
+                    // for a frame; an already visible target starts on the next frame.
+                    sequentialAnimation =
+                        (anim.lastFrameTimeNanos != AnimationConstants.UnspecifiedTime),
                 ) {
-                    cancelAnimation()
+                    // The clamped initial velocity guarantees no overshoot; coerce only to guard
+                    // against floating-point error.
+                    val progress = (value / distance).coerceIn(previousProgress, 1f)
+                    // Items may change their transformed or measured height while scrolling,
+                    // shifting the target item. Recompute the remaining distance each frame and
+                    // spread it over the remaining animation progress so we converge smoothly
+                    // without a jump on the final snapToItem. If the target leaves visibleItems
+                    // (e.g., for a large scrollOffset), extrapolate from its last known position,
+                    // assuming visible items keep their height while the target is off-screen.
+                    val remaining =
+                        visibleRemainingDistanceTo(index, scrollOffset)
+                            ?: (lastKnownTargetPosition - scrolled)
+                    lastKnownTargetPosition = scrolled + remaining
+                    val delta = remaining.spreadOver(previousProgress, progress)
+                    debugLog {
+                        "Seeking by $delta (progress = $progress, remaining = $remaining)"
+                    }
+                    val consumed = scrollBy(delta)
+                    scrolled += consumed
+                    if (delta != consumed) {
+                        // Hit the end, stop
+                        cancelAnimation()
+                    }
+                    previousProgress = progress
                 }
-                prevValue += delta
             }
             // Once we're finished the animation, snap to the exact position to account for
             // rounding error (otherwise we tend to end up with the previous item scrolled the
-            // tiniest bit onscreen)
+            // tiniest bit onscreen). This also clears any pending sub-pixel scroll, so a remaining
+            // distance of at most half a pixel skips the seek animation above.
             // TODO: prevent temporarily scrolling *past* the item
             snapToItem(index = index, offset = scrollOffset)
         }
     }
 }
+
+private fun List<TransformingLazyColumnVisibleItemInfo>.findVisibleItem(
+    targetIndex: Int
+): TransformingLazyColumnVisibleItemInfo? {
+    val first = firstOrNull() ?: return null
+    if (targetIndex < first.index || targetIndex > last().index) return null
+    return getOrNull(targetIndex - first.index)?.takeIf { it.index == targetIndex }
+        ?: fastFirstOrNull { it.index == targetIndex }
+}
+
+/**
+ * The part of this remaining scroll, left to do at [fromProgress] of an animation, to do by
+ * [toProgress] (both in `0f..1f`).
+ */
+internal fun Float.spreadOver(fromProgress: Float, toProgress: Float): Float =
+    if (fromProgress >= 1f || toProgress >= 1f) {
+        this
+    } else {
+        this * (toProgress - fromProgress) / (1f - fromProgress)
+    }
