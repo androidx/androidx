@@ -19,6 +19,7 @@ package androidx.compose.ui.text.platform.extensions
 import android.graphics.Typeface
 import android.text.Spannable
 import android.text.Spanned
+import android.text.TextPaint
 import android.text.style.AbsoluteSizeSpan
 import android.text.style.BackgroundColorSpan
 import android.text.style.ForegroundColorSpan
@@ -351,7 +352,7 @@ internal fun Spannable.setSpanStyles(
 private fun Spannable.setSpanStyle(style: SpanStyle, start: Int, end: Int, density: Density) {
     if (!PackedTextStylesLatch.isEnabled) {
         style.baselineShift?.let { setBaselineShift(it, start, end) }
-        setColor(style.color, start, end)
+        setRenderColor(style.color, start, end)
         setBrush(style.brush, style.alpha, start, end)
         setTextDecoration(style.textDecoration, start, end)
         setFontSize(style.fontSize, density, start, end)
@@ -367,7 +368,7 @@ private fun Spannable.setSpanStyle(style: SpanStyle, start: Int, end: Int, densi
     // affect FontMetrics
     if (style.hasBaselineShift) setBaselineShift(style.baselineShiftOrNone, start, end)
 
-    setColor(style.color, start, end)
+    setRenderColor(style.color, start, end)
 
     val brush = style.brush
     if (brush != null) setBrush(brush, style.alpha, start, end)
@@ -672,6 +673,21 @@ internal fun Spannable.setColor(color: Color, start: Int, end: Int) {
     }
 }
 
+private fun Spannable.setRenderColor(color: Color, start: Int, end: Int) {
+    if (color.isSpecified) {
+        setSpan(ShaderClearingForegroundColorSpan(color.toArgb()), start, end)
+    }
+}
+
+private class ShaderClearingForegroundColorSpan(color: Int) : ForegroundColorSpan(color) {
+    override fun updateDrawState(textPaint: TextPaint) {
+        if (textPaint.shader != null) {
+            textPaint.shader = null
+        }
+        super.updateDrawState(textPaint)
+    }
+}
+
 @OptIn(InternalPlatformTextApi::class)
 private fun Spannable.setBaselineShift(baselineShift: BaselineShift, start: Int, end: Int) {
     if (baselineShift.isApplicable) {
@@ -683,7 +699,7 @@ private fun Spannable.setBrush(brush: Brush?, alpha: Float, start: Int, end: Int
     brush?.let {
         when (brush) {
             is SolidColor -> {
-                setColor(brush.value, start, end)
+                setRenderColor(brush.value, start, end)
             }
             is ShaderBrush -> {
                 setSpan(ShaderBrushSpan(brush, alpha), start, end)
