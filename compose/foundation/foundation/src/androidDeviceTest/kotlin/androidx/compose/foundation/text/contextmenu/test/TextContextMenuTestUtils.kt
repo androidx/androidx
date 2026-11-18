@@ -109,6 +109,7 @@ internal class SpyTextActionModeCallback : TextActionModeCallback {
     var menu: Menu? = null
     var contentRect: Rect? = null
     var onPrepareActionModeCount: Int = 0
+    var onPrepareActionModeReturnValues: MutableList<Boolean> = mutableListOf()
     var onGetContentRectCount: Int = 0
 
     override fun onGetContentRect(mode: ActionMode, view: View?): Rect {
@@ -121,7 +122,9 @@ internal class SpyTextActionModeCallback : TextActionModeCallback {
         this.actionMode = mode
         this.menu = menu
         onPrepareActionModeCount++
-        return delegate.onPrepareActionMode(mode, menu)
+        return delegate.onPrepareActionMode(mode, menu).also {
+            onPrepareActionModeReturnValues.add(it)
+        }
     }
 
     override fun onCreateActionMode(mode: ActionMode, menu: Menu): Boolean {

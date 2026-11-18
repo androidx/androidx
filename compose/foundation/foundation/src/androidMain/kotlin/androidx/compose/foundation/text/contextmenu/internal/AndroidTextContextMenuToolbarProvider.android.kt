@@ -341,10 +341,14 @@ internal class AndroidTextContextMenuToolbarProvider(
         }
 
         /** @return whether the menu has changed */
+        @OptIn(ExperimentalFoundationApi::class)
         private fun updateMenuItems(mode: ActionMode, menu: Menu): Boolean {
             if (!session.isActive) return false
             val data = dataBuilder()
             if (data == previousData) return false
+            if (ComposeFoundationFlags.isTextContextMenuToolbarDismissAnimationFixEnabled) {
+                previousData = data
+            }
 
             menu.clear()
 

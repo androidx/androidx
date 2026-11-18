@@ -886,6 +886,40 @@ class AndroidTextContextMenuToolbarProviderTest {
         }
     }
 
+    @OptIn(ExperimentalFoundationApi::class)
+    @Test
+    fun whenDataUnchanged_onPrepareActionModeReturnsFalse() {
+        assumeTrue(ComposeFoundationFlags.isTextContextMenuToolbarDismissAnimationFixEnabled)
+        val initialData = numbersToData(1, 2)
+        val updatedData = numbersToData(3)
+        var currentData by mutableStateOf(initialData)
+        runTest {
+            val dataProvider = testDataProvider(data = { currentData })
+            showTextContextMenu(dataProvider)
+            assertContextMenuExistsWithNumbers(1, 2)
+
+            // startActionMode() calls onCreateActionMode() then immediately onPrepareActionMode()
+            // with the same TextContextMenuData; onPrepareActionMode must return false.
+            assertThat(spyTextActionModeCallback.onPrepareActionModeReturnValues)
+                .containsExactly(false)
+
+            // Manually invalidating while data is still identical must also return false.
+            rule.runOnUiThread { spyTextActionModeCallback.actionMode!!.invalidate() }
+            rule.waitForIdle()
+            assertThat(spyTextActionModeCallback.onPrepareActionModeReturnValues)
+                .containsExactly(false, false)
+                .inOrder()
+
+            // Updating to a new TextContextMenuData instance must rebuild and return true.
+            currentData = updatedData
+            rule.waitForIdle()
+            assertContextMenuExistsWithNumbers(3)
+            assertThat(spyTextActionModeCallback.onPrepareActionModeReturnValues)
+                .containsExactly(false, false, true)
+                .inOrder()
+        }
+    }
+
     private fun runTest(
         outerContent: @Composable (content: @Composable () -> Unit) -> Unit = { it() },
         innerContent: @Composable () -> Unit = { Box(Modifier.fillMaxSize()) },
