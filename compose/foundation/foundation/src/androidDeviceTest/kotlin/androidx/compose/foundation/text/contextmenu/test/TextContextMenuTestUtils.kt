@@ -108,15 +108,19 @@ internal class SpyTextActionModeCallback : TextActionModeCallback {
     var actionMode: ActionMode? = null
     var menu: Menu? = null
     var contentRect: Rect? = null
+    var onPrepareActionModeCount: Int = 0
+    var onGetContentRectCount: Int = 0
 
     override fun onGetContentRect(mode: ActionMode, view: View?): Rect {
         this.actionMode = mode
+        onGetContentRectCount++
         return delegate.onGetContentRect(mode, view).also { contentRect = it }
     }
 
     override fun onPrepareActionMode(mode: ActionMode, menu: Menu): Boolean {
         this.actionMode = mode
         this.menu = menu
+        onPrepareActionModeCount++
         return delegate.onPrepareActionMode(mode, menu)
     }
 

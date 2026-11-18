@@ -25,6 +25,7 @@ import android.view.ActionMode
 import android.view.Menu
 import android.view.textclassifier.TextClassification
 import androidx.compose.foundation.AndroidComposeFoundationFlags
+import androidx.compose.foundation.ComposeFoundationFlags
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
@@ -54,12 +55,14 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush.Companion.verticalGradient
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.platform.AndroidUiDispatcher
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.assertIsDisplayed
@@ -79,6 +82,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
+import org.junit.Assume.assumeTrue
 import org.junit.Rule
 import org.junit.Test
 
@@ -573,6 +577,152 @@ class AndroidTextContextMenuToolbarProviderTest {
 
     @OptIn(ExperimentalFoundationApi::class)
     @Test
+    fun whenClickItemMutatesDataAndCloses_doesNotInvalidateBeforeFinish() {
+        assumeTrue(ComposeFoundationFlags.isTextContextMenuToolbarDismissAnimationFixEnabled)
+        var hasSelection by mutableStateOf(true)
+        var offset by mutableStateOf(Offset.Zero)
+        runTest {
+            val dataProvider =
+                testDataProvider(
+                    positioner = { offset },
+                    data = {
+                        TextContextMenuData(
+                            buildList {
+                                if (hasSelection) {
+                                    add(
+                                        testItem(1) {
+                                            hasSelection = false
+                                            offset = Offset(10f, 10f)
+                                            close()
+                                        }
+                                    )
+                                }
+                                add(testItem(2))
+                            }
+                        )
+                    },
+                )
+            val contextMenuCoroutine = showTextContextMenu(dataProvider)
+            assertContextMenuExistsWithNumbers(1, 2)
+            assertThatJob(contextMenuCoroutine).isActive()
+
+            val prepareCountBeforeClick = spyTextActionModeCallback.onPrepareActionModeCount
+            val contentRectCountBeforeClick = spyTextActionModeCallback.onGetContentRectCount
+
+            clickItem(1)
+            rule.waitForIdle()
+
+            assertContextMenuDoesNotExist()
+            assertThatJob(contextMenuCoroutine).isCompleted()
+            assertThat(spyTextActionModeCallback.onPrepareActionModeCount)
+                .isEqualTo(prepareCountBeforeClick)
+            assertThat(spyTextActionModeCallback.onGetContentRectCount)
+                .isEqualTo(contentRectCountBeforeClick)
+        }
+    }
+
+    @OptIn(ExperimentalFoundationApi::class)
+    @Test
+    fun whenDataAndPositionMutateAndCoroutineCancelled_doesNotInvalidateBeforeFinish() {
+        assumeTrue(ComposeFoundationFlags.isTextContextMenuToolbarDismissAnimationFixEnabled)
+        var hasSelection by mutableStateOf(true)
+        var offset by mutableStateOf(Offset.Zero)
+        runTest {
+            val dataProvider =
+                testDataProvider(
+                    positioner = { offset },
+                    data = { if (hasSelection) numbersToData(1, 2) else numbersToData(2) },
+                )
+            val contextMenuCoroutine = showTextContextMenu(dataProvider)
+            assertContextMenuExistsWithNumbers(1, 2)
+            assertThatJob(contextMenuCoroutine).isActive()
+
+            val prepareCountBeforeDismiss = spyTextActionModeCallback.onPrepareActionModeCount
+            val contentRectCountBeforeDismiss = spyTextActionModeCallback.onGetContentRectCount
+
+            rule.runOnUiThread {
+                hasSelection = false
+                offset = Offset(10f, 10f)
+                contextMenuCoroutine.cancel()
+            }
+            rule.waitForIdle()
+
+            assertContextMenuDoesNotExist()
+            assertThatJob(contextMenuCoroutine).run {
+                isCompleted()
+                isCancelled()
+            }
+            assertThat(spyTextActionModeCallback.onPrepareActionModeCount)
+                .isEqualTo(prepareCountBeforeDismiss)
+            assertThat(spyTextActionModeCallback.onGetContentRectCount)
+                .isEqualTo(contentRectCountBeforeDismiss)
+        }
+    }
+
+    @OptIn(ExperimentalFoundationApi::class)
+    @Test
+    fun whenStateMutatesAndDismissedViaSnapshotFlow_doesNotInvalidateBeforeFinish() {
+        assumeTrue(ComposeFoundationFlags.isTextContextMenuToolbarDismissAnimationFixEnabled)
+        var hasSelection by mutableStateOf(true)
+        var offset by mutableStateOf(Offset.Zero)
+        runTest {
+            val dataProvider =
+                testDataProvider(
+                    positioner = { offset },
+                    data = { if (hasSelection) numbersToData(1, 2) else numbersToData(2) },
+                )
+            val uiScope = CoroutineScope(AndroidUiDispatcher.Main)
+            val contextMenuCoroutine =
+                rule
+                    .runOnUiThread {
+                        uiScope.launch(start = CoroutineStart.UNDISPATCHED) {
+                            provider.showTextContextMenu(dataProvider)
+                        }
+                    }
+                    .also { rule.waitForIdle() }
+
+            val observerJob =
+                rule
+                    .runOnUiThread {
+                        uiScope.launch(start = CoroutineStart.UNDISPATCHED) {
+                            snapshotFlow { hasSelection }
+                                .collect { selected ->
+                                    if (!selected) contextMenuCoroutine.cancel()
+                                }
+                        }
+                    }
+                    .also { rule.waitForIdle() }
+
+            try {
+                assertContextMenuExistsWithNumbers(1, 2)
+                assertThatJob(contextMenuCoroutine).isActive()
+
+                val prepareCountBeforeDismiss = spyTextActionModeCallback.onPrepareActionModeCount
+                val contentRectCountBeforeDismiss = spyTextActionModeCallback.onGetContentRectCount
+
+                rule.runOnUiThread {
+                    hasSelection = false
+                    offset = Offset(10f, 10f)
+                }
+                rule.waitForIdle()
+
+                assertContextMenuDoesNotExist()
+                assertThatJob(contextMenuCoroutine).run {
+                    isCompleted()
+                    isCancelled()
+                }
+                assertThat(spyTextActionModeCallback.onPrepareActionModeCount)
+                    .isEqualTo(prepareCountBeforeDismiss)
+                assertThat(spyTextActionModeCallback.onGetContentRectCount)
+                    .isEqualTo(contentRectCountBeforeDismiss)
+            } finally {
+                observerJob.cancel()
+            }
+        }
+    }
+
+    @OptIn(ExperimentalFoundationApi::class)
+    @Test
     @SdkSuppress(minSdkVersion = 24)
     fun whenActionModeTextSelectionForwardingFlagDisabled_doesNotCallSetTextSelection() {
         val setCalls = mutableListOf<SetTextSelectionCall>()
@@ -700,6 +850,42 @@ class AndroidTextContextMenuToolbarProviderTest {
         }
     }
 
+    @OptIn(ExperimentalFoundationApi::class)
+    @Test
+    fun whenDismissAnimationFixDisabled_showUpdateAndCloseStillWork() {
+        val originalFlag = ComposeFoundationFlags.isTextContextMenuToolbarDismissAnimationFixEnabled
+        ComposeFoundationFlags.isTextContextMenuToolbarDismissAnimationFixEnabled = false
+        try {
+            var itemNumber by mutableStateOf(1)
+            var offset by mutableStateOf(Offset.Zero)
+            runTest {
+                val dataProvider =
+                    testDataProvider(
+                        positioner = { offset },
+                        data = { numbersToData(itemNumber) },
+                    )
+                val contextMenuCoroutine = showTextContextMenu(dataProvider)
+                assertContextMenuExistsWithNumbers(1)
+                val initialPosition = getContentMenuContentBoundsOnScreen()
+
+                itemNumber = 2
+                offset = Offset(10f, 10f)
+                rule.waitForIdle()
+                assertContextMenuExistsWithNumbers(2)
+                assertContextMenuItemsWithNumbersDoNotExist(1)
+                assertThat(getContentMenuContentBoundsOnScreen() - initialPosition)
+                    .isEqualTo(offset.round())
+
+                rule.runOnUiThread { contextMenuCoroutine.cancel() }
+                rule.waitForIdle()
+                assertContextMenuDoesNotExist()
+                assertThatJob(contextMenuCoroutine).isCompleted()
+            }
+        } finally {
+            ComposeFoundationFlags.isTextContextMenuToolbarDismissAnimationFixEnabled = originalFlag
+        }
+    }
+
     private fun runTest(
         outerContent: @Composable (content: @Composable () -> Unit) -> Unit = { it() },
         innerContent: @Composable () -> Unit = { Box(Modifier.fillMaxSize()) },
@@ -729,8 +915,8 @@ class AndroidTextContextMenuToolbarProviderTest {
     }
 
     private inner class TestScope(
-        private val provider: TextContextMenuProvider,
-        private val spyTextActionModeCallback: SpyTextActionModeCallback,
+        val provider: TextContextMenuProvider,
+        val spyTextActionModeCallback: SpyTextActionModeCallback,
         coroutineScope: CoroutineScope,
     ) : CoroutineScope by coroutineScope {
         fun showTextContextMenu(
