@@ -16,6 +16,8 @@
 
 package androidx.compose.foundation.text.input.internal
 
+import androidx.compose.foundation.ComposeFoundationFlags
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.scrollBy
@@ -206,6 +208,7 @@ internal class TextFieldCoreModifierNode(
             )
         )
 
+    @OptIn(ExperimentalFoundationApi::class)
     private val textContextMenuToolbarHandlerNode =
         delegate(
             TextContextMenuToolbarHandlerNode(
@@ -221,14 +224,23 @@ internal class TextFieldCoreModifierNode(
                 onHide = { textFieldSelectionState.textToolbarShown = false },
                 computeContentBounds = { destinationCoordinates ->
                     val rootBounds =
-                        textFieldSelectionState.derivedVisibleContentBounds ?: Rect.Zero
-                    val localCoordinates =
-                        checkPreconditionNotNull(textLayoutState.textLayoutNodeCoordinates)
-                    translateRootToDestination(
-                        rootContentBounds = rootBounds,
-                        localCoordinates = localCoordinates,
-                        destinationCoordinates = destinationCoordinates,
-                    )
+                        if (
+                            ComposeFoundationFlags
+                                .isTextContextMenuToolbarDismissAnimationFixEnabled
+                        ) {
+                            textFieldSelectionState.derivedVisibleContentBounds
+                        } else {
+                            textFieldSelectionState.derivedVisibleContentBounds ?: Rect.Zero
+                        }
+                    rootBounds?.let {
+                        val localCoordinates =
+                            checkPreconditionNotNull(textLayoutState.textLayoutNodeCoordinates)
+                        translateRootToDestination(
+                            rootContentBounds = it,
+                            localCoordinates = localCoordinates,
+                            destinationCoordinates = destinationCoordinates,
+                        )
+                    }
                 },
             )
         )
