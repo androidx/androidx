@@ -122,14 +122,14 @@ constructor(
             if (delta < 0) {
                 // scrolling forward
                 val deltaToFirstItemChange =
-                    first.offset + first.mainAxisSizeWithSpacings - viewportStartOffset
+                    first.leadingGapOffset + first.mainAxisSizeWithSpacings - viewportStartOffset
                 val deltaToLastItemChange =
-                    last.offset + last.mainAxisSizeWithSpacings - viewportEndOffset
+                    last.leadingGapOffset + last.mainAxisSizeWithSpacings - viewportEndOffset
                 minOf(deltaToFirstItemChange, deltaToLastItemChange) > -delta
             } else {
                 // scrolling backward
-                val deltaToFirstItemChange = viewportStartOffset - first.offset
-                val deltaToLastItemChange = viewportEndOffset - last.offset
+                val deltaToFirstItemChange = viewportStartOffset - first.leadingGapOffset
+                val deltaToLastItemChange = viewportEndOffset - last.leadingGapOffset
                 minOf(deltaToFirstItemChange, deltaToLastItemChange) > delta
             }
         return if (canApply) {
