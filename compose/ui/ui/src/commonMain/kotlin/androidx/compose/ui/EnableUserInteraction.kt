@@ -143,8 +143,13 @@ internal class UserInteractionNode(var enabled: Boolean) : Modifier.Node(), Sema
 
     private fun decrementDisabledCountIfNeeded() {
         if (isCountedDisabled) {
-            requireOwner().decrementDisabledUserInteractionCount()
+            val owner = requireOwner()
+            owner.decrementDisabledUserInteractionCount()
             isCountedDisabled = false
+            val focusOwner = owner.focusOwner
+            if (focusOwner.activeInteractionBarriers?.isNotEmpty() == true) {
+                focusOwner.activeFocusTargetNode?.invalidateFocusTarget()
+            }
         }
     }
 

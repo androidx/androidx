@@ -207,15 +207,20 @@ internal fun SemanticsOwner.getAllSemanticsNodesToMap(
  */
 @ExperimentalComposeUiHostApi
 public val SemanticsNode.isImportantForAccessibility: Boolean
-    get() =
-        when {
-            isHidden -> false
-            _unmergedConfig.contains(SemanticsProperties.LinkTestMarker) -> false
-            _unmergedConfig.isMergingSemanticsOfDescendants -> true
-            _unmergedConfig.containsImportantForAccessibility() -> true
-            layoutNode.hasInteractionBarrierNode() -> true
-            else -> false
-        }
+    get() = isImportantForAccessibility(includeInteractionBarriers = true)
+
+@OptIn(ExperimentalComposeUiHostApi::class)
+private fun SemanticsNode.isImportantForAccessibility(
+    includeInteractionBarriers: Boolean
+): Boolean =
+    when {
+        isHidden -> false
+        _unmergedConfig.contains(SemanticsProperties.LinkTestMarker) -> false
+        _unmergedConfig.isMergingSemanticsOfDescendants -> true
+        _unmergedConfig.containsImportantForAccessibility() -> true
+        includeInteractionBarriers && layoutNode.hasInteractionBarrierNode() -> true
+        else -> false
+    }
 
 /** Returns whether this node is hidden from accessibility services. */
 @Suppress("DEPRECATION")
@@ -299,6 +304,7 @@ private class UncoveredSemanticsNodeTraversal(
     private val root: SemanticsNode,
     private val visitor: UncoveredSemanticsNodeVisitor,
     private val skipDisabledUserInteraction: Boolean = true,
+    private val applyInteractionBarriers: Boolean = true,
 ) {
     /** Children of every node on the current path. Each level uses its own index range. */
     private val children = ArrayList<SemanticsNode>()
@@ -418,7 +424,7 @@ private class UncoveredSemanticsNodeTraversal(
                 )
             }
             removeChildren(start)
-            if (!isCurrentDisabled && currentNode.isImportantForAccessibility) {
+            if (!isCurrentDisabled && currentNode.shouldSubtractFromUnaccountedSpace()) {
                 unaccountedSpace.difference(left, top, right, bottom)
             }
         }
@@ -518,7 +524,7 @@ private class UncoveredSemanticsNodeTraversal(
                 }
             }
             removeChildren(start)
-            if (!isCurrentDisabled && currentNode.isImportantForAccessibility) {
+            if (!isCurrentDisabled && currentNode.shouldSubtractFromUnaccountedSpace()) {
                 unaccountedSpace.difference(clippedLeft, clippedTop, clippedRight, clippedBottom)
             }
         } else if (isRoot) {
@@ -529,6 +535,9 @@ private class UncoveredSemanticsNodeTraversal(
             visitRegion(currentNode, region, isCurrentHidden)
         }
     }
+
+    private fun SemanticsNode.shouldSubtractFromUnaccountedSpace(): Boolean =
+        isImportantForAccessibility(includeInteractionBarriers = applyInteractionBarriers)
 }
 
 private fun SemanticsRegion.setRounded(rect: Rect) {
@@ -548,6 +557,7 @@ private fun SemanticsRegion.setRounded(rect: Rect) {
 internal fun SemanticsOwner.getAllUncoveredSemanticsNodesToIntObjectMap(
     customRootNodeId: Int,
     skipDisabledUserInteraction: Boolean = true,
+    applyInteractionBarriers: Boolean = true,
     shouldIgnoreNode: (SemanticsNode) -> Boolean,
 ): IntObjectMap<AdjustedSemanticsNode> {
     // Default capacity chosen to accommodate common scenarios
@@ -568,6 +578,7 @@ internal fun SemanticsOwner.getAllUncoveredSemanticsNodesToIntObjectMap(
                     }
                 },
                 skipDisabledUserInteraction = skipDisabledUserInteraction,
+                applyInteractionBarriers = applyInteractionBarriers,
             )
             .traverse()
     }
@@ -609,6 +620,8 @@ private val SemanticsNode.isScrollNode: Boolean
     }
 
 internal fun LayoutNode.hasInteractionBarrierNode(): Boolean {
+    val activeBarriers = owner?.focusOwner?.activeInteractionBarriers
+    if (activeBarriers != null && activeBarriers.isEmpty()) return false
     val head = nodes.head(Nodes.Semantics) ?: return false
     var curr: Modifier.Node? = head.node
     while (curr != null) {

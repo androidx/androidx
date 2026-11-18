@@ -26,6 +26,7 @@ import android.view.autofill.AutofillId
 import android.view.inputmethod.EditorInfo
 import androidx.annotation.RequiresApi
 import androidx.compose.ui.isInUserInteractionDisabledSubtree
+import androidx.compose.ui.isOccludedByInteractionBarrier
 import androidx.compose.ui.node.LayoutNode
 import androidx.compose.ui.platform.AndroidComposeViewAccessibilityDelegateCompat.Companion.TextClassName
 import androidx.compose.ui.platform.AndroidComposeViewAccessibilityDelegateCompat.Companion.TextFieldClassName
@@ -120,7 +121,12 @@ internal fun ViewStructure.populate(
             properties.Text -> textMergedProp = value as List<AnnotatedString>
         }
     }
-    if ((semanticsInfo as? LayoutNode)?.isInUserInteractionDisabledSubtree() == true) {
+    val layoutNode = semanticsInfo as? LayoutNode
+    if (
+        layoutNode != null &&
+            (layoutNode.isInUserInteractionDisabledSubtree() ||
+                layoutNode.isOccludedByInteractionBarrier())
+    ) {
         autofillApi.setEnabled(this, false)
     }
 

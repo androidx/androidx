@@ -30,6 +30,7 @@ import androidx.compose.ui.focus.FocusListener
 import androidx.compose.ui.focus.FocusTargetModifierNode
 import androidx.compose.ui.internal.checkPreconditionNotNull
 import androidx.compose.ui.isInUserInteractionDisabledSubtree
+import androidx.compose.ui.isOccludedByInteractionBarrier
 import androidx.compose.ui.node.LayoutNode
 import androidx.compose.ui.node.requireSemanticsInfo
 import androidx.compose.ui.semantics.SemanticsActions
@@ -261,7 +262,12 @@ internal class AndroidAutofillManager(
             val itemId = values.keyAt(index)
             val value = values[itemId]
             val semanticsInfo = semanticsOwner.getSemanticsInfo(itemId) ?: continue
-            if ((semanticsInfo as? LayoutNode)?.isInUserInteractionDisabledSubtree() == true) {
+            val layoutNode = semanticsInfo as? LayoutNode
+            if (
+                layoutNode != null &&
+                    (layoutNode.isInUserInteractionDisabledSubtree() ||
+                        layoutNode.isOccludedByInteractionBarrier())
+            ) {
                 continue
             }
             semanticsInfo.semanticsConfiguration?.let { semanticsConfig ->
