@@ -640,6 +640,10 @@ internal class LazyLayoutItemAnimator<T : LazyLayoutMeasuredItem> {
                         is StateBasedLazyLayoutItemAnimation -> {
                             val placeable = positionedItem.placeables[index]
                             animation.itemSize = IntSize(placeable.width, placeable.height)
+                            animation.crossAxisHorizontalAlignment =
+                                positionedItem.crossAxisHorizontalAlignment
+                            animation.crossAxisVerticalAlignment =
+                                positionedItem.crossAxisVerticalAlignment
                         }
                     }
                     animation.layoutDirection = layoutDirection

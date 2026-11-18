@@ -23,6 +23,8 @@ import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.FiniteAnimationSpec
 import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.expandVertically
+import androidx.compose.animation.shrinkHorizontally
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutHorizontally
@@ -110,6 +112,28 @@ open class BaseLazyLayoutItemAnimationTest(orientation: Orientation) :
                 expandFrom = if (fromEnd) Alignment.End else Alignment.Start,
                 clip = clip,
                 initialWidth = initialSize,
+            )
+        }
+
+    protected fun shrinkMainAxis(
+        animationSpec: FiniteAnimationSpec<IntSize>,
+        towardsEnd: Boolean = true,
+        clip: Boolean = true,
+        targetSize: (fullSize: Int) -> Int = { 0 },
+    ): ExitTransition =
+        if (vertical) {
+            shrinkVertically(
+                animationSpec,
+                shrinkTowards = if (towardsEnd) Alignment.Bottom else Alignment.Top,
+                clip = clip,
+                targetHeight = targetSize,
+            )
+        } else {
+            shrinkHorizontally(
+                animationSpec,
+                shrinkTowards = if (towardsEnd) Alignment.End else Alignment.Start,
+                clip = clip,
+                targetWidth = targetSize,
             )
         }
 

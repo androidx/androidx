@@ -31,6 +31,9 @@ import androidx.compose.animation.expandIn
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkHorizontally
+import androidx.compose.animation.shrinkOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideInVertically
 import androidx.compose.foundation.layout.PaddingValues
@@ -61,8 +64,18 @@ class LazyLayoutChangeSizeAnimationParityTest : BaseLazyLayoutAnimationParityTes
     }
 
     @Test
+    fun shrinkOut_default() {
+        assertExitParity(shrinkOut(LinearSpec))
+    }
+
+    @Test
     fun expandVertically_default() {
         assertEnterParity(expandVertically(LinearSpec))
+    }
+
+    @Test
+    fun shrinkVertically_default() {
+        assertExitParity(shrinkVertically(LinearSpec))
     }
 
     @Test
@@ -71,8 +84,18 @@ class LazyLayoutChangeSizeAnimationParityTest : BaseLazyLayoutAnimationParityTes
     }
 
     @Test
+    fun shrinkHorizontally_default() {
+        assertExitParity(shrinkHorizontally(LinearSpec))
+    }
+
+    @Test
     fun expandIn_fromTopStart() {
         assertEnterParity(expandIn(LinearSpec, expandFrom = Alignment.TopStart))
+    }
+
+    @Test
+    fun shrinkOut_toTopStart() {
+        assertExitParity(shrinkOut(LinearSpec, shrinkTowards = Alignment.TopStart))
     }
 
     @Test
@@ -81,8 +104,18 @@ class LazyLayoutChangeSizeAnimationParityTest : BaseLazyLayoutAnimationParityTes
     }
 
     @Test
+    fun shrinkOut_toCenter() {
+        assertExitParity(shrinkOut(LinearSpec, shrinkTowards = Alignment.Center))
+    }
+
+    @Test
     fun expandIn_fromBottomCenter() {
         assertEnterParity(expandIn(LinearSpec, expandFrom = Alignment.BottomCenter))
+    }
+
+    @Test
+    fun shrinkOut_toBottomCenter() {
+        assertExitParity(shrinkOut(LinearSpec, shrinkTowards = Alignment.BottomCenter))
     }
 
     @Test
@@ -91,8 +124,18 @@ class LazyLayoutChangeSizeAnimationParityTest : BaseLazyLayoutAnimationParityTes
     }
 
     @Test
+    fun shrinkVertically_toTop() {
+        assertExitParity(shrinkVertically(LinearSpec, shrinkTowards = Alignment.Top))
+    }
+
+    @Test
     fun expandVertically_fromCenter() {
         assertEnterParity(expandVertically(LinearSpec, expandFrom = Alignment.CenterVertically))
+    }
+
+    @Test
+    fun shrinkVertically_toCenter() {
+        assertExitParity(shrinkVertically(LinearSpec, shrinkTowards = Alignment.CenterVertically))
     }
 
     @Test
@@ -101,8 +144,20 @@ class LazyLayoutChangeSizeAnimationParityTest : BaseLazyLayoutAnimationParityTes
     }
 
     @Test
+    fun shrinkHorizontally_toStart() {
+        assertExitParity(shrinkHorizontally(LinearSpec, shrinkTowards = Alignment.Start))
+    }
+
+    @Test
     fun expandHorizontally_fromCenter() {
         assertEnterParity(expandHorizontally(LinearSpec, expandFrom = Alignment.CenterHorizontally))
+    }
+
+    @Test
+    fun shrinkHorizontally_toCenter() {
+        assertExitParity(
+            shrinkHorizontally(LinearSpec, shrinkTowards = Alignment.CenterHorizontally)
+        )
     }
 
     @Test
@@ -111,8 +166,18 @@ class LazyLayoutChangeSizeAnimationParityTest : BaseLazyLayoutAnimationParityTes
     }
 
     @Test
+    fun shrinkOut_partialTargetSize() {
+        assertExitParity(shrinkOut(LinearSpec) { IntSize(it.width / 2, it.height / 4) })
+    }
+
+    @Test
     fun expandVertically_partialInitialHeight() {
         assertEnterParity(expandVertically(LinearSpec) { it / 3 })
+    }
+
+    @Test
+    fun shrinkVertically_partialTargetHeight() {
+        assertExitParity(shrinkVertically(LinearSpec) { it / 3 })
     }
 
     @Test
@@ -121,8 +186,18 @@ class LazyLayoutChangeSizeAnimationParityTest : BaseLazyLayoutAnimationParityTes
     }
 
     @Test
+    fun shrinkHorizontally_partialTargetWidth() {
+        assertExitParity(shrinkHorizontally(LinearSpec) { it / 3 })
+    }
+
+    @Test
     fun expandIn_initialSizeIsFullSize() {
         assertEnterParity(expandIn(LinearSpec) { it })
+    }
+
+    @Test
+    fun shrinkOut_targetSizeIsFullSize() {
+        assertExitParity(shrinkOut(LinearSpec) { it })
     }
 
     @Test
@@ -131,13 +206,28 @@ class LazyLayoutChangeSizeAnimationParityTest : BaseLazyLayoutAnimationParityTes
     }
 
     @Test
+    fun shrinkOut_withoutClip() {
+        assertExitParity(shrinkOut(LinearSpec, clip = false))
+    }
+
+    @Test
     fun expandIn_withoutClip_fromTopStart() {
         assertEnterParity(expandIn(LinearSpec, expandFrom = Alignment.TopStart, clip = false))
     }
 
     @Test
+    fun shrinkOut_withoutClip_toTopStart() {
+        assertExitParity(shrinkOut(LinearSpec, shrinkTowards = Alignment.TopStart, clip = false))
+    }
+
+    @Test
     fun expandIn_oddItemSize() {
         assertEnterParity(expandIn(LinearSpec), itemSize = OddItemSize)
+    }
+
+    @Test
+    fun shrinkOut_oddItemSize() {
+        assertExitParity(shrinkOut(LinearSpec), itemSize = OddItemSize)
     }
 
     @Test
@@ -149,8 +239,21 @@ class LazyLayoutChangeSizeAnimationParityTest : BaseLazyLayoutAnimationParityTes
     }
 
     @Test
+    fun shrinkOut_toCenter_oddItemSize() {
+        assertExitParity(
+            shrinkOut(LinearSpec, shrinkTowards = Alignment.Center),
+            itemSize = OddItemSize,
+        )
+    }
+
+    @Test
     fun expandIn_nonLinearEasing() {
         assertEnterParity(expandIn(EasedSpec))
+    }
+
+    @Test
+    fun shrinkOut_nonLinearEasing() {
+        assertExitParity(shrinkOut(EasedSpec))
     }
 
     @Test
@@ -159,8 +262,18 @@ class LazyLayoutChangeSizeAnimationParityTest : BaseLazyLayoutAnimationParityTes
     }
 
     @Test
+    fun shrinkOut_springSpec() {
+        assertExitParity(shrinkOut(SpringSpec), frames = SpringFrames)
+    }
+
+    @Test
     fun expandIn_delayedTween() {
         assertEnterParity(expandIn(DelayedSpec), frames = DelayedFrames)
+    }
+
+    @Test
+    fun shrinkOut_delayedTween() {
+        assertExitParity(shrinkOut(DelayedSpec), frames = DelayedFrames)
     }
 
     @Test
@@ -169,8 +282,18 @@ class LazyLayoutChangeSizeAnimationParityTest : BaseLazyLayoutAnimationParityTes
     }
 
     @Test
+    fun shrinkOut_keyframes() {
+        assertExitParity(shrinkOut(KeyframesSpec))
+    }
+
+    @Test
     fun expandIn_zeroDuration() {
         assertEnterParity(expandIn(tween(0)))
+    }
+
+    @Test
+    fun shrinkOut_zeroDuration() {
+        assertExitParity(shrinkOut(tween(0)))
     }
 
     @Test
@@ -179,9 +302,22 @@ class LazyLayoutChangeSizeAnimationParityTest : BaseLazyLayoutAnimationParityTes
     }
 
     @Test
+    fun shrinkOut_snapSpec() {
+        assertExitParity(shrinkOut(snap()))
+    }
+
+    @Test
     fun expandIn_rtl() {
         assertEnterParity(
             expandIn(LinearSpec, expandFrom = Alignment.TopStart),
+            layoutDirection = LayoutDirection.Rtl,
+        )
+    }
+
+    @Test
+    fun shrinkOut_rtl() {
+        assertExitParity(
+            shrinkOut(LinearSpec, shrinkTowards = Alignment.TopStart),
             layoutDirection = LayoutDirection.Rtl,
         )
     }
@@ -195,9 +331,25 @@ class LazyLayoutChangeSizeAnimationParityTest : BaseLazyLayoutAnimationParityTes
     }
 
     @Test
+    fun shrinkHorizontally_toStart_rtl() {
+        assertExitParity(
+            shrinkHorizontally(LinearSpec, shrinkTowards = Alignment.Start),
+            layoutDirection = LayoutDirection.Rtl,
+        )
+    }
+
+    @Test
     fun expandHorizontally_fromEnd_rtl() {
         assertEnterParity(
             expandHorizontally(LinearSpec, expandFrom = Alignment.End),
+            layoutDirection = LayoutDirection.Rtl,
+        )
+    }
+
+    @Test
+    fun shrinkHorizontally_toEnd_rtl() {
+        assertExitParity(
+            shrinkHorizontally(LinearSpec, shrinkTowards = Alignment.End),
             layoutDirection = LayoutDirection.Rtl,
         )
     }
@@ -243,6 +395,14 @@ class LazyLayoutChangeSizeAnimationParityTest : BaseLazyLayoutAnimationParityTes
     fun expandInCombinedWithFadeIn() {
         assertEnterParity(
             fadeIn(FloatLinearSpec) + expandIn(LinearSpec),
+            maxChannelDifference = FadeChannelTolerance,
+        )
+    }
+
+    @Test
+    fun shrinkOutCombinedWithFadeOut() {
+        assertExitParity(
+            fadeOut(FloatLinearSpec) + shrinkOut(LinearSpec),
             maxChannelDifference = FadeChannelTolerance,
         )
     }
@@ -381,6 +541,30 @@ class LazyLayoutChangeSizeAnimationParityTest : BaseLazyLayoutAnimationParityTes
         toggleAndAssertParity(frames) { frame ->
             if (frame == resizeFrame) resizedItemSize = newSize
         }
+    }
+
+    @Test
+    fun expandThenShrink_fullCycle() {
+        setParityContent(
+            initiallyVisible = false,
+            enter = expandIn(LinearSpec, expandFrom = Alignment.TopStart),
+            exit = shrinkOut(LinearSpec, shrinkTowards = Alignment.BottomEnd),
+        )
+
+        toggleAndAssertParity(TotalFrames)
+        toggleAndAssertParity(TotalFrames)
+    }
+
+    @Test
+    fun exitThenEnter_fullCycle() {
+        setParityContent(
+            initiallyVisible = true,
+            enter = expandIn(LinearSpec),
+            exit = shrinkOut(LinearSpec),
+        )
+
+        toggleAndAssertParity(TotalFrames)
+        toggleAndAssertParity(TotalFrames)
     }
 
     @Composable
