@@ -30,7 +30,6 @@ import androidx.glance.adaptive.core.templates.GlanceAdaptiveTemplate
  * The [TemplateRegistry] of platform AppWidget surfaces, holding the library's built-in templates.
  */
 internal object AppWidgetTemplateRegistry {
-    @VisibleForTesting
     internal val builtInTemplates: List<AppWidgetTemplateRegistration<*>> =
         listOf(
             trackRegistration(),

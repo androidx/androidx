@@ -19,13 +19,32 @@ import androidx.build.SoftwareType
 plugins {
     id("AndroidXPlugin")
     id("com.android.library")
+    id("AndroidXComposePlugin")
 }
 
 dependencies {
+    def composeVersion = "1.12.1"
+
+    api(project(":glance:adaptive:adaptive-appwidget"))
+    api(project(":glance:adaptive:adaptive-core"))
+    api("androidx.annotation:annotation:1.8.1")
+    api("androidx.compose.runtime:runtime:$composeVersion")
+    api("androidx.compose.ui:ui:$composeVersion")
+    api("androidx.compose.ui:ui-tooling-preview:$composeVersion")
+
+    implementation(project(":compose:remote:remote-creation-compose"))
+    implementation(project(":compose:remote:remote-tooling-preview"))
+    implementation("androidx.compose.foundation:foundation:$composeVersion")
+    implementation("androidx.compose.foundation:foundation-layout:$composeVersion")
+    implementation(libs.kotlinCoroutinesCore)
 }
 
 android {
     namespace = "androidx.glance.adaptive.tooling.preview"
+    compileSdk { version = release(37) { minorApiLevel = 1 } }
+    defaultConfig {
+        minSdk { version = release(29) }
+    }
 }
 
 androidx {

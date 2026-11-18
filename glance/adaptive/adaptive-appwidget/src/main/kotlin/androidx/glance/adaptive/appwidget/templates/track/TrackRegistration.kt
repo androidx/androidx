@@ -37,6 +37,7 @@ internal fun trackRegistration(): AppWidgetTemplateRegistration<TrackTemplate> {
                 remoteCompose = RemoteComposeMatrixRenderer,
             ),
         )
+    val previewMatrixRenderer = templateRenderer(TrackMatrixSelector, RemoteComposeMatrixRenderer)
     val xrRenderer = templateRenderer(XrTrackSelector, XrTrackTemplateRenderer)
     return AppWidgetTemplateRegistration(
         renderer =
@@ -51,6 +52,13 @@ internal fun trackRegistration(): AppWidgetTemplateRegistration<TrackTemplate> {
                 when (surface) {
                     AppWidgetSurface.XR -> XrTrackSelector.select(template, surface)
                     else -> TrackMatrixSelector.select(template, surface)
+                }
+            },
+        previewRenderer =
+            defaultRenderer { template, surface ->
+                when (surface) {
+                    AppWidgetSurface.XR -> xrRenderer(template, surface)
+                    else -> previewMatrixRenderer(template, surface)
                 }
             },
     )
