@@ -887,6 +887,7 @@ public class StreamSharing extends UseCase {
         // Send the camera edge Surface to the camera2.
         SessionConfig.Builder builder = SessionConfig.Builder.createFrom(config,
                 streamSpec.getResolution());
+        builder.setColorSpace(streamSpec.getColorSpace());
         List<UseCaseConfig<?>> childrenConfigs = new ArrayList<>(getChildren().size());
         for (UseCase child : getChildren()) {
             childrenConfigs.add(child.getCurrentConfig());

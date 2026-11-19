@@ -2034,6 +2034,26 @@ class VideoCaptureTest {
     }
 
     @Test
+    fun sessionConfigColorSpace_matchesStreamSpecColorSpace() {
+        // Arrange.
+        setupCamera()
+        createCameraUseCaseAdapter()
+        val videoCapture = createVideoCapture(createVideoOutput())
+        setSuggestedStreamSpec(
+            StreamSpec.builder(ANY_SIZE)
+                .setColorSpace(androidx.camera.core.ColorSpace.BT2020_HLG)
+                .build()
+        )
+
+        // Act.
+        addAndAttachUseCases(videoCapture)
+
+        // Assert.
+        assertThat(videoCapture.sessionConfig.colorSpace)
+            .isEqualTo(androidx.camera.core.ColorSpace.BT2020_HLG)
+    }
+
+    @Test
     fun sessionConfigHasStreamSpecImplementationOptions_whenUpdateStreamSpecImplOptions() {
         // Arrange.
         setupCamera()
