@@ -25,11 +25,13 @@ import android.view.TextureView;
 import android.view.View;
 import android.widget.FrameLayout;
 
+import androidx.camera.core.ColorSpace;
 import androidx.camera.core.Logger;
 import androidx.camera.core.SurfaceRequest;
 import androidx.camera.core.impl.utils.executor.CameraXExecutors;
 import androidx.camera.core.impl.utils.futures.FutureCallback;
 import androidx.camera.core.impl.utils.futures.Futures;
+import androidx.camera.core.internal.utils.ImageUtil;
 import androidx.concurrent.futures.CallbackToFutureAdapter;
 import androidx.core.content.ContextCompat;
 import androidx.core.util.Preconditions;
@@ -278,6 +280,17 @@ final class TextureViewImplementation extends PreviewViewImplementation {
         // If textureView is still null or its SurfaceTexture isn't available yet, return null
         if (mTextureView == null || !mTextureView.isAvailable()) {
             return null;
+        }
+
+        ColorSpace colorSpace = mSurfaceRequest != null ? mSurfaceRequest.getColorSpace()
+                : ColorSpace.UNSPECIFIED;
+        if (!ColorSpace.UNSPECIFIED.equals(colorSpace)
+                && !ColorSpace.SRGB.equals(colorSpace)
+                && mTextureView.getWidth() > 0
+                && mTextureView.getHeight() > 0) {
+            Bitmap bitmap = ImageUtil.createArgb8888BitmapWithColorSpace(
+                    mTextureView.getWidth(), mTextureView.getHeight(), colorSpace);
+            return mTextureView.getBitmap(bitmap);
         }
 
         // Get bitmap of the SurfaceTexture's display contents
