@@ -22,6 +22,7 @@ import android.util.Range;
 import android.util.Size;
 
 import androidx.camera.core.CameraEffect;
+import androidx.camera.core.ColorSpace;
 import androidx.camera.core.ExtendableBuilder;
 import androidx.camera.core.ImageCapture;
 import androidx.camera.core.UseCase;
@@ -160,6 +161,12 @@ public interface UseCaseConfig<T extends UseCase> extends TargetConfig<T>, Image
      */
     Option<StreamUseCase> OPTION_STREAM_USE_CASE =
             Option.create("camerax.core.useCase.streamUseCase", StreamUseCase.class);
+
+    /**
+     * Option: camerax.core.useCase.colorSpace
+     */
+    Option<ColorSpace> OPTION_COLOR_SPACE =
+            Option.create("camerax.core.useCase.colorSpace", ColorSpace.class);
 
     // *********************************************************************************************
 
@@ -325,6 +332,22 @@ public interface UseCaseConfig<T extends UseCase> extends TargetConfig<T>, Image
      */
     default int getSessionType() {
         return retrieveOption(OPTION_SESSION_TYPE);
+    }
+
+    /**
+     * Retrieves the session {@link ColorSpace}, or {@code valueIfMissing} if not set.
+     */
+    default @NonNull ColorSpace getColorSpace(@NonNull ColorSpace valueIfMissing) {
+        return requireNonNull(retrieveOption(OPTION_COLOR_SPACE, valueIfMissing));
+    }
+
+    /**
+     * Retrieves the session {@link ColorSpace}.
+     *
+     * @throws IllegalArgumentException if the option does not exist in this configuration.
+     */
+    default @NonNull ColorSpace getColorSpace() {
+        return retrieveOption(OPTION_COLOR_SPACE);
     }
 
     /**

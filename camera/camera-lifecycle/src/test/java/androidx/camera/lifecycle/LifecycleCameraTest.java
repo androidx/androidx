@@ -29,6 +29,7 @@ import static org.junit.Assert.assertThrows;
 import static org.robolectric.Shadows.shadowOf;
 
 import android.content.Context;
+import android.os.Build;
 import android.os.Looper;
 import android.util.Rational;
 import android.view.Surface;
@@ -1257,5 +1258,82 @@ public class LifecycleCameraTest {
         // Starting the LifecycleOwner applies the initialEnabledUseCases to the camera.
         mLifecycleOwner.start();
         assertThat(mFakeCamera.getEnabledUseCases()).containsExactly(mFakeUseCase);
+    }
+
+    @Test
+    @org.robolectric.annotation.Config(minSdk = Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
+    public void bindUnbindAndUnbindAll_setsAndResetsColorSpace()
+            throws CameraUseCaseAdapter.CameraException {
+        mLifecycleCamera = new LifecycleCamera(mLifecycleOwner, mCameraUseCaseAdapter,
+                mRotationProvider);
+
+        SessionConfig sessionConfig = new SessionConfig.Builder(mFakeUseCase)
+                .setColorSpace(ColorSpace.DISPLAY_P3)
+                .build();
+        mLifecycleCamera.bind(sessionConfig);
+        assertThat(mCameraUseCaseAdapter.getColorSpace()).isEqualTo(ColorSpace.DISPLAY_P3);
+
+        mLifecycleCamera.unbind(sessionConfig);
+        assertThat(mCameraUseCaseAdapter.getColorSpace()).isEqualTo(ColorSpace.UNSPECIFIED);
+
+        mLifecycleCamera.bind(sessionConfig);
+        assertThat(mCameraUseCaseAdapter.getColorSpace()).isEqualTo(ColorSpace.DISPLAY_P3);
+
+        mLifecycleCamera.unbindAll();
+        assertThat(mCameraUseCaseAdapter.getColorSpace()).isEqualTo(ColorSpace.UNSPECIFIED);
+    }
+
+    @Test
+    @org.robolectric.annotation.Config(minSdk = Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
+    public void bind_whenAddUseCasesFailsWithNoPreviousBoundSessionConfig_resetsColorSpace() {
+        mLifecycleCamera = new LifecycleCamera(mLifecycleOwner, mCameraUseCaseAdapter,
+                mRotationProvider);
+        FakeSurfaceProcessor processor = new FakeSurfaceProcessor(directExecutor());
+        CameraEffect unsupportedEffect = new FakeSurfaceEffect(directExecutor(), processor);
+
+        try {
+            SessionConfig failingConfig = new SessionConfig.Builder(new Preview.Builder().build())
+                    .setColorSpace(ColorSpace.DISPLAY_P3)
+                    .addEffect(unsupportedEffect)
+                    .build();
+
+            assertThrows(CameraUseCaseAdapter.CameraException.class,
+                    () -> mLifecycleCamera.bind(failingConfig));
+
+            assertThat(mLifecycleCamera.getBoundSessionConfig()).isNull();
+            assertThat(mCameraUseCaseAdapter.getColorSpace()).isEqualTo(ColorSpace.UNSPECIFIED);
+        } finally {
+            processor.cleanUp();
+        }
+    }
+
+    @Test
+    @org.robolectric.annotation.Config(minSdk = Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
+    public void bind_whenRebindSessionConfigFails_resetsColorSpace()
+            throws CameraUseCaseAdapter.CameraException {
+        mLifecycleCamera = new LifecycleCamera(mLifecycleOwner, mCameraUseCaseAdapter,
+                mRotationProvider);
+        SessionConfig initialConfig = new SessionConfig.Builder(mFakeUseCase)
+                .setColorSpace(ColorSpace.SRGB)
+                .build();
+        mLifecycleCamera.bind(initialConfig);
+        assertThat(mCameraUseCaseAdapter.getColorSpace()).isEqualTo(ColorSpace.SRGB);
+
+        FakeSurfaceProcessor processor = new FakeSurfaceProcessor(directExecutor());
+        CameraEffect unsupportedEffect = new FakeSurfaceEffect(directExecutor(), processor);
+        try {
+            SessionConfig failingConfig = new SessionConfig.Builder(new Preview.Builder().build())
+                    .setColorSpace(ColorSpace.DISPLAY_P3)
+                    .addEffect(unsupportedEffect)
+                    .build();
+
+            assertThrows(CameraUseCaseAdapter.CameraException.class,
+                    () -> mLifecycleCamera.bind(failingConfig));
+
+            assertThat(mLifecycleCamera.getBoundSessionConfig()).isNull();
+            assertThat(mCameraUseCaseAdapter.getColorSpace()).isEqualTo(ColorSpace.UNSPECIFIED);
+        } finally {
+            processor.cleanUp();
+        }
     }
 }

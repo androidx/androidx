@@ -19,6 +19,7 @@ package androidx.camera.core.internal
 import android.util.Pair
 import android.util.Range
 import android.util.Size
+import androidx.camera.core.ColorSpace
 import androidx.camera.core.UseCase
 import androidx.camera.core.impl.AttachedSurfaceInfo
 import androidx.camera.core.impl.CameraConfig
@@ -26,6 +27,7 @@ import androidx.camera.core.impl.CameraConfigs
 import androidx.camera.core.impl.CameraDeviceSurfaceManager
 import androidx.camera.core.impl.CameraInfoInternal
 import androidx.camera.core.impl.CameraMode
+import androidx.camera.core.impl.ColorSpaceResolver
 import androidx.camera.core.impl.SessionConfig.SESSION_TYPE_REGULAR
 import androidx.camera.core.impl.StreamSpec
 import androidx.camera.core.impl.StreamSpec.FRAME_RATE_RANGE_UNSPECIFIED
@@ -91,6 +93,37 @@ public interface StreamSpecsCalculator {
         isFeatureComboInvocation: Boolean = false,
         findSupportedFrameRateRanges: Boolean = false,
         effectResolutionValidators: Map<UseCase, Predicate<Size>>,
+    ): StreamSpecQueryResult =
+        calculateSuggestedStreamSpecs(
+            cameraMode,
+            cameraInfoInternal,
+            newUseCases,
+            attachedUseCases,
+            cameraConfig,
+            sessionType,
+            targetFrameRate,
+            isFeatureComboInvocation,
+            findSupportedFrameRateRanges,
+            effectResolutionValidators,
+            ColorSpace.UNSPECIFIED,
+        )
+
+    /**
+     * Calculates the stream specs for a given combination of use cases, resolved effect resolution
+     * validators, session color space, and other settings/capabilities.
+     */
+    public fun calculateSuggestedStreamSpecs(
+        @CameraMode.Mode cameraMode: Int,
+        cameraInfoInternal: CameraInfoInternal,
+        newUseCases: List<UseCase>,
+        attachedUseCases: List<UseCase> = emptyList(),
+        cameraConfig: CameraConfig = CameraConfigs.defaultConfig(),
+        sessionType: Int = SESSION_TYPE_REGULAR,
+        targetFrameRate: Range<Int> = FRAME_RATE_RANGE_UNSPECIFIED,
+        isFeatureComboInvocation: Boolean = false,
+        findSupportedFrameRateRanges: Boolean = false,
+        effectResolutionValidators: Map<UseCase, Predicate<Size>>,
+        colorSpace: ColorSpace,
     ): StreamSpecQueryResult =
         calculateSuggestedStreamSpecs(
             cameraMode,
@@ -192,6 +225,7 @@ public class StreamSpecsCalculatorImpl(
             isFeatureComboInvocation,
             findSupportedFrameRateRanges,
             emptyMap(),
+            ColorSpace.UNSPECIFIED,
         )
 
     override fun calculateSuggestedStreamSpecs(
@@ -205,6 +239,7 @@ public class StreamSpecsCalculatorImpl(
         isFeatureComboInvocation: Boolean,
         findSupportedFrameRateRanges: Boolean,
         effectResolutionValidators: Map<UseCase, Predicate<Size>>,
+        colorSpace: ColorSpace,
     ): StreamSpecQueryResult {
         // Calculate stream specs for use cases already attached.
         val result =
@@ -228,9 +263,11 @@ public class StreamSpecsCalculatorImpl(
                     sessionType,
                     targetFrameRate,
                     effectResolutionValidators,
+                    colorSpace,
                 ),
                 isFeatureComboInvocation,
                 findSupportedFrameRateRanges,
+                colorSpace,
             )
 
         return StreamSpecQueryResult(
@@ -284,6 +321,7 @@ public class StreamSpecsCalculatorImpl(
                     useCase.currentConfig.getCustomMaxFrameRate(
                         useCase.attachedSurfaceResolution!!
                     ),
+                    attachedStreamSpec.colorSpace,
                 )
             existingSurfaces.add(attachedSurfaceInfo)
             surfaceInfoUseCaseMap.put(attachedSurfaceInfo, useCase)
@@ -301,6 +339,7 @@ public class StreamSpecsCalculatorImpl(
         configPairMap: Map<UseCase, CameraUseCaseAdapter.ConfigPair>,
         isFeatureComboInvocation: Boolean,
         findSupportedFrameRateRanges: Boolean,
+        colorSpace: ColorSpace,
     ): StreamSpecQueryResult {
         val cameraId = cameraInfoInternal.getCameraId()
         val suggestedStreamSpecs = mutableMapOf<UseCase, StreamSpec>()
@@ -338,6 +377,12 @@ public class StreamSpecsCalculatorImpl(
                 configToSupportedSizesMap[combinedUseCaseConfig] =
                     supportedOutputSizesSorter.getSortedSupportedOutputSizes(combinedUseCaseConfig)
             }
+
+            ColorSpaceResolver.validateDynamicRangeCompatibility(
+                colorSpace,
+                configToUseCaseMap.keys,
+                attachedSurfaceInfoToUseCaseMap.keys,
+            )
 
             // Reuse the use case configs merged above instead of merging them again.
             val videoStabilization = configToUseCaseMap.keys.getVideoStabilization()

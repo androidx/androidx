@@ -20,6 +20,7 @@ import android.hardware.camera2.CameraMetadata;
 import android.util.Range;
 import android.util.Size;
 
+import androidx.camera.core.ColorSpace;
 import androidx.camera.core.DynamicRange;
 import androidx.camera.core.ViewPort;
 import androidx.camera.core.streamsharing.StreamSharing;
@@ -72,6 +73,13 @@ public abstract class StreamSpec {
      */
     public abstract @NonNull DynamicRange getDynamicRange();
 
+    /**
+     * Returns the {@link ColorSpace} for the stream associated with this stream specification.
+     *
+     * @return the color space for the stream.
+     */
+    public abstract @NonNull ColorSpace getColorSpace();
+
     /** Returns the session type associated with this stream. */
     public abstract int getSessionType();
 
@@ -102,6 +110,7 @@ public abstract class StreamSpec {
                 .setSessionType(SessionConfig.DEFAULT_SESSION_TYPE)
                 .setExpectedFrameRateRange(FRAME_RATE_RANGE_UNSPECIFIED)
                 .setDynamicRange(DynamicRange.SDR)
+                .setColorSpace(ColorSpace.UNSPECIFIED)
                 .setZslDisabled(false);
     }
 
@@ -149,6 +158,13 @@ public abstract class StreamSpec {
          * <p>If not set, the default dynamic range is {@link DynamicRange#SDR}.
          */
         public abstract @NonNull Builder setDynamicRange(@NonNull DynamicRange dynamicRange);
+
+        /**
+         * Sets the color space.
+         *
+         * <p>If not set, the default color space is {@link ColorSpace#UNSPECIFIED}.
+         */
+        public abstract @NonNull Builder setColorSpace(@NonNull ColorSpace colorSpace);
 
         /**
          * Sets the expected frame rate range.
