@@ -133,8 +133,8 @@ public interface ImageInfo {
      *
      * <p>When a specific {@link ColorSpace} is configured on the {@link SessionConfig} via
      * {@link SessionConfig.Builder#setColorSpace(ColorSpace)}, this method returns that color
-     * space for non-RAW images produced by {@link ImageCapture} (other use cases and custom
-     * {@link ImageInfo} implementations default to {@link ColorSpace#UNSPECIFIED}).
+     * space for non-RAW images produced by {@link ImageCapture} and {@link ImageAnalysis}
+     * (custom {@link ImageInfo} implementations default to {@link ColorSpace#UNSPECIFIED}).
      *
      * <p>Otherwise this method returns {@link ColorSpace#UNSPECIFIED}, meaning no explicit session
      * color space was configured or the image is a {@link android.graphics.ImageFormat#RAW_SENSOR}

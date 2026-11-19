@@ -124,6 +124,12 @@ abstract class ImageAnalysisAbstractAnalyzer implements ImageReaderProxy.OnImage
     // Flag that reflects the attaching state of the holding ImageAnalysis object.
     protected volatile boolean mIsAttached = true;
 
+    private volatile @NonNull ColorSpace mColorSpace = ColorSpace.UNSPECIFIED;
+
+    void setColorSpace(@NonNull ColorSpace colorSpace) {
+        mColorSpace = colorSpace;
+    }
+
     @Override
     public void onImageAvailable(@NonNull ImageReaderProxy imageReaderProxy) {
         try {
@@ -312,7 +318,8 @@ abstract class ImageAnalysisAbstractAnalyzer implements ImageReaderProxy.OnImage
                                                 mOutputImageRotationEnabled ? 0
                                                         : mRelativeRotation,
                                                 transformMatrix,
-                                                imageProxy.getImageInfo().getFlashState());
+                                                imageProxy.getImageInfo().getFlashState(),
+                                                mColorSpace);
 
                                         ImageProxy outputSettableImageProxy =
                                                 new SettableImageProxy(
