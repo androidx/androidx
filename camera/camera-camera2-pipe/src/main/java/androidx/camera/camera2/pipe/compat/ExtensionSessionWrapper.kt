@@ -16,6 +16,7 @@
 
 package androidx.camera.camera2.pipe.compat
 
+import android.hardware.camera2.CameraAccessException
 import android.hardware.camera2.CameraCaptureSession
 import android.hardware.camera2.CameraExtensionSession
 import android.hardware.camera2.CaptureRequest
@@ -250,7 +251,17 @@ internal open class AndroidCameraExtensionSession(
         }
 
     override fun close() {
-        return cameraExtensionSession.close()
+        // Unlike CameraCaptureSession.close(), CameraExtensionSession.close() declares
+        // CameraAccessException and may also throw IllegalStateException when the underlying
+        // session or device has already errored or closed. Log without reporting to
+        // cameraErrorListener so best-effort teardown completes cleanly (b/583525215).
+        try {
+            cameraExtensionSession.close()
+        } catch (e: CameraAccessException) {
+            Log.warn(e) { "Failed to close CameraExtensionSession: Camera encountered an error" }
+        } catch (e: IllegalStateException) {
+            Log.debug(e) { "Failed to close CameraExtensionSession: Session may be closed" }
+        }
     }
 
     override fun getRealTimeCaptureLatency(): CameraExtensionSession.StillCaptureLatency? {
