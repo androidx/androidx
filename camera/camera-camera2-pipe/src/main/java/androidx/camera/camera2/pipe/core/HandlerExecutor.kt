@@ -18,14 +18,20 @@ package androidx.camera.camera2.pipe.core
 
 import android.os.Handler
 import java.util.concurrent.Executor
-import java.util.concurrent.RejectedExecutionException
 
-/** An adapter [Executor] that posts all executed tasks onto the given [Handler]. */
+/**
+ * An adapter [Executor] that posts all executed tasks onto the given [Handler].
+ *
+ * Tasks submitted after the [Handler]'s [android.os.Looper] has started quitting are logged and
+ * dropped instead of throwing [java.util.concurrent.RejectedExecutionException], because platform
+ * callers such as Camera2 extension sessions dispatch callbacks from framework threads that do not
+ * catch [java.util.concurrent.RejectedExecutionException] during teardown.
+ */
 internal class HandlerExecutor(private val handler: Handler) : Executor {
 
     override fun execute(command: Runnable) {
         if (!handler.post(command)) {
-            throw RejectedExecutionException("$handler is shutting down")
+            Log.warn { "$handler is shutting down, dropping $command" }
         }
     }
 }
