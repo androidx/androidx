@@ -18,11 +18,6 @@ package androidx.camera.integration.core
 
 import android.Manifest
 import android.content.Context
-import android.hardware.camera2.CameraCaptureSession
-import android.hardware.camera2.CameraMetadata.SENSOR_TEST_PATTERN_MODE_SOLID_COLOR
-import android.hardware.camera2.CaptureRequest
-import android.hardware.camera2.CaptureResult.SENSOR_TEST_PATTERN_MODE
-import android.hardware.camera2.TotalCaptureResult
 import android.media.ThumbnailUtils
 import android.os.Build
 import android.util.Rational
@@ -37,7 +32,10 @@ import androidx.camera.core.Preview
 import androidx.camera.core.UseCaseGroup
 import androidx.camera.core.ViewPort
 import androidx.camera.integration.core.util.SensorPatternUtil.ColorChannel
+import androidx.camera.integration.core.util.SensorPatternUtil.SolidColorPatternTracker
 import androidx.camera.integration.core.util.SensorPatternUtil.assumeSolidColorPatternSupported
+import androidx.camera.integration.core.util.SensorPatternUtil.formatColor
+import androidx.camera.integration.core.util.SensorPatternUtil.getPrimaryColor
 import androidx.camera.integration.core.util.SensorPatternUtil.setSolidColorPatternToCamera
 import androidx.camera.integration.core.util.SensorPatternUtil.verifyColor
 import androidx.camera.integration.core.util.doTempRecording
@@ -51,27 +49,40 @@ import androidx.camera.testing.impl.util.Camera2InteropUtil.setCameraCaptureSess
 import androidx.camera.video.Recorder
 import androidx.camera.video.VideoCapture
 import androidx.concurrent.futures.await
+import androidx.lifecycle.Lifecycle
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.filters.LargeTest
 import androidx.test.filters.SdkSuppress
 import androidx.test.rule.GrantPermissionRule
-import com.google.common.truth.Truth.assertThat
+import com.google.common.truth.Truth.assertWithMessage
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
-import kotlinx.coroutines.withTimeoutOrNull
 import org.junit.Assume
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.junit.runners.Parameterized
+
+private val SETTLE_TIMEOUT = 15.seconds
+
+/** Moves this owner to DESTROYED from any state, so teardown never masks a setup failure. */
+private fun FakeLifecycleOwner.destroyFromAnyState() {
+    when (lifecycle.currentState) {
+        Lifecycle.State.RESUMED -> pauseAndStop()
+        Lifecycle.State.STARTED -> stop()
+        else -> {}
+    }
+    if (lifecycle.currentState == Lifecycle.State.CREATED) {
+        destroy()
+    }
+}
 
 @LargeTest
 @RunWith(Parameterized::class)
@@ -185,87 +196,126 @@ class VideoRecordingEffectTest(
             // Assume the device supports solid color test patterns
             assumeSolidColorPatternSupported(camInfo, implName)
 
-            val testPatternModeFlow = MutableStateFlow<Int?>(null)
-            val captureCallback =
-                object : CameraCaptureSession.CaptureCallback() {
-                    override fun onCaptureCompleted(
-                        session: CameraCaptureSession,
-                        request: CaptureRequest,
-                        result: TotalCaptureResult,
-                    ) {
-                        result.get(SENSOR_TEST_PATTERN_MODE)?.let { testPatternModeFlow.value = it }
-                    }
-                }
+            val effectedSample =
+                recordSolidColorVideo(
+                    camProvider = camProvider,
+                    colorChannel = colorChannel,
+                    dynamicRange = dynamicRange,
+                    withEffect = true,
+                )
+            val outputColor = effectedSample.primaryColor
 
-            // Create video capture with a recorder
-            val videoCapture =
-                VideoCapture.Builder(Recorder.Builder().build())
-                    .setDynamicRange(dynamicRange)
-                    .build()
+            if (!verifyColor(outputColor, colorChannel)) {
+                // Only skip when CameraX provably kept the pattern options on both sessions.
+                assertWithMessage("Effected session dropped SOLID_COLOR pattern options")
+                    .that(effectedSample.requestMismatch)
+                    .isNull()
+                val rawSample =
+                    recordSolidColorVideo(
+                        camProvider = camProvider,
+                        colorChannel = colorChannel,
+                        dynamicRange = dynamicRange,
+                        withEffect = false,
+                    )
+                assertWithMessage("Un-effected session dropped SOLID_COLOR pattern options")
+                    .that(rawSample.requestMismatch)
+                    .isNull()
+                Assume.assumeTrue(
+                    "Camera HAL ignores SENSOR_TEST_PATTERN_DATA for " +
+                        "$colorChannel/$dynamicRange (un-effected=" +
+                        "${formatColor(rawSample.primaryColor)}, " +
+                        "effectOutput=${formatColor(outputColor)})",
+                    verifyColor(rawSample.primaryColor, colorChannel),
+                )
+            }
+            assertWithMessage(
+                    "Recorded video color (${formatColor(outputColor)}) does not match " +
+                        "$colorChannel"
+                )
+                .that(verifyColor(outputColor, colorChannel))
+                .isTrue()
+        }
 
-            // Add Preview to ensure the preview stream does not drop frames during/after recordings
-            val preview =
-                Preview.Builder()
-                    .apply { setCameraCaptureSessionCallback(implName, this, captureCallback) }
-                    .build()
+    private data class RecordingSample(val primaryColor: Int, val requestMismatch: String?)
 
-            var effectJob: Job? = null
+    @RequiresApi(29)
+    private suspend fun CoroutineScope.recordSolidColorVideo(
+        camProvider: ProcessCameraProvider,
+        colorChannel: ColorChannel,
+        dynamicRange: DynamicRange,
+        withEffect: Boolean,
+    ): RecordingSample {
+        val solidColorTracker = SolidColorPatternTracker(colorChannel)
+        val videoCapture =
+            VideoCapture.Builder(Recorder.Builder().build()).setDynamicRange(dynamicRange).build()
+        val preview =
+            Preview.Builder()
+                .apply { setCameraCaptureSessionCallback(implName, this, solidColorTracker) }
+                .build()
+
+        var effectJob: Job? = null
+        try {
             val useCaseGroup =
                 UseCaseGroup.Builder()
                     .apply {
                         addUseCase(videoCapture)
                         addUseCase(preview)
-
                         setViewPort(ViewPort.Builder(Rational(9, 16), Surface.ROTATION_0).build())
-
-                        effectJob = launchCopyEffect { addEffect(it) }
+                        if (withEffect) {
+                            effectJob = launchCopyEffect { addEffect(it) }
+                        }
                     }
                     .build()
 
-            withContext(Dispatchers.Main) {
+            return withContext(Dispatchers.Main) {
                 val lifecycleOwner = FakeLifecycleOwner()
-                // Sets surface provider to preview
                 preview.surfaceProvider =
                     SurfaceTextureProvider.createAutoDrainingSurfaceTextureProvider()
-                val camera =
-                    camProvider.bindToLifecycle(lifecycleOwner, cameraSelector, useCaseGroup)
-                setSolidColorPatternToCamera(camera, colorChannel, implName)
-
-                lifecycleOwner.startAndResume()
                 try {
-                    // Wait for a capture result with the test image
-                    assertThat(
-                            withTimeoutOrNull(15.seconds) {
-                                testPatternModeFlow.first {
-                                    it == SENSOR_TEST_PATTERN_MODE_SOLID_COLOR
-                                }
-                            }
+                    val camera =
+                        camProvider.bindToLifecycle(
+                            lifecycleOwner,
+                            cameraSelector,
+                            useCaseGroup,
                         )
-                        .isNotNull()
-
-                    with(
-                        doTempRecording(
-                            context = ApplicationProvider.getApplicationContext(),
-                            videoCapture = videoCapture,
-                            minDurationMillis = 1000,
-                            pauseDurationMillis = 0,
-                            withAudio = false,
-                        )
-                    ) {
-                        try {
-                            ThumbnailUtils.createVideoThumbnail(this, Size(90, 160), null).also {
-                                bitmap ->
-                                assertThat(verifyColor(bitmap, colorChannel)).isTrue()
-                            }
-                        } finally {
-                            delete()
-                        }
-                    }
+                    setSolidColorPatternToCamera(camera, colorChannel, implName)
+                    lifecycleOwner.startAndResume()
+                    solidColorTracker.awaitSettled(SETTLE_TIMEOUT)
+                    RecordingSample(
+                        primaryColor = recordThumbnailPrimaryColor(videoCapture),
+                        requestMismatch = solidColorTracker.requestMismatch,
+                    )
                 } finally {
-                    lifecycleOwner.pauseAndStop()
-                    lifecycleOwner.destroy()
-                    effectJob?.cancel()
+                    camProvider.unbindAll()
+                    lifecycleOwner.destroyFromAnyState()
                 }
+            }
+        } finally {
+            withContext(NonCancellable) { effectJob?.cancelAndJoin() }
+        }
+    }
+
+    @RequiresApi(29)
+    private suspend fun recordThumbnailPrimaryColor(videoCapture: VideoCapture<Recorder>): Int =
+        with(
+            doTempRecording(
+                context = ApplicationProvider.getApplicationContext(),
+                videoCapture = videoCapture,
+                minDurationMillis = 1000,
+                pauseDurationMillis = 0,
+                withAudio = false,
+            )
+        ) {
+            try {
+                // createVideoThumbnail throws IOException if no frame can be decoded.
+                val bitmap = ThumbnailUtils.createVideoThumbnail(this, Size(90, 160), null)
+                try {
+                    bitmap.getPrimaryColor()
+                } finally {
+                    bitmap.recycle()
+                }
+            } finally {
+                delete()
             }
         }
 

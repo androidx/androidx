@@ -20,6 +20,7 @@ package androidx.camera.integration.core.util
 
 import android.graphics.Bitmap
 import android.graphics.Color
+import android.hardware.camera2.CameraCaptureSession
 import android.hardware.camera2.CameraCharacteristics
 import android.hardware.camera2.CameraCharacteristics.SENSOR_AVAILABLE_TEST_PATTERN_MODES
 import android.hardware.camera2.CameraCharacteristics.TONEMAP_AVAILABLE_TONE_MAP_MODES
@@ -31,10 +32,13 @@ import android.hardware.camera2.CameraMetadata.EDGE_MODE_OFF
 import android.hardware.camera2.CameraMetadata.SENSOR_TEST_PATTERN_MODE_SOLID_COLOR
 import android.hardware.camera2.CameraMetadata.SHADING_MODE_OFF
 import android.hardware.camera2.CameraMetadata.TONEMAP_MODE_CONTRAST_CURVE
+import android.hardware.camera2.CaptureFailure
+import android.hardware.camera2.CaptureRequest
 import android.hardware.camera2.CaptureRequest.COLOR_CORRECTION_ABERRATION_MODE
 import android.hardware.camera2.CaptureRequest.COLOR_CORRECTION_GAINS
 import android.hardware.camera2.CaptureRequest.COLOR_CORRECTION_MODE
 import android.hardware.camera2.CaptureRequest.COLOR_CORRECTION_TRANSFORM
+import android.hardware.camera2.CaptureRequest.CONTROL_CAPTURE_INTENT
 import android.hardware.camera2.CaptureRequest.CONTROL_MODE
 import android.hardware.camera2.CaptureRequest.DISTORTION_CORRECTION_MODE
 import android.hardware.camera2.CaptureRequest.EDGE_MODE
@@ -43,10 +47,13 @@ import android.hardware.camera2.CaptureRequest.SENSOR_TEST_PATTERN_MODE
 import android.hardware.camera2.CaptureRequest.SHADING_MODE
 import android.hardware.camera2.CaptureRequest.TONEMAP_CURVE
 import android.hardware.camera2.CaptureRequest.TONEMAP_MODE
+import android.hardware.camera2.CaptureResult
+import android.hardware.camera2.TotalCaptureResult
 import android.hardware.camera2.params.ColorSpaceTransform
 import android.hardware.camera2.params.RggbChannelVector
 import android.hardware.camera2.params.TonemapCurve
 import android.os.Build
+import android.util.Log
 import androidx.camera.core.Camera
 import androidx.camera.core.CameraInfo
 import androidx.camera.core.CameraSelector
@@ -55,17 +62,169 @@ import androidx.camera.testing.impl.util.Camera2InteropUtil
 import androidx.camera.testing.impl.util.Camera2InteropUtil.builder
 import androidx.camera.testing.impl.util.Camera2InteropUtil.from
 import androidx.palette.graphics.Palette
+import java.util.Locale
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.atomic.AtomicReference
+import kotlin.time.Duration
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.withTimeoutOrNull
 import org.junit.Assume.assumeFalse
 import org.junit.AssumptionViolatedException
 
 /** Utility functions for testing with the camera sensor's test pattern. */
 object SensorPatternUtil {
 
+    private const val TAG = "SensorPatternUtil"
+
     private val LIMITED = setOf(CameraCharacteristics.INFO_SUPPORTED_HARDWARE_LEVEL_LIMITED)
     private val FULL = setOf(CameraCharacteristics.INFO_SUPPORTED_HARDWARE_LEVEL_FULL)
     private val LEVEL_3 = setOf(CameraCharacteristics.INFO_SUPPORTED_HARDWARE_LEVEL_3)
     private val IDENTITY_COLOR_SPACE_TRANSFORM =
         ColorSpaceTransform(intArrayOf(1, 1, 0, 1, 0, 1, 0, 1, 1, 1, 0, 1, 0, 1, 0, 1, 1, 1))
+
+    // Buffer 5 consecutive SOLID_COLOR results so non-PER_FRAME_CONTROL HAL pipelines settle.
+    private const val MIN_SOLID_COLOR_SETTLE_RESULTS = 5
+
+    /**
+     * A repeating-request capture callback that waits until [MIN_SOLID_COLOR_SETTLE_RESULTS]
+     * consecutive capture results have reported `SENSOR_TEST_PATTERN_MODE_SOLID_COLOR` for requests
+     * carrying the expected pattern options.
+     *
+     * A `SOLID_COLOR` request whose `SENSOR_TEST_PATTERN_DATA` does not match
+     * [expectedColorChannel] is recorded in [requestMismatch] and, before settling, fails
+     * [awaitSettled]. Once a request has carried the expected pattern options, any later request
+     * that drops them is recorded in [requestMismatch], so callers can fail instead of treating a
+     * CameraX regression as a HAL limitation.
+     */
+    class SolidColorPatternTracker(private val expectedColorChannel: ColorChannel) :
+        CameraCaptureSession.CaptureCallback() {
+        private val expectedSensorData = sensorDataFor(expectedColorChannel)
+        private val solidColorResultCount = AtomicInteger(0)
+        private val settled = CompletableDeferred<Unit>()
+        private val firstRequestMismatch = AtomicReference<String?>(null)
+        private val expectedRequestSeen = AtomicBoolean(false)
+        private val lastResultMode = AtomicReference<Int?>(null)
+        private val completedCount = AtomicInteger(0)
+        private val failedCount = AtomicInteger(0)
+
+        /** The first repeating request that dropped the expected pattern options, if any. */
+        val requestMismatch: String?
+            get() = firstRequestMismatch.get()
+
+        override fun onCaptureCompleted(
+            session: CameraCaptureSession,
+            request: CaptureRequest,
+            result: TotalCaptureResult,
+        ) {
+            completedCount.incrementAndGet()
+            val requestMode = request.get(SENSOR_TEST_PATTERN_MODE)
+            if (requestMode != SENSOR_TEST_PATTERN_MODE_SOLID_COLOR) {
+                if (expectedRequestSeen.get()) {
+                    recordMismatch(
+                        "CaptureRequest dropped SOLID_COLOR after it was applied (frame " +
+                            "${result.frameNumber}, intent ${request.get(CONTROL_CAPTURE_INTENT)})"
+                    )
+                } else {
+                    // CaptureRequestOptions have not taken effect on the repeating request yet.
+                    solidColorResultCount.set(0)
+                }
+                return
+            }
+            if (!request.hasSolidColorPatternData(expectedSensorData)) {
+                val message =
+                    "CaptureRequest with SOLID_COLOR lacks expected SENSOR_TEST_PATTERN_DATA " +
+                        "for $expectedColorChannel"
+                recordMismatch(message)
+                settled.completeExceptionally(AssertionError(message))
+                return
+            }
+            expectedRequestSeen.set(true)
+            val resultMode = result.get(CaptureResult.SENSOR_TEST_PATTERN_MODE)
+            lastResultMode.set(resultMode)
+            if (resultMode == SENSOR_TEST_PATTERN_MODE_SOLID_COLOR) {
+                if (solidColorResultCount.incrementAndGet() >= MIN_SOLID_COLOR_SETTLE_RESULTS) {
+                    settled.complete(Unit)
+                }
+            } else {
+                solidColorResultCount.set(0)
+            }
+        }
+
+        override fun onCaptureFailed(
+            session: CameraCaptureSession,
+            request: CaptureRequest,
+            failure: CaptureFailure,
+        ) {
+            failedCount.incrementAndGet()
+        }
+
+        /**
+         * Waits up to [timeout] for the pattern to settle.
+         *
+         * Some HALs output the pattern without reporting `SOLID_COLOR` in capture results. If the
+         * repeating requests carried the expected pattern options but the pattern did not settle,
+         * this returns after [timeout] so callers rely on the output color and raw control checks.
+         *
+         * @throws AssertionError if no repeating request carried the expected pattern options, or a
+         *   `SOLID_COLOR` request lacked the expected test pattern data.
+         */
+        suspend fun awaitSettled(timeout: Duration) {
+            if (withTimeoutOrNull(timeout) { settled.await() } != null) {
+                return
+            }
+            if (!expectedRequestSeen.get()) {
+                throw AssertionError(
+                    "No repeating CaptureRequest carried SOLID_COLOR pattern options for " +
+                        "$expectedColorChannel within $timeout (completed captures: " +
+                        "${completedCount.get()}, failed captures: ${failedCount.get()})"
+                )
+            }
+            Log.w(
+                TAG,
+                "SOLID_COLOR not confirmed by capture results within $timeout (last result " +
+                    "mode: ${lastResultMode.get()}); relying on output color checks",
+            )
+        }
+
+        private fun recordMismatch(message: String) {
+            firstRequestMismatch.compareAndSet(null, message)
+        }
+    }
+
+    /**
+     * A still-capture callback that records whether the submitted still [CaptureRequest] carried
+     * `SENSOR_TEST_PATTERN_MODE_SOLID_COLOR` and the `SENSOR_TEST_PATTERN_DATA` of
+     * [expectedColorChannel].
+     *
+     * Register it as the `ImageCapture` Camera2 interop `stillCaptureCallback` so a CameraX
+     * regression that drops interop options on still captures is not mistaken for a HAL that
+     * ignores `SENSOR_TEST_PATTERN_DATA`.
+     */
+    class StillCapturePatternTracker(expectedColorChannel: ColorChannel) :
+        CameraCaptureSession.CaptureCallback() {
+        private val expectedSensorData = sensorDataFor(expectedColorChannel)
+        private val stillRequestMatched = CompletableDeferred<Boolean>()
+
+        override fun onCaptureCompleted(
+            session: CameraCaptureSession,
+            request: CaptureRequest,
+            result: TotalCaptureResult,
+        ) {
+            stillRequestMatched.complete(request.hasSolidColorPatternData(expectedSensorData))
+        }
+
+        /**
+         * Returns whether the first still request carried the expected pattern options, or `null`
+         * if no still capture result arrives within [timeout].
+         */
+        suspend fun awaitStillRequestMatched(timeout: Duration): Boolean? =
+            withTimeoutOrNull(timeout) { stillRequestMatched.await() }
+    }
+
+    /** Formats an ARGB [color] integer as `#AARRGGBB` (or `"null"`) for failure diagnostics. */
+    fun formatColor(color: Int?): String =
+        color?.let { String.format(Locale.US, "#%08X", it) } ?: "null"
 
     /** The color channel to be used for the solid color test pattern. */
     enum class ColorChannel {
@@ -207,42 +366,35 @@ object SensorPatternUtil {
         return colorPalette.getDominantColor(0x00000000)
     }
 
+    private fun CaptureRequest.hasSolidColorPatternData(expectedSensorData: IntArray): Boolean =
+        get(SENSOR_TEST_PATTERN_MODE) == SENSOR_TEST_PATTERN_MODE_SOLID_COLOR &&
+            get(SENSOR_TEST_PATTERN_DATA)?.contentEquals(expectedSensorData) == true
+
+    private fun sensorDataFor(colorChannel: ColorChannel): IntArray =
+        when (colorChannel) {
+            // R: 100%, G: 0%, B: 0%
+            ColorChannel.RED ->
+                intArrayOf(/* r= */ 0xFFFFFFFF.toInt(), /* g_even= */ 0, /* g_odd= */ 0, /* b= */ 0)
+            // R: 0%, G: 100%, B: 0%
+            ColorChannel.GREEN ->
+                intArrayOf(
+                    /* r= */ 0,
+                    /* g_even= */ 0xFFFFFFFF.toInt(),
+                    /* g_odd= */ 0xFFFFFFFF.toInt(),
+                    /* b= */ 0,
+                )
+            // R: 0%, G: 0%, B: 100%
+            ColorChannel.BLUE ->
+                intArrayOf(/* r= */ 0, /* g_even= */ 0, /* g_odd= */ 0, /* b= */ 0xFFFFFFFF.toInt())
+        }
+
     @JvmStatic
     private fun createMinimalProcessedSolidColorCaptureRequestOptions(
         colorChannel: ColorChannel,
         cameraInfo: CameraInfo,
         implName: String,
     ): Camera2InteropUtil.CaptureRequestOptionsWrapper {
-        val sensorData =
-            when (colorChannel) {
-                ColorChannel.RED -> {
-                    // Create sensor data of R: 100%, G: 0%, B: 0%
-                    intArrayOf(
-                        /*r=*/ 0xFFFFFFFF.toInt(),
-                        /*g_even=*/ 0,
-                        /*g_odd=*/ 0,
-                        /*b=*/ 0,
-                    )
-                }
-                ColorChannel.GREEN -> {
-                    // Create sensor data of R: 0%, G: 100%, B: 0%
-                    intArrayOf(
-                        /*r=*/ 0,
-                        /*g_even=*/ 0xFFFFFFFF.toInt(),
-                        /*g_odd=*/ 0xFFFFFFFF.toInt(),
-                        /*b=*/ 0,
-                    )
-                }
-                ColorChannel.BLUE -> {
-                    // Create sensor data of R: 0%, G: 0%, B: 100%
-                    intArrayOf(
-                        /*r=*/ 0,
-                        /*g_even=*/ 0,
-                        /*g_odd=*/ 0,
-                        /*b=*/ 0xFFFFFFFF.toInt(),
-                    )
-                }
-            }
+        val sensorData = sensorDataFor(colorChannel)
 
         return Camera2InteropUtil.CaptureRequestOptionsWrapper.builder(implName)
             .apply {

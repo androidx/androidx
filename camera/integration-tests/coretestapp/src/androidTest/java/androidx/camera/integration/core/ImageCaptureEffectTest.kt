@@ -20,15 +20,11 @@ import android.Manifest
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
-import android.hardware.camera2.CameraCaptureSession
-import android.hardware.camera2.CameraMetadata.SENSOR_TEST_PATTERN_MODE_SOLID_COLOR
-import android.hardware.camera2.CaptureRequest
-import android.hardware.camera2.CaptureResult.SENSOR_TEST_PATTERN_MODE
-import android.hardware.camera2.TotalCaptureResult
 import android.util.Rational
 import android.view.Surface
 import androidx.annotation.RequiresApi
 import androidx.camera.camera2.Camera2Config
+import androidx.camera.camera2.interop.camera2Interop
 import androidx.camera.core.CameraEffect
 import androidx.camera.core.CameraSelector
 import androidx.camera.core.CameraXConfig
@@ -43,7 +39,10 @@ import androidx.camera.core.ViewPort
 import androidx.camera.core.imagecapture.RgbaImageProxy
 import androidx.camera.core.impl.utils.executor.CameraXExecutors
 import androidx.camera.integration.core.util.SensorPatternUtil.ColorChannel
+import androidx.camera.integration.core.util.SensorPatternUtil.SolidColorPatternTracker
+import androidx.camera.integration.core.util.SensorPatternUtil.StillCapturePatternTracker
 import androidx.camera.integration.core.util.SensorPatternUtil.assumeSolidColorPatternSupported
+import androidx.camera.integration.core.util.SensorPatternUtil.formatColor
 import androidx.camera.integration.core.util.SensorPatternUtil.getPrimaryColor
 import androidx.camera.integration.core.util.SensorPatternUtil.setSolidColorPatternToCamera
 import androidx.camera.integration.core.util.SensorPatternUtil.verifyColor
@@ -58,18 +57,18 @@ import androidx.camera.testing.impl.fakes.FakeLifecycleOwner
 import androidx.camera.testing.impl.util.Camera2InteropUtil.setCameraCaptureSessionCallback
 import androidx.concurrent.futures.await
 import androidx.core.content.ContextCompat
+import androidx.lifecycle.Lifecycle
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.filters.LargeTest
 import androidx.test.filters.SdkSuppress
 import androidx.test.rule.GrantPermissionRule
 import com.google.common.truth.Truth.assertThat
+import com.google.common.truth.Truth.assertWithMessage
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
@@ -81,6 +80,19 @@ import org.junit.runner.RunWith
 import org.junit.runners.Parameterized
 
 private val CAPTURE_TIMEOUT = 15.seconds
+private val STILL_RESULT_TIMEOUT = 2.seconds
+
+/** Moves this owner to DESTROYED from any state, so teardown never masks a setup failure. */
+private fun FakeLifecycleOwner.destroyFromAnyState() {
+    when (lifecycle.currentState) {
+        Lifecycle.State.RESUMED -> pauseAndStop()
+        Lifecycle.State.STARTED -> stop()
+        else -> {}
+    }
+    if (lifecycle.currentState == Lifecycle.State.CREATED) {
+        destroy()
+    }
+}
 
 @LargeTest
 @RunWith(Parameterized::class)
@@ -157,100 +169,140 @@ class ImageCaptureEffectTest(
             // Assume the device supports solid color test patterns
             assumeSolidColorPatternSupported(camInfo, implName)
 
-            val testPatternModeFlow = MutableStateFlow<Int?>(null)
-            val captureCallback =
-                object : CameraCaptureSession.CaptureCallback() {
-                    override fun onCaptureCompleted(
-                        session: CameraCaptureSession,
-                        request: CaptureRequest,
-                        result: TotalCaptureResult,
-                    ) {
-                        result.get(SENSOR_TEST_PATTERN_MODE)?.let { testPatternModeFlow.value = it }
-                    }
-                }
-
-            // Create image capture
-            val imageCapture = ImageCapture.Builder().build()
-
-            // Add Preview to ensure the preview stream does not drop frames during/after recordings
-            val preview =
-                Preview.Builder()
-                    .apply { setCameraCaptureSessionCallback(implName, this, captureCallback) }
-                    .build()
-
             val effect = TestImageEffect(colorChannelAfterEffect)
-            val useCaseGroup =
-                UseCaseGroup.Builder()
-                    .apply {
-                        addUseCase(imageCapture)
-                        addUseCase(preview)
+            val effectedSample = captureSolidColorImage(provider, colorChannelBeforeEffect, effect)
+            val outputPrimaryColor = effectedSample.primaryColor
 
-                        setViewPort(ViewPort.Builder(Rational(9, 16), Surface.ROTATION_0).build())
+            // Check HAL-independent effect output color and input delivery on all devices first.
+            assertWithMessage("Effect output color does not match $colorChannelAfterEffect")
+                .that(verifyColor(outputPrimaryColor, colorChannelAfterEffect))
+                .isTrue()
+            val inputPrimaryColor = effect.awaitInputPrimaryColor(5000)
+            assertWithMessage("Timed out waiting for effect input frame")
+                .that(inputPrimaryColor)
+                .isNotNull()
 
-                        addEffect(effect)
-                    }
-                    .build()
+            // If pre-effect input color mismatches, run an un-effected control capture to separate
+            // a CameraEffect regression from a HAL that ignores SENSOR_TEST_PATTERN_DATA.
+            if (!verifyColor(inputPrimaryColor, colorChannelBeforeEffect)) {
+                // Only skip when CameraX provably delivered the pattern options to the HAL.
+                effectedSample.assertPatternOptionsDelivered()
+                val rawSample =
+                    captureSolidColorImage(provider, colorChannelBeforeEffect, effect = null)
+                rawSample.assertPatternOptionsDelivered()
+                assumeTrue(
+                    "Camera HAL ignores SENSOR_TEST_PATTERN_DATA for " +
+                        "$colorChannelBeforeEffect (un-effected=" +
+                        "${formatColor(rawSample.primaryColor)}, " +
+                        "effectInput=${formatColor(inputPrimaryColor)})",
+                    verifyColor(rawSample.primaryColor, colorChannelBeforeEffect),
+                )
+            }
+            assertWithMessage(
+                    "Effect input color (${formatColor(inputPrimaryColor)}) does not match " +
+                        "$colorChannelBeforeEffect"
+                )
+                .that(verifyColor(inputPrimaryColor, colorChannelBeforeEffect))
+                .isTrue()
+        }
 
-            withContext(Dispatchers.Main) {
-                val lifecycleOwner = FakeLifecycleOwner()
-                // Sets surface provider to preview
-                preview.surfaceProvider = createAutoDrainingSurfaceTextureProvider()
-                val camera = provider.bindToLifecycle(lifecycleOwner, cameraSelector, useCaseGroup)
-                setSolidColorPatternToCamera(camera, colorChannelBeforeEffect, implName)
+    private data class CaptureSample(
+        val primaryColor: Int?,
+        val stillRequestMatched: Boolean?,
+        val requestMismatch: String?,
+    ) {
+        fun assertPatternOptionsDelivered() {
+            assertWithMessage("Repeating request dropped SOLID_COLOR pattern options")
+                .that(requestMismatch)
+                .isNull()
+            assertWithMessage(
+                    "Still CaptureRequest lacked SOLID_COLOR pattern options (null: no result)"
+                )
+                .that(stillRequestMatched)
+                .isTrue()
+        }
+    }
 
-                lifecycleOwner.startAndResume()
-                try {
-                    // Wait for a capture result with the test image
-                    assertThat(
-                            withTimeoutOrNull(CAPTURE_TIMEOUT) {
-                                testPatternModeFlow.first {
-                                    it == SENSOR_TEST_PATTERN_MODE_SOLID_COLOR
-                                }
-                            }
-                        )
-                        .isNotNull()
-
-                    // Act.
-                    val latch = CountdownDeferred(1)
-                    var outputPrimaryColor: Int? = null
-                    var captureError: Exception? = null
-                    val callback =
-                        object : ImageCapture.OnImageCapturedCallback() {
-                            override fun onCaptureSuccess(image: ImageProxy) {
-                                val bitmap = image.toBitmap()
-                                image.close()
-
-                                // Get the primary color of the captured image.
-                                outputPrimaryColor = bitmap.getPrimaryColor()
-
-                                latch.countDown()
-                            }
-
-                            override fun onError(exception: ImageCaptureException) {
-                                captureError = exception
-                                latch.countDown()
-                            }
-                        }
-                    imageCapture.takePicture(mainExecutor, callback)
-
-                    // Assert.
-                    // Wait for the signal that the image has been captured.
-                    assertThat(withTimeoutOrNull(CAPTURE_TIMEOUT) { latch.await() }).isNotNull()
-                    assertThat(captureError).isNull()
-                    assertThat(
-                            verifyColor(
-                                effect.awaitInputPrimaryColor(5000),
-                                colorChannelBeforeEffect,
-                            )
-                        )
-                        .isTrue()
-                    assertThat(verifyColor(outputPrimaryColor, colorChannelAfterEffect)).isTrue()
-                } finally {
-                    lifecycleOwner.pauseAndStop()
-                    lifecycleOwner.destroy()
+    @RequiresApi(29)
+    private suspend fun captureSolidColorImage(
+        provider: ProcessCameraProvider,
+        colorChannel: ColorChannel,
+        effect: TestImageEffect?,
+    ): CaptureSample {
+        val solidColorTracker = SolidColorPatternTracker(colorChannel)
+        val stillCaptureTracker = StillCapturePatternTracker(colorChannel)
+        val imageCapture =
+            ImageCapture.Builder()
+                .camera2Interop { stillCaptureCallback = stillCaptureTracker }
+                .build()
+        val preview =
+            Preview.Builder()
+                .apply { setCameraCaptureSessionCallback(implName, this, solidColorTracker) }
+                .build()
+        val useCaseGroup =
+            UseCaseGroup.Builder()
+                .apply {
+                    addUseCase(imageCapture)
+                    addUseCase(preview)
+                    setViewPort(ViewPort.Builder(Rational(9, 16), Surface.ROTATION_0).build())
+                    effect?.let { addEffect(it) }
                 }
+                .build()
+
+        return withContext(Dispatchers.Main) {
+            val lifecycleOwner = FakeLifecycleOwner()
+            preview.surfaceProvider = createAutoDrainingSurfaceTextureProvider()
+            try {
+                val camera = provider.bindToLifecycle(lifecycleOwner, cameraSelector, useCaseGroup)
+                setSolidColorPatternToCamera(camera, colorChannel, implName)
+                lifecycleOwner.startAndResume()
+                solidColorTracker.awaitSettled(CAPTURE_TIMEOUT)
+                val primaryColor = takePicturePrimaryColor(imageCapture)
+                CaptureSample(
+                    primaryColor = primaryColor,
+                    stillRequestMatched =
+                        stillCaptureTracker.awaitStillRequestMatched(STILL_RESULT_TIMEOUT),
+                    requestMismatch = solidColorTracker.requestMismatch,
+                )
+            } finally {
+                provider.unbindAll()
+                lifecycleOwner.destroyFromAnyState()
             }
         }
+    }
+
+    private suspend fun takePicturePrimaryColor(imageCapture: ImageCapture): Int? {
+        val latch = CountdownDeferred(1)
+        var outputPrimaryColor: Int? = null
+        var captureError: Throwable? = null
+        val callback =
+            object : ImageCapture.OnImageCapturedCallback() {
+                override fun onCaptureSuccess(image: ImageProxy) {
+                    try {
+                        val bitmap = image.use { it.toBitmap() }
+                        try {
+                            outputPrimaryColor = bitmap.getPrimaryColor()
+                        } finally {
+                            bitmap.recycle()
+                        }
+                    } catch (t: Throwable) {
+                        captureError = t
+                    } finally {
+                        latch.countDown()
+                    }
+                }
+
+                override fun onError(exception: ImageCaptureException) {
+                    captureError = exception
+                    latch.countDown()
+                }
+            }
+        imageCapture.takePicture(mainExecutor, callback)
+
+        assertThat(withTimeoutOrNull(CAPTURE_TIMEOUT) { latch.await() }).isNotNull()
+        assertThat(captureError).isNull()
+        return outputPrimaryColor
+    }
 
     private inline fun runCameraTest(
         cameraConfig: CameraXConfig,
@@ -286,7 +338,13 @@ class ImageCaptureEffectTest(
             override fun process(request: ImageProcessor.Request): Response {
                 val inputImage = request.inputImage
                 val inputPrimaryColor =
-                    (inputImage as RgbaImageProxy).createBitmap().getPrimaryColor()
+                    (inputImage as RgbaImageProxy).createBitmap().let { bitmap ->
+                        try {
+                            bitmap.getPrimaryColor()
+                        } finally {
+                            bitmap.recycle()
+                        }
+                    }
 
                 inputPrimaryColorDeferred.complete(inputPrimaryColor)
 
