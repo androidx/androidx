@@ -444,11 +444,46 @@ public final class ImageUtil {
                 /*denominator=*/ rational.getNumerator());
     }
 
+    /**
+     * Ensures {@code bitmap} is tagged with {@code colorSpace} on API 29+ when supported and the
+     * bitmap currently has the default sRGB color space.
+     */
+    public static void ensureBitmapColorSpace(
+            @NonNull Bitmap bitmap, androidx.camera.core.@NonNull ColorSpace colorSpace) {
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q) {
+            Api29Impl.ensureBitmapColorSpace(bitmap, colorSpace);
+        }
+    }
+
+    /**
+     * Creates an {@link Bitmap.Config#ARGB_8888} {@link Bitmap} tagged with {@code colorSpace} when
+     * supported on API 26+.
+     */
+    public static @NonNull Bitmap createArgb8888BitmapWithColorSpace(
+            int width, int height, androidx.camera.core.@NonNull ColorSpace colorSpace) {
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
+            Bitmap tagged = Api26Impl.createBitmap(width, height, colorSpace);
+            if (tagged != null) {
+                return tagged;
+            }
+        }
+        return Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888);
+    }
+
     private static @NonNull Bitmap createBitmapFromRgbaImage(@NonNull ImageProxy imageProxy) {
-        Bitmap bitmap =
-                Bitmap.createBitmap(imageProxy.getWidth(),
+        return createBitmapFromRgbaImage(imageProxy, imageProxy.getImageInfo().getColorSpace());
+    }
+
+    /**
+     * Creates a {@link Bitmap} from an RGBA {@link ImageProxy}, tagged with {@code colorSpace}
+     * when supported on API 26+.
+     */
+    public static @NonNull Bitmap createBitmapFromRgbaImage(
+            @NonNull ImageProxy imageProxy, androidx.camera.core.@NonNull ColorSpace colorSpace) {
+        Bitmap bitmap = createArgb8888BitmapWithColorSpace(
+                imageProxy.getWidth(),
                 imageProxy.getHeight(),
-                Bitmap.Config.ARGB_8888);
+                colorSpace);
         // Rewind the buffer just to be safe.
         ByteBuffer buffer = requireNonNull(imageProxy.getImagePlanes().get(0).getBuffer());
         buffer.rewind();
@@ -458,12 +493,92 @@ public final class ImageUtil {
     }
 
     private static @NonNull Bitmap createBitmapFromJpegImage(@NonNull ImageProxy imageProxy) {
+        return createBitmapFromJpegImage(imageProxy, imageProxy.getImageInfo().getColorSpace());
+    }
+
+    /**
+     * Creates a {@link Bitmap} from a JPEG {@link ImageProxy}, preserving any embedded ICC profile
+     * or tagging untagged sRGB output with {@code colorSpace} on API 29+.
+     */
+    public static @NonNull Bitmap createBitmapFromJpegImage(
+            @NonNull ImageProxy imageProxy, androidx.camera.core.@NonNull ColorSpace colorSpace) {
         byte[] bytes = jpegImageToJpegByteArray(imageProxy);
-        Bitmap bitmap = BitmapFactory.decodeByteArray(bytes, 0, bytes.length, null);
+        Bitmap bitmap = BitmapFactory.decodeByteArray(bytes, 0, bytes.length);
         if (bitmap == null) {
             throw new UnsupportedOperationException("Decode jpeg byte array failed");
         }
+        ensureBitmapColorSpace(bitmap, colorSpace);
         return bitmap;
+    }
+
+    @androidx.annotation.RequiresApi(android.os.Build.VERSION_CODES.Q)
+    private static final class Api29Impl {
+        static void ensureBitmapColorSpace(
+                @NonNull Bitmap bitmap, androidx.camera.core.@NonNull ColorSpace colorSpace) {
+            android.graphics.ColorSpace target = Api26Impl.resolveBitmapColorSpace(colorSpace);
+            if (target == null) {
+                return;
+            }
+            android.graphics.ColorSpace current = bitmap.getColorSpace();
+            android.graphics.ColorSpace srgb =
+                    android.graphics.ColorSpace.get(android.graphics.ColorSpace.Named.SRGB);
+            if (current != null && !srgb.equals(current)) {
+                return;
+            }
+            try {
+                bitmap.setColorSpace(target);
+            } catch (IllegalArgumentException ignored) {
+                // Leave decoded color space intact if Bitmap config cannot accept target.
+            }
+        }
+
+        private Api29Impl() {}
+    }
+
+    @androidx.annotation.RequiresApi(android.os.Build.VERSION_CODES.O)
+    private static final class Api26Impl {
+        static android.graphics.@Nullable ColorSpace resolveBitmapColorSpace(
+                androidx.camera.core.@NonNull ColorSpace colorSpace) {
+            // Only SDR wide-gamut color spaces are safe to tag on 8-bit ARGB_8888 Bitmaps;
+            // HDR color spaces (BT2020_HLG, BT2020_PQ) must not relabel 8-bit SDR pixel data.
+            if (androidx.camera.core.ColorSpace.UNSPECIFIED.equals(colorSpace)
+                    || androidx.camera.core.ColorSpace.SRGB.equals(colorSpace)
+                    || androidx.camera.core.ColorSpace.BT2020_HLG.equals(colorSpace)
+                    || androidx.camera.core.ColorSpace.BT2020_PQ.equals(colorSpace)) {
+                return null;
+            }
+            try {
+                android.graphics.ColorSpace.Named named = colorSpace.toNamed();
+                if (named != null) {
+                    android.graphics.ColorSpace target = android.graphics.ColorSpace.get(named);
+                    if (target instanceof android.graphics.ColorSpace.Rgb
+                            && ((android.graphics.ColorSpace.Rgb) target).getTransferParameters()
+                                    != null) {
+                        return target;
+                    }
+                }
+            } catch (IllegalArgumentException ignored) {
+                // Unsupported on this API level or Bitmap config.
+            }
+            return null;
+        }
+
+        static @Nullable Bitmap createBitmap(
+                int width, int height, androidx.camera.core.@NonNull ColorSpace colorSpace) {
+            android.graphics.ColorSpace target = resolveBitmapColorSpace(colorSpace);
+            if (target == null) {
+                return null;
+            }
+            try {
+                return Bitmap.createBitmap(
+                        width, height, Bitmap.Config.ARGB_8888, /* hasAlpha= */ true, target);
+            } catch (IllegalArgumentException ignored) {
+                // Fall back to default sRGB Bitmap if unsupported by Bitmap.createBitmap.
+                return null;
+            }
+        }
+
+        private Api26Impl() {}
     }
 
     /**

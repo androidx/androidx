@@ -19,6 +19,7 @@ package androidx.camera.core.imagecapture;
 import static androidx.camera.core.ImageCapture.ERROR_CAPTURE_FAILED;
 import static androidx.camera.core.impl.utils.Threads.checkMainThread;
 import static androidx.camera.core.impl.utils.executor.CameraXExecutors.mainThreadExecutor;
+import static androidx.camera.core.internal.utils.ImageUtil.isRawFormats;
 import static androidx.core.util.Preconditions.checkState;
 
 import static java.util.Objects.requireNonNull;
@@ -32,12 +33,15 @@ import androidx.annotation.MainThread;
 import androidx.annotation.VisibleForTesting;
 import androidx.camera.core.ForwardingImageProxy;
 import androidx.camera.core.ImageCaptureException;
+import androidx.camera.core.ImageInfo;
 import androidx.camera.core.ImageProxy;
 import androidx.camera.core.ImageReaderProxyProvider;
 import androidx.camera.core.ImageReaderProxys;
+import androidx.camera.core.ImmutableImageInfo;
 import androidx.camera.core.Logger;
 import androidx.camera.core.MetadataImageReader;
 import androidx.camera.core.SafeCloseImageReaderProxy;
+import androidx.camera.core.SettableImageProxy;
 import androidx.camera.core.impl.CameraCaptureCallback;
 import androidx.camera.core.impl.CameraCaptureCallbacks;
 import androidx.camera.core.impl.DeferrableSurface;
@@ -131,6 +135,9 @@ class CaptureNode implements Node<CaptureNode.In, ProcessingNode.In> {
             if (isSimultaneousCaptureEnabled) {
                 MetadataImageReader metadataImageReader = new MetadataImageReader(size.getWidth(),
                         size.getHeight(), format, MAX_IMAGES);
+                if (!isRawFormats(format)) {
+                    metadataImageReader.setColorSpace(inputEdge.getColorSpace());
+                }
                 cameraCaptureCallbacks =
                         CameraCaptureCallbacks.createComboCallback(
                                 progressCallback, metadataImageReader.getCameraCaptureCallback());
@@ -139,6 +146,9 @@ class CaptureNode implements Node<CaptureNode.In, ProcessingNode.In> {
                 int secondaryFormat = inputEdge.getOutputFormats().get(1);
                 MetadataImageReader secondaryMetadataImageReader = new MetadataImageReader(
                         size.getWidth(), size.getHeight(), secondaryFormat, MAX_IMAGES);
+                if (!isRawFormats(secondaryFormat)) {
+                    secondaryMetadataImageReader.setColorSpace(inputEdge.getColorSpace());
+                }
                 secondaryCameraCaptureCallback =
                         CameraCaptureCallbacks.createComboCallback(
                                 progressCallback,
@@ -148,6 +158,9 @@ class CaptureNode implements Node<CaptureNode.In, ProcessingNode.In> {
                 // Use MetadataImageReader if the input edge expects metadata.
                 MetadataImageReader metadataImageReader = new MetadataImageReader(size.getWidth(),
                         size.getHeight(), format, MAX_IMAGES);
+                if (!isRawFormats(format)) {
+                    metadataImageReader.setColorSpace(inputEdge.getColorSpace());
+                }
                 cameraCaptureCallbacks =
                         CameraCaptureCallbacks.createComboCallback(
                                 progressCallback, metadataImageReader.getCameraCaptureCallback());
@@ -161,6 +174,9 @@ class CaptureNode implements Node<CaptureNode.In, ProcessingNode.In> {
             mNoMetadataImageReader = new NoMetadataImageReader(
                     createImageReaderProxy(inputEdge.getImageReaderProxyProvider(),
                             size.getWidth(), size.getHeight(), format));
+            if (!isRawFormats(format)) {
+                mNoMetadataImageReader.setColorSpace(inputEdge.getColorSpace());
+            }
             wrappedImageReader = mNoMetadataImageReader;
             // Forward the request to the NoMetadataImageReader to create fake metadata.
             requestConsumer = request -> {
@@ -217,7 +233,8 @@ class CaptureNode implements Node<CaptureNode.In, ProcessingNode.In> {
 
         mOutputEdge = ProcessingNode.In.of(
                 inputEdge.getInputFormat(),
-                inputEdge.getOutputFormats());
+                inputEdge.getOutputFormats(),
+                inputEdge.getColorSpace());
 
         return mOutputEdge;
     }
@@ -323,8 +340,30 @@ class CaptureNode implements Node<CaptureNode.In, ProcessingNode.In> {
             imageProxy.close();
             return;
         }
+        ImageProxy postviewImage = imageProxy;
+        androidx.camera.core.ColorSpace colorSpace =
+                mInputEdge != null
+                        ? mInputEdge.getColorSpace()
+                        : androidx.camera.core.ColorSpace.UNSPECIFIED;
+        if (!androidx.camera.core.ColorSpace.UNSPECIFIED.equals(colorSpace)
+                && !isRawFormats(imageProxy.getFormat())
+                && androidx.camera.core.ColorSpace.UNSPECIFIED.equals(
+                        imageProxy.getImageInfo().getColorSpace())) {
+            ImageInfo origInfo = imageProxy.getImageInfo();
+            ImageInfo taggedInfo = ImmutableImageInfo.create(
+                    origInfo.getTagBundle(),
+                    origInfo.getTimestamp(),
+                    origInfo.getRotationDegrees(),
+                    origInfo.getSensorToBufferTransformMatrix(),
+                    origInfo.getFlashState(),
+                    colorSpace);
+            postviewImage = new SettableImageProxy(
+                    imageProxy,
+                    new Size(imageProxy.getWidth(), imageProxy.getHeight()),
+                    taggedInfo);
+        }
         requireNonNull(mOutputEdge).getPostviewEdge().accept(
-                ProcessingNode.InputPacket.of(mCurrentRequest, imageProxy));
+                ProcessingNode.InputPacket.of(mCurrentRequest, postviewImage));
     }
 
     @VisibleForTesting
@@ -493,6 +532,11 @@ class CaptureNode implements Node<CaptureNode.In, ProcessingNode.In> {
         abstract @Nullable PostviewSettings getPostviewSettings();
 
         /**
+         * The session {@link androidx.camera.core.ColorSpace} for produced images.
+         */
+        abstract androidx.camera.core.@NonNull ColorSpace getColorSpace();
+
+        /**
          * Edge that accepts {@link ProcessingRequest}.
          */
         abstract @NonNull Edge<ProcessingRequest> getRequestEdge();
@@ -574,8 +618,8 @@ class CaptureNode implements Node<CaptureNode.In, ProcessingNode.In> {
                 @NonNull List<Integer> outputFormats,
                 boolean isVirtualCamera,
                 @Nullable ImageReaderProxyProvider imageReaderProxyProvider) {
-            return new AutoValue_CaptureNode_In(size, inputFormat, outputFormats, isVirtualCamera,
-                    imageReaderProxyProvider, null, new Edge<>(), new Edge<>());
+            return of(size, inputFormat, outputFormats, isVirtualCamera,
+                    imageReaderProxyProvider, null, androidx.camera.core.ColorSpace.UNSPECIFIED);
         }
 
         static @NonNull In of(
@@ -585,8 +629,22 @@ class CaptureNode implements Node<CaptureNode.In, ProcessingNode.In> {
                 boolean isVirtualCamera,
                 @Nullable ImageReaderProxyProvider imageReaderProxyProvider,
                 @Nullable PostviewSettings postviewSettings) {
+            return of(size, inputFormat, outputFormats, isVirtualCamera,
+                    imageReaderProxyProvider, postviewSettings,
+                    androidx.camera.core.ColorSpace.UNSPECIFIED);
+        }
+
+        static @NonNull In of(
+                @NonNull Size size,
+                int inputFormat,
+                @NonNull List<Integer> outputFormats,
+                boolean isVirtualCamera,
+                @Nullable ImageReaderProxyProvider imageReaderProxyProvider,
+                @Nullable PostviewSettings postviewSettings,
+                androidx.camera.core.@NonNull ColorSpace colorSpace) {
             return new AutoValue_CaptureNode_In(size, inputFormat, outputFormats, isVirtualCamera,
-                    imageReaderProxyProvider, postviewSettings, new Edge<>(), new Edge<>());
+                    imageReaderProxyProvider, postviewSettings, colorSpace, new Edge<>(),
+                    new Edge<>());
         }
     }
 }

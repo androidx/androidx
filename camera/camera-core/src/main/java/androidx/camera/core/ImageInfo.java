@@ -129,6 +129,26 @@ public interface ImageInfo {
     }
 
     /**
+     * Returns the {@link ColorSpace} of the image.
+     *
+     * <p>When a specific {@link ColorSpace} is configured on the {@link SessionConfig} via
+     * {@link SessionConfig.Builder#setColorSpace(ColorSpace)}, this method returns that color
+     * space for non-RAW images produced by {@link ImageCapture} (other use cases and custom
+     * {@link ImageInfo} implementations default to {@link ColorSpace#UNSPECIFIED}).
+     *
+     * <p>Otherwise this method returns {@link ColorSpace#UNSPECIFIED}, meaning no explicit session
+     * color space was configured or the image is a {@link android.graphics.ImageFormat#RAW_SENSOR}
+     * image. For JPEG images, any ICC profile embedded in the image data describes its color space.
+     *
+     * @return the {@link ColorSpace} of the image, or {@link ColorSpace#UNSPECIFIED} if unknown.
+     */
+    // TODO: b/561876511 - Make this public
+    @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
+    default @NonNull ColorSpace getColorSpace() {
+        return ColorSpace.UNSPECIFIED;
+    }
+
+    /**
      * Adds any stored EXIF information in this ImageInfo into the provided ExifData builder.
      *
      */

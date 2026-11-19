@@ -49,6 +49,8 @@ import java.util.concurrent.Executor;
 public class NoMetadataImageReader implements ImageReaderProxy {
     private final @NonNull ImageReaderProxy mWrappedImageReader;
     private @Nullable ProcessingRequest mPendingRequest;
+    private volatile androidx.camera.core.@NonNull ColorSpace mColorSpace =
+            androidx.camera.core.ColorSpace.UNSPECIFIED;
 
     /**
      * Creates a new instance of {@link NoMetadataImageReader} by wrapping an existing
@@ -122,6 +124,10 @@ public class NoMetadataImageReader implements ImageReaderProxy {
         mWrappedImageReader.clearOnImageAvailableListener();
     }
 
+    void setColorSpace(androidx.camera.core.@NonNull ColorSpace colorSpace) {
+        mColorSpace = colorSpace;
+    }
+
     private @Nullable ImageProxy createImageProxyWithEmptyMetadata(
             @Nullable ImageProxy originalImage) {
         if (originalImage == null) {
@@ -135,6 +141,6 @@ public class NoMetadataImageReader implements ImageReaderProxy {
         return new SettableImageProxy(originalImage,
                 new Size(originalImage.getWidth(), originalImage.getHeight()),
                 new CameraCaptureResultImageInfo(new VirtualCameraCaptureResult(
-                        tagBundle, originalImage.getImageInfo().getTimestamp())));
+                        tagBundle, originalImage.getImageInfo().getTimestamp()), mColorSpace));
     }
 }

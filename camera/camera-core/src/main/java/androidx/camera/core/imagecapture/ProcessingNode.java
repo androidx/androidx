@@ -82,7 +82,8 @@ public class ProcessingNode implements Node<ProcessingNode.In, Void> {
     private Operation<Image2JpegBytes.In, Packet<byte[]>> mImage2JpegBytes;
     private Operation<Bitmap2JpegBytes.In, Packet<byte[]>> mBitmap2JpegBytes;
     private Operation<JpegBytes2Disk.In, ImageCapture.OutputFileResults> mJpegBytes2Disk;
-    private Operation<Packet<byte[]>, Packet<Bitmap>> mJpegBytes2CroppedBitmap;
+    @VisibleForTesting
+    @Nullable Operation<Packet<byte[]>, Packet<Bitmap>> mJpegBytes2CroppedBitmap;
     private Operation<Packet<ImageProxy>, ImageProxy> mJpegImage2Result;
     private Operation<Packet<byte[]>, Packet<ImageProxy>> mJpegBytes2Image;
     private Operation<Packet<ImageProxy>, Bitmap> mImage2Bitmap;
@@ -163,11 +164,11 @@ public class ProcessingNode implements Node<ProcessingNode.In, Void> {
 
         mInput2Packet = new ProcessingInput2Packet();
         mImage2JpegBytes = new Image2JpegBytes(mQuirks);
-        mJpegBytes2CroppedBitmap = new JpegBytes2CroppedBitmap();
+        mJpegBytes2CroppedBitmap = new JpegBytes2CroppedBitmap(inputEdge.getColorSpace());
         mBitmap2JpegBytes = new Bitmap2JpegBytes();
         mJpegBytes2Disk = new JpegBytes2Disk();
-        mJpegImage2Result = new JpegImage2Result();
-        mImage2Bitmap = new Image2Bitmap();
+        mJpegImage2Result = new JpegImage2Result(inputEdge.getColorSpace());
+        mImage2Bitmap = new Image2Bitmap(inputEdge.getColorSpace());
         if (inputEdge.getInputFormat() == YUV_420_888 || mImageProcessor != null
                 || mHasIncorrectJpegMetadataQuirk) {
             // Convert JPEG bytes to ImageProxy for:
@@ -437,10 +438,21 @@ public class ProcessingNode implements Node<ProcessingNode.In, Void> {
         @SuppressWarnings("AutoValueImmutableFields")
         abstract @NonNull List<Integer> getOutputFormats();
 
+        /**
+         * The session {@link androidx.camera.core.ColorSpace} for produced images.
+         */
+        abstract androidx.camera.core.@NonNull ColorSpace getColorSpace();
+
         static In of(int inputFormat,
                 @NonNull List<Integer> outputFormats) {
+            return of(inputFormat, outputFormats, androidx.camera.core.ColorSpace.UNSPECIFIED);
+        }
+
+        static In of(int inputFormat,
+                @NonNull List<Integer> outputFormats,
+                androidx.camera.core.@NonNull ColorSpace colorSpace) {
             return new AutoValue_ProcessingNode_In(new Edge<>(), new Edge<>(),
-                    inputFormat, outputFormats);
+                    inputFormat, outputFormats, colorSpace);
         }
     }
 

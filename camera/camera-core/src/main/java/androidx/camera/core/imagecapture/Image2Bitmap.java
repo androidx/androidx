@@ -45,6 +45,16 @@ import java.nio.ByteBuffer;
  */
 public class Image2Bitmap implements
         Operation<Packet<ImageProxy>, Bitmap> {
+    private final androidx.camera.core.@NonNull ColorSpace mSessionColorSpace;
+
+    public Image2Bitmap() {
+        this(androidx.camera.core.ColorSpace.UNSPECIFIED);
+    }
+
+    public Image2Bitmap(androidx.camera.core.@NonNull ColorSpace sessionColorSpace) {
+        mSessionColorSpace = sessionColorSpace;
+    }
+
     @Override
     public @NonNull Bitmap apply(@NonNull Packet<ImageProxy> imageProxyPacket)
             throws ImageCaptureException {
@@ -52,8 +62,14 @@ public class Image2Bitmap implements
         SafeCloseImageReaderProxy rgbImageReader = null;
         try {
             int imageFormat = imageProxyPacket.getFormat();
+            ImageProxy inputImage = imageProxyPacket.getData();
+            androidx.camera.core.ColorSpace colorSpace =
+                    inputImage.getImageInfo().getColorSpace();
+            if (androidx.camera.core.ColorSpace.UNSPECIFIED.equals(colorSpace)) {
+                colorSpace = mSessionColorSpace;
+            }
             if (imageFormat == ImageFormat.YUV_420_888) {
-                ImageProxy yuvImage = imageProxyPacket.getData();
+                ImageProxy yuvImage = inputImage;
                 boolean needFlip = (imageProxyPacket.getRotationDegrees() % 180) != 0;
                 int tempImageReaderWidth = needFlip ? yuvImage.getHeight() : yuvImage.getWidth();
                 int tempImageReaderHeight = needFlip ? yuvImage.getWidth() : yuvImage.getHeight();
@@ -78,12 +94,12 @@ public class Image2Bitmap implements
                 if (imageProxyRGB == null) {
                     throw new ImageCaptureException(ERROR_UNKNOWN, "Can't covert YUV to RGB", null);
                 }
-                Bitmap bitmap = ImageUtil.createBitmapFromImageProxy(imageProxyRGB);
+                Bitmap bitmap = ImageUtil.createBitmapFromRgbaImage(imageProxyRGB, colorSpace);
                 imageProxyRGB.close();
                 result = bitmap;
             } else if (imageFormat == ImageFormat.JPEG || imageFormat == ImageFormat.JPEG_R) {
-                ImageProxy jpegImage = imageProxyPacket.getData();
-                Bitmap bitmap = ImageUtil.createBitmapFromImageProxy(jpegImage);
+                ImageProxy jpegImage = inputImage;
+                Bitmap bitmap = ImageUtil.createBitmapFromJpegImage(jpegImage, colorSpace);
                 jpegImage.close();
                 result = ImageUtil.rotateBitmap(bitmap, imageProxyPacket.getRotationDegrees());
             } else {

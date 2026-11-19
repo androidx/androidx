@@ -1357,6 +1357,14 @@ public final class ImageCapture extends UseCase {
                 Logger.w(TAG, "Software JPEG cannot be used with non-JPEG output buffer format.");
                 supported = false;
             }
+            ColorSpace colorSpace = mutableConfig.retrieveOption(
+                    UseCaseConfig.OPTION_COLOR_SPACE, ColorSpace.UNSPECIFIED);
+            if (!ColorSpace.UNSPECIFIED.equals(colorSpace)
+                    && !ColorSpace.SRGB.equals(colorSpace)) {
+                Logger.w(TAG, "Software JPEG cannot be used with non-sRGB color space: "
+                        + colorSpace);
+                supported = false;
+            }
 
             if (!supported) {
                 Logger.w(TAG, "Unable to support software JPEG. Disabling.");
@@ -1495,7 +1503,8 @@ public final class ImageCapture extends UseCase {
         }
 
         mImagePipeline = new ImagePipeline(config, resolution, cameraCharacteristics, getEffect(),
-                isVirtualCamera, postviewSettings, getPhysicalCameraId());
+                isVirtualCamera, postviewSettings, getPhysicalCameraId(),
+                streamSpec.getColorSpace());
 
         if (mTakePictureManager == null) {
             // mTakePictureManager is reused when the Surface is reset.
@@ -1507,6 +1516,7 @@ public final class ImageCapture extends UseCase {
         SessionConfig.Builder sessionConfigBuilder =
                 mImagePipeline.createSessionConfigBuilder(streamSpec.getResolution());
         sessionConfigBuilder.setSessionType(streamSpec.getSessionType());
+        sessionConfigBuilder.setColorSpace(streamSpec.getColorSpace());
         if (Build.VERSION.SDK_INT >= 23
                 && getCaptureMode() == CAPTURE_MODE_ZERO_SHUTTER_LAG
                 && !streamSpec.getZslDisabled()
