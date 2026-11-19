@@ -161,6 +161,7 @@ class MeteringRepeatingTest {
         manualSensor: Boolean = true,
         hardwareLevel: Int = CameraCharacteristics.INFO_SUPPORTED_HARDWARE_LEVEL_FULL,
         dynamicRangeProfiles: DynamicRangeProfiles? = null,
+        colorSpaceProfiles: android.hardware.camera2.params.ColorSpaceProfiles? = null,
     ): Pair<MeteringRepeating, FakeCameraMetadata> {
         initDisplays(minFrameDurationsBySize.keys.toList())
         val map =
@@ -170,33 +171,41 @@ class MeteringRepeatingTest {
             if (hardwareLevel == INFO_SUPPORTED_HARDWARE_LEVEL_3) {
                 add(REQUEST_AVAILABLE_CAPABILITIES_RAW)
             }
-            if (dynamicRangeProfiles != null)
+            if (dynamicRangeProfiles != null) {
                 add(REQUEST_AVAILABLE_CAPABILITIES_DYNAMIC_RANGE_TEN_BIT)
+            }
+            if (
+                colorSpaceProfiles != null &&
+                    Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE
+            ) {
+                add(
+                    android.hardware.camera2.CameraMetadata
+                        .REQUEST_AVAILABLE_CAPABILITIES_COLOR_SPACE_PROFILES
+                )
+            }
         }
             .toIntArray()
-        val metadata =
-            FakeCameraMetadata(
-                cameraId = CameraId("1"),
-                characteristics =
-                    mapOf(
-                        CameraCharacteristics.INFO_SUPPORTED_HARDWARE_LEVEL to hardwareLevel,
-                        CameraCharacteristics.SCALER_STREAM_CONFIGURATION_MAP to map,
-                        CameraCharacteristics.REQUEST_AVAILABLE_CAPABILITIES to capabilities,
-                        CameraCharacteristics.SENSOR_INFO_ACTIVE_ARRAY_SIZE to
-                            android.graphics.Rect(0, 0, 4000, 3000),
-                    ) +
-                        if (
-                            dynamicRangeProfiles != null &&
-                                Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
-                        ) {
-                            mapOf(
-                                CameraCharacteristics.REQUEST_AVAILABLE_DYNAMIC_RANGE_PROFILES to
-                                    dynamicRangeProfiles
-                            )
-                        } else {
-                            emptyMap()
-                        },
+        val characteristics =
+            mutableMapOf<CameraCharacteristics.Key<*>, Any>(
+                CameraCharacteristics.INFO_SUPPORTED_HARDWARE_LEVEL to hardwareLevel,
+                CameraCharacteristics.SCALER_STREAM_CONFIGURATION_MAP to map,
+                CameraCharacteristics.REQUEST_AVAILABLE_CAPABILITIES to capabilities,
+                CameraCharacteristics.SENSOR_INFO_ACTIVE_ARRAY_SIZE to
+                    android.graphics.Rect(0, 0, 4000, 3000),
             )
+        if (dynamicRangeProfiles != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            characteristics[CameraCharacteristics.REQUEST_AVAILABLE_DYNAMIC_RANGE_PROFILES] =
+                dynamicRangeProfiles
+        }
+        if (
+            colorSpaceProfiles != null &&
+                Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE
+        ) {
+            characteristics[CameraCharacteristics.REQUEST_AVAILABLE_COLOR_SPACE_PROFILES] =
+                colorSpaceProfiles
+        }
+        val metadata =
+            FakeCameraMetadata(cameraId = CameraId("1"), characteristics = characteristics)
         val metering =
             MeteringRepeating.Builder(
                     FakeCameraProperties(metadata),
@@ -785,5 +794,133 @@ class MeteringRepeatingTest {
         } finally {
             QuirkSettingsHolder.instance().set(QuirkSettingsHolder.DEFAULT)
         }
+    }
+
+    @Test
+    @Config(minSdk = Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
+    fun resolveStreamInfo_propagatesDisplayP3ColorSpace() {
+        val p3Ordinal = android.graphics.ColorSpace.Named.DISPLAY_P3.ordinal.toLong()
+        val supportedProfiles =
+            android.hardware.camera2.params.ColorSpaceProfiles(
+                longArrayOf(
+                    p3Ordinal,
+                    ImageFormat.PRIVATE.toLong(),
+                    DynamicRangeProfiles.STANDARD,
+                    p3Ordinal,
+                    ImageFormat.JPEG.toLong(),
+                    DynamicRangeProfiles.STANDARD,
+                )
+            )
+        val (supportedMetering, supportedMetadata) =
+            createMeteringRepeatingWithMinFrameDurations(
+                mapOf(Size(640, 480) to 33_333_332L),
+                colorSpaceProfiles = supportedProfiles,
+            )
+        meteringRepeating = supportedMetering
+        val supportedSsc =
+            SupportedSurfaceCombination(
+                ApplicationProvider.getApplicationContext(),
+                supportedMetadata,
+                FakeEncoderProfilesProvider.Builder().build(),
+                FeatureCombinationQuery.NO_OP_FEATURE_COMBINATION_QUERY,
+                ExtraSupportedSurfaceCombinationsContainer(),
+            )
+        val factory = FakeUseCaseConfigFactory()
+        val jpegConfig =
+            FakeUseCaseConfig.Builder(
+                    factory.getConfig(
+                        CaptureType.IMAGE_CAPTURE,
+                        ImageCapture.CAPTURE_MODE_MINIMIZE_LATENCY,
+                    ),
+                    CaptureType.IMAGE_CAPTURE,
+                    ImageFormat.JPEG,
+                )
+                .useCaseConfig
+        val p3BaseStreams =
+            listOf(
+                ResolvedStreamInfo(
+                    jpegConfig,
+                    StreamSpec.builder(Size(640, 480))
+                        .setColorSpace(androidx.camera.core.ColorSpace.DISPLAY_P3)
+                        .build(),
+                )
+            )
+
+        val resolved = supportedMetering.resolveStreamInfo(p3BaseStreams, supportedSsc)
+        assertThat(requireNotNull(resolved).streamSpec.colorSpace)
+            .isEqualTo(androidx.camera.core.ColorSpace.DISPLAY_P3)
+    }
+
+    @Test
+    @Config(minSdk = Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
+    fun resolveStreamInfo_returnsNullWhenPrivateDisplayP3Unsupported() {
+        val p3Ordinal = android.graphics.ColorSpace.Named.DISPLAY_P3.ordinal.toLong()
+        val jpegOnlyProfiles =
+            android.hardware.camera2.params.ColorSpaceProfiles(
+                longArrayOf(
+                    p3Ordinal,
+                    ImageFormat.JPEG.toLong(),
+                    DynamicRangeProfiles.STANDARD,
+                )
+            )
+        val (unsupportedMetering, unsupportedMetadata) =
+            createMeteringRepeatingWithMinFrameDurations(
+                mapOf(Size(640, 480) to 33_333_332L),
+                colorSpaceProfiles = jpegOnlyProfiles,
+            )
+        meteringRepeating = unsupportedMetering
+        val unsupportedSsc =
+            SupportedSurfaceCombination(
+                ApplicationProvider.getApplicationContext(),
+                unsupportedMetadata,
+                FakeEncoderProfilesProvider.Builder().build(),
+                FeatureCombinationQuery.NO_OP_FEATURE_COMBINATION_QUERY,
+                ExtraSupportedSurfaceCombinationsContainer(),
+            )
+        val factory = FakeUseCaseConfigFactory()
+        val jpegConfig =
+            FakeUseCaseConfig.Builder(
+                    factory.getConfig(
+                        CaptureType.IMAGE_CAPTURE,
+                        ImageCapture.CAPTURE_MODE_MINIMIZE_LATENCY,
+                    ),
+                    CaptureType.IMAGE_CAPTURE,
+                    ImageFormat.JPEG,
+                )
+                .useCaseConfig
+        val p3BaseStreams =
+            listOf(
+                ResolvedStreamInfo(
+                    jpegConfig,
+                    StreamSpec.builder(Size(640, 480))
+                        .setColorSpace(androidx.camera.core.ColorSpace.DISPLAY_P3)
+                        .build(),
+                )
+            )
+
+        assertThat(unsupportedMetering.resolveStreamInfo(p3BaseStreams, unsupportedSsc)).isNull()
+    }
+
+    @Test
+    fun setupSessionWithColorSpace_setsColorSpaceInStreamSpecAndSessionConfig() {
+        meteringRepeating = getMeteringRepeatingAndInitDisplay(dummySizeListWith640x480)
+
+        meteringRepeating.setupSession(
+            DynamicRange.SDR,
+            colorSpace = androidx.camera.core.ColorSpace.DISPLAY_P3,
+        )
+
+        assertThat(meteringRepeating.attachedStreamSpec?.colorSpace)
+            .isEqualTo(androidx.camera.core.ColorSpace.DISPLAY_P3)
+        assertThat(meteringRepeating.sessionConfig.colorSpace)
+            .isEqualTo(androidx.camera.core.ColorSpace.DISPLAY_P3)
+
+        // Verify error listener recreation preserves the color space
+        meteringRepeating.sessionConfig.errorListener?.onError(
+            meteringRepeating.sessionConfig,
+            SessionConfig.SessionError.SESSION_ERROR_SURFACE_NEEDS_RESET,
+        )
+        assertThat(meteringRepeating.sessionConfig.colorSpace)
+            .isEqualTo(androidx.camera.core.ColorSpace.DISPLAY_P3)
     }
 }

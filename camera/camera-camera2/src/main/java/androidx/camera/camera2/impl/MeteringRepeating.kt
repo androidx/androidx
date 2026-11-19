@@ -87,6 +87,11 @@ public class MeteringRepeating(
         ) ?: false
 
     private val dynamicRangeResolver = DynamicRangeResolver(cameraProperties.metadata)
+    private val colorSpaceResolver =
+        androidx.camera.camera2.internal.ColorSpaceResolver(
+            cameraProperties.metadata,
+            isRepeatingStreamForced = false,
+        )
 
     private val deferrableSurfaceLock = Any()
 
@@ -110,7 +115,14 @@ public class MeteringRepeating(
             primaryStreamSpec.resolution.takeIf { it.width > 0 && it.height > 0 }
                 ?: getProperPreviewSize(primaryStreamSpec.expectedFrameRateRange)
         updateSessionConfig(
-            listOf(createPipeline(surfaceSize, primaryStreamSpec.dynamicRange).build())
+            listOf(
+                createPipeline(
+                        surfaceSize,
+                        primaryStreamSpec.dynamicRange,
+                        primaryStreamSpec.colorSpace,
+                    )
+                    .build()
+            )
         )
         return primaryStreamSpec.toBuilder().setResolution(surfaceSize).build()
     }
@@ -132,16 +144,20 @@ public class MeteringRepeating(
      *   whose minimum frame duration does not limit the session frame rate.
      * @param resolvedSurfaceSize Pre-validated surface size computed by [resolveStreamInfo],
      *   defaulting to the proper preview size for [expectedFrameRateRange] when called standalone.
+     * @param colorSpace The resolved session [androidx.camera.core.ColorSpace].
      */
+    @JvmOverloads
     public fun setupSession(
         dynamicRange: DynamicRange = DynamicRange.SDR,
         expectedFrameRateRange: Range<Int> = FRAME_RATE_RANGE_UNSPECIFIED,
         resolvedSurfaceSize: Size = getProperPreviewSize(expectedFrameRateRange),
+        colorSpace: androidx.camera.core.ColorSpace = androidx.camera.core.ColorSpace.UNSPECIFIED,
     ) {
         updateSuggestedStreamSpec(
             StreamSpec.builder(resolvedSurfaceSize)
                 .setDynamicRange(dynamicRange)
                 .setExpectedFrameRateRange(expectedFrameRateRange)
+                .setColorSpace(colorSpace)
                 .build(),
             null,
         )
@@ -150,6 +166,7 @@ public class MeteringRepeating(
     private fun createPipeline(
         resolution: Size,
         dynamicRange: DynamicRange,
+        colorSpace: androidx.camera.core.ColorSpace = androidx.camera.core.ColorSpace.UNSPECIFIED,
     ): SessionConfig.Builder {
         val surface =
             synchronized(deferrableSurfaceLock) { createAndManageDeferrableSurface(resolution) }
@@ -157,7 +174,9 @@ public class MeteringRepeating(
         // Closes the old error listener if there is
         closeableErrorListener?.close()
         val errorListener = CloseableErrorListener { _, _ ->
-            updateSessionConfig(listOf(createPipeline(resolution, dynamicRange).build()))
+            updateSessionConfig(
+                listOf(createPipeline(resolution, dynamicRange, colorSpace).build())
+            )
             notifyReset()
         }
         closeableErrorListener = errorListener
@@ -165,6 +184,7 @@ public class MeteringRepeating(
         return SessionConfig.Builder.createFrom(MeteringRepeatingConfig(), resolution).apply {
             setTemplateType(CameraDevice.TEMPLATE_PREVIEW)
             addSurface(surface, dynamicRange)
+            setColorSpace(colorSpace)
             setErrorListener(errorListener)
         }
     }
@@ -213,6 +233,26 @@ public class MeteringRepeating(
             val attachedSurfaceInfoList =
                 toAttachedSurfaceInfoList(streams, supportedSurfaceCombination, cameraMode)
             val meteringDynamicRange = resolveDynamicRange(attachedSurfaceInfoList) ?: return null
+            val sessionColorSpace =
+                try {
+                    val cs =
+                        colorSpaceResolver.resolveSessionColorSpace(
+                            attachedSurfaceInfoList,
+                            emptyList(),
+                        )
+                    colorSpaceResolver.validateColorSpaceSupport(
+                        cs,
+                        attachedSurfaceInfoList,
+                        listOf(currentConfig),
+                        mapOf(currentConfig to meteringDynamicRange),
+                    )
+                    cs
+                } catch (e: IllegalArgumentException) {
+                    Camera2Logger.warn(e) {
+                        "Failed to validate color space for MeteringRepeating"
+                    }
+                    return null
+                }
 
             val requiredMaxBitDepth =
                 if (
@@ -241,6 +281,7 @@ public class MeteringRepeating(
                     hasVideoCapture = hasVideoCapture,
                     videoStabilization = videoStabilization,
                     isUltraHdrOn = isUltraHdrOn,
+                    colorSpace = sessionColorSpace,
                 )
             // Sizes with the aspect ratio of an HDR video are tried first, see
             // HdrRepeatingRequestFailureQuirk.
@@ -309,6 +350,7 @@ public class MeteringRepeating(
                 StreamSpec.builder(selectedSize)
                     .setDynamicRange(meteringDynamicRange)
                     .setExpectedFrameRateRange(expectedFrameRateRange)
+                    .setColorSpace(sessionColorSpace)
                     .build(),
             )
         }
@@ -460,6 +502,7 @@ public class MeteringRepeating(
             streamSpec.expectedFrameRateRange,
             useCaseConfig.isStrictFrameRateRequired,
             useCaseConfig.getCustomMaxFrameRate(surfaceResolution),
+            streamSpec.colorSpace,
         )
     }
 
@@ -467,11 +510,14 @@ public class MeteringRepeating(
         attachedSurfaceInfoList: List<AttachedSurfaceInfo>
     ): DynamicRange? =
         try {
+            val sessionColorSpace =
+                colorSpaceResolver.resolveSessionColorSpace(attachedSurfaceInfoList, emptyList())
             dynamicRangeResolver
                 .resolveAndValidateDynamicRanges(
                     attachedSurfaceInfoList,
                     listOf(currentConfig),
                     listOf(0),
+                    sessionColorSpace,
                 )[currentConfig]
         } catch (e: IllegalArgumentException) {
             Camera2Logger.warn(e) { "Failed to resolve dynamic range for MeteringRepeating" }
