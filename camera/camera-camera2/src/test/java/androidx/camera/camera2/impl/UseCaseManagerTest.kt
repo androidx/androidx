@@ -1786,17 +1786,18 @@ class UseCaseManagerTest {
                     override suspend fun submitStillCaptures(
                         configs: List<CaptureConfig>,
                         requestTemplate: RequestTemplate,
-                        sessionConfigOptions: androidx.camera.core.impl.Config,
+                        sessionConfigOptions: () -> androidx.camera.core.impl.Config?,
                         captureMode: Int,
                         flashType: Int,
                         flashMode: Int,
                     ): List<Deferred<Void?>> {
+                        val resolvedSessionOptions = checkNotNull(sessionConfigOptions())
                         configs.forEach { config ->
                             submittedStillRequests.add(
                                 captureConfigAdapter.mapToRequest(
                                     captureConfig = config,
                                     requestTemplate = requestTemplate,
-                                    sessionConfigOptions = sessionConfigOptions,
+                                    sessionConfigOptions = resolvedSessionOptions,
                                 )
                             )
                         }

@@ -57,7 +57,7 @@ constructor(
     override suspend fun submitStillCaptures(
         configs: List<CaptureConfig>,
         requestTemplate: RequestTemplate,
-        sessionConfigOptions: Config,
+        sessionConfigOptions: () -> Config?,
         @ImageCapture.CaptureMode captureMode: Int,
         @ImageCapture.FlashType flashType: Int,
         @ImageCapture.FlashMode flashMode: Int,
