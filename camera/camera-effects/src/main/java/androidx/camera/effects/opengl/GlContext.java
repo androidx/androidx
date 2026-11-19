@@ -31,6 +31,8 @@ import android.opengl.EGLExt;
 import android.opengl.EGLSurface;
 import android.view.Surface;
 
+import androidx.annotation.VisibleForTesting;
+import androidx.camera.core.ColorSpace;
 import androidx.camera.core.Logger;
 
 import org.jspecify.annotations.NonNull;
@@ -50,16 +52,26 @@ public class GlContext {
 
     private static final String TAG = "GlContext";
 
+    private static final int EGL_GL_COLORSPACE_KHR = 0x309D;
+    private static final int EGL_GL_COLORSPACE_DISPLAY_P3_PASSTHROUGH_EXT = 0x3490;
+    private static final int[] EMPTY_SURFACE_ATTRIBS = {EGL14.EGL_NONE};
+    private static final int[] DISPLAY_P3_PASSTHROUGH_SURFACE_ATTRIBS = {
+            EGL_GL_COLORSPACE_KHR, EGL_GL_COLORSPACE_DISPLAY_P3_PASSTHROUGH_EXT,
+            EGL14.EGL_NONE
+    };
+
     // EGL setup
     private @Nullable EGLDisplay mEglDisplay = EGL14.EGL_NO_DISPLAY;
     private @Nullable EGLContext mEglContext = EGL14.EGL_NO_CONTEXT;
     private @Nullable EGLConfig mEglConfig = null;
+    private @NonNull String mEglExtensions = "";
 
     // Current output Surface being drawn to.
     private @Nullable EglSurface mCurrentSurface = null;
     // A temporary output Surface. This is used when no Surface has been registered yet.
     private @Nullable EglSurface mTempSurface = null;
     private final @NonNull Map<Surface, EglSurface> mRegisteredSurfaces = new HashMap<>();
+    private final @NonNull Map<Surface, ColorSpace> mSurfaceColorSpaces = new HashMap<>();
 
     private @Nullable Thread mGlThread;
 
@@ -125,6 +137,8 @@ public class GlContext {
         // Create a temporary surface to make it current.
         mTempSurface = create1x1PBufferSurface();
         makeCurrent(mTempSurface);
+        String eglExtensions = EGL14.eglQueryString(mEglDisplay, EGL14.EGL_EXTENSIONS);
+        mEglExtensions = eglExtensions != null ? eglExtensions : "";
     }
 
     /**
@@ -134,11 +148,37 @@ public class GlContext {
      * {@link #drawAndSwap}.
      */
     void registerSurface(@NonNull Surface surface) {
+        registerSurface(surface, ColorSpace.UNSPECIFIED);
+    }
+
+    /**
+     * Registers the given {@link Surface} as an output surface with the expected
+     * {@link ColorSpace}.
+     */
+    void registerSurface(@NonNull Surface surface, @NonNull ColorSpace colorSpace) {
         checkInitialized();
         checkGlThread();
+        ColorSpace previousColorSpace = mSurfaceColorSpaces.put(surface, colorSpace);
         if (!mRegisteredSurfaces.containsKey(surface)) {
             mRegisteredSurfaces.put(surface, null);
+        } else if (!colorSpace.equals(previousColorSpace)) {
+            if (requireNonNull(mCurrentSurface).getSurface() == surface) {
+                makeCurrent(requireNonNull(mTempSurface));
+            }
+            EglSurface removedSurface = mRegisteredSurfaces.put(surface, null);
+            if (removedSurface != null) {
+                destroyEglSurface(removedSurface);
+            }
         }
+    }
+
+    /**
+     * Returns the {@link ColorSpace} registered for the given output {@link Surface}, or
+     * {@code null} if the {@link Surface} is not registered.
+     */
+    @VisibleForTesting
+    @Nullable ColorSpace getRegisteredColorSpace(@NonNull Surface surface) {
+        return mSurfaceColorSpaces.get(surface);
     }
 
     /**
@@ -155,6 +195,7 @@ public class GlContext {
         }
         // Destroy the EGLSurface.
         EglSurface removedSurface = mRegisteredSurfaces.remove(surface);
+        mSurfaceColorSpaces.remove(surface);
         if (removedSurface != null) {
             destroyEglSurface(removedSurface);
         }
@@ -194,9 +235,13 @@ public class GlContext {
             // If swap buffer failed, destroy the invalid EGL Surface.
             Logger.w(TAG, "Failed to swap buffers with EGL error: 0x" + Integer.toHexString(
                     EGL14.eglGetError()));
+            ColorSpace colorSpace = mSurfaceColorSpaces.get(surface);
             unregisterSurface(surface);
             // Add the surface back since it's still registered.
             mRegisteredSurfaces.put(surface, null);
+            if (colorSpace != null) {
+                mSurfaceColorSpaces.put(surface, colorSpace);
+            }
         }
     }
 
@@ -216,6 +261,7 @@ public class GlContext {
             }
         }
         mRegisteredSurfaces.clear();
+        mSurfaceColorSpaces.clear();
 
         // Destroy the temporary surface.
         if (mTempSurface != null) {
@@ -236,6 +282,7 @@ public class GlContext {
 
         EGL14.eglReleaseThread();
         mEglConfig = null;
+        mEglExtensions = "";
     }
 
     // --- Private methods ---
@@ -247,17 +294,39 @@ public class GlContext {
     }
 
     private @Nullable EglSurface createEglSurface(@NonNull Surface surface) {
+        int[] surfaceAttrib = EMPTY_SURFACE_ATTRIBS;
+        ColorSpace colorSpace = mSurfaceColorSpaces.get(surface);
+        if (ColorSpace.DISPLAY_P3.equals(colorSpace)) {
+            if (mEglExtensions.contains("EGL_EXT_gl_colorspace_display_p3_passthrough")) {
+                surfaceAttrib = DISPLAY_P3_PASSTHROUGH_SURFACE_ATTRIBS;
+            } else {
+                Logger.w(TAG, "ColorSpace uses DISPLAY_P3, but device does not support "
+                        + "EGL_EXT_gl_colorspace_display_p3_passthrough. "
+                        + "Fallback to default colorspace.");
+            }
+        }
         EGLSurface eglSurface;
         try {
-            int[] surfaceAttrib = {
-                    EGL14.EGL_NONE
-            };
             eglSurface = EGL14.eglCreateWindowSurface(
                     mEglDisplay, mEglConfig, surface, surfaceAttrib, 0);
             checkEglErrorOrThrow("eglCreateWindowSurface");
         } catch (IllegalStateException | IllegalArgumentException e) {
-            Logger.w(TAG, "Failed to create EGL surface: " + e.getMessage(), e);
-            return null;
+            if (surfaceAttrib != EMPTY_SURFACE_ATTRIBS) {
+                Logger.w(TAG, "Failed to create Display P3 EGL surface, falling back to default: "
+                        + e.getMessage(), e);
+                try {
+                    eglSurface = EGL14.eglCreateWindowSurface(
+                            mEglDisplay, mEglConfig, surface, EMPTY_SURFACE_ATTRIBS, 0);
+                    checkEglErrorOrThrow("eglCreateWindowSurface");
+                } catch (IllegalStateException | IllegalArgumentException fallbackException) {
+                    Logger.w(TAG, "Failed to create EGL surface: "
+                            + fallbackException.getMessage(), fallbackException);
+                    return null;
+                }
+            } else {
+                Logger.w(TAG, "Failed to create EGL surface: " + e.getMessage(), e);
+                return null;
+            }
         }
         int width = querySurface(eglSurface, EGL14.EGL_WIDTH);
         int height = querySurface(eglSurface, EGL14.EGL_HEIGHT);

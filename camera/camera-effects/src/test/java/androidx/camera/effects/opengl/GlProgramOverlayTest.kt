@@ -40,4 +40,12 @@ class GlProgramOverlayTest {
         assertThat(GlProgramOverlay(1).fragmentShader)
             .contains("uniform sampler2D samplerInputTexture")
     }
+
+    @Test
+    fun fragmentShader_includesDisplayP3GamutConversion() {
+        val shader = GlProgramOverlay(0).fragmentShader
+        assertThat(shader).contains("uniform int uIsDisplayP3;")
+        assertThat(shader).contains("0.8224621")
+        assertThat(GlProgramOverlay(1).fragmentShader).contains("uniform int uIsDisplayP3;")
+    }
 }

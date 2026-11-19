@@ -32,6 +32,7 @@ import android.view.Surface;
 
 import androidx.annotation.VisibleForTesting;
 import androidx.arch.core.util.Function;
+import androidx.camera.core.ColorSpace;
 import androidx.camera.core.Logger;
 import androidx.camera.core.SurfaceOutput;
 import androidx.camera.core.SurfaceProcessor;
@@ -90,6 +91,7 @@ public class SurfaceProcessorImpl implements SurfaceProcessor,
 
     // Surfaces and buffers.
     private @Nullable Size mInputSize = null;
+    private @NonNull ColorSpace mInputColorSpace = ColorSpace.UNSPECIFIED;
     private @Nullable TextureFrameBuffer mBuffer = null;
     private @Nullable Surface mOverlaySurface;
     private @Nullable SurfaceTexture mOverlayTexture;
@@ -126,6 +128,19 @@ public class SurfaceProcessorImpl implements SurfaceProcessor,
         if (mIsReleased) {
             surfaceRequest.willNotProvideSurface();
             return;
+        }
+
+        mInputColorSpace = surfaceRequest.getColorSpace();
+        if (mOutputSurfacePair != null) {
+            ColorSpace outputColorSpace =
+                    ColorSpace.UNSPECIFIED.equals(mOutputSurfacePair.first.getColorSpace())
+                            ? mInputColorSpace
+                            : mOutputSurfacePair.first.getColorSpace();
+            mGlRenderer.setColorSpace(outputColorSpace);
+            mGlRenderer.registerOutputSurface(
+                    requireNonNull(mOutputSurfacePair.second), outputColorSpace);
+        } else {
+            mGlRenderer.setColorSpace(mInputColorSpace);
         }
 
         // Configure input surface and listen for frame updates.
@@ -174,7 +189,12 @@ public class SurfaceProcessorImpl implements SurfaceProcessor,
         if (mOutputSurfacePair != null) {
             mGlRenderer.unregisterOutputSurface(requireNonNull(mOutputSurfacePair.second));
         }
-        mGlRenderer.registerOutputSurface(surface);
+        ColorSpace outputColorSpace =
+                ColorSpace.UNSPECIFIED.equals(surfaceOutput.getColorSpace())
+                        ? mInputColorSpace
+                        : surfaceOutput.getColorSpace();
+        mGlRenderer.setColorSpace(outputColorSpace);
+        mGlRenderer.registerOutputSurface(surface, outputColorSpace);
         mOutputSurfacePair = Pair.create(surfaceOutput, surface);
     }
 

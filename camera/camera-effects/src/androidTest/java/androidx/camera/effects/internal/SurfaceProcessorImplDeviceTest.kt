@@ -40,6 +40,7 @@ import androidx.core.util.Consumer
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.SmallTest
 import com.google.common.truth.Truth.assertThat
+import java.nio.ByteBuffer
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.ExecutionException
 import java.util.concurrent.Executor
@@ -317,6 +318,85 @@ class SurfaceProcessorImplDeviceTest {
             drawFuture.get()
         } catch (e: ExecutionException) {
             assertThat(e.cause).isInstanceOf(IllegalStateException::class.java)
+        }
+    }
+
+    @Test
+    fun displayP3InputWithUnspecifiedOutput_tagsBitmapAndConvertsRedOverlay(): Unit = runBlocking {
+        assertDisplayP3OverlayConversion(registerOutputFirst = false)
+    }
+
+    @Test
+    fun displayP3InputAfterOutputRegistered_reRegistersAndConvertsRedOverlay(): Unit = runBlocking {
+        assertDisplayP3OverlayConversion(registerOutputFirst = true)
+    }
+
+    private suspend fun assertDisplayP3OverlayConversion(registerOutputFirst: Boolean) {
+        val p3Request =
+            SurfaceRequest(
+                size,
+                FakeCamera(),
+                true,
+                androidx.camera.core.DynamicRange.SDR,
+                androidx.camera.core.impl.SessionConfig.DEFAULT_SESSION_TYPE,
+                androidx.camera.core.impl.StreamSpec.FRAME_RATE_RANGE_UNSPECIFIED,
+                androidx.camera.core.ColorSpace.DISPLAY_P3,
+            ) {}
+        p3Request.updateTransformationInfo(transformationInfo)
+
+        processor = SurfaceProcessorImpl(0, glHandler)
+        processor.setOnDrawListener { frame ->
+            frame.getOverlayCanvas().drawColor(OVERLAY_COLOR)
+            true
+        }
+        withContext(processor.glExecutor.asCoroutineDispatcher()) {
+            val glRenderer = processor.glRendererForTesting
+            if (registerOutputFirst) {
+                processor.onOutputSurface(surfaceOutput)
+                // No input yet, so the UNSPECIFIED output has no ColorSpace to inherit.
+                assertThat(glRenderer.getOutputSurfaceColorSpace(outputSurface))
+                    .isEqualTo(androidx.camera.core.ColorSpace.UNSPECIFIED)
+                processor.onInputSurface(p3Request)
+            } else {
+                processor.onInputSurface(p3Request)
+                processor.onOutputSurface(surfaceOutput)
+            }
+            // The UNSPECIFIED output must be (re-)registered with the input's Display P3.
+            assertThat(glRenderer.getOutputSurfaceColorSpace(outputSurface))
+                .isEqualTo(androidx.camera.core.ColorSpace.DISPLAY_P3)
+        }
+        val latch = getTextureUpdateLatch(outputTexture)
+        val inputSurface = p3Request.deferrableSurface.surface.get()
+        drawSurface(inputSurface)
+        assertThat(latch.await(TIMEOUT_MILLIS, TimeUnit.MILLISECONDS)).isTrue()
+
+        val matrix = FloatArray(16)
+        android.opengl.Matrix.setIdentityM(matrix, 0)
+        withContext<Unit>(processor.glExecutor.asCoroutineDispatcher()) {
+            val bitmap =
+                processor.glRendererForTesting.renderInputToBitmap(size.width, size.height, matrix)
+            try {
+                if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
+                    assertThat(bitmap.colorSpace)
+                        .isEqualTo(
+                            android.graphics.ColorSpace.get(
+                                android.graphics.ColorSpace.Named.DISPLAY_P3
+                            )
+                        )
+                }
+                val buffer = ByteBuffer.allocate(bitmap.byteCount)
+                bitmap.copyPixelsToBuffer(buffer)
+                val centerOffset = ((bitmap.height / 2) * bitmap.width + (bitmap.width / 2)) * 4
+                val r = (buffer.get(centerOffset).toInt() and 0xFF).toDouble()
+                val g = (buffer.get(centerOffset + 1).toInt() and 0xFF).toDouble()
+                val b = (buffer.get(centerOffset + 2).toInt() and 0xFF).toDouble()
+                // sRGB red (255, 0, 0) maps to approximately (234, 51, 35) in Display P3.
+                assertThat(r).isWithin(8.0).of(234.0)
+                assertThat(g).isWithin(8.0).of(51.0)
+                assertThat(b).isWithin(8.0).of(35.0)
+            } finally {
+                bitmap.recycle()
+            }
         }
     }
 

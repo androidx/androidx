@@ -16,11 +16,14 @@
 
 package androidx.camera.effects.opengl
 
+import android.graphics.SurfaceTexture
 import android.opengl.EGL14
 import android.opengl.EGLConfig
 import android.opengl.EGLContext
 import android.opengl.EGLDisplay
 import android.opengl.EGLSurface
+import android.view.Surface
+import androidx.camera.core.ColorSpace
 import com.google.common.truth.Truth.assertThat
 import org.junit.Assert.assertThrows
 import org.junit.Before
@@ -34,10 +37,10 @@ import org.robolectric.annotation.internal.DoNotInstrument
 import org.robolectric.util.ReflectionHelpers
 import org.robolectric.util.ReflectionHelpers.ClassParameter
 
-/** Unit tests for [GlContext] EGLDisplay cleanup when [GlRenderer.init] fails. */
+/** Unit tests for [GlContext] Display P3 support. */
 @RunWith(RobolectricTestRunner::class)
 @DoNotInstrument
-@Config(sdk = [Config.TARGET_SDK], shadows = [GlContextTest.ShadowTrackingEgl14::class])
+@Config(sdk = [Config.ALL_SDKS], shadows = [GlContextTest.ShadowTrackingEgl14::class])
 class GlContextTest {
 
     @Before
@@ -78,6 +81,79 @@ class GlContextTest {
         assertThat(ShadowTrackingEgl14.terminateCount).isEqualTo(1)
     }
 
+    @Test
+    fun glContext_registerSurfaceWithNewColorSpace_recreatesWindowSurface() {
+        ShadowTrackingEgl14.eglExtensions = "EGL_EXT_gl_colorspace_display_p3_passthrough"
+        val glContext = GlContext()
+        val surfaceTexture = SurfaceTexture(0)
+        val surface = Surface(surfaceTexture)
+        try {
+            glContext.init()
+            glContext.registerSurface(surface, ColorSpace.SRGB)
+            glContext.drawAndSwap(surface, 1000L)
+            assertThat(ShadowTrackingEgl14.windowSurfaceAttribs).hasSize(1)
+            assertThat(ShadowTrackingEgl14.windowSurfaceAttribs[0])
+                .isEqualTo(intArrayOf(EGL14.EGL_NONE))
+
+            // Re-registering with DISPLAY_P3 invalidates the cached surface and recreates with P3.
+            glContext.registerSurface(surface, ColorSpace.DISPLAY_P3)
+            glContext.drawAndSwap(surface, 2000L)
+            assertThat(ShadowTrackingEgl14.windowSurfaceAttribs).hasSize(2)
+            assertThat(ShadowTrackingEgl14.windowSurfaceAttribs[1])
+                .isEqualTo(intArrayOf(0x309D, 0x3490, EGL14.EGL_NONE))
+        } finally {
+            glContext.release()
+            surface.release()
+            surfaceTexture.release()
+        }
+    }
+
+    @Test
+    fun glContext_withDisplayP3AndPassthroughExtension_createsDisplayP3WindowSurface() {
+        ShadowTrackingEgl14.eglExtensions =
+            "EGL_KHR_gl_colorspace EGL_EXT_gl_colorspace_display_p3_passthrough"
+        val glContext = GlContext()
+        val surfaceTexture = SurfaceTexture(0)
+        val surface = Surface(surfaceTexture)
+        try {
+            glContext.init()
+            glContext.registerSurface(surface, ColorSpace.DISPLAY_P3)
+            glContext.drawAndSwap(surface, 1000L)
+
+            assertThat(ShadowTrackingEgl14.windowSurfaceAttribs).hasSize(1)
+            assertThat(ShadowTrackingEgl14.windowSurfaceAttribs[0])
+                .isEqualTo(intArrayOf(0x309D, 0x3490, EGL14.EGL_NONE))
+        } finally {
+            glContext.release()
+            surface.release()
+            surfaceTexture.release()
+        }
+    }
+
+    @Test
+    fun glContext_whenDisplayP3WindowSurfaceFails_fallsBackToDefaultAttribs() {
+        ShadowTrackingEgl14.eglExtensions = "EGL_EXT_gl_colorspace_display_p3_passthrough"
+        ShadowTrackingEgl14.failP3WindowSurface = true
+        val glContext = GlContext()
+        val surfaceTexture = SurfaceTexture(0)
+        val surface = Surface(surfaceTexture)
+        try {
+            glContext.init()
+            glContext.registerSurface(surface, ColorSpace.DISPLAY_P3)
+            glContext.drawAndSwap(surface, 1000L)
+
+            assertThat(ShadowTrackingEgl14.windowSurfaceAttribs).hasSize(2)
+            assertThat(ShadowTrackingEgl14.windowSurfaceAttribs[0])
+                .isEqualTo(intArrayOf(0x309D, 0x3490, EGL14.EGL_NONE))
+            assertThat(ShadowTrackingEgl14.windowSurfaceAttribs[1])
+                .isEqualTo(intArrayOf(EGL14.EGL_NONE))
+        } finally {
+            glContext.release()
+            surface.release()
+            surfaceTexture.release()
+        }
+    }
+
     @Implements(EGL14::class)
     class ShadowTrackingEgl14 {
         companion object {
@@ -87,19 +163,42 @@ class GlContextTest {
                     EGLDisplay::class.java,
                     ClassParameter.from(Long::class.javaPrimitiveType, 1L),
                 )
+            private val fakeConfig: EGLConfig =
+                ReflectionHelpers.callConstructor(
+                    EGLConfig::class.java,
+                    ClassParameter.from(Long::class.javaPrimitiveType, 2L),
+                )
+            private val fakeContext: EGLContext =
+                ReflectionHelpers.callConstructor(
+                    EGLContext::class.java,
+                    ClassParameter.from(Long::class.javaPrimitiveType, 3L),
+                )
+            private val fakeSurface: EGLSurface =
+                ReflectionHelpers.callConstructor(
+                    EGLSurface::class.java,
+                    ClassParameter.from(Long::class.javaPrimitiveType, 4L),
+                )
 
             var returnNoDisplay: Boolean = false
             var initializeResult: Boolean = true
             var chooseConfigResult: Boolean = true
+            var eglExtensions: String = ""
+            var failP3WindowSurface: Boolean = false
+            var nextError: Int = EGL14.EGL_SUCCESS
             var initializeCount: Int = 0
             var terminateCount: Int = 0
+            val windowSurfaceAttribs = mutableListOf<IntArray>()
 
             fun reset() {
                 returnNoDisplay = false
                 initializeResult = true
                 chooseConfigResult = true
+                eglExtensions = ""
+                failP3WindowSurface = false
+                nextError = EGL14.EGL_SUCCESS
                 initializeCount = 0
                 terminateCount = 0
+                windowSurfaceAttribs.clear()
             }
 
             @Implementation
@@ -131,7 +230,94 @@ class GlContextTest {
                 configSize: Int,
                 numConfig: IntArray?,
                 numConfigOffset: Int,
-            ): Boolean = chooseConfigResult
+            ): Boolean {
+                if (chooseConfigResult && configs != null && configs.size > configsOffset) {
+                    configs[configsOffset] = fakeConfig
+                }
+                if (chooseConfigResult && numConfig != null && numConfig.size > numConfigOffset) {
+                    numConfig[numConfigOffset] = 1
+                }
+                return chooseConfigResult
+            }
+
+            @Implementation
+            @JvmStatic
+            fun eglCreateContext(
+                dpy: EGLDisplay?,
+                config: EGLConfig?,
+                shareContext: EGLContext?,
+                attribList: IntArray?,
+                offset: Int,
+            ): EGLContext = fakeContext
+
+            @Implementation
+            @JvmStatic
+            fun eglQueryContext(
+                dpy: EGLDisplay?,
+                ctx: EGLContext?,
+                attribute: Int,
+                value: IntArray?,
+                offset: Int,
+            ): Boolean {
+                if (value != null && value.size > offset) {
+                    value[offset] = 2
+                }
+                return true
+            }
+
+            @Implementation
+            @JvmStatic
+            fun eglCreatePbufferSurface(
+                dpy: EGLDisplay?,
+                config: EGLConfig?,
+                attribList: IntArray?,
+                offset: Int,
+            ): EGLSurface = fakeSurface
+
+            @Implementation
+            @JvmStatic
+            fun eglCreateWindowSurface(
+                dpy: EGLDisplay?,
+                config: EGLConfig?,
+                win: Any?,
+                attribList: IntArray?,
+                offset: Int,
+            ): EGLSurface? {
+                val copy = attribList?.clone() ?: intArrayOf()
+                windowSurfaceAttribs.add(copy)
+                if (failP3WindowSurface && copy.contains(0x3490)) {
+                    nextError = EGL14.EGL_BAD_ATTRIBUTE
+                    return EGL14.EGL_NO_SURFACE
+                }
+                return fakeSurface
+            }
+
+            @Implementation
+            @JvmStatic
+            fun eglQuerySurface(
+                dpy: EGLDisplay?,
+                surface: EGLSurface?,
+                attribute: Int,
+                value: IntArray?,
+                offset: Int,
+            ): Boolean {
+                if (value != null && value.size > offset) {
+                    value[offset] = 64
+                }
+                return true
+            }
+
+            @Implementation
+            @JvmStatic
+            fun eglQueryString(dpy: EGLDisplay?, name: Int): String = eglExtensions
+
+            @Implementation
+            @JvmStatic
+            fun eglGetError(): Int {
+                val err = nextError
+                nextError = EGL14.EGL_SUCCESS
+                return err
+            }
 
             @Implementation
             @JvmStatic
@@ -141,6 +327,18 @@ class GlContextTest {
                 read: EGLSurface?,
                 ctx: EGLContext?,
             ): Boolean = true
+
+            @Implementation
+            @JvmStatic
+            fun eglSwapBuffers(dpy: EGLDisplay?, surface: EGLSurface?): Boolean = true
+
+            @Implementation
+            @JvmStatic
+            fun eglDestroySurface(dpy: EGLDisplay?, surface: EGLSurface?): Boolean = true
+
+            @Implementation
+            @JvmStatic
+            fun eglDestroyContext(dpy: EGLDisplay?, ctx: EGLContext?): Boolean = true
 
             @Implementation
             @JvmStatic
