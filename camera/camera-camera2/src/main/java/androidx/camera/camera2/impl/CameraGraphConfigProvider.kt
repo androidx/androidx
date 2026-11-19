@@ -46,9 +46,11 @@ import androidx.camera.camera2.internal.DynamicRangeConversions.dynamicRangeToFi
 import androidx.camera.camera2.interop.configureWithUnchecked
 import androidx.camera.camera2.interop.getCamera2CaptureRequestConfigurator
 import androidx.camera.camera2.pipe.CameraGraph
+import androidx.camera.camera2.pipe.CameraGraph.Flags.FinalizeSessionOnCloseBehavior
 import androidx.camera.camera2.pipe.CameraGraph.OperatingMode
 import androidx.camera.camera2.pipe.CameraGraph.RepeatingRequestRequirementsBeforeCapture.CompletionBehavior.AT_LEAST
 import androidx.camera.camera2.pipe.CameraMetadata
+import androidx.camera.camera2.pipe.CameraMetadata.Companion.isHardwareLevelLegacy
 import androidx.camera.camera2.pipe.CameraMetadata.Companion.supportsColorSpaceProfiles
 import androidx.camera.camera2.pipe.CameraStream
 import androidx.camera.camera2.pipe.InputStream
@@ -481,10 +483,19 @@ constructor(
         }
         // TODO(b/276354253): Set quirkWaitForRepeatingRequestOnDisconnect flag for overrides.
 
-        // TODO(b/277310425): When creating a CameraGraph, this flag should be turned OFF when
-        //  this behavior is not needed based on the use case interaction and the device on
-        //  which the test is running.
-        val shouldFinalizeSessionOnCloseBehavior = FinalizeSessionOnCloseQuirk.getBehavior()
+        // LEGACY devices must keep output Surfaces alive until the capture session is replaced
+        // or the CameraDevice is closed (b/130759707), so never finalize the session early
+        // there, even when quirks are force-enabled via QuirkSettings.
+        val shouldFinalizeSessionOnCloseBehavior =
+            if (
+                cameraMetadata != null &&
+                    !cameraMetadata.isHardwareLevelLegacy &&
+                    cameraQuirks.quirks.contains(FinalizeSessionOnCloseQuirk::class.java)
+            ) {
+                FinalizeSessionOnCloseBehavior.IMMEDIATE
+            } else {
+                FinalizeSessionOnCloseBehavior.OFF
+            }
 
         // SurfaceRequest API documentation stipulates that previous SurfaceRequests are guaranteed
         // to be detached when a new request is made. This means whenever we need a new session,
