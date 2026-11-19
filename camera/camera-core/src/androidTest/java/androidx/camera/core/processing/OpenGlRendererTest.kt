@@ -23,6 +23,7 @@ import android.hardware.camera2.CameraCharacteristics
 import android.hardware.camera2.CameraDevice
 import android.hardware.camera2.params.DynamicRangeProfiles
 import android.hardware.camera2.params.OutputConfiguration
+import android.opengl.EGL14
 import android.opengl.Matrix
 import android.os.Build
 import android.os.Handler
@@ -41,6 +42,7 @@ import androidx.camera.core.processing.HdrYuvInputTestUtil.createP010ImageWriter
 import androidx.camera.core.processing.HdrYuvInputTestUtil.fullRange8BitLevel
 import androidx.camera.core.processing.HdrYuvInputTestUtil.isHdrYuvSamplingSupported
 import androidx.camera.core.processing.HdrYuvInputTestUtil.queueP010Frame
+import androidx.camera.core.processing.util.GLUtils
 import androidx.camera.core.processing.util.GLUtils.InputFormat
 import androidx.camera.core.processing.util.GraphicDeviceInfo
 import androidx.camera.testing.impl.CameraUtil
@@ -579,6 +581,66 @@ class OpenGlRendererTest {
             }
         }
     }
+
+    @SdkSuppress(minSdkVersion = 26)
+    @Test
+    fun snapshotWithDisplayP3_returnsDisplayP3TaggedBitmap(): Unit =
+        runBlocking(glDispatcher) {
+            createOpenGlRendererAndInit()
+            val bitmap =
+                glRenderer.snapshot(
+                    Size(WIDTH, HEIGHT),
+                    IDENTITY_MATRIX,
+                    androidx.camera.core.ColorSpace.DISPLAY_P3,
+                )
+            try {
+                assertThat(bitmap.colorSpace)
+                    .isEqualTo(
+                        android.graphics.ColorSpace.get(
+                            android.graphics.ColorSpace.Named.DISPLAY_P3
+                        )
+                    )
+            } finally {
+                bitmap.recycle()
+            }
+        }
+
+    @Test
+    fun registerOutputSurfaceWithDisplayP3_configuresP3PassthroughEglColorSpace(): Unit =
+        runBlocking(glDispatcher) {
+            val renderer =
+                object : OpenGlRenderer() {
+                    fun eglExtensions() = mEglExtensions
+
+                    fun queryEglColorSpace(surface: Surface): Int {
+                        val eglSurface = checkNotNull(mOutputSurfaceMap[surface]).eglSurface
+                        val value = IntArray(1)
+                        assertThat(
+                                EGL14.eglQuerySurface(
+                                    mEglDisplay,
+                                    eglSurface,
+                                    GLUtils.EGL_GL_COLORSPACE_KHR,
+                                    value,
+                                    0,
+                                )
+                            )
+                            .isTrue()
+                        return value[0]
+                    }
+                }
+            glRenderer = renderer
+            renderer.init(DynamicRange.SDR, emptyMap())
+            assumeTrue(
+                renderer.eglExtensions().contains("EGL_EXT_gl_colorspace_display_p3_passthrough")
+            )
+            val surface = createAutoReleaseSurface()
+
+            renderer.registerOutputSurface(surface, androidx.camera.core.ColorSpace.DISPLAY_P3)
+            renderer.render(0L, IDENTITY_MATRIX, surface)
+
+            assertThat(renderer.queryEglColorSpace(surface))
+                .isEqualTo(GLUtils.EGL_GL_COLORSPACE_DISPLAY_P3_PASSTHROUGH_EXT)
+        }
 
     private suspend fun createOpenGlRendererAndInit(
         dynamicRange: DynamicRange = DynamicRange.SDR,

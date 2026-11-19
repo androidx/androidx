@@ -55,7 +55,7 @@ import java.util.Map;
  * An internal augmented {@link OpenGlRenderer} for dual concurrent cameras.
  */
 @WorkerThread
-public final class DualOpenGlRenderer extends OpenGlRenderer {
+public class DualOpenGlRenderer extends OpenGlRenderer {
 
     private static final String TAG = "DualOpenGlRenderer";
 

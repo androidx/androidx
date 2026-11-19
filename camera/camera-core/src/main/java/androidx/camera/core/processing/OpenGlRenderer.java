@@ -54,10 +54,13 @@ import android.util.Log;
 import android.util.Size;
 import android.view.Surface;
 
+import androidx.annotation.VisibleForTesting;
 import androidx.annotation.WorkerThread;
+import androidx.camera.core.ColorSpace;
 import androidx.camera.core.DynamicRange;
 import androidx.camera.core.Logger;
 import androidx.camera.core.SurfaceOutput;
+import androidx.camera.core.internal.utils.ImageUtil;
 import androidx.camera.core.processing.util.GLUtils.InputFormat;
 import androidx.camera.core.processing.util.GLUtils.Program2D;
 import androidx.camera.core.processing.util.GLUtils.SamplerShaderProgram;
@@ -95,15 +98,18 @@ public class OpenGlRenderer {
     protected final AtomicBoolean mInitialized = new AtomicBoolean(false);
     protected final Map<Surface, OutputSurface> mOutputSurfaceMap = new HashMap<>();
     /**
-     * Output surfaces that are encoder input surfaces. The colorspace attributes in
-     * {@link #mSurfaceAttrib} aren't applied to them, because the attributes would override the
-     * color range configured on the encoder. See androidx.media3.common.util.GlUtil.
+     * Output surfaces that are encoder input surfaces. No EGL colorspace attributes are applied
+     * to them, because the attributes would override the color range configured on the encoder.
+     * See androidx.media3.common.util.GlUtil.
      */
     protected final Set<Surface> mEncoderInputSurfaces = new HashSet<>();
+    protected final Map<Surface, ColorSpace> mOutputSurfaceColorSpaces = new HashMap<>();
     protected @Nullable Thread mGlThread;
     protected @NonNull EGLDisplay mEglDisplay = EGL14.EGL_NO_DISPLAY;
     protected @NonNull EGLContext mEglContext = EGL14.EGL_NO_CONTEXT;
+    protected @NonNull DynamicRange mDynamicRange = DynamicRange.SDR;
     protected int @NonNull [] mSurfaceAttrib = EMPTY_ATTRIBS;
+    protected @NonNull String mEglExtensions = "";
     protected @Nullable EGLConfig mEglConfig;
     protected @NonNull EGLSurface mTempSurface = EGL14.EGL_NO_SURFACE;
     protected @Nullable Surface mCurrentSurface;
@@ -183,13 +189,19 @@ public class OpenGlRenderer {
                     Logger.w(TAG, "Device does not support GL_EXT_YUV_target. Fallback to SDR.");
                     dynamicRange = DynamicRange.SDR;
                 }
+                mEglExtensions = eglExtensions;
                 mSurfaceAttrib = chooseSurfaceAttrib(eglExtensions, dynamicRange);
                 infoBuilder.setGlExtensions(glExtensions);
                 infoBuilder.setEglExtensions(eglExtensions);
             }
+            mDynamicRange = dynamicRange;
             createEglContext(dynamicRange, infoBuilder);
             createTempSurface();
             makeCurrent(mTempSurface);
+            if (mEglExtensions.isEmpty()) {
+                String eglExtensions = EGL14.eglQueryString(mEglDisplay, EGL14.EGL_EXTENSIONS);
+                mEglExtensions = eglExtensions != null ? eglExtensions : "";
+            }
             infoBuilder.setGlVersion(getGlVersionNumber());
             mProgramHandles = createPrograms(dynamicRange, shaderOverrides, hasAdvancedStyling);
             mExternalTextureId = createTexture();
@@ -223,7 +235,7 @@ public class OpenGlRenderer {
      *                               on the GL thread.
      */
     public void registerOutputSurface(@NonNull Surface surface) {
-        registerOutputSurface(surface, /*isEncoderInputSurface=*/false);
+        registerOutputSurface(surface, /*isEncoderInputSurface=*/false, ColorSpace.UNSPECIFIED);
     }
 
     /**
@@ -240,14 +252,46 @@ public class OpenGlRenderer {
      *                               on the GL thread.
      */
     public void registerOutputSurface(@NonNull Surface surface, boolean isEncoderInputSurface) {
+        registerOutputSurface(surface, isEncoderInputSurface, ColorSpace.UNSPECIFIED);
+    }
+
+    /**
+     * Register the output surface with an expected {@link ColorSpace}.
+     *
+     * @throws IllegalStateException if the renderer is not initialized or the caller doesn't run
+     *                               on the GL thread.
+     */
+    public void registerOutputSurface(@NonNull Surface surface, @NonNull ColorSpace colorSpace) {
+        registerOutputSurface(surface, /*isEncoderInputSurface=*/false, colorSpace);
+    }
+
+    /**
+     * Register the output surface with encoder input and {@link ColorSpace} configuration.
+     *
+     * <p>Registering a surface that is already registered does not change
+     * {@code isEncoderInputSurface}, but recreates the EGL surface if {@code colorSpace} changes.
+     *
+     * @param surface the output surface.
+     * @param isEncoderInputSurface whether the surface is the input surface of a video encoder.
+     *                              If true, no EGL colorspace attribute is set on the surface, so
+     *                              the color aspects configured on the encoder take effect.
+     * @param colorSpace the expected {@link ColorSpace} for the output surface.
+     * @throws IllegalStateException if the renderer is not initialized or the caller doesn't run
+     *                               on the GL thread.
+     */
+    public void registerOutputSurface(@NonNull Surface surface, boolean isEncoderInputSurface,
+            @NonNull ColorSpace colorSpace) {
         checkInitializedOrThrow(mInitialized, true);
         checkGlThreadOrThrow(mGlThread);
 
+        ColorSpace previousColorSpace = mOutputSurfaceColorSpaces.put(surface, colorSpace);
         if (!mOutputSurfaceMap.containsKey(surface)) {
             mOutputSurfaceMap.put(surface, NO_OUTPUT_SURFACE);
             if (isEncoderInputSurface) {
                 mEncoderInputSurfaces.add(surface);
             }
+        } else if (!colorSpace.equals(previousColorSpace)) {
+            removeOutputSurfaceInternal(surface, /* unregister= */ false);
         }
     }
 
@@ -395,14 +439,28 @@ public class OpenGlRenderer {
      *                         See: {@link SurfaceOutput#updateTransformMatrix(float[], float[])}
      */
     public @NonNull Bitmap snapshot(@NonNull Size size, float @NonNull [] textureTransform) {
+        return snapshot(size, textureTransform, ColorSpace.UNSPECIFIED);
+    }
+
+    /**
+     * Takes a snapshot of the current external texture and returns a {@link Bitmap} tagged with
+     * {@code colorSpace} when supported.
+     *
+     * @param size             the size of the output {@link Bitmap}.
+     * @param textureTransform the transformation matrix.
+     *                         See: {@link SurfaceOutput#updateTransformMatrix(float[], float[])}
+     * @param colorSpace       the {@link ColorSpace} to tag on the returned {@link Bitmap}.
+     */
+    public @NonNull Bitmap snapshot(@NonNull Size size, float @NonNull [] textureTransform,
+            @NonNull ColorSpace colorSpace) {
         // Allocate buffer.
         ByteBuffer byteBuffer = ByteBuffer.allocateDirect(
                 size.getWidth() * size.getHeight() * PIXEL_STRIDE);
         // Take a snapshot.
         snapshot(byteBuffer, size, textureTransform);
         // Create a Bitmap and copy the bytes over.
-        Bitmap bitmap = Bitmap.createBitmap(
-                size.getWidth(), size.getHeight(), Bitmap.Config.ARGB_8888);
+        Bitmap bitmap = ImageUtil.createArgb8888BitmapWithColorSpace(
+                size.getWidth(), size.getHeight(), colorSpace);
         byteBuffer.rewind();
         copyByteBufferToBitmap(bitmap, byteBuffer, size.getWidth() * PIXEL_STRIDE);
         return bitmap;
@@ -638,7 +696,11 @@ public class OpenGlRenderer {
 
         // Reset other members
         mEncoderInputSurfaces.clear();
+        mOutputSurfaceColorSpaces.clear();
         mEglConfig = null;
+        mDynamicRange = DynamicRange.SDR;
+        mSurfaceAttrib = EMPTY_ATTRIBS;
+        mEglExtensions = "";
         mExternalTextureId = -1;
         mCurrentInputformat = InputFormat.UNKNOWN;
         mIsInputFullRange = false;
@@ -654,17 +716,51 @@ public class OpenGlRenderer {
     }
 
     protected @Nullable OutputSurface createOutputSurfaceInternal(@NonNull Surface surface) {
+        boolean isEncoderInputSurface = mEncoderInputSurfaces.contains(surface);
+        int[] baseSurfaceAttrib = isEncoderInputSurface ? EMPTY_ATTRIBS : mSurfaceAttrib;
+        int[] surfaceAttrib = baseSurfaceAttrib;
+        ColorSpace colorSpace = mOutputSurfaceColorSpaces.get(surface);
+        if (!isEncoderInputSurface
+                && !mDynamicRange.is10BitHdr()
+                && surfaceAttrib == EMPTY_ATTRIBS
+                && ColorSpace.DISPLAY_P3.equals(colorSpace)) {
+            surfaceAttrib = chooseSurfaceAttrib(mEglExtensions, mDynamicRange, colorSpace);
+        }
         EGLSurface eglSurface;
         try {
-            eglSurface = createWindowSurface(mEglDisplay, requireNonNull(mEglConfig), surface,
-                    mEncoderInputSurfaces.contains(surface) ? EMPTY_ATTRIBS : mSurfaceAttrib);
+            eglSurface = createEglWindowSurface(surface, surfaceAttrib);
         } catch (IllegalStateException | IllegalArgumentException e) {
-            Logger.w(TAG, "Failed to create EGL surface: " + e.getMessage(), e);
-            return null;
+            if (surfaceAttrib != baseSurfaceAttrib) {
+                Logger.w(TAG, "Failed to create Display P3 EGL surface, falling back to default: "
+                        + e.getMessage(), e);
+                try {
+                    eglSurface = createEglWindowSurface(surface, baseSurfaceAttrib);
+                } catch (IllegalStateException | IllegalArgumentException fallbackException) {
+                    Logger.w(TAG, "Failed to create EGL surface: "
+                            + fallbackException.getMessage(), fallbackException);
+                    return null;
+                }
+            } else {
+                Logger.w(TAG, "Failed to create EGL surface: " + e.getMessage(), e);
+                return null;
+            }
         }
 
         Size size = getSurfaceSize(mEglDisplay, eglSurface);
         return OutputSurface.of(eglSurface, size.getWidth(), size.getHeight());
+    }
+
+    /**
+     * Creates an EGL window surface for the given {@link Surface} with the given attributes.
+     *
+     * @throws IllegalStateException    if the EGL surface cannot be created.
+     * @throws IllegalArgumentException if the {@link Surface} is invalid.
+     */
+    @VisibleForTesting
+    protected @NonNull EGLSurface createEglWindowSurface(@NonNull Surface surface,
+            int @NonNull [] surfaceAttrib) {
+        return createWindowSurface(mEglDisplay, requireNonNull(mEglConfig), surface,
+                surfaceAttrib);
     }
 
     protected void removeOutputSurfaceInternal(@NonNull Surface surface, boolean unregister) {
@@ -679,6 +775,7 @@ public class OpenGlRenderer {
         if (unregister) {
             removedOutputSurface = mOutputSurfaceMap.remove(surface);
             mEncoderInputSurfaces.remove(surface);
+            mOutputSurfaceColorSpaces.remove(surface);
         } else {
             removedOutputSurface = mOutputSurfaceMap.put(surface, NO_OUTPUT_SURFACE);
         }

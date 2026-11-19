@@ -88,6 +88,25 @@ public interface SurfaceOutput extends Closeable {
     @NonNull Size getSize();
 
     /**
+     * Gets the {@link ColorSpace} expected for frames drawn to this {@link Surface}.
+     *
+     * <p>When {@link ColorSpace#DISPLAY_P3} is returned, an OpenGL-based {@link SurfaceProcessor}
+     * should configure its output {@code EGLSurface} with
+     * {@code EGL_GL_COLORSPACE_DISPLAY_P3_PASSTHROUGH_EXT} when supported so wide-gamut colors are
+     * preserved without clipping to sRGB.
+     *
+     * <p>Defaults to {@link ColorSpace#UNSPECIFIED} if the implementation does not specify a color
+     * space.
+     *
+     * @return The output {@link ColorSpace}.
+     */
+    // TODO: b/561876511 - Make this public
+    @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
+    default @NonNull ColorSpace getColorSpace() {
+        return ColorSpace.UNSPECIFIED;
+    }
+
+    /**
      * Call this method to mark the {@link Surface} as no longer in use.
      *
      * <p>Once the {@link SurfaceProcessor} implementation receives a request to close the

@@ -30,6 +30,7 @@ import android.util.Size;
 import android.view.Surface;
 
 import androidx.annotation.RestrictTo;
+import androidx.camera.core.ColorSpace;
 import androidx.camera.core.DynamicRange;
 import androidx.camera.core.Logger;
 import androidx.camera.core.processing.ShaderProvider;
@@ -59,6 +60,7 @@ public final class GLUtils {
     public static final String TAG = "GLUtils";
 
     public static final int EGL_GL_COLORSPACE_KHR = 0x309D;
+    public static final int EGL_GL_COLORSPACE_DISPLAY_P3_PASSTHROUGH_EXT = 0x3490;
     public static final int EGL_GL_COLORSPACE_BT2020_HLG_EXT = 0x3540;
     public static final int EGL_GL_COLORSPACE_BT2020_PQ_EXT = 0x3340;
 
@@ -66,6 +68,10 @@ public final class GLUtils {
     public static final String VAR_TEXTURE = "sTexture";
     public static final int PIXEL_STRIDE = 4;
     public static final int[] EMPTY_ATTRIBS = {EGL14.EGL_NONE};
+    public static final int[] DISPLAY_P3_PASSTHROUGH_SURFACE_ATTRIBS = {
+            EGL_GL_COLORSPACE_KHR, EGL_GL_COLORSPACE_DISPLAY_P3_PASSTHROUGH_EXT,
+            EGL14.EGL_NONE
+    };
     public static final int[] HLG_SURFACE_ATTRIBS = {
             EGL_GL_COLORSPACE_KHR, EGL_GL_COLORSPACE_BT2020_HLG_EXT,
             EGL14.EGL_NONE
@@ -644,6 +650,17 @@ public final class GLUtils {
      */
     public static int @NonNull [] chooseSurfaceAttrib(@NonNull String eglExtensions,
             @NonNull DynamicRange dynamicRange) {
+        return chooseSurfaceAttrib(eglExtensions, dynamicRange, ColorSpace.UNSPECIFIED);
+    }
+
+    /**
+     * Chooses the surface attributes for the given {@link DynamicRange} and {@link ColorSpace}.
+     *
+     * <p>The attributes are for display and image output surfaces. Video encoder input surfaces
+     * use {@link #EMPTY_ATTRIBS} instead, because these attributes map to full range data spaces.
+     */
+    public static int @NonNull [] chooseSurfaceAttrib(@NonNull String eglExtensions,
+            @NonNull DynamicRange dynamicRange, @NonNull ColorSpace colorSpace) {
         int[] attribs = EMPTY_ATTRIBS;
         if (dynamicRange.getEncoding() == DynamicRange.ENCODING_HLG
                 || dynamicRange.getEncoding() == DynamicRange.ENCODING_HLG_SMPTE_2094_50) {
@@ -665,6 +682,14 @@ public final class GLUtils {
             } else {
                 Logger.w(TAG, "Dynamic range uses PQ encoding, but BT.2020 PQ output isn't "
                         + "supported. Fallback to default colorspace.");
+            }
+        } else if (!dynamicRange.is10BitHdr() && ColorSpace.DISPLAY_P3.equals(colorSpace)) {
+            if (eglExtensions.contains("EGL_EXT_gl_colorspace_display_p3_passthrough")) {
+                attribs = DISPLAY_P3_PASSTHROUGH_SURFACE_ATTRIBS;
+            } else {
+                Logger.w(TAG, "ColorSpace uses DISPLAY_P3, but device does not support "
+                        + "EGL_EXT_gl_colorspace_display_p3_passthrough. "
+                        + "Fallback to default colorspace.");
             }
         }
         return attribs;

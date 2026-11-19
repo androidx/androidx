@@ -16,17 +16,27 @@
 
 package androidx.camera.core.processing
 
+import android.graphics.Matrix as GraphicsMatrix
 import android.graphics.SurfaceTexture
+import android.opengl.EGL14
+import android.opengl.EGLSurface
 import android.opengl.Matrix
 import android.os.Looper
 import android.util.Size
 import android.view.Surface
 import androidx.camera.core.CameraEffect
 import androidx.camera.core.CameraSelector.LENS_FACING_FRONT
+import androidx.camera.core.ColorSpace
+import androidx.camera.core.DynamicRange
 import androidx.camera.core.SurfaceOutput
+import androidx.camera.core.impl.DeferrableSurface
 import androidx.camera.core.impl.ImageFormatConstants.INTERNAL_DEFINED_IMAGE_FORMAT_PRIVATE
+import androidx.camera.core.impl.StreamSpec
 import androidx.camera.core.impl.utils.TransformUtils.sizeToRect
 import androidx.camera.core.impl.utils.executor.CameraXExecutors.mainThreadExecutor
+import androidx.camera.core.impl.utils.futures.Futures
+import androidx.camera.core.processing.util.GLUtils
+import androidx.camera.core.processing.util.OutputSurface
 import androidx.camera.testing.fakes.FakeCamera
 import androidx.camera.testing.fakes.FakeCameraInfoInternal
 import com.google.common.truth.Truth.assertThat
@@ -40,6 +50,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.internal.DoNotInstrument
+import org.robolectric.util.ReflectionHelpers
 
 /** Unit tests for [SurfaceOutputImpl]. */
 @RunWith(RobolectricTestRunner::class)
@@ -177,6 +188,319 @@ class SurfaceOutputImplTest {
 
         // Assert.
         assertThat(surfaceOutImpl.isClosed).isTrue()
+    }
+
+    @Test
+    fun defaultColorSpace_isUnspecified() {
+        val surfaceOutImpl = createFakeSurfaceOutputImpl()
+        assertThat(surfaceOutImpl.colorSpace).isEqualTo(ColorSpace.UNSPECIFIED)
+    }
+
+    @Test
+    fun explicitColorSpace_isReturned() {
+        val surfaceOutImpl =
+            SurfaceOutputImpl(
+                    fakeSurface,
+                    TARGET,
+                    INTERNAL_DEFINED_IMAGE_FORMAT_PRIVATE,
+                    OUTPUT_SIZE,
+                    ColorSpace.DISPLAY_P3,
+                    SurfaceOutput.CameraInputInfo.of(
+                        INPUT_SIZE,
+                        sizeToRect(INPUT_SIZE),
+                        FakeCamera(),
+                        /*rotationDegrees=*/ 180,
+                        /*mirroring=*/ false,
+                    ),
+                    null,
+                    GraphicsMatrix(),
+                )
+                .apply { surfaceOutputsToCleanup.add(this) }
+
+        assertThat(surfaceOutImpl.colorSpace).isEqualTo(ColorSpace.DISPLAY_P3)
+    }
+
+    @Test
+    fun surfaceEdge_propagatesStreamSpecColorSpaceToSurfaceOutput() {
+        val surfaceEdge =
+            SurfaceEdge(
+                    TARGET,
+                    INTERNAL_DEFINED_IMAGE_FORMAT_PRIVATE,
+                    StreamSpec.builder(OUTPUT_SIZE).setColorSpace(ColorSpace.DISPLAY_P3).build(),
+                    GraphicsMatrix(),
+                    /*hasCameraTransform=*/ true,
+                    sizeToRect(OUTPUT_SIZE),
+                    /*rotationDegrees=*/ 0,
+                    /*targetRotation=*/ Surface.ROTATION_0,
+                    /*mirroring=*/ false,
+                )
+                .apply { surfacesToCleanup.add(this) }
+        val deferrableSurface =
+            object : DeferrableSurface(OUTPUT_SIZE, INTERNAL_DEFINED_IMAGE_FORMAT_PRIVATE) {
+                override fun provideSurface() = Futures.immediateFuture(fakeSurface)
+            }
+        try {
+            surfaceEdge.setProvider(deferrableSurface)
+
+            val future =
+                surfaceEdge.createSurfaceOutputFuture(
+                    INTERNAL_DEFINED_IMAGE_FORMAT_PRIVATE,
+                    SurfaceOutput.CameraInputInfo.of(
+                        INPUT_SIZE,
+                        sizeToRect(INPUT_SIZE),
+                        FakeCamera(),
+                        /*rotationDegrees=*/ 0,
+                        /*mirroring=*/ false,
+                    ),
+                    null,
+                )
+            shadowOf(Looper.getMainLooper()).idle()
+
+            val surfaceOutput =
+                future.get().also { surfaceOutputsToCleanup.add(it as SurfaceOutputImpl) }
+            assertThat(surfaceOutput.colorSpace).isEqualTo(ColorSpace.DISPLAY_P3)
+        } finally {
+            deferrableSurface.close()
+        }
+    }
+
+    @Test
+    fun glUtilsChooseSurfaceAttrib_selectsDisplayP3PassthroughWhenSupported() {
+        val originalNoSurface = EGL14.EGL_NO_SURFACE
+        try {
+            if (originalNoSurface == null) {
+                ReflectionHelpers.setStaticField(
+                    EGL14::class.java,
+                    "EGL_NO_SURFACE",
+                    ReflectionHelpers.callConstructor(
+                        EGLSurface::class.java,
+                        ReflectionHelpers.ClassParameter.from(Long::class.javaPrimitiveType, 0L),
+                    ),
+                )
+            }
+            val p3Attribs =
+                GLUtils.chooseSurfaceAttrib(
+                    "EGL_KHR_gl_colorspace EGL_EXT_gl_colorspace_display_p3_passthrough",
+                    DynamicRange.SDR,
+                    ColorSpace.DISPLAY_P3,
+                )
+            assertThat(p3Attribs).isEqualTo(GLUtils.DISPLAY_P3_PASSTHROUGH_SURFACE_ATTRIBS)
+
+            val fallbackAttribs =
+                GLUtils.chooseSurfaceAttrib(
+                    "EGL_KHR_gl_colorspace",
+                    DynamicRange.SDR,
+                    ColorSpace.DISPLAY_P3,
+                )
+            assertThat(fallbackAttribs).isEqualTo(GLUtils.EMPTY_ATTRIBS)
+
+            val srgbAttribs =
+                GLUtils.chooseSurfaceAttrib(
+                    "EGL_EXT_gl_colorspace_display_p3_passthrough",
+                    DynamicRange.SDR,
+                    ColorSpace.SRGB,
+                )
+            assertThat(srgbAttribs).isEqualTo(GLUtils.EMPTY_ATTRIBS)
+
+            val hlgAttribs =
+                GLUtils.chooseSurfaceAttrib(
+                    "EGL_EXT_gl_colorspace_bt2020_hlg EGL_EXT_gl_colorspace_display_p3_passthrough",
+                    DynamicRange.HLG_10_BIT,
+                    ColorSpace.DISPLAY_P3,
+                )
+            assertThat(hlgAttribs).isEqualTo(GLUtils.HLG_SURFACE_ATTRIBS)
+
+            val hdr10Attribs =
+                GLUtils.chooseSurfaceAttrib(
+                    "EGL_EXT_gl_colorspace_display_p3_passthrough",
+                    DynamicRange.HDR10_10_BIT,
+                    ColorSpace.DISPLAY_P3,
+                )
+            assertThat(hdr10Attribs).isEqualTo(GLUtils.EMPTY_ATTRIBS)
+        } finally {
+            if (originalNoSurface == null) {
+                ReflectionHelpers.setStaticField(EGL14::class.java, "EGL_NO_SURFACE", null)
+            }
+        }
+    }
+
+    @Test
+    fun openGlRenderer_registerOutputSurfaceWithNewColorSpace_invalidatesCachedSurface() {
+        val originalNoSurface = EGL14.EGL_NO_SURFACE
+        try {
+            val stubEglSurface =
+                originalNoSurface
+                    ?: ReflectionHelpers.callConstructor(
+                            EGLSurface::class.java,
+                            ReflectionHelpers.ClassParameter.from(
+                                Long::class.javaPrimitiveType,
+                                0L,
+                            ),
+                        )
+                        .also {
+                            ReflectionHelpers.setStaticField(
+                                EGL14::class.java,
+                                "EGL_NO_SURFACE",
+                                it,
+                            )
+                        }
+            val removedSurfaces = mutableListOf<Surface>()
+            val renderer =
+                object : OpenGlRenderer() {
+                    init {
+                        mInitialized.set(true)
+                        mGlThread = Thread.currentThread()
+                    }
+
+                    fun putCachedSurface(surface: Surface, outputSurface: OutputSurface) {
+                        mOutputSurfaceMap[surface] = outputSurface
+                    }
+
+                    override fun removeOutputSurfaceInternal(
+                        surface: Surface,
+                        unregister: Boolean,
+                    ) {
+                        removedSurfaces.add(surface)
+                        mOutputSurfaceMap[surface] = GLUtils.NO_OUTPUT_SURFACE
+                    }
+                }
+            val cachedOutput = OutputSurface.of(stubEglSurface, 640, 480)
+            renderer.registerOutputSurface(fakeSurface, ColorSpace.SRGB)
+            renderer.putCachedSurface(fakeSurface, cachedOutput)
+
+            // Re-registering with the same color space preserves the cached surface.
+            renderer.registerOutputSurface(fakeSurface, ColorSpace.SRGB)
+            assertThat(removedSurfaces).isEmpty()
+
+            // Re-registering with a different color space invalidates the cached surface.
+            renderer.registerOutputSurface(fakeSurface, ColorSpace.DISPLAY_P3)
+            assertThat(removedSurfaces).containsExactly(fakeSurface)
+        } finally {
+            if (originalNoSurface == null) {
+                ReflectionHelpers.setStaticField(EGL14::class.java, "EGL_NO_SURFACE", null)
+            }
+        }
+    }
+
+    @Test
+    fun openGlRenderer_displayP3OutputSurface_createsWithP3PassthroughAttribs() {
+        withStubEglNoSurface { stubEglSurface ->
+            val renderer = RecordingOpenGlRenderer(stubEglSurface)
+            renderer.registerOutputSurface(fakeSurface, ColorSpace.DISPLAY_P3)
+
+            val outputSurface = renderer.createOutputSurface(fakeSurface)
+
+            assertThat(outputSurface).isNotNull()
+            assertThat(renderer.requestedAttribs)
+                .containsExactly(GLUtils.DISPLAY_P3_PASSTHROUGH_SURFACE_ATTRIBS)
+        }
+    }
+
+    @Test
+    fun openGlRenderer_displayP3SurfaceCreationFails_retriesWithDefaultAttribs() {
+        withStubEglNoSurface { stubEglSurface ->
+            val renderer =
+                RecordingOpenGlRenderer(
+                    stubEglSurface,
+                    failingAttribs = GLUtils.DISPLAY_P3_PASSTHROUGH_SURFACE_ATTRIBS,
+                )
+            renderer.registerOutputSurface(fakeSurface, ColorSpace.DISPLAY_P3)
+
+            val outputSurface = renderer.createOutputSurface(fakeSurface)
+
+            assertThat(outputSurface).isNotNull()
+            assertThat(renderer.requestedAttribs)
+                .containsExactly(
+                    GLUtils.DISPLAY_P3_PASSTHROUGH_SURFACE_ATTRIBS,
+                    GLUtils.EMPTY_ATTRIBS,
+                )
+                .inOrder()
+        }
+    }
+
+    @Test
+    fun openGlRenderer_unspecifiedOutputSurface_createsWithDefaultAttribs() {
+        withStubEglNoSurface { stubEglSurface ->
+            val renderer = RecordingOpenGlRenderer(stubEglSurface)
+            renderer.registerOutputSurface(fakeSurface, ColorSpace.UNSPECIFIED)
+
+            val outputSurface = renderer.createOutputSurface(fakeSurface)
+
+            assertThat(outputSurface).isNotNull()
+            assertThat(renderer.requestedAttribs).containsExactly(GLUtils.EMPTY_ATTRIBS)
+        }
+    }
+
+    @Test
+    fun openGlRenderer_encoderInputSurfaceWithDisplayP3_usesEmptyAttribs() {
+        withStubEglNoSurface { stubEglSurface ->
+            val renderer = RecordingOpenGlRenderer(stubEglSurface)
+            renderer.registerOutputSurface(
+                fakeSurface,
+                /* isEncoderInputSurface= */ true,
+                ColorSpace.DISPLAY_P3,
+            )
+
+            val outputSurface = renderer.createOutputSurface(fakeSurface)
+
+            assertThat(outputSurface).isNotNull()
+            assertThat(renderer.requestedAttribs).containsExactly(GLUtils.EMPTY_ATTRIBS)
+        }
+    }
+
+    /**
+     * An [OpenGlRenderer] that supports Display P3 passthrough and records the attributes used to
+     * create EGL window surfaces instead of calling EGL.
+     */
+    private class RecordingOpenGlRenderer(
+        private val eglSurface: EGLSurface,
+        private val failingAttribs: IntArray? = null,
+    ) : OpenGlRenderer() {
+        val requestedAttribs = mutableListOf<IntArray>()
+
+        init {
+            mInitialized.set(true)
+            mGlThread = Thread.currentThread()
+            mEglExtensions = "EGL_KHR_gl_colorspace EGL_EXT_gl_colorspace_display_p3_passthrough"
+        }
+
+        fun createOutputSurface(surface: Surface): OutputSurface? =
+            createOutputSurfaceInternal(surface)
+
+        override fun createEglWindowSurface(surface: Surface, surfaceAttrib: IntArray): EGLSurface {
+            requestedAttribs.add(surfaceAttrib)
+            if (surfaceAttrib === failingAttribs) {
+                throw IllegalStateException("eglCreateWindowSurface: EGL error: 0x3004")
+            }
+            return eglSurface
+        }
+    }
+
+    private fun withStubEglNoSurface(block: (EGLSurface) -> Unit) {
+        val originalNoSurface = EGL14.EGL_NO_SURFACE
+        try {
+            val stubEglSurface =
+                originalNoSurface
+                    ?: ReflectionHelpers.callConstructor(
+                            EGLSurface::class.java,
+                            ReflectionHelpers.ClassParameter.from(
+                                Long::class.javaPrimitiveType,
+                                0L,
+                            ),
+                        )
+                        .also {
+                            ReflectionHelpers.setStaticField(
+                                EGL14::class.java,
+                                "EGL_NO_SURFACE",
+                                it,
+                            )
+                        }
+            block(stubEglSurface)
+        } finally {
+            if (originalNoSurface == null) {
+                ReflectionHelpers.setStaticField(EGL14::class.java, "EGL_NO_SURFACE", null)
+            }
+        }
     }
 
     private fun createFakeSurfaceOutputImpl(camera: FakeCamera? = FakeCamera()) =
