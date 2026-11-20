@@ -1348,12 +1348,16 @@ public abstract class ActionBar {
      */
     public static class LayoutParams extends ViewGroup.MarginLayoutParams {
         /**
-         * Gravity for the view associated with these LayoutParams.
+         * Gravity for the view associated with these {@link LayoutParams}.
          *
          * @see android.view.Gravity
          */
         public int gravity = Gravity.NO_GRAVITY;
 
+        /**
+         * @param c the application environment
+         * @param attrs the set of attributes from which to extract the layout parameters' values
+         */
         public LayoutParams(@NonNull Context c, AttributeSet attrs) {
             super(c, attrs);
 
@@ -1362,26 +1366,48 @@ public abstract class ActionBar {
             a.recycle();
         }
 
+        /**
+         * @param width the width, either {@link ViewGroup.LayoutParams#WRAP_CONTENT},
+         *              {@link ViewGroup.LayoutParams#MATCH_PARENT}, or a fixed size in pixels
+         * @param height the height, either {@link  ViewGroup.LayoutParams#WRAP_CONTENT},
+         *               {@link ViewGroup.LayoutParams#MATCH_PARENT}, or a fixed size in pixels
+         */
         public LayoutParams(int width, int height) {
             super(width, height);
             this.gravity = Gravity.CENTER_VERTICAL | GravityCompat.START;
         }
 
+        /**
+         * @param width the width, either {@link ViewGroup.LayoutParams#WRAP_CONTENT},
+         *              {@link ViewGroup.LayoutParams#MATCH_PARENT}, or a fixed size in pixels
+         * @param height the height, either {@link  ViewGroup.LayoutParams#WRAP_CONTENT},
+         *               {@link ViewGroup.LayoutParams#MATCH_PARENT}, or a fixed size in pixels
+         * @param gravity Gravity for the view associated with these {@link LayoutParams}.
+         */
         public LayoutParams(int width, int height, int gravity) {
             super(width, height);
             this.gravity = gravity;
         }
 
+        /**
+         * @param gravity Gravity for the view associated with these {@link LayoutParams}.
+         */
         public LayoutParams(int gravity) {
             this(WRAP_CONTENT, MATCH_PARENT, gravity);
         }
 
+        /**
+         * @param source the {@link LayoutParams} to copy values from
+         */
         public LayoutParams(LayoutParams source) {
             super(source);
 
             this.gravity = source.gravity;
         }
 
+        /**
+         * @param source the {@link ViewGroup.LayoutParams} to copy values from
+         */
         public LayoutParams(ViewGroup.LayoutParams source) {
             super(source);
         }

@@ -2559,34 +2559,63 @@ public class Toolbar extends ViewGroup implements MenuHost {
 
         int mViewType = CUSTOM;
 
+        /**
+         * @param c the application environment
+         * @param attrs the set of attributes from which to extract the layout parameters' values
+         */
         public LayoutParams(@NonNull Context c, AttributeSet attrs) {
             super(c, attrs);
         }
 
+        /**
+         * @param width the width, either {@link ViewGroup.LayoutParams#WRAP_CONTENT},
+         *              {@link ViewGroup.LayoutParams#MATCH_PARENT}, or a fixed size in pixels
+         * @param height the height, either {@link  ViewGroup.LayoutParams#WRAP_CONTENT},
+         *               {@link ViewGroup.LayoutParams#MATCH_PARENT}, or a fixed size in pixels
+         */
         public LayoutParams(int width, int height) {
             super(width, height);
             this.gravity = Gravity.CENTER_VERTICAL | GravityCompat.START;
         }
 
+        /**
+         * @param width the width, either {@link ViewGroup.LayoutParams#WRAP_CONTENT},
+         *              {@link ViewGroup.LayoutParams#MATCH_PARENT}, or a fixed size in pixels
+         * @param height the height, either {@link  ViewGroup.LayoutParams#WRAP_CONTENT},
+         *               {@link ViewGroup.LayoutParams#MATCH_PARENT}, or a fixed size in pixels
+         * @param gravity Gravity for the view associated with these {@link LayoutParams}.
+         */
         public LayoutParams(int width, int height, int gravity) {
             super(width, height);
             this.gravity = gravity;
         }
 
+        /**
+         * @param gravity Gravity for the view associated with these {@link LayoutParams}.
+         */
         public LayoutParams(int gravity) {
             this(WRAP_CONTENT, MATCH_PARENT, gravity);
         }
 
+        /**
+         * @param source the {@link LayoutParams} to copy values from
+         */
         public LayoutParams(LayoutParams source) {
             super(source);
 
             mViewType = source.mViewType;
         }
 
+        /**
+         * @param source the {@link ActionBar.LayoutParams} to copy values from
+         */
         public LayoutParams(ActionBar.LayoutParams source) {
             super(source);
         }
 
+        /**
+         * @param source the {@link MarginLayoutParams} to copy values from
+         */
         public LayoutParams(MarginLayoutParams source) {
             super(source);
             // ActionBar.LayoutParams doesn't have a MarginLayoutParams constructor.
@@ -2594,6 +2623,9 @@ public class Toolbar extends ViewGroup implements MenuHost {
             copyMarginsFromCompat(source);
         }
 
+        /**
+         * @param source the {@link ViewGroup.LayoutParams} to copy values from
+         */
         public LayoutParams(ViewGroup.LayoutParams source) {
             super(source);
         }
