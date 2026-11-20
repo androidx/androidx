@@ -1063,6 +1063,11 @@ public fun <T> updateTransition(
  * values).
  *
  * @sample androidx.compose.animation.core.samples.GestureAnimationSample
+ * @param transitionState The [TransitionState] that holds the [currentState] and [targetState] of
+ *   this [Transition].
+ * @param parentTransition The parent [Transition] if this is a child transition created via
+ *   [createChildTransition], or `null` if this is a root [Transition].
+ * @param label An optional label for differentiating different transitions in Android Studio.
  * @see rememberTransition
  * @see Transition.animateFloat
  * @see Transition.animateValue

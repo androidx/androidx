@@ -904,7 +904,17 @@ internal interface Animations {
  */
 public class VectorizedSpringSpec<V : AnimationVector>
 private constructor(
+    /**
+     * Damping ratio of the spring.
+     *
+     * @see Spring.DampingRatioNoBouncy
+     */
     public val dampingRatio: Float,
+    /**
+     * Stiffness of the spring
+     *
+     * @see Spring.StiffnessMedium
+     */
     public val stiffness: Float,
     anims: Animations,
 ) : VectorizedFiniteAnimationSpec<V> by VectorizedFloatAnimationSpec(anims) {

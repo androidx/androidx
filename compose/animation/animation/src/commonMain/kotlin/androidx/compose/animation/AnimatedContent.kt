@@ -188,6 +188,18 @@ public fun <S> AnimatedContent(
  * [AnimatedContent] will be clipped to the animated size. Both can be customized by supplying a
  * different [SizeTransform]. If no size animation is desired, [sizeTransform] can be set to `null`.
  *
+ * @property targetContentEnter The [EnterTransition] that defines how the content associated with
+ *   the new target state enters the [AnimatedContent] container.
+ * @property initialContentExit The [ExitTransition] that defines how the initial (i.e. outgoing)
+ *   content leaves the [AnimatedContent] container.
+ * @param targetContentZIndex This describes the zIndex of the new target content as it enters the
+ *   container. It defaults to 0f. Content with higher zIndex will be drawn over lower `zIndex`ed
+ *   content. Among content with the same index, the target content will be placed on top.
+ * @param sizeTransform [sizeTransform] manages the expanding and shrinking of the container if
+ *   there is any size change as new content enters the [AnimatedContent] and old content leaves. By
+ *   default, [spring] will be used to animate any size change, and [AnimatedContent] will be
+ *   clipped to the animated size. Both can be customized by supplying a different [SizeTransform].
+ *   If no size animation is desired, [sizeTransform] can be set to `null`.
  * @sample androidx.compose.animation.samples.AnimatedContentTransitionSpecSample
  * @see SizeTransform
  * @see EnterTransition
