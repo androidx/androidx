@@ -49,7 +49,12 @@ private constructor(
     /** The dynamic value. If this can't be resolved [staticValue] will be used during rendering. */
     public val dynamicValue: DynamicString? = prop.dynamicValue
 
-    /** Creates an instance for a static String value. */
+    /**
+     * Creates an instance for a static String value.
+     *
+     * @param staticValue the static value that can be used when the `dynamicValue` can't be
+     *   resolved.
+     */
     public constructor(staticValue: String) : this(StringProp.Builder(staticValue).build())
 
     /**

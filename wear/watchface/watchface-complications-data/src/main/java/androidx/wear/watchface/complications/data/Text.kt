@@ -684,6 +684,8 @@ public class DynamicComplicationText(
     /**
      * Creates a [DynamicComplicationText] with no [fallbackValue] for API levels that are known to
      * support dynamic values.
+     *
+     * @param dynamicValue The [DynamicString] which will be evaluated into a value dynamically.
      */
     @RequiresApi(Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
     public constructor(dynamicValue: DynamicString) : this(dynamicValue, "")

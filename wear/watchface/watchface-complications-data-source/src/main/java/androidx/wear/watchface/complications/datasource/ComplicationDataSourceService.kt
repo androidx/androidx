@@ -81,7 +81,18 @@ constructor(
     immediateResponseRequired: Boolean,
     @IsForSafeWatchFace isForSafeWatchFace: Int,
 ) {
-    /** Constructs a [ComplicationRequest] without setting [isForSafeWatchFace]. */
+    /**
+     * Constructs a [ComplicationRequest] without setting [isForSafeWatchFace].
+     *
+     * @param complicationInstanceId The system's id for the requested complication which is a
+     *   unique value for the tuple [Watch face ComponentName, complication slot ID].
+     * @param complicationType The type of complication data requested.
+     * @param immediateResponseRequired If `true` then
+     *   [ComplicationRequestListener.onComplicationData] should be called as soon as possible
+     *   (ideally less than 100ms instead of the usual 20s deadline). This will only be `true`
+     *   within a [ComplicationDataSourceService.onStartImmediateComplicationRequests]
+     *   [ComplicationDataSourceService.onStopImmediateComplicationRequests] pair.
+     */
     @Suppress("NewApi")
     public constructor(
         complicationInstanceId: Int,
