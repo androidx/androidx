@@ -26,7 +26,7 @@ import androidx.pdf.ExperimentalPdfApi
  * properties of a stamp annotation, such as its page number, bounding box, and the list of PDF
  * objects that constitute the stamp's appearance.
  *
- * @property pageNum The page number (0-indexed) where this annotation is located.
+ * @param pageNum The page number (0-indexed) where this annotation is located.
  * @property bounds The bounding [RectF] of the annotation on the page, in PDF coordinates.
  * @property pdfObjects A list of [PdfObject] instances that define the visual appearance of the
  *   stamp.

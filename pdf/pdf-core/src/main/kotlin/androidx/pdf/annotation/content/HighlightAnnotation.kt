@@ -21,7 +21,7 @@ import android.graphics.RectF
 /**
  * Represents a Highlight Annotation in a PDF document.
  *
- * @property pageNum The page number (0-indexed) where this annotation is located.
+ * @param pageNum The page number (0-indexed) where this annotation is located.
  * @property bounds The list of bounding [RectF] of the annotation denoting areas on the page which
  *   are highlighted.
  * @property color The color of the highlight.
