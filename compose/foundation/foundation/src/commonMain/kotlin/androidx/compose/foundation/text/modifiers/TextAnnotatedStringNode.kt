@@ -16,11 +16,14 @@
 
 package androidx.compose.foundation.text.modifiers
 
+import androidx.compose.foundation.ComposeFoundationFlags
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.text.DefaultMinLines
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.foundation.text.toTextStyle
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.ClipOp
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorProducer
 import androidx.compose.ui.graphics.Shadow
@@ -67,12 +70,14 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Constraints.Companion.fitPrioritizingWidth
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.constrain
 import androidx.compose.ui.util.fastForEach
 import androidx.compose.ui.util.fastRoundToInt
 import androidx.compose.ui.util.trace
 import kotlin.jvm.JvmName
 
 /** Node that implements Text for [AnnotatedString] or [onTextLayout] parameters. */
+@OptIn(ExperimentalFoundationApi::class)
 internal class TextAnnotatedStringNode
 private constructor(
     private var text: AnnotatedString,
@@ -163,6 +168,10 @@ private constructor(
     )
 
     private var cachesInitialized = false
+
+    private var lookaheadConstraints: Constraints = Constraints()
+    private var hasLookaheadConstraints: Boolean = false
+    private var subpixelOffsetX: Float = 0f
 
     private var reusableStyleScope: ReusableTextStyleScope? = null
     private var evaluationStyleScope: ReusableTextStyleScope? = null
@@ -725,10 +734,20 @@ private constructor(
         measurable: Measurable,
         constraints: Constraints,
     ): MeasureResult {
+        if (isLookingAhead) {
+            lookaheadConstraints = constraints
+            hasLookaheadConstraints = true
+        }
+        val hasLookahead =
+            hasLookaheadConstraints && ComposeFoundationFlags.isTextLookaheadOptimizationEnabled
         trace("TextAnnotatedStringNode:measure") {
             val layoutCache = getLayoutCacheForMeasure(this)
 
-            val didChangeLayout = layoutCache.layoutWithConstraints(constraints, layoutDirection)
+            val width: Int
+            val height: Int
+            val layoutConstraints = if (hasLookahead) lookaheadConstraints else constraints
+            val didChangeLayout =
+                layoutCache.layoutWithConstraints(layoutConstraints, layoutDirection)
             val textLayoutResult = layoutCache.textLayoutResult
 
             // ensure measure restarts when hasStaleResolvedFonts by reading in measure
@@ -745,6 +764,34 @@ private constructor(
                 baselineCache = cache
             }
 
+            val isApproachConstraintsDifferent = hasLookahead && lookaheadConstraints != constraints
+            val localOffsetX =
+                if (isApproachConstraintsDifferent) {
+                    val constrainedSize = constraints.constrain(textLayoutResult.size)
+                    width = constrainedSize.width
+                    height = constrainedSize.height
+                    calculateAlignmentOffset(
+                        textAlign = (style ?: lastResolvedStyle).textAlign,
+                        layoutDirection = layoutDirection,
+                        nodeWidth = width,
+                        paragraphWidth = textLayoutResult.size.width,
+                    )
+                } else {
+                    width = textLayoutResult.size.width
+                    height = textLayoutResult.size.height
+                    0f
+                }
+            // Because this node implements both LayoutModifierNode and DrawModifierNode, Compose
+            // draws it inside InnerNodeCoordinator (NodeCoordinator.headNode). Placing placeable
+            // at offsetInt shifts text, selection, DrawAnnotations, links, and inline slots
+            // together by integer pixels with zero Rect copies; keep only the +/-0.5f remainder
+            // for draw() so odd centered widths stay locked to float-animated parents.
+            val offsetInt = localOffsetX.fastRoundToInt()
+            subpixelOffsetX = localOffsetX - offsetInt
+            if (!isLookingAhead) {
+                selectionController?.updateInLookaheadTransition(isApproachConstraintsDifferent)
+            }
+
             // first share the placeholders
             onPlaceholderLayout?.invoke(textLayoutResult.placeholderRects)
 
@@ -752,20 +799,14 @@ private constructor(
             val placeable =
                 measurable.measure(
                     fitPrioritizingWidth(
-                        minWidth = textLayoutResult.size.width,
-                        maxWidth = textLayoutResult.size.width,
-                        minHeight = textLayoutResult.size.height,
-                        maxHeight = textLayoutResult.size.height,
+                        minWidth = width,
+                        maxWidth = width,
+                        minHeight = height,
+                        maxHeight = height,
                     )
                 )
 
-            return layout(
-                textLayoutResult.size.width,
-                textLayoutResult.size.height,
-                baselineCache!!,
-            ) {
-                placeable.place(0, 0)
-            }
+            return layout(width, height, baselineCache!!) { placeable.place(offsetInt, 0) }
         }
     }
 
@@ -857,6 +898,17 @@ private constructor(
             return
         }
 
+        // Animation pixels: measure() already shifted InnerNodeCoordinator by offsetInt, so
+        // odd-width centered text inside a float-moving parent (e.g. SharedElement) still sits
+        // +/-0.5px off its target. Translating by the exact +/-0.5f remainder locks glyphs,
+        // selection, links, and inline badges to 0.0px drift without a GraphicsLayer or save().
+        // Register pressure: keep selectionController.draw above try/finally (2 live values vs 9)
+        // and re-read subpixelOffsetX at the bottom instead of holding a float across paint()
+        // (avoids spilling into DEX v16+; verify via `d8 --release` + `dexdump -d` on `draw`).
+        val startSubpixel = subpixelOffsetX
+        if (startSubpixel != 0f) {
+            drawContext.canvas.translate(startSubpixel, 0f)
+        }
         selectionController?.draw(this)
         val layoutCache = getLayoutCache(this)
         val textLayoutResult = layoutCache.textLayoutResult
@@ -874,7 +926,16 @@ private constructor(
                 val width = textLayoutResult.size.width.toFloat()
                 val height = textLayoutResult.size.height.toFloat()
                 canvas.save()
-                canvas.clipRect(left = 0f, top = 0f, right = width, bottom = height)
+                // Pass ClipOp.Intersect explicitly so Kotlin calls the 6-arg interface method
+                // directly instead of the 8-arg $default bridge (which spills into DEX v16..v23).
+                // Verify register count with `d8 --release` + `dexdump -d` on `draw`.
+                canvas.clipRect(
+                    left = 0f,
+                    top = 0f,
+                    right = width,
+                    bottom = height,
+                    clipOp = ClipOp.Intersect,
+                )
             }
             try {
                 if (drawAnnotationScope != null) {
@@ -947,6 +1008,13 @@ private constructor(
                 }
             if (hasLinks || !placeholders.isNullOrEmpty()) {
                 drawContent()
+            }
+            // Re-read subpixelOffsetX rather than keeping startSubpixel live across try/finally
+            // so D8/ART does not spill a float register across paint() (check via `dexdump -d`).
+            // +/-0.5f is an exact power of two, so bare +/- translate cancels with zero drift.
+            val endSubpixel = subpixelOffsetX
+            if (endSubpixel != 0f) {
+                canvas.translate(-endSubpixel, 0f)
             }
         }
     }

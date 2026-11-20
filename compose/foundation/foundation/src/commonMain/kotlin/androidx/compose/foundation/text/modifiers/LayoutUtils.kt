@@ -17,8 +17,10 @@
 package androidx.compose.foundation.text.modifiers
 
 import androidx.compose.foundation.text.ceilToIntPx
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.LayoutDirection
 
 /** Find the constraints to pass to Paragraph based on all the parameters. */
 internal fun finalConstraints(
@@ -90,4 +92,28 @@ internal val TextOverflow.isEllipsis: Boolean
         return this == TextOverflow.Ellipsis ||
             this == TextOverflow.StartEllipsis ||
             this == TextOverflow.MiddleEllipsis
+    }
+
+internal fun calculateAlignmentOffset(
+    textAlign: TextAlign,
+    layoutDirection: LayoutDirection,
+    nodeWidth: Int,
+    paragraphWidth: Int,
+): Float =
+    when (textAlign) {
+        TextAlign.Center -> (nodeWidth - paragraphWidth) / 2f
+        TextAlign.Right -> (nodeWidth - paragraphWidth).toFloat()
+        TextAlign.Left -> 0f
+        TextAlign.End ->
+            if (layoutDirection == LayoutDirection.Ltr) {
+                (nodeWidth - paragraphWidth).toFloat()
+            } else {
+                0f
+            }
+        else ->
+            if (layoutDirection == LayoutDirection.Ltr) {
+                0f
+            } else {
+                (nodeWidth - paragraphWidth).toFloat()
+            }
     }
