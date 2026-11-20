@@ -88,6 +88,7 @@ class InvalidationTrackerTest {
                     connectionPoolConfiguration = SingleConnection,
                     connectionPoolTimeout = DEFAULT_CONNECTION_POOL_TIMEOUT,
                     allowDataLossOnRecovery = false,
+                    openFailureHandler = null,
                 )
                 .apply { this.preparedStatementCacheSize = 0 }
         )

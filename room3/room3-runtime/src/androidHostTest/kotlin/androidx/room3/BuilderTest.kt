@@ -554,6 +554,23 @@ class BuilderTest {
     }
 
     @Test
+    fun openFailureHandler_default() {
+        val myDb = databaseBuilder<TestDatabase>("test.db").build()
+        assertThat(myDb.getConfiguration().openFailureHandler).isNull()
+        myDb.close()
+    }
+
+    @Test
+    fun openFailureHandler_set() {
+        val handler = OpenFailureHandler {}
+        val myDb = databaseBuilder<TestDatabase>("test.db").setOpenFailureHandler(handler).build()
+        val config = myDb.getConfiguration()
+        assertThat(config.openFailureHandler).isSameInstanceAs(handler)
+        assertThat(config.copy().openFailureHandler).isSameInstanceAs(handler)
+        myDb.close()
+    }
+
+    @Test
     @OptIn(ExperimentalRoomApi::class)
     fun setPreparedStatementCacheSize() {
         val defaultDb = databaseBuilder<TestDatabase>("test.db").build()

@@ -54,4 +54,5 @@ fun createDefaultConfiguration(instrumentation: Instrumentation) =
         connectionPoolConfiguration = SingleConnection,
         connectionPoolTimeout = DEFAULT_CONNECTION_POOL_TIMEOUT,
         allowDataLossOnRecovery = false,
+        openFailureHandler = null,
     )

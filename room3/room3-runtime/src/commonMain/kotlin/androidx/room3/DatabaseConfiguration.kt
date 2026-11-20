@@ -56,4 +56,9 @@ public expect class DatabaseConfiguration {
     public val connectionPoolTimeout: Duration
     /* Whether Room is allowed to delete and recreate the database file during corruption recovery. */
     public val allowDataLossOnRecovery: Boolean
+    /*
+     * Handler called when initial database opening or configuration fails after
+     * allowDataLossOnRecovery and destructive migration fallbacks did not resolve the error.
+     */
+    public val openFailureHandler: OpenFailureHandler?
 }

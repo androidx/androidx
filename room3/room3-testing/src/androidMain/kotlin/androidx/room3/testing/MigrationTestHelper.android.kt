@@ -294,6 +294,7 @@ private sealed class AndroidMigrationTestHelper(
             connectionPoolConfiguration = SingleConnection,
             connectionPoolTimeout = 30.seconds,
             allowDataLossOnRecovery = false,
+            openFailureHandler = null,
         )
 }
 
