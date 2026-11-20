@@ -431,6 +431,133 @@ internal fun NavigationItem(
 }
 
 /**
+ * Internal function to make a filled navigation item whose active indicator encloses its content
+ * and expands to fill the item's minimum size constraints minus item padding.
+ *
+ * @param selected whether this item is selected
+ * @param onClick called when this item is clicked
+ * @param icon optional icon for this item, typically an [Icon]
+ * @param labelTextStyle the text style of the label of this item
+ * @param indicatorShape the shape of the indicator when the item is selected
+ * @param indicatorPadding the padding values inside the indicator around its content
+ * @param topIconToLabelVerticalPadding the padding between the icon and the label when the
+ *   [iconPosition] is [NavigationItemIconPosition.Top]
+ * @param startIconToLabelHorizontalPadding the padding between the icon and the label when the
+ *   [iconPosition] is [NavigationItemIconPosition.Start]
+ * @param topIconItemPadding the padding of the item when the [iconPosition] is
+ *   [NavigationItemIconPosition.Top]
+ * @param startIconItemPadding the padding of the item when the [iconPosition] is
+ *   [NavigationItemIconPosition.Start]
+ * @param textColor the color of this item's label
+ * @param iconColor the color of this item's icon
+ * @param indicatorColor the color of this item's selected indicator
+ * @param modifier the [Modifier] to be applied to this item
+ * @param enabled controls the enabled state of this item. When `false`, this component will not
+ *   respond to user input, and it will appear visually disabled and disabled to accessibility
+ *   services
+ * @param label optional text label for this item
+ * @param iconPosition the [NavigationItemIconPosition] for this item's icon
+ * @param interactionSource the [MutableInteractionSource] representing the stream of [Interaction]s
+ *   for this item. You can create and pass in your own `remember`ed instance to observe
+ *   [Interaction]s and customize the appearance / behavior of this item in different states
+ */
+@Composable
+internal fun FilledNavigationItem(
+    selected: Boolean,
+    onClick: () -> Unit,
+    icon: @Composable (() -> Unit)?,
+    labelTextStyle: TextStyle,
+    indicatorShape: Shape,
+    indicatorPadding: PaddingValues,
+    topIconToLabelVerticalPadding: Dp,
+    startIconToLabelHorizontalPadding: Dp,
+    topIconItemPadding: PaddingValues,
+    startIconItemPadding: PaddingValues,
+    textColor: Color,
+    iconColor: Color,
+    indicatorColor: Color,
+    modifier: Modifier,
+    enabled: Boolean,
+    label: @Composable (() -> Unit)?,
+    iconPosition: NavigationItemIconPosition,
+    interactionSource: MutableInteractionSource,
+) {
+    val styledIcon: @Composable (() -> Unit)? =
+        if (icon == null) {
+            null
+        } else {
+            { CompositionLocalProvider(LocalContentColor provides iconColor, content = icon) }
+        }
+    val styledLabel: @Composable (() -> Unit)? =
+        if (label == null) {
+            null
+        } else {
+            {
+                StyledLabel(
+                    selected = selected,
+                    labelTextStyle = labelTextStyle,
+                    color = textColor,
+                    enabled = enabled,
+                    animateColor = false,
+                    content = label,
+                )
+            }
+        }
+
+    Box(
+        modifier
+            .selectable(
+                selected = selected,
+                onClick = onClick,
+                enabled = enabled,
+                role = Role.Tab,
+                interactionSource = interactionSource,
+                indication = null,
+            )
+            .defaultMinSize(
+                minWidth = LocalMinimumInteractiveComponentSize.current,
+                minHeight = LocalMinimumInteractiveComponentSize.current,
+            ),
+        contentAlignment = Alignment.Center,
+        propagateMinConstraints = true,
+    ) {
+        val indicatorAnimationProgress = animateIndicatorProgressAsState(selected)
+        val indicatorProgress = { indicatorAnimationProgress.value.coerceAtLeast(0f) }
+        val isTopIcon = iconPosition == NavigationItemIconPosition.Top
+
+        Layout(
+            modifier = Modifier.badgeBounds(),
+            content = {
+                // Create the indicator ripple.
+                IndicatorRipple(interactionSource, indicatorShape)
+                // Create the indicator. The indicator has a width-expansion animation which
+                // interferes with the timing of the ripple, which is why they are separate
+                // composables.
+                Indicator(indicatorColor, indicatorShape, indicatorProgress)
+
+                if (styledIcon != null) {
+                    Box(Modifier.layoutId(IconLayoutIdTag)) { styledIcon() }
+                }
+
+                if (styledLabel != null) {
+                    Box(Modifier.layoutId(LabelLayoutIdTag)) { styledLabel() }
+                }
+            },
+            measurePolicy =
+                FilledNavigationItemMeasurePolicy(
+                    iconPosition = iconPosition,
+                    indicatorAnimationProgress = indicatorProgress,
+                    indicatorPadding = indicatorPadding,
+                    iconToLabelSpacing =
+                        if (isTopIcon) topIconToLabelVerticalPadding
+                        else startIconToLabelHorizontalPadding,
+                    itemPadding = if (isTopIcon) topIconItemPadding else startIconItemPadding,
+                ),
+        )
+    }
+}
+
+/**
  * Internal function to make an animated navigation item to be used with a navigation suite
  * component, such as the [WideNavigationRailItem].
  *
@@ -899,6 +1026,203 @@ private class StartIconMeasurePolicy(
     }
 }
 
+private class FilledNavigationItemMeasurePolicy(
+    val iconPosition: NavigationItemIconPosition,
+    val indicatorAnimationProgress: () -> Float,
+    val indicatorPadding: PaddingValues,
+    val iconToLabelSpacing: Dp,
+    val itemPadding: PaddingValues,
+) : MeasurePolicy {
+    override fun MeasureScope.measure(
+        measurables: List<Measurable>,
+        constraints: Constraints,
+    ): MeasureResult {
+        @Suppress("NAME_SHADOWING") val indicatorAnimationProgress = indicatorAnimationProgress()
+        val looseConstraints = constraints.copy(minWidth = 0, minHeight = 0)
+        val isTopIcon = iconPosition == NavigationItemIconPosition.Top
+
+        val indicatorHorizontalPaddingPx =
+            (indicatorPadding.calculateStartPadding(layoutDirection) +
+                    indicatorPadding.calculateEndPadding(layoutDirection))
+                .roundToPx()
+        val indicatorVerticalPaddingPx =
+            (indicatorPadding.calculateTopPadding() + indicatorPadding.calculateBottomPadding())
+                .roundToPx()
+        val itemHorizontalPaddingPx =
+            itemPadding.calculateStartPadding(layoutDirection).roundToPx() +
+                itemPadding.calculateEndPadding(layoutDirection).roundToPx()
+        val itemVerticalPaddingPx =
+            itemPadding.calculateTopPadding().roundToPx() +
+                itemPadding.calculateBottomPadding().roundToPx()
+
+        val iconPlaceable =
+            measurables
+                .fastFirstOrNull { it.layoutId == IconLayoutIdTag }
+                ?.measure(
+                    looseConstraints.offset(
+                        horizontal = -(itemHorizontalPaddingPx + indicatorHorizontalPaddingPx),
+                        vertical = -(itemVerticalPaddingPx + indicatorVerticalPaddingPx),
+                    )
+                )
+        val iconToLabelSpacingPx = if (iconPlaceable != null) iconToLabelSpacing.roundToPx() else 0
+        val labelPlaceable =
+            measurables
+                .fastFirstOrNull { it.layoutId == LabelLayoutIdTag }
+                ?.measure(
+                    if (isTopIcon) {
+                        looseConstraints.offset(
+                            horizontal = -(itemHorizontalPaddingPx + indicatorHorizontalPaddingPx),
+                            vertical =
+                                -(itemVerticalPaddingPx +
+                                    indicatorVerticalPaddingPx +
+                                    (iconPlaceable?.height ?: 0) +
+                                    iconToLabelSpacingPx),
+                        )
+                    } else {
+                        looseConstraints.offset(
+                            horizontal =
+                                -(itemHorizontalPaddingPx +
+                                    indicatorHorizontalPaddingPx +
+                                    (iconPlaceable?.width ?: 0) +
+                                    iconToLabelSpacingPx),
+                            vertical = -(itemVerticalPaddingPx + indicatorVerticalPaddingPx),
+                        )
+                    }
+                )
+
+        val iconWidth = iconPlaceable?.width ?: 0
+        val iconHeight = iconPlaceable?.height ?: 0
+        val labelWidth = labelPlaceable?.width ?: 0
+        val labelHeight = labelPlaceable?.height ?: 0
+        val appliedSpacingPx =
+            if (iconPlaceable != null && labelPlaceable != null) {
+                iconToLabelSpacing.roundToPx()
+            } else {
+                0
+            }
+
+        val contentBlockWidth =
+            if (isTopIcon) {
+                max(iconWidth, labelWidth)
+            } else {
+                iconWidth + appliedSpacingPx + labelWidth
+            }
+        val contentBlockHeight =
+            if (isTopIcon) {
+                iconHeight + appliedSpacingPx + labelHeight
+            } else {
+                max(iconHeight, labelHeight)
+            }
+
+        val baseIndicatorWidth = contentBlockWidth + indicatorHorizontalPaddingPx
+        val baseIndicatorHeight = contentBlockHeight + indicatorVerticalPaddingPx
+        val totalIndicatorWidth =
+            max(baseIndicatorWidth, constraints.minWidth - itemHorizontalPaddingPx)
+        val indicatorHeight =
+            max(baseIndicatorHeight, constraints.minHeight - itemVerticalPaddingPx)
+        val animatedIndicatorWidth = (totalIndicatorWidth * indicatorAnimationProgress).roundToInt()
+
+        val indicatorConstraints =
+            looseConstraints.offset(
+                horizontal = -itemHorizontalPaddingPx,
+                vertical = -itemVerticalPaddingPx,
+            )
+        val indicatorRipplePlaceable =
+            measurables
+                .fastFirst { it.layoutId == IndicatorRippleLayoutIdTag }
+                .measure(
+                    indicatorConstraints.constrain(
+                        Constraints.fixed(width = totalIndicatorWidth, height = indicatorHeight)
+                    )
+                )
+        val indicatorPlaceable =
+            measurables
+                .fastFirst { it.layoutId == IndicatorLayoutIdTag }
+                .measure(
+                    indicatorConstraints.constrain(
+                        Constraints.fixed(width = animatedIndicatorWidth, height = indicatorHeight)
+                    )
+                )
+
+        return placeFilledNavigationItem(
+            isTopIcon = isTopIcon,
+            iconPlaceable = iconPlaceable,
+            labelPlaceable = labelPlaceable,
+            indicatorRipplePlaceable = indicatorRipplePlaceable,
+            indicatorPlaceable = indicatorPlaceable,
+            constraints = constraints,
+            appliedSpacingPx = appliedSpacingPx,
+            contentBlockWidth = contentBlockWidth,
+            contentBlockHeight = contentBlockHeight,
+            indicatorPadding = indicatorPadding,
+            itemPadding = itemPadding,
+        )
+    }
+
+    override fun IntrinsicMeasureScope.maxIntrinsicWidth(
+        measurables: List<IntrinsicMeasurable>,
+        height: Int,
+    ): Int {
+        val iconMeasurable = measurables.fastFirstOrNull { it.layoutId == IconLayoutIdTag }
+        val labelMeasurable = measurables.fastFirstOrNull { it.layoutId == LabelLayoutIdTag }
+        val iconWidth = iconMeasurable?.maxIntrinsicWidth(height) ?: 0
+        val labelWidth = labelMeasurable?.maxIntrinsicWidth(height) ?: 0
+        val isTopIcon = iconPosition == NavigationItemIconPosition.Top
+        val spacing =
+            if (!isTopIcon && iconMeasurable != null && labelMeasurable != null) {
+                iconToLabelSpacing.roundToPx()
+            } else {
+                0
+            }
+        val contentWidth =
+            if (isTopIcon) {
+                maxOf(iconWidth, labelWidth)
+            } else {
+                iconWidth + spacing + labelWidth
+            }
+        val indicatorHorizontalPadding =
+            (indicatorPadding.calculateStartPadding(layoutDirection) +
+                    indicatorPadding.calculateEndPadding(layoutDirection))
+                .roundToPx()
+        val itemHorizontalPadding =
+            (itemPadding.calculateStartPadding(layoutDirection) +
+                    itemPadding.calculateEndPadding(layoutDirection))
+                .roundToPx()
+
+        return contentWidth + indicatorHorizontalPadding + itemHorizontalPadding
+    }
+
+    override fun IntrinsicMeasureScope.maxIntrinsicHeight(
+        measurables: List<IntrinsicMeasurable>,
+        width: Int,
+    ): Int {
+        val iconMeasurable = measurables.fastFirstOrNull { it.layoutId == IconLayoutIdTag }
+        val labelMeasurable = measurables.fastFirstOrNull { it.layoutId == LabelLayoutIdTag }
+        val iconHeight = iconMeasurable?.maxIntrinsicHeight(width) ?: 0
+        val labelHeight = labelMeasurable?.maxIntrinsicHeight(width) ?: 0
+        val isTopIcon = iconPosition == NavigationItemIconPosition.Top
+        val spacing =
+            if (isTopIcon && iconMeasurable != null && labelMeasurable != null) {
+                iconToLabelSpacing.roundToPx()
+            } else {
+                0
+            }
+        val contentHeight =
+            if (isTopIcon) {
+                iconHeight + spacing + labelHeight
+            } else {
+                maxOf(iconHeight, labelHeight)
+            }
+        val indicatorVerticalPadding =
+            (indicatorPadding.calculateTopPadding() + indicatorPadding.calculateBottomPadding())
+                .roundToPx()
+        val itemVerticalPadding =
+            (itemPadding.calculateTopPadding() + itemPadding.calculateBottomPadding()).roundToPx()
+
+        return contentHeight + indicatorVerticalPadding + itemVerticalPadding
+    }
+}
+
 private class AnimatedMeasurePolicy(
     val iconPosition: NavigationItemIconPosition,
     val iconPositionProgress: () -> Float,
@@ -1264,6 +1588,75 @@ private fun MeasureScope.placeAnimatedLabelAndIcon(
             },
         )
         indicatorRipplePlaceable.placeRelativeWithLayer(startPadding, topPadding)
+    }
+}
+
+/** Places the provided [Placeable]s for a [FilledNavigationItem]. */
+private fun MeasureScope.placeFilledNavigationItem(
+    isTopIcon: Boolean,
+    iconPlaceable: Placeable?,
+    labelPlaceable: Placeable?,
+    indicatorRipplePlaceable: Placeable,
+    indicatorPlaceable: Placeable,
+    constraints: Constraints,
+    appliedSpacingPx: Int,
+    contentBlockWidth: Int,
+    contentBlockHeight: Int,
+    indicatorPadding: PaddingValues,
+    itemPadding: PaddingValues,
+): MeasureResult {
+    val startPadding = itemPadding.calculateStartPadding(layoutDirection).roundToPx()
+    val endPadding = itemPadding.calculateEndPadding(layoutDirection).roundToPx()
+    val topPadding = itemPadding.calculateTopPadding().roundToPx()
+    val bottomPadding = itemPadding.calculateBottomPadding().roundToPx()
+
+    val width =
+        constraints.constrainWidth(indicatorRipplePlaceable.width + startPadding + endPadding)
+    val height =
+        constraints.constrainHeight(indicatorRipplePlaceable.height + topPadding + bottomPadding)
+    val contentWidth = (width - startPadding - endPadding).coerceAtLeast(0)
+    val contentHeight = (height - topPadding - bottomPadding).coerceAtLeast(0)
+
+    val indicatorX = (contentWidth - indicatorPlaceable.width) / 2
+    val indicatorY = (contentHeight - indicatorPlaceable.height) / 2
+    val rippleX = (contentWidth - indicatorRipplePlaceable.width) / 2
+    val rippleY = (contentHeight - indicatorRipplePlaceable.height) / 2
+
+    val indicatorStartPadding = indicatorPadding.calculateStartPadding(layoutDirection).roundToPx()
+    val indicatorEndPadding = indicatorPadding.calculateEndPadding(layoutDirection).roundToPx()
+    val indicatorTopPadding = indicatorPadding.calculateTopPadding().roundToPx()
+    val indicatorBottomPadding = indicatorPadding.calculateBottomPadding().roundToPx()
+    val innerContentWidth =
+        (contentWidth - indicatorStartPadding - indicatorEndPadding).coerceAtLeast(0)
+    val innerContentHeight =
+        (contentHeight - indicatorTopPadding - indicatorBottomPadding).coerceAtLeast(0)
+    val innerStart = startPadding + indicatorStartPadding
+    val innerTop = topPadding + indicatorTopPadding
+
+    return layout(width, height) {
+        indicatorPlaceable.placeRelative(startPadding + indicatorX, topPadding + indicatorY)
+        if (isTopIcon) {
+            val blockTop = (innerContentHeight - contentBlockHeight) / 2
+            iconPlaceable?.placeRelative(
+                innerStart + (innerContentWidth - iconPlaceable.width) / 2,
+                innerTop + blockTop,
+            )
+            labelPlaceable?.placeRelative(
+                innerStart + (innerContentWidth - labelPlaceable.width) / 2,
+                innerTop + blockTop + (iconPlaceable?.height ?: 0) + appliedSpacingPx,
+            )
+        } else {
+            val blockStart = (innerContentWidth - contentBlockWidth) / 2
+            iconPlaceable?.placeRelative(
+                innerStart + blockStart,
+                innerTop + (innerContentHeight - iconPlaceable.height) / 2,
+            )
+            labelPlaceable?.placeRelative(
+                innerStart + blockStart + (iconPlaceable?.width ?: 0) + appliedSpacingPx,
+                innerTop + (innerContentHeight - labelPlaceable.height) / 2,
+            )
+        }
+        indicatorRipplePlaceable.placeRelative(startPadding + rippleX, topPadding + rippleY)
     }
 }
 
