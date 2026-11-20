@@ -190,6 +190,7 @@ package androidx.compose.foundation {
     property public boolean isBasicTextFieldOutputTransformationOnlyEnabled;
     property public boolean isBasicTextFieldSizeOptimizationEnabled;
     property public boolean isBasicTextFieldStyledTextEnabled;
+    property public boolean isBasicTextInlineContentOptimizationEnabled;
     property public boolean isBorderMatchesOutlineBoundsFixEnabled;
     property public boolean isBorderUsesGraphicsLayerForGenericShapesEnabled;
     property public boolean isCacheWindowForPagerEnabled;
@@ -232,6 +233,7 @@ package androidx.compose.foundation {
     field public static boolean isBasicTextFieldOutputTransformationOnlyEnabled;
     field public static boolean isBasicTextFieldSizeOptimizationEnabled;
     field public static boolean isBasicTextFieldStyledTextEnabled;
+    field public static boolean isBasicTextInlineContentOptimizationEnabled;
     field public static boolean isBorderMatchesOutlineBoundsFixEnabled;
     field public static boolean isBorderUsesGraphicsLayerForGenericShapesEnabled;
     field public static boolean isCacheWindowForPagerEnabled;

@@ -503,6 +503,20 @@ public object ComposeFoundationFlags {
     @field:Suppress("MutableBareField")
     @JvmField
     public var isTextContextMenuToolbarDismissAnimationFixEnabled: Boolean = true
+
+    /**
+     * Controls whether performance optimizations for
+     * [androidx.compose.foundation.text.InlineTextContent] measurement and placement in
+     * [androidx.compose.foundation.text.BasicText] are enabled.
+     *
+     * When enabled, `BasicText` avoids Snapshot state writes and intermediate list/pair allocations
+     * when measuring and placing inline content, skips link measurable filtering when no links are
+     * present, and guards ellipsized inline children during lookahead measure.
+     */
+    // TODO: Remove this flag once it has soaked (b/574550484)
+    @field:Suppress("MutableBareField")
+    @JvmField
+    public var isBasicTextInlineContentOptimizationEnabled: Boolean = true
 }
 
 /** The initial value of [ComposeFoundationFlags.isNewContextMenuEnabled] */
