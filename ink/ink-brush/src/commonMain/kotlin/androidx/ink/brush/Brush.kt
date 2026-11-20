@@ -139,6 +139,17 @@ private constructor(
     /**
      * The default color of a [Brush] is pure black. To set a custom color, use
      * [createWithColorLong] or [createWithColorIntArgb].
+     *
+     * @param size The overall thickness of strokes created with a given brush, in the same units as
+     *   the stroke coordinate system. This must be at least as big as [epsilon].
+     * @param epsilon The smallest distance for which two points should be considered visually
+     *   distinct for stroke generation geometry purposes. Effectively, it is the visual fidelity of
+     *   strokes created with this brush, where any (lack of) visual fidelity can be observed by a
+     *   user the further zoomed in they are on the stroke. Lower values of [epsilon] result in
+     *   higher fidelity strokes at the cost of somewhat higher memory usage. This value, like
+     *   [size], is in the same units as the stroke coordinate system. A size of 0.1 physical pixels
+     *   at the default zoom level is a good starting point that can tolerate a reasonable amount of
+     *   zooming in with high quality visual results.
      */
     public constructor(
         family: BrushFamily,

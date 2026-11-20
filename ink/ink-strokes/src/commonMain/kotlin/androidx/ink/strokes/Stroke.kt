@@ -90,6 +90,14 @@ private constructor(
      * Note that this does not do any validation that [brush] and [inputs] together would produce
      * [shape]. This constructor is primarily intended for deserialization, in cases where the
      * [PartitionedMesh] is being stored in addition to the [Brush] and [StrokeInputBatch].
+     *
+     * @param brush Contains information on how the [inputs] should be used to calculate the [shape]
+     *   and how that [shape] should be drawn on screen.
+     * @param inputs The user-drawn (or perhaps synthetically generated) path that this [Stroke]
+     *   takes.
+     * @param shape The geometric shape of the [Stroke], which can be used to render it on screen
+     *   and to perform geometric calculations. This [PartitionedMesh] will have one render group
+     *   per brush coat in [brush].
      */
     public constructor(
         brush: Brush,
@@ -116,7 +124,14 @@ private constructor(
         shape,
     )
 
-    /** Construct a [Stroke] given a [Brush] and a [StrokeInputBatch], generating its [shape]. */
+    /**
+     * Construct a [Stroke] given a [Brush] and a [StrokeInputBatch], generating its [shape].
+     *
+     * @param brush Contains information on how the [inputs] should be used to calculate the [shape]
+     *   and how that [shape] should be drawn on screen.
+     * @param inputs The user-drawn (or perhaps synthetically generated) path that this [Stroke]
+     *   takes.
+     */
     public constructor(
         brush: Brush,
         inputs: StrokeInputBatch,

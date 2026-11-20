@@ -45,7 +45,11 @@ public class BoxAccumulator() {
     public val box: Box?
         get() = if (hasBounds) bounds else null
 
-    /** Constructs a [BoxAccumulator], populating the to accumulated bounding box from [box]. */
+    /**
+     * Constructs a [BoxAccumulator], populating the to accumulated bounding box from [box].
+     *
+     * @param box The currently accumulated bounding box.
+     */
     public constructor(box: Box) : this() {
         add(box)
     }

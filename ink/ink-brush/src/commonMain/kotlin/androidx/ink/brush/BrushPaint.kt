@@ -96,6 +96,7 @@ private constructor(
                 }
         )
 
+    /** The self-overlap behavior to apply to this coat of the stroke. */
     public val selfOverlap: SelfOverlap =
         SelfOverlap.fromInt(BrushPaintNative.getSelfOverlapInt(nativePointer))
 
@@ -1020,30 +1021,62 @@ private constructor(
         // Kotlin. Uses lazy to avoid the opt-in annotation not applying to Java callers (can't be
         // applied to getters, and just applies to the backing field if there is one).
 
+        /**
+         * The number of animation frames in this texture, or 1 for no animation. If greater than 1,
+         * then the texture image is treated as a grid of animation frame images, with dimensions of
+         * [animationRows] by [animationColumns] frames. The frames will be indexed in row-major
+         * order, where row=0 and column=0 is frame index 0, then row=0 and column=1 is frame index
+         * 1, and so on. [animationFrames] must be at most the product of [animationRows] and
+         * [animationColumns], and there may be unused frame cells in the final row.
+         */
         @ExperimentalInkAnimationApi
         @get:IntRange(from = 1, to = 1 shl 24)
         public val animationFrames: Int by lazy {
             StampingTextureNative.getAnimationFrames(nativePointer)
         }
 
+        /**
+         * The number of frame rows in this texture. See [animationFrames] for more detail. When
+         * constructing an animation texture image, avoid making it too large in any one dimension
+         * by choosing values for [animationRows] and [animationColumns] that are close to each
+         * other, but just large enough such that [animationFrames] <=
+         * [animationRows] * [animationColumns].
+         */
         @ExperimentalInkAnimationApi
         @get:IntRange(from = 1, to = 1 shl 12)
         public val animationRows: Int by lazy {
             StampingTextureNative.getAnimationRows(nativePointer)
         }
 
+        /** Like [animationRows], but for columns. */
         @ExperimentalInkAnimationApi
         @get:IntRange(from = 1, to = 1 shl 12)
         public val animationColumns: Int by lazy {
             StampingTextureNative.getAnimationColumns(nativePointer)
         }
 
+        /**
+         * The duration of one complete animation loop for this texture (either passing through each
+         * frame once if [animationRepeatMode] is [AnimationRepeatMode.RESTART], or passing back and
+         * forth through each frame if [animationRepeatMode] is [AnimationRepeatMode.REVERSE]), or
+         * zero to disable automatic looping animations (in which case the current animation frame
+         * will be controlled solely by any
+         * [androidx.ink.brush.behavior.TargetNode.Target.PAINT_ANIMATION_PROGRESS_OFFSET] behavior
+         * targets). Must be between 0 and 2^24 (inclusive). Ignored if [animationFrames] is 1 (its
+         * default value), because that indicates that animation is disabled.
+         */
         @ExperimentalInkAnimationApi
         @get:IntRange(from = 0, to = 1 shl 24)
         public val animationDurationMillis: Long by lazy {
             StampingTextureNative.getAnimationDurationMillis(nativePointer)
         }
 
+        /**
+         * Specifies what should happen when the animation reaches the last frame: either it can
+         * immediately restart back at the first frame, or it can reverse direction. Ignored if
+         * [animationFrames] is 1 (its default value), because that indicates that animation is
+         * disabled.
+         */
         @ExperimentalInkAnimationApi
         public val animationRepeatMode: AnimationRepeatMode by lazy {
             AnimationRepeatMode.fromInt(
@@ -1336,7 +1369,11 @@ private constructor(
         public class OpacityMultiplier internal constructor(nativeAlloc: () -> Long) :
             ColorFunction(nativeAlloc) {
 
-            /** Constructs a color function that applies the specified opacity multiplier. */
+            /**
+             * Constructs a color function that applies the specified opacity multiplier.
+             *
+             * @param multiplier The opacity multiplier to apply.
+             */
             public constructor(
                 @FloatRange(from = 0.0) multiplier: Float
             ) : this({ ColorFunctionNative.createOpacityMultiplier(multiplier) })
