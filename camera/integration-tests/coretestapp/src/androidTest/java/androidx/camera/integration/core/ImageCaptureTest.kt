@@ -48,6 +48,7 @@ import androidx.camera.core.Camera
 import androidx.camera.core.CameraEffect.IMAGE_CAPTURE
 import androidx.camera.core.CameraSelector
 import androidx.camera.core.CameraXConfig
+import androidx.camera.core.DynamicRange
 import androidx.camera.core.FocusMeteringAction
 import androidx.camera.core.ImageAnalysis
 import androidx.camera.core.ImageCapture
@@ -1824,6 +1825,55 @@ class ImageCaptureTest(private val implName: String, private val cameraXConfig: 
         // Wait for the signal that the image has been captured.
         assertThat(withTimeoutOrNull(CAPTURE_TIMEOUT) { latch.await() }).isNotNull()
         assertThat(error).isNull()
+    }
+
+    @SdkSuppress(minSdkVersion = 34)
+    @Test
+    fun canCaptureUltraHdrImage_withHlg10Preview(): Unit = runBlocking {
+        val cameraSelector = BACK_SELECTOR
+        assumeUltraHdrSupported(cameraSelector)
+        val preview = Preview.Builder().setDynamicRange(DynamicRange.HLG_10_BIT).build()
+        val useCase = ImageCapture.Builder().setOutputFormat(OUTPUT_FORMAT_JPEG_ULTRA_HDR).build()
+
+        withContext(Dispatchers.Main) {
+            val cameraInfo = cameraProvider.getCameraInfo(cameraSelector)
+            assumeTrue(
+                cameraInfo
+                    .querySupportedDynamicRanges(setOf(DynamicRange.HLG_10_BIT))
+                    .contains(DynamicRange.HLG_10_BIT)
+            )
+            assumeTrue(
+                cameraInfo.isSessionConfigSupported(
+                    androidx.camera.core.SessionConfig(listOf(preview, useCase))
+                )
+            )
+            preview.setSurfaceProvider(SurfaceTextureProvider.createSurfaceTextureProvider())
+            cameraProvider.bindToLifecycle(fakeLifecycleOwner, cameraSelector, preview, useCase)
+        }
+
+        val latch = CountdownDeferred(1)
+        var failure: Throwable? = null
+        val callback =
+            object : ImageCapture.OnImageCapturedCallback() {
+                override fun onCaptureSuccess(image: ImageProxy) {
+                    try {
+                        image.use { it.assertJpegUltraHdr() }
+                    } catch (t: Throwable) {
+                        failure = t
+                    } finally {
+                        latch.countDown()
+                    }
+                }
+
+                override fun onError(exception: ImageCaptureException) {
+                    failure = exception
+                    latch.countDown()
+                }
+            }
+        useCase.takePicture(mainExecutor, callback)
+
+        assertThat(withTimeoutOrNull(CAPTURE_TIMEOUT) { latch.await() }).isNotNull()
+        failure?.let { throw it }
     }
 
     @Test

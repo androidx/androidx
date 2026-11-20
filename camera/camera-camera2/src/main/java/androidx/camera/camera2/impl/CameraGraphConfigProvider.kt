@@ -62,6 +62,7 @@ import androidx.camera.core.DynamicRange
 import androidx.camera.core.MirrorMode
 import androidx.camera.core.impl.CaptureConfig
 import androidx.camera.core.impl.DeferrableSurface
+import androidx.camera.core.impl.DynamicRanges
 import androidx.camera.core.impl.SessionConfig
 import androidx.camera.core.impl.SessionConfig.OutputConfig.SURFACE_GROUP_ID_NONE
 import androidx.camera.core.impl.StreamSpec
@@ -186,7 +187,11 @@ constructor(
                     OutputStream.Config.create(
                         dynamicRangeProfile =
                             customDynamicRangeProfile?.let { OutputStream.DynamicRangeProfile(it) }
-                                ?: dynamicRange.toDynamicRangeProfile(),
+                                ?: DynamicRanges.resolveSurfaceDynamicRange(
+                                        deferrableSurface.prescribedStreamFormat,
+                                        dynamicRange,
+                                    )
+                                    .toDynamicRangeProfile(),
                         size = deferrableSurface.prescribedSize,
                         format = StreamFormat(deferrableSurface.prescribedStreamFormat),
                         camera =

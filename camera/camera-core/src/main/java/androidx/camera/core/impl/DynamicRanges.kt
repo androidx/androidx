@@ -15,11 +15,40 @@
  */
 package androidx.camera.core.impl
 
+import android.graphics.ImageFormat
+import android.os.Build
 import androidx.camera.core.DynamicRange
 import androidx.core.util.Preconditions
 
 /** Utility methods for handling dynamic range. */
 public object DynamicRanges {
+
+    /**
+     * Resolves the surface-level [DynamicRange] to configure on a Camera2 `OutputConfiguration` for
+     * the given [imageFormat].
+     *
+     * Android CTS (`FeatureCombinationTest`, `StillCaptureTest`), `OutputConfiguration`, and VINTF
+     * `Stream.aidl` specify non-`STANDARD` 10-bit dynamic range profiles on `ImageFormat.PRIVATE`
+     * ([ImageFormatConstants.INTERNAL_DEFINED_IMAGE_FORMAT_PRIVATE]) and [ImageFormat.YCBCR_P010]
+     * (API 31+) surfaces. Unspecified surface formats ([ImageFormat.UNKNOWN]) also pass through
+     * unchanged so callers wrapping untyped surfaces preserve their configured [DynamicRange].
+     * Explicit non-10-bit formats such as [ImageFormat.JPEG], [ImageFormat.JPEG_R],
+     * [ImageFormat.RAW_SENSOR], and [ImageFormat.YUV_420_888] resolve to [DynamicRange.SDR]
+     * (`DynamicRangeProfiles.STANDARD`), even when co-existing in a 10-bit session whose
+     * [StreamSpec] retains a 10-bit [DynamicRange].
+     */
+    @JvmStatic
+    public fun resolveSurfaceDynamicRange(
+        imageFormat: Int,
+        dynamicRange: DynamicRange,
+    ): DynamicRange {
+        val isTenBitCompatibleOrUnspecifiedFormat =
+            imageFormat == ImageFormatConstants.INTERNAL_DEFINED_IMAGE_FORMAT_PRIVATE ||
+                imageFormat == ImageFormat.UNKNOWN ||
+                (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+                    imageFormat == ImageFormat.YCBCR_P010)
+        return if (isTenBitCompatibleOrUnspecifiedFormat) dynamicRange else DynamicRange.SDR
+    }
 
     /**
      * Returns `true` if the test dynamic range can resolve to the fully specified dynamic range

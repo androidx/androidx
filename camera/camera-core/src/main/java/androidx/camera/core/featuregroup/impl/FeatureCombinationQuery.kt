@@ -21,6 +21,7 @@ import android.view.Surface
 import androidx.camera.core.DynamicRange
 import androidx.camera.core.featuregroup.impl.UseCaseType.Companion.getFeatureGroupUseCaseType
 import androidx.camera.core.impl.DeferrableSurface
+import androidx.camera.core.impl.DynamicRanges
 import androidx.camera.core.impl.SessionConfig
 import androidx.camera.core.impl.UseCaseConfig
 import androidx.camera.core.impl.utils.futures.Futures
@@ -80,7 +81,10 @@ public interface FeatureCombinationQuery {
             }
 
             return SessionConfig.Builder.createFrom(this, resolution)
-                .addSurface(deferrableSurface, dynamicRange)
+                .addSurface(
+                    deferrableSurface,
+                    DynamicRanges.resolveSurfaceDynamicRange(inputFormat, dynamicRange),
+                )
         }
     }
 }

@@ -225,6 +225,37 @@ class Hlg10UhdVideoStabilizationValidatorTest {
         assertThat(resolvedUhdConfigs).containsExactly(VIDEO_CONFIG)
     }
 
+    @Test
+    fun supported_nonTenBitFormatsAtMaximumAreaMappedToHlg10WithVideoStabilization() {
+        val fhdPreviewConfig = SurfaceConfig.create(ConfigType.PRIV, ConfigSize.S1080P_16_9)
+        val fhdVideoConfig = SurfaceConfig.create(ConfigType.PRIV, ConfigSize.S1080P_16_9)
+
+        listOf(ConfigType.YUV, ConfigType.JPEG, ConfigType.JPEG_R, ConfigType.RAW).forEach {
+            nonTenBitConfigType ->
+            val nonTenBitMaxConfig = SurfaceConfig.create(nonTenBitConfigType, ConfigSize.MAXIMUM)
+            val configs = listOf(fhdPreviewConfig, fhdVideoConfig, nonTenBitMaxConfig)
+            val dynamicRanges =
+                mapOf(
+                    fhdPreviewConfig to DynamicRange.HLG_10_BIT,
+                    fhdVideoConfig to DynamicRange.HLG_10_BIT,
+                    nonTenBitMaxConfig to DynamicRange.HLG_10_BIT,
+                )
+
+            val resolvedConfigs = mutableListOf<SurfaceConfig>()
+            val isUnsupported =
+                validator.isUnsupported(VideoStabilization.ON, configs, dynamicRanges) { config ->
+                    resolvedConfigs.add(config)
+                    when (config) {
+                        nonTenBitMaxConfig -> Size(4080, 3060)
+                        else -> Size(1920, 1080)
+                    }
+                }
+
+            assertThat(isUnsupported).isFalse()
+            assertThat(resolvedConfigs).doesNotContain(nonTenBitMaxConfig)
+        }
+    }
+
     private companion object {
         val PREVIEW_CONFIG = SurfaceConfig.create(ConfigType.PRIV, ConfigSize.PREVIEW)
         val VIDEO_CONFIG = SurfaceConfig.create(ConfigType.PRIV, ConfigSize.RECORD)
