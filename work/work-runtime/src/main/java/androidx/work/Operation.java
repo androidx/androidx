@@ -122,7 +122,7 @@ public interface Operation {
             }
 
             /**
-             * @return The {@link Throwable} which caused the {@link Operation} to fail.
+             * Returns the {@link Throwable} which caused the {@link Operation} to fail.
              */
             public @NonNull Throwable getThrowable() {
                 return mThrowable;

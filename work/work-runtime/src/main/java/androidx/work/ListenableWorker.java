@@ -419,7 +419,7 @@ public abstract class ListenableWorker {
         }
 
         /**
-         * @return The output {@link Data} which will be merged into the input {@link Data} of
+         * Returns the output {@link Data} which will be merged into the input {@link Data} of
          * any {@link OneTimeWorkRequest} that is dependent on this work request.
          */
         public abstract @NonNull Data getOutputData();

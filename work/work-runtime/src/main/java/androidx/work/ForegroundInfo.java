@@ -68,21 +68,21 @@ public final class ForegroundInfo {
     }
 
     /**
-     * @return The {@link Notification} id to be used
+     * Returns the {@link Notification} id to be used.
      */
     public int getNotificationId() {
         return mNotificationId;
     }
 
     /**
-     * @return The foreground {@link android.content.pm.ServiceInfo} type
+     * Returns the foreground {@link android.content.pm.ServiceInfo} type.
      */
     public int getForegroundServiceType() {
         return mForegroundServiceType;
     }
 
     /**
-     * @return The user visible {@link Notification}
+     * Returns the user visible {@link Notification}.
      */
     public @NonNull Notification getNotification() {
         return mNotification;

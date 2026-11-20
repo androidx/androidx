@@ -92,7 +92,8 @@ public abstract class CoroutineWorker(appContext: Context, private val params: W
     public abstract suspend fun doWork(): Result
 
     /**
-     * @return The [ForegroundInfo] instance if the [WorkRequest] is marked as expedited.
+     * Returns the [ForegroundInfo] instance if the [WorkRequest] is marked as expedited.
+     *
      * @throws [IllegalStateException] when not overridden. Override this method when the
      *   corresponding [WorkRequest] is marked expedited.
      */
