@@ -22,6 +22,7 @@ import android.content.res.Resources
 import android.graphics.Rect as AndroidRect
 import android.graphics.drawable.Drawable
 import android.os.Build
+import android.os.Handler
 import android.os.LocaleList as AndroidLocaleList
 import android.os.Looper
 import android.view.ActionMode
@@ -68,8 +69,10 @@ import androidx.compose.ui.util.fastForEach
 import androidx.compose.ui.util.fastRoundToInt
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.android.asCoroutineDispatcher
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.job
+import kotlinx.coroutines.withContext
 
 // TODO(grantapher) Consider making public.
 @Composable
@@ -159,7 +162,9 @@ internal class AndroidTextContextMenuToolbarProvider(
 
     private var actionMode: ActionMode? = null
     @Volatile private var activeSession: TextContextMenuSessionImpl? = null
+    private var isDisposed: Boolean = false
 
+    // TODO(b/587115296): Remove once isTextContextMenuToolbarDismissAnimationFixEnabled is removed.
     private var startActionModeRunnable: Runnable? = null
     private var finishActionModeRunnable: Runnable? = null
 
@@ -211,7 +216,42 @@ internal class AndroidTextContextMenuToolbarProvider(
         }
     }
 
+    @OptIn(ExperimentalFoundationApi::class)
     override suspend fun showTextContextMenu(dataProvider: TextContextMenuDataProvider) {
+        if (!ComposeFoundationFlags.isTextContextMenuToolbarDismissAnimationFixEnabled) {
+            showTextContextMenuLegacy(dataProvider)
+            return
+        }
+        mutatorMutex.mutate {
+            val uiDispatcher =
+                (view.handler ?: Handler(Looper.getMainLooper())).asCoroutineDispatcher().immediate
+            withContext(uiDispatcher) {
+                if (isDisposed) return@withContext
+                val session = TextContextMenuSessionImpl(currentCoroutineContext().job)
+                val callback = createActionModeCallback(session, dataProvider)
+                var mode: ActionMode? = null
+                activeSession = session
+                try {
+                    mode = TextToolbarHelper.startActionMode(view, callback) ?: return@withContext
+                    actionMode = mode
+                    session.awaitClose()
+                } finally {
+                    snapshotStateObserver.clear()
+                    clearPendingInvalidations()
+                    if (activeSession === session) {
+                        activeSession = null
+                    }
+                    if (mode != null && actionMode === mode) {
+                        actionMode = null
+                        mode.finish()
+                    }
+                }
+            }
+        }
+    }
+
+    // TODO(b/587115296): Remove once isTextContextMenuToolbarDismissAnimationFixEnabled is removed.
+    private suspend fun showTextContextMenuLegacy(dataProvider: TextContextMenuDataProvider) {
         mutatorMutex.mutate {
             val session = TextContextMenuSessionImpl(currentCoroutineContext().job)
             val callback = createActionModeCallback(session, dataProvider)
@@ -258,10 +298,12 @@ internal class AndroidTextContextMenuToolbarProvider(
     }
 
     fun start() {
+        isDisposed = false
         snapshotStateObserver.start()
     }
 
     fun dispose() {
+        isDisposed = true
         snapshotStateObserver.stop()
         snapshotStateObserver.clear()
         clearPendingInvalidations()

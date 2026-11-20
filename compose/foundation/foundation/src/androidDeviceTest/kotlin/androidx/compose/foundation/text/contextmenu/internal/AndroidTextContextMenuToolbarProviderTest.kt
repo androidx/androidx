@@ -80,6 +80,7 @@ import com.google.common.truth.Truth.assertThat
 import com.google.common.truth.Truth.assertWithMessage
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import org.junit.Assume.assumeTrue
@@ -917,6 +918,53 @@ class AndroidTextContextMenuToolbarProviderTest {
             assertThat(spyTextActionModeCallback.onPrepareActionModeReturnValues)
                 .containsExactly(false, false, true)
                 .inOrder()
+        }
+    }
+
+    @OptIn(ExperimentalFoundationApi::class)
+    @Test
+    fun whenShownFromBackgroundThread_finishesActionModeAndSecondShowUsesNewData() {
+        assumeTrue(ComposeFoundationFlags.isTextContextMenuToolbarDismissAnimationFixEnabled)
+        runTest {
+            val bgScope = CoroutineScope(Dispatchers.Default)
+
+            val firstJob = bgScope.launch { provider.showTextContextMenu(testDataProvider(1)) }
+            rule.waitUntil(5_000) { spyTextActionModeCallback.menu != null }
+            assertContextMenuExistsWithNumbers(1)
+
+            firstJob.cancel()
+            rule.waitUntil(5_000) { firstJob.isCompleted && spyTextActionModeCallback.menu == null }
+            assertContextMenuDoesNotExist()
+
+            val secondJob = bgScope.launch { provider.showTextContextMenu(testDataProvider(2)) }
+            rule.waitUntil(5_000) { spyTextActionModeCallback.menu != null }
+            assertContextMenuExistsWithNumbers(2)
+            assertContextMenuItemsWithNumbersDoNotExist(1)
+
+            secondJob.cancel()
+            rule.waitUntil(5_000) {
+                secondJob.isCompleted && spyTextActionModeCallback.menu == null
+            }
+            assertContextMenuDoesNotExist()
+        }
+    }
+
+    @OptIn(ExperimentalFoundationApi::class)
+    @Test
+    fun whenShownFromBackgroundThread_andDisposed_completesWithoutHanging() {
+        assumeTrue(ComposeFoundationFlags.isTextContextMenuToolbarDismissAnimationFixEnabled)
+        var showOuterContent by mutableStateOf(true)
+        runTest(outerContent = { if (showOuterContent) it() }) {
+            val bgScope = CoroutineScope(Dispatchers.Default)
+            val job = bgScope.launch { provider.showTextContextMenu(testDataProvider(1)) }
+            rule.waitUntil(5_000) { spyTextActionModeCallback.menu != null }
+
+            showOuterContent = false
+            rule.waitForIdle()
+
+            rule.waitUntil(5_000) { job.isCompleted }
+            assertContextMenuDoesNotExist()
+            assertThatJob(job).isCompleted()
         }
     }
 
