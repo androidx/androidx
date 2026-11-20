@@ -31,6 +31,10 @@ import androidx.window.embedding.MatcherUtils.validateComponentName
  * is used when a new activity is started from the primary activity. If the filter matches the
  * primary [Activity.getComponentName] and the new started activity [Intent], it matches the
  * [SplitPairRule] that holds this filter.
+ *
+ * @param secondaryActivityIntentAction action used for secondary activity launch Intent. If it is
+ *   not `null`, the [SplitPairFilter] will check the activity [Intent.getAction] besides the
+ *   component name. If it is `null`, [Intent.getAction] will be ignored.
  */
 public class SplitPairFilter
 internal constructor(
@@ -95,9 +99,25 @@ internal constructor(
         validateComponentName(_secondaryActivityName.packageName, _secondaryActivityName.className)
     }
 
+    /**
+     * Component name of the primary activity in the split. Must be non-empty. Can contain a single
+     * wildcard at the end. Supported formats:
+     * - package/class
+     * - `package/*`
+     * - `package/suffix.*`
+     * - `*/*`
+     */
     public val primaryActivityName: ComponentName
         get() = ComponentName(_primaryActivityName.packageName, _primaryActivityName.className)
 
+    /**
+     * Component name of the secondary activity in the split. Must be non-empty. Can contain a
+     * single wildcard at the end. Supported formats:
+     * - package/class
+     * - `package/*`
+     * - `package/suffix.*`
+     * - `*/*`
+     */
     public val secondaryActivityName: ComponentName
         get() = ComponentName(_secondaryActivityName.packageName, _secondaryActivityName.className)
 
