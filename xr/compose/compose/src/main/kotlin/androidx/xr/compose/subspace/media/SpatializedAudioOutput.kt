@@ -115,6 +115,8 @@ public abstract class SpatializedExoplayerAudioOutput internal constructor() :
  * Creates a [SpatializedExoplayerAudioOutput] with [PointSourceParams]. When used with an
  * ExoPlayer.Builder instance and [spatializedAudioOutput], audio will be spatialized from the
  * Composable it is attached to.
+ *
+ * @param params a [PointSourceParams] to modify the audio spatialization
  */
 public class PointSourceExoplayerAudioOutput
 @RememberInComposition
