@@ -64,6 +64,7 @@ val TextDemos =
                 listOf(
                     ComposableDemo("color = { animatedColor.value }") { TextColorAnimation() },
                     ComposableDemo("GraphicsLayer (skew, scale, etc)") { TextAnimationDemo() },
+                    ComposableDemo("Lookahead") { TextLookaheadDemo() },
                 ),
             ),
             DemoCategory(
