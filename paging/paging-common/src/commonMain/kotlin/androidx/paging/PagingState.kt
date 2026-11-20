@@ -224,22 +224,22 @@ constructor(
     }
 
     /**
-     * @return `true` if all loaded pages are empty or no pages were loaded when this [PagingState]
-     *   was created, `false` otherwise.
+     * Returns `true` if all loaded pages are empty or no pages were loaded when this [PagingState]
+     * was created, `false` otherwise.
      */
     public fun isEmpty(): Boolean = pages.all { it.data.isEmpty() }
 
     /**
-     * @return The first loaded item in the list or `null` if all loaded pages are empty or no pages
-     *   were loaded when this [PagingState] was created.
+     * Returns the first loaded item in the list or `null` if all loaded pages are empty or no pages
+     * were loaded when this [PagingState] was created.
      */
     public fun firstItemOrNull(): Value? {
         return pages.firstOrNull { it.data.isNotEmpty() }?.data?.firstOrNull()
     }
 
     /**
-     * @return The last loaded item in the list or `null` if all loaded pages are empty or no pages
-     *   were loaded when this [PagingState] was created.
+     * Returns the last loaded item in the list or `null` if all loaded pages are empty or no pages
+     * were loaded when this [PagingState] was created.
      */
     public fun lastItemOrNull(): Value? {
         return pages.lastOrNull { it.data.isNotEmpty() }?.data?.lastOrNull()
