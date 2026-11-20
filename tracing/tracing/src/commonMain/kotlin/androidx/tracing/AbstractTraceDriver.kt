@@ -24,7 +24,12 @@ public abstract class AbstractTraceDriver : AutoCloseable {
      */
     public val sink: AbstractTraceSink
 
-    /** Builds an instance of [AbstractTraceDriver] using the provided [AbstractTraceSink]. */
+    /**
+     * Builds an instance of [AbstractTraceDriver] using the provided [AbstractTraceSink].
+     *
+     * @param sink The [AbstractTraceSink] that asynchronously serializes trace events to a file or
+     *   buffer, depending on implementation.
+     */
     protected constructor(sink: AbstractTraceSink) {
         this.sink = sink
     }
