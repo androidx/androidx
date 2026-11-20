@@ -36,11 +36,21 @@ public class PrefetchNetworkException extends PrefetchException {
         this(error, NO_HTTP_RESPONSE_STATUS_CODE);
     }
 
+    /**
+     * @param httpResponseStatusCode The HTTP response status code returned from the server, this
+     *                               is based on <a
+     * href="https://developer.mozilla.org/en-US/docs/Web/HTTP/Status">MDN web response codes</a>.
+     */
     public PrefetchNetworkException(@NonNull String error, int httpResponseStatusCode) {
         super(error);
         this.httpResponseStatusCode = httpResponseStatusCode;
     }
 
+    /**
+     * @param httpResponseStatusCode The HTTP response status code returned from the server, this
+     *                               is based on <a
+     * href="https://developer.mozilla.org/en-US/docs/Web/HTTP/Status">MDN web response codes</a>.
+     */
     public PrefetchNetworkException(int httpResponseStatusCode) {
         super();
         this.httpResponseStatusCode = httpResponseStatusCode;
