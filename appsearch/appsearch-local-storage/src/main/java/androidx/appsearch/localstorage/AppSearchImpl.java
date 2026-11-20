@@ -2549,14 +2549,10 @@ public final class AppSearchImpl implements Closeable {
             }
             verifyCallingBlobHandle(packageName, databaseName, handle);
 
-            // Only the isolated storage pVM protects the DEK. Any other Icing instance would
-            // persist the raw DEK next to the encrypted blob, so fail before committing anything.
-            // The blob stays pending and the caller still owns the DEK.
-            // TODO(b/564581503): Let IcingSearchEngineInterface report whether it supports
-            //   encrypted blobs instead of checking the VM state here.
-            boolean isIcingSearchEngineProtectingBlobKeys =
-                    Flags.enableCommitEncryptedBlob() && mLaunchVmFeatures.isVmEnabled();
-            if (symmetricKey != null && !isIcingSearchEngineProtectingBlobKeys) {
+            // Any Icing instance that does not protect blob keys would persist the raw DEK next to
+            // the encrypted blob, so fail before committing anything. The blob stays pending and
+            // the caller still owns the DEK.
+            if (symmetricKey != null && !isBlobEncryptionKeyProtectionSupportedLocked()) {
                 throw new AppSearchException(
                         AppSearchResult.RESULT_UNAVAILABLE,
                         "Encrypted blobs can only be committed when AppSearch data is stored in"
@@ -2612,15 +2608,17 @@ public final class AppSearchImpl implements Closeable {
     }
 
     /**
-     * Re-wraps the Data Encryption Key (DEK) for the committed encrypted blob represented by the
-     * given {@link AppSearchBlobHandle} using the provided server public key and attestation.
+     * Gets the Data Encryption Key (DEK) of the committed encrypted blob represented by the given
+     * {@link AppSearchBlobHandle}, wrapped with the public key of a trusted component.
      *
      * @param packageName       The package name that owns this blob.
      * @param databaseName      The databaseName this blob resides in.
      * @param handle            The {@link AppSearchBlobHandle} representing the blob.
      * @param callerAccess      Visibility access info of the calling app.
-     * @param serverPublicKey   The server's ephemeral public key for HPKE encapsulation.
-     * @param serverAttestation The server's attestation payload.
+     * @param trustedComponentPublicKey The public key of the trusted component to wrap the DEK
+     *     with.
+     * @param trustedComponentAttestation The attestation that binds {@code
+     *     trustedComponentPublicKey} to the trusted component.
      * @return The {@link WrappedBlobEncryptionKey} containing the wrapped DEK and AEAD
      * parameters.
      * @throws AppSearchException with {@link AppSearchResult#RESULT_NOT_FOUND} if the blob or its
@@ -2629,13 +2627,13 @@ public final class AppSearchImpl implements Closeable {
      */
     @RequiresFlag(Flags.FLAG_ENABLE_COMMIT_ENCRYPTED_BLOB)
     @OptIn(markerClass = ExperimentalAppSearchApi.class)
-    public @NonNull WrappedBlobEncryptionKey rewrapBlobKey(
+    public @NonNull WrappedBlobEncryptionKey getWrappedBlobEncryptionKey(
             @NonNull String packageName,
             @NonNull String databaseName,
             @NonNull AppSearchBlobHandle handle,
             @NonNull CallerAccess callerAccess,
-            byte @NonNull [] serverPublicKey,
-            byte @NonNull [] serverAttestation,
+            byte @NonNull [] trustedComponentPublicKey,
+            byte @NonNull [] trustedComponentAttestation,
             CallStats.@Nullable Builder callStatsBuilder)
             throws AppSearchException {
         if (mRevocableFileDescriptorStore == null) {
@@ -2654,14 +2652,12 @@ public final class AppSearchImpl implements Closeable {
                                 mLastWriteOperationLatencyMillisLocked);
             }
             verifyCallingBlobHandle(packageName, databaseName, handle);
-            // Only the isolated storage pVM verifies the server attestation and re-wraps the DEK.
-            // No other Icing instance supports re-wrapping blob keys.
-            // TODO(b/564581503): Let the Icing implementations that do not support this throw
-            //   instead of checking the VM state here.
-            if (!Flags.enableCommitEncryptedBlob() || !mLaunchVmFeatures.isVmEnabled()) {
+            // Blob encryption keys are only stored, and can only be wrapped, by an Icing instance
+            // that protects them.
+            if (!isBlobEncryptionKeyProtectionSupportedLocked()) {
                 throw new AppSearchException(
                         AppSearchResult.RESULT_UNAVAILABLE,
-                        "Blob keys can only be rewrapped when AppSearch data is stored in"
+                        "Blob encryption keys are only available when AppSearch data is stored in"
                                 + " isolated storage.");
             }
             PropertyProto.BlobHandleProto blobHandleProto =
@@ -2682,14 +2678,14 @@ public final class AppSearchImpl implements Closeable {
                                 + blobHandleProto.getDigest().toStringUtf8());
             }
             BlobProto result = mIcingSearchEngineLocked.rewrapBlobKey(
-                    blobHandleProto, serverPublicKey, serverAttestation);
+                    blobHandleProto, trustedComponentPublicKey, trustedComponentAttestation);
             if (callStatsBuilder != null) {
                 callStatsBuilder
                         .addGetVmLatencyMillis(result.getGetVmLatencyMs())
                         .addIcingSearchEngineRequestBytes(
                                 blobHandleProto.getSerializedSize()
-                                        + serverPublicKey.length
-                                        + serverAttestation.length)
+                                        + trustedComponentPublicKey.length
+                                        + trustedComponentAttestation.length)
                         .addIcingSearchEngineResponseBytes(result.getSerializedSize());
             }
             checkSuccess(result.getStatus());
@@ -2712,25 +2708,27 @@ public final class AppSearchImpl implements Closeable {
     }
 
     /**
-     * Re-wraps the Data Encryption Key (DEK) for the committed encrypted blob represented by the
-     * given {@link AppSearchBlobHandle} using the provided server public key and attestation, if
-     * the blob is visible to the caller.
+     * Gets the Data Encryption Key (DEK) of the committed encrypted blob represented by the given
+     * {@link AppSearchBlobHandle}, wrapped with the public key of a trusted component, if the blob
+     * is visible to the caller.
      *
      * <p>The target must be committed via {@link #commitBlob}.
      *
      * @param handle            The {@link AppSearchBlobHandle} representing the blob.
-     * @param serverPublicKey   The server's ephemeral public key for HPKE encapsulation.
-     * @param serverAttestation The server's attestation payload.
+     * @param trustedComponentPublicKey The public key of the trusted component to wrap the DEK
+     *     with.
+     * @param trustedComponentAttestation The attestation that binds {@code
+     *     trustedComponentPublicKey} to the trusted component.
      * @param access            The {@link CallerAccess} info of the calling app.
      * @return The {@link WrappedBlobEncryptionKey} containing the wrapped DEK and AEAD
      * parameters.
      */
     @RequiresFlag(Flags.FLAG_ENABLE_COMMIT_ENCRYPTED_BLOB)
     @OptIn(markerClass = ExperimentalAppSearchApi.class)
-    public @NonNull WrappedBlobEncryptionKey globalRewrapBlobKey(
+    public @NonNull WrappedBlobEncryptionKey globalGetWrappedBlobEncryptionKey(
             @NonNull AppSearchBlobHandle handle,
-            byte @NonNull [] serverPublicKey,
-            byte @NonNull [] serverAttestation,
+            byte @NonNull [] trustedComponentPublicKey,
+            byte @NonNull [] trustedComponentAttestation,
             @NonNull CallerAccess access,
             CallStats.@Nullable Builder callStatsBuilder)
             throws AppSearchException {
@@ -2750,14 +2748,12 @@ public final class AppSearchImpl implements Closeable {
                         .setLastBlockingOperationLatencyMillis(
                                 mLastWriteOperationLatencyMillisLocked);
             }
-            // Only the isolated storage pVM verifies the server attestation and re-wraps the DEK.
-            // No other Icing instance supports re-wrapping blob keys.
-            // TODO(b/564581503): Let the Icing implementations that do not support this throw
-            //   instead of checking the VM state here.
-            if (!Flags.enableCommitEncryptedBlob() || !mLaunchVmFeatures.isVmEnabled()) {
+            // Blob encryption keys are only stored, and can only be wrapped, by an Icing instance
+            // that protects them.
+            if (!isBlobEncryptionKeyProtectionSupportedLocked()) {
                 throw new AppSearchException(
                         AppSearchResult.RESULT_UNAVAILABLE,
-                        "Blob keys can only be rewrapped when AppSearch data is stored in"
+                        "Blob encryption keys are only available when AppSearch data is stored in"
                                 + " isolated storage.");
             }
             String prefixedNamespace =
@@ -2779,14 +2775,14 @@ public final class AppSearchImpl implements Closeable {
             }
 
             BlobProto result = mIcingSearchEngineLocked.rewrapBlobKey(
-                    blobHandleProto, serverPublicKey, serverAttestation);
+                    blobHandleProto, trustedComponentPublicKey, trustedComponentAttestation);
             if (callStatsBuilder != null) {
                 callStatsBuilder
                         .addGetVmLatencyMillis(result.getGetVmLatencyMs())
                         .addIcingSearchEngineRequestBytes(
                                 blobHandleProto.getSerializedSize()
-                                        + serverPublicKey.length
-                                        + serverAttestation.length)
+                                        + trustedComponentPublicKey.length
+                                        + trustedComponentAttestation.length)
                         .addIcingSearchEngineResponseBytes(result.getSerializedSize());
             }
             checkSuccess(result.getStatus());
@@ -6423,6 +6419,21 @@ public final class AppSearchImpl implements Closeable {
     @AppSearchResult.ResultCode private static int statusProtoToResultCode(
             @NonNull StatusProto statusProto) {
         return ResultCodeToProtoConverter.toResultCode(statusProto.getCode());
+    }
+
+    /**
+     * Returns whether the current Icing instance supports protecting the plaintext blob encryption
+     * keys that it stores.
+     *
+     * <p>{@link #mLaunchVmFeatures} is not used for this, because it describes the requested
+     * configuration, which can differ from the environment of the current Icing instance while data
+     * is being migrated.
+     */
+    @GuardedBy("mReadWriteLock")
+    private boolean isBlobEncryptionKeyProtectionSupportedLocked() {
+        return Flags.enableCommitEncryptedBlob()
+                && mIcingSearchEngineLocked.getEnvironment()
+                        == IcingSearchEngineInterface.Environment.ISOLATED_WITH_PER_USER_STORAGE;
     }
 
     private static void verifyCallingBlobHandle(@NonNull String callingPackageName,

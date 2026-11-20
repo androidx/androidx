@@ -53,6 +53,7 @@ import androidx.appsearch.testutil.flags.RequiresFlagsEnabled;
 import androidx.collection.ArrayMap;
 import androidx.test.core.app.ApplicationProvider;
 
+import com.google.android.icing.IcingSearchEngine;
 import com.google.android.icing.proto.GetOptimizeInfoResultProto;
 import com.google.android.icing.proto.MaintainAnnIndexOptions;
 import com.google.android.icing.proto.PersistType;
@@ -502,6 +503,96 @@ public abstract class AppSearchImplOptimizeTestBase {
         });
         assertThat(e.getResultCode()).isEqualTo(AppSearchResult.RESULT_NOT_FOUND);
         assertThat(e.getMessage()).contains("Cannot find the blob for handle");
+    }
+
+    @Test
+    @RequiresFlagsEnabled({
+        Flags.FLAG_ENABLE_COMMIT_ENCRYPTED_BLOB,
+        Flags.FLAG_ENABLE_APP_SEARCH_MANAGE_BLOB_FILES
+    })
+    public void testOptimizeBlob_encryptedBlob_removesBlobFile() throws Exception {
+        // Encrypted blobs can only be committed by an isolated Icing instance with per-user
+        // storage, so inject an Icing instance like that one, with a low orphan blob time to live.
+        mAppSearchImpl.close();
+        File tempFolder = mTemporaryFolder.newFolder();
+        AppSearchConfig config =
+                createConfig(
+                        new LocalStorageIcingOptionsConfig() {
+                            @Override
+                            public long getOrphanBlobTimeToLiveMs() {
+                                // 0 will make it non-expire
+                                return 1L;
+                            }
+                        });
+        mAppSearchImpl =
+                AppSearchImpl.create(
+                        tempFolder,
+                        config,
+                        new AppSearchUserPlugins.Builder()
+                                .setRevocableFileDescriptorStore(
+                                        new JetpackRevocableFileDescriptorStore(mUnlimitedConfig))
+                                .setIcingSearchEngine(
+                                        new IcingSearchEngine(
+                                                config.toIcingSearchEngineOptions(
+                                                        tempFolder.getAbsolutePath(),
+                                                        /* isVmEnabled= */ true)) {
+                                            @Override
+                                            public Environment getEnvironment() {
+                                                return Environment.ISOLATED_WITH_PER_USER_STORAGE;
+                                            }
+                                        })
+                                .build(),
+                        ALWAYS_OPTIMIZE);
+
+        byte[] data = generateRandomBytes(20); // 20 Bytes
+        AppSearchBlobHandle handle =
+                AppSearchBlobHandle.createWithSha256(
+                        calculateDigest(data), "package", "db1", "namespace");
+        try (ParcelFileDescriptor writePfd =
+                        mAppSearchImpl.openWriteBlob(
+                                "package",
+                                "db1",
+                                handle,
+                                /* callingUid= */ InternalVisibilityConfig.INVALID_UID,
+                                /* callStatsBuilder= */ null);
+                OutputStream outputStream =
+                        new ParcelFileDescriptor.AutoCloseOutputStream(writePfd)) {
+            outputStream.write(data);
+            outputStream.flush();
+        }
+        mAppSearchImpl.commitBlob(
+                "package",
+                "db1",
+                handle,
+                /* symmetricKey= */ generateRandomBytes(32),
+                /* aeadParams= */ null,
+                /* ownerTag= */ new byte[] {1, 2, 3},
+                /* callStatsBuilder= */ null);
+        mAppSearchImpl.persistToDisk(
+                "package",
+                BaseStats.CALL_TYPE_COMMIT_BLOB,
+                PersistType.Code.FULL,
+                /* logger= */ null,
+                /* callStatsBuilder= */ null);
+        File blobFilesDir = new File(tempFolder, "blob_dir/blob_files");
+        assertThat(blobFilesDir.list()).hasLength(1);
+
+        // No document refers to the encrypted blob and it is expired, so optimize removes it
+        // together with its file, like a blob without a key.
+        mAppSearchImpl.optimize(/* optimizeStatsBuilder= */ null, /* callStatsBuilder= */ null);
+
+        assertThat(blobFilesDir.list()).isEmpty();
+        AppSearchException e =
+                assertThrows(
+                        AppSearchException.class,
+                        () ->
+                                mAppSearchImpl.openReadBlob(
+                                        "package",
+                                        "db1",
+                                        handle,
+                                        new CallerAccess("package"),
+                                        /* callStatsBuilder= */ null));
+        assertThat(e.getResultCode()).isEqualTo(AppSearchResult.RESULT_NOT_FOUND);
     }
 
     @Test

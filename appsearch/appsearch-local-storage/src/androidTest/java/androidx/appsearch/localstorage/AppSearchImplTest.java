@@ -3205,8 +3205,8 @@ public class AppSearchImplTest {
 
     @Test
     @RequiresFlagsEnabled(Flags.FLAG_ENABLE_COMMIT_ENCRYPTED_BLOB)
-    public void testCommitEncryptedBlob_icingNotInVm_throwsUnavailable() throws Exception {
-        // AppSearchImpl creates its own Icing instance, which does not run in the pVM.
+    public void testCommitEncryptedBlob_icingNotIsolated_throwsUnavailable() throws Exception {
+        // AppSearchImpl creates its own Icing instance, which is not isolated.
         mAppSearchImpl =
                 AppSearchImpl.create(
                         mAppSearchDir,
@@ -3263,9 +3263,66 @@ public class AppSearchImplTest {
 
     @Test
     @RequiresFlagsEnabled(Flags.FLAG_ENABLE_COMMIT_ENCRYPTED_BLOB)
+    public void testCommitEncryptedBlob_icingIsolatedWithoutPerUserStorage_throwsUnavailable()
+            throws Exception {
+        // The Icing instance is isolated, but it keeps the data of all users in shared storage.
+        LaunchVmFeatures launchVmFeatures = new LaunchVmFeatures();
+        launchVmFeatures.setVmEnabled(true);
+        mAppSearchImpl =
+                AppSearchImpl.create(
+                        mAppSearchDir,
+                        mUnlimitedConfig,
+                        new AppSearchUserPlugins.Builder()
+                                .setRevocableFileDescriptorStore(
+                                        new JetpackRevocableFileDescriptorStore(mUnlimitedConfig))
+                                .setIcingSearchEngine(
+                                        new FakeVmIcingSearchEngine(
+                                                mUnlimitedConfig.toIcingSearchEngineOptions(
+                                                        mAppSearchDir.getAbsolutePath(),
+                                                        /* isVmEnabled= */ true),
+                                                IcingSearchEngineInterface.Environment.ISOLATED))
+                                .setLaunchVmFeatures(launchVmFeatures)
+                                .build(),
+                        ALWAYS_OPTIMIZE);
+        byte[] data = generateRandomBytes(20 * 1024); // 20 KiB
+        byte[] digest = calculateDigest(data);
+        AppSearchBlobHandle handle =
+                AppSearchBlobHandle.createWithSha256(digest, "package", "db1", "ns");
+        try (ParcelFileDescriptor writePfd =
+                        mAppSearchImpl.openWriteBlob(
+                                "package",
+                                "db1",
+                                handle,
+                                /* callingUid= */ InternalVisibilityConfig.INVALID_UID,
+                                /* callStatsBuilder= */ null);
+                OutputStream outputStream =
+                        new ParcelFileDescriptor.AutoCloseOutputStream(writePfd)) {
+            outputStream.write(data);
+            outputStream.flush();
+        }
+        byte[] symmetricKey = generateRandomBytes(32);
+        byte[] aeadParams = new byte[] {5, 6, 7, 8};
+
+        AppSearchException e =
+                assertThrows(
+                        AppSearchException.class,
+                        () ->
+                                mAppSearchImpl.commitBlob(
+                                        "package",
+                                        "db1",
+                                        handle,
+                                        symmetricKey,
+                                        aeadParams,
+                                        /* ownerTag= */ null,
+                                        /* callStatsBuilder= */ null));
+
+        assertThat(e.getResultCode()).isEqualTo(AppSearchResult.RESULT_UNAVAILABLE);
+    }
+
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_COMMIT_ENCRYPTED_BLOB)
     public void testCommitEncryptedBlob_vmDisabled_throwsUnavailable() throws Exception {
-        // The Icing instance is injected like the pVM one, but the VM is disabled for the user.
-        // This is the state while a migration from the pVM back to the host is pending.
+        // The VM is disabled for the user and the Icing instance is not isolated.
         LaunchVmFeatures launchVmFeatures = new LaunchVmFeatures();
         launchVmFeatures.setVmEnabled(false);
         mAppSearchImpl =
@@ -3320,9 +3377,173 @@ public class AppSearchImplTest {
 
     @Test
     @RequiresFlagsEnabled(Flags.FLAG_ENABLE_COMMIT_ENCRYPTED_BLOB)
+    public void testCommitEncryptedBlob_vmEnabledButIcingNotIsolated_throwsUnavailable()
+            throws Exception {
+        // The VM is enabled for the user, but the Icing instance in use is not isolated, e.g.
+        // while data is being migrated to isolated storage. Only the Icing instance in use
+        // decides whether blob keys are protected.
+        LaunchVmFeatures launchVmFeatures = new LaunchVmFeatures();
+        launchVmFeatures.setVmEnabled(true);
+        mAppSearchImpl =
+                AppSearchImpl.create(
+                        mAppSearchDir,
+                        mUnlimitedConfig,
+                        new AppSearchUserPlugins.Builder()
+                                .setRevocableFileDescriptorStore(
+                                        new JetpackRevocableFileDescriptorStore(mUnlimitedConfig))
+                                .setIcingSearchEngine(
+                                        new FakeVmIcingSearchEngine(
+                                                mUnlimitedConfig.toIcingSearchEngineOptions(
+                                                        mAppSearchDir.getAbsolutePath(),
+                                                        /* isVmEnabled= */ true),
+                                                IcingSearchEngineInterface.Environment
+                                                        .NOT_ISOLATED))
+                                .setLaunchVmFeatures(launchVmFeatures)
+                                .build(),
+                        ALWAYS_OPTIMIZE);
+        AppSearchBlobHandle handle =
+                AppSearchBlobHandle.createWithSha256(
+                        calculateDigest(generateRandomBytes(20)), "package", "db1", "ns");
+
+        // The check happens before the blob is read, so the blob doesn't need to be written.
+        AppSearchException e =
+                assertThrows(
+                        AppSearchException.class,
+                        () ->
+                                mAppSearchImpl.commitBlob(
+                                        "package",
+                                        "db1",
+                                        handle,
+                                        /* symmetricKey= */ generateRandomBytes(32),
+                                        /* aeadParams= */ new byte[] {5, 6, 7, 8},
+                                        /* ownerTag= */ null,
+                                        /* callStatsBuilder= */ null));
+
+        assertThat(e.getResultCode()).isEqualTo(AppSearchResult.RESULT_UNAVAILABLE);
+    }
+
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_COMMIT_ENCRYPTED_BLOB)
+    public void testCommitEncryptedBlob_vmDisabledButIcingIsolatedWithPerUserStorage_succeeds()
+            throws Exception {
+        // The VM is disabled for the user, but the Icing instance in use is still isolated with
+        // per-user storage: the data is being migrated back to the host. Only the Icing instance
+        // in use decides whether blob keys are protected. Encrypted blobs are dropped when the
+        // data is migrated out of isolated storage.
+        LaunchVmFeatures launchVmFeatures = new LaunchVmFeatures();
+        launchVmFeatures.setVmEnabled(false);
+        String visiblePrefix = PrefixUtil.createPrefix("package", "db1");
+        VisibilityChecker mockVisibilityChecker =
+                createMockVisibilityChecker(ImmutableSet.of(visiblePrefix + "ns"));
+        mAppSearchImpl =
+                AppSearchImpl.create(
+                        mAppSearchDir,
+                        mUnlimitedConfig,
+                        new AppSearchUserPlugins.Builder()
+                                .setVisibilityChecker(mockVisibilityChecker)
+                                .setRevocableFileDescriptorStore(
+                                        new JetpackRevocableFileDescriptorStore(mUnlimitedConfig))
+                                .setIcingSearchEngine(
+                                        new FakeVmIcingSearchEngine(
+                                                mUnlimitedConfig.toIcingSearchEngineOptions(
+                                                        mAppSearchDir.getAbsolutePath(),
+                                                        /* isVmEnabled= */ true),
+                                                IcingSearchEngineInterface.Environment
+                                                        .ISOLATED_WITH_PER_USER_STORAGE))
+                                .setLaunchVmFeatures(launchVmFeatures)
+                                .build(),
+                        ALWAYS_OPTIMIZE);
+        byte[] data = generateRandomBytes(20 * 1024); // 20 KiB
+        byte[] digest = calculateDigest(data);
+        AppSearchBlobHandle handle =
+                AppSearchBlobHandle.createWithSha256(digest, "package", "db1", "ns");
+        try (ParcelFileDescriptor writePfd =
+                        mAppSearchImpl.openWriteBlob(
+                                "package",
+                                "db1",
+                                handle,
+                                /* callingUid= */ InternalVisibilityConfig.INVALID_UID,
+                                /* callStatsBuilder= */ null);
+                OutputStream outputStream =
+                        new ParcelFileDescriptor.AutoCloseOutputStream(writePfd)) {
+            outputStream.write(data);
+            outputStream.flush();
+        }
+        byte[] symmetricKey = generateRandomBytes(32);
+        byte[] aeadParams = new byte[] {5, 6, 7, 8};
+
+        mAppSearchImpl.commitBlob(
+                "package",
+                "db1",
+                handle,
+                symmetricKey,
+                aeadParams,
+                /* ownerTag= */ null,
+                /* callStatsBuilder= */ null);
+
+        WrappedBlobEncryptionKey wrappedBlobEncryptionKey =
+                mAppSearchImpl.getWrappedBlobEncryptionKey(
+                        "package",
+                        "db1",
+                        handle,
+                        new CallerAccess("package"),
+                        /* trustedComponentPublicKey= */ generateRandomBytes(32),
+                        /* trustedComponentAttestation= */ generateRandomBytes(16),
+                        /* callStatsBuilder= */ null);
+        assertThat(wrappedBlobEncryptionKey.getWrappedDek()).isEqualTo(symmetricKey);
+        assertThat(wrappedBlobEncryptionKey.getAeadParams()).isEqualTo(aeadParams);
+    }
+
+    @Test
+    @RequiresFlagsDisabled(Flags.FLAG_ENABLE_COMMIT_ENCRYPTED_BLOB)
+    public void testCommitEncryptedBlob_flagDisabled_throwsUnavailable() throws Exception {
+        // Even an isolated Icing instance with per-user storage doesn't accept blob keys while
+        // the flag is disabled.
+        LaunchVmFeatures launchVmFeatures = new LaunchVmFeatures();
+        launchVmFeatures.setVmEnabled(true);
+        mAppSearchImpl =
+                AppSearchImpl.create(
+                        mAppSearchDir,
+                        mUnlimitedConfig,
+                        new AppSearchUserPlugins.Builder()
+                                .setRevocableFileDescriptorStore(
+                                        new JetpackRevocableFileDescriptorStore(mUnlimitedConfig))
+                                .setIcingSearchEngine(
+                                        new FakeVmIcingSearchEngine(
+                                                mUnlimitedConfig.toIcingSearchEngineOptions(
+                                                        mAppSearchDir.getAbsolutePath(),
+                                                        /* isVmEnabled= */ true),
+                                                IcingSearchEngineInterface.Environment
+                                                        .ISOLATED_WITH_PER_USER_STORAGE))
+                                .setLaunchVmFeatures(launchVmFeatures)
+                                .build(),
+                        ALWAYS_OPTIMIZE);
+        AppSearchBlobHandle handle =
+                AppSearchBlobHandle.createWithSha256(
+                        calculateDigest(generateRandomBytes(20)), "package", "db1", "ns");
+
+        // The check happens before the blob is read, so the blob doesn't need to be written.
+        AppSearchException e =
+                assertThrows(
+                        AppSearchException.class,
+                        () ->
+                                mAppSearchImpl.commitBlob(
+                                        "package",
+                                        "db1",
+                                        handle,
+                                        /* symmetricKey= */ generateRandomBytes(32),
+                                        /* aeadParams= */ new byte[] {5, 6, 7, 8},
+                                        /* ownerTag= */ null,
+                                        /* callStatsBuilder= */ null));
+
+        assertThat(e.getResultCode()).isEqualTo(AppSearchResult.RESULT_UNAVAILABLE);
+    }
+
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_COMMIT_ENCRYPTED_BLOB)
     public void testCommitEncryptedBlobAndOpenReadBlob() throws Exception {
-        // Encrypted blobs can only be committed when the Icing instance runs in the pVM, so
-        // inject the Icing instance like the pVM one and enable the VM for the user.
+        // Encrypted blobs can only be committed by an isolated Icing instance with per-user
+        // storage, so inject an Icing instance like that one and enable the VM for the user.
         LaunchVmFeatures launchVmFeatures = new LaunchVmFeatures();
         launchVmFeatures.setVmEnabled(true);
         String visiblePrefix = PrefixUtil.createPrefix("package", "db1");
@@ -3340,7 +3561,9 @@ public class AppSearchImplTest {
                                         new FakeVmIcingSearchEngine(
                                                 mUnlimitedConfig.toIcingSearchEngineOptions(
                                                         mAppSearchDir.getAbsolutePath(),
-                                                        /* isVmEnabled= */ true)))
+                                                        /* isVmEnabled= */ true),
+                                                IcingSearchEngineInterface.Environment
+                                                        .ISOLATED_WITH_PER_USER_STORAGE))
                                 .setLaunchVmFeatures(launchVmFeatures)
                                 .build(),
                         ALWAYS_OPTIMIZE);
@@ -3403,25 +3626,25 @@ public class AppSearchImplTest {
         }
         assertThat(globalReadBytes).isEqualTo(data);
 
-        byte[] serverPublicKey = generateRandomBytes(32);
-        byte[] serverAttestation = generateRandomBytes(16);
+        byte[] trustedComponentPublicKey = generateRandomBytes(32);
+        byte[] trustedComponentAttestation = generateRandomBytes(16);
         WrappedBlobEncryptionKey wrappedBlobEncryptionKey =
-                mAppSearchImpl.rewrapBlobKey(
+                mAppSearchImpl.getWrappedBlobEncryptionKey(
                         "package",
                         "db1",
                         handle,
                         new CallerAccess("package"),
-                        serverPublicKey,
-                        serverAttestation,
+                        trustedComponentPublicKey,
+                        trustedComponentAttestation,
                         /* callStatsBuilder= */ null);
         assertThat(wrappedBlobEncryptionKey.getWrappedDek()).isEqualTo(symmetricKey);
         assertThat(wrappedBlobEncryptionKey.getAeadParams()).isEqualTo(aeadParams);
 
         WrappedBlobEncryptionKey globalWrappedBlobEncryptionKey =
-                mAppSearchImpl.globalRewrapBlobKey(
+                mAppSearchImpl.globalGetWrappedBlobEncryptionKey(
                         handle,
-                        serverPublicKey,
-                        serverAttestation,
+                        trustedComponentPublicKey,
+                        trustedComponentAttestation,
                         mSelfCallerAccess,
                         /* callStatsBuilder= */ null);
         assertThat(globalWrappedBlobEncryptionKey.getWrappedDek()).isEqualTo(symmetricKey);
@@ -3430,7 +3653,7 @@ public class AppSearchImplTest {
 
     @Test
     @RequiresFlagsEnabled(Flags.FLAG_ENABLE_COMMIT_ENCRYPTED_BLOB)
-    public void testGlobalRewrapBlobKey_namespaceNotVisibleToCaller_throwsNotFound()
+    public void testGlobalGetWrappedBlobEncryptionKey_namespaceNotVisibleToCaller_throwsNotFound()
             throws Exception {
         LaunchVmFeatures launchVmFeatures = new LaunchVmFeatures();
         launchVmFeatures.setVmEnabled(true);
@@ -3448,7 +3671,9 @@ public class AppSearchImplTest {
                                         new FakeVmIcingSearchEngine(
                                                 mUnlimitedConfig.toIcingSearchEngineOptions(
                                                         mAppSearchDir.getAbsolutePath(),
-                                                        /* isVmEnabled= */ true)))
+                                                        /* isVmEnabled= */ true),
+                                                IcingSearchEngineInterface.Environment
+                                                        .ISOLATED_WITH_PER_USER_STORAGE))
                                 .setLaunchVmFeatures(launchVmFeatures)
                                 .build(),
                         ALWAYS_OPTIMIZE);
@@ -3481,10 +3706,10 @@ public class AppSearchImplTest {
                 assertThrows(
                         AppSearchException.class,
                         () ->
-                                mAppSearchImpl.globalRewrapBlobKey(
+                                mAppSearchImpl.globalGetWrappedBlobEncryptionKey(
                                         handle,
-                                        /* serverPublicKey= */ generateRandomBytes(32),
-                                        /* serverAttestation= */ generateRandomBytes(16),
+                                        /* trustedComponentPublicKey= */ generateRandomBytes(32),
+                                        /* trustedComponentAttestation= */ generateRandomBytes(16),
                                         new CallerAccess("otherPackage"),
                                         /* callStatsBuilder= */ null));
 
@@ -3493,7 +3718,8 @@ public class AppSearchImplTest {
 
     @Test
     @RequiresFlagsEnabled(Flags.FLAG_ENABLE_COMMIT_ENCRYPTED_BLOB)
-    public void testRewrapBlobKey_blobOfOtherPackage_throwsInvalidArgument() throws Exception {
+    public void testGetWrappedBlobEncryptionKey_blobOfOtherPackage_throwsInvalidArgument()
+            throws Exception {
         mAppSearchImpl =
                 AppSearchImpl.create(
                         mAppSearchDir,
@@ -3511,13 +3737,13 @@ public class AppSearchImplTest {
                 assertThrows(
                         AppSearchException.class,
                         () ->
-                                mAppSearchImpl.rewrapBlobKey(
+                                mAppSearchImpl.getWrappedBlobEncryptionKey(
                                         "otherPackage",
                                         "db1",
                                         handle,
                                         new CallerAccess("otherPackage"),
-                                        /* serverPublicKey= */ generateRandomBytes(32),
-                                        /* serverAttestation= */ generateRandomBytes(16),
+                                        /* trustedComponentPublicKey= */ generateRandomBytes(32),
+                                        /* trustedComponentAttestation= */ generateRandomBytes(16),
                                         /* callStatsBuilder= */ null));
 
         assertThat(e.getResultCode()).isEqualTo(AppSearchResult.RESULT_INVALID_ARGUMENT);
@@ -3525,9 +3751,9 @@ public class AppSearchImplTest {
 
     @Test
     @RequiresFlagsEnabled(Flags.FLAG_ENABLE_COMMIT_ENCRYPTED_BLOB)
-    public void testRewrapBlobKey_unencryptedBlob_throwsNotFound() throws Exception {
-        // Blob keys can only be rewrapped when the Icing instance runs in the pVM, so
-        // inject the Icing instance like the pVM one and enable the VM for the user.
+    public void testGetWrappedBlobEncryptionKey_unencryptedBlob_throwsNotFound() throws Exception {
+        // Blob keys can only be wrapped by an isolated Icing instance with per-user storage, so
+        // inject an Icing instance like that one and enable the VM for the user.
         LaunchVmFeatures launchVmFeatures = new LaunchVmFeatures();
         launchVmFeatures.setVmEnabled(true);
         String visiblePrefix = PrefixUtil.createPrefix("package", "db1");
@@ -3545,7 +3771,9 @@ public class AppSearchImplTest {
                                         new FakeVmIcingSearchEngine(
                                                 mUnlimitedConfig.toIcingSearchEngineOptions(
                                                         mAppSearchDir.getAbsolutePath(),
-                                                        /* isVmEnabled= */ true)))
+                                                        /* isVmEnabled= */ true),
+                                                IcingSearchEngineInterface.Environment
+                                                        .ISOLATED_WITH_PER_USER_STORAGE))
                                 .setLaunchVmFeatures(launchVmFeatures)
                                 .build(),
                         ALWAYS_OPTIMIZE);
@@ -3585,7 +3813,7 @@ public class AppSearchImplTest {
                 assertThrows(
                         AppSearchException.class,
                         () ->
-                                mAppSearchImpl.rewrapBlobKey(
+                                mAppSearchImpl.getWrappedBlobEncryptionKey(
                                         "package",
                                         "db1",
                                         handle,
@@ -3598,8 +3826,9 @@ public class AppSearchImplTest {
 
     @Test
     @RequiresFlagsEnabled(Flags.FLAG_ENABLE_COMMIT_ENCRYPTED_BLOB)
-    public void testRewrapBlobKey_icingNotInVm_throwsUnavailable() throws Exception {
-        // AppSearchImpl creates its own Icing instance, which does not run in the pVM.
+    public void testGetWrappedBlobEncryptionKey_icingNotIsolated_throwsUnavailable()
+            throws Exception {
+        // AppSearchImpl creates its own Icing instance, which is not isolated.
         mAppSearchImpl =
                 AppSearchImpl.create(
                         mAppSearchDir,
@@ -3618,7 +3847,7 @@ public class AppSearchImplTest {
                 assertThrows(
                         AppSearchException.class,
                         () ->
-                                mAppSearchImpl.rewrapBlobKey(
+                                mAppSearchImpl.getWrappedBlobEncryptionKey(
                                         "package",
                                         "db1",
                                         handle,
@@ -3632,7 +3861,61 @@ public class AppSearchImplTest {
                 assertThrows(
                         AppSearchException.class,
                         () ->
-                                mAppSearchImpl.globalRewrapBlobKey(
+                                mAppSearchImpl.globalGetWrappedBlobEncryptionKey(
+                                        handle,
+                                        new byte[32],
+                                        new byte[16],
+                                        mSelfCallerAccess,
+                                        /* callStatsBuilder= */ null));
+        assertThat(globalException.getResultCode()).isEqualTo(AppSearchResult.RESULT_UNAVAILABLE);
+    }
+
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_COMMIT_ENCRYPTED_BLOB)
+    public void testGetWrappedBlobEncryptionKey_icingWithoutPerUserStorage_throwsUnavailable()
+            throws Exception {
+        // The Icing instance is isolated, but it keeps the data of all users in shared storage.
+        LaunchVmFeatures launchVmFeatures = new LaunchVmFeatures();
+        launchVmFeatures.setVmEnabled(true);
+        mAppSearchImpl =
+                AppSearchImpl.create(
+                        mAppSearchDir,
+                        mUnlimitedConfig,
+                        new AppSearchUserPlugins.Builder()
+                                .setRevocableFileDescriptorStore(
+                                        new JetpackRevocableFileDescriptorStore(mUnlimitedConfig))
+                                .setIcingSearchEngine(
+                                        new FakeVmIcingSearchEngine(
+                                                mUnlimitedConfig.toIcingSearchEngineOptions(
+                                                        mAppSearchDir.getAbsolutePath(),
+                                                        /* isVmEnabled= */ true),
+                                                IcingSearchEngineInterface.Environment.ISOLATED))
+                                .setLaunchVmFeatures(launchVmFeatures)
+                                .build(),
+                        ALWAYS_OPTIMIZE);
+        AppSearchBlobHandle handle =
+                AppSearchBlobHandle.createWithSha256(
+                        calculateDigest(generateRandomBytes(20)), "package", "db1", "ns");
+
+        AppSearchException exception =
+                assertThrows(
+                        AppSearchException.class,
+                        () ->
+                                mAppSearchImpl.getWrappedBlobEncryptionKey(
+                                        "package",
+                                        "db1",
+                                        handle,
+                                        new CallerAccess("package"),
+                                        new byte[32],
+                                        new byte[16],
+                                        /* callStatsBuilder= */ null));
+        assertThat(exception.getResultCode()).isEqualTo(AppSearchResult.RESULT_UNAVAILABLE);
+
+        AppSearchException globalException =
+                assertThrows(
+                        AppSearchException.class,
+                        () ->
+                                mAppSearchImpl.globalGetWrappedBlobEncryptionKey(
                                         handle,
                                         new byte[32],
                                         new byte[16],
@@ -14019,7 +14302,9 @@ public class AppSearchImplTest {
                                 new FakeVmIcingSearchEngine(
                                         mUnlimitedConfig.toIcingSearchEngineOptions(
                                                 tempFolder.getAbsolutePath(),
-                                                /*isVmEnabled=*/ true)))
+                                                /*isVmEnabled=*/ true),
+                                        IcingSearchEngineInterface.Environment
+                                                .ISOLATED_WITH_PER_USER_STORAGE))
                         .setLaunchVmFeatures(launchVmFeatures)
                         .build(),
                 ALWAYS_OPTIMIZE);
@@ -14075,7 +14360,7 @@ public class AppSearchImplTest {
 
         AppSearchException exception = assertThrows(
                 AppSearchException.class,
-                () -> mAppSearchImpl.rewrapBlobKey(
+                () -> mAppSearchImpl.getWrappedBlobEncryptionKey(
                         "package",
                         "database",
                         restrictedHandle,
@@ -14085,7 +14370,7 @@ public class AppSearchImplTest {
                         /*callStatsBuilder=*/ null));
         assertThat(exception.getResultCode()).isEqualTo(AppSearchResult.RESULT_NOT_FOUND);
 
-        WrappedBlobEncryptionKey key = mAppSearchImpl.rewrapBlobKey(
+        WrappedBlobEncryptionKey key = mAppSearchImpl.getWrappedBlobEncryptionKey(
                 "package",
                 "database",
                 unrestrictedHandle,
@@ -14098,14 +14383,22 @@ public class AppSearchImplTest {
     }
 
     /**
-     * A host {@link IcingSearchEngine} that stands in for the isolated storage pVM engine in tests.
+     * A host {@link IcingSearchEngine} that stands in for an isolated Icing instance in tests.
      *
-     * <p>Only the pVM engine can re-wrap blob keys, so {@link #rewrapBlobKey} returns the stored
+     * <p>Only an isolated instance can wrap blob keys, so {@link #rewrapBlobKey} returns the stored
      * blob key as is.
      */
     private static final class FakeVmIcingSearchEngine extends IcingSearchEngine {
-        FakeVmIcingSearchEngine(IcingSearchEngineOptions options) {
+        private final Environment mEnvironment;
+
+        FakeVmIcingSearchEngine(IcingSearchEngineOptions options, Environment environment) {
             super(options);
+            mEnvironment = environment;
+        }
+
+        @Override
+        public Environment getEnvironment() {
+            return mEnvironment;
         }
 
         @Override
