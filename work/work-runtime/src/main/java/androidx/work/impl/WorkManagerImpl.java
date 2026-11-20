@@ -30,6 +30,7 @@ import static androidx.work.impl.model.WorkSpecDaoKt.getWorkStatusPojoFlowDataFo
 import static androidx.work.impl.model.WorkSpecDaoKt.getWorkStatusPojoFlowForName;
 import static androidx.work.impl.model.WorkSpecDaoKt.getWorkStatusPojoFlowForTag;
 
+import android.annotation.SuppressLint;
 import android.app.PendingIntent;
 import android.content.BroadcastReceiver;
 import android.content.Context;
@@ -120,6 +121,11 @@ public class WorkManagerImpl extends WorkManager {
     private static WorkManagerImpl sDelegatedInstance = null;
     @GuardedBy("sLock")
     private static WorkManagerImpl sDefaultInstance = null;
+    @SuppressLint("StaticFieldLeak")
+    @GuardedBy("sLock")
+    private static Context sPendingContext = null;
+    @GuardedBy("sLock")
+    private static Configuration sPendingConfiguration = null;
     static final Object sLock = new Object();
 
     /**
@@ -131,12 +137,20 @@ public class WorkManagerImpl extends WorkManager {
     public static void setDelegate(@Nullable WorkManagerImpl delegate) {
         synchronized (sLock) {
             sDelegatedInstance = delegate;
-            WorkManagerWrapper.onDelegateChanged(getInstance());
+            WorkManagerImpl activeInstance = getInstance();
+            if (activeInstance != null) {
+                WorkManagerWrapper.onDelegateChanged(activeInstance);
+            } else if (sPendingContext != null) {
+                WorkManagerWrapper.onDeferredInitialized(sPendingContext);
+            } else {
+                WorkManagerWrapper.onDelegateChanged(null);
+            }
         }
     }
 
     /**
-     * Resets singleton instances for testing purposes. Callers must close the instance first.
+     * Resets singleton instances and pending deferred state for testing purposes. Callers must
+     * close any active instance first.
      */
     @VisibleForTesting
     @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
@@ -144,14 +158,86 @@ public class WorkManagerImpl extends WorkManager {
         synchronized (sLock) {
             sDefaultInstance = null;
             sDelegatedInstance = null;
+            sPendingContext = null;
+            sPendingConfiguration = null;
             WorkManagerWrapper.onDelegateChanged(null);
+        }
+    }
+
+    /**
+     * Captures the current singleton and pending initialization state, resets all fields via
+     * {@link #resetInstanceForTesting()}, and returns a {@link Runnable} that restores the exact
+     * prior state ({@code sDefaultInstance}, {@code sDelegatedInstance}, {@code sPendingContext},
+     * and {@code sPendingConfiguration}) along with {@link WorkManagerWrapper}.
+     */
+    @SuppressWarnings("deprecation")
+    @VisibleForTesting
+    @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
+    public static @NonNull Runnable snapshotAndResetForTesting() {
+        synchronized (sLock) {
+            final WorkManagerImpl prevDefault = sDefaultInstance;
+            final WorkManagerImpl prevDelegated = sDelegatedInstance;
+            final Context prevPendingContext = sPendingContext;
+            final Configuration prevPendingConfig = sPendingConfiguration;
+            resetInstanceForTesting();
+            return () -> {
+                synchronized (sLock) {
+                    sDefaultInstance = prevDefault;
+                    sDelegatedInstance = prevDelegated;
+                    sPendingContext = prevPendingContext;
+                    sPendingConfiguration = prevPendingConfig;
+                    WorkManagerWrapper.onDelegateChanged(null);
+                    WorkManagerImpl activeInstance = getInstance();
+                    if (activeInstance != null) {
+                        WorkManagerWrapper.onDelegateChanged(activeInstance);
+                    } else if (prevPendingContext != null) {
+                        WorkManagerWrapper.onDeferredInitialized(prevPendingContext);
+                    }
+                }
+            };
+        }
+    }
+
+    /**
+     * Returns the pending {@link Configuration} recorded by
+     * {@link #initialize(Context, Configuration)} when initialization is deferred via multiprocess
+     * isolation, or {@code null} if no deferred initialization is pending (including when a
+     * delegate is currently active via {@link #setDelegate(WorkManagerImpl)}).
+     */
+    @VisibleForTesting
+    static @Nullable Configuration getPendingConfiguration() {
+        synchronized (sLock) {
+            return sDelegatedInstance != null ? null : sPendingConfiguration;
+        }
+    }
+
+    /**
+     * Returns the {@link Configuration} of the active {@link WorkManagerImpl} instance if one has
+     * been instantiated, or the pending {@link Configuration} recorded by
+     * {@link #initialize(Context, Configuration)} when initialization is deferred via multiprocess
+     * isolation, or {@code null} if WorkManager has not been configured.
+     */
+    @SuppressWarnings("deprecation")
+    @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
+    public static @Nullable Configuration getAssignedConfiguration() {
+        synchronized (sLock) {
+            WorkManagerImpl instance = getInstance();
+            if (instance != null) {
+                return instance.getConfiguration();
+            }
+            return sPendingConfiguration;
         }
     }
 
     /**
      * Retrieves the singleton instance of {@link WorkManagerImpl}.
      *
-     * @return The singleton instance of {@link WorkManagerImpl}
+     * <p>Note: May return {@code null} while initialization is deferred even though
+     * {@link #isInitialized()} is {@code true}; callers that need an instance must use
+     * {@link #getInstance(Context)}.
+     *
+     * @return The singleton instance of {@link WorkManagerImpl}, or {@code null} if not yet
+     *         instantiated.
      * @deprecated Call {@link WorkManagerImpl#getInstance(Context)} instead.
      */
     @Deprecated
@@ -168,17 +254,28 @@ public class WorkManagerImpl extends WorkManager {
     }
 
     /**
+     * Returns {@code true} if {@link WorkManagerImpl} has been initialized (either eagerly or
+     * deferred via multiprocess isolation).
      *
+     * <p>Note: When initialization is deferred via multiprocess isolation, this method returns
+     * {@code true} while the deprecated no-arg {@link #getInstance()} still returns {@code null}.
+     * Callers must use {@link #getInstance(Context)} to obtain the {@link WorkManagerImpl}
+     * instance.
      */
     @SuppressWarnings("deprecation")
     @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
     public static boolean isInitialized() {
-        WorkManagerImpl instance = getInstance();
-        return instance != null;
+        synchronized (sLock) {
+            return getInstance() != null || sPendingConfiguration != null;
+        }
     }
 
     /**
      * Retrieves the singleton instance of {@link WorkManagerImpl}.
+     *
+     * <p>If initialization was deferred via multiprocess isolation, the pending instance is
+     * created from the application context recorded by
+     * {@link #initialize(Context, Configuration)} and the supplied {@code context} is not used.
      *
      * @param context A context for on-demand initialization.
      * @return The singleton instance of {@link WorkManagerImpl}
@@ -188,18 +285,38 @@ public class WorkManagerImpl extends WorkManager {
         synchronized (sLock) {
             WorkManagerImpl instance = getInstance();
             if (instance == null) {
-                Context appContext = context.getApplicationContext();
-                if (appContext instanceof Configuration.Provider) {
-                    initialize(
-                            appContext,
-                            ((Configuration.Provider) appContext).getWorkManagerConfiguration());
-                    instance = getInstance(appContext);
+                if (sPendingConfiguration != null) {
+                    Context pendingContext = sPendingContext;
+                    Configuration pendingConfiguration = sPendingConfiguration;
+                    sPendingContext = null;
+                    sPendingConfiguration = null;
+                    try {
+                        initializeEagerLocked(pendingContext, pendingConfiguration);
+                    } catch (Throwable t) {
+                        if (!isInitialized()) {
+                            sPendingContext = pendingContext;
+                            sPendingConfiguration = pendingConfiguration;
+                        }
+                        throw t;
+                    }
                 } else {
-                    throw new IllegalStateException("WorkManager is not initialized properly.  You "
-                            + "have explicitly disabled WorkManagerInitializer in your manifest, "
-                            + "have not manually called WorkManager#initialize at this point, and "
-                            + "your Application does not implement Configuration.Provider.");
+                    Context appContext = context.getApplicationContext();
+                    if (appContext instanceof Configuration.Provider) {
+                        Configuration configuration =
+                                ((Configuration.Provider) appContext).getWorkManagerConfiguration();
+                        if (sPendingConfiguration != null) {
+                            throw alreadyInitializedException();
+                        }
+                        initializeEagerLocked(appContext, configuration);
+                    } else {
+                        throw new IllegalStateException("WorkManager is not initialized properly.  "
+                                + "You have explicitly disabled WorkManagerInitializer in your "
+                                + "manifest, have not manually called WorkManager#initialize at "
+                                + "this point, and your Application does not implement "
+                                + "Configuration.Provider.");
+                    }
                 }
+                instance = getInstance();
             }
 
             return instance;
@@ -207,9 +324,10 @@ public class WorkManagerImpl extends WorkManager {
     }
 
     /**
-     * Initializes the singleton instance of {@link WorkManagerImpl}.  You should only do this if
-     * you want to use a custom {@link Configuration} object and have disabled
-     * WorkManagerInitializer.
+     * Initializes the singleton instance of {@link WorkManagerImpl}, or records a pending
+     * configuration when process isolation is enabled so construction is deferred until the
+     * first {@link #getInstance(Context)} call.  You should only do this if you want to use a
+     * custom {@link Configuration} object and have disabled WorkManagerInitializer.
      *
      * @param context       A {@link Context} object for configuration purposes. Internally, this
      *                      class will call {@link Context#getApplicationContext()}, so you may
@@ -219,24 +337,52 @@ public class WorkManagerImpl extends WorkManager {
     @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
     public static void initialize(@NonNull Context context, @NonNull Configuration configuration) {
         synchronized (sLock) {
-            if (sDelegatedInstance != null && sDefaultInstance != null) {
-                throw new IllegalStateException("WorkManager is already initialized.  Did you "
-                        + "try to initialize it manually without disabling "
-                        + "WorkManagerInitializer? See "
-                        + "WorkManager#initialize(Context, Configuration) or the class level "
-                        + "Javadoc for more information.");
+            if (sPendingConfiguration != null) {
+                throw alreadyInitializedException();
             }
-
-            if (sDelegatedInstance == null) {
-                WorkManagerWrapper.checkCanBindDefault(sDefaultInstance);
-                context = context.getApplicationContext();
-                if (sDefaultInstance == null) {
-                    sDefaultInstance = createWorkManager(context, configuration);
+            if (sDelegatedInstance == null && sDefaultInstance == null
+                    && IsolationInternalBridge.isProcessIsolationEnabled(configuration)) {
+                // Assert WorkManagerWrapper is not bound while default and delegate are both null.
+                WorkManagerWrapper.checkCanBindDefault(null);
+                Context appContext = context.getApplicationContext();
+                if (appContext == null) {
+                    throw new IllegalStateException(
+                            "WorkManager cannot be initialized with a null application context.");
                 }
-                sDelegatedInstance = sDefaultInstance;
-                WorkManagerWrapper.onDefaultInitialized(sDefaultInstance);
+                WorkManagerWrapper.onDeferredInitialized(appContext);
+                sPendingContext = appContext;
+                sPendingConfiguration = configuration;
+                return;
             }
+            initializeEagerLocked(context, configuration);
         }
+    }
+
+    @GuardedBy("sLock")
+    private static void initializeEagerLocked(
+            @NonNull Context context,
+            @NonNull Configuration configuration) {
+        if (sDelegatedInstance != null && sDefaultInstance != null) {
+            throw alreadyInitializedException();
+        }
+
+        if (sDelegatedInstance == null) {
+            WorkManagerWrapper.checkCanBindDefault(sDefaultInstance);
+            context = context.getApplicationContext();
+            if (sDefaultInstance == null) {
+                sDefaultInstance = createWorkManager(context, configuration);
+            }
+            sDelegatedInstance = sDefaultInstance;
+            WorkManagerWrapper.onDefaultInitialized(sDefaultInstance);
+        }
+    }
+
+    private static IllegalStateException alreadyInitializedException() {
+        return new IllegalStateException("WorkManager is already initialized.  Did you "
+                + "try to initialize it manually without disabling "
+                + "WorkManagerInitializer? See "
+                + "WorkManager#initialize(Context, Configuration) or the class level "
+                + "Javadoc for more information.");
     }
 
     /**

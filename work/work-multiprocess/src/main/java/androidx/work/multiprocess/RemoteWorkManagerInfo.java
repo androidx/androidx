@@ -83,7 +83,10 @@ public final class RemoteWorkManagerInfo {
             mTaskExecutor = instance.getWorkTaskExecutor();
         } else {
             Context appContext = context.getApplicationContext();
-            if (appContext instanceof Configuration.Provider) {
+            Configuration assignedConfiguration = WorkManagerImpl.getAssignedConfiguration();
+            if (assignedConfiguration != null) {
+                mConfiguration = assignedConfiguration;
+            } else if (appContext instanceof Configuration.Provider) {
                 Configuration.Provider provider = (Configuration.Provider) appContext;
                 mConfiguration = provider.getWorkManagerConfiguration();
             } else {
