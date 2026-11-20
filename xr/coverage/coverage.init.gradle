@@ -1,0 +1,263 @@
+/*
+ * Copyright 2026 The Android Open Source Project
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *      http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+/*
+ * Opt-in Gradle init script for JaCoCo bytecode coverage across :xr:* modules.
+ *
+ * Usage (from frameworks/support):
+ *   ANDROIDX_PROJECTS=XR ./gradlew --init-script xr/coverage/coverage.init.gradle \
+ *       :runXrUnitTestsWithCoverage
+ *
+ * Optional extra execution data (.exec / .ec pulled from androidTest / MobileHarness):
+ *   -Pxr.coverage.execDir=/path/to/exec_dir  (or XR_COVERAGE_EXEC_DIR env var)
+ *   ./gradlew --init-script xr/coverage/coverage.init.gradle :createXrCoverageReport
+ */
+
+import org.gradle.api.tasks.testing.Test
+import org.gradle.testing.jacoco.plugins.JacocoTaskExtension
+import org.gradle.testing.jacoco.tasks.JacocoReport
+
+final String xrJacocoVersion = "0.8.8"
+final String createReportTaskName = "createXrCoverageReport"
+final String runUnitTestsTaskName = "runXrUnitTestsWithCoverage"
+
+final List<String> xrClassExcludes = [
+    "**/R.class",
+    "**/R\$*.class",
+    "**/BuildConfig.*",
+    "**/Manifest*.*",
+    "**/*_Factory*",
+    "**/*_MembersInjector*",
+    "**/androidx/xr/**/samples/**",
+    "**/androidx/xr/**/testing/**",
+]
+
+final Set<String> xrExcludedSoftwareTypes = [
+    "BENCHMARK",
+    "SAMPLES",
+    "TEST_APPLICATION",
+    "PUBLISHED_TEST_LIBRARY",
+    "PUBLISHED_KOTLIN_ONLY_TEST_LIBRARY",
+    "SNAPSHOT_ONLY_TEST_LIBRARY_WITH_API_TASKS",
+    "INTERNAL_TEST_LIBRARY",
+    "INTERNAL_HOST_TEST_LIBRARY",
+    "UNSET",
+] as Set
+
+// TODO: b/590839974 - Remove exclusion once camera-camera2-pipe D8 dexing under JaCoCo is fixed.
+final Set<String> xrExcludedAppPaths = [
+    ":xr:projected:integration-tests:testapp",
+] as Set
+
+def pinOfflineJacoco = { Project project ->
+    project.configurations.configureEach { cfg ->
+        cfg.resolutionStrategy.eachDependency { details ->
+            if (details.requested.group == "org.jacoco") {
+                details.useVersion(xrJacocoVersion)
+            }
+        }
+    }
+}
+
+def shouldInstrumentXrApp = { Project project ->
+    !xrExcludedAppPaths.contains(project.path) && !project.path.contains("macrobenchmark")
+}
+
+def shouldIncludeInSummary = { Project project ->
+    def androidxExt = project.extensions.findByName("androidx")
+    if (androidxExt == null) return false
+    def softwareTypeName = androidxExt.type?.orNull?.name
+    return softwareTypeName != null && !xrExcludedSoftwareTypes.contains(softwareTypeName)
+}
+
+gradle.rootProject { Project root ->
+    root.pluginManager.withPlugin("AndroidXRootPlugin") {
+        if (root.providers.gradleProperty("org.gradle.unsafe.isolated-projects").orNull == "true") {
+            return
+        }
+
+        root.pluginManager.apply("jacoco")
+        root.jacoco.toolVersion = xrJacocoVersion
+        pinOfflineJacoco(root)
+
+        File fallbackOutDir = root.extensions.extraProperties.has("outDir")
+            ? (root.extensions.extraProperties.get("outDir") as File)
+            : new File(root.projectDir.parentFile.parentFile, "out")
+        def distDirProvider = root.objects.directoryProperty().fileProvider(
+            root.providers.environmentVariable("DIST_DIR")
+                .map { new File(it) }
+                .orElse(root.provider { new File(fallbackOutDir, "dist") })
+        )
+        def reportDir = distDirProvider.dir("xr-coverage")
+        def execDirProvider = root.providers.gradleProperty("xr.coverage.execDir")
+            .orElse(root.providers.environmentVariable("XR_COVERAGE_EXEC_DIR"))
+
+        def reportTask = root.tasks.register(createReportTaskName, JacocoReport) { task ->
+            task.group = "Verification"
+            task.description =
+                "Generates an aggregated JaCoCo XML/HTML coverage report for XR libraries."
+            task.reports { reports ->
+                reports.xml.required.set(true)
+                reports.xml.outputLocation.set(reportDir.map { it.file("report.xml") })
+                reports.html.required.set(true)
+                reports.html.outputLocation.set(reportDir.map { it.dir("html") })
+            }
+            String extraExecDir = execDirProvider.orNull
+            if (extraExecDir != null && !extraExecDir.trim().isEmpty()) {
+                task.executionData.from(
+                    root.fileTree(extraExecDir) { tree ->
+                        tree.include("**/*.exec", "**/*.ec")
+                    }
+                )
+            }
+        }
+
+        root.tasks.register(runUnitTestsTaskName) { task ->
+            task.group = "Verification"
+            task.description =
+                "Runs host unit tests for XR libraries and generates :createXrCoverageReport."
+            task.dependsOn(reportTask)
+        }
+
+        // Ensure XR subprojects evaluate even when org.gradle.configureondemand=true.
+        root.subprojects.findAll { it.path.startsWith(":xr:") }.each { sub ->
+            root.evaluationDependsOn(sub.path)
+        }
+    }
+}
+
+gradle.allprojects { Project sub ->
+    if (!sub.path.startsWith(":xr:")) return
+
+    sub.pluginManager.apply("jacoco")
+    sub.jacoco.toolVersion = xrJacocoVersion
+    pinOfflineJacoco(sub)
+
+    sub.pluginManager.withPlugin("com.android.library") {
+        def androidExt = sub.extensions.findByName("android")
+        if (androidExt != null) {
+            androidExt.testCoverage.jacocoVersion = xrJacocoVersion
+            androidExt.buildTypes.named("release").configure { bt ->
+                bt.enableUnitTestCoverage = true
+                bt.enableAndroidTestCoverage = true
+            }
+        }
+    }
+
+    if (shouldInstrumentXrApp(sub)) {
+        sub.pluginManager.withPlugin("com.android.application") {
+            def androidExt = sub.extensions.findByName("android")
+            if (androidExt != null) {
+                androidExt.testCoverage.jacocoVersion = xrJacocoVersion
+                androidExt.buildTypes.named("debug").configure { bt ->
+                    bt.enableUnitTestCoverage = true
+                    bt.enableAndroidTestCoverage = true
+                }
+            }
+        }
+    }
+
+    // Robolectric and JDK 21 require includeNoLocationClasses and JDK exclusions (e.g. jdk.proxy*).
+    sub.tasks.withType(Test).configureEach { testTask ->
+        def jacocoExt = testTask.extensions.findByType(JacocoTaskExtension)
+        if (jacocoExt != null) {
+            jacocoExt.includeNoLocationClasses = true
+            jacocoExt.excludes = ["jdk.*", "sun.*"]
+        }
+    }
+
+    sub.afterEvaluate {
+        def root = sub.rootProject
+        if (root.providers.gradleProperty("org.gradle.unsafe.isolated-projects").orNull == "true") {
+            return
+        }
+        if (!root.tasks.names.contains(createReportTaskName)) return
+
+        root.tasks.named(createReportTaskName, JacocoReport).configure { reportTask ->
+            if (shouldInstrumentXrApp(sub)) {
+                sub.pluginManager.withPlugin("com.android.application") {
+                    reportTask.executionData.from(
+                        sub.fileTree(sub.layout.buildDirectory.dir("outputs/unit_test_code_coverage")) {
+                            it.include("**/*.exec")
+                        },
+                        sub.fileTree(sub.layout.buildDirectory.dir("outputs/code_coverage")) {
+                            it.include("**/*.ec")
+                        },
+                    )
+                    reportTask.mustRunAfter(
+                        sub.tasks.matching { it.name.contains("AndroidTest") || it instanceof Test }
+                    )
+                }
+            }
+
+            sub.pluginManager.withPlugin("com.android.library") {
+                reportTask.executionData.from(
+                    sub.fileTree(sub.layout.buildDirectory.dir("outputs/unit_test_code_coverage")) {
+                        it.include("**/*.exec")
+                    },
+                    sub.fileTree(sub.layout.buildDirectory.dir("outputs/code_coverage")) {
+                        it.include("**/*.ec")
+                    },
+                )
+                reportTask.mustRunAfter(
+                    sub.tasks.matching { it.name.contains("AndroidTest") || it instanceof Test }
+                )
+
+                if (shouldIncludeInSummary(sub)) {
+                    reportTask.dependsOn(
+                        sub.tasks.matching {
+                            it.name == "compileReleaseJavaWithJavac" ||
+                                it.name == "compileReleaseKotlin"
+                        }
+                    )
+                    reportTask.classDirectories.from(
+                        sub.fileTree(
+                            sub.layout.buildDirectory.dir(
+                                "intermediates/built_in_kotlinc/release/compileReleaseKotlin/classes"
+                            )
+                        ) {
+                            it.exclude(xrClassExcludes)
+                        },
+                        sub.fileTree(
+                            sub.layout.buildDirectory.dir(
+                                "intermediates/javac/release/compileReleaseJavaWithJavac/classes"
+                            )
+                        ) {
+                            it.exclude(xrClassExcludes)
+                        },
+                        sub.fileTree(sub.layout.buildDirectory.dir("tmp/kotlin-classes/release")) {
+                            it.exclude(xrClassExcludes)
+                        },
+                    )
+                    reportTask.sourceDirectories.from(
+                        sub.layout.projectDirectory.dir("src/main/java"),
+                        sub.layout.projectDirectory.dir("src/main/kotlin"),
+                    )
+                }
+            }
+        }
+
+        if (root.tasks.names.contains(runUnitTestsTaskName)) {
+            sub.pluginManager.withPlugin("com.android.library") {
+                if (shouldIncludeInSummary(sub)) {
+                    root.tasks.named(runUnitTestsTaskName).configure { anchor ->
+                        anchor.dependsOn(sub.tasks.matching { it.name == "testReleaseUnitTest" })
+                    }
+                }
+            }
+        }
+    }
+}
