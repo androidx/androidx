@@ -25,7 +25,10 @@ import com.google.common.io.BaseEncoding
  */
 public class UwbAddress(public val address: ByteArray) {
 
-    /** @throws [IllegalArgumentException] if address is invalid. */
+    /**
+     * @param address the device address (eg, MAC address).
+     * @throws [IllegalArgumentException] if address is invalid.
+     */
     public constructor(address: String) : this(BASE_16_SEPARATOR.decode(address))
 
     public companion object {

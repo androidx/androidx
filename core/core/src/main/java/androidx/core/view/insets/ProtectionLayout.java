@@ -59,19 +59,35 @@ public class ProtectionLayout extends FrameLayout {
     private final List<Protection> mProtections = new ArrayList<>();
     private ProtectionGroup mGroup;
 
+    /**
+     * @param context the Context the view is running in, through which it can access the current
+     *                theme, resources, etc.
+     */
     public ProtectionLayout(@NonNull Context context) {
         super(context);
     }
 
+    /**
+     * @param context the Context the view is running in, through which it can access the current
+     *                theme, resources, etc.
+     */
     public ProtectionLayout(@NonNull Context context, @Nullable AttributeSet attrs) {
         this(context, attrs, 0);
     }
 
+    /**
+     * @param context the Context the view is running in, through which it can access the current
+     *                theme, resources, etc.
+     */
     public ProtectionLayout(@NonNull Context context, @Nullable AttributeSet attrs,
             @AttrRes int defStyleAttr) {
         this(context, attrs, defStyleAttr, 0);
     }
 
+    /**
+     * @param context the Context the view is running in, through which it can access the current
+     *                theme, resources, etc.
+     */
     public ProtectionLayout(@NonNull Context context, @Nullable AttributeSet attrs,
             @AttrRes int defStyleAttr, @StyleRes int defStyleRes) {
         super(context, attrs, defStyleAttr, defStyleRes);
