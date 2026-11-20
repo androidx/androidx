@@ -22,11 +22,13 @@ import androidx.tracing.AbstractTraceDriver
 public expect class TraceDriver : AbstractTraceDriver {
     public companion object {
         /**
-         * @return a [TraceDriver] instance that is a stub (does nothing). This is useful as a
-         *   placeholder when you want to enable / disable tracing for the program.
+         * Returns a [TraceDriver] instance that is a stub (does nothing). This is useful as a
+         * placeholder when you want to enable / disable tracing for the program.
          *
          * Effectively, this uses a [androidx.tracing.Tracer] that drops all trace packets. To get a
          * stub tracer, you can also use the [androidx.tracing.Tracer.getStubTracer] API.
+         *
+         * @return a stub [TraceDriver] that does nothing
          */
         @JvmStatic public fun getStubTraceDriver(): TraceDriver
     }
