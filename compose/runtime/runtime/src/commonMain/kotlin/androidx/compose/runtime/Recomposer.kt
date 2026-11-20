@@ -184,6 +184,9 @@ internal interface RecomposerErrorInfo {
 
 /**
  * The scheduler for performing recomposition and applying updates to one or more [Composition]s.
+ *
+ * @param effectCoroutineContext The [CoroutineContext] with which effects for the composition will
+ *   be executed in.
  */
 // RedundantVisibilityModifier suppressed because metalava picks up internal function overrides
 // if 'internal' is not explicitly specified - b/171342041
