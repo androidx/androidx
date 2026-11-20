@@ -79,16 +79,13 @@ public object RemoteFontVariation {
      * [Setting.axisName].
      *
      * @property settings The settings to apply, unique by [Setting.axisName].
+     * @param settings The [Setting]s to apply, which must be unique by [Setting.axisName].
+     * @constructor Creates [Settings] from the given [settings], which must be unique by
+     *   [Setting.axisName]. Throws [IllegalArgumentException] if [settings] contains duplicate
+     *   [Setting.axisName]s.
      */
     @Immutable
-    public class Settings
-    /**
-     * Creates [Settings] from the given [settings], which must be unique by [Setting.axisName].
-     *
-     * @param settings The [Setting]s to apply, which must be unique by [Setting.axisName].
-     * @throws IllegalArgumentException if [settings] contains duplicate [Setting.axisName]s.
-     */
-    public constructor(settings: List<Setting>) {
+    public class Settings(settings: List<Setting>) {
         public val settings: List<Setting> = List(settings.size) { settings[it] }
 
         /**
