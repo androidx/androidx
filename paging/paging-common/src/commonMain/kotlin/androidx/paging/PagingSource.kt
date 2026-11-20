@@ -109,6 +109,11 @@ public abstract class PagingSource<Key : Any, Value : Any> {
         /**
          * Params for an initial load request on a [PagingSource] from [PagingSource.load] or a
          * refresh triggered by [invalidate].
+         *
+         * @param loadSize Requested number of items to load.
+         * @param placeholdersEnabled From [PagingConfig.enablePlaceholders], true if placeholders
+         *   are enabled. If true, the load request for this [LoadParams] must populate
+         *   [LoadResult.Page.itemsBefore] and [LoadResult.Page.itemsAfter].
          */
         public class Refresh<Key : Any>
         constructor(override val key: Key?, loadSize: Int, placeholdersEnabled: Boolean) :
@@ -117,6 +122,11 @@ public abstract class PagingSource<Key : Any, Value : Any> {
         /**
          * Params to load a page of data from a [PagingSource] via [PagingSource.load] to be
          * appended to the end of the list.
+         *
+         * @param loadSize Requested number of items to load.
+         * @param placeholdersEnabled From [PagingConfig.enablePlaceholders], true if placeholders
+         *   are enabled. If true, the load request for this [LoadParams] must populate
+         *   [LoadResult.Page.itemsBefore] and [LoadResult.Page.itemsAfter].
          */
         public class Append<Key : Any>
         constructor(override val key: Key, loadSize: Int, placeholdersEnabled: Boolean) :
@@ -125,6 +135,11 @@ public abstract class PagingSource<Key : Any, Value : Any> {
         /**
          * Params to load a page of data from a [PagingSource] via [PagingSource.load] to be
          * prepended to the start of the list.
+         *
+         * @param loadSize Requested number of items to load.
+         * @param placeholdersEnabled From [PagingConfig.enablePlaceholders], true if placeholders
+         *   are enabled. If true, the load request for this [LoadParams] must populate
+         *   [LoadResult.Page.itemsBefore] and [LoadResult.Page.itemsAfter].
          */
         public class Prepend<Key : Any>
         constructor(override val key: Key, loadSize: Int, placeholdersEnabled: Boolean) :
