@@ -92,7 +92,7 @@ public sealed class StorageDomain {
      *
      * @property prefName The name of the SharedPreferences XML file (excluding the .xml extension).
      * @property key The specific preference key to seed or verify.
-     * @property value The value associated with the preference key, or `null` if asserting missing
+     * @param value The value associated with the preference key, or `null` if asserting missing
      *   state. Supported types are: String, Int, Long, Float, Boolean, a Set of Strings, or null;
      *   other types fail construction with an [IllegalArgumentException]. A set is stored with
      *   `putStringSet` and compared regardless of the order of its elements; the preference keeps a
@@ -112,7 +112,7 @@ public sealed class StorageDomain {
         value: Any? = null,
         public val isDeviceProtectedStorage: Boolean = false,
     ) : StorageDomain() {
-
+        /** The value associated with the preference key, or `null` if asserting missing */
         public val value: Any? =
             if (value is Set<*>) Collections.unmodifiableSet(LinkedHashSet(value)) else value
 
@@ -166,13 +166,12 @@ public sealed class StorageDomain {
      * @property dataStoreName The name of the Preferences DataStore, as the app passes it to
      *   `preferencesDataStore`.
      * @property key The preference key to seed or verify.
-     * @property value The value associated with [key], or `null` if asserting missing state.
-     *   Supported types are: String, Int, Long, Float, Double, Boolean, ByteArray, a Set of
-     *   Strings, or null; other types fail construction with an [IllegalArgumentException]. The
-     *   domain keeps a copy of a set or byte array, and returns a new copy of a byte array on each
-     *   read. A `null` value is seeded by removing the key and verified by checking that the key is
-     *   absent. Clearing app data also removes the key, so a `null` value cannot detect a restore
-     *   that loses data.
+     * @param value The value associated with [key], or `null` if asserting missing state. Supported
+     *   types are: String, Int, Long, Float, Double, Boolean, ByteArray, a Set of Strings, or null;
+     *   other types fail construction with an [IllegalArgumentException]. The domain keeps a copy
+     *   of a set or byte array, and returns a new copy of a byte array on each read. A `null` value
+     *   is seeded by removing the key and verified by checking that the key is absent. Clearing app
+     *   data also removes the key, so a `null` value cannot detect a restore that loses data.
      * @property isDeviceProtectedStorage Whether the Preferences DataStore file is in
      *   device-protected storage, which is available before the user first unlocks the device,
      *   rather than in the default storage of the app. That is credential-encrypted storage, unless
@@ -197,6 +196,7 @@ public sealed class StorageDomain {
             }
         }
 
+        /** The value associated with [key], or `null` if asserting missing state. */
         public val value: Any? =
             when (value) {
                 is ByteArray -> value.clone()
@@ -241,7 +241,7 @@ public sealed class StorageDomain {
      *   record.
      * @property primaryKeyVal The value of the primary key used to identify the target record.
      *   Supported types are: String, Int, Long, Float, Double, Boolean.
-     * @property columnValues A non-empty Map of column names to their values to populate or verify.
+     * @param columnValues A non-empty Map of column names to their values to populate or verify.
      *   Supported types are: String, Int, Long, Float, Double, Boolean, or null, which stands for
      *   SQL `NULL`. It may include [primaryKeyCol], matched case-insensitively like SQLite column
      *   names, but only with a value whose string form equals that of [primaryKeyVal]; otherwise
@@ -263,6 +263,7 @@ public sealed class StorageDomain {
         public val isDeviceProtectedStorage: Boolean = false,
     ) : StorageDomain() {
 
+        /** A non-empty Map of column names to their values to populate or verify. */
         public val columnValues: Map<String, Any?> =
             Collections.unmodifiableMap(LinkedHashMap(columnValues))
 
@@ -372,7 +373,7 @@ public sealed class StorageDomain {
      *
      * @property path The path of the file, relative to the app's files directory
      *   (`Context.getFilesDir()`), such as `"my_image.png"`. An absolute path is used as is.
-     * @property content The raw byte array content of the file. The domain keeps a copy of it, and
+     * @param content The raw byte array content of the file. The domain keeps a copy of it, and
      *   returns a new copy on each read.
      * @property isDeviceProtectedStorage Whether the file is in device-protected storage, which is
      *   available before the user first unlocks the device, rather than in the default storage of
@@ -387,6 +388,10 @@ public sealed class StorageDomain {
         content: ByteArray,
         public val isDeviceProtectedStorage: Boolean = false,
     ) : StorageDomain() {
+        /**
+         * The raw byte array content of the file. The domain keeps a copy of it, and returns a new
+         * copy on each read.
+         */
         public val content: ByteArray = content.clone()
             get() = field.clone()
 
@@ -425,12 +430,12 @@ public sealed class StorageDomain {
      *   seeds the data
      * @property verifyAction class name of the [androidx.test.backup.BackupDeviceAction] that
      *   verifies the data after the restore
-     * @property populateArgs arguments for [populateAction], as
-     *   [BackupRestoreController.runOnDevice] takes them. The keys `actionClass`, `argsFile`,
-     *   `debug`, `redirect_dir` and `runToken` are reserved for the runner; with one of them,
+     * @param populateArgs arguments for [populateAction], as [BackupRestoreController.runOnDevice]
+     *   takes them. The keys `actionClass`, `argsFile`, `debug`, `redirect_dir` and `runToken` are
+     *   reserved for the runner; with one of them, construction fails with an
+     *   [IllegalArgumentException]. The domain keeps a copy of it.
+     * @param verifyArgs arguments for [verifyAction]. The same keys are reserved; with one of them,
      *   construction fails with an [IllegalArgumentException]. The domain keeps a copy of it.
-     * @property verifyArgs arguments for [verifyAction]. The same keys are reserved; with one of
-     *   them, construction fails with an [IllegalArgumentException]. The domain keeps a copy of it.
      */
     public class CustomData(
         public val populateAction: String,
@@ -445,9 +450,18 @@ public sealed class StorageDomain {
             verifyAction: String,
         ) : this(populateAction, verifyAction, emptyMap(), emptyMap())
 
+        /**
+         * Arguments for [populateAction], as [BackupRestoreController.runOnDevice] takes them. The
+         * keys `actionClass`, `argsFile`, `debug`, `redirect_dir` and `runToken` are reserved for
+         * the runner; with one of them, construction fails with an [IllegalArgumentException].
+         */
         public val populateArgs: Map<String, String> =
             Collections.unmodifiableMap(LinkedHashMap(populateArgs))
 
+        /**
+         * Arguments for [verifyAction]. The same keys are reserved; with one of them, construction
+         * fails with an [IllegalArgumentException].
+         */
         public val verifyArgs: Map<String, String> =
             Collections.unmodifiableMap(LinkedHashMap(verifyArgs))
 
