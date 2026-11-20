@@ -822,6 +822,12 @@ public class ConstraintWidget {
         addAnchors();
     }
 
+    /**
+     * @param x      x position
+     * @param y      y position
+     * @param width  width of the layout
+     * @param height height of the layout
+     */
     public ConstraintWidget(String debugName, int x, int y, int width, int height) {
         this(x, y, width, height);
         setDebugName(debugName);
@@ -847,6 +853,10 @@ public class ConstraintWidget {
         }
     }
 
+    /**
+     * @param width  width of the layout
+     * @param height height of the layout
+     */
     public ConstraintWidget(String debugName, int width, int height) {
         this(width, height);
         setDebugName(debugName);
