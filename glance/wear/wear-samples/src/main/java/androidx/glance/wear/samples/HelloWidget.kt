@@ -23,7 +23,9 @@ import androidx.compose.remote.creation.compose.layout.RemoteComposable
 import androidx.compose.remote.creation.compose.modifier.RemoteModifier
 import androidx.compose.remote.creation.compose.modifier.background
 import androidx.compose.remote.creation.compose.modifier.fillMaxSize
+import androidx.compose.remote.creation.compose.modifier.padding
 import androidx.compose.remote.creation.compose.state.rc
+import androidx.compose.remote.creation.compose.state.rdp
 import androidx.compose.remote.creation.compose.state.rf
 import androidx.compose.remote.creation.compose.state.rs
 import androidx.compose.remote.creation.compose.text.RemoteFontVariation
@@ -109,7 +111,7 @@ fun HelloLargeWidgetPreview(
 ) = WearWidgetPreview(HelloWidget(), params = params)
 
 /**
- * Demonstrates the simplified preview overload using a trailing lambda for [HelloWidgetContent].
+ * Demonstrates previewing a [WearWidgetDocument] directly for [HelloWidgetContent].
  *
  * This is ideal for rapid UI prototyping or for previewing internal sub-composables (like
  * [HelloWidgetContent]) in isolation. It avoids the need to instantiate the full widget class or
@@ -121,14 +123,42 @@ fun HelloSmallWidgetPreview(
     @PreviewParameter(SquircleSmallWidgetPreviewParams::class) params: WearWidgetParams
 ) =
     WearWidgetPreview(
+        document =
+            WearWidgetDocument(
+                background = {
+                    RemoteBox(
+                        modifier =
+                            RemoteModifier.fillMaxSize()
+                                .background(getBackgroundColor(params.containerType).rc)
+                    )
+                }
+            ) {
+                HelloWidgetContent(params.containerType)
+            },
         params = params,
-        background = {
-            RemoteBox(
-                modifier =
-                    RemoteModifier.fillMaxSize()
-                        .background(getBackgroundColor(params.containerType).rc)
-            )
-        },
-    ) {
-        HelloWidgetContent(params.containerType)
-    }
+    )
+
+/**
+ * Demonstrates previewing a [WearWidgetDocument] directly with `edgeToEdge = true`, allowing the
+ * content area to extend to the container edges without inner safe padding while remaining clipped
+ * to the container's corner radius.
+ */
+@Preview
+@Composable
+fun HelloEdgeToEdgeWidgetPreview(
+    @PreviewParameter(SquircleSmallWidgetPreviewParams::class) params: WearWidgetParams
+) =
+    WearWidgetPreview(
+        document =
+            WearWidgetDocument(edgeToEdge = true) {
+                RemoteBox(
+                    modifier =
+                        RemoteModifier.fillMaxSize()
+                            .background(getBackgroundColor(params.containerType).rc)
+                            .padding(8.rdp)
+                ) {
+                    HelloWidgetContent(params.containerType)
+                }
+            },
+        params = params,
+    )
