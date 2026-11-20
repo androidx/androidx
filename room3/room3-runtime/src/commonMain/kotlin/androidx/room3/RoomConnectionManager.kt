@@ -88,31 +88,39 @@ public abstract class BaseRoomConnectionManager {
                             "callbacks?"
                     }
 
-                    val connection =
-                        if (!isConfigured) {
-                            tryOpenInitialConnection(delegate, resolvedFileName)
-                        } else {
-                            delegate.open(resolvedFileName)
-                        }
-                    try {
-                        if (!isConfigured) {
-                            // Perform initial connection configuration
-                            try {
-                                isInitializing = true
-                                configureDatabase(connection)
-                            } finally {
-                                isInitializing = false
+                    return@withLock if (!isConfigured) {
+                        // Perform initial connection open and configuration
+                        try {
+                            isInitializing = true
+                            retryOnOpenFailure {
+                                val connection =
+                                    tryOpenInitialConnection(delegate, resolvedFileName)
+                                try {
+                                    configureDatabase(connection)
+                                } catch (th: Throwable) {
+                                    // Close connection if anything goes wrong during configuration,
+                                    // avoids leak
+                                    connection.close()
+                                    throw th
+                                }
+                                connection
                             }
-                        } else {
-                            // Perform other non-initial connection configuration
-                            configurationConnection(connection)
+                        } finally {
+                            isInitializing = false
                         }
-                    } catch (th: Throwable) {
-                        // Close connection if anything goes wrong during configuration, avoids leak
-                        connection.close()
-                        throw th
+                    } else {
+                        // Perform other non-initial connection open and configuration
+                        val connection = delegate.open(resolvedFileName)
+                        try {
+                            configurationConnection(connection)
+                        } catch (th: Throwable) {
+                            // Close connection if anything goes wrong during configuration, avoids
+                            // leak
+                            connection.close()
+                            throw th
+                        }
+                        connection
                     }
-                    return@withLock connection
                 },
                 onLockError = { error ->
                     throw IllegalStateException(
@@ -122,6 +130,20 @@ public abstract class BaseRoomConnectionManager {
                     )
                 },
             )
+    }
+
+    /* Opens a connection, invoking the open failure handler and retrying once on recovery. */
+    private suspend fun retryOnOpenFailure(open: suspend () -> SQLiteConnection): SQLiteConnection {
+        return try {
+            open()
+        } catch (ex: Exception) {
+            val handler = configuration.openFailureHandler
+            if (handler == null || ex is CancellationException) {
+                throw ex
+            }
+            handler.onOpenFailure(ex)
+            open()
+        }
     }
 
     /**

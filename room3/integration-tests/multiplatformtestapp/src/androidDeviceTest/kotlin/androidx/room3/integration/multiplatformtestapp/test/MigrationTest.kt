@@ -63,7 +63,7 @@ class MigrationTest : BaseNonWebMigrationTest() {
         deleteDatabaseFile()
     }
 
-    private fun deleteDatabaseFile() {
+    override fun deleteDatabaseFile() {
         instrumentation.targetContext.deleteDatabase(file.name)
     }
 }

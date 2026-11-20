@@ -29,6 +29,7 @@ import kotlin.test.Test
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
@@ -227,6 +228,153 @@ abstract class BaseBuilderTest {
         }
         assertThat(syncMode).isEqualTo(2) // FULL mode
 
+        database.close()
+    }
+
+    @Test
+    fun openFailureHandler_notCalledOnSuccess() = runTest {
+        var handlerInvoked = 0
+        val database = getRoomDatabaseBuilder().setOpenFailureHandler { handlerInvoked++ }.build()
+
+        database.dao().insertItem(1)
+        assertThat(handlerInvoked).isEqualTo(0)
+        database.close()
+    }
+
+    @Test
+    fun openFailureHandler_rethrow() = runTest {
+        var handlerInvoked = 0
+        var handledException: Exception? = null
+        val failure = IllegalStateException("open failed")
+        val database =
+            getRoomDatabaseBuilder()
+                .addCallback(
+                    object : RoomDatabase.Callback() {
+                        override suspend fun onOpen(connection: SQLiteConnection) {
+                            throw failure
+                        }
+                    }
+                )
+                .setOpenFailureHandler { ex ->
+                    handlerInvoked++
+                    handledException = ex
+                    throw ex
+                }
+                .build()
+
+        assertThrows<IllegalStateException> { database.dao().getItemList() }
+            .hasMessageThat()
+            .isEqualTo("open failed")
+        assertThat(handledException).isSameInstanceAs(failure)
+        assertThat(handlerInvoked).isEqualTo(1)
+
+        assertThrows<IllegalStateException> { database.dao().getItemList() }
+        assertThat(handlerInvoked).isEqualTo(2)
+        database.close()
+    }
+
+    @Test
+    fun openFailureHandler_customRecovery_retriesOnce() = runTest {
+        var shouldFail = true
+        var onOpenInvoked = 0
+        var handlerInvoked = 0
+        val database =
+            getRoomDatabaseBuilder()
+                .addCallback(
+                    object : RoomDatabase.Callback() {
+                        override suspend fun onOpen(connection: SQLiteConnection) {
+                            onOpenInvoked++
+                            if (shouldFail) {
+                                throw IllegalStateException("transient failure")
+                            }
+                        }
+                    }
+                )
+                .setOpenFailureHandler {
+                    handlerInvoked++
+                    shouldFail = false
+                }
+                .build()
+
+        database.dao().insertItem(1)
+        assertThat(database.dao().getItemList()).hasSize(1)
+        assertThat(handlerInvoked).isEqualTo(1)
+        assertThat(onOpenInvoked).isEqualTo(2)
+        database.close()
+    }
+
+    @Test
+    fun openFailureHandler_recursiveAccess_throws() = runTest {
+        var handlerInvoked = 0
+        var database: SampleDatabase? = null
+        database =
+            getRoomDatabaseBuilder()
+                .setQueryCoroutineContext(Dispatchers.Unconfined)
+                .addCallback(
+                    object : RoomDatabase.Callback() {
+                        override suspend fun onOpen(connection: SQLiteConnection) {
+                            throw IllegalStateException("open failed")
+                        }
+                    }
+                )
+                .setOpenFailureHandler {
+                    handlerInvoked++
+                    checkNotNull(database).dao().getItemList()
+                }
+                .build()
+
+        assertThrows<IllegalStateException> { database.dao().getItemList() }
+            .hasMessageThat()
+            .contains("Recursive database initialization detected.")
+        assertThat(handlerInvoked).isEqualTo(1)
+        database.close()
+    }
+
+    @Test
+    fun openFailureHandler_notCalledOnCancellation() = runTest {
+        var handlerInvoked = 0
+        val onOpenStarted = CompletableDeferred<Unit>()
+        val onOpenBlocker = CompletableDeferred<Unit>()
+        val database =
+            getRoomDatabaseBuilder()
+                .addCallback(
+                    object : RoomDatabase.Callback() {
+                        override suspend fun onOpen(connection: SQLiteConnection) {
+                            onOpenStarted.complete(Unit)
+                            onOpenBlocker.await()
+                        }
+                    }
+                )
+                .setOpenFailureHandler { handlerInvoked++ }
+                .build()
+
+        val job = launch(backgroundDispatcher) { database.dao().getItemList() }
+        onOpenStarted.await()
+        job.cancelAndJoin()
+        database.close()
+
+        assertThat(handlerInvoked).isEqualTo(0)
+    }
+
+    @Test
+    fun openFailureHandler_notCalledOnFatalError() = runTest {
+        var handlerInvoked = 0
+        val database =
+            getRoomDatabaseBuilder()
+                .addCallback(
+                    object : RoomDatabase.Callback() {
+                        override suspend fun onOpen(connection: SQLiteConnection) {
+                            throw AssertionError("fatal error")
+                        }
+                    }
+                )
+                .setOpenFailureHandler { handlerInvoked++ }
+                .build()
+
+        assertThrows<AssertionError> { database.dao().getItemList() }
+            .hasMessageThat()
+            .isEqualTo("fatal error")
+        assertThat(handlerInvoked).isEqualTo(0)
         database.close()
     }
 }

@@ -21,6 +21,7 @@ import androidx.room3.RoomDatabase
 import androidx.room3.testing.MigrationTestHelper
 import androidx.sqlite.SQLiteDriver
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
+import java.io.File
 import kotlin.io.path.Path
 import kotlin.io.path.createTempFile
 import org.junit.Rule
@@ -42,5 +43,13 @@ class MigrationTest : BaseNonWebMigrationTest() {
 
     override fun getDatabaseBuilder(): RoomDatabase.Builder<MigrationDatabase> {
         return Room.databaseBuilder<MigrationDatabase>(tempFilePath.toString()).setDriver(driver)
+    }
+
+    override fun deleteDatabaseFile() {
+        val path = tempFilePath.toString()
+        File(path).delete()
+        File("$path-wal").delete()
+        File("$path-shm").delete()
+        File("$path-journal").delete()
     }
 }
