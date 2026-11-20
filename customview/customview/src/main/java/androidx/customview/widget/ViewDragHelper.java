@@ -520,14 +520,14 @@ public class ViewDragHelper {
     }
 
     /**
-     * @return The currently captured view, or null if no view has been captured.
+     * Returns the currently captured view, or null if no view has been captured.
      */
     public @Nullable View getCapturedView() {
         return mCapturedView;
     }
 
     /**
-     * @return The ID of the pointer currently dragging the captured view,
+     * Returns the ID of the pointer currently dragging the captured view,
      *         or {@link #INVALID_POINTER}.
      */
     public int getActivePointerId() {
@@ -535,7 +535,7 @@ public class ViewDragHelper {
     }
 
     /**
-     * @return The minimum distance in pixels that the user must travel to initiate a drag
+     * Returns the minimum distance in pixels that the user must travel to initiate a drag.
      */
     @Px
     public int getTouchSlop() {

@@ -281,17 +281,17 @@ public abstract class ExploreByTouchHelper extends AccessibilityDelegateCompat {
     }
 
     /**
-     * @return the identifier of the virtual view that has accessibility focus
+     * Returns the identifier of the virtual view that has accessibility focus
      *         or {@link #INVALID_ID} if no virtual view has accessibility
-     *         focus
+     *         focus.
      */
     public final int getAccessibilityFocusedVirtualViewId() {
         return mAccessibilityFocusedVirtualViewId;
     }
 
     /**
-     * @return the identifier of the virtual view that has keyboard focus
-     *         or {@link #INVALID_ID} if no virtual view has keyboard focus
+     * Returns the identifier of the virtual view that has keyboard focus
+     *         or {@link #INVALID_ID} if no virtual view has keyboard focus.
      */
     public final int getKeyboardFocusedVirtualViewId() {
         return mKeyboardFocusedVirtualViewId;
