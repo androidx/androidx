@@ -39,7 +39,9 @@ import androidx.compose.ui.text.font.FontFamily
  * The emphasized versions of the baseline styles add dynamism and personality to the baseline
  * styles. It can be used to further stylize select pieces of text. The emphasized states have
  * pragmatic uses, such as creating clearer division of content and drawing users' eyes to relevant
- * material.
+ * material. Each emphasized style defaults to the Material emphasized type scale independently of
+ * its baseline style, so when customizing a baseline style, also pass its emphasized style if it
+ * should match.
  *
  * To learn more about typography, see
  * [Material Design typography](https://m3.material.io/styles/typography/overview).
@@ -428,60 +430,10 @@ public class Typography(
     /** an emphasized version of [labelSmall]. */
     public val labelSmallEmphasized: TextStyle = labelSmallEmphasized
 
-    /**
-     * The Material Design type scale includes a range of contrasting styles that support the needs
-     * of your product and its content.
-     *
-     * Use typography to make writing legible and beautiful. Material's default type scale includes
-     * contrasting and flexible styles to support a wide range of use cases.
-     *
-     * The type scale is a combination of thirteen styles that are supported by the type system. It
-     * contains reusable categories of text, each with an intended application and meaning.
-     *
-     * To learn more about typography, see
-     * [Material Design typography](https://m3.material.io/styles/typography/overview).
-     *
-     * @param displayLarge displayLarge is the largest display text.
-     * @param displayMedium displayMedium is the second largest display text.
-     * @param displaySmall displaySmall is the smallest display text.
-     * @param headlineLarge headlineLarge is the largest headline, reserved for short, important
-     *   text or numerals. For headlines, you can choose an expressive font, such as a display,
-     *   handwritten, or script style. These unconventional font designs have details and intricacy
-     *   that help attract the eye.
-     * @param headlineMedium headlineMedium is the second largest headline, reserved for short,
-     *   important text or numerals. For headlines, you can choose an expressive font, such as a
-     *   display, handwritten, or script style. These unconventional font designs have details and
-     *   intricacy that help attract the eye.
-     * @param headlineSmall headlineSmall is the smallest headline, reserved for short, important
-     *   text or numerals. For headlines, you can choose an expressive font, such as a display,
-     *   handwritten, or script style. These unconventional font designs have details and intricacy
-     *   that help attract the eye.
-     * @param titleLarge titleLarge is the largest title, and is typically reserved for
-     *   medium-emphasis text that is shorter in length. Serif or sans serif typefaces work well for
-     *   subtitles.
-     * @param titleMedium titleMedium is the second largest title, and is typically reserved for
-     *   medium-emphasis text that is shorter in length. Serif or sans serif typefaces work well for
-     *   subtitles.
-     * @param titleSmall titleSmall is the smallest title, and is typically reserved for
-     *   medium-emphasis text that is shorter in length. Serif or sans serif typefaces work well for
-     *   subtitles.
-     * @param bodyLarge bodyLarge is the largest body, and is typically used for long-form writing
-     *   as it works well for small text sizes. For longer sections of text, a serif or sans serif
-     *   typeface is recommended.
-     * @param bodyMedium bodyMedium is the second largest body, and is typically used for long-form
-     *   writing as it works well for small text sizes. For longer sections of text, a serif or sans
-     *   serif typeface is recommended.
-     * @param bodySmall bodySmall is the smallest body, and is typically used for long-form writing
-     *   as it works well for small text sizes. For longer sections of text, a serif or sans serif
-     *   typeface is recommended.
-     * @param labelLarge labelLarge text is a call to action used in different types of buttons
-     *   (such as text, outlined and contained buttons) and in tabs, dialogs, and cards. Button text
-     *   is typically sans serif, using all caps text.
-     * @param labelMedium labelMedium is one of the smallest font sizes. It is used sparingly to
-     *   annotate imagery or to introduce a headline.
-     * @param labelSmall labelSmall is one of the smallest font sizes. It is used sparingly to
-     *   annotate imagery or to introduce a headline.
-     */
+    @Deprecated(
+        message = "Maintained for binary compatibility.",
+        level = DeprecationLevel.HIDDEN,
+    )
     public constructor(
         displayLarge: TextStyle = typographyTokens.DisplayLarge,
         displayMedium: TextStyle = typographyTokens.DisplayMedium,
@@ -597,7 +549,10 @@ public class Typography(
             labelSmallEmphasized = labelSmallEmphasized,
         )
 
-    /** Returns a copy of this Typography, optionally overriding some of the values. */
+    @Deprecated(
+        message = "Maintained for binary compatibility.",
+        level = DeprecationLevel.HIDDEN,
+    )
     public fun copy(
         displayLarge: TextStyle = this.displayLarge,
         displayMedium: TextStyle = this.displayMedium,
