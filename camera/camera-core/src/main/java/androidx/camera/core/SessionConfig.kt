@@ -237,7 +237,11 @@ constructor(
         validateFeatureGroups()
     }
 
-    /** Creates the [SessionConfig] from use cases only. */
+    /**
+     * Creates the [SessionConfig] from use cases only.
+     *
+     * @param useCases The list of [UseCase] to be attached to the camera and receive camera data.
+     */
     public constructor(vararg useCases: UseCase) : this(useCases.toList())
 
     private fun validateFrameRate() {

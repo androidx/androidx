@@ -55,10 +55,10 @@ import kotlinx.atomicfu.atomic
  * [ImagePlane] instances. Calling [close] closes the associated `HardwareBuffer` on the first
  * invocation.
  *
- * @param width The image width in pixels.
- * @param height The image height in pixels.
- * @param format The image format constant from [android.graphics.ImageFormat].
- * @param timestamp The capture timestamp in nanoseconds.
+ * @property width The image width in pixels.
+ * @property height The image height in pixels.
+ * @property format The image format constant from [android.graphics.ImageFormat].
+ * @property timestamp The capture timestamp in nanoseconds.
  * @param byteBuffer An optional [ByteBuffer] that backs automatic [imagePlanes] generation and
  *   `unwrapAs(ByteBuffer::class.java)`. If `null`, `FakeImage` lazily allocates a native-order
  *   direct buffer of [ImageFormats.bytesPerImage] bytes when needed. If you provide a buffer and
@@ -68,7 +68,8 @@ import kotlinx.atomicfu.atomic
  *   and higher, its dimensions must match `width` and `height`. If `null`, accessing
  *   [hardwareBuffer] lazily creates a synthetic [HardwareBuffer] when supported by the platform.
  *   Calling [close] closes this buffer on the first invocation.
- * @param cropRect The visible crop rectangle of the image. Defaults to `Rect(0, 0, width, height)`.
+ * @property cropRect The visible crop rectangle of the image. Defaults to `Rect(0, 0, width,
+ *   height)`.
  * @param imagePlanes An optional list of pre-configured [ImagePlane] instances. If non-empty,
  *   [imagePlanes] returns this list directly without slicing `byteBuffer`. If empty, [imagePlanes]
  *   lazily generates format-specific planes from `byteBuffer` on first access.
