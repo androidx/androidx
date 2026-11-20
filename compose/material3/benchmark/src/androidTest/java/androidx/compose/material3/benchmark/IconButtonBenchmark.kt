@@ -117,6 +117,7 @@ class IconButtonBenchmark(
         benchmarkRule.toggleStateBenchmarkRecompose(
             iconButtonTestCaseFactory,
             assertOneRecomposition = false,
+            requireRecomposition = rippleConfig != RippleConfigType.InsetFocusRing,
         )
     }
 
@@ -124,6 +125,7 @@ class IconButtonBenchmark(
     fun iconButton_focus_layout() {
         benchmarkRule.toggleStateBenchmarkLayout(
             iconButtonTestCaseFactory,
+            toggleCausesRecompose = rippleConfig != RippleConfigType.InsetFocusRing,
             assertOneRecomposition = false,
         )
     }
@@ -132,6 +134,7 @@ class IconButtonBenchmark(
     fun iconButton_focus_draw() {
         benchmarkRule.toggleStateBenchmarkDraw(
             iconButtonTestCaseFactory,
+            toggleCausesRecompose = rippleConfig != RippleConfigType.InsetFocusRing,
             assertOneRecomposition = false,
         )
     }
