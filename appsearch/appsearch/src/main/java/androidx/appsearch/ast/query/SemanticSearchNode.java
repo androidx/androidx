@@ -91,8 +91,12 @@ public final class SemanticSearchNode implements FunctionNode {
      *     used.
      * </ul>
      *
-     * <p>See {@link #SemanticSearchNode(int, float, float, int)} for an explanation of the
-     * parameters.
+     * @param vectorIndex The index of the embedding vector in the list of vectors returned by
+     *                   {@link SearchSpec#getEmbeddingParameters()} to use in the search.
+     * @param lowerBound The lower bound on similarity score for a embedding vector such that the
+     *                   associated document will be returned.
+     * @param upperBound The upper bound on similarity score for a embedding vector such that the
+     *                   associated document will be returned.
      */
     public SemanticSearchNode(int vectorIndex, float lowerBound, float upperBound) {
         this(vectorIndex, lowerBound, upperBound, SearchSpec.EMBEDDING_SEARCH_METRIC_TYPE_DEFAULT);
@@ -112,8 +116,10 @@ public final class SemanticSearchNode implements FunctionNode {
      *     associated document will be returned is positive infinity.
      * </ul>
      *
-     * <p>See {@link #SemanticSearchNode(int, float, float, int)} for an explanation of the
-     * parameters.
+     * @param vectorIndex The index of the embedding vector in the list of vectors returned by
+     *                   {@link SearchSpec#getEmbeddingParameters()} to use in the search.
+     * @param lowerBound The lower bound on similarity score for a embedding vector such that the
+     *                   associated document will be returned.
      */
     public SemanticSearchNode(int vectorIndex, float lowerBound) {
         this(vectorIndex, lowerBound, Float.POSITIVE_INFINITY);
@@ -135,8 +141,9 @@ public final class SemanticSearchNode implements FunctionNode {
      *      associated document will be returned is negative infinity.
      * </ul>
      *
-     * <p>See {@link #SemanticSearchNode(int, float, float, int)} for an explanation of the
-     * parameters.
+     *
+     * @param vectorIndex The index of the embedding vector in the list of vectors returned by
+     *                   {@link SearchSpec#getEmbeddingParameters()} to use in the search.
      */
     public SemanticSearchNode(int vectorIndex) {
         this(vectorIndex, Float.NEGATIVE_INFINITY);
