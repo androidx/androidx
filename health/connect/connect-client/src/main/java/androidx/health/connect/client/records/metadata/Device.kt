@@ -49,7 +49,15 @@ public class Device(
     public val displayName: String? = null,
     public val udi: String? = null,
 ) {
-    /** Creates a [Device] with [type], [manufacturer], [model], and [displayName]. */
+    /**
+     * Creates a [Device] with [type], [manufacturer], [model], and [displayName].
+     *
+     * @param type a client supplied type of the device
+     * @param manufacturer an optional client supplied manufacturer of the device
+     * @param model an optional client supplied model of the device
+     * @param displayName an optional display name for the device. Requires SDK extension 22 or
+     *   higher; on earlier versions it is ignored when writing and `null` when reading.
+     */
     public constructor(
         @DeviceType type: Int,
         manufacturer: String?,
@@ -57,7 +65,13 @@ public class Device(
         displayName: String?,
     ) : this(type, manufacturer, model, displayName, udi = null)
 
-    /** Creates a [Device] with [type], [manufacturer], and [model]. */
+    /**
+     * Creates a [Device] with [type], [manufacturer], and [model].
+     *
+     * @param type a client supplied type of the device
+     * @param manufacturer an optional client supplied manufacturer of the device
+     * @param model an optional client supplied model of the device
+     */
     // Keeps the 1.1 constructors: Device(int, String, String), and the synthetic one that Kotlin
     // calls when arguments are omitted. Code compiled against 1.1 links to them, so don't remove
     // this or fold it into the primary constructor. @JvmOverloads gives Java every arity.

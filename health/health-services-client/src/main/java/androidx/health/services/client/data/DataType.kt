@@ -28,6 +28,10 @@ import androidx.health.services.client.protobuf.ByteString
 /**
  * [DataType] that represents a granular, non-aggregated point in time. This will map to
  * [IntervalDataPoint]s and [SampleDataPoint]s.
+ *
+ * @param name the name of this [DataType], e.g. `"Steps"`
+ * @param timeType the [TimeType] of this [DataType]
+ * @param valueClass the underlying [Class] of this [DataType]
  */
 public class DeltaDataType<T : Any, D : DataPoint<T>>(
     name: String,
@@ -38,6 +42,10 @@ public class DeltaDataType<T : Any, D : DataPoint<T>>(
 /**
  * [DataType] that represents aggregated data. This will map to [CumulativeDataPoint]s and
  * [StatisticalDataPoint]s.
+ *
+ * @param name the name of this [DataType], e.g. `"Steps"`
+ * @param timeType the [TimeType] of this [DataType]
+ * @param valueClass the underlying [Class] of this [DataType]
  */
 public class AggregateDataType<T : Number, D : DataPoint<T>>(
     name: String,
