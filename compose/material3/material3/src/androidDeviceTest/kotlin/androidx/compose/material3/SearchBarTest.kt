@@ -23,6 +23,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
@@ -33,6 +34,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.rememberTextFieldState
@@ -72,6 +74,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.DeviceConfigurationOverride
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.ForcedSize
+import androidx.compose.ui.test.LayoutDirection
 import androidx.compose.ui.test.WindowInsets
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertHeightIsEqualTo
@@ -97,9 +100,12 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.swipeDown
 import androidx.compose.ui.test.swipeUp
+import androidx.compose.ui.test.then
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.height
 import androidx.compose.ui.unit.width
@@ -111,7 +117,9 @@ import androidx.test.filters.MediumTest
 import androidx.test.filters.SdkSuppress
 import com.google.common.truth.Truth.assertThat
 import kotlin.math.roundToInt
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
+import org.junit.Assert.assertThrows
 import org.junit.Assume.assumeTrue
 import org.junit.Ignore
 import org.junit.Rule
@@ -1634,6 +1642,638 @@ class SearchBarTest {
 
         val width = rule.onNodeWithTag(CollapsedInputFieldTestTag).getUnclippedBoundsInRoot().width
         width.assertIsEqualTo(SearchBarMaxWidth, "search bar max width", tolerance = 1.dp)
+    }
+
+    @Test
+    fun appBarWithSearch_adaptiveWidth_belowBreakpoint_fillsAvailableWidth() {
+        val containerWidth = 300.dp
+        val expectedWidth = containerWidth - SearchBarAsTopBarPadding * 2
+        setAppBarWithSearchContent(
+            containerWidth = containerWidth,
+            searchBarWidth = SearchBarWidth.adaptive(),
+        )
+
+        val width = rule.onNodeWithTag(CollapsedInputFieldTestTag).getUnclippedBoundsInRoot().width
+        width.assertIsEqualTo(expectedWidth, "adaptive width below breakpoint", tolerance = 1.dp)
+    }
+
+    @Test
+    fun appBarWithSearch_adaptiveWidth_aboveBreakpoint_clampsToBreakpoint() {
+        setAppBarWithSearchContent(
+            containerWidth = 500.dp,
+            searchBarWidth = SearchBarWidth.adaptive(),
+        )
+
+        val width = rule.onNodeWithTag(CollapsedInputFieldTestTag).getUnclippedBoundsInRoot().width
+        width.assertIsEqualTo(
+            SearchBarAdaptiveWidthBreakpoint,
+            "adaptive width clamped to breakpoint",
+            tolerance = 1.dp,
+        )
+    }
+
+    @Test
+    fun appBarWithSearch_adaptiveWidth_wideContainer_fillsHalfAvailableWidth() {
+        val containerWidth = 800.dp
+        val availableWidth = containerWidth - SearchBarAsTopBarPadding * 2
+        val expectedWidth = availableWidth * SearchBarAdaptiveWidthFraction
+        setAppBarWithSearchContent(
+            containerWidth = containerWidth,
+            searchBarWidth = SearchBarWidth.adaptive(),
+        )
+
+        val width = rule.onNodeWithTag(CollapsedInputFieldTestTag).getUnclippedBoundsInRoot().width
+        width.assertIsEqualTo(expectedWidth, "adaptive width 50% of available", tolerance = 1.dp)
+    }
+
+    @Test
+    fun appBarWithSearch_adaptiveWidth_ultraWide_uncappedByDefault() {
+        val containerWidth = 1600.dp
+        val availableWidth = containerWidth - SearchBarAsTopBarPadding * 2
+        val expectedWidth = availableWidth * SearchBarAdaptiveWidthFraction
+        setAppBarWithSearchContent(
+            containerWidth = containerWidth,
+            searchBarWidth = SearchBarWidth.adaptive(),
+        )
+
+        val width = rule.onNodeWithTag(CollapsedInputFieldTestTag).getUnclippedBoundsInRoot().width
+        width.assertIsEqualTo(expectedWidth, "adaptive width uncapped > 720dp", tolerance = 1.dp)
+    }
+
+    @Test
+    fun appBarWithSearch_adaptiveWidth_withMaxWidthCap() {
+        val maxCap = 500.dp
+        setAppBarWithSearchContent(
+            containerWidth = 1600.dp,
+            searchBarWidth = SearchBarWidth.adaptive(maxWidth = maxCap),
+        )
+
+        val width = rule.onNodeWithTag(CollapsedInputFieldTestTag).getUnclippedBoundsInRoot().width
+        width.assertIsEqualTo(maxCap, "adaptive width capped at maxWidth", tolerance = 1.dp)
+    }
+
+    @Test
+    fun appBarWithSearch_horizontalAlignment_start() {
+        setAppBarWithSearchContent(
+            containerWidth = 800.dp,
+            searchBarWidth = SearchBarWidth.adaptive(),
+            searchBarHorizontalAlignment = Alignment.Start,
+        )
+
+        val bounds = rule.onNodeWithTag(CollapsedInputFieldTestTag).getUnclippedBoundsInRoot()
+        bounds.left.assertIsEqualTo(
+            SearchBarAsTopBarPadding,
+            "start-aligned search bar left",
+            tolerance = 1.dp,
+        )
+    }
+
+    @Test
+    fun appBarWithSearch_horizontalAlignment_end() {
+        val containerWidth = 800.dp
+        setAppBarWithSearchContent(
+            containerWidth = containerWidth,
+            searchBarWidth = SearchBarWidth.adaptive(),
+            searchBarHorizontalAlignment = Alignment.End,
+        )
+
+        val bounds = rule.onNodeWithTag(CollapsedInputFieldTestTag).getUnclippedBoundsInRoot()
+        bounds.right.assertIsEqualTo(
+            containerWidth - SearchBarAsTopBarPadding,
+            "end-aligned search bar right",
+            tolerance = 1.dp,
+        )
+    }
+
+    @Test
+    fun appBarWithSearch_horizontalAlignment_start_rtl() {
+        val containerWidth = 800.dp
+        setAppBarWithSearchContent(
+            containerWidth = containerWidth,
+            searchBarWidth = SearchBarWidth.adaptive(),
+            searchBarHorizontalAlignment = Alignment.Start,
+            layoutDirection = LayoutDirection.Rtl,
+        )
+
+        val bounds = rule.onNodeWithTag(CollapsedInputFieldTestTag).getUnclippedBoundsInRoot()
+        bounds.right.assertIsEqualTo(
+            containerWidth - SearchBarAsTopBarPadding,
+            "RTL start-aligned search bar right",
+            tolerance = 1.dp,
+        )
+    }
+
+    @Test
+    fun appBarWithSearch_horizontalAlignment_end_rtl() {
+        setAppBarWithSearchContent(
+            containerWidth = 800.dp,
+            searchBarWidth = SearchBarWidth.adaptive(),
+            searchBarHorizontalAlignment = Alignment.End,
+            layoutDirection = LayoutDirection.Rtl,
+        )
+
+        val bounds = rule.onNodeWithTag(CollapsedInputFieldTestTag).getUnclippedBoundsInRoot()
+        bounds.left.assertIsEqualTo(
+            SearchBarAsTopBarPadding,
+            "RTL end-aligned search bar left",
+            tolerance = 1.dp,
+        )
+    }
+
+    @Test
+    fun appBarWithSearch_boundedWidth_horizontalAlignment_start() {
+        setAppBarWithSearchContent(
+            containerWidth = 800.dp,
+            searchBarWidth = SearchBarWidth.Bounded,
+            searchBarHorizontalAlignment = Alignment.Start,
+        )
+
+        val bounds = rule.onNodeWithTag(CollapsedInputFieldTestTag).getUnclippedBoundsInRoot()
+        bounds.width.assertIsEqualTo(SearchBarMinWidth, "bounded search bar width")
+        bounds.left.assertIsEqualTo(
+            SearchBarAsTopBarPadding,
+            "bounded start-aligned search bar left",
+            tolerance = 1.dp,
+        )
+    }
+
+    @Test
+    fun appBarWithSearch_boundedWidth_horizontalAlignment_start_rtl() {
+        val containerWidth = 800.dp
+        setAppBarWithSearchContent(
+            containerWidth = containerWidth,
+            searchBarWidth = SearchBarWidth.Bounded,
+            searchBarHorizontalAlignment = Alignment.Start,
+            layoutDirection = LayoutDirection.Rtl,
+        )
+
+        val bounds = rule.onNodeWithTag(CollapsedInputFieldTestTag).getUnclippedBoundsInRoot()
+        bounds.width.assertIsEqualTo(SearchBarMinWidth, "bounded search bar width")
+        bounds.right.assertIsEqualTo(
+            containerWidth - SearchBarAsTopBarPadding,
+            "bounded RTL start-aligned search bar right",
+            tolerance = 1.dp,
+        )
+    }
+
+    @Test
+    fun appBarWithSearch_adaptiveWidth_ignoresInputFieldWidthModifier() {
+        val containerWidth = 800.dp
+        val adaptiveWidth =
+            (containerWidth - SearchBarAsTopBarPadding * 2) * SearchBarAdaptiveWidthFraction
+        setAppBarWithSearchContent(
+            containerWidth = containerWidth,
+            searchBarWidth = SearchBarWidth.adaptive(),
+            inputFieldModifier = Modifier.width(200.dp),
+        )
+
+        val width = rule.onNodeWithTag(CollapsedInputFieldTestTag).getUnclippedBoundsInRoot().width
+        width.assertIsEqualTo(adaptiveWidth, "adaptive width with input field width modifier")
+    }
+
+    @Test
+    fun appBarWithSearch_horizontalAlignment_start_withNavigationIconAndActions() {
+        val containerWidth = 800.dp
+        val navIconTag = "NavIcon"
+        val actionIconTag = "ActionIcon"
+        rule.setMaterialContent(lightColorScheme()) {
+            DeviceConfigurationOverride(
+                DeviceConfigurationOverride.ForcedSize(DpSize(containerWidth, 800.dp))
+            ) {
+                val searchBarState = rememberSearchBarState()
+                AppBarWithSearch(
+                    state = searchBarState,
+                    searchBarHorizontalAlignment = Alignment.Start,
+                    searchBarWidth = SearchBarWidth.adaptive(),
+                    navigationIcon = {
+                        Box(Modifier.testTag(navIconTag)) {
+                            IconButton(onClick = {}) {
+                                Icon(imageVector = Icons.Default.Menu, contentDescription = "Menu")
+                            }
+                        }
+                    },
+                    actions = {
+                        Box(Modifier.testTag(actionIconTag)) {
+                            IconButton(onClick = {}) {
+                                Icon(
+                                    imageVector = Icons.Default.AccountCircle,
+                                    contentDescription = "Account",
+                                )
+                            }
+                        }
+                    },
+                    inputField = {
+                        InputField(
+                            modifier = Modifier.testTag(CollapsedInputFieldTestTag),
+                            searchBarState = searchBarState,
+                            textFieldState = rememberTextFieldState(),
+                        )
+                    },
+                )
+            }
+        }
+
+        val navBounds = rule.onNodeWithTag(navIconTag).getUnclippedBoundsInRoot()
+        val actionBounds = rule.onNodeWithTag(actionIconTag).getUnclippedBoundsInRoot()
+        val searchBounds = rule.onNodeWithTag(CollapsedInputFieldTestTag).getUnclippedBoundsInRoot()
+
+        searchBounds.left.assertIsEqualTo(
+            navBounds.right + SearchBarAsTopBarPadding,
+            "start-aligned search bar left after navigationIcon",
+            tolerance = 1.dp,
+        )
+        val availableWidth = actionBounds.left - navBounds.right - SearchBarAsTopBarPadding * 2
+        searchBounds.width.assertIsEqualTo(
+            availableWidth * SearchBarAdaptiveWidthFraction,
+            "adaptive width between navigationIcon and actions",
+            tolerance = 1.dp,
+        )
+    }
+
+    @Test
+    fun appBarWithSearch_startAlignedAdaptive_fullScreenContainedExpansion_widthGrowsDuringExpansion() {
+        val containerWidth = 800.dp
+        val expandedInputFieldTag = "ExpandedInputField"
+        lateinit var searchBarState: SearchBarState
+        lateinit var scope: CoroutineScope
+        rule.setMaterialContent(lightColorScheme()) {
+            DeviceConfigurationOverride(
+                DeviceConfigurationOverride.ForcedSize(DpSize(containerWidth, 800.dp))
+            ) {
+                searchBarState =
+                    rememberContainedSearchBarState(
+                        animationSpecForExpand = tween(durationMillis = 400)
+                    )
+                scope = rememberCoroutineScope()
+                val textFieldState = rememberTextFieldState()
+                AppBarWithSearch(
+                    state = searchBarState,
+                    searchBarHorizontalAlignment = Alignment.Start,
+                    searchBarWidth = SearchBarWidth.adaptive(),
+                    inputField = {
+                        InputField(
+                            modifier = Modifier.testTag(CollapsedInputFieldTestTag),
+                            searchBarState = searchBarState,
+                            textFieldState = textFieldState,
+                        )
+                    },
+                )
+                ExpandedFullScreenContainedSearchBar(
+                    state = searchBarState,
+                    inputField = {
+                        InputField(
+                            modifier = Modifier.testTag(expandedInputFieldTag),
+                            searchBarState = searchBarState,
+                            textFieldState = textFieldState,
+                        )
+                    },
+                ) {
+                    Text("Result")
+                }
+            }
+        }
+
+        val collapsedWidthPx =
+            rule.onNodeWithTag(CollapsedInputFieldTestTag).fetchSemanticsNode().size.width
+
+        rule.mainClock.autoAdvance = false
+        rule.runOnIdle { scope.launch { searchBarState.animateToExpanded() } }
+
+        // Advance halfway through the expansion animation: width in pixels should be between the
+        // adaptive collapsed width and the full-screen dialog width.
+        // Compare pixel widths because BasicEdgeToEdgeDialog creates a separate window that does
+        // not inherit DeviceConfigurationOverride.ForcedSize's scaled LocalDensity.
+        rule.mainClock.advanceTimeBy(200)
+        val midWidthPx = rule.onNodeWithTag(expandedInputFieldTag).fetchSemanticsNode().size.width
+
+        rule.mainClock.autoAdvance = true
+        rule.waitForIdle()
+        val finalWidthPx = rule.onNodeWithTag(expandedInputFieldTag).fetchSemanticsNode().size.width
+        assertThat(midWidthPx).isGreaterThan(collapsedWidthPx)
+        assertThat(midWidthPx).isLessThan(finalWidthPx)
+    }
+
+    @Test
+    fun appBarWithSearch_adaptiveWidth_dockedExpanded_matchesCollapsedWidth() {
+        val containerWidth = 800.dp
+        val expandedInputFieldTag = "ExpandedInputField"
+        // The input fields have a small size of their own, so the expanded input field only
+        // matches the collapsed width if the adaptive width is passed on to it.
+        rule.setMaterialContent(lightColorScheme()) {
+            DeviceConfigurationOverride(
+                DeviceConfigurationOverride.ForcedSize(DpSize(containerWidth, 800.dp))
+            ) {
+                val searchBarState = rememberSearchBarState(initialValue = SearchBarValue.Expanded)
+                AppBarWithSearch(
+                    state = searchBarState,
+                    searchBarHorizontalAlignment = Alignment.Start,
+                    searchBarWidth = SearchBarWidth.adaptive(),
+                    inputField = {
+                        Box(
+                            modifier =
+                                Modifier.testTag(CollapsedInputFieldTestTag).size(100.dp, 56.dp)
+                        )
+                    },
+                )
+                ExpandedDockedSearchBar(
+                    state = searchBarState,
+                    inputField = {
+                        Box(modifier = Modifier.testTag(expandedInputFieldTag).size(100.dp, 56.dp))
+                    },
+                ) {
+                    Text("Result")
+                }
+            }
+        }
+
+        // Compare pixel widths because Popup creates a separate window that does not inherit
+        // DeviceConfigurationOverride.ForcedSize's scaled LocalDensity.
+        val collapsedWidthPx =
+            rule.onNodeWithTag(CollapsedInputFieldTestTag).fetchSemanticsNode().size.width
+        val expandedWidthPx =
+            rule.onNodeWithTag(expandedInputFieldTag).fetchSemanticsNode().size.width
+        assertThat(expandedWidthPx).isEqualTo(collapsedWidthPx)
+    }
+
+    @Test
+    fun appBarWithSearch_adaptiveWidth_minIntrinsicWidth_usesAdaptiveBreakpoint() {
+        assertAdaptiveIntrinsicWidthUsesBreakpoint(IntrinsicSize.Min)
+    }
+
+    @Test
+    fun appBarWithSearch_adaptiveWidth_maxIntrinsicWidth_usesAdaptiveBreakpoint() {
+        assertAdaptiveIntrinsicWidthUsesBreakpoint(IntrinsicSize.Max)
+    }
+
+    private fun assertAdaptiveIntrinsicWidthUsesBreakpoint(intrinsicSize: IntrinsicSize) {
+        rule.setMaterialContent(lightColorScheme()) {
+            DeviceConfigurationOverride(
+                DeviceConfigurationOverride.ForcedSize(DpSize(800.dp, 200.dp))
+            ) {
+                // ForcedSize passes fixed constraints, so loosen them for the intrinsic width to
+                // take effect.
+                Box(modifier = Modifier.wrapContentWidth(Alignment.Start).width(intrinsicSize)) {
+                    val searchBarState = rememberSearchBarState()
+                    val textFieldState = rememberTextFieldState()
+                    AppBarWithSearch(
+                        state = searchBarState,
+                        searchBarWidth = SearchBarWidth.adaptive(),
+                        inputField = {
+                            InputField(
+                                modifier = Modifier.testTag(CollapsedInputFieldTestTag),
+                                searchBarState = searchBarState,
+                                textFieldState = textFieldState,
+                            )
+                        },
+                    )
+                }
+            }
+        }
+
+        rule
+            .onNodeWithTag(CollapsedInputFieldTestTag)
+            .assertWidthIsEqualTo(SearchBarAdaptiveWidthBreakpoint)
+    }
+
+    @Test
+    fun appBarWithSearch_adaptiveWidth_maxWidthBelowBreakpoint() {
+        val maxWidthCap = 200.dp
+        rule.setMaterialContent(lightColorScheme()) {
+            DeviceConfigurationOverride(
+                DeviceConfigurationOverride.ForcedSize(DpSize(800.dp, 200.dp))
+            ) {
+                val searchBarState = rememberSearchBarState()
+                val textFieldState = rememberTextFieldState()
+                AppBarWithSearch(
+                    state = searchBarState,
+                    searchBarWidth = SearchBarWidth.adaptive(maxWidth = maxWidthCap),
+                    inputField = {
+                        InputField(
+                            modifier = Modifier.testTag(CollapsedInputFieldTestTag),
+                            searchBarState = searchBarState,
+                            textFieldState = textFieldState,
+                        )
+                    },
+                )
+            }
+        }
+
+        rule.onNodeWithTag(CollapsedInputFieldTestTag).assertWidthIsEqualTo(maxWidthCap)
+    }
+
+    @Test
+    fun appBarWithSearch_adaptiveWidth_dynamicMaxWidthUpdate_remeasures() {
+        var maxWidthCap by mutableStateOf(450.dp)
+        rule.setMaterialContent(lightColorScheme()) {
+            DeviceConfigurationOverride(
+                DeviceConfigurationOverride.ForcedSize(DpSize(1200.dp, 200.dp))
+            ) {
+                val searchBarState = rememberSearchBarState()
+                val textFieldState = rememberTextFieldState()
+                AppBarWithSearch(
+                    state = searchBarState,
+                    searchBarWidth = SearchBarWidth.adaptive(maxWidth = maxWidthCap),
+                    inputField = {
+                        InputField(
+                            modifier = Modifier.testTag(CollapsedInputFieldTestTag),
+                            searchBarState = searchBarState,
+                            textFieldState = textFieldState,
+                        )
+                    },
+                )
+            }
+        }
+
+        rule.onNodeWithTag(CollapsedInputFieldTestTag).assertWidthIsEqualTo(450.dp)
+
+        rule.runOnIdle { maxWidthCap = 320.dp }
+        rule.onNodeWithTag(CollapsedInputFieldTestTag).assertWidthIsEqualTo(320.dp)
+
+        rule.runOnIdle { maxWidthCap = Dp.Unspecified }
+        val expectedUncapped = (1200.dp - SearchBarAsTopBarPadding * 2) * 0.5f
+        rule.onNodeWithTag(CollapsedInputFieldTestTag).assertWidthIsEqualTo(expectedUncapped)
+    }
+
+    @Test
+    fun appBarWithSearch_adaptiveWidth_dockedWithGapExpanded_matchesCollapsedWidth() {
+        val containerWidth = 800.dp
+        val expandedInputFieldTag = "ExpandedInputField"
+        // The input fields have a small size of their own, so the expanded input field only
+        // matches the collapsed width if the adaptive width is passed on to it.
+        rule.setMaterialContent(lightColorScheme()) {
+            DeviceConfigurationOverride(
+                DeviceConfigurationOverride.ForcedSize(DpSize(containerWidth, 800.dp))
+            ) {
+                val searchBarState =
+                    rememberSearchBarWithGapState(initialValue = SearchBarValue.Expanded)
+                AppBarWithSearch(
+                    state = searchBarState,
+                    searchBarHorizontalAlignment = Alignment.Start,
+                    searchBarWidth = SearchBarWidth.adaptive(),
+                    inputField = {
+                        Box(
+                            modifier =
+                                Modifier.testTag(CollapsedInputFieldTestTag).size(100.dp, 56.dp)
+                        )
+                    },
+                )
+                ExpandedDockedSearchBarWithGap(
+                    state = searchBarState,
+                    inputField = {
+                        Box(modifier = Modifier.testTag(expandedInputFieldTag).size(100.dp, 56.dp))
+                    },
+                ) {
+                    Text("Result")
+                }
+            }
+        }
+
+        // Compare pixel widths because Popup creates a separate window that does not inherit
+        // DeviceConfigurationOverride.ForcedSize's scaled LocalDensity.
+        val collapsedWidthPx =
+            rule.onNodeWithTag(CollapsedInputFieldTestTag).fetchSemanticsNode().size.width
+        // The expanded input field is inside the clickable scrim, which merges its semantics.
+        val expandedWidthPx =
+            rule
+                .onNodeWithTag(expandedInputFieldTag, useUnmergedTree = true)
+                .fetchSemanticsNode()
+                .size
+                .width
+        assertThat(expandedWidthPx).isEqualTo(collapsedWidthPx)
+    }
+
+    @Test
+    fun searchBar_nonAdaptive_dockedExpanded_preservesLooseInputFieldConstraints() {
+        val expandedInputFieldTag = "ExpandedInputField"
+        rule.setMaterialContent(lightColorScheme()) {
+            val searchBarState = rememberSearchBarState(initialValue = SearchBarValue.Expanded)
+            SearchBar(
+                modifier = Modifier.width(380.dp),
+                state = searchBarState,
+                inputField = {
+                    Box(modifier = Modifier.testTag(CollapsedInputFieldTestTag).size(240.dp, 56.dp))
+                },
+            )
+            ExpandedDockedSearchBar(
+                state = searchBarState,
+                inputField = {
+                    Box(modifier = Modifier.testTag(expandedInputFieldTag).size(240.dp, 56.dp))
+                },
+            ) {
+                Text("Result")
+            }
+        }
+
+        rule.onNodeWithTag(expandedInputFieldTag).assertWidthIsEqualTo(240.dp)
+    }
+
+    @Test
+    fun searchBar_stateUsedByAdaptiveAppBarWithSearchBefore_dockedExpanded_isNotAdaptive() {
+        val expandedInputFieldTag = "ExpandedInputField"
+        var useAppBarWithSearch by mutableStateOf(true)
+        rule.setMaterialContent(lightColorScheme()) {
+            val searchBarState = rememberSearchBarState(initialValue = SearchBarValue.Expanded)
+            if (useAppBarWithSearch) {
+                AppBarWithSearch(
+                    state = searchBarState,
+                    searchBarWidth = SearchBarWidth.adaptive(),
+                    inputField = { Box(modifier = Modifier.size(240.dp, 56.dp)) },
+                )
+            } else {
+                SearchBar(
+                    modifier = Modifier.width(380.dp),
+                    state = searchBarState,
+                    inputField = { Box(modifier = Modifier.size(240.dp, 56.dp)) },
+                )
+            }
+            ExpandedDockedSearchBar(
+                state = searchBarState,
+                inputField = {
+                    Box(modifier = Modifier.testTag(expandedInputFieldTag).size(240.dp, 56.dp))
+                },
+            ) {
+                Text("Result")
+            }
+        }
+
+        rule.runOnIdle { useAppBarWithSearch = false }
+
+        rule.onNodeWithTag(expandedInputFieldTag).assertWidthIsEqualTo(240.dp)
+    }
+
+    @Test
+    fun searchBar_nonAdaptive_dockedExpanded_minWidthExceedingCollapsedWidth_doesNotCrash() {
+        val expandedSearchBarTag = "ExpandedDockedSearchBar"
+        rule.setMaterialContent(lightColorScheme()) {
+            val searchBarState = rememberSearchBarState(initialValue = SearchBarValue.Expanded)
+            SearchBar(
+                modifier = Modifier.width(240.dp),
+                state = searchBarState,
+                inputField = {
+                    Box(modifier = Modifier.testTag(CollapsedInputFieldTestTag).size(240.dp, 56.dp))
+                },
+            )
+            ExpandedDockedSearchBar(
+                modifier = Modifier.testTag(expandedSearchBarTag).width(320.dp),
+                state = searchBarState,
+                inputField = { Box(modifier = Modifier.size(240.dp, 56.dp)) },
+            ) {
+                Text("Result")
+            }
+        }
+
+        rule.onNodeWithTag(expandedSearchBarTag).assertWidthIsEqualTo(320.dp)
+    }
+
+    @Test
+    fun searchBarWidth_nonPositiveMaxWidth_throws() {
+        assertThrows(IllegalArgumentException::class.java) {
+            SearchBarWidth.adaptive(maxWidth = (-1).dp)
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            SearchBarWidth.adaptive(maxWidth = 0.dp)
+        }
+    }
+
+    @Test
+    fun searchBarWidth_infinityMaxWidth_equalsUnspecified() {
+        assertThat(SearchBarWidth.adaptive(maxWidth = Dp.Infinity))
+            .isEqualTo(SearchBarWidth.adaptive())
+    }
+
+    private fun setAppBarWithSearchContent(
+        containerWidth: Dp,
+        searchBarWidth: SearchBarWidth,
+        searchBarHorizontalAlignment: Alignment.Horizontal = Alignment.CenterHorizontally,
+        layoutDirection: LayoutDirection? = null,
+        inputFieldModifier: Modifier = Modifier,
+    ) {
+        val forcedSize = DeviceConfigurationOverride.ForcedSize(DpSize(containerWidth, 800.dp))
+        val override =
+            if (layoutDirection != null) {
+                forcedSize then DeviceConfigurationOverride.LayoutDirection(layoutDirection)
+            } else {
+                forcedSize
+            }
+        rule.setMaterialContent(lightColorScheme()) {
+            DeviceConfigurationOverride(override) {
+                val searchBarState = rememberSearchBarState()
+                AppBarWithSearch(
+                    state = searchBarState,
+                    searchBarHorizontalAlignment = searchBarHorizontalAlignment,
+                    searchBarWidth = searchBarWidth,
+                    inputField = {
+                        InputField(
+                            modifier =
+                                Modifier.testTag(CollapsedInputFieldTestTag)
+                                    .then(inputFieldModifier),
+                            searchBarState = searchBarState,
+                            textFieldState = rememberTextFieldState(),
+                        )
+                    },
+                )
+            }
+        }
     }
 
     @Composable
