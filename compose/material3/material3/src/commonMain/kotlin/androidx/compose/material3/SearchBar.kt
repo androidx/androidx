@@ -149,6 +149,7 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -186,6 +187,7 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.node.LayoutModifierNode
 import androidx.compose.ui.node.ModifierNodeElement
+import androidx.compose.ui.node.Ref
 import androidx.compose.ui.platform.InspectorInfo
 import androidx.compose.ui.platform.InterceptPlatformTextInput
 import androidx.compose.ui.platform.LocalDensity
@@ -631,15 +633,23 @@ private fun AppBarWithSearchImpl(
                             )
                         }
                     }
-                    val isVisible =
-                        !state.expandsToFullScreen ||
-                            !state.isExpanded ||
-                            state.targetValue == SearchBarValue.Expanded // prevent flickering
                     val searchBarAlignment =
                         remember(searchBarHorizontalAlignment) {
                             searchBarHorizontalAlignment + Alignment.CenterVertically
                         }
-                    Box(modifier = Modifier.weight(1f).alpha(if (isVisible) 1f else 0f)) {
+                    Box(
+                        modifier =
+                            Modifier.weight(1f).graphicsLayer {
+                                // Keep the collapsed bar visible until the full-screen dialog has
+                                // drawn its first frame to prevent flickering, then hide it so it
+                                // cannot peek out or show through while expanding or collapsing.
+                                val isVisible =
+                                    !state.expandsToFullScreen ||
+                                        !state.isExpanded ||
+                                        !state.isFullScreenDialogDrawn
+                                alpha = if (isVisible) 1f else 0f
+                            }
+                    ) {
                         SearchBarImpl(
                             state = state,
                             inputField = inputField,
@@ -845,6 +855,8 @@ private fun ExpandedFullScreenSearchBarImpl(
         properties = properties,
     ) { predictiveBackState ->
         val focusRequester = remember { FocusRequester() }
+
+        DisposableEffect(state) { onDispose { state.isFullScreenDialogDrawn = false } }
 
         content(focusRequester, predictiveBackState)
 
@@ -1337,6 +1349,8 @@ private constructor(
 
     internal var expandsToFullScreen by mutableStateOf(false)
 
+    internal var isFullScreenDialogDrawn by mutableStateOf(false)
+
     /**
      * Whether the collapsed search bar is configured with an adaptive width
      * ([SearchBarWidth.adaptive]), used by docked expanded search bars to match the collapsed
@@ -1350,6 +1364,12 @@ private constructor(
      * coordinate the expansion animation.
      */
     internal var collapsedCoords: LayoutCoordinates? by mutableStateOf(null)
+
+    /**
+     * Collapsed bounds snapshotted when [animateToExpanded] begins, held while the expand animation
+     * runs so layout shifts in the collapsed search bar do not jump the animation's origin.
+     */
+    internal var expandOriginBounds: IntRect? = null
 
     /**
      * The animation progress of the search bar, where 0 represents [SearchBarValue.Collapsed] and 1
@@ -1393,6 +1413,10 @@ private constructor(
 
     /** Animate the search bar to its expanded state. */
     public suspend fun animateToExpanded() {
+        val isAlreadyExpanding = targetValue == SearchBarValue.Expanded && isAnimating
+        if (!isAlreadyExpanding || expandOriginBounds == null) {
+            expandOriginBounds = collapsedBounds.takeIf { it != IntRect.Zero }
+        }
         coroutineScope {
             launch {
                 animatable.animateTo(targetValue = Expanded, animationSpec = animationSpecForExpand)
@@ -3889,13 +3913,21 @@ private fun FullScreenSearchBarLayout(
     val unconsumedInsets = remember { MutableWindowInsets() }
     val nonTopInsets =
         unconsumedInsets.insets.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom)
+    val notifiedDialogDrawn = remember(state) { Ref<Boolean>() }
     Layout(
         modifier =
             modifier
                 .onConsumedWindowInsetsChanged { consumedInsets ->
                     unconsumedInsets.insets = windowInsets.exclude(consumedInsets)
                 }
-                .consumeWindowInsets(windowInsets),
+                .consumeWindowInsets(windowInsets)
+                .drawWithContent {
+                    drawContent()
+                    if (notifiedDialogDrawn.value != true) {
+                        notifiedDialogDrawn.value = true
+                        state.isFullScreenDialogDrawn = true
+                    }
+                },
         content = {
             Box(
                 modifier =
@@ -3925,11 +3957,26 @@ private fun FullScreenSearchBarLayout(
             )
         },
     ) { measurables, constraints ->
+        // While the expand animation runs, keep using the collapsed bounds snapshotted when
+        // expansion began (falling back to the first non-zero bounds if expansion started before
+        // layout), so that layout changes in the app bar (e.g. icons being removed) do not move the
+        // animation's origin. Otherwise, follow the current bounds of the collapsed search bar.
+        val isExpanding = state.targetValue == SearchBarValue.Expanded && state.isAnimating
+        val collapsedBounds =
+            if (isExpanding) {
+                state.expandOriginBounds
+                    ?: state.collapsedBounds.also {
+                        if (it != IntRect.Zero) state.expandOriginBounds = it
+                    }
+            } else {
+                state.collapsedBounds
+            }
+
         val predictiveBackProgress = lastInProgressValue.value.transform()
         val collapsedWidth =
-            state.collapsedBounds.width.takeIf { it != 0 } ?: SearchBarMinWidth.roundToPx()
+            collapsedBounds.width.takeIf { it != 0 } ?: SearchBarMinWidth.roundToPx()
         val collapsedHeight =
-            state.collapsedBounds.height.takeIf { it != 0 } ?: InputFieldHeight.roundToPx()
+            collapsedBounds.height.takeIf { it != 0 } ?: InputFieldHeight.roundToPx()
 
         val predictiveBackEndWidth =
             (constraints.maxWidth * SearchBarPredictiveBackMinScale)
@@ -4001,8 +4048,8 @@ private fun FullScreenSearchBarLayout(
                     } else {
                         SearchBarPredictiveBackMinMargin.roundToPx()
                     })
-                    .coerceAtLeast(state.collapsedBounds.right - predictiveBackEndWidth)
-                    .coerceAtMost(state.collapsedBounds.left)
+                    .coerceAtLeast(collapsedBounds.right - predictiveBackEndWidth)
+                    .coerceAtMost(collapsedBounds.left)
 
             fun BackEventProgress.InProgress.endOffsetY(): Int {
                 val absoluteDeltaY = this.touchY - (firstInProgressValue.value?.touchY ?: return 0)
@@ -4016,7 +4063,7 @@ private fun FullScreenSearchBarLayout(
                     min(availableVerticalSpace, SearchBarPredictiveBackMaxOffsetY.roundToPx())
                 val interpolatedOffsetY = lerp(0, totalOffsetY, relativeDeltaY)
                 return (interpolatedOffsetY * sign(absoluteDeltaY).toInt() + topPadding)
-                    .coerceAtMost(state.collapsedBounds.top)
+                    .coerceAtMost(collapsedBounds.top)
             }
 
             val predictiveBackOffsetX =
@@ -4025,17 +4072,17 @@ private fun FullScreenSearchBarLayout(
                 if (isContained) {
                     predictiveBackOffsetX
                 } else {
-                    lerp(state.collapsedBounds.left, predictiveBackOffsetX, state.progress)
+                    lerp(collapsedBounds.left, predictiveBackOffsetX, state.progress)
                 }
             val currentCenterX =
                 lerp(
-                    state.collapsedBounds.center.x.toFloat(),
+                    collapsedBounds.center.x.toFloat(),
                     offsetX + width / 2f,
                     state.animatable.value,
                 )
             val offsetY =
                 lerp(0, lastInProgressValue.value?.endOffsetY() ?: 0, predictiveBackProgress)
-            val animatedOffsetY = lerp(state.collapsedBounds.top, offsetY, state.progress)
+            val animatedOffsetY = lerp(collapsedBounds.top, offsetY, state.progress)
 
             surfacePlaceable.placeWithLayer(
                 x = offsetX,

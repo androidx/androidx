@@ -18,6 +18,7 @@ package androidx.compose.material3
 
 import android.os.Build
 import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
@@ -51,6 +52,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.testutils.assertContainsColor
+import androidx.compose.testutils.assertDoesNotContainColor
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -1951,6 +1954,288 @@ class SearchBarTest {
         val finalWidthPx = rule.onNodeWithTag(expandedInputFieldTag).fetchSemanticsNode().size.width
         assertThat(midWidthPx).isGreaterThan(collapsedWidthPx)
         assertThat(midWidthPx).isLessThan(finalWidthPx)
+    }
+
+    @Test
+    fun appBarWithSearch_iconRemovedDuringFullScreenExpansion_contained_doesNotJumpOrigin() {
+        assertFullScreenExpansionDoesNotJumpOrigin(
+            isContained = true,
+            removeIconSynchronously = false,
+        )
+    }
+
+    @Test
+    fun appBarWithSearch_iconRemovedDuringFullScreenExpansion_doesNotJumpOrigin() {
+        assertFullScreenExpansionDoesNotJumpOrigin(
+            isContained = false,
+            removeIconSynchronously = false,
+        )
+    }
+
+    @Test
+    fun appBarWithSearch_iconShownOnlyWhenCollapsed_fullScreenExpansion_contained_doesNotJumpOrigin() {
+        assertFullScreenExpansionDoesNotJumpOrigin(
+            isContained = true,
+            removeIconSynchronously = true,
+        )
+    }
+
+    @Test
+    fun appBarWithSearch_iconShownOnlyWhenCollapsed_fullScreenExpansion_doesNotJumpOrigin() {
+        assertFullScreenExpansionDoesNotJumpOrigin(
+            isContained = false,
+            removeIconSynchronously = true,
+        )
+    }
+
+    private fun assertFullScreenExpansionDoesNotJumpOrigin(
+        isContained: Boolean,
+        removeIconSynchronously: Boolean,
+    ) {
+        val expandedInputFieldTag = "ExpandedInputField"
+        var showNavigationIcon by mutableStateOf(true)
+        lateinit var searchBarState: SearchBarState
+        lateinit var scope: CoroutineScope
+        rule.setMaterialContent(lightColorScheme()) {
+            searchBarState =
+                if (isContained) {
+                    rememberContainedSearchBarState(
+                        animationSpecForExpand = tween(durationMillis = 400)
+                    )
+                } else {
+                    rememberSearchBarState(animationSpecForExpand = tween(durationMillis = 400))
+                }
+            scope = rememberCoroutineScope()
+            val textFieldState = rememberTextFieldState()
+            AppBarWithSearch(
+                state = searchBarState,
+                searchBarHorizontalAlignment = Alignment.Start,
+                searchBarWidth = SearchBarWidth.adaptive(),
+                navigationIcon = {
+                    val visible =
+                        if (removeIconSynchronously) {
+                            searchBarState.targetValue == SearchBarValue.Collapsed
+                        } else {
+                            showNavigationIcon
+                        }
+                    if (visible) {
+                        IconButton(onClick = {}) {
+                            Icon(imageVector = Icons.Default.Menu, contentDescription = "Menu")
+                        }
+                    }
+                },
+                inputField = {
+                    InputField(
+                        modifier = Modifier.testTag(CollapsedInputFieldTestTag),
+                        searchBarState = searchBarState,
+                        textFieldState = textFieldState,
+                    )
+                },
+            )
+            val expandedInputField: @Composable () -> Unit = {
+                InputField(
+                    modifier = Modifier.testTag(expandedInputFieldTag),
+                    searchBarState = searchBarState,
+                    textFieldState = textFieldState,
+                )
+            }
+            if (isContained) {
+                ExpandedFullScreenContainedSearchBar(
+                    state = searchBarState,
+                    inputField = expandedInputField,
+                ) {
+                    Text("Result")
+                }
+            } else {
+                ExpandedFullScreenSearchBar(
+                    state = searchBarState,
+                    inputField = expandedInputField,
+                ) {
+                    Text("Result")
+                }
+            }
+        }
+
+        val collapsedLeftPx =
+            rule.onNodeWithTag(CollapsedInputFieldTestTag).fetchSemanticsNode().boundsInWindow.left
+
+        rule.mainClock.autoAdvance = false
+        rule.runOnIdle { scope.launch { searchBarState.animateToExpanded() } }
+        rule.mainClock.advanceTimeBy(120)
+
+        if (!removeIconSynchronously) {
+            // Remove the navigation icon mid-expansion, which shifts the collapsed search bar in
+            // the app bar towards the start edge.
+            rule.runOnIdle { showNavigationIcon = false }
+        }
+        rule.mainClock.advanceTimeBy(48)
+
+        val shiftedCollapsedLeftPx =
+            rule.onNodeWithTag(CollapsedInputFieldTestTag).fetchSemanticsNode().boundsInWindow.left
+        val expandingLeftPx =
+            rule.onNodeWithTag(expandedInputFieldTag).fetchSemanticsNode().boundsInWindow.left
+
+        rule.mainClock.autoAdvance = true
+        rule.waitForIdle()
+        val expandedLeftPx =
+            rule.onNodeWithTag(expandedInputFieldTag).fetchSemanticsNode().boundsInWindow.left
+
+        assertThat(shiftedCollapsedLeftPx).isLessThan(collapsedLeftPx)
+        // The assertions below can only detect the expanding search bar following the shifted
+        // collapsed search bar if the expanded search bar ends up no further from the start edge
+        // than the shifted collapsed search bar.
+        assertThat(expandedLeftPx).isAtMost(shiftedCollapsedLeftPx)
+        // The expanding search bar keeps animating from where the collapsed search bar was before
+        // it shifted, so it has not yet reached the shifted collapsed position. If it followed
+        // the collapsed search bar, it would be at or past the shifted position.
+        assertThat(expandingLeftPx).isGreaterThan(shiftedCollapsedLeftPx)
+        assertThat(expandingLeftPx).isLessThan(collapsedLeftPx)
+    }
+
+    @Test
+    fun appBarWithSearch_iconShownOnlyWhenCollapsed_fullScreenCollapse_returnsToCollapsedBounds() {
+        val expandedInputFieldTag = "ExpandedInputField"
+        lateinit var searchBarState: SearchBarState
+        lateinit var scope: CoroutineScope
+        rule.setMaterialContent(lightColorScheme()) {
+            searchBarState =
+                rememberSearchBarState(animationSpecForCollapse = tween(durationMillis = 400))
+            scope = rememberCoroutineScope()
+            val textFieldState = rememberTextFieldState()
+            AppBarWithSearch(
+                state = searchBarState,
+                searchBarHorizontalAlignment = Alignment.Start,
+                navigationIcon = {
+                    if (searchBarState.targetValue == SearchBarValue.Collapsed) {
+                        IconButton(onClick = {}) {
+                            Icon(imageVector = Icons.Default.Menu, contentDescription = "Menu")
+                        }
+                    }
+                },
+                inputField = {
+                    InputField(
+                        modifier = Modifier.testTag(CollapsedInputFieldTestTag),
+                        searchBarState = searchBarState,
+                        textFieldState = textFieldState,
+                    )
+                },
+            )
+            ExpandedFullScreenSearchBar(
+                state = searchBarState,
+                inputField = {
+                    InputField(
+                        modifier = Modifier.testTag(expandedInputFieldTag),
+                        searchBarState = searchBarState,
+                        textFieldState = textFieldState,
+                    )
+                },
+            ) {
+                Text("Result")
+            }
+        }
+
+        val collapsedLeftPx =
+            rule.onNodeWithTag(CollapsedInputFieldTestTag).fetchSemanticsNode().boundsInWindow.left
+
+        rule.runOnIdle { scope.launch { searchBarState.animateToExpanded() } }
+        rule.waitForIdle()
+
+        // While expanded, the navigation icon is hidden, so the collapsed search bar in the app
+        // bar sits closer to the start edge.
+        val collapsedLeftWithoutIconPx =
+            rule.onNodeWithTag(CollapsedInputFieldTestTag).fetchSemanticsNode().boundsInWindow.left
+        assertThat(collapsedLeftWithoutIconPx).isLessThan(collapsedLeftPx)
+
+        rule.mainClock.autoAdvance = false
+        rule.runOnIdle { scope.launch { searchBarState.animateToCollapsed() } }
+        rule.mainClock.advanceTimeBy(200)
+
+        val collapsingLeftPx =
+            rule.onNodeWithTag(expandedInputFieldTag).fetchSemanticsNode().boundsInWindow.left
+
+        rule.mainClock.autoAdvance = true
+        rule.waitForIdle()
+
+        // The navigation icon is shown again as soon as the collapse starts, so partway through
+        // the collapse the search bar is heading for where the collapsed search bar is now, not
+        // where it was while the icon was hidden.
+        assertThat(collapsingLeftPx)
+            .isGreaterThan((collapsedLeftWithoutIconPx + collapsedLeftPx) / 2)
+        assertThat(collapsingLeftPx).isAtMost(collapsedLeftPx)
+    }
+
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.O)
+    @Test
+    fun appBarWithSearch_fullScreenExpansion_hidesCollapsedBarAfterDialogDraws() {
+        lateinit var searchBarState: SearchBarState
+        lateinit var scope: CoroutineScope
+        rule.setMaterialContent(lightColorScheme()) {
+            searchBarState =
+                rememberSearchBarState(animationSpecForExpand = tween(durationMillis = 400))
+            scope = rememberCoroutineScope()
+            val textFieldState = rememberTextFieldState()
+            AppBarWithSearch(
+                state = searchBarState,
+                colors =
+                    SearchBarDefaults.appBarWithSearchColors(
+                        appBarContainerColor = Color.White,
+                        searchBarColors = SearchBarDefaults.colors(containerColor = Color.Red),
+                    ),
+                inputField = {
+                    Box(
+                        modifier =
+                            Modifier.testTag(CollapsedInputFieldTestTag)
+                                .size(100.dp, 56.dp)
+                                .background(Color.Red)
+                    )
+                },
+            )
+            ExpandedFullScreenSearchBar(
+                state = searchBarState,
+                inputField = {
+                    InputField(
+                        searchBarState = searchBarState,
+                        textFieldState = textFieldState,
+                    )
+                },
+            ) {
+                Text("Result")
+            }
+        }
+
+        assertThat(searchBarState.isFullScreenDialogDrawn).isFalse()
+        rule
+            .onNodeWithTag(CollapsedInputFieldTestTag)
+            .captureToImage()
+            .assertContainsColor(Color.Red)
+
+        rule.mainClock.autoAdvance = false
+        rule.runOnIdle { scope.launch { searchBarState.animateToExpanded() } }
+        rule.mainClock.advanceTimeBy(120)
+        rule.waitForIdle()
+
+        // Once the full-screen dialog has drawn during expansion, AppBarWithSearch hides the
+        // collapsed bar underneath.
+        assertThat(searchBarState.isFullScreenDialogDrawn).isTrue()
+        rule
+            .onNodeWithTag(CollapsedInputFieldTestTag)
+            .captureToImage()
+            .assertDoesNotContainColor(Color.Red)
+
+        rule.mainClock.autoAdvance = true
+        rule.waitForIdle()
+        assertThat(searchBarState.isFullScreenDialogDrawn).isTrue()
+
+        rule.runOnIdle { scope.launch { searchBarState.animateToCollapsed() } }
+        rule.waitForIdle()
+
+        // After collapse disposes the dialog, the flag resets and the collapsed bar is visible
+        // again.
+        assertThat(searchBarState.isFullScreenDialogDrawn).isFalse()
+        rule
+            .onNodeWithTag(CollapsedInputFieldTestTag)
+            .captureToImage()
+            .assertContainsColor(Color.Red)
     }
 
     @Test
