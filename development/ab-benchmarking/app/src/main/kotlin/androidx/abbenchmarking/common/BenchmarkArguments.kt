@@ -26,6 +26,7 @@ internal data class BenchmarkArguments(
     val benchmarkTest: String,
     val runCount: Int,
     val iterationCount: Int?,
+    val cpuEvents: String?,
     val serial: String?,
     val outputDirectoryPath: String?,
 )
@@ -84,6 +85,14 @@ internal fun ArgParser.parseBenchmarkArguments(args: Array<String>): BenchmarkAr
                 "Number of benchmark runs to perform on each test run. Total number of measurements = iteration_count * run_count ",
         )
 
+    val cpuEvents by
+        option(
+            ArgType.String,
+            fullName = "cpu_events",
+            description =
+                "CPU performance counter events to collect in microbenchmarks (e.g., 'Instructions,CpuCycles,L1DMisses'). Must be a comma-separated list with no spaces, since build.gradle.kts splits --args on spaces. By default, AndroidX measures 'Instructions,L1DMisses,BranchMisses'.",
+        )
+
     val serial by
         option(
             ArgType.String,
@@ -109,6 +118,7 @@ internal fun ArgParser.parseBenchmarkArguments(args: Array<String>): BenchmarkAr
         benchmarkTest = benchmarkTest,
         runCount = runCount,
         iterationCount = iterationCount,
+        cpuEvents = cpuEvents,
         serial = serial,
         outputDirectoryPath = outputDirectoryPath,
     )

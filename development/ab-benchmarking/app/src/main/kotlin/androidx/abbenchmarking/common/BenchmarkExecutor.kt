@@ -35,6 +35,8 @@ import java.nio.file.Path
  *   test method (e.g., "androidx.compose.ui.benchmark.ModifiersBenchmark#full[clickable_1x]").
  * @param iterationCount The number of times the benchmark will be run. For macrobenchmarking it
  *   will be null.
+ * @param cpuEvents The CPU performance counter events to collect during the benchmark run. For
+ *   macrobenchmarking it will be null.
  * @param targetDeviceId The optional serial ID of the device to run the tests on. If provided, this
  *   is passed via the `ANDROID_SERIAL` environment variable.
  * @throws RuntimeException if the Gradle command fails or returns a non-zero exit code.
@@ -43,6 +45,7 @@ internal fun runBenchmarkTest(
     module: String,
     benchmarkTest: String,
     iterationCount: Int? = null,
+    cpuEvents: String? = null,
     targetDeviceId: String? = null,
 ) {
     // Construct the command as a list of arguments for safety
@@ -55,6 +58,11 @@ internal fun runBenchmarkTest(
     if (iterationCount != null) {
         command.add(
             "-Pandroid.testInstrumentationRunnerArguments.androidx.benchmark.iterations=$iterationCount"
+        )
+    }
+    if (!cpuEvents.isNullOrBlank()) {
+        command.add(
+            "-Pandroid.testInstrumentationRunnerArguments.androidx.benchmark.cpuEventCounter.events=$cpuEvents"
         )
     }
     println("Running command: ${command.joinToString(" ")}")
@@ -86,6 +94,7 @@ internal fun runBenchmarkTest(
  * @param benchmarkTest The test to run, which can be a fully qualified class name or a specific
  *   test method (e.g., "androidx.compose.ui.benchmark.ModifiersBenchmark#full[clickable_1x]").
  * @param iterationCount The number of benchmark runs to perform on each test run.
+ * @param cpuEvents The CPU performance counter events to collect on each test run.
  * @param targetDeviceId The optional serial ID of the device to run the tests on.
  * @param discoverDeviceDirectory A lambda to find the benchmark output directory.
  * @param extractBenchmarkTestResult A lambda to parse results and save them.
@@ -99,6 +108,7 @@ internal fun checkoutAndRunTest(
     module: String,
     benchmarkTest: String,
     iterationCount: Int? = null,
+    cpuEvents: String? = null,
     targetDeviceId: String?,
     buildVariant: String,
     discoverDeviceDirectory: (String, String) -> File?,
@@ -109,7 +119,7 @@ internal fun checkoutAndRunTest(
             "ERROR: Could not checkout revision '$gitRevision' (commit $gitRevisionHash). Aborting."
         )
     }
-    runBenchmarkTest(module, benchmarkTest, iterationCount, targetDeviceId)
+    runBenchmarkTest(module, benchmarkTest, iterationCount, cpuEvents, targetDeviceId)
     // Now, discover the directory that was just created
     val deviceDir = discoverDeviceDirectory(module, buildVariant)
     if (deviceDir == null) {

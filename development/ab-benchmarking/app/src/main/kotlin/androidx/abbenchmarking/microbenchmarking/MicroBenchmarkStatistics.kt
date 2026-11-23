@@ -15,8 +15,11 @@
  */
 package androidx.abbenchmarking.microbenchmarking
 
+import androidx.abbenchmarking.common.CONFIDENCE_INTERVAL_EPSILON
 import androidx.abbenchmarking.common.ConfidenceInterval
 import androidx.abbenchmarking.common.calculateBCaCIMedianDifference
+import androidx.abbenchmarking.common.createHistogramPlot
+import java.nio.file.Path
 import org.apache.commons.math3.stat.descriptive.DescriptiveStatistics
 import org.apache.commons.math3.stat.inference.MannWhitneyUTest
 
@@ -45,6 +48,43 @@ data class StatisticsResult(
     val medianDiffCI: ConfidenceInterval,
     val medianDiffCIPercent: ConfidenceInterval,
 )
+
+/**
+ * Returns true if a non-timing, non-allocation counter metric (e.g., CPU event counters such as
+ * `instructions` or `l1DMisses`) reported all zeros in both revisions, which indicates the counter
+ * was not captured on the device (e.g., b/291826415).
+ */
+private fun isAllZeroCounterMetric(
+    metricName: String,
+    data1: DoubleArray,
+    data2: DoubleArray,
+): Boolean {
+    return !metricName.endsWith("Ns") &&
+        metricName != "allocationCount" &&
+        data1.all { it == 0.0 } &&
+        data2.all { it == 0.0 }
+}
+
+fun calculateAllMetricsStatistics(
+    metricsA: Map<String, DoubleArray>,
+    metricsB: Map<String, DoubleArray>,
+): Map<String, StatisticsResult> {
+    return metricsA
+        .mapNotNull { (metricName, dataA) ->
+            val dataB = metricsB[metricName]
+            if (
+                dataB != null &&
+                    dataA.isNotEmpty() &&
+                    dataB.isNotEmpty() &&
+                    !isAllZeroCounterMetric(metricName, dataA, dataB)
+            ) {
+                metricName to calculateStatistics(dataA, dataB)
+            } else {
+                null
+            }
+        }
+        .toMap()
+}
 
 fun calculateStatistics(data1: DoubleArray, data2: DoubleArray): StatisticsResult {
     val stats1 = DescriptiveStatistics(data1)
@@ -113,47 +153,86 @@ fun calculateStatistics(data1: DoubleArray, data2: DoubleArray): StatisticsResul
     )
 }
 
+fun getUnitFromMetricName(name: String): String {
+    return if (name.endsWith("Ns")) "ns" else ""
+}
+
 /**
- * Prints a human-readable statistical summary to the console.
+ * Prints a comprehensive statistical summary for all metrics within a benchmark.
  *
- * @param benchmarkName The name of the test being summarized.
+ * @param benchmarkName The name of the benchmark test.
+ * @param allStats A map where the key is the metric name and the value is the calculated
+ *   [StatisticsResult] for that metric.
+ */
+internal fun printSummary(benchmarkName: String, allStats: Map<String, StatisticsResult>) {
+    println("\n================================================================================")
+    println("          Statistical Summary for Benchmark: $benchmarkName")
+    println("================================================================================")
+
+    if (allStats.isEmpty()) {
+        println("No metrics with comparable data found for this benchmark.")
+        return
+    }
+
+    allStats.forEach { (metricName, stats) -> printSingleMetricSummary(metricName, stats) }
+}
+
+/**
+ * Prints a human-readable statistical summary for a single metric to the console.
+ *
+ * @param metricName The name of the metric being summarized.
  * @param stats The calculated statistical results.
  */
-internal fun printSummary(benchmarkName: String, stats: StatisticsResult) {
-    println("\n--- Comparison for: $benchmarkName ---")
-    println("                             Dataset 1 (Branch A)   | Dataset 2 (Branch B)")
-    println("--------------------------------------------------------------------------")
-    println(
-        "Count                        | ${stats.count1.toString().padEnd(20)} | ${stats.count2}"
-    )
-    println(
-        "Min (ns)                     | ${"%.2f".format(stats.min1).padEnd(20)} | ${"%.2f".format(stats.min2)}"
-    )
-    println(
-        "Mean (ns)                    | ${"%.2f".format(stats.mean1).padEnd(20)} | ${"%.2f".format(stats.mean2)}"
-    )
-    println(
-        "Median (ns)                  | ${"%.2f".format(stats.median1).padEnd(20)} | ${"%.2f".format(stats.median2)}"
-    )
-    println(
-        "Std. Dev. (ns)               | ${"%.2f".format(stats.std1).padEnd(20)} | ${"%.2f".format(stats.std2)}"
-    )
-    println(
-        "Min Difference:              | ${"%.2f".format(stats.minDiff)} ns (${"%.2f".format(stats.minDiffPercent)}%)"
-    )
-    println(
-        "Mean Difference:             | ${"%.2f".format(stats.meanDiff)} ns (${"%.2f".format(stats.meanDiffPercent)}%)"
-    )
-    println(
-        "Median Difference:           | ${"%.2f".format(stats.medianDiff)} ns (${"%.2f".format(stats.medianDiffPercent)}%)"
-    )
-    println(
-        "95% CI of Diff:              | [${"%.2f".format(stats.medianDiffCI.lower)}, ${"%.2f".format(stats.medianDiffCI.upper)}] ns ([${"%.2f".format(stats.medianDiffCIPercent.lower)}%, ${"%.2f".format(stats.medianDiffCIPercent.upper)}%])"
-    )
-    println("P-value (Mann-Whitney U):    | ${"%.4f".format(stats.pValue)}")
+internal fun printSingleMetricSummary(metricName: String, stats: StatisticsResult) {
+    val unit = getUnitFromMetricName(metricName)
+    val unitLabel = if (unit.isNotEmpty()) " ($unit)" else ""
+    val diffUnitLabel = if (unit.isNotEmpty()) " $unit" else ""
 
-    // Check if the interval contains zero.
-    if (stats.medianDiffCI.lower < 0 && stats.medianDiffCI.upper > 0) {
+    val labelColumnWidth = 25
+    val dataColumnWidth = 20
+
+    println("\n--- Comparison for: $metricName ---")
+    println(
+        "".padEnd(labelColumnWidth) +
+            " | ${"Dataset 1 (Branch A)".padEnd(dataColumnWidth)} | Dataset 2 (Branch B)"
+    )
+    println("----------------------------------------------------------------")
+    println(
+        "${"Count".padEnd(labelColumnWidth)} | ${stats.count1.toString().padEnd(dataColumnWidth)} | ${stats.count2}"
+    )
+    println(
+        "${("Min" + unitLabel).padEnd(labelColumnWidth)} | ${"%.2f".format(stats.min1).padEnd(dataColumnWidth)} | ${"%.2f".format(stats.min2)}"
+    )
+    println(
+        "${("Mean" + unitLabel).padEnd(labelColumnWidth)} | ${"%.2f".format(stats.mean1).padEnd(dataColumnWidth)} | ${"%.2f".format(stats.mean2)}"
+    )
+    println(
+        "${("Median" + unitLabel).padEnd(labelColumnWidth)} | ${"%.2f".format(stats.median1).padEnd(dataColumnWidth)} | ${"%.2f".format(stats.median2)}"
+    )
+    println(
+        "${("Std. Dev." + unitLabel).padEnd(labelColumnWidth)} | ${"%.2f".format(stats.std1).padEnd(dataColumnWidth)} | ${"%.2f".format(stats.std2)}"
+    )
+    println(
+        "${"Min Difference:".padEnd(labelColumnWidth)} | ${"%.2f".format(stats.minDiff)}$diffUnitLabel (${"%.2f".format(stats.minDiffPercent)}%)"
+    )
+    println(
+        "${"Mean Difference:".padEnd(labelColumnWidth)} | ${"%.2f".format(stats.meanDiff)}$diffUnitLabel (${"%.2f".format(stats.meanDiffPercent)}%)"
+    )
+    println(
+        "${"Median Difference:".padEnd(labelColumnWidth)} | ${"%.2f".format(stats.medianDiff)}$diffUnitLabel (${"%.2f".format(stats.medianDiffPercent)}%)"
+    )
+    println(
+        "${"95% CI of Diff:".padEnd(labelColumnWidth)} | [${"%.2f".format(stats.medianDiffCI.lower)}, ${"%.2f".format(stats.medianDiffCI.upper)}]$diffUnitLabel ([${"%.2f".format(stats.medianDiffCIPercent.lower)}%, ${"%.2f".format(stats.medianDiffCIPercent.upper)}%])"
+    )
+    println(
+        "${"P-value (Mann-Whitney U):".padEnd(labelColumnWidth)} | ${"%.4f".format(stats.pValue)}"
+    )
+
+    // Check if the interval contains zero within epsilon.
+    if (
+        stats.medianDiffCI.lower <= CONFIDENCE_INTERVAL_EPSILON &&
+            stats.medianDiffCI.upper >= -CONFIDENCE_INTERVAL_EPSILON
+    ) {
         println(
             "\nThe confidence interval contains zero, suggesting no statistically significant difference between the medians."
         )
@@ -165,8 +244,28 @@ internal fun printSummary(benchmarkName: String, stats: StatisticsResult) {
     println("\n-------------------------------------------------------\n")
 }
 
-internal fun printCsvOutput(benchmarkName: String, stats: StatisticsResult) {
-    // Define columns and their formatted values in one place
+internal fun printCsvOutput(benchmarkName: String, allStats: Map<String, StatisticsResult>) {
+    println("\n--- Machine-Readable CSV for Benchmark: $benchmarkName ---")
+
+    if (allStats.isEmpty()) {
+        println("No metrics with comparable data found for this benchmark.")
+        return
+    }
+
+    var isFirstMetric = true
+    allStats.forEach { (metricName, stats) ->
+        printSingleMetricCsvOutput(benchmarkName, metricName, stats, isFirstMetric)
+        isFirstMetric = false
+    }
+    println("-------------------------------------------------------\n")
+}
+
+internal fun printSingleMetricCsvOutput(
+    benchmarkName: String,
+    metricName: String,
+    stats: StatisticsResult,
+    printHeader: Boolean,
+) {
     val columns =
         with(stats) {
             listOf(
@@ -189,10 +288,49 @@ internal fun printCsvOutput(benchmarkName: String, stats: StatisticsResult) {
                 "median_diff_ci_upper_%" to "%.2f%%".format(medianDiffCIPercent.upper),
             )
         }
-    // Generate the header and data row from the single source of truth
-    val header = "benchmarkName," + columns.joinToString(",") { it.first }
-    val dataRow = "$benchmarkName," + columns.joinToString(",") { it.second }
-    println("--- Machine-Readable CSV ---")
-    println(header)
+    if (printHeader) {
+        val header = "benchmark_name,metric_name," + columns.joinToString(",") { it.first }
+        println(header)
+    }
+    val dataRow = "$benchmarkName,$metricName," + columns.joinToString(",") { it.second }
     println(dataRow)
+}
+
+/**
+ * Creates and saves graphical histograms for all metrics within a benchmark.
+ *
+ * This function iterates through all metrics for a given benchmark and generates a separate
+ * histogram plot for each, comparing the data from two revisions.
+ *
+ * @param benchmarkName The name of the benchmark test (e.g., "fetchAccessibilityNodeInfo").
+ * @param metricsA A map from metric name to its data array for revision A.
+ * @param metricsB A map from metric name to its data array for revision B.
+ * @param outputPath The path where the plot files will be saved.
+ */
+internal fun createAllMetricsHistogramPlots(
+    benchmarkName: String,
+    metricsA: Map<String, DoubleArray>,
+    metricsB: Map<String, DoubleArray>,
+    outputPath: Path,
+) {
+    println("\n--- Generating Histogram Plots for Benchmark: $benchmarkName ---")
+
+    if (metricsA.isEmpty() || metricsB.isEmpty()) {
+        println("No data available for plotting histograms for this benchmark.")
+        return
+    }
+
+    metricsA.forEach { (metricName, dataA) ->
+        val dataB = metricsB[metricName]
+        if (dataA.isNotEmpty() && dataB?.isNotEmpty() == true) {
+            if (!isAllZeroCounterMetric(metricName, dataA, dataB)) {
+                createHistogramPlot(benchmarkName, dataA, dataB, outputPath, metricName)
+            }
+        } else {
+            println(
+                "Skipping histogram plot for '$benchmarkName' - '$metricName': data is missing or empty in one of the revisions."
+            )
+        }
+    }
+    println("-------------------------------------------------------\n")
 }
