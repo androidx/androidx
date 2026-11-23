@@ -522,6 +522,22 @@ class SandboxedPdfDocumentTest {
     }
 
     @Test
+    fun getBitmap_tileRegion_onCorruptedPage_returnsWhiteBitmap() = runTest {
+        withDocument(PDF_DOCUMENT_PARTIALLY_CORRUPTED_FILE) { document ->
+            val pageNumber = 5
+            val scaledPageSizePx = Size(500, 600)
+            val tileRegion = Rect(100, 100, 300, 400)
+
+            val bitmapSource = document.getPageBitmapSource(pageNumber)
+            val bitmap = bitmapSource.getBitmap(scaledPageSizePx, tileRegion)
+
+            assertThat(bitmap.width).isEqualTo(tileRegion.width())
+            assertThat(bitmap.height).isEqualTo(tileRegion.height())
+            assertThat(bitmap.checkIsAllWhite()).isTrue()
+        }
+    }
+
+    @Test
     fun write_modifiedFormFields_returnsModifiedDocument() = runTest {
         if (!isFormFillingAvailable()) return@runTest
         val document = openDocument("click_form.pdf")
