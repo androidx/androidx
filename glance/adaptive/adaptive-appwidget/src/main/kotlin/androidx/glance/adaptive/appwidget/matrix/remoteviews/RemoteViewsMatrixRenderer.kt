@@ -32,12 +32,15 @@ import androidx.glance.adaptive.appwidget.components.icon.buildRemoteViews
 import androidx.glance.adaptive.appwidget.components.iconbutton.IconButtonDefaults
 import androidx.glance.adaptive.appwidget.components.iconbutton.buildRemoteViews
 import androidx.glance.adaptive.appwidget.components.icongrid.buildRemoteViews
+import androidx.glance.adaptive.appwidget.components.list.bindScrollableList
+import androidx.glance.adaptive.appwidget.components.list.buildRemoteViews
 import androidx.glance.adaptive.appwidget.components.ring.buildRemoteViews
 import androidx.glance.adaptive.appwidget.components.setCornerRadius
 import androidx.glance.adaptive.appwidget.components.setOptionalText
 import androidx.glance.adaptive.appwidget.components.setSlot
 import androidx.glance.adaptive.appwidget.components.setSpreadSlot
 import androidx.glance.adaptive.appwidget.components.setText
+import androidx.glance.adaptive.appwidget.components.styledText
 import androidx.glance.adaptive.appwidget.components.text.buildSupportingRemoteViews
 import androidx.glance.adaptive.appwidget.components.toPx
 import androidx.glance.adaptive.appwidget.components.visibility
@@ -154,8 +157,15 @@ private fun renderMatrix(
 private fun matrixCard(taps: RemoteViewsActions, card: ResolvedMatrixCard): RemoteViews {
     val context = taps.context
     val density = context.density
-    val views =
-        RemoteViews(context.packageName, R.layout.glance_adaptive_appwidget_remoteviews_matrix_card)
+    val hero = card.hero
+    val scrollableList = (hero as? ItemList)?.takeIf { it.isScrollable }
+    val cardLayout =
+        if (scrollableList != null) {
+            R.layout.glance_adaptive_appwidget_remoteviews_matrix_card_list
+        } else {
+            R.layout.glance_adaptive_appwidget_remoteviews_matrix_card
+        }
+    val views = RemoteViews(context.packageName, cardLayout)
 
     val padding = card.padding.toPx(density)
     views.setViewPadding(android.R.id.background, padding, padding, padding, padding)
@@ -171,19 +181,26 @@ private fun matrixCard(taps: RemoteViewsActions, card: ResolvedMatrixCard): Remo
         if (hasHeader) header(taps, card) else null,
     )
 
-    val hero = card.hero
     val actions = card.actions
     val hasActions = actions.isNotEmpty()
-    views.setSlot(
-        R.id.glance_adaptive_appwidget_remoteviews_slot_hero,
-        hero?.toRemoteViews(taps, card.tiers, card.heroHeight),
-        tappable = hero?.isTappable() == true,
-    )
-    if (hero != null) {
+    val activeHeroId =
+        if (scrollableList != null) {
+            val listId = R.id.glance_adaptive_appwidget_remoteviews_slot_hero_list
+            views.bindScrollableList(listId, scrollableList, taps, card.tiers)
+            listId
+        } else {
+            views.setSlot(
+                R.id.glance_adaptive_appwidget_remoteviews_slot_hero,
+                hero?.toRemoteViews(taps, card.tiers, card.heroHeight),
+                tappable = hero?.isTappable() == true,
+            )
+            R.id.glance_adaptive_appwidget_remoteviews_slot_hero.takeIf { hero != null }
+        }
+    if (activeHeroId != null) {
         // The gaps either side of the hero are its padding, so it still absorbs all the slack.
         val spacing = card.slotSpacing.toPx(density)
         views.setViewPadding(
-            R.id.glance_adaptive_appwidget_remoteviews_slot_hero,
+            activeHeroId,
             0,
             if (hasHeader) spacing else 0,
             0,
@@ -306,14 +323,18 @@ private fun LeadingComponent.toRemoteViews(context: Context, size: Dp): RemoteVi
 private fun PrimaryComponent.bind(views: RemoteViews, textSizeSp: Float) {
     when (this) {
         is TemplateText ->
-            views.setText(R.id.glance_adaptive_appwidget_remoteviews_primary, value, textSizeSp)
+            views.setText(
+                R.id.glance_adaptive_appwidget_remoteviews_primary,
+                styledText(),
+                textSizeSp,
+            )
     }
 }
 
 /** Text this component shows in the header's secondary text view. */
 private fun SecondaryComponent.text(): CharSequence =
     when (this) {
-        is TemplateText -> value
+        is TemplateText -> styledText()
     }
 
 private fun TrailingComponent.toRemoteViews(
@@ -348,7 +369,7 @@ private fun HeroComponent.toRemoteViews(
     when (this) {
         is Graph -> buildRemoteViews(taps.context, GraphDefaults.barSpacing(tiers))
         is IconGrid -> buildRemoteViews(taps, heroHeight)
-        is ItemList -> error("Drawn in ListTemplate follow-up (b/586433578).")
+        is ItemList -> buildRemoteViews(taps, tiers)
     }
 
 private fun ActionComponent.toRemoteViews(taps: RemoteViewsActions): RemoteViews =

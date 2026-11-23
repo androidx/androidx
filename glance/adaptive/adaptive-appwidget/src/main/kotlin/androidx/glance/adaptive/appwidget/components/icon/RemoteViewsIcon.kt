@@ -17,9 +17,9 @@
 package androidx.glance.adaptive.appwidget.components.icon
 
 import android.content.Context
-import android.os.Build
 import android.widget.RemoteViews
 import androidx.annotation.ColorRes
+import androidx.annotation.DrawableRes
 import androidx.compose.ui.unit.Dp
 import androidx.glance.adaptive.appwidget.R
 import androidx.glance.adaptive.appwidget.components.density
@@ -42,12 +42,15 @@ import androidx.glance.adaptive.core.slots.Icon
  * @param context Context the views are built for.
  * @param size Edge length the matrix gives the icon.
  * @param uncontainedTintRes Color resource tint applied when [Icon.contained] is `false`.
+ * @param containerBackgroundRes Optional drawable resource overriding the circular container
+ *   background when [Icon.contained] is `true`, or `0` for the default container circle.
  * @return The icon's views.
  */
 internal fun Icon.buildRemoteViews(
     context: Context,
     size: Dp,
     @ColorRes uncontainedTintRes: Int = R.color.glance_adaptive_appwidget_remoteviews_primary,
+    @DrawableRes containerBackgroundRes: Int = 0,
 ): RemoteViews {
     val density = context.density
     val views =
@@ -63,18 +66,26 @@ internal fun Icon.buildRemoteViews(
     views.setImageViewResource(iconId, icon)
     views.setContentDescription(iconId, contentDescription)
     if (!contained) {
-        // On API 31+, setSlot recycles the ImageView via addStableView, so always set the tint to
-        // clear any previous non-default tint on reapply. Below API 31, views re-inflate and
-        // skipping the default tint preserves XML's day/night-aware android:tint.
-        if (
-            Build.VERSION.SDK_INT >= Build.VERSION_CODES.S ||
-                uncontainedTintRes != R.color.glance_adaptive_appwidget_remoteviews_primary
-        ) {
-            views.setImageTint(context, iconId, uncontainedTintRes)
-        }
+        views.setImageTint(
+            context,
+            iconId,
+            uncontainedTintRes,
+            defaultColorRes = R.color.glance_adaptive_appwidget_remoteviews_primary,
+        )
         views.setMaxSize(iconId, size.toPx(density))
         return views
     }
+    // Always set the container background so API 31+ addStableView reapply clears any prior
+    // custom container drawable when a recycled icon reverts to the default circle.
+    views.setInt(
+        R.id.glance_adaptive_appwidget_remoteviews_icon_container,
+        "setBackgroundResource",
+        if (containerBackgroundRes != 0) {
+            containerBackgroundRes
+        } else {
+            R.drawable.glance_adaptive_appwidget_remoteviews_icon_circle
+        },
+    )
     val glyphPx = (size * IconDefaults.ContainedGlyphRatio).toPx(density)
     views.setMaxSize(iconId, glyphPx)
     // The two halves can differ by a pixel, which leaves the glyph where centering it would.

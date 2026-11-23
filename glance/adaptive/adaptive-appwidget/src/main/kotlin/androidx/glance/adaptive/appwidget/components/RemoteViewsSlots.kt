@@ -19,6 +19,9 @@ package androidx.glance.adaptive.appwidget.components
 import android.content.Context
 import android.graphics.Color
 import android.os.Build
+import android.text.SpannableString
+import android.text.Spanned
+import android.text.style.StrikethroughSpan
 import android.util.TypedValue
 import android.view.View
 import android.widget.RemoteViews
@@ -27,6 +30,7 @@ import androidx.annotation.IdRes
 import androidx.annotation.RequiresApi
 import androidx.compose.ui.unit.Dp
 import androidx.glance.adaptive.appwidget.R
+import androidx.glance.adaptive.core.slots.TemplateText
 import kotlin.math.roundToInt
 
 /*
@@ -66,6 +70,19 @@ internal fun Int.withAlpha(alpha: Float): Int =
 internal fun RemoteViews.setTextSizeSp(@IdRes viewId: Int, sizeSp: Float) {
     setTextViewTextSize(viewId, TypedValue.COMPLEX_UNIT_SP, sizeSp)
 }
+
+/**
+ * Returns [TemplateText.value], wrapped in a [StrikethroughSpan] when
+ * [TemplateText.isStruckThrough] is `true`.
+ */
+internal fun TemplateText.styledText(): CharSequence =
+    if (isStruckThrough) {
+        SpannableString(value).apply {
+            setSpan(StrikethroughSpan(), 0, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+        }
+    } else {
+        value
+    }
 
 /** Shows [text] at [sizeSp] in [viewId]. */
 internal fun RemoteViews.setText(@IdRes viewId: Int, text: CharSequence, sizeSp: Float) {
@@ -225,18 +242,91 @@ internal fun RemoteViews.setVerticalItemSpacing(
  * falling back to a static [Context.getColor] filter below.
  *
  * Below API 31, theme changes do not automatically re-push widget updates, so prefer separate XML
- * layouts with `android:tint` for fixed variants and reserve this helper for dynamic overrides or
- * API 31+ reapply resets.
+ * layouts with `android:tint` for fixed variants. When [defaultColorRes] matches [colorRes] below
+ * API 31, the call is skipped so the view keeps its XML day/night `android:tint` across theme
+ * switches; pass `0` for recycled `ListView` items, which reuse views via `RemoteViews.reapply()`
+ * on API 24–30 and must overwrite any previous filter.
  */
 internal fun RemoteViews.setImageTint(
     context: Context,
     @IdRes viewId: Int,
     @ColorRes colorRes: Int,
+    @ColorRes defaultColorRes: Int = 0,
 ) {
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
         RemoteViewsSlotsApi31Impl.setImageTintResource(this, viewId, colorRes)
-    } else {
+    } else if (colorRes != defaultColorRes) {
         setInt(viewId, "setColorFilter", context.getColor(colorRes))
+    }
+}
+
+/**
+ * Sets the text color of [viewId] to [colorRes], resolving dynamic color resources on API 31+ and
+ * falling back to [Context.getColor] below.
+ *
+ * When [defaultColorRes] matches [colorRes] below API 31, the call is skipped so the view keeps its
+ * XML day/night `android:textColor` across theme switches. Pass `0` for recycled `ListView` items,
+ * which reuse views via `RemoteViews.reapply()` on API 24–30 and must overwrite any previous color.
+ */
+internal fun RemoteViews.setDynamicTextColor(
+    context: Context,
+    @IdRes viewId: Int,
+    @ColorRes colorRes: Int,
+    @ColorRes defaultColorRes: Int = 0,
+) {
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+        RemoteViewsSlotsApi31Impl.setTextColorResource(this, viewId, colorRes)
+    } else if (colorRes != defaultColorRes) {
+        setTextColor(viewId, context.getColor(colorRes))
+    }
+}
+
+/**
+ * Returns a localized accessibility description pairing a checklist [label] with its checked or
+ * unchecked state (for example, `"Salt, Checked"` or `"Flour, Not checked"`).
+ */
+internal fun checkboxItemDescription(
+    context: Context,
+    label: String,
+    isChecked: Boolean,
+): String {
+    val state =
+        context.getString(
+            if (isChecked) {
+                R.string.glance_adaptive_appwidget_checkbox_checked
+            } else {
+                R.string.glance_adaptive_appwidget_checkbox_unchecked
+            }
+        )
+    return context.getString(
+        R.string.glance_adaptive_appwidget_checkbox_item_description,
+        label,
+        state,
+    )
+}
+
+/**
+ * Exposes checked/unchecked state on [viewId] for accessibility services (using
+ * `setStateDescription` on API 30+ and a `contentDescription` fallback on older API levels).
+ */
+internal fun RemoteViews.setCheckboxAccessibility(
+    context: Context,
+    @IdRes viewId: Int,
+    label: String,
+    isChecked: Boolean,
+) {
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+        val state =
+            context.getString(
+                if (isChecked) {
+                    R.string.glance_adaptive_appwidget_checkbox_checked
+                } else {
+                    R.string.glance_adaptive_appwidget_checkbox_unchecked
+                }
+            )
+        setCharSequence(viewId, "setStateDescription", state)
+    } else {
+        setContentDescription(viewId, checkboxItemDescription(context, label, isChecked))
     }
 }
 
@@ -270,5 +360,9 @@ private object RemoteViewsSlotsApi31Impl {
 
     fun setImageTintResource(rv: RemoteViews, @IdRes viewId: Int, @ColorRes colorRes: Int) {
         rv.setColorStateList(viewId, "setImageTintList", colorRes)
+    }
+
+    fun setTextColorResource(rv: RemoteViews, @IdRes viewId: Int, @ColorRes colorRes: Int) {
+        rv.setColor(viewId, "setTextColor", colorRes)
     }
 }
