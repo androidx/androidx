@@ -852,12 +852,14 @@ internal constructor(
      * Look for an outermost [SemanticsModifierNode] that has isImportantForBounds == true, while
      * prioritizing nodes with shouldMergeDescendantSemantics == true. If no such node found (i.e.,
      * there are no nodes with isImportantForBounds == true), this method returns null.
+     *
+     * The lookup uses the layout's current modifiers and semantics configuration, not the
+     * configuration this node copied when it was created. If the layout changes after this node was
+     * created, for example it starts merging its descendants, this node reports the same bounds as
+     * a [SemanticsNode] created after the change.
      */
-    private fun findSemanticsModifierNodeToGetBounds(): SemanticsModifierNode? {
-        return layoutNode.findSemanticsModifierNodeToGetBounds(
-            isMergingSemanticsOfDescendants = _unmergedConfig.isMergingSemanticsOfDescendants
-        )
-    }
+    private fun findSemanticsModifierNodeToGetBounds(): SemanticsModifierNode? =
+        layoutNode.findSemanticsModifierNodeToGetBounds()
 
     // Fake nodes
     private fun emitFakeNodes(unmergedChildren: MutableList<SemanticsNode>) {
@@ -1034,15 +1036,15 @@ public val LayoutInfo.semanticsConfiguration: SemanticsPropertyProvider?
 /**
  * Look for an outermost [SemanticsModifierNode] that has
  * [SemanticsModifierNode.isImportantForBounds] == true, while prioritizing nodes with
- * [SemanticsModifierNode.shouldMergeDescendantSemantics] == true when
- * [isMergingSemanticsOfDescendants] is true. If no such node is found, returns null.
+ * [SemanticsModifierNode.shouldMergeDescendantSemantics] == true when this node merges its
+ * descendants. If no such node is found, returns null.
+ *
+ * A detached or deactivated node has no [semanticsConfiguration] and counts as not merging.
  */
-internal fun LayoutNode.findSemanticsModifierNodeToGetBounds(
-    isMergingSemanticsOfDescendants: Boolean =
-        semanticsConfiguration?.isMergingSemanticsOfDescendants == true
-): SemanticsModifierNode? {
+internal fun LayoutNode.findSemanticsModifierNodeToGetBounds(): SemanticsModifierNode? {
+    if (!nodes.has(Nodes.Semantics)) return null
     var nodeForBounds: SemanticsModifierNode? = null
-    if (isMergingSemanticsOfDescendants) {
+    if (semanticsConfiguration?.isMergingSemanticsOfDescendants == true) {
         nodes.headToTail(Nodes.Semantics) {
             if (it.isImportantForBounds) {
                 if (it.shouldMergeDescendantSemantics) return it
