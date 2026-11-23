@@ -25,7 +25,10 @@ import androidx.compose.remote.creation.compose.layout.RemoteComposable
 import androidx.compose.remote.creation.compose.modifier.RemoteModifier
 import androidx.compose.remote.creation.compose.modifier.background
 import androidx.compose.remote.player.compose.RcPlayerTestRule
+import androidx.compose.remote.player.compose.embedded.LocalRcTypefaceResolver
+import androidx.compose.remote.player.compose.embedded.RcTypefaceResolver
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.platform.testTag
@@ -42,6 +45,7 @@ import androidx.test.screenshot.matchers.MSSIMMatcher
 internal fun RcPlayerTestRule.setRemoteContent(
     context: Context,
     size: DpSize = DpSize(480.dp, 480.dp),
+    typefaceResolver: RcTypefaceResolver? = null,
     content: @Composable @RemoteComposable () -> Unit,
 ) {
     setRemoteContent(
@@ -51,7 +55,9 @@ internal fun RcPlayerTestRule.setRemoteContent(
                 size = with(Density(context)) { size.toSize() },
             ),
         playComposableWrapper = { player ->
-            Box(modifier = Modifier.testTag(ROOT_TEST_TAG)) { player() }
+            CompositionLocalProvider(LocalRcTypefaceResolver provides typefaceResolver) {
+                Box(modifier = Modifier.testTag(ROOT_TEST_TAG)) { player() }
+            }
         },
         content = content,
     )
@@ -61,9 +67,10 @@ internal fun RcPlayerTestRule.setRemoteContent(
 internal fun RcPlayerTestRule.setRemoteGlimmerThemeContent(
     context: Context,
     size: DpSize = DpSize(480.dp, 480.dp),
+    typefaceResolver: RcTypefaceResolver? = null,
     content: @Composable @RemoteComposable () -> Unit,
 ) {
-    setRemoteContent(context, size) {
+    setRemoteContent(context, size, typefaceResolver) {
         RemoteGlimmerTheme {
             RemoteBox(RemoteModifier.background(RemoteGlimmerTheme.colors.background)) {
                 content()

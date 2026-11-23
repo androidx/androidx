@@ -36,6 +36,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.remote.core.CoreDocument
 import androidx.compose.remote.core.Operations
 import androidx.compose.remote.core.RcProfiles.PROFILE_ANDROIDX
+import androidx.compose.remote.core.operations.paint.PaintBundle
 import androidx.compose.remote.creation.RemoteComposeWriterAndroid
 import androidx.compose.remote.creation.compose.capture.RemoteCreationDisplayInfo
 import androidx.compose.remote.creation.compose.capture.captureRemoteDocument
@@ -43,6 +44,9 @@ import androidx.compose.remote.creation.compose.layout.RemoteComposable
 import androidx.compose.remote.creation.platform.AndroidxRcPlatformServices
 import androidx.compose.remote.creation.profile.Profile
 import androidx.compose.remote.player.compose.RemoteDocumentPlayer
+import androidx.compose.remote.player.compose.test.utils.DownloadableTypefaceResolver
+import androidx.compose.remote.player.compose.test.utils.FallbackCreateTypefaceResolver
+import androidx.compose.remote.player.compose.test.utils.RemappingTypefaceResolver
 import androidx.compose.remote.player.core.RemoteDocument
 import androidx.compose.remote.player.core.state.StateUpdater
 import androidx.compose.remote.player.view.RemoteComposePlayer
@@ -101,6 +105,21 @@ internal fun OutlinedRemoteDocumentPlayer(
     onNamedAction: (name: String, value: Any?, stateUpdater: StateUpdater) -> Unit = { _, _, _ -> },
     update: (RemoteComposePlayer) -> Unit = {},
 ) {
+    // The player is responsible for providing the default font family.
+    val context = LocalContext.current
+    val typefaceResolver =
+        remember(context) {
+            RemappingTypefaceResolver(
+                    DownloadableTypefaceResolver(
+                        context = context,
+                        next = FallbackCreateTypefaceResolver(),
+                        // TODO: b/596039693 - Replace with a non-blocking load once it is fixed.
+                        isBlocking = true,
+                    )
+                )
+                .apply { remapType(PaintBundle.FONT_TYPE_DEFAULT, "google:Google Sans Flex") }
+        }
+
     // Conversion: ByteArray -> RemoteDocument -> CoreDocument.
     val coreDocument = remember { mutableStateOf<CoreDocument?>(null) }
     if (documentBytes != null) {
@@ -130,6 +149,7 @@ internal fun OutlinedRemoteDocumentPlayer(
                     onNamedAction = onNamedAction,
                     documentWidth = maxWidth.value.toInt(),
                     documentHeight = maxHeight.value.toInt(),
+                    typefaceResolver = typefaceResolver,
                 )
             } else {
                 ProgressIndicator(Modifier.size(80.dp))
@@ -216,11 +236,6 @@ private val RemoteGlimmerProfile: Profile =
             Operations.getOperations(CoreDocument.DOCUMENT_API_LEVEL, PROFILE_ANDROIDX)
                 ?.keySet()
                 .orEmpty()
-                .filter { opId ->
-                    // Exclude CORE_TEXT to force bitmap font rendering
-                    opId != Operations.CORE_TEXT && opId != Operations.DRAW_TEXT_RUN
-                }
-                .toSet()
         },
     ) { displayInfo, profile, callback ->
         RemoteComposeWriterAndroid(displayInfo, null, profile, callback)

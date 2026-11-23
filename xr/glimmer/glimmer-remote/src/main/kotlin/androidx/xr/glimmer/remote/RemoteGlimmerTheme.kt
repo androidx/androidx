@@ -55,6 +55,7 @@ public fun RemoteGlimmerTheme(
     val theme = RemoteGlimmerTheme(typography, componentSpacingValues)
     CompositionLocalProvider(
         _localRemoteGlimmerTheme provides theme,
+        LocalRemoteTextStyle provides typography.bodySmall,
         LocalRemoteIconSize provides theme.iconSizes.medium,
         content = content,
     )
