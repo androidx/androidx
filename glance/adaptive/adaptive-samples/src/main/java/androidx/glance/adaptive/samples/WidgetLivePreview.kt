@@ -63,12 +63,14 @@ import androidx.glance.adaptive.appwidget.matrix.MatrixContent
 import androidx.glance.adaptive.appwidget.matrix.remotecompose.RemoteComposeMatrixRenderer
 import androidx.glance.adaptive.appwidget.matrix.remoteviews.RemoteViewsMatrixRenderer
 import androidx.glance.adaptive.appwidget.selection.AppWidgetSurface
+import androidx.glance.adaptive.appwidget.templates.list.ListMatrixSelector
 import androidx.glance.adaptive.appwidget.templates.quickactions.QuickActionsMatrixSelector
 import androidx.glance.adaptive.appwidget.templates.track.TrackMatrixSelector
 import androidx.glance.adaptive.appwidget.templates.track.xr.XrTrackSelector
 import androidx.glance.adaptive.appwidget.templates.track.xr.XrTrackTemplateRenderer
 import androidx.glance.adaptive.core.selection.Dimensions
 import androidx.glance.adaptive.core.templates.GlanceAdaptiveTemplate
+import androidx.glance.adaptive.core.templates.list.ListTemplate
 import androidx.glance.adaptive.core.templates.quickactions.QuickActionsTemplate
 import androidx.glance.adaptive.core.templates.track.TrackTemplate
 import kotlin.math.roundToInt
@@ -77,6 +79,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 private const val PREVIEW_TAG = "WidgetLivePreview"
+private const val PREVIEW_WIDGET_NAME = "widget_live_preview"
 private val PreviewStageShape = RoundedCornerShape(24.dp)
 
 /**
@@ -151,11 +154,12 @@ private sealed interface PreviewRenderState {
  * pipeline ([RemoteViewsMatrixRenderer] on all API levels, or [RemoteComposeMatrixRenderer] ->
  * `RemoteViews(DrawInstructions)` on API 37+) and inflated in-place via [RemoteViews.apply].
  *
- * [TrackMatrixSelector], [QuickActionsMatrixSelector], [RemoteViewsMatrixRenderer],
- * [RemoteComposeMatrixRenderer], [AppWidgetSurface.withDimensions], [Dimensions], [MatrixContent],
- * and [androidx.glance.adaptive.appwidget.renderer.AppWidgetRenderOutput.toRemoteViews] are
- * restricted to the library group, so this is not a pattern external apps can copy: the sample uses
- * them only to preview templates and compare renderers side by side inside the demo app.
+ * [TrackMatrixSelector], [QuickActionsMatrixSelector], [ListMatrixSelector],
+ * [RemoteViewsMatrixRenderer], [RemoteComposeMatrixRenderer], [AppWidgetSurface.withDimensions],
+ * [Dimensions], [MatrixContent], and
+ * [androidx.glance.adaptive.appwidget.renderer.AppWidgetRenderOutput.toRemoteViews] are restricted
+ * to the library group, so this is not a pattern external apps can copy: the sample uses them only
+ * to preview templates and compare renderers side by side inside the demo app.
  */
 @Composable
 internal fun WidgetLivePreviewSection(
@@ -456,13 +460,39 @@ private suspend fun renderPreviewRemoteViews(
         return XrTrackTemplateRenderer.render(template, archetype, sizedSurface)
             .toRemoteViews(context, dimensions)
     }
-    val matrix = selectMatrixForPreview(template, sizedSurface)
+    // RemoteViews.setRemoteAdapter requires an AppWidgetHostView and leaves ListView blank when
+    // applied inside a plain FrameLayout, so preview scrollable RemoteViews lists using static
+    // slicing while pinned widgets still push isScrollable = true.
+    val previewTemplate =
+        if (
+            backend == WidgetBackend.RemoteViews &&
+                template is ListTemplate &&
+                template.isScrollable
+        ) {
+            ListTemplate(
+                items = template.items,
+                leading = template.leading,
+                title = template.title,
+                trailing = template.trailing,
+                isScrollable = false,
+                compactTitle = template.compactTitle,
+                actions = template.actions,
+            )
+        } else {
+            template
+        }
+    val matrix = selectMatrixForPreview(previewTemplate, sizedSurface)
+    // Pass a preview widgetName so CallbackAction rows (such as Keep Checklist checkboxes) render
+    // at their true 48dp tappable height matching pinned widgets; ScaledPreviewContainer still
+    // intercepts all touch events so preview taps remain inert.
     val output =
         when (backend) {
             WidgetBackend.RemoteCompose ->
-                RemoteComposeMatrixRenderer.render(template, matrix, sizedSurface)
+                RemoteComposeMatrixRenderer.forWidget(PREVIEW_WIDGET_NAME)
+                    .render(previewTemplate, matrix, sizedSurface)
             WidgetBackend.RemoteViews ->
-                RemoteViewsMatrixRenderer.render(template, matrix, sizedSurface)
+                RemoteViewsMatrixRenderer.forWidget(PREVIEW_WIDGET_NAME)
+                    .render(previewTemplate, matrix, sizedSurface)
         }
     return output.toRemoteViews(context, dimensions)
 }
@@ -474,6 +504,7 @@ private fun selectMatrixForPreview(
     when (template) {
         is TrackTemplate -> TrackMatrixSelector.select(template, surface)
         is QuickActionsTemplate -> QuickActionsMatrixSelector.select(template, surface)
+        is ListTemplate -> ListMatrixSelector.select(template, surface)
         else ->
             throw IllegalArgumentException(
                 "Unsupported template for preview: ${template::class.java.simpleName}"
