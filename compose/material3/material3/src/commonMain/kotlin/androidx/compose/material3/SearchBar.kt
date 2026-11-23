@@ -49,6 +49,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.DraggableState
 import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.ScrollableState
 import androidx.compose.foundation.gestures.draggable
 import androidx.compose.foundation.indication
 import androidx.compose.foundation.interaction.Interaction
@@ -234,6 +235,7 @@ import androidx.compose.ui.zIndex
 import kotlin.DeprecationLevel.HIDDEN
 import kotlin.coroutines.cancellation.CancellationException
 import kotlin.math.abs
+import kotlin.math.absoluteValue
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
@@ -579,7 +581,7 @@ private fun AppBarWithSearchImpl(
                 scrollBehavior,
             ) {
                 derivedStateOf {
-                    val overlappingFraction = scrollBehavior?.overlappedFraction() ?: 0f
+                    val overlappingFraction = scrollBehavior?.scrollState?.overlappedFraction ?: 0f
                     val colorTransitionFraction = if (overlappingFraction > 0.01f) 1f else 0f
                     Pair(
                         getAppBarContainerColor(
@@ -608,7 +610,7 @@ private fun AppBarWithSearchImpl(
 
     val appBarDragModifier: Modifier
     val contentScrollModifier: Modifier
-    if (blockPointerInput && scrollBehavior is EnterAlwaysSearchBarScrollBehavior) {
+    if (blockPointerInput && scrollBehavior is BaseEnterAlwaysSearchBarScrollBehavior) {
         appBarDragModifier = scrollBehavior.dragModifier
         contentScrollModifier = scrollBehavior.contentScrollModifier
     } else {
@@ -1691,17 +1693,53 @@ public class SearchBarScrollState(
     public var scrollOffsetLimit: Float by mutableFloatStateOf(initialScrollOffsetLimit)
 
     /**
-     * The total offset of the content scrolled under the search bar.
+     * The total offset of the content scrolled under the search bar, in pixels.
+     *
+     * "Content" is the scrollable content laid out beneath the search bar, such as a list in the
+     * body of a [Scaffold]. It is not the search bar's own input field or search results.
      *
      * The content offset is used to compute the [overlappedFraction], which can later be read by an
      * implementation.
      *
      * This value is updated by a [SearchBarScrollBehavior] whenever a nested scroll connection
      * consumes scroll events. A common implementation would update the value to be the sum of all
-     * [NestedScrollConnection.onPostScroll] `consumed.y` values.
+     * [NestedScrollConnection.onPostScroll] `consumed.y` values. Scrolling that does not dispatch
+     * nested scroll events, such as [androidx.compose.foundation.lazy.LazyListState.scrollToItem],
+     * does not update this value.
      */
     @get:FrequentlyChangingValue
     public var contentOffset: Float by mutableFloatStateOf(initialContentOffset)
+
+    /**
+     * Optional provider returning the current scroll offset (in pixels from the top edge of the
+     * scrollable content) from a [ScrollableState]'s [ScrollableState.scrollIndicatorState]. When
+     * `null` or returning `null` or [Int.MAX_VALUE], [overlappedFraction] falls back to
+     * [contentOffset].
+     */
+    internal var contentScrollOffsetProvider: (() -> Int?)? by mutableStateOf(null)
+
+    /**
+     * Fraction of the search bar area overlapping content scrolled behind it.
+     *
+     * `0.0` indicates no overlap, while `1.0` indicates the entire visible search bar overlaps
+     * scrolled content. For pre-scrolled, reversed, or programmatically scrolled content, use the
+     * [SearchBarDefaults.enterAlwaysSearchBarScrollBehavior] overload taking a [ScrollableState]
+     * for accurate overlap tracking.
+     */
+    @get:FrequentlyChangingValue
+    @get:FloatRange(from = 0.0, to = 1.0)
+    public val overlappedFraction: Float
+        get() =
+            if (scrollOffsetLimit < 0f) {
+                val indicatorScrollOffset = contentScrollOffsetProvider?.invoke()
+                if (indicatorScrollOffset != null && indicatorScrollOffset != Int.MAX_VALUE) {
+                    (indicatorScrollOffset / -scrollOffsetLimit).coerceIn(0f, 1f)
+                } else {
+                    (contentOffset.absoluteValue / -scrollOffsetLimit).coerceIn(0f, 1f)
+                }
+            } else {
+                0f
+            }
 
     private var _scrollOffset = mutableFloatStateOf(initialScrollOffset)
 
@@ -1775,33 +1813,12 @@ public interface SearchBarScrollBehavior {
     public val searchBarScrollBehaviorModifier: Modifier
 }
 
-/**
- * A value that represents the percentage of the search bar area that is overlapping with the
- * content scrolled behind it.
- *
- * A `0.0` indicates that the search bar does not overlap any content, while `1.0` indicates that
- * the entire visible search bar area overlaps the scrolled content.
- */
-@OptIn(ExperimentalMaterial3Api::class)
-internal fun SearchBarScrollBehavior.overlappedFraction(): Float =
-    if (scrollState.scrollOffsetLimit != 0f) {
-        1 -
-            ((scrollState.scrollOffsetLimit - scrollState.contentOffset).coerceIn(
-                minimumValue = scrollState.scrollOffsetLimit,
-                maximumValue = 0f,
-            ) / scrollState.scrollOffsetLimit)
-    } else {
-        0f
-    }
-
-@OptIn(ExperimentalMaterial3Api::class)
 @Stable
-private class EnterAlwaysSearchBarScrollBehavior(
+private abstract class BaseEnterAlwaysSearchBarScrollBehavior(
     override val scrollState: SearchBarScrollState,
     val canScroll: () -> Boolean,
-    val reverseLayout: Boolean,
-    val snapAnimationSpec: AnimationSpec<Float>,
-    val flingAnimationSpec: DecayAnimationSpec<Float>,
+    val snapAnimationSpec: AnimationSpec<Float>?,
+    val flingAnimationSpec: DecayAnimationSpec<Float>?,
 ) : SearchBarScrollBehavior {
     private val canScrollState = derivedStateOf(structuralEqualityPolicy(), canScroll)
 
@@ -1862,6 +1879,76 @@ private class EnterAlwaysSearchBarScrollBehavior(
                 disabledSearchBarScrollBehaviorModifier
             }
 
+    protected suspend fun settleSearchBar(velocity: Float): Velocity {
+        // Check if the search bar scroll is at a scroll limit. If so, no need to settle the search
+        // bar, and just return Velocity.Zero.
+        // Note that we don't check for 0f due to float precision with the scrollFraction
+        // calculation.
+        val scrollFraction =
+            if (scrollState.scrollOffsetLimit != 0f)
+                scrollState.scrollOffset / scrollState.scrollOffsetLimit
+            else 0f
+        if (scrollFraction < 0.01f || scrollFraction == 1f) {
+            return Velocity.Zero
+        }
+        var remainingVelocity = velocity
+        // In case there is an initial velocity that was left after a previous user fling, animate
+        // to continue the motion to scroll the search bar.
+        if (flingAnimationSpec != null && abs(velocity) > 1f) {
+            var lastValue = 0f
+            AnimationState(initialValue = 0f, initialVelocity = velocity).animateDecay(
+                flingAnimationSpec
+            ) {
+                val delta = value - lastValue
+                val initialScrollOffset = scrollState.scrollOffset
+                scrollState.scrollOffset = initialScrollOffset + delta
+                val consumed = abs(initialScrollOffset - scrollState.scrollOffset)
+                lastValue = value
+                remainingVelocity = this.velocity
+                // avoid rounding errors and stop if anything is unconsumed
+                if (abs(delta - consumed) > 0.5f) this.cancelAnimation()
+            }
+        }
+        // Snap if animation specs were provided.
+        if (
+            snapAnimationSpec != null &&
+                scrollState.scrollOffsetLimit < scrollState.scrollOffset &&
+                scrollState.scrollOffset < 0
+        ) {
+            val updatedScrollFraction =
+                if (scrollState.scrollOffsetLimit != 0f) {
+                    scrollState.scrollOffset / scrollState.scrollOffsetLimit
+                } else {
+                    0f
+                }
+            AnimationState(initialValue = scrollState.scrollOffset).animateTo(
+                targetValue =
+                    if (updatedScrollFraction < 0.5f) 0f else scrollState.scrollOffsetLimit,
+                animationSpec = snapAnimationSpec,
+            ) {
+                scrollState.scrollOffset = value
+            }
+        }
+
+        return Velocity(0f, velocity - remainingVelocity)
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Stable
+private class LegacyEnterAlwaysSearchBarScrollBehavior(
+    scrollState: SearchBarScrollState,
+    canScroll: () -> Boolean,
+    val reverseLayout: Boolean,
+    snapAnimationSpec: AnimationSpec<Float>?,
+    flingAnimationSpec: DecayAnimationSpec<Float>?,
+) :
+    BaseEnterAlwaysSearchBarScrollBehavior(
+        scrollState = scrollState,
+        canScroll = canScroll,
+        snapAnimationSpec = snapAnimationSpec,
+        flingAnimationSpec = flingAnimationSpec,
+    ) {
     override val nestedScrollConnection: NestedScrollConnection =
         object : NestedScrollConnection {
             override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
@@ -1889,7 +1976,6 @@ private class EnterAlwaysSearchBarScrollBehavior(
                     // In a reversed layout, consume scroll if it's a pull down
                     // to reveal the search bar but not if it's a pull up to hide.
                     scrollState.scrollOffset += available.y
-                    scrollState.contentOffset += available.y
                     return available.copy(x = 0f)
                 }
                 if (!reverseLayout) {
@@ -1904,50 +1990,58 @@ private class EnterAlwaysSearchBarScrollBehavior(
                 return settleSearchBar(available.y)
             }
         }
+}
 
-    private suspend fun settleSearchBar(velocity: Float): Velocity {
-        // Check if the search bar scroll is at a scroll limit. If so, no need to settle the search
-        // bar, and just return Velocity.Zero.
-        // Note that we don't check for 0f due to float precision with the scrollFraction
-        // calculation.
-        val scrollFraction =
-            if (scrollState.scrollOffsetLimit != 0f)
-                scrollState.scrollOffset / scrollState.scrollOffsetLimit
-            else 0f
-        if (scrollFraction < 0.01f || scrollFraction == 1f) {
-            return Velocity.Zero
-        }
-        var remainingVelocity = velocity
-        // In case there is an initial velocity that was left after a previous user fling, animate
-        // to continue the motion to scroll the search bar.
-        if (abs(velocity) > 1f) {
-            var lastValue = 0f
-            AnimationState(initialValue = 0f, initialVelocity = velocity).animateDecay(
-                flingAnimationSpec
-            ) {
-                val delta = value - lastValue
-                val initialScrollOffset = scrollState.scrollOffset
-                scrollState.scrollOffset = initialScrollOffset + delta
-                val consumed = abs(initialScrollOffset - scrollState.scrollOffset)
-                lastValue = value
-                remainingVelocity = this.velocity
-                // avoid rounding errors and stop if anything is unconsumed
-                if (abs(delta - consumed) > 0.5f) this.cancelAnimation()
+@Stable
+private class EnterAlwaysSearchBarScrollBehavior(
+    scrollState: SearchBarScrollState,
+    canScroll: () -> Boolean,
+    snapAnimationSpec: AnimationSpec<Float>?,
+    flingAnimationSpec: DecayAnimationSpec<Float>?,
+) :
+    BaseEnterAlwaysSearchBarScrollBehavior(
+        scrollState = scrollState,
+        canScroll = canScroll,
+        snapAnimationSpec = snapAnimationSpec,
+        flingAnimationSpec = flingAnimationSpec,
+    ) {
+
+    override val nestedScrollConnection: NestedScrollConnection =
+        object : NestedScrollConnection {
+            override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
+                if (!canScroll()) return Offset.Zero
+                val prevScrollOffset = scrollState.scrollOffset
+                scrollState.scrollOffset += available.y
+                // The scrollOffset is coerced between scrollOffsetLimit and 0, so we check if its
+                // value was actually changed after available.y is added. If so, the search bar is
+                // currently in between scroll states.
+                return if (prevScrollOffset != scrollState.scrollOffset) {
+                    available.copy(x = 0f)
+                } else {
+                    Offset.Zero
+                }
+            }
+
+            override fun onPostScroll(
+                consumed: Offset,
+                available: Offset,
+                source: NestedScrollSource,
+            ): Offset {
+                if (!canScroll()) return Offset.Zero
+                scrollState.contentOffset += consumed.y
+                return Offset.Zero
+            }
+
+            override suspend fun onPostFling(consumed: Velocity, available: Velocity): Velocity {
+                if (!canScroll()) return Velocity.Zero
+                if (available.y > 0f) {
+                    // Reset the total content offset to zero when scrolling all the way down.
+                    // This will eliminate some float precision inaccuracies.
+                    scrollState.contentOffset = 0f
+                }
+                return settleSearchBar(available.y)
             }
         }
-        if (
-            scrollState.scrollOffsetLimit < scrollState.scrollOffset && scrollState.scrollOffset < 0
-        ) {
-            AnimationState(initialValue = scrollState.scrollOffset).animateTo(
-                targetValue = if (scrollFraction < 0.5f) 0f else scrollState.scrollOffsetLimit,
-                animationSpec = snapAnimationSpec,
-            ) {
-                scrollState.scrollOffset = value
-            }
-        }
-
-        return Velocity(0f, remainingVelocity)
-    }
 }
 
 /** Defaults used in [SearchBar] and [DockedSearchBar]. */
@@ -2022,6 +2116,46 @@ public object SearchBarDefaults {
     /**
      * Returns a [SearchBarScrollBehavior]. A search bar that is set up with this behavior will
      * immediately scroll upward off-screen when the content is pulled up, and will immediately
+     * appear when the content is pulled down. Note: If your layout uses `reverseLayout` or
+     * `reverseScrolling`, or starts pre-scrolled, please use the overload that takes a
+     * [ScrollableState] parameter.
+     *
+     * The returned [SearchBarScrollBehavior] is remembered across compositions.
+     *
+     * @param scrollState the state object to be used to control or observe the search bar's scroll
+     *   state. See [rememberSearchBarScrollState] for a state that is remembered across
+     *   compositions.
+     * @param canScroll a callback used to determine whether scroll events are to be handled by this
+     *   [SearchBarScrollBehavior].
+     * @param snapAnimationSpec an optional [AnimationSpec] that defines how the search bar's scroll
+     *   offset snaps to either its limit or 0 when a fling or a drag scrolls it into an
+     *   intermediate position. If `null` is provided, the search bar will not snap and will remain
+     *   in its current state.
+     * @param flingAnimationSpec an optional [DecayAnimationSpec] that defines how to fling the
+     *   search bar when the user flings the search bar itself, or the content beneath it. If `null`
+     *   is provided, the search bar will not continue to animate its offset based on the scroll
+     *   velocity.
+     */
+    @Composable
+    public fun enterAlwaysSearchBarScrollBehavior(
+        scrollState: SearchBarScrollState = rememberSearchBarScrollState(),
+        canScroll: () -> Boolean = { true },
+        // TODO Load the motionScheme tokens from the component tokens file
+        snapAnimationSpec: AnimationSpec<Float>? = MotionSchemeKeyTokens.DefaultEffects.value(),
+        flingAnimationSpec: DecayAnimationSpec<Float>? = rememberSplineBasedDecay(),
+    ): SearchBarScrollBehavior =
+        remember(scrollState, canScroll, snapAnimationSpec, flingAnimationSpec) {
+            EnterAlwaysSearchBarScrollBehavior(
+                scrollState = scrollState,
+                canScroll = canScroll,
+                snapAnimationSpec = snapAnimationSpec,
+                flingAnimationSpec = flingAnimationSpec,
+            )
+        }
+
+    /**
+     * Returns a [SearchBarScrollBehavior]. A search bar that is set up with this behavior will
+     * immediately scroll upward off-screen when the content is pulled up, and will immediately
      * appear when the content is pulled down.
      *
      * The returned [SearchBarScrollBehavior] is remembered across compositions.
@@ -2031,25 +2165,34 @@ public object SearchBarDefaults {
      *   compositions.
      * @param canScroll a callback used to determine whether scroll events are to be handled by this
      *   [SearchBarScrollBehavior].
-     * @param snapAnimationSpec an [AnimationSpec] that defines how the search bar's scroll offset
-     *   snaps to either its limit or 0 when a fling or a drag scrolls it into an intermediate
-     *   position.
-     * @param flingAnimationSpec a [DecayAnimationSpec] that defines how to fling the search bar
-     *   when the user flings the search bar itself, or the content beneath it.
+     * @param snapAnimationSpec an optional [AnimationSpec] that defines how the search bar's scroll
+     *   offset snaps to either its limit or 0 when a fling or a drag scrolls it into an
+     *   intermediate position. If `null` is provided, the search bar will not snap and will remain
+     *   in its current state.
+     * @param flingAnimationSpec an optional [DecayAnimationSpec] that defines how to fling the
+     *   search bar when the user flings the search bar itself, or the content beneath it. If `null`
+     *   is provided, the search bar will not continue to animate its offset based on the scroll
+     *   velocity.
      * @param reverseLayout indicates that this behavior is applied to a scrollable content that has
      *   a reversed direction of scrolling and layout.
      */
+    @Deprecated(
+        message =
+            "Use the enterAlwaysSearchBarScrollBehavior overload without reverseLayout, or the " +
+                "overload taking a ScrollableState for reversed or pre-scrolled layouts.",
+        level = DeprecationLevel.WARNING,
+    )
     @Composable
     public fun enterAlwaysSearchBarScrollBehavior(
         scrollState: SearchBarScrollState = rememberSearchBarScrollState(),
         canScroll: () -> Boolean = { true },
         // TODO Load the motionScheme tokens from the component tokens file
-        snapAnimationSpec: AnimationSpec<Float> = MotionSchemeKeyTokens.DefaultEffects.value(),
-        flingAnimationSpec: DecayAnimationSpec<Float> = rememberSplineBasedDecay(),
+        snapAnimationSpec: AnimationSpec<Float>? = MotionSchemeKeyTokens.DefaultEffects.value(),
+        flingAnimationSpec: DecayAnimationSpec<Float>? = rememberSplineBasedDecay(),
         reverseLayout: Boolean = false,
     ): SearchBarScrollBehavior =
         remember(scrollState, canScroll, snapAnimationSpec, flingAnimationSpec, reverseLayout) {
-            EnterAlwaysSearchBarScrollBehavior(
+            LegacyEnterAlwaysSearchBarScrollBehavior(
                 scrollState = scrollState,
                 canScroll = canScroll,
                 reverseLayout = reverseLayout,
@@ -2058,12 +2201,71 @@ public object SearchBarDefaults {
             )
         }
 
+    /**
+     * Returns a [SearchBarScrollBehavior]. A search bar that is set up with this behavior will
+     * immediately scroll upward off-screen when the content is pulled up, and will immediately
+     * appear when the content is pulled down.
+     *
+     * This overload is intended for use cases with scrollable containers (such as
+     * [androidx.compose.foundation.lazy.LazyColumn], a [Column] with
+     * [androidx.compose.foundation.verticalScroll], or any other container that implements
+     * [ScrollableState]) when the content is pre-scrolled or uses
+     * `reverseLayout`/`reverseScrolling`, as it reads [scrollableState] to keep
+     * [SearchBarScrollState.overlappedFraction] accurate for these scroll states.
+     *
+     * The returned [SearchBarScrollBehavior] is remembered across compositions.
+     *
+     * @param scrollableState the [ScrollableState] of the scrollable content beneath the search
+     *   bar, used to determine whether the content is at its top edge (no content scrolled behind
+     *   the search bar). Custom [ScrollableState] implementations must provide a non-null
+     *   [ScrollableState.scrollIndicatorState] for accurate overlap tracking.
+     * @param scrollState the state object to be used to control or observe the search bar's scroll
+     *   state. See [rememberSearchBarScrollState] for a state that is remembered across
+     *   compositions.
+     * @param canScroll a callback used to determine whether scroll events are to be handled by this
+     *   [SearchBarScrollBehavior].
+     * @param snapAnimationSpec an optional [AnimationSpec] that defines how the search bar's scroll
+     *   offset snaps to either its limit or 0 when a fling or a drag scrolls it into an
+     *   intermediate position. If `null` is provided, the search bar will not snap and will remain
+     *   in its current state.
+     * @param flingAnimationSpec an optional [DecayAnimationSpec] that defines how to fling the
+     *   search bar when the user flings the search bar itself, or the content beneath it. If `null`
+     *   is provided, the search bar will not continue to animate its offset based on the scroll
+     *   velocity.
+     */
+    @Composable
+    public fun enterAlwaysSearchBarScrollBehavior(
+        scrollableState: ScrollableState,
+        scrollState: SearchBarScrollState = rememberSearchBarScrollState(),
+        canScroll: () -> Boolean = { true },
+        // TODO Load the motionScheme tokens from the component tokens file
+        snapAnimationSpec: AnimationSpec<Float>? = MotionSchemeKeyTokens.DefaultEffects.value(),
+        flingAnimationSpec: DecayAnimationSpec<Float>? = rememberSplineBasedDecay(),
+    ): SearchBarScrollBehavior {
+        DisposableEffect(scrollState, scrollableState) {
+            val provider = { scrollableState.scrollIndicatorState?.scrollOffset }
+            scrollState.contentScrollOffsetProvider = provider
+            onDispose {
+                if (scrollState.contentScrollOffsetProvider === provider) {
+                    scrollState.contentScrollOffsetProvider = null
+                }
+            }
+        }
+        return remember(scrollState, canScroll, snapAnimationSpec, flingAnimationSpec) {
+            EnterAlwaysSearchBarScrollBehavior(
+                scrollState = scrollState,
+                canScroll = canScroll,
+                snapAnimationSpec = snapAnimationSpec,
+                flingAnimationSpec = flingAnimationSpec,
+            )
+        }
+    }
+
     @Deprecated(
-        "Use `enterAlwaysSearchBarScrollBehavior` that accepts a `SearchBarScrollState` parameter.",
-        ReplaceWith(
-            "enterAlwaysSearchBarScrollBehavior(state, canScroll, snapAnimationSpec, " +
-                "flingAnimationSpec, reverseLayout)"
-        ),
+        message =
+            "Use `enterAlwaysSearchBarScrollBehavior` that accepts a `SearchBarScrollState` " +
+                "parameter.",
+        level = DeprecationLevel.WARNING,
     )
     @Composable
     public fun enterAlwaysSearchBarScrollBehavior(
@@ -2072,8 +2274,8 @@ public object SearchBarDefaults {
         initialContentOffset: Float = 0f,
         canScroll: () -> Boolean = { true },
         // TODO Load the motionScheme tokens from the component tokens file
-        snapAnimationSpec: AnimationSpec<Float> = MotionSchemeKeyTokens.DefaultEffects.value(),
-        flingAnimationSpec: DecayAnimationSpec<Float> = rememberSplineBasedDecay(),
+        snapAnimationSpec: AnimationSpec<Float>? = MotionSchemeKeyTokens.DefaultEffects.value(),
+        flingAnimationSpec: DecayAnimationSpec<Float>? = rememberSplineBasedDecay(),
         reverseLayout: Boolean = false,
     ): SearchBarScrollBehavior =
         enterAlwaysSearchBarScrollBehavior(
