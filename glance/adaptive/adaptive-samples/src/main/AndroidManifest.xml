@@ -132,5 +132,131 @@
                 android:name="android.appwidget.provider"
                 android:resource="@xml/step_counter_widget_info" />
         </receiver>
+
+        <!--
+            Each List use case has a default receiver (RemoteCompose on API 37+, RemoteViews below)
+            plus a side-by-side RemoteViews comparison receiver enabled only on API 37+
+            (@bool/remotecompose_widgets_enabled) so both backends can be compared on API 37+
+            without duplicating entries in the widget picker on older releases.
+        -->
+        <receiver
+            android:name=".CalendarListWidgetReceiver"
+            android:enabled="true"
+            android:exported="false"
+            android:label="@string/calendar_list_widget_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="android.intent.action.LOCALE_CHANGED" />
+            </intent-filter>
+
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/calendar_list_widget_info" />
+        </receiver>
+
+        <receiver
+            android:name=".CalendarListRemoteViewsWidgetReceiver"
+            android:enabled="@bool/remotecompose_widgets_enabled"
+            android:exported="false"
+            android:label="@string/calendar_list_remoteviews_widget_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="android.intent.action.LOCALE_CHANGED" />
+            </intent-filter>
+
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/calendar_list_widget_info" />
+        </receiver>
+
+        <receiver
+            android:name=".MorningBriefListWidgetReceiver"
+            android:enabled="true"
+            android:exported="false"
+            android:label="@string/morning_brief_list_widget_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="android.intent.action.LOCALE_CHANGED" />
+            </intent-filter>
+
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/morning_brief_list_widget_info" />
+        </receiver>
+
+        <receiver
+            android:name=".MorningBriefListRemoteViewsWidgetReceiver"
+            android:enabled="@bool/remotecompose_widgets_enabled"
+            android:exported="false"
+            android:label="@string/morning_brief_list_remoteviews_widget_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="android.intent.action.LOCALE_CHANGED" />
+            </intent-filter>
+
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/morning_brief_list_widget_info" />
+        </receiver>
+
+        <receiver
+            android:name=".KeepNotesListWidgetReceiver"
+            android:enabled="true"
+            android:exported="false"
+            android:label="@string/keep_notes_list_widget_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="android.intent.action.LOCALE_CHANGED" />
+            </intent-filter>
+
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/keep_notes_list_widget_info" />
+        </receiver>
+
+        <receiver
+            android:name=".KeepNotesListRemoteViewsWidgetReceiver"
+            android:enabled="@bool/remotecompose_widgets_enabled"
+            android:exported="false"
+            android:label="@string/keep_notes_list_remoteviews_widget_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="android.intent.action.LOCALE_CHANGED" />
+            </intent-filter>
+
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/keep_notes_list_widget_info" />
+        </receiver>
+
+        <receiver
+            android:name=".KeepChecklistListWidgetReceiver"
+            android:enabled="true"
+            android:exported="false"
+            android:label="@string/keep_checklist_list_widget_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="android.intent.action.LOCALE_CHANGED" />
+            </intent-filter>
+
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/keep_checklist_list_widget_info" />
+        </receiver>
+
+        <receiver
+            android:name=".KeepChecklistListRemoteViewsWidgetReceiver"
+            android:enabled="@bool/remotecompose_widgets_enabled"
+            android:exported="false"
+            android:label="@string/keep_checklist_list_remoteviews_widget_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="android.intent.action.LOCALE_CHANGED" />
+            </intent-filter>
+
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/keep_checklist_list_widget_info" />
+        </receiver>
     </application>
 </manifest>
