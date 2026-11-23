@@ -20,6 +20,7 @@ import androidx.annotation.VisibleForTesting
 import androidx.glance.adaptive.appwidget.renderer.AppWidgetRenderOutput
 import androidx.glance.adaptive.appwidget.selection.AppWidgetSurface
 import androidx.glance.adaptive.appwidget.templates.AppWidgetTemplateRegistration
+import androidx.glance.adaptive.appwidget.templates.list.listRegistration
 import androidx.glance.adaptive.appwidget.templates.quickactions.quickActionsRegistration
 import androidx.glance.adaptive.appwidget.templates.track.trackRegistration
 import androidx.glance.adaptive.core.renderer.TemplateRegistry
@@ -35,6 +36,7 @@ internal object AppWidgetTemplateRegistry {
         listOf(
             trackRegistration(),
             quickActionsRegistration(),
+            listRegistration(),
         )
 
     private val registry =
