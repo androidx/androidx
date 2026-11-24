@@ -54,6 +54,8 @@ internal interface Result3AStateListener : GraphLoop.Listener {
         frameNumber: CameraFrameNumber,
         totalCaptureResult: FrameInfo,
     ): Boolean
+
+    fun onFailed(requestMetadata: RequestMetadata, frameNumber: CameraFrameNumber) {}
 }
 
 internal class Result3AStateListenerImpl(
@@ -124,6 +126,14 @@ internal class Result3AStateListenerImpl(
         return false
     }
 
+    override fun onFailed(requestMetadata: RequestMetadata, frameNumber: CameraFrameNumber) {
+        if (_result.isCompleted) return
+        if (!isUpdateValid(requestMetadata.requestNumber)) return
+        if (frameNumberOfFirstUpdate == null) {
+            frameNumberOfFirstUpdate = frameNumber
+        }
+    }
+
     /**
      * Checks if the current frame hits a timeout limit or fulfills the 3A exit conditions.
      * Completes the primary `_result` deferred if a terminal state is reached.
@@ -134,7 +144,17 @@ internal class Result3AStateListenerImpl(
         requestNumber: RequestNumber,
         frameMetadata: FrameMetadata,
     ): Boolean {
-        if (!isUpdateValid(requestNumber)) return false
+        if (!isUpdateValid(requestNumber)) {
+            // For one-shot requests (such as submit3A), subsequent repeating frames keep an older
+            // requestNumber (< initialRequestNumber). Once the target request has anchored
+            // frameNumberOfFirstUpdate (via a mismatched capture result or onFailed), allow newer
+            // frames to advance timeout checks without evaluating exitCondition.
+            val firstFrame = frameNumberOfFirstUpdate
+            if (firstFrame == null || frameMetadata.frameNumber.value < firstFrame.value) {
+                return false
+            }
+            return checkLimits(frameMetadata)
+        }
 
         if (checkLimits(frameMetadata)) return true
 

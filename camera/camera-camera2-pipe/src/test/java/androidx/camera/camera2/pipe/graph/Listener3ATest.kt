@@ -18,13 +18,16 @@ package androidx.camera.camera2.pipe.graph
 
 import android.hardware.camera2.CaptureResult
 import androidx.camera.camera2.pipe.RequestNumber
+import androidx.camera.camera2.pipe.Result3A
 import androidx.camera.camera2.pipe.testing.FakeFrameInfo
 import androidx.camera.camera2.pipe.testing.FakeFrameMetadata
+import androidx.camera.camera2.pipe.testing.FakeRequestFailure
 import androidx.camera.camera2.pipe.testing.FakeRequestMetadata
 import androidx.camera.camera2.pipe.testing.RobolectricCameraPipeTestRunner
 import androidx.camera.camera2.pipe.testing.UpdateCounting3AStateListener
 import androidx.camera.common.CameraFrameNumber
 import com.google.common.truth.Truth.assertThat
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
@@ -163,5 +166,51 @@ internal class Listener3ATest {
         listener3A.onTotalCaptureResult(requestMetadata, frameNumber, totalResult1)
         assertThat(result3AStateListener1.totalUpdateCount).isEqualTo(1)
         assertThat(result3AStateListener2.totalUpdateCount).isEqualTo(2)
+    }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test
+    fun testOnFailedBroadcastToListeners() {
+        val stateListener = Result3AStateListenerImpl(emptyMap(), frameLimit = 1)
+        val countingListener = UpdateCounting3AStateListener(stateListener)
+        val listener3A = Listener3A()
+        listener3A.addListener(countingListener)
+
+        val triggerRequest = FakeRequestMetadata(requestNumber = RequestNumber(2))
+        val repeatingRequest = FakeRequestMetadata(requestNumber = RequestNumber(1))
+        listener3A.onRequestSequenceCreated(triggerRequest)
+
+        listener3A.onFailed(
+            triggerRequest,
+            CameraFrameNumber(10L),
+            FakeRequestFailure(triggerRequest, CameraFrameNumber(10L)),
+        )
+        assertThat(stateListener.result.isCompleted).isFalse()
+
+        listener3A.onTotalCaptureResult(
+            repeatingRequest,
+            CameraFrameNumber(11L),
+            FakeFrameInfo(metadata = FakeFrameMetadata(frameNumber = CameraFrameNumber(11L))),
+        )
+        assertThat(stateListener.result.isCompleted).isFalse()
+        assertThat(countingListener.totalUpdateCount).isEqualTo(1)
+
+        listener3A.onTotalCaptureResult(
+            repeatingRequest,
+            CameraFrameNumber(12L),
+            FakeFrameInfo(metadata = FakeFrameMetadata(frameNumber = CameraFrameNumber(12L))),
+        )
+        assertThat(stateListener.result.isCompleted).isTrue()
+        assertThat(stateListener.result.getCompleted().status)
+            .isEqualTo(Result3A.Status.FRAME_LIMIT_REACHED)
+        assertThat(countingListener.totalUpdateCount).isEqualTo(2)
+
+        // Listener was removed upon completing with FRAME_LIMIT_REACHED.
+        listener3A.onTotalCaptureResult(
+            repeatingRequest,
+            CameraFrameNumber(13L),
+            FakeFrameInfo(metadata = FakeFrameMetadata(frameNumber = CameraFrameNumber(13L))),
+        )
+        assertThat(countingListener.totalUpdateCount).isEqualTo(2)
     }
 }

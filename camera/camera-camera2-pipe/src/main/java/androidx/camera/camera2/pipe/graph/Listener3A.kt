@@ -19,6 +19,7 @@ package androidx.camera.camera2.pipe.graph
 import androidx.camera.camera2.pipe.FrameInfo
 import androidx.camera.camera2.pipe.FrameMetadata
 import androidx.camera.camera2.pipe.Request
+import androidx.camera.camera2.pipe.RequestFailure
 import androidx.camera.camera2.pipe.RequestMetadata
 import androidx.camera.camera2.pipe.config.CameraGraphScope
 import androidx.camera.common.CameraFrameNumber
@@ -60,6 +61,16 @@ internal class Listener3A @Inject constructor() : Request.Listener, GraphLoop.Li
             if (listener.onTotalCaptureResult(requestMetadata, frameNumber, totalCaptureResult)) {
                 listeners.remove(listener)
             }
+        }
+    }
+
+    override fun onFailed(
+        requestMetadata: RequestMetadata,
+        frameNumber: CameraFrameNumber,
+        requestFailure: RequestFailure,
+    ) {
+        for (listener in listeners) {
+            listener.onFailed(requestMetadata, frameNumber)
         }
     }
 
