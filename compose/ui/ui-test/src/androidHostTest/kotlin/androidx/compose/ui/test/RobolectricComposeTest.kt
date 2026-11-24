@@ -20,6 +20,8 @@ import android.os.Handler
 import android.os.Looper
 import android.view.MotionEvent
 import android.view.View
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.LocalOverscrollFactory
 import androidx.compose.foundation.ScrollState
@@ -63,6 +65,7 @@ import androidx.compose.ui.layout.findRootCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.test.v2.runAndroidComposeUiTest
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.unit.dp
@@ -75,7 +78,15 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.google.common.truth.Truth.assertThat
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
+import kotlin.concurrent.thread
+import kotlin.coroutines.coroutineContext
 import kotlin.math.roundToInt
+import kotlin.time.Duration.Companion.nanoseconds
+import kotlin.time.Duration.Companion.seconds
+import kotlin.time.measureTime
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.withContext
 import org.junit.After
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -693,4 +704,127 @@ class RobolectricComposeTest {
 
         runOnIdle { assertThat(clicks).isEqualTo(1) }
     }
+
+    @Test
+    fun waitForIdle_contentSetByPendingMessage_doesNotWaitForTimeout() =
+        runAndroidComposeUiTest<ComponentActivity> {
+            val startNanos = System.nanoTime()
+            var waitedNanos = Long.MAX_VALUE
+            activity!!.setContentLater { waitedNanos = System.nanoTime() - startNanos }
+
+            onNodeWithText("Hello").assertExists()
+
+            assertThat(waitedNanos.nanoseconds).isLessThan(ComposeRootTimeout)
+        }
+
+    @Test
+    fun awaitIdle_contentSetByPendingMessage_doesNotWaitForTimeout() =
+        runAndroidComposeUiTest<ComponentActivity>(ComposeTestConfig) {
+            val startNanos = System.nanoTime()
+            var waitedNanos = Long.MAX_VALUE
+            activity!!.setContentLater { waitedNanos = System.nanoTime() - startNanos }
+
+            awaitIdle()
+
+            assertThat(waitedNanos.nanoseconds).isLessThan(ComposeRootTimeout)
+            runWithoutImplicitWait { onNodeWithText("Hello").assertExists() }
+        }
+
+    @Test
+    fun waitForIdle_contentSetFromBackgroundThreadWhileWaiting_doesNotWaitForTimeout() =
+        runAndroidComposeUiTest<ComponentActivity> {
+            val hostActivity = activity!!
+            val enteredWait = CountDownLatch(1)
+            val startNanos = System.nanoTime()
+            var waitedNanos = Long.MAX_VALUE
+            Handler(Looper.getMainLooper()).post { enteredWait.countDown() }
+
+            val poster = thread {
+                enteredWait.await()
+                hostActivity.setContentLater { waitedNanos = System.nanoTime() - startNanos }
+            }
+            try {
+                onNodeWithText("Hello").assertExists()
+
+                assertThat(enteredWait.count).isEqualTo(0)
+                assertThat(waitedNanos.nanoseconds).isLessThan(ComposeRootTimeout)
+            } finally {
+                enteredWait.countDown()
+                poster.join()
+            }
+        }
+
+    @Test
+    fun awaitIdle_contentSetFromBackgroundThreadWhileWaiting_doesNotWaitForTimeout() =
+        runAndroidComposeUiTest<ComponentActivity>(ComposeTestConfig) {
+            val hostActivity = activity!!
+            val enteredWait = CountDownLatch(1)
+            val startNanos = System.nanoTime()
+            var waitedNanos = Long.MAX_VALUE
+            Handler(Looper.getMainLooper()).post { enteredWait.countDown() }
+
+            val poster = thread {
+                enteredWait.await()
+                hostActivity.setContentLater { waitedNanos = System.nanoTime() - startNanos }
+            }
+            try {
+                awaitIdle()
+
+                assertThat(enteredWait.count).isEqualTo(0)
+                assertThat(waitedNanos.nanoseconds).isLessThan(ComposeRootTimeout)
+                runWithoutImplicitWait { onNodeWithText("Hello").assertExists() }
+            } finally {
+                enteredWait.countDown()
+                poster.join()
+            }
+        }
+
+    @Test
+    fun awaitIdle_withoutComposeRoot_returnsAfterTimeout() =
+        runAndroidComposeUiTest<ComponentActivity>(ComposeTestConfig) {
+            val duration = measureTime { awaitIdle() }
+
+            assertThat(duration).isLessThan(ComposeTestTimeout)
+        }
+
+    @Test
+    fun awaitIdle_cancelledWhileWaitingForComposeRoot_doesNotWaitForTimeout() =
+        runAndroidComposeUiTest<ComponentActivity> {
+            val enteredWait = CountDownLatch(1)
+            Handler(Looper.getMainLooper()).post { enteredWait.countDown() }
+
+            val idleJob = Job(coroutineContext[Job])
+            val canceller = thread {
+                enteredWait.await()
+                idleJob.cancel()
+            }
+            var cancelled = false
+            try {
+                val duration = measureTime {
+                    try {
+                        withContext(idleJob) { awaitIdle() }
+                    } catch (_: CancellationException) {
+                        cancelled = true
+                    }
+                }
+                assertThat(enteredWait.count).isEqualTo(0)
+                assertThat(cancelled).isTrue()
+                assertThat(duration).isLessThan(ComposeRootTimeout)
+            } finally {
+                enteredWait.countDown()
+                canceller.join()
+            }
+        }
+
+    /** Sets the content from a message that is posted to the main thread. */
+    private fun ComponentActivity.setContentLater(onStart: () -> Unit = {}) {
+        Handler(Looper.getMainLooper()).post {
+            onStart()
+            setContent { Text("Hello") }
+        }
+    }
 }
+
+private val ComposeRootTimeout = 2.seconds
+private val ComposeTestTimeout = 5.seconds
+private val ComposeTestConfig = ComposeUiTestConfig(testTimeout = ComposeTestTimeout)

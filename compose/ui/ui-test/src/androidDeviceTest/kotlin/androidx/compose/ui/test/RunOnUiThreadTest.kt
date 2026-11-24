@@ -16,9 +16,12 @@
 
 package androidx.compose.ui.test
 
+import android.os.Handler
+import android.os.Looper
 import android.widget.EditText
 import android.widget.LinearLayout
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
 import androidx.compose.material.Text
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -27,6 +30,11 @@ import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.core.widget.addTextChangedListener
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.google.common.truth.Truth.assertThat
+import java.util.concurrent.CountDownLatch
+import kotlin.concurrent.thread
+import kotlin.time.Duration.Companion.nanoseconds
+import kotlin.time.Duration.Companion.seconds
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -74,4 +82,53 @@ class RunOnUiThreadTest {
             composeTestRule.onNodeWithText("Mirror: Updated via View").assertIsDisplayed()
         }
     }
+
+    @Test
+    fun waitForIdle_onMainThread_contentSetByPendingMessage_doesNotWaitForTimeout() {
+        composeTestRule.runOnUiThread {
+            val activity = composeTestRule.activity
+            val startNanos = System.nanoTime()
+            var waitedNanos = Long.MAX_VALUE
+            Handler(Looper.getMainLooper()).post {
+                waitedNanos = System.nanoTime() - startNanos
+                activity.setContent { Text("Hello") }
+            }
+
+            composeTestRule.onNodeWithText("Hello").assertExists()
+
+            // Less than the 2 seconds that the test waits for a compose root
+            assertThat(waitedNanos.nanoseconds).isLessThan(ComposeRootTimeout)
+        }
+    }
+
+    @Test
+    fun waitForIdle_onMainThread_contentSetFromBackgroundThreadWhileWaiting_doesNotWaitForTimeout() {
+        composeTestRule.runOnUiThread {
+            val activity = composeTestRule.activity
+            val enteredWait = CountDownLatch(1)
+            val startNanos = System.nanoTime()
+            var waitedNanos = Long.MAX_VALUE
+            Handler(Looper.getMainLooper()).post { enteredWait.countDown() }
+
+            val poster = thread {
+                enteredWait.await()
+                Handler(Looper.getMainLooper()).post {
+                    waitedNanos = System.nanoTime() - startNanos
+                    activity.setContent { Text("Hello") }
+                }
+            }
+            try {
+                composeTestRule.onNodeWithText("Hello").assertExists()
+
+                assertThat(enteredWait.count).isEqualTo(0)
+                // Less than the 2 seconds that the test waits for a compose root
+                assertThat(waitedNanos.nanoseconds).isLessThan(ComposeRootTimeout)
+            } finally {
+                enteredWait.countDown()
+                poster.join()
+            }
+        }
+    }
 }
+
+private val ComposeRootTimeout = 2.seconds

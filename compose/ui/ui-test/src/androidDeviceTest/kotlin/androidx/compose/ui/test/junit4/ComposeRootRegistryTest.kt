@@ -17,15 +17,26 @@
 package androidx.compose.ui.test.junit4
 
 import android.app.Activity
+import android.os.Handler
+import android.os.Looper
 import android.view.View
 import android.view.ViewGroup
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.ui.platform.ViewRootForTest
 import androidx.compose.ui.test.ComposeRootRegistry
+import androidx.compose.ui.test.awaitComposeRoots
+import androidx.compose.ui.test.runEspressoOnIdle
 import androidx.test.ext.junit.rules.ActivityScenarioRule
 import androidx.test.filters.LargeTest
 import com.google.common.truth.Truth.assertThat
+import java.util.concurrent.CountDownLatch
+import kotlin.concurrent.thread
+import kotlin.time.Duration.Companion.seconds
+import kotlin.time.measureTime
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.runBlocking
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -142,6 +153,42 @@ class ComposeRootRegistryTest {
             // When cleared, it returns empty
             composeRootRegistry.clearRegisteredComposeRootsBeforeTearDown()
             assertThat(composeRootRegistry.getCurrentOrPreTearDownRoots()).isEmpty()
+        }
+    }
+
+    @Test
+    fun awaitComposeRoots_cancelledWhileWaiting_doesNotWaitForTimeout() {
+        assertThat(composeRootRegistry.getRegisteredComposeRoots()).isEmpty()
+        val enteredWait = CountDownLatch(1)
+        val idleJob = Job()
+        val canceller = thread {
+            enteredWait.await()
+            idleJob.cancel()
+        }
+        var cancelled = false
+        try {
+            activityRule.scenario.onActivity {
+                // Post a message so mainQueue is non-idle on entry and triggers runMainThreadWork
+                Handler(Looper.getMainLooper()).post {}
+                val duration = measureTime {
+                    try {
+                        runBlocking(idleJob) {
+                            composeRootRegistry.awaitComposeRoots {
+                                runEspressoOnIdle()
+                                enteredWait.countDown()
+                            }
+                        }
+                    } catch (_: CancellationException) {
+                        cancelled = true
+                    }
+                }
+                assertThat(enteredWait.count).isEqualTo(0)
+                assertThat(cancelled).isTrue()
+                assertThat(duration).isLessThan(2.seconds)
+            }
+        } finally {
+            enteredWait.countDown()
+            canceller.join()
         }
     }
 }

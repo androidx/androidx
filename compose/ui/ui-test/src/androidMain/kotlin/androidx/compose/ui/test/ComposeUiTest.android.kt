@@ -44,6 +44,7 @@ import androidx.compose.ui.test.ComposeRootRegistry.OnRegistrationChangedListene
 import androidx.compose.ui.test.failure.FailurePipelineRunner
 import androidx.compose.ui.test.snapshots.StateIntegrityRegistry
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.util.fastAny
 import androidx.core.os.HandlerCompat
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
@@ -1126,7 +1127,7 @@ internal constructor(
                         (it.view.rootView.layoutParams as? WindowManager.LayoutParams)?.flags ?: 0
                     (flags and WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE) == 0
                 }
-            roots.isEmpty() || roots.any { it.view.hasWindowFocus() }
+            roots.isEmpty() || roots.fastAny { it.view.hasWindowFocus() }
         }
 
         override fun hasPendingWork(): Boolean {
