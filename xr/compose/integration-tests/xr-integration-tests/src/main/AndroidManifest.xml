@@ -47,5 +47,38 @@
             android:configChanges="screenSize|smallestScreenSize|orientation|screenLayout"
             android:enableOnBackInvokedCallback="true"
             android:theme="@android:style/Theme.Material.NoActionBar" />
+
+        <activity
+            android:name=".SpatialContinuityTestActivityA"
+            android:exported="false"
+            android:configChanges="screenSize|smallestScreenSize|orientation|screenLayout"
+            android:enableOnBackInvokedCallback="true"
+            android:theme="@android:style/Theme.Material.NoActionBar">
+            <property
+                android:name="android.window.PROPERTY_XR_ACTIVITY_START_MODE"
+                android:value="XR_ACTIVITY_START_MODE_FULL_SPACE_MANAGED" />
+        </activity>
+
+        <activity
+            android:name=".SpatialContinuityTestActivityB"
+            android:exported="false"
+            android:configChanges="screenSize|smallestScreenSize|orientation|screenLayout"
+            android:enableOnBackInvokedCallback="true"
+            android:theme="@android:style/Theme.Material.NoActionBar">
+            <property
+                android:name="android.window.PROPERTY_XR_ACTIVITY_START_MODE"
+                android:value="XR_ACTIVITY_START_MODE_FULL_SPACE_MANAGED" />
+        </activity>
+
+        <activity
+            android:name=".SpatialContinuityTestActivityC"
+            android:exported="false"
+            android:configChanges="screenSize|smallestScreenSize|orientation|screenLayout"
+            android:enableOnBackInvokedCallback="true"
+            android:theme="@android:style/Theme.Material.NoActionBar">
+            <property
+                android:name="android.window.PROPERTY_XR_ACTIVITY_START_MODE"
+                android:value="XR_ACTIVITY_START_MODE_FULL_SPACE_MANAGED" />
+        </activity>
     </application>
 </manifest>
