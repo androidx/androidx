@@ -165,6 +165,8 @@ class FakeCameraGraph(
         aeRegions: List<MeteringRectangle>?,
         afRegions: List<MeteringRectangle>?,
         awbRegions: List<MeteringRectangle>?,
+        frameLimit: Int,
+        timeLimitNs: Long,
     ): Deferred<Result3A> {
         throw NotImplementedError("Not used in testing")
     }

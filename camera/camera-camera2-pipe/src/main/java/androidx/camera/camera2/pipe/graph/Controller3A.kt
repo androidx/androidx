@@ -319,6 +319,8 @@ constructor(
         aeRegions: List<MeteringRectangle>? = null,
         afRegions: List<MeteringRectangle>? = null,
         awbRegions: List<MeteringRectangle>? = null,
+        frameLimit: Int = DEFAULT_FRAME_LIMIT,
+        timeLimitNs: Long = DEFAULT_TIME_LIMIT_NS,
     ): Deferred<Result3A> {
         if (!areModesSupported(aeMode = aeMode, afMode = afMode, awbMode = awbMode)) {
             return deferredResult3ASubmitFailed
@@ -335,7 +337,13 @@ constructor(
         // Add the listener to a global pool of 3A listeners to monitor the state change to the
         // desired one.
         val listener =
-            createListenerFor3AParams(aeMode = aeMode, afMode = afMode, awbMode = awbMode)
+            createListenerFor3AParams(
+                aeMode = aeMode,
+                afMode = afMode,
+                awbMode = awbMode,
+                frameLimit = frameLimit,
+                timeLimitNs = timeLimitNs,
+            )
         graphListener3A.addListener(listener)
 
         val extra3AParams = mutableMapOf<CaptureRequest.Key<*>, Any?>()
@@ -1021,8 +1029,8 @@ constructor(
         awbMode: AwbMode? = null,
         controlMode: ControlMode? = null,
         flashMode: FlashMode? = null,
-        frameLimit: Int? = null,
-        timeLimitNs: Long? = null,
+        frameLimit: Int = DEFAULT_FRAME_LIMIT,
+        timeLimitNs: Long = DEFAULT_TIME_LIMIT_NS,
     ): Result3AStateListenerImpl {
         val resultModesMap = mutableMapOf<CaptureResult.Key<*>, List<Any>>()
         aeMode?.let { resultModesMap.put(CaptureResult.CONTROL_AE_MODE, listOf(it.value)) }
