@@ -100,6 +100,7 @@ import androidx.compose.ui.platform.AbstractComposeView
 import androidx.compose.ui.platform.InspectableValue
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalScrollCaptureInProgress
 import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.platform.isDebugInspectorInfoEnabled
@@ -133,6 +134,7 @@ import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.test.swipeWithVelocity
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.times
@@ -164,6 +166,7 @@ import org.hamcrest.CoreMatchers.instanceOf
 import org.junit.After
 import org.junit.Assert
 import org.junit.Before
+import org.junit.Ignore
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -279,6 +282,432 @@ class ScrollableTest {
             swipe(start = endOffsetForXAxisMovement, end = startOffsetForXAxisMovement)
         }
         rule.runOnIdle { assertThat(total).isWithin(0.5f).of(0.0f) }
+    }
+
+    @Ignore("b/590725313")
+    @Test
+    fun scrollable_indirectPointer_ltr_reverseDirectionFalse_forwardSwipe() {
+        var total = 0f
+        val scrollableState =
+            ScrollableState(
+                consumeScrollDelta = {
+                    total += it
+                    it
+                }
+            )
+        var flingVelocity = 0f
+        val flingBehavior =
+            object : FlingBehavior {
+                override suspend fun ScrollScope.performFling(initialVelocity: Float): Float {
+                    flingVelocity = initialVelocity
+                    return 0f
+                }
+            }
+        rule.setContentAndGetScope {
+            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                Box(
+                    Modifier.size(100.dp)
+                        .scrollable(
+                            state = scrollableState,
+                            orientation = Orientation.Horizontal,
+                            reverseDirection = false,
+                            flingBehavior = flingBehavior,
+                        )
+                ) {
+                    Box(Modifier.size(100.dp).focusRequester(focusRequester).focusable())
+                }
+            }
+        }
+        rule.runOnIdle { assertThat(focusRequester.requestFocus()).isTrue() }
+
+        rule.sendIndirectPointerInput(
+            indirectPointerEventPrimaryDirectionalMotionAxis =
+                IndirectPointerEventPrimaryDirectionalMotionAxis.X,
+            inputDeviceSize = horizontalExternalInputDeviceSize,
+        ) {
+            swipe(start = startOffsetForXAxisMovement, end = endOffsetForXAxisMovement)
+        }
+
+        // With reverseDirection = false, a forward swipe should give a positive delta.
+        rule.runOnIdle {
+            assertThat(total).isGreaterThan(0f)
+            assertThat(flingVelocity).isGreaterThan(0f)
+        }
+    }
+
+    @Ignore("b/590725313")
+    @Test
+    fun scrollable_indirectPointer_ltr_reverseDirectionFalse_backwardSwipe() {
+        var total = 0f
+        val scrollableState =
+            ScrollableState(
+                consumeScrollDelta = {
+                    total += it
+                    it
+                }
+            )
+        var flingVelocity = 0f
+        val flingBehavior =
+            object : FlingBehavior {
+                override suspend fun ScrollScope.performFling(initialVelocity: Float): Float {
+                    flingVelocity = initialVelocity
+                    return 0f
+                }
+            }
+        rule.setContentAndGetScope {
+            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                Box(
+                    Modifier.size(100.dp)
+                        .scrollable(
+                            state = scrollableState,
+                            orientation = Orientation.Horizontal,
+                            reverseDirection = false,
+                            flingBehavior = flingBehavior,
+                        )
+                ) {
+                    Box(Modifier.size(100.dp).focusRequester(focusRequester).focusable())
+                }
+            }
+        }
+        rule.runOnIdle { assertThat(focusRequester.requestFocus()).isTrue() }
+
+        rule.sendIndirectPointerInput(
+            indirectPointerEventPrimaryDirectionalMotionAxis =
+                IndirectPointerEventPrimaryDirectionalMotionAxis.X,
+            inputDeviceSize = horizontalExternalInputDeviceSize,
+        ) {
+            swipe(start = endOffsetForXAxisMovement, end = startOffsetForXAxisMovement)
+        }
+
+        // With reverseDirection = false, a backward swipe should give a negative delta.
+        rule.runOnIdle {
+            assertThat(total).isLessThan(0f)
+            assertThat(flingVelocity).isLessThan(0f)
+        }
+    }
+
+    @Test
+    fun scrollable_indirectPointer_rtl_reverseDirectionFalse_forwardSwipe() {
+        var total = 0f
+        val scrollableState =
+            ScrollableState(
+                consumeScrollDelta = {
+                    total += it
+                    it
+                }
+            )
+        var flingVelocity = 0f
+        val flingBehavior =
+            object : FlingBehavior {
+                override suspend fun ScrollScope.performFling(initialVelocity: Float): Float {
+                    flingVelocity = initialVelocity
+                    return 0f
+                }
+            }
+        rule.setContentAndGetScope {
+            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+                Box(
+                    Modifier.size(100.dp)
+                        .scrollable(
+                            state = scrollableState,
+                            orientation = Orientation.Horizontal,
+                            reverseDirection = false,
+                            flingBehavior = flingBehavior,
+                        )
+                ) {
+                    Box(Modifier.size(100.dp).focusRequester(focusRequester).focusable())
+                }
+            }
+        }
+        rule.runOnIdle { assertThat(focusRequester.requestFocus()).isTrue() }
+
+        rule.sendIndirectPointerInput(
+            indirectPointerEventPrimaryDirectionalMotionAxis =
+                IndirectPointerEventPrimaryDirectionalMotionAxis.X,
+            inputDeviceSize = horizontalExternalInputDeviceSize,
+        ) {
+            swipe(start = startOffsetForXAxisMovement, end = endOffsetForXAxisMovement)
+        }
+
+        // With reverseDirection = false, a forward swipe gives a positive delta in RTL.
+        rule.runOnIdle {
+            assertThat(total).isGreaterThan(0f)
+            assertThat(flingVelocity).isGreaterThan(0f)
+        }
+    }
+
+    @Test
+    fun scrollable_indirectPointer_rtl_reverseDirectionFalse_backwardSwipe() {
+        var total = 0f
+        val scrollableState =
+            ScrollableState(
+                consumeScrollDelta = {
+                    total += it
+                    it
+                }
+            )
+        var flingVelocity = 0f
+        val flingBehavior =
+            object : FlingBehavior {
+                override suspend fun ScrollScope.performFling(initialVelocity: Float): Float {
+                    flingVelocity = initialVelocity
+                    return 0f
+                }
+            }
+        rule.setContentAndGetScope {
+            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+                Box(
+                    Modifier.size(100.dp)
+                        .scrollable(
+                            state = scrollableState,
+                            orientation = Orientation.Horizontal,
+                            reverseDirection = false,
+                            flingBehavior = flingBehavior,
+                        )
+                ) {
+                    Box(Modifier.size(100.dp).focusRequester(focusRequester).focusable())
+                }
+            }
+        }
+        rule.runOnIdle { assertThat(focusRequester.requestFocus()).isTrue() }
+
+        rule.sendIndirectPointerInput(
+            indirectPointerEventPrimaryDirectionalMotionAxis =
+                IndirectPointerEventPrimaryDirectionalMotionAxis.X,
+            inputDeviceSize = horizontalExternalInputDeviceSize,
+        ) {
+            swipe(start = endOffsetForXAxisMovement, end = startOffsetForXAxisMovement)
+        }
+
+        // With reverseDirection = false, a backward swipe gives a negative delta in RTL.
+        rule.runOnIdle {
+            assertThat(total).isLessThan(0f)
+            assertThat(flingVelocity).isLessThan(0f)
+        }
+    }
+
+    @Test
+    fun scrollable_indirectPointer_ltr_defaultReverseDirection_forwardSwipe() {
+        var total = 0f
+        val scrollableState =
+            ScrollableState(
+                consumeScrollDelta = {
+                    total += it
+                    it
+                }
+            )
+        var flingVelocity = 0f
+        val flingBehavior =
+            object : FlingBehavior {
+                override suspend fun ScrollScope.performFling(initialVelocity: Float): Float {
+                    flingVelocity = initialVelocity
+                    return 0f
+                }
+            }
+        rule.setContentAndGetScope {
+            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                Box(
+                    Modifier.size(100.dp)
+                        .scrollable(
+                            state = scrollableState,
+                            orientation = Orientation.Horizontal,
+                            reverseDirection =
+                                ScrollableDefaults.reverseDirection(
+                                    layoutDirection = LayoutDirection.Ltr,
+                                    orientation = Orientation.Horizontal,
+                                    reverseScrolling = false,
+                                ),
+                            flingBehavior = flingBehavior,
+                        )
+                ) {
+                    Box(Modifier.size(100.dp).focusRequester(focusRequester).focusable())
+                }
+            }
+        }
+        rule.runOnIdle { assertThat(focusRequester.requestFocus()).isTrue() }
+
+        rule.sendIndirectPointerInput(
+            indirectPointerEventPrimaryDirectionalMotionAxis =
+                IndirectPointerEventPrimaryDirectionalMotionAxis.X,
+            inputDeviceSize = horizontalExternalInputDeviceSize,
+        ) {
+            swipe(start = startOffsetForXAxisMovement, end = endOffsetForXAxisMovement)
+        }
+
+        // reverseDirection is true in LTR, which cancels the inversion, so a forward swipe gives a
+        // positive delta.
+        rule.runOnIdle {
+            assertThat(total).isGreaterThan(0f)
+            assertThat(flingVelocity).isGreaterThan(0f)
+        }
+    }
+
+    @Test
+    fun scrollable_indirectPointer_ltr_defaultReverseDirection_backwardSwipe() {
+        var total = 0f
+        val scrollableState =
+            ScrollableState(
+                consumeScrollDelta = {
+                    total += it
+                    it
+                }
+            )
+        var flingVelocity = 0f
+        val flingBehavior =
+            object : FlingBehavior {
+                override suspend fun ScrollScope.performFling(initialVelocity: Float): Float {
+                    flingVelocity = initialVelocity
+                    return 0f
+                }
+            }
+        rule.setContentAndGetScope {
+            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                Box(
+                    Modifier.size(100.dp)
+                        .scrollable(
+                            state = scrollableState,
+                            orientation = Orientation.Horizontal,
+                            reverseDirection =
+                                ScrollableDefaults.reverseDirection(
+                                    layoutDirection = LayoutDirection.Ltr,
+                                    orientation = Orientation.Horizontal,
+                                    reverseScrolling = false,
+                                ),
+                            flingBehavior = flingBehavior,
+                        )
+                ) {
+                    Box(Modifier.size(100.dp).focusRequester(focusRequester).focusable())
+                }
+            }
+        }
+        rule.runOnIdle { assertThat(focusRequester.requestFocus()).isTrue() }
+
+        rule.sendIndirectPointerInput(
+            indirectPointerEventPrimaryDirectionalMotionAxis =
+                IndirectPointerEventPrimaryDirectionalMotionAxis.X,
+            inputDeviceSize = horizontalExternalInputDeviceSize,
+        ) {
+            swipe(start = endOffsetForXAxisMovement, end = startOffsetForXAxisMovement)
+        }
+
+        // reverseDirection is true in LTR, which cancels the inversion, so a backward swipe gives a
+        // negative delta.
+        rule.runOnIdle {
+            assertThat(total).isLessThan(0f)
+            assertThat(flingVelocity).isLessThan(0f)
+        }
+    }
+
+    @Test
+    fun scrollable_indirectPointer_rtl_defaultReverseDirection_forwardSwipe() {
+        var total = 0f
+        val scrollableState =
+            ScrollableState(
+                consumeScrollDelta = {
+                    total += it
+                    it
+                }
+            )
+        var flingVelocity = 0f
+        val flingBehavior =
+            object : FlingBehavior {
+                override suspend fun ScrollScope.performFling(initialVelocity: Float): Float {
+                    flingVelocity = initialVelocity
+                    return 0f
+                }
+            }
+        rule.setContentAndGetScope {
+            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+                Box(
+                    Modifier.size(100.dp)
+                        .scrollable(
+                            state = scrollableState,
+                            orientation = Orientation.Horizontal,
+                            reverseDirection =
+                                ScrollableDefaults.reverseDirection(
+                                    layoutDirection = LayoutDirection.Rtl,
+                                    orientation = Orientation.Horizontal,
+                                    reverseScrolling = false,
+                                ),
+                            flingBehavior = flingBehavior,
+                        )
+                ) {
+                    Box(Modifier.size(100.dp).focusRequester(focusRequester).focusable())
+                }
+            }
+        }
+        rule.runOnIdle { assertThat(focusRequester.requestFocus()).isTrue() }
+
+        rule.sendIndirectPointerInput(
+            indirectPointerEventPrimaryDirectionalMotionAxis =
+                IndirectPointerEventPrimaryDirectionalMotionAxis.X,
+            inputDeviceSize = horizontalExternalInputDeviceSize,
+        ) {
+            swipe(start = startOffsetForXAxisMovement, end = endOffsetForXAxisMovement)
+        }
+
+        // reverseDirection is false in RTL, and RTL cancels the inversion, so a forward swipe gives
+        // a positive delta, the same as in LTR.
+        rule.runOnIdle {
+            assertThat(total).isGreaterThan(0f)
+            assertThat(flingVelocity).isGreaterThan(0f)
+        }
+    }
+
+    @Test
+    fun scrollable_indirectPointer_rtl_defaultReverseDirection_backwardSwipe() {
+        var total = 0f
+        val scrollableState =
+            ScrollableState(
+                consumeScrollDelta = {
+                    total += it
+                    it
+                }
+            )
+        var flingVelocity = 0f
+        val flingBehavior =
+            object : FlingBehavior {
+                override suspend fun ScrollScope.performFling(initialVelocity: Float): Float {
+                    flingVelocity = initialVelocity
+                    return 0f
+                }
+            }
+        rule.setContentAndGetScope {
+            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+                Box(
+                    Modifier.size(100.dp)
+                        .scrollable(
+                            state = scrollableState,
+                            orientation = Orientation.Horizontal,
+                            reverseDirection =
+                                ScrollableDefaults.reverseDirection(
+                                    layoutDirection = LayoutDirection.Rtl,
+                                    orientation = Orientation.Horizontal,
+                                    reverseScrolling = false,
+                                ),
+                            flingBehavior = flingBehavior,
+                        )
+                ) {
+                    Box(Modifier.size(100.dp).focusRequester(focusRequester).focusable())
+                }
+            }
+        }
+        rule.runOnIdle { assertThat(focusRequester.requestFocus()).isTrue() }
+
+        rule.sendIndirectPointerInput(
+            indirectPointerEventPrimaryDirectionalMotionAxis =
+                IndirectPointerEventPrimaryDirectionalMotionAxis.X,
+            inputDeviceSize = horizontalExternalInputDeviceSize,
+        ) {
+            swipe(start = endOffsetForXAxisMovement, end = startOffsetForXAxisMovement)
+        }
+
+        // reverseDirection is false in RTL, and RTL cancels the inversion, so a backward swipe
+        // gives a negative delta, the same as in LTR.
+        rule.runOnIdle {
+            assertThat(total).isLessThan(0f)
+            assertThat(flingVelocity).isLessThan(0f)
+        }
     }
 
     @Test

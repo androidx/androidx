@@ -17,6 +17,7 @@
 package androidx.compose.foundation.gestures
 
 import androidx.compose.animation.core.animate
+import androidx.compose.foundation.ComposeFoundationFlags
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.LocalOverscrollFactory
 import androidx.compose.foundation.MutatePriority
@@ -53,6 +54,7 @@ import androidx.compose.ui.node.DelegatableNode
 import androidx.compose.ui.node.ModifierNodeElement
 import androidx.compose.ui.node.dispatchOnScrollChanged
 import androidx.compose.ui.node.requireDensity
+import androidx.compose.ui.node.requireLayoutDirection
 import androidx.compose.ui.platform.InspectorInfo
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.Density
@@ -344,15 +346,8 @@ internal class ScrollableNode(
         with(scrollLogic) {
             scroll(scrollPriority = MutatePriority.UserInput) {
                 forEachDelta {
-                    // Indirect pointer Events should be reverted to account for the reverse we
-                    // do in Scrollable. Regular touchscreen events are inverted in scrollable, but
-                    // that shouldn't happen for indirect pointer events, so we cancel the reverse
-                    // here.
-                    val invertIndirectPointer = if (it.isIndirectPointerEvent) -1f else 1f
-                    scrollByWithOverscroll(
-                        it.delta.singleAxisOffset() * invertIndirectPointer,
-                        source = UserInput,
-                    )
+                    val sign = if (it.isIndirectPointerEvent) indirectPointerSign() else 1f
+                    scrollByWithOverscroll(it.delta.singleAxisOffset() * sign, source = UserInput)
                 }
             }
         }
@@ -360,17 +355,27 @@ internal class ScrollableNode(
 
     override fun onDragStopped(event: DragEvent.DragStopped) {
         if (!isAttached) return
+        val sign = if (event.isIndirectPointerEvent) indirectPointerSign() else 1f
         nestedScrollDispatcher.coroutineScope.launch {
-            // Indirect pointer Events should be reverted to account for the reverse we
-            // do in Scrollable. Regular touchscreen events are inverted in scrollable, but
-            // that shouldn't happen for indirect pointer events, so we cancel the reverse
-            // here.
-            val invertIndirectPointer = if (event.isIndirectPointerEvent) -1f else 1f
-            scrollLogic.onScrollStopped(
-                event.velocity * invertIndirectPointer,
-                isMouseWheel = false,
-            )
+            scrollLogic.onScrollStopped(event.velocity * sign, isMouseWheel = false)
         }
+    }
+
+    /**
+     * Returns the sign to multiply indirect pointer deltas and velocities by.
+     *
+     * [ScrollableDefaults.reverseDirection] inverts touch deltas so that content follows the
+     * finger, and also mirrors horizontal deltas in RTL. Indirect pointer deltas shouldn't be
+     * inverted or affected by layout direction, so this temporarily cancels out both inversions.
+     */
+    private fun indirectPointerSign(): Float {
+        if (!ComposeFoundationFlags.isIndirectPointerRtlScrollDirectionFixEnabled) return -1f
+        // TODO(b/590725313): Remove once reverseDirection depends on the input type.
+        val isHorizontalRtl =
+            isAttached &&
+                !scrollLogic.isVertical() &&
+                requireLayoutDirection() == LayoutDirection.Rtl
+        return if (isHorizontalRtl) 1f else -1f
     }
 
     private fun onMouseWheelScrollStopped(velocity: Velocity) {
