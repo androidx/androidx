@@ -16,11 +16,13 @@
 
 package androidx.build
 
+import androidx.testutils.assertThrows
 import androidx.testutils.gradle.ProjectSetupRule
 import com.google.common.truth.Truth.assertThat
 import java.io.File
 import junit.framework.TestCase.assertFalse
 import junit.framework.TestCase.assertTrue
+import org.gradle.testfixtures.ProjectBuilder
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
@@ -294,5 +296,189 @@ class ProjectCreatorTaskTest {
         assertThat(getLibraryType("foo-lint")).isEqualTo("LINT")
         assertThat(getLibraryType("foo-inspection")).isEqualTo("IDE_PLUGIN")
         assertThat(getLibraryType("foo-bar")).isEqualTo("PUBLISHED_LIBRARY")
+    }
+
+    @Test
+    fun testIsBugComponentIdValid() {
+        assertTrue(isBugComponentIdValid("461355"))
+        assertFalse(isBugComponentIdValid("82590"))
+        assertFalse(isBugComponentIdValid("0"))
+        assertFalse(isBugComponentIdValid(" 461355 "))
+        assertFalse(isBugComponentIdValid("none"))
+    }
+
+    @Test
+    fun testCreateDirectoriesOwnersFile() {
+        val root = tempFolder.newFolder()
+        val expected = "# Bug component: 461355\nalice@google.com\nbob@google.com\n"
+        ProjectGenerator()
+            .createDirectories(
+                ProjectSpec(
+                    "androidx.foo",
+                    "foo-bar",
+                    ProjectType.ANDROID_LIBRARY,
+                    "desc",
+                    null,
+                    root,
+                    listOf("alice@google.com", "bob@google.com"),
+                    "461355",
+                ),
+                isGroupIdAtomic = true,
+            )
+        assertThat(File(root, "foo/OWNERS").readText()).isEqualTo(expected)
+        assertThat(File(root, "foo/foo-bar/OWNERS").readText()).isEqualTo(expected)
+
+        // Adding another artifact to an existing group without owners skips creating OWNERS
+        ProjectGenerator()
+            .createDirectories(
+                ProjectSpec(
+                    "androidx.foo",
+                    "foo-baz",
+                    ProjectType.ANDROID_LIBRARY,
+                    "desc",
+                    null,
+                    root,
+                ),
+                isGroupIdAtomic = true,
+            )
+        assertThat(File(root, "foo/OWNERS").readText()).isEqualTo(expected)
+        assertFalse(File(root, "foo/foo-baz/OWNERS").exists())
+
+        // Existing group directory without OWNERS gets only an artifact-level OWNERS file
+        File(root, "security").mkdirs()
+        ProjectGenerator()
+            .createDirectories(
+                ProjectSpec(
+                    "androidx.security",
+                    "security-new",
+                    ProjectType.ANDROID_LIBRARY,
+                    "desc",
+                    null,
+                    root,
+                    listOf("carol@google.com"),
+                    "999999",
+                ),
+                isGroupIdAtomic = true,
+            )
+        assertFalse(File(root, "security/OWNERS").exists())
+        assertThat(File(root, "security/security-new/OWNERS").readText())
+            .isEqualTo("# Bug component: 999999\ncarol@google.com\n")
+
+        ProjectGenerator()
+            .createDirectories(
+                ProjectSpec(
+                    "androidx.bar",
+                    "testapp",
+                    ProjectType.TEST_APP,
+                    "",
+                    "bar/integration-tests/testapp",
+                    root,
+                ),
+                isGroupIdAtomic = true,
+            )
+        assertFalse(File(root, "bar/OWNERS").exists())
+        assertFalse(File(root, "bar/integration-tests/testapp/OWNERS").exists())
+    }
+
+    @Test
+    fun testPromptForProjectSpecCliOptions() {
+        val root = tempFolder.newFolder()
+        fun task(configure: ProjectCreatorTask.() -> Unit) =
+            ProjectBuilder.builder()
+                .withProjectDir(tempFolder.newFolder())
+                .build()
+                .also { it.setSupportRootFolder(root) }
+                .tasks
+                .register("createProject", ProjectCreatorTask::class.java, configure)
+                .get()
+
+        fun libTask(configure: ProjectCreatorTask.() -> Unit = {}) = task {
+            cliProjectType.set("JAVA")
+            cliGroupId.set("androidx.foo")
+            cliArtifactId.set("foo-bar")
+            cliProjectDescription.set("desc")
+            cliOwners.set("alice@google.com, bob")
+            cliBugComponentId.set(" 461355 ")
+            configure()
+        }
+
+        val libSpec = libTask().promptForProjectSpec()
+        assertThat(libSpec.owners).containsExactly("alice@google.com", "bob").inOrder()
+        assertThat(libSpec.bugComponentId).isEqualTo("461355")
+        assertThat(libSpec.projectDir).isNull()
+
+        // Existing group with OWNERS does not require --owners or --bug-component-id
+        File(root, "existing/OWNERS").apply {
+            parentFile.mkdirs()
+            writeText("# Bug component: 461355\nalice@google.com\n")
+        }
+        val existingGroupSpec = task {
+            cliProjectType.set("JAVA")
+            cliGroupId.set("androidx.existing")
+            cliArtifactId.set("existing-bar")
+            cliProjectDescription.set("desc")
+        }
+            .promptForProjectSpec()
+        assertThat(existingGroupSpec.owners).isEmpty()
+        assertThat(existingGroupSpec.bugComponentId).isEmpty()
+
+        // Existing group directory without OWNERS still requires --owners and --bug-component-id
+        File(root, "noowners").mkdirs()
+        val missingForDirWithoutOwners =
+            assertThrows<IllegalStateException> {
+                task {
+                    cliProjectType.set("JAVA")
+                    cliGroupId.set("androidx.noowners")
+                    cliArtifactId.set("noowners-bar")
+                    cliProjectDescription.set("desc")
+                }
+                    .promptForProjectSpec()
+            }
+        missingForDirWithoutOwners.hasMessageThat().contains("--owners")
+        missingForDirWithoutOwners.hasMessageThat().contains("--bug-component-id")
+
+        // Missing multiple CLI options reports all of them in one error
+        val missingAll =
+            assertThrows<IllegalStateException> {
+                task { cliProjectType.set("ANDROID_LIBRARY") }.promptForProjectSpec()
+            }
+        for (flag in
+            listOf(
+                "--group-id",
+                "--artifact-id",
+                "--description",
+                "--owners",
+                "--bug-component-id",
+            )) {
+            missingAll.hasMessageThat().contains(flag)
+        }
+
+        val testAppSpec = task {
+            cliProjectType.set("TEST_APP")
+            cliGroupId.set("androidx.foo")
+            cliArtifactId.set("testapp")
+            cliProjectDir.set("foo/samples/testapp")
+        }
+            .promptForProjectSpec()
+        assertThat(testAppSpec.projectDir).isEqualTo("foo/samples/testapp")
+
+        for (invalid in
+            listOf<ProjectCreatorTask.() -> Unit>(
+                { cliOwners.set(null as String?) },
+                { cliOwners.set("  ") },
+                { cliBugComponentId.set(null as String?) },
+                { cliBugComponentId.set("82590") },
+                { cliProjectDir.set("foo/custom") },
+            )) {
+            assertThrows<IllegalStateException> { libTask(invalid).promptForProjectSpec() }
+        }
+        assertThrows<IllegalStateException> {
+            task {
+                cliProjectType.set("TEST_APP")
+                cliGroupId.set("invalid")
+                cliArtifactId.set("testapp")
+            }
+                .promptForProjectSpec()
+        }
     }
 }
