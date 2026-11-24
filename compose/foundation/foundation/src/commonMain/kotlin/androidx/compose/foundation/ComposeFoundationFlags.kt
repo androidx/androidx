@@ -465,6 +465,15 @@ public object ComposeFoundationFlags {
     @field:Suppress("MutableBareField")
     @JvmField
     public var isLazyLayoutBringIntoViewContentPaddingEnabled: Boolean = false
+
+    /**
+     * Controls whether the scroll direction of an indirect pointer swipe in
+     * [androidx.compose.foundation.gestures.scrollable] is independent of the layout direction.
+     */
+    // TODO: Remove this flag once it has soaked (b/590127866)
+    @field:Suppress("MutableBareField")
+    @JvmField
+    public var isIndirectPointerRtlScrollDirectionFixEnabled: Boolean = true
 }
 
 /** The initial value of [ComposeFoundationFlags.isNewContextMenuEnabled] */
