@@ -21,10 +21,19 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleRegistry
+import androidx.lifecycle.SAVED_STATE_REGISTRY_OWNER_KEY
 import androidx.lifecycle.SavedStateHandle
+import androidx.lifecycle.VIEW_MODEL_STORE_OWNER_KEY
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.ViewModelStore
+import androidx.lifecycle.ViewModelStoreOwner
+import androidx.lifecycle.createSavedStateHandle
 import androidx.lifecycle.enableSavedStateHandles
+import androidx.lifecycle.viewmodel.CreationExtras
+import androidx.savedstate.SavedStateRegistry
+import androidx.savedstate.SavedStateRegistryController
+import androidx.savedstate.SavedStateRegistryOwner
 import androidx.test.annotation.UiThreadTest
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -253,5 +262,94 @@ class SavedStateHandleSupportTest {
         // not yet consumed and cleared.
         val restoredHandle2 = recreated.createSavedStateHandle("vm2")
         assertThat(restoredHandle2.get<String>("key2")).isEqualTo("value2")
+    }
+
+    @UiThreadTest
+    @Test
+    fun enableSavedStateHandles_doesNotAccessViewModelStoreBeforeCreated() {
+        // Regression test for b/587264050 and b/587109368: Fragment calls
+        // enableSavedStateHandles() and performRestore() in performAttach() while INITIALIZED,
+        // and getViewModelStore() throws before CREATED when setMaxLifecycle(INITIALIZED) is used.
+        val savedBundle = saveTestHandleBundle()
+        val owner = StrictOwner()
+
+        owner.savedStateController.performAttach()
+        owner.enableSavedStateHandles()
+        owner.savedStateController.performRestore(savedBundle)
+        assertThat(owner.viewModelStoreAccessCount).isEqualTo(0)
+
+        owner.lifecycleRegistry.currentState = Lifecycle.State.CREATED
+        assertThat(owner.viewModelStoreAccessCount).isEqualTo(1)
+
+        val restoredHandle = owner.createHandle("test")
+        assertThat(restoredHandle.get<String>("a")).isEqualTo("1")
+    }
+
+    @UiThreadTest
+    @Test
+    fun performSave_afterDestroyedUsesCachedStateHolderAndPreservesState() {
+        // SavedStateHandleController eagerly evaluates stateHolder at ON_CREATE so performSave()
+        // can read handles after DESTROYED without touching viewModelStore again, even when no
+        // handle was created before destruction.
+        val savedBundle = saveTestHandleBundle()
+        val owner = StrictOwner()
+
+        owner.savedStateController.performAttach()
+        owner.enableSavedStateHandles()
+        owner.savedStateController.performRestore(savedBundle)
+        owner.lifecycleRegistry.currentState = Lifecycle.State.CREATED
+        assertThat(owner.viewModelStoreAccessCount).isEqualTo(1)
+
+        owner.lifecycleRegistry.currentState = Lifecycle.State.DESTROYED
+        val outBundle = Bundle()
+        owner.savedStateController.performSave(outBundle)
+        assertThat(owner.viewModelStoreAccessCount).isEqualTo(1)
+
+        val recreated = TestComponent(bundle = outBundle)
+        recreated.enableSavedStateHandles()
+        assertThat(recreated.createSavedStateHandle("test").get<String>("a")).isEqualTo("1")
+    }
+
+    private fun saveTestHandleBundle(): Bundle {
+        val source = TestComponent()
+        source.enableSavedStateHandles()
+        val handle = source.createSavedStateHandle("test")
+        source.resume()
+        handle.set("a", "1")
+        return Bundle().also { source.performSave(it) }
+    }
+
+    private class StrictOwner : SavedStateRegistryOwner, ViewModelStoreOwner {
+        val lifecycleRegistry = LifecycleRegistry(this)
+        val savedStateController = SavedStateRegistryController.create(this)
+        private val store = ViewModelStore()
+        var viewModelStoreAccessCount = 0
+
+        override val lifecycle: Lifecycle
+            get() = lifecycleRegistry
+
+        override val savedStateRegistry: SavedStateRegistry
+            get() = savedStateController.savedStateRegistry
+
+        override val viewModelStore: ViewModelStore
+            get() {
+                check(lifecycleRegistry.currentState.isAtLeast(Lifecycle.State.CREATED)) {
+                    "Cannot access ViewModelStore before Lifecycle reaches CREATED"
+                }
+                check(lifecycleRegistry.currentState != Lifecycle.State.DESTROYED) {
+                    "Cannot access ViewModelStore after Lifecycle reaches DESTROYED"
+                }
+                viewModelStoreAccessCount++
+                return store
+            }
+
+        fun createHandle(key: String): SavedStateHandle {
+            val extras = CreationExtras {
+                this[VIEW_MODEL_STORE_OWNER_KEY] = this@StrictOwner
+                this[SAVED_STATE_REGISTRY_OWNER_KEY] = this@StrictOwner
+                this[ViewModelProvider.VIEW_MODEL_KEY] = key
+            }
+            return extras.createSavedStateHandle()
+        }
     }
 }
