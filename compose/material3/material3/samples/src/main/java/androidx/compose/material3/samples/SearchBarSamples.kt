@@ -29,6 +29,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
@@ -226,6 +227,79 @@ fun DockedSearchBarScaffoldSample() {
         },
     ) { padding ->
         LazyColumn(contentPadding = padding, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            val list = List(100) { "Text $it" }
+            items(count = list.size) {
+                Text(
+                    text = list[it],
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                )
+            }
+        }
+    }
+}
+
+@Preview
+@Sampled
+@Composable
+fun EnterAlwaysSearchBarWithReverseScrollingSample() {
+    val textFieldState = rememberTextFieldState()
+    val searchBarState = rememberContainedSearchBarState()
+    val scope = rememberCoroutineScope()
+    val lazyListState = rememberLazyListState()
+    val scrollBehavior =
+        // Pass this state to ensure the search bar color updates correctly when content has
+        // reverse layout.
+        SearchBarDefaults.enterAlwaysSearchBarScrollBehavior(scrollableState = lazyListState)
+    val appBarWithSearchColors =
+        SearchBarDefaults.appBarWithSearchColors(
+            searchBarColors = SearchBarDefaults.containedColors(state = searchBarState)
+        )
+    val inputField =
+        @Composable {
+            SearchBarDefaults.InputField(
+                textFieldState = textFieldState,
+                searchBarState = searchBarState,
+                colors = appBarWithSearchColors.searchBarColors.inputFieldColors,
+                onSearch = { scope.launch { searchBarState.animateToCollapsed() } },
+                placeholder = {
+                    Text(modifier = Modifier.clearAndSetSemantics {}, text = "Search")
+                },
+                leadingIcon = { SampleLeadingIcon(searchBarState, scope) },
+                trailingIcon = { SampleTrailingIcon() },
+            )
+        }
+
+    Scaffold(
+        modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
+        topBar = {
+            AppBarWithSearch(
+                scrollBehavior = scrollBehavior,
+                state = searchBarState,
+                colors = appBarWithSearchColors,
+                inputField = inputField,
+                navigationIcon = { SampleNavigationIcon(searchBarState, isAnimated = true) },
+                actions = { SampleActions(searchBarState, isAnimated = true) },
+            )
+            ExpandedFullScreenContainedSearchBar(
+                state = searchBarState,
+                inputField = inputField,
+                colors = appBarWithSearchColors.searchBarColors,
+            ) {
+                SampleSearchResults(
+                    onResultClick = { result ->
+                        textFieldState.setTextAndPlaceCursorAtEnd(result)
+                        scope.launch { searchBarState.animateToCollapsed() }
+                    }
+                )
+            }
+        },
+    ) { padding ->
+        LazyColumn(
+            state = lazyListState,
+            contentPadding = padding,
+            reverseLayout = true,
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
             val list = List(100) { "Text $it" }
             items(count = list.size) {
                 Text(

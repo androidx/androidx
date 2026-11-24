@@ -430,8 +430,8 @@ public fun TopSearchBar(
  *   typically be [IconButton]s. The default layout here is a [Row], so icons inside will be placed
  *   horizontally.
  * @param shape the shape of this search bar when collapsed.
- * @param colors [SearchBarColors] that will be used to resolve the colors used for this search bar.
- *   See [SearchBarDefaults.colors].
+ * @param colors [AppBarWithSearchColors] that will be used to resolve the colors used for this app
+ *   bar and its search bar. See [SearchBarDefaults.appBarWithSearchColors].
  * @param tonalElevation when [SearchBarColors.containerColor] is [ColorScheme.surface], a
  *   translucent primary color overlay is applied on top of the container. A higher tonal elevation
  *   value will result in a darker color in light theme and lighter color in dark theme. See also:
@@ -2213,6 +2213,10 @@ public object SearchBarDefaults {
      * `reverseLayout`/`reverseScrolling`, as it reads [scrollableState] to keep
      * [SearchBarScrollState.overlappedFraction] accurate for these scroll states.
      *
+     * An [AppBarWithSearch] with reverse scrolling looks like:
+     *
+     * @sample androidx.compose.material3.samples.EnterAlwaysSearchBarWithReverseScrollingSample
+     *
      * The returned [SearchBarScrollBehavior] is remembered across compositions.
      *
      * @param scrollableState the [ScrollableState] of the scrollable content beneath the search
@@ -2345,11 +2349,19 @@ public object SearchBarDefaults {
      * Creates an [AppBarWithSearchColors] that represents the different colors used in parts of the
      * [AppBarWithSearch].
      *
+     * [scrolledSearchBarContainerColor] and [scrolledAppBarContainerColor] apply when content
+     * beneath the app bar is scrolled behind it, as reported by
+     * [SearchBarScrollState.overlappedFraction] on the [SearchBarScrollBehavior] passed to
+     * [AppBarWithSearch] (matching [TopAppBarColors.scrolledContainerColor]). They are not used
+     * when no scroll behavior is provided.
+     *
      * @param searchBarColors the search bar colors
      * @param scrolledSearchBarContainerColor the container color of the search bar when content is
-     *   scrolled
+     *   scrolled behind the app bar. Use [Color.Unspecified] to keep the container color of
+     *   [searchBarColors].
      * @param appBarContainerColor the app bar container color
      * @param scrolledAppBarContainerColor the app bar container color when content is scrolled
+     *   behind the app bar. Use [Color.Unspecified] to keep [appBarContainerColor].
      * @param appBarNavigationIconColor the color used for the app bar navigation icon
      * @param appBarActionIconColor the color used for the app bar action icons
      */
@@ -3217,12 +3229,19 @@ public class SearchBarColors(
  * See [SearchBarDefaults.appBarWithSearchColors] for the default implementation that follows
  * Material specifications.
  *
+ * [scrolledSearchBarContainerColor] and [scrolledAppBarContainerColor] apply when content beneath
+ * the app bar is scrolled behind it, as reported by [SearchBarScrollState.overlappedFraction] on
+ * the [SearchBarScrollBehavior] passed to [AppBarWithSearch] (matching
+ * [TopAppBarColors.scrolledContainerColor]). They are not used when no scroll behavior is provided.
+ *
  * @param searchBarColors the color used for the [SearchBar] of this app bar.
  * @param scrolledSearchBarContainerColor the container color of the search bar when content is
- *   scrolled
+ *   scrolled behind the app bar. Use [Color.Unspecified] to keep the container color of
+ *   [searchBarColors].
  * @param appBarContainerColor the app bar container color. Use [Color.Transparent] to have no
  *   color.
- * @param scrolledAppBarContainerColor the app bar container color when content is scrolled.
+ * @param scrolledAppBarContainerColor the app bar container color when content is scrolled behind
+ *   the app bar. Use [Color.Unspecified] to keep [appBarContainerColor].
  * @param appBarNavigationIconColor the color used for the app bar navigation icon
  * @param appBarActionIconColor the color used for the app bar action icons
  */
