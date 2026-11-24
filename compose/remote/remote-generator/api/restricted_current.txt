@@ -4,6 +4,7 @@ package androidx.compose.remote.generator {
 
   public final class RemoteSerializationCodeGenerator {
     method @kotlin.jvm.Throws(exceptionClasses=IOException::class) public static void generate(int language, java.nio.file.Path outputDirectory) throws java.io.IOException;
+    method public static void main(String[] args);
     property public static int LANGUAGE_CPP;
     property public static int LANGUAGE_PYTHON;
     property public static int LANGUAGE_RUST;

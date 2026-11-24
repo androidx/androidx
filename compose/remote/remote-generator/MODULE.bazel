@@ -1,0 +1,43 @@
+# Copyright 2026 The Android Open Source Project
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#      http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+"""Bazel module for AndroidX Remote Compose serialization code generation."""
+
+module(
+    name = "androidx_remote_compose_generator",
+    version = "0.0.0",
+    compatibility_level = 1,
+)
+
+bazel_dep(name = "bazel_skylib", version = "1.7.1")
+bazel_dep(name = "rules_java", version = "8.6.1")
+bazel_dep(name = "rules_jvm_external", version = "6.6")
+bazel_dep(name = "rules_kotlin", version = "2.1.0")
+
+maven = use_extension("@rules_jvm_external//:extensions.bzl", "maven")
+maven.install(
+    name = "remote_generator_maven",
+    artifacts = [
+        "androidx.annotation:annotation-jvm:1.9.1",
+        "com.squareup:javapoet:1.13.0",
+        "com.squareup:kotlinpoet:2.1.0",
+        "org.json:json:20260719",
+        "org.jspecify:jspecify:1.0.0",
+    ],
+    repositories = [
+        "https://dl.google.com/dl/android/maven2",
+        "https://repo1.maven.org/maven2",
+    ],
+)
+use_repo(maven, "remote_generator_maven")

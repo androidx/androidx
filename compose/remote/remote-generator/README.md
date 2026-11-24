@@ -275,6 +275,133 @@ Supported target constants:
 - `RemoteSerializationCodeGenerator.LANGUAGE_SWIFT`: emits `RemoteComposeOperations.swift`.
 - `RemoteSerializationCodeGenerator.LANGUAGE_TYPESCRIPT`: emits `remoteComposeOperations.ts`.
 
+### Command-Line Interface
+`RemoteSerializationCodeGenerator` also provides a `main(String[] args)` entry point for build systems and scripts:
+
+```bash
+java -cp <remote-generator-classpath> \
+  androidx.compose.remote.generator.RemoteSerializationCodeGenerator \
+  --language=cpp \
+  --output-dir=build/generated/cpp
+```
+
+Supported `--language` values: `cpp`, `rust`, `python`, `swift`, `typescript`.
+
+---
+
+## Bazel Integration
+This directory is a Bzlmod-compatible Bazel module (`androidx_remote_compose_generator`) that can either build `RemoteSerializationCodeGenerator` from source or invoke a prebuilt JAR (for example, `androidx.compose.remote:remote-generator` via `rules_jvm_external`).
+
+To avoid pulling unrelated language rulesets into downstream workspaces, the macros under `bazel/` do not load `@rules_cc`, `@rules_python`, `@rules_rust`, `@rules_swift`, `@aspect_rules_ts`, or `@rules_java` directly. Instead, callers pass their own rule callables into each macro.
+
+### Setup (`MODULE.bazel`)
+```starlark
+bazel_dep(name = "androidx_remote_compose_generator", version = "0.0.0")
+local_path_override(
+    module_name = "androidx_remote_compose_generator",
+    path = "path/to/frameworks/support/compose/remote/remote-generator",
+)
+```
+
+### Language Macros (`BUILD.bazel`)
+Each language macro lives in its own `.bzl` file under `bazel/` and accepts the corresponding rule callable from your workspace:
+
+```starlark
+load("@androidx_remote_compose_generator//:bazel/cc.bzl", "remote_compose_cc_library")
+load("@androidx_remote_compose_generator//:bazel/python.bzl", "remote_compose_py_library")
+load("@androidx_remote_compose_generator//:bazel/rust.bzl", "remote_compose_rust_library")
+load("@androidx_remote_compose_generator//:bazel/swift.bzl", "remote_compose_swift_library")
+load("@androidx_remote_compose_generator//:bazel/typescript.bzl", "remote_compose_ts_project")
+load("@aspect_rules_ts//ts:defs.bzl", "ts_project")
+load("@rules_cc//cc:defs.bzl", "cc_library")
+load("@rules_python//python:defs.bzl", "py_library")
+load("@rules_rust//rust:defs.bzl", "rust_library")
+load("@rules_swift//swift:swift_library.bzl", "swift_library")
+
+# C++17 library (propagates RC_PROFILE_* and RC_ENABLE_WRITER defines)
+remote_compose_cc_library(
+    name = "remote_compose_cpp",
+    cc_library = cc_library,
+    profiles = ["widgets"],
+    enable_writer = False,
+)
+
+# Rust crate compiling remote_compose_operations.rs (or module = "op_codes" for op_codes.rs)
+remote_compose_rust_library(
+    name = "remote_compose_rust",
+    rust_library = rust_library,
+    profiles = ["widgets", "experimental"],
+    enable_writer = True,
+)
+
+# Python 3 library (adds generated output dir to imports so `import remote_compose` works)
+remote_compose_py_library(
+    name = "remote_compose_py",
+    py_library = py_library,
+)
+
+# Swift library
+remote_compose_swift_library(
+    name = "remote_compose_swift",
+    swift_library = swift_library,
+)
+
+# TypeScript project (pass tsconfig / transpiler as needed)
+remote_compose_ts_project(
+    name = "remote_compose_ts",
+    ts_project = ts_project,
+    tsconfig = ":tsconfig",
+)
+```
+
+### Core Rule (`bazel/defs.bzl`)
+`bazel/defs.bzl` has no external `@rules_*` loads and can be used directly in any Bazel workspace:
+
+```starlark
+load(
+    "@androidx_remote_compose_generator//:bazel/defs.bzl",
+    "GENERATOR_JVM_FLAGS",
+    "GENERATOR_MAIN_CLASS",
+    "cpp_defines_for_profiles",
+    "remote_compose_codegen",
+    "rust_cfg_flags_for_profiles",
+)
+
+remote_compose_codegen(
+    name = "rc_cpp_files",
+    language = "cpp",
+)
+```
+
+`remote_compose_codegen` exposes all generated files in `DefaultInfo` and language-specific `OutputGroupInfo` groups (`headers`/`sources` for C++, `operations`/`op_codes` for Rust, `sources` for Python/Swift/TypeScript).
+
+Public `bzl_library` targets (`:defs_bzl`, `:cc_bzl`, `:python_bzl`, `:rust_bzl`, `:swift_bzl`, `:tool_bzl`, `:typescript_bzl`) are also exported from `BUILD.bazel` for downstream Stardoc or `bzl_library` consumers.
+
+### Using a Prebuilt Generator JAR
+To run against a prebuilt `androidx.compose.remote:remote-generator` artifact (instead of building from source), wrap it with `remote_compose_generator_binary` and pass `generator = ...` per target or globally via `--@androidx_remote_compose_generator//:generator=//path/to:rc_generator_bin`:
+
+```starlark
+load("@androidx_remote_compose_generator//:bazel/cc.bzl", "remote_compose_cc_library")
+load("@androidx_remote_compose_generator//:bazel/tool.bzl", "remote_compose_generator_binary")
+load("@rules_cc//cc:defs.bzl", "cc_library")
+load("@rules_java//java:defs.bzl", "java_binary")
+
+remote_compose_generator_binary(
+    name = "rc_generator_bin",
+    java_binary = java_binary,
+    runtime_deps = ["@maven//:androidx_compose_remote_remote_generator"],
+)
+
+remote_compose_cc_library(
+    name = "remote_compose_cpp",
+    cc_library = cc_library,
+    generator = ":rc_generator_bin",
+)
+```
+
+### Multi-Language Example Workspace
+A standalone Bzlmod example workspace exercising C++, Python, Rust, Swift, and TypeScript consumers is available under [`examples/`](examples/README.md).
+
 ---
 
 ## Regenerating AndroidX Checked-In Code
