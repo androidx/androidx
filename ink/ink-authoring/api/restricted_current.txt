@@ -10,6 +10,9 @@ package androidx.ink.authoring {
   @SuppressCompatibility @kotlin.RequiresOptIn(level=kotlin.RequiresOptIn.Level.ERROR) @kotlin.annotation.MustBeDocumented @kotlin.annotation.Retention(kotlin.annotation.AnnotationRetention.BINARY) @kotlin.annotation.Target(allowedTargets={kotlin.annotation.AnnotationTarget.CLASS, kotlin.annotation.AnnotationTarget.ANNOTATION_CLASS, kotlin.annotation.AnnotationTarget.PROPERTY, kotlin.annotation.AnnotationTarget.FIELD, kotlin.annotation.AnnotationTarget.LOCAL_VARIABLE, kotlin.annotation.AnnotationTarget.VALUE_PARAMETER, kotlin.annotation.AnnotationTarget.CONSTRUCTOR, kotlin.annotation.AnnotationTarget.FUNCTION, kotlin.annotation.AnnotationTarget.PROPERTY_GETTER, kotlin.annotation.AnnotationTarget.PROPERTY_SETTER, kotlin.annotation.AnnotationTarget.TYPEALIAS}) public @interface ExperimentalInkCustomShapeWorkflowApi {
   }
 
+  @SuppressCompatibility @kotlin.RequiresOptIn(level=kotlin.RequiresOptIn.Level.ERROR) @kotlin.annotation.MustBeDocumented @kotlin.annotation.Retention(kotlin.annotation.AnnotationRetention.BINARY) @kotlin.annotation.Target(allowedTargets={kotlin.annotation.AnnotationTarget.CLASS, kotlin.annotation.AnnotationTarget.ANNOTATION_CLASS, kotlin.annotation.AnnotationTarget.PROPERTY, kotlin.annotation.AnnotationTarget.FIELD, kotlin.annotation.AnnotationTarget.LOCAL_VARIABLE, kotlin.annotation.AnnotationTarget.VALUE_PARAMETER, kotlin.annotation.AnnotationTarget.CONSTRUCTOR, kotlin.annotation.AnnotationTarget.FUNCTION, kotlin.annotation.AnnotationTarget.PROPERTY_GETTER, kotlin.annotation.AnnotationTarget.PROPERTY_SETTER, kotlin.annotation.AnnotationTarget.TYPEALIAS}) public @interface ExperimentalInkGestureHandlingApi {
+  }
+
   @SuppressCompatibility @androidx.ink.authoring.ExperimentalInkCustomShapeWorkflowApi public interface InProgressShape<ShapeSpecT, CompletedShapeT> {
     method public void cancel();
     method public boolean changesWithTime();
@@ -145,6 +148,22 @@ package androidx.ink.authoring {
     property public androidx.ink.brush.TextureBitmapStore textureBitmapStore;
   }
 
+  @SuppressCompatibility @androidx.ink.authoring.ExperimentalInkCustomShapeWorkflowApi public final class ShapeGestureCallback<ShapeSpecT> implements android.view.View.OnTouchListener {
+    ctor @BytecodeOnly public ShapeGestureCallback(androidx.ink.authoring.InProgressShapesView!, Object!, android.graphics.Matrix!, android.graphics.Matrix!, boolean, int, kotlin.jvm.internal.DefaultConstructorMarker!);
+    ctor public ShapeGestureCallback(androidx.ink.authoring.InProgressShapesView<ShapeSpecT,? extends java.lang.Object?,? extends java.lang.Object?> inProgressShapesView, ShapeSpecT shapeSpecForNewShapes, optional android.graphics.Matrix motionEventToWorldTransformForNewShapes, optional android.graphics.Matrix shapeToWorldTransformForNewShapes, optional boolean isRestrictedToSingleShape);
+    method @InaccessibleFromKotlin public android.graphics.Matrix getMotionEventToWorldTransformForNewShapes();
+    method @InaccessibleFromKotlin public ShapeSpecT getShapeSpecForNewShapes();
+    method @InaccessibleFromKotlin public android.graphics.Matrix getShapeToWorldTransformForNewShapes();
+    method @InaccessibleFromKotlin public boolean isRestrictedToSingleShape();
+    method public boolean onTouch(android.view.View? v, android.view.MotionEvent? event);
+    method @InaccessibleFromKotlin public void setRestrictedToSingleShape(boolean);
+    method @InaccessibleFromKotlin public void setShapeSpecForNewShapes(ShapeSpecT);
+    property public boolean isRestrictedToSingleShape;
+    property public android.graphics.Matrix motionEventToWorldTransformForNewShapes;
+    property public ShapeSpecT shapeSpecForNewShapes;
+    property public android.graphics.Matrix shapeToWorldTransformForNewShapes;
+  }
+
   @SuppressCompatibility @androidx.ink.authoring.ExperimentalInkCustomShapeWorkflowApi public interface ShapeWorkflow<ShapeSpecT, InProgressShapeT extends androidx.ink.authoring.InProgressShape<? super ShapeSpecT, ? extends CompletedShapeT>, CompletedShapeT> {
     method public InProgressShapeT create(int shapeType);
     method @InaccessibleFromKotlin public androidx.ink.authoring.CompletedShapeRenderer<CompletedShapeT> getCompletedShapeRenderer();
@@ -152,6 +171,22 @@ package androidx.ink.authoring {
     method public int getShapeType(ShapeSpecT shapeSpec);
     property public abstract androidx.ink.authoring.CompletedShapeRenderer<CompletedShapeT> completedShapeRenderer;
     property public abstract androidx.ink.authoring.InProgressShapeRenderer<InProgressShapeT> inProgressShapeRenderer;
+  }
+
+  @SuppressCompatibility @androidx.ink.authoring.ExperimentalInkGestureHandlingApi public final class StrokeGestureCallback implements android.view.View.OnTouchListener {
+    ctor public StrokeGestureCallback(androidx.ink.authoring.InProgressStrokesView inProgressStrokesView, androidx.ink.brush.Brush brushForNewStrokes, optional android.graphics.Matrix motionEventToWorldTransformForNewStrokes, optional android.graphics.Matrix strokeToWorldTransformForNewStrokes, optional boolean isRestrictedToSingleStroke);
+    ctor @BytecodeOnly public StrokeGestureCallback(androidx.ink.authoring.InProgressStrokesView!, androidx.ink.brush.Brush!, android.graphics.Matrix!, android.graphics.Matrix!, boolean, int, kotlin.jvm.internal.DefaultConstructorMarker!);
+    method @InaccessibleFromKotlin public androidx.ink.brush.Brush getBrushForNewStrokes();
+    method @InaccessibleFromKotlin public android.graphics.Matrix getMotionEventToWorldTransformForNewStrokes();
+    method @InaccessibleFromKotlin public android.graphics.Matrix getStrokeToWorldTransformForNewStrokes();
+    method @InaccessibleFromKotlin public boolean isRestrictedToSingleStroke();
+    method public boolean onTouch(android.view.View? v, android.view.MotionEvent? event);
+    method @InaccessibleFromKotlin public void setBrushForNewStrokes(androidx.ink.brush.Brush);
+    method @InaccessibleFromKotlin public void setRestrictedToSingleStroke(boolean);
+    property public androidx.ink.brush.Brush brushForNewStrokes;
+    property public boolean isRestrictedToSingleStroke;
+    property public android.graphics.Matrix motionEventToWorldTransformForNewStrokes;
+    property public android.graphics.Matrix strokeToWorldTransformForNewStrokes;
   }
 
 }
