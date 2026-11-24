@@ -6,9 +6,13 @@ package androidx.ink.rendering.android.canvas {
     method public static androidx.ink.rendering.android.canvas.CanvasStrokeRenderer create();
     method public static androidx.ink.rendering.android.canvas.CanvasStrokeRenderer create(optional androidx.ink.brush.TextureBitmapStore textureStore);
     method public default void draw(android.graphics.Canvas canvas, androidx.ink.strokes.InProgressStroke inProgressStroke, android.graphics.Matrix strokeToScreenTransform);
+    method @SuppressCompatibility @androidx.ink.brush.ExperimentalInkAnimationApi public default void draw(android.graphics.Canvas canvas, androidx.ink.strokes.InProgressStroke inProgressStroke, android.graphics.Matrix strokeToScreenTransform, long animatorClockStateMillis);
     method public default void draw(android.graphics.Canvas canvas, androidx.ink.strokes.InProgressStroke inProgressStroke, androidx.ink.geometry.AffineTransform strokeToScreenTransform);
+    method @SuppressCompatibility @androidx.ink.brush.ExperimentalInkAnimationApi public default void draw(android.graphics.Canvas canvas, androidx.ink.strokes.InProgressStroke inProgressStroke, androidx.ink.geometry.AffineTransform strokeToScreenTransform, long animatorClockStateMillis);
     method public default void draw(android.graphics.Canvas canvas, androidx.ink.strokes.Stroke stroke, android.graphics.Matrix strokeToScreenTransform);
+    method @SuppressCompatibility @androidx.ink.brush.ExperimentalInkAnimationApi public default void draw(android.graphics.Canvas canvas, androidx.ink.strokes.Stroke stroke, android.graphics.Matrix strokeToScreenTransform, long animatorClockStateMillis);
     method public default void draw(android.graphics.Canvas canvas, androidx.ink.strokes.Stroke stroke, androidx.ink.geometry.AffineTransform strokeToScreenTransform);
+    method @SuppressCompatibility @androidx.ink.brush.ExperimentalInkAnimationApi public default void draw(android.graphics.Canvas canvas, androidx.ink.strokes.Stroke stroke, androidx.ink.geometry.AffineTransform strokeToScreenTransform, long animatorClockStateMillis);
     field public static final androidx.ink.rendering.android.canvas.CanvasStrokeRenderer.Companion Companion;
   }
 
@@ -26,8 +30,33 @@ package androidx.ink.rendering.android.canvas {
 
 package androidx.ink.rendering.android.view {
 
+  @SuppressCompatibility @androidx.ink.brush.ExperimentalInkAnimationApi public final class StrokePaintAnimator implements androidx.ink.strokes.StrokePaintAnimationClock {
+    ctor public StrokePaintAnimator();
+    method @UiThread public void addAnimationListener(androidx.ink.rendering.android.view.StrokePaintAnimator.AnimationListener listener);
+    method @UiThread public void advanceByMillis(long durationMillis);
+    method @AnyThread public long getClockStateMillis();
+    method @InaccessibleFromKotlin @UiThread public float getSpeedMultiplier();
+    method @InaccessibleFromKotlin @UiThread public boolean isPaused();
+    method @UiThread public void pause();
+    method @UiThread public void removeAnimationListener(androidx.ink.rendering.android.view.StrokePaintAnimator.AnimationListener listener);
+    method @UiThread public void resetClockState();
+    method @UiThread public void resume();
+    method @InaccessibleFromKotlin @UiThread public void setSpeedMultiplier(float);
+    property @UiThread public boolean isPaused;
+    property @UiThread public float speedMultiplier;
+    field @SuppressCompatibility @androidx.ink.brush.ExperimentalInkAnimationApi public static final androidx.ink.rendering.android.view.StrokePaintAnimator.Companion Companion;
+  }
+
+  @SuppressCompatibility @androidx.ink.brush.ExperimentalInkAnimationApi public static fun interface StrokePaintAnimator.AnimationListener {
+    method @UiThread public void onAnimationUpdate(androidx.ink.rendering.android.view.StrokePaintAnimator animator);
+  }
+
+  @SuppressCompatibility @androidx.ink.brush.ExperimentalInkAnimationApi public static final class StrokePaintAnimator.Companion {
+  }
+
   public final class ViewStrokeRenderer {
     ctor public ViewStrokeRenderer(androidx.ink.rendering.android.canvas.CanvasStrokeRenderer canvasStrokeRenderer, android.view.View view);
+    ctor @SuppressCompatibility @androidx.ink.brush.ExperimentalInkAnimationApi public ViewStrokeRenderer(androidx.ink.rendering.android.canvas.CanvasStrokeRenderer canvasStrokeRenderer, android.view.View view, androidx.ink.strokes.StrokePaintAnimationClock strokePaintAnimationClock);
     method public inline void drawWithStrokes(android.graphics.Canvas canvas, kotlin.jvm.functions.Function1<? super androidx.ink.rendering.android.canvas.StrokeDrawScope,kotlin.Unit> block);
     method public void drawWithStrokes(android.graphics.Canvas canvas, kotlin.jvm.functions.Function2<? super android.graphics.Canvas,? super androidx.ink.rendering.android.canvas.StrokeDrawScope,kotlin.Unit> block);
     method @BytecodeOnly @kotlin.PublishedApi internal androidx.ink.rendering.android.canvas.StrokeDrawScope obtainDrawScope(android.graphics.Canvas);

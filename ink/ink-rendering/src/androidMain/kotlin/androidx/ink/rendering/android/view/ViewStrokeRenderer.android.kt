@@ -19,7 +19,6 @@ package androidx.ink.rendering.android.view
 import android.graphics.Canvas
 import android.graphics.Matrix
 import android.view.View
-import androidx.annotation.RestrictTo
 import androidx.core.view.ViewCompat
 import androidx.ink.brush.ExperimentalInkAnimationApi
 import androidx.ink.nativeloader.InkInternalOnlyApi
@@ -61,7 +60,6 @@ import androidx.ink.strokes.StrokePaintAnimationClock
  */
 @OptIn(ExperimentalInkAnimationApi::class, InkInternalOnlyApi::class)
 public class ViewStrokeRenderer
-@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP) // FutureJetpackApi
 @ExperimentalInkAnimationApi
 public constructor(
     private val canvasStrokeRenderer: CanvasStrokeRenderer,
