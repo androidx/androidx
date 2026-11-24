@@ -23,6 +23,7 @@ import androidx.glance.adaptive.appwidget.components.icongrid.IconGridDefaults
 import androidx.glance.adaptive.appwidget.matrix.MatrixBulbContent
 import androidx.glance.adaptive.appwidget.matrix.MatrixCardContent
 import androidx.glance.adaptive.appwidget.matrix.MatrixContent
+import androidx.glance.adaptive.appwidget.matrix.MatrixDefaults
 import androidx.glance.adaptive.appwidget.selection.AppWidgetSurface
 import androidx.glance.adaptive.appwidget.selection.from
 import androidx.glance.adaptive.core.selection.ArchetypeSelector
@@ -51,11 +52,16 @@ import androidx.glance.adaptive.core.templates.quickactions.QuickActionsTemplate
  * - **W1**: a column of the header's title, with the subtitle from H3, above one action, or two at
  *   H4.
  * - **Without a header** the actions take the whole widget: one row up to H2 and two from H3.
- * - **Mini**: at H0, such as on the lock screen, a single round button, the bulb, at W1, and a
- *   compact strip with a bare glyph and a title wider. Both show the header, or else the first
- *   action. The bulb runs the header's trailing button's action, or else the first action's. The
- *   strip, like the design's `Linear`, is a glyph and a title only and takes no taps, as a card
- *   itself never does.
+ * - **Mini** (H0, such as the lock screen):
+ *     - W1: a round button, the bulb, that runs the header's trailing button's action, or else the
+ *       first action's.
+ *     - Wider, in a short slot: a compact strip, like the design's `Linear`, with a bare glyph and
+ *       the title.
+ *     - Wider, in a slot tall enough for a card: the header alone, as a card, without its trailing
+ *       button.
+ *
+ *   The strip and the header card show the header, or else the first action, and take no taps, as a
+ *   card itself never does.
  *
  * Actions past what a size shows are left out: a size shows the first ones, in order. Fewer actions
  * than a row holds keep the width's column width, start-aligned. Tiles draw their labels only where
@@ -77,7 +83,8 @@ public object QuickActionsMatrixSelector :
         val tiers = SizeTiers.from(surface.dimensions, surface)
         return when {
             tiers.height == HeightTier.H0 && tiers.width == WidthTier.W1 -> bulb(template)
-            tiers.height == HeightTier.H0 -> strip(template)
+            tiers.height == HeightTier.H0 && !fitsMiniHeaderCard(surface, tiers) -> strip(template)
+            tiers.height == HeightTier.H0 -> miniHeaderCard(template)
             tiers.width == WidthTier.W1 -> column(template, tiers)
             !template.hasHeader -> actionsCard(template, tiers, surface.dimensions)
             else -> headerCard(template, tiers)
@@ -129,10 +136,48 @@ public object QuickActionsMatrixSelector :
             leading = Icon(icon?.icon ?: first.icon, icon?.contentDescription, contained = false),
             primary = template.primary ?: TemplateText(first.label, first.sensitiveReplacement),
             padding = 0.dp,
+            headerHorizontalPadding = STRIP_HORIZONTAL_PADDING_DP.dp,
             leadingSize = STRIP_ICON_SIZE_DP.dp,
             primaryTextSize = STRIP_TEXT_SIZE_SP.sp,
             hasDroppedSlots =
                 template.hasHeader || template.actions.size > 1 || first.subtitle != null,
+        )
+    }
+
+    /**
+     * Whether an H0 slot is tall enough for [miniHeaderCard]: its header's icon in the matrix's
+     * padding for [tiers], such as an 88 dp tall lock screen slot.
+     */
+    private fun fitsMiniHeaderCard(surface: AppWidgetSurface, tiers: SizeTiers): Boolean =
+        surface.dimensions.heightDp >= HEADER_ICON_SIZE_DP + 2 * MatrixDefaults.padding(tiers).value
+
+    /**
+     * The header alone, as a card, for an H0 slot tall enough for one (see [fitsMiniHeaderCard]):
+     * the header's contained glyph, title and subtitle, or the first action's glyph and label. It
+     * has the matrix's default padding and corner radius, as Track's header-only card has, and no
+     * trailing button.
+     */
+    private fun miniHeaderCard(template: QuickActionsTemplate): MatrixContent {
+        val first = template.firstAction()
+        val icon = template.leading as? Icon
+        val leading =
+            when {
+                icon != null -> Icon(icon.icon, icon.contentDescription, contained = true)
+                template.leading != null -> template.leading
+                else -> Icon(first.icon, contained = true)
+            }
+        return MatrixCardContent(
+            leading = leading,
+            primary = template.primary ?: TemplateText(first.label, first.sensitiveReplacement),
+            secondary = template.secondary,
+            leadingSize = HEADER_ICON_SIZE_DP.dp,
+            primaryTextSize = HEADER_TEXT_SIZE_SP.sp,
+            hasDroppedSlots =
+                if (template.hasHeader) {
+                    template.trailing != null || template.actions.isNotEmpty()
+                } else {
+                    template.actions.size > 1 || first.subtitle != null
+                },
         )
     }
 
@@ -311,6 +356,13 @@ private const val COLUMN_SLOT_SPACING_DP = 8f
 
 /** Type size of the narrow column's title. */
 private const val COLUMN_TEXT_SIZE_SP = 14f
+
+/**
+ * Horizontal padding of the compact strip: enough to keep its glyph off the rounded ends of the
+ * design's 28 dp tall `Linear` (and off the outline drawn there on the Always-On Display). The
+ * strip has no vertical padding, so its glyph and title keep the full height.
+ */
+private const val STRIP_HORIZONTAL_PADDING_DP = 6f
 
 /** Edge length of the glyph in the compact strip, from the design's 28 dp tall `Linear`. */
 private const val STRIP_ICON_SIZE_DP = 16f

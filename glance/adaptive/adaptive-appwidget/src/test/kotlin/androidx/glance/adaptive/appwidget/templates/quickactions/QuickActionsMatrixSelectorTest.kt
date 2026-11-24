@@ -291,7 +291,9 @@ class QuickActionsMatrixSelectorTest {
         assertThat((withHeader.primary as TemplateText).value).isEqualTo("Start a workout")
         // Like the design's Linear, the strip is a glyph and a title, with no button to tap.
         assertThat(withHeader.trailing).isNull()
+        // No vertical padding, so the glyph and title keep the strip's full height.
         assertThat(withHeader.padding).isEqualTo(0.dp)
+        assertThat(withHeader.headerHorizontalPadding).isEqualTo(6.dp)
         assertThat(withHeader.leadingSize).isEqualTo(16.dp)
         assertThat(withHeader.primaryTextSize).isEqualTo(14.sp)
 
@@ -299,6 +301,64 @@ class QuickActionsMatrixSelectorTest {
         assertThat((withoutHeader.leading as Icon).icon).isEqualTo(item(0).icon)
         assertThat((withoutHeader.primary as TemplateText).value).isEqualTo(item(0).label)
         assertThat(withoutHeader.trailing).isNull()
+    }
+
+    @Test
+    fun mini_tallerLockScreenSlotIsTheHeaderAloneAsACard() {
+        val withHeader = miniHeaderCard(workouts)
+        assertThat((withHeader.leading as Icon).icon).isEqualTo(APP_ICON)
+        assertThat((withHeader.leading as Icon).contained).isTrue()
+        assertThat((withHeader.primary as TemplateText).value).isEqualTo("Start a workout")
+        assertThat((withHeader.secondary as TemplateText).value).isEqualTo("Fitbit")
+        // Like Track's header-only card: the matrix's padding and corner radius, and no taps.
+        assertThat(withHeader.padding).isNull()
+        assertThat(withHeader.cornerRadius).isNull()
+        assertThat(withHeader.trailing).isNull()
+        assertThat(withHeader.hero).isNull()
+        assertThat(withHeader.actions).isEmpty()
+        assertThat(withHeader.leadingSize).isEqualTo(56.dp)
+        assertThat(withHeader.primaryTextSize).isEqualTo(18.sp)
+        assertThat(withHeader.hasDroppedSlots).isTrue()
+
+        val withoutHeader = miniHeaderCard(contacts)
+        assertThat((withoutHeader.leading as Icon).icon).isEqualTo(item(0).icon)
+        assertThat((withoutHeader.leading as Icon).contained).isTrue()
+        assertThat((withoutHeader.primary as TemplateText).value).isEqualTo(item(0).label)
+
+        val singleContact =
+            QuickActionsTemplate(actions = listOf(IconTile(icon = 1, label = "Mom")))
+        assertThat(miniHeaderCard(singleContact).hasDroppedSlots).isFalse()
+
+        // A slot too short for the card's 56 dp icon in 16 dp padding is still the strip, and a
+        // narrow one the bulb.
+        assertThat(
+                select(Dimensions(260, 87), AppWidgetSurface.MOBILE_LOCK_SCREEN).let {
+                    (it as MatrixCardContent).leadingSize
+                }
+            )
+            .isEqualTo(16.dp)
+        assertThat(select(Dimensions(88, 88), AppWidgetSurface.MOBILE_LOCK_SCREEN))
+            .isInstanceOf(MatrixBulbContent::class.java)
+    }
+
+    @Test
+    fun mini_headerCardKeepsTheSensitiveReplacementOfItsTitle() {
+        val titled =
+            QuickActionsTemplate(
+                leading = Icon(APP_ICON),
+                primary = TemplateText("Morning Run", sensitiveReplacement = "Workouts"),
+                actions = listOf(item(0)),
+            )
+        assertThat((miniHeaderCard(titled).primary as TemplateText).sensitiveReplacement)
+            .isEqualTo("Workouts")
+
+        val contact = IconTile(icon = 1, label = "Mom", sensitiveReplacement = "Contact")
+        assertThat(
+                (miniHeaderCard(QuickActionsTemplate(actions = listOf(contact))).primary
+                        as TemplateText)
+                    .sensitiveReplacement
+            )
+            .isEqualTo("Contact")
     }
 
     @Test
@@ -421,6 +481,10 @@ class QuickActionsMatrixSelectorTest {
         (select(Dimensions(56, 56), AppWidgetSurface.MOBILE_LOCK_SCREEN, template)
                 as MatrixBulbContent)
             .component as IconButton
+
+    private fun miniHeaderCard(template: QuickActionsTemplate): MatrixCardContent =
+        select(Dimensions(260, 88), AppWidgetSurface.MOBILE_LOCK_SCREEN, template)
+            as MatrixCardContent
 
     private fun strip(template: QuickActionsTemplate): MatrixCardContent =
         select(Dimensions(168, 28), AppWidgetSurface.MOBILE_LOCK_SCREEN, template)
