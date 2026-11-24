@@ -49,6 +49,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.DpSize
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.size
 import androidx.test.filters.SdkSuppress
@@ -74,8 +75,10 @@ import org.junit.runners.Parameterized
 // available below 33)
 @SdkSuppress(minSdkVersion = Build.VERSION_CODES.TIRAMISU)
 @RunWith(Parameterized::class)
-class GlimmerHorizontalPagerTest(private val config: GlimmerPagerParamConfig) :
+class GlimmerHorizontalPagerTest(layoutDirection: LayoutDirection) :
     BaseParameterizedGlimmerPagerTest() {
+
+    private val config = GlimmerPagerParamConfig(layoutDirection = layoutDirection)
 
     @get:Rule(order = 0)
     val rule = createComposeRule(config = ComposeUiTestConfig(inputMode = InputMode.Keyboard))
@@ -194,7 +197,7 @@ class GlimmerHorizontalPagerTest(private val config: GlimmerPagerParamConfig) :
         val pageSize = state.layoutInfo.pageSize
         assertThat(pageSize).isGreaterThan(0)
 
-        rule.oneMoveSwipeAlongXAxis(pageSize * 1.5f * config.scrollSign)
+        rule.oneMoveSwipeAlongXAxis(pageSize * 1.5f)
 
         rule.waitForIdle()
 
@@ -229,7 +232,7 @@ class GlimmerHorizontalPagerTest(private val config: GlimmerPagerParamConfig) :
         val pageSize = state.layoutInfo.pageSize
         assertThat(pageSize).isGreaterThan(0)
 
-        rule.oneMoveSwipeAlongXAxis(pageSize.toFloat() * config.scrollSign)
+        rule.oneMoveSwipeAlongXAxis(pageSize.toFloat())
 
         rule.waitForIdle()
 
@@ -294,7 +297,30 @@ class GlimmerHorizontalPagerTest(private val config: GlimmerPagerParamConfig) :
         assertThat(state.currentPage).isEqualTo(0)
         val pageSize = state.layoutInfo.pageSize
 
-        rule.oneMoveSwipeAlongXAxis(pageSize * 3f * config.scrollSign)
+        rule.oneMoveSwipeAlongXAxis(pageSize * 3f)
+        rule.waitForIdle()
+
+        assertThat(state.currentPage).isEqualTo(1)
+        rule.onNodeWithText("Page 0").assertIsNotDisplayed()
+        rule.onNodeWithText("Page 1").assertIsDisplayed()
+    }
+
+    // LTR: [   9   ] ... [   1   ][   0   ]
+    // RTL: [   0   ][   1   ] ... [   9   ]
+    // In both layout directions, swiping backward navigates from 0 to 1.
+    @Test
+    fun swipeBackward_reverseLayout_largeDistance_stopsAtNextItem() {
+        val state = GlimmerPagerState { 10 }
+        rule.setGlimmerThemeContent {
+            GlimmerParameterizedPager(config = config.copy(reverseLayout = true), state = state) {
+                page ->
+                Page("Page $page")
+            }
+        }
+        assertThat(state.currentPage).isEqualTo(0)
+        val pageSize = state.layoutInfo.pageSize
+
+        rule.oneMoveSwipeAlongXAxis(-pageSize * 3f)
         rule.waitForIdle()
 
         assertThat(state.currentPage).isEqualTo(1)
@@ -311,7 +337,30 @@ class GlimmerHorizontalPagerTest(private val config: GlimmerPagerParamConfig) :
         assertThat(state.currentPage).isEqualTo(3)
         val pageSize = state.layoutInfo.pageSize
 
-        rule.oneMoveSwipeAlongXAxis(-pageSize * 3f * config.scrollSign)
+        rule.oneMoveSwipeAlongXAxis(-pageSize * 3f)
+        rule.waitForIdle()
+
+        assertThat(state.currentPage).isEqualTo(2)
+        rule.onNodeWithText("Page 3").assertIsNotDisplayed()
+        rule.onNodeWithText("Page 2").assertIsDisplayed()
+    }
+
+    // LTR: [   9   ] ... [   3   ][   2   ] ... [   0   ]
+    // RTL: [   0   ] ... [   2   ][   3   ] ... [   9   ]
+    // In both layout directions, swiping forward navigates from 3 to 2.
+    @Test
+    fun swipeForward_reverseLayout_largeDistance_stopsAtPreviousItem() {
+        val state = GlimmerPagerState(currentPage = 3) { 10 }
+        rule.setGlimmerThemeContent {
+            GlimmerParameterizedPager(config = config.copy(reverseLayout = true), state = state) {
+                page ->
+                Page("Page $page")
+            }
+        }
+        assertThat(state.currentPage).isEqualTo(3)
+        val pageSize = state.layoutInfo.pageSize
+
+        rule.oneMoveSwipeAlongXAxis(pageSize * 3f)
         rule.waitForIdle()
 
         assertThat(state.currentPage).isEqualTo(2)
@@ -329,7 +378,31 @@ class GlimmerHorizontalPagerTest(private val config: GlimmerPagerParamConfig) :
         val pageSize = state.layoutInfo.pageSize
 
         // Fling forward with a fast swipe (short duration)
-        rule.oneMoveSwipeAlongXAxis(pageSize * 2f * config.scrollSign, FlingDuration)
+        rule.oneMoveSwipeAlongXAxis(pageSize * 2f, FlingDuration)
+
+        rule.waitForIdle()
+
+        assertThat(state.currentPage).isEqualTo(1)
+        rule.onNodeWithText("Page 0").assertIsNotDisplayed()
+        rule.onNodeWithText("Page 1").assertIsDisplayed()
+    }
+
+    // LTR: [   9   ] ... [   1   ][   0   ]
+    // RTL: [   0   ][   1   ] ... [   9   ]
+    // In both layout directions, swiping backward navigates from 0 to 1.
+    @Test
+    fun flingBackward_reverseLayout_highVelocity_stopsAtNextItem() {
+        val state = GlimmerPagerState { 10 }
+        rule.setGlimmerThemeContent {
+            GlimmerParameterizedPager(config = config.copy(reverseLayout = true), state = state) {
+                page ->
+                Page("Page $page")
+            }
+        }
+        assertThat(state.currentPage).isEqualTo(0)
+        val pageSize = state.layoutInfo.pageSize
+
+        rule.oneMoveSwipeAlongXAxis(-pageSize * 2f, FlingDuration)
 
         rule.waitForIdle()
 
@@ -348,7 +421,30 @@ class GlimmerHorizontalPagerTest(private val config: GlimmerPagerParamConfig) :
         val pageSize = state.layoutInfo.pageSize
 
         // Fling backward with a fast swipe (short duration)
-        rule.oneMoveSwipeAlongXAxis(-pageSize * 2f * config.scrollSign, FlingDuration)
+        rule.oneMoveSwipeAlongXAxis(-pageSize * 2f, FlingDuration)
+        rule.waitForIdle()
+
+        assertThat(state.currentPage).isEqualTo(2)
+        rule.onNodeWithText("Page 3").assertIsNotDisplayed()
+        rule.onNodeWithText("Page 2").assertIsDisplayed()
+    }
+
+    // LTR: [   9   ] ... [   3   ][   2   ] ... [   0   ]
+    // RTL: [   0   ] ... [   2   ][   3   ] ... [   9   ]
+    // In both layout directions, swiping forward navigates from 3 to 2.
+    @Test
+    fun flingForward_reverseLayout_highVelocity_stopsAtPreviousItem() = runTest {
+        val state = GlimmerPagerState(currentPage = 3) { 10 }
+        rule.setGlimmerThemeContent {
+            GlimmerParameterizedPager(config = config.copy(reverseLayout = true), state = state) {
+                page ->
+                Page("Page $page")
+            }
+        }
+        assertThat(state.currentPage).isEqualTo(3)
+        val pageSize = state.layoutInfo.pageSize
+
+        rule.oneMoveSwipeAlongXAxis(pageSize * 2f, FlingDuration)
         rule.waitForIdle()
 
         assertThat(state.currentPage).isEqualTo(2)
@@ -378,7 +474,38 @@ class GlimmerHorizontalPagerTest(private val config: GlimmerPagerParamConfig) :
         assertThat(pageSize).isGreaterThan(0)
         rule.runOnIdle { assertThat(interactions).isEmpty() }
 
-        rule.oneMoveSwipeAlongXAxis(pageSize.toFloat() * config.scrollSign)
+        rule.oneMoveSwipeAlongXAxis(pageSize.toFloat())
+
+        rule.runOnIdle {
+            assertThat(interactions).hasSize(2)
+            assertThat(interactions[0]).isInstanceOf(DragInteraction.Start::class.java)
+            assertThat(interactions[1]).isInstanceOf(DragInteraction.Stop::class.java)
+        }
+    }
+
+    @Test
+    fun interactionSource_reverseLayout_emitsDragInteractions() {
+        val state = GlimmerPagerState(0) { 10 }
+        lateinit var scope: CoroutineScope
+        rule.setContent {
+            scope = rememberCoroutineScope()
+            GlimmerParameterizedPager(
+                modifier = Modifier.size(100.dp),
+                state = state,
+                config = config.copy(reverseLayout = true),
+            ) { page ->
+                Page("Page $page")
+            }
+        }
+        val interactions = mutableListOf<Interaction>()
+        scope.launch { state.interactionSource.interactions.collect { interactions.add(it) } }
+
+        rule.waitForIdle()
+        val pageSize = state.layoutInfo.pageSize
+        assertThat(pageSize).isGreaterThan(0)
+        rule.runOnIdle { assertThat(interactions).isEmpty() }
+
+        rule.oneMoveSwipeAlongXAxis(-pageSize.toFloat())
 
         rule.runOnIdle {
             assertThat(interactions).hasSize(2)
@@ -411,7 +538,80 @@ class GlimmerHorizontalPagerTest(private val config: GlimmerPagerParamConfig) :
                 .isEqualTo(Color.Green)
         }
 
-        val moveDistance = state.layoutInfo.pageSize * 0.5f * config.scrollSign
+        val moveDistance = state.layoutInfo.pageSize * 0.5f
+
+        rule.sendGlimmerIndirectPointerInput {
+            val start =
+                if (moveDistance < 0f) {
+                    inputDeviceTopRight
+                } else {
+                    inputDeviceTopLeft
+                }
+
+            // Clamps move distance to at most the width of the input device to avoid out of bound
+            // issues (this test isn't meant to test that).
+            val moveX =
+                if (moveDistance < 0) {
+                    moveDistance.coerceAtLeast(-inputDeviceTopRight.x)
+                } else {
+                    moveDistance.coerceAtMost(inputDeviceTopRight.x)
+                }
+
+            down(start)
+            moveBy(Offset(moveX, 0f))
+        }
+
+        rule.onRoot().captureToImage().run {
+            val pixels = toPixelMap()
+            val scrimEdgePixelColor = pixels[x, y]
+
+            assertWithMessage("Pixel should have the scrim's color during drag")
+                .that(scrimEdgePixelColor.red)
+                .isGreaterThan(0.9f)
+            assertWithMessage("Pixel should have the scrim's color during drag")
+                .that(scrimEdgePixelColor.green)
+                .isLessThan(0.1f)
+            assertWithMessage("Pixel at ($x, $y) should have the scrim's color on drag")
+                .that(scrimEdgePixelColor.blue)
+                .isZero()
+        }
+
+        rule.sendGlimmerIndirectPointerInput { up() }
+        rule.waitForIdle()
+
+        rule.onRoot().captureToImage().run {
+            val pixels = toPixelMap()
+            assertWithMessage("Pixel at ($x, $y) should have the page's color after release")
+                .that(pixels[x, y])
+                .isEqualTo(Color.Green)
+        }
+    }
+
+    @Test
+    fun edgeScrim_reverseLayout_indirectPointerDrag_showsAndHidesScrim() {
+        val state = GlimmerPagerState { 10 }
+        rule.setGlimmerThemeContent {
+            GlimmerParameterizedPager(
+                config = config.copy(reverseLayout = true),
+                state = state,
+                modifier = Modifier.background(Color.Red),
+            ) {
+                Box(Modifier.focusable().fillMaxSize().background(Color.Green))
+            }
+        }
+        val x = 0
+        val y = 0
+
+        rule.waitForIdle()
+
+        rule.onRoot().captureToImage().run {
+            val pixels = toPixelMap()
+            assertWithMessage("Pixel at ($x, $y) should have the page's color before drag")
+                .that(pixels[x, y])
+                .isEqualTo(Color.Green)
+        }
+
+        val moveDistance = -state.layoutInfo.pageSize * 0.5f
 
         rule.sendGlimmerIndirectPointerInput {
             val start =
@@ -482,7 +682,65 @@ class GlimmerHorizontalPagerTest(private val config: GlimmerPagerParamConfig) :
                 .isEqualTo(Color.Green)
         }
 
-        val moveDistance = state.layoutInfo.pageSize * 0.5f * config.scrollSign
+        val moveDistance = state.layoutInfo.pageSize * 0.5f * config.touchScrollSign
+
+        rule.onRoot().performTouchInput {
+            down(Offset(x = 0f, y = centerY))
+            moveTo(Offset(x = -moveDistance, y = centerY))
+        }
+
+        rule.waitForIdle()
+
+        rule.onRoot().captureToImage().run {
+            val pixels = toPixelMap()
+            val scrimTopPixelColor = pixels[x, y]
+            assertWithMessage("Pixel at ($x, $y) should have the scrim's color on drag")
+                .that(scrimTopPixelColor.red)
+                .isGreaterThan(0.9f)
+            assertWithMessage("Pixel at ($x, $y) should have the scrim's color on drag")
+                .that(scrimTopPixelColor.green)
+                .isLessThan(0.1f)
+            assertWithMessage("Pixel at ($x, $y) should have the scrim's color on drag")
+                .that(scrimTopPixelColor.blue)
+                .isZero()
+        }
+
+        rule.onRoot().performTouchInput { up() }
+
+        rule.waitForIdle()
+
+        rule.onRoot().captureToImage().run {
+            val pixels = toPixelMap()
+            assertWithMessage("Pixel at ($x, $y) should have the page's color after release")
+                .that(pixels[x, y])
+                .isEqualTo(Color.Green)
+        }
+    }
+
+    @Test
+    fun edgeScrim_reverseLayout_touchDrag_showsAndHidesScrim() {
+        val state = GlimmerPagerState { 10 }
+        rule.setGlimmerThemeContent {
+            GlimmerParameterizedPager(
+                config = config.copy(reverseLayout = true),
+                state = state,
+                modifier = Modifier.background(Color.Red),
+            ) {
+                Box(Modifier.focusable().fillMaxSize().background(Color.Green))
+            }
+        }
+        val x = 0
+        val y = 0
+
+        rule.onRoot().captureToImage().run {
+            val pixels = toPixelMap()
+            assertWithMessage("Pixel at ($x, $y) should have the page's color before drag")
+                .that(pixels[x, y])
+                .isEqualTo(Color.Green)
+        }
+
+        val moveDistance =
+            state.layoutInfo.pageSize * 0.5f * config.copy(reverseLayout = true).touchScrollSign
 
         rule.onRoot().performTouchInput {
             down(Offset(x = 0f, y = centerY))
@@ -528,7 +786,9 @@ class GlimmerHorizontalPagerTest(private val config: GlimmerPagerParamConfig) :
     }
 
     companion object {
-        @JvmStatic @Parameterized.Parameters(name = "{0}") fun params() = AllGlimmerPagerTestParams
+        @JvmStatic
+        @Parameterized.Parameters(name = "{0}")
+        fun params() = listOf(LayoutDirection.Ltr, LayoutDirection.Rtl)
     }
 }
 
