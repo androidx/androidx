@@ -21,6 +21,7 @@ import androidx.compose.animation.EnterExitState.Visible
 import androidx.compose.animation.core.FastOutLinearInEasing
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.InternalAnimationApi
+import androidx.compose.animation.core.InterruptionAwareAnimationSpec
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.animation.core.MutableTransitionState
@@ -1056,5 +1057,68 @@ class AnimatedVisibilityTest {
         rule.mainClock.advanceTimeBy(1L)
 
         assertFalse("Content should be removed from the composition", isContentPresent)
+    }
+
+    // An InterruptionAwareAnimationSpec provided for the enter transition should be respected when
+    // an exit is interrupted and the content returns to view (PostExit -> Visible), consistent with
+    // interruptions of PreEnter -> Visible. See b/553963040.
+    @Test
+    fun interruptedExitUsesInterruptionSpecOfEnterTransition() {
+        var visible by mutableStateOf(true)
+        var offsetX = 0f
+        rule.mainClock.autoAdvance = false
+        rule.setContent {
+            CompositionLocalProvider(LocalDensity provides Density(1f)) {
+                AnimatedVisibility(
+                    visible = visible,
+                    enter =
+                        slideInHorizontally(
+                            InterruptionAwareAnimationSpec(
+                                animationSpec = tween(1000, easing = LinearEasing),
+                                interruptionSpec = tween(100, easing = LinearEasing),
+                            )
+                        ) {
+                            -it
+                        },
+                    exit = slideOutHorizontally(tween(1000, easing = LinearEasing)) { -it },
+                ) {
+                    Box(
+                        Modifier.size(200.dp).onGloballyPositioned {
+                            offsetX = it.positionInRoot().x
+                        }
+                    )
+                }
+            }
+        }
+        rule.mainClock.advanceTimeByFrame()
+        rule.waitForIdle()
+        assertEquals(0f, offsetX, 0.5f)
+
+        // Start exiting and advance about halfway through the 1000ms exit.
+        rule.runOnIdle { visible = false }
+        rule.mainClock.advanceTimeByFrame()
+        rule.mainClock.advanceTimeByFrame()
+        rule.mainClock.advanceTimeBy(500)
+        rule.waitForIdle()
+        val offsetMidExit = offsetX
+        assertTrue(
+            "Expected content to be sliding out, was at $offsetMidExit",
+            offsetMidExit < -50f,
+        )
+
+        // Interrupt the exit. The enter transition's 100ms interruption spec should bring the
+        // content back, rather than the default spring which would still be settling.
+        rule.runOnIdle { visible = true }
+        rule.mainClock.advanceTimeByFrame()
+        rule.mainClock.advanceTimeByFrame()
+        rule.mainClock.advanceTimeBy(150)
+        rule.waitForIdle()
+        assertEquals(
+            "Expected content to be back in place after the 100ms interruption spec " +
+                "(was mid-exit at $offsetMidExit)",
+            0f,
+            offsetX,
+            0.5f,
+        )
     }
 }

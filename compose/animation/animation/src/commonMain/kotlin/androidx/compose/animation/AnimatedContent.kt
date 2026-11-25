@@ -1099,6 +1099,15 @@ internal fun <S> Transition<S>.AnimatedContentImpl(
         remember(this) {
             AnimatedContentTransitionScopeImpl(this, contentAlignment, layoutDirection)
         }
+    // Content lambdas in contentMap are only rebuilt when a new state becomes visible, and they
+    // used to capture the transitionSpec from the composition in which they were built. When an
+    // ongoing transition is reversed without introducing a new state (e.g. a predictive back
+    // gesture seeking back to the previous destination mid-transition), the enter/exit transitions
+    // re-evaluated for already-visible content then came from that stale transitionSpec. For
+    // example, Navigation ran the forward slideOutOfContainer for the exiting destination instead
+    // of the predictive pop transition (b/553963040). Read the latest transitionSpec through a
+    // State so that re-evaluated enter/exit transitions always use the current transitionSpec.
+    val latestTransitionSpec = rememberUpdatedState(transitionSpec)
     // TODO: remove screen as soon as they are animated out
     val currentlyVisible = remember(this) { mutableStateListOf(currentState) }
     val contentMap =
@@ -1193,22 +1202,53 @@ internal fun <S> Transition<S>.AnimatedContentImpl(
         contentMap.clear()
         currentlyVisible.toList().fastForEach { stateForContent ->
             contentMap[stateForContent] = {
+                // Tracks whether specOnEnter was (re)computed in this composition, in which case it
+                // already reflects the latest transitionSpec and `enter` below doesn't need to
+                // invoke transitionSpec again (which may have side effects or be expensive).
+                var specOnEnterComputed = false
                 val specOnEnter =
                     remember(stateForContent == pendingTargetState) {
+                        specOnEnterComputed = true
                         if (stateForContent == pendingTargetState && pendingScope != null) {
-                            pendingScope.transitionSpec()
+                            latestTransitionSpec.value.invoke(pendingScope)
                         } else if (
                             stateForContent != segment.initialState &&
                                 stateForContent != segment.targetState
                         ) {
-                            PendingAnimatedContentTransitionScope(
+                            latestTransitionSpec.value.invoke(
+                                PendingAnimatedContentTransitionScope(
                                     rootScope,
                                     segment.initialState,
                                     stateForContent,
                                 )
-                                .transitionSpec()
+                            )
                         } else {
-                            rootScope.transitionSpec()
+                            latestTransitionSpec.value.invoke(rootScope)
+                        }
+                    }
+                // Re-evaluate the enter transition whenever this content becomes the target of a
+                // new segment, e.g. when a reversed transition brings exiting content back.
+                // specOnEnter is only computed when the content is first composed (or becomes the
+                // pending target), so without this, content returning to view during a predictive
+                // back gesture started mid-transition kept its original enter transition instead
+                // of the predictive pop transition (b/553963040). specOnEnter is intentionally
+                // kept as is, because it also determines the zIndex of content that's already
+                // placed, which Navigation relies on to track z-order across interruptions; this
+                // only affects how the content animates back into view.
+                val enter =
+                    remember(
+                        segment.targetState == stateForContent,
+                        stateForContent == pendingTargetState,
+                    ) {
+                        if (
+                            !specOnEnterComputed &&
+                                segment.targetState == stateForContent &&
+                                segment.initialState != stateForContent &&
+                                stateForContent != pendingTargetState
+                        ) {
+                            latestTransitionSpec.value.invoke(rootScope).targetContentEnter
+                        } else {
+                            specOnEnter.targetContentEnter
                         }
                     }
                 // NOTE: enter and exit for this AnimatedVisibility will be using different spec,
@@ -1227,15 +1267,17 @@ internal fun <S> Transition<S>.AnimatedContentImpl(
                             stateForContent != segment.initialState &&
                                 stateForContent != segment.targetState
                         ) {
-                            PendingAnimatedContentTransitionScope(
-                                    rootScope,
-                                    stateForContent,
-                                    segment.initialState,
+                            latestTransitionSpec.value
+                                .invoke(
+                                    PendingAnimatedContentTransitionScope(
+                                        rootScope,
+                                        stateForContent,
+                                        segment.initialState,
+                                    )
                                 )
-                                .transitionSpec()
                                 .initialContentExit
                         } else {
-                            rootScope.transitionSpec().initialContentExit
+                            latestTransitionSpec.value.invoke(rootScope).initialContentExit
                         }
                     }
                 val childData = remember {
@@ -1246,7 +1288,7 @@ internal fun <S> Transition<S>.AnimatedContentImpl(
                 AnimatedEnterExitImpl(
                     this@AnimatedContentImpl,
                     { it == stateForContent },
-                    enter = specOnEnter.targetContentEnter,
+                    enter = enter,
                     exit = exit,
                     modifier =
                         ZIndexModifierElement(specOnEnter.targetContentZIndex, stateForContent)
