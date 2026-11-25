@@ -49,6 +49,7 @@ import androidx.compose.remote.integration.demos.player.BitmapLoaderDemo
 import androidx.compose.remote.integration.demos.player.RemoteAnnotatedStringDemo
 import androidx.compose.remote.integration.demos.property.PropertyFocusDemo
 import androidx.compose.remote.integration.demos.property.PropertyFocusPropertiesDemo
+import androidx.compose.remote.integration.demos.property.PropertySimpleDemo
 import androidx.compose.remote.integration.demos.property.PropertyTwoDimensionalFocusSearchDemo
 import androidx.compose.remote.integration.demos.settings.SettingsScreen
 import androidx.compose.remote.integration.demos.style.standardvsremote.StandardVsRemoteDemo
@@ -76,6 +77,7 @@ private object ScreenKeys {
     const val NESTED_SNAP_SCROLL = "NESTED_SNAP_SCROLL"
     const val TOUCH_ACTION = "TOUCH_ACTION"
     const val COMPONENT_ID = "COMPONENT_ID"
+    const val PROPERTY_SIMPLE = "PROPERTY_SIMPLE"
     const val PROPERTY_FOCUS = "PROPERTY_FOCUS"
     const val PROPERTY_FOCUS_PROPERTIES = "PROPERTY_FOCUS_PROPERTIES"
     const val PROPERTY_TWO_DIMENSIONAL_FOCUS_SEARCH = "PROPERTY_TWO_DIMENSIONAL_FOCUS_SEARCH"
@@ -121,6 +123,7 @@ internal fun ComposableScreenNavigation(
         ScreenKeys.COMBINED_CLICKABLE -> CombinedClickableDemo(onDocument)
         ScreenKeys.TOUCH_ACTION -> TouchActionDemo(onDocument)
         ScreenKeys.COMPONENT_ID -> ComponentIdDemo(onDocument)
+        ScreenKeys.PROPERTY_SIMPLE -> PropertySimpleDemo(onDocument)
         ScreenKeys.PROPERTY_FOCUS -> PropertyFocusDemo(onDocument)
         ScreenKeys.PROPERTY_FOCUS_PROPERTIES -> PropertyFocusPropertiesDemo(onDocument)
         ScreenKeys.PROPERTY_TWO_DIMENSIONAL_FOCUS_SEARCH ->
@@ -226,6 +229,10 @@ val Screens =
                     title = "Properties",
                     screens =
                         listOf(
+                            ComposableScreen(
+                                key = ScreenKeys.PROPERTY_SIMPLE,
+                                title = "Property simple",
+                            ),
                             ComposableScreen(
                                 key = ScreenKeys.PROPERTY_FOCUS,
                                 title = "Property focus",
