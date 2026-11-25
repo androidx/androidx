@@ -16,7 +16,10 @@
 
 package androidx.compose.material3
 
+import android.os.Build
 import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -41,6 +44,7 @@ import androidx.compose.material3.tokens.SearchBarTokens
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -52,6 +56,8 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.focusTarget
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.input.InputMode
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.nestedscroll.nestedScroll
@@ -77,6 +83,8 @@ import androidx.compose.ui.test.assertIsNotFocused
 import androidx.compose.ui.test.assertTopPositionInRootIsEqualTo
 import androidx.compose.ui.test.assertWidthIsAtLeast
 import androidx.compose.ui.test.assertWidthIsEqualTo
+import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.v2.createComposeRule
@@ -93,6 +101,7 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.height
 import androidx.compose.ui.unit.width
 import androidx.core.graphics.Insets
 import androidx.core.view.WindowInsetsCompat
@@ -1170,6 +1179,412 @@ class SearchBarTest {
             )
     }
 
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.O)
+    @Test
+    fun appBarWithSearch_drawsContainerColorBehindWindowInsets() {
+        val topInsetDp = 40.dp
+        val horizontalInsetDp = 20.dp
+        var topInsetPx = 0
+        var horizontalInsetPx = 0
+
+        rule.setMaterialContent(lightColorScheme()) {
+            topInsetPx = with(LocalDensity.current) { topInsetDp.roundToPx() }
+            horizontalInsetPx = with(LocalDensity.current) { horizontalInsetDp.roundToPx() }
+            val searchBarState = rememberSearchBarState()
+            Box(Modifier.testTag(BoxTestTag).fillMaxWidth().background(Color.Blue)) {
+                AppBarWithSearch(
+                    state = searchBarState,
+                    windowInsets =
+                        WindowInsets(
+                            left = horizontalInsetDp,
+                            top = topInsetDp,
+                            right = horizontalInsetDp,
+                        ),
+                    colors =
+                        SearchBarDefaults.appBarWithSearchColors(appBarContainerColor = Color.Red),
+                    inputField = {
+                        InputField(
+                            searchBarState = searchBarState,
+                            textFieldState = rememberTextFieldState(),
+                        )
+                    },
+                )
+            }
+        }
+
+        val pixelMap = rule.onNodeWithTag(BoxTestTag).captureToImage().toPixelMap()
+        // Top status bar inset area is painted with appBarContainerColor, not background Color.Blue
+        assertThat(pixelMap[pixelMap.width / 2, topInsetPx / 2]).isEqualTo(Color.Red)
+        // Left and right inset areas are also painted with appBarContainerColor
+        assertThat(pixelMap[horizontalInsetPx / 2, topInsetPx + 10]).isEqualTo(Color.Red)
+        assertThat(pixelMap[pixelMap.width - horizontalInsetPx / 2, topInsetPx + 10])
+            .isEqualTo(Color.Red)
+    }
+
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.O)
+    @Test
+    fun appBarWithSearch_transparentContainer_doesNotPaintBehindWindowInsets() {
+        val topInsetDp = 40.dp
+        var topInsetPx = 0
+
+        rule.setMaterialContent(lightColorScheme()) {
+            topInsetPx = with(LocalDensity.current) { topInsetDp.roundToPx() }
+            val searchBarState = rememberSearchBarState()
+            Box(Modifier.testTag(BoxTestTag).fillMaxWidth().background(Color.Blue)) {
+                AppBarWithSearch(
+                    state = searchBarState,
+                    windowInsets = WindowInsets(top = topInsetDp),
+                    colors =
+                        SearchBarDefaults.appBarWithSearchColors(
+                            appBarContainerColor = Color.Transparent
+                        ),
+                    inputField = {
+                        InputField(
+                            searchBarState = searchBarState,
+                            textFieldState = rememberTextFieldState(),
+                        )
+                    },
+                )
+            }
+        }
+
+        val pixelMap = rule.onNodeWithTag(BoxTestTag).captureToImage().toPixelMap()
+        assertThat(pixelMap[pixelMap.width / 2, topInsetPx / 2]).isEqualTo(Color.Blue)
+    }
+
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.O)
+    @Test
+    fun appBarWithSearch_scrollBehavior_keepsWindowInsetsBackgroundWhenCollapsed() {
+        val topInsetDp = 40.dp
+        var topInsetPx = 0
+        lateinit var scrollBehavior: SearchBarScrollBehavior
+
+        rule.setMaterialContent(lightColorScheme()) {
+            topInsetPx = with(LocalDensity.current) { topInsetDp.roundToPx() }
+            val searchBarState = rememberSearchBarState()
+            scrollBehavior = SearchBarDefaults.enterAlwaysSearchBarScrollBehavior()
+            Scaffold(
+                modifier =
+                    Modifier.testTag(BoxTestTag)
+                        .fillMaxSize()
+                        .nestedScroll(scrollBehavior.nestedScrollConnection),
+                contentWindowInsets = WindowInsets(0),
+                topBar = {
+                    AppBarWithSearch(
+                        modifier = Modifier.testTag(SearchBarTestTag),
+                        state = searchBarState,
+                        scrollBehavior = scrollBehavior,
+                        windowInsets = WindowInsets(top = topInsetDp),
+                        colors =
+                            SearchBarDefaults.appBarWithSearchColors(
+                                searchBarColors =
+                                    SearchBarDefaults.colors(containerColor = Color.Yellow),
+                                appBarContainerColor = Color.Green,
+                                scrolledAppBarContainerColor = Color.Red,
+                            ),
+                        inputField = {
+                            InputField(
+                                modifier = Modifier.testTag(CollapsedInputFieldTestTag),
+                                searchBarState = searchBarState,
+                                textFieldState = rememberTextFieldState(),
+                            )
+                        },
+                    )
+                },
+            ) { innerPadding ->
+                LazyColumn(
+                    modifier = Modifier.testTag(ScrollableContentTestTag).fillMaxSize(),
+                    contentPadding = innerPadding,
+                ) {
+                    items(100) {
+                        Box(
+                            modifier = Modifier.fillMaxWidth().height(60.dp).background(Color.Blue)
+                        ) {
+                            Text(text = it.toString())
+                        }
+                    }
+                }
+            }
+        }
+
+        val expandedHeightDp =
+            rule.onNodeWithTag(SearchBarTestTag).getUnclippedBoundsInRoot().height
+        val expandedHeightPx = with(rule.density) { expandedHeightDp.toPx() }
+        rule.onNodeWithTag(CollapsedInputFieldTestTag).assertIsDisplayed()
+        // scrollOffsetLimit excludes the status bar inset height
+        assertThat(scrollBehavior.scrollState.scrollOffsetLimit)
+            .isWithin(1f)
+            .of(-(expandedHeightPx - topInsetPx))
+        val expandedPixels = rule.onNodeWithTag(BoxTestTag).captureToImage().toPixelMap()
+        assertThat(expandedPixels[expandedPixels.width / 2, topInsetPx / 2]).isEqualTo(Color.Green)
+
+        // partial scroll -> search bar pill is clipped below the top inset and does not paint
+        // over the status bar area
+        rule.runOnIdle {
+            scrollBehavior.scrollState.scrollOffset = -(expandedHeightPx - topInsetPx) / 2f
+        }
+        rule.waitForIdle()
+        val partiallyCollapsedPixels = rule.onNodeWithTag(BoxTestTag).captureToImage().toPixelMap()
+        assertThat(partiallyCollapsedPixels[partiallyCollapsedPixels.width / 2, topInsetPx / 2])
+            .isEqualTo(Color.Green)
+        assertThat(partiallyCollapsedPixels[partiallyCollapsedPixels.width / 2, topInsetPx + 10])
+            .isEqualTo(Color.Yellow)
+
+        // swipe up -> search bar collapses, status bar strip stays painted with scrolled color
+        rule.onNodeWithTag(ScrollableContentTestTag).performTouchInput { swipeUp() }
+        rule.waitForIdle()
+        rule.onNodeWithTag(CollapsedInputFieldTestTag).assertIsNotDisplayed()
+        rule.onNodeWithTag(SearchBarTestTag).assertHeightIsEqualTo(topInsetDp)
+        val collapsedPixels = rule.onNodeWithTag(BoxTestTag).captureToImage().toPixelMap()
+        assertThat(collapsedPixels[collapsedPixels.width / 2, topInsetPx / 2]).isEqualTo(Color.Red)
+
+        // swipe down from visible list content -> search bar re-expands via nested scroll
+        rule.onNodeWithTag(ScrollableContentTestTag).performTouchInput {
+            swipeDown(startY = centerY)
+        }
+        rule.waitForIdle()
+        rule.onNodeWithTag(CollapsedInputFieldTestTag).assertIsDisplayed()
+        rule.onNodeWithTag(SearchBarTestTag).assertHeightIsEqualTo(expandedHeightDp)
+    }
+
+    @Test
+    fun appBarWithSearch_paintedWindowInsets_blocksTapsToContentBehind() {
+        val topInsetDp = 40.dp
+        val horizontalInsetDp = 20.dp
+        var topInsetPx = 0
+        var horizontalInsetPx = 0
+        var backgroundClicked = false
+
+        rule.setMaterialContent(lightColorScheme()) {
+            topInsetPx = with(LocalDensity.current) { topInsetDp.roundToPx() }
+            horizontalInsetPx = with(LocalDensity.current) { horizontalInsetDp.roundToPx() }
+            val searchBarState = rememberSearchBarState()
+            Box(Modifier.testTag(BoxTestTag).fillMaxSize()) {
+                Box(Modifier.fillMaxSize().clickable { backgroundClicked = true })
+                AppBarWithSearch(
+                    state = searchBarState,
+                    windowInsets =
+                        WindowInsets(
+                            left = horizontalInsetDp,
+                            top = topInsetDp,
+                            right = horizontalInsetDp,
+                        ),
+                    colors =
+                        SearchBarDefaults.appBarWithSearchColors(appBarContainerColor = Color.Red),
+                    inputField = {
+                        InputField(
+                            searchBarState = searchBarState,
+                            textFieldState = rememberTextFieldState(),
+                        )
+                    },
+                )
+            }
+        }
+
+        // Taps on painted top and side inset areas must not pass through to content behind
+        rule.onNodeWithTag(BoxTestTag).performTouchInput {
+            click(Offset(centerX, topInsetPx / 2f))
+            click(Offset(horizontalInsetPx / 2f, topInsetPx + 10f))
+        }
+        rule.runOnIdle { assertThat(backgroundClicked).isFalse() }
+    }
+
+    @Test
+    fun appBarWithSearch_transparentContainer_allowsTapsThroughWindowInsets() {
+        val topInsetDp = 40.dp
+        var topInsetPx = 0
+        var backgroundClicks = 0
+        lateinit var scrollBehavior: SearchBarScrollBehavior
+
+        rule.setMaterialContent(lightColorScheme()) {
+            topInsetPx = with(LocalDensity.current) { topInsetDp.roundToPx() }
+            val searchBarState = rememberSearchBarState()
+            scrollBehavior = SearchBarDefaults.enterAlwaysSearchBarScrollBehavior()
+            Box(Modifier.testTag(BoxTestTag).fillMaxSize()) {
+                Box(Modifier.fillMaxSize().clickable { backgroundClicks++ })
+                AppBarWithSearch(
+                    modifier = Modifier.testTag(SearchBarTestTag),
+                    state = searchBarState,
+                    scrollBehavior = scrollBehavior,
+                    windowInsets = WindowInsets(top = topInsetDp),
+                    colors =
+                        SearchBarDefaults.appBarWithSearchColors(
+                            appBarContainerColor = Color.Transparent,
+                            scrolledAppBarContainerColor = Color.Unspecified,
+                        ),
+                    inputField = {
+                        InputField(
+                            modifier = Modifier.testTag(CollapsedInputFieldTestTag),
+                            searchBarState = searchBarState,
+                            textFieldState = rememberTextFieldState(),
+                        )
+                    },
+                )
+            }
+        }
+
+        // Transparent top inset lets taps pass through even when scrollBehavior is attached
+        rule.onNodeWithTag(BoxTestTag).performTouchInput {
+            click(Offset(centerX, topInsetPx / 2f))
+        }
+        rule.runOnIdle { assertThat(backgroundClicks).isEqualTo(1) }
+
+        // Collapsed transparent strip also lets taps pass through
+        rule.runOnIdle {
+            scrollBehavior.scrollState.scrollOffset = scrollBehavior.scrollState.scrollOffsetLimit
+        }
+        rule.waitForIdle()
+        rule.onNodeWithTag(CollapsedInputFieldTestTag).assertIsNotDisplayed()
+        rule.onNodeWithTag(BoxTestTag).performTouchInput {
+            click(Offset(centerX, topInsetPx / 2f))
+        }
+        rule.runOnIdle { assertThat(backgroundClicks).isEqualTo(2) }
+    }
+
+    @Test
+    fun appBarWithSearch_scrollBehavior_dragsCollapsedWindowInsetsStripAndBlocksTaps() {
+        val topInsetDp = 40.dp
+        var topInsetPx = 0
+        var canScroll by mutableStateOf(true)
+        var itemClicked = false
+        var navigationIconClicked = false
+        lateinit var searchBarState: SearchBarState
+
+        rule.setMaterialContent(lightColorScheme()) {
+            topInsetPx = with(LocalDensity.current) { topInsetDp.roundToPx() }
+            searchBarState = rememberSearchBarState()
+            val scrollBehavior =
+                SearchBarDefaults.enterAlwaysSearchBarScrollBehavior(canScroll = { canScroll })
+            Scaffold(
+                modifier =
+                    Modifier.testTag(BoxTestTag)
+                        .fillMaxSize()
+                        .nestedScroll(scrollBehavior.nestedScrollConnection),
+                contentWindowInsets = WindowInsets(0),
+                topBar = {
+                    AppBarWithSearch(
+                        modifier = Modifier.testTag(SearchBarTestTag),
+                        state = searchBarState,
+                        scrollBehavior = scrollBehavior,
+                        windowInsets = WindowInsets(top = topInsetDp),
+                        colors =
+                            SearchBarDefaults.appBarWithSearchColors(
+                                appBarContainerColor = Color.Green,
+                                scrolledAppBarContainerColor = Color.Red,
+                            ),
+                        navigationIcon = {
+                            IconButton(onClick = { navigationIconClicked = true }) {
+                                Icon(Icons.Default.Menu, contentDescription = "Menu")
+                            }
+                        },
+                        inputField = {
+                            InputField(
+                                modifier = Modifier.testTag(CollapsedInputFieldTestTag),
+                                searchBarState = searchBarState,
+                                textFieldState = rememberTextFieldState(),
+                            )
+                        },
+                    )
+                },
+            ) { innerPadding ->
+                LazyColumn(
+                    modifier = Modifier.testTag(ScrollableContentTestTag).fillMaxSize(),
+                    contentPadding = innerPadding,
+                ) {
+                    items(100) {
+                        Box(
+                            modifier =
+                                Modifier.fillMaxWidth().height(60.dp).clickable {
+                                    itemClicked = true
+                                }
+                        ) {
+                            Text(text = it.toString())
+                        }
+                    }
+                }
+            }
+        }
+
+        val expandedHeightDp =
+            rule.onNodeWithTag(SearchBarTestTag).getUnclippedBoundsInRoot().height
+        val expandedHeightPx = with(rule.density) { expandedHeightDp.toPx() }
+
+        // Collapse via list scroll
+        rule.onNodeWithTag(ScrollableContentTestTag).performTouchInput { swipeUp() }
+        rule.waitForIdle()
+        rule.onNodeWithTag(CollapsedInputFieldTestTag).assertIsNotDisplayed()
+        rule.onNodeWithTag(SearchBarTestTag).assertHeightIsEqualTo(topInsetDp)
+
+        // Taps on the collapsed status bar strip (including near the collapsed edge) must not
+        // click through to list items behind it or trigger hidden bar controls
+        rule.onNodeWithTag(BoxTestTag).performTouchInput {
+            click(Offset(centerX, topInsetPx / 2f))
+            click(Offset(centerX, topInsetPx - 1f))
+            click(Offset(24f, topInsetPx - 1f))
+        }
+        rule.runOnIdle {
+            assertThat(itemClicked).isFalse()
+            assertThat(navigationIconClicked).isFalse()
+            assertThat(searchBarState.targetValue).isEqualTo(SearchBarValue.Collapsed)
+        }
+
+        // Direct drag on the collapsed strip does not expand while canScroll is false
+        rule.runOnIdle { canScroll = false }
+        rule.onNodeWithTag(BoxTestTag).performTouchInput {
+            swipeDown(startY = topInsetPx / 2f, endY = topInsetPx + expandedHeightPx)
+        }
+        rule.waitForIdle()
+        rule.onNodeWithTag(CollapsedInputFieldTestTag).assertIsNotDisplayed()
+
+        // Direct drag on the collapsed strip re-expands when canScroll is true
+        rule.runOnIdle { canScroll = true }
+        rule.onNodeWithTag(BoxTestTag).performTouchInput {
+            swipeDown(startY = topInsetPx / 2f, endY = topInsetPx + expandedHeightPx)
+        }
+        rule.waitForIdle()
+        rule.onNodeWithTag(CollapsedInputFieldTestTag).assertIsDisplayed()
+        rule.onNodeWithTag(SearchBarTestTag).assertHeightIsEqualTo(expandedHeightDp)
+    }
+
+    @Test
+    fun appBarWithSearch_scrollBehavior_cachesModifierWhenCanScrollResultUnchanged() {
+        var scrollStep by mutableIntStateOf(1)
+        var modifierReads = 0
+        lateinit var scrollBehavior: SearchBarScrollBehavior
+        var observedModifier: Modifier? = null
+
+        rule.setMaterialContent(lightColorScheme()) {
+            scrollBehavior =
+                SearchBarDefaults.enterAlwaysSearchBarScrollBehavior(canScroll = { scrollStep > 0 })
+            Box(
+                Modifier.also {
+                    modifierReads++
+                    observedModifier = scrollBehavior.searchBarScrollBehaviorModifier
+                }
+            )
+        }
+
+        rule.waitForIdle()
+        val initialReads = modifierReads
+        val enabledModifier = observedModifier
+
+        rule.runOnIdle { scrollStep = 2 }
+        rule.waitForIdle()
+        assertThat(modifierReads).isEqualTo(initialReads)
+        assertThat(observedModifier).isSameInstanceAs(enabledModifier)
+
+        rule.runOnIdle { scrollStep = 0 }
+        rule.waitForIdle()
+        assertThat(modifierReads).isEqualTo(initialReads + 1)
+        val disabledModifier = observedModifier
+        assertThat(disabledModifier).isNotSameInstanceAs(enabledModifier)
+
+        rule.runOnIdle { scrollStep = 3 }
+        rule.waitForIdle()
+        assertThat(modifierReads).isEqualTo(initialReads + 2)
+        assertThat(observedModifier).isSameInstanceAs(enabledModifier)
+    }
+
     @Suppress("DEPRECATION")
     @Test
     fun appBarWithSearch_minWidth() {
@@ -1254,6 +1669,8 @@ class SearchBarTest {
                 AppBarWithSearch(
                     modifier = Modifier.testTag(SearchBarTestTag),
                     scrollBehavior = searchBarScrollBehavior,
+                    // No window insets, so the collapsed app bar has zero height in any window.
+                    windowInsets = WindowInsets(0),
                     state = searchBarState,
                     inputField = {
                         InputField(

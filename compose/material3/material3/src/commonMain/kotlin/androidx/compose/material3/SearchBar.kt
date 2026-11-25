@@ -169,8 +169,10 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.MeasurePolicy
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.layoutId
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -220,6 +222,7 @@ import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
 import kotlin.math.sign
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
@@ -516,67 +519,95 @@ private fun AppBarWithSearchImpl(
     val searchBarContainerColor by
         remember(targetSearchBarContainerColor) { mutableStateOf(targetSearchBarContainerColor) }
 
+    val blockPointerInput =
+        targetAppBarContainerColor != Color.Unspecified && targetAppBarContainerColor.alpha > 0f
+
+    val appBarDragModifier: Modifier
+    val contentScrollModifier: Modifier
+    if (blockPointerInput && scrollBehavior is EnterAlwaysSearchBarScrollBehavior) {
+        appBarDragModifier = scrollBehavior.dragModifier
+        contentScrollModifier = scrollBehavior.contentScrollModifier
+    } else {
+        appBarDragModifier = Modifier
+        contentScrollModifier = scrollBehavior?.searchBarScrollBehaviorModifier ?: Modifier
+    }
+
     Surface(
         backgroundColor = { appBarContainerColor },
         modifier =
             modifier
-                .then(scrollBehavior?.searchBarScrollBehaviorModifier ?: Modifier)
                 .fillMaxWidth()
-                .windowInsetsPadding(windowInsets)
-                .semantics { isTraversalGroup = true },
+                .then(appBarDragModifier)
+                .semantics { isTraversalGroup = true }
+                .then(if (blockPointerInput) Modifier.pointerInput(Unit) {} else Modifier),
         tonalElevation = if (!isContainerTransparent) tonalElevation else 0.dp,
         shadowElevation = if (!isContainerTransparent) shadowElevation else 0.dp,
     ) {
-        Row(
-            modifier = Modifier.padding(contentPadding),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            navigationIcon?.let {
-                Box(Modifier.padding(start = AppBarWithSearchHorizontalPadding)) {
-                    CompositionLocalProvider(
-                        LocalContentColor provides appBarNavigationIconColor,
-                        content = it,
-                    )
-                }
-            }
-            val isVisible =
-                !state.expandsToFullScreen ||
-                    !state.isExpanded ||
-                    state.targetValue == SearchBarValue.Expanded // prevent flickering
-            Box(modifier = Modifier.weight(1f).alpha(if (isVisible) 1f else 0f)) {
-                SearchBarImpl(
-                    state = state,
-                    inputField = inputField,
-                    modifier =
-                        Modifier.padding(
-                                horizontal = SearchBarAsTopBarPadding,
-                                vertical = AppBarWithSearchVerticalPadding,
+        Layout(
+            modifier = Modifier.windowInsetsPadding(windowInsets),
+            measurePolicy = AppBarWithSearchContentMeasurePolicy,
+            content = {
+                Row(
+                    modifier = contentScrollModifier.padding(contentPadding),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    navigationIcon?.let {
+                        Box(Modifier.padding(start = AppBarWithSearchHorizontalPadding)) {
+                            CompositionLocalProvider(
+                                LocalContentColor provides appBarNavigationIconColor,
+                                content = it,
                             )
-                            .widthIn(min = SearchBarMinWidth, max = SearchBarMaxWidth)
-                            .align(Alignment.Center),
-                    shape = shape,
-                    containerColor = searchBarContainerColor,
-                    tonalElevation = if (isContainerTransparent) tonalElevation else 0.dp,
-                    shadowElevation = if (isContainerTransparent) shadowElevation else 0.dp,
-                )
-            }
-            actions?.let {
-                // Wrap the given action icons in a Row.
-                val actionsRow =
-                    @Composable {
-                        Row(
-                            horizontalArrangement = Arrangement.End,
-                            verticalAlignment = Alignment.CenterVertically,
-                            content = it,
+                        }
+                    }
+                    val isVisible =
+                        !state.expandsToFullScreen ||
+                            !state.isExpanded ||
+                            state.targetValue == SearchBarValue.Expanded // prevent flickering
+                    Box(modifier = Modifier.weight(1f).alpha(if (isVisible) 1f else 0f)) {
+                        SearchBarImpl(
+                            state = state,
+                            inputField = inputField,
+                            modifier =
+                                Modifier.padding(
+                                        horizontal = SearchBarAsTopBarPadding,
+                                        vertical = AppBarWithSearchVerticalPadding,
+                                    )
+                                    .widthIn(min = SearchBarMinWidth, max = SearchBarMaxWidth)
+                                    .align(Alignment.Center),
+                            shape = shape,
+                            containerColor = searchBarContainerColor,
+                            tonalElevation = if (isContainerTransparent) tonalElevation else 0.dp,
+                            shadowElevation = if (isContainerTransparent) shadowElevation else 0.dp,
                         )
                     }
-                Box(Modifier.padding(end = AppBarWithSearchHorizontalPadding)) {
-                    CompositionLocalProvider(
-                        LocalContentColor provides appBarActionIconColor,
-                        content = actionsRow,
-                    )
+                    actions?.let {
+                        // Wrap the given action icons in a Row.
+                        val actionsRow =
+                            @Composable {
+                                Row(
+                                    horizontalArrangement = Arrangement.End,
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    content = it,
+                                )
+                            }
+                        Box(Modifier.padding(end = AppBarWithSearchHorizontalPadding)) {
+                            CompositionLocalProvider(
+                                LocalContentColor provides appBarActionIconColor,
+                                content = actionsRow,
+                            )
+                        }
+                    }
                 }
-            }
+            },
+        )
+    }
+}
+
+private val AppBarWithSearchContentMeasurePolicy = MeasurePolicy { measurables, constraints ->
+    val placeable = measurables[0].measure(constraints)
+    layout(placeable.width, placeable.height) {
+        if (placeable.height > 0) {
+            placeable.place(0, 0)
         }
     }
 }
@@ -1595,8 +1626,13 @@ public interface SearchBarScrollBehavior {
     public val nestedScrollConnection: NestedScrollConnection
 
     /**
-     * The modifier that adds scrolling behavior to the search bar component. [AppBarWithSearch]
-     * applies this automatically.
+     * Adds scrolling behavior to the search bar component.
+     *
+     * [AppBarWithSearch] applies this modifier to its inner content inside `windowInsets` rather
+     * than the outer container, so size measurements and [SearchBarScrollState.scrollOffsetLimit]
+     * exclude `windowInsets`, and the outer container stays painted behind `windowInsets` when
+     * collapsed. Custom implementations that translate content should clip to bounds (for example,
+     * with [androidx.compose.ui.draw.clipToBounds]).
      */
     public val searchBarScrollBehaviorModifier: Modifier
 }
@@ -1629,14 +1665,41 @@ private class EnterAlwaysSearchBarScrollBehavior(
     val snapAnimationSpec: AnimationSpec<Float>,
     val flingAnimationSpec: DecayAnimationSpec<Float>,
 ) : SearchBarScrollBehavior {
-    override val searchBarScrollBehaviorModifier: Modifier =
+    private val canScrollState = derivedStateOf(structuralEqualityPolicy(), canScroll)
+
+    private val draggableState = DraggableState { delta ->
+        if (canScroll()) {
+            scrollState.scrollOffset += delta
+        }
+    }
+
+    private val onDragStopped: suspend CoroutineScope.(Float) -> Unit = { velocity ->
+        if (canScroll()) {
+            settleSearchBar(velocity)
+        }
+    }
+
+    private val enabledDragModifier: Modifier =
         Modifier.draggable(
-                orientation = Orientation.Vertical,
-                state = DraggableState { delta -> scrollState.scrollOffset += delta },
-                onDragStopped = { velocity -> settleSearchBar(velocity) },
-                enabled = canScroll(),
-            )
-            .clipToBounds()
+            orientation = Orientation.Vertical,
+            state = draggableState,
+            onDragStopped = onDragStopped,
+            enabled = true,
+        )
+
+    private val disabledDragModifier: Modifier =
+        Modifier.draggable(
+            orientation = Orientation.Vertical,
+            state = draggableState,
+            onDragStopped = onDragStopped,
+            enabled = false,
+        )
+
+    val dragModifier: Modifier
+        get() = if (canScrollState.value) enabledDragModifier else disabledDragModifier
+
+    val contentScrollModifier: Modifier =
+        Modifier.clipToBounds()
             .layout { measurable, constraints ->
                 val placeable = measurable.measure(constraints)
                 val scrollOffset = scrollState.scrollOffset.roundToInt()
@@ -1646,6 +1709,20 @@ private class EnterAlwaysSearchBarScrollBehavior(
                 }
             }
             .onSizeChanged { size -> scrollState.scrollOffsetLimit = -size.height.toFloat() }
+
+    private val enabledSearchBarScrollBehaviorModifier: Modifier =
+        enabledDragModifier.then(contentScrollModifier)
+
+    private val disabledSearchBarScrollBehaviorModifier: Modifier =
+        disabledDragModifier.then(contentScrollModifier)
+
+    override val searchBarScrollBehaviorModifier: Modifier
+        get() =
+            if (canScrollState.value) {
+                enabledSearchBarScrollBehaviorModifier
+            } else {
+                disabledSearchBarScrollBehaviorModifier
+            }
 
     override val nestedScrollConnection: NestedScrollConnection =
         object : NestedScrollConnection {
