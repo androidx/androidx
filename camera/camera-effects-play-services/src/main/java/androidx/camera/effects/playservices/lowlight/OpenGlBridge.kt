@@ -26,6 +26,7 @@ import androidx.annotation.WorkerThread
 import androidx.camera.core.DynamicRange
 import androidx.camera.core.Logger
 import androidx.camera.core.processing.OpenGlRenderer
+import androidx.camera.core.processing.util.GLUtils
 
 /**
  * An [OpenGlRenderer] subclass for multiple [OpenGlRenderer] instances sharing a single GL thread.
@@ -90,6 +91,11 @@ internal class ContextAwareOpenGlRenderer : OpenGlRenderer() {
             mCurrentSurface = null
         }
         super.render(timestampNs, textureTransform, surface)
+        // OpenGlRenderer.render() logs and resets the entry to NO_OUTPUT_SURFACE when
+        // createWindowSurface or eglSwapBuffers fails instead of throwing.
+        check(mOutputSurfaceMap[surface].let { it != null && it !== GLUtils.NO_OUTPUT_SURFACE }) {
+            "Failed to render to the output surface (EGL surface unavailable)"
+        }
     }
 
     @WorkerThread
@@ -307,15 +313,26 @@ internal class OpenGlBridge<S : Surface>(
     /**
      * Renders the current texture frame to [outputSurface] using [transformMatrix], registering
      * [outputSurface] first if needed, e.g. after the renderer was recreated.
+     *
+     * @return true if the frame was rendered and swapped to [outputSurface] without error.
      */
     @WorkerThread
-    internal fun render(timestampNs: Long, transformMatrix: FloatArray, outputSurface: Surface) {
-        val activeRenderer = renderer ?: return
+    internal fun render(
+        timestampNs: Long,
+        transformMatrix: FloatArray,
+        outputSurface: Surface,
+    ): Boolean {
+        val activeRenderer = renderer ?: return false
         registerOutputSurface(outputSurface)
-        try {
+        if (!isOutputRegistered(outputSurface)) {
+            return false
+        }
+        return try {
             activeRenderer.render(timestampNs, transformMatrix, outputSurface)
+            true
         } catch (e: RuntimeException) {
             Logger.w(TAG, "[$name] Failed to render frame to output surface", e)
+            false
         }
     }
 

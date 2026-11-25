@@ -20,6 +20,7 @@ import android.content.Context
 import android.os.Build
 import android.os.Handler
 import android.os.SystemClock
+import android.view.Surface
 import androidx.annotation.RequiresApi
 import androidx.annotation.WorkerThread
 import androidx.camera.core.Logger
@@ -37,9 +38,10 @@ import java.util.concurrent.Executor
  * Creates Google Play Services [LowLightBoostSession]s: checks the support and installs the Play
  * Services module if needed, and creates the session with retries and backoff ([RETRY_DELAYS_MS]).
  *
- * Each creation has an ID from the session manager (LowLightBoostSessionManager). The creator keeps
- * only the last release time for the cooldown ([SESSION_CLEANUP_DELAY_MS]): it asks [host] whether
- * a creation is still current and reports its outcome to [host], which installs the created session
+ * Each creation has an ID from the session manager (LowLightBoostSessionManager). The creator
+ * tracks the last release time for the cooldown ([SESSION_CLEANUP_DELAY_MS]) and pending delayed
+ * target-surface cleanups for released sessions or aborted creations; it asks [host] whether a
+ * creation is still current and reports its outcome to [host], which installs the created session
  * or records the failure.
  *
  * **Threading:** used on the GL thread of [glExecutor] and [glHandler] only, and only on API level
@@ -106,6 +108,15 @@ internal class LowLightBoostSessionCreator(
 
     private var lastSessionReleaseTimeMs = 0L
 
+    private class PendingCleanup(
+        val resources: OpenGlBridge.DetachedResources,
+        val runnable: Runnable,
+    )
+
+    private val inFlightTargets = mutableSetOf<Surface>()
+
+    private val pendingCleanups = mutableMapOf<Surface, PendingCleanup>()
+
     /**
      * Records that a session was released or a creation was aborted, so the next creation waits for
      * [SESSION_CLEANUP_DELAY_MS].
@@ -115,11 +126,53 @@ internal class LowLightBoostSessionCreator(
     }
 
     /**
-     * Releases [resources] of an aborted creation after [SESSION_CLEANUP_DELAY_MS], since the
-     * service may still render into its target surface meanwhile.
+     * Drains and schedules release of [resources] from a released session or an aborted creation.
+     *
+     * Because Google Play Services may still flush frames asynchronously while a session releases,
+     * detached resources whose target surface has an in-flight `createSession` call stay draining
+     * until that call settles (capped by [IN_FLIGHT_CREATION_CLEANUP_CAP_MS]) and then wait
+     * [SESSION_CLEANUP_DELAY_MS] after `session.release()`.
      */
     internal fun releaseAfterCleanupDelay(resources: OpenGlBridge.DetachedResources) {
-        glHandler.postDelayed({ resources.release() }, SESSION_CLEANUP_DELAY_MS)
+        val surface = resources.surface
+        if (surface == null) {
+            resources.release()
+            return
+        }
+        resources.drainUntilReleased()
+        val delayMs =
+            if (surface in inFlightTargets) {
+                IN_FLIGHT_CREATION_CLEANUP_CAP_MS
+            } else {
+                SESSION_CLEANUP_DELAY_MS
+            }
+        scheduleCleanup(surface, resources, delayMs)
+    }
+
+    private fun scheduleCleanup(
+        surface: Surface,
+        resources: OpenGlBridge.DetachedResources,
+        delayMs: Long,
+    ) {
+        val runnable = Runnable {
+            pendingCleanups.remove(surface)
+            inFlightTargets.remove(surface)
+            resources.release()
+        }
+        pendingCleanups.put(surface, PendingCleanup(resources, runnable))?.let { previous ->
+            glHandler.removeCallbacks(previous.runnable)
+            if (previous.resources !== resources) {
+                previous.resources.release()
+            }
+        }
+        glHandler.postDelayed(runnable, delayMs)
+    }
+
+    private fun onCreateSessionSettled(targetSurface: Surface) {
+        inFlightTargets.remove(targetSurface)
+        pendingCleanups[targetSurface]?.let {
+            scheduleCleanup(targetSurface, it.resources, SESSION_CLEANUP_DELAY_MS)
+        }
     }
 
     /**
@@ -345,6 +398,7 @@ internal class LowLightBoostSessionCreator(
                 resolution = target.resolution,
                 forceNewIntermediate =
                     renderPipeline.outputBridge.inputSurface?.isUnusedForSession != true,
+                onResourcesDetached = ::releaseAfterCleanupDelay,
             )
         val targetSurface = renderPipeline.outputBridge.inputSurface
         val targetSurfaceFailure =
@@ -388,6 +442,7 @@ internal class LowLightBoostSessionCreator(
                 host.isBoostEnabled(),
             )
         val callback = LowLightBoostCallbackImpl(targetSurface)
+        inFlightTargets.add(targetSurface)
         val task =
             try {
                 blockingCalls.call { client.createSession(options, callback) }
@@ -422,16 +477,44 @@ internal class LowLightBoostSessionCreator(
                     retryCount = retryCount,
                 )
             }
+            .addOnCanceledListener(glExecutor) {
+                handleCreateSessionFailure(
+                    creationId = creationId,
+                    client = client,
+                    target = target,
+                    targetSurface = targetSurface,
+                    exception =
+                        LowLightBoostException(
+                            LowLightBoostException.ERROR_SESSION_FAILED,
+                            "LowLightBoost createSession task was cancelled",
+                        ),
+                    retryCount = retryCount,
+                )
+            }
     }
 
-    /** Releases [session], which was never installed as the active session. */
+    /**
+     * Releases [session], which was never installed as the active session, and ensures
+     * [targetSurface] stays draining across [SESSION_CLEANUP_DELAY_MS] afterwards.
+     */
     @RequiresApi(Build.VERSION_CODES.R)
-    private fun releaseUninstalledSession(session: LowLightBoostSession) {
-        onSessionReleased()
+    private fun releaseUninstalledSession(
+        session: LowLightBoostSession,
+        targetSurface: Surface,
+    ) {
         try {
             blockingCalls.call { session.release() }
         } catch (e: Exception) {
             Logger.d(TAG, "Ignored exception releasing an uninstalled session", e)
+        } finally {
+            onSessionReleased()
+            if (renderPipeline.outputBridge.inputSurface === targetSurface) {
+                releaseAfterCleanupDelay(
+                    renderPipeline.detachBoostedSessionResources(fallbackCamSurface = null)
+                )
+            } else {
+                onCreateSessionSettled(targetSurface)
+            }
         }
     }
 
@@ -448,13 +531,14 @@ internal class LowLightBoostSessionCreator(
         targetSurface: SessionTargetSurface,
         callback: LowLightBoostCallbackImpl,
     ) {
+        inFlightTargets.remove(targetSurface)
         val isCurrent = host.isCurrentCreation(creationId)
         if (!isCurrent || host.ownerContext == null) {
             if (isCurrent) {
                 host.onCreationAborted()
             }
             targetSurface.markTerminated()
-            releaseUninstalledSession(createdSession)
+            releaseUninstalledSession(createdSession, targetSurface)
             return
         }
         // Set the bound session before checking for termination: if the session is terminated
@@ -466,7 +550,7 @@ internal class LowLightBoostSessionCreator(
             // termination callback couldn't handle it. The session is released before the host
             // ends the creation, which may start a recovery that waits for the release cooldown.
             Logger.w(TAG, "LowLightBoostSession was terminated before its creation completed")
-            releaseUninstalledSession(createdSession)
+            releaseUninstalledSession(createdSession, targetSurface)
             host.onCreatedSessionTerminated()
             return
         }
@@ -489,6 +573,7 @@ internal class LowLightBoostSessionCreator(
         exception: Exception,
         retryCount: Int,
     ) {
+        onCreateSessionSettled(targetSurface)
         targetSurface.markTerminated()
         if (!host.isCurrentCreation(creationId)) {
             return
@@ -601,6 +686,12 @@ internal class LowLightBoostSessionCreator(
          * with `MAX_SESSIONS_REACHED` or race with the release.
          */
         private const val SESSION_CLEANUP_DELAY_MS = 350L
+
+        /**
+         * Safety upper bound for keeping detached resources alive while an aborted `createSession`
+         * task has not yet settled.
+         */
+        private const val IN_FLIGHT_CREATION_CLEANUP_CAP_MS = 10_000L
 
         /**
          * Classifies whether a session creation [exception] represents a permanent, unrecoverable

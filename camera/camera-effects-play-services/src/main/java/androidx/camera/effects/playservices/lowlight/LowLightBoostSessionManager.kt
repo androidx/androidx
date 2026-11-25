@@ -59,11 +59,13 @@ import java.util.concurrent.Executor
  * The manager owns [renderPipeline], which is shared with the collaborators:
  * - [InputSurfaceProvider] replaces the input bridge resources for each [SurfaceRequest], and binds
  *   the camera surface of a reusable session to the new input renderer.
- * - [LowLightBoostSessionCreator] prepares the output bridge for each session it creates.
+ * - [LowLightBoostSessionCreator] prepares the output bridge for each session it creates and owns
+ *   delayed cleanup of detached output-bridge resources across session releases and aborted
+ *   creations (detaching the output bridge if an uninstalled session was still using it).
  * - [LowLightBoostFrameRouter] renders frames, and binds the session camera surface to the input
  *   bridge if it isn't bound.
  * - The manager binds the camera surface of a created or reused session, detaches the output bridge
- *   when it releases a session, and releases both bridges on teardown.
+ *   and releases the session on active teardown, and releases both bridges on full teardown.
  *
  * Google Play Services allows only one Low Light Boost session at a time, so the session is shared
  * by all [PlayServicesLowLightBoostSurfaceProcessor] instances. Binding Low Light Boost to more
@@ -969,9 +971,6 @@ internal class LowLightBoostSessionManager(
                 sessionToRelease = (state as? SessionState.Active)?.session,
                 wasCreating = state is SessionState.Creating,
             )
-        if (state !is SessionState.Idle) {
-            sessionCreator.onSessionReleased()
-        }
         isModuleInstalling = false
         sessionState = SessionState.Idle
         lastBoostStrength = null
@@ -980,6 +979,8 @@ internal class LowLightBoostSessionManager(
 
     /**
      * Releases the session and the boosted OpenGL resources detached by [detachSessionState].
+     * Detached resources of a released session or aborted creation are drained and released after
+     * [LowLightBoostSessionCreator] cleans up.
      *
      * @return true if a session was released.
      */
@@ -999,11 +1000,10 @@ internal class LowLightBoostSessionManager(
                 Logger.w(TAG, "Error releasing LowLightBoostSession", e)
             }
         }
-        if (state.wasCreating) {
-            sessionCreator.releaseAfterCleanupDelay(detachedOutputResources)
-        } else {
-            detachedOutputResources.release()
+        if (state.sessionToRelease != null || state.wasCreating) {
+            sessionCreator.onSessionReleased()
         }
+        sessionCreator.releaseAfterCleanupDelay(detachedOutputResources)
         return state.sessionToRelease != null
     }
 
@@ -1020,8 +1020,9 @@ internal class LowLightBoostSessionManager(
         releaseDetachedSessionState(detachSessionState())
 
     /**
-     * Destroys the active [LowLightBoostSession], unregisters [sessionCaptureCallback], and
-     * releases both OpenGL bridges.
+     * Destroys the active [LowLightBoostSession], unregisters [sessionCaptureCallback], detaches
+     * any active [LowLightBoostRenderPipeline.outputBridge] resources for drained delayed cleanup
+     * via [LowLightBoostSessionCreator.releaseAfterCleanupDelay], and releases both OpenGL bridges.
      *
      * @return true if an active [LowLightBoostSession] was released.
      */

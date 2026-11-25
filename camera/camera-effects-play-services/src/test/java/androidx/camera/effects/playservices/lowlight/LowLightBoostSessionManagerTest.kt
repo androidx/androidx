@@ -108,7 +108,7 @@ class LowLightBoostSessionManagerTest {
         shadowOf(getMainLooper()).idle()
         sessionManager.destroySessionInternal()
         // Run any delayed resource release scheduled for an aborted session creation.
-        shadowOf(getMainLooper()).idleFor(1, TimeUnit.SECONDS)
+        shadowOf(getMainLooper()).idleFor(11, TimeUnit.SECONDS)
         surfaceRequests.forEach { it.deferrableSurface.close() }
         shadowOf(getMainLooper()).idle()
         createdSessions.forEach {
@@ -601,9 +601,10 @@ class LowLightBoostSessionManagerTest {
         // Assert.
         assertThat(createdSessions[0].releaseCount).isEqualTo(1)
         assertThat(renderersBeforeDestroy).isNotEmpty()
-        assertThat(renderersBeforeDestroy.all { it.isReleased }).isTrue()
         assertThat(sessionManager.renderPipeline.inputBridge.glRenderer).isNull()
         assertThat(sessionManager.renderPipeline.outputBridge.glRenderer).isNull()
+        shadowOf(getMainLooper()).idleFor(400, TimeUnit.MILLISECONDS)
+        assertThat(renderersBeforeDestroy.all { it.isReleased }).isTrue()
     }
 
     @Test
@@ -1283,6 +1284,30 @@ class LowLightBoostSessionManagerTest {
     }
 
     @Test
+    fun sessionCameraSurfaceRenderFailure_releasesDeadSessionReportsErrorAndRecovers() {
+        // Arrange: a session is active and rendering frames.
+        startSession()
+        completeSessionCreation(0)
+        processor.onOutputSurface(FakeSurfaceOutput(outputSurface))
+        val cameraSurface = createdSessions[0].cameraSurfaceForTest
+        inputRenderer().failRenderSurfaces.add(cameraSurface)
+
+        // Act: feed a frame so inputBridge fails rendering to the session camera surface.
+        sessionManager.onInputBridgeFrameAvailable(nextTimestampNs(), IDENTITY)
+        shadowOf(getMainLooper()).idle()
+
+        // Assert: dead session is released once, passthrough renders immediately,
+        // ERROR_SESSION_FAILED is reported, and recovery creates a new session.
+        assertThat(createdSessions[0].releaseCount).isEqualTo(1)
+        assertThat(sessionManager.getCurrentSession()).isNull()
+        assertThat(inputRenderer().renderedSurfaces).containsExactly(outputSurface)
+        assertThat(currentState().error?.errorCode)
+            .isEqualTo(LowLightBoostException.ERROR_SESSION_FAILED)
+        shadowOf(getMainLooper()).idleFor(1, TimeUnit.SECONDS)
+        assertThat(client.createSessionCount).isEqualTo(2)
+    }
+
+    @Test
     fun synchronousInternalIllegalArgumentFromCreateSession_isWrappedAsUnknown() {
         val internalArgError = IllegalArgumentException("Unexpected GMS internal argument")
         client.createSessionThrowable = internalArgError
@@ -1291,6 +1316,129 @@ class LowLightBoostSessionManagerTest {
         assertThat(error?.errorCode).isEqualTo(LowLightBoostException.ERROR_UNKNOWN)
         assertThat(error?.cause).isSameInstanceAs(internalArgError)
         assertThat(client.createSessionCount).isEqualTo(1)
+    }
+
+    @Test
+    fun releasedActiveSession_drainsAndDelaysTargetSurfaceReleaseUntilCleanupDelay() {
+        // Arrange: an active session renders to a downstream output.
+        startSession()
+        completeSessionCreation(0)
+        processor.onOutputSurface(FakeSurfaceOutput(outputSurface))
+        val oldOutputRenderer = outputRenderer()
+        val oldTargetSurface = client.createSessionOptions[0].target
+
+        // Act: switching to a different resolution releases the active session.
+        startSession(resolution = Size(1280, 720))
+
+        // Assert: the session is released, while the detached target surface stays valid and
+        // drains any in-flight flush across the 350 ms cleanup cooldown before release.
+        assertThat(createdSessions[0].releaseCount).isEqualTo(1)
+        assertThat(oldTargetSurface.isValid).isTrue()
+        assertThat(oldOutputRenderer.isReleased).isFalse()
+
+        shadowOf(getMainLooper()).idleFor(200, TimeUnit.MILLISECONDS)
+        oldTargetSurface.unlockCanvasAndPost(oldTargetSurface.lockCanvas(null))
+        shadowOf(getMainLooper()).idle()
+        assertThat(oldTargetSurface.isValid).isTrue()
+        assertThat(oldOutputRenderer.isReleased).isFalse()
+        assertThat(client.createSessionCount).isEqualTo(1)
+
+        // Act: advance past SESSION_CLEANUP_DELAY_MS (350 ms).
+        shadowOf(getMainLooper()).idleFor(200, TimeUnit.MILLISECONDS)
+
+        // Assert: old resources are now released and the new session uses a fresh target surface.
+        assertThat(oldTargetSurface.isValid).isFalse()
+        assertThat(oldOutputRenderer.isReleased).isTrue()
+        assertThat(client.createSessionCount).isEqualTo(2)
+        assertThat(client.createSessionOptions[1].target).isNotSameInstanceAs(oldTargetSurface)
+    }
+
+    @Test
+    fun abortedCreationCompletesAfterCleanupDelay_parksTargetSurfaceUntilReleased() {
+        // Arrange: start session creation for one resolution, then supersede it.
+        startSession()
+        val oldOutputRenderer = outputRenderer()
+        val oldTargetSurface = client.createSessionOptions[0].target
+        startSession(resolution = Size(1280, 720))
+
+        // Act: advance well past the 350 ms cleanup delay while aborted createSession is still in
+        // flight, then complete the aborted session at t = 1000 ms.
+        shadowOf(getMainLooper()).idleFor(1000, TimeUnit.MILLISECONDS)
+        assertThat(oldTargetSurface.isValid).isTrue()
+        assertThat(oldOutputRenderer.isReleased).isFalse()
+        completeSessionCreation(0)
+
+        // Advance 200 ms (< 350 ms post-release delay; total t = 1200 ms).
+        shadowOf(getMainLooper()).idleFor(200, TimeUnit.MILLISECONDS)
+
+        // Assert: target surface remained draining while in-flight and stays valid for 350 ms after
+        // session.release(), while the replacement session uses its own target surface.
+        assertThat(createdSessions[0].releaseCount).isEqualTo(1)
+        assertThat(oldTargetSurface.isValid).isTrue()
+        assertThat(oldOutputRenderer.isReleased).isFalse()
+        assertThat(client.createSessionCount).isEqualTo(2)
+        assertThat(client.createSessionOptions[1].target).isNotSameInstanceAs(oldTargetSurface)
+
+        // Act: advance past the 350 ms post-release delay (t = 1400 ms).
+        shadowOf(getMainLooper()).idleFor(200, TimeUnit.MILLISECONDS)
+
+        // Assert: old resources are now released.
+        assertThat(oldTargetSurface.isValid).isFalse()
+        assertThat(oldOutputRenderer.isReleased).isTrue()
+    }
+
+    @Test
+    fun sessionTerminatedDuringCreation_detachesAndDelaysTargetSurfaceReleaseAcrossDestroy() {
+        // Arrange: session dies during creation before completeSessionCreation() runs.
+        startSession()
+        val targetRenderer = outputRenderer()
+        val targetSurface = client.createSessionOptions[0].target
+        client.callbacks[0].onSessionDestroyed()
+
+        // Act: creation finishes with terminated targetSurface, then immediate teardown runs.
+        completeSessionCreation(0)
+        sessionManager.destroySessionInternal()
+
+        // Assert: targetSurface was detached and parked for 350 ms despite
+        // destroySessionInternal().
+        assertThat(createdSessions[0].releaseCount).isEqualTo(1)
+        assertThat(targetSurface.isValid).isTrue()
+        assertThat(targetRenderer.isReleased).isFalse()
+
+        // Act: advance past SESSION_CLEANUP_DELAY_MS (350 ms).
+        shadowOf(getMainLooper()).idleFor(400, TimeUnit.MILLISECONDS)
+
+        // Assert: detached target resources are now released.
+        assertThat(targetSurface.isValid).isFalse()
+        assertThat(targetRenderer.isReleased).isTrue()
+    }
+
+    @Test
+    fun idleTeardownWithoutInputOrOutput_delaysTargetSurfaceReleaseUntilCleanupDelay() {
+        // Arrange: active session with no registered output.
+        startSession()
+        completeSessionCreation(0)
+        val oldOutputRenderer = outputRenderer()
+        val oldTargetSurface = client.createSessionOptions[0].target
+
+        // Act: close the upstream SurfaceRequest and let the 2s idle release trigger full
+        // teardown (outputsEmpty && noRequest -> destroySessionInternal()).
+        surfaceRequests[0].deferrableSurface.close()
+        shadowOf(getMainLooper()).idleFor(2, TimeUnit.SECONDS)
+
+        // Assert: session is released and state is OFF, while detached targetSurface stays valid
+        // and drains during the 350 ms cleanup cooldown before release.
+        assertThat(createdSessions[0].releaseCount).isEqualTo(1)
+        assertThat(currentState()).isEqualTo(LowLightBoostStateSnapshot.OFF)
+        assertThat(oldTargetSurface.isValid).isTrue()
+        assertThat(oldOutputRenderer.isReleased).isFalse()
+
+        // Act: advance past SESSION_CLEANUP_DELAY_MS (350 ms).
+        shadowOf(getMainLooper()).idleFor(400, TimeUnit.MILLISECONDS)
+
+        // Assert: detached target resources are released.
+        assertThat(oldTargetSurface.isValid).isFalse()
+        assertThat(oldOutputRenderer.isReleased).isTrue()
     }
 
     private var lastTimestampNs = 0L

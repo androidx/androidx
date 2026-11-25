@@ -233,6 +233,24 @@ class LowLightBoostRenderPipelineTest {
     }
 
     @Test
+    fun bridge_render_returnsFalseWhenRendererThrows() {
+        // Arrange.
+        val bridge = createBridge()
+        bridge.ensureInitialized(Size(1920, 1080))
+        val output = createSurface()
+        val failingOutput = createSurface()
+        renderers[0].failRenderSurfaces.add(failingOutput)
+
+        try {
+            // Act & Assert.
+            assertThat(bridge.render(TIMESTAMP_NS, IDENTITY, output)).isTrue()
+            assertThat(bridge.render(TIMESTAMP_NS, IDENTITY, failingOutput)).isFalse()
+        } finally {
+            bridge.release()
+        }
+    }
+
+    @Test
     fun ensureInputGlInitialized_withForceNewInput_replacesSurfaceAndRebindsCameraSurface() {
         // Arrange.
         val resolution = Size(1920, 1080)

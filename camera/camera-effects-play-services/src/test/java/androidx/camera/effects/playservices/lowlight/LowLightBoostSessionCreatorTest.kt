@@ -27,6 +27,7 @@ import com.google.android.gms.cameralowlight.LowLightBoostStatusCodes
 import com.google.android.gms.common.api.ApiException
 import com.google.android.gms.common.api.CommonStatusCodes
 import com.google.android.gms.common.api.Status
+import com.google.android.gms.tasks.TaskCompletionSource
 import com.google.android.gms.tasks.Tasks
 import com.google.common.truth.Truth.assertThat
 import java.util.concurrent.TimeUnit
@@ -80,7 +81,7 @@ class LowLightBoostSessionCreatorTest {
     fun tearDown() {
         shadowOf(getMainLooper()).idle()
         renderPipeline.releaseBridges()
-        shadowOf(getMainLooper()).idleFor(1, TimeUnit.SECONDS)
+        shadowOf(getMainLooper()).idleFor(11, TimeUnit.SECONDS)
         createdSessions.forEach {
             it.release()
             it.cameraSurfaceTexture.release()
@@ -144,6 +145,30 @@ class LowLightBoostSessionCreatorTest {
         assertThat(countBeforeDelay).isEqualTo(0)
         assertThat(countBeforeDelayEnds).isEqualTo(0)
         assertThat(client.createSessionCount).isEqualTo(1)
+    }
+
+    @Test
+    fun releaseAfterCleanupDelay_drainsPostedFramesAndReleasesAfterDelay() {
+        // Arrange: a detached target surface from a previous session.
+        renderPipeline.ensureBoostedGlInitialized(Size(1920, 1080))
+        val targetSurface = requireNotNull(renderPipeline.outputBridge.inputSurface)
+        val detached = renderPipeline.detachBoostedSessionResources(fallbackCamSurface = null)
+
+        // Act: hand to creator and simulate Play Services flushing one frame during teardown.
+        creator.releaseAfterCleanupDelay(detached)
+        targetSurface.unlockCanvasAndPost(targetSurface.lockCanvas(null))
+        shadowOf(getMainLooper()).idle()
+
+        // Assert: frame is drained while keeping surface valid before the 350 ms cooldown expires.
+        assertThat(detached.drainedFrameCount).isEqualTo(1)
+        assertThat(targetSurface.isValid).isTrue()
+
+        // Act: advance past SESSION_CLEANUP_DELAY_MS (350 ms).
+        shadowOf(getMainLooper()).idleFor(350, TimeUnit.MILLISECONDS)
+
+        // Assert: detached resources are now released.
+        assertThat(targetSurface.isValid).isFalse()
+        assertThat(detached.surface).isNull()
     }
 
     @Test
@@ -522,6 +547,65 @@ class LowLightBoostSessionCreatorTest {
                 )
             )
             .isFalse()
+    }
+
+    @Test
+    fun cancelledCreateSessionTask_reschedulesParkedCleanupAndStopsTrackingInFlightTarget() {
+        // Arrange: a createSession task that remains in flight until cancelled asynchronously.
+        val cancelTrigger = TaskCompletionSource<LowLightBoostSession>()
+        client.createSessionTask = { cancelTrigger.task.continueWithTask { Tasks.forCanceled() } }
+        startCreation()
+        val targetSurface = requireNotNull(renderPipeline.outputBridge.inputSurface)
+        val detached = renderPipeline.detachBoostedSessionResources(fallbackCamSurface = null)
+        creator.releaseAfterCleanupDelay(detached)
+
+        // Park at 10s cap while task is in flight.
+        shadowOf(getMainLooper()).idleFor(350, TimeUnit.MILLISECONDS)
+        assertThat(targetSurface.isValid).isTrue()
+
+        // Act: the createSession task is cancelled before retrying.
+        client.createSessionTask = null
+        cancelTrigger.setResult(FakeLowLightBoostSession().also { createdSessions.add(it) })
+        shadowOf(getMainLooper()).idle()
+
+        // Assert: reschedules to 350 ms after cancellation, frees the target, and when subsequent
+        // retries stay cancelled reports ERROR_SESSION_FAILED.
+        assertThat(targetSurface.isValid).isTrue()
+        shadowOf(getMainLooper()).idleFor(350, TimeUnit.MILLISECONDS)
+        assertThat(targetSurface.isValid).isFalse()
+
+        client.createSessionTask = { Tasks.forCanceled() }
+        shadowOf(getMainLooper()).idleFor(10, TimeUnit.SECONDS)
+        val failure = host.failure as LowLightBoostException
+        assertThat(failure.errorCode).isEqualTo(LowLightBoostException.ERROR_SESSION_FAILED)
+        assertThat(host.isFailureUnrecoverable).isFalse()
+    }
+
+    @Test
+    fun stalledCreateSessionCleanupCap_releasesTargetAndClearsInFlightTracking() {
+        // Arrange: start creation, park detached surface, and never settle the task.
+        startCreation()
+        val targetSurface = requireNotNull(renderPipeline.outputBridge.inputSurface)
+        val detached = renderPipeline.detachBoostedSessionResources(fallbackCamSurface = null)
+        creator.releaseAfterCleanupDelay(detached)
+
+        // Act: advance past the 10s safety cap while createSession is still pending.
+        shadowOf(getMainLooper()).idleFor(10, TimeUnit.SECONDS)
+        assertThat(targetSurface.isValid).isFalse()
+
+        // If releaseAfterCleanupDelay is called again with the same surface, it uses 350 ms
+        // (not the 10s cap) because the cap runnable cleared inFlightTargets.
+        val rewrapped =
+            OpenGlBridge.DetachedResources(
+                bridgeName = "Test",
+                surface = targetSurface,
+                surfaceTexture = null,
+                renderer = null,
+                outputs = emptySet(),
+            )
+        creator.releaseAfterCleanupDelay(rewrapped)
+        shadowOf(getMainLooper()).idleFor(350, TimeUnit.MILLISECONDS)
+        assertThat(rewrapped.surface).isNull()
     }
 
     private fun startCreation(creationId: Long = FIRST_CREATION_ID) {
