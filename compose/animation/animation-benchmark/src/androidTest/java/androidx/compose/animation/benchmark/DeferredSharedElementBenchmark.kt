@@ -42,6 +42,7 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshots.Snapshot
+import androidx.compose.testutils.ComposeBenchmarkScope
 import androidx.compose.testutils.LayeredComposeTestCase
 import androidx.compose.testutils.assertNoPendingChanges
 import androidx.compose.testutils.benchmark.ComposeBenchmarkRule
@@ -92,7 +93,15 @@ class DeferredSharedElementBenchmark {
                 DeferredTransitionBehavior.FollowContainer,
             )
         }) {
-            rule.runOnUiThread { doFramesUntilNoChangesPending(60) }
+            rule.runOnUiThread {
+                doFramesUntilNoChangesPending(60)
+                // Prime one defer/reset cycle so one-time initialization does not skew
+                // WarmupManager's iteration-1 baseline.
+                getTestCase().deferToTarget()
+                doFramesUntilNoChangesPending(MaxInitiationFrames)
+                getTestCase().resetToInitial()
+                settleReset()
+            }
             rule.measureRepeatedOnUiThread {
                 getTestCase().deferToTarget()
                 var frames = 0
@@ -110,7 +119,7 @@ class DeferredSharedElementBenchmark {
                 } while (runWithMeasurementDisabled { hasPendingChanges() })
                 runWithMeasurementDisabled {
                     getTestCase().resetToInitial()
-                    doFramesUntilNoChangesPending(60)
+                    settleReset()
                 }
             }
         }
@@ -196,27 +205,70 @@ class DeferredSharedElementBenchmark {
 
     private fun benchmarkHandoffLayout(behavior: DeferredTransitionBehavior) {
         rule.runBenchmarkFor({ DeferredSharedElementTestCase(SharedElementCount, behavior) }) {
-            rule.runOnUiThread { doFramesUntilNoChangesPending(60) }
-            rule.measureRepeatedOnUiThread {
-                runWithMeasurementDisabled {
-                    getTestCase().resetToInitial()
-                    doFramesUntilNoChangesPending(60)
-                    getTestCase().deferToTarget()
-                    doFramesUntilNoChangesPending(10)
-                    // Commit without stepping the gesture right before: handoff velocities are
-                    // sampled from wall-clock time, so constant gesture values keep handoff
-                    // velocity calculation and initial conditions deterministic across iterations.
-                    getTestCase().commitToTarget()
-                    recomposeAssertHadChanges()
-                    Snapshot.sendApplyNotifications()
-                    check(hasPendingMeasureOrLayout())
-                    requestLayout()
-                }
+            fun prepareHandoff() {
+                getTestCase().deferToTarget()
+                settleLayout()
+                // Commit without stepping the gesture right before: handoff velocities are
+                // sampled from wall-clock time, so constant gesture values keep handoff
+                // velocity calculation and initial conditions deterministic across iterations.
+                getTestCase().commitToTarget()
+                recomposeAssertHadChanges()
+                Snapshot.sendApplyNotifications()
+                check(hasPendingMeasureOrLayout())
+                requestLayout()
+            }
+            rule.runOnUiThread {
+                doFramesUntilNoChangesPending(60)
+                // Prime one defer/commit/reset cycle so one-time initialization does not skew
+                // WarmupManager's iteration-1 baseline.
+                prepareHandoff()
                 measure()
                 layout()
-                runWithMeasurementDisabled { drawToBitmap() }
+                getTestCase().resetToInitial()
+                settleReset()
+            }
+            rule.measureRepeatedOnUiThread {
+                runWithMeasurementDisabled { prepareHandoff() }
+                measure()
+                layout()
+                runWithMeasurementDisabled {
+                    getTestCase().resetToInitial()
+                    settleReset()
+                }
             }
         }
+    }
+
+    /**
+     * Settles composition and layout without running `drawToBitmap()`, avoiding redundant
+     * `GraphicsLayer` allocations and recordings in unmeasured layout-only setup/reset steps.
+     */
+    private fun ComposeBenchmarkScope<*>.settleLayout() {
+        var frames = 0
+        do {
+            check(frames++ < MaxInitiationFrames) { "Layout did not stabilize" }
+            recompose()
+            Snapshot.sendApplyNotifications()
+            if (hasPendingMeasureOrLayout()) {
+                requestLayout()
+                measure()
+                layout()
+                Snapshot.sendApplyNotifications()
+            }
+        } while (hasPendingChanges() || hasPendingMeasureOrLayout())
+    }
+
+    /**
+     * Settles an unmeasured reset back to the initial state without repeating full layout and draw
+     * passes for every intermediate spring tick.
+     */
+    private fun ComposeBenchmarkScope<*>.settleReset() {
+        var frames = 0
+        while (hasPendingChanges()) {
+            check(frames++ < MaxResetFrames) { "Reset did not stabilize" }
+            recompose()
+        }
+        settleLayout()
     }
 
     private fun benchmarkGestureUpdateLayout(behavior: DeferredTransitionBehavior) {
@@ -269,6 +321,7 @@ class DeferredSharedElementBenchmark {
 
 private const val SharedElementCount = 10
 private const val MaxInitiationFrames = 10
+private const val MaxResetFrames = 60
 
 @Composable
 private fun Modifier.deferredSharedElements(
