@@ -30,6 +30,7 @@ import androidx.xr.runtime.math.Pose
 import androidx.xr.runtime.math.Quaternion
 import androidx.xr.runtime.math.Vector3
 import androidx.xr.runtime.testing.math.assertPose
+import androidx.xr.runtime.testing.math.assertRotation
 import androidx.xr.runtime.testing.math.assertVector3
 import androidx.xr.scenecore.runtime.AnchorEntity
 import androidx.xr.scenecore.runtime.GltfFeature
@@ -535,6 +536,84 @@ class AnchorEntityImplTest : SystemSpaceEntityImplTest() {
             Truth.assertThat(anchorEntity.state).isEqualTo(AnchorEntity.State.ERROR)
             Truth.assertThat(closeable.isClosed).isTrue()
             Truth.assertThat(runtime.keyEntityTransformCloseable).isNull()
+        } finally {
+            runtime.destroy()
+            ShadowXrExtensions.extract(xrExtensions).setApiVersion(1)
+        }
+    }
+
+    @Test
+    fun setAnchor_withKeyEntityChild_skipsUnresolvedAnchorPoseAndSetsHintWhenResolved() {
+        val runtimeSceneNodeRegistry = SceneNodeRegistry()
+        ShadowXrExtensions.extract(xrExtensions).setApiVersion(2)
+        val runtime =
+            SpatialSceneRuntime.create(
+                activity,
+                fakeExecutor,
+                xrExtensions,
+                runtimeSceneNodeRegistry,
+            )
+        try {
+            var setCount = 0
+            var capturedPosition: android.extensions.xr.node.Vec3? = null
+            var capturedRotation: android.extensions.xr.node.Quatf? = null
+            runtime.setSpatialContinuityHintCallback = { _, position, rotation ->
+                capturedPosition = position
+                capturedRotation = rotation
+                setCount++
+            }
+
+            // Resolve activitySpace's platform reference pose while leaving anchorEntity's
+            // platform reference pose unresolved.
+            (runtime.activitySpace as ActivitySpaceImpl).setPlatformReferenceSpaceTransform(
+                Matrix4.fromPose(Pose(Vector3(1f, 2f, -1.75f), Quaternion.Identity))
+            )
+
+            val anchorEntity = runtime.createAnchorEntity() as AnchorEntityImpl
+            val childEntity =
+                runtime.createEntity(
+                    Pose(Vector3(0.4f, -0.2f, 0.5f), Quaternion.Identity),
+                    "child",
+                    anchorEntity,
+                )
+            runtime.keyEntity = childEntity
+
+            val anchor = (Anchor.create(session, Pose.Identity) as AnchorCreateSuccess).anchor
+            Truth.assertThat(anchorEntity.setAnchor(anchor)).isTrue()
+
+            // Synchronously inside setAnchor, anchorEntity.poseInPlatformReferenceSpace is still
+            // null so no bogus identity-origin hint should be published.
+            Truth.assertThat(anchorEntity.state).isEqualTo(AnchorEntity.State.ANCHORED)
+            Truth.assertThat(anchorEntity.poseInPlatformReferenceSpace).isNull()
+            Truth.assertThat(runtime.keyEntityTransformCloseable).isNotNull()
+            Truth.assertThat(setCount).isEqualTo(0)
+
+            // Once anchorEntity's platform reference pose resolves, assigning another child under
+            // the anchor synchronously publishes its resolved real-world pose.
+            anchorEntity.setPlatformReferenceSpaceTransform(
+                Matrix4.fromPose(Pose(Vector3(3f, 4f, -2f), Quaternion.Identity))
+            )
+            val secondChild =
+                runtime.createEntity(
+                    Pose(Vector3(0.25f, 0.5f, -0.75f), Quaternion.Identity),
+                    "second_child",
+                    anchorEntity,
+                )
+            val expectedWorldPose = secondChild.getPose(Space.REAL_WORLD)
+
+            runtime.keyEntity = secondChild
+
+            Truth.assertThat(setCount).isEqualTo(1)
+            val position = checkNotNull(capturedPosition)
+            val rotation = checkNotNull(capturedRotation)
+            assertVector3(
+                Vector3(position.x, position.y, position.z),
+                expectedWorldPose.translation,
+            )
+            assertRotation(
+                Quaternion(rotation.x, rotation.y, rotation.z, rotation.w),
+                expectedWorldPose.rotation,
+            )
         } finally {
             runtime.destroy()
             ShadowXrExtensions.extract(xrExtensions).setApiVersion(1)
