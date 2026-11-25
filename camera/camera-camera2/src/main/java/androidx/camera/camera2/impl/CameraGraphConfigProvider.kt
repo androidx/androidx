@@ -39,6 +39,7 @@ import androidx.camera.camera2.compat.quirk.QuickSuccessiveImageCaptureFailsRepe
 import androidx.camera.camera2.compat.workaround.CloseCameraOnCameraGraphClose
 import androidx.camera.camera2.compat.workaround.DolbyVisionStreamProfileCorrector
 import androidx.camera.camera2.compat.workaround.TemplateParamsOverride
+import androidx.camera.camera2.compat.workaround.VideoCall1x1StreamUseCaseCorrector
 import androidx.camera.camera2.config.CameraConfig
 import androidx.camera.camera2.config.CameraScope
 import androidx.camera.camera2.internal.DynamicRangeConversions.dynamicRangeToFirstSupportedProfile
@@ -100,6 +101,8 @@ constructor(
         }
     private val dolbyVisionStreamProfileCorrector =
         if (Build.VERSION.SDK_INT >= 33) DolbyVisionStreamProfileCorrector() else null
+    private val videoCall1x1StreamUseCaseCorrector =
+        VideoCall1x1StreamUseCaseCorrector(cameraQuirks)
 
     private val lock = Any()
     @GuardedBy("lock") private var hasAttachedUseCases = true
@@ -125,7 +128,18 @@ constructor(
         surfaceConfigOptionsMap: Map<DeferrableSurface, SurfaceConfigOptions> = emptyMap(),
     ): GraphConfigBundle {
         val isExtensions = operatingMode == OperatingMode.EXTENSION
-        val enableStreamUseCase = !isExtensions // Enable StreamUseCase if not in Extension mode
+        val fallbackVideoCallStreamUseCase =
+            !isExtensions &&
+                videoCall1x1StreamUseCaseCorrector.shouldFallbackToDefault(
+                    sessionConfig,
+                    surfaceConfigOptionsMap,
+                )
+        if (fallbackVideoCallStreamUseCase) {
+            Camera2Logger.warn {
+                "VideoCall1x1StreamUseCaseQuirk: falling back session stream use cases to DEFAULT"
+            }
+        }
+        val enableStreamUseCase = !isExtensions && !fallbackVideoCallStreamUseCase
         val combinedFlags = createCameraGraphFlags(cameraQuirks, isExtensions)
 
         val streamGroupMap = mutableMapOf<Int, MutableList<CameraStream.Config>>()
@@ -237,7 +251,7 @@ constructor(
                                 null
                             },
                         streamUseHint =
-                            if (enableStreamUseCase) {
+                            if (!isExtensions) {
                                 getStreamUseHint(surfaceOptions)
                             } else {
                                 null

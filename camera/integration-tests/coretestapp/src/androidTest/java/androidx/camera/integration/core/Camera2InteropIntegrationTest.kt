@@ -21,19 +21,23 @@ package androidx.camera.integration.core
 
 import android.content.Context
 import android.content.Context.CAMERA_SERVICE
+import android.graphics.SurfaceTexture
 import android.hardware.camera2.CameraCaptureSession
 import android.hardware.camera2.CameraCharacteristics
 import android.hardware.camera2.CameraDevice
 import android.hardware.camera2.CameraManager
+import android.hardware.camera2.CameraMetadata
 import android.hardware.camera2.CameraMetadata.REQUEST_AVAILABLE_CAPABILITIES_BACKWARD_COMPATIBLE
 import android.hardware.camera2.CaptureRequest
 import android.hardware.camera2.TotalCaptureResult
 import android.os.Build
 import android.util.Range
+import android.util.Size
 import androidx.annotation.OptIn
 import androidx.camera.camera2.Camera2Config
 import androidx.camera.camera2.interop.Camera2Interop
 import androidx.camera.camera2.interop.ExperimentalCamera2Interop
+import androidx.camera.camera2.interop.camera2Interop
 import androidx.camera.core.Camera
 import androidx.camera.core.CameraSelector
 import androidx.camera.core.CameraXConfig
@@ -45,6 +49,8 @@ import androidx.camera.core.ImageProxy
 import androidx.camera.core.Preview
 import androidx.camera.core.impl.CameraInfoInternal
 import androidx.camera.core.impl.utils.executor.CameraXExecutors
+import androidx.camera.core.resolutionselector.ResolutionSelector
+import androidx.camera.core.resolutionselector.ResolutionStrategy
 import androidx.camera.extensions.ExtensionMode
 import androidx.camera.extensions.ExtensionsManager
 import androidx.camera.lifecycle.ProcessCameraProvider
@@ -686,4 +692,82 @@ class Camera2InteropIntegrationTest(val implName: String, val cameraConfig: Came
             CameraUtil.getCameraIdWithLensFacing(cameraSelector.lensFacing!!)!!
         )
     }
+
+    @SdkSuppress(minSdkVersion = 33)
+    @Test
+    fun frontCamera1080x1080Preview_defaultAndVideoCallStreamUseCase_streamsFrames(): Unit =
+        runBlocking {
+            val cameraProvider = requireNotNull(processCameraProvider)
+            assumeTrue(cameraProvider.hasCamera(CameraSelector.DEFAULT_FRONT_CAMERA))
+            val frontCharacteristics = getCameraCharacteristics(CameraSelector.DEFAULT_FRONT_CAMERA)
+            val streamMap =
+                frontCharacteristics.get(CameraCharacteristics.SCALER_STREAM_CONFIGURATION_MAP)
+            val squareSize = Size(1080, 1080)
+            assumeTrue(
+                streamMap?.getOutputSizes(SurfaceTexture::class.java)?.contains(squareSize) == true
+            )
+            val availableStreamUseCases =
+                frontCharacteristics.get(CameraCharacteristics.SCALER_AVAILABLE_STREAM_USE_CASES)
+            assumeTrue(
+                availableStreamUseCases?.contains(
+                    CameraMetadata.SCALER_AVAILABLE_STREAM_USE_CASES_VIDEO_CALL.toLong()
+                ) == true
+            )
+
+            val resolutionSelector =
+                ResolutionSelector.Builder()
+                    .setResolutionStrategy(
+                        ResolutionStrategy(
+                            squareSize,
+                            ResolutionStrategy.FALLBACK_RULE_CLOSEST_HIGHER_THEN_LOWER,
+                        )
+                    )
+                    .setResolutionFilter { supportedSizes, _ ->
+                        supportedSizes.filter { it == squareSize }
+                    }
+                    .build()
+
+            // 1. Verify 1080x1080 Preview with default CameraX stream use case streams frames
+            // cleanly.
+            val defaultFrameLatch = CountDownLatch(5)
+            val defaultPreview = Preview.Builder().setResolutionSelector(resolutionSelector).build()
+            withContext(Dispatchers.Main) {
+                defaultPreview.surfaceProvider =
+                    SurfaceTextureProvider.createAutoDrainingSurfaceTextureProvider {
+                        defaultFrameLatch.countDown()
+                    }
+                cameraProvider.bindToLifecycle(
+                    TestLifecycleOwner(Lifecycle.State.RESUMED),
+                    CameraSelector.DEFAULT_FRONT_CAMERA,
+                    defaultPreview,
+                )
+            }
+            assertThat(defaultFrameLatch.await(10, TimeUnit.SECONDS)).isTrue()
+            withContext(Dispatchers.Main) { cameraProvider.unbindAll() }
+
+            // 2. Verify 1080x1080 Preview with SCALER_AVAILABLE_STREAM_USE_CASES_VIDEO_CALL
+            // streams frames without crashing the camera HAL (b/590571275).
+            val videoCallFrameLatch = CountDownLatch(5)
+            val videoCallPreview =
+                Preview.Builder()
+                    .setResolutionSelector(resolutionSelector)
+                    .camera2Interop {
+                        streamUseCase =
+                            CameraMetadata.SCALER_AVAILABLE_STREAM_USE_CASES_VIDEO_CALL.toLong()
+                    }
+                    .build()
+            withContext(Dispatchers.Main) {
+                videoCallPreview.surfaceProvider =
+                    SurfaceTextureProvider.createAutoDrainingSurfaceTextureProvider {
+                        videoCallFrameLatch.countDown()
+                    }
+                cameraProvider.bindToLifecycle(
+                    TestLifecycleOwner(Lifecycle.State.RESUMED),
+                    CameraSelector.DEFAULT_FRONT_CAMERA,
+                    videoCallPreview,
+                )
+            }
+            assertThat(videoCallFrameLatch.await(10, TimeUnit.SECONDS)).isTrue()
+            withContext(Dispatchers.Main) { cameraProvider.unbindAll() }
+        }
 }
