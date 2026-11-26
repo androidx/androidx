@@ -19,4 +19,8 @@ package androidx.compose.foundation
 internal actual val isPlatformIndicationRequired: Boolean
     get() = false
 
-internal actual fun platformIndication(indication: Indication?): Indication? = indication
+internal actual fun platformIndication(indication: Indication): Indication = indication
+
+internal actual fun platformIndication(
+    indicationNodeFactory: IndicationNodeFactory
+): IndicationNodeFactory = indicationNodeFactory

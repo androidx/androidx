@@ -407,6 +407,77 @@ class ClickableTest {
     }
 
     @Test
+    fun acquiresFocus_onMouseDown_whenBehaviorRequested() {
+        verifyFocusOnMouseDownBehavior(requestFocusOnMouseDown = true)
+    }
+
+    @Test
+    fun doesNotAcquireFocus_onMouseDown_whenBehaviorNotRequested() {
+        verifyFocusOnMouseDownBehavior(requestFocusOnMouseDown = false)
+    }
+
+    private fun verifyFocusOnMouseDownBehavior(requestFocusOnMouseDown: Boolean) {
+        verifyFocusOnPointerActionBehavior(
+            requestFocusOnMouseDown = requestFocusOnMouseDown,
+            focusExpected = requestFocusOnMouseDown,
+            performPointerAction = {
+                performMouseInput {
+                    updatePointerTo(center)
+                    press()
+                }
+            },
+        )
+    }
+
+    @Test
+    fun doesNotAcquireFocus_onTouchDown_whenBehaviorRequested() {
+        verifyFocusOnPointerActionBehavior(
+            requestFocusOnMouseDown = true,
+            focusExpected = false,
+            performPointerAction = { performTouchInput { down(center) } },
+        )
+    }
+
+    private fun verifyFocusOnPointerActionBehavior(
+        requestFocusOnMouseDown: Boolean,
+        focusExpected: Boolean,
+        performPointerAction: SemanticsNodeInteraction.() -> Unit,
+    ) {
+        withRequestFocusOnMouseDownOverride(requestFocusOnMouseDown) {
+            val tag = "testClickable"
+            lateinit var inputModeManager: InputModeManager
+            rule.setFocusableContent {
+                inputModeManager = LocalInputModeManager.current
+                Box(Modifier.testTag(tag).size(10.dp).clickable {})
+            }
+
+            // Required for focus requesting to work
+            rule.runOnIdle { inputModeManager.requestInputMode(Keyboard) }
+
+            rule.onNodeWithTag(tag).assertIsNotFocused()
+
+            rule.onNodeWithTag(tag).performPointerAction()
+
+            rule.onNodeWithTag(tag).apply {
+                if (focusExpected) {
+                    assertIsFocused()
+                } else {
+                    assertIsNotFocused()
+                }
+            }
+        }
+    }
+
+    private inline fun withRequestFocusOnMouseDownOverride(value: Boolean, block: () -> Unit) {
+        isRequestFocusOnMouseDownOverride = value
+        try {
+            block()
+        } finally {
+            isRequestFocusOnMouseDownOverride = null
+        }
+    }
+
+    @Test
     fun interactionSource_noScrollableContainer() {
         val interactionSource = MutableInteractionSource()
 

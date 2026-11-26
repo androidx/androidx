@@ -38,3 +38,6 @@ private fun View.isInScrollableViewGroup(): Boolean {
 }
 
 internal actual val TapIndicationDelay: Long = ViewConfiguration.getTapTimeout().toLong()
+
+internal actual val isRequestFocusOnMouseDown
+    get() = false
