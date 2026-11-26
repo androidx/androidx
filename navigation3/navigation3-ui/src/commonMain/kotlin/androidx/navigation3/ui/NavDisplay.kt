@@ -25,6 +25,7 @@ import androidx.compose.animation.AnimatedContentScope
 import androidx.compose.animation.AnimatedContentTransitionScope
 import androidx.compose.animation.ContentTransform
 import androidx.compose.animation.DeferredAnimatedContent
+import androidx.compose.animation.MutableContentTransform
 import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.core.DeferredTransitionState
@@ -32,7 +33,6 @@ import androidx.compose.animation.core.rememberDeferredTransition
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.State
 import androidx.compose.runtime.computedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -70,6 +70,7 @@ import androidx.navigation3.scene.SinglePaneSceneStrategy
 import androidx.navigation3.scene.rememberNavigationEventState
 import androidx.navigation3.scene.rememberSceneState
 import androidx.navigation3.ui.NavDisplay.popTransitionSpec
+import androidx.navigation3.ui.NavDisplay.predictivePopTransformSpec
 import androidx.navigation3.ui.NavDisplay.predictivePopTransitionSpec
 import androidx.navigation3.ui.NavDisplay.transitionSpec
 import androidx.navigationevent.NavigationEvent
@@ -102,7 +103,8 @@ public object NavDisplay {
 
     /**
      * The key for [NavEntry.metadata] or [Scene.metadata] to notify the [NavDisplay] of how the
-     * content should be animated when popping from backstack.
+     * content should be animated when popping from backstack with a back press or after a
+     * predictive back gesture is committed.
      *
      * **IMPORTANT** [NavDisplay] only looks at the [Scene.metadata] to determine the final
      * [ContentTransform]. It is the responsibility of the [Scene.metadata] to decide which
@@ -120,13 +122,15 @@ public object NavDisplay {
         NavMetadataKey<AnimatedContentTransitionScope<Scene<*>>.() -> ContentTransform>
 
     /**
-     * The key for [NavEntry.metadata] or [Scene.metadata] to notify the [NavDisplay] of how the
-     * content should be animated when popping from backstack using a Predictive back gesture.
+     * The key for [NavEntry.metadata] or [Scene.metadata] to notify the [NavDisplay] to animate the
+     * content with a [ContentTransform] during a predictive back gesture. Handovers to the
+     * transition defined with [PopTransitionKey] when the back gesture is committed.
      *
      * **IMPORTANT** [NavDisplay] only looks at the [Scene.metadata] to determine the final
      * [ContentTransform]. It is the responsibility of the [Scene.metadata] to decide which
      * [ContentTransform] to return, whether that be from the [NavEntry.metadata] or something
-     * custom.
+     * custom. When both [PredictivePopTransformKey] and [PredictivePopTransitionKey] are present in
+     * [Scene.metadata], [PredictivePopTransformKey] takes precedence.
      *
      * **HOW TO USE** Within the [metadata] DSL, invoke [MetadataScope.put] and pass
      * [PredictivePopTransitionKey] as the key. The `value:
@@ -140,6 +144,30 @@ public object NavDisplay {
             AnimatedContentTransitionScope<Scene<*>>.(
                 @NavigationEvent.SwipeEdge Int
             ) -> ContentTransform?
+        >
+
+    /**
+     * The key for [NavEntry.metadata] or [Scene.metadata] to notify the [NavDisplay] to animate the
+     * content with a [MutableContentTransform] during a predictive back gesture. Handovers to the
+     * transition defined with [PopTransitionKey] when the back gesture is committed.
+     *
+     * **IMPORTANT** [NavDisplay] only looks at the [Scene.metadata] to determine the final
+     * [MutableContentTransform]. It is the responsibility of the [Scene.metadata] to decide which
+     * [MutableContentTransform] to return, whether that be from the [NavEntry.metadata] or
+     * something custom. When both [PredictivePopTransformKey] and [PredictivePopTransitionKey] are
+     * present in [Scene.metadata], [PredictivePopTransformKey] takes precedence.
+     *
+     * **HOW TO USE** Within the [metadata] DSL, invoke [MetadataScope.put] with
+     * [PredictivePopTransformKey] and provide an `AnimatedContentTransitionScope<Scene<*>>.(
+     * backEvent: () -> NavigationEvent) -> MutableContentTransform?` lambda.
+     *
+     * @sample androidx.navigation3.ui.samples.ScenePredictivePopTransformSample
+     */
+    public object PredictivePopTransformKey :
+        NavMetadataKey<
+            AnimatedContentTransitionScope<Scene<*>>.(
+                backEvent: () -> NavigationEvent
+            ) -> MutableContentTransform?
         >
 
     /**
@@ -196,9 +224,34 @@ public object NavDisplay {
     ): Map<String, Any> =
         mapOf(PREDICTIVE_POP_TRANSITION_SPEC.toString() to predictivePopTransitionSpec)
 
+    /**
+     * Function to be called on the [NavEntry.metadata] or [Scene.metadata] to notify the
+     * [NavDisplay] that, during a predictive back gesture, the content should be animated using the
+     * provided [MutableContentTransform].
+     *
+     * **IMPORTANT** [NavDisplay] only looks at the [Scene.metadata] to determine the
+     * [predictivePopTransformSpec], it is the responsibility of the [Scene.metadata] to decide
+     * which [predictivePopTransformSpec] to return, whether that be from the [NavEntry.metadata] or
+     * something custom.
+     *
+     * @param predictivePopTransformSpec the [MutableContentTransform] to be used during a
+     *   predictive back gesture. If this is null, transition will fallback to
+     *   [PredictivePopTransitionKey] or the [NavDisplay] default
+     * @return a metadata map containing the [predictivePopTransformSpec]
+     * @sample androidx.navigation3.ui.samples.ScenePredictivePopTransformSample
+     */
+    public fun predictivePopTransformSpec(
+        predictivePopTransformSpec:
+            AnimatedContentTransitionScope<Scene<*>>.(
+                backEvent: () -> NavigationEvent
+            ) -> MutableContentTransform?
+    ): Map<String, Any> =
+        mapOf(PREDICTIVE_POP_TRANSFORM_SPEC.toString() to predictivePopTransformSpec)
+
     internal val TRANSITION_SPEC = TransitionKey
     internal val POP_TRANSITION_SPEC = PopTransitionKey
     internal val PREDICTIVE_POP_TRANSITION_SPEC = PredictivePopTransitionKey
+    internal val PREDICTIVE_POP_TRANSFORM_SPEC = PredictivePopTransformKey
 }
 
 /**
@@ -312,6 +365,8 @@ public fun <T : Any> NavDisplay(
  * the final fallback will always be the NavDisplay's default transitions.
  *
  * @param backStack the collection of keys that represents the state that needs to be handled
+ * @param predictivePopTransitionSpec Default [ContentTransform] when popping with predictive back
+ *   [NavEntry]s.
  * @param modifier the modifier to be applied to the layout.
  * @param contentAlignment The [Alignment] of the [AnimatedContent]
  * @param onBack a callback for handling system back press. By default, this pops a single item off
@@ -324,13 +379,62 @@ public fun <T : Any> NavDisplay(
  * @param sizeTransform the [SizeTransform] for the [AnimatedContent].
  * @param transitionSpec Default [ContentTransform] when navigating to [NavEntry]s.
  * @param popTransitionSpec Default [ContentTransform] when popping [NavEntry]s.
- * @param predictivePopTransitionSpec Default [ContentTransform] when popping with predictive back
- *   [NavEntry]s.
  * @param entryProvider lambda used to construct each possible [NavEntry]
  * @sample androidx.navigation3.ui.samples.SceneNav
  * @sample androidx.navigation3.ui.samples.SceneNavSharedEntrySample
  * @sample androidx.navigation3.ui.samples.SceneNavSharedElementSample
  */
+@Composable
+public fun <T : Any> NavDisplay(
+    backStack: List<T>,
+    predictivePopTransitionSpec:
+        AnimatedContentTransitionScope<Scene<T>>.(
+            @NavigationEvent.SwipeEdge Int
+        ) -> ContentTransform,
+    modifier: Modifier = Modifier,
+    contentAlignment: Alignment = Alignment.TopStart,
+    onBack: () -> Unit = {
+        if (backStack is MutableList<T>) {
+            backStack.removeLastOrNull()
+        }
+    },
+    entryDecorators: List<NavEntryDecorator<T>> =
+        listOf(rememberSaveableStateHolderNavEntryDecorator()),
+    sceneStrategies: List<SceneStrategy<T>> = listOf(SinglePaneSceneStrategy()),
+    sceneDecoratorStrategies: List<SceneDecoratorStrategy<T>> = emptyList(),
+    sharedTransitionScope: SharedTransitionScope? = null,
+    sizeTransform: SizeTransform? = null,
+    transitionSpec: AnimatedContentTransitionScope<Scene<T>>.() -> ContentTransform =
+        defaultTransitionSpec(),
+    popTransitionSpec: AnimatedContentTransitionScope<Scene<T>>.() -> ContentTransform =
+        defaultPopTransitionSpec(),
+    entryProvider: (key: T) -> NavEntry<T>,
+) {
+    NavDisplay(
+        backStack = backStack,
+        modifier = modifier,
+        contentAlignment = contentAlignment,
+        onBack = onBack,
+        entryDecorators = entryDecorators,
+        sceneStrategies = sceneStrategies,
+        sceneDecoratorStrategies = sceneDecoratorStrategies,
+        sharedTransitionScope = sharedTransitionScope,
+        sizeTransform = sizeTransform,
+        transitionSpec = transitionSpec,
+        popTransitionSpec = popTransitionSpec,
+        predictivePopTransformSpec = { backEvent ->
+            predictivePopTransitionSpec(backEvent().swipeEdge).toMutableTransform {
+                backEvent().progress
+            }
+        },
+        entryProvider = entryProvider,
+    )
+}
+
+@Deprecated(
+    message = "Deprecated in favor of NavDisplay that supports predictivePopTransformSpec",
+    level = DeprecationLevel.HIDDEN,
+)
 @Composable
 public fun <T : Any> NavDisplay(
     backStack: List<T>,
@@ -358,6 +462,95 @@ public fun <T : Any> NavDisplay(
         defaultPredictivePopTransitionSpec(),
     entryProvider: (key: T) -> NavEntry<T>,
 ) {
+    NavDisplay(
+        backStack = backStack,
+        predictivePopTransitionSpec = predictivePopTransitionSpec,
+        modifier = modifier,
+        contentAlignment = contentAlignment,
+        onBack = onBack,
+        entryDecorators = entryDecorators,
+        sceneStrategies = sceneStrategies,
+        sceneDecoratorStrategies = sceneDecoratorStrategies,
+        sharedTransitionScope = sharedTransitionScope,
+        sizeTransform = sizeTransform,
+        transitionSpec = transitionSpec,
+        popTransitionSpec = popTransitionSpec,
+        entryProvider = entryProvider,
+    )
+}
+
+/**
+ * A nav display that renders and animates between different [Scene]s, each of which can render one
+ * or more [NavEntry]s.
+ *
+ * The [Scene]s are calculated with the given list of [SceneStrategy] in the order of the list. If
+ * no [Scene] is calculated, the fallback will be to a [SinglePaneSceneStrategy].
+ *
+ * It is allowable for different [Scene]s to render the same [NavEntry]s, perhaps on some conditions
+ * as determined by the [sceneStrategies] based on window size, form factor, other arbitrary logic.
+ *
+ * If this happens, and these [Scene]s are rendered at the same time due to animation or predictive
+ * back, then the content for the [NavEntry] will only be rendered in the most recent [Scene] that
+ * is the target for being the current scene as determined by [sceneStrategies]. This enforces a
+ * unique invocation of each [NavEntry], even if it is displayable by two different [Scene]s.
+ *
+ * By default, AnimatedContent transitions are prioritized in this order:
+ * ```
+ * transitioning [NavEntry.metadata] > current [Scene.metadata] > NavDisplay defaults
+ * ```
+ *
+ * However, a [Scene.metadata] does have the ability to override [NavEntry.metadata]. Nevertheless,
+ * the final fallback will always be the NavDisplay's default transitions.
+ *
+ * @param backStack the collection of keys that represents the state that needs to be handled
+ * @param modifier the modifier to be applied to the layout.
+ * @param contentAlignment The [Alignment] of the [AnimatedContent]
+ * @param onBack a callback for handling system back press. By default, this pops a single item off
+ *   of the given back stack if it is a [MutableList], otherwise you should provide this parameter.
+ * @param entryDecorators list of [NavEntryDecorator] to add information to the entry content
+ * @param sceneStrategies the list of [SceneStrategy] to determine which scene to render a list of
+ *   entries.
+ * @param sceneDecoratorStrategies list of [SceneDecoratorStrategy] to add content to the scene.
+ * @param sharedTransitionScope the [SharedTransitionScope] to allow transitions between scenes.
+ * @param sizeTransform the [SizeTransform] for the [AnimatedContent].
+ * @param transitionSpec Default [ContentTransform] when navigating to [NavEntry]s.
+ * @param popTransitionSpec Default [ContentTransform] when popping [NavEntry]s.
+ * @param predictivePopTransformSpec Default [MutableContentTransform] when popping with predictive
+ *   back [NavEntry]s.
+ * @param entryProvider lambda used to construct each possible [NavEntry]
+ * @sample androidx.navigation3.ui.samples.SceneNav
+ * @sample androidx.navigation3.ui.samples.SceneNavSharedEntrySample
+ * @sample androidx.navigation3.ui.samples.SceneNavSharedElementSample
+ * @sample androidx.navigation3.ui.samples.ScenePredictivePopTransformSample
+ */
+@JvmName("NavDisplayTransform")
+@Composable
+public fun <T : Any> NavDisplay(
+    backStack: List<T>,
+    modifier: Modifier = Modifier,
+    contentAlignment: Alignment = Alignment.TopStart,
+    onBack: () -> Unit = {
+        if (backStack is MutableList<T>) {
+            backStack.removeLastOrNull()
+        }
+    },
+    entryDecorators: List<NavEntryDecorator<T>> =
+        listOf(rememberSaveableStateHolderNavEntryDecorator()),
+    sceneStrategies: List<SceneStrategy<T>> = listOf(SinglePaneSceneStrategy()),
+    sceneDecoratorStrategies: List<SceneDecoratorStrategy<T>> = emptyList(),
+    sharedTransitionScope: SharedTransitionScope? = null,
+    sizeTransform: SizeTransform? = null,
+    transitionSpec: AnimatedContentTransitionScope<Scene<T>>.() -> ContentTransform =
+        defaultTransitionSpec(),
+    popTransitionSpec: AnimatedContentTransitionScope<Scene<T>>.() -> ContentTransform =
+        defaultPopTransitionSpec(),
+    predictivePopTransformSpec:
+        AnimatedContentTransitionScope<Scene<T>>.(
+            backEvent: () -> NavigationEvent
+        ) -> MutableContentTransform =
+        defaultPredictivePopTransformSpec(),
+    entryProvider: (key: T) -> NavEntry<T>,
+) {
     require(backStack.isNotEmpty()) { "NavDisplay backstack cannot be empty" }
 
     val entries =
@@ -377,7 +570,7 @@ public fun <T : Any> NavDisplay(
         sizeTransform = sizeTransform,
         transitionSpec = transitionSpec,
         popTransitionSpec = popTransitionSpec,
-        predictivePopTransitionSpec = predictivePopTransitionSpec,
+        predictivePopTransformSpec = predictivePopTransformSpec,
         onBack = onBack,
     )
 }
@@ -498,6 +691,8 @@ public fun <T : Any> NavDisplay(
  *
  * @param entries the list of [NavEntry] built from a backStack. The entries can be created from a
  *   backStack decorated with [NavEntryDecorator] via [rememberDecoratedNavEntries].
+ * @param predictivePopTransitionSpec Default [ContentTransform] when popping with predictive back
+ *   [NavEntry]s.
  * @param modifier the modifier to be applied to the layout.
  * @param contentAlignment The [Alignment] of the [AnimatedContent]
  * @param sceneStrategies the list of [SceneStrategy] to determine which scene to render a list of
@@ -507,14 +702,54 @@ public fun <T : Any> NavDisplay(
  * @param sizeTransform the [SizeTransform] for the [AnimatedContent].
  * @param transitionSpec Default [ContentTransform] when navigating to [NavEntry]s.
  * @param popTransitionSpec Default [ContentTransform] when popping [NavEntry]s.
- * @param predictivePopTransitionSpec Default [ContentTransform] when popping with predictive back
- *   [NavEntry]s.
  * @param onBack a callback for handling system back press.
  * @sample androidx.navigation3.ui.samples.MultipleBackStackSample
  * @sample androidx.navigation3.ui.samples.ConcatenatedBackStackSample
  * @sample androidx.navigation3.ui.samples.SceneNavSharedEntrySample
  * @see [rememberDecoratedNavEntries]
  */
+@Composable
+public fun <T : Any> NavDisplay(
+    entries: List<NavEntry<T>>,
+    predictivePopTransitionSpec:
+        AnimatedContentTransitionScope<Scene<T>>.(
+            @NavigationEvent.SwipeEdge Int
+        ) -> ContentTransform,
+    modifier: Modifier = Modifier,
+    contentAlignment: Alignment = Alignment.TopStart,
+    sceneStrategies: List<SceneStrategy<T>> = listOf(SinglePaneSceneStrategy()),
+    sceneDecoratorStrategies: List<SceneDecoratorStrategy<T>> = emptyList(),
+    sharedTransitionScope: SharedTransitionScope? = null,
+    sizeTransform: SizeTransform? = null,
+    transitionSpec: AnimatedContentTransitionScope<Scene<T>>.() -> ContentTransform =
+        defaultTransitionSpec(),
+    popTransitionSpec: AnimatedContentTransitionScope<Scene<T>>.() -> ContentTransform =
+        defaultPopTransitionSpec(),
+    onBack: () -> Unit,
+) {
+    NavDisplay(
+        entries = entries,
+        modifier = modifier,
+        contentAlignment = contentAlignment,
+        sceneStrategies = sceneStrategies,
+        sceneDecoratorStrategies = sceneDecoratorStrategies,
+        sharedTransitionScope = sharedTransitionScope,
+        sizeTransform = sizeTransform,
+        transitionSpec = transitionSpec,
+        popTransitionSpec = popTransitionSpec,
+        predictivePopTransformSpec = { backEvent ->
+            predictivePopTransitionSpec(backEvent().swipeEdge).toMutableTransform {
+                backEvent().progress
+            }
+        },
+        onBack = onBack,
+    )
+}
+
+@Deprecated(
+    message = "Deprecated in favor of NavDisplay that supports predictivePopTransformSpec",
+    level = DeprecationLevel.HIDDEN,
+)
 @Composable
 public fun <T : Any> NavDisplay(
     entries: List<NavEntry<T>>,
@@ -535,6 +770,91 @@ public fun <T : Any> NavDisplay(
         defaultPredictivePopTransitionSpec(),
     onBack: () -> Unit,
 ) {
+    NavDisplay(
+        entries = entries,
+        predictivePopTransitionSpec = predictivePopTransitionSpec,
+        modifier = modifier,
+        contentAlignment = contentAlignment,
+        sceneStrategies = sceneStrategies,
+        sceneDecoratorStrategies = sceneDecoratorStrategies,
+        sharedTransitionScope = sharedTransitionScope,
+        sizeTransform = sizeTransform,
+        transitionSpec = transitionSpec,
+        popTransitionSpec = popTransitionSpec,
+        onBack = onBack,
+    )
+}
+
+/**
+ * A nav display that renders and animates between different [Scene]s, each of which can render one
+ * or more [NavEntry]s.
+ *
+ * The [Scene]s are calculated with the given list of [SceneStrategy] in the order of the list. If
+ * no [Scene] is calculated, the fallback will be to a [SinglePaneSceneStrategy].
+ *
+ * It is allowable for different [Scene]s to render the same [NavEntry]s, perhaps on some conditions
+ * as determined by the [sceneStrategies] based on window size, form factor, other arbitrary logic.
+ *
+ * If this happens, and these [Scene]s are rendered at the same time due to animation or predictive
+ * back, then the content for the [NavEntry] will only be rendered in the most recent [Scene] that
+ * is the target for being the current scene as determined by [sceneStrategies]. This enforces a
+ * unique invocation of each [NavEntry], even if it is displayable by two different [Scene]s.
+ *
+ * By default, AnimatedContent transitions are prioritized in this order:
+ * ```
+ * transitioning [NavEntry.metadata] > current [Scene.metadata] > NavDisplay defaults
+ * ```
+ *
+ * However, a [Scene.metadata] does have the ability to override [NavEntry.metadata]. Nevertheless,
+ * the final fallback will always be the NavDisplay's default transitions.
+ *
+ * **WHEN TO USE** This overload can be used when you need to switch between different backStacks
+ * and each with their own separate decorator states, or when you want to concatenate backStacks and
+ * their states to form a larger backstack.
+ *
+ * **HOW TO USE** The [entries] can first be created via [rememberDecoratedNavEntries] in order to
+ * associate a backStack with a particular set of states.
+ *
+ * @param entries the list of [NavEntry] built from a backStack. The entries can be created from a
+ *   backStack decorated with [NavEntryDecorator] via [rememberDecoratedNavEntries].
+ * @param modifier the modifier to be applied to the layout.
+ * @param contentAlignment The [Alignment] of the [AnimatedContent]
+ * @param sceneStrategies the list of [SceneStrategy] to determine which scene to render a list of
+ *   entries.
+ * @param sceneDecoratorStrategies list of [SceneDecoratorStrategy] to add content to the scene.
+ * @param sharedTransitionScope the [SharedTransitionScope] to allow transitions between scenes.
+ * @param sizeTransform the [SizeTransform] for the [AnimatedContent].
+ * @param transitionSpec Default [ContentTransform] when navigating to [NavEntry]s.
+ * @param popTransitionSpec Default [ContentTransform] when popping [NavEntry]s.
+ * @param predictivePopTransformSpec Default [MutableContentTransform] when popping with predictive
+ *   back [NavEntry]s.
+ * @param onBack a callback for handling system back press.
+ * @sample androidx.navigation3.ui.samples.MultipleBackStackSample
+ * @sample androidx.navigation3.ui.samples.ConcatenatedBackStackSample
+ * @sample androidx.navigation3.ui.samples.SceneNavSharedEntrySample
+ * @see [rememberDecoratedNavEntries]
+ */
+@JvmName("NavDisplayTransform")
+@Composable
+public fun <T : Any> NavDisplay(
+    entries: List<NavEntry<T>>,
+    modifier: Modifier = Modifier,
+    contentAlignment: Alignment = Alignment.TopStart,
+    sceneStrategies: List<SceneStrategy<T>> = listOf(SinglePaneSceneStrategy()),
+    sceneDecoratorStrategies: List<SceneDecoratorStrategy<T>> = emptyList(),
+    sharedTransitionScope: SharedTransitionScope? = null,
+    sizeTransform: SizeTransform? = null,
+    transitionSpec: AnimatedContentTransitionScope<Scene<T>>.() -> ContentTransform =
+        defaultTransitionSpec(),
+    popTransitionSpec: AnimatedContentTransitionScope<Scene<T>>.() -> ContentTransform =
+        defaultPopTransitionSpec(),
+    predictivePopTransformSpec:
+        AnimatedContentTransitionScope<Scene<T>>.(
+            backEvent: () -> NavigationEvent
+        ) -> MutableContentTransform =
+        defaultPredictivePopTransformSpec(),
+    onBack: () -> Unit,
+) {
     require(entries.isNotEmpty()) { "NavDisplay entries cannot be empty" }
 
     val sceneState =
@@ -551,14 +871,14 @@ public fun <T : Any> NavDisplay(
     NavigationBackHandler(sceneState, navigationEventState, onBackCompleted = onBack)
 
     NavDisplay(
-        sceneState,
-        navigationEventState,
-        modifier,
-        contentAlignment,
-        sizeTransform,
-        transitionSpec,
-        popTransitionSpec,
-        predictivePopTransitionSpec,
+        sceneState = sceneState,
+        navigationEventState = navigationEventState,
+        modifier = modifier,
+        contentAlignment = contentAlignment,
+        sizeTransform = sizeTransform,
+        transitionSpec = transitionSpec,
+        popTransitionSpec = popTransitionSpec,
+        predictivePopTransformSpec = predictivePopTransformSpec,
     )
 }
 
@@ -575,17 +895,53 @@ public fun <T : Any> NavDisplay(
  * the final fallback will always be the NavDisplay's default transitions.
  *
  * @param sceneState the state that determines what current scene of the NavDisplay.
+ * @param navigationEventState the [NavigationEventState] responsible for handling back navigation
+ * @param predictivePopTransitionSpec Default [ContentTransform] when popping with predictive back
+ *   [NavEntry]s.
  * @param modifier the modifier to be applied to the layout.
  * @param contentAlignment The [Alignment] of the [AnimatedContent]
- * @param navigationEventState the [NavigationEventState] responsible for handling back navigation
  * @param sizeTransform the [SizeTransform] for the [AnimatedContent].
  * @param transitionSpec Default [ContentTransform] when navigating to [NavEntry]s.
  * @param popTransitionSpec Default [ContentTransform] when popping [NavEntry]s.
- * @param predictivePopTransitionSpec Default [ContentTransform] when popping with predictive back
- *   [NavEntry]s.
  * @sample androidx.navigation3.scene.samples.SceneStateSample
  * @see [rememberSceneState]
  */
+@Composable
+public fun <T : Any> NavDisplay(
+    sceneState: SceneState<T>,
+    navigationEventState: NavigationEventState<SceneInfo<T>>,
+    predictivePopTransitionSpec:
+        AnimatedContentTransitionScope<Scene<T>>.(
+            @NavigationEvent.SwipeEdge Int
+        ) -> ContentTransform,
+    modifier: Modifier = Modifier,
+    contentAlignment: Alignment = Alignment.TopStart,
+    sizeTransform: SizeTransform? = null,
+    transitionSpec: AnimatedContentTransitionScope<Scene<T>>.() -> ContentTransform =
+        defaultTransitionSpec(),
+    popTransitionSpec: AnimatedContentTransitionScope<Scene<T>>.() -> ContentTransform =
+        defaultPopTransitionSpec(),
+) {
+    NavDisplay(
+        sceneState = sceneState,
+        navigationEventState = navigationEventState,
+        modifier = modifier,
+        contentAlignment = contentAlignment,
+        sizeTransform = sizeTransform,
+        transitionSpec = transitionSpec,
+        popTransitionSpec = popTransitionSpec,
+        predictivePopTransformSpec = { backEvent ->
+            predictivePopTransitionSpec(backEvent().swipeEdge).toMutableTransform {
+                backEvent().progress
+            }
+        },
+    )
+}
+
+@Deprecated(
+    message = "Deprecated in favor of NavDisplay that supports predictivePopTransformSpec",
+    level = DeprecationLevel.HIDDEN,
+)
 @Composable
 public fun <T : Any> NavDisplay(
     sceneState: SceneState<T>,
@@ -602,6 +958,60 @@ public fun <T : Any> NavDisplay(
             @NavigationEvent.SwipeEdge Int
         ) -> ContentTransform =
         defaultPredictivePopTransitionSpec(),
+) {
+    NavDisplay(
+        sceneState = sceneState,
+        navigationEventState = navigationEventState,
+        predictivePopTransitionSpec = predictivePopTransitionSpec,
+        modifier = modifier,
+        contentAlignment = contentAlignment,
+        sizeTransform = sizeTransform,
+        transitionSpec = transitionSpec,
+        popTransitionSpec = popTransitionSpec,
+    )
+}
+
+/**
+ * A nav display that renders and animates between different [Scene]s, each of which can render one
+ * or more [NavEntry]s.
+ *
+ * By default, AnimatedContent transitions are prioritized in this order:
+ * ```
+ * transitioning [NavEntry.metadata] > current [Scene.metadata] > NavDisplay defaults
+ * ```
+ *
+ * However, a [Scene.metadata] does have the ability to override [NavEntry.metadata]. Nevertheless,
+ * the final fallback will always be the NavDisplay's default transitions.
+ *
+ * @param sceneState the state that determines what current scene of the NavDisplay.
+ * @param navigationEventState the [NavigationEventState] responsible for handling back navigation
+ * @param modifier the modifier to be applied to the layout.
+ * @param contentAlignment The [Alignment] of the [AnimatedContent]
+ * @param sizeTransform the [SizeTransform] for the [AnimatedContent].
+ * @param transitionSpec Default [ContentTransform] when navigating to [NavEntry]s.
+ * @param popTransitionSpec Default [ContentTransform] when popping [NavEntry]s.
+ * @param predictivePopTransformSpec Default [MutableContentTransform] when popping with predictive
+ *   back [NavEntry]s.
+ * @sample androidx.navigation3.scene.samples.SceneStateSample
+ * @see [rememberSceneState]
+ */
+@JvmName("NavDisplayTransform")
+@Composable
+public fun <T : Any> NavDisplay(
+    sceneState: SceneState<T>,
+    navigationEventState: NavigationEventState<SceneInfo<T>>,
+    modifier: Modifier = Modifier,
+    contentAlignment: Alignment = Alignment.TopStart,
+    sizeTransform: SizeTransform? = null,
+    transitionSpec: AnimatedContentTransitionScope<Scene<T>>.() -> ContentTransform =
+        defaultTransitionSpec(),
+    popTransitionSpec: AnimatedContentTransitionScope<Scene<T>>.() -> ContentTransform =
+        defaultPopTransitionSpec(),
+    predictivePopTransformSpec:
+        AnimatedContentTransitionScope<Scene<T>>.(
+            backEvent: () -> NavigationEvent
+        ) -> MutableContentTransform =
+        defaultPredictivePopTransformSpec(),
 ) {
     // Calculate current Scene and set up transitions
     val scene = sceneState.currentScene
@@ -621,13 +1031,6 @@ public fun <T : Any> NavDisplay(
         remember(previousScene, navigationEventState) {
             computedStateOf {
                 navigationEventState.transitionState is InProgress && previousScene != null
-            }
-        }
-    val swipeEdge by
-        remember(navigationEventState) {
-            computedStateOf {
-                val state = navigationEventState.transitionState
-                if (state is InProgress) state.latestEvent.swipeEdge else NavigationEvent.EDGE_NONE
             }
         }
 
@@ -772,18 +1175,17 @@ public fun <T : Any> NavDisplay(
     // LocalNavAnimatedContentScope doesn't need to be nullable
     lateinit var animatedContentScope: AnimatedContentScope
 
-    val progressState =
+    val backEventProvider: () -> NavigationEvent =
         remember(navigationEventState) {
-            object : State<Float> {
-                private var lastProgress = 0f
-                override val value: Float
-                    get() {
-                        val currentState = navigationEventState.transitionState
-                        if (currentState is InProgress) {
-                            lastProgress = currentState.latestEvent.progress
-                        }
-                        return lastProgress
-                    }
+            var lastEvent: NavigationEvent? = null
+            return@remember {
+                val currentState = navigationEventState.transitionState
+                if (currentState is InProgress) {
+                    lastEvent = currentState.latestEvent
+                }
+                checkNotNull(lastEvent) {
+                    "backEvent() can only be read after a predictive back gesture has started."
+                }
             }
         }
 
@@ -793,10 +1195,12 @@ public fun <T : Any> NavDisplay(
         modifier = modifier,
         mutableTransformSpec = {
             if (inPredictiveBackGesturePhase) {
-                val spec =
-                    initialState.predictivePopSpec()?.invoke(this, swipeEdge)
-                        ?: predictivePopTransitionSpec(swipeEdge)
-                spec.toMutableTransform(progressState)
+                initialState.predictivePopTransformSpec()?.invoke(this, backEventProvider)
+                    ?: initialState
+                        .predictivePopSpec()
+                        ?.invoke(this, backEventProvider().swipeEdge)
+                        ?.toMutableTransform { backEventProvider().progress }
+                    ?: predictivePopTransformSpec(this, backEventProvider)
             } else {
                 null
             }
@@ -911,12 +1315,24 @@ private fun <T : Any> Scene<T>.contentTransform(
 private fun <T : Any> Scene<T>.predictivePopSpec():
     (AnimatedContentTransitionScope<Scene<T>>.(
         @NavigationEvent.SwipeEdge Int
-    ) -> ContentTransform)? {
+    ) -> ContentTransform?)? {
     return metadata[NavDisplay.PredictivePopTransitionKey]
         as?
         AnimatedContentTransitionScope<Scene<T>>.(
             @NavigationEvent.SwipeEdge Int
-        ) -> ContentTransform
+        ) -> ContentTransform?
+}
+
+@Suppress("UNCHECKED_CAST")
+private fun <T : Any> Scene<T>.predictivePopTransformSpec():
+    (AnimatedContentTransitionScope<Scene<T>>.(
+        backEvent: () -> NavigationEvent
+    ) -> MutableContentTransform?)? {
+    return metadata[NavDisplay.PredictivePopTransformKey]
+        as?
+        AnimatedContentTransitionScope<Scene<T>>.(
+            backEvent: () -> NavigationEvent
+        ) -> MutableContentTransform?
 }
 
 /** Default [transitionSpec] for forward navigation to be used by [NavDisplay]. */
@@ -930,6 +1346,15 @@ public expect fun <T : Any> defaultPopTransitionSpec():
 /** Default [transitionSpec] for predictive pop navigation to be used by [NavDisplay]. */
 public expect fun <T : Any> defaultPredictivePopTransitionSpec():
     AnimatedContentTransitionScope<Scene<T>>.(@NavigationEvent.SwipeEdge Int) -> ContentTransform
+
+internal fun <T : Any> defaultPredictivePopTransformSpec():
+    AnimatedContentTransitionScope<Scene<T>>.(
+        backEvent: () -> NavigationEvent
+    ) -> MutableContentTransform = { backEvent ->
+    defaultPredictivePopTransitionSpec<T>().invoke(this, backEvent().swipeEdge).toMutableTransform {
+        backEvent().progress
+    }
+}
 
 internal data class AnimatedSceneKey(val clazz: KClass<*>, val key: Any) {
     constructor(scene: Scene<*>) : this(scene::class, scene.key)

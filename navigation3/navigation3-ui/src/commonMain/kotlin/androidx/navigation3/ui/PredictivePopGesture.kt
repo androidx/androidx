@@ -22,7 +22,6 @@ import androidx.compose.animation.core.Easing
 import androidx.compose.animation.core.FiniteAnimationSpec
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.TweenSpec
-import androidx.compose.runtime.State
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.util.lerp
@@ -31,9 +30,7 @@ private fun <T> FiniteAnimationSpec<T>?.extractEasing(): Easing {
     return (this as? TweenSpec<T>)?.easing ?: LinearEasing
 }
 
-internal fun ContentTransform.toMutableTransform(
-    progressState: State<Float>
-): MutableContentTransform {
+internal fun ContentTransform.toMutableTransform(progress: () -> Float): MutableContentTransform {
     val enterConfig = this.targetContentEnter.config
     val exitConfig = this.initialContentExit.config
 
@@ -41,74 +38,69 @@ internal fun ContentTransform.toMutableTransform(
         initialVeilMatchParentSize = exitConfig.veil?.matchParentSize ?: false,
         targetVeilMatchParentSize = enterConfig.veil?.matchParentSize ?: false,
     ) {
-        sharedElementProgress { progressState.value }
+        sharedElementProgress(progress)
 
         targetContentTransform { fullSize ->
             val fadeConfig = enterConfig.fade
             if (fadeConfig != null) {
-                val progress =
-                    fadeConfig.animationSpec.extractEasing().transform(progressState.value)
-                this.alpha = lerp(fadeConfig.alpha, 1f, progress)
+                val easedProgress = fadeConfig.animationSpec.extractEasing().transform(progress())
+                this.alpha = lerp(fadeConfig.alpha, 1f, easedProgress)
             }
 
             val scaleConfig = enterConfig.scale
             if (scaleConfig != null) {
-                val progress =
-                    scaleConfig.animationSpec.extractEasing().transform(progressState.value)
-                this.scale = lerp(scaleConfig.scale, 1f, progress)
+                val easedProgress = scaleConfig.animationSpec.extractEasing().transform(progress())
+                this.scale = lerp(scaleConfig.scale, 1f, easedProgress)
                 this.transformOrigin = scaleConfig.transformOrigin
             }
 
             val slideConfig = enterConfig.slide
             if (slideConfig != null) {
-                val progress =
-                    slideConfig.animationSpec.extractEasing().transform(progressState.value)
+                val easedProgress = slideConfig.animationSpec.extractEasing().transform(progress())
                 val initialOffset = slideConfig.slideOffset.invoke(fullSize)
                 this.offset =
                     IntOffset(
-                        lerp(initialOffset.x, 0, progress),
-                        lerp(initialOffset.y, 0, progress),
+                        lerp(initialOffset.x, 0, easedProgress),
+                        lerp(initialOffset.y, 0, easedProgress),
                     )
             }
 
             val veilConfig = enterConfig.veil
             if (veilConfig != null) {
-                val progress =
-                    veilConfig.animationSpec.extractEasing().transform(progressState.value)
-                this.veil = lerp(veilConfig.initialColor, veilConfig.targetColor, progress)
+                val easedProgress = veilConfig.animationSpec.extractEasing().transform(progress())
+                this.veil = lerp(veilConfig.initialColor, veilConfig.targetColor, easedProgress)
             }
         }
 
         initialContentTransform { fullSize ->
             val fadeConfig = exitConfig.fade
             if (fadeConfig != null) {
-                val progress =
-                    fadeConfig.animationSpec.extractEasing().transform(progressState.value)
-                this.alpha = lerp(1f, fadeConfig.alpha, progress)
+                val easedProgress = fadeConfig.animationSpec.extractEasing().transform(progress())
+                this.alpha = lerp(1f, fadeConfig.alpha, easedProgress)
             }
 
             val scaleConfig = exitConfig.scale
             if (scaleConfig != null) {
-                val progress =
-                    scaleConfig.animationSpec.extractEasing().transform(progressState.value)
-                this.scale = lerp(1f, scaleConfig.scale, progress)
+                val easedProgress = scaleConfig.animationSpec.extractEasing().transform(progress())
+                this.scale = lerp(1f, scaleConfig.scale, easedProgress)
                 this.transformOrigin = scaleConfig.transformOrigin
             }
 
             val slideConfig = exitConfig.slide
             if (slideConfig != null) {
-                val progress =
-                    slideConfig.animationSpec.extractEasing().transform(progressState.value)
+                val easedProgress = slideConfig.animationSpec.extractEasing().transform(progress())
                 val targetOffset = slideConfig.slideOffset.invoke(fullSize)
                 this.offset =
-                    IntOffset(lerp(0, targetOffset.x, progress), lerp(0, targetOffset.y, progress))
+                    IntOffset(
+                        lerp(0, targetOffset.x, easedProgress),
+                        lerp(0, targetOffset.y, easedProgress),
+                    )
             }
 
             val veilConfig = exitConfig.veil
             if (veilConfig != null) {
-                val progress =
-                    veilConfig.animationSpec.extractEasing().transform(progressState.value)
-                this.veil = lerp(veilConfig.initialColor, veilConfig.targetColor, progress)
+                val easedProgress = veilConfig.animationSpec.extractEasing().transform(progress())
+                this.veil = lerp(veilConfig.initialColor, veilConfig.targetColor, easedProgress)
             }
         }
     }
