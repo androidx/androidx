@@ -19,7 +19,6 @@ package androidx.camera.core.impl
 import androidx.annotation.RestrictTo
 import androidx.camera.core.ColorSpace
 import androidx.camera.core.DynamicRange
-import androidx.camera.core.impl.UseCaseConfigFactory.CaptureType
 
 /**
  * Resolves and validates [ColorSpace] compatibility with [DynamicRange]s across attached surfaces
@@ -46,7 +45,7 @@ public object ColorSpaceResolver {
      * [colorSpace] under the CameraX ColorSpace x DynamicRange Compatibility Matrix.
      *
      * @throws IllegalArgumentException if any stream's dynamic range is incompatible with
-     *   [colorSpace], or if an HDR color space has no compatible HDR stream.
+     *   [colorSpace].
      */
     @JvmStatic
     @JvmOverloads
@@ -56,60 +55,17 @@ public object ColorSpaceResolver {
         existingSurfaces: Collection<AttachedSurfaceInfo> = emptyList(),
     ) {
         val allowedDynamicRanges = getAllowedFullySpecifiedDynamicRanges(colorSpace) ?: return
-        if (useCaseConfigs.isEmpty() && existingSurfaces.isEmpty()) return
-
-        val isSdrOnlyColorSpace = allowedDynamicRanges == setOf(DynamicRange.SDR)
-        if (isSdrOnlyColorSpace) {
-            for (surface in existingSurfaces) {
-                require(DynamicRanges.canResolve(surface.dynamicRange, allowedDynamicRanges)) {
-                    "Color space $colorSpace is incompatible with attached dynamic range " +
-                        "${surface.dynamicRange}."
-                }
-            }
-            for (config in useCaseConfigs) {
-                require(DynamicRanges.canResolve(config.dynamicRange, allowedDynamicRanges)) {
-                    "Color space $colorSpace is incompatible with dynamic range " +
-                        "${config.dynamicRange} on ${config.getTargetName(config.toString())}."
-                }
-            }
-            return
-        }
-
-        // HDR color space (e.g. BT2020_HLG or BT2020_PQ): every non-ImageCapture stream must
-        // resolve to the required HDR encoding, and at least one stream in the session must
-        // resolve to that HDR encoding.
-        var hasCompatibleHdrStream = false
         for (surface in existingSurfaces) {
-            val isSdrStillCapture =
-                surface.captureTypes == listOf(CaptureType.IMAGE_CAPTURE) &&
-                    surface.dynamicRange == DynamicRange.SDR
-            if (!isSdrStillCapture) {
-                require(DynamicRanges.canResolve(surface.dynamicRange, allowedDynamicRanges)) {
-                    "Color space $colorSpace is incompatible with attached dynamic range " +
-                        "${surface.dynamicRange}."
-                }
-                hasCompatibleHdrStream = true
+            require(DynamicRanges.canResolve(surface.dynamicRange, allowedDynamicRanges)) {
+                "Color space $colorSpace is incompatible with attached dynamic range " +
+                    "${surface.dynamicRange}."
             }
         }
         for (config in useCaseConfigs) {
-            val captureType =
-                if (config.containsOption(UseCaseConfig.OPTION_CAPTURE_TYPE)) {
-                    config.captureType
-                } else {
-                    null
-                }
-            val isSdrStillCapture =
-                captureType == CaptureType.IMAGE_CAPTURE && config.dynamicRange == DynamicRange.SDR
-            if (!isSdrStillCapture) {
-                require(DynamicRanges.canResolve(config.dynamicRange, allowedDynamicRanges)) {
-                    "Color space $colorSpace is incompatible with dynamic range " +
-                        "${config.dynamicRange} on ${config.getTargetName(config.toString())}."
-                }
-                hasCompatibleHdrStream = true
+            require(DynamicRanges.canResolve(config.dynamicRange, allowedDynamicRanges)) {
+                "Color space $colorSpace is incompatible with dynamic range " +
+                    "${config.dynamicRange} on ${config.getTargetName(config.toString())}."
             }
-        }
-        require(hasCompatibleHdrStream) {
-            "Color space $colorSpace requires a compatible HDR stream ($allowedDynamicRanges)."
         }
     }
 }
