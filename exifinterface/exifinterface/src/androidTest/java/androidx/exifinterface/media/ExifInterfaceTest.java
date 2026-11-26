@@ -825,6 +825,222 @@ public class ExifInterfaceTest {
     }
 
     @Test
+    @SmallTest
+    public void testWebpWithInvalidRiffSizeViaFileDescriptor_saveAttributesThrowsAndPreservesFile()
+            throws Throwable {
+        byte[] corruptRiffBytes =
+                Files.toByteArray(copyFromResourceToFile(R.raw.webp_with_exif, "webp_source.webp"));
+        ByteBuffer.wrap(corruptRiffBytes).order(ByteOrder.LITTLE_ENDIAN).putInt(4, -1);
+        File imageFile = tempFolder.newFile("corrupt_riff_size_fd.webp");
+        Files.write(corruptRiffBytes, imageFile);
+        FileDescriptor fd =
+                Os.open(imageFile.getAbsolutePath(), OsConstants.O_RDWR, OsConstants.S_IRWXU);
+        try {
+            ExifInterface exifInterface = new ExifInterface(fd);
+            exifInterface.setAttribute(ExifInterface.TAG_MAKE, "abc");
+
+            assertThrows(IOException.class, exifInterface::saveAttributes);
+        } finally {
+            closeQuietly(fd);
+        }
+
+        assertThat(Files.toByteArray(imageFile)).isEqualTo(corruptRiffBytes);
+    }
+
+    @Test
+    @SmallTest
+    public void testWebpWithAnimatedVp8xWithoutAnmf_saveAttributesThrowsAndPreservesFile()
+            throws Throwable {
+        // Animated VP8X chunk (animation flag bit 1 set) followed by ANIM and no ANMF chunks.
+        byte[] animatedWithoutAnmfBytes =
+                ByteBuffer.allocate(44)
+                        .order(ByteOrder.LITTLE_ENDIAN)
+                        .put(new byte[] {'R', 'I', 'F', 'F'})
+                        .putInt(36)
+                        .put(new byte[] {'W', 'E', 'B', 'P', 'V', 'P', '8', 'X'})
+                        .putInt(10)
+                        .put((byte) (1 << 1)) // Animation flag
+                        .put(new byte[9])
+                        .put(new byte[] {'A', 'N', 'I', 'M'})
+                        .putInt(6)
+                        .put(new byte[6])
+                        .array();
+        File imageFile = tempFolder.newFile("animated_without_anmf.webp");
+        Files.write(animatedWithoutAnmfBytes, imageFile);
+        ExifInterface exifInterface = new ExifInterface(imageFile);
+        exifInterface.setAttribute(ExifInterface.TAG_MAKE, "abc");
+
+        assertThrows(IOException.class, exifInterface::saveAttributes);
+
+        assertThat(Files.toByteArray(imageFile)).isEqualTo(animatedWithoutAnmfBytes);
+    }
+
+    @Test
+    @SmallTest
+    public void testWebpWithAnimatedExifBetweenAnimAndAnmf_saveAttributesMovesAndUpdatesExif()
+            throws Throwable {
+        byte[] animBytes =
+                Files.toByteArray(
+                        copyFromResourceToFile(
+                                R.raw.webp_with_anim_without_exif, "anim_source.webp"));
+        byte[] exifSourceBytes =
+                Files.toByteArray(copyFromResourceToFile(R.raw.webp_with_exif, "exif_source.webp"));
+        byte[] exifFourCc = "EXIF".getBytes(Charsets.US_ASCII);
+        byte[] anmfFourCc = "ANMF".getBytes(Charsets.US_ASCII);
+        int firstAnmfStart = Bytes.indexOf(animBytes, anmfFourCc);
+        int exifChunkStart = Bytes.indexOf(exifSourceBytes, exifFourCc);
+        byte[] exifChunk =
+                Arrays.copyOfRange(exifSourceBytes, exifChunkStart, exifSourceBytes.length);
+        int animRiffSize = ByteBuffer.wrap(animBytes).order(ByteOrder.LITTLE_ENDIAN).getInt(4);
+        byte[] exifBeforeAnmfBytes =
+                ByteBuffer.allocate(animBytes.length + exifChunk.length)
+                        .order(ByteOrder.LITTLE_ENDIAN)
+                        .put(animBytes, 0, firstAnmfStart)
+                        .put(exifChunk)
+                        .put(animBytes, firstAnmfStart, animBytes.length - firstAnmfStart)
+                        .putInt(4, animRiffSize + exifChunk.length)
+                        .array();
+        // Set the VP8X Exif flag (bit 3) at offset 20.
+        exifBeforeAnmfBytes[20] = (byte) (exifBeforeAnmfBytes[20] | (1 << 3));
+        File imageFile = tempFolder.newFile("anim_exif_before_anmf.webp");
+        Files.write(exifBeforeAnmfBytes, imageFile);
+        ExifInterface exifInterface = new ExifInterface(imageFile);
+        assertThat(exifInterface.getAttribute(ExifInterface.TAG_MAKE)).isEqualTo("SAMSUNG");
+
+        exifInterface.setAttribute(ExifInterface.TAG_MAKE, "abc");
+        exifInterface.saveAttributes();
+
+        byte[] savedBytes = Files.toByteArray(imageFile);
+        assertThat(countOccurrences(savedBytes, exifFourCc)).isEqualTo(1);
+        assertThat(countOccurrences(savedBytes, anmfFourCc))
+                .isEqualTo(countOccurrences(animBytes, anmfFourCc));
+        int exifIndex = Bytes.indexOf(savedBytes, exifFourCc);
+        assertThat(exifIndex).isGreaterThan(Bytes.indexOf(savedBytes, anmfFourCc));
+        assertThat(
+                        countOccurrences(
+                                Arrays.copyOfRange(savedBytes, exifIndex, savedBytes.length),
+                                anmfFourCc))
+                .isEqualTo(0);
+        assertThat(new ExifInterface(imageFile).getAttribute(ExifInterface.TAG_MAKE))
+                .isEqualTo("abc");
+    }
+
+    @Test
+    @SmallTest
+    public void testWebpWithAnimatedExifAndXmpBetweenAnmfChunks_saveAttributesMovesMetadata()
+            throws Throwable {
+        byte[] animBytes =
+                Files.toByteArray(
+                        copyFromResourceToFile(
+                                R.raw.webp_with_anim_without_exif, "anim_source.webp"));
+        byte[] metadataSourceBytes =
+                Files.toByteArray(
+                        copyFromResourceToFile(
+                                R.raw.webp_with_exif_and_xmp, "metadata_source.webp"));
+        byte[] exifFourCc = "EXIF".getBytes(Charsets.US_ASCII);
+        byte[] xmpFourCc = "XMP ".getBytes(Charsets.US_ASCII);
+        byte[] anmfFourCc = "ANMF".getBytes(Charsets.US_ASCII);
+        ByteBuffer animBuffer = ByteBuffer.wrap(animBytes).order(ByteOrder.LITTLE_ENDIAN);
+        int firstAnmfStart = Bytes.indexOf(animBytes, anmfFourCc);
+        int firstAnmfSize = animBuffer.getInt(firstAnmfStart + anmfFourCc.length);
+        int secondAnmfStart =
+                firstAnmfStart + anmfFourCc.length + 4 + firstAnmfSize + (firstAnmfSize % 2);
+        int secondAnmfSize = animBuffer.getInt(secondAnmfStart + anmfFourCc.length);
+        int thirdAnmfStart =
+                secondAnmfStart + anmfFourCc.length + 4 + secondAnmfSize + (secondAnmfSize % 2);
+        int exifChunkStart = Bytes.indexOf(metadataSourceBytes, exifFourCc);
+        int xmpChunkStart = Bytes.indexOf(metadataSourceBytes, xmpFourCc);
+        byte[] exifChunk = Arrays.copyOfRange(metadataSourceBytes, exifChunkStart, xmpChunkStart);
+        byte[] xmpChunk =
+                Arrays.copyOfRange(metadataSourceBytes, xmpChunkStart, metadataSourceBytes.length);
+        int animRiffSize = animBuffer.getInt(4);
+        byte[] interleavedBytes =
+                ByteBuffer.allocate(animBytes.length + exifChunk.length + xmpChunk.length)
+                        .order(ByteOrder.LITTLE_ENDIAN)
+                        .put(animBytes, 0, secondAnmfStart)
+                        .put(exifChunk)
+                        .put(animBytes, secondAnmfStart, thirdAnmfStart - secondAnmfStart)
+                        .put(xmpChunk)
+                        .put(animBytes, thirdAnmfStart, animBytes.length - thirdAnmfStart)
+                        .putInt(4, animRiffSize + exifChunk.length + xmpChunk.length)
+                        .array();
+        // Set the VP8X Exif (bit 3) and XMP (bit 2) flags at offset 20.
+        interleavedBytes[20] = (byte) (interleavedBytes[20] | (1 << 3) | (1 << 2));
+        File imageFile = tempFolder.newFile("anim_interleaved_exif_xmp.webp");
+        Files.write(interleavedBytes, imageFile);
+        ExifInterface exifInterface = new ExifInterface(imageFile);
+        assertThat(exifInterface.getAttribute(ExifInterface.TAG_MAKE)).isEqualTo("SAMSUNG");
+        assertThat(exifInterface.hasAttribute(ExifInterface.TAG_XMP)).isTrue();
+
+        exifInterface.setAttribute(ExifInterface.TAG_MAKE, "abc");
+        exifInterface.setAttribute(ExifInterface.TAG_XMP, TEST_XMP);
+        exifInterface.saveAttributes();
+
+        byte[] savedBytes = Files.toByteArray(imageFile);
+        assertThat(countOccurrences(savedBytes, exifFourCc)).isEqualTo(1);
+        assertThat(countOccurrences(savedBytes, xmpFourCc)).isEqualTo(1);
+        assertThat(countOccurrences(savedBytes, anmfFourCc))
+                .isEqualTo(countOccurrences(animBytes, anmfFourCc));
+        int exifIndex = Bytes.indexOf(savedBytes, exifFourCc);
+        int xmpIndex = Bytes.indexOf(savedBytes, xmpFourCc);
+        assertThat(exifIndex).isGreaterThan(Bytes.indexOf(savedBytes, anmfFourCc));
+        assertThat(xmpIndex).isGreaterThan(exifIndex);
+        assertThat(
+                        countOccurrences(
+                                Arrays.copyOfRange(savedBytes, exifIndex, savedBytes.length),
+                                anmfFourCc))
+                .isEqualTo(0);
+        ExifInterface reloadedExifInterface = new ExifInterface(imageFile);
+        assertThat(reloadedExifInterface.getAttribute(ExifInterface.TAG_MAKE)).isEqualTo("abc");
+        assertThat(reloadedExifInterface.getAttributeBytes(ExifInterface.TAG_XMP))
+                .isEqualTo(TEST_XMP.getBytes(Charsets.UTF_8));
+    }
+
+    @Test
+    @SmallTest
+    public void testWebpWithNonKeyframeVp8_saveAttributesThrowsAndPreservesFile() throws Throwable {
+        assertInvalidVp8HeaderThrowsAndPreservesFile(
+                /* frameTagFirstByte= */ (byte) 1, /* width= */ 1, /* height= */ 1);
+    }
+
+    @Test
+    @SmallTest
+    public void testWebpWithZeroVp8Width_saveAttributesThrowsAndPreservesFile() throws Throwable {
+        assertInvalidVp8HeaderThrowsAndPreservesFile(
+                /* frameTagFirstByte= */ (byte) 0, /* width= */ 0, /* height= */ 1);
+    }
+
+    @Test
+    @SmallTest
+    public void testWebpWithZeroVp8Height_saveAttributesThrowsAndPreservesFile() throws Throwable {
+        assertInvalidVp8HeaderThrowsAndPreservesFile(
+                /* frameTagFirstByte= */ (byte) 0, /* width= */ 1, /* height= */ 0);
+    }
+
+    private void assertInvalidVp8HeaderThrowsAndPreservesFile(
+            byte frameTagFirstByte, int width, int height) throws Throwable {
+        byte[] invalidVp8Bytes =
+                ByteBuffer.allocate(30)
+                        .order(ByteOrder.LITTLE_ENDIAN)
+                        .put(new byte[] {'R', 'I', 'F', 'F'})
+                        .putInt(22)
+                        .put(new byte[] {'W', 'E', 'B', 'P', 'V', 'P', '8', ' '})
+                        .putInt(10)
+                        .put(new byte[] {frameTagFirstByte, 0, 0}) // VP8 frame tag
+                        .put(new byte[] {(byte) 0x9d, (byte) 0x01, (byte) 0x2a}) // VP8 signature
+                        .putInt(width | (height << 16))
+                        .array();
+        File imageFile = tempFolder.newFile("invalid_vp8.webp");
+        Files.write(invalidVp8Bytes, imageFile);
+        ExifInterface exifInterface = new ExifInterface(imageFile);
+        exifInterface.setAttribute(ExifInterface.TAG_MAKE, "abc");
+
+        assertThrows(IOException.class, exifInterface::saveAttributes);
+
+        assertThat(Files.toByteArray(imageFile)).isEqualTo(invalidVp8Bytes);
+    }
+
+    @Test
     @LargeTest
     public void testWebpWithoutExif() throws Throwable {
         File imageFile = copyFromResourceToFile(R.raw.webp_without_exif, "webp_without_exif.webp");

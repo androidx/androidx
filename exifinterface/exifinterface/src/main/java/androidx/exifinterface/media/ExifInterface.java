@@ -6911,11 +6911,9 @@ public class ExifInterface {
         }
         ByteOrderedDataInputStream totalInputStream =
                 new ByteOrderedDataInputStream(inputStream, LITTLE_ENDIAN);
-        ByteOrderedDataOutputStream totalOutputStream =
-                new ByteOrderedDataOutputStream(outputStream, LITTLE_ENDIAN);
 
         // WebP signature
-        copy(totalInputStream, totalOutputStream, WEBP_SIGNATURE_1.length);
+        totalInputStream.skipFully(WEBP_SIGNATURE_1.length);
         int fileSize = totalInputStream.readInt() + 8;
         totalInputStream.skipFully(WEBP_SIGNATURE_2.length);
         if (fileSize < totalInputStream.position()) {
@@ -6972,11 +6970,22 @@ public class ExifInterface {
                             WEBP_CHUNK_TYPE_ANIM,
                             null);
 
+                    copyChunksUpToGivenChunkType(
+                            totalInputStream,
+                            nonHeaderOutputStream,
+                            fileSize,
+                            WEBP_CHUNK_TYPE_ANMF,
+                            null);
+
                     while (totalInputStream.position() < fileSize) {
                         byte[] type = new byte[WEBP_CHUNK_TYPE_BYTE_LENGTH];
                         totalInputStream.readFully(type);
                         if (Arrays.equals(type, WEBP_CHUNK_TYPE_ANMF)) {
                             copyWebPChunk(totalInputStream, nonHeaderOutputStream, type, fileSize);
+                        } else if (Arrays.equals(type, WEBP_CHUNK_TYPE_EXIF)
+                                || Arrays.equals(type, WEBP_CHUNK_TYPE_XMP)) {
+                            copyOrSkipWebpChunk(
+                                    totalInputStream, nonHeaderOutputStream, type, fileSize);
                         } else {
                             firstChunkAfterAnim = type;
                             break;
@@ -7010,6 +7019,12 @@ public class ExifInterface {
                         throw new IOException("Invalid VP8 chunk size");
                     }
                     totalInputStream.readFully(vp8Frame);
+                    // Per RFC 6386 Section 9.1, bit 0 of the 3-byte frame tag is 0 for a keyframe
+                    // (required for still WebP images), and bytes 3..9 only hold the start code
+                    // and dimensions for keyframes.
+                    if ((vp8Frame[0] & 1) != 0) {
+                        throw new IOException("Invalid VP8 frame type");
+                    }
 
                     // Check signature
                     byte[] vp8Signature = new byte[3];
@@ -7022,6 +7037,9 @@ public class ExifInterface {
                     widthAndHeight = totalInputStream.readInt();
                     width = widthAndHeight & 0x3FFF;
                     height = (widthAndHeight >> 16) & 0x3FFF;
+                    if (width == 0 || height == 0) {
+                        throw new IOException("Invalid VP8 dimensions");
+                    }
                     bytesToRead -= (vp8Frame.length + vp8Signature.length + 4);
                 } else if (Arrays.equals(firstChunkType, WEBP_CHUNK_TYPE_VP8L)) {
                     if (size < 1 /* VP8L signature */ + 4) {
@@ -7102,7 +7120,10 @@ public class ExifInterface {
                 copyOrSkipWebpChunk(totalInputStream, nonHeaderOutputStream, type, fileSize);
             }
 
-            // Write file length + second signature
+            // Write first signature + file length + second signature
+            ByteOrderedDataOutputStream totalOutputStream =
+                    new ByteOrderedDataOutputStream(outputStream, LITTLE_ENDIAN);
+            totalOutputStream.write(WEBP_SIGNATURE_1);
             totalOutputStream.writeInt(nonHeaderByteArrayOutputStream.size()
                     + WEBP_SIGNATURE_2.length);
             totalOutputStream.write(WEBP_SIGNATURE_2);
