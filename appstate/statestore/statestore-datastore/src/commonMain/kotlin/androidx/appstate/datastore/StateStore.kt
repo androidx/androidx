@@ -80,7 +80,7 @@ private fun <T> StateStore.SyncKey(
     // The last value read from or written to DataStore, so restoring does not write it back. A key
     // with nothing persisted holds its default value, so the default is not written either.
     val lastSynced = remember { mutableStateOf<T?>(key.defaultValue) }
-    val value = getState(key).value
+    val value = get(key).value
 
     // Keyed on Unit because we only want to restore the persisted value once, when this key
     // enters composition. Later changes are saved by the effect below.
@@ -88,7 +88,7 @@ private fun <T> StateStore.SyncKey(
         val valueJson = dataStore.data.first().asMap()[name]
         if (valueJson != null) {
             val decoded = decodeValue(serializer, valueJson, name)
-            setState(key, decoded)
+            set(key, decoded)
             lastSynced.value = decoded
         }
         restored.value = true

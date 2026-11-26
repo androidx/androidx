@@ -12,9 +12,12 @@ final class androidx.appstate.statestore/StateStore { // androidx.appstate.state
     final val keys // androidx.appstate.statestore/StateStore.keys|{}keys[0]
         final fun <get-keys>(): kotlin.collections/Set<androidx.appstate.statestore/StateStoreKey<*>> // androidx.appstate.statestore/StateStore.keys.<get-keys>|<get-keys>(){}[0]
 
-    final fun <#A1: kotlin/Any?> getState(androidx.appstate.statestore/StateStoreKey<#A1>, #A1 = ...): androidx.compose.runtime/State<#A1> // androidx.appstate.statestore/StateStore.getState|getState(androidx.appstate.statestore.StateStoreKey<0:0>;0:0){0§<kotlin.Any?>}[0]
-    final fun <#A1: kotlin/Any?> setState(androidx.appstate.statestore/StateStoreKey<#A1>, #A1) // androidx.appstate.statestore/StateStore.setState|setState(androidx.appstate.statestore.StateStoreKey<0:0>;0:0){0§<kotlin.Any?>}[0]
-    final inline fun <#A1: kotlin/Any?> updateState(androidx.appstate.statestore/StateStoreKey<#A1>, #A1 = ..., kotlin/Function1<#A1, #A1>) // androidx.appstate.statestore/StateStore.updateState|updateState(androidx.appstate.statestore.StateStoreKey<0:0>;0:0;kotlin.Function1<0:0,0:0>){0§<kotlin.Any?>}[0]
+    final fun <#A1: kotlin/Any?> get(androidx.appstate.statestore/StateStoreKey<#A1>): androidx.compose.runtime/State<#A1> // androidx.appstate.statestore/StateStore.get|get(androidx.appstate.statestore.StateStoreKey<0:0>){0§<kotlin.Any?>}[0]
+    final fun <#A1: kotlin/Any?> getOrPut(androidx.appstate.statestore/StateStoreKey<#A1>, kotlin/Function0<#A1>): androidx.compose.runtime/State<#A1> // androidx.appstate.statestore/StateStore.getOrPut|getOrPut(androidx.appstate.statestore.StateStoreKey<0:0>;kotlin.Function0<0:0>){0§<kotlin.Any?>}[0]
+    final fun <#A1: kotlin/Any?> put(androidx.appstate.statestore/StateStoreKey<#A1>, #A1): #A1? // androidx.appstate.statestore/StateStore.put|put(androidx.appstate.statestore.StateStoreKey<0:0>;0:0){0§<kotlin.Any?>}[0]
+    final fun <#A1: kotlin/Any?> set(androidx.appstate.statestore/StateStoreKey<#A1>, #A1) // androidx.appstate.statestore/StateStore.set|set(androidx.appstate.statestore.StateStoreKey<0:0>;0:0){0§<kotlin.Any?>}[0]
+    final fun <#A1: kotlin/Any?> update(androidx.appstate.statestore/StateStoreKey<#A1>, kotlin/Function1<#A1, #A1>) // androidx.appstate.statestore/StateStore.update|update(androidx.appstate.statestore.StateStoreKey<0:0>;kotlin.Function1<0:0,0:0>){0§<kotlin.Any?>}[0]
+    final fun contains(androidx.appstate.statestore/StateStoreKey<*>): kotlin/Boolean // androidx.appstate.statestore/StateStore.contains|contains(androidx.appstate.statestore.StateStoreKey<*>){}[0]
 }
 
 open class <#A: kotlin/Any?> androidx.appstate.statestore/StateStoreKey { // androidx.appstate.statestore/StateStoreKey|null[0]

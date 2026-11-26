@@ -45,9 +45,9 @@ class StateStoreDeviceTest {
         val stateStore = StateStore()
         var receivedValue: String? = null
 
-        stateStore.setState(StringKey, "initial")
+        stateStore[StringKey] = "initial"
         val job = backgroundScope.launch {
-            listener(testDispatcher) { receivedValue = stateStore.getState(StringKey).value }
+            listener(testDispatcher) { receivedValue = stateStore[StringKey].value }
         }
 
         // Wait for first composition
@@ -55,7 +55,7 @@ class StateStoreDeviceTest {
         assertThat(receivedValue).isEqualTo("initial")
 
         // Update state and verify listener is called again
-        stateStore.setState(StringKey, "updated")
+        stateStore[StringKey] = "updated"
         runRecomposition()
         assertThat(receivedValue).isEqualTo("updated")
 
@@ -63,7 +63,7 @@ class StateStoreDeviceTest {
         job.cancel()
 
         // Update state again and verify listener is NOT called
-        stateStore.setState(StringKey, "ignored")
+        stateStore[StringKey] = "ignored"
         runRecomposition()
         assertThat(receivedValue).isEqualTo("updated")
     }
@@ -71,25 +71,25 @@ class StateStoreDeviceTest {
     @Test
     fun testManualClearWithListener() = runTest {
         val stateStore = StateStore()
-        stateStore.setState(TriggerKey, "user-1")
-        stateStore.setState(StringKey, "draft")
+        stateStore[TriggerKey] = "user-1"
+        stateStore[StringKey] = "draft"
 
         val job = backgroundScope.launch {
             listener(testDispatcher) {
-                val trigger by stateStore.getState(TriggerKey)
+                val trigger by stateStore[TriggerKey]
                 LaunchedEffect(trigger) {
                     if (trigger == null) {
-                        stateStore.setState(StringKey, StringKey.defaultValue)
+                        stateStore[StringKey] = StringKey.defaultValue
                     }
                 }
             }
         }
         runRecomposition()
-        assertThat(stateStore.getState(StringKey).value).isEqualTo("draft")
+        assertThat(stateStore[StringKey].value).isEqualTo("draft")
 
-        stateStore.setState(TriggerKey, null)
+        stateStore[TriggerKey] = null
         runRecomposition()
-        assertThat(stateStore.getState(StringKey).value).isEqualTo(StringKey.defaultValue)
+        assertThat(stateStore[StringKey].value).isEqualTo(StringKey.defaultValue)
 
         job.cancel()
     }

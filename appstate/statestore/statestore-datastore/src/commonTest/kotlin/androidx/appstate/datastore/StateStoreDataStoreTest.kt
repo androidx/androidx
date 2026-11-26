@@ -69,7 +69,7 @@ class StateStoreDataStoreTest {
         val stateStore = StateStore()
         val job = launch { stateStore.syncToDataStore(dataStore) }
 
-        val state = stateStore.getState(StringKey)
+        val state = stateStore[StringKey]
         assertThat(state.value).isEqualTo(defaultValue)
 
         // Nothing is written until the value changes
@@ -88,20 +88,20 @@ class StateStoreDataStoreTest {
         val dataStore = inMemoryStateStoreDataStore()
         val updatedValue = "new value"
         val stateStore = StateStore()
-        stateStore.getState(StringKey)
+        stateStore[StringKey]
         val job = launch { stateStore.syncToDataStore(dataStore) }
 
         // Update StateStore key value
-        stateStore.setState(StringKey, updatedValue)
+        stateStore.set(StringKey, updatedValue)
 
         // Ensure compose snapshot effects are propagated
         sendApplyNotifications()
         advanceUntilIdle()
 
-        val state = stateStore.getState(StringKey)
+        val state = stateStore[StringKey]
         assertThat(state.value).isEqualTo(updatedValue)
 
-        val stateStoreValue = stateStore.getState(StringKey).value
+        val stateStoreValue = stateStore[StringKey].value
         val stateStoreDataStore = dataStore.data.first { it[StringKey] == updatedValue }
 
         // Confirm datastore reflects the updated state store
@@ -120,19 +120,19 @@ class StateStoreDataStoreTest {
         val updatedValue = 10
 
         val stateStore = StateStore()
-        stateStore.getState(IntKey)
+        stateStore[IntKey]
         val job = launch { stateStore.syncToDataStore(dataStore) }
 
         // Set initial StateStore value
-        stateStore.setState(IntKey, initialValue)
+        stateStore.set(IntKey, initialValue)
         // Update StateStore key value
-        stateStore.updateState(IntKey) { it + 5 }
+        stateStore.update(IntKey) { it + 5 }
 
         // Ensure compose snapshot effects are propagated
         sendApplyNotifications()
         advanceUntilIdle()
 
-        val stateStoreValue = stateStore.getState(IntKey).value
+        val stateStoreValue = stateStore[IntKey].value
         val stateStoreDataStore = dataStore.data.first { it[IntKey] == updatedValue }
 
         // Confirm datastore reflects the updated state store
@@ -149,17 +149,17 @@ class StateStoreDataStoreTest {
         val dataStore = inMemoryStateStoreDataStore()
         val updatedValue = "new value"
         val stateStore = StateStore()
-        stateStore.getState(NonPersistedStringKey)
+        stateStore[NonPersistedStringKey]
         val job = launch { stateStore.syncToDataStore(dataStore) }
 
         // Update StateStore key value
-        stateStore.setState(NonPersistedStringKey, updatedValue)
+        stateStore.set(NonPersistedStringKey, updatedValue)
 
         // Ensure compose snapshot effects are propagated
         sendApplyNotifications()
         advanceUntilIdle()
 
-        val state = stateStore.getState(NonPersistedStringKey)
+        val state = stateStore[NonPersistedStringKey]
         assertThat(state.value).isEqualTo(updatedValue)
 
         val stateStoreDataStore = dataStore.data.first()
@@ -183,7 +183,7 @@ class StateStoreDataStoreTest {
 
         val stateStore = StateStore()
         // Initialize StateStore with default value
-        val state = stateStore.getState(StringKey)
+        val state = stateStore[StringKey]
         assertThat(state.value).isEqualTo(defaultValue)
 
         // Register the listener, which should trigger a datastore read and update stateStore
@@ -211,13 +211,13 @@ class StateStoreDataStoreTest {
         val secondValue = "second value"
 
         val stateStore = StateStore()
-        stateStore.getState(StringKey)
+        stateStore[StringKey]
 
         // Register the listener and capture the job so we can cancel for cleanup
         val job = launch { stateStore.syncToDataStore(dataStore) }
 
         // Update StateStore key value
-        stateStore.setState(StringKey, firstValue)
+        stateStore.set(StringKey, firstValue)
 
         sendApplyNotifications()
         advanceUntilIdle()
@@ -230,13 +230,13 @@ class StateStoreDataStoreTest {
         job.cancel()
 
         // Update StateStore key value again
-        stateStore.setState(StringKey, secondValue)
+        stateStore.set(StringKey, secondValue)
 
         sendApplyNotifications()
         advanceUntilIdle()
 
         // Confirm StateStore was updated
-        val state = stateStore.getState(StringKey)
+        val state = stateStore[StringKey]
         assertThat(state.value).isEqualTo(secondValue)
 
         // Confirm datastore does NOT reflect the second update

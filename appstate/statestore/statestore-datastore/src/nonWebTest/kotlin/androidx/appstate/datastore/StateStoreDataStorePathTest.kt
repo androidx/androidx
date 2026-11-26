@@ -64,9 +64,9 @@ class StateStoreDataStorePathTest {
         // 1st StateStore: write a value through the file-backed sync
         val firstScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
         val first = StateStore()
-        first.getState(StringKey)
+        first[StringKey]
         firstScope.launch { first.syncToDataStore(testFile.toString(), firstScope) }
-        first.setState(StringKey, storedValue)
+        first[StringKey] = storedValue
         sendApplyNotifications()
         withContext(Dispatchers.Default) {
             withTimeout(5_000) {
@@ -79,7 +79,7 @@ class StateStoreDataStorePathTest {
         // 2nd StateStore: the same path restores the value
         val secondScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
         val second = StateStore()
-        val state = second.getState(StringKey)
+        val state = second[StringKey]
         secondScope.launch { second.syncToDataStore(testFile.toString(), secondScope) }
         withContext(Dispatchers.Default) {
             withTimeout(5_000) { snapshotFlow { state.value }.first { it == storedValue } }
