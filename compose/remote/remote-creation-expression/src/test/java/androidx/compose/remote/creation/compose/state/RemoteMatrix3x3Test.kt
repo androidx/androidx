@@ -51,9 +51,38 @@ class RemoteMatrix3x3Test {
         assertThat(tx1.cacheKey).isNotNull()
         assertThat(tx1.cacheKey).isNotEqualTo(rotate1.cacheKey)
 
-        val combined = m1 * rotate1
+        val combined = tx1 * rotate1
         assertThat(combined.cacheKey).isNotNull()
         assertThat(combined.cacheKey).isNotEqualTo(rotate1.cacheKey)
+        assertThat(combined.cacheKey).isNotEqualTo(tx1.cacheKey)
+    }
+
+    @Test
+    fun times_withIdentity_returnsNonIdentityOperand() {
+        val identity = createIdentity()
+        val translate = createTranslateXy(RemoteFloat(10f), RemoteFloat(20f))
+
+        assertThat(identity * translate).isSameInstanceAs(translate)
+        assertThat(translate * identity).isSameInstanceAs(translate)
+        assertThat((identity * identity).isIdentity).isTrue()
+    }
+
+    @Test
+    fun times_withIdentity_doesNotEmitIdentityOrMulOps() {
+        val identity = createIdentity()
+        val translate = createTranslateXy(RemoteFloat(10f), RemoteFloat(20f))
+
+        val leftId = creationState.getId(identity * translate)
+        val rightId = creationState.getId(translate * identity)
+        val baseId = creationState.getId(translate)
+
+        assertThat(leftId).isEqualTo(baseId)
+        assertThat(rightId).isEqualTo(baseId)
+
+        makeAndPaintCoreDocument()
+        val expression = (context.getObject(baseId) as MatrixExpression).toString()
+        assertThat(expression).doesNotContain("IDENTITY")
+        assertThat(expression).doesNotContain("MUL")
     }
 
     @Test
@@ -210,11 +239,16 @@ class RemoteMatrix3x3Test {
         val y = createNamedRemoteFloat("y", 20f)
         val translate = createTranslateXy(x, y)
         val rotate = createRotate(x)
+        val scale = createScaleX(x)
 
         val combined = translate * rotate
         assertThat(combined.toString()).isEqualTo("translate(user:x, user:y) * rotate(user:x)")
+        assertThat((combined * scale).toString())
+            .isEqualTo("translate(user:x, user:y) * rotate(user:x) * scaleX(user:x)")
         assertThat((combined * identity).toString())
-            .isEqualTo("translate(user:x, user:y) * rotate(user:x) * identity()")
+            .isEqualTo("translate(user:x, user:y) * rotate(user:x)")
+        assertThat((identity * combined).toString())
+            .isEqualTo("translate(user:x, user:y) * rotate(user:x)")
     }
 
     private fun makeAndPaintCoreDocument() = context.loadDocument(creationState)
