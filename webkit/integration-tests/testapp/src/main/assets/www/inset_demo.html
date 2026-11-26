@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<!--
+  Copyright 2026 The Android Open Source Project
+
+  Licensed under the Apache License, Version 2.0 (the "License");
+  you may not use this file except in compliance with the License.
+  You may obtain a copy of the License at
+
+       http://www.apache.org/licenses/LICENSE-2.0
+
+  Unless required by applicable law or agreed to in writing, software
+  distributed under the License is distributed on an "AS IS" BASIS,
+  WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+  See the License for the specific language governing permissions and
+  limitations under the License.
+  -->
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Top inset demo</title>
+<style>
+  html { background: #fff8e1; }
+  body { margin: 0; font: 16px sans-serif; }
+  header {
+    position: sticky; top: 0; height: 48px; line-height: 48px; padding: 0 12px;
+    background: #1a73e8; color: white;
+  }
+  footer {
+    position: fixed; left: 0; right: 0; bottom: 0; padding: 8px 12px;
+    background: #202124; color: #e8eaed; font: 12px monospace; white-space: pre;
+  }
+  button { font-size: 16px; padding: 8px 16px; margin: 12px; }
+  .row { height: 64px; line-height: 64px; padding: 0 12px; border-bottom: 1px solid #ddd; }
+  .probe { position: fixed; top: 0; left: 0; width: 0; visibility: hidden; }
+</style>
+</head>
+<body>
+<header>Sticky header</header>
+<button id="tap">Taps: 0</button>
+<a href="?next">Load this page again</a>
+<div id="rows"></div>
+<footer id="metrics"></footer>
+<div class="probe" id="svh" style="height: 100svh"></div>
+<div class="probe" id="lvh" style="height: 100lvh"></div>
+<div class="probe" id="dvh" style="height: 100dvh"></div>
+<script>
+  const rows = document.getElementById('rows');
+  for (let i = 1; i <= 80; i++) {
+    const row = document.createElement('div');
+    row.className = 'row';
+    row.textContent = 'Row ' + i;
+    rows.appendChild(row);
+  }
+
+  let taps = 0;
+  let resizes = 0;
+  const tap = document.getElementById('tap');
+  tap.addEventListener('click', () => {
+    tap.textContent = 'Taps: ' + (++taps);
+    update();
+  });
+
+  const metrics = document.getElementById('metrics');
+  let last = '';
+  function update() {
+    const height = id => document.getElementById(id).offsetHeight;
+    const text =
+        'inner ' + window.innerHeight + ' svh ' + height('svh') + ' lvh ' + height('lvh') +
+        ' dvh ' + height('dvh') + '\nscrollY ' + Math.round(window.scrollY) + ' resizes ' +
+        resizes + ' taps ' + taps;
+    metrics.textContent = text;
+    const logged = text.replace(/scrollY -?\d+ /, '');
+    if (logged !== last) {
+      last = logged;
+      console.log('inset demo: ' + text.replace('\n', ' '));
+    }
+  }
+  window.addEventListener('resize', () => { resizes++; update(); });
+  window.addEventListener('scroll', update);
+  update();
+</script>
+</body>
+</html>
