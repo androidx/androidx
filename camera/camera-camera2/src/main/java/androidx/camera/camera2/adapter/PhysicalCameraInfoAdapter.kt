@@ -134,6 +134,12 @@ public class PhysicalCameraInfoAdapter(
         throw UnsupportedOperationException("Physical camera doesn't support this function")
     }
 
+    override fun getSupportedColorSpaces(
+        dynamicRange: DynamicRange
+    ): Set<androidx.camera.core.ColorSpace> {
+        throw UnsupportedOperationException("Physical camera doesn't support this function")
+    }
+
     override fun getPhysicalCameraInfos(): Set<CameraInfo> = emptySet()
 
     override fun getCameraIdentifier(): CameraIdentifier? {

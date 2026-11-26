@@ -108,4 +108,12 @@ internal object DynamicRangeConversions {
         // No profile supported
         return null
     }
+
+    /**
+     * Returns all Camera2 dynamic range profile constants matching a fully specified
+     * [DynamicRange].
+     */
+    fun dynamicRangeToProfiles(dynamicRange: DynamicRange): List<Long> {
+        return DR_TO_PROFILE_MAP[dynamicRange] ?: emptyList()
+    }
 }

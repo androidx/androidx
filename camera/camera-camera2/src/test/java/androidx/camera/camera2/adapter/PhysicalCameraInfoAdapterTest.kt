@@ -184,4 +184,18 @@ class PhysicalCameraInfoAdapterTest {
         assertThat(identifier).isNotNull()
         assertThat(identifier!!.cameraIds).containsExactly(CompositeCameraId("0", physicalCameraId))
     }
+
+    @Test
+    fun getSupportedColorSpaces_throwsUnsupportedOperationException() {
+        val adapter =
+            PhysicalCameraInfoAdapter(
+                defaultCameraProperties,
+                defaultIntrinsicZoomCalculator,
+                parentCameraInfo = defaultParentCameraInfo,
+            )
+
+        org.junit.Assert.assertThrows(UnsupportedOperationException::class.java) {
+            adapter.getSupportedColorSpaces(androidx.camera.core.DynamicRange.SDR)
+        }
+    }
 }
