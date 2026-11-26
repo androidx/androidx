@@ -469,4 +469,13 @@ public class WebViewProviderAdapter {
         mImpl.clearDownloadHandler();
     }
 
+    /**
+     * Adapter method for {@link WebViewCompat#setInset(WebView, int, int, int)}.
+     */
+    @UiThread
+    @WebViewCompat.ExperimentalInset
+    public void setInset(int type, int visualInset, int layoutInset) {
+        mImpl.setInset(type, visualInset, layoutInset);
+    }
+
 }
