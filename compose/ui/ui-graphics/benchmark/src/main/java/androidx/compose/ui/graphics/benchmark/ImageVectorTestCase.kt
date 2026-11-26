@@ -17,6 +17,7 @@
 package androidx.compose.ui.graphics.benchmark
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.testutils.LayeredComposeTestCase
@@ -76,45 +77,83 @@ class ProgrammaticVectorTestCase : ImageVectorTestCase() {
     override val testTag = "Vector"
 
     companion object {
-        private val imageVector =
-            ImageVector.Builder(
-                    defaultWidth = 24.dp,
-                    defaultHeight = 24.dp,
-                    viewportWidth = 24f,
-                    viewportHeight = 24f,
-                )
-                .apply {
-                    addPath(
-                        PathData {
-                            moveTo(3f, 18f)
-                            horizontalLineToRelative(18f)
-                            verticalLineToRelative(-2f)
-                            lineTo(3f, 16f)
-                            verticalLineToRelative(2f)
-                            close()
-                            moveTo(3f, 13f)
-                            horizontalLineToRelative(18f)
-                            verticalLineToRelative(-2f)
-                            lineTo(3f, 11f)
-                            verticalLineToRelative(2f)
-                            close()
-                            moveTo(3f, 6f)
-                            verticalLineToRelative(2f)
-                            horizontalLineToRelative(18f)
-                            lineTo(21f, 6f)
-                            lineTo(3f, 6f)
-                            close()
-                        },
-                        fill = SolidColor(Color.Black),
-                        fillAlpha = 1f,
-                        stroke = null,
-                        strokeAlpha = 1f,
-                        strokeLineWidth = 1f,
-                        strokeLineCap = StrokeCap.Butt,
-                        strokeLineJoin = StrokeJoin.Bevel,
-                        strokeLineMiter = 1f,
-                    )
-                }
-                .build()
+        private val imageVector = buildMenuImageVector()
     }
 }
+
+/**
+ * Test case that supplies a fresh [ImageVector] per benchmark iteration (built when the test case
+ * is instantiated outside measurement) so [rememberVectorPainter] hits an uncached [ImageVector].
+ */
+class UncachedProgrammaticVectorTestCase : ImageVectorTestCase() {
+    private val imageVector = buildMenuImageVector()
+
+    @Composable override fun getPainter() = rememberVectorPainter(imageVector)
+
+    override val testTag = "UncachedVector"
+}
+
+/**
+ * Test case that reuses the same [ImageVector] across multiple [rememberVectorPainter] call sites.
+ */
+class SharedProgrammaticVectorTestCase(private val count: Int = 10) : LayeredComposeTestCase() {
+
+    @Composable
+    override fun MeasuredContent() {
+        Row {
+            repeat(count) {
+                Box(Modifier.size(24.dp).paint(rememberVectorPainter(imageVector)))
+            }
+        }
+    }
+
+    @Composable
+    override fun ContentWrappers(content: @Composable () -> Unit) {
+        Box { content() }
+    }
+
+    companion object {
+        private val imageVector = buildMenuImageVector()
+    }
+}
+
+private fun buildMenuImageVector(): ImageVector =
+    ImageVector.Builder(
+            defaultWidth = 24.dp,
+            defaultHeight = 24.dp,
+            viewportWidth = 24f,
+            viewportHeight = 24f,
+        )
+        .apply {
+            addPath(
+                PathData {
+                    moveTo(3f, 18f)
+                    horizontalLineToRelative(18f)
+                    verticalLineToRelative(-2f)
+                    lineTo(3f, 16f)
+                    verticalLineToRelative(2f)
+                    close()
+                    moveTo(3f, 13f)
+                    horizontalLineToRelative(18f)
+                    verticalLineToRelative(-2f)
+                    lineTo(3f, 11f)
+                    verticalLineToRelative(2f)
+                    close()
+                    moveTo(3f, 6f)
+                    verticalLineToRelative(2f)
+                    horizontalLineToRelative(18f)
+                    lineTo(21f, 6f)
+                    lineTo(3f, 6f)
+                    close()
+                },
+                fill = SolidColor(Color.Black),
+                fillAlpha = 1f,
+                stroke = null,
+                strokeAlpha = 1f,
+                strokeLineWidth = 1f,
+                strokeLineCap = StrokeCap.Butt,
+                strokeLineJoin = StrokeJoin.Bevel,
+                strokeLineMiter = 1f,
+            )
+        }
+        .build()

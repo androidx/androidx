@@ -75,4 +75,24 @@ open class VectorBenchmark {
     fun programmatic_draw() {
         benchmarkRule.benchmarkFirstDraw { ProgrammaticVectorTestCase() }
     }
+
+    @Test
+    fun programmatic_uncached_compose() {
+        benchmarkRule.benchmarkFirstCompose { UncachedProgrammaticVectorTestCase() }
+    }
+
+    @Test
+    fun programmatic_uncached_draw() {
+        benchmarkRule.benchmarkFirstDraw { UncachedProgrammaticVectorTestCase() }
+    }
+
+    @Test
+    fun programmatic_shared_compose() {
+        benchmarkRule.benchmarkFirstCompose { SharedProgrammaticVectorTestCase() }
+    }
+
+    @Test
+    fun programmatic_shared_draw() {
+        benchmarkRule.benchmarkFirstDraw { SharedProgrammaticVectorTestCase() }
+    }
 }
