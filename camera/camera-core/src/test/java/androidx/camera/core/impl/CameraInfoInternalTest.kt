@@ -15,16 +15,34 @@
  */
 package androidx.camera.core.impl
 
+import android.content.Context
+import android.graphics.ImageFormat.JPEG
+import android.graphics.ImageFormat.RAW_SENSOR
+import android.graphics.ImageFormat.YUV_420_888
+import android.os.Build
 import android.util.Range
+import android.util.Size
+import androidx.camera.core.CameraFilter
+import androidx.camera.core.CameraInfo
 import androidx.camera.core.CameraUseCaseAdapterProvider
+import androidx.camera.core.CameraUseCaseAdapterProviderImpl
+import androidx.camera.core.ColorSpace
 import androidx.camera.core.CompositionSettings
+import androidx.camera.core.DynamicRange
+import androidx.camera.core.ImageAnalysis
+import androidx.camera.core.ImageCapture
+import androidx.camera.core.Preview
 import androidx.camera.core.SessionConfig
 import androidx.camera.core.UseCase
+import androidx.camera.core.featuregroup.impl.ResolvedFeatureGroup
+import androidx.camera.core.impl.ImageFormatConstants.INTERNAL_DEFINED_IMAGE_FORMAT_PRIVATE
 import androidx.camera.core.impl.SessionConfig.SESSION_TYPE_HIGH_SPEED
 import androidx.camera.core.impl.StreamSpec.FRAME_RATE_RANGE_UNSPECIFIED
+import androidx.camera.core.impl.UseCaseConfigFactory.CaptureType
 import androidx.camera.core.internal.CameraUseCaseAdapter
 import androidx.camera.core.internal.StreamSpecQueryResult
 import androidx.camera.core.internal.StreamSpecsCalculator
+import androidx.camera.core.internal.StreamSpecsCalculatorImpl
 import androidx.camera.testing.fakes.FakeCamera
 import androidx.camera.testing.fakes.FakeCameraInfoInternal
 import androidx.camera.testing.impl.EncoderProfilesUtil.RESOLUTION_1080P
@@ -34,10 +52,20 @@ import androidx.camera.testing.impl.FrameRateUtil.FPS_120_120
 import androidx.camera.testing.impl.FrameRateUtil.FPS_240_240
 import androidx.camera.testing.impl.FrameRateUtil.FPS_30_120
 import androidx.camera.testing.impl.FrameRateUtil.FPS_30_240
+import androidx.camera.testing.impl.fakes.FakeCameraConfig
 import androidx.camera.testing.impl.fakes.FakeCameraCoordinator
+import androidx.camera.testing.impl.fakes.FakeCameraDeviceSurfaceManager
+import androidx.camera.testing.impl.fakes.FakeCameraFactory
+import androidx.camera.testing.impl.fakes.FakeCameraFilter
+import androidx.camera.testing.impl.fakes.FakeSessionProcessor
 import androidx.camera.testing.impl.fakes.FakeUseCase
 import androidx.camera.testing.impl.fakes.FakeUseCaseConfigFactory
+import androidx.test.core.app.ApplicationProvider
+import androidx.test.filters.SdkSuppress
 import com.google.common.truth.Truth.assertThat
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
+import org.junit.After
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -50,6 +78,11 @@ private const val CAMERA_ID = "2"
 @DoNotInstrument
 @Config(sdk = [Config.ALL_SDKS])
 internal class CameraInfoInternalTest {
+
+    @After
+    fun tearDown() {
+        ExtendedCameraConfigProviderStore.clear()
+    }
 
     @Test
     fun selector_findsMatchingCamera() {
@@ -182,6 +215,420 @@ internal class CameraInfoInternalTest {
         )
 
         assertThat(capturedTargetFrameRates).containsExactly(FRAME_RATE_RANGE_UNSPECIFIED)
+    }
+
+    @SdkSuppress(minSdkVersion = 33)
+    @Test
+    fun isSessionConfigSupported_withExtensionAdapterCameraInfo_rejectsHdrPreview() {
+        val env = createSimulationEnvironment()
+        val hdrPreview = Preview.Builder().setDynamicRange(DynamicRange.HLG_10_BIT).build()
+        val hdrSessionConfig = SessionConfig(listOf(hdrPreview))
+        val extensionCameraInfo =
+            AdapterCameraInfo(env.cameraInfo, FakeCameraConfig(FakeSessionProcessor()))
+
+        assertThat(env.cameraInfo.isSessionConfigSupported(hdrSessionConfig)).isTrue()
+        assertThat(extensionCameraInfo.isSessionConfigSupported(hdrSessionConfig)).isFalse()
+    }
+
+    @Test
+    fun isSessionConfigSupported_withExtensionAdapterCameraInfo_rejectsRawImageCapture() {
+        val env = createSimulationEnvironment()
+        val rawImageCapture =
+            ImageCapture.Builder().setOutputFormat(ImageCapture.OUTPUT_FORMAT_RAW).build()
+        val rawSessionConfig = SessionConfig(listOf(rawImageCapture))
+        val extensionCameraInfo =
+            AdapterCameraInfo(env.cameraInfo, FakeCameraConfig(FakeSessionProcessor()))
+
+        assertThat(env.cameraInfo.isSessionConfigSupported(rawSessionConfig)).isTrue()
+        assertThat(extensionCameraInfo.isSessionConfigSupported(rawSessionConfig)).isFalse()
+    }
+
+    @Test
+    fun isSessionConfigSupported_withExtensionAdapterCameraInfo_rejectsUnsupportedImageAnalysis() {
+        val env = createSimulationEnvironment()
+        val analysisSessionConfig = SessionConfig(listOf(ImageAnalysis.Builder().build()))
+        val extensionConfig = createAnalysisRejectingExtensionConfig(Identifier.create("ext_no_ia"))
+        val extensionCameraInfo = AdapterCameraInfo(env.cameraInfo, extensionConfig)
+
+        assertThat(env.cameraInfo.isSessionConfigSupported(analysisSessionConfig)).isTrue()
+        assertThat(extensionCameraInfo.isSessionConfigSupported(analysisSessionConfig)).isFalse()
+    }
+
+    @Test
+    fun isSessionConfigSupported_withExtensionAdapterCameraInfo_allowsSdrPreviewAndImageCapture() {
+        val env = createSimulationEnvironment()
+        val sessionConfig =
+            SessionConfig(listOf(Preview.Builder().build(), ImageCapture.Builder().build()))
+        val extensionCameraInfo =
+            AdapterCameraInfo(env.cameraInfo, FakeCameraConfig(FakeSessionProcessor()))
+
+        assertThat(extensionCameraInfo.isSessionConfigSupported(sessionConfig)).isTrue()
+    }
+
+    @SdkSuppress(minSdkVersion = 33)
+    @Test
+    fun isSessionConfigSupported_baseCameraInfoWithExtensionCameraFilter_rejectsHdrPreview() {
+        val env = createSimulationEnvironment()
+        val filterId = Identifier.create("ext_filter")
+        val extConfig = FakeCameraConfig(FakeSessionProcessor(), compatibilityId = filterId)
+        ExtendedCameraConfigProviderStore.addConfig(filterId) { _, _ -> extConfig }
+        val extFilter = FakeCameraFilter(filterId)
+
+        val hdrSessionConfig =
+            SessionConfig(
+                listOf(Preview.Builder().setDynamicRange(DynamicRange.HLG_10_BIT).build()),
+                cameraFilter = extFilter,
+            )
+        val sdrSessionConfig =
+            SessionConfig(listOf(Preview.Builder().build()), cameraFilter = extFilter)
+
+        assertThat(env.cameraInfo.isSessionConfigSupported(hdrSessionConfig)).isFalse()
+        assertThat(env.cameraInfo.isSessionConfigSupported(sdrSessionConfig)).isTrue()
+    }
+
+    @Test
+    fun isSessionConfigSupported_conflictingExtensionAdapterAndFilter_returnsFalse() {
+        val env = createSimulationEnvironment()
+        val filterIdA = Identifier.create("ext_mode_a")
+        val filterIdB = Identifier.create("ext_mode_b")
+        val extConfigA = FakeCameraConfig(FakeSessionProcessor(), compatibilityId = filterIdA)
+        val extConfigB = FakeCameraConfig(FakeSessionProcessor(), compatibilityId = filterIdB)
+        ExtendedCameraConfigProviderStore.addConfig(filterIdA) { _, _ -> extConfigA }
+        ExtendedCameraConfigProviderStore.addConfig(filterIdB) { _, _ -> extConfigB }
+        val extCameraInfoA = AdapterCameraInfo(env.cameraInfo, extConfigA)
+
+        val matchingConfig =
+            SessionConfig(
+                listOf(Preview.Builder().build()),
+                cameraFilter = FakeCameraFilter(filterIdA),
+            )
+        val conflictingConfig =
+            SessionConfig(
+                listOf(Preview.Builder().build()),
+                cameraFilter = FakeCameraFilter(filterIdB),
+            )
+
+        assertThat(extCameraInfoA.isSessionConfigSupported(matchingConfig)).isTrue()
+        assertThat(extCameraInfoA.isSessionConfigSupported(conflictingConfig)).isFalse()
+    }
+
+    @Test
+    fun isSessionConfigSupported_whenFilterConfigProviderThrowsNpe_returnsFalse() {
+        val env = createSimulationEnvironment()
+        val filterId = Identifier.create("throwing_ext_filter")
+        ExtendedCameraConfigProviderStore.addConfig(filterId) { _, _ ->
+            throw NullPointerException("Simulated capability fetch failure")
+        }
+        val sessionConfig =
+            SessionConfig(
+                listOf(Preview.Builder().build()),
+                cameraFilter = FakeCameraFilter(filterId),
+            )
+
+        assertThat(env.cameraInfo.isSessionConfigSupported(sessionConfig)).isFalse()
+    }
+
+    @Test
+    fun isSessionConfigSupported_doesNotMutateLiveCameraExtendedConfig() {
+        val env = createSimulationEnvironment()
+        val liveExtConfig = FakeCameraConfig(FakeSessionProcessor())
+        env.camera.setExtendedConfig(liveExtConfig)
+
+        val sessionConfig = SessionConfig(listOf(Preview.Builder().build()))
+        assertThat(env.cameraInfo.isSessionConfigSupported(sessionConfig)).isTrue()
+        assertThat(env.camera.extendedConfig).isSameInstanceAs(liveExtConfig)
+
+        val secondExtConfig = FakeCameraConfig(FakeSessionProcessor())
+        val secondExtCameraInfo = AdapterCameraInfo(env.cameraInfo, secondExtConfig)
+        env.camera.setExtendedConfig(CameraConfigs.defaultConfig())
+        assertThat(secondExtCameraInfo.isSessionConfigSupported(sessionConfig)).isTrue()
+        assertThat(env.camera.extendedConfig).isSameInstanceAs(CameraConfigs.defaultConfig())
+    }
+
+    @Test
+    fun getSupportedFrameRateRanges_withRejectingCameraFilter_returnsEmpty() {
+        val cameraInfo =
+            FakeCameraInfoInternal().apply {
+                setCameraUseCaseAdapterProvider(createFakeCameraUseCaseAdapterProvider())
+            }
+        val sessionConfig =
+            SessionConfig(listOf(FakeUseCase()), cameraFilter = createRejectingFilter())
+
+        assertThat(cameraInfo.getSupportedFrameRateRanges(sessionConfig)).isEmpty()
+    }
+
+    @Test
+    fun isResolvedFeatureGroupSupported_withRejectingCameraFilter_returnsFalse() {
+        val cameraInfo =
+            FakeCameraInfoInternal().apply {
+                setCameraUseCaseAdapterProvider(createFakeCameraUseCaseAdapterProvider())
+            }
+        val sessionConfig =
+            SessionConfig(listOf(FakeUseCase()), cameraFilter = createRejectingFilter())
+
+        assertThat(
+                cameraInfo.isResolvedFeatureGroupSupported(
+                    ResolvedFeatureGroup(emptySet()),
+                    sessionConfig,
+                )
+            )
+            .isFalse()
+    }
+
+    @Test
+    fun isResolvedFeatureGroupSupported_withExtensionAdapterCameraInfo_usesCameraConfig() {
+        val env = createSimulationEnvironment()
+        val analysisSessionConfig = SessionConfig(listOf(ImageAnalysis.Builder().build()))
+        val extensionConfig = createAnalysisRejectingExtensionConfig(Identifier.create("ext_no_ia"))
+        val extensionCameraInfo = AdapterCameraInfo(env.cameraInfo, extensionConfig)
+        val emptyFeatureGroup = ResolvedFeatureGroup(emptySet())
+
+        assertThat(
+                env.cameraInfo.isResolvedFeatureGroupSupported(
+                    emptyFeatureGroup,
+                    analysisSessionConfig,
+                )
+            )
+            .isTrue()
+        assertThat(
+                extensionCameraInfo.isResolvedFeatureGroupSupported(
+                    emptyFeatureGroup,
+                    analysisSessionConfig,
+                )
+            )
+            .isFalse()
+    }
+
+    @Test
+    fun isSessionConfigSupported_extensionNeedingPlaceholderPreview_offMainThread_succeeds() {
+        val env = createSimulationEnvironment()
+        val extCameraInfo = AdapterCameraInfo(env.cameraInfo, createCoexistingRuleExtensionConfig())
+        val imageOnly = SessionConfig(listOf(ImageCapture.Builder().build()))
+        val previewOnly = SessionConfig(listOf(Preview.Builder().build()))
+        val executor = Executors.newSingleThreadExecutor()
+        try {
+            assertThat(
+                    executor
+                        .submit<Boolean> { extCameraInfo.isSessionConfigSupported(imageOnly) }
+                        .get(5, TimeUnit.SECONDS)
+                )
+                .isTrue()
+            assertThat(
+                    executor
+                        .submit<Set<Range<Int>>> {
+                            extCameraInfo.getSupportedFrameRateRanges(imageOnly)
+                        }
+                        .get(5, TimeUnit.SECONDS)
+                )
+                .isNotEmpty()
+            assertThat(
+                    executor
+                        .submit<Boolean> {
+                            extCameraInfo.isResolvedFeatureGroupSupported(
+                                ResolvedFeatureGroup(emptySet()),
+                                imageOnly,
+                            )
+                        }
+                        .get(5, TimeUnit.SECONDS)
+                )
+                .isTrue()
+            assertThat(
+                    executor
+                        .submit<Boolean> { extCameraInfo.isSessionConfigSupported(previewOnly) }
+                        .get(5, TimeUnit.SECONDS)
+                )
+                .isTrue()
+        } finally {
+            executor.shutdownNow()
+        }
+    }
+
+    @Test
+    fun isSessionConfigSupported_extensionFilterNeedingPlaceholderPreview_offMainThread_succeeds() {
+        val env = createSimulationEnvironment()
+        val filterId = Identifier.create("ext_coexisting_filter")
+        val extConfig = createCoexistingRuleExtensionConfig(compatibilityId = filterId)
+        ExtendedCameraConfigProviderStore.addConfig(filterId) { _, _ -> extConfig }
+        val imageOnly =
+            SessionConfig(
+                listOf(ImageCapture.Builder().build()),
+                cameraFilter = FakeCameraFilter(filterId),
+            )
+        val executor = Executors.newSingleThreadExecutor()
+        try {
+            assertThat(
+                    executor
+                        .submit<Boolean> { env.cameraInfo.isSessionConfigSupported(imageOnly) }
+                        .get(5, TimeUnit.SECONDS)
+                )
+                .isTrue()
+            assertThat(
+                    executor
+                        .submit<Set<Range<Int>>> {
+                            env.cameraInfo.getSupportedFrameRateRanges(imageOnly)
+                        }
+                        .get(5, TimeUnit.SECONDS)
+                )
+                .isNotEmpty()
+        } finally {
+            executor.shutdownNow()
+        }
+    }
+
+    @Config(minSdk = Build.VERSION_CODES.TIRAMISU)
+    @Test
+    fun getSupportedFrameRateRanges_withExtensionAdapterCameraInfo_rejectsHdrPreview() {
+        val env = createSimulationEnvironment()
+        val hdrPreview = Preview.Builder().setDynamicRange(DynamicRange.HLG_10_BIT).build()
+        val hdrSessionConfig = SessionConfig(listOf(hdrPreview))
+        val extensionCameraInfo =
+            AdapterCameraInfo(env.cameraInfo, FakeCameraConfig(FakeSessionProcessor()))
+
+        assertThat(env.cameraInfo.getSupportedFrameRateRanges(hdrSessionConfig)).isNotEmpty()
+        assertThat(extensionCameraInfo.getSupportedFrameRateRanges(hdrSessionConfig)).isEmpty()
+    }
+
+    @Test
+    fun getSupportedFrameRateRanges_withExtensionCameraFilter_rejectsUnsupportedImageAnalysis() {
+        val env = createSimulationEnvironment()
+        val filterId = Identifier.create("ext_no_ia_fps")
+        val extConfig = createAnalysisRejectingExtensionConfig(filterId)
+        ExtendedCameraConfigProviderStore.addConfig(filterId) { _, _ -> extConfig }
+
+        val analysisWithoutFilter = SessionConfig(listOf(ImageAnalysis.Builder().build()))
+        val analysisWithFilter =
+            SessionConfig(
+                listOf(ImageAnalysis.Builder().build()),
+                cameraFilter = FakeCameraFilter(filterId),
+            )
+
+        assertThat(env.cameraInfo.getSupportedFrameRateRanges(analysisWithoutFilter)).isNotEmpty()
+        assertThat(env.cameraInfo.getSupportedFrameRateRanges(analysisWithFilter)).isEmpty()
+    }
+
+    @Config(minSdk = Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
+    @Test
+    fun isSessionConfigSupported_withExtensionAdapterCameraInfo_rejectsDisplayP3AndAllowsSrgb() {
+        val env = createSimulationEnvironment()
+        val extensionCameraInfo =
+            AdapterCameraInfo(env.cameraInfo, FakeCameraConfig(FakeSessionProcessor()))
+        val displayP3Session =
+            SessionConfig(listOf(Preview.Builder().build()), colorSpace = ColorSpace.DISPLAY_P3)
+        val srgbSession =
+            SessionConfig(listOf(Preview.Builder().build()), colorSpace = ColorSpace.SRGB)
+
+        assertThat(env.cameraInfo.isSessionConfigSupported(displayP3Session)).isTrue()
+        assertThat(extensionCameraInfo.isSessionConfigSupported(displayP3Session)).isFalse()
+        assertThat(extensionCameraInfo.isSessionConfigSupported(srgbSession)).isTrue()
+    }
+
+    @Config(minSdk = Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
+    @Test
+    fun isSessionConfigSupported_baseCameraInfoWithExtensionCameraFilter_rejectsDisplayP3AndAllowsSrgb() {
+        val env = createSimulationEnvironment()
+        val filterId = Identifier.create("ext_colorspace_filter")
+        val extConfig = FakeCameraConfig(FakeSessionProcessor(), compatibilityId = filterId)
+        ExtendedCameraConfigProviderStore.addConfig(filterId) { _, _ -> extConfig }
+        val extFilter = FakeCameraFilter(filterId)
+
+        val displayP3WithFilter =
+            SessionConfig(
+                listOf(Preview.Builder().build()),
+                colorSpace = ColorSpace.DISPLAY_P3,
+                cameraFilter = extFilter,
+            )
+        val srgbWithFilter =
+            SessionConfig(
+                listOf(Preview.Builder().build()),
+                colorSpace = ColorSpace.SRGB,
+                cameraFilter = extFilter,
+            )
+
+        assertThat(env.cameraInfo.isSessionConfigSupported(displayP3WithFilter)).isFalse()
+        assertThat(env.cameraInfo.isSessionConfigSupported(srgbWithFilter)).isTrue()
+    }
+
+    private class SimulationEnvironment(
+        val camera: FakeCamera,
+        val cameraInfo: FakeCameraInfoInternal,
+    )
+
+    private fun createSimulationEnvironment(): SimulationEnvironment {
+        val sizes = listOf(Size(1920, 1080), Size(640, 480))
+        val useCaseConfigFactory = FakeUseCaseConfigFactory()
+        val surfaceManager =
+            FakeCameraDeviceSurfaceManager().apply {
+                addValidSurfaceCombo(listOf(RAW_SENSOR))
+                addValidSurfaceCombo(listOf(INTERNAL_DEFINED_IMAGE_FORMAT_PRIVATE, RAW_SENSOR))
+            }
+        val streamSpecsCalculator = StreamSpecsCalculatorImpl(useCaseConfigFactory, surfaceManager)
+        val cameraInfo =
+            FakeCameraInfoInternal("0", streamSpecsCalculator).apply {
+                setSupportedResolutions(INTERNAL_DEFINED_IMAGE_FORMAT_PRIVATE, sizes)
+                setSupportedResolutions(JPEG, sizes)
+                setSupportedResolutions(YUV_420_888, sizes)
+                setSupportedResolutions(RAW_SENSOR, sizes)
+                setSupportedDynamicRanges(setOf(DynamicRange.SDR, DynamicRange.HLG_10_BIT))
+            }
+        val camera = FakeCamera("0", /* cameraControl= */ null, cameraInfo)
+        val cameraFactory = FakeCameraFactory().apply { insertDefaultBackCamera("0") { camera } }
+        val cameraRepository = CameraRepository().apply { init(cameraFactory) }
+        val provider =
+            CameraUseCaseAdapterProviderImpl(
+                cameraRepository,
+                FakeCameraCoordinator(),
+                useCaseConfigFactory,
+                streamSpecsCalculator,
+                ApplicationProvider.getApplicationContext<Context>(),
+            )
+        cameraInfo.setCameraUseCaseAdapterProvider(provider)
+        return SimulationEnvironment(camera, cameraInfo)
+    }
+
+    private fun createAnalysisRejectingExtensionConfig(identifier: Identifier): CameraConfig {
+        val sessionProcessor = FakeSessionProcessor()
+        val factory = UseCaseConfigFactory { captureType, _ ->
+            if (captureType == CaptureType.IMAGE_ANALYSIS) {
+                throw IllegalArgumentException("ImageAnalysis is not supported with Extensions.")
+            }
+            null
+        }
+        return object : CameraConfig {
+            override fun getUseCaseConfigFactory(): UseCaseConfigFactory = factory
+
+            override fun getCompatibilityId(): Identifier = identifier
+
+            override fun getConfig(): androidx.camera.core.impl.Config = OptionsBundle.emptyBundle()
+
+            override fun getSessionProcessor(valueIfMissing: SessionProcessor?): SessionProcessor? =
+                sessionProcessor
+        }
+    }
+
+    private fun createCoexistingRuleExtensionConfig(
+        sessionProcessor: SessionProcessor = FakeSessionProcessor(),
+        compatibilityId: Identifier = Identifier.create("ext_coexisting"),
+    ): CameraConfig {
+        val factory = UseCaseConfigFactory { _, _ -> null }
+        return object : CameraConfig {
+            override fun getUseCaseConfigFactory(): UseCaseConfigFactory = factory
+
+            override fun getCompatibilityId(): Identifier = compatibilityId
+
+            override fun getConfig(): androidx.camera.core.impl.Config = OptionsBundle.emptyBundle()
+
+            override fun getUseCaseCombinationRequiredRule(): Int =
+                CameraConfig.REQUIRED_RULE_COEXISTING_PREVIEW_AND_IMAGE_CAPTURE
+
+            override fun getSessionProcessor(valueIfMissing: SessionProcessor?): SessionProcessor? =
+                sessionProcessor
+        }
+    }
+
+    private fun createRejectingFilter(): CameraFilter {
+        return object : CameraFilter {
+            override fun filter(cameraInfos: List<CameraInfo>): List<CameraInfo> = emptyList()
+        }
     }
 
     private fun createCamerasWithIds(ids: Array<Int>): List<CameraInternal> {

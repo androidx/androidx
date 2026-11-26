@@ -528,7 +528,6 @@ public final class CameraUseCaseAdapter implements Camera {
                 + ", featureGroup = " + featureGroup);
 
         synchronized (mLock) {
-            applyCameraConfig();
             Set<UseCase> appUseCases = new LinkedHashSet<>(mAppUseCases);
             appUseCases.addAll(appUseCasesToAdd);
 
@@ -750,6 +749,10 @@ public final class CameraUseCaseAdapter implements Camera {
         }
 
         // Attach new UseCases.
+        UseCase placeholder = info.getPlaceholderForExtensions();
+        if (placeholder instanceof Preview && placeholder != mPlaceholderForExtensions) {
+            setPlaceholderSurfaceProvider((Preview) placeholder);
+        }
         for (UseCase useCase : info.getCameraUseCasesToAttach()) {
             ConfigPair configPair = requireNonNull(info.getUseCaseConfigs().get(useCase));
             if (mSecondaryCameraInternal != null) {
@@ -1730,8 +1733,13 @@ public final class CameraUseCaseAdapter implements Camera {
     }
 
     private Preview createExtraPreview() {
-        Preview preview = new Preview.Builder().setTargetName("Preview-Extra").build();
+        // Also used by dry-run simulations (e.g. CameraInfo#isSessionConfigSupported), which may
+        // run on any thread. Keep placeholder creation free of main-thread-only calls and attach
+        // the SurfaceProvider in applyCalculatedUseCaseChanges() when actually binding.
+        return new Preview.Builder().setTargetName("Preview-Extra").build();
+    }
 
+    private static void setPlaceholderSurfaceProvider(@NonNull Preview preview) {
         // Sets a SurfaceProvider to provide the needed surface and release it
         preview.setSurfaceProvider((surfaceRequest) -> {
             SurfaceTexture surfaceTexture = new SurfaceTexture(0);
@@ -1746,8 +1754,6 @@ public final class CameraUseCaseAdapter implements Camera {
                         surfaceTexture.release();
                     });
         });
-
-        return preview;
     }
 
     /**
