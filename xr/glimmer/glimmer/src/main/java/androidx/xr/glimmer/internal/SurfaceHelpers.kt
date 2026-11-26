@@ -16,6 +16,7 @@
 
 package androidx.xr.glimmer.internal
 
+import android.graphics.RenderEffect as AndroidRenderEffect
 import android.graphics.RuntimeShader
 import android.os.Build
 import androidx.annotation.RequiresApi
@@ -24,7 +25,12 @@ import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.RenderEffect
+import androidx.compose.ui.graphics.ShaderBrush
+import androidx.compose.ui.graphics.asComposeRenderEffect
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.xr.glimmer.surface
 import org.intellij.lang.annotations.Language
@@ -53,65 +59,101 @@ internal val SurfaceDisabledOverlayColor = Color(0x8F191919)
 internal fun surfacePressedOverlayColor(pressedProgress: Float) =
     Color.White.copy(alpha = 0.16f * pressedProgress)
 
-internal object BlurShader {
-    @RequiresApi(Build.VERSION_CODES.TIRAMISU)
+/** Default border width for a [surface]. */
+internal val DefaultSurfaceBorderWidth = 1.5.dp
+
+/** Focused border width for a [surface]. */
+internal val FocusedSurfaceBorderWidth = 2.dp
+
+internal val DefaultSolidBorderIdleColor = Color(0.25f, 0.25f, 0.25f, 0.5f)
+
+// Shared by every surface on the UI thread: draw with the returned brush before the next call.
+@RequiresApi(Build.VERSION_CODES.TIRAMISU)
+internal object SurfaceShaders {
+    private val HorizontalBlur = RuntimeShader(getBlurShader(isVertical = false))
+    private val VerticalBlur = RuntimeShader(getBlurShader(isVertical = true))
+    private val Border = RuntimeShader(BorderShaderAgsl)
+    private val BorderBrush = ShaderBrush(Border)
+
+    /** String keys map directly to uniform parameter names inside the AGSL runtime shaders. */
+    private const val UniformContent = "uContent"
+
+    /** Blur radii at the start / end of the blur gradient while the surface is idle (unfocused). */
+    private val IdleBlurRadiusStart = 2.dp
+    private val IdleBlurRadiusEnd = 8.dp
+
+    /** Blur radii at the start / end of the blur gradient while the surface is focused. */
+    private val FocusedBlurRadiusStart = 1.dp
+    private val FocusedBlurRadiusEnd = 3.dp
+
+    /** Maximum blur radii reached at the peak of the ambient motion */
+    private val AmbientBlurRadiusMaxStart = 5.3.dp
+    private val AmbientBlurRadiusMaxEnd = 15.9.dp
+
     @JvmStatic
-    fun configureShader(
-        shader: RuntimeShader?,
-        isVertical: Boolean,
+    fun createBlurRenderEffect(
+        density: Density,
         width: Float,
         height: Float,
         cornerRadii: FloatArray,
         focusProgress: Float,
         ambientProgress: Float,
         pressedProgress: Float,
-        idleBlurRadiusStartPx: Float,
-        idleBlurRadiusEndPx: Float,
-        focusedBlurRadiusStartPx: Float,
-        focusedBlurRadiusEndPx: Float,
-        ambientBlurRadiusMaxStartPx: Float,
-        ambientBlurRadiusMaxEndPx: Float,
-    ): RuntimeShader {
-        val runtimeShader =
-            shader ?: RuntimeShader(if (isVertical) VerticalShaderAgsl else HorizontalShaderAgsl)
-        runtimeShader.setFloatUniform(UniformResolution, width, height)
-        runtimeShader.setFloatUniform(UniformCornerRadii, cornerRadii)
-        runtimeShader.setFloatUniform(UniformFocusProgress, focusProgress)
-        runtimeShader.setFloatUniform(UniformAmbientProgress, ambientProgress)
-        runtimeShader.setFloatUniform(UniformPressedProgress, pressedProgress)
-        runtimeShader.setFloatUniform(UniformIdleStartRadius, idleBlurRadiusStartPx)
-        runtimeShader.setFloatUniform(UniformIdleEndRadius, idleBlurRadiusEndPx)
-        runtimeShader.setFloatUniform(UniformFocusedStartRadius, focusedBlurRadiusStartPx)
-        runtimeShader.setFloatUniform(UniformFocusedEndRadius, focusedBlurRadiusEndPx)
-        runtimeShader.setFloatUniform(UniformAmbientMaxStartRadius, ambientBlurRadiusMaxStartPx)
-        runtimeShader.setFloatUniform(UniformAmbientMaxEndRadius, ambientBlurRadiusMaxEndPx)
-        return runtimeShader
+    ): RenderEffect {
+        configureBlurShader(
+            HorizontalBlur,
+            density,
+            width,
+            height,
+            cornerRadii,
+            focusProgress,
+            ambientProgress,
+            pressedProgress,
+        )
+        configureBlurShader(
+            VerticalBlur,
+            density,
+            width,
+            height,
+            cornerRadii,
+            focusProgress,
+            ambientProgress,
+            pressedProgress,
+        )
+        val horizontalEffect =
+            AndroidRenderEffect.createRuntimeShaderEffect(HorizontalBlur, UniformContent)
+        val verticalEffect =
+            AndroidRenderEffect.createRuntimeShaderEffect(VerticalBlur, UniformContent)
+        return AndroidRenderEffect.createChainEffect(verticalEffect, horizontalEffect)
+            .asComposeRenderEffect()
     }
 
-    /** String keys map directly to uniform parameter names inside the AGSL runtime shaders. */
-    const val UniformContent = "uContent"
+    private fun configureBlurShader(
+        shader: RuntimeShader,
+        density: Density,
+        width: Float,
+        height: Float,
+        cornerRadii: FloatArray,
+        focusProgress: Float,
+        ambientProgress: Float,
+        pressedProgress: Float,
+    ) =
+        with(density) {
+            shader.setFloatUniform(UniformResolution, width, height)
+            shader.setFloatUniform(UniformCornerRadii, cornerRadii)
+            shader.setFloatUniform(UniformFocusProgress, focusProgress)
+            shader.setFloatUniform(UniformAmbientProgress, ambientProgress)
+            shader.setFloatUniform(UniformPressedProgress, pressedProgress)
+            shader.setFloatUniform(UniformIdleStartRadius, IdleBlurRadiusStart.toPx())
+            shader.setFloatUniform(UniformIdleEndRadius, IdleBlurRadiusEnd.toPx())
+            shader.setFloatUniform(UniformFocusedStartRadius, FocusedBlurRadiusStart.toPx())
+            shader.setFloatUniform(UniformFocusedEndRadius, FocusedBlurRadiusEnd.toPx())
+            shader.setFloatUniform(UniformAmbientMaxStartRadius, AmbientBlurRadiusMaxStart.toPx())
+            shader.setFloatUniform(UniformAmbientMaxEndRadius, AmbientBlurRadiusMaxEnd.toPx())
+        }
 
-    /** Blur radii at the start / end of the blur gradient while the surface is idle (unfocused). */
-    internal val IdleBlurRadiusStart = 2.dp
-    internal val IdleBlurRadiusEnd = 8.dp
-
-    /** Blur radii at the start / end of the blur gradient while the surface is focused. */
-    internal val FocusedBlurRadiusStart = 1.dp
-    internal val FocusedBlurRadiusEnd = 3.dp
-
-    /** Maximum blur radii reached at the peak of the ambient motion */
-    internal val AmbientBlurRadiusMaxStart = 5.3.dp
-    internal val AmbientBlurRadiusMaxEnd = 15.9.dp
-
-    private val HorizontalShaderAgsl = getBlurShader(isVertical = false)
-    private val VerticalShaderAgsl = getBlurShader(isVertical = true)
-}
-
-internal object BorderShader {
-    @RequiresApi(Build.VERSION_CODES.TIRAMISU)
     @JvmStatic
-    fun configureShader(
-        shader: RuntimeShader?,
+    fun configureBorderBrush(
         size: Size,
         focusProgress: Float,
         ambientProgress: Float,
@@ -119,32 +161,22 @@ internal object BorderShader {
         focusedBorderColor1: Color,
         focusedBorderColor2: Color,
         focusedBorderColor3: Color,
-    ): RuntimeShader {
-        val runtimeShader = shader ?: RuntimeShader(BorderShaderAgsl)
-        runtimeShader.setFloatUniform(UniformResolution, size.width, size.height)
-        runtimeShader.setFloatUniform(UniformFocusProgress, focusProgress)
-        runtimeShader.setFloatUniform(UniformAmbientProgress, ambientProgress)
+    ): Brush {
+        Border.setFloatUniform(UniformResolution, size.width, size.height)
+        Border.setFloatUniform(UniformFocusProgress, focusProgress)
+        Border.setFloatUniform(UniformAmbientProgress, ambientProgress)
 
-        runtimeShader.setFloatUniform(UniformBorderFocusedColor0, focusedBorderColor0)
-        runtimeShader.setFloatUniform(UniformBorderFocusedColor1, focusedBorderColor1)
-        runtimeShader.setFloatUniform(UniformBorderFocusedColor2, focusedBorderColor2)
-        runtimeShader.setFloatUniform(UniformBorderFocusedColor3, focusedBorderColor3)
+        Border.setFloatUniform(UniformBorderFocusedColor0, focusedBorderColor0)
+        Border.setFloatUniform(UniformBorderFocusedColor1, focusedBorderColor1)
+        Border.setFloatUniform(UniformBorderFocusedColor2, focusedBorderColor2)
+        Border.setFloatUniform(UniformBorderFocusedColor3, focusedBorderColor3)
 
-        return runtimeShader
+        return BorderBrush
     }
 
-    @RequiresApi(Build.VERSION_CODES.TIRAMISU)
     private fun RuntimeShader.setFloatUniform(name: String, color: Color) {
         setFloatUniform(name, color.red, color.green, color.blue, color.alpha)
     }
-
-    /** Default border width for a [surface]. */
-    internal val DefaultSurfaceBorderWidth = 1.5.dp
-
-    /** Focused border width for a [surface]. */
-    internal val FocusedSurfaceBorderWidth = 2.dp
-
-    internal val DefaultSolidBorderIdleColor = Color(0.25f, 0.25f, 0.25f, 0.5f)
 }
 
 @Language(value = "AGSL")

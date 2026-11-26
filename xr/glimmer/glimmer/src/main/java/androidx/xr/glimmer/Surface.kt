@@ -16,8 +16,6 @@
 
 package androidx.xr.glimmer
 
-import android.graphics.RenderEffect
-import android.graphics.RuntimeShader
 import android.os.Build
 import androidx.annotation.RequiresApi
 import androidx.compose.animation.core.Animatable
@@ -37,13 +35,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Outline
-import androidx.compose.ui.graphics.ShaderBrush
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.graphics.asComposeRenderEffect
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.graphics.drawscope.ContentDrawScope
@@ -61,8 +56,9 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.lerp
-import androidx.xr.glimmer.internal.BlurShader
-import androidx.xr.glimmer.internal.BorderShader
+import androidx.xr.glimmer.internal.DefaultSolidBorderIdleColor
+import androidx.xr.glimmer.internal.DefaultSurfaceBorderWidth
+import androidx.xr.glimmer.internal.FocusedSurfaceBorderWidth
 import androidx.xr.glimmer.internal.SurfaceAnimationAmbientDelayMillis
 import androidx.xr.glimmer.internal.SurfaceAnimationAmbientEnterExit
 import androidx.xr.glimmer.internal.SurfaceAnimationAmbientInitialDelayMillis
@@ -73,6 +69,7 @@ import androidx.xr.glimmer.internal.SurfaceAnimationPressedExit
 import androidx.xr.glimmer.internal.SurfaceAnimationPressedMinimumDurationMillis
 import androidx.xr.glimmer.internal.SurfaceDisabledOverlayColor
 import androidx.xr.glimmer.internal.SurfaceFocusedColorTone
+import androidx.xr.glimmer.internal.SurfaceShaders
 import androidx.xr.glimmer.internal.color.withTone
 import androidx.xr.glimmer.internal.surfacePressedOverlayColor
 import kotlin.math.ceil
@@ -330,10 +327,6 @@ private class SurfaceNode(
     // highlight.
     private var borderRenderer: BorderRenderer? = null
 
-    // Border shader / brush
-    var borderShader: RuntimeShader? = null
-    var borderShaderBrush: Brush? = null
-
     // Graphics Layer
     private var blurGraphicsLayer: GraphicsLayer? = null
 
@@ -357,9 +350,6 @@ private class SurfaceNode(
     // Job that runs for a minimum duration to make sure quick presses are still visible
     private var minimumPressDuration: Job? = null
     private var pressReleaseAnimation: Job? = null
-
-    private var horizontalShader: RuntimeShader? = null
-    private var verticalShader: RuntimeShader? = null
 
     private val cornerRadii = FloatArray(4)
 
@@ -557,8 +547,7 @@ private class SurfaceNode(
 
         drawOutline(outline, color = compositeBackground)
 
-        val borderColor =
-            lerp(BorderShader.DefaultSolidBorderIdleColor, focusedBorderColor1, focusProgress)
+        val borderColor = lerp(DefaultSolidBorderIdleColor, focusedBorderColor1, focusProgress)
 
         obtainBorderRenderer()
             .drawBorder(
@@ -582,8 +571,8 @@ private class SurfaceNode(
     /** Calculates solid border width for devices below API 33 ([Build.VERSION_CODES.TIRAMISU]). */
     private fun calculateSolidBorderWidth(focusProgress: Float): Dp =
         lerp(
-            BorderShader.DefaultSurfaceBorderWidth,
-            BorderShader.FocusedSurfaceBorderWidth,
+            DefaultSurfaceBorderWidth,
+            FocusedSurfaceBorderWidth,
             focusProgress,
         )
 
@@ -593,8 +582,8 @@ private class SurfaceNode(
     private fun DrawScope.calculateBorderWidth(focusProgress: Float, pressedProgress: Float): Dp =
         lerp(
             lerp(
-                BorderShader.DefaultSurfaceBorderWidth,
-                BorderShader.FocusedSurfaceBorderWidth,
+                DefaultSurfaceBorderWidth,
+                FocusedSurfaceBorderWidth,
                 focusProgress,
             ),
             (size.minDimension / 8f).toDp(),
@@ -615,13 +604,6 @@ private class SurfaceNode(
         val width = size.width
         val height = size.height
 
-        val idleBlurRadiusStartPx = BlurShader.IdleBlurRadiusStart.toPx()
-        val idleBlurRadiusEndPx = BlurShader.IdleBlurRadiusEnd.toPx()
-        val focusedBlurRadiusStartPx = BlurShader.FocusedBlurRadiusStart.toPx()
-        val focusedBlurRadiusEndPx = BlurShader.FocusedBlurRadiusEnd.toPx()
-        val ambientBlurRadiusMaxStartPx = BlurShader.AmbientBlurRadiusMaxStart.toPx()
-        val ambientBlurRadiusMaxEndPx = BlurShader.AmbientBlurRadiusMaxEnd.toPx()
-
         if (outline is Outline.Rounded) {
             val roundRect = outline.roundRect
             cornerRadii[0] = roundRect.bottomRightCornerRadius.x
@@ -635,55 +617,20 @@ private class SurfaceNode(
             cornerRadii[3] = 0f
         }
 
-        val horizontalShader =
-            BlurShader.configureShader(
-                    shader = this@SurfaceNode.horizontalShader,
-                    isVertical = false,
-                    width = width,
-                    height = height,
-                    cornerRadii = cornerRadii,
-                    focusProgress = focusProgress,
-                    ambientProgress = ambientProgress,
-                    pressedProgress = pressedProgress,
-                    idleBlurRadiusStartPx = idleBlurRadiusStartPx,
-                    idleBlurRadiusEndPx = idleBlurRadiusEndPx,
-                    focusedBlurRadiusStartPx = focusedBlurRadiusStartPx,
-                    focusedBlurRadiusEndPx = focusedBlurRadiusEndPx,
-                    ambientBlurRadiusMaxStartPx = ambientBlurRadiusMaxStartPx,
-                    ambientBlurRadiusMaxEndPx = ambientBlurRadiusMaxEndPx,
-                )
-                .also { this@SurfaceNode.horizontalShader = it }
-
-        val verticalShader =
-            BlurShader.configureShader(
-                    shader = this@SurfaceNode.verticalShader,
-                    isVertical = true,
-                    width = width,
-                    height = height,
-                    cornerRadii = cornerRadii,
-                    focusProgress = focusProgress,
-                    ambientProgress = ambientProgress,
-                    pressedProgress = pressedProgress,
-                    idleBlurRadiusStartPx = idleBlurRadiusStartPx,
-                    idleBlurRadiusEndPx = idleBlurRadiusEndPx,
-                    focusedBlurRadiusStartPx = focusedBlurRadiusStartPx,
-                    focusedBlurRadiusEndPx = focusedBlurRadiusEndPx,
-                    ambientBlurRadiusMaxStartPx = ambientBlurRadiusMaxStartPx,
-                    ambientBlurRadiusMaxEndPx = ambientBlurRadiusMaxEndPx,
-                )
-                .also { this@SurfaceNode.verticalShader = it }
-
-        val horizontalEffect =
-            RenderEffect.createRuntimeShaderEffect(horizontalShader, BlurShader.UniformContent)
-        val verticalEffect =
-            RenderEffect.createRuntimeShaderEffect(verticalShader, BlurShader.UniformContent)
-        val renderEffect = RenderEffect.createChainEffect(verticalEffect, horizontalEffect)
-
         val blurLayer =
             blurGraphicsLayer
                 ?: requireGraphicsContext().createGraphicsLayer().also { blurGraphicsLayer = it }
 
-        blurLayer.renderEffect = renderEffect.asComposeRenderEffect()
+        blurLayer.renderEffect =
+            SurfaceShaders.createBlurRenderEffect(
+                density = this,
+                width = width,
+                height = height,
+                cornerRadii = cornerRadii,
+                focusProgress = focusProgress,
+                ambientProgress = ambientProgress,
+                pressedProgress = pressedProgress,
+            )
         blurLayer.record(
             density = Density(density, fontScale),
             layoutDirection = layoutDirection,
@@ -706,24 +653,20 @@ private class SurfaceNode(
         val backgroundColor = lerp(color, focusedColor, focusProgress)
         drawOutline(outline, backgroundColor)
 
-        borderShader =
-            BorderShader.configureShader(
-                shader = borderShader,
-                size = size,
-                focusProgress = focusProgress,
-                ambientProgress = ambientProgress,
-                focusedBorderColor0 = focusedBorderColor0,
-                focusedBorderColor1 = focusedBorderColor1,
-                focusedBorderColor2 = focusedBorderColor2,
-                focusedBorderColor3 = focusedBorderColor3,
-            )
-        val borderShaderBrush =
-            borderShaderBrush ?: ShaderBrush(borderShader!!).also { borderShaderBrush = it }
         obtainBorderRenderer()
             .drawBorder(
                 drawScope = this,
                 width = calculateBorderWidth(focusProgress, pressedProgress),
-                brush = borderShaderBrush,
+                brush =
+                    SurfaceShaders.configureBorderBrush(
+                        size = size,
+                        focusProgress = focusProgress,
+                        ambientProgress = ambientProgress,
+                        focusedBorderColor0 = focusedBorderColor0,
+                        focusedBorderColor1 = focusedBorderColor1,
+                        focusedBorderColor2 = focusedBorderColor2,
+                        focusedBorderColor3 = focusedBorderColor3,
+                    ),
                 outline = outline,
             )
     }
@@ -746,9 +689,6 @@ private class SurfaceNode(
             gContext.releaseGraphicsLayer(it)
             blurGraphicsLayer = null
         }
-
-        horizontalShader = null
-        verticalShader = null
     }
 
     private fun updateFocusedBorderColors(focusedColor: Color) {
