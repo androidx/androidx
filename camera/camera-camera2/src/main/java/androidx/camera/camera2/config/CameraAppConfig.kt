@@ -95,6 +95,8 @@ public interface CameraAppComponent {
     public fun getExtraSupportedSurfaceCombinationsContainer():
         ExtraSupportedSurfaceCombinationsContainer
 
+    public fun getCameraXConfig(): CameraXConfig
+
     @Component.Builder
     public interface Builder {
         public fun config(config: CameraAppConfig): Builder

@@ -34,6 +34,7 @@ import androidx.camera.camera2.pipe.testing.HighEndDeviceTemplate
 import androidx.camera.common.CameraId
 import androidx.camera.core.CameraUnavailableException
 import androidx.camera.core.CameraUnavailableException.CAMERA_UNAVAILABLE_DO_NOT_DISTURB
+import androidx.camera.core.CameraXConfig
 import androidx.camera.core.InitializationException
 import androidx.camera.core.impl.CameraUpdateException
 import androidx.test.core.app.ApplicationProvider
@@ -83,6 +84,8 @@ class CameraSurfaceAdapterTest {
 
         whenever(mockCameraAppComponent.getCameraDevices()).thenReturn(fakeCameraDevices)
         whenever(mockCameraAppComponent.getCameraPipe()).thenReturn(fakeCameraPipe)
+        whenever(mockCameraAppComponent.getCameraXConfig())
+            .thenReturn(CameraXConfig.Builder().build())
     }
 
     @Test

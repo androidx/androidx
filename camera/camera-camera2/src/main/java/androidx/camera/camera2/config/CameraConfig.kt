@@ -56,6 +56,7 @@ import androidx.camera.camera2.interop.ExperimentalCamera2Interop
 import androidx.camera.camera2.pipe.CameraMetadata
 import androidx.camera.camera2.pipe.CameraPipe
 import androidx.camera.common.CameraId
+import androidx.camera.core.CameraXConfig
 import androidx.camera.core.featuregroup.impl.FeatureCombinationQuery
 import androidx.camera.core.impl.CameraControlInternal
 import androidx.camera.core.impl.CameraInfoInternal
@@ -194,6 +195,7 @@ public abstract class CameraModule {
             cameraProperties: CameraProperties,
             encoderProfilesProvider: EncoderProfilesProvider,
             extraSupportedSurfaceCombinationsContainer: ExtraSupportedSurfaceCombinationsContainer,
+            cameraXConfig: CameraXConfig,
         ): SupportedSurfaceCombination {
             return SupportedSurfaceCombination(
                 context,
@@ -201,6 +203,7 @@ public abstract class CameraModule {
                 encoderProfilesProvider,
                 FeatureCombinationQuery.NO_OP_FEATURE_COMBINATION_QUERY,
                 extraSupportedSurfaceCombinationsContainer,
+                isRepeatingStreamForced = cameraXConfig.isRepeatingStreamForced,
             )
         }
     }

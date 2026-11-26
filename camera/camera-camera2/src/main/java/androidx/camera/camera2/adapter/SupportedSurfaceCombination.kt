@@ -43,11 +43,13 @@ import androidx.camera.camera2.compat.workaround.ResolutionCorrector
 import androidx.camera.camera2.compat.workaround.TargetAspectRatio
 import androidx.camera.camera2.impl.Camera2Logger
 import androidx.camera.camera2.impl.DisplayInfoManager
+import androidx.camera.camera2.internal.ColorSpaceResolver
 import androidx.camera.camera2.internal.DynamicRangeResolver
 import androidx.camera.camera2.internal.HighSpeedResolver
 import androidx.camera.camera2.internal.StreamUseCaseUtil
 import androidx.camera.camera2.pipe.CameraMetadata
 import androidx.camera.camera2.pipe.CameraMetadata.Companion.supportsPreviewStabilization
+import androidx.camera.core.ColorSpace
 import androidx.camera.core.DynamicRange
 import androidx.camera.core.ImageCapture
 import androidx.camera.core.featuregroup.impl.FeatureCombinationQuery
@@ -109,6 +111,7 @@ public class SupportedSurfaceCombination(
     private val extraSupportedSurfaceCombinationsContainer:
         ExtraSupportedSurfaceCombinationsContainer =
         ExtraSupportedSurfaceCombinationsContainer(),
+    isRepeatingStreamForced: Boolean = true,
 ) {
     private val cameraId = cameraMetadata.camera.value
     private val hardwareLevel =
@@ -143,6 +146,8 @@ public class SupportedSurfaceCombination(
     private val resolutionCorrector = ResolutionCorrector()
     private val targetAspectRatio: TargetAspectRatio = TargetAspectRatio()
     private val dynamicRangeResolver: DynamicRangeResolver = DynamicRangeResolver(cameraMetadata)
+    private val colorSpaceResolver: ColorSpaceResolver =
+        ColorSpaceResolver(cameraMetadata, isRepeatingStreamForced)
     private val highSpeedResolver: HighSpeedResolver = HighSpeedResolver(cameraMetadata)
 
     private val zslIntersectionSizes: List<Size> =
@@ -269,6 +274,8 @@ public class SupportedSurfaceCombination(
                         } else if (featureSettings.videoStabilization == VideoStabilization.ON) {
                             setVideoStabilization(StabilizationMode.ON)
                         }
+
+                        setColorSpace(featureSettings.colorSpace)
                     }
 
             validatingBuilder.add(sessionConfigBuilder.build())
@@ -484,12 +491,21 @@ public class SupportedSurfaceCombination(
 
         // Get the index order list by the use case priority for finding stream configuration
         val useCasesPriorityOrder = getUseCasesPriorityOrder(newUseCaseConfigs)
+        val sessionColorSpace =
+            colorSpaceResolver.resolveSessionColorSpace(attachedSurfaces, newUseCaseConfigs)
         val resolvedDynamicRanges =
             dynamicRangeResolver.resolveAndValidateDynamicRanges(
                 attachedSurfaces,
                 newUseCaseConfigs,
                 useCasesPriorityOrder,
+                sessionColorSpace,
             )
+        colorSpaceResolver.validateColorSpaceSupport(
+            sessionColorSpace,
+            attachedSurfaces,
+            newUseCaseConfigs,
+            resolvedDynamicRanges,
+        )
 
         Camera2Logger.debug { "resolvedDynamicRanges = $resolvedDynamicRanges" }
 
@@ -543,6 +559,7 @@ public class SupportedSurfaceCombination(
                 requiresFeatureComboQuery = false,
                 targetFpsRange = targetFpsRange,
                 isStrictFpsRequired = isStrictFpsRequired,
+                colorSpace = sessionColorSpace,
             )
 
         val checkingMethod: CheckingMethod =
@@ -863,6 +880,7 @@ public class SupportedSurfaceCombination(
         requiresFeatureComboQuery: Boolean,
         targetFpsRange: Range<Int>,
         isStrictFpsRequired: Boolean,
+        colorSpace: ColorSpace = ColorSpace.UNSPECIFIED,
     ): FeatureSettings {
         val requiredMaxBitDepth = getRequiredMaxBitDepth(resolvedDynamicRanges)
 
@@ -877,6 +895,7 @@ public class SupportedSurfaceCombination(
                 requiresFeatureComboQuery = requiresFeatureComboQuery,
                 targetFpsRange = targetFpsRange,
                 isStrictFpsRequired = isStrictFpsRequired,
+                colorSpace = colorSpace,
             )
             .validateSelf()
     }
@@ -1574,13 +1593,15 @@ public class SupportedSurfaceCombination(
         for ((index, useCaseConfig) in newUseCaseConfigs.withIndex()) {
             val resolutionForUseCase =
                 bestSizesAndMaxFps.bestSizes[useCasesPriorityOrder.indexOf(index)]
+            val resolvedDynamicRange = checkNotNull(resolvedDynamicRanges[useCaseConfig])
             val streamSpecBuilder =
                 StreamSpec.builder(resolutionForUseCase)
                     .setSessionType(
                         if (featureSettings.isHighSpeedOn) SESSION_TYPE_HIGH_SPEED
                         else SESSION_TYPE_REGULAR
                     )
-                    .setDynamicRange(checkNotNull(resolvedDynamicRanges[useCaseConfig]))
+                    .setDynamicRange(resolvedDynamicRange)
+                    .setColorSpace(featureSettings.colorSpace)
                     .setImplementationOptions(
                         StreamUseCaseUtil.getStreamSpecImplementationOptions(useCaseConfig)
                     )
@@ -2478,6 +2499,7 @@ public class SupportedSurfaceCombination(
         val requiresFeatureComboQuery: Boolean = false,
         val targetFpsRange: Range<Int> = FRAME_RATE_RANGE_UNSPECIFIED,
         val isStrictFpsRequired: Boolean = false,
+        val colorSpace: ColorSpace = ColorSpace.UNSPECIFIED,
     )
 
     public data class BestSizesAndMaxFpsForConfigs(
