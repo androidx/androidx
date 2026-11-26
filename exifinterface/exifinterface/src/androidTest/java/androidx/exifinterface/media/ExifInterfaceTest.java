@@ -59,6 +59,7 @@ import org.junit.runner.RunWith;
 
 import java.io.BufferedInputStream;
 import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
 import java.io.EOFException;
 import java.io.File;
 import java.io.FileDescriptor;
@@ -2704,6 +2705,30 @@ public class ExifInterfaceTest {
 
         expect.that(result.numerator).isEqualTo(Long.MIN_VALUE);
         expect.that(result.denominator).isEqualTo(1);
+    }
+
+    @Test
+    @SmallTest
+    public void testByteOrderedDataOutputStream_writeMethodsIncrementSize() throws IOException {
+        ByteArrayOutputStream baos = new ByteArrayOutputStream();
+        ExifInterface.ByteOrderedDataOutputStream stream =
+                new ExifInterface.ByteOrderedDataOutputStream(baos, ByteOrder.LITTLE_ENDIAN);
+
+        stream.write(0x2f);
+        stream.write(new byte[] {1, 2});
+        stream.write(new byte[] {3, 4, 5}, 1, 2);
+        stream.writeByte(6);
+        stream.writeShort((short) 0x0807);
+        stream.writeUnsignedShort(0x0a09);
+        stream.writeInt(0x0e0d0c0b);
+        stream.writeUnsignedInt(0x1211100fL);
+
+        assertThat(stream.mOutputStream.size()).isEqualTo(18);
+        assertThat(baos.toByteArray())
+                .isEqualTo(
+                        new byte[] {
+                            0x2f, 1, 2, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18
+                        });
     }
 
     @Test

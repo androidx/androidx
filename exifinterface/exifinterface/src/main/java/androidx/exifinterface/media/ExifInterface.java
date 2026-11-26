@@ -6680,7 +6680,7 @@ public class ExifInterface {
         if (mXmpFromSeparateMarker != null) {
             // Write XMP APP1 segment. The XMP spec (part 3, section 1.1.3) recommends for this to
             // directly follow the Exif APP1 segment.
-            dataOutputStream.write(MARKER);
+            dataOutputStream.writeByte(MARKER);
             dataOutputStream.writeByte(MARKER_APP1);
             int length = 2 + IDENTIFIER_XMP_APP1.length + mXmpFromSeparateMarker.bytes.length;
             dataOutputStream.writeUnsignedShort(length);
@@ -8576,13 +8576,18 @@ public class ExifInterface {
 
     // An output stream to write EXIF data area, which can be written in either little or big endian
     // order.
-    private static class ByteOrderedDataOutputStream extends FilterOutputStream {
+    @VisibleForTesting
+    static class ByteOrderedDataOutputStream extends FilterOutputStream {
         final DataOutputStream mOutputStream;
         private ByteOrder mByteOrder;
 
         public ByteOrderedDataOutputStream(OutputStream out, ByteOrder byteOrder) {
+            this(new DataOutputStream(out), byteOrder);
+        }
+
+        private ByteOrderedDataOutputStream(DataOutputStream out, ByteOrder byteOrder) {
             super(out);
-            mOutputStream = new DataOutputStream(out);
+            mOutputStream = out;
             mByteOrder = byteOrder;
         }
 
