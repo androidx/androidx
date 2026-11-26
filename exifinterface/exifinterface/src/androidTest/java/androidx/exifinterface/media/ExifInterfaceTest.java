@@ -411,6 +411,34 @@ public class ExifInterfaceTest {
     }
 
     @Test
+    @SmallTest
+    public void testSaveAttributesViaFileDescriptor_shrinkingFileTruncatesTrailingBytes()
+            throws Throwable {
+        File imageFile = copyFromResourceToFile(R.raw.webp_with_exif_and_xmp, "shrink_fd.webp");
+        byte[] originalBytes = Files.toByteArray(imageFile);
+        FileDescriptor fd =
+                Os.open(imageFile.getAbsolutePath(), OsConstants.O_RDWR, OsConstants.S_IRWXU);
+        try {
+            ExifInterface exifInterface = new ExifInterface(fd);
+            exifInterface.setAttribute(ExifInterface.TAG_XMP, null);
+
+            exifInterface.saveAttributes();
+        } finally {
+            closeQuietly(fd);
+        }
+
+        byte[] savedBytes = Files.toByteArray(imageFile);
+        int riffFileSize = ByteBuffer.wrap(savedBytes).order(ByteOrder.LITTLE_ENDIAN).getInt(4) + 8;
+        assertThat(savedBytes.length).isEqualTo(riffFileSize);
+        assertThat(savedBytes.length).isLessThan(originalBytes.length);
+        assertThat(countOccurrences(savedBytes, XMP_XPACKET_BEGIN_BYTES)).isEqualTo(0);
+        ExifInterface reloaded = new ExifInterface(imageFile);
+        assertThat(reloaded.getAttribute(ExifInterface.TAG_XMP)).isNull();
+        assertThat(reloaded.getAttribute(ExifInterface.TAG_MAKE))
+                .isEqualTo(ExpectedAttributes.WEBP_WITH_EXIF_AND_XMP.make);
+    }
+
+    @Test
     @LargeTest
     public void testJpegWithFill1Byte() throws Throwable {
         // One fill bytes added before each marker

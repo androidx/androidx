@@ -5063,23 +5063,33 @@ public class ExifInterface {
         }
 
         boolean shouldKeepTempFile = false;
-        // Save the new file.
-        try (BufferedInputStream bufferedIn =
-                        new BufferedInputStream(new FileInputStream(tempFile));
-                BufferedOutputStream bufferedOut =
-                        new BufferedOutputStream(openOutputStreamAtStart())) {
-            if (mMimeType == IMAGE_TYPE_JPEG) {
-                saveJpegAttributes(bufferedIn, bufferedOut);
-            } else if (mMimeType == IMAGE_TYPE_PNG) {
-                savePngAttributes(bufferedIn, bufferedOut);
-            } else if (mMimeType == IMAGE_TYPE_WEBP) {
-                saveWebpAttributes(bufferedIn, bufferedOut);
+        try {
+            // Save the new file.
+            try (BufferedInputStream bufferedIn =
+                            new BufferedInputStream(new FileInputStream(tempFile));
+                    BufferedOutputStream bufferedOut =
+                            new BufferedOutputStream(openOutputStreamAtStart())) {
+                if (mMimeType == IMAGE_TYPE_JPEG) {
+                    saveJpegAttributes(bufferedIn, bufferedOut);
+                } else if (mMimeType == IMAGE_TYPE_PNG) {
+                    savePngAttributes(bufferedIn, bufferedOut);
+                } else if (mMimeType == IMAGE_TYPE_WEBP) {
+                    saveWebpAttributes(bufferedIn, bufferedOut);
+                }
+                if (Build.VERSION.SDK_INT < 26) {
+                    // On API 24-25, FilterOutputStream.close() swallows IOExceptions thrown by
+                    // flush() (fixed in OpenJDK 8 / API 26, JDK-8054565). Flush explicitly so
+                    // write errors on small buffered outputs propagate before close().
+                    bufferedOut.flush();
+                }
             }
-            if (Build.VERSION.SDK_INT < 26) {
-                // On API 24-25, FilterOutputStream.close() swallows IOExceptions thrown by
-                // flush() (fixed in OpenJDK 8 / API 26, JDK-8054565). Flush explicitly so
-                // write errors on small buffered outputs propagate before close().
-                bufferedOut.flush();
+            if (mFilename == null) {
+                long newLength =
+                        Os.lseek(
+                                mSeekableFileDescriptor,
+                                /* offset= */ 0,
+                                /* whence= */ OsConstants.SEEK_CUR);
+                Os.ftruncate(mSeekableFileDescriptor, newLength);
             }
         } catch (Exception e) {
             // Restore original file
