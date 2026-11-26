@@ -20,6 +20,7 @@ import androidx.collection.mutableScatterMapOf
 import androidx.collection.mutableScatterSetOf
 import androidx.compose.foundation.ComposeFoundationFlags
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.ui.graphics.GraphicsContext
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.translate
@@ -28,6 +29,7 @@ import androidx.compose.ui.layout.Placeable
 import androidx.compose.ui.node.DrawModifierNode
 import androidx.compose.ui.node.invalidateDraw
 import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.LayoutDirection
@@ -59,7 +61,7 @@ internal class LazyLayoutItemAnimator<T : LazyLayoutMeasuredItem> {
     // at the point where placement animations were started.
     private var previousMainAxisLayoutSize = 0
 
-    private val ghostManager = GhostManager<T>()
+    private val ghostManager = AnimationGhostManager<T>()
 
     // stored to not allocate it every pass.
     private val movingAwayKeys = mutableScatterSetOf<Any>()
@@ -69,6 +71,14 @@ internal class LazyLayoutItemAnimator<T : LazyLayoutMeasuredItem> {
     private val movingAwayToEndBound = mutableListOf<T>()
     private val disappearingItems = mutableListOf<LazyLayoutItemAnimation>()
     var displayingNode: DrawModifierNode? = null
+
+    // Main-axis space reserved for trailing ghosts (deleted end-of-list items still shrinking
+    // with no following item to anchor to).
+    val trailingGhostSpace
+        get() = ghostManager.trailingGhostSpace
+
+    val hasTrailingGhosts
+        get() = ghostManager.hasTrailingGhosts
 
     /**
      * Should be called after the measuring so we can detect position changes and start animations.
@@ -412,6 +422,7 @@ internal class LazyLayoutItemAnimator<T : LazyLayoutMeasuredItem> {
         keyIndexMap: LazyLayoutKeyIndexMap,
         isVertical: Boolean,
         spaceBetweenItems: Int,
+        beforeContentPadding: Int,
     ) {
         if (!ComposeFoundationFlags.isLazyLayoutItemAnimationEnterExitTransitionsEnabled) return
         ghostManager.onBeforeMeasure(
@@ -420,21 +431,22 @@ internal class LazyLayoutItemAnimator<T : LazyLayoutMeasuredItem> {
             keyToItemInfoMap = keyToItemInfoMap,
             isVertical = isVertical,
             spaceBetweenItems = spaceBetweenItems,
+            beforeContentPadding = beforeContentPadding,
         )
     }
 
-    fun anchorGapForKey(key: Any): Int = ghostManager.anchorGapForKey(key)
+    fun leadingGhostSpaceBefore(key: Any): Int = ghostManager.ghostSpaceForAnchor(key)
 
-    inline fun removeUnplacedGhostAnimationsAtAnchor(
+    inline fun consumeGhostAnimationsAtAnchor(
         anchorKey: Any,
         onGhostSpacing: (Int) -> Unit,
-        crossinline onUnplaceAnimationRemoved: (StateBasedLazyLayoutItemAnimation) -> Unit,
+        crossinline onGhostAnimation: (StateBasedLazyLayoutItemAnimation) -> Unit,
     ) {
-        ghostManager.removeUnplacedGhostAnimationsAtAnchor(
+        ghostManager.consumeGhostAnimationsAtAnchor(
             keyToItemInfoMap = keyToItemInfoMap,
             anchorKey = anchorKey,
             onGhostSpacing = onGhostSpacing,
-            onUnplaceAnimationRemoved = onUnplaceAnimationRemoved,
+            onGhostAnimation = onGhostAnimation,
         )
     }
 
@@ -476,6 +488,7 @@ internal class LazyLayoutItemAnimator<T : LazyLayoutMeasuredItem> {
 
     private fun removeInfoForKey(key: Any) {
         keyToItemInfoMap.remove(key)?.animations?.forEach { it?.release() }
+        ghostManager.removeGhost(key)
     }
 
     /**
@@ -575,15 +588,61 @@ internal class LazyLayoutItemAnimator<T : LazyLayoutMeasuredItem> {
             disappearingItems.fastForEach {
                 val layer = it.layer
                 if (layer != null) {
-                    size =
-                        IntSize(
-                            width = maxOf(size.width, it.targetOffset.x + layer.size.width),
-                            height = maxOf(size.height, it.targetOffset.y + layer.size.height),
-                        )
+                    val isGhost =
+                        it is StateBasedLazyLayoutItemAnimation &&
+                            (it.isPlacedAsGhost ||
+                                ghostManager.containsAnimationAsUnplacedGhostAnimation(it))
+
+                    val (width, height) =
+                        if (isGhost) {
+                            val ghostSize = it.animatedSize.takeOrElse { it.itemSize }
+                            if (it.isVertical) {
+                                IntSize(ghostSize.width, 0)
+                            } else {
+                                IntSize(0, ghostSize.height)
+                            }
+                        } else {
+                            with(it.targetOffset) {
+                                IntSize(x + layer.size.width, y + layer.size.height)
+                            }
+                        }
+                    size = IntSize(maxOf(size.width, width), maxOf(size.height, height))
                 }
             }
             return size
         }
+
+    fun Density.calculateArrangedGhostBlockOffset(
+        blockSize: Int,
+        mainAxisLayoutSize: Int,
+        verticalArrangement: Arrangement.Vertical,
+    ) =
+        with(ghostManager) {
+            calculateArrangedGhostBlockOffset(
+                blockSize = blockSize,
+                mainAxisLayoutSize = mainAxisLayoutSize,
+                verticalArrangement = verticalArrangement,
+            )
+        }
+
+    fun Density.calculateArrangedGhostBlockOffset(
+        blockSize: Int,
+        mainAxisLayoutSize: Int,
+        horizontalArrangement: Arrangement.Horizontal,
+    ) =
+        with(ghostManager) {
+            calculateArrangedGhostBlockOffset(
+                blockSize = blockSize,
+                mainAxisLayoutSize = mainAxisLayoutSize,
+                horizontalArrangement = horizontalArrangement,
+            )
+        }
+
+    fun previousFirstTrailingGhostOffset(isVertical: Boolean) =
+        ghostManager.previousFirstTrailingGhostOffset(
+            keyToItemInfoMap,
+            isVertical,
+        )
 
     private val T.hasAnimations: Boolean
         get() {
@@ -620,22 +679,25 @@ internal class LazyLayoutItemAnimator<T : LazyLayoutMeasuredItem> {
             if (it is StateBasedLazyLayoutItemAnimation) block(it)
         }
 
-        fun canBecomeGhost(isVertical: Boolean, spaceBetweenItems: Int): Boolean =
-            animations.any { animation ->
-                animation is StateBasedLazyLayoutItemAnimation &&
-                    animation.layer != null &&
-                    animation.targetOffset != LazyLayoutItemAnimation.NotInitialized &&
-                    animation.doesExitChangeMainAxisSize &&
-                    animation.targetOffset.run {
-                        if (isVertical) y else x
-                    } +
-                        animation.animatedSize
-                            .takeOrElse { animation.itemSize }
-                            .run {
-                                if (isVertical) height else width
-                            } +
-                        spaceBetweenItems > 0
-            }
+        fun canBecomeGhost(
+            isVertical: Boolean,
+            spaceBetweenItems: Int,
+            viewportStartOffset: Int,
+        ): Boolean = animations.any { animation ->
+            animation is StateBasedLazyLayoutItemAnimation &&
+                animation.layer != null &&
+                animation.targetOffset != LazyLayoutItemAnimation.NotInitialized &&
+                animation.doesExitChangeMainAxisSize &&
+                animation.targetOffset.run {
+                    if (isVertical) y else x
+                } +
+                    animation.animatedSize
+                        .takeOrElse { animation.itemSize }
+                        .run {
+                            if (isVertical) height else width
+                        } +
+                    spaceBetweenItems > viewportStartOffset
+        }
 
         var constraints: Constraints? = null
         var crossAxisOffset: Int = 0

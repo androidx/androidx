@@ -3069,7 +3069,7 @@ class LazyListItemChangeSizeAnimationTest(orientation: Orientation) :
                 *expandingItem(mainAxis = ItemMainAxisSize, size = size),
                 ExpectedItem(
                     ShrinkingColor,
-                    mainAxis = ItemMainAxisSize * 2,
+                    mainAxis = ItemMainAxisSize + size,
                     mainAxisSize = size,
                 ),
             )
@@ -3712,6 +3712,613 @@ class LazyListItemChangeSizeAnimationTest(orientation: Orientation) :
     fun placementSpec_scrollingBackwardWhileExpanding() {
         config = ListConfig(usesPlacementSpec = true)
         scrollingBackwardWhileExpanding()
+    }
+
+    @Test
+    fun wrapContentContainer_lastItemRemoved_containerShrinksWithIt() {
+        assertContainerShrinksWithLastItem(isInLookaheadScope = false)
+    }
+
+    @Test
+    fun inLookaheadScope_wrapContentContainer_lastItemRemoved_containerShrinksWithIt() {
+        assertContainerShrinksWithLastItem(isInLookaheadScope = true)
+    }
+
+    private fun assertContainerShrinksWithLastItem(isInLookaheadScope: Boolean) {
+        var list by mutableStateOf(listOf(Color.Black, Color.Blue, ShrinkingColor))
+        setContent(isInLookaheadScope) {
+            LazyList(containerMainAxisSize = null) {
+                items(list, key = { it.toArgb() }) { ItemOrShrinkingItem(it) }
+            }
+        }
+
+        rule.runOnUiThread { list = listOf(Color.Black, Color.Blue) }
+
+        onAnimationFrame { fraction ->
+            val size = interpolate(ItemMainAxisSize, 0, fraction)
+            assertItems(
+                containerMainAxisSize = ItemMainAxisSize * 2 + size,
+                ExpectedItem(Color.Black),
+                ExpectedItem(Color.Blue, mainAxis = ItemMainAxisSize),
+                ExpectedItem(ShrinkingColor, mainAxis = ItemMainAxisSize * 2, mainAxisSize = size),
+            )
+        }
+    }
+
+    @Test
+    fun listScrolledToEnd_lastItemRemoved_itemsShiftTowardEnd() {
+        val containerSize = ItemMainAxisSize * 2
+        var list by mutableStateOf(listOf(Color.Black, Color.Blue, Color.Yellow, ShrinkingColor))
+        rule.setContent {
+            LazyList(containerMainAxisSize = containerSize) {
+                items(list, key = { it.toArgb() }) { ItemOrShrinkingItem(it) }
+            }
+        }
+        rule.runOnIdle { runBlocking { state.scrollBy((ItemMainAxisSize * 2).toFloat()) } }
+
+        rule.runOnUiThread { list = listOf(Color.Black, Color.Blue, Color.Yellow) }
+
+        onAnimationFrame { fraction ->
+            val size = interpolate(ItemMainAxisSize, 0, fraction)
+            assertItems(
+                containerMainAxisSize = containerSize,
+                ExpectedItem(Color.Blue, mainAxis = -size),
+                ExpectedItem(Color.Yellow, mainAxis = ItemMainAxisSize - size),
+                ExpectedItem(ShrinkingColor, mainAxis = containerSize - size, mainAxisSize = size),
+            )
+        }
+    }
+
+    @Test
+    fun spacing_lastTwoItemsRemoved_eachKeepsItsSpacingUntilItIsGone() {
+        val spacing = ItemMainAxisSize / 4
+        var list by mutableStateOf(listOf(Color.Black, Color.Blue, ShrinkingColor, Color.Yellow))
+        rule.setContent {
+            LazyList(containerMainAxisSize = null, spacing = spacing.toDp()) {
+                items(list, key = { it.toArgb() }) { Item(it, exit = shrinkMainAxis()) }
+            }
+        }
+
+        rule.runOnUiThread { list = listOf(Color.Black, Color.Blue) }
+
+        onAnimationFrame { fraction ->
+            val size = interpolate(ItemMainAxisSize, 0, fraction)
+            val remainingItemsEnd = ItemMainAxisSize * 2 + spacing
+            val keptSpacing = if (size > 0) spacing else 0
+            val firstShrinkingItemStart = remainingItemsEnd + keptSpacing
+            val secondShrinkingItemStart = firstShrinkingItemStart + size + keptSpacing
+            assertItems(
+                containerMainAxisSize = secondShrinkingItemStart + size,
+                ExpectedItem(Color.Black),
+                ExpectedItem(Color.Blue, mainAxis = ItemMainAxisSize + spacing),
+                ExpectedItem(
+                    ShrinkingColor,
+                    mainAxis = firstShrinkingItemStart,
+                    mainAxisSize = size,
+                ),
+                ExpectedItem(
+                    Color.Yellow,
+                    mainAxis = secondShrinkingItemStart,
+                    mainAxisSize = size,
+                ),
+            )
+        }
+    }
+
+    @Test
+    fun reverseLayout_spacing_lastTwoItemsRemoved() {
+        val spacing = ItemMainAxisSize / 4
+        val containerSize = ItemMainAxisSize * 4 + spacing * 3
+        var list by mutableStateOf(listOf(Color.Black, Color.Blue, ShrinkingColor, Color.Yellow))
+        rule.setContent {
+            LazyList(
+                containerMainAxisSize = containerSize,
+                reverseLayout = true,
+                spacing = spacing.toDp(),
+            ) {
+                items(list, key = { it.toArgb() }) { Item(it, exit = shrinkMainAxis()) }
+            }
+        }
+
+        rule.runOnUiThread { list = listOf(Color.Black, Color.Blue) }
+
+        onAnimationFrame { fraction ->
+            val size = interpolate(ItemMainAxisSize, 0, fraction)
+            val keptSpacing = if (size > 0) spacing else 0
+            val firstShrinkingItemStart = size + keptSpacing
+            val blueStart = firstShrinkingItemStart + size + keptSpacing
+            assertItems(
+                containerMainAxisSize = containerSize,
+                ExpectedItem(Color.Yellow, mainAxisSize = size),
+                ExpectedItem(
+                    ShrinkingColor,
+                    mainAxis = firstShrinkingItemStart,
+                    mainAxisSize = size,
+                ),
+                ExpectedItem(Color.Blue, mainAxis = blueStart),
+                ExpectedItem(Color.Black, mainAxis = blueStart + ItemMainAxisSize + spacing),
+            )
+        }
+    }
+
+    @Test
+    fun lastItemRemovedThenNewLastItemRemoved_laterOneShrinksBeforeTheEarlierOne() {
+        val containerSize = ItemMainAxisSize * 3
+        var list by mutableStateOf(listOf(Color.Black, ShrinkingColor, Color.Yellow))
+        rule.setContent {
+            LazyList(containerMainAxisSize = containerSize) {
+                items(list, key = { it.toArgb() }) { Item(it, exit = shrinkMainAxis()) }
+            }
+        }
+
+        rule.runOnUiThread { list = listOf(Color.Black, ShrinkingColor) }
+        onAnimationStep(steps = 1) { step ->
+            assertItems(
+                containerMainAxisSize = containerSize,
+                ExpectedItem(Color.Black),
+                ExpectedItem(ShrinkingColor, mainAxis = ItemMainAxisSize),
+                ExpectedItem(
+                    Color.Yellow,
+                    mainAxis = ItemMainAxisSize * 2,
+                    mainAxisSize = interpolate(ItemMainAxisSize, 0, step / Steps.toFloat()),
+                ),
+            )
+        }
+
+        rule.runOnUiThread { list = listOf(Color.Black) }
+
+        onAnimationStep(steps = Steps - 2) { step ->
+            val laterSize = interpolate(ItemMainAxisSize, 0, step / Steps.toFloat())
+            val earlierSize = interpolate(ItemMainAxisSize, 0, (step + 2) / Steps.toFloat())
+            assertItems(
+                containerMainAxisSize = containerSize,
+                ExpectedItem(Color.Black),
+                ExpectedItem(ShrinkingColor, mainAxis = ItemMainAxisSize, mainAxisSize = laterSize),
+                ExpectedItem(
+                    Color.Yellow,
+                    mainAxis = ItemMainAxisSize + laterSize,
+                    mainAxisSize = earlierSize,
+                ),
+            )
+        }
+    }
+
+    @Test
+    fun itemAppendedWhileLastItemShrinks_newItemIsPlacedBeforeIt() {
+        val containerSize = ItemMainAxisSize * 3
+        var list by mutableStateOf(listOf(Color.Black, ShrinkingColor))
+        rule.setContent {
+            LazyList(containerMainAxisSize = containerSize) {
+                items(list, key = { it.toArgb() }) { ItemOrShrinkingItem(it) }
+            }
+        }
+
+        rule.runOnUiThread { list = listOf(Color.Black) }
+        onAnimationStep(steps = 1) { step ->
+            assertItems(
+                containerMainAxisSize = containerSize,
+                ExpectedItem(Color.Black),
+                ExpectedItem(
+                    ShrinkingColor,
+                    mainAxis = ItemMainAxisSize,
+                    mainAxisSize = interpolate(ItemMainAxisSize, 0, step / Steps.toFloat()),
+                ),
+            )
+        }
+
+        rule.runOnUiThread { list = listOf(Color.Black, Color.Blue) }
+
+        onAnimationStep(steps = Steps - 2) { step ->
+            assertItems(
+                containerMainAxisSize = containerSize,
+                ExpectedItem(Color.Black),
+                ExpectedItem(Color.Blue, mainAxis = ItemMainAxisSize),
+                ExpectedItem(
+                    ShrinkingColor,
+                    mainAxis = ItemMainAxisSize * 2,
+                    mainAxisSize = interpolate(ItemMainAxisSize, 0, (step + 2) / Steps.toFloat()),
+                ),
+            )
+        }
+    }
+
+    @Test
+    fun wrapContentContainer_allItemsRemoved_containerShrinksWithThem() {
+        assertContainerShrinksWithAllItems(isInLookaheadScope = false)
+    }
+
+    @Test
+    fun inLookaheadScope_wrapContentContainer_allItemsRemoved_containerShrinksWithThem() {
+        assertContainerShrinksWithAllItems(isInLookaheadScope = true)
+    }
+
+    private fun assertContainerShrinksWithAllItems(isInLookaheadScope: Boolean) {
+        var list by mutableStateOf(listOf(Color.Black, Color.Blue, Color.Yellow))
+        setContent(isInLookaheadScope) {
+            LazyList(containerMainAxisSize = null) {
+                items(list, key = { it.toArgb() }) { Item(it, exit = shrinkMainAxis()) }
+            }
+        }
+
+        rule.runOnUiThread { list = emptyList() }
+
+        onAnimationStep(steps = Steps - 1) { step ->
+            val size = interpolate(ItemMainAxisSize, 0, step / Steps.toFloat())
+            assertItems(
+                containerMainAxisSize = size * 3,
+                ExpectedItem(Color.Black, mainAxisSize = size),
+                ExpectedItem(Color.Blue, mainAxis = size, mainAxisSize = size),
+                ExpectedItem(Color.Yellow, mainAxis = size * 2, mainAxisSize = size),
+            )
+        }
+        rule.mainClock.advanceTimeBy(FrameDuration)
+        rule.runOnIdle {
+            val viewportSize = state.layoutInfo.viewportSize
+            assertThat(if (vertical) viewportSize.height else viewportSize.width).isEqualTo(0)
+        }
+    }
+
+    @Test
+    fun centerArrangement_allItemsRemoved_stayCentred() {
+        val containerSize = ItemMainAxisSize * 4
+        var list by mutableStateOf(listOf(Color.Black, Color.Blue))
+        rule.setContent {
+            val modifier =
+                Modifier.requiredMainAxisSize(containerSize.toDp())
+                    .requiredCrossAxisSize(ItemCrossAxisSize.toDp())
+                    .background(Color.White)
+                    .testTag(ContainerTag)
+            val content: LazyListScope.() -> Unit = {
+                items(list, key = { it.toArgb() }) { Item(it, exit = shrinkMainAxis()) }
+            }
+            if (vertical) {
+                LazyColumn(modifier, verticalArrangement = Arrangement.Center, content = content)
+            } else {
+                LazyRow(modifier, horizontalArrangement = Arrangement.Center, content = content)
+            }
+        }
+
+        rule.runOnUiThread { list = emptyList() }
+
+        onAnimationFrame { fraction ->
+            val size = interpolate(ItemMainAxisSize, 0, fraction)
+            val start = containerSize / 2 - size
+            assertItems(
+                containerMainAxisSize = containerSize,
+                ExpectedItem(Color.Black, mainAxis = start, mainAxisSize = size),
+                ExpectedItem(Color.Blue, mainAxis = start + size, mainAxisSize = size),
+            )
+        }
+    }
+
+    @Test
+    fun reverseLayout_allItemsRemoved_shrinkAtTheEnd() {
+        val containerSize = ItemMainAxisSize * 3
+        var list by mutableStateOf(listOf(Color.Black, Color.Blue))
+        rule.setContent {
+            LazyList(containerMainAxisSize = containerSize, reverseLayout = true) {
+                items(list, key = { it.toArgb() }) { Item(it, exit = shrinkMainAxis()) }
+            }
+        }
+
+        rule.runOnUiThread { list = emptyList() }
+
+        onAnimationFrame { fraction ->
+            val size = interpolate(ItemMainAxisSize, 0, fraction)
+            assertItems(
+                containerMainAxisSize = containerSize,
+                ExpectedItem(Color.Black, mainAxis = containerSize - size, mainAxisSize = size),
+                ExpectedItem(Color.Blue, mainAxis = containerSize - size * 2, mainAxisSize = size),
+            )
+        }
+    }
+
+    @Test
+    fun rtl_allItemsRemoved_shrinkAtTheRightEdge() {
+        assumeTrue(!vertical)
+        val containerSize = ItemMainAxisSize * 3
+        var list by mutableStateOf(listOf(Color.Black, Color.Blue))
+        rule.setContent {
+            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+                LazyList(containerMainAxisSize = containerSize) {
+                    items(list, key = { it.toArgb() }) { Item(it, exit = shrinkMainAxis()) }
+                }
+            }
+        }
+
+        rule.runOnUiThread { list = emptyList() }
+
+        onAnimationFrame { fraction ->
+            val size = interpolate(ItemMainAxisSize, 0, fraction)
+            assertItems(
+                containerMainAxisSize = containerSize,
+                ExpectedItem(Color.Black, mainAxis = containerSize - size, mainAxisSize = size),
+                ExpectedItem(Color.Blue, mainAxis = containerSize - size * 2, mainAxisSize = size),
+            )
+        }
+    }
+
+    @Test
+    fun scrolledOverflowingList_allItemsRemoved_shrinkFromWhereTheFirstItemWas() {
+        val containerSize = ItemMainAxisSize * 2
+        val scrolledPast = ItemMainAxisSize / 2
+        var list by
+            mutableStateOf(
+                listOf(Color.Black, Color.Blue, Color.Yellow, Color.Cyan, ShrinkingColor)
+            )
+        rule.setContent {
+            LazyList(containerMainAxisSize = containerSize) {
+                items(list, key = { it.toArgb() }) { Item(it, exit = shrinkMainAxis()) }
+            }
+        }
+        rule.runOnIdle { runBlocking { state.scrollBy(scrolledPast.toFloat()) } }
+
+        rule.runOnUiThread { list = emptyList() }
+
+        onAnimationFrame { fraction ->
+            val size = interpolate(ItemMainAxisSize, 0, fraction)
+            val start = -scrolledPast
+            assertItems(
+                containerMainAxisSize = containerSize,
+                ExpectedItem(Color.Black, mainAxis = start, mainAxisSize = size),
+                ExpectedItem(Color.Blue, mainAxis = start + size, mainAxisSize = size),
+                ExpectedItem(Color.Yellow, mainAxis = start + size * 2, mainAxisSize = size),
+            )
+        }
+    }
+
+    @Test
+    fun wrapContentContainer_allItemsReplaced_newItemsExpandBeforeTheShrinkingOnes() {
+        var list by mutableStateOf(listOf(Color.Black, Color.Blue))
+        rule.setContent {
+            LazyList(containerMainAxisSize = null) {
+                items(list, key = { it.toArgb() }) {
+                    Item(it, enter = expandMainAxis(), exit = shrinkMainAxis())
+                }
+            }
+        }
+
+        rule.runOnUiThread { list = listOf(Color.Yellow, Color.Cyan) }
+
+        onAnimationFrame { fraction ->
+            val expandingSize = interpolate(0, ItemMainAxisSize, fraction)
+            val shrinkingSize = interpolate(ItemMainAxisSize, 0, fraction)
+            assertItems(
+                containerMainAxisSize = ItemMainAxisSize * 2,
+                ExpectedItem(Color.Yellow, mainAxisSize = expandingSize),
+                ExpectedItem(Color.Cyan, mainAxis = expandingSize, mainAxisSize = expandingSize),
+                ExpectedItem(
+                    Color.Black,
+                    mainAxis = expandingSize * 2,
+                    mainAxisSize = shrinkingSize,
+                ),
+                ExpectedItem(
+                    Color.Blue,
+                    mainAxis = expandingSize * 2 + shrinkingSize,
+                    mainAxisSize = shrinkingSize,
+                ),
+            )
+        }
+    }
+
+    @Test
+    fun lastItemRemoved_addedBackWhileShrinking_expandsFromCurrentSize() {
+        var list by mutableStateOf(listOf(Color.Black, Color.Blue, ShrinkingColor))
+        rule.setContent {
+            LazyList(containerMainAxisSize = null) {
+                items(list, key = { it.toArgb() }) {
+                    ItemOrShrinkingItem(it, enter = expandMainAxis())
+                }
+            }
+        }
+
+        fun assertLastItemHasSize(size: Int) {
+            assertItems(
+                containerMainAxisSize = ItemMainAxisSize * 2 + size,
+                ExpectedItem(Color.Black),
+                ExpectedItem(Color.Blue, mainAxis = ItemMainAxisSize),
+                ExpectedItem(ShrinkingColor, mainAxis = ItemMainAxisSize * 2, mainAxisSize = size),
+            )
+        }
+
+        rule.runOnUiThread { list = listOf(Color.Black, Color.Blue) }
+        onAnimationStep(steps = Steps / 2) { step ->
+            assertLastItemHasSize(interpolate(ItemMainAxisSize, 0, step / Steps.toFloat()))
+        }
+
+        rule.runOnUiThread { list = listOf(Color.Black, Color.Blue, ShrinkingColor) }
+
+        onAnimationStep { step ->
+            val fraction = minOf(step + 1, Steps) / Steps.toFloat()
+            assertLastItemHasSize(interpolate(ItemMainAxisSize / 2, ItemMainAxisSize, fraction))
+        }
+    }
+
+    @Test
+    fun placementSpec_spacing_allItemsReplaced_shrinkingItemDoesNotJumpByTheSpacing() {
+        val spacing = ItemMainAxisSize / 4
+        val containerSize = ItemMainAxisSize * 3
+        var list by mutableStateOf(listOf(ShrinkingColor))
+        rule.setContent {
+            LazyList(containerMainAxisSize = containerSize, spacing = spacing.toDp()) {
+                items(list, key = { it.toArgb() }) {
+                    Item(
+                        it,
+                        enter = expandMainAxis(),
+                        exit = shrinkMainAxis(),
+                        placementSpec = SlowPlacementSpec,
+                    )
+                }
+            }
+        }
+
+        rule.runOnUiThread { list = listOf(Color.Blue) }
+
+        onAnimationStep(steps = 0) {
+            assertItems(containerMainAxisSize = containerSize, ExpectedItem(ShrinkingColor))
+        }
+        rule.mainClock.advanceTimeBy(FrameDuration * Steps * 30)
+        assertItems(containerMainAxisSize = containerSize, ExpectedItem(Color.Blue))
+    }
+
+    @Test
+    fun placementSpec_itemAddedBeforeShrinkingLastItem_shrinkingItemAnimatesToItsNewSlot() {
+        assertShrinkingLastItemsAnimateToTheirNewSlot(shrinkingItems = listOf(ShrinkingColor))
+    }
+
+    @Test
+    fun placementSpec_itemAddedBeforeTwoShrinkingLastItems_theyMoveTogether() {
+        assertShrinkingLastItemsAnimateToTheirNewSlot(
+            shrinkingItems = listOf(ShrinkingColor, Color.Yellow)
+        )
+    }
+
+    @Test
+    fun reverseLayout_placementSpec_itemAddedBeforeShrinkingLastItem() {
+        assertShrinkingLastItemsAnimateToTheirNewSlot(
+            shrinkingItems = listOf(ShrinkingColor),
+            reverseLayout = true,
+        )
+    }
+
+    @Test
+    fun rtl_placementSpec_itemAddedBeforeShrinkingLastItem() {
+        assumeTrue(!vertical)
+        assertShrinkingLastItemsAnimateToTheirNewSlot(
+            shrinkingItems = listOf(ShrinkingColor),
+            layoutDirection = LayoutDirection.Rtl,
+        )
+    }
+
+    @Test
+    fun itemAddedBeforeShrinkingLastItem_withoutPlacementSpec_shrinkingItemIsInItsNewSlotAtOnce() {
+        assertShrinkingLastItemsAnimateToTheirNewSlot(
+            shrinkingItems = listOf(ShrinkingColor),
+            placementSpec = null,
+        )
+    }
+
+    private fun assertShrinkingLastItemsAnimateToTheirNewSlot(
+        shrinkingItems: List<Color>,
+        reverseLayout: Boolean = false,
+        layoutDirection: LayoutDirection = LayoutDirection.Ltr,
+        placementSpec: FiniteAnimationSpec<IntOffset>? =
+            tween(DurationMillis, easing = LinearEasing),
+    ) {
+        val containerSize = ItemMainAxisSize * 4
+        val addedItemCrossAxisSize = ItemCrossAxisSize / 2
+        var list by mutableStateOf(listOf(Color.Black) + shrinkingItems)
+        rule.setContent {
+            CompositionLocalProvider(LocalLayoutDirection provides layoutDirection) {
+                LazyList(containerMainAxisSize = containerSize, reverseLayout = reverseLayout) {
+                    items(list, key = { it.toArgb() }) {
+                        when (it) {
+                            Color.Black -> Item(it)
+                            Color.Blue -> Item(it, crossAxisSize = addedItemCrossAxisSize)
+                            else -> Item(it, exit = shrinkMainAxis(), placementSpec = placementSpec)
+                        }
+                    }
+                }
+            }
+        }
+
+        rule.runOnUiThread { list = listOf(Color.Black, Color.Blue) }
+
+        val isMirrored = reverseLayout || layoutDirection == LayoutDirection.Rtl
+        fun item(color: Color, start: Int, size: Int, crossAxisSize: Int = ItemCrossAxisSize) =
+            ExpectedItem(
+                color,
+                mainAxis = if (isMirrored) containerSize - start - size else start,
+                mainAxisSize = size,
+                crossAxisSize = crossAxisSize,
+            )
+        onAnimationFrame { fraction ->
+            val size = interpolate(ItemMainAxisSize, 0, fraction)
+            val moved =
+                if (placementSpec == null) {
+                    ItemMainAxisSize
+                } else {
+                    interpolate(0, ItemMainAxisSize, fraction)
+                }
+            val shrinkingItemsStart = ItemMainAxisSize + moved
+            assertItems(
+                containerMainAxisSize = containerSize,
+                item(Color.Black, start = 0, size = ItemMainAxisSize),
+                *shrinkingItems
+                    .mapIndexed { index, color ->
+                        item(color, start = shrinkingItemsStart + size * index, size = size)
+                    }
+                    .toTypedArray(),
+                item(
+                    Color.Blue,
+                    start = ItemMainAxisSize,
+                    size = ItemMainAxisSize,
+                    crossAxisSize = addedItemCrossAxisSize,
+                ),
+            )
+        }
+    }
+
+    @Test
+    fun placementSpec_lastItemsRemovedWhileTheyMove_shrinkingItemsContinueFromWhereTheyWere() {
+        val containerSize = ItemMainAxisSize * 5
+        val narrowItemCrossAxisSize = ItemCrossAxisSize / 2
+        val placementSpec = tween<IntOffset>(DurationMillis, easing = LinearEasing)
+        var list by mutableStateOf(listOf(Color.Black, ShrinkingColor, Color.Blue))
+        rule.setContent {
+            LazyList(containerMainAxisSize = containerSize) {
+                items(list, key = { it.toArgb() }) {
+                    when (it) {
+                        Color.Black -> Item(it, crossAxisSize = narrowItemCrossAxisSize)
+                        Color.Yellow -> Item(it)
+                        else -> Item(it, exit = shrinkMainAxis(), placementSpec = placementSpec)
+                    }
+                }
+            }
+        }
+        fun movedBy(step: Int) =
+            interpolate(0, ItemMainAxisSize, minOf(step, Steps) / Steps.toFloat())
+
+        rule.runOnUiThread {
+            list = listOf(Color.Yellow, Color.Black, ShrinkingColor, Color.Blue)
+        }
+        onAnimationStep(steps = 1) { step ->
+            val movingItemsStart = ItemMainAxisSize + movedBy(step)
+            assertItems(
+                containerMainAxisSize = containerSize,
+                ExpectedItem(Color.Yellow),
+                ExpectedItem(
+                    Color.Black,
+                    mainAxis = ItemMainAxisSize,
+                    crossAxisSize = narrowItemCrossAxisSize,
+                ),
+                ExpectedItem(ShrinkingColor, mainAxis = movingItemsStart),
+                ExpectedItem(Color.Blue, mainAxis = movingItemsStart + ItemMainAxisSize),
+            )
+        }
+
+        rule.runOnUiThread { list = listOf(Color.Yellow, Color.Black) }
+
+        onAnimationFrame { fraction ->
+            val step = (fraction * Steps).roundToInt()
+            val size = interpolate(ItemMainAxisSize, 0, fraction)
+            val shrinkingItemsStart = ItemMainAxisSize + movedBy(step + 2)
+            assertItems(
+                containerMainAxisSize = containerSize,
+                ExpectedItem(Color.Yellow),
+                ExpectedItem(ShrinkingColor, mainAxis = shrinkingItemsStart, mainAxisSize = size),
+                ExpectedItem(
+                    Color.Blue,
+                    mainAxis = shrinkingItemsStart + size,
+                    mainAxisSize = size,
+                ),
+                ExpectedItem(
+                    Color.Black,
+                    mainAxis = ItemMainAxisSize,
+                    crossAxisSize = narrowItemCrossAxisSize,
+                ),
+            )
+        }
     }
 
     private fun setScrollingContent(initialItems: List<Int>) {

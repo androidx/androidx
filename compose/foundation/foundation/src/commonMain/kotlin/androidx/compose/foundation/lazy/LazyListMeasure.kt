@@ -89,6 +89,7 @@ internal fun measureLazyList(
         keyIndexMap = measuredItemProvider.keyIndexMap,
         isVertical = isVertical,
         spaceBetweenItems = spaceBetweenItems,
+        beforeContentPadding = beforeContentPadding,
     )
 
     if (itemsCount <= 0) {
@@ -122,12 +123,66 @@ internal fun measureLazyList(
                 layoutHeight = constraints.constrainHeight(disappearingItemsSize.height)
             }
         }
+
+        // Deleted items still shrinking ("ghosts") reserve space here so an empty list shrinks
+        // smoothly with them.
+        val trailingGhostSpace = itemAnimator.trailingGhostSpace
+        val emptyListGhostHostItem =
+            if (!isLookingAhead && itemAnimator.hasTrailingGhosts) {
+                val previousFirstTrailingGhostOffset =
+                    itemAnimator.previousFirstTrailingGhostOffset(isVertical = isVertical)
+                val visibleTrailingGhostSpace =
+                    if (previousFirstTrailingGhostOffset < 0) {
+                        (trailingGhostSpace + previousFirstTrailingGhostOffset).coerceAtLeast(0)
+                    } else {
+                        trailingGhostSpace
+                    }
+                if (isVertical) {
+                    layoutHeight =
+                        constraints.constrainHeight(maxOf(layoutHeight, visibleTrailingGhostSpace))
+                } else {
+                    layoutWidth =
+                        constraints.constrainWidth(maxOf(layoutWidth, visibleTrailingGhostSpace))
+                }
+
+                val trailingGhostsStartOffset =
+                    density.calculateTrailingGhostsStartOffset(
+                        previousFirstTrailingGhostOffset = previousFirstTrailingGhostOffset,
+                        trailingGhostSpace = trailingGhostSpace,
+                        mainAxisAvailableSize = mainAxisAvailableSize,
+                        itemAnimator = itemAnimator,
+                        isVertical = isVertical,
+                        layoutWidth = layoutWidth,
+                        layoutHeight = layoutHeight,
+                        verticalArrangement = verticalArrangement,
+                        horizontalArrangement = horizontalArrangement,
+                        reverseLayout = reverseLayout,
+                    )
+
+                measuredItemProvider.createEmptyListGhostHostItem().apply {
+                    setTrailingGhostSpace(
+                        reservedSpace = trailingGhostSpace,
+                        spacingBeforeGhosts = 0,
+                    )
+                    positionAfterLeadingGap(
+                        mainAxisOffset = trailingGhostsStartOffset,
+                        layoutWidth = layoutWidth,
+                        layoutHeight = layoutHeight,
+                    )
+                }
+            } else {
+                null
+            }
+
         return LazyListMeasureResult(
             firstVisibleItem = null,
             firstVisibleItemScrollOffset = 0,
             canScrollForward = false,
             consumedScroll = 0f,
-            measureResult = layout(layoutWidth, layoutHeight) {},
+            measureResult =
+                layout(layoutWidth, layoutHeight) {
+                    emptyListGhostHostItem?.place(this, isLookingAhead)
+                },
             scrollBackAmount = 0f,
             visibleItemsInfo = emptyList(),
             viewportStartOffset = -beforeContentPadding,
@@ -196,7 +251,7 @@ internal fun measureLazyList(
             val measuredItem = measuredItemProvider.getAndMeasure(previous)
             visibleItems.add(0, measuredItem)
             maxCrossAxis = maxOf(maxCrossAxis, measuredItem.crossAxisSize)
-            currentFirstItemScrollOffset += measuredItem.mainAxisSizeWithSpacings
+            currentFirstItemScrollOffset += measuredItem.totalMainAxisSize
             currentFirstItemIndex = previous
         }
 
@@ -224,7 +279,7 @@ internal fun measureLazyList(
                 remeasureNeeded = true
             } else {
                 index++
-                currentMainAxisOffset += visibleItems[indexInVisibleItems].mainAxisSizeWithSpacings
+                currentMainAxisOffset += visibleItems[indexInVisibleItems].totalMainAxisSize
                 indexInVisibleItems++
             }
         }
@@ -239,12 +294,12 @@ internal fun measureLazyList(
                     visibleItems.isEmpty())
         ) {
             val measuredItem = measuredItemProvider.getAndMeasure(index)
-            currentMainAxisOffset += measuredItem.mainAxisSizeWithSpacings
+            currentMainAxisOffset += measuredItem.totalMainAxisSize
 
             val endsBeforeViewportStart = currentMainAxisOffset < minOffset
             val endsAtViewportStart = currentMainAxisOffset == minOffset
             val isExpandingFromNoSize =
-                measuredItem.hasAnimatedSize && measuredItem.mainAxisSizeWithSpacings == 0
+                measuredItem.hasAnimatedSize && measuredItem.totalMainAxisSize == 0
             val isOffscreen =
                 endsBeforeViewportStart || (endsAtViewportStart && !isExpandingFromNoSize)
 
@@ -260,7 +315,7 @@ internal fun measureLazyList(
                 }
                 isOffscreen && !isLastItem -> {
                     currentFirstItemIndex = index + 1
-                    currentFirstItemScrollOffset -= measuredItem.mainAxisSizeWithSpacings
+                    currentFirstItemScrollOffset -= measuredItem.totalMainAxisSize
                     remeasureNeeded = true
                 }
                 else -> {
@@ -270,6 +325,27 @@ internal fun measureLazyList(
             }
 
             index++
+        }
+
+        // Reserve space after the last item for deleted trailing items still shrinking as ghosts.
+        if (index == itemsCount && itemAnimator.hasTrailingGhosts) {
+            visibleItems.lastOrNull()?.let { lastVisibleItem ->
+                val extraSpacingBeforeTrailingGhosts =
+                    if (lastVisibleItem.index == itemsCount - 1) {
+                        spaceBetweenItems
+                    } else {
+                        0
+                    }
+
+                val reservedTrailingSpace =
+                    (extraSpacingBeforeTrailingGhosts + itemAnimator.trailingGhostSpace)
+                        .coerceAtLeast(0)
+                lastVisibleItem.setTrailingGhostSpace(
+                    reservedSpace = reservedTrailingSpace,
+                    spacingBeforeGhosts = spaceBetweenItems,
+                )
+                currentMainAxisOffset += reservedTrailingSpace
+            }
         }
 
         val preScrollBackScrollDelta = scrollDelta
@@ -286,7 +362,7 @@ internal fun measureLazyList(
                 val measuredItem = measuredItemProvider.getAndMeasure(previousIndex)
                 visibleItems.add(0, measuredItem)
                 maxCrossAxis = maxOf(maxCrossAxis, measuredItem.crossAxisSize)
-                currentFirstItemScrollOffset += measuredItem.mainAxisSizeWithSpacings
+                currentFirstItemScrollOffset += measuredItem.totalMainAxisSize
                 currentFirstItemIndex = previousIndex
             }
             scrollDelta += toScrollBack
@@ -331,7 +407,7 @@ internal fun measureLazyList(
         // located there for the state's scroll position calculation (first item + first offset)
         if (beforeContentPadding > 0 || spaceBetweenItems < 0) {
             for (i in 0 until visibleItems.size - 1) {
-                val size = visibleItems[i].mainAxisSizeWithSpacings
+                val size = visibleItems[i].totalMainAxisSize
                 if (currentFirstItemScrollOffset != 0 && size <= currentFirstItemScrollOffset) {
                     currentFirstItemScrollOffset -= size
                     firstItem = visibleItems[i + 1]
@@ -602,7 +678,8 @@ private fun calculateItemsOffsets(
         val itemsCount = items.size
         fun Int.reverseAware() = if (!reverseLayout) this else itemsCount - this - 1
 
-        val sizes = IntArray(itemsCount) { index -> items[index.reverseAware()].sizeWithGaps }
+        val sizes =
+            IntArray(itemsCount) { index -> items[index.reverseAware()].mainAxisSizeWithGaps }
         val offsets = IntArray(itemsCount)
         if (isVertical) {
             with(
@@ -630,7 +707,7 @@ private fun calculateItemsOffsets(
             val relativeOffset =
                 if (reverseLayout) {
                     // inverse offset to align with scroll direction for positioning
-                    mainAxisLayoutSize - absoluteOffset - item.sizeWithGaps
+                    mainAxisLayoutSize - absoluteOffset - item.mainAxisSizeWithGaps
                 } else {
                     absoluteOffset
                 }
@@ -640,7 +717,7 @@ private fun calculateItemsOffsets(
     } else {
         var currentMainAxis = itemsScrollOffset
         extraItemsBefore.fastForEach {
-            currentMainAxis -= it.mainAxisSizeWithSpacings
+            currentMainAxis -= it.totalMainAxisSize
             it.positionAfterLeadingGap(currentMainAxis, layoutWidth, layoutHeight)
             positionedItems.add(it)
         }
@@ -649,14 +726,57 @@ private fun calculateItemsOffsets(
         items.fastForEach {
             it.positionAfterLeadingGap(currentMainAxis, layoutWidth, layoutHeight)
             positionedItems.add(it)
-            currentMainAxis += it.mainAxisSizeWithSpacings
+            currentMainAxis += it.totalMainAxisSize
         }
 
         extraItemsAfter.fastForEach {
             it.positionAfterLeadingGap(currentMainAxis, layoutWidth, layoutHeight)
             positionedItems.add(it)
-            currentMainAxis += it.mainAxisSizeWithSpacings
+            currentMainAxis += it.totalMainAxisSize
         }
     }
     return positionedItems
+}
+
+private fun Density.calculateTrailingGhostsStartOffset(
+    previousFirstTrailingGhostOffset: Int,
+    trailingGhostSpace: Int,
+    mainAxisAvailableSize: Int,
+    itemAnimator: LazyLayoutItemAnimator<LazyListMeasuredItem>,
+    isVertical: Boolean,
+    layoutWidth: Int,
+    layoutHeight: Int,
+    verticalArrangement: Arrangement.Vertical?,
+    horizontalArrangement: Arrangement.Horizontal?,
+    reverseLayout: Boolean,
+): Int {
+    return if (previousFirstTrailingGhostOffset < 0) {
+        previousFirstTrailingGhostOffset
+    } else if (trailingGhostSpace <= mainAxisAvailableSize) {
+        val mainAxisLayoutSize = if (isVertical) layoutHeight else layoutWidth
+        val offset =
+            with(itemAnimator) {
+                if (isVertical) {
+                    verticalArrangement?.let { arrangement ->
+                        calculateArrangedGhostBlockOffset(
+                            blockSize = trailingGhostSpace,
+                            mainAxisLayoutSize = mainAxisLayoutSize,
+                            verticalArrangement = arrangement,
+                        )
+                    }
+                } else {
+                    horizontalArrangement?.let { arrangement ->
+                        calculateArrangedGhostBlockOffset(
+                            blockSize = trailingGhostSpace,
+                            mainAxisLayoutSize = mainAxisLayoutSize,
+                            horizontalArrangement = arrangement,
+                        )
+                    }
+                }
+            } ?: 0
+
+        if (reverseLayout) mainAxisLayoutSize - offset - trailingGhostSpace else offset
+    } else {
+        0
+    }
 }

@@ -622,6 +622,20 @@ class LazyLayoutChangeSizeAnimationParityTest : BaseLazyLayoutAnimationParityTes
         toggleAndAssertParity(TotalFrames)
     }
 
+    @Test
+    fun shrinkVertically_twoItems_aboveShrinkImpactsBelowItem_nonEmptyListCase() {
+        assertExitParity(
+            shrinkVertically(LinearSpec),
+            withLeadingItem = true,
+            withSecondItem = true,
+        )
+    }
+
+    @Test
+    fun shrinkVertically_twoItems_aboveShrinkImpactsBelowItem_emptyListCase() {
+        assertExitParity(shrinkVertically(LinearSpec), withSecondItem = true)
+    }
+
     @Composable
     override fun LazyLayoutUnderTest(
         visible: Boolean,
@@ -630,14 +644,22 @@ class LazyLayoutChangeSizeAnimationParityTest : BaseLazyLayoutAnimationParityTes
         itemContent: @Composable () -> Unit,
     ) {
         LazyColumn(modifier = Modifier.fillMaxSize(), contentPadding = contentPadding) {
-            if (trailingItemContent != null) item(key = LeadingItemKey) {}
-            if (visible) item(key = ItemKey) { itemContent() }
+            val leadingItemContent = leadingItemContent
+            when {
+                leadingItemContent != null -> item(key = LeadingItemKey) { leadingItemContent() }
+                trailingItemContent != null -> item(key = LeadingItemKey) {}
+            }
+            if (visible) {
+                item(key = ItemKey) { itemContent() }
+                if (hasSecondItem) item(key = SecondItemKey) { itemContent() }
+            }
             if (trailingItemContent != null) item(key = TrailingItemKey) { trailingItemContent() }
         }
     }
 }
 
 private const val LeadingItemKey = -1
+private const val SecondItemKey = 2
 private val DefaultItemSize = IntSize(20, 12)
 private val OddItemSize = IntSize(21, 13)
 private const val FadeChannelTolerance = 2

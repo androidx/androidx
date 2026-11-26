@@ -18,6 +18,7 @@ package androidx.compose.foundation.lazy
 
 import androidx.compose.foundation.internal.requirePrecondition
 import androidx.compose.foundation.internal.requirePreconditionNotNull
+import androidx.compose.foundation.lazy.layout.AnimationGhostManager
 import androidx.compose.foundation.lazy.layout.LazyLayoutAnimationSpecsNode
 import androidx.compose.foundation.lazy.layout.LazyLayoutItemAnimation.Companion.NotInitialized
 import androidx.compose.foundation.lazy.layout.LazyLayoutItemAnimator
@@ -166,18 +167,16 @@ constructor(
         }
     }
 
-    /** Sum of the main axis sizes of all the inner placeables and [spacing]. */
-    val mainAxisSizeWithSpacings: Int
-        get() =
-            if (isVertical) {
-                    verticalAxisSize + verticalAxisSpacing + leadingGap
-                } else {
-                    horizontalAxisSize + horizontalAxisSpacing + leadingGap
-                }
-                .coerceAtLeast(0)
+    private var trailingGhostSpace = 0
+    private var spacingBeforeTrailingGhosts = 0
+    private var hasTrailingGhosts = false
 
-    val sizeWithGaps: Int
-        get() = size + leadingGap
+    val mainAxisSizeWithGaps: Int
+        get() = size + leadingGap + trailingGhostSpace
+
+    /** Sum of [mainAxisSizeWithGaps] and this item's own [spacing], coerced to at least `0`. */
+    val totalMainAxisSize: Int
+        get() = (mainAxisSizeWithGaps + spacing).coerceAtLeast(0)
 
     val leadingGapOffset: Int
         get() = offset - leadingGap
@@ -198,6 +197,12 @@ constructor(
     fun positionAfterLeadingGap(mainAxisOffset: Int, layoutWidth: Int, layoutHeight: Int) {
         positionContent(mainAxisOffset + leadingGap, layoutWidth, layoutHeight)
         ghostsOffset = mainAxisOffset
+    }
+
+    fun setTrailingGhostSpace(reservedSpace: Int, spacingBeforeGhosts: Int) {
+        trailingGhostSpace = reservedSpace
+        spacingBeforeTrailingGhosts = spacingBeforeGhosts
+        hasTrailingGhosts = true
     }
 
     override fun makeNonScrollable() {
@@ -377,15 +382,28 @@ constructor(
                     }
                 }
             }
-            if (!isLookingAhead && ghostsOffset != Unset && leadingGap > 0) {
-                placeGhosts(ghostsOffset)
+            if (!isLookingAhead && ghostsOffset != Unset) {
+                if (leadingGap > 0) {
+                    placeGhosts(ghostsOffset, anchorKey = key)
+                }
+                if (hasTrailingGhosts) {
+                    val itemSlotEnd = ghostsOffset + leadingGap + size
+                    placeGhosts(
+                        start = itemSlotEnd + spacingBeforeTrailingGhosts,
+                        anchorKey = AnimationGhostManager.TrailingGhostAnchor,
+                    )
+                }
             }
         }
 
-    private fun placeGhosts(start: Int) {
+    private fun placeGhosts(start: Int, anchorKey: Any) {
         var mainAxisOffset = start
-        animator.removeUnplacedGhostAnimationsAtAnchor(
-            anchorKey = key,
+        val shouldAnimatePlacement =
+            anchorKey === AnimationGhostManager.TrailingGhostAnchor && key !== EmptyListGhostHost
+        var isFirstGhostAnimation = true
+        var blockPlacementDelta = IntOffset.Zero
+        animator.consumeGhostAnimationsAtAnchor(
+            anchorKey = anchorKey,
             onGhostSpacing = { spacing -> mainAxisOffset += spacing },
         ) { animation ->
             val size = animation.animatedSize.takeOrElse { animation.itemSize }
@@ -406,6 +424,28 @@ constructor(
                 } else {
                     IntOffset(mainAxisOffset, crossAxisOffset)
                 }
+            if (shouldAnimatePlacement && isFirstGhostAnimation) {
+                val previousTargetOffset = animation.targetOffset
+                if (
+                    previousTargetOffset != NotInitialized &&
+                        ghostOffset.mainAxis != previousTargetOffset.mainAxis
+                ) {
+                    val mainAxisDelta = ghostOffset.mainAxis - previousTargetOffset.mainAxis
+                    blockPlacementDelta =
+                        if (isVertical) {
+                            IntOffset(0, mainAxisDelta)
+                        } else {
+                            IntOffset(mainAxisDelta, 0)
+                        }
+                }
+            }
+            if (blockPlacementDelta != IntOffset.Zero) {
+                animation.animatePlacementDelta(
+                    delta = blockPlacementDelta,
+                    isMovingAway = false,
+                )
+            }
+            isFirstGhostAnimation = false
             animation.targetOffset = ghostOffset
             ghostOffset += animation.placementDelta
             if (reverseLayout) {
