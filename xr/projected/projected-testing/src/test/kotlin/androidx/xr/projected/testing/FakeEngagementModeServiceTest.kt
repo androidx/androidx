@@ -141,4 +141,25 @@ class FakeEngagementModeServiceTest {
 
         assertThat(callCount).isEqualTo(1)
     }
+
+    @Test
+    fun registerCallback_afterNotify_deliversLastEngagementModeFlags() {
+        val received = mutableListOf<Int>()
+        val callback =
+            object : IEngagementModeCallback.Stub() {
+                override fun onEngagementModeChanged(engagementModeFlags: Int) {
+                    received.add(engagementModeFlags)
+                }
+
+                override fun getInterfaceVersion(): Int = VERSION
+            }
+        fakeService.notifyEngagementModeChanged(
+            IEngagementModeService.ENGAGEMENT_STATE_FLAG_VISUALS_ON
+        )
+
+        fakeService.registerCallback(callback)
+
+        assertThat(received)
+            .containsExactly(IEngagementModeService.ENGAGEMENT_STATE_FLAG_VISUALS_ON)
+    }
 }

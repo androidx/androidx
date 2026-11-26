@@ -23,10 +23,12 @@ import java.util.concurrent.CopyOnWriteArrayList
 /** Fake [IEngagementModeService.Stub] implementation for [ProjectedTestRule]. */
 internal class FakeEngagementModeService : IEngagementModeService.Stub() {
     private val callbacks = CopyOnWriteArrayList<IEngagementModeCallback>()
+    @Volatile private var lastEngagementModeFlags: Int? = null
 
     override fun registerCallback(callback: IEngagementModeCallback?) {
         if (callback != null) {
             callbacks.add(callback)
+            lastEngagementModeFlags?.let { callback.onEngagementModeChanged(it) }
         }
     }
 
@@ -39,6 +41,7 @@ internal class FakeEngagementModeService : IEngagementModeService.Stub() {
     override fun getInterfaceVersion(): Int = VERSION
 
     fun notifyEngagementModeChanged(flags: Int) {
+        lastEngagementModeFlags = flags
         callbacks.forEach { it.onEngagementModeChanged(flags) }
     }
 }

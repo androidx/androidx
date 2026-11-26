@@ -22,9 +22,6 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.SdkSuppress
 import androidx.xr.projected.ProjectedDeviceController.Capability.Companion.CAPABILITY_VISUAL_UI
 import androidx.xr.projected.experimental.ExperimentalProjectedApi
-import androidx.xr.projected.platform.BatteryState as AidlBatteryState
-import androidx.xr.projected.platform.IBatteryStateListener
-import androidx.xr.projected.platform.IProjectedService
 import androidx.xr.projected.testing.ProjectedTestRule
 import com.google.common.truth.Truth.assertThat
 import kotlin.test.assertFailsWith
@@ -40,16 +37,7 @@ import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
-import org.mockito.kotlin.any
-import org.mockito.kotlin.atLeastOnce
-import org.mockito.kotlin.doAnswer
-import org.mockito.kotlin.doThrow
-import org.mockito.kotlin.never
-import org.mockito.kotlin.times
-import org.mockito.kotlin.verify
-import org.mockito.kotlin.whenever
 import org.robolectric.annotation.Config
-import org.robolectric.util.ReflectionHelpers
 
 @Config(sdk = [Build.VERSION_CODES.UPSIDE_DOWN_CAKE])
 @RunWith(AndroidJUnit4::class)
@@ -60,9 +48,6 @@ class ProjectedDeviceControllerTest {
     @get:Rule() val projectedTestRule = ProjectedTestRule()
 
     private lateinit var testScope: TestScope
-
-    private val mockProjectedService: IProjectedService
-        get() = ReflectionHelpers.getField(projectedTestRule, "mockProjectedService")
 
     private lateinit var projectedDeviceController: ProjectedDeviceController
 
@@ -262,6 +247,22 @@ class ProjectedDeviceControllerTest {
         }
 
     @Test
+    fun addBatteryStateChangedListener_whenBatteryStateSetBeforehand_receivesConfiguredState() =
+        projectedTestRule.launchTestProjectedDeviceActivity { projectedDeviceActivity ->
+            runBlocking {
+                val expectedState = BatteryState(isCharging = true, batteryLevel = 65)
+                projectedTestRule.setBatteryState(expectedState)
+                ProjectedDeviceController.create(projectedDeviceActivity).use { controller ->
+                    var receivedState: BatteryState? = null
+
+                    controller.addBatteryStateChangedListener { state -> receivedState = state }
+
+                    assertThat(receivedState).isEqualTo(expectedState)
+                }
+            }
+        }
+
+    @Test
     fun addBatteryStateChangedListener_noDispatcher_invokesListenerDirectly() =
         projectedTestRule.launchTestProjectedDeviceActivity { projectedDeviceActivity ->
             runBlocking {
@@ -343,17 +344,17 @@ class ProjectedDeviceControllerTest {
             runBlocking {
                 ProjectedDeviceController.create(projectedDeviceActivity).use { controller ->
                     val listener: (BatteryState) -> Unit = {}
-                    doThrow(DeadObjectException())
-                        .whenever(mockProjectedService)
-                        .registerBatteryStateListener(any())
+                    projectedTestRule.throwOnNextBatteryStateListenerRegistration(
+                        DeadObjectException()
+                    )
 
                     assertFailsWith<IllegalStateException> {
                         controller.addBatteryStateChangedListener(listener)
                     }
+                    // The listener wasn't retained, so it can be added afterward.
+                    controller.addBatteryStateChangedListener(listener)
 
-                    // The listener wasn't added, so removing it doesn't unregister anything.
-                    controller.removeBatteryStateChangedListener(listener)
-                    verify(mockProjectedService, never()).unregisterBatteryStateListener(any())
+                    assertThat(projectedTestRule.registeredBatteryStateListenerCount).isEqualTo(1)
                 }
             }
         }
@@ -363,18 +364,21 @@ class ProjectedDeviceControllerTest {
         projectedTestRule.launchTestProjectedDeviceActivity { projectedDeviceActivity ->
             runBlocking {
                 ProjectedDeviceController.create(projectedDeviceActivity).use { controller ->
-                    val listener: (BatteryState) -> Unit = {}
-                    doThrow(SecurityException())
-                        .doNothing()
-                        .whenever(mockProjectedService)
-                        .registerBatteryStateListener(any())
+                    var receivedState: BatteryState? = null
+                    val listener: (BatteryState) -> Unit = { state -> receivedState = state }
+                    projectedTestRule.throwOnNextBatteryStateListenerRegistration(
+                        SecurityException()
+                    )
                     assertFailsWith<SecurityException> {
                         controller.addBatteryStateChangedListener(listener)
                     }
 
                     controller.addBatteryStateChangedListener(listener)
+                    val expectedState = BatteryState(isCharging = true, batteryLevel = 80)
+                    projectedTestRule.setBatteryState(expectedState)
 
-                    verify(mockProjectedService, times(2)).registerBatteryStateListener(any())
+                    assertThat(projectedTestRule.registeredBatteryStateListenerCount).isEqualTo(1)
+                    assertThat(receivedState).isEqualTo(expectedState)
                 }
             }
         }
@@ -432,20 +436,9 @@ class ProjectedDeviceControllerTest {
             runBlocking {
                 ProjectedDeviceController.create(projectedDeviceActivity).use { controller ->
                     // Like the real service, send the current state during registration.
-                    val registeredListeners = mutableListOf<IBatteryStateListener>()
-                    doAnswer { invocation ->
-                            val aidlListener = invocation.getArgument<IBatteryStateListener>(0)
-                            registeredListeners.add(aidlListener)
-                            aidlListener.onBatteryStateChanged(
-                                AidlBatteryState().apply {
-                                    isCharging = true
-                                    batteryLevel = 50
-                                }
-                            )
-                            null
-                        }
-                        .whenever(mockProjectedService)
-                        .registerBatteryStateListener(any())
+                    projectedTestRule.setBatteryState(
+                        BatteryState(isCharging = true, batteryLevel = 50)
+                    )
                     var callCount = 0
                     lateinit var listener: (BatteryState) -> Unit
                     listener = {
@@ -455,18 +448,12 @@ class ProjectedDeviceControllerTest {
 
                     controller.addBatteryStateChangedListener(listener)
                     // A later update from the service doesn't reach the removed listener.
-                    registeredListeners
-                        .single()
-                        .onBatteryStateChanged(
-                            AidlBatteryState().apply {
-                                isCharging = false
-                                batteryLevel = 40
-                            }
-                        )
+                    projectedTestRule.setBatteryState(
+                        BatteryState(isCharging = false, batteryLevel = 40)
+                    )
 
                     assertThat(callCount).isEqualTo(1)
-                    verify(mockProjectedService, atLeastOnce())
-                        .unregisterBatteryStateListener(registeredListeners.single())
+                    assertThat(projectedTestRule.registeredBatteryStateListenerCount).isEqualTo(0)
                 }
             }
         }

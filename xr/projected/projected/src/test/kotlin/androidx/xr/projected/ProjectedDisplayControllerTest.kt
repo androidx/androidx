@@ -158,6 +158,27 @@ class ProjectedDisplayControllerTest {
         }
 
     @Test
+    fun addPresentationModeChangedListener_whenPresentationModeSetBeforehand_receivesConfiguredFlags() =
+        projectedTestRule.launchTestProjectedDeviceActivity { projectedDeviceActivity ->
+            runBlocking {
+                projectedTestRule.presentationModeFlags = setOf(PresentationMode.AUDIO_ON)
+                projectedDisplayController =
+                    ProjectedDisplayController.create(projectedDeviceActivity)
+                var presentationModes: PresentationModeFlags? = null
+
+                projectedDisplayController.addPresentationModeChangedListener { updatedModes ->
+                    presentationModes = updatedModes
+                }
+
+                assertThat(presentationModes).isNotNull()
+                assertThat(presentationModes?.hasPresentationMode(PresentationMode.AUDIO_ON))
+                    .isTrue()
+                assertThat(presentationModes?.hasPresentationMode(PresentationMode.VISUALS_ON))
+                    .isFalse()
+            }
+        }
+
+    @Test
     fun addPresentationModeChangedListener_invokesListenerOnCoroutineContextDispatcher() =
         projectedTestRule.launchTestProjectedDeviceActivity { projectedDeviceActivity ->
             val dispatcher = StandardTestDispatcher()

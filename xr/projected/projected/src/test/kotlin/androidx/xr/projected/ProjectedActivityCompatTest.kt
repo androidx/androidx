@@ -33,11 +33,6 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.filters.SdkSuppress
 import androidx.xr.projected.ProjectedInputEvent.ProjectedInputAction
 import androidx.xr.projected.experimental.ExperimentalProjectedApi
-import androidx.xr.projected.platform.IProjectedInputEventListener
-import androidx.xr.projected.platform.IProjectedPermissionRequestCallback
-import androidx.xr.projected.platform.IProjectedService
-import androidx.xr.projected.platform.ProjectedInputEvent as AidlProjectedInputEvent
-import androidx.xr.projected.platform.ProjectedPermissionRequestState
 import androidx.xr.projected.testing.ProjectedTestRule
 import com.google.common.truth.Truth.assertThat
 import kotlin.test.assertFailsWith
@@ -53,20 +48,9 @@ import kotlinx.coroutines.test.runTest
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
-import org.mockito.ArgumentMatchers.any
-import org.mockito.Mockito.atLeastOnce
-import org.mockito.Mockito.never
-import org.mockito.Mockito.times
-import org.mockito.Mockito.verify
-import org.mockito.kotlin.argumentCaptor
-import org.mockito.kotlin.doAnswer
-import org.mockito.kotlin.doThrow
-import org.mockito.kotlin.mock
-import org.mockito.kotlin.whenever
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
-import org.robolectric.util.ReflectionHelpers
 
 @Suppress("DEPRECATION")
 @OptIn(ExperimentalCoroutinesApi::class, ExperimentalProjectedApi::class)
@@ -77,8 +61,6 @@ class ProjectedActivityCompatTest {
 
     @get:Rule() val projectedTestRule = ProjectedTestRule()
     private val context: Application = ApplicationProvider.getApplicationContext()
-    private val mockProjectedService: IProjectedService
-        get() = ReflectionHelpers.getField(projectedTestRule, "mockProjectedService")
 
     @Test
     fun create_withContext_returnsProjectedActivityCompatInstance() = runBlocking {
@@ -265,8 +247,7 @@ class ProjectedActivityCompatTest {
                     )
 
                     assertThat(callCount).isEqualTo(1)
-                    verify(mockProjectedService, times(1))
-                        .registerProjectedInputEventListener(any())
+                    assertThat(projectedTestRule.registeredInputEventListenerCount).isEqualTo(1)
                 }
             }
         }
@@ -277,18 +258,17 @@ class ProjectedActivityCompatTest {
             runBlocking {
                 ProjectedActivityCompat.create(activity).use { projectedActivityCompat ->
                     val listener: (ProjectedInputEvent) -> Unit = {}
-                    doThrow(DeadObjectException())
-                        .whenever(mockProjectedService)
-                        .registerProjectedInputEventListener(any())
+                    projectedTestRule.throwOnNextInputEventListenerRegistration(
+                        DeadObjectException()
+                    )
 
                     assertFailsWith<IllegalStateException> {
                         projectedActivityCompat.addProjectedInputEventListener(listener)
                     }
+                    // The listener wasn't retained, so it can be added afterward.
+                    projectedActivityCompat.addProjectedInputEventListener(listener)
 
-                    // The listener wasn't added, so removing it doesn't unregister anything.
-                    projectedActivityCompat.removeProjectedInputEventListener(listener)
-                    verify(mockProjectedService, never())
-                        .unregisterProjectedInputEventListener(any())
+                    assertThat(projectedTestRule.registeredInputEventListenerCount).isEqualTo(1)
                 }
             }
         }
@@ -298,19 +278,23 @@ class ProjectedActivityCompatTest {
         projectedTestRule.launchTestProjectedDeviceActivity { activity ->
             runBlocking {
                 ProjectedActivityCompat.create(activity).use { projectedActivityCompat ->
-                    val listener: (ProjectedInputEvent) -> Unit = {}
-                    doThrow(SecurityException())
-                        .doNothing()
-                        .whenever(mockProjectedService)
-                        .registerProjectedInputEventListener(any())
+                    var receivedInputEvent: ProjectedInputEvent? = null
+                    val listener: (ProjectedInputEvent) -> Unit = { event ->
+                        receivedInputEvent = event
+                    }
+                    projectedTestRule.throwOnNextInputEventListenerRegistration(SecurityException())
                     assertFailsWith<SecurityException> {
                         projectedActivityCompat.addProjectedInputEventListener(listener)
                     }
 
                     projectedActivityCompat.addProjectedInputEventListener(listener)
+                    projectedTestRule.sendProjectedInputEvent(
+                        ProjectedInputAction.TOGGLE_APP_CAMERA
+                    )
 
-                    verify(mockProjectedService, times(2))
-                        .registerProjectedInputEventListener(any())
+                    assertThat(projectedTestRule.registeredInputEventListenerCount).isEqualTo(1)
+                    assertThat(receivedInputEvent)
+                        .isEqualTo(ProjectedInputEvent(ProjectedInputAction.TOGGLE_APP_CAMERA))
                 }
             }
         }
@@ -370,20 +354,9 @@ class ProjectedActivityCompatTest {
             runBlocking {
                 ProjectedActivityCompat.create(activity).use { projectedActivityCompat ->
                     // Send an event while the listener is being registered.
-                    val registeredListeners = mutableListOf<IProjectedInputEventListener>()
-                    val inputEvent =
-                        AidlProjectedInputEvent().apply {
-                            action = ProjectedInputAction.TOGGLE_APP_CAMERA.code
-                        }
-                    doAnswer { invocation ->
-                            val aidlListener =
-                                invocation.getArgument<IProjectedInputEventListener>(0)
-                            registeredListeners.add(aidlListener)
-                            aidlListener.onProjectedInputEvent(inputEvent)
-                            null
-                        }
-                        .whenever(mockProjectedService)
-                        .registerProjectedInputEventListener(any())
+                    projectedTestRule.sendProjectedInputEventOnNextRegistration(
+                        ProjectedInputAction.TOGGLE_APP_CAMERA
+                    )
                     var callCount = 0
                     lateinit var listener: (ProjectedInputEvent) -> Unit
                     listener = {
@@ -393,11 +366,12 @@ class ProjectedActivityCompatTest {
 
                     projectedActivityCompat.addProjectedInputEventListener(listener)
                     // A later event from the service doesn't reach the removed listener.
-                    registeredListeners.single().onProjectedInputEvent(inputEvent)
+                    projectedTestRule.sendProjectedInputEvent(
+                        ProjectedInputAction.TOGGLE_APP_CAMERA
+                    )
 
                     assertThat(callCount).isEqualTo(1)
-                    verify(mockProjectedService, atLeastOnce())
-                        .unregisterProjectedInputEventListener(registeredListeners.single())
+                    assertThat(projectedTestRule.registeredInputEventListenerCount).isEqualTo(0)
                 }
             }
         }
@@ -416,7 +390,7 @@ class ProjectedActivityCompatTest {
                 projectedTestRule.sendProjectedInputEvent(ProjectedInputAction.TOGGLE_APP_CAMERA)
 
                 assertThat(callCount).isEqualTo(1)
-                verify(mockProjectedService).unregisterProjectedInputEventListener(any())
+                assertThat(projectedTestRule.registeredInputEventListenerCount).isEqualTo(0)
             }
         }
 
@@ -442,12 +416,7 @@ class ProjectedActivityCompatTest {
 
             ProjectedActivityCompat.requestPermissions(activity, permissions, requestCode)
 
-            val mockProjectedService =
-                ReflectionHelpers.getField<IProjectedService>(
-                    projectedTestRule,
-                    "mockProjectedService",
-                )
-            verify(mockProjectedService).launchProjectedPermissionRequest(any(), any())
+            assertThat(projectedTestRule.launchPermissionRequestCount).isEqualTo(1)
         }
 
     @Test
@@ -463,23 +432,9 @@ class ProjectedActivityCompatTest {
         launchTestProjectedPermissionActivity { activity ->
             val permissions = arrayOf("android.permission.CAMERA")
             val requestCode = 123
-
-            val mockProjectedService =
-                ReflectionHelpers.getField<IProjectedService>(
-                    projectedTestRule,
-                    "mockProjectedService",
-                )
-            val callbackCaptor = argumentCaptor<IProjectedPermissionRequestCallback>()
+            projectedTestRule.isPermissionRequestAllowed = false
 
             ProjectedActivityCompat.requestPermissions(activity, permissions, requestCode)
-
-            verify(mockProjectedService)
-                .launchProjectedPermissionRequest(any(), callbackCaptor.capture())
-
-            callbackCaptor.firstValue.onProjectedPermissionRequestStateChanged(
-                ProjectedPermissionRequestState.DENIED,
-                null,
-            )
 
             assertThat(activity.onRequestPermissionsResultCalled).isTrue()
             assertThat(activity.lastRequestCode).isEqualTo(requestCode)
@@ -494,9 +449,6 @@ class ProjectedActivityCompatTest {
         launchTestProjectedPermissionActivity { activity ->
             val permissions = arrayOf("android.permission.CAMERA")
             val requestCode = 123
-            val pendingIntent = mock<PendingIntent>()
-            val intentSender = mock<IntentSender>()
-            whenever(pendingIntent.intentSender).thenReturn(intentSender)
 
             ProjectedActivityCompat.requestPermissions(activity, permissions, requestCode)
 
@@ -550,35 +502,29 @@ class ProjectedActivityCompatTest {
         }
 
     @Test
-    fun setActivityAsInputReceiver_callsServiceWithPendingIntent() =
+    fun setActivityAsInputReceiver_updatesRegisteredInputReceiver() =
         launchTestProjectedPermissionActivity { activity ->
-            val pendingIntent = mock<PendingIntent>()
-
+            val pendingIntent =
+                PendingIntent.getActivity(context, 0, Intent(), PendingIntent.FLAG_IMMUTABLE)
             val controller = runBlocking { ProjectedActivityCompat.create(activity) }
-            val mockProjectedService =
-                ReflectionHelpers.getField<IProjectedService>(
-                    projectedTestRule,
-                    "mockProjectedService",
-                )
 
             controller.setActivityAsInputReceiver(pendingIntent)
 
-            verify(mockProjectedService).setActivityAsInputReceiver(pendingIntent)
+            assertThat(projectedTestRule.registeredInputReceiver).isEqualTo(pendingIntent)
         }
 
     @Test
-    fun clearActivityAsInputReceiver_callsService() =
+    fun clearActivityAsInputReceiver_clearsRegisteredInputReceiver() =
         launchTestProjectedPermissionActivity { activity ->
+            val pendingIntent =
+                PendingIntent.getActivity(context, 0, Intent(), PendingIntent.FLAG_IMMUTABLE)
             val controller = runBlocking { ProjectedActivityCompat.create(activity) }
-            val mockProjectedService =
-                ReflectionHelpers.getField<IProjectedService>(
-                    projectedTestRule,
-                    "mockProjectedService",
-                )
+            controller.setActivityAsInputReceiver(pendingIntent)
+            check(projectedTestRule.registeredInputReceiver == pendingIntent)
 
             controller.clearActivityAsInputReceiver()
 
-            verify(mockProjectedService).clearActivityAsInputReceiver()
+            assertThat(projectedTestRule.registeredInputReceiver).isNull()
         }
 
     private fun launchTestActivity(block: (Activity) -> Unit) {
