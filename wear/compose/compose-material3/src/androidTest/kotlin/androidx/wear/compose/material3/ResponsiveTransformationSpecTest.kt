@@ -19,7 +19,11 @@ package androidx.wear.compose.material3
 import android.content.res.Configuration
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -27,6 +31,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.unit.dp
@@ -178,4 +183,214 @@ class ResponsiveTransformationSpecTest {
                 )
         }
     }
+
+    @Test
+    fun transformedHeight_recompositionWithUnchangedSpec_doesNotRemeasureParent() {
+        var label by mutableStateOf("first")
+        var itemCompositions = 0
+        var parentMeasures = 0
+        rule.setContent {
+            val spec = rememberTransformationSpec()
+            TransformingLazyColumn(
+                modifier =
+                    Modifier.size(200.dp).layout { measurable, constraints ->
+                        parentMeasures++
+                        val p = measurable.measure(constraints)
+                        layout(p.width, p.height) { p.place(0, 0) }
+                    },
+                verticalArrangement = Arrangement.Top,
+            ) {
+                item {
+                    itemCompositions++
+                    Box(Modifier.fillMaxWidth().height(80.dp).transformedHeight(this, spec)) {
+                        BasicText(label)
+                    }
+                }
+                item { Box(Modifier.fillMaxWidth().height(80.dp)) }
+            }
+        }
+
+        var initialCompositions = 0
+        rule.runOnIdle {
+            assertThat(itemCompositions).isGreaterThan(0)
+            initialCompositions = itemCompositions
+            parentMeasures = 0
+        }
+
+        label = "second"
+
+        rule.runOnIdle {
+            assertThat(itemCompositions).isGreaterThan(initialCompositions)
+            assertThat(parentMeasures).isEqualTo(0)
+        }
+    }
+
+    @Test
+    fun transformedHeight_recompositionWithNoOpSpec_doesNotRemeasureParent() {
+        var label by mutableStateOf("first")
+        var itemCompositions = 0
+        var parentMeasures = 0
+        rule.setContent {
+            CompositionLocalProvider(LocalReduceMotion provides false) {
+                TransformingLazyColumn(
+                    modifier =
+                        Modifier.size(200.dp).layout { measurable, constraints ->
+                            parentMeasures++
+                            val p = measurable.measure(constraints)
+                            layout(p.width, p.height) { p.place(0, 0) }
+                        },
+                    verticalArrangement = Arrangement.Top,
+                ) {
+                    item {
+                        itemCompositions++
+                        Box(
+                            Modifier.fillMaxWidth()
+                                .height(80.dp)
+                                .transformedHeight(this, NoOpTransformationSpec)
+                        ) {
+                            BasicText(label)
+                        }
+                    }
+                    item { Box(Modifier.fillMaxWidth().height(80.dp)) }
+                }
+            }
+        }
+
+        var initialCompositions = 0
+        rule.runOnIdle {
+            assertThat(itemCompositions).isGreaterThan(0)
+            initialCompositions = itemCompositions
+            parentMeasures = 0
+        }
+
+        label = "second"
+
+        rule.runOnIdle {
+            assertThat(itemCompositions).isGreaterThan(initialCompositions)
+            assertThat(parentMeasures).isEqualTo(0)
+        }
+    }
+
+    @Test
+    fun transformedHeight_noOpSpecOuterModifier_overridesInnerTransformedHeight() {
+        lateinit var state: TransformingLazyColumnState
+        rule.setContent {
+            state = rememberTransformingLazyColumnState()
+            CompositionLocalProvider(LocalReduceMotion provides false) {
+                TransformingLazyColumn(
+                    state = state,
+                    modifier = Modifier.size(200.dp),
+                    verticalArrangement = Arrangement.Top,
+                ) {
+                    item {
+                        Box(
+                            Modifier.fillMaxWidth()
+                                .height(80.dp)
+                                .transformedHeight(this, NoOpTransformationSpec)
+                                .transformedHeight { measuredHeight, _ -> measuredHeight - 20 }
+                        )
+                    }
+                }
+            }
+        }
+
+        rule.runOnIdle {
+            val item = state.layoutInfo.visibleItems[0]
+            assertThat(item.transformedHeight).isEqualTo(item.measuredHeight)
+        }
+    }
+
+    @Test
+    fun transformedHeight_equality_forLibraryAndCustomSpecs() {
+        val customSpec = object : TransformationSpec by NoOpTransformationSpec {}
+        lateinit var responsive1: Modifier
+        lateinit var responsive2: Modifier
+        lateinit var noOp1: Modifier
+        lateinit var noOp2: Modifier
+        lateinit var custom1: Modifier
+        lateinit var custom2: Modifier
+
+        rule.setContent {
+            CompositionLocalProvider(LocalReduceMotion provides false) {
+                val spec = rememberTransformationSpec()
+                TransformingLazyColumn(modifier = Modifier.size(200.dp)) {
+                    item {
+                        responsive1 = Modifier.transformedHeight(this, spec)
+                        responsive2 = Modifier.transformedHeight(this, spec)
+                        noOp1 = Modifier.transformedHeight(this, NoOpTransformationSpec)
+                        noOp2 = Modifier.transformedHeight(this, NoOpTransformationSpec)
+                        custom1 = Modifier.transformedHeight(this, customSpec)
+                        custom2 = Modifier.transformedHeight(this, customSpec)
+                        Box(responsive1.size(50.dp))
+                    }
+                }
+            }
+        }
+
+        rule.runOnIdle {
+            assertThat(responsive1).isEqualTo(responsive2)
+            assertThat(responsive1.hashCode()).isEqualTo(responsive2.hashCode())
+            assertThat(noOp1).isEqualTo(noOp2)
+            assertThat(noOp1.hashCode()).isEqualTo(noOp2.hashCode())
+            assertThat(responsive1).isNotEqualTo(noOp1)
+            // Custom specs allocate a new function reference on each call.
+            assertThat(custom1).isNotEqualTo(custom2)
+        }
+    }
+
+    @Test
+    fun transformedHeight_librarySpec_skipsItemRecomposition() {
+        var trigger by mutableIntStateOf(0)
+        var seenResponsive = -1
+        var seenNoOp = -1
+        val responsiveCompositions = IntArray(1)
+        val noOpCompositions = IntArray(1)
+
+        rule.setContent {
+            CompositionLocalProvider(LocalReduceMotion provides false) {
+                val spec = rememberTransformationSpec()
+                // Reduce motion is off, so the NoOp item exercises the Material 3 NoOp provider
+                // path.
+                TransformingLazyColumn(modifier = Modifier.size(200.dp)) {
+                    item(key = "responsive") {
+                        seenResponsive = trigger
+                        CountingBox(
+                            compositionCount = responsiveCompositions,
+                            modifier = Modifier.transformedHeight(this, spec),
+                        )
+                    }
+                    item(key = "noOp") {
+                        seenNoOp = trigger
+                        CountingBox(
+                            compositionCount = noOpCompositions,
+                            modifier = Modifier.transformedHeight(this, NoOpTransformationSpec),
+                        )
+                    }
+                }
+            }
+        }
+
+        var initialResponsive = 0
+        var initialNoOp = 0
+        rule.runOnIdle {
+            assertThat(responsiveCompositions[0]).isGreaterThan(0)
+            assertThat(noOpCompositions[0]).isGreaterThan(0)
+            initialResponsive = responsiveCompositions[0]
+            initialNoOp = noOpCompositions[0]
+            trigger++
+        }
+
+        rule.runOnIdle {
+            assertThat(seenResponsive).isEqualTo(1)
+            assertThat(seenNoOp).isEqualTo(1)
+            assertThat(responsiveCompositions[0]).isEqualTo(initialResponsive)
+            assertThat(noOpCompositions[0]).isEqualTo(initialNoOp)
+        }
+    }
+}
+
+@Composable
+private fun CountingBox(compositionCount: IntArray, modifier: Modifier = Modifier) {
+    compositionCount[0]++
+    Box(modifier.size(50.dp))
 }

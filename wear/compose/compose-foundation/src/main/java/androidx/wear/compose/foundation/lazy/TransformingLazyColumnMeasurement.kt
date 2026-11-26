@@ -34,6 +34,8 @@ import androidx.compose.ui.unit.constrainHeight
 import androidx.compose.ui.unit.constrainWidth
 import androidx.compose.ui.util.fastForEach
 import androidx.compose.ui.util.trace
+import androidx.wear.compose.foundation.lazy.TransformingLazyColumnItemScrollProgress.Companion.downwardMeasuredItemScrollProgress
+import androidx.wear.compose.foundation.lazy.TransformingLazyColumnItemScrollProgress.Companion.upwardMeasuredItemScrollProgress
 import kotlinx.coroutines.CoroutineScope
 
 internal fun interface MeasuredItemProvider {
@@ -49,6 +51,47 @@ internal fun interface MeasuredItemProvider {
     ): TransformingLazyColumnMeasuredItem
 }
 
+internal fun MeasuredItemProvider.downwardMeasuredItem(
+    index: Int,
+    offset: Int,
+    maxHeight: Int,
+): TransformingLazyColumnMeasuredItem =
+    measuredItem(index, offset, MeasurementDirection.DOWNWARD) { height ->
+        downwardMeasuredItemScrollProgress(
+            offset = offset,
+            height = height,
+            containerHeight = maxHeight,
+        )
+    }
+
+internal fun MeasuredItemProvider.upwardMeasuredItem(
+    index: Int,
+    offset: Int,
+    maxHeight: Int,
+): TransformingLazyColumnMeasuredItem =
+    measuredItem(index, offset, MeasurementDirection.UPWARD) { height ->
+            upwardMeasuredItemScrollProgress(
+                offset = offset,
+                height = height,
+                containerHeight = maxHeight,
+            )
+        }
+        .also { it.offset -= it.transformedHeight }
+
+internal fun MeasuredItemProvider.centeredMeasuredItem(
+    index: Int,
+    centerOffset: Int,
+    maxHeight: Int,
+): TransformingLazyColumnMeasuredItem =
+    measuredItem(index, centerOffset, MeasurementDirection.DOWNWARD) { height ->
+            downwardMeasuredItemScrollProgress(
+                offset = centerOffset - height / 2,
+                height = height,
+                containerHeight = maxHeight,
+            )
+        }
+        .also { it.offset -= it.measuredHeight / 2 }
+
 @Composable
 internal fun rememberTransformingLazyColumnMeasurePolicy(
     itemProviderLambda: () -> TransformingLazyColumnItemProvider,
@@ -56,7 +99,7 @@ internal fun rememberTransformingLazyColumnMeasurePolicy(
     coroutineScope: CoroutineScope,
     horizontalAlignment: Alignment.Horizontal,
     verticalArrangement: Arrangement.Vertical,
-    measurementStrategy: TransformingLazyColumnMeasurementStrategy,
+    measurementStrategy: TransformingLazyColumnContentPaddingMeasurementStrategy,
     reverseLayout: Boolean,
 ): LazyLayoutMeasurePolicy =
     remember(

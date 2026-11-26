@@ -16,9 +16,7 @@
 
 package androidx.wear.compose.foundation.lazy
 
-import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.lazy.layout.LazyLayoutItemProvider
-import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.node.ModifierNodeElement
 import androidx.compose.ui.node.SemanticsModifierNode
@@ -29,18 +27,15 @@ import androidx.compose.ui.semantics.ScrollAxisRange
 import androidx.compose.ui.semantics.SemanticsPropertyReceiver
 import androidx.compose.ui.semantics.collectionInfo
 import androidx.compose.ui.semantics.getScrollViewportLength
-import androidx.compose.ui.semantics.horizontalScrollAxisRange
 import androidx.compose.ui.semantics.indexForKey
 import androidx.compose.ui.semantics.isTraversalGroup
 import androidx.compose.ui.semantics.scrollToIndex
 import androidx.compose.ui.semantics.verticalScrollAxisRange
 import kotlinx.coroutines.launch
 
-@Composable
 internal fun Modifier.lazyLayoutSemantics(
     itemProviderLambda: () -> LazyLayoutItemProvider,
-    state: LazyLayoutSemanticState,
-    orientation: Orientation,
+    state: TransformingLazyColumnState,
     userScrollEnabled: Boolean,
     reverseScrolling: Boolean,
 ): Modifier =
@@ -48,71 +43,13 @@ internal fun Modifier.lazyLayoutSemantics(
         LazyLayoutSemanticsModifierElement(
             itemProviderLambda = itemProviderLambda,
             state = state,
-            orientation = orientation,
             userScrollEnabled = userScrollEnabled,
             reverseScrolling = reverseScrolling,
         )
 
-internal interface LazyLayoutSemanticState {
-    val viewport: Int
-    val contentPadding: Int
-    val scrollOffset: Float
-    val maxScrollOffset: Float
-
-    fun collectionInfo(): CollectionInfo
-
-    suspend fun scrollToItem(index: Int)
-}
-
-internal fun TransformingLazyColumnSemanticState(
-    state: TransformingLazyColumnState
-): LazyLayoutSemanticState =
-    object : LazyLayoutSemanticState {
-        override val viewport: Int
-            get() = state.layoutInfo.viewportSize.height
-
-        override val contentPadding: Int
-            get() =
-                state.layoutInfoState.value.let { it.beforeContentPadding + it.afterContentPadding }
-
-        override val scrollOffset: Float
-            get() =
-                with(state.layoutInfoState.value) {
-                        if (!canScrollForward) {
-                            return@with maxScrollOffset
-                        }
-                        if (!canScrollBackward) {
-                            return@with 0f
-                        }
-
-                        (visibleItemsAverageHeight + itemSpacing) * anchorItemIndex +
-                            anchorItemScrollOffset
-                    }
-                    .toFloat()
-                    .coerceAtLeast(0f)
-
-        override val maxScrollOffset: Float
-            get() =
-                state.layoutInfoState.value
-                    .let {
-                        if (it.visibleItems.isEmpty()) {
-                            return@let 0
-                        }
-                        it.visibleItemsAverageHeight * it.totalItemsCount +
-                            it.itemSpacing * (it.totalItemsCount - 1)
-                    }
-                    .toFloat()
-
-        override fun collectionInfo(): CollectionInfo =
-            CollectionInfo(rowCount = state.itemsCount, columnCount = 1)
-
-        override suspend fun scrollToItem(index: Int) = state.scrollToItem(index)
-    }
-
 private class LazyLayoutSemanticsModifierElement(
     val itemProviderLambda: () -> LazyLayoutItemProvider,
-    val state: LazyLayoutSemanticState,
-    val orientation: Orientation,
+    val state: TransformingLazyColumnState,
     val userScrollEnabled: Boolean,
     val reverseScrolling: Boolean,
 ) : ModifierNodeElement<LazyLayoutSemanticsModifierNode>() {
@@ -120,7 +57,6 @@ private class LazyLayoutSemanticsModifierElement(
         LazyLayoutSemanticsModifierNode(
             itemProviderLambda = itemProviderLambda,
             state = state,
-            orientation = orientation,
             userScrollEnabled = userScrollEnabled,
             reverseScrolling = reverseScrolling,
         )
@@ -129,7 +65,6 @@ private class LazyLayoutSemanticsModifierElement(
         node.update(
             itemProviderLambda = itemProviderLambda,
             state = state,
-            orientation = orientation,
             userScrollEnabled = userScrollEnabled,
             reverseScrolling = reverseScrolling,
         )
@@ -145,7 +80,6 @@ private class LazyLayoutSemanticsModifierElement(
 
         if (itemProviderLambda !== other.itemProviderLambda) return false
         if (state != other.state) return false
-        if (orientation != other.orientation) return false
         if (userScrollEnabled != other.userScrollEnabled) return false
         if (reverseScrolling != other.reverseScrolling) return false
 
@@ -155,7 +89,6 @@ private class LazyLayoutSemanticsModifierElement(
     override fun hashCode(): Int {
         var result = itemProviderLambda.hashCode()
         result = 31 * result + state.hashCode()
-        result = 31 * result + orientation.hashCode()
         result = 31 * result + userScrollEnabled.hashCode()
         result = 31 * result + reverseScrolling.hashCode()
         return result
@@ -164,8 +97,7 @@ private class LazyLayoutSemanticsModifierElement(
 
 private class LazyLayoutSemanticsModifierNode(
     private var itemProviderLambda: () -> LazyLayoutItemProvider,
-    private var state: LazyLayoutSemanticState,
-    private var orientation: Orientation,
+    private var state: TransformingLazyColumnState,
     private var userScrollEnabled: Boolean,
     private var reverseScrolling: Boolean,
 ) : Modifier.Node(), SemanticsModifierNode {
@@ -173,11 +105,36 @@ private class LazyLayoutSemanticsModifierNode(
     override val shouldAutoInvalidate: Boolean
         get() = false
 
-    private val isVertical
-        get() = orientation == Orientation.Vertical
+    private val scrollOffset: Float
+        get() =
+            with(state.layoutInfoState.value) {
+                    if (!canScrollForward) {
+                        return@with maxScrollOffset
+                    }
+                    if (!canScrollBackward) {
+                        return@with 0f
+                    }
+
+                    (visibleItemsAverageHeight + itemSpacing) * anchorItemIndex +
+                        anchorItemScrollOffset
+                }
+                .toFloat()
+                .coerceAtLeast(0f)
+
+    private val maxScrollOffset: Float
+        get() =
+            state.layoutInfoState.value
+                .let {
+                    if (it.visibleItems.isEmpty()) {
+                        return@let 0
+                    }
+                    it.visibleItemsAverageHeight * it.totalItemsCount +
+                        it.itemSpacing * (it.totalItemsCount - 1)
+                }
+                .toFloat()
 
     private val collectionInfo
-        get() = state.collectionInfo()
+        get() = CollectionInfo(rowCount = state.itemsCount, columnCount = 1)
 
     private lateinit var scrollAxisRange: ScrollAxisRange
 
@@ -201,20 +158,20 @@ private class LazyLayoutSemanticsModifierNode(
 
     fun update(
         itemProviderLambda: () -> LazyLayoutItemProvider,
-        state: LazyLayoutSemanticState,
-        orientation: Orientation,
+        state: TransformingLazyColumnState,
         userScrollEnabled: Boolean,
         reverseScrolling: Boolean,
     ) {
-        // These properties are only read lazily, so we don't need to invalidate
-        // semantics if they change.
+        // itemProviderLambda is only read lazily, so we don't need to invalidate
+        // semantics if it changes.
         this.itemProviderLambda = itemProviderLambda
-        this.state = state
 
-        // These properties are read when applying semantics, but don't need to rebuild the cache.
-        if (this.orientation != orientation) {
-            this.orientation = orientation
-            invalidateSemantics()
+        var shouldInvalidate = false
+        // collectionInfo is read eagerly in applySemantics(), so changing state must invalidate
+        // semantics to refresh collectionInfo and its snapshot observation.
+        if (this.state != state) {
+            this.state = state
+            shouldInvalidate = true
         }
 
         // These values are used to build different cached values. If they change, we need to
@@ -225,6 +182,10 @@ private class LazyLayoutSemanticsModifierNode(
             this.userScrollEnabled = userScrollEnabled
             this.reverseScrolling = reverseScrolling
             updateCachedSemanticsValues()
+            shouldInvalidate = true
+        }
+
+        if (shouldInvalidate) {
             invalidateSemantics()
         }
     }
@@ -233,15 +194,16 @@ private class LazyLayoutSemanticsModifierNode(
         isTraversalGroup = true
         indexForKey(indexForKeyMapping)
 
-        if (isVertical) {
-            verticalScrollAxisRange = scrollAxisRange
-        } else {
-            horizontalScrollAxisRange = scrollAxisRange
-        }
+        verticalScrollAxisRange = scrollAxisRange
 
         scrollToIndexAction?.let { scrollToIndex(action = it) }
 
-        getScrollViewportLength { (state.viewport - state.contentPadding).toFloat() }
+        getScrollViewportLength {
+            state.layoutInfoState.value.let {
+                (it.viewportSize.height - it.beforeContentPadding - it.afterContentPadding)
+                    .toFloat()
+            }
+        }
 
         collectionInfo = this@LazyLayoutSemanticsModifierNode.collectionInfo
     }
@@ -249,8 +211,8 @@ private class LazyLayoutSemanticsModifierNode(
     private fun updateCachedSemanticsValues() {
         scrollAxisRange =
             ScrollAxisRange(
-                value = { state.scrollOffset },
-                maxValue = { state.maxScrollOffset },
+                value = { scrollOffset },
+                maxValue = { maxScrollOffset },
                 reverseScrolling = reverseScrolling,
             )
 

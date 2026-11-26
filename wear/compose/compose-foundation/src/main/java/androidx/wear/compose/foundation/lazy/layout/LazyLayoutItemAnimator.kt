@@ -27,13 +27,14 @@ import androidx.compose.ui.node.DrawModifierNode
 import androidx.compose.ui.node.ModifierNodeElement
 import androidx.compose.ui.node.invalidateDraw
 import androidx.compose.ui.platform.InspectorInfo
-import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.util.fastAny
 import androidx.compose.ui.util.fastFirstOrNull
 import androidx.compose.ui.util.fastForEach
 import androidx.wear.compose.foundation.lazy.MeasurementDirection
 import androidx.wear.compose.foundation.lazy.TransformingLazyColumnItemScrollProgress
+import androidx.wear.compose.foundation.lazy.TransformingLazyColumnMeasuredItem
+import androidx.wear.compose.foundation.lazy.TransformingLazyColumnParentData
 import kotlin.math.abs
 import kotlinx.coroutines.CoroutineScope
 
@@ -46,7 +47,7 @@ import kotlinx.coroutines.CoroutineScope
  *   animations for placement animations.
  * - animating item disappearance for the removed items.
  */
-internal class LazyLayoutItemAnimator<T : LazyLayoutMeasuredItem> {
+internal class LazyLayoutItemAnimator {
     // state containing relevant info for active items.
     private val keyToItemInfoMap = mutableScatterMapOf<Any, ItemInfo>()
 
@@ -60,8 +61,8 @@ internal class LazyLayoutItemAnimator<T : LazyLayoutMeasuredItem> {
     private val movingAwayKeys = mutableScatterSetOf<Any>()
     private val movingAwayToStartBoundKeys = mutableListOf<Any>()
     private val movingAwayToEndBoundKeys = mutableListOf<Any>()
-    private val movingInFromStartBound = mutableListOf<T>()
-    private val movingInFromEndBound = mutableListOf<T>()
+    private val movingInFromStartBound = mutableListOf<TransformingLazyColumnMeasuredItem>()
+    private val movingInFromEndBound = mutableListOf<TransformingLazyColumnMeasuredItem>()
     private val disappearingItems = mutableListOf<LazyLayoutItemAnimation>()
     private var displayingNode: DrawModifierNode? = null
 
@@ -79,7 +80,7 @@ internal class LazyLayoutItemAnimator<T : LazyLayoutMeasuredItem> {
     fun onMeasured(
         shouldReleaseAnimations: Boolean,
         appliedScrollDelta: Int,
-        positionedItems: List<T>,
+        positionedItems: List<TransformingLazyColumnMeasuredItem>,
         keyIndexMap: LazyLayoutKeyIndexMap,
         layoutMinOffset: Int,
         layoutMaxOffset: Int,
@@ -93,7 +94,7 @@ internal class LazyLayoutItemAnimator<T : LazyLayoutMeasuredItem> {
         val previousFirstVisibleIndex = firstVisibleIndex
         firstVisibleIndex =
             positionedItems
-                .fastFirstOrNull { it.mainAxisOffset + it.transformedHeight > layoutMinOffset }
+                .fastFirstOrNull { it.offset + it.transformedHeight > layoutMinOffset }
                 ?.index ?: 0
 
         // [shouldReleaseAnimations] stays true for a whole scroll session (from start to end of a
@@ -206,7 +207,7 @@ internal class LazyLayoutItemAnimator<T : LazyLayoutMeasuredItem> {
                         // If the anchor item is removed, fallback to the layoutMinOffset.
                         ?: layoutMinOffset
                 movingInFromStartBound.fastForEach { item ->
-                    accumulatedOffset += item.mainAxisSizeWithSpacings
+                    accumulatedOffset += item.transformedHeight + item.spacing
                     val mainAxisOffset = startOffset - accumulatedOffset
                     initializeAnimation(item, mainAxisOffset)
                     startPlacementAnimationsIfNeeded(item)
@@ -225,16 +226,15 @@ internal class LazyLayoutItemAnimator<T : LazyLayoutMeasuredItem> {
                         }
                         ?.let {
                             getAnimation(it.key)?.logicalOffset?.run {
-                                it.mainAxisSizeWithSpacings + y
+                                it.transformedHeight + it.spacing + y
                             }
                         }
                         // If the anchor item is removed, fallback to the layoutMaxOffset.
                         ?: layoutMaxOffset
 
                 movingInFromEndBound.fastForEach { item ->
-                    accumulatedOffset += item.mainAxisSizeWithSpacings
-                    val mainAxisOffset =
-                        startOffset + accumulatedOffset - item.mainAxisSizeWithSpacings
+                    val mainAxisOffset = startOffset + accumulatedOffset
+                    accumulatedOffset += item.transformedHeight + item.spacing
                     initializeAnimation(item, mainAxisOffset)
                     startPlacementAnimationsIfNeeded(item)
                 }
@@ -383,7 +383,7 @@ internal class LazyLayoutItemAnimator<T : LazyLayoutMeasuredItem> {
     }
 
     private fun initializeAnimation(
-        item: T,
+        item: TransformingLazyColumnMeasuredItem,
         mainAxisOffset: Int,
         itemInfo: ItemInfo = keyToItemInfoMap[item.key]!!,
     ) {
@@ -399,7 +399,7 @@ internal class LazyLayoutItemAnimator<T : LazyLayoutMeasuredItem> {
     }
 
     private fun startPlacementAnimationsIfNeeded(
-        item: T,
+        item: TransformingLazyColumnMeasuredItem,
         isMovingAway: Boolean = false,
         shouldAnimate: Boolean = true,
     ) {
@@ -463,9 +463,6 @@ internal class LazyLayoutItemAnimator<T : LazyLayoutMeasuredItem> {
         /** Animation associated with an item. */
         var animation: LazyLayoutItemAnimation? = null
 
-        var constraints: Constraints? = null
-        var crossAxisOffset: Int = 0
-
         private val isRunningPlacement
             get() = animation?.isRunningMovingAwayAnimation == true
 
@@ -476,20 +473,17 @@ internal class LazyLayoutItemAnimator<T : LazyLayoutMeasuredItem> {
             private set
 
         fun updateAnimation(
-            positionedItem: T,
+            positionedItem: TransformingLazyColumnMeasuredItem,
             coroutineScope: CoroutineScope,
             graphicsContext: GraphicsContext,
             layoutMinOffset: Int,
             layoutMaxOffset: Int,
-            crossAxisOffset: Int = positionedItem.crossAxisOffset,
         ) {
             if (!isRunningPlacement) {
                 this.layoutMinOffset = layoutMinOffset
                 this.layoutMaxOffset = layoutMaxOffset
             }
-            constraints = positionedItem.constraints
-            this.crossAxisOffset = crossAxisOffset
-            val specs = positionedItem.parentData.specs
+            val specs = positionedItem.placeable?.parentData.specs
             if (specs == null) {
                 animation?.release()
                 animation = null
@@ -517,7 +511,7 @@ internal class LazyLayoutItemAnimator<T : LazyLayoutMeasuredItem> {
     }
 
     internal data class DisplayingDisappearingItemsElement(
-        private val animator: LazyLayoutItemAnimator<*>,
+        private val animator: LazyLayoutItemAnimator,
         private val reverseLayout: Boolean,
     ) : ModifierNodeElement<DisplayingDisappearingItemsNode>() {
         override fun create() = DisplayingDisappearingItemsNode(animator, reverseLayout)
@@ -533,7 +527,7 @@ internal class LazyLayoutItemAnimator<T : LazyLayoutMeasuredItem> {
     }
 
     internal data class DisplayingDisappearingItemsNode(
-        private var animator: LazyLayoutItemAnimator<*>,
+        private var animator: LazyLayoutItemAnimator,
         private var reverseLayout: Boolean,
     ) : Modifier.Node(), DrawModifierNode {
         override fun ContentDrawScope.draw() {
@@ -565,7 +559,7 @@ internal class LazyLayoutItemAnimator<T : LazyLayoutMeasuredItem> {
             animator.reset()
         }
 
-        fun setAnimator(animator: LazyLayoutItemAnimator<*>) {
+        fun setAnimator(animator: LazyLayoutItemAnimator) {
             if (this.animator != animator) {
                 if (node.isAttached) {
                     this.animator.reset()
@@ -584,8 +578,17 @@ internal class LazyLayoutItemAnimator<T : LazyLayoutMeasuredItem> {
     }
 }
 
+internal fun TransformingLazyColumnMeasuredItem.hasAnimations(): Boolean =
+    placeable?.parentData.specs != null
+
+private fun TransformingLazyColumnMeasuredItem.getOffset(): IntOffset =
+    IntOffset(x = leftPadding, y = offset)
+
+private val Any?.specs
+    get() = (this as? TransformingLazyColumnParentData)?.animationSpecs
+
 internal fun Modifier.lazyLayoutItemAnimator(
-    animator: LazyLayoutItemAnimator<*>,
+    animator: LazyLayoutItemAnimator,
     reverseLayout: Boolean,
 ): Modifier =
     this.then(LazyLayoutItemAnimator.DisplayingDisappearingItemsElement(animator, reverseLayout))

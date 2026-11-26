@@ -211,7 +211,6 @@ public fun TransformingLazyColumn(
             reverseScrolling = reverseLayout,
         )
 
-    val semanticState = remember(state) { TransformingLazyColumnSemanticState(state) }
     val focusRequester = remember { FocusRequester() }
     val minimumHeightPx = remember(density) { with(density) { VISIBLE_THRESHOLD_EDGE_ITEM.toPx() } }
     LazyLayout(
@@ -234,8 +233,7 @@ public fun TransformingLazyColumn(
                 )
                 .lazyLayoutSemantics(
                     itemProviderLambda = itemProviderLambda,
-                    state = semanticState,
-                    orientation = Orientation.Vertical,
+                    state = state,
                     userScrollEnabled = userScrollEnabled,
                     reverseScrolling = reverseLayout,
                 )

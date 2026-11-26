@@ -107,7 +107,8 @@ HSPLandroidx/wear/compose/foundation/lazy/ScalingLazyListScopeImpl;->**(**)**
 HSPLandroidx/wear/compose/foundation/lazy/ScalingLazyListState;->**(**)**
 HSPLandroidx/wear/compose/foundation/lazy/ScalingLazyListStateKt**->**(**)**
 Landroidx/wear/compose/foundation/lazy/ScalingParams;
-PLandroidx/wear/compose/foundation/lazy/TransformingLazyColumnCompositeParentDataModifier;->**(**)**
+PLandroidx/wear/compose/foundation/lazy/TransformedHeightElement;->**(**)**
+PLandroidx/wear/compose/foundation/lazy/TransformedHeightNode;->**(**)**
 HPLandroidx/wear/compose/foundation/lazy/TransformingLazyColumnContentPaddingMeasurementStrategy;->**(**)**
 PLandroidx/wear/compose/foundation/lazy/TransformingLazyColumnContentPaddingMeasurementStrategyKt**->**(**)**
 PLandroidx/wear/compose/foundation/lazy/TransformingLazyColumnFirstLayoutItemProvider;->**(**)**
@@ -120,14 +121,13 @@ PLandroidx/wear/compose/foundation/lazy/TransformingLazyColumnKt**->**(**)**
 PLandroidx/wear/compose/foundation/lazy/TransformingLazyColumnMeasureResult;->**(**)**
 PLandroidx/wear/compose/foundation/lazy/TransformingLazyColumnMeasuredItem;->**(**)**
 HPLandroidx/wear/compose/foundation/lazy/TransformingLazyColumnMeasurementKt**->**(**)**
-PLandroidx/wear/compose/foundation/lazy/TransformingLazyColumnMeasurementStrategyKt**->**(**)**
 PLandroidx/wear/compose/foundation/lazy/TransformingLazyColumnParentData;->**(**)**
 PLandroidx/wear/compose/foundation/lazy/TransformingLazyColumnPrefetchStrategy;->**(**)**
 PLandroidx/wear/compose/foundation/lazy/TransformingLazyColumnScope;->**(**)**
 PLandroidx/wear/compose/foundation/lazy/TransformingLazyColumnScopeImpl;->**(**)**
 PLandroidx/wear/compose/foundation/lazy/TransformingLazyColumnScrollScope;->**(**)**
 PLandroidx/wear/compose/foundation/lazy/TransformingLazyColumnScrollScopeKt**->**(**)**
-PLandroidx/wear/compose/foundation/lazy/TransformingLazyColumnSemanticStateKt**->**(**)**
+PLandroidx/wear/compose/foundation/lazy/TransformingLazyColumnSemanticsKt**->**(**)**
 PLandroidx/wear/compose/foundation/lazy/TransformingLazyColumnState;->**(**)**
 PLandroidx/wear/compose/foundation/lazy/TransformingLazyColumnStateKt**->**(**)**
 PLandroidx/wear/compose/foundation/lazy/layout/LazyLayoutAnimateItemElement;->**(**)**

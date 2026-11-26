@@ -32,7 +32,6 @@ import androidx.compose.runtime.neverEqualPolicy
 import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.runtime.structuralEqualityPolicy
 import androidx.compose.ui.layout.AlignmentLine
 import androidx.compose.ui.layout.LayoutCoordinates
@@ -238,25 +237,12 @@ constructor(initialAnchorItemIndex: Int = -1, initialAnchorItemScrollOffset: Int
     internal val prefetchState = LazyLayoutPrefetchState()
     internal val pinnedItems = LazyLayoutPinnedItemList()
 
-    private val prefetchScope: TransformingLazyColumnPrefetchScope =
-        object : TransformingLazyColumnPrefetchScope {
-            override fun schedulePrefetch(index: Int): LazyLayoutPrefetchState.PrefetchHandle {
-                // Without read observation since this can be triggered from scroll - this will then
-                // cause us to recompose when the measure result changes. We don't care since the
-                // prefetch is best effort.
-                val constraints = Snapshot.withoutReadObservation {
-                    layoutInfoState.value.childConstraints
-                }
-                return prefetchState.schedulePrecompositionAndPremeasure(index, constraints)
-            }
-        }
-
     private fun notifyPrefetchOnScroll(
         delta: Float,
         measureResult: TransformingLazyColumnMeasureResult,
     ) {
         if (prefetchingEnabled) {
-            with(prefetchStrategy) { prefetchScope.onScroll(delta, measureResult) }
+            prefetchStrategy.onScroll(delta, measureResult, prefetchState)
         }
     }
 
@@ -266,7 +252,7 @@ constructor(initialAnchorItemIndex: Int = -1, initialAnchorItemScrollOffset: Int
      */
     internal val awaitLayoutModifier = AwaitFirstLayoutModifier()
 
-    internal val animator = LazyLayoutItemAnimator<TransformingLazyColumnMeasuredItem>()
+    internal val animator = LazyLayoutItemAnimator()
 
     internal fun applyMeasureResult(measureResult: TransformingLazyColumnMeasureResult) {
         scrollToBeConsumed -= measureResult.consumedScroll
@@ -279,7 +265,7 @@ constructor(initialAnchorItemIndex: Int = -1, initialAnchorItemScrollOffset: Int
         canScrollForward = measureResult.canScrollForward
         nearestRange = calculateNearestItemsRange(measureResult.anchorItemIndex)
         if (prefetchingEnabled) {
-            with(prefetchStrategy) { prefetchScope.onVisibleItemsUpdated(measureResult) }
+            prefetchStrategy.onVisibleItemsUpdated(measureResult)
         }
     }
 

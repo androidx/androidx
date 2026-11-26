@@ -20,10 +20,12 @@ import androidx.collection.FloatList
 import androidx.collection.MutableFloatList
 import androidx.collection.mutableFloatSetOf
 import androidx.compose.ui.layout.MeasureResult
+import androidx.compose.ui.layout.Placeable
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.util.fastForEach
+import kotlin.coroutines.EmptyCoroutineContext
 import kotlinx.coroutines.CoroutineScope
 
 /** The result of the measure pass of the [TransformingLazyColumn]. */
@@ -75,6 +77,37 @@ internal class TransformingLazyColumnMeasureResult(
     override val viewportSize: IntSize
         get() = IntSize(width = width, height = height)
 }
+
+internal fun emptyMeasureResult(
+    containerConstraints: Constraints,
+    beforeContentPadding: Int,
+    afterContentPadding: Int,
+    reverseLayout: Boolean,
+    layout: (Int, Int, Placeable.PlacementScope.() -> Unit) -> MeasureResult,
+): TransformingLazyColumnMeasureResult =
+    TransformingLazyColumnMeasureResult(
+        anchorItemKey = EmptyAnchorKey,
+        anchorItemIndex = 0,
+        anchorItemScrollOffset = 0,
+        visibleItems = emptyList(),
+        positionedItems = emptyList(),
+        totalItemsCount = 0,
+        lastMeasuredItemHeight = Int.MIN_VALUE,
+        canScrollForward = false,
+        canScrollBackward = false,
+        coroutineScope = CoroutineScope(EmptyCoroutineContext),
+        density = Density(1f),
+        beforeContentPadding = beforeContentPadding,
+        afterContentPadding = afterContentPadding,
+        itemSpacing = 0,
+        childConstraints = Constraints(),
+        reverseLayout = reverseLayout,
+        consumedScroll = 0f,
+        measureResult = layout(containerConstraints.maxWidth, containerConstraints.maxHeight) {},
+    )
+
+/** A default value used to indicate that the anchor item is not specified. */
+internal object EmptyAnchorKey
 
 internal fun TransformingLazyColumnMeasureResult.checkLayoutIsCorrect() {
 

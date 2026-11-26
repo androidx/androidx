@@ -50,15 +50,15 @@ internal class TransformingLazyColumnContentPaddingMeasurementStrategy(
     private val density: Density,
     layoutDirection: LayoutDirection,
     private val graphicsContext: GraphicsContext,
-    private val itemAnimator: LazyLayoutItemAnimator<TransformingLazyColumnMeasuredItem>,
+    private val itemAnimator: LazyLayoutItemAnimator,
     private val isScrollInProgress: () -> Boolean,
     private val reverseLayout: Boolean,
     private val firstLayoutItemProvider: () -> TransformingLazyColumnFirstLayoutItemProvider?,
-) : TransformingLazyColumnMeasurementStrategy {
-    override val rightContentPadding: Int =
+) {
+    val rightContentPadding: Int =
         with(density) { contentPadding.calculateRightPadding(layoutDirection).roundToPx() }
 
-    override val leftContentPadding: Int =
+    val leftContentPadding: Int =
         with(density) { contentPadding.calculateLeftPadding(layoutDirection).roundToPx() }
 
     inner class MeasurementScope(
@@ -297,7 +297,33 @@ internal class TransformingLazyColumnContentPaddingMeasurementStrategy(
 
     private var measurementScope = MeasurementScope(ArrayDeque(), 0, 0, 0, 0, 0)
 
-    override fun measure(
+    /**
+     * Measures the visible items for a [TransformingLazyColumn].
+     *
+     * @param itemsCount The total number of items in the list.
+     * @param measuredItemProvider A provider that returns the measured items.
+     * @param keyIndexMap A mapping from item keys to their indices.
+     * @param verticalArrangement The vertical arrangement to use when the items fit in the
+     *   container.
+     * @param containerConstraints The constraints for the list.
+     * @param anchorItemKey The key of the anchor item. Anchor item is a visible item used to
+     *   position the rest of the items before and after it.
+     * @param anchorItemIndex The index of the anchor item. Anchor item is a visible item used to
+     *   position the rest of the items before and after it. Should be from 0 (inclusive) to
+     *   [itemsCount] (exclusive).
+     * @param anchorItemScrollOffset The scroll offset of the anchor item's untransformed (measured)
+     *   center relative to the viewport center. Anchor item is a visible item used to position the
+     *   rest of the items before and after it.
+     * @param lastMeasuredAnchorItemHeight Last measured (untransformed) height of the anchor item
+     *   from the previous measurement, or a negative number if it has not been measured.
+     * @param coroutineScope Scope for animations.
+     * @param density The [Density] of the current layout.
+     * @param scrollToBeConsumed The amount of scroll to be consumed.
+     * @param pinnedItems Indices of pinned items that should be composed and positioned even if
+     *   outside the visible bounds.
+     * @param layout A function that lays out the items.
+     */
+    fun measure(
         itemsCount: Int,
         measuredItemProvider: MeasuredItemProvider,
         keyIndexMap: LazyLayoutKeyIndexMap,

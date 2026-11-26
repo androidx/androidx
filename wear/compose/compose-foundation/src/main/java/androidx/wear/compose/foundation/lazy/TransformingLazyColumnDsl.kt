@@ -26,7 +26,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.GraphicsLayerScope
 import androidx.compose.ui.graphics.drawscope.DrawScope
-import androidx.compose.ui.layout.ParentDataModifier
 import androidx.compose.ui.node.ModifierNodeElement
 import androidx.compose.ui.node.ParentDataModifierNode
 import androidx.compose.ui.platform.InspectorInfo
@@ -326,8 +325,7 @@ internal class TransformingLazyColumnItemScopeImpl(
     override fun Modifier.transformedHeight(
         heightProvider: (Int, TransformingLazyColumnItemScrollProgress) -> Int
     ): Modifier =
-        if (reduceMotionEnabled) this
-        else this then TransformingLazyColumnCompositeParentDataModifier(heightProvider)
+        if (reduceMotionEnabled) this else this then TransformedHeightElement(heightProvider)
 
     override fun Modifier.animateItem(
         fadeInSpec: FiniteAnimationSpec<Float>?,
@@ -350,20 +348,6 @@ internal class TransformingLazyColumnItemScopeImpl(
 
     override fun Modifier.snapSegmentThreshold(threshold: (Int, Int) -> Int): Modifier =
         this then SnapSegmentThresholdElement(threshold)
-}
-
-internal class TransformingLazyColumnCompositeParentDataModifier(
-    val heightProvider: (Int, TransformingLazyColumnItemScrollProgress) -> Int
-) : ParentDataModifier {
-    override fun Density.modifyParentData(parentData: Any?): Any {
-        if (parentData is LazyLayoutAnimationSpecsNode) {
-            return TransformingLazyColumnParentData(heightProvider, parentData)
-        }
-        if (parentData is TransformingLazyColumnParentData) {
-            return parentData.copy(heightProvider = heightProvider)
-        }
-        return TransformingLazyColumnParentData(heightProvider)
-    }
 }
 
 internal data class TransformingLazyColumnParentData(
@@ -474,4 +458,35 @@ private class SnapSegmentThresholdNode(var threshold: (Int, Int) -> Int) :
     override fun Density.modifyParentData(parentData: Any?): Any =
         (parentData as? TransformingLazyColumnParentData)?.copy(snapSegmentThreshold = threshold)
             ?: TransformingLazyColumnParentData(snapSegmentThreshold = threshold)
+}
+
+private class TransformedHeightElement(
+    val heightProvider: (Int, TransformingLazyColumnItemScrollProgress) -> Int
+) : ModifierNodeElement<TransformedHeightNode>() {
+    override fun create() = TransformedHeightNode(heightProvider)
+
+    override fun update(node: TransformedHeightNode) {
+        node.heightProvider = heightProvider
+    }
+
+    override fun equals(other: Any?): Boolean {
+        if (this === other) return true
+        if (other !is TransformedHeightElement) return false
+        return heightProvider === other.heightProvider
+    }
+
+    override fun hashCode(): Int = heightProvider.hashCode()
+
+    override fun InspectorInfo.inspectableProperties() {
+        name = "transformedHeight"
+        properties["heightProvider"] = heightProvider
+    }
+}
+
+private class TransformedHeightNode(
+    var heightProvider: (Int, TransformingLazyColumnItemScrollProgress) -> Int
+) : Modifier.Node(), ParentDataModifierNode {
+    override fun Density.modifyParentData(parentData: Any?): Any =
+        (parentData as? TransformingLazyColumnParentData)?.copy(heightProvider = heightProvider)
+            ?: TransformingLazyColumnParentData(heightProvider = heightProvider)
 }

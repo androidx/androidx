@@ -98,11 +98,31 @@ public interface TransformationSpec {
     ): Painter
 }
 
-/** Convenience modifier to calculate transformed height using [TransformationSpec]. */
+private val NoOpHeightProvider: (Int, TransformingLazyColumnItemScrollProgress) -> Int =
+    { measuredHeight, _ ->
+        measuredHeight
+    }
+
+/**
+ * Convenience modifier to calculate transformed height using [TransformationSpec].
+ *
+ * Calls with the same [TransformationSpec] instance provided by this library, such as the one
+ * returned by [rememberTransformationSpec], return equal modifiers, so items using them can skip
+ * recomposition. For a custom [TransformationSpec], a new height provider is created on every call;
+ * to keep the modifier stable, remember it, or use
+ * [TransformingLazyColumnItemScope.transformedHeight] with a stable provider.
+ */
 public fun Modifier.transformedHeight(
     scope: TransformingLazyColumnItemScope,
     transformationSpec: TransformationSpec,
-): Modifier = with(scope) { transformedHeight(transformationSpec::getTransformedHeight) }
+): Modifier =
+    when (transformationSpec) {
+        is ResponsiveTransformationSpecImpl ->
+            with(scope) { transformedHeight(transformationSpec.transformedHeightProvider) }
+        ResponsiveTransformationSpec.NoOpTransformationSpec ->
+            with(scope) { transformedHeight(NoOpHeightProvider) }
+        else -> with(scope) { transformedHeight(transformationSpec::getTransformedHeight) }
+    }
 
 /** Provides additional information to the painter inside [TransformationSpec]. */
 public interface TransformedContainerPainterScope {

@@ -27,7 +27,6 @@ import androidx.wear.compose.foundation.WearComposeFoundationFlags
 import androidx.wear.compose.foundation.lazy.TransformingLazyColumnItemScrollProgress.Companion.downwardMeasuredItemScrollProgress
 import androidx.wear.compose.foundation.lazy.TransformingLazyColumnItemScrollProgress.Companion.upwardMeasuredItemScrollProgress
 import androidx.wear.compose.foundation.lazy.layout.LazyLayoutItemAnimation
-import androidx.wear.compose.foundation.lazy.layout.LazyLayoutMeasuredItem
 
 /** Represents a placeable item in the [TransformingLazyColumn] layout. */
 internal data class TransformingLazyColumnMeasuredItem(
@@ -54,7 +53,7 @@ internal data class TransformingLazyColumnMeasuredItem(
 
     /** The scroll progress computed at the end of the measure pass. */
     private var measureScrollProgress: TransformingLazyColumnItemScrollProgress,
-    override var measurementDirection: MeasurementDirection,
+    var measurementDirection: MeasurementDirection,
     /** The horizontal alignment to apply during placement. */
     val horizontalAlignment: Alignment.Horizontal,
     /** The [LayoutDirection] of the `Layout`. */
@@ -63,7 +62,7 @@ internal data class TransformingLazyColumnMeasuredItem(
     val animationProvider: () -> LazyLayoutItemAnimation? = { null },
     override val key: Any,
     override val contentType: Any?,
-) : TransformingLazyColumnVisibleItemInfo, LazyLayoutMeasuredItem {
+) : TransformingLazyColumnVisibleItemInfo {
 
     // This is the value of the ScrollProgress, either the one set at the end of the measure pass
     // if there are no animations configured or the one computed by the animation, updated each
@@ -84,20 +83,6 @@ internal data class TransformingLazyColumnMeasuredItem(
                     else it
                 } ?: measureScrollProgress
             }
-
-    override val mainAxisSizeWithSpacings: Int
-        get() = transformedHeight + spacing
-
-    override val constraints = containerConstraints
-
-    override val mainAxisOffset: Int
-        get() = offset
-
-    override val crossAxisOffset: Int
-        get() = leftPadding
-
-    override val parentData: Any?
-        get() = placeable?.parentData
 
     val minimumTopContentPadding: Dp? =
         (placeable?.parentData as? TransformingLazyColumnParentData)?.minimumTopContentPadding
@@ -133,7 +118,7 @@ internal data class TransformingLazyColumnMeasuredItem(
 
     private var lastMeasuredTransformedHeight = placeable?.height ?: 0
 
-    override fun transformedHeight(progress: TransformingLazyColumnItemScrollProgress): Int =
+    internal fun transformedHeight(progress: TransformingLazyColumnItemScrollProgress): Int =
         placeable?.let { p ->
             heightProvider?.invoke(p.height, progress)?.coerceAtLeast(0) ?: p.height
         } ?: 0
