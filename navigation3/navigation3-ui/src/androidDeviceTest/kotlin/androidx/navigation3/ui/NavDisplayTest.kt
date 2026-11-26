@@ -23,6 +23,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Text
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
@@ -61,6 +62,7 @@ import androidx.savedstate.compose.LocalSavedStateRegistryOwner
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.LargeTest
 import com.google.common.truth.Truth.assertWithMessage
+import kotlin.collections.toList
 import kotlin.test.Test
 import kotlin.test.assertFailsWith
 import kotlinx.serialization.Serializable
@@ -71,6 +73,101 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 class NavDisplayTest {
     @get:Rule val composeTestRule = createComposeRule()
+
+    @Test
+    fun navDisplayDisposedBeforeRecomposingPop_invokesOnPop_backStack() {
+        /** Longer than NavDisplay's 700ms default transitions. */
+        val backStack = mutableStateListOf(first, second)
+        val poppedContentKeys = mutableListOf<Any>()
+        val decorators =
+            listOf(
+                NavEntryDecorator(onPop = { contentKey: Any -> poppedContentKeys += contentKey }) {
+                    entry: NavEntry<String> ->
+                    entry.Content()
+                }
+            )
+        var showNavDisplay by mutableStateOf(true)
+
+        composeTestRule.setContent {
+            if (showNavDisplay) {
+                NavDisplay(
+                    backStack = backStack,
+                    entryDecorators = decorators,
+                    entryProvider = { key: String ->
+                        NavEntry(key, contentKey = key) { Text(key) }
+                    },
+                )
+            }
+        }
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithText(first).assertDoesNotExist()
+        composeTestRule.onNodeWithText(second).assertIsDisplayed()
+
+        composeTestRule.runOnUiThread {
+            backStack.removeAt(backStack.lastIndex)
+            showNavDisplay = false
+        }
+
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithText(second).assertDoesNotExist()
+        assertThat(poppedContentKeys).containsExactly(second)
+    }
+
+    @Test
+    fun navDisplayDisposedBeforeRecomposingPop_invokesOnPop_entries() {
+        /** Longer than NavDisplay's 700ms default transitions. */
+        val backStack = mutableStateListOf(first, second)
+        val poppedContentKeys = mutableListOf<Any>()
+        val decorators =
+            listOf(
+                NavEntryDecorator(onPop = { contentKey: Any -> poppedContentKeys += contentKey }) {
+                    entry: NavEntry<String> ->
+                    entry.Content()
+                }
+            )
+        lateinit var decoratedEntries: List<NavEntry<String>>
+        var showNavDisplay by mutableStateOf(true)
+
+        composeTestRule.setContent {
+            val keys = backStack.toList()
+            val entryProvider =
+                entryProvider<String> {
+                    entry(first, contentKey = first) { Text(first) }
+                    entry(second, contentKey = second) { Text(second) }
+                }
+            val entries: List<NavEntry<String>> by
+                remember(keys) {
+                    derivedStateOf { keys.map { key -> entryProvider.invoke(key) } }
+                }
+            decoratedEntries =
+                rememberDecoratedNavEntries(
+                    entries = entries,
+                    entryDecorators = decorators,
+                )
+            if (showNavDisplay) {
+                NavDisplay(
+                    entries = decoratedEntries,
+                    onBack = { backStack.removeLastOrNull() },
+                )
+            }
+        }
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithText(first).assertDoesNotExist()
+        composeTestRule.onNodeWithText(second).assertIsDisplayed()
+
+        composeTestRule.runOnUiThread {
+            backStack.removeAt(backStack.lastIndex)
+            showNavDisplay = false
+        }
+        composeTestRule.waitForIdle()
+
+        assertThat(decoratedEntries.map { it.contentKey }).containsExactly(first)
+        composeTestRule.onNodeWithText(second).assertDoesNotExist()
+        assertThat(poppedContentKeys).containsExactly(second)
+    }
 
     @Test
     fun testContentShown() {
