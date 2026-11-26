@@ -51,6 +51,7 @@ import androidx.webkit.internal.ApiHelperForO;
 import androidx.webkit.internal.ApiHelperForOMR1;
 import androidx.webkit.internal.ApiHelperForP;
 import androidx.webkit.internal.ApiHelperForQ;
+import androidx.webkit.internal.VariationsIdBuffer;
 import androidx.webkit.internal.WebMessageAdapter;
 import androidx.webkit.internal.WebMessagePortImpl;
 import androidx.webkit.internal.WebViewFeatureInternal;
@@ -175,6 +176,17 @@ public class WebViewCompat {
     @Target({ElementType.METHOD, ElementType.TYPE, ElementType.FIELD})
     @RequiresOptIn(level = RequiresOptIn.Level.ERROR)
     public @interface ExperimentalHeaderInterceptor {}
+
+    /**
+     * Denotes that the Variations API (e.g. {@link #addVariationsId(int)}) is experimental.
+     *
+     * <p>It may change without warning and should not be relied upon for non-experimental purposes.
+     */
+    @Retention(RetentionPolicy.CLASS)
+    @Target({ElementType.METHOD, ElementType.TYPE, ElementType.FIELD})
+    @RequiresOptIn(level = RequiresOptIn.Level.ERROR)
+    @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
+    public @interface ExperimentalVariations {}
 
     /**
      * This listener receives messages sent on the JavaScript object which was injected by {@link
@@ -2347,6 +2359,34 @@ public class WebViewCompat {
         } else {
             throw WebViewFeatureInternal.getUnsupportedOperationException();
         }
+    }
+
+    /**
+     * Adds an externally controlled Variations ID for the current app session.
+     *
+     * <p>Associates WebView telemetry (such as usage metrics and crash reports, subject to existing
+     * user consent) with an experiment known to the active WebView provider. Data supplied to
+     * this API is sent to the active WebView provider and may be collected and retained according
+     * to the provider's telemetry policies.
+     *
+     * <p>Must be called before WebView starts up; calls made after WebView startup are silently
+     * ignored. WebView startup can be triggered subtly by various {@link WebView} or
+     * {@code androidx.webkit} methods, not only constructing a {@link WebView}. Calling this
+     * method does not trigger WebView startup.
+     *
+     * <p>Multiple IDs may be added, and repeated calls with the same ID are safe. This method does
+     * not alter WebView behavior or {@link #getVariationsHeader()}, requires no
+     * {@link WebViewFeature} check, and never throws exceptions. Unrecognized IDs and calls on
+     * unsupported WebView providers are silently ignored. Calls are thread-safe, process-global,
+     * and session-ephemeral (not persisted across sessions beyond pending telemetry reports).
+     *
+     * @param id externally controlled Variations ID to add for the current session
+     */
+    @AnyThread
+    @ExperimentalVariations
+    @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
+    public static void addVariationsId(int id) {
+        VariationsIdBuffer.add(id);
     }
 
     private static WebViewProviderFactory getFactory() {
