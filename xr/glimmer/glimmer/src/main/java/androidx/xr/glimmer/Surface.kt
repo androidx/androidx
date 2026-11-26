@@ -563,7 +563,7 @@ private class SurfaceNode(
         obtainBorderRenderer()
             .drawBorder(
                 drawScope = this,
-                width = calculateSolidBorderWidth(),
+                width = calculateSolidBorderWidth(focusProgress),
                 brush = SolidColor(borderColor),
                 outline = outline,
             )
@@ -580,25 +580,25 @@ private class SurfaceNode(
                 .also { borderRenderer = it }
 
     /** Calculates solid border width for devices below API 33 ([Build.VERSION_CODES.TIRAMISU]). */
-    private fun DrawScope.calculateSolidBorderWidth(): Dp =
+    private fun calculateSolidBorderWidth(focusProgress: Float): Dp =
         lerp(
             BorderShader.DefaultSurfaceBorderWidth,
             BorderShader.FocusedSurfaceBorderWidth,
-            this@SurfaceNode.focusProgress,
+            focusProgress,
         )
 
     /**
      * Calculates AGSL shader border width for API 33 ([Build.VERSION_CODES.TIRAMISU]) and higher.
      */
-    private fun DrawScope.calculateBorderWidth(): Dp =
+    private fun DrawScope.calculateBorderWidth(focusProgress: Float, pressedProgress: Float): Dp =
         lerp(
             lerp(
                 BorderShader.DefaultSurfaceBorderWidth,
                 BorderShader.FocusedSurfaceBorderWidth,
-                this@SurfaceNode.focusProgress,
+                focusProgress,
             ),
             (size.minDimension / 8f).toDp(),
-            this@SurfaceNode.pressedProgress,
+            pressedProgress,
         )
 
     /**
@@ -689,7 +689,7 @@ private class SurfaceNode(
             layoutDirection = layoutDirection,
             size = IntSize(ceil(size.width).toInt(), ceil(size.height).toInt()),
         ) {
-            drawShaderBackgroundAndBorder(outline, focusProgress, ambientProgress)
+            drawShaderBackgroundAndBorder(outline, focusProgress, ambientProgress, pressedProgress)
         }
 
         drawLayer(blurLayer)
@@ -701,6 +701,7 @@ private class SurfaceNode(
         outline: Outline,
         focusProgress: Float,
         ambientProgress: Float,
+        pressedProgress: Float,
     ) {
         val backgroundColor = lerp(color, focusedColor, focusProgress)
         drawOutline(outline, backgroundColor)
@@ -721,7 +722,7 @@ private class SurfaceNode(
         obtainBorderRenderer()
             .drawBorder(
                 drawScope = this,
-                width = calculateBorderWidth(),
+                width = calculateBorderWidth(focusProgress, pressedProgress),
                 brush = borderShaderBrush,
                 outline = outline,
             )

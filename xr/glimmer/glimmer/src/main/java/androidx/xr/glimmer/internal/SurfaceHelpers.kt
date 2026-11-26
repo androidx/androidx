@@ -72,7 +72,8 @@ internal object BlurShader {
         ambientBlurRadiusMaxStartPx: Float,
         ambientBlurRadiusMaxEndPx: Float,
     ): RuntimeShader {
-        val runtimeShader = shader ?: RuntimeShader(getBlurShader(isVertical))
+        val runtimeShader =
+            shader ?: RuntimeShader(if (isVertical) VerticalShaderAgsl else HorizontalShaderAgsl)
         runtimeShader.setFloatUniform(UniformResolution, width, height)
         runtimeShader.setFloatUniform(UniformCornerRadii, cornerRadii)
         runtimeShader.setFloatUniform(UniformFocusProgress, focusProgress)
@@ -101,6 +102,9 @@ internal object BlurShader {
     /** Maximum blur radii reached at the peak of the ambient motion */
     internal val AmbientBlurRadiusMaxStart = 5.3.dp
     internal val AmbientBlurRadiusMaxEnd = 15.9.dp
+
+    private val HorizontalShaderAgsl = getBlurShader(isVertical = false)
+    private val VerticalShaderAgsl = getBlurShader(isVertical = true)
 }
 
 internal object BorderShader {
@@ -121,39 +125,17 @@ internal object BorderShader {
         runtimeShader.setFloatUniform(UniformFocusProgress, focusProgress)
         runtimeShader.setFloatUniform(UniformAmbientProgress, ambientProgress)
 
-        runtimeShader.setFloatUniform(
-            UniformBorderFocusedColor0,
-            focusedBorderColor0.red,
-            focusedBorderColor0.green,
-            focusedBorderColor0.blue,
-            focusedBorderColor0.alpha,
-        )
-
-        runtimeShader.setFloatUniform(
-            UniformBorderFocusedColor1,
-            focusedBorderColor1.red,
-            focusedBorderColor1.green,
-            focusedBorderColor1.blue,
-            focusedBorderColor1.alpha,
-        )
-
-        runtimeShader.setFloatUniform(
-            UniformBorderFocusedColor2,
-            focusedBorderColor2.red,
-            focusedBorderColor2.green,
-            focusedBorderColor2.blue,
-            focusedBorderColor2.alpha,
-        )
-
-        runtimeShader.setFloatUniform(
-            UniformBorderFocusedColor3,
-            focusedBorderColor3.red,
-            focusedBorderColor3.green,
-            focusedBorderColor3.blue,
-            focusedBorderColor3.alpha,
-        )
+        runtimeShader.setFloatUniform(UniformBorderFocusedColor0, focusedBorderColor0)
+        runtimeShader.setFloatUniform(UniformBorderFocusedColor1, focusedBorderColor1)
+        runtimeShader.setFloatUniform(UniformBorderFocusedColor2, focusedBorderColor2)
+        runtimeShader.setFloatUniform(UniformBorderFocusedColor3, focusedBorderColor3)
 
         return runtimeShader
+    }
+
+    @RequiresApi(Build.VERSION_CODES.TIRAMISU)
+    private fun RuntimeShader.setFloatUniform(name: String, color: Color) {
+        setFloatUniform(name, color.red, color.green, color.blue, color.alpha)
     }
 
     /** Default border width for a [surface]. */
@@ -166,7 +148,6 @@ internal object BorderShader {
 }
 
 @Language(value = "AGSL")
-@RequiresApi(Build.VERSION_CODES.TIRAMISU)
 private fun getBlurShader(isVertical: Boolean): String {
     val loopOffset =
         if (isVertical) "float2(0.0, i + weightH / weight)" else "float2(i + weightH / weight, 0.0)"
