@@ -37,6 +37,7 @@ import android.location.Location;
 import android.media.MediaDataSource;
 import android.media.MediaMetadataRetriever;
 import android.os.Build;
+import android.system.ErrnoException;
 import android.system.Os;
 import android.system.OsConstants;
 import android.util.Log;
@@ -5061,23 +5062,12 @@ public class ExifInterface {
             closeQuietly(out);
         }
 
-        in = null;
-        out = null;
-        BufferedInputStream bufferedIn = null;
-        BufferedOutputStream bufferedOut = null;
         boolean shouldKeepTempFile = false;
-        try {
-            // Save the new file.
-            in = new FileInputStream(tempFile);
-            if (mFilename != null) {
-                out = new FileOutputStream(mFilename);
-            } else {
-                FileDescriptor fd = mSeekableFileDescriptor;
-                Os.lseek(fd, /* offset= */ 0, /* whence= */ OsConstants.SEEK_SET);
-                out = new FileOutputStream(mSeekableFileDescriptor);
-            }
-            bufferedIn = new BufferedInputStream(in);
-            bufferedOut = new BufferedOutputStream(out);
+        // Save the new file.
+        try (BufferedInputStream bufferedIn =
+                        new BufferedInputStream(new FileInputStream(tempFile));
+                BufferedOutputStream bufferedOut =
+                        new BufferedOutputStream(openOutputStreamAtStart())) {
             if (mMimeType == IMAGE_TYPE_JPEG) {
                 saveJpegAttributes(bufferedIn, bufferedOut);
             } else if (mMimeType == IMAGE_TYPE_PNG) {
@@ -5085,32 +5075,27 @@ public class ExifInterface {
             } else if (mMimeType == IMAGE_TYPE_WEBP) {
                 saveWebpAttributes(bufferedIn, bufferedOut);
             }
+            if (Build.VERSION.SDK_INT < 26) {
+                // On API 24-25, FilterOutputStream.close() swallows IOExceptions thrown by
+                // flush() (fixed in OpenJDK 8 / API 26, JDK-8054565). Flush explicitly so
+                // write errors on small buffered outputs propagate before close().
+                bufferedOut.flush();
+            }
         } catch (Exception e) {
-            try {
-                // Restore original file
-                in = new FileInputStream(tempFile);
-                if (mFilename != null) {
-                    out = new FileOutputStream(mFilename);
-                } else {
-                    Os.lseek(
-                            mSeekableFileDescriptor,
-                            /* offset= */ 0,
-                            /* whence= */ OsConstants.SEEK_SET);
-                    out = new FileOutputStream(mSeekableFileDescriptor);
+            // Restore original file
+            try (FileInputStream restoreIn = new FileInputStream(tempFile);
+                    FileOutputStream restoreOut = openOutputStreamAtStart()) {
+                copy(restoreIn, restoreOut);
+                if (mFilename == null) {
+                    Os.ftruncate(mSeekableFileDescriptor, tempFile.length());
                 }
-                copy(in, out);
             } catch (Exception exception) {
                 shouldKeepTempFile = true;
                 throw new IOException("Failed to save new file. Original file is stored in "
                         + tempFile.getAbsolutePath(), exception);
-            } finally {
-                closeQuietly(in);
-                closeQuietly(out);
             }
             throw new IOException("Failed to save new file", e);
         } finally {
-            closeQuietly(bufferedIn);
-            closeQuietly(bufferedOut);
             if (!shouldKeepTempFile) {
                 tempFile.delete();
             }
@@ -5118,6 +5103,14 @@ public class ExifInterface {
 
         // Discard the thumbnail in memory
         mThumbnailBytes = null;
+    }
+
+    private FileOutputStream openOutputStreamAtStart() throws IOException, ErrnoException {
+        if (mFilename != null) {
+            return new FileOutputStream(mFilename);
+        }
+        Os.lseek(mSeekableFileDescriptor, /* offset= */ 0, /* whence= */ OsConstants.SEEK_SET);
+        return new FileOutputStream(mSeekableFileDescriptor);
     }
 
     /**

@@ -348,6 +348,69 @@ public class ExifInterfaceTest {
     }
 
     @Test
+    @SmallTest
+    public void testCorruptJpeg_saveAttributesThrowsAndPreservesFile() throws Throwable {
+        // Valid JPEG SOI + 0xFF marker prefix, then truncated before marker length:
+        // saveJpegAttributes buffers a new Exif APP1 segment before throwing EOFException.
+        byte[] corruptJpegBytes = new byte[] {(byte) 0xFF, (byte) 0xD8, (byte) 0xFF, 0x00};
+        File imageFile = tempFolder.newFile("corrupt_jpeg.jpg");
+        Files.write(corruptJpegBytes, imageFile);
+        ExifInterface exifInterface = new ExifInterface(imageFile);
+        exifInterface.setAttribute(ExifInterface.TAG_MAKE, "abc");
+
+        IOException thrown = assertThrows(IOException.class, exifInterface::saveAttributes);
+
+        assertThat(thrown).hasCauseThat().isInstanceOf(EOFException.class);
+        assertThat(Files.toByteArray(imageFile)).isEqualTo(corruptJpegBytes);
+    }
+
+    @Test
+    @SmallTest
+    public void testCorruptJpegViaFileDescriptor_saveAttributesThrowsAndPreservesFile()
+            throws Throwable {
+        byte[] corruptJpegBytes = new byte[] {(byte) 0xFF, (byte) 0xD8, (byte) 0xFF, 0x00};
+        File imageFile = tempFolder.newFile("corrupt_jpeg_fd.jpg");
+        Files.write(corruptJpegBytes, imageFile);
+        FileDescriptor fd =
+                Os.open(imageFile.getAbsolutePath(), OsConstants.O_RDWR, OsConstants.S_IRWXU);
+        IOException thrown;
+        try {
+            ExifInterface exifInterface = new ExifInterface(fd);
+            exifInterface.setAttribute(ExifInterface.TAG_MAKE, "abc");
+
+            thrown = assertThrows(IOException.class, exifInterface::saveAttributes);
+        } finally {
+            closeQuietly(fd);
+        }
+
+        assertThat(thrown).hasCauseThat().isInstanceOf(EOFException.class);
+        assertThat(Files.toByteArray(imageFile)).isEqualTo(corruptJpegBytes);
+    }
+
+    @Test
+    @SmallTest
+    public void testSaveAttributes_readOnlyFileDescriptorSmallImage_throwsIoException()
+            throws Throwable {
+        // webp_without_exif.webp is < 8 KB, so saveWebpAttributes's output fits in
+        // BufferedOutputStream's buffer and the write error occurs on flush.
+        File imageFile = copyFromResourceToFile(R.raw.webp_without_exif, "readonly_small.webp");
+        byte[] originalBytes = Files.toByteArray(imageFile);
+        checkState(originalBytes.length < 8192);
+        FileDescriptor fd =
+                Os.open(imageFile.getAbsolutePath(), OsConstants.O_RDONLY, OsConstants.S_IRWXU);
+        try {
+            ExifInterface exifInterface = new ExifInterface(fd);
+            exifInterface.setAttribute(ExifInterface.TAG_MAKE, "abc");
+
+            assertThrows(IOException.class, exifInterface::saveAttributes);
+        } finally {
+            closeQuietly(fd);
+        }
+
+        assertThat(Files.toByteArray(imageFile)).isEqualTo(originalBytes);
+    }
+
+    @Test
     @LargeTest
     public void testJpegWithFill1Byte() throws Throwable {
         // One fill bytes added before each marker
