@@ -1372,10 +1372,118 @@ class LowLightBoostSessionManagerTest {
             .inOrder()
     }
 
+    @Test
+    fun sustainedBrightScene_enters5HzBypassThroughSessionManagerAndExitsOnDimScene() {
+        // Arrange: bind with sessionCaptureCallback capture and create an active session.
+        var registeredCallback: CameraCaptureCallback? = null
+        val cameraInfo =
+            object : ForwardingCameraInfo(FakeCameraInfoInternal("0")) {
+                override fun addSessionCaptureCallback(
+                    executor: Executor,
+                    callback: CameraCaptureCallback,
+                ) {
+                    registeredCallback = callback
+                }
+
+                override fun removeSessionCaptureCallback(callback: CameraCaptureCallback) {
+                    if (registeredCallback === callback) {
+                        registeredCallback = null
+                    }
+                }
+            }
+        val surfaceRequest =
+            SurfaceRequest(Size(1920, 1080), FakeCamera(cameraInfo), DynamicRange.SDR, FPS) {}
+        surfaceRequests.add(surfaceRequest)
+        sessionManager.bindInputSurfaceRequest(processor, surfaceRequest, cameraInfo, "0")
+        sessionManager.provideInputSurfaceAndPrepareSession(
+            processor = processor,
+            surfaceRequest = surfaceRequest,
+            resolution = Size(1920, 1080),
+            cameraId = "0",
+        )
+        completeSessionCreation(0)
+        processor.onOutputSurface(FakeSurfaceOutput(outputSurface))
+
+        val callback = requireNotNull(registeredCallback)
+        val session = createdSessions[0]
+        val sceneCallback = requireNotNull(session.sceneDetectorCallback)
+        val warmTs = nextTimestampNs()
+        callback.onCaptureCompleted(
+            0,
+            fakeCameraCaptureResult(Shadow.newInstanceOf(TotalCaptureResult::class.java), warmTs),
+        )
+        sessionManager.onInputBridgeFrameAvailable(warmTs, IDENTITY)
+        sessionManager.onOutputBridgeFrameAvailable(warmTs, IDENTITY)
+        sceneCallback.onSceneBrightnessChanged(session, 0.0f)
+        shadowOf(getMainLooper()).idle()
+        assertThat(currentState()).isEqualTo(LowLightBoostStateSnapshot.INACTIVE)
+
+        // Act: sustain bright scene past 1000 ms with continuous frames to enter bypass, then
+        // advance to the next 200 ms probe boundary and feed 3 frames at 100 ms intervals.
+        repeat(11) {
+            shadowOf(getMainLooper()).idleFor(FRAME_INTERVAL_MS, TimeUnit.MILLISECONDS)
+            val ts = nextTimestampNs()
+            callback.onCaptureCompleted(
+                0,
+                fakeCameraCaptureResult(Shadow.newInstanceOf(TotalCaptureResult::class.java), ts),
+            )
+            sessionManager.onInputBridgeFrameAvailable(ts, IDENTITY)
+            sessionManager.onOutputBridgeFrameAvailable(ts, IDENTITY)
+        }
+        shadowOf(getMainLooper()).idleFor(200, TimeUnit.MILLISECONDS)
+        session.processedCaptureResults.clear()
+        inputRenderer().renderedSurfaces.clear()
+        outputRenderer().renderedSurfaces.clear()
+
+        repeat(3) { index ->
+            val ts = nextTimestampNs()
+            callback.onCaptureCompleted(
+                0,
+                fakeCameraCaptureResult(Shadow.newInstanceOf(TotalCaptureResult::class.java), ts),
+            )
+            sessionManager.onInputBridgeFrameAvailable(ts, IDENTITY)
+            if (index % 2 == 0) {
+                sessionManager.onOutputBridgeFrameAvailable(ts, IDENTITY)
+            }
+            shadowOf(getMainLooper()).idleFor(FRAME_INTERVAL_MS, TimeUnit.MILLISECONDS)
+        }
+
+        // Assert: 5 Hz probing (2 of 3 frames/capture results forwarded), passthrough renders all
+        // 3 frames, outputBridge renders 0 frames, and status remains INACTIVE.
+        assertThat(session.processedCaptureResults).hasSize(2)
+        assertThat(inputRenderer().renderedSurfaces.count { it === outputSurface }).isEqualTo(3)
+        assertThat(outputRenderer().renderedSurfaces).isEmpty()
+        assertThat(currentState()).isEqualTo(LowLightBoostStateSnapshot.INACTIVE)
+
+        // Act: scene transitions to dark -> exits bright bypass, drops older probe output, and
+        // renders the subsequent dark boosted frame.
+        sceneCallback.onSceneBrightnessChanged(session, 0.8f)
+        shadowOf(getMainLooper()).idle()
+        assertThat(currentState()).isEqualTo(LowLightBoostStateSnapshot.ACTIVE)
+        val staleProbeTs = nextTimestampNs()
+        sessionManager.onInputBridgeFrameAvailable(staleProbeTs, IDENTITY)
+        // Simulate an in-flight older probe completing after passthrough at staleProbeTs.
+        sessionManager.onOutputBridgeFrameAvailable(staleProbeTs - 1L, IDENTITY)
+        assertThat(outputRenderer().renderedSurfaces).isEmpty()
+
+        shadowOf(getMainLooper()).idleFor(FRAME_INTERVAL_MS, TimeUnit.MILLISECONDS)
+        val darkTs = nextTimestampNs()
+        callback.onCaptureCompleted(
+            0,
+            fakeCameraCaptureResult(Shadow.newInstanceOf(TotalCaptureResult::class.java), darkTs),
+        )
+        sessionManager.onInputBridgeFrameAvailable(darkTs, IDENTITY)
+        sessionManager.onOutputBridgeFrameAvailable(darkTs, IDENTITY)
+        assertThat(outputRenderer().renderedSurfaces).containsExactly(outputSurface)
+    }
+
     private fun fakeCameraCaptureResult(
-        totalCaptureResult: TotalCaptureResult
+        totalCaptureResult: TotalCaptureResult,
+        timestampNs: Long = -1L,
     ): CameraCaptureResult =
         object : CameraCaptureResult by FakeCameraCaptureResult() {
+            override fun getTimestamp(): Long = timestampNs
+
             override fun getCaptureResult(): CaptureResult = totalCaptureResult
         }
 

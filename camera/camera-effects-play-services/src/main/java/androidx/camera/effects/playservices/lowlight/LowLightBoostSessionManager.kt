@@ -184,7 +184,7 @@ internal class LowLightBoostSessionManager(
             ) {
                 val totalCaptureResult =
                     cameraCaptureResult.captureResult as? TotalCaptureResult ?: return
-                processCaptureResult(totalCaptureResult)
+                processCaptureResult(totalCaptureResult, cameraCaptureResult.timestamp)
             }
         }
 
@@ -387,11 +387,11 @@ internal class LowLightBoostSessionManager(
     }
 
     /**
-     * Forwards [result] to the active [LowLightBoostSession] when one exists and Low Light Boost is
-     * enabled.
+     * Routes [result] to the active [LowLightBoostSession] via [frameRouter] when one exists and
+     * Low Light Boost is enabled.
      */
     @WorkerThread
-    private fun processCaptureResult(result: TotalCaptureResult) {
+    private fun processCaptureResult(result: TotalCaptureResult, sensorTimestampNs: Long?) {
         if (
             Build.VERSION.SDK_INT < Build.VERSION_CODES.R ||
                 currentProcessor?.isLowLightBoostEnabled != true
@@ -399,7 +399,7 @@ internal class LowLightBoostSessionManager(
             return
         }
         val session = activeSession ?: return
-        runSessionCall(session, "processCaptureResult") { it.processCaptureResult(result) }
+        frameRouter.onCaptureResult(session, result, sensorTimestampNs)
     }
 
     /**
@@ -776,6 +776,9 @@ internal class LowLightBoostSessionManager(
         override val activeSession: LowLightBoostSession?
             get() = this@LowLightBoostSessionManager.activeSession
 
+        override val boostStrength: Float?
+            get() = lastBoostStrength
+
         override fun isBoostEnabled(): Boolean = currentProcessor?.isLowLightBoostEnabled ?: false
 
         @RequiresApi(Build.VERSION_CODES.R)
@@ -793,6 +796,14 @@ internal class LowLightBoostSessionManager(
         @RequiresApi(Build.VERSION_CODES.R)
         override fun onSessionNeeded() {
             currentProcessor?.let { triggerAutoRecoveryIfNeeded(it) }
+        }
+
+        @RequiresApi(Build.VERSION_CODES.R)
+        override fun forwardCaptureResult(
+            session: LowLightBoostSession,
+            result: TotalCaptureResult,
+        ) {
+            runSessionCall(session, "processCaptureResult") { it.processCaptureResult(result) }
         }
     }
 
