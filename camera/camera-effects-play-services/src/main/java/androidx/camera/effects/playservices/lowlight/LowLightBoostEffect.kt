@@ -20,12 +20,15 @@ import android.content.Context
 import android.os.Looper
 import android.util.Size
 import androidx.annotation.IntDef
+import androidx.annotation.IntRange
 import androidx.annotation.RestrictTo
 import androidx.camera.core.CameraControl
 import androidx.camera.core.CameraEffect
 import androidx.camera.core.CameraInfo
 import androidx.camera.core.LowLightBoostState
 import androidx.camera.core.impl.utils.ContextUtil
+import androidx.camera.core.processing.SurfaceProcessorInternal
+import androidx.camera.core.processing.SurfaceProcessorWithExecutor
 import androidx.camera.core.resolutionselector.ResolutionFilter
 import androidx.camera.core.resolutionselector.ResolutionSelector
 import androidx.concurrent.futures.await
@@ -87,6 +90,8 @@ internal constructor(
 ) :
     CameraEffect(
         validateTargets(targets),
+        CameraEffect.OUTPUT_OPTION_ONE_FOR_EACH_TARGET,
+        CameraEffect.TRANSFORMATION_ARBITRARY,
         // The processor callbacks run on its GL thread, like all of its session and OpenGL work.
         processor.glExecutor,
         processor,
@@ -304,6 +309,20 @@ internal constructor(
      */
     @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
     override fun getResolutionValidator(): Predicate<Size> = RESOLUTION_VALIDATOR
+
+    /**
+     * Delegates [SurfaceProcessorInternal.snapshot] to [processor] so `StreamSharing`
+     * `ImageCapture` captures from the effect's active GL bridge.
+     */
+    @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
+    override fun createSurfaceProcessorInternal(): SurfaceProcessorInternal =
+        object : SurfaceProcessorWithExecutor(this) {
+            override fun snapshot(
+                @IntRange(from = 0, to = 100) jpegQuality: Int,
+                @IntRange(from = 0, to = 359) rotationDegrees: Int,
+            ): ListenableFuture<Void> =
+                this@LowLightBoostEffect.processor.snapshot(jpegQuality, rotationDegrees)
+        }
 
     /**
      * Listener for [LowLightBoostEffect] enabled-setting, status, and error changes. All methods

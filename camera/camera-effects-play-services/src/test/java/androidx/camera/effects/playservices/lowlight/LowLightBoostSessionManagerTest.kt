@@ -44,9 +44,11 @@ import com.google.android.gms.common.api.CommonStatusCodes
 import com.google.android.gms.common.api.Status
 import com.google.android.gms.tasks.Tasks
 import com.google.common.truth.Truth.assertThat
+import java.util.concurrent.ExecutionException
 import java.util.concurrent.Executor
 import java.util.concurrent.TimeUnit
 import org.junit.After
+import org.junit.Assert.assertThrows
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -90,6 +92,7 @@ class LowLightBoostSessionManagerTest {
         failGlInit: Boolean = false,
         failOutputGlInit: Boolean = false,
         postingExecutor: Boolean = false,
+        jpegWriter: (Surface, ByteArray) -> Boolean = { _, _ -> true },
     ) {
         val handler = Handler(getMainLooper())
         sessionManager =
@@ -107,6 +110,7 @@ class LowLightBoostSessionManagerTest {
                         renderers.add(it)
                     }
                 },
+                jpegWriter = jpegWriter,
             )
         processor = PlayServicesLowLightBoostSurfaceProcessor(context, { client }, sessionManager)
     }
@@ -1857,6 +1861,282 @@ class LowLightBoostSessionManagerTest {
         secondProcessor.isLowLightBoostEnabled = true
         shadowOf(getMainLooper()).idle()
         assertThat(secondProcessor.committedSnapshot).isEqualTo(LowLightBoostStateSnapshot.INACTIVE)
+    }
+
+    @Test
+    fun snapshot_nonOwnerProcessor_failsImmediately() {
+        // Arrange: processor owns the active session and stream.
+        startSession()
+        processor.onOutputSurface(FakeSurfaceOutput(outputSurface))
+        val otherProcessor =
+            PlayServicesLowLightBoostSurfaceProcessor(context, { client }, sessionManager)
+
+        // Act.
+        val future = otherProcessor.snapshot(90, 0)
+
+        // Assert.
+        val error = assertThrows(ExecutionException::class.java) { future.get() }
+        assertThat(error.cause).hasMessageThat().contains("pipeline is not ready")
+    }
+
+    @Test
+    fun snapshot_boostedMode_capturesFromOutputBridge() {
+        // Arrange: capture JPEG writes in boosted mode.
+        val writtenJpegs = mutableListOf<Pair<Surface, ByteArray>>()
+        createSessionManager(
+            jpegWriter = { surface, bytes ->
+                writtenJpegs.add(surface to bytes)
+                true
+            }
+        )
+        startSession()
+        completeSessionCreation(0)
+        val jpegTexture = SurfaceTexture(OUTPUT_TEXTURE_NAME + 1)
+        val jpegSurface = Surface(jpegTexture)
+        try {
+            processor.onOutputSurface(FakeSurfaceOutput(outputSurface))
+            processor.onOutputSurface(FakeSurfaceOutput(jpegSurface, format = ImageFormat.JPEG))
+            // Deliver one frame pair first so the router exits warm-up passthrough and enters
+            // boosted mode before taking the snapshot.
+            sessionManager.onInputBridgeFrameAvailable(nextTimestampNs(), IDENTITY)
+            sessionManager.onOutputBridgeFrameAvailable(lastTimestampNs, IDENTITY)
+
+            // Act: request snapshot while in boosted mode and deliver the next boosted frame.
+            val future = processor.snapshot(90, 90)
+            sessionManager.onInputBridgeFrameAvailable(nextTimestampNs(), IDENTITY)
+            sessionManager.onOutputBridgeFrameAvailable(lastTimestampNs, IDENTITY)
+            shadowOf(getMainLooper()).idle()
+
+            // Assert: snapshot captured from outputBridge (boosted), not inputBridge.
+            future.get()
+            assertThat(outputRenderer().snapshotCalls).hasSize(1)
+            assertThat(outputRenderer().snapshotCalls[0].first).isEqualTo(Size(1080, 1920))
+            assertThat(outputRenderer().snapshotBitmaps.all { it.isRecycled }).isTrue()
+            assertThat(inputRenderer().snapshotCalls).isEmpty()
+            assertThat(writtenJpegs).hasSize(1)
+            assertThat(writtenJpegs[0].first).isSameInstanceAs(jpegSurface)
+        } finally {
+            jpegSurface.release()
+            jpegTexture.release()
+        }
+    }
+
+    @Test
+    fun unregisterPrivateWhileJpegRegistered_keepsSessionWarmUntilJpegUnregistered() {
+        // Arrange: both PRIVATE and JPEG outputs registered.
+        startSession()
+        completeSessionCreation(0)
+        val jpegTexture = SurfaceTexture(OUTPUT_TEXTURE_NAME + 1)
+        val jpegSurface = Surface(jpegTexture)
+        try {
+            val privateOutput = FakeSurfaceOutput(outputSurface)
+            val jpegOutput = FakeSurfaceOutput(jpegSurface, format = ImageFormat.JPEG)
+            processor.onOutputSurface(privateOutput)
+            processor.onOutputSurface(jpegOutput)
+
+            // Act 1: unregister PRIVATE output while JPEG stays registered.
+            sessionManager.renderPipeline.unregisterOutputSurface(privateOutput)
+            sessionManager.scheduleSessionReleaseIfIdle()
+            shadowOf(getMainLooper()).idleFor(3, TimeUnit.SECONDS)
+
+            // Assert 1: session remains active while JPEG output is registered.
+            assertThat(sessionManager.renderPipeline.isOutputSurfacesEmpty()).isFalse()
+            assertThat(createdSessions[0].releaseCount).isEqualTo(0)
+
+            // Act 2: unregister JPEG output -> idle timeout releases the session.
+            sessionManager.renderPipeline.unregisterOutputSurface(jpegOutput)
+            sessionManager.scheduleSessionReleaseIfIdle()
+            shadowOf(getMainLooper()).idleFor(3, TimeUnit.SECONDS)
+
+            // Assert 2.
+            assertThat(sessionManager.renderPipeline.isOutputSurfacesEmpty()).isTrue()
+            assertThat(createdSessions[0].releaseCount).isEqualTo(1)
+        } finally {
+            jpegSurface.release()
+            jpegTexture.release()
+        }
+    }
+
+    @Test
+    fun pendingSnapshot_streamClosedGlInitFailedAndOwnerReplaced_failsImmediately() {
+        // Case A: closing upstream SurfaceRequest fails pending snapshot immediately even while
+        // both PRIVATE and JPEG outputs remain registered.
+        startSession()
+        val jpegTexture = SurfaceTexture(OUTPUT_TEXTURE_NAME + 1)
+        val jpegSurface = Surface(jpegTexture)
+        try {
+            processor.onOutputSurface(FakeSurfaceOutput(outputSurface))
+            processor.onOutputSurface(FakeSurfaceOutput(jpegSurface, format = ImageFormat.JPEG))
+            val streamClosedFuture = processor.snapshot(90, 0)
+            surfaceRequests[0].deferrableSurface.close()
+            shadowOf(getMainLooper()).idle()
+
+            assertThat(streamClosedFuture.isDone).isTrue()
+            val closedError =
+                assertThrows(ExecutionException::class.java) { streamClosedFuture.get() }
+            assertThat(closedError.cause).hasMessageThat().contains("camera stream closed")
+
+            // Case B: processor ownership transfer fails pending snapshots from the prior owner.
+            startSession()
+            val ownerReplacedFuture = processor.snapshot(90, 0)
+            val secondProcessor =
+                PlayServicesLowLightBoostSurfaceProcessor(context, { client }, sessionManager)
+            val newRequest =
+                SurfaceRequest(Size(1920, 1080), FakeCamera("0"), DynamicRange.SDR, FPS) {}
+            surfaceRequests.add(newRequest)
+            sessionManager.bindInputSurfaceRequest(
+                secondProcessor,
+                newRequest,
+                newRequest.camera.cameraInfoInternal,
+                "0",
+            )
+            assertThat(ownerReplacedFuture.isDone).isTrue()
+            val replacedError =
+                assertThrows(ExecutionException::class.java) { ownerReplacedFuture.get() }
+            assertThat(replacedError.cause).hasMessageThat().contains("processor replaced")
+
+            // Case B2: rebinding a new stream to the same processor fails pending snapshots.
+            secondProcessor.onOutputSurface(
+                FakeSurfaceOutput(jpegSurface, format = ImageFormat.JPEG)
+            )
+            val streamReplacedFuture = secondProcessor.snapshot(90, 0)
+            val replacementRequest =
+                SurfaceRequest(Size(1920, 1080), FakeCamera("0"), DynamicRange.SDR, FPS) {}
+            surfaceRequests.add(replacementRequest)
+            sessionManager.bindInputSurfaceRequest(
+                secondProcessor,
+                replacementRequest,
+                replacementRequest.camera.cameraInfoInternal,
+                "0",
+            )
+            assertThat(streamReplacedFuture.isDone).isTrue()
+            val streamReplacedError =
+                assertThrows(ExecutionException::class.java) { streamReplacedFuture.get() }
+            assertThat(streamReplacedError.cause)
+                .hasMessageThat()
+                .contains("camera stream replaced")
+
+            // Case C: failed OpenGL initialization on input bridge rejects snapshots immediately.
+            sessionManager.destroySessionInternal()
+            createSessionManager(failGlInit = true)
+            startSession()
+            processor.onOutputSurface(FakeSurfaceOutput(jpegSurface, format = ImageFormat.JPEG))
+            val glFailFuture = processor.snapshot(90, 0)
+            val glFailError = assertThrows(ExecutionException::class.java) { glFailFuture.get() }
+            assertThat(glFailError.cause).hasMessageThat().contains("pipeline is not ready")
+        } finally {
+            jpegSurface.release()
+            jpegTexture.release()
+        }
+    }
+
+    @Test
+    fun snapshot_duringBrightSceneBypass_capturesFromInputBridgeAndIgnoresProbeDrains() {
+        // Arrange: enter bright-scene bypass (boostStrength < 0.05 for >= 1000 ms with matched
+        // timestamps) with Preview + JPEG outputs.
+        val writtenJpegs = mutableListOf<Pair<Surface, ByteArray>>()
+        createSessionManager(
+            jpegWriter = { surface, bytes ->
+                writtenJpegs.add(surface to bytes)
+                true
+            }
+        )
+        var registeredCallback: CameraCaptureCallback? = null
+        val cameraInfo =
+            object : ForwardingCameraInfo(FakeCameraInfoInternal("0")) {
+                override fun addSessionCaptureCallback(
+                    executor: Executor,
+                    callback: CameraCaptureCallback,
+                ) {
+                    registeredCallback = callback
+                }
+
+                override fun removeSessionCaptureCallback(callback: CameraCaptureCallback) {
+                    if (registeredCallback === callback) {
+                        registeredCallback = null
+                    }
+                }
+            }
+        val surfaceRequest =
+            SurfaceRequest(Size(1920, 1080), FakeCamera(cameraInfo), DynamicRange.SDR, FPS) {}
+        surfaceRequests.add(surfaceRequest)
+        sessionManager.bindInputSurfaceRequest(processor, surfaceRequest, cameraInfo, "0")
+        sessionManager.provideInputSurfaceAndPrepareSession(
+            processor = processor,
+            surfaceRequest = surfaceRequest,
+            resolution = Size(1920, 1080),
+            cameraId = "0",
+        )
+        completeSessionCreation(0)
+
+        val jpegTexture = SurfaceTexture(OUTPUT_TEXTURE_NAME + 1)
+        val jpegSurface = Surface(jpegTexture)
+        try {
+            processor.onOutputSurface(FakeSurfaceOutput(outputSurface))
+            processor.onOutputSurface(FakeSurfaceOutput(jpegSurface, format = ImageFormat.JPEG))
+
+            val callback = requireNotNull(registeredCallback)
+            val session = createdSessions[0]
+            val sceneCallback = requireNotNull(session.sceneDetectorCallback)
+            val warmTs = nextTimestampNs()
+            callback.onCaptureCompleted(
+                0,
+                fakeCameraCaptureResult(
+                    Shadow.newInstanceOf(TotalCaptureResult::class.java),
+                    warmTs,
+                ),
+            )
+            sessionManager.onInputBridgeFrameAvailable(warmTs, IDENTITY)
+            sessionManager.onOutputBridgeFrameAvailable(warmTs, IDENTITY)
+            sceneCallback.onSceneBrightnessChanged(session, 0.0f)
+            shadowOf(getMainLooper()).idle()
+
+            repeat(11) {
+                shadowOf(getMainLooper()).idleFor(FRAME_INTERVAL_MS, TimeUnit.MILLISECONDS)
+                val ts = nextTimestampNs()
+                callback.onCaptureCompleted(
+                    0,
+                    fakeCameraCaptureResult(
+                        Shadow.newInstanceOf(TotalCaptureResult::class.java),
+                        ts,
+                    ),
+                )
+                sessionManager.onInputBridgeFrameAvailable(ts, IDENTITY)
+                sessionManager.onOutputBridgeFrameAvailable(ts, IDENTITY)
+            }
+            shadowOf(getMainLooper()).idleFor(200, TimeUnit.MILLISECONDS)
+            inputRenderer().snapshotCalls.clear()
+            outputRenderer().snapshotCalls.clear()
+
+            // Act 1: while in bright bypass, a silent probe output drain does NOT consume a pending
+            // snapshot; the next bypassed input frame captures via inputBridge.
+            val snapshotFuture = processor.snapshot(90, 90)
+            val probeTs = nextTimestampNs()
+            callback.onCaptureCompleted(
+                0,
+                fakeCameraCaptureResult(
+                    Shadow.newInstanceOf(TotalCaptureResult::class.java),
+                    probeTs,
+                ),
+            )
+            sessionManager.onOutputBridgeFrameAvailable(probeTs, IDENTITY)
+            assertThat(snapshotFuture.isDone).isFalse()
+
+            sessionManager.onInputBridgeFrameAvailable(probeTs, IDENTITY)
+            shadowOf(getMainLooper()).idle()
+
+            // Assert.
+            snapshotFuture.get()
+            assertThat(inputRenderer().snapshotCalls).hasSize(1)
+            assertThat(inputRenderer().snapshotCalls[0].first).isEqualTo(Size(1080, 1920))
+            assertThat(inputRenderer().snapshotBitmaps.all { it.isRecycled }).isTrue()
+            assertThat(outputRenderer().snapshotCalls).isEmpty()
+            assertThat(writtenJpegs).hasSize(1)
+            assertThat(writtenJpegs[0].first).isSameInstanceAs(jpegSurface)
+        } finally {
+            jpegSurface.release()
+            jpegTexture.release()
+        }
     }
 
     private var lastTimestampNs = 0L

@@ -17,19 +17,28 @@
 package androidx.camera.effects.playservices.lowlight
 
 import android.content.Context
+import android.graphics.ImageFormat
+import android.graphics.SurfaceTexture
+import android.opengl.Matrix
 import android.os.Handler
 import android.os.Looper.getMainLooper
+import android.util.Range
 import android.util.Size
+import android.view.Surface
 import androidx.camera.core.CameraEffect
+import androidx.camera.core.DynamicRange
+import androidx.camera.core.SurfaceRequest
 import androidx.camera.core.impl.utils.executor.CameraXExecutors
 import androidx.camera.effects.playservices.lowlight.LowLightBoostEffect.Companion.STATUS_ACTIVE
 import androidx.camera.effects.playservices.lowlight.LowLightBoostEffect.Companion.STATUS_INACTIVE
 import androidx.camera.effects.playservices.lowlight.LowLightBoostEffect.Companion.STATUS_OFF
+import androidx.camera.testing.fakes.FakeCamera
 import androidx.camera.testing.fakes.FakeCameraInfoInternal
 import com.google.android.gms.tasks.Tasks
 import com.google.common.truth.Truth.assertThat
 import java.util.Collections
 import java.util.concurrent.CountDownLatch
+import java.util.concurrent.ExecutionException
 import java.util.concurrent.Executor
 import java.util.concurrent.Executors
 import java.util.concurrent.RejectedExecutionException
@@ -99,6 +108,7 @@ class LowLightBoostEffectTest {
     fun testLowLightBoostEffectInitialization() {
         val effect = LowLightBoostEffect(context, CameraEffect.PREVIEW)
         assertThat(effect.targets).isEqualTo(CameraEffect.PREVIEW)
+        assertThat(effect.outputOption).isEqualTo(CameraEffect.OUTPUT_OPTION_ONE_FOR_EACH_TARGET)
         assertThat(effect.transformation).isEqualTo(CameraEffect.TRANSFORMATION_ARBITRARY)
         assertThat(effect.isLowLightBoostEnabled).isTrue()
         assertThat(effect.status).isEqualTo(STATUS_OFF)
@@ -151,6 +161,88 @@ class LowLightBoostEffectTest {
         assertThat(cachedSupportedFuture.isDone).isTrue()
         assertThat(cachedSupportedFuture.get()).isTrue()
         assertThat(LowLightBoostEffect.isSupported(context, camera0)).isTrue()
+    }
+
+    @Test
+    fun createSurfaceProcessorInternal_snapshotWhenUnbound_failsImmediately() {
+        val processorInternal = effect.createSurfaceProcessorInternal()
+        val future = processorInternal.snapshot(90, 90)
+        val error = assertThrows(ExecutionException::class.java) { future.get() }
+        assertThat(error.cause).hasMessageThat().contains("pipeline is not ready")
+    }
+
+    @Test
+    fun createSurfaceProcessorInternal_snapshotWhenBound_writesJpegOnRenderedFrame() {
+        // Arrange: a local session manager wired with a fake renderer and JPEG writer.
+        val writtenJpegs = mutableListOf<Pair<Surface, ByteArray>>()
+        val fakeRenderer = FakeGlRenderer()
+        val localSessionManager =
+            LowLightBoostSessionManager(
+                CameraXExecutors.directExecutor(),
+                Handler(getMainLooper()),
+                rendererFactory = { fakeRenderer },
+                jpegWriter = { surface, bytes ->
+                    writtenJpegs.add(surface to bytes)
+                    true
+                },
+            )
+        val localProcessor =
+            PlayServicesLowLightBoostSurfaceProcessor(context, { client }, localSessionManager)
+        val localEffect =
+            LowLightBoostEffect(
+                CameraEffect.PREVIEW or CameraEffect.VIDEO_CAPTURE or CameraEffect.IMAGE_CAPTURE,
+                localProcessor,
+            )
+        localEffect.isLowLightBoostEnabled = false
+        shadowOf(getMainLooper()).idle()
+
+        val jpegTexture = SurfaceTexture(200)
+        val jpegSurface = Surface(jpegTexture)
+        val jpegOutput = FakeSurfaceOutput(jpegSurface, format = ImageFormat.JPEG)
+        val surfaceRequest =
+            SurfaceRequest(Size(1920, 1080), FakeCamera("0"), DynamicRange.SDR, Range(30, 30)) {}
+        val identity = FloatArray(16).apply { Matrix.setIdentityM(this, 0) }
+        try {
+            val processorInternal = localEffect.createSurfaceProcessorInternal()
+            processorInternal.onInputSurface(surfaceRequest)
+            processorInternal.onOutputSurface(jpegOutput)
+
+            // Act: request a snapshot through SurfaceProcessorInternal and deliver a frame.
+            val snapshotFuture = processorInternal.snapshot(90, 90)
+            localSessionManager.onInputBridgeFrameAvailable(1_000L, identity)
+            shadowOf(getMainLooper()).idle()
+
+            // Assert: snapshot succeeded and wrote JPEG bytes to the registered JPEG Surface.
+            snapshotFuture.get()
+            assertThat(fakeRenderer.snapshotCalls).hasSize(1)
+            assertThat(fakeRenderer.snapshotCalls[0].first).isEqualTo(Size(1080, 1920))
+            assertThat(writtenJpegs).hasSize(1)
+            assertThat(writtenJpegs[0].first).isSameInstanceAs(jpegSurface)
+        } finally {
+            localSessionManager.destroySessionInternal()
+            surfaceRequest.deferrableSurface.close()
+            shadowOf(getMainLooper()).idle()
+            jpegSurface.release()
+            jpegTexture.release()
+        }
+    }
+
+    @Test
+    fun createSurfaceProcessorInternal_snapshotWhenExecutorRejects_failsImmediately() {
+        val rejectingExecutor = Executor { throw RejectedExecutionException("shutdown") }
+        val localSessionManager =
+            LowLightBoostSessionManager(
+                rejectingExecutor,
+                Handler(getMainLooper()),
+                rendererFactory = { FakeGlRenderer() },
+            )
+        val localProcessor =
+            PlayServicesLowLightBoostSurfaceProcessor(context, { client }, localSessionManager)
+        val localEffect = LowLightBoostEffect(CameraEffect.PREVIEW, localProcessor)
+
+        val future = localEffect.createSurfaceProcessorInternal().snapshot(90, 0)
+        val error = assertThrows(ExecutionException::class.java) { future.get() }
+        assertThat(error.cause).hasMessageThat().contains("OpenGLRenderer not ready")
     }
 
     @Test

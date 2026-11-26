@@ -22,6 +22,7 @@ import android.os.Handler
 import android.os.HandlerThread
 import android.os.Looper
 import androidx.annotation.GuardedBy
+import androidx.annotation.IntRange
 import androidx.annotation.MainThread
 import androidx.annotation.VisibleForTesting
 import androidx.annotation.WorkerThread
@@ -31,9 +32,12 @@ import androidx.camera.core.SurfaceProcessor
 import androidx.camera.core.SurfaceRequest
 import androidx.camera.core.impl.CameraInfoInternal
 import androidx.camera.core.impl.utils.executor.CameraXExecutors
+import androidx.camera.core.impl.utils.futures.Futures
+import androidx.concurrent.futures.CallbackToFutureAdapter
 import androidx.core.os.HandlerCompat
 import com.google.android.gms.cameralowlight.LowLightBoost
 import com.google.android.gms.cameralowlight.LowLightBoostClient
+import com.google.common.util.concurrent.ListenableFuture
 import java.util.concurrent.Executor
 import java.util.concurrent.RejectedExecutionException
 import java.util.concurrent.atomic.AtomicBoolean
@@ -350,9 +354,8 @@ internal constructor(
         cameraInfoInternal.implementation.cameraId
 
     /**
-     * Called by CameraX on the GL thread when the downstream [SurfaceOutput] is ready to receive
-     * processed frames. Registers it with the rendering pipeline. It replaces the previous output,
-     * if any.
+     * Called by CameraX on the GL thread when a downstream [SurfaceOutput] is ready to receive
+     * processed frames. Registers it with the rendering pipeline.
      */
     @WorkerThread
     override fun onOutputSurface(surfaceOutput: SurfaceOutput) {
@@ -383,6 +386,34 @@ internal constructor(
             sessionManager.scheduleSessionReleaseIfIdle()
         }
     }
+
+    /**
+     * Captures a snapshot of the next rendered frame and writes JPEG bytes into the registered JPEG
+     * [SurfaceOutput], matching [androidx.camera.core.processing.SurfaceProcessorInternal].
+     */
+    internal fun snapshot(
+        @IntRange(from = 0, to = 100) jpegQuality: Int,
+        @IntRange(from = 0, to = 359) rotationDegrees: Int,
+    ): ListenableFuture<Void> =
+        Futures.nonCancellationPropagating(
+            CallbackToFutureAdapter.getFuture { completer ->
+                try {
+                    glExecutor.execute {
+                        sessionManager.enqueueSnapshot(
+                            this,
+                            jpegQuality,
+                            rotationDegrees,
+                            completer,
+                        )
+                    }
+                } catch (e: RejectedExecutionException) {
+                    completer.setException(
+                        Exception("Failed to snapshot: OpenGLRenderer not ready.", e)
+                    )
+                }
+                "LowLightBoostProcessor#snapshot"
+            }
+        )
 
     /**
      * A registered [LowLightBoostEffect.Listener]. [sequentialExecutor] is null for a listener

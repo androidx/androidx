@@ -23,6 +23,7 @@ import android.os.Handler
 import android.os.SystemClock
 import android.util.Size
 import android.view.Surface
+import androidx.annotation.IntRange
 import androidx.annotation.RequiresApi
 import androidx.annotation.VisibleForTesting
 import androidx.annotation.WorkerThread
@@ -32,6 +33,7 @@ import androidx.camera.core.impl.CameraCaptureCallback
 import androidx.camera.core.impl.CameraCaptureResult
 import androidx.camera.core.impl.CameraInfoInternal
 import androidx.camera.core.processing.OpenGlRenderer
+import androidx.concurrent.futures.CallbackToFutureAdapter
 import com.google.android.gms.cameralowlight.LowLightBoostSession
 import com.google.android.gms.cameralowlight.SceneDetectorCallback
 import java.util.concurrent.Executor
@@ -83,6 +85,7 @@ internal class LowLightBoostSessionManager(
     internal val glExecutor: Executor,
     private val glHandler: Handler,
     rendererFactory: () -> OpenGlRenderer = { ContextAwareOpenGlRenderer() },
+    jpegWriter: (Surface, ByteArray) -> Boolean = LowLightBoostRenderPipeline.DEFAULT_JPEG_WRITER,
 ) {
     internal val renderPipeline =
         LowLightBoostRenderPipeline(
@@ -90,6 +93,7 @@ internal class LowLightBoostSessionManager(
             rendererFactory = rendererFactory,
             onInputFrameAvailable = ::onInputBridgeFrameAvailable,
             onOutputFrameAvailable = ::onOutputBridgeFrameAvailable,
+            jpegWriter = jpegWriter,
         )
 
     private val blockingCalls = BlockingCallTracker()
@@ -344,18 +348,26 @@ internal class LowLightBoostSessionManager(
             unrecoverableErrorForCurrentStream = null
             allowNewCreationRound()
         }
+        val previousSurfaceRequest = currentSurfaceRequest
         currentSurfaceRequest = surfaceRequest
         currentRequestStream = stream
         // The camera timestamps of a new stream may not follow the previous ones.
         frameRouter.resetCameraStreamTimestamps()
         previousOwnerState = null
         val previousProcessor = currentProcessor
+        currentProcessor = processor
         if (previousProcessor != null && previousProcessor !== processor) {
             // The previous processor no longer owns the session.
             previousOwnerState = previousProcessor.lastPostedState
             previousProcessor.postState(LowLightBoostStateSnapshot.OFF)
+            renderPipeline.failAllPendingSnapshots(
+                Exception("Failed to snapshot: processor replaced.")
+            )
+        } else if (previousSurfaceRequest != null && previousSurfaceRequest !== surfaceRequest) {
+            renderPipeline.failAllPendingSnapshots(
+                Exception("Failed to snapshot: camera stream replaced.")
+            )
         }
-        currentProcessor = processor
         updateRegisteredCameraInfo(cameraInfoInternal)
     }
 
@@ -519,6 +531,9 @@ internal class LowLightBoostSessionManager(
             currentSurfaceRequest = null
             currentRequestStream = null
             updateRegisteredCameraInfo(null)
+            renderPipeline.failAllPendingSnapshots(
+                Exception("Failed to snapshot: camera stream closed.")
+            )
         }
         scheduleSessionReleaseIfIdle()
     }
@@ -928,6 +943,28 @@ internal class LowLightBoostSessionManager(
         val creationId = beginSessionCreation(target)
         onBeforeCreate(target)
         sessionCreator.checkModuleAndCreateSession(creationId, client, target)
+    }
+
+    /**
+     * Queues a JPEG snapshot request on [renderPipeline] if [processor] owns the active stream and
+     * its OpenGL input bridge is initialized; otherwise fails [completer] immediately.
+     */
+    @WorkerThread
+    internal fun enqueueSnapshot(
+        processor: PlayServicesLowLightBoostSurfaceProcessor,
+        @IntRange(from = 0, to = 100) jpegQuality: Int,
+        @IntRange(from = 0, to = 359) rotationDegrees: Int,
+        completer: CallbackToFutureAdapter.Completer<Void>,
+    ) {
+        if (
+            processor !== currentProcessor ||
+                currentSurfaceRequest == null ||
+                !renderPipeline.inputBridge.isValid()
+        ) {
+            completer.setException(Exception("Failed to snapshot: pipeline is not ready."))
+            return
+        }
+        renderPipeline.enqueueSnapshot(jpegQuality, rotationDegrees, completer)
     }
 
     // Idle release and teardown.
