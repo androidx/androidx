@@ -861,16 +861,25 @@ public fun rememberTooltipState(
     isPersistent: Boolean = false,
     mutatorMutex: MutatorMutex = BasicTooltipDefaults.GlobalMutatorMutex,
 ): TooltipState =
-    rememberSaveable(
-        isPersistent,
-        mutatorMutex,
-        saver = TooltipStateImpl.Saver(isPersistent = isPersistent, mutatorMutex = mutatorMutex),
-    ) {
-        TooltipStateImpl(
-            initialIsVisible = initialIsVisible,
-            isPersistent = isPersistent,
-            mutatorMutex = mutatorMutex,
-        )
+    if (isPersistent) {
+        rememberSaveable(
+            mutatorMutex,
+            saver = TooltipStateImpl.Saver(mutatorMutex = mutatorMutex),
+        ) {
+            TooltipStateImpl(
+                initialIsVisible = initialIsVisible,
+                isPersistent = true,
+                mutatorMutex = mutatorMutex,
+            )
+        }
+    } else {
+        remember(mutatorMutex) {
+            TooltipStateImpl(
+                initialIsVisible = initialIsVisible,
+                isPersistent = false,
+                mutatorMutex = mutatorMutex,
+            )
+        }
     }
 
 /**
@@ -1070,6 +1079,9 @@ internal class TooltipStateImpl(
 
     private var pendingShowOnRestore: Boolean = false
 
+    internal val hasPendingRestore: Boolean
+        get() = pendingShowOnRestore
+
     internal fun consumePendingRestore(): Boolean {
         val pending = pendingShowOnRestore
         pendingShowOnRestore = false
@@ -1124,22 +1136,31 @@ internal class TooltipStateImpl(
     }
 
     companion object {
-        /** The default [Saver] implementation for [TooltipStateImpl]. */
-        fun Saver(
-            isPersistent: Boolean,
-            mutatorMutex: MutatorMutex,
+        private val DefaultPersistentSaver: Saver<TooltipStateImpl, Boolean> =
+            createPersistentSaver(BasicTooltipDefaults.GlobalMutatorMutex)
+
+        private fun createPersistentSaver(
+            mutatorMutex: MutatorMutex
         ): Saver<TooltipStateImpl, Boolean> =
             Saver(
-                save = { it.isPersistent && it.transition.targetState },
+                save = { it.transition.targetState },
                 restore = {
                     TooltipStateImpl(
                             initialIsVisible = false,
-                            isPersistent = isPersistent,
+                            isPersistent = true,
                             mutatorMutex = mutatorMutex,
                         )
                         .apply { pendingShowOnRestore = it }
                 },
             )
+
+        /** The default [Saver] implementation for persistent [TooltipStateImpl]. */
+        fun Saver(mutatorMutex: MutatorMutex): Saver<TooltipStateImpl, Boolean> =
+            if (mutatorMutex === BasicTooltipDefaults.GlobalMutatorMutex) {
+                DefaultPersistentSaver
+            } else {
+                createPersistentSaver(mutatorMutex)
+            }
     }
 }
 
