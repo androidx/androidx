@@ -74,7 +74,10 @@ internal class LowLightBoostSessionCreator(
         /** Returns true if the creation [creationId] is still the current one. */
         fun isCurrentCreation(creationId: Long): Boolean
 
-        /** Ends the current creation without reporting a state, when there is no owner. */
+        /**
+         * Ends the current creation without reporting a state, when there is no owner or Low Light
+         * Boost is disabled before session creation starts.
+         */
         @RequiresApi(Build.VERSION_CODES.R) fun onCreationAborted()
 
         /** Called when the module installation starts. */
@@ -175,6 +178,18 @@ internal class LowLightBoostSessionCreator(
         }
     }
 
+    @RequiresApi(Build.VERSION_CODES.R)
+    private fun abortIfStaleOrDisabled(creationId: Long): Boolean {
+        if (!host.isCurrentCreation(creationId)) {
+            return true
+        }
+        if (host.ownerContext == null || !host.isBoostEnabled()) {
+            host.onCreationAborted()
+            return true
+        }
+        return false
+    }
+
     /**
      * Checks whether the Low Light Boost Play Services module is installed via
      * [LowLightBoostClient.isModuleInstalled]. If not installed, requests the installation once the
@@ -189,7 +204,7 @@ internal class LowLightBoostSessionCreator(
     ) {
         try {
             client.isModuleInstalled().addOnCompleteListener(glExecutor) { task ->
-                if (!host.isCurrentCreation(creationId)) {
+                if (abortIfStaleOrDisabled(creationId)) {
                     return@addOnCompleteListener
                 }
                 if (task.isSuccessful && task.result == false) {
@@ -231,11 +246,7 @@ internal class LowLightBoostSessionCreator(
             )
         supportFuture.addListener(
             {
-                if (!host.isCurrentCreation(creationId)) {
-                    return@addListener
-                }
-                if (host.ownerContext == null) {
-                    host.onCreationAborted()
+                if (abortIfStaleOrDisabled(creationId)) {
                     return@addListener
                 }
                 val unsupportedReason =
@@ -311,7 +322,7 @@ internal class LowLightBoostSessionCreator(
             glExecutor.execute {
                 if (host.isCurrentCreation(creationId)) {
                     // Leave PENDING_INSTALLATION now, since creating the session can take a while,
-                    // e.g. when it has to be retried.
+                    // e.g. when it has to be retried. It aborts if Low Light Boost was disabled.
                     host.onModuleInstalled()
                     createSessionWithRetry(creationId, client, target, retryCount = 0)
                 }
@@ -370,14 +381,10 @@ internal class LowLightBoostSessionCreator(
         target: SessionTarget,
         retryCount: Int,
     ) {
-        // Step 1: Verify the creation is still current and wait for a recent session release to
-        // finish in the service.
-        if (!host.isCurrentCreation(creationId)) {
-            Logger.d(TAG, "Aborting stale session creation (creationId=$creationId)")
-            return
-        }
-        if (host.ownerContext == null) {
-            host.onCreationAborted()
+        // Step 1: Verify the creation is still current, active, and enabled, and wait for a
+        // recent session release to finish in the service.
+        if (abortIfStaleOrDisabled(creationId)) {
+            Logger.d(TAG, "Aborting unusable session creation (creationId=$creationId)")
             return
         }
         val elapsedSinceRelease = SystemClock.elapsedRealtime() - lastSessionReleaseTimeMs

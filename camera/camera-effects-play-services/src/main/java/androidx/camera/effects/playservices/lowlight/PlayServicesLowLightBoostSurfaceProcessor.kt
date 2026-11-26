@@ -119,43 +119,41 @@ internal constructor(
 
     @Volatile private var boostEnabled = true
 
-    // Written on the main or GL thread and read on the GL thread.
-    @Volatile private var clientInternal: LowLightBoostClient? = null
+    // Initialized lazily on the GL thread when an enabled session creation begins.
+    private var clientInternal: LowLightBoostClient? = null
 
-    /** The error of the latest failed [LowLightBoostClient] initialization, if any. */
-    @Volatile
+    /**
+     * The error of the latest failed [LowLightBoostClient] initialization, if any. Written and read
+     * on the GL thread only.
+     */
     internal var clientInitializationError: Exception? = null
         private set
 
+    /** Lazily initializes and caches the [LowLightBoostClient]. Called on the GL thread only. */
+    @get:WorkerThread
     internal val client: LowLightBoostClient?
-        get() = ensureClientInitialized()
+        get() = clientInternal ?: createClientOrNull()
 
-    init {
-        ensureClientInitialized()
-    }
-
-    /** Lazily initializes and caches the [LowLightBoostClient] using [appContext]. */
-    private fun ensureClientInitialized(): LowLightBoostClient? {
-        clientInternal?.let {
-            return it
-        }
+    /** Initializes and caches the [LowLightBoostClient] using [appContext] on the GL thread. */
+    @WorkerThread
+    private fun createClientOrNull(): LowLightBoostClient? {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
-            // LowLightBoostClient requires API level 30. The session manager reports the device as
-            // unsupported when the input surface is provided.
+            // LowLightBoostClient requires API level 30. The session manager reports the device
+            // as unsupported when the input surface is provided.
             return null
         }
-        try {
-            val initializedClient = clientFactory(appContext)
-            clientInternal = initializedClient
-            clientInitializationError = null
-            return initializedClient
+        return try {
+            clientFactory(appContext).also {
+                clientInternal = it
+                clientInitializationError = null
+            }
         } catch (e: Exception) {
-            // The session manager reports it once the effect is bound, so the initial state stays
-            // OFF.
+            // The session manager reports it once an enabled stream is bound, so the initial
+            // state stays OFF.
             Logger.w(TAG, "Failed to instantiate LowLightBoostClient", e)
             clientInitializationError = e
+            null
         }
-        return null
     }
 
     /**

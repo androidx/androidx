@@ -59,6 +59,9 @@ internal class FakeLowLightBoostClient : LowLightBoostClient {
     var cameraSupportedCount = 0
         private set
 
+    var isModuleInstalledCount = 0
+        private set
+
     /** The callback of each [createSession] call, in order. */
     val callbacks = mutableListOf<LowLightBoostCallback>()
 
@@ -84,7 +87,10 @@ internal class FakeLowLightBoostClient : LowLightBoostClient {
         return cameraSupportedTask(cameraId)
     }
 
-    override fun isModuleInstalled(): Task<Boolean> = moduleInstalledTask()
+    override fun isModuleInstalled(): Task<Boolean> {
+        isModuleInstalledCount++
+        return moduleInstalledTask()
+    }
 
     override fun installModule(
         callback: LowLightBoostClient.InstallStatusCallback?

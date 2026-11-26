@@ -19,6 +19,8 @@ package androidx.camera.effects.playservices.lowlight
 import android.content.Context
 import android.graphics.ImageFormat
 import android.graphics.SurfaceTexture
+import android.hardware.camera2.CaptureResult
+import android.hardware.camera2.TotalCaptureResult
 import android.opengl.Matrix
 import android.os.Build
 import android.os.Handler
@@ -26,10 +28,14 @@ import android.os.Looper.getMainLooper
 import android.util.Size
 import android.view.Surface
 import androidx.camera.core.DynamicRange
+import androidx.camera.core.SurfaceOutput
 import androidx.camera.core.SurfaceRequest
+import androidx.camera.core.impl.CameraCaptureCallback
+import androidx.camera.core.impl.CameraCaptureResult
 import androidx.camera.core.impl.ForwardingCameraInfo
 import androidx.camera.core.impl.utils.executor.CameraXExecutors
 import androidx.camera.testing.fakes.FakeCamera
+import androidx.camera.testing.fakes.FakeCameraCaptureResult
 import androidx.camera.testing.fakes.FakeCameraInfoInternal
 import androidx.test.filters.SdkSuppress
 import com.google.android.gms.cameralowlight.LowLightBoostStatusCodes
@@ -38,6 +44,7 @@ import com.google.android.gms.common.api.CommonStatusCodes
 import com.google.android.gms.common.api.Status
 import com.google.android.gms.tasks.Tasks
 import com.google.common.truth.Truth.assertThat
+import java.util.concurrent.Executor
 import java.util.concurrent.TimeUnit
 import org.junit.After
 import org.junit.Before
@@ -47,6 +54,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import org.robolectric.shadow.api.Shadow
 
 /** Verifies [LowLightBoostSessionManager] with a fake Google Play Services client. */
 @RunWith(RobolectricTestRunner::class)
@@ -700,21 +708,29 @@ class LowLightBoostSessionManagerTest {
     }
 
     @Test
-    fun moduleInstalledWhileDisabled_reportsOffAndCreatesDisabledSession() {
+    fun moduleInstalledWhileDisabled_abortsCreationUntilReEnabled() {
         // Arrange.
         client.moduleInstalledTask = { Tasks.forResult(false) }
         startSession()
+        processor.onOutputSurface(FakeSurfaceOutput(outputSurface))
         processor.isLowLightBoostEnabled = false
         shadowOf(getMainLooper()).idle()
 
-        // Act.
+        // Act: module installation completes while disabled.
         requireNotNull(client.installCallbacks.single()).onInstalled()
         shadowOf(getMainLooper()).idle()
-        completeSessionCreation(0)
 
-        // Assert.
+        // Assert: session creation is deferred while disabled and starts once enabled.
         assertThat(currentState()).isEqualTo(LowLightBoostStateSnapshot.OFF)
-        assertThat(createdSessions[0].isLowLightBoostEnabled()).isFalse()
+        assertThat(client.createSessionCount).isEqualTo(0)
+
+        client.moduleInstalledTask = { Tasks.forResult(true) }
+        processor.isLowLightBoostEnabled = true
+        shadowOf(getMainLooper()).idle()
+        assertThat(client.createSessionCount).isEqualTo(1)
+        completeSessionCreation(0)
+        assertThat(currentState()).isEqualTo(LowLightBoostStateSnapshot.INACTIVE)
+        assertThat(createdSessions[0].isLowLightBoostEnabled()).isTrue()
     }
 
     @Test
@@ -1210,10 +1226,165 @@ class LowLightBoostSessionManagerTest {
     }
 
     @Test
+    fun boundWhileDisabled_defersSessionUntilEnabled() {
+        // Arrange: bind before enabling and feed camera frames while disabled.
+        processor.isLowLightBoostEnabled = false
+        startSession()
+        processor.onOutputSurface(FakeSurfaceOutput(outputSurface))
+        feedCameraFrames(durationMs = 500L)
+
+        // Assert: zero Play Services client initialization/IPC while disabled, passthrough renders.
+        assertThat(currentState()).isEqualTo(LowLightBoostStateSnapshot.OFF)
+        assertThat(client.isModuleInstalledCount).isEqualTo(0)
+        assertThat(client.createSessionCount).isEqualTo(0)
+        assertThat(inputRenderer().renderedSurfaces).contains(outputSurface)
+
+        // Act: enable Low Light Boost.
+        processor.isLowLightBoostEnabled = true
+        shadowOf(getMainLooper()).idle()
+        assertThat(client.isModuleInstalledCount).isEqualTo(1)
+        assertThat(client.createSessionCount).isEqualTo(1)
+        completeSessionCreation(0)
+
+        // Assert: session becomes active cleanly.
+        assertThat(currentState()).isEqualTo(LowLightBoostStateSnapshot.INACTIVE)
+        assertThat(createdSessions[0].isLowLightBoostEnabled()).isTrue()
+    }
+
+    @Test
+    fun boundWhileDisabledWithFailingClient_keepsNullErrorUntilEnabled() {
+        // Arrange: client factory would throw, but Low Light Boost starts disabled so client
+        // initialization is deferred.
+        val clientError = IllegalStateException("Play Services unavailable")
+        var factoryCalls = 0
+        processor =
+            PlayServicesLowLightBoostSurfaceProcessor(
+                context,
+                {
+                    factoryCalls++
+                    throw clientError
+                },
+                sessionManager,
+            )
+        processor.isLowLightBoostEnabled = false
+        startSession()
+        processor.onOutputSurface(FakeSurfaceOutput(outputSurface))
+
+        // Assert: Play Services client creation was skipped and no error is posted while disabled.
+        assertThat(factoryCalls).isEqualTo(0)
+        assertThat(currentState()).isEqualTo(LowLightBoostStateSnapshot.OFF)
+
+        // Act: enable Low Light Boost now that a downstream output surface is registered.
+        processor.isLowLightBoostEnabled = true
+        shadowOf(getMainLooper()).idle()
+
+        // Assert: client initialization runs now and its failure is reported.
+        assertThat(factoryCalls).isEqualTo(1)
+        assertThat(currentState().error?.errorCode).isEqualTo(LowLightBoostException.ERROR_UNKNOWN)
+        assertThat(currentState().error?.cause).isSameInstanceAs(clientError)
+    }
+
+    @Test
+    fun reEnableAfterOutputRemovedIdleRelease_defersCreationUntilOutputRegistered() {
+        // Arrange: active session whose output closes and releases on the 2s idle timer.
+        startSession()
+        completeSessionCreation(0)
+        val surfaceOutput = FakeSurfaceOutput(outputSurface)
+        processor.onOutputSurface(surfaceOutput)
+        surfaceOutput.listener?.accept(
+            SurfaceOutput.Event.of(SurfaceOutput.Event.EVENT_REQUEST_CLOSE, surfaceOutput)
+        )
+        shadowOf(getMainLooper()).idleFor(2, TimeUnit.SECONDS)
+        assertThat(createdSessions[0].releaseCount).isEqualTo(1)
+        assertThat(sessionManager.getCurrentSession()).isNull()
+        assertThat(client.createSessionCount).isEqualTo(1)
+
+        // Act 1: toggle disabled -> enabled while still without a downstream output surface.
+        processor.isLowLightBoostEnabled = false
+        shadowOf(getMainLooper()).idle()
+        processor.isLowLightBoostEnabled = true
+        shadowOf(getMainLooper()).idleFor(1, TimeUnit.SECONDS)
+
+        // Assert 1: no session creation or IPC runs while no output surface is registered.
+        assertThat(client.createSessionCount).isEqualTo(1)
+        assertThat(sessionManager.getCurrentSession()).isNull()
+        assertThat(currentState()).isEqualTo(LowLightBoostStateSnapshot.OFF)
+
+        // Act 2: registering a new output surface triggers validated creation.
+        processor.onOutputSurface(FakeSurfaceOutput(outputSurface))
+        shadowOf(getMainLooper()).idleFor(350, TimeUnit.MILLISECONDS)
+        assertThat(client.createSessionCount).isEqualTo(2)
+        completeSessionCreation(1)
+        assertThat(sessionManager.getCurrentSession()).isSameInstanceAs(createdSessions[1])
+    }
+
+    @Test
+    fun captureResultsSkippedWhileDisabled_andResumedWhenReEnabled() {
+        // Arrange: bind with a camera info wrapper capturing sessionCaptureCallback.
+        var registeredCallback: CameraCaptureCallback? = null
+        val cameraInfo =
+            object : ForwardingCameraInfo(FakeCameraInfoInternal("0")) {
+                override fun addSessionCaptureCallback(
+                    executor: Executor,
+                    callback: CameraCaptureCallback,
+                ) {
+                    registeredCallback = callback
+                }
+
+                override fun removeSessionCaptureCallback(callback: CameraCaptureCallback) {
+                    if (registeredCallback === callback) {
+                        registeredCallback = null
+                    }
+                }
+            }
+        val surfaceRequest =
+            SurfaceRequest(Size(1920, 1080), FakeCamera(cameraInfo), DynamicRange.SDR, FPS) {}
+        surfaceRequests.add(surfaceRequest)
+        sessionManager.bindInputSurfaceRequest(processor, surfaceRequest, cameraInfo, "0")
+        sessionManager.provideInputSurfaceAndPrepareSession(
+            processor = processor,
+            surfaceRequest = surfaceRequest,
+            resolution = Size(1920, 1080),
+            cameraId = "0",
+        )
+        completeSessionCreation(0)
+        val callback = requireNotNull(registeredCallback)
+        val captureResult1 = Shadow.newInstanceOf(TotalCaptureResult::class.java)
+        val captureResult2 = Shadow.newInstanceOf(TotalCaptureResult::class.java)
+        val captureResult3 = Shadow.newInstanceOf(TotalCaptureResult::class.java)
+
+        // Act 1: capture result while enabled forwards to GMS session.
+        callback.onCaptureCompleted(0, fakeCameraCaptureResult(captureResult1))
+        assertThat(createdSessions[0].processedCaptureResults).containsExactly(captureResult1)
+
+        // Act 2: disable and deliver capture result -> skipped (zero Binder IPC).
+        processor.isLowLightBoostEnabled = false
+        shadowOf(getMainLooper()).idle()
+        callback.onCaptureCompleted(0, fakeCameraCaptureResult(captureResult2))
+        assertThat(createdSessions[0].processedCaptureResults).containsExactly(captureResult1)
+
+        // Act 3: re-enable and deliver capture result -> resumes forwarding immediately.
+        processor.isLowLightBoostEnabled = true
+        shadowOf(getMainLooper()).idle()
+        callback.onCaptureCompleted(0, fakeCameraCaptureResult(captureResult3))
+        assertThat(createdSessions[0].processedCaptureResults)
+            .containsExactly(captureResult1, captureResult3)
+            .inOrder()
+    }
+
+    private fun fakeCameraCaptureResult(
+        totalCaptureResult: TotalCaptureResult
+    ): CameraCaptureResult =
+        object : CameraCaptureResult by FakeCameraCaptureResult() {
+            override fun getCaptureResult(): CaptureResult = totalCaptureResult
+        }
+
+    @Test
     fun boundWhileDisabled_suppressesPendingInstallationAndErrorUntilEnabled() {
         // Case 1: unrecoverable resolution error while disabled stays (OFF, null) until enabled.
         processor.isLowLightBoostEnabled = false
         startSession(resolution = Size(3840, 2160))
+        processor.onOutputSurface(FakeSurfaceOutput(outputSurface))
         assertThat(currentState()).isEqualTo(LowLightBoostStateSnapshot.OFF)
 
         processor.isLowLightBoostEnabled = true
@@ -1221,13 +1392,25 @@ class LowLightBoostSessionManagerTest {
         assertThat(currentState().error?.errorCode)
             .isEqualTo(LowLightBoostException.ERROR_UNSUPPORTED_STREAM)
 
-        // Reset stream for Case 2: module install + failure while disabled stays (OFF, null).
+        // Reset stream for Case 2: disabled bind defers install IPC; once enabled, install runs and
+        // disabling mid-install suppresses subsequent install errors as (OFF, null).
         surfaceRequests[0].deferrableSurface.close()
         shadowOf(getMainLooper()).idleFor(3, TimeUnit.SECONDS)
         client.moduleInstalledTask = { Tasks.forResult(false) }
         processor.isLowLightBoostEnabled = false
         startSession()
+        processor.onOutputSurface(FakeSurfaceOutput(outputSurface))
         assertThat(currentState()).isEqualTo(LowLightBoostStateSnapshot.OFF)
+        assertThat(client.isModuleInstalledCount).isEqualTo(0)
+        assertThat(client.installCallbacks).isEmpty()
+        assertThat(client.createSessionCount).isEqualTo(0)
+
+        processor.isLowLightBoostEnabled = true
+        shadowOf(getMainLooper()).idle()
+        assertThat(currentState()).isEqualTo(LowLightBoostStateSnapshot.PENDING_INSTALLATION)
+
+        processor.isLowLightBoostEnabled = false
+        shadowOf(getMainLooper()).idle()
         requireNotNull(client.installCallbacks.single()).onError("Network down")
         shadowOf(getMainLooper()).idle()
         assertThat(currentState()).isEqualTo(LowLightBoostStateSnapshot.OFF)
@@ -1439,6 +1622,133 @@ class LowLightBoostSessionManagerTest {
         // Assert: detached target resources are released.
         assertThat(oldTargetSurface.isValid).isFalse()
         assertThat(oldOutputRenderer.isReleased).isTrue()
+    }
+
+    @Test
+    fun disabledBindThenEnable_immediateSessionDeathRecoversWithFullBudget() {
+        // Arrange: bind disabled with registered output, enable to start creation.
+        processor.isLowLightBoostEnabled = false
+        startSession()
+        processor.onOutputSurface(FakeSurfaceOutput(outputSurface))
+        processor.isLowLightBoostEnabled = true
+        shadowOf(getMainLooper()).idle()
+        assertThat(client.createSessionCount).isEqualTo(1)
+        val initialAttemptCount = client.createSessionCount
+
+        // Act: initial session 0 terminates immediately upon creation -> should recover after the
+        // 350ms release cleanup delay without hitting a 2s cooldown, and allow all
+        // MAX_AUTO_RECOVERY_ATTEMPTS (3) recoveries.
+        completeSessionCreation(0)
+        client.callbacks[0].onSessionDestroyed()
+        shadowOf(getMainLooper()).idleFor(400, TimeUnit.MILLISECONDS)
+        assertThat(client.createSessionCount).isEqualTo(initialAttemptCount + 1)
+
+        // Subsequent deaths trigger remaining recovery attempts across intervals up to the cap.
+        for (attempt in 1 until MAX_AUTO_RECOVERY_ATTEMPTS) {
+            shadowOf(getMainLooper()).idleFor(2, TimeUnit.SECONDS)
+            completeSessionCreation(attempt)
+            client.callbacks[attempt].onSessionDestroyed()
+            shadowOf(getMainLooper()).idleFor(400, TimeUnit.MILLISECONDS)
+        }
+        assertThat(client.createSessionCount)
+            .isEqualTo(initialAttemptCount + MAX_AUTO_RECOVERY_ATTEMPTS)
+
+        shadowOf(getMainLooper()).idleFor(2, TimeUnit.SECONDS)
+        sessionManager.triggerAutoRecoveryIfNeeded(processor)
+        shadowOf(getMainLooper()).idleFor(400, TimeUnit.MILLISECONDS)
+        assertThat(client.createSessionCount)
+            .isEqualTo(initialAttemptCount + MAX_AUTO_RECOVERY_ATTEMPTS)
+    }
+
+    @Test
+    fun synchronousCreationSettlementDuringRecovery_respectsRecoveryCapAndInterval() {
+        // Arrange: release initial session cleanly and wait past cooldown so recovery #1 starts
+        // with no prior release delay, then settle createSession synchronously with an immediately
+        // dying session. recoveryPolicy must be updated before creation so re-entry stays
+        // throttled.
+        startSession()
+        completeSessionCreation(0)
+        val initialOutput = FakeSurfaceOutput(outputSurface)
+        processor.onOutputSurface(initialOutput)
+        initialOutput.listener?.accept(
+            SurfaceOutput.Event.of(SurfaceOutput.Event.EVENT_REQUEST_CLOSE, initialOutput)
+        )
+        shadowOf(getMainLooper()).idleFor(2, TimeUnit.SECONDS)
+        assertThat(createdSessions[0].releaseCount).isEqualTo(1)
+        assertThat(client.createSessionCount).isEqualTo(1)
+
+        client.createSessionTask = {
+            val failingSession = FakeLowLightBoostSession().apply { throwOnCall = true }
+            createdSessions.add(failingSession)
+            Tasks.forResult(failingSession)
+        }
+
+        // Act 1: registering output starts recovery #1; synchronous death must NOT queue a second
+        // creation inside the 2s interval even after the 350ms release cleanup delay passes.
+        processor.onOutputSurface(FakeSurfaceOutput(outputSurface))
+        shadowOf(getMainLooper()).idleFor(1, TimeUnit.SECONDS)
+        assertThat(client.createSessionCount).isEqualTo(2)
+
+        // Act 2: advancing past interval repeats up to MAX_AUTO_RECOVERY_ATTEMPTS (3) and caps.
+        repeat(MAX_AUTO_RECOVERY_ATTEMPTS + 2) {
+            shadowOf(getMainLooper()).idleFor(2, TimeUnit.SECONDS)
+            sessionManager.triggerAutoRecoveryIfNeeded(processor)
+            shadowOf(getMainLooper()).idleFor(400, TimeUnit.MILLISECONDS)
+        }
+        assertThat(client.createSessionCount).isEqualTo(1 + MAX_AUTO_RECOVERY_ATTEMPTS)
+    }
+
+    @Test
+    fun disableIgnoresLateSceneCallbackAndDisabledReuseClearsBoostStrength() {
+        // Arrange: session reaches ACTIVE via SceneDetectorCallback.
+        startSession()
+        completeSessionCreation(0)
+        processor.onOutputSurface(FakeSurfaceOutput(outputSurface))
+        val sceneCallback = requireNotNull(createdSessions[0].sceneDetectorCallback)
+        sceneCallback.onSceneBrightnessChanged(createdSessions[0], 1.0f)
+        shadowOf(getMainLooper()).idle()
+        assertThat(currentState()).isEqualTo(LowLightBoostStateSnapshot.ACTIVE)
+
+        // Act 1: disable, then deliver late SceneDetectorCallback carrying high boostStrength.
+        processor.isLowLightBoostEnabled = false
+        shadowOf(getMainLooper()).idle()
+        sceneCallback.onSceneBrightnessChanged(createdSessions[0], 1.0f)
+        shadowOf(getMainLooper()).idle()
+        assertThat(currentState()).isEqualTo(LowLightBoostStateSnapshot.OFF)
+
+        // Act 2: re-enable -> must start INACTIVE rather than flashing stale ACTIVE.
+        processor.isLowLightBoostEnabled = true
+        shadowOf(getMainLooper()).idle()
+        assertThat(currentState()).isEqualTo(LowLightBoostStateSnapshot.INACTIVE)
+
+        // Act 3: drive ACTIVE again, then swap to a second disabled processor reusing same stream.
+        sceneCallback.onSceneBrightnessChanged(createdSessions[0], 1.0f)
+        shadowOf(getMainLooper()).idle()
+        assertThat(currentState()).isEqualTo(LowLightBoostStateSnapshot.ACTIVE)
+
+        val secondProcessor =
+            PlayServicesLowLightBoostSurfaceProcessor(context, { client }, sessionManager)
+        secondProcessor.isLowLightBoostEnabled = false
+        val newRequest = SurfaceRequest(Size(1920, 1080), FakeCamera("0"), DynamicRange.SDR, FPS) {}
+        surfaceRequests.add(newRequest)
+        sessionManager.bindInputSurfaceRequest(
+            secondProcessor,
+            newRequest,
+            newRequest.camera.cameraInfoInternal,
+            "0",
+        )
+        sessionManager.provideInputSurfaceAndPrepareSession(
+            secondProcessor,
+            newRequest,
+            Size(1920, 1080),
+            "0",
+        )
+        shadowOf(getMainLooper()).idle()
+        assertThat(secondProcessor.committedSnapshot).isEqualTo(LowLightBoostStateSnapshot.OFF)
+
+        secondProcessor.isLowLightBoostEnabled = true
+        shadowOf(getMainLooper()).idle()
+        assertThat(secondProcessor.committedSnapshot).isEqualTo(LowLightBoostStateSnapshot.INACTIVE)
     }
 
     private var lastTimestampNs = 0L

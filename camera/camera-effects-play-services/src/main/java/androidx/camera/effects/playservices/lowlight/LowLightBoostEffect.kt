@@ -410,9 +410,10 @@ internal constructor(
          * This checks that the device is running Android 11 (API level 30) or higher and that
          * Google Play Services reports the device and the specified camera as supported. The
          * required Google Play Services module may still need to be downloaded after the effect is
-         * bound; see [STATUS_PENDING_INSTALLATION]. Results reported by Play Services are cached in
-         * memory so subsequent queries for the same camera return immediately. On devices running
-         * below Android 11, the returned future resolves to `false`.
+         * bound with [isLowLightBoostEnabled] set to `true`; see [STATUS_PENDING_INSTALLATION].
+         * Results reported by Play Services are cached in memory so subsequent queries for the same
+         * camera return immediately. On devices running below Android 11, the returned future
+         * resolves to `false`.
          *
          * @param context The context to check Google Play Services availability.
          * @param cameraInfo The [CameraInfo] of the camera to check.
@@ -437,9 +438,9 @@ internal constructor(
          * This checks that the device is running Android 11 (API level 30) or higher and that
          * Google Play Services reports the device and the specified camera as supported. The
          * required Google Play Services module may still need to be downloaded after the effect is
-         * bound; see [STATUS_PENDING_INSTALLATION]. Results reported by Play Services are cached in
-         * memory so subsequent queries for the same camera return immediately. On devices running
-         * below Android 11, it returns `false`.
+         * bound with [isLowLightBoostEnabled] set to `true`; see [STATUS_PENDING_INSTALLATION].
+         * Results reported by Play Services are cached in memory so subsequent queries for the same
+         * camera return immediately. On devices running below Android 11, it returns `false`.
          *
          * @param context The context to check Google Play Services availability.
          * @param cameraInfo The [CameraInfo] of the camera to check.

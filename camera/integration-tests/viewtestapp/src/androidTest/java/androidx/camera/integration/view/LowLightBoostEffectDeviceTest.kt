@@ -381,6 +381,63 @@ class LowLightBoostEffectDeviceTest {
     }
 
     /**
+     * Verifies binding [LowLightBoostEffect] initially with `isLowLightBoostEnabled = false`,
+     * confirming passthrough streaming stays `LLB: OFF`, then enabling it via UI button transitions
+     * to `LLB: INACTIVE` or `ACTIVE` while keeping the stream active and upright.
+     */
+    @Test
+    fun testBindDisabledThenEnable_StartsLlbAndStreams() {
+        assumeFalse(
+            "Google Play Services Low Light Boost active session requires physical camera hardware",
+            isEmulator(),
+        )
+        val frameCountProvider = { LowLightBoostEffectActivity.captureResultCount }
+        launchLlbHost(
+            isActivity = true,
+            llbEnabled = false,
+            frameCountProvider = frameCountProvider,
+        )
+
+        assertWithMessage("Status should start as LLB: OFF when bound disabled")
+            .that(waitForStatusContains(isActivity = true, "LLB: OFF"))
+            .isTrue()
+        assertWithMessage("Stream state should be STREAMING while bound disabled")
+            .that(waitForStatusContains(isActivity = true, "Stream: STREAMING"))
+            .isTrue()
+        assumeLowLightBoostSupported(isActivity = true)
+        assertWithMessage("Status should remain LLB: OFF until enabled: ${getStatusText(true)}")
+            .that(getStatusText(isActivity = true))
+            .contains("LLB: OFF")
+
+        clickView(isActivity = true, R.id.toggle_llb_button)
+        val enabledStateReached = waitForLlbEnabledState(isActivity = true)
+        assertWithMessage(
+                "Status did not transition to INACTIVE/ACTIVE after enabling: " +
+                    getStatusText(true)
+            )
+            .that(enabledStateReached)
+            .isTrue()
+
+        val framesAfterEnable = frameCountProvider()
+        assertWithMessage("Preview failed to stream after enabling LLB from disabled bind")
+            .that(
+                waitForFrames(
+                    frameCountProvider,
+                    framesAfterEnable,
+                    delta = 10L,
+                    timeoutMs = 15000L,
+                )
+            )
+            .isTrue()
+        assertPreviewOrientationAndGeometry(
+            isActivity = true,
+            expectedRotation = Surface.ROTATION_0,
+            message = "LLB enabled from initial disabled bind",
+        )
+        assertViewfinderUpdating(isActivity = true, "LLB enabled from initial disabled bind")
+    }
+
+    /**
      * Verifies switching camera lens facing between Rear (`Facing: Back`) and Front (`Facing:
      * Front`) cameras. Asserts that `isSupported` capability checks complete and that the
      * viewfinder keeps showing new frames of both cameras (using passthrough fallback if a lens
@@ -795,6 +852,7 @@ class LowLightBoostEffectDeviceTest {
         mode: String? = null,
         lens: String? = null,
         target: String? = null,
+        llbEnabled: Boolean? = null,
         frameCountProvider: () -> Long,
     ): Intent {
         prepareDeviceForActivityLaunch()
@@ -805,6 +863,7 @@ class LowLightBoostEffectDeviceTest {
                     mode?.let { putExtra(LowLightBoostEffectActivity.EXTRA_MODE, it) }
                     lens?.let { putExtra(LowLightBoostEffectActivity.EXTRA_LENS, it) }
                     target?.let { putExtra(LowLightBoostEffectActivity.EXTRA_TARGET, it) }
+                    llbEnabled?.let { putExtra(LowLightBoostEffectActivity.EXTRA_LLB_ENABLED, it) }
                     addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
                 }
             } else {
@@ -814,6 +873,7 @@ class LowLightBoostEffectDeviceTest {
                     mode?.let { putExtra(LowLightBoostEffectActivity.EXTRA_MODE, it) }
                     lens?.let { putExtra(LowLightBoostEffectActivity.EXTRA_LENS, it) }
                     target?.let { putExtra(LowLightBoostEffectActivity.EXTRA_TARGET, it) }
+                    llbEnabled?.let { putExtra(LowLightBoostEffectActivity.EXTRA_LLB_ENABLED, it) }
                     addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
                 }
             }
