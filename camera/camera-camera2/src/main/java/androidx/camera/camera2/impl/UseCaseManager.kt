@@ -55,6 +55,7 @@ import androidx.camera.core.impl.SessionConfig.ValidatingBuilder
 import androidx.camera.core.impl.StreamSpec
 import androidx.camera.core.impl.StreamSpec.FRAME_RATE_RANGE_UNSPECIFIED
 import androidx.camera.core.impl.SurfaceConfig
+import androidx.camera.core.impl.utils.ContextUtil
 import javax.inject.Inject
 import javax.inject.Provider
 import kotlinx.coroutines.CompletableDeferred
@@ -114,6 +115,9 @@ constructor(
     displayInfoManager: DisplayInfoManager,
 ) {
     private val lock = Any()
+
+    private val isVirtualDevice: Boolean =
+        ContextUtil.getDeviceId(context) != ContextUtil.getDefaultDeviceId()
 
     internal var extensionMode: Int = CameraExtensionMode.NONE
         get() =
@@ -455,14 +459,14 @@ constructor(
     public suspend fun close() {
         val closingJobs =
             synchronized(lock) {
-                closeCurrentUseCases()
+                val deviceClosed = closeCurrentUseCases()
                 // Like a full unbind, detach the @CameraScope controls from the closed
                 // @UseCaseCameraScope request control so they don't retain it.
                 for (control in allControls) {
                     control.requestControl = null
                     control.reset()
                 }
-                cameraGraphConfigProvider.onUseCasesEmpty()
+                cameraGraphConfigProvider.onUseCasesEmpty(deviceClosed = deviceClosed)
                 meteringRepeating.onUnbind()
                 closingCameraJobs.toList()
             }
@@ -506,13 +510,13 @@ constructor(
 
     @GuardedBy("lock")
     private fun refreshAttachedUseCases(newUseCases: Set<UseCase>) {
-        closeCurrentUseCases(hasAttachedUseCases = newUseCases.isNotEmpty())
+        val deviceClosed = closeCurrentUseCases(hasAttachedUseCases = newUseCases.isNotEmpty())
 
         val useCases = newUseCases.toList()
 
         // Update list of active useCases
         if (useCases.isEmpty()) {
-            cameraGraphConfigProvider.onUseCasesEmpty()
+            cameraGraphConfigProvider.onUseCasesEmpty(deviceClosed = deviceClosed)
             for (control in allControls) {
                 control.requestControl = null
                 control.reset()
@@ -598,7 +602,7 @@ constructor(
     }
 
     @GuardedBy("lock")
-    private fun closeCurrentUseCases(hasAttachedUseCases: Boolean = false) {
+    private fun closeCurrentUseCases(hasAttachedUseCases: Boolean = false): Boolean {
         pendingModeSwitch?.completeExceptionally(
             CameraControl.OperationCanceledException("Camera is closing.")
         )
@@ -613,11 +617,15 @@ constructor(
             zslControl.clearZslConfig()
         }
 
+        val shouldDisconnect = isVirtualDevice && !hasAttachedUseCases
+        var disconnectedCameraDevice = false
+
         // Close prior camera graph
         camera.let { useCaseCamera ->
             _activeComponent = null
             cameraCoordinator.removePendingCameraInfo(cameraInfoInternal.get())
-            useCaseCamera?.close()?.let { closingJob ->
+            useCaseCamera?.close(disconnectCameraDevice = shouldDisconnect)?.let { closingJob ->
+                disconnectedCameraDevice = shouldDisconnect
                 closingCameraJobs.add(closingJob)
                 closingJob.invokeOnCompletion {
                     synchronized(lock) {
@@ -631,6 +639,7 @@ constructor(
             }
         }
         deferredUseCaseCameraConfig = null
+        return disconnectedCameraDevice
     }
 
     @GuardedBy("lock")

@@ -25,15 +25,19 @@ import androidx.camera.camera2.adapter.CameraStateAdapter
 import androidx.camera.camera2.adapter.GraphStateToCameraStateAdapter
 import androidx.camera.camera2.adapter.RobolectricCameraPipeTestRunner
 import androidx.camera.camera2.adapter.SessionConfigAdapter
+import androidx.camera.camera2.config.CameraConfig
 import androidx.camera.camera2.config.UseCaseCameraContext
+import androidx.camera.camera2.pipe.CameraBackendId
 import androidx.camera.camera2.pipe.CameraGraph
 import androidx.camera.camera2.pipe.GraphState
 import androidx.camera.camera2.pipe.OutputId
 import androidx.camera.camera2.pipe.StreamGraph
 import androidx.camera.camera2.pipe.StreamId
+import androidx.camera.camera2.pipe.testing.FakeCameraDevices
 import androidx.camera.camera2.testing.FakeCameraGraph
 import androidx.camera.camera2.testing.FakeSurface
 import androidx.camera.camera2.testing.FakeUseCaseCameraRequestControl
+import androidx.camera.common.CameraId
 import androidx.camera.core.impl.CameraExtensionMode
 import androidx.camera.core.impl.SessionConfig
 import androidx.camera.testing.impl.fakes.FakeUseCase
@@ -63,6 +67,15 @@ class UseCaseCameraRealtimeLatencyTest {
 
     private val previewSurface = FakeSurface()
     private val captureSurface = FakeSurface()
+
+    private fun createFakeCameraDevices(): FakeCameraDevices {
+        val backendId = CameraBackendId("fake-backend")
+        return FakeCameraDevices(
+            defaultCameraBackendId = backendId,
+            concurrentCameraBackendIds = emptySet(),
+            cameraMetadataMap = mapOf(backendId to emptyList()),
+        )
+    }
 
     @After
     fun tearDown() {
@@ -150,6 +163,8 @@ class UseCaseCameraRealtimeLatencyTest {
                 useCaseSurfaceManagerProvider = Provider { surfaceManager },
                 sessionConfigAdapterProvider = Provider { sessionConfigAdapter },
                 capturePipelineProvider = Provider { mock(CapturePipeline::class.java) },
+                cameraDevices = createFakeCameraDevices(),
+                cameraConfig = CameraConfig(CameraId("0")),
             )
         return Pair.create(useCaseCamera, requestControl)
     }
@@ -238,6 +253,8 @@ class UseCaseCameraRealtimeLatencyTest {
                 useCaseSurfaceManagerProvider = Provider { surfaceManager },
                 sessionConfigAdapterProvider = Provider { SessionConfigAdapter(listOf(useCase)) },
                 capturePipelineProvider = Provider { mock(CapturePipeline::class.java) },
+                cameraDevices = createFakeCameraDevices(),
+                cameraConfig = CameraConfig(CameraId("0")),
             )
 
         useCaseCamera.start()

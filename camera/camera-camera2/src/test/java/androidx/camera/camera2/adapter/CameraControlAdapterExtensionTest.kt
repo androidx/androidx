@@ -99,7 +99,7 @@ class CameraControlAdapterExtensionTest {
 
                 override fun getRealtimeStillCaptureLatency(): Pair<Long, Long>? = expectedLatency
 
-                override fun close(): Job = CompletableDeferred(Unit)
+                override fun close(disconnectCameraDevice: Boolean): Job = CompletableDeferred(Unit)
             }
         `when`(useCaseManager.camera).thenReturn(fakeCamera)
 

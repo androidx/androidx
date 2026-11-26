@@ -379,7 +379,7 @@ class FakeUseCaseCamera(
         return updateRepeatingRequestResult
     }
 
-    override fun close(): Job {
+    override fun close(disconnectCameraDevice: Boolean): Job {
         return CompletableDeferred(Unit)
     }
 }
