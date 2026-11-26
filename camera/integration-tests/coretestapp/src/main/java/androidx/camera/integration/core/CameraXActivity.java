@@ -66,6 +66,7 @@ import android.graphics.Rect;
 import android.hardware.camera2.CameraCaptureSession;
 import android.hardware.camera2.CameraCharacteristics;
 import android.hardware.camera2.CaptureRequest;
+import android.hardware.camera2.CaptureResult;
 import android.hardware.camera2.TotalCaptureResult;
 import android.hardware.display.DisplayManager;
 import android.media.MediaScannerConnection;
@@ -215,6 +216,8 @@ import java.util.concurrent.atomic.AtomicLong;
 @SuppressLint("NullAnnotationGroup")
 public class CameraXActivity extends AppCompatActivity {
     private static final String TAG = "CameraXActivity";
+    // Log tag of the AvSyncCaptureResult lines that the A/V sync lab test parses from logcat.
+    private static final String AV_SYNC_TAG = "CameraXAvSync";
     private static final String[] REQUIRED_PERMISSIONS;
     private static final List<DynamicRangeUiData> DYNAMIC_RANGE_UI_DATA = new ArrayList<>();
 
@@ -309,6 +312,14 @@ public class CameraXActivity extends AppCompatActivity {
     private static final String INTENT_EXTRA_LOG_VIEWFINDER_POSITION = "log_view_finder_position";
     // Launch the activity with the specified video mirror mode.
     private static final String INTENT_EXTRA_VIDEO_MIRROR_MODE = "video_mirror_mode";
+    // Launch the activity with the specified target FPS for Preview and VideoCapture (int extra,
+    // e.g. adb shell am start --ei target_fps 30; values other than 15, 30 or 60 are ignored).
+    // It requests [fps, fps]; the camera may pick the closest supported range; the logged
+    // ae_fps_range shows the applied range.
+    private static final String INTENT_EXTRA_TARGET_FPS = "target_fps";
+    // Launch the activity logging one AvSyncCaptureResult line per frame under the CameraXAvSync
+    // tag when true (boolean extra, e.g. adb shell am start --ez log_capture_results true).
+    private static final String INTENT_EXTRA_LOG_CAPTURE_RESULTS = "log_capture_results";
 
     // Launch the activity with the specified target aspect ratio.
     public static final String INTENT_EXTRA_TARGET_ASPECT_RATIO = "target_aspect_ratio";
@@ -355,6 +366,9 @@ public class CameraXActivity extends AppCompatActivity {
     private final AtomicLong mLastFrameNumber = new AtomicLong(-1);
     private long mLastFpsTime = 0;
     private int mLastCaptureFrameCount = 0;
+    // Set from INTENT_EXTRA_LOG_CAPTURE_RESULTS on the main thread, read on the CameraX callback
+    // executor.
+    private volatile boolean mLogCaptureResults = false;
 
     private final CameraCaptureSession.CaptureCallback mCaptureCallback =
             new CameraCaptureSession.CaptureCallback() {
@@ -364,8 +378,12 @@ public class CameraXActivity extends AppCompatActivity {
                         @NonNull CaptureRequest request,
                         @NonNull TotalCaptureResult result) {
                     long currentFrame = result.getFrameNumber();
+                    // Skip consecutive duplicate results for the same frame number.
                     if (mLastFrameNumber.getAndSet(currentFrame) != currentFrame) {
                         mCaptureFrameCount.incrementAndGet();
+                        if (mLogCaptureResults) {
+                            logCaptureResult(result, currentFrame);
+                        }
                     }
                 }
             };
@@ -1631,6 +1649,54 @@ public class CameraXActivity extends AppCompatActivity {
         }
     }
 
+    private void updateTargetFpsRangeByIntent(@NonNull Intent intent) {
+        if (!intent.hasExtra(INTENT_EXTRA_TARGET_FPS)) {
+            return;
+        }
+        int targetFps = intent.getIntExtra(INTENT_EXTRA_TARGET_FPS, 0);
+        Range<Integer> fpsRange = new Range<>(targetFps, targetFps);
+        // updateMenuItems() requires mFpsRange to be one of the ranges offered by the FPS menu.
+        // 0 maps to FPS_UNSPECIFIED (the default), so it is treated as invalid.
+        if (fpsRange.equals(FPS_UNSPECIFIED) || !ID_TO_FPS_RANGE_MAP.containsValue(fpsRange)) {
+            Log.w(TAG, "Ignoring unsupported target FPS extra: " + targetFps);
+            return;
+        }
+        mFpsRange = fpsRange;
+        Log.i(TAG, "Target FPS range from intent: " + mFpsRange);
+    }
+
+    /**
+     * Logs the sensor timing, frame number and AE target FPS range of a capture result, with -1 for
+     * missing values. The A/V sync lab test parses this format from logcat to compute the
+     * exposure-center time of each frame, so keep the existing fields and only append new ones.
+     */
+    private static void logCaptureResult(@NonNull TotalCaptureResult result, long frameNumber) {
+        Log.i(
+                AV_SYNC_TAG,
+                "AvSyncCaptureResult"
+                        + " timestamp_ns="
+                        + valueOrMinusOne(result.get(CaptureResult.SENSOR_TIMESTAMP))
+                        + " exposure_ns="
+                        + valueOrMinusOne(result.get(CaptureResult.SENSOR_EXPOSURE_TIME))
+                        + " skew_ns="
+                        + valueOrMinusOne(result.get(CaptureResult.SENSOR_ROLLING_SHUTTER_SKEW))
+                        + " frame_duration_ns="
+                        + valueOrMinusOne(result.get(CaptureResult.SENSOR_FRAME_DURATION))
+                        + " frame_number="
+                        + frameNumber
+                        + " ae_fps_range="
+                        + formatFpsRange(result.get(CaptureResult.CONTROL_AE_TARGET_FPS_RANGE)));
+    }
+
+    private static long valueOrMinusOne(@Nullable Long value) {
+        return value == null ? -1L : value;
+    }
+
+    // Formats the range as "<lower>-<upper>", or "-1" if it is null.
+    private static @NonNull String formatFpsRange(@Nullable Range<Integer> range) {
+        return range == null ? "-1" : range.getLower() + "-" + range.getUpper();
+    }
+
     private void updateVideoQualityByIntent(@NonNull Intent intent) {
         Bundle bundle = intent.getExtras();
         if (bundle == null) {
@@ -1683,6 +1749,8 @@ public class CameraXActivity extends AppCompatActivity {
         updatePreviewRatioAndScaleTypeByIntent(viewFinderStub);
         updateVideoMirrorModeByIntent(getIntent());
         updateAudioConfigByIntent(getIntent());
+        updateTargetFpsRangeByIntent(getIntent());
+        mLogCaptureResults = getIntent().getBooleanExtra(INTENT_EXTRA_LOG_CAPTURE_RESULTS, false);
 
         Bundle bundle = this.getIntent().getExtras();
 
