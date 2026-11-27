@@ -46,7 +46,7 @@ private const val POINTER_PRECISION_BLUNT = "blunt"
 private const val POINTER_PRECISION_NONE = "none"
 
 private const val KEYBOARD_KIND_PHYSICAL = "physical"
-private const val KEYBOARD_KIND_NONE = "none"
+private const val KEYBOARD_KIND_VIRTUAL = "virtual"
 
 private const val VIEWING_DISTANCE_FAR = "far"
 private const val VIEWING_DISTANCE_MEDIUM = "medium"
@@ -151,7 +151,7 @@ internal class PreviewUiMediaScope(
     override val windowPosture: UiMediaScope.WindowPosture = FlatPosture,
     override val pointerPrecision: UiMediaScope.PointerPrecision =
         UiMediaScope.PointerPrecision.Coarse,
-    override val keyboardKind: UiMediaScope.KeyboardKind = UiMediaScope.KeyboardKind.Virtual,
+    override val keyboardKind: UiMediaScope.KeyboardKind = UiMediaScope.KeyboardKind.None,
     override val hasCamera: Boolean = true,
     override val hasMicrophone: Boolean = true,
     override val viewingDistance: UiMediaScope.ViewingDistance = UiMediaScope.ViewingDistance.Near,
@@ -258,8 +258,8 @@ internal fun createPreviewUiMediaScope(
         keyboardKind =
             when (params[PARAM_KEYBOARD_KIND]) {
                 KEYBOARD_KIND_PHYSICAL -> UiMediaScope.KeyboardKind.Physical
-                KEYBOARD_KIND_NONE -> UiMediaScope.KeyboardKind.None
-                else -> UiMediaScope.KeyboardKind.Virtual
+                KEYBOARD_KIND_VIRTUAL -> UiMediaScope.KeyboardKind.Virtual
+                else -> UiMediaScope.KeyboardKind.None
             },
         hasCamera = params[PARAM_HAS_CAMERA]?.toBooleanStrictOrNull() ?: true,
         hasMicrophone = params[PARAM_HAS_MICROPHONE]?.toBooleanStrictOrNull() ?: true,
