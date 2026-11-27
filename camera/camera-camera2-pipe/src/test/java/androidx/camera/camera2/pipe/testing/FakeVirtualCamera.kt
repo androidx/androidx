@@ -43,13 +43,26 @@ internal class FakeVirtualCamera(val cameraId: CameraId) : VirtualCamera {
     override val value: CameraState
         get() = _state.value
 
+    /** Whether [disconnect] has been called on this virtual camera. */
+    var isDisconnected: Boolean = false
+        private set
+
     override fun disconnect(lastCameraError: CameraError?) {
-        // No-op.
+        isDisconnected = true
     }
 
     suspend fun simulateCameraStateOpen() {
         whenever(fakeCameraDevice.cameraId).thenReturn(cameraId)
         val state = CameraStateOpen(fakeCameraDevice)
+        _state.value = state
+    }
+
+    suspend fun simulateCameraStateClosed() {
+        val state =
+            CameraStateClosed(
+                cameraId = cameraId,
+                cameraClosedReason = ClosedReason.CAMERA2_CLOSED,
+            )
         _state.value = state
     }
 
