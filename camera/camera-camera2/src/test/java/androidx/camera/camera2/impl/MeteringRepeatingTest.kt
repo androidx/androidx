@@ -20,8 +20,10 @@ import android.content.Context
 import android.graphics.ImageFormat
 import android.hardware.camera2.CameraCharacteristics
 import android.hardware.camera2.CameraCharacteristics.INFO_SUPPORTED_HARDWARE_LEVEL_3
+import android.hardware.camera2.CameraMetadata.REQUEST_AVAILABLE_CAPABILITIES_DYNAMIC_RANGE_TEN_BIT
 import android.hardware.camera2.CameraMetadata.REQUEST_AVAILABLE_CAPABILITIES_MANUAL_SENSOR
 import android.hardware.camera2.CameraMetadata.REQUEST_AVAILABLE_CAPABILITIES_RAW
+import android.hardware.camera2.params.DynamicRangeProfiles
 import android.hardware.display.DisplayManager
 import android.os.Build
 import android.util.Range
@@ -29,6 +31,7 @@ import android.util.Size
 import androidx.camera.camera2.adapter.RobolectricCameraPipeTestRunner
 import androidx.camera.camera2.adapter.SupportedSurfaceCombination
 import androidx.camera.camera2.compat.workaround.ExtraSupportedSurfaceCombinationsContainer
+import androidx.camera.camera2.internal.HLG10_UNCONSTRAINED
 import androidx.camera.camera2.pipe.testing.FakeCameraMetadata
 import androidx.camera.camera2.pipe.testing.HighEndDeviceTemplate
 import androidx.camera.camera2.testing.FakeCameraInfoAdapterCreator
@@ -38,14 +41,18 @@ import androidx.camera.common.CameraId
 import androidx.camera.core.DynamicRange
 import androidx.camera.core.ImageCapture
 import androidx.camera.core.featuregroup.impl.FeatureCombinationQuery
+import androidx.camera.core.impl.QuirkSettings
+import androidx.camera.core.impl.QuirkSettingsHolder
 import androidx.camera.core.impl.ResolvedStreamInfo
 import androidx.camera.core.impl.SessionConfig
 import androidx.camera.core.impl.StreamSpec
 import androidx.camera.core.impl.UseCaseConfigFactory.CaptureType
+import androidx.camera.core.internal.compat.quirk.HdrRepeatingRequestFailureQuirk
 import androidx.camera.testing.impl.fakes.FakeEncoderProfilesProvider
 import androidx.camera.testing.impl.fakes.FakeUseCaseConfig
 import androidx.camera.testing.impl.fakes.FakeUseCaseConfigFactory
 import androidx.test.core.app.ApplicationProvider
+import androidx.test.filters.SdkSuppress
 import com.google.common.truth.Truth.assertThat
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -153,6 +160,7 @@ class MeteringRepeatingTest {
         minFrameDurationsBySize: Map<Size, Long>,
         manualSensor: Boolean = true,
         hardwareLevel: Int = CameraCharacteristics.INFO_SUPPORTED_HARDWARE_LEVEL_FULL,
+        dynamicRangeProfiles: DynamicRangeProfiles? = null,
     ): Pair<MeteringRepeating, FakeCameraMetadata> {
         initDisplays(minFrameDurationsBySize.keys.toList())
         val map =
@@ -162,6 +170,8 @@ class MeteringRepeatingTest {
             if (hardwareLevel == INFO_SUPPORTED_HARDWARE_LEVEL_3) {
                 add(REQUEST_AVAILABLE_CAPABILITIES_RAW)
             }
+            if (dynamicRangeProfiles != null)
+                add(REQUEST_AVAILABLE_CAPABILITIES_DYNAMIC_RANGE_TEN_BIT)
         }
             .toIntArray()
         val metadata =
@@ -174,7 +184,18 @@ class MeteringRepeatingTest {
                         CameraCharacteristics.REQUEST_AVAILABLE_CAPABILITIES to capabilities,
                         CameraCharacteristics.SENSOR_INFO_ACTIVE_ARRAY_SIZE to
                             android.graphics.Rect(0, 0, 4000, 3000),
-                    ),
+                    ) +
+                        if (
+                            dynamicRangeProfiles != null &&
+                                Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
+                        ) {
+                            mapOf(
+                                CameraCharacteristics.REQUEST_AVAILABLE_DYNAMIC_RANGE_PROFILES to
+                                    dynamicRangeProfiles
+                            )
+                        } else {
+                            emptyMap()
+                        },
             )
         val metering =
             MeteringRepeating.Builder(
@@ -595,5 +616,174 @@ class MeteringRepeatingTest {
 
         assertThat(requireNotNull(result).streamSpec.resolution).isEqualTo(Size(1280, 720))
         assertThat(result.streamSpec.expectedFrameRateRange).isEqualTo(Range(60, 60))
+    }
+
+    @Config(minSdk = Build.VERSION_CODES.TIRAMISU)
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.TIRAMISU)
+    @Test
+    fun resolveStreamInfo_hdrVideoWithHdrRepeatingRequestFailureQuirk_selectsVideoAspectRatio() {
+        withHdrRepeatingRequestFailureQuirk {
+            val result = resolveStreamInfoWithVideo(DynamicRange.HLG_10_BIT)
+
+            assertThat(requireNotNull(result).streamSpec.resolution).isEqualTo(Size(640, 360))
+        }
+    }
+
+    @Config(minSdk = Build.VERSION_CODES.TIRAMISU)
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.TIRAMISU)
+    @Test
+    fun resolveStreamInfo_mod16HdrVideoWithQuirk_selectsVideoAspectRatio() {
+        withHdrRepeatingRequestFailureQuirk {
+            val result =
+                resolveStreamInfoWithVideo(
+                    dynamicRange = DynamicRange.HLG_10_BIT,
+                    sizeToMinFrameDurationNs =
+                        mapOf(
+                            Size(1920, 1080) to 33_333_332L,
+                            Size(960, 544) to 33_333_332L,
+                            Size(640, 480) to 33_333_332L,
+                            Size(640, 360) to 33_333_332L,
+                            Size(320, 240) to 33_333_332L,
+                        ),
+                    videoSize = Size(960, 544),
+                )
+
+            assertThat(requireNotNull(result).streamSpec.resolution).isEqualTo(Size(640, 360))
+        }
+    }
+
+    @Config(minSdk = Build.VERSION_CODES.TIRAMISU)
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.TIRAMISU)
+    @Test
+    fun resolveStreamInfo_hdrVideoWithQuirkAndNoMatchingAspectRatio_fallsBackToVga() {
+        withHdrRepeatingRequestFailureQuirk {
+            val result =
+                resolveStreamInfoWithVideo(
+                    dynamicRange = DynamicRange.HLG_10_BIT,
+                    sizeToMinFrameDurationNs =
+                        mapOf(
+                            Size(1920, 1080) to 33_333_332L,
+                            Size(640, 480) to 33_333_332L,
+                            Size(320, 240) to 33_333_332L,
+                        ),
+                    videoSize = Size(1440, 1440),
+                )
+
+            assertThat(requireNotNull(result).streamSpec.resolution).isEqualTo(Size(640, 480))
+        }
+    }
+
+    @Config(minSdk = Build.VERSION_CODES.TIRAMISU)
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.TIRAMISU)
+    @Test
+    fun resolveStreamInfo_60fpsHdrVideoWithQuirk_selectsFpsCompatibleVideoAspectRatio() {
+        withHdrRepeatingRequestFailureQuirk {
+            val result =
+                resolveStreamInfoWithVideo(
+                    dynamicRange = DynamicRange.HLG_10_BIT,
+                    sizeToMinFrameDurationNs =
+                        mapOf(
+                            Size(1920, 1080) to 16_666_666L,
+                            Size(1280, 720) to 16_666_666L,
+                            Size(640, 480) to 16_666_666L,
+                            Size(640, 360) to 33_333_332L,
+                        ),
+                    expectedFrameRateRange = Range(60, 60),
+                )
+
+            assertThat(requireNotNull(result).streamSpec.resolution).isEqualTo(Size(1280, 720))
+        }
+    }
+
+    @Config(minSdk = Build.VERSION_CODES.TIRAMISU)
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.TIRAMISU)
+    @Test
+    fun resolveStreamInfo_sdrVideoWithHdrRepeatingRequestFailureQuirk_selectsVga() {
+        withHdrRepeatingRequestFailureQuirk {
+            val result = resolveStreamInfoWithVideo(DynamicRange.SDR)
+
+            assertThat(requireNotNull(result).streamSpec.resolution).isEqualTo(Size(640, 480))
+        }
+    }
+
+    @Config(minSdk = Build.VERSION_CODES.TIRAMISU)
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.TIRAMISU)
+    @Test
+    fun resolveStreamInfo_hdrVideoWithoutHdrRepeatingRequestFailureQuirk_selectsVga() {
+        val result = resolveStreamInfoWithVideo(DynamicRange.HLG_10_BIT)
+
+        assertThat(requireNotNull(result).streamSpec.resolution).isEqualTo(Size(640, 480))
+    }
+
+    private fun resolveStreamInfoWithVideo(
+        dynamicRange: DynamicRange,
+        sizeToMinFrameDurationNs: Map<Size, Long> =
+            mapOf(
+                Size(1920, 1080) to 33_333_332L,
+                Size(1280, 720) to 33_333_332L,
+                Size(640, 480) to 33_333_332L,
+                Size(640, 360) to 33_333_332L,
+                Size(320, 240) to 33_333_332L,
+            ),
+        videoSize: Size = Size(1920, 1080),
+        expectedFrameRateRange: Range<Int> = StreamSpec.FRAME_RATE_RANGE_UNSPECIFIED,
+    ): ResolvedStreamInfo? {
+        val dynamicRangeProfiles =
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                HLG10_UNCONSTRAINED
+            } else {
+                null
+            }
+        val (metering, metadata) =
+            createMeteringRepeatingWithMinFrameDurations(
+                sizeToMinFrameDurationNs,
+                dynamicRangeProfiles = dynamicRangeProfiles,
+            )
+        meteringRepeating = metering
+        val supportedSurfaceCombination =
+            SupportedSurfaceCombination(
+                ApplicationProvider.getApplicationContext(),
+                metadata,
+                FakeEncoderProfilesProvider.Builder().build(),
+                FeatureCombinationQuery.NO_OP_FEATURE_COMBINATION_QUERY,
+                ExtraSupportedSurfaceCombinationsContainer(),
+            )
+        val factory = FakeUseCaseConfigFactory()
+        val videoConfig =
+            FakeUseCaseConfig.Builder(
+                    factory.getConfig(
+                        CaptureType.VIDEO_CAPTURE,
+                        ImageCapture.CAPTURE_MODE_MINIMIZE_LATENCY,
+                    ),
+                    CaptureType.VIDEO_CAPTURE,
+                    ImageFormat.PRIVATE,
+                )
+                .useCaseConfig
+        return meteringRepeating.resolveStreamInfo(
+            listOf(
+                ResolvedStreamInfo(
+                    videoConfig,
+                    StreamSpec.builder(videoSize)
+                        .setDynamicRange(dynamicRange)
+                        .setExpectedFrameRateRange(expectedFrameRateRange)
+                        .build(),
+                )
+            ),
+            supportedSurfaceCombination,
+        )
+    }
+
+    private fun withHdrRepeatingRequestFailureQuirk(block: () -> Unit) {
+        QuirkSettingsHolder.instance()
+            .set(
+                QuirkSettings.withQuirksForceEnabled(
+                    setOf(HdrRepeatingRequestFailureQuirk::class.java)
+                )
+            )
+        try {
+            block()
+        } finally {
+            QuirkSettingsHolder.instance().set(QuirkSettingsHolder.DEFAULT)
+        }
     }
 }

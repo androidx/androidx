@@ -41,14 +41,17 @@ import androidx.camera.core.internal.compat.quirk.HdrRepeatingRequestFailureQuir
  *   resolutions when it is bound with an HDR VideoCapture, so that it usually has the same aspect
  *   ratio as the video.
  * - After resolutions are selected, surface processing is force enabled for the HDR VideoCapture if
- *   no Preview has the same aspect ratio as the video. The camera then outputs to a SurfaceTexture
- *   instead of the encoder surface.
+ *   it's bound with a Preview of a different aspect ratio. The camera then outputs to a
+ *   SurfaceTexture instead of the encoder surface. Without a Preview, the metering repeating stream
+ *   added by the camera implementation uses the aspect ratio of the video instead.
  *
  * @see HdrRepeatingRequestFailureQuirk
  */
 public object HdrVideoAspectRatioWorkaround {
-    private val isQuirkEnabled: Boolean
-        get() = DeviceQuirks.get(HdrRepeatingRequestFailureQuirk::class.java) != null
+    /** Returns whether [HdrRepeatingRequestFailureQuirk] is enabled on this device. */
+    @JvmStatic
+    public fun isQuirkEnabled(): Boolean =
+        DeviceQuirks.get(HdrRepeatingRequestFailureQuirk::class.java) != null
 
     /**
      * Returns the preferred default aspect ratio for a Preview bound together with [useCases].
@@ -61,7 +64,7 @@ public object HdrVideoAspectRatioWorkaround {
     @AspectRatio.Ratio
     public fun getDefaultPreviewAspectRatio(useCases: Collection<UseCase>): Int =
         if (
-            isQuirkEnabled &&
+            isQuirkEnabled() &&
                 useCases.any { it.isVideoCapture() && it.getRequestedDynamicRange().isHdr10Bit() }
         ) {
             AspectRatio.RATIO_16_9
@@ -72,25 +75,25 @@ public object HdrVideoAspectRatioWorkaround {
     /**
      * Returns whether surface processing should be force enabled for [useCase].
      *
-     * Returns `true` when [useCase] is a 10-bit HDR VideoCapture and no Preview in [streamSpecs]
-     * has the same aspect ratio as the video. [streamSpecs] should contain the use cases bound to
-     * the camera. When VideoCapture is a child of a StreamSharing, the camera outputs to the
-     * StreamSharing's SurfaceTexture, so it's not affected.
+     * Returns `true` when [useCase] is a 10-bit HDR VideoCapture and [streamSpecs] contains a
+     * Preview with a different aspect ratio from the video. [streamSpecs] should contain the use
+     * cases bound to the camera. When VideoCapture is a child of a StreamSharing, the camera
+     * outputs to the StreamSharing's SurfaceTexture, so it's not affected.
      */
     @JvmStatic
     public fun shouldForceEnableSurfaceProcessing(
         useCase: UseCase,
         streamSpecs: Map<UseCase, StreamSpec>,
     ): Boolean {
-        if (!isQuirkEnabled || !useCase.isVideoCapture()) return false
+        if (!isQuirkEnabled() || !useCase.isVideoCapture()) return false
         val videoStreamSpec = streamSpecs[useCase] ?: return false
         // Surface processing isn't supported by high speed sessions.
         if (videoStreamSpec.sessionType == SESSION_TYPE_HIGH_SPEED) return false
         if (!videoStreamSpec.dynamicRange.isHdr10Bit()) return false
 
-        return streamSpecs.none { (otherUseCase, otherStreamSpec) ->
+        return streamSpecs.any { (otherUseCase, otherStreamSpec) ->
             otherUseCase is Preview &&
-                otherStreamSpec.resolution.hasSameAspectRatio(videoStreamSpec.resolution)
+                !hasSameAspectRatio(otherStreamSpec.resolution, videoStreamSpec.resolution)
         }
     }
 
@@ -100,13 +103,18 @@ public object HdrVideoAspectRatioWorkaround {
         config.insertOption(OPTION_FORCE_ENABLE_SURFACE_PROCESSING, true)
     }
 
-    // AspectRatioUtil.hasMatchingAspectRatio() allows mod 16 differences of the first size only,
-    // so it's checked in both directions.
-    private fun Size.hasSameAspectRatio(other: Size): Boolean =
-        matchesAspectRatioOf(other) || other.matchesAspectRatioOf(this)
+    /**
+     * Returns whether [size1] and [size2] have the same aspect ratio, allowing mod 16 differences
+     * in either size.
+     */
+    @JvmStatic
+    public fun hasSameAspectRatio(size1: Size, size2: Size): Boolean =
+        size1.matchesAspectRatioOf(size2) || size2.matchesAspectRatioOf(size1)
 
     private fun Size.matchesAspectRatioOf(other: Size): Boolean =
-        other.height > 0 && hasMatchingAspectRatio(this, Rational(other.width, other.height))
+        other.width > 0 &&
+            other.height > 0 &&
+            hasMatchingAspectRatio(this, Rational(other.width, other.height))
 
     // The dynamic range set by a feature group is only merged into the config later in the
     // binding flow, so it's checked first.

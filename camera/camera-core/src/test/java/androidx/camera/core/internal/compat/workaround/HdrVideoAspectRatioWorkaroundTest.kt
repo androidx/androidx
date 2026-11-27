@@ -187,8 +187,9 @@ class HdrVideoAspectRatioWorkaroundTest {
     }
 
     @Test
-    fun forceSurfaceProcessing_hdrVideoWithoutPreview() {
+    fun notForceSurfaceProcessing_hdrVideoWithoutPreview() {
         setBrand("samsung")
+        // The metering repeating stream uses the aspect ratio of the video instead.
         val video = videoCapture(DynamicRange.HLG_10_BIT)
 
         assertThat(
@@ -197,7 +198,7 @@ class HdrVideoAspectRatioWorkaroundTest {
                     video to streamSpec(SIZE_16_9, DynamicRange.HLG_10_BIT),
                 )
             )
-            .isTrue()
+            .isFalse()
     }
 
     @Test
@@ -260,6 +261,7 @@ class HdrVideoAspectRatioWorkaroundTest {
         assertThat(
                 shouldForceEnableSurfaceProcessing(
                     video,
+                    preview to streamSpec(SIZE_4_3),
                     video to
                         StreamSpec.builder(SIZE_16_9)
                             .setDynamicRange(DynamicRange.HLG_10_BIT)

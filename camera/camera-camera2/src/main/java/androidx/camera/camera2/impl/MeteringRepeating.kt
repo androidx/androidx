@@ -58,6 +58,7 @@ import androidx.camera.core.impl.UseCaseConfigFactory.CaptureType
 import androidx.camera.core.impl.utils.UseCaseUtil.getVideoStabilization
 import androidx.camera.core.impl.utils.executor.CameraXExecutors
 import androidx.camera.core.internal.TargetConfig.OPTION_TARGET_NAME
+import androidx.camera.core.internal.compat.workaround.HdrVideoAspectRatioWorkaround
 import androidx.camera.core.streamsharing.StreamSharingConfig
 import kotlin.math.min
 
@@ -241,7 +242,15 @@ public class MeteringRepeating(
                     videoStabilization = videoStabilization,
                     isUltraHdrOn = isUltraHdrOn,
                 )
-            val (primarySize, fallbackSize) = resolveSurfaceSizeCandidates(expectedFrameRateRange)
+            // Sizes with the aspect ratio of an HDR video are tried first, see
+            // HdrRepeatingRequestFailureQuirk.
+            val candidateSizes = buildList {
+                attachedSurfaceInfoList.getHdrVideoSize()?.let { videoSize ->
+                    addAll(resolveSurfaceSizeCandidates(expectedFrameRateRange, videoSize))
+                }
+                addAll(resolveSurfaceSizeCandidates(expectedFrameRateRange))
+            }
+                .distinct()
 
             val sessionSurfacesConfigs =
                 sessionSurfaceConfigsProvider?.invoke(featureSettings)
@@ -289,12 +298,7 @@ public class MeteringRepeating(
             // Retry with the <= VGA size so a constrained stream combination keeps its repeating
             // stream instead of dropping it when the larger FPS-compatible size does not fit.
             val selectedSize =
-                when {
-                    isCandidateSupported(primarySize) -> primarySize
-                    fallbackSize != primarySize && isCandidateSupported(fallbackSize) ->
-                        fallbackSize
-                    else -> return null
-                }
+                candidateSizes.firstOrNull { isCandidateSupported(it) } ?: return null
 
             ResolvedStreamInfo(
                 currentConfig,
@@ -306,20 +310,29 @@ public class MeteringRepeating(
         }
 
     private fun getProperPreviewSize(expectedFrameRateRange: Range<Int>): Size =
-        resolveSurfaceSizeCandidates(expectedFrameRateRange).first
+        resolveSurfaceSizeCandidates(expectedFrameRateRange).first()
 
     /**
-     * Returns a pair of candidate surface sizes: the preferred size that supports the upper bound
-     * of [expectedFrameRateRange] (or the fallback size if none does), and the fallback size that
-     * ignores the frame rate, i.e. the largest size <= min(VGA, display size).
+     * Returns candidate surface sizes: the preferred size that supports the upper bound of
+     * [expectedFrameRateRange] (or the fallback size if none does), and the fallback size that
+     * ignores the frame rate, i.e. the largest size <= min(VGA, display size). If
+     * [preferredAspectRatioSize] is provided, only output sizes with a matching aspect ratio are
+     * considered, returning an empty list if none match.
      */
-    private fun resolveSurfaceSizeCandidates(expectedFrameRateRange: Range<Int>): Pair<Size, Size> {
+    private fun resolveSurfaceSizeCandidates(
+        expectedFrameRateRange: Range<Int>,
+        preferredAspectRatioSize: Size? = null,
+    ): List<Size> {
         var outputSizes = streamConfigurationMapCompat.getOutputSizes(ImageFormat.PRIVATE)
         if (outputSizes.isNullOrEmpty()) {
             if (streamConfigurationMapCompat.toStreamConfigurationMap() == null) {
                 Camera2Logger.error { "Can not retrieve SCALER_STREAM_CONFIGURATION_MAP." }
             }
-            return DEFAULT_PREVIEW_SIZE to DEFAULT_PREVIEW_SIZE
+            return if (preferredAspectRatioSize != null) {
+                emptyList()
+            } else {
+                listOf(DEFAULT_PREVIEW_SIZE)
+            }
         }
 
         val supportedOutputSizes = outputSizes.getSupportedRepeatingSurfaceSizes()
@@ -329,12 +342,22 @@ public class MeteringRepeating(
             Camera2Logger.warn { "No supported output size list, fallback to current list" }
         }
 
+        if (preferredAspectRatioSize != null) {
+            val matchingSizes = outputSizes.filter {
+                HdrVideoAspectRatioWorkaround.hasSameAspectRatio(it, preferredAspectRatioSize)
+            }
+            if (matchingSizes.isEmpty()) {
+                return emptyList()
+            }
+            outputSizes = matchingSizes.toTypedArray()
+        }
+
         val fallbackSize = selectPreviewSize(outputSizes)
         if (
             expectedFrameRateRange == FRAME_RATE_RANGE_UNSPECIFIED ||
                 expectedFrameRateRange.upper <= 0
         ) {
-            return fallbackSize to fallbackSize
+            return listOf(fallbackSize)
         }
 
         // A small surface can have a longer minimum frame duration than larger ones on some
@@ -352,7 +375,7 @@ public class MeteringRepeating(
             } else {
                 fallbackSize
             }
-        return primarySize to fallbackSize
+        return listOf(primarySize, fallbackSize)
     }
 
     private fun selectPreviewSize(candidateSizes: Array<Size>): Size {
@@ -381,6 +404,21 @@ public class MeteringRepeating(
 
         // If not found, return the minimum size.
         return previousSize ?: sortedSizes[0]
+    }
+
+    /**
+     * Returns the resolution of the 10-bit HDR video stream if [HdrVideoAspectRatioWorkaround] is
+     * enabled, or `null` otherwise. On the affected devices, the repeating request fails when an
+     * HDR video stream and a repeating stream of a different aspect ratio are configured together.
+     */
+    private fun List<AttachedSurfaceInfo>.getHdrVideoSize(): Size? {
+        if (!HdrVideoAspectRatioWorkaround.isQuirkEnabled()) {
+            return null
+        }
+        return firstOrNull {
+            it.captureTypes.contains(CaptureType.VIDEO_CAPTURE) && it.dynamicRange.is10BitHdr
+        }
+            ?.size
     }
 
     private fun toAttachedSurfaceInfoList(

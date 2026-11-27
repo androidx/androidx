@@ -28,9 +28,10 @@ import androidx.camera.core.impl.Quirk
  *   HDR VideoCapture with a 4:3 Preview. It also happens when VideoCapture is bound without a
  *   Preview, since a 4:3 PRIV stream is bound implicitly for metering repeating. As a result of the
  *   repeating request failure, both preview and video capture fail. The issue doesn't happen when
- *   the camera outputs to a SurfaceTexture instead of the encoder surface. The quirk is applied on
- *   all Samsung devices so that new models don't need to be added one by one, and the workaround is
- *   only applied when the issue can happen.
+ *   the camera outputs to a SurfaceTexture instead of the encoder surface, or when the streams have
+ *   the same aspect ratio, so the metering repeating stream in camera2 uses the aspect ratio of the
+ *   video. The quirk is applied on all Samsung devices so that new models don't need to be added
+ *   one by one, and the workaround is only applied when the issue can happen.
  * - Device(s): Samsung devices. Verified on Galaxy S25, S26, Z Fold7, Z TriFold and Z Fold8 series.
  *
  * @see androidx.camera.core.internal.compat.workaround.HdrVideoAspectRatioWorkaround

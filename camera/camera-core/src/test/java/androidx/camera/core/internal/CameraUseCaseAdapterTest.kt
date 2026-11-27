@@ -366,7 +366,7 @@ class CameraUseCaseAdapterTest {
     // 10-bit HDR is only supported on API 33+.
     @org.robolectric.annotation.Config(minSdk = 33)
     @Test
-    fun attachHdrVideoCaptureWithoutPreview_onSamsung_surfaceProcessingForceEnabled() {
+    fun attachHdrVideoCaptureWithoutPreview_onSamsung_surfaceProcessingNotForceEnabled() {
         // Arrange.
         setSamsungDevice()
         val video = createFakeVideoCaptureUseCase(HLG_10_BIT)
@@ -375,8 +375,8 @@ class CameraUseCaseAdapterTest {
         // Act.
         adapter.addUseCases(setOf(video))
 
-        // Assert.
-        assertThat(video.isSurfaceProcessingForceEnabled()).isTrue()
+        // Assert: the metering repeating stream uses the aspect ratio of the video instead.
+        assertThat(video.isSurfaceProcessingForceEnabled()).isFalse()
     }
 
     // 10-bit HDR is only supported on API 33+.
