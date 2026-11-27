@@ -123,6 +123,16 @@ public interface UseCaseConfig<T extends UseCase> extends TargetConfig<T>, Image
             Option.create("camerax.core.useCase.zslDisabled", boolean.class);
 
     /**
+     * Option: camerax.core.useCase.forceEnableSurfaceProcessing
+     *
+     * <p>Whether surface processing is force enabled, i.e. the camera outputs to a
+     * {@link android.graphics.SurfaceTexture} instead of the use case's surface. It's currently
+     * only supported by {@code VideoCapture}.
+     */
+    Option<Boolean> OPTION_FORCE_ENABLE_SURFACE_PROCESSING = Option.create(
+            "camerax.core.useCase.forceEnableSurfaceProcessing", Boolean.class);
+
+    /**
      * Option: camerax.core.useCase.highResolutionDisabled
      */
     Option<Boolean> OPTION_HIGH_RESOLUTION_DISABLED =

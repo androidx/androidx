@@ -1254,6 +1254,20 @@ class VideoCaptureTest {
     }
 
     @Test
+    fun surfaceProcessingForceEnabled_nodeIsNeeded() {
+        // Arrange.
+        setupCamera()
+        createCameraUseCaseAdapter()
+
+        // Act.
+        val videoCapture = createVideoCapture(isSurfaceProcessingForceEnabled = true)
+        addAndAttachUseCases(videoCapture)
+
+        // Assert.
+        assertThat(videoCapture.isSurfaceProcessingEnabled()).isTrue()
+    }
+
+    @Test
     fun hasCameraSurfaceProcessingQuirk_withTrueFlag() {
         // Arrange.
         setupCamera()
@@ -3059,6 +3073,7 @@ class VideoCaptureTest {
         videoEncoderInfoFinder: VideoEncoderInfo.Finder? = null,
         customOrderedResolutions: List<Size>? = null,
         resolutionSelector: ResolutionSelector? = null,
+        isSurfaceProcessingForceEnabled: Boolean = false,
     ): VideoCapture<VideoOutput> {
         val output = videoOutput ?: createVideoOutput()
         // The video encoder info is provided by the video output, which owns the encoder.
@@ -3081,6 +3096,9 @@ class VideoCaptureTest {
                 dynamicRange?.let { setDynamicRange(it) }
                 customOrderedResolutions?.let { setCustomOrderedResolutions(it) }
                 resolutionSelector?.let { setResolutionSelector(resolutionSelector) }
+                if (isSurfaceProcessingForceEnabled) {
+                    setSurfaceProcessingForceEnabled()
+                }
             }
             .build()
     }
