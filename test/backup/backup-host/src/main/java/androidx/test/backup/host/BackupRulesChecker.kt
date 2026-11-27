@@ -121,7 +121,8 @@ internal object BackupRulesChecker {
                         failureMessage.contains("allowBackup property is false", ignoreCase = true))
             ) {
                 return "AndroidManifest.xml sets android:allowBackup=\"false\". " +
-                    "Device-to-device test backups require android:allowBackup=\"true\"."
+                    "Device-to-device test backups of app data require " +
+                    "android:allowBackup=\"true\"."
             }
         }
 

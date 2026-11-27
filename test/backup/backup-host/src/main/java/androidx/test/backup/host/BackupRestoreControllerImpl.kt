@@ -32,6 +32,8 @@ import java.time.Duration
 import java.util.Locale
 import java.util.logging.Logger
 import java.util.zip.ZipFile
+import kotlin.coroutines.AbstractCoroutineContextElement
+import kotlin.coroutines.CoroutineContext
 import kotlin.coroutines.EmptyCoroutineContext
 import kotlin.time.Duration as KotlinDuration
 import kotlin.time.toKotlinDuration
@@ -41,6 +43,14 @@ import kotlinx.coroutines.guava.future
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
+
+private object RequiresAppDataKey : CoroutineContext.Key<RequiresAppData>
+
+/**
+ * Marks the coroutine of a flow whose storage domains are app data, so that its backup and restore
+ * fail when they have only authentication data.
+ */
+private object RequiresAppData : AbstractCoroutineContextElement(RequiresAppDataKey)
 
 /**
  * The [BackupRestoreController] of [applicationId] on the device [serialNumber].
@@ -100,7 +110,12 @@ internal class BackupRestoreControllerImpl(
         val tracker = BackupExecutionTracker(mode, storages.size)
         val capture = ActiveCaptureContext.current()
         capture?.captureFirstCallSiteIfNeeded()
-        val flowContext = capture?.coroutineContext() ?: EmptyCoroutineContext
+        val requiresAppData = storages.any {
+            it !is StorageDomain.CustomData && it !is StorageDomain.ExcludedData
+        }
+        val flowContext =
+            (capture?.coroutineContext() ?: EmptyCoroutineContext) +
+                if (requiresAppData) RequiresAppData else EmptyCoroutineContext
         return withContext(flowContext) {
             try {
                 require(storages.isNotEmpty()) { "At least one StorageDomain must be provided." }
@@ -553,9 +568,21 @@ internal class BackupRestoreControllerImpl(
                 )
                 return backupFile.toPath()
             }
-            // The archive holds only data that is kept even for apps that opt out of backups,
-            // such as Block Store data, so restoring it cannot restore the app's own data.
+            // The app sets android:allowBackup="false". Android then backs it up only device to
+            // device, and the archive has at most authentication data, which is not the app data
+            // that the storage domains of a flow may need.
             is BackupResult.WithoutAppData -> {
+                if (
+                    mode == BackupTransportMode.DEVICE_TO_DEVICE &&
+                        currentCoroutineContext()[RequiresAppDataKey] == null &&
+                        hasAuthBackupData(backupFile)
+                ) {
+                    logger.info(
+                        "Backup ($mode) of $applicationId has only authentication data, because " +
+                            "the app does not allow backups (android:allowBackup=\"false\")."
+                    )
+                    return backupFile.toPath()
+                }
                 backupFile.delete()
                 throw IOException(
                     "Backup ($mode) of $applicationId contains no app data, because the app " +
@@ -647,6 +674,7 @@ internal class BackupRestoreControllerImpl(
                 activeCapture?.markRestoreCompleted()
                 logger.info("BackupService successfully executed production restore.")
             }
+            // Only a backup has this result.
             is BackupResult.WithoutAppData ->
                 throw IOException(
                     "Restore of $applicationId from ${backupFile.fileName} restored no app data"
@@ -706,7 +734,23 @@ internal class BackupRestoreControllerImpl(
                 logger.warning("Failed to read logcat to check the restore: ${e.message}")
                 return
             }
+        val authRestored =
+            restoredAuthData(logcat, applicationId) && hasAuthBackupData(backupFile.toFile())
+        if (authRestored) {
+            logger.info(
+                "Google Play services restored authentication data (${Service.AUTH_DATA_FILE}) " +
+                    "for $applicationId."
+            )
+        }
         val reason = restoreSkipReason(logcat, applicationId) ?: return
+        val tolerated =
+            authRestored &&
+                currentCoroutineContext()[RequiresAppDataKey] == null &&
+                restoreSkipReason(logcat, applicationId, authDataRestored = true) == null
+        if (tolerated) {
+            logger.info("$reason. Only its authentication data was restored.")
+            return
+        }
         throw IOException(
             "Restore of $applicationId from ${backupFile.fileName} restored no app data: $reason"
         )
@@ -1190,6 +1234,26 @@ internal class BackupRestoreControllerImpl(
                 mapOf(backupFile.name to formatByteSize(backupFile.length()))
             }
         }
+
+        /**
+         * Returns the size of the authentication data in the archive [backupFile], or 0 if it has
+         * none.
+         *
+         * @throws IOException if the archive can't be read
+         */
+        internal fun authBackupByteSize(backupFile: File): Long =
+            ZipFile(backupFile).use { it.getEntry(Service.AUTH_DATA_FILE)?.size ?: 0L }
+
+        /**
+         * Returns whether the archive [backupFile] has authentication data. An archive that can't
+         * be read has none.
+         */
+        private fun hasAuthBackupData(backupFile: File): Boolean =
+            try {
+                authBackupByteSize(backupFile) > 0L
+            } catch (_: IOException) {
+                false
+            }
 
         internal fun detectTransportModeFromArchive(backupFile: Path): BackupTransportMode? =
             try {

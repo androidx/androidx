@@ -76,10 +76,10 @@ class BackupRulesCheckerTest {
             )
         val sessionPref = StorageDomain.Preference("user_session", "auth_token", "secret")
 
-        // BackupService rejects allowBackup="false" during D2D backup with WithoutAppData.
+        // A D2D backup of an app with allowBackup="false" has no app data.
         assertEquals(
             "AndroidManifest.xml sets android:allowBackup=\"false\". Device-to-device test " +
-                "backups require android:allowBackup=\"true\".",
+                "backups of app data require android:allowBackup=\"true\".",
             BackupRulesChecker.diagnoseLikelyCause(
                 suiteProperties = props,
                 transportMode = BackupTransportMode.DEVICE_TO_DEVICE,
@@ -91,7 +91,7 @@ class BackupRulesCheckerTest {
         )
         assertEquals(
             "AndroidManifest.xml sets android:allowBackup=\"false\". Device-to-device test " +
-                "backups require android:allowBackup=\"true\".",
+                "backups of app data require android:allowBackup=\"true\".",
             BackupRulesChecker.diagnoseLikelyCause(
                 suiteProperties = props,
                 transportMode = BackupTransportMode.DEVICE_TO_DEVICE,
@@ -103,7 +103,7 @@ class BackupRulesCheckerTest {
         )
         assertEquals(
             "AndroidManifest.xml sets android:allowBackup=\"false\". Device-to-device test " +
-                "backups require android:allowBackup=\"true\".",
+                "backups of app data require android:allowBackup=\"true\".",
             BackupRulesChecker.diagnoseLikelyCause(
                 suiteProperties = props,
                 transportMode = BackupTransportMode.DEVICE_TO_DEVICE,
