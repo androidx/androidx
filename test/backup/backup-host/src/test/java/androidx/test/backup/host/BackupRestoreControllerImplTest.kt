@@ -29,6 +29,7 @@ import java.nio.file.Path
 import java.time.Duration
 import java.time.Instant
 import java.util.Collections
+import java.util.concurrent.ExecutionException
 import java.util.logging.Handler
 import java.util.logging.Level
 import java.util.logging.LogRecord
@@ -1578,6 +1579,222 @@ class BackupRestoreControllerImplTest {
         assertFailure(BackupExecutionStage.RESTORE, BackupErrorCode.RESTORE_FAILED)
     }
 
+    @Test
+    fun reinstallAppUninstallsAndInstallsTestedApks() = runBlocking {
+        val apk = tempFolder.newFile("app-debug.apk").toPath()
+        val controllerWithApk = controllerOnApi(34, testedApks = listOf(apk))
+        device.onShell { command ->
+            when {
+                command == "pm path $PACKAGE" -> shellOutput("package:/data/app/a/base.apk\n")
+                command == "pm uninstall $PACKAGE" -> shellOutput("Success\n")
+                command.startsWith("pm install ") -> shellOutput("Success\n")
+                else -> shellOutput()
+            }
+        }
+
+        assertSame(controllerWithApk, controllerWithApk.reinstallApp())
+        assertSame(controllerWithApk, controllerWithApk.reinstallAppAsync().get())
+        assertEquals("pm uninstall $PACKAGE", device.commands[1])
+        assertTrue(device.commands[2].startsWith("pm install -r -t -g "), device.commands[2])
+        assertEquals(
+            2,
+            device.commands.count { it.startsWith("pm install -r -t -g ") },
+            "${device.commands}",
+        )
+    }
+
+    @Test
+    fun reinstallAppThrowsWhenNoTestedApksAreAvailable() {
+        val e = assertFailsWith<IllegalStateException> { runBlocking { controller.reinstallApp() } }
+
+        assertTrue(e.message.orEmpty().contains("No APK files are available"), e.message)
+    }
+
+    /** The device that restores reinstalls the app, with the APK files of its controller. */
+    @Test
+    fun flowWithReinstallResetModeReinstallsOnTheRestoreDeviceInsteadOfClearingData() {
+        onHealthyDevice()
+        val targetDevice = FakeAdbDevice("target-serial")
+        targetDevice.onShell { command ->
+            when {
+                command.startsWith("am instrument") -> shellOutput(runnerStdout("{}"))
+                command == "pm path $PACKAGE" -> shellOutput("package:/data/app/a/base.apk\n")
+                command == "pm uninstall $PACKAGE" -> shellOutput("Success\n")
+                command.startsWith("pm install ") -> shellOutput("Success\n")
+                else -> null
+            }
+        }
+        val targetController =
+            BackupRestoreControllerImpl(
+                targetDevice.session,
+                "target-serial",
+                34,
+                PACKAGE,
+                testedApks = listOf(tempFolder.newFile("app-debug.apk").toPath()),
+                backupServiceProvider = { fakeBackupService() },
+            )
+
+        runBlocking {
+            controller.runBackupRestoreFlow(
+                PREFERENCE,
+                outputDir(),
+                BackupTransportMode.DEVICE_TO_DEVICE,
+                restoreOn = targetController,
+                resetMode = AppResetMode.REINSTALL,
+            )
+        }
+
+        val commands = "${device.commands} ${targetDevice.commands}"
+        assertTrue(
+            device.commands.none { it.startsWith("pm uninstall") || it.startsWith("pm install") },
+            commands,
+        )
+        assertTrue(
+            (device.commands + targetDevice.commands).none { it.startsWith("pm clear") },
+            commands,
+        )
+        assertTrue(targetDevice.commands.contains("pm uninstall $PACKAGE"), commands)
+        assertTrue(
+            targetDevice.commands.any { it.startsWith("pm install -r -t -g ") },
+            commands,
+        )
+    }
+
+    /** The APK files of the controller that restores count, not those of the one that backs up. */
+    @Test
+    fun flowWithReinstallResetModeFailsFastWithoutTestedApksOnTheRestoreDevice() {
+        val source =
+            controllerOnApi(34, testedApks = listOf(tempFolder.newFile("app-debug.apk").toPath()))
+
+        val e =
+            assertFailsWith<IllegalStateException> {
+                runBlocking {
+                    source.runBackupRestoreFlow(
+                        PREFERENCE,
+                        outputDir(),
+                        BackupTransportMode.DEVICE_TO_DEVICE,
+                        restoreOn = controller,
+                        resetMode = AppResetMode.REINSTALL,
+                    )
+                }
+            }
+
+        assertTrue(e.message.orEmpty().contains("No APK files are available"), e.message)
+        assertFailure(BackupExecutionStage.PRECONDITION, BackupErrorCode.UNKNOWN_ERROR, source)
+        assertTrue(device.commands.isEmpty(), "${device.commands}")
+    }
+
+    /** Android can restore a LOCAL backup as soon as the app is installed again. */
+    @Test
+    fun flowRejectsTheReinstallResetModeWithALocalBackup() {
+        val controllerWithApk =
+            controllerOnApi(34, testedApks = listOf(tempFolder.newFile("app-debug.apk").toPath()))
+
+        val e =
+            assertFailsWith<IllegalArgumentException> {
+                runBlocking {
+                    controllerWithApk.runBackupRestoreFlow(
+                        PREFERENCE,
+                        outputDir(),
+                        LOCAL,
+                        resetMode = AppResetMode.REINSTALL,
+                    )
+                }
+            }
+
+        assertEquals(
+            "AppResetMode.REINSTALL can't be used with a LOCAL backup, because Android can " +
+                "restore a local backup as soon as the app is installed again. Use " +
+                "AppResetMode.CLEAR_DATA.",
+            e.message,
+        )
+        assertFailure(
+            BackupExecutionStage.PRECONDITION,
+            BackupErrorCode.UNKNOWN_ERROR,
+            controllerWithApk,
+        )
+        assertTrue(device.commands.isEmpty(), "${device.commands}")
+    }
+
+    /** The future of a flow with a reset mode fails with what the suspending flow throws. */
+    @Test
+    fun asyncFlowFailsItsFutureForTheReinstallResetModeWithALocalBackup() {
+        val controllerWithApk =
+            controllerOnApi(34, testedApks = listOf(tempFolder.newFile("app-debug.apk").toPath()))
+
+        val e =
+            assertFailsWith<ExecutionException> {
+                controllerWithApk
+                    .runBackupRestoreFlowAsync(
+                        PREFERENCE,
+                        outputDir(),
+                        LOCAL,
+                        controllerWithApk,
+                        AppResetMode.REINSTALL,
+                    )
+                    .get()
+            }
+
+        val cause = assertIs<IllegalArgumentException>(e.cause)
+        assertTrue(cause.message.orEmpty().contains("LOCAL backup"), cause.message)
+    }
+
+    @Test
+    fun asyncFlowFailsItsFutureForTheReinstallResetModeWithoutTestedApks() {
+        val e =
+            assertFailsWith<ExecutionException> {
+                controller
+                    .runBackupRestoreFlowAsync(
+                        listOf(PREFERENCE),
+                        outputDir(),
+                        BackupTransportMode.DEVICE_TO_DEVICE,
+                        controller,
+                        AppResetMode.REINSTALL,
+                    )
+                    .get()
+            }
+
+        val cause = assertIs<IllegalStateException>(e.cause)
+        assertTrue(cause.message.orEmpty().contains("No APK files are available"), cause.message)
+    }
+
+    @Test
+    fun flowStopsBeforeRestoreWhenReinstallingFails() {
+        val controllerWithApk =
+            controllerOnApi(34, testedApks = listOf(tempFolder.newFile("app-debug.apk").toPath()))
+        var serviceRestores = 0
+        onServiceRestore = { serviceRestores++ }
+        onHealthyDevice { command ->
+            if (command.startsWith("pm install ")) {
+                shellOutput("Failure [INSTALL_FAILED_INVALID_APK]\n")
+            } else {
+                null
+            }
+        }
+
+        assertFailsWith<IOException> {
+            runBlocking {
+                controllerWithApk.runBackupRestoreFlow(
+                    PREFERENCE,
+                    outputDir(),
+                    BackupTransportMode.DEVICE_TO_DEVICE,
+                    resetMode = AppResetMode.REINSTALL,
+                )
+            }
+        }
+
+        assertFailure(
+            BackupExecutionStage.CLEAR_DATA,
+            BackupErrorCode.CLEAR_DATA_FAILED,
+            controllerWithApk,
+        )
+        assertEquals(0, serviceRestores)
+        assertTrue(
+            device.commands.none { it.contains(BackupRestoreController.ACTION_ASSERT_STORAGE) },
+            "Verification must not run after a failed reinstall: ${device.commands}",
+        )
+    }
+
     /** The message of this backup service error names neither GmsCore nor the Play Store. */
     @Test
     fun flowClassifiesAnOutdatedGmsCoreByTheErrorCodeOfTheBackupService() {
@@ -2512,12 +2729,13 @@ class BackupRestoreControllerImplTest {
     }
 
     /** Returns a controller of the app on the fake device, taken to run API level [apiLevel]. */
-    private fun controllerOnApi(apiLevel: Int) =
+    private fun controllerOnApi(apiLevel: Int, testedApks: List<Path> = emptyList()) =
         BackupRestoreControllerImpl(
             device.session,
             FAKE_SERIAL,
             apiLevel,
             PACKAGE,
+            testedApks = testedApks,
             telemetryPublisher = { key, value -> publishedMetrics[key] = value },
             backupServiceProvider = { fakeBackupService() },
         )

@@ -67,6 +67,7 @@ internal class BackupRestoreControllerImpl(
     override val apiLevel: Int,
     override val applicationId: String,
     private val testApplicationId: String? = null,
+    private val testedApks: List<Path> = emptyList(),
     private val telemetryPublisher: ((key: String, value: String) -> Unit)? = null,
     private val cleanupTimeout: KotlinDuration = DEFAULT_CLEANUP_TIMEOUT,
     backupServiceProvider: () -> Service = { createBackupService(adbSession) },
@@ -102,13 +103,16 @@ internal class BackupRestoreControllerImpl(
         outputDir: Path,
         mode: BackupTransportMode,
         restoreOn: BackupRestoreController,
-    ): BackupRestoreController = runBackupRestoreFlow(listOf(storage), outputDir, mode, restoreOn)
+        resetMode: AppResetMode,
+    ): BackupRestoreController =
+        runBackupRestoreFlow(listOf(storage), outputDir, mode, restoreOn, resetMode)
 
     override suspend fun runBackupRestoreFlow(
         storages: List<StorageDomain>,
         outputDir: Path,
         mode: BackupTransportMode,
         restoreOn: BackupRestoreController,
+        resetMode: AppResetMode,
     ): BackupRestoreController {
         val tracker = BackupExecutionTracker(mode, storages.size)
         val capture = ActiveCaptureContext.current()
@@ -137,6 +141,14 @@ internal class BackupRestoreControllerImpl(
                         "${restoreOn.serialNumber} can't restore it. To restore on another device, use " +
                         "a cloud or device-to-device mode."
                 }
+                if (resetMode == AppResetMode.REINSTALL) {
+                    require(mode != BackupTransportMode.LOCAL) {
+                        "AppResetMode.REINSTALL can't be used with a LOCAL backup, because " +
+                            "Android can restore a local backup as soon as the app is installed " +
+                            "again. Use AppResetMode.CLEAR_DATA."
+                    }
+                    (restoreOn as? BackupRestoreControllerImpl)?.checkHasTestedApks()
+                }
 
                 if (capture != null) {
                     capture.recordStorages(storages)
@@ -146,6 +158,8 @@ internal class BackupRestoreControllerImpl(
                     }
                 }
 
+                val clearCallLabel =
+                    if (resetMode == AppResetMode.REINSTALL) "reinstallApp()" else "clearAppData()"
                 val stageSpecs =
                     listOf(
                         FlowStageSpec(
@@ -164,7 +178,7 @@ internal class BackupRestoreControllerImpl(
                             TestExecutionCapture.StepKind.CLEAR_DATA,
                             "Clear",
                             restoreOn,
-                            "clearAppData()",
+                            clearCallLabel,
                         ),
                         FlowStageSpec(
                             TestExecutionCapture.StepKind.RESTORE,
@@ -236,8 +250,13 @@ internal class BackupRestoreControllerImpl(
                     }
                 recordBackupArchive(capture, mode, backupFile)
                 runStage(2) {
-                    logger.info("Clearing app sandbox via clearAppData...")
-                    restoreOn.clearAppData()
+                    if (resetMode == AppResetMode.REINSTALL) {
+                        logger.info("Reinstalling app via reinstallApp...")
+                        restoreOn.reinstallApp()
+                    } else {
+                        logger.info("Clearing app sandbox via clearAppData...")
+                        restoreOn.clearAppData()
+                    }
                 }
                 runStage(3) {
                     capture?.markRestoreStarted(restoreOn.serialNumber, mode)
@@ -853,6 +872,31 @@ internal class BackupRestoreControllerImpl(
             this
         }
 
+    override suspend fun reinstallApp(): BackupRestoreController =
+        recordControllerCall(
+            kindProvider = {
+                if (it.hasSeenBackup && !it.hasSeenRestore) TestExecutionCapture.StepKind.CLEAR_DATA
+                else TestExecutionCapture.StepKind.OTHER
+            },
+            stepNameProvider = { it.deriveStepPhase(isClearLike = true) },
+            callLabel = "reinstallApp()",
+        ) {
+            checkHasTestedApks()
+            shell.uninstallPackage(applicationId)
+            for (apk in testedApks) {
+                shell.installPackage(apk, BackupRestoreController.DEFAULT_INSTALL_OPTIONS)
+            }
+            this
+        }
+
+    /** Throws if the test runner provided no APK files to install the app again with. */
+    private fun checkHasTestedApks() =
+        check(testedApks.isNotEmpty()) {
+            "No APK files are available to reinstall $applicationId. Run inside an Android " +
+                "Gradle Plugin backup test suite targeting $applicationId, or call " +
+                "uninstallApp() and installApk() instead."
+        }
+
     /**
      * Returns the installed APK paths of the app, of the other packages whose name contains its
      * application ID, such as its test APK, and of the other packages with an instrumentation that
@@ -1013,6 +1057,16 @@ internal class BackupRestoreControllerImpl(
     }
 
     override fun runBackupRestoreFlowAsync(
+        storage: StorageDomain,
+        outputDir: Path,
+        mode: BackupTransportMode,
+        restoreOn: BackupRestoreController,
+        resetMode: AppResetMode,
+    ): ListenableFuture<BackupRestoreController> = asFuture {
+        runBackupRestoreFlow(storage, outputDir, mode, restoreOn, resetMode)
+    }
+
+    override fun runBackupRestoreFlowAsync(
         storages: List<StorageDomain>,
         outputDir: Path,
         mode: BackupTransportMode,
@@ -1027,6 +1081,16 @@ internal class BackupRestoreControllerImpl(
         restoreOn: BackupRestoreController,
     ): ListenableFuture<BackupRestoreController> = asFuture {
         runBackupRestoreFlow(storages, outputDir, mode, restoreOn)
+    }
+
+    override fun runBackupRestoreFlowAsync(
+        storages: List<StorageDomain>,
+        outputDir: Path,
+        mode: BackupTransportMode,
+        restoreOn: BackupRestoreController,
+        resetMode: AppResetMode,
+    ): ListenableFuture<BackupRestoreController> = asFuture {
+        runBackupRestoreFlow(storages, outputDir, mode, restoreOn, resetMode)
     }
 
     override fun performBackupAsync(
@@ -1088,6 +1152,10 @@ internal class BackupRestoreControllerImpl(
 
     override fun uninstallAppAsync(): ListenableFuture<BackupRestoreController> = asFuture {
         uninstallApp()
+    }
+
+    override fun reinstallAppAsync(): ListenableFuture<BackupRestoreController> = asFuture {
+        reinstallApp()
     }
 
     override fun launchAppAsync(): ListenableFuture<BackupRestoreController> = asFuture {

@@ -360,6 +360,7 @@ internal constructor(
                     apiLevel = api,
                     applicationId = applicationId,
                     testApplicationId = testApplicationId,
+                    testedApks = testedApksFor(applicationId, suiteProperties),
                     telemetryPublisher = { key, value ->
                         extensionContext.publishReportEntry(key, value)
                     },
@@ -1223,6 +1224,17 @@ internal constructor(
     internal fun suiteApks(suiteProperties: Properties): List<File> =
         apkFilesIn(BackupReportKeys.readProperty(suiteProperties, PROP_TESTED_APKS)) +
             apkFilesIn(BackupReportKeys.readProperty(suiteProperties, PROP_TEST_APKS))
+
+    /**
+     * Returns the APK files of [applicationId] from [suiteProperties], or an empty list unless the
+     * suite names [applicationId] as the application that it tests.
+     */
+    internal fun testedApksFor(applicationId: String, suiteProperties: Properties): List<Path> {
+        val testedAppId = BackupReportKeys.readProperty(suiteProperties, PROP_TESTED_APPLICATION_ID)
+        if (testedAppId != applicationId) return emptyList()
+        return apkFilesIn(BackupReportKeys.readProperty(suiteProperties, PROP_TESTED_APKS))
+            .map(File::toPath)
+    }
 
     /**
      * Publishes the report entries describing a precondition failure, so that failures detected
