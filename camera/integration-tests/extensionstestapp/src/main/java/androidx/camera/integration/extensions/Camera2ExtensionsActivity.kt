@@ -91,6 +91,7 @@ import androidx.camera.integration.extensions.TestResultType.TEST_RESULT_PASSED
 import androidx.camera.integration.extensions.ValidationErrorCode.ERROR_CODE_EXTENSION_MODE_NOT_SUPPORT
 import androidx.camera.integration.extensions.ValidationErrorCode.ERROR_CODE_NONE
 import androidx.camera.integration.extensions.ValidationErrorCode.ERROR_CODE_SAVE_IMAGE_FAILED
+import androidx.camera.integration.extensions.ValidationErrorCode.ERROR_CODE_TAKE_PICTURE_FAILED
 import androidx.camera.integration.extensions.utils.Camera2ExtensionsUtil.getCamera2ExtensionModeStringFromId
 import androidx.camera.integration.extensions.utils.Camera2ExtensionsUtil.getLensFacingCameraId
 import androidx.camera.integration.extensions.utils.Camera2ExtensionsUtil.getSupportedExtensions
@@ -116,6 +117,7 @@ import java.util.Locale
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicLong
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.CompletableDeferred
@@ -367,6 +369,12 @@ class Camera2ExtensionsActivity : AppCompatActivity() {
 
     /** Used to trigger a picture taking action and waits for the image being saved. */
     private val imageSavedIdlingResource = CountingIdlingResource("imageSaved")
+
+    /**
+     * Records the error reason if the most recent [takePicture] request fails, so instrumentation
+     * tests fail fast instead of hanging until Espresso idling timeout.
+     */
+    @Volatile private var lastImageCaptureError: String? = null
 
     private val receivedCaptureProcessStartedCount: AtomicLong = AtomicLong(0)
     private val receivedPreviewFrameCount: AtomicLong = AtomicLong(0)
@@ -1377,10 +1385,17 @@ class Camera2ExtensionsActivity : AppCompatActivity() {
                     lensFacing == CameraCharacteristics.LENS_FACING_BACK,
                 )
         } catch (e: Exception) {
-            Log.e(TAG, e.toString())
+            handleImageCaptureFailure(
+                "Failed to prepare still image capture: $e",
+                stillImageReader,
+                AtomicBoolean(false),
+                null,
+            )
             return
         }
 
+        val imageReader = stillImageReader!!
+        val captureCompleted = AtomicBoolean(false)
         var takePictureCompleter: Completer<Any>? = null
 
         imageSaveTerminationFuture =
@@ -1389,42 +1404,58 @@ class Camera2ExtensionsActivity : AppCompatActivity() {
                 "imageSaveTerminationFuture"
             }
 
-        stillImageReader!!.setOnImageAvailableListener(
+        imageReader.setOnImageAvailableListener(
             { reader: ImageReader ->
-                val imageUri = acquireImageAndSave(reader, fileName, suffix, rotationDegrees)
-
-                imageUri?.let { sessionImageUriSet.add(it) }
-
-                stillImageReader!!.setOnImageAvailableListener(null, null)
-                takePictureCompleter?.set(null)
-
-                if (!imageSavedIdlingResource.isIdleNow) {
-                    imageSavedIdlingResource.decrement()
+                if (!captureCompleted.compareAndSet(false, true)) {
+                    try {
+                        reader.acquireLatestImage()?.close()
+                    } catch (_: Exception) {}
+                    return@setOnImageAvailableListener
                 }
+                imageReader.setOnImageAvailableListener(null, null)
 
-                coroutineScope.launch(Dispatchers.Main) {
-                    if (isRequestMode) {
-                        if (imageUri == null) {
-                            result.putExtra(
-                                INTENT_EXTRA_KEY_ERROR_CODE,
-                                ERROR_CODE_SAVE_IMAGE_FAILED,
-                            )
+                var imageUri: Uri? = null
+                try {
+                    imageUri = acquireImageAndSave(reader, fileName, suffix, rotationDegrees)
+                    imageUri?.let { sessionImageUriSet.add(it) }
+                    if (imageUri == null) {
+                        lastImageCaptureError = "Failed to save image."
+                    }
+                } catch (e: Exception) {
+                    Log.e(TAG, "Failed to save image.", e)
+                    lastImageCaptureError = "Failed to save image: $e"
+                } finally {
+                    takePictureCompleter?.set(null)
+
+                    if (!imageSavedIdlingResource.isIdleNow) {
+                        imageSavedIdlingResource.decrement()
+                    }
+
+                    val savedUri = imageUri
+                    coroutineScope.launch(Dispatchers.Main) {
+                        if (isRequestMode) {
+                            if (savedUri == null) {
+                                result.putExtra(
+                                    INTENT_EXTRA_KEY_ERROR_CODE,
+                                    ERROR_CODE_SAVE_IMAGE_FAILED,
+                                )
+                            } else {
+                                result.putExtra(INTENT_EXTRA_KEY_IMAGE_URI, savedUri)
+                                result.putExtra(
+                                    INTENT_EXTRA_KEY_IMAGE_ROTATION_DEGREES,
+                                    rotationDegrees,
+                                )
+                            }
+                            finish()
                         } else {
-                            result.putExtra(INTENT_EXTRA_KEY_IMAGE_URI, imageUri)
-                            result.putExtra(
-                                INTENT_EXTRA_KEY_IMAGE_ROTATION_DEGREES,
-                                rotationDegrees,
-                            )
+                            enableUiControl(true)
                         }
-                        finish()
-                    } else {
-                        enableUiControl(true)
                     }
                 }
             },
             imageSaverHandler,
         )
-        submitStillImageCaptureRequest(takePictureCompleter!!)
+        submitStillImageCaptureRequest(imageReader, captureCompleted, takePictureCompleter!!)
     }
 
     /** Acquires the latest image from the image reader and save it to the Pictures folder */
@@ -1474,53 +1505,131 @@ class Camera2ExtensionsActivity : AppCompatActivity() {
         return uri
     }
 
-    private fun submitStillImageCaptureRequest(takePictureCompleter: Completer<Any>?) {
-        coroutineScope.launch(cameraTaskDispatcher) {
-            Preconditions.checkState(
-                cameraCaptureSession != null,
-                "take picture button is only enabled when session is configured successfully",
-            )
-
-            val captureBuilder =
-                cameraDevice!!.createCaptureRequest(CameraDevice.TEMPLATE_STILL_CAPTURE)
-            captureBuilder.addTarget(stillImageReader!!.surface)
-
-            if (cameraCaptureSession is CameraCaptureSession) {
-                (cameraCaptureSession as CameraCaptureSession).capture(
-                    captureBuilder.build(),
-                    object : CaptureCallback() {
-                        override fun onCaptureFailed(
-                            session: CameraCaptureSession,
-                            request: CaptureRequest,
-                            failure: CaptureFailure,
-                        ) {
-                            takePictureCompleter?.set(null)
-                            Log.e(TAG, "Failed to take picture.")
-                        }
-                    },
-                    normalModeCaptureHandler,
-                )
+    private fun handleImageCaptureFailure(
+        reason: String,
+        imageReader: ImageReader?,
+        captureCompleted: AtomicBoolean,
+        takePictureCompleter: Completer<Any>?,
+    ) {
+        Log.e(TAG, reason)
+        if (!captureCompleted.compareAndSet(false, true)) {
+            return
+        }
+        lastImageCaptureError = reason
+        imageReader?.setOnImageAvailableListener(null, null)
+        try {
+            imageReader?.acquireLatestImage()?.close()
+        } catch (_: Exception) {}
+        takePictureCompleter?.set(null)
+        if (!imageSavedIdlingResource.isIdleNow) {
+            imageSavedIdlingResource.decrement()
+        }
+        coroutineScope.launch(Dispatchers.Main) {
+            if (isRequestMode) {
+                result.putExtra(INTENT_EXTRA_KEY_ERROR_CODE, ERROR_CODE_TAKE_PICTURE_FAILED)
+                finish()
             } else {
-                (cameraCaptureSession as CameraExtensionSession).capture(
-                    captureBuilder.build(),
-                    cameraTaskDispatcher.asExecutor(),
-                    object : ExtensionCaptureCallback() {
-                        override fun onCaptureFailed(
-                            session: CameraExtensionSession,
-                            request: CaptureRequest,
-                        ) {
-                            takePictureCompleter?.set(null)
-                            Log.e(TAG, "Failed to take picture.")
-                        }
+                enableUiControl(true)
+            }
+        }
+    }
 
-                        override fun onCaptureSequenceCompleted(
-                            session: CameraExtensionSession,
-                            sequenceId: Int,
-                        ) {
-                            Log.v(TAG, "onCaptureProcessSequenceCompleted: $sequenceId")
-                        }
-                    },
+    private fun submitStillImageCaptureRequest(
+        imageReader: ImageReader,
+        captureCompleted: AtomicBoolean,
+        takePictureCompleter: Completer<Any>?,
+    ) {
+        coroutineScope.launch(cameraTaskDispatcher) {
+            try {
+                Preconditions.checkState(
+                    cameraCaptureSession != null,
+                    "take picture button is only enabled when session is configured successfully",
                 )
+
+                val captureBuilder =
+                    cameraDevice!!.createCaptureRequest(CameraDevice.TEMPLATE_STILL_CAPTURE)
+                captureBuilder.addTarget(imageReader.surface)
+
+                if (cameraCaptureSession is CameraCaptureSession) {
+                    (cameraCaptureSession as CameraCaptureSession).capture(
+                        captureBuilder.build(),
+                        object : CaptureCallback() {
+                            override fun onCaptureFailed(
+                                session: CameraCaptureSession,
+                                request: CaptureRequest,
+                                failure: CaptureFailure,
+                            ) {
+                                handleImageCaptureFailure(
+                                    "Failed to take picture (reason=${failure.reason}).",
+                                    imageReader,
+                                    captureCompleted,
+                                    takePictureCompleter,
+                                )
+                            }
+
+                            override fun onCaptureSequenceAborted(
+                                session: CameraCaptureSession,
+                                sequenceId: Int,
+                            ) {
+                                handleImageCaptureFailure(
+                                    "Failed to take picture (sequence aborted: $sequenceId).",
+                                    imageReader,
+                                    captureCompleted,
+                                    takePictureCompleter,
+                                )
+                            }
+                        },
+                        normalModeCaptureHandler,
+                    )
+                } else {
+                    (cameraCaptureSession as CameraExtensionSession).capture(
+                        captureBuilder.build(),
+                        cameraTaskDispatcher.asExecutor(),
+                        object : ExtensionCaptureCallback() {
+                            override fun onCaptureFailed(
+                                session: CameraExtensionSession,
+                                request: CaptureRequest,
+                            ) {
+                                handleImageCaptureFailure(
+                                    "Failed to take picture (extension capture failed).",
+                                    imageReader,
+                                    captureCompleted,
+                                    takePictureCompleter,
+                                )
+                            }
+
+                            override fun onCaptureSequenceAborted(
+                                session: CameraExtensionSession,
+                                sequenceId: Int,
+                            ) {
+                                handleImageCaptureFailure(
+                                    "Failed to take picture (extension sequence aborted:" +
+                                        " $sequenceId).",
+                                    imageReader,
+                                    captureCompleted,
+                                    takePictureCompleter,
+                                )
+                            }
+
+                            override fun onCaptureSequenceCompleted(
+                                session: CameraExtensionSession,
+                                sequenceId: Int,
+                            ) {
+                                Log.v(TAG, "onCaptureProcessSequenceCompleted: $sequenceId")
+                            }
+                        },
+                    )
+                }
+            } catch (e: Exception) {
+                handleImageCaptureFailure(
+                    "Failed to submit still capture request: $e",
+                    imageReader,
+                    captureCompleted,
+                    takePictureCompleter,
+                )
+                if (e is CancellationException) {
+                    throw e
+                }
             }
         }
     }
@@ -1609,6 +1718,8 @@ class Camera2ExtensionsActivity : AppCompatActivity() {
     @VisibleForTesting
     fun getImageSavedIdlingResource(): CountingIdlingResource = imageSavedIdlingResource
 
+    @VisibleForTesting fun getLastImageCaptureError(): String? = lastImageCaptureError
+
     private fun resetCameraClosedIdlingResource() {
         if (cameraClosedIdlingResource.isIdleNow) {
             cameraClosedIdlingResource.increment()
@@ -1636,6 +1747,7 @@ class Camera2ExtensionsActivity : AppCompatActivity() {
     }
 
     private fun resetImageSavedIdlingResource() {
+        lastImageCaptureError = null
         if (imageSavedIdlingResource.isIdleNow) {
             imageSavedIdlingResource.increment()
         }

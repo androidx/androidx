@@ -69,6 +69,10 @@ internal fun ActivityScenario<Camera2ExtensionsActivity>.waitForImageSavedIdle()
         IdlingRegistry.getInstance().unregister(idlingResource)
         withActivity { deleteSessionImages() }
     }
+    val captureError = withActivity { getLastImageCaptureError().orEmpty() }
+    if (captureError.isNotEmpty()) {
+        throw AssertionError(captureError)
+    }
 }
 
 /**
