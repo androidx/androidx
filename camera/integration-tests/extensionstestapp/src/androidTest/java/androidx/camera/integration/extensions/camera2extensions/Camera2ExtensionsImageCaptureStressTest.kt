@@ -27,6 +27,7 @@ import android.view.Surface
 import androidx.camera.camera2.Camera2Config
 import androidx.camera.integration.extensions.util.Camera2ExtensionsTestUtil
 import androidx.camera.integration.extensions.util.Camera2ExtensionsTestUtil.assumeCameraExtensionSupported
+import androidx.camera.integration.extensions.util.Camera2ExtensionsTestUtil.closeCameraDeviceAndAwait
 import androidx.camera.integration.extensions.util.Camera2ExtensionsTestUtil.createCaptureImageReader
 import androidx.camera.integration.extensions.util.Camera2ExtensionsTestUtil.openCameraDevice
 import androidx.camera.integration.extensions.util.Camera2ExtensionsTestUtil.openExtensionSession
@@ -41,6 +42,7 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.filters.LargeTest
 import androidx.test.filters.SdkSuppress
 import com.google.common.truth.Truth.assertThat
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assume.assumeFalse
@@ -79,6 +81,7 @@ class Camera2ExtensionsImageCaptureStressTest(private val config: CameraIdExtens
     private val cameraManager = context.getSystemService(Context.CAMERA_SERVICE) as CameraManager
 
     private lateinit var cameraDevice: CameraDevice
+    private val cameraClosedDeferred = CompletableDeferred<Unit>()
     private lateinit var imageReader: ImageReader
     private lateinit var captureSurface: Surface
     private lateinit var extensionSession: CameraExtensionSession
@@ -109,7 +112,7 @@ class Camera2ExtensionsImageCaptureStressTest(private val config: CameraIdExtens
         val extensionsCharacteristics = cameraManager.getCameraExtensionCharacteristics(cameraId)
         assumeCameraExtensionSupported(cameraManager, cameraId, extensionMode)
 
-        cameraDevice = openCameraDevice(cameraManager, cameraId)
+        cameraDevice = openCameraDevice(cameraManager, cameraId, cameraClosedDeferred)
         imageReader = createCaptureImageReader(extensionsCharacteristics, extensionMode)
         captureSurface = imageReader.surface
         val outputConfigurationCapture = OutputConfiguration(captureSurface)
@@ -119,13 +122,13 @@ class Camera2ExtensionsImageCaptureStressTest(private val config: CameraIdExtens
     }
 
     @After
-    fun tearDown() {
+    fun tearDown(): Unit = runBlocking {
         if (::extensionSession.isInitialized) {
-            extensionSession.close()
+            runCatching { extensionSession.close() }
         }
 
         if (::cameraDevice.isInitialized) {
-            cameraDevice.close()
+            closeCameraDeviceAndAwait(cameraDevice, cameraClosedDeferred)
         }
 
         if (::imageReader.isInitialized) {
@@ -143,12 +146,10 @@ class Camera2ExtensionsImageCaptureStressTest(private val config: CameraIdExtens
             val image = takePicture(cameraDevice, extensionSession, imageReader)
             assertThat(image).isNotNull()
 
-            image?.let {
+            requireNotNull(image).use {
                 assertThat(it.timestamp).isGreaterThan(0)
                 assertImageIsValid(it, imageReader.width, imageReader.height)
             }
-
-            image!!.close()
         }
     }
 }
