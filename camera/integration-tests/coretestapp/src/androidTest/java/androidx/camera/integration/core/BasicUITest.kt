@@ -24,6 +24,7 @@ import android.os.Build
 import android.view.SurfaceView
 import android.view.TextureView
 import androidx.camera.camera2.Camera2Config
+import androidx.camera.core.CameraSelector
 import androidx.camera.integration.core.CameraXActivity.BIND_PREVIEW
 import androidx.camera.integration.core.CameraXActivity.BIND_VIDEO_CAPTURE
 import androidx.camera.integration.core.CameraXActivity.INTENT_EXTRA_AUDIO_CHANNEL_COUNT
@@ -56,30 +57,17 @@ import org.junit.runners.Parameterized
 @RunWith(Parameterized::class)
 class BasicUITest(private val implName: String) {
 
-    @get:Rule
-    val requireForegroundRule = RequireForegroundRule {
-        assumeTrue(CameraUtil.deviceHasCamera())
-        CoreAppTestUtil.assumeCompatibleDevice()
-    }
-
-    @get:Rule
-    val useCamera =
-        CameraUtil.grantCameraPermissionAndPreTestAndPostTest(
-            CameraUtil.PreTestCameraIdList(Camera2Config.defaultConfig())
-        )
-
-    @get:Rule
-    val permissionRule: GrantPermissionRule =
-        GrantPermissionRule.grant(
-            Manifest.permission.WRITE_EXTERNAL_STORAGE,
-            Manifest.permission.RECORD_AUDIO,
+    @get:Rule(order = 0)
+    val postTestCameraAvailability =
+        CameraUtil.PostTestCameraAvailability(
+            listOf(CameraSelector.LENS_FACING_BACK, CameraSelector.LENS_FACING_FRONT)
         )
 
     // Skip DetectLeaksAfterTestSuccess on API 27 and 29 devices. Some objects (analyzer or taking
     // picture related) might not be released immediately after the activity is destroyed. The same
     // code won't cause the leak issue on other API level devices. Keep DetectLeaksAfterTestSuccess
     // to run on non-API-27/29 devices to have a chance to catch the possible memory leak issues.
-    @get:Rule
+    @get:Rule(order = 1)
     val detectLeaks =
         if (Build.VERSION.SDK_INT == 27 || Build.VERSION.SDK_INT == 29) {
             // no-op TestRule
@@ -87,6 +75,27 @@ class BasicUITest(private val implName: String) {
         } else {
             DetectLeaksAfterTestSuccess(TAG)
         }
+
+    @get:Rule(order = 2)
+    val requireForegroundRule = RequireForegroundRule {
+        assumeTrue(CameraUtil.deviceHasCamera())
+        CoreAppTestUtil.assumeCompatibleDevice()
+    }
+
+    @get:Rule(order = 3)
+    val useCamera =
+        CameraUtil.grantCameraPermissionAndPreTestAndPostTest(
+            CameraUtil.PreTestCamera(),
+            CameraUtil.PreTestCameraIdList(Camera2Config.defaultConfig()),
+            /* postTestCameraAvailability= */ null,
+        )
+
+    @get:Rule(order = 4)
+    val permissionRule: GrantPermissionRule =
+        GrantPermissionRule.grant(
+            Manifest.permission.WRITE_EXTERNAL_STORAGE,
+            Manifest.permission.RECORD_AUDIO,
+        )
 
     private val launchIntent =
         Intent(ApplicationProvider.getApplicationContext(), CameraXActivity::class.java)

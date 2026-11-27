@@ -60,27 +60,35 @@ private const val ROTATE_TIMEOUT_MS = 10000L
 class ExistingActivityLifecycleTest(private val implName: String) {
     private val device = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
 
-    @get:Rule
+    @get:Rule(order = 0) val repeatRule = RepeatRule()
+
+    @get:Rule(order = 1)
+    val postTestCameraAvailability =
+        CameraUtil.PostTestCameraAvailability(
+            listOf(CameraSelector.LENS_FACING_BACK, CameraSelector.LENS_FACING_FRONT)
+        )
+
+    @get:Rule(order = 2)
     val requireForegroundRule = RequireForegroundRule {
         Assume.assumeFalse("Ignore Cuttlefish", Build.MODEL.contains("Cuttlefish"))
         Assume.assumeTrue(CameraUtil.deviceHasCamera())
         CoreAppTestUtil.assumeCompatibleDevice()
     }
 
-    @get:Rule
+    @get:Rule(order = 3)
     val useCamera =
         CameraUtil.grantCameraPermissionAndPreTestAndPostTest(
-            PreTestCameraIdList(Camera2Config.defaultConfig())
+            CameraUtil.PreTestCamera(),
+            PreTestCameraIdList(Camera2Config.defaultConfig()),
+            /* postTestCameraAvailability= */ null,
         )
 
-    @get:Rule
+    @get:Rule(order = 4)
     val permissionRule: GrantPermissionRule =
         GrantPermissionRule.grant(
             Manifest.permission.WRITE_EXTERNAL_STORAGE,
             Manifest.permission.RECORD_AUDIO,
         )
-
-    @get:Rule val repeatRule = RepeatRule()
 
     private val launchIntent =
         Intent(ApplicationProvider.getApplicationContext(), CameraXActivity::class.java)

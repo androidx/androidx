@@ -22,22 +22,22 @@
     <application>
         <activity
             android:name="androidx.camera.testing.impl.activity.ForegroundTestActivity"
-            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden"
             android:exported="true"
             android:label="ForegroundTestActivity" />
         <activity
             android:name="androidx.camera.testing.impl.activity.RequestResultTestActivity"
-            android:configChanges="orientation|screenSize"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden"
             android:exported="true"
             android:label="RequestResultTestActivity" />
         <activity
             android:name="androidx.camera.testing.impl.activity.Camera2TestActivity"
-            android:configChanges="orientation|screenSize|keyboardHidden"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden"
             android:exported="true"
             android:label="Camera2 TestActivity" />
         <activity
             android:name="androidx.camera.testing.impl.activity.EmptyActivity"
-            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden"
             android:exported="true"
             android:label="EmptyActivity"
             android:theme="@style/Theme.AppCompat" />
