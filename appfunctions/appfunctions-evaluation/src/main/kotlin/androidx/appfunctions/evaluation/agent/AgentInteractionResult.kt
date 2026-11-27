@@ -79,6 +79,8 @@ private constructor(
      * still requesting AppFunction calls.
      *
      * [turns] contains the conversation turns completed within the maximum number of steps.
+     *
+     * @see AppFunctionAgent.maxSteps
      */
     public class MaxStepsReached
     internal constructor(
