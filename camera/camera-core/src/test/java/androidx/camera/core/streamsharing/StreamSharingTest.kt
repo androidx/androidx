@@ -55,6 +55,8 @@ import androidx.camera.core.impl.CameraCaptureResult
 import androidx.camera.core.impl.CaptureConfig
 import androidx.camera.core.impl.ConstantObservable
 import androidx.camera.core.impl.DeferrableSurface
+import androidx.camera.core.impl.ImageInputConfig
+import androidx.camera.core.impl.ImageInputConfig.OPTION_INPUT_SUPPORTED_DYNAMIC_RANGES
 import androidx.camera.core.impl.MutableOptionsBundle
 import androidx.camera.core.impl.Observable
 import androidx.camera.core.impl.SessionConfig
@@ -531,6 +533,64 @@ class StreamSharingTest {
                     .dynamicRange
             )
             .isEqualTo(HLG_10_BIT)
+    }
+
+    @Test
+    fun getParentSupportedDynamicRanges_isSupportedDynamicRangesOfChildSettingIt() {
+        // Arrange: e.g. a VideoCapture child sets its supported dynamic ranges while a Preview
+        // child doesn't.
+        val childWithSupportedDynamicRanges =
+            FakeUseCase(
+                FakeUseCaseConfig.Builder()
+                    .setSurfaceOccupancyPriority(1)
+                    .apply {
+                        mutableConfig.insertOption(
+                            OPTION_INPUT_SUPPORTED_DYNAMIC_RANGES,
+                            setOf(SDR, HLG_10_BIT),
+                        )
+                    }
+                    .useCaseConfig
+            )
+        val childWithoutSupportedDynamicRanges =
+            FakeUseCase(FakeUseCaseConfig.Builder().setSurfaceOccupancyPriority(2).useCaseConfig)
+        streamSharing =
+            StreamSharing(
+                camera,
+                secondaryCamera,
+                CompositionSettings.DEFAULT,
+                CompositionSettings.DEFAULT,
+                setOf(childWithSupportedDynamicRanges, childWithoutSupportedDynamicRanges),
+                emptyList(),
+                useCaseConfigFactory,
+            )
+
+        // Act.
+        val config = streamSharing.mergeConfigs(camera.cameraInfoInternal, null, null)
+
+        // Assert.
+        assertThat((config as ImageInputConfig).supportedDynamicRanges)
+            .containsExactly(SDR, HLG_10_BIT)
+    }
+
+    @Test
+    fun getParentSupportedDynamicRanges_isNull_whenNoChildSetsIt() {
+        // Arrange.
+        streamSharing =
+            StreamSharing(
+                camera,
+                secondaryCamera,
+                CompositionSettings.DEFAULT,
+                CompositionSettings.DEFAULT,
+                setOf(child1, child2),
+                emptyList(),
+                useCaseConfigFactory,
+            )
+
+        // Act.
+        val config = streamSharing.mergeConfigs(camera.cameraInfoInternal, null, null)
+
+        // Assert.
+        assertThat((config as ImageInputConfig).supportedDynamicRanges).isNull()
     }
 
     @Test(expected = IllegalArgumentException::class)

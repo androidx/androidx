@@ -41,6 +41,8 @@ import androidx.camera.core.Camera
 import androidx.camera.core.CameraInfo
 import androidx.camera.core.CameraSelector
 import androidx.camera.core.CameraXConfig
+import androidx.camera.core.DynamicRange.BIT_DEPTH_10_BIT
+import androidx.camera.core.DynamicRange.HDR_UNSPECIFIED_10_BIT
 import androidx.camera.core.DynamicRange.HLG_10_BIT
 import androidx.camera.core.DynamicRange.SDR
 import androidx.camera.core.MirrorMode
@@ -554,6 +556,33 @@ abstract class VideoRecordingTestBase(
             recordingSession.createRecording(recorder = recorder).recordAndVerify()
             recordingSession.createRecording(recorder = recorder).recordAndVerify()
         }
+    }
+
+    // Only verifies the fix on devices whose camera supports a 10-bit dynamic range not supported
+    // by Recorder, e.g. HDR10+ on SM-F766U. Otherwise any resolved 10-bit dynamic range passes.
+    @FirstAvailableCameraOnly
+    @SdkSuppress(minSdkVersion = 33)
+    @Test
+    fun canRecordWithHdrUnspecified10Bit_resolvesToSupportedDynamicRange() {
+        // Arrange.
+        val supported10BitDynamicRanges =
+            videoCapabilities.supportedDynamicRanges.filter { it.bitDepth == BIT_DEPTH_10_BIT }
+        assumeTrue(
+            "Recorder does not support any 10-bit dynamic range",
+            supported10BitDynamicRanges.isNotEmpty(),
+        )
+        val recorder = Recorder.Builder().build()
+        val videoCapture =
+            VideoCapture.Builder(recorder).setDynamicRange(HDR_UNSPECIFIED_10_BIT).build()
+
+        // Act.
+        checkAndBindUseCases(preview, videoCapture)
+
+        // Assert: the camera may support 10-bit dynamic ranges not supported by Recorder, e.g.
+        // HDR10+, but the resolved dynamic range must be one supported by Recorder.
+        val streamSpec = checkNotNull(videoCapture.attachedStreamSpec) { "No attached StreamSpec" }
+        assertThat(streamSpec.dynamicRange).isIn(supported10BitDynamicRanges)
+        recordingSession.createRecording(recorder = recorder).recordAndVerify()
     }
 
     @FirstAvailableCameraOnly

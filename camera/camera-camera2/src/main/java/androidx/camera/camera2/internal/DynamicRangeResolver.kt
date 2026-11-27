@@ -134,10 +134,18 @@ public class DynamicRangeResolver(public val cameraMetadata: CameraMetadata) {
         outCombinedConstraints: MutableSet<DynamicRange>,
     ): DynamicRange {
         val requestedDynamicRange = config.dynamicRange
+        // Only resolve to the dynamic ranges supported by the output of the use case, if set.
+        val useCaseSupportedDynamicRanges = config.supportedDynamicRanges
+        val useCaseConstraints =
+            if (useCaseSupportedDynamicRanges != null) {
+                outCombinedConstraints.intersect(useCaseSupportedDynamicRanges)
+            } else {
+                outCombinedConstraints
+            }
         val resolvedDynamicRange: DynamicRange? =
             resolveDynamicRange(
                 requestedDynamicRange,
-                outCombinedConstraints,
+                useCaseConstraints,
                 orderedExistingDynamicRanges,
                 orderedNewDynamicRanges,
                 config.targetName,
@@ -147,8 +155,9 @@ public class DynamicRangeResolver(public val cameraMetadata: CameraMetadata) {
         } else {
             throw IllegalArgumentException(
                 "Unable to resolve supported " +
-                    "dynamic range. The dynamic range may not be supported on the device " +
-                    "or may not be allowed concurrently with other attached use cases.\n" +
+                    "dynamic range. The dynamic range may not be supported on the device, " +
+                    "may not be allowed concurrently with other attached use cases, " +
+                    "or may not be supported by the output of the use case.\n" +
                     "Use case:\n" +
                     "  ${config.targetName}\n" +
                     "Requested dynamic range:\n" +
@@ -156,7 +165,10 @@ public class DynamicRangeResolver(public val cameraMetadata: CameraMetadata) {
                     "Supported dynamic ranges:\n" +
                     "  $supportedDynamicRanges\n" +
                     "Constrained set of concurrent dynamic ranges:\n" +
-                    "  $outCombinedConstraints"
+                    "  $outCombinedConstraints" +
+                    (useCaseSupportedDynamicRanges?.let {
+                        "\nDynamic ranges supported by the output of the use case:\n  $it"
+                    } ?: "")
             )
         }
         return resolvedDynamicRange

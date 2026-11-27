@@ -74,6 +74,7 @@ import androidx.camera.core.impl.CameraFactory
 import androidx.camera.core.impl.CameraInfoInternal
 import androidx.camera.core.impl.EncoderProfilesProxy
 import androidx.camera.core.impl.ImageFormatConstants.INTERNAL_DEFINED_IMAGE_FORMAT_PRIVATE
+import androidx.camera.core.impl.ImageInputConfig
 import androidx.camera.core.impl.ImageOutputConfig
 import androidx.camera.core.impl.MutableOptionsBundle
 import androidx.camera.core.impl.MutableStateObservable
@@ -601,6 +602,36 @@ class VideoCaptureTest {
     }
 
     @Test
+    fun addUseCases_resolutionSelectorSet_throwsWhenDynamicRangeNotSupportedByVideoOutput() {
+        // Arrange: the requested HDR10 is not supported by the VideoOutput. The quality-based
+        // resolution selection is skipped since a ResolutionSelector is set.
+        setupCamera()
+        createCameraUseCaseAdapter()
+        val videoOutput =
+            createVideoOutput(
+                videoCapabilities =
+                    createVideoCapabilitiesWithDynamicRanges(
+                        setOf(DynamicRange.SDR, DynamicRange.HLG_10_BIT)
+                    )
+            )
+        val videoCapture =
+            createVideoCapture(
+                videoOutput,
+                dynamicRange = DynamicRange.HDR10_10_BIT,
+                resolutionSelector = ResolutionSelector.Builder().build(),
+            )
+
+        // Assert.
+        val exception =
+            assertThrows(CameraUseCaseAdapter.CameraException::class.java) {
+                // Act.
+                addAndAttachUseCases(videoCapture)
+            }
+        assertThat(exception.cause).isInstanceOf(IllegalArgumentException::class.java)
+        assertThat(exception.cause!!.message).contains("is not supported by the VideoOutput")
+    }
+
+    @Test
     fun addUseCases_videoOutputReportsNoDynamicRange_doesNotThrow() {
         // Arrange: e.g. a custom VideoOutput that doesn't provide VideoCapabilities.
         setupCamera()
@@ -610,6 +641,45 @@ class VideoCaptureTest {
 
         // Act & Assert: no exception.
         addAndAttachUseCases(videoCapture)
+    }
+
+    @Test
+    fun addUseCases_setsSupportedDynamicRangesOfVideoOutput() {
+        // Arrange.
+        setupCamera()
+        createCameraUseCaseAdapter()
+        val videoOutput =
+            createVideoOutput(
+                videoCapabilities =
+                    createVideoCapabilitiesWithDynamicRanges(
+                        setOf(DynamicRange.SDR, DynamicRange.HLG_10_BIT)
+                    )
+            )
+        val videoCapture =
+            createVideoCapture(videoOutput, dynamicRange = DynamicRange.HDR_UNSPECIFIED_10_BIT)
+
+        // Act.
+        addAndAttachUseCases(videoCapture)
+
+        // Assert: an unspecified dynamic range can only be resolved within the dynamic ranges
+        // supported by the VideoOutput.
+        assertThat((videoCapture.currentConfig as ImageInputConfig).supportedDynamicRanges)
+            .containsExactly(DynamicRange.SDR, DynamicRange.HLG_10_BIT)
+    }
+
+    @Test
+    fun addUseCases_videoOutputReportsNoDynamicRange_supportedDynamicRangesNotSet() {
+        // Arrange.
+        setupCamera()
+        createCameraUseCaseAdapter()
+        val videoOutput = createVideoOutput(videoCapabilities = VideoCapabilities.EMPTY)
+        val videoCapture = createVideoCapture(videoOutput)
+
+        // Act.
+        addAndAttachUseCases(videoCapture)
+
+        // Assert.
+        assertThat((videoCapture.currentConfig as ImageInputConfig).supportedDynamicRanges).isNull()
     }
 
     @Test
