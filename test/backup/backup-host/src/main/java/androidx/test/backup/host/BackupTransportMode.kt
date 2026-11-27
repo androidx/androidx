@@ -47,7 +47,11 @@ public class BackupTransportMode private constructor(private val name: String) {
         @JvmField
         public val CLOUD_ENCRYPTED: BackupTransportMode = BackupTransportMode("CLOUD_ENCRYPTED")
 
-        /** Simulates standard cloud-based backup without client-side encryption bounds. */
+        /**
+         * Simulates standard cloud-based backup without client-side encryption bounds.
+         *
+         * Backups in this mode don't include authentication data, such as restore credentials.
+         */
         @JvmField
         public val CLOUD_UNENCRYPTED: BackupTransportMode = BackupTransportMode("CLOUD_UNENCRYPTED")
 

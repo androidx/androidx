@@ -28,10 +28,13 @@ import java.io.File
 import java.io.IOException
 import java.nio.file.Files
 import java.nio.file.Path
+import java.nio.file.StandardCopyOption
 import java.time.Duration
 import java.util.Locale
 import java.util.logging.Logger
+import java.util.zip.ZipEntry
 import java.util.zip.ZipFile
+import java.util.zip.ZipOutputStream
 import kotlin.coroutines.AbstractCoroutineContextElement
 import kotlin.coroutines.CoroutineContext
 import kotlin.coroutines.EmptyCoroutineContext
@@ -562,6 +565,14 @@ internal class BackupRestoreControllerImpl(
             )
         when (result) {
             is BackupResult.Success -> {
+                if (
+                    mode == BackupTransportMode.CLOUD_UNENCRYPTED && clearAuthBackupData(backupFile)
+                ) {
+                    logger.info(
+                        "Removed authentication data from ${backupFile.name}, which $mode " +
+                            "backups don't include."
+                    )
+                }
                 logger.info(
                     "BackupService successfully created production backup archive: " +
                         backupFile.absolutePath
@@ -1254,6 +1265,41 @@ internal class BackupRestoreControllerImpl(
             } catch (_: IOException) {
                 false
             }
+
+        /**
+         * Empties the authentication data of the archive [backupFile], and returns whether it had
+         * any. The entry stays in the archive, so that restoring it also empties the authentication
+         * data on the device. Deletes the archive if the data can't be removed.
+         *
+         * @throws IOException if the archive can't be read or rewritten
+         */
+        internal fun clearAuthBackupData(backupFile: File): Boolean {
+            val archive = backupFile.toPath().toAbsolutePath()
+            try {
+                if (authBackupByteSize(backupFile) == 0L) return false
+                val rewritten = Files.createTempFile(archive.parent, backupFile.name, ".tmp")
+                try {
+                    ZipFile(backupFile).use { zip ->
+                        ZipOutputStream(Files.newOutputStream(rewritten)).use { out ->
+                            for (entry in zip.entries()) {
+                                out.putNextEntry(ZipEntry(entry.name))
+                                if (entry.name != Service.AUTH_DATA_FILE) {
+                                    zip.getInputStream(entry).use { it.copyTo(out) }
+                                }
+                                out.closeEntry()
+                            }
+                        }
+                    }
+                    Files.move(rewritten, archive, StandardCopyOption.REPLACE_EXISTING)
+                } finally {
+                    Files.deleteIfExists(rewritten)
+                }
+                return true
+            } catch (e: Exception) {
+                Files.deleteIfExists(archive)
+                throw IOException("Failed to remove authentication data from ${backupFile.name}", e)
+            }
+        }
 
         internal fun detectTransportModeFromArchive(backupFile: Path): BackupTransportMode? =
             try {
