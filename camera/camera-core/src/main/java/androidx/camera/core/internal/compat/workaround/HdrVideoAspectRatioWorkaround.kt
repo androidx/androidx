@@ -18,9 +18,11 @@ package androidx.camera.core.internal.compat.workaround
 
 import android.util.Rational
 import android.util.Size
+import androidx.camera.core.AspectRatio
 import androidx.camera.core.DynamicRange
 import androidx.camera.core.Preview
 import androidx.camera.core.UseCase
+import androidx.camera.core.featuregroup.impl.feature.DynamicRangeFeature
 import androidx.camera.core.impl.MutableConfig
 import androidx.camera.core.impl.SessionConfig.SESSION_TYPE_HIGH_SPEED
 import androidx.camera.core.impl.StreamSpec
@@ -34,15 +36,38 @@ import androidx.camera.core.internal.compat.quirk.HdrRepeatingRequestFailureQuir
  * Workaround to avoid an HDR VideoCapture outputting to the encoder surface together with a
  * repeating stream of a different aspect ratio.
  *
- * After resolutions are selected, surface processing is force enabled for the HDR VideoCapture if
- * no Preview has the same aspect ratio as the video. The camera then outputs to a SurfaceTexture
- * instead of the encoder surface.
+ * Two steps are taken:
+ * - Before resolutions are selected, a Preview without app resolution settings prefers 16:9
+ *   resolutions when it is bound with an HDR VideoCapture, so that it usually has the same aspect
+ *   ratio as the video.
+ * - After resolutions are selected, surface processing is force enabled for the HDR VideoCapture if
+ *   no Preview has the same aspect ratio as the video. The camera then outputs to a SurfaceTexture
+ *   instead of the encoder surface.
  *
  * @see HdrRepeatingRequestFailureQuirk
  */
 public object HdrVideoAspectRatioWorkaround {
     private val isQuirkEnabled: Boolean
         get() = DeviceQuirks.get(HdrRepeatingRequestFailureQuirk::class.java) != null
+
+    /**
+     * Returns the preferred default aspect ratio for a Preview bound together with [useCases].
+     *
+     * Returns [AspectRatio.RATIO_16_9] when the quirk is enabled and [useCases] contain a
+     * VideoCapture that requests a 10-bit HDR dynamic range, or [AspectRatio.RATIO_DEFAULT]
+     * otherwise.
+     */
+    @JvmStatic
+    @AspectRatio.Ratio
+    public fun getDefaultPreviewAspectRatio(useCases: Collection<UseCase>): Int =
+        if (
+            isQuirkEnabled &&
+                useCases.any { it.isVideoCapture() && it.getRequestedDynamicRange().isHdr10Bit() }
+        ) {
+            AspectRatio.RATIO_16_9
+        } else {
+            AspectRatio.RATIO_DEFAULT
+        }
 
     /**
      * Returns whether surface processing should be force enabled for [useCase].
@@ -82,6 +107,14 @@ public object HdrVideoAspectRatioWorkaround {
 
     private fun Size.matchesAspectRatioOf(other: Size): Boolean =
         other.height > 0 && hasMatchingAspectRatio(this, Rational(other.width, other.height))
+
+    // The dynamic range set by a feature group is only merged into the config later in the
+    // binding flow, so it's checked first.
+    private fun UseCase.getRequestedDynamicRange(): DynamicRange {
+        val featureGroup = featureGroup ?: return currentConfig.dynamicRange
+        return featureGroup.filterIsInstance<DynamicRangeFeature>().firstOrNull()?.dynamicRange
+            ?: DynamicRangeFeature.DEFAULT_DYNAMIC_RANGE
+    }
 
     // Unlike DynamicRange.is10BitHdr(), it doesn't require a fully specified dynamic range, so
     // that HDR_UNSPECIFIED_10_BIT is included.

@@ -17,9 +17,12 @@
 package androidx.camera.core.internal.compat.workaround
 
 import android.util.Size
+import androidx.camera.core.AspectRatio
 import androidx.camera.core.DynamicRange
+import androidx.camera.core.ImageCapture
 import androidx.camera.core.Preview
 import androidx.camera.core.UseCase
+import androidx.camera.core.featuregroup.GroupableFeature
 import androidx.camera.core.impl.MutableOptionsBundle
 import androidx.camera.core.impl.SessionConfig
 import androidx.camera.core.impl.StreamSpec
@@ -65,6 +68,85 @@ class HdrVideoAspectRatioWorkaroundTest {
         setBrand("google")
 
         assertThat(isQuirkLoaded()).isFalse()
+    }
+
+    @Test
+    fun getDefaultPreviewAspectRatio_withHdrVideoCapture_returns16x9() {
+        setBrand("samsung")
+
+        listOf(
+                DynamicRange.HLG_10_BIT,
+                DynamicRange.HDR_UNSPECIFIED_10_BIT,
+                DynamicRange.HDR10_10_BIT,
+                DynamicRange.HDR10_PLUS_10_BIT,
+                DynamicRange.DOLBY_VISION_10_BIT,
+            )
+            .forEach {
+                assertThat(getDefaultPreviewAspectRatio(preview, videoCapture(it)))
+                    .isEqualTo(AspectRatio.RATIO_16_9)
+            }
+    }
+
+    @Test
+    fun getDefaultPreviewAspectRatio_withHdrFeatureGroup_returns16x9() {
+        setBrand("samsung")
+        val video =
+            videoCapture(DynamicRange.UNSPECIFIED).apply {
+                setFeatureGroup(setOf(GroupableFeature.HDR_HLG10))
+            }
+
+        assertThat(getDefaultPreviewAspectRatio(preview, video)).isEqualTo(AspectRatio.RATIO_16_9)
+    }
+
+    @Test
+    fun getDefaultPreviewAspectRatio_withSdrFeatureGroup_returnsDefault() {
+        setBrand("samsung")
+        val video =
+            videoCapture(DynamicRange.HLG_10_BIT).apply {
+                setFeatureGroup(setOf(GroupableFeature.FPS_60))
+            }
+
+        assertThat(getDefaultPreviewAspectRatio(preview, video))
+            .isEqualTo(AspectRatio.RATIO_DEFAULT)
+    }
+
+    @Test
+    fun getDefaultPreviewAspectRatio_withSdrVideoCapture_returnsDefault() {
+        setBrand("samsung")
+
+        assertThat(getDefaultPreviewAspectRatio(preview, videoCapture(DynamicRange.SDR)))
+            .isEqualTo(AspectRatio.RATIO_DEFAULT)
+    }
+
+    @Test
+    fun getDefaultPreviewAspectRatio_withNon10BitHdrVideoCapture_returnsDefault() {
+        setBrand("samsung")
+
+        listOf(
+                DynamicRange.SDR_SMPTE_2094_50,
+                DynamicRange.DOLBY_VISION_8_BIT,
+                DynamicRange.UNSPECIFIED,
+            )
+            .forEach {
+                assertThat(getDefaultPreviewAspectRatio(preview, videoCapture(it)))
+                    .isEqualTo(AspectRatio.RATIO_DEFAULT)
+            }
+    }
+
+    @Test
+    fun getDefaultPreviewAspectRatio_withoutVideoCapture_returnsDefault() {
+        setBrand("samsung")
+
+        assertThat(getDefaultPreviewAspectRatio(preview, ImageCapture.Builder().build()))
+            .isEqualTo(AspectRatio.RATIO_DEFAULT)
+    }
+
+    @Test
+    fun getDefaultPreviewAspectRatio_onOtherDevice_returnsDefault() {
+        setBrand("google")
+
+        assertThat(getDefaultPreviewAspectRatio(preview, videoCapture(DynamicRange.HLG_10_BIT)))
+            .isEqualTo(AspectRatio.RATIO_DEFAULT)
     }
 
     @Test
@@ -235,6 +317,9 @@ class HdrVideoAspectRatioWorkaroundTest {
 
     private fun isQuirkLoaded() =
         DeviceQuirks.get(HdrRepeatingRequestFailureQuirk::class.java) != null
+
+    private fun getDefaultPreviewAspectRatio(vararg useCases: UseCase): Int =
+        HdrVideoAspectRatioWorkaround.getDefaultPreviewAspectRatio(useCases.toList())
 
     private fun shouldForceEnableSurfaceProcessing(
         useCase: UseCase,

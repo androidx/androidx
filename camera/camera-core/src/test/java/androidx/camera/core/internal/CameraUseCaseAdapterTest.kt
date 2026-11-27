@@ -29,6 +29,7 @@ import android.util.Size
 import android.view.Surface
 import androidx.annotation.RequiresApi
 import androidx.camera.camera2.impl.Camera2ImplConfig
+import androidx.camera.core.AspectRatio
 import androidx.camera.core.CameraControl
 import androidx.camera.core.CameraEffect
 import androidx.camera.core.CameraEffect.PREVIEW
@@ -37,6 +38,7 @@ import androidx.camera.core.CompositionSettings
 import androidx.camera.core.DynamicRange
 import androidx.camera.core.DynamicRange.HDR_UNSPECIFIED_10_BIT
 import androidx.camera.core.DynamicRange.HLG_10_BIT
+import androidx.camera.core.DynamicRange.SDR
 import androidx.camera.core.FocusMeteringAction
 import androidx.camera.core.FocusMeteringAction.FLAG_AE
 import androidx.camera.core.FocusMeteringAction.FLAG_AF
@@ -65,6 +67,7 @@ import androidx.camera.core.impl.CameraInternal
 import androidx.camera.core.impl.Config
 import androidx.camera.core.impl.Identifier
 import androidx.camera.core.impl.ImageFormatConstants.INTERNAL_DEFINED_IMAGE_FORMAT_PRIVATE
+import androidx.camera.core.impl.ImageOutputConfig
 import androidx.camera.core.impl.MutableOptionsBundle
 import androidx.camera.core.impl.OptionsBundle
 import androidx.camera.core.impl.PreviewConfig
@@ -82,6 +85,8 @@ import androidx.camera.core.internal.CameraUseCaseAdapter.CameraException
 import androidx.camera.core.internal.TargetConfig.OPTION_TARGET_NAME
 import androidx.camera.core.internal.utils.SizeUtil.RESOLUTION_1080P
 import androidx.camera.core.processing.DefaultSurfaceProcessor
+import androidx.camera.core.resolutionselector.AspectRatioStrategy
+import androidx.camera.core.resolutionselector.ResolutionSelector
 import androidx.camera.core.streamsharing.StreamSharing
 import androidx.camera.testing.fakes.FakeCamera
 import androidx.camera.testing.fakes.FakeCameraControl
@@ -253,6 +258,77 @@ class CameraUseCaseAdapterTest {
 
         // Assert: StreamSharing isn't needed without stabilization.
         adapter.cameraUseCases.hasExactTypes(Preview::class.java, FakeUseCase::class.java)
+    }
+
+    // 10-bit HDR is only supported on API 33+.
+    @org.robolectric.annotation.Config(minSdk = 33)
+    @Test
+    fun attachHdrVideoCaptureWithDefaultPreview_onSamsung_previewPrefers16x9() {
+        // Arrange: a Samsung device, affected by HdrRepeatingRequestFailureQuirk.
+        setSamsungDevice()
+        val preview = Preview.Builder().build()
+
+        // Act.
+        adapter.addUseCases(setOf(preview, createFakeVideoCaptureUseCase(HLG_10_BIT)))
+
+        // Assert.
+        assertThat(preview.getPreferredAspectRatio()).isEqualTo(AspectRatio.RATIO_16_9)
+    }
+
+    // 10-bit HDR is only supported on API 33+.
+    @org.robolectric.annotation.Config(minSdk = 33)
+    @Test
+    fun attachHdrVideoCaptureWithAppResolutionSelector_onSamsung_previewKeepsAppSetting() {
+        // Arrange.
+        setSamsungDevice()
+        val preview =
+            Preview.Builder()
+                .setResolutionSelector(
+                    ResolutionSelector.Builder()
+                        .setAspectRatioStrategy(
+                            AspectRatioStrategy.RATIO_4_3_FALLBACK_AUTO_STRATEGY
+                        )
+                        .build()
+                )
+                .build()
+
+        // Act.
+        adapter.addUseCases(setOf(preview, createFakeVideoCaptureUseCase(HLG_10_BIT)))
+
+        // Assert.
+        assertThat(preview.getPreferredAspectRatio()).isEqualTo(AspectRatio.RATIO_4_3)
+    }
+
+    // 10-bit HDR is only supported on API 33+.
+    @org.robolectric.annotation.Config(minSdk = 33)
+    @Test
+    fun attachHdrVideoCaptureWithLegacyTargetAspectRatio_onSamsung_previewKeepsAppSetting() {
+        // Arrange.
+        setSamsungDevice()
+        @Suppress("DEPRECATION")
+        val preview = Preview.Builder().setTargetAspectRatio(AspectRatio.RATIO_4_3).build()
+
+        // Act.
+        adapter.addUseCases(setOf(preview, createFakeVideoCaptureUseCase(HLG_10_BIT)))
+
+        // Assert: the default resolution selector is removed for the legacy setting.
+        assertThat(
+                preview.currentConfig.containsOption(ImageOutputConfig.OPTION_RESOLUTION_SELECTOR)
+            )
+            .isFalse()
+    }
+
+    @Test
+    fun attachSdrVideoCaptureWithDefaultPreview_onSamsung_previewPrefers4x3() {
+        // Arrange.
+        setSamsungDevice()
+        val preview = Preview.Builder().build()
+
+        // Act.
+        adapter.addUseCases(setOf(preview, createFakeVideoCaptureUseCase(SDR)))
+
+        // Assert.
+        assertThat(preview.getPreferredAspectRatio()).isEqualTo(AspectRatio.RATIO_4_3)
     }
 
     // 10-bit HDR is only supported on API 33+.
@@ -1880,6 +1956,11 @@ class CameraUseCaseAdapterTest {
     private fun UseCase.isSurfaceProcessingForceEnabled(): Boolean =
         currentConfig.retrieveOption(UseCaseConfig.OPTION_FORCE_ENABLE_SURFACE_PROCESSING, false)
             ?: false
+
+    private fun Preview.getPreferredAspectRatio(): Int =
+        requireNotNull(currentConfig.retrieveOption(ImageOutputConfig.OPTION_RESOLUTION_SELECTOR))
+            .aspectRatioStrategy
+            .preferredAspectRatio
 
     private fun setSamsungSm8550Device() {
         ShadowBuild.setBrand("samsung")

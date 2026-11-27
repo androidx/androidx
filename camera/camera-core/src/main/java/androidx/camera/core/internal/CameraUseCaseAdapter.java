@@ -25,6 +25,8 @@ import static androidx.camera.core.DynamicRange.ENCODING_UNSPECIFIED;
 import static androidx.camera.core.ImageCapture.OUTPUT_FORMAT_JPEG_ULTRA_HDR;
 import static androidx.camera.core.ImageCapture.OUTPUT_FORMAT_RAW;
 import static androidx.camera.core.impl.ImageCaptureConfig.OPTION_OUTPUT_FORMAT;
+import static androidx.camera.core.impl.ImageOutputConfig.OPTION_RESOLUTION_SELECTOR;
+import static androidx.camera.core.impl.ImageOutputConfig.OPTION_TARGET_ASPECT_RATIO;
 import static androidx.camera.core.impl.SessionConfig.SESSION_TYPE_HIGH_SPEED;
 import static androidx.camera.core.impl.SessionConfig.SESSION_TYPE_REGULAR;
 import static androidx.camera.core.impl.StreamSpec.FRAME_RATE_RANGE_UNSPECIFIED;
@@ -53,6 +55,7 @@ import android.view.Surface;
 
 import androidx.annotation.GuardedBy;
 import androidx.annotation.VisibleForTesting;
+import androidx.camera.core.AspectRatio;
 import androidx.camera.core.Camera;
 import androidx.camera.core.CameraControl;
 import androidx.camera.core.CameraEffect;
@@ -94,6 +97,8 @@ import androidx.camera.core.internal.compat.quirk.DeviceQuirks;
 import androidx.camera.core.internal.compat.quirk.FastSessionSwitchDisablerQuirk;
 import androidx.camera.core.internal.compat.workaround.HdrVideoAspectRatioWorkaround;
 import androidx.camera.core.internal.compat.workaround.StreamSharingForceEnabler;
+import androidx.camera.core.resolutionselector.AspectRatioStrategy;
+import androidx.camera.core.resolutionselector.ResolutionSelector;
 import androidx.camera.core.streamsharing.StreamSharing;
 import androidx.core.util.Preconditions;
 import androidx.core.util.Predicate;
@@ -1402,6 +1407,9 @@ public final class CameraUseCaseAdapter implements Camera {
             @NonNull Map<UseCase, Predicate<Size>> effectResolutionValidators,
             @NonNull ColorSpace colorSpace) {
         Map<UseCase, ConfigPair> configs = new HashMap<>();
+        @AspectRatio.Ratio
+        int defaultPreviewAspectRatio =
+                HdrVideoAspectRatioWorkaround.getDefaultPreviewAspectRatio(useCases);
 
         for (UseCase useCase : useCases) {
             UseCaseConfig<?> extendedConfig;
@@ -1414,9 +1422,50 @@ public final class CameraUseCaseAdapter implements Camera {
             UseCaseConfig<?> cameraConfig = useCase.getDefaultConfig(true, cameraFactory);
             cameraConfig = attachUseCaseSharedConfigs(useCase, cameraConfig, sessionType,
                     targetFrameRate, effectResolutionValidators.get(useCase), colorSpace);
+            if (isPreview(useCase) && defaultPreviewAspectRatio != AspectRatio.RATIO_DEFAULT) {
+                cameraConfig = overrideDefaultAspectRatio(useCase, cameraConfig,
+                        defaultPreviewAspectRatio);
+            }
             configs.put(useCase, new ConfigPair(extendedConfig, cameraConfig));
         }
         return configs;
+    }
+
+    /**
+     * Overrides the default aspect ratio in {@code useCaseConfig} (the camera default config).
+     *
+     * <p>Only updates options that are already present in the default config, so configs without
+     * default resolution settings are left unchanged. App-level resolution settings have higher
+     * priority during {@link UseCase#mergeConfigs} and are not affected.
+     */
+    @NonNull
+    private static UseCaseConfig<?> overrideDefaultAspectRatio(
+            @NonNull UseCase useCase,
+            @NonNull UseCaseConfig<?> useCaseConfig,
+            @AspectRatio.Ratio int defaultAspectRatio) {
+        ResolutionSelector resolutionSelector =
+                useCaseConfig.retrieveOption(OPTION_RESOLUTION_SELECTOR, null);
+        boolean hasTargetAspectRatio = useCaseConfig.containsOption(OPTION_TARGET_ASPECT_RATIO);
+        if (resolutionSelector == null && !hasTargetAspectRatio) {
+            return useCaseConfig;
+        }
+        MutableOptionsBundle mutableConfig = MutableOptionsBundle.from(useCaseConfig);
+        // ResolutionSelector takes precedence over the legacy OPTION_TARGET_ASPECT_RATIO in
+        // SupportedOutputSizesSorter, so update its AspectRatioStrategy while preserving other
+        // default strategies (e.g. ResolutionStrategy).
+        if (resolutionSelector != null) {
+            AspectRatioStrategy aspectRatioStrategy = new AspectRatioStrategy(
+                    defaultAspectRatio, AspectRatioStrategy.FALLBACK_RULE_AUTO);
+            mutableConfig.insertOption(OPTION_RESOLUTION_SELECTOR,
+                    ResolutionSelector.Builder.fromResolutionSelector(resolutionSelector)
+                            .setAspectRatioStrategy(aspectRatioStrategy)
+                            .build());
+        }
+        // Keep the legacy OPTION_TARGET_ASPECT_RATIO consistent when present in the default config.
+        if (hasTargetAspectRatio) {
+            mutableConfig.insertOption(OPTION_TARGET_ASPECT_RATIO, defaultAspectRatio);
+        }
+        return useCase.getUseCaseConfigBuilder(mutableConfig).getUseCaseConfig();
     }
 
     @NonNull
