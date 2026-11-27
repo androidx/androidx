@@ -20,26 +20,19 @@ import android.app.Application
 import android.os.Build
 import androidx.glance.adaptive.appwidget.GlanceAdaptiveWidgetManager
 import androidx.glance.adaptive.appwidget.matrix.remotecompose.RemoteComposeMatrixRenderer
+import androidx.glance.adaptive.appwidget.matrix.remoteviews.RemoteViewsMatrixRenderer
 import androidx.glance.adaptive.appwidget.registerRenderer
 import androidx.glance.adaptive.appwidget.selection.AppWidgetSurface
 import androidx.glance.adaptive.appwidget.templates.track.TrackMatrixSelector
 import androidx.glance.adaptive.core.renderer.TemplateRenderer
 
 /**
- * Routes [TrackRemoteComposeWidgetReceiver] to [RemoteComposeMatrixRenderer] on every surface on
- * API 37 (`CINNAMON_BUN`) and above.
+ * Pins [TrackRemoteViewsWidgetReceiver] to [RemoteViewsMatrixRenderer] and
+ * [TrackRemoteComposeWidgetReceiver] to [RemoteComposeMatrixRenderer] on API 37+ (`CINNAMON_BUN`)
+ * mobile surfaces so both Track sample widgets stay locked to their named backend regardless of the
+ * library's default backend selection.
  *
- * - Declared on `<application>` in `AndroidManifest.xml` so [onCreate] runs before any activity or
- *   widget broadcast renders in the process.
- * - [registerRenderer] scopes this override to [TrackRemoteComposeWidgetReceiver.WIDGET_NAME];
- *   other demo widgets need no registration here and keep using the library's default RemoteViews
- *   renderers.
- * - Skipped below API 37 (where RemoteCompose receivers are disabled in the manifest) so the
- *   library's default RemoteViews renderer remains in place as a fallback.
- *
- * [registerRenderer], [TemplateRenderer], [TrackMatrixSelector] and [RemoteComposeMatrixRenderer]
- * are restricted to the library group, so this is not a pattern apps can copy: the sample uses them
- * only to compare renderers side by side.
+ * Uses library-group APIs not available to external apps.
  */
 // TODO(b/581392406): Replace with a public way to choose a renderer per widget.
 class SamplesApplication : Application() {
@@ -47,7 +40,8 @@ class SamplesApplication : Application() {
         super.onCreate()
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.CINNAMON_BUN) return
         val manager = GlanceAdaptiveWidgetManager(this)
-        val renderer =
+        val remoteViewsRenderer = TemplateRenderer(TrackMatrixSelector, RemoteViewsMatrixRenderer)
+        val remoteComposeRenderer =
             TemplateRenderer(
                 TrackMatrixSelector,
                 RemoteComposeMatrixRenderer.forWidget(TrackRemoteComposeWidgetReceiver.WIDGET_NAME),
@@ -55,9 +49,14 @@ class SamplesApplication : Application() {
         for (surface in
             listOf(AppWidgetSurface.MOBILE_HOME_SCREEN, AppWidgetSurface.MOBILE_LOCK_SCREEN)) {
             manager.registerRenderer(
+                widgetName = TrackRemoteViewsWidgetReceiver.WIDGET_NAME,
+                surface = surface,
+                renderer = remoteViewsRenderer,
+            )
+            manager.registerRenderer(
                 widgetName = TrackRemoteComposeWidgetReceiver.WIDGET_NAME,
                 surface = surface,
-                renderer = renderer,
+                renderer = remoteComposeRenderer,
             )
         }
     }

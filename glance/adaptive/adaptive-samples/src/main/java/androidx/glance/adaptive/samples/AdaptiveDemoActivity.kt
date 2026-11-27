@@ -172,9 +172,9 @@ private data class TemplateUseCase(
     @StringRes
     fun remoteComposeDisabledReasonRes(): Int? =
         when {
+            !isRemoteComposeSupported -> R.string.remotecompose_unsupported_sdk
             remoteComposeWidgetName == null ->
                 remoteComposeUnavailableReasonRes ?: R.string.remotecompose_unsupported_sdk
-            !isRemoteComposeSupported -> R.string.remotecompose_unsupported_sdk
             else -> null
         }
 

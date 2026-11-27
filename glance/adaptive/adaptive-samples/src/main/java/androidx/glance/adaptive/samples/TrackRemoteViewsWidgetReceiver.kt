@@ -21,10 +21,9 @@ import androidx.glance.adaptive.appwidget.GlanceAdaptiveWidgetManager
 import androidx.glance.adaptive.appwidget.GlanceAdaptiveWidgetReceiver
 
 /**
- * Receiver for the Track demo widget drawn by the direct RemoteViews renderer.
+ * Receiver for the RemoteViews Track demo widget.
  *
- * Pushes [TrackSample.SampleData], matching [TrackRemoteComposeWidgetReceiver] so the two renderers
- * can be compared side by side.
+ * Pushes [TrackSample.SampleData] using RemoteViews.
  */
 class TrackRemoteViewsWidgetReceiver : GlanceAdaptiveWidgetReceiver() {
     override val widgetName: String = WIDGET_NAME
