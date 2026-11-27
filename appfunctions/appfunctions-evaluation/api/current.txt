@@ -1,5 +1,30 @@
 // Signature format: 5.0
 // - surface=public
+package androidx.appfunctions.evaluation.agent {
+
+  public abstract class AgentInteractionResult {
+    method @InaccessibleFromKotlin public final java.util.List<androidx.appfunctions.evaluation.model.LlmTurn> getTurns();
+    property public final java.util.List<androidx.appfunctions.evaluation.model.LlmTurn> turns;
+  }
+
+  public static final class AgentInteractionResult.Completed extends androidx.appfunctions.evaluation.agent.AgentInteractionResult {
+    ctor public AgentInteractionResult.Completed(java.util.List<? extends androidx.appfunctions.evaluation.model.LlmTurn> turns);
+  }
+
+  public static final class AgentInteractionResult.Failed extends androidx.appfunctions.evaluation.agent.AgentInteractionResult {
+    ctor public AgentInteractionResult.Failed(String errorMessage);
+    ctor @BytecodeOnly public AgentInteractionResult.Failed(String!, java.util.List!, int, kotlin.jvm.internal.DefaultConstructorMarker!);
+    ctor public AgentInteractionResult.Failed(String errorMessage, optional java.util.List<? extends androidx.appfunctions.evaluation.model.LlmTurn> turns);
+    method @InaccessibleFromKotlin public String getErrorMessage();
+    property public String errorMessage;
+  }
+
+  public static final class AgentInteractionResult.MaxStepsReached extends androidx.appfunctions.evaluation.agent.AgentInteractionResult {
+    ctor public AgentInteractionResult.MaxStepsReached(java.util.List<? extends androidx.appfunctions.evaluation.model.LlmTurn> turns);
+  }
+
+}
+
 package androidx.appfunctions.evaluation.model {
 
   @kotlin.jvm.JvmInline public final value class LlmErrorType {
