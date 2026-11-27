@@ -2,9 +2,6 @@
 // - surface=restricted-atomic-group
 package androidx.test.backup {
 
-  @RestrictTo(androidx.annotation.RestrictTo.Scope.LIBRARY_GROUP_PREFIX) @StringDef(value={androidx.test.backup.BackupActionInputKeys.STORAGE_TYPE, androidx.test.backup.BackupActionInputKeys.IS_DEVICE_PROTECTED, androidx.test.backup.BackupActionInputKeys.PREF_NAME, androidx.test.backup.BackupActionInputKeys.PREF_KEY, androidx.test.backup.BackupActionInputKeys.VALUE, androidx.test.backup.BackupActionInputKeys.VALUE_TYPE, androidx.test.backup.BackupActionInputKeys.DB_NAME, androidx.test.backup.BackupActionInputKeys.TABLE, androidx.test.backup.BackupActionInputKeys.VALUES, androidx.test.backup.BackupActionInputKeys.KEY_COL, androidx.test.backup.BackupActionInputKeys.KEY_VAL, androidx.test.backup.BackupActionInputKeys.PATH, androidx.test.backup.BackupActionInputKeys.IS_BINARY, androidx.test.backup.BackupActionInputKeys.EXPECTED, androidx.test.backup.BackupActionInputKeys.EXPECTED_COL, androidx.test.backup.BackupActionInputKeys.EXPECTED_VAL, androidx.test.backup.BackupActionInputKeys.EXPECT_NULL}, open=true) @kotlin.annotation.Retention(kotlin.annotation.AnnotationRetention.SOURCE) @kotlin.annotation.Target(allowedTargets={kotlin.annotation.AnnotationTarget.PROPERTY, kotlin.annotation.AnnotationTarget.PROPERTY_GETTER, kotlin.annotation.AnnotationTarget.VALUE_PARAMETER, kotlin.annotation.AnnotationTarget.TYPE, kotlin.annotation.AnnotationTarget.FUNCTION}) public @interface BackupActionInputKey {
-  }
-
   public final class BackupActionInputKeys {
     property public static String DB_NAME;
     property public static String EXPECTED;
@@ -43,18 +40,12 @@ package androidx.test.backup {
     field public static final String VALUE_TYPE = "value_type";
   }
 
-  @RestrictTo(androidx.annotation.RestrictTo.Scope.LIBRARY_GROUP_PREFIX) @StringDef(value={androidx.test.backup.BackupActionOutputKeys.STATUS, androidx.test.backup.BackupActionOutputKeys.ERROR}, open=true) @kotlin.annotation.Retention(kotlin.annotation.AnnotationRetention.SOURCE) @kotlin.annotation.Target(allowedTargets={kotlin.annotation.AnnotationTarget.PROPERTY, kotlin.annotation.AnnotationTarget.PROPERTY_GETTER, kotlin.annotation.AnnotationTarget.VALUE_PARAMETER, kotlin.annotation.AnnotationTarget.TYPE, kotlin.annotation.AnnotationTarget.FUNCTION}) public @interface BackupActionOutputKey {
-  }
-
   public final class BackupActionOutputKeys {
     property public static String ERROR;
     property public static String STATUS;
     field public static final String ERROR = "error";
     field public static final androidx.test.backup.BackupActionOutputKeys INSTANCE;
     field public static final String STATUS = "status";
-  }
-
-  @RestrictTo(androidx.annotation.RestrictTo.Scope.LIBRARY_GROUP_PREFIX) @StringDef(value={androidx.test.backup.BackupActionValues.STATUS_SUCCESS, androidx.test.backup.BackupActionValues.STATUS_FAILURE}, open=true) @kotlin.annotation.Retention(kotlin.annotation.AnnotationRetention.SOURCE) @kotlin.annotation.Target(allowedTargets={kotlin.annotation.AnnotationTarget.PROPERTY, kotlin.annotation.AnnotationTarget.PROPERTY_GETTER, kotlin.annotation.AnnotationTarget.VALUE_PARAMETER, kotlin.annotation.AnnotationTarget.TYPE, kotlin.annotation.AnnotationTarget.FUNCTION}) public @interface BackupActionStatus {
   }
 
   public final class BackupActionValues {
@@ -99,7 +90,7 @@ package androidx.test.backup {
     ctor public BackupDeviceActionArgs();
     ctor @BytecodeOnly public BackupDeviceActionArgs(java.util.Map!, int, kotlin.jvm.internal.DefaultConstructorMarker!);
     ctor public BackupDeviceActionArgs(optional java.util.Map<java.lang.String,java.lang.String> payload);
-    method public operator String? get(@androidx.test.backup.BackupActionInputKey String key);
+    method public operator String? get(String key);
     method @InaccessibleFromKotlin public java.util.Map<java.lang.String,java.lang.String> getPayload();
     property public java.util.Map<java.lang.String,java.lang.String> payload;
   }
@@ -110,17 +101,17 @@ package androidx.test.backup {
     ctor public BackupDeviceActionResult(optional java.util.Map<java.lang.String,java.lang.String> payload);
     method public static androidx.test.backup.BackupDeviceActionResult failure(String errorMessage);
     method public static androidx.test.backup.BackupDeviceActionResult failure(String errorMessage, optional java.util.Map<java.lang.String,java.lang.String> payload);
-    method public operator String? get(@androidx.test.backup.BackupActionOutputKey String key);
+    method public operator String? get(String key);
     method @InaccessibleFromKotlin public String? getErrorMessage();
     method @InaccessibleFromKotlin public java.util.Map<java.lang.String,java.lang.String> getPayload();
-    method @InaccessibleFromKotlin @androidx.test.backup.BackupActionStatus public String? getStatus();
+    method @InaccessibleFromKotlin public String? getStatus();
     method @InaccessibleFromKotlin public boolean isSuccess();
     method public static androidx.test.backup.BackupDeviceActionResult success();
     method public static androidx.test.backup.BackupDeviceActionResult success(optional java.util.Map<java.lang.String,java.lang.String> payload);
     property public String? errorMessage;
     property public boolean isSuccess;
     property public java.util.Map<java.lang.String,java.lang.String> payload;
-    property @androidx.test.backup.BackupActionStatus public String? status;
+    property public String? status;
     field public static final androidx.test.backup.BackupDeviceActionResult.Companion Companion;
   }
 

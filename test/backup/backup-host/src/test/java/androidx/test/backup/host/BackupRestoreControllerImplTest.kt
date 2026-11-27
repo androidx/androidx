@@ -2671,7 +2671,8 @@ class BackupRestoreControllerImplTest {
             StorageDomain.CustomData(
                 CUSTOM_POPULATE,
                 CUSTOM_VERIFY,
-                mapOf("rp_id" to "example.com"),
+                populateArgs = mapOf("rp_id" to "example.com"),
+                verifyArgs = mapOf("rp_id" to "example.com"),
             )
     }
 }

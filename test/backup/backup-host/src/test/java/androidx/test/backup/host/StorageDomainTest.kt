@@ -300,29 +300,57 @@ class StorageDomainTest {
 
     @Test
     fun testCustomData_equalityAndToString() {
-        val action = StorageDomain.CustomData(POPULATE, VERIFY, mapOf("rp_id" to "example.com"))
-        val sameAction = StorageDomain.CustomData(POPULATE, VERIFY, mapOf("rp_id" to "example.com"))
+        val action =
+            StorageDomain.CustomData(
+                POPULATE,
+                VERIFY,
+                populateArgs = mapOf("user" to "sarah"),
+                verifyArgs = mapOf("expectedUser" to "sarah"),
+            )
+        val sameAction =
+            StorageDomain.CustomData(
+                POPULATE,
+                VERIFY,
+                mapOf("user" to "sarah"),
+                mapOf("expectedUser" to "sarah"),
+            )
+        val otherVerifyArgs =
+            StorageDomain.CustomData(POPULATE, VERIFY, mapOf("user" to "sarah"), emptyMap())
+        val noArgs = StorageDomain.CustomData(POPULATE, VERIFY)
 
         assertEquals(sameAction, action)
         assertEquals(sameAction.hashCode(), action.hashCode())
-        assertNotEquals(StorageDomain.CustomData(POPULATE, VERIFY), action)
+        assertEquals(mapOf("user" to "sarah"), action.populateArgs)
+        assertEquals(mapOf("expectedUser" to "sarah"), action.verifyArgs)
+        assertNotEquals(otherVerifyArgs, action)
+        assertNotEquals(noArgs, action)
+        assertEquals(StorageDomain.CustomData(POPULATE, VERIFY, emptyMap(), emptyMap()), noArgs)
         assertEquals(
             "CustomData(populateAction='$POPULATE', verifyAction='$VERIFY', " +
-                "args={rp_id=example.com})",
+                "populateArgs={user=sarah}, verifyArgs={expectedUser=sarah})",
             action.toString(),
         )
     }
 
     @Test
     fun testCustomData_rejectsArgsThatTheRunnerReadsItself() {
-        val e =
+        val populateArgsError =
             assertThrows(IllegalArgumentException::class.java) {
-                StorageDomain.CustomData(POPULATE, VERIFY, mapOf("actionClass" to "x"))
+                StorageDomain.CustomData(POPULATE, VERIFY, mapOf("actionClass" to "x"), emptyMap())
+            }
+        val verifyArgsError =
+            assertThrows(IllegalArgumentException::class.java) {
+                StorageDomain.CustomData(POPULATE, VERIFY, emptyMap(), mapOf("debug" to "true"))
             }
 
         assertEquals(
-            "CustomData args must not use the keys [actionClass], which the runner reads itself.",
-            e.message,
+            "CustomData populateArgs must not use the keys [actionClass], which the runner " +
+                "reads itself.",
+            populateArgsError.message,
+        )
+        assertEquals(
+            "CustomData verifyArgs must not use the keys [debug], which the runner reads itself.",
+            verifyArgsError.message,
         )
     }
 
@@ -331,18 +359,24 @@ class StorageDomainTest {
      */
     @Test
     fun testMapsOfDomainsAreCopies() {
-        val args = mutableMapOf("rp_id" to "example.com")
+        val populateArgs = mutableMapOf("rp_id" to "example.com")
+        val verifyArgs = mutableMapOf("expected_rp_id" to "example.com")
         val columns = mutableMapOf<String, Any?>("a" to "b")
-        val customData = StorageDomain.CustomData(POPULATE, VERIFY, args)
+        val customData = StorageDomain.CustomData(POPULATE, VERIFY, populateArgs, verifyArgs)
         val database = StorageDomain.Database("db", "table", "id", 1, columns)
 
-        args["user"] = "sarah"
+        populateArgs["user"] = "sarah"
+        verifyArgs["expected_user"] = "sarah"
         columns["c"] = "d"
 
-        assertEquals(mapOf("rp_id" to "example.com"), customData.args)
+        assertEquals(mapOf("rp_id" to "example.com"), customData.populateArgs)
+        assertEquals(mapOf("expected_rp_id" to "example.com"), customData.verifyArgs)
         assertEquals(mapOf("a" to "b"), database.columnValues)
         assertThrows(UnsupportedOperationException::class.java) {
-            (customData.args as MutableMap<String, String>)["user"] = "sarah"
+            (customData.populateArgs as MutableMap<String, String>)["user"] = "sarah"
+        }
+        assertThrows(UnsupportedOperationException::class.java) {
+            (customData.verifyArgs as MutableMap<String, String>)["expected_user"] = "sarah"
         }
         assertThrows(UnsupportedOperationException::class.java) {
             (database.columnValues as MutableMap<String, Any?>)["c"] = "d"

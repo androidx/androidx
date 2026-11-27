@@ -415,34 +415,51 @@ public sealed class StorageDomain {
      * Targets data that device actions of your own seed and verify, such as a restore credential
      * that only the app's code can create and read.
      *
-     * The flow runs [populateAction] with [args] before the backup. After the restore, it runs
-     * [verifyAction] with [args] and the data that [populateAction] returned, except its `status`
-     * and `error`. That data replaces the values of [args] with the same keys. The flow fails if
-     * either action fails, or if [populateAction] returns a key that the runner reserves.
+     * The flow runs [populateAction] with [populateArgs] before the backup. After the restore, it
+     * runs [verifyAction] with [verifyArgs] and the data that [populateAction] returned, except its
+     * `status` and `error`. That data replaces the values of [verifyArgs] with the same keys. The
+     * flow fails if either action fails, or if [populateAction] returns a key that the runner
+     * reserves.
      *
      * @property populateAction class name of the [androidx.test.backup.BackupDeviceAction] that
      *   seeds the data
      * @property verifyAction class name of the [androidx.test.backup.BackupDeviceAction] that
      *   verifies the data after the restore
-     * @property args arguments for both actions, as [BackupRestoreController.runOnDevice] takes
-     *   them. The keys `actionClass`, `argsFile`, `debug` and `redirect_dir` are reserved for the
-     *   runner; with one of them, construction fails with an [IllegalArgumentException]. The domain
-     *   keeps a copy of it.
+     * @property populateArgs arguments for [populateAction], as
+     *   [BackupRestoreController.runOnDevice] takes them. The keys `actionClass`, `argsFile`,
+     *   `debug` and `redirect_dir` are reserved for the runner; with one of them, construction
+     *   fails with an [IllegalArgumentException]. The domain keeps a copy of it.
+     * @property verifyArgs arguments for [verifyAction]. The same keys are reserved; with one of
+     *   them, construction fails with an [IllegalArgumentException]. The domain keeps a copy of it.
      */
-    public class CustomData
-    @JvmOverloads
-    constructor(
+    public class CustomData(
         public val populateAction: String,
         public val verifyAction: String,
-        args: Map<String, String> = emptyMap(),
+        populateArgs: Map<String, String>,
+        verifyArgs: Map<String, String>,
     ) : StorageDomain() {
 
-        public val args: Map<String, String> = Collections.unmodifiableMap(LinkedHashMap(args))
+        /** Targets custom data whose actions take no arguments. */
+        public constructor(
+            populateAction: String,
+            verifyAction: String,
+        ) : this(populateAction, verifyAction, emptyMap(), emptyMap())
+
+        public val populateArgs: Map<String, String> =
+            Collections.unmodifiableMap(LinkedHashMap(populateArgs))
+
+        public val verifyArgs: Map<String, String> =
+            Collections.unmodifiableMap(LinkedHashMap(verifyArgs))
 
         init {
-            val runnerKeys = args.keys.filter { it in BackupActionWireProtocol.RUNNER_KEYS }
+            validateArgs("populateArgs", this.populateArgs)
+            validateArgs("verifyArgs", this.verifyArgs)
+        }
+
+        private fun validateArgs(name: String, values: Map<String, String>) {
+            val runnerKeys = values.keys.filter { it in BackupActionWireProtocol.RUNNER_KEYS }
             require(runnerKeys.isEmpty()) {
-                "CustomData args must not use the keys $runnerKeys, which the runner reads itself."
+                "CustomData $name must not use the keys $runnerKeys, which the runner reads itself."
             }
         }
 
@@ -451,19 +468,22 @@ public sealed class StorageDomain {
             if (other !is CustomData) return false
             return populateAction == other.populateAction &&
                 verifyAction == other.verifyAction &&
-                args == other.args
+                populateArgs == other.populateArgs &&
+                verifyArgs == other.verifyArgs
         }
 
         override fun hashCode(): Int {
             var result = populateAction.hashCode()
             result = 31 * result + verifyAction.hashCode()
-            result = 31 * result + args.hashCode()
+            result = 31 * result + populateArgs.hashCode()
+            result = 31 * result + verifyArgs.hashCode()
             return result
         }
 
         override fun toString(): String {
             return "CustomData(populateAction='$populateAction', verifyAction='$verifyAction', " +
-                "args=${args.mapValues { shownValue(it.value) }})"
+                "populateArgs=${populateArgs.mapValues { shownValue(it.value) }}, " +
+                "verifyArgs=${verifyArgs.mapValues { shownValue(it.value) }})"
         }
     }
 

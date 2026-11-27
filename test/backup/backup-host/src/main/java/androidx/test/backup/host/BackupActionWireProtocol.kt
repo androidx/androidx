@@ -158,7 +158,7 @@ internal object BackupActionWireProtocol {
      */
     fun populateCall(storage: StorageDomain): Pair<String, Map<String, String>> =
         when (storage) {
-            is StorageDomain.CustomData -> storage.populateAction to storage.args
+            is StorageDomain.CustomData -> storage.populateAction to storage.populateArgs
             is StorageDomain.ExcludedData ->
                 BackupRestoreController.ACTION_POPULATE_STORAGE to populateArgs(storage.domain)
             else -> BackupRestoreController.ACTION_POPULATE_STORAGE to populateArgs(storage)
@@ -188,7 +188,7 @@ internal object BackupActionWireProtocol {
                             "other keys."
                     )
                 }
-                storage.verifyAction to storage.args + forwarded
+                storage.verifyAction to storage.verifyArgs + forwarded
             }
             is StorageDomain.ExcludedData ->
                 BackupRestoreController.ACTION_ASSERT_STORAGE to absenceArgs(storage.domain)

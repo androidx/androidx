@@ -66,7 +66,17 @@ public class JavaBackupRestoreTest {
                         "com.example.CreateKeyAction", "com.example.VerifyKeyAction");
         assertEquals("com.example.CreateKeyAction", customData.getPopulateAction());
         assertEquals("com.example.VerifyKeyAction", customData.getVerifyAction());
-        assertEquals(Collections.emptyMap(), customData.getArgs());
+        assertEquals(Collections.emptyMap(), customData.getPopulateArgs());
+        assertEquals(Collections.emptyMap(), customData.getVerifyArgs());
+
+        StorageDomain.CustomData customDataWithArgs =
+                new StorageDomain.CustomData(
+                        "com.example.CreateKeyAction",
+                        "com.example.VerifyKeyAction",
+                        Collections.singletonMap("user", "alice"),
+                        Collections.singletonMap("expectedUser", "alice"));
+        assertEquals("alice", customDataWithArgs.getPopulateArgs().get("user"));
+        assertEquals("alice", customDataWithArgs.getVerifyArgs().get("expectedUser"));
     }
 
     @Test
