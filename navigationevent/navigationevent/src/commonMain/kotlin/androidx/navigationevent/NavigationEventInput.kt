@@ -53,8 +53,6 @@ public abstract class NavigationEventInput {
      *
      * It's used to identify non-predictive back taps (when this flag is `false`) so that the
      * required [NavigationEventDispatcher.dispatchOnStarted] call can be injected first.
-     *
-     * @see [NavigationEventProcessor.isPredictiveInProgress]
      */
     private var isPredictiveBackInProgress = false
 
@@ -66,8 +64,6 @@ public abstract class NavigationEventInput {
      *
      * It's used to identify non-predictive forward taps (when this flag is `false`) so that the
      * required [NavigationEventDispatcher.dispatchOnStarted] call can be injected first.
-     *
-     * @see [NavigationEventProcessor.isPredictiveInProgress]
      */
     private var isPredictiveForwardInProgress = false
 
