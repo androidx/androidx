@@ -71,6 +71,7 @@ import androidx.camera.core.impl.PreviewConfig
 import androidx.camera.core.impl.SessionConfig.SESSION_TYPE_HIGH_SPEED
 import androidx.camera.core.impl.SessionProcessor
 import androidx.camera.core.impl.StreamSpec
+import androidx.camera.core.impl.UseCaseConfig
 import androidx.camera.core.impl.UseCaseConfig.OPTION_IS_STRICT_FRAME_RATE_REQUIRED
 import androidx.camera.core.impl.UseCaseConfig.OPTION_SESSION_TYPE
 import androidx.camera.core.impl.UseCaseConfig.OPTION_TARGET_FRAME_RATE
@@ -252,6 +253,69 @@ class CameraUseCaseAdapterTest {
 
         // Assert: StreamSharing isn't needed without stabilization.
         adapter.cameraUseCases.hasExactTypes(Preview::class.java, FakeUseCase::class.java)
+    }
+
+    // 10-bit HDR is only supported on API 33+.
+    @org.robolectric.annotation.Config(minSdk = 33)
+    @Test
+    fun attachHdrVideoCaptureWith4x3Preview_onSamsung_surfaceProcessingForceEnabled() {
+        // Arrange.
+        setSamsungDevice()
+        val video = createFakeVideoCaptureUseCase(HLG_10_BIT)
+        setPreviewAndVideoStreamSpecs(previewResolution = Size(1440, 1080))
+
+        // Act.
+        adapter.addUseCases(setOf(Preview.Builder().build(), video))
+
+        // Assert.
+        assertThat(video.isSurfaceProcessingForceEnabled()).isTrue()
+    }
+
+    // 10-bit HDR is only supported on API 33+.
+    @org.robolectric.annotation.Config(minSdk = 33)
+    @Test
+    fun attachHdrVideoCaptureWith16x9Preview_onSamsung_surfaceProcessingNotForceEnabled() {
+        // Arrange.
+        setSamsungDevice()
+        val video = createFakeVideoCaptureUseCase(HLG_10_BIT)
+        setPreviewAndVideoStreamSpecs(previewResolution = Size(1920, 1080))
+
+        // Act.
+        adapter.addUseCases(setOf(Preview.Builder().build(), video))
+
+        // Assert.
+        assertThat(video.isSurfaceProcessingForceEnabled()).isFalse()
+    }
+
+    // 10-bit HDR is only supported on API 33+.
+    @org.robolectric.annotation.Config(minSdk = 33)
+    @Test
+    fun attachHdrVideoCaptureWithoutPreview_onSamsung_surfaceProcessingForceEnabled() {
+        // Arrange.
+        setSamsungDevice()
+        val video = createFakeVideoCaptureUseCase(HLG_10_BIT)
+        setPreviewAndVideoStreamSpecs(previewResolution = Size(1920, 1080))
+
+        // Act.
+        adapter.addUseCases(setOf(video))
+
+        // Assert.
+        assertThat(video.isSurfaceProcessingForceEnabled()).isTrue()
+    }
+
+    // 10-bit HDR is only supported on API 33+.
+    @org.robolectric.annotation.Config(minSdk = 33)
+    @Test
+    fun attachHdrVideoCaptureWith4x3Preview_onOtherDevice_surfaceProcessingNotForceEnabled() {
+        // Arrange.
+        val video = createFakeVideoCaptureUseCase(HLG_10_BIT)
+        setPreviewAndVideoStreamSpecs(previewResolution = Size(1440, 1080))
+
+        // Act.
+        adapter.addUseCases(setOf(Preview.Builder().build(), video))
+
+        // Assert.
+        assertThat(video.isSurfaceProcessingForceEnabled()).isFalse()
     }
 
     @Test(expected = CameraException::class)
@@ -1794,6 +1858,28 @@ class CameraUseCaseAdapterTest {
             .build()
             .apply { this.supportedEffectTargets = setOf(VIDEO_CAPTURE) }
     }
+
+    private fun setSamsungDevice() {
+        ShadowBuild.setBrand("samsung")
+        ShadowBuild.setManufacturer("samsung")
+    }
+
+    private fun setPreviewAndVideoStreamSpecs(previewResolution: Size) {
+        fakeCameraDeviceSurfaceManager.setSuggestedStreamSpec(
+            CAMERA_ID,
+            PreviewConfig::class.java,
+            StreamSpec.builder(previewResolution).build(),
+        )
+        fakeCameraDeviceSurfaceManager.setSuggestedStreamSpec(
+            CAMERA_ID,
+            FakeUseCaseConfig::class.java,
+            StreamSpec.builder(Size(1920, 1080)).setDynamicRange(HLG_10_BIT).build(),
+        )
+    }
+
+    private fun UseCase.isSurfaceProcessingForceEnabled(): Boolean =
+        currentConfig.retrieveOption(UseCaseConfig.OPTION_FORCE_ENABLE_SURFACE_PROCESSING, false)
+            ?: false
 
     private fun setSamsungSm8550Device() {
         ShadowBuild.setBrand("samsung")

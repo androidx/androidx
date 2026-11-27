@@ -92,6 +92,7 @@ import androidx.camera.core.impl.utils.executor.CameraXExecutors;
 import androidx.camera.core.impl.utils.futures.Futures;
 import androidx.camera.core.internal.compat.quirk.DeviceQuirks;
 import androidx.camera.core.internal.compat.quirk.FastSessionSwitchDisablerQuirk;
+import androidx.camera.core.internal.compat.workaround.HdrVideoAspectRatioWorkaround;
 import androidx.camera.core.internal.compat.workaround.StreamSharingForceEnabler;
 import androidx.camera.core.streamsharing.StreamSharing;
 import androidx.core.util.Preconditions;
@@ -668,6 +669,8 @@ public final class CameraUseCaseAdapter implements Camera {
             }
         }
 
+        applySurfaceProcessingWorkaround(configs, primaryStreamSpecResult.getStreamSpecs());
+
         return new CalculatedUseCaseInfo(
                 appUseCases,
                 cameraUseCases,
@@ -866,6 +869,28 @@ public final class CameraUseCaseAdapter implements Camera {
         return !hasExtension()
                 && mSecondaryCameraInternal == null
                 && mSessionType != SESSION_TYPE_HIGH_SPEED;
+    }
+
+    /**
+     * Force enables surface processing in the camera default configs of the use cases that need
+     * it after their stream specs are decided.
+     */
+    private void applySurfaceProcessingWorkaround(@NonNull Map<UseCase, ConfigPair> configs,
+            @NonNull Map<UseCase, StreamSpec> streamSpecs) {
+        for (Map.Entry<UseCase, ConfigPair> entry : configs.entrySet()) {
+            UseCase useCase = entry.getKey();
+            if (!HdrVideoAspectRatioWorkaround.shouldForceEnableSurfaceProcessing(useCase,
+                    streamSpecs)) {
+                continue;
+            }
+            ConfigPair configPair = entry.getValue();
+            MutableOptionsBundle cameraConfig = configPair.mCameraConfig != null
+                    ? MutableOptionsBundle.from(configPair.mCameraConfig)
+                    : MutableOptionsBundle.create();
+            HdrVideoAspectRatioWorkaround.applySurfaceProcessingToVideoDefaultConfig(cameraConfig);
+            configPair.mCameraConfig = useCase.getUseCaseConfigBuilder(
+                    cameraConfig).getUseCaseConfig();
+        }
     }
 
     private boolean shouldForceEnableStreamSharing(@NonNull Collection<UseCase> appUseCases) {

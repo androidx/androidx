@@ -133,7 +133,6 @@ import androidx.camera.video.featuregroup.RecordingQualityFeature;
 import androidx.camera.video.impl.VideoCaptureConfig;
 import androidx.camera.video.internal.VideoValidatedEncoderProfilesProxy;
 import androidx.camera.video.internal.compat.quirk.DeviceQuirks;
-import androidx.camera.video.internal.compat.quirk.HdrRepeatingRequestFailureQuirk;
 import androidx.camera.video.internal.compat.quirk.SizeCannotEncodeVideoQuirk;
 import androidx.camera.video.internal.config.MediaConfigUtil;
 import androidx.camera.video.internal.config.MediaInfo;
@@ -822,7 +821,7 @@ public final class VideoCapture<T extends VideoOutput> extends UseCase {
                 mCropRect,
                 mRotationDegrees,
                 isCreateNodeNeeded(camera, config, sessionType, mCropRect, resolution,
-                        dynamicRange, isBufferRotationRequired),
+                        isBufferRotationRequired),
                 videoEncoderInfo
         );
         mNode = createNodeIfNeeded(camera, config, sessionType, mCropRect, resolution,
@@ -1191,7 +1190,6 @@ public final class VideoCapture<T extends VideoOutput> extends UseCase {
             int sessionType,
             @NonNull Rect cropRect,
             @NonNull Size resolution,
-            @NonNull DynamicRange dynamicRange,
             boolean shouldRotateBuffer
     ) {
         if (sessionType == SESSION_TYPE_HIGH_SPEED) {
@@ -1203,7 +1201,6 @@ public final class VideoCapture<T extends VideoOutput> extends UseCase {
                 || shouldRotateBuffer
                 || shouldEnableSurfaceProcessingByConfig(camera, config)
                 || shouldEnableSurfaceProcessingByQuirk(camera)
-                || shouldEnableSurfaceProcessingBasedOnDynamicRangeByQuirk(camera, dynamicRange)
                 || shouldCrop(cropRect, resolution)
                 || shouldMirror(camera)
                 || shouldCompensateTransformation(camera);
@@ -1216,7 +1213,7 @@ public final class VideoCapture<T extends VideoOutput> extends UseCase {
             @NonNull Size resolution,
             @NonNull DynamicRange dynamicRange,
             boolean shouldRotateBuffer) {
-        if (isCreateNodeNeeded(camera, config, sessionType, cropRect, resolution, dynamicRange,
+        if (isCreateNodeNeeded(camera, config, sessionType, cropRect, resolution,
                 shouldRotateBuffer)) {
             Logger.d(TAG, "Surface processing is enabled.");
             return new SurfaceProcessorNode(requireNonNull(getCamera()),
@@ -1435,16 +1432,6 @@ public final class VideoCapture<T extends VideoOutput> extends UseCase {
         // input stream. Otherwise, enable it as needed.
         return camera.getHasTransform() && (workaroundBySurfaceProcessing(DeviceQuirks.getAll())
                 || workaroundBySurfaceProcessing(camera.getCameraInfoInternal().getCameraQuirks()));
-    }
-
-    private static boolean shouldEnableSurfaceProcessingBasedOnDynamicRangeByQuirk(
-            @NonNull CameraInternal camera, @NonNull DynamicRange dynamicRange) {
-        HdrRepeatingRequestFailureQuirk quirk = DeviceQuirks.get(
-                HdrRepeatingRequestFailureQuirk.class);
-        // If there has been a buffer copy, it means the surface processing is already enabled on
-        // input stream. Otherwise, enable it as needed.
-        return camera.getHasTransform() && quirk != null
-                && quirk.workaroundBySurfaceProcessing(dynamicRange);
     }
 
     private static int alignDown(int length, int alignment,
