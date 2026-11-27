@@ -16,6 +16,7 @@
 
 package androidx.wear.compose.material3.onehandedgesture
 
+import android.graphics.drawable.AnimatedVectorDrawable
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.Spring
@@ -25,6 +26,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -38,14 +40,18 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.layout.layoutId
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.lerp
 import androidx.wear.compose.material3.internal.LocalWristOrientation
 import androidx.wear.compose.material3.internal.isLeftWrist
+import com.google.wear.input.GestureEvent
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.withTimeoutOrNull
 
 internal val POINTER_BACKGROUND_WIDTH = 54.dp
 internal val POINTER_BACKGROUND_HEIGHT = 48.dp
@@ -85,12 +91,154 @@ internal fun GestureIndicatorPointerBackground(
     }
 }
 
+internal sealed interface GestureIndicatorAnimation {
+    /** Fixed animation duration for built-in animations, or `null` for callback-driven AVDs. */
+    val duration: Duration?
+
+    data class CustomAvd(val drawable: AnimatedVectorDrawable) : GestureIndicatorAnimation {
+        override val duration: Duration? = null
+    }
+
+    data object DefaultPrimary : GestureIndicatorAnimation {
+        override val duration: Duration = PRIMARY_INDICATOR_ANIMATION_DURATION_MILLIS.milliseconds
+    }
+
+    data object DefaultDismiss : GestureIndicatorAnimation {
+        override val duration: Duration = DISMISS_INDICATOR_ANIMATION_DURATION_MILLIS.milliseconds
+    }
+}
+
+/**
+ * Registers a gesture indicator with [gestureManager] for the lifetime of the composition and
+ * unregisters it on disposal or when any registration parameter changes.
+ */
+@Composable
+internal fun RegisterGestureIndicator(
+    gestureManager: OneHandedGestureManager,
+    gestureConfiguration: OneHandedGestureConfiguration,
+    isFloating: Boolean,
+    duration: Duration?,
+) {
+    DisposableEffect(gestureManager, gestureConfiguration, isFloating, duration) {
+        gestureManager.registerGestureIndicator(
+            gestureConfiguration = gestureConfiguration,
+            isFloating = isFloating,
+            duration = duration,
+        )
+        onDispose { gestureManager.unregisterGestureIndicator(gestureConfiguration) }
+    }
+}
+
+/**
+ * Waits for the gesture indicator animation to complete: delays for [duration] for built-in
+ * procedural animations, or awaits [avdCompleted] (capped at
+ * [MAX_CUSTOM_AVD_ANIMATION_DURATION_MILLIS]) for platform [AnimatedVectorDrawable] hints.
+ */
+internal suspend fun awaitIndicatorAnimation(
+    duration: Duration?,
+    avdCompleted: CompletableDeferred<Unit>?,
+) {
+    if (duration != null) {
+        delay(duration)
+    } else if (avdCompleted != null) {
+        withTimeoutOrNull(MAX_CUSTOM_AVD_ANIMATION_DURATION_MILLIS.milliseconds) {
+            avdCompleted.await()
+        }
+    }
+}
+
+/**
+ * Resolves the gesture indicator animation for [action] and [isFloating].
+ *
+ * When a system/OEM-provided AVD hint resource is available (Wear SDK 37.2+), it is loaded from the
+ * Wear SDK resources package. Otherwise, this falls back to the built-in procedural Compose
+ * animation for the bound gesture (or for [action] if the bound gesture is unknown or has no
+ * built-in fallback).
+ */
+@Composable
+internal fun rememberGestureIndicatorAnimation(
+    gestureManager: OneHandedGestureManager,
+    action: OneHandedGestureAction,
+    isFloating: Boolean,
+): GestureIndicatorAnimation {
+    val context = LocalContext.current
+    val gestureHint =
+        remember(gestureManager, context, action, isFloating) {
+            gestureManager.getGestureHint(context, action, isFloating)
+        }
+
+    val fallback =
+        when (gestureHint.sdkGesture) {
+            GestureEvent.GESTURE_DOUBLE_PINCH -> GestureIndicatorAnimation.DefaultPrimary
+            GestureEvent.GESTURE_WRIST_TURN -> GestureIndicatorAnimation.DefaultDismiss
+            else ->
+                if (action == OneHandedGestureAction.Dismiss) {
+                    GestureIndicatorAnimation.DefaultDismiss
+                } else {
+                    GestureIndicatorAnimation.DefaultPrimary
+                }
+        }
+
+    val hintDrawable = gestureHint.drawable ?: return fallback
+    val resolvedAvd = rememberAvdOrNull(hintDrawable) ?: return fallback
+
+    return remember(resolvedAvd) { GestureIndicatorAnimation.CustomAvd(resolvedAvd) }
+}
+
+/**
+ * Renders the resolved [GestureIndicatorAnimation], either using the system/OEM-provided AVD or
+ * falling back to the built-in procedural Compose animations.
+ */
+@Composable
+internal fun GestureIndicatorBox(
+    animation: GestureIndicatorAnimation,
+    active: Boolean,
+    size: DpSize,
+    tint: Color,
+    modifier: Modifier = Modifier,
+    scaleX: () -> Float = { 1.0f },
+    scaleY: () -> Float = { 1.0f },
+    onAvdAnimationEnd: () -> Unit = {},
+) {
+    when (animation) {
+        is GestureIndicatorAnimation.CustomAvd ->
+            AvdIndicatorBox(
+                drawable = animation.drawable,
+                active = active,
+                size = size,
+                tint = tint,
+                modifier = modifier,
+                scaleX = scaleX,
+                scaleY = scaleY,
+                onAnimationEnd = onAvdAnimationEnd,
+            )
+        GestureIndicatorAnimation.DefaultPrimary ->
+            PrimaryIndicatorBox(
+                active = active,
+                size = size,
+                tint = tint,
+                modifier = modifier,
+                scaleX = scaleX,
+                scaleY = scaleY,
+            )
+        GestureIndicatorAnimation.DefaultDismiss ->
+            DismissIndicatorBox(
+                active = active,
+                size = size,
+                tint = tint,
+                modifier = modifier,
+                scaleX = scaleX,
+                scaleY = scaleY,
+            )
+    }
+}
+
 /**
  * Procedurally draws the one-handed gesture primary (double-pinch) indicator animation natively in
  * Compose using paths.
  */
 @Composable
-internal fun PrimaryIndicatorBox(
+private fun PrimaryIndicatorBox(
     active: Boolean,
     size: DpSize,
     tint: Color,
@@ -162,28 +310,12 @@ internal fun PrimaryIndicatorBox(
     }
 }
 
-@Composable
-internal fun PrimaryIndicatorBox(
-    state: OneHandedGestureClickIndicatorState,
-    gestureIndicatorSize: OneHandedGestureIndicatorSize,
-    gestureIndicatorTint: Color,
-    modifier: Modifier = Modifier,
-) =
-    PrimaryIndicatorBox(
-        active = state.active,
-        size = DpSize(gestureIndicatorSize.size, gestureIndicatorSize.size),
-        tint = gestureIndicatorTint,
-        modifier = modifier.layoutId("icon"),
-        scaleX = { state.scaleAnimatable.value },
-        scaleY = { state.scaleAnimatable.value },
-    )
-
 /**
  * Procedurally draws the one-handed gesture dismiss (wrist-turn) indicator animation natively in
  * Compose using paths.
  */
 @Composable
-internal fun DismissIndicatorBox(
+private fun DismissIndicatorBox(
     active: Boolean,
     size: DpSize,
     tint: Color,
@@ -246,22 +378,6 @@ internal fun DismissIndicatorBox(
         }
     }
 }
-
-@Composable
-internal fun DismissIndicatorBox(
-    state: OneHandedGestureClickIndicatorState,
-    gestureIndicatorSize: OneHandedGestureIndicatorSize,
-    gestureIndicatorTint: Color,
-    modifier: Modifier = Modifier,
-) =
-    DismissIndicatorBox(
-        active = state.active,
-        size = DpSize(gestureIndicatorSize.size, gestureIndicatorSize.size),
-        tint = gestureIndicatorTint,
-        modifier = modifier.layoutId("icon"),
-        scaleX = { state.scaleAnimatable.value },
-        scaleY = { state.scaleAnimatable.value },
-    )
 
 private fun DrawScope.drawPrimaryGesture(
     stage: Float,
@@ -691,14 +807,7 @@ internal const val POST_INDICATOR_ANIMATION_DELAY_MILLIS = 200L
 
 internal const val PRIMARY_INDICATOR_ANIMATION_DURATION_MILLIS = 617L
 internal const val DISMISS_INDICATOR_ANIMATION_DURATION_MILLIS = 600L
-
-internal val OneHandedGestureAction.indicatorDuration: Duration
-    get() =
-        if (this == OneHandedGestureAction.Dismiss) {
-            DISMISS_INDICATOR_ANIMATION_DURATION_MILLIS.milliseconds
-        } else {
-            PRIMARY_INDICATOR_ANIMATION_DURATION_MILLIS.milliseconds
-        }
+internal const val MAX_CUSTOM_AVD_ANIMATION_DURATION_MILLIS = 3000L
 
 private val PrimaryEasePinchIn1 = CubicBezierEasing(0.75f, 0.0f, 0.8f, 1.0f)
 private val PrimaryEasePinchOut1 = CubicBezierEasing(0.31f, 0.0f, 0.833f, 1.0f)

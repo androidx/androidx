@@ -44,6 +44,7 @@ import androidx.wear.compose.material3.internal.Icons
 import androidx.wear.compose.material3.internal.LocalWristOrientation
 import androidx.wear.compose.material3.internal.WristOrientation
 import androidx.wear.compose.material3.onehandedgesture.DeviceInteractivity
+import androidx.wear.compose.material3.onehandedgesture.GestureHintDrawable
 import androidx.wear.compose.material3.onehandedgesture.INDICATOR_ANIMATION_START_DELAY_MILLIS
 import androidx.wear.compose.material3.onehandedgesture.LocalOneHandedGestureManager
 import androidx.wear.compose.material3.onehandedgesture.OneHandedGestureAction
@@ -298,9 +299,15 @@ class OneHandedGestureIndicatorScreenshotTest {
 
         override fun notifyIndicatorShown(gestureId: String, sdkGestureAction: Int) {}
 
-        override fun getGestureForAction(sdkGestureAction: Int): Int = -1 /* GESTURE_UNKNOWN */
+        override fun getGestureForAction(sdkGestureAction: Int, requireEnabled: Boolean): Int =
+            -1 /* GESTURE_UNKNOWN */
 
         override fun getGestureAccessibilityName(sdkGesture: Int): CharSequence? = null
+
+        override fun getGestureHintDrawable(
+            sdkGesture: Int,
+            isOverlay: Boolean,
+        ): GestureHintDrawable? = null
     }
 
     internal fun Wrist.toWristOrientation(): WristOrientation =

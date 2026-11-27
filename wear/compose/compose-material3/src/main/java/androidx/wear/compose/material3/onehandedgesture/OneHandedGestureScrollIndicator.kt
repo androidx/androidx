@@ -54,8 +54,8 @@ import androidx.wear.compose.material3.ScalingLazyColumnStateAdapter
 import androidx.wear.compose.material3.ScrollIndicatorColors
 import androidx.wear.compose.material3.ScrollIndicatorDefaults
 import androidx.wear.compose.material3.TransformingLazyColumnStateAdapter
-import kotlin.math.max
 import kotlin.time.Duration.Companion.milliseconds
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
@@ -255,7 +255,17 @@ public class OneHandedGestureScrollIndicatorState @RememberInComposition constru
             delay(INDICATOR_ANIMATION_START_DELAY_MILLIS.milliseconds)
 
             // Play indicator animation
+            val avdCompleted =
+                if (gestureIndicator.duration == null) {
+                    CompletableDeferred<Unit>().also { avdAnimationCompleted = it }
+                } else {
+                    null
+                }
             active = true // Start the animation
+            val animationJob = launch {
+                awaitIndicatorAnimation(gestureIndicator.duration, avdCompleted)
+                delay(POST_INDICATOR_ANIMATION_DELAY_MILLIS.milliseconds)
+            }
             val jiggleAmount = 0.5f
 
             // delay before kicking off the downward scrollbar jiggle
@@ -282,16 +292,7 @@ public class OneHandedGestureScrollIndicatorState @RememberInComposition constru
                 }
             }
 
-            delay(
-                max(
-                        0,
-                        (gestureIndicator.duration.inWholeMilliseconds +
-                            POST_INDICATOR_ANIMATION_DELAY_MILLIS -
-                            SCROLLBAR_DOWNWARD_JIGGLE_ANIMATION_START_DELAY_MILLIS -
-                            SCROLLBAR_UPWARD_JIGGLE_ANIMATION_START_DELAY_MILLIS),
-                    )
-                    .milliseconds
-            ) // Wait for AVD duration
+            animationJob.join()
 
             // Animate indicator visibility out
             val finalScaleAnimationJob = launch {
@@ -312,6 +313,7 @@ public class OneHandedGestureScrollIndicatorState @RememberInComposition constru
             keepIndicatorVisible?.value = false
             scrollIndicatorState.jiggleAmount = 0f
             active = false
+            avdAnimationCompleted = null
 
             withContext(NonCancellable) {
                 scaleAnimatable.snapTo(0f)
@@ -325,6 +327,7 @@ public class OneHandedGestureScrollIndicatorState @RememberInComposition constru
 
     internal lateinit var gestureManager: OneHandedGestureManager
     internal lateinit var gestureConfiguration: OneHandedGestureConfiguration
+    internal var avdAnimationCompleted: CompletableDeferred<Unit>? = null
     private val mutex = Mutex()
 
     internal lateinit var scrollIndicatorState: IndicatorState
@@ -352,11 +355,21 @@ private fun GestureScrollIndicator(
     scrollIndicatorColors: ScrollIndicatorColors,
 ) {
     val gestureManager = LocalOneHandedGestureManager.current
-    val duration = gestureConfiguration.action.indicatorDuration
+    val indicatorAnimation =
+        rememberGestureIndicatorAnimation(
+            gestureManager = gestureManager,
+            action = gestureConfiguration.action,
+            isFloating = true,
+        )
 
     // Gesture manager needs to know whether this indicator draws outside the boundary of its UI
     // element as that affects the frequency with which it is shown.
-    gestureManager.registerGestureIndicator(gestureConfiguration, isFloating = true, duration)
+    RegisterGestureIndicator(
+        gestureManager = gestureManager,
+        gestureConfiguration = gestureConfiguration,
+        isFloating = true,
+        duration = indicatorAnimation.duration,
+    )
 
     // Initialise internal State variables
     state.gestureConfiguration = gestureConfiguration
@@ -398,19 +411,13 @@ private fun GestureScrollIndicator(
                 modifier = Modifier.size(POINTER_BACKGROUND_HEIGHT),
                 contentAlignment = Alignment.Center,
             ) {
-                if (gestureConfiguration.action == OneHandedGestureAction.Dismiss) {
-                    DismissIndicatorBox(
-                        active = state.active,
-                        size = DpSize(36.dp, 36.dp),
-                        tint = gestureIndicatorTint,
-                    )
-                } else {
-                    PrimaryIndicatorBox(
-                        active = state.active,
-                        size = DpSize(36.dp, 36.dp),
-                        tint = gestureIndicatorTint,
-                    )
-                }
+                GestureIndicatorBox(
+                    animation = indicatorAnimation,
+                    active = state.active,
+                    size = DpSize(36.dp, 36.dp),
+                    tint = gestureIndicatorTint,
+                    onAvdAnimationEnd = { state.avdAnimationCompleted?.complete(Unit) },
+                )
             }
         }
         Spacer(modifier = Modifier.width(6.dp))

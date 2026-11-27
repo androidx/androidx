@@ -29,9 +29,11 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.layoutId
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.util.fastFirst
 import androidx.compose.ui.util.fastFirstOrNull
 import kotlin.time.Duration.Companion.milliseconds
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
@@ -77,31 +79,36 @@ public fun OneHandedGestureClickIndicator(
     content: @Composable () -> Unit,
 ) {
     val gestureManager = LocalOneHandedGestureManager.current
-    val duration = gestureConfiguration.action.indicatorDuration
+    val indicatorAnimation =
+        rememberGestureIndicatorAnimation(
+            gestureManager = gestureManager,
+            action = gestureConfiguration.action,
+            isFloating = false,
+        )
 
     // Gesture manager needs to know whether this indicator draws outside the boundary of its UI
     // element as that affects the frequency with which it is shown.
-    gestureManager.registerGestureIndicator(gestureConfiguration, isFloating = false, duration)
+    RegisterGestureIndicator(
+        gestureManager = gestureManager,
+        gestureConfiguration = gestureConfiguration,
+        isFloating = false,
+        duration = indicatorAnimation.duration,
+    )
     state.gestureConfiguration = gestureConfiguration
     state.gestureManager = gestureManager
 
     Layout(
         content = {
-            if (gestureConfiguration.action == OneHandedGestureAction.Dismiss) {
-                DismissIndicatorBox(
-                    modifier = Modifier.layoutId("icon"),
-                    state = state,
-                    gestureIndicatorSize = gestureIndicatorSize,
-                    gestureIndicatorTint = gestureIndicatorTint,
-                )
-            } else {
-                PrimaryIndicatorBox(
-                    modifier = Modifier.layoutId("icon"),
-                    state = state,
-                    gestureIndicatorSize = gestureIndicatorSize,
-                    gestureIndicatorTint = gestureIndicatorTint,
-                )
-            }
+            GestureIndicatorBox(
+                animation = indicatorAnimation,
+                active = state.active,
+                size = DpSize(gestureIndicatorSize.size, gestureIndicatorSize.size),
+                tint = gestureIndicatorTint,
+                modifier = Modifier.layoutId("icon"),
+                scaleX = { state.scaleAnimatable.value },
+                scaleY = { state.scaleAnimatable.value },
+                onAvdAnimationEnd = { state.avdAnimationCompleted?.complete(Unit) },
+            )
             Box(
                 modifier =
                     Modifier.layoutId("content").graphicsLayer { alpha = state.contentAlpha.value },
@@ -172,8 +179,14 @@ public class OneHandedGestureClickIndicatorState @RememberInComposition construc
             delay(INDICATOR_ANIMATION_START_DELAY_MILLIS.milliseconds)
 
             // Play indicator animation
+            val avdCompleted =
+                if (gestureIndicator.duration == null) {
+                    CompletableDeferred<Unit>().also { avdAnimationCompleted = it }
+                } else {
+                    null
+                }
             active = true // Start the animation
-            delay(gestureIndicator.duration)
+            awaitIndicatorAnimation(gestureIndicator.duration, avdCompleted)
             delay(POST_INDICATOR_ANIMATION_DELAY_MILLIS.milliseconds)
 
             // Animate indicator visibility out
@@ -192,6 +205,7 @@ public class OneHandedGestureClickIndicatorState @RememberInComposition construc
             gestureManager.notifyIndicatorShown(gestureConfiguration)
         } finally {
             active = false
+            avdAnimationCompleted = null
 
             withContext(NonCancellable) {
                 contentAlpha.snapTo(1f)
@@ -202,6 +216,7 @@ public class OneHandedGestureClickIndicatorState @RememberInComposition construc
 
     internal lateinit var gestureManager: OneHandedGestureManager
     internal lateinit var gestureConfiguration: OneHandedGestureConfiguration
+    internal var avdAnimationCompleted: CompletableDeferred<Unit>? = null
     private val mutex = Mutex()
 
     internal val contentAlpha = Animatable(1f)
