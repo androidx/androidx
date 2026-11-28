@@ -17,6 +17,10 @@
 package androidx.compose.ui.semantics
 
 import android.graphics.Region
+import androidx.compose.ui.AndroidComposeUiFlags
+import androidx.compose.ui.ExperimentalComposeUiApi
+
+internal val EmptyRegionRects = IntArray(0)
 
 /** Wrapper around platform-specific [android.graphics.Region] class */
 private class SemanticRegionImpl : SemanticsRegion {
@@ -56,5 +60,11 @@ private class SemanticRegionImpl : SemanticsRegion {
     }
 }
 
-/** Builder that creates wrapper around platform-specific Region class */
-internal actual fun SemanticsRegion(): SemanticsRegion = SemanticRegionImpl()
+/** Builder that creates a [SemanticsRegion] instance. */
+@OptIn(ExperimentalComposeUiApi::class)
+internal actual fun SemanticsRegion(): SemanticsRegion =
+    if (AndroidComposeUiFlags.isPureKotlinSemanticsRegionEnabled) {
+        BandedSemanticsRegion()
+    } else {
+        SemanticRegionImpl()
+    }

@@ -21,8 +21,11 @@ import androidx.compose.runtime.ReusableContentHost
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.AndroidComposeUiFlags
+import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.MutableRect
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
@@ -857,6 +860,179 @@ class SemanticsHostApiTest {
             }
             assertThat(found?.semanticsId).isEqualTo(scrollerId)
         }
+    }
+
+    /**
+     * Verifies that [SemanticsOwner.forEachUncoveredSemanticsNode] produces identical uncovered
+     * nodes and bounds under [BandedSemanticsRegion] and legacy `android.graphics.Region` across a
+     * tiled grid, center donut modal, top-right L-cutout overlay, and clipped scrollable merging
+     * item with an offscreen child.
+     */
+    @OptIn(ExperimentalComposeUiApi::class)
+    @Test
+    fun forEachUncoveredSemanticsNode_bandedRegionMatchesLegacyAcrossOverlaysAndClippedScroll() {
+        setContent {
+            PlacedRect(x = 0, y = 0, width = 200, height = 200) {
+                for (row in 0 until 4) {
+                    for (col in 0 until 4) {
+                        val idx = row * 4 + col
+                        PlacedRect(
+                            x = col * 50,
+                            y = row * 50,
+                            width = 50,
+                            height = 50,
+                            modifier =
+                                Modifier.testTag("tile_$idx").semantics {
+                                    contentDescription = "tile $idx"
+                                },
+                        )
+                    }
+                }
+
+                // Clipped scrollable container with a partially-offscreen merging parent whose
+                // second child sits completely offscreen.
+                PlacedRect(
+                    x = 0,
+                    y = 120,
+                    width = 100,
+                    height = 80,
+                    modifier =
+                        Modifier.clipToBounds().semantics {
+                            verticalScrollAxisRange =
+                                ScrollAxisRange(value = { 0f }, maxValue = { 100f })
+                        },
+                ) {
+                    PlacedRect(
+                        x = 0,
+                        y = 0,
+                        width = 100,
+                        height = 140,
+                        modifier =
+                            Modifier.testTag("merging_scroll_item").semantics(
+                                mergeDescendants = true
+                            ) {},
+                    ) {
+                        PlacedRect(
+                            x = 0,
+                            y = 0,
+                            width = 100,
+                            height = 60,
+                            modifier =
+                                Modifier.testTag("visible_child").semantics {
+                                    contentDescription = "visible child"
+                                },
+                        )
+                        PlacedRect(
+                            x = 0,
+                            y = 90,
+                            width = 100,
+                            height = 50,
+                            modifier =
+                                Modifier.testTag("offscreen_child").semantics {
+                                    contentDescription = "offscreen child"
+                                },
+                        )
+                    }
+                }
+
+                // Center donut modal covering center tiles and partially clipping neighbors.
+                PlacedRect(
+                    x = 60,
+                    y = 60,
+                    width = 80,
+                    height = 80,
+                    modifier =
+                        Modifier.testTag("center_donut").semantics {
+                            contentDescription = "center modal"
+                        },
+                )
+
+                // Top-right L-cutout corner overlay.
+                PlacedRect(
+                    x = 120,
+                    y = 0,
+                    width = 80,
+                    height = 70,
+                    modifier =
+                        Modifier.testTag("corner_l_cut").semantics {
+                            contentDescription = "corner overlay"
+                        },
+                )
+            }
+        }
+
+        rule.runOnIdle {
+            val previousFlag = AndroidComposeUiFlags.isPureKotlinSemanticsRegionEnabled
+            try {
+                fun collect(useBanded: Boolean): List<UncoveredSnapshot> {
+                    AndroidComposeUiFlags.isPureKotlinSemanticsRegionEnabled = useBanded
+                    val result = ArrayList<UncoveredSnapshot>()
+                    semanticsOwner.forEachUncoveredSemanticsNode { node, l, t, r, b, isHidden ->
+                        result.add(
+                            UncoveredSnapshot(
+                                id = node.id,
+                                testTag = node.config.getOrNull(SemanticsProperties.TestTag),
+                                left = l,
+                                top = t,
+                                right = r,
+                                bottom = b,
+                                isInMergingHiddenSubtree = isHidden,
+                            )
+                        )
+                    }
+                    return result
+                }
+
+                val legacyNodes = collect(useBanded = false)
+                val bandedNodes = collect(useBanded = true)
+
+                assertThat(bandedNodes).isEqualTo(legacyNodes)
+                val visitedTags = bandedNodes.mapNotNull { it.testTag }
+                assertThat(visitedTags).doesNotContain("tile_3")
+                assertThat(visitedTags)
+                    .containsAtLeast(
+                        "tile_0",
+                        "center_donut",
+                        "corner_l_cut",
+                        "visible_child",
+                        "offscreen_child",
+                    )
+            } finally {
+                AndroidComposeUiFlags.isPureKotlinSemanticsRegionEnabled = previousFlag
+            }
+        }
+    }
+}
+
+private data class UncoveredSnapshot(
+    val id: Int,
+    val testTag: String?,
+    val left: Int,
+    val top: Int,
+    val right: Int,
+    val bottom: Int,
+    val isInMergingHiddenSubtree: Boolean,
+)
+
+@Composable
+private fun PlacedRect(
+    x: Int,
+    y: Int,
+    width: Int,
+    height: Int,
+    modifier: Modifier = Modifier,
+    content: @Composable () -> Unit = {},
+) {
+    Layout(
+        content = {
+            Layout(content, modifier) { measurables, _ ->
+                val placeables = measurables.map { it.measure(Constraints()) }
+                layout(width, height) { placeables.forEach { it.place(0, 0) } }
+            }
+        }
+    ) { measurables, _ ->
+        val placeables = measurables.map { it.measure(Constraints.fixed(width, height)) }
+        layout(width, height) { placeables.forEach { it.place(x, y) } }
     }
 }
 

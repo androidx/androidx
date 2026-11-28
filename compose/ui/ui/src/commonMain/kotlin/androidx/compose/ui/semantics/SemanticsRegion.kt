@@ -17,14 +17,15 @@
 package androidx.compose.ui.semantics
 
 /**
- * Mutable area made of integer rectangles, backed by the platform region class.
+ * Mutable area made of integer rectangles.
  *
  * [SemanticsOwner] uses it to find the parts of each semantics node that nodes drawn on top don't
  * cover. Coordinates are pixels in any space, as long as all operations on related regions use the
  * same one; [SemanticsOwner] uses root coordinates.
  * - A rectangle covers `left <= x < right` and `top <= y < bottom`, so a rectangle whose `right` is
  *   not greater than `left`, or whose `bottom` is not greater than `top`, is empty.
- * - All operations change this region in place and don't allocate.
+ * - Operations mutate this region in place without allocating return-value rectangles (internal
+ *   storage may grow as a region becomes more complex).
  */
 internal interface SemanticsRegion {
     /**
@@ -75,5 +76,5 @@ internal interface SemanticsRegion {
     val boundsBottom: Int
 }
 
-/** Creates an empty [SemanticsRegion] backed by the platform region class. */
+/** Creates an empty [SemanticsRegion]. */
 internal expect fun SemanticsRegion(): SemanticsRegion
