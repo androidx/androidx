@@ -16,11 +16,17 @@
 
 package androidx.compose.remote.creation.compose.modifier
 
-import androidx.annotation.RestrictTo
 import androidx.compose.remote.core.semantics.AccessibleComponent
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.Stable
 
-@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
+/**
+ * The type of user interface element. Accessibility services might use this to describe the element
+ * or do customizations.
+ *
+ * @sample androidx.compose.remote.creation.compose.samples.RemoteRoleSample
+ * @see RemoteSemanticsPropertyReceiver.role
+ */
 @Immutable
 @JvmInline
 public value class RemoteRole internal constructor(internal val value: Int) {
@@ -53,22 +59,69 @@ public value class RemoteRole internal constructor(internal val value: Int) {
         }
 
     public companion object {
-        public val Button: RemoteRole = RemoteRole(0)
+        /**
+         * This element is a button control. Associated semantics properties and modifiers for
+         * accessibility: [RemoteModifier.clickable], [RemoteSemanticsProperties.Enabled].
+         */
+        @Stable public val Button: RemoteRole = RemoteRole(0)
 
-        public val Checkbox: RemoteRole = RemoteRole(1)
+        /**
+         * This element is a Checkbox which is a component that represents two states (checked /
+         * unchecked). Associated semantics properties and modifiers for accessibility:
+         * [RemoteModifier.clickable], [RemoteSemanticsProperties.StateDescription],
+         * [RemoteSemanticsProperties.Enabled].
+         */
+        @Stable public val Checkbox: RemoteRole = RemoteRole(1)
 
-        public val Switch: RemoteRole = RemoteRole(2)
+        /**
+         * This element is a Switch which is a two state toggleable component that provides on/off
+         * like options. Associated semantics properties and modifiers for accessibility:
+         * [RemoteModifier.clickable], [RemoteSemanticsProperties.StateDescription],
+         * [RemoteSemanticsProperties.Enabled].
+         */
+        @Stable public val Switch: RemoteRole = RemoteRole(2)
 
-        public val RadioButton: RemoteRole = RemoteRole(3)
+        /**
+         * This element is a RadioButton which is a component to represent two states, selected and
+         * not selected. Associated semantics properties and modifiers for accessibility:
+         * [RemoteModifier.clickable], [RemoteSemanticsProperties.StateDescription],
+         * [RemoteSemanticsProperties.Enabled].
+         */
+        @Stable public val RadioButton: RemoteRole = RemoteRole(3)
 
-        public val Tab: RemoteRole = RemoteRole(4)
+        /**
+         * This element is a Tab which represents a single page of content using a text label and/or
+         * icon. Associated semantics properties and modifiers for accessibility:
+         * [RemoteModifier.clickable], [RemoteSemanticsProperties.StateDescription],
+         * [RemoteSemanticsProperties.Enabled].
+         */
+        @Stable public val Tab: RemoteRole = RemoteRole(4)
 
-        public val Image: RemoteRole = RemoteRole(5)
+        /**
+         * This element is an image. Associated semantics properties for accessibility:
+         * [RemoteSemanticsProperties.ContentDescription].
+         */
+        @Stable public val Image: RemoteRole = RemoteRole(5)
 
-        public val DropdownList: RemoteRole = RemoteRole(6)
+        /**
+         * This element is associated with a drop down menu or list. Associated semantics properties
+         * and modifiers for accessibility: [RemoteModifier.clickable],
+         * [RemoteSemanticsProperties.Enabled].
+         */
+        @Stable public val DropdownList: RemoteRole = RemoteRole(6)
 
-        public val ValuePicker: RemoteRole = RemoteRole(7)
+        /**
+         * This element is a value picker component allowing value navigation. Associated semantics
+         * properties and modifiers for accessibility: [RemoteModifier.verticalScroll],
+         * [RemoteSemanticsProperties.StateDescription], [RemoteSemanticsProperties.Enabled].
+         */
+        @Stable public val ValuePicker: RemoteRole = RemoteRole(7)
 
-        public val Carousel: RemoteRole = RemoteRole(8)
+        /**
+         * This element is a carousel displaying a scrollable collection of items. Associated
+         * semantics properties and modifiers for accessibility: [RemoteModifier.horizontalScroll],
+         * [RemoteSemanticsProperties.Enabled].
+         */
+        @Stable public val Carousel: RemoteRole = RemoteRole(8)
     }
 }
