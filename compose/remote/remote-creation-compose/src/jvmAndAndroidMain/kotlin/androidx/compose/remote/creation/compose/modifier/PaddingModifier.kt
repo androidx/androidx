@@ -54,7 +54,11 @@ internal data class PaddingModifier(
             (start == null || !start.hasConstantValue || start.constantValue >= 0f) and
                 (top == null || !top.hasConstantValue || top.constantValue >= 0f) and
                 (end == null || !end.hasConstantValue || end.constantValue >= 0f) and
-                (bottom == null || !bottom.hasConstantValue || bottom.constantValue >= 0f)
+                (bottom == null || !bottom.hasConstantValue || bottom.constantValue >= 0f) and
+                (startDp == null || !startDp.hasConstantValue || startDp.constantValue >= 0f) and
+                (topDp == null || !topDp.hasConstantValue || topDp.constantValue >= 0f) and
+                (endDp == null || !endDp.hasConstantValue || endDp.constantValue >= 0f) and
+                (bottomDp == null || !bottomDp.hasConstantValue || bottomDp.constantValue >= 0f)
         ) {
             "Padding must be non-negative"
         }
