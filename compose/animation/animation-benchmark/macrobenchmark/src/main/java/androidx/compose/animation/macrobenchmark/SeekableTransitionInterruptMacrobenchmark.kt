@@ -25,6 +25,7 @@ import androidx.test.uiautomator.UiObject2
 import androidx.testutils.AnimationSystemSettingsTestRule
 import androidx.testutils.defaultComposeScrollingMetrics
 import androidx.testutils.defaultMemoryMetrics
+import androidx.testutils.findObjectOrThrow
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.RuleChain
@@ -56,7 +57,7 @@ class SeekableTransitionInterruptMacrobenchmark {
             setupBlock = {
                 pressHome()
                 startActivityAndWait()
-                button = device.findObject(By.res("seekable_transition_interrupt_button"))
+                button = device.findObjectOrThrow(By.res("seekable_transition_interrupt_button"))
             },
         ) {
             button.click()
