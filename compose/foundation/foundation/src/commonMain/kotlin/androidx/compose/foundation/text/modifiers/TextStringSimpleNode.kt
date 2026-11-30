@@ -16,10 +16,13 @@
 
 package androidx.compose.foundation.text.modifiers
 
+import androidx.compose.foundation.ComposeFoundationFlags
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.internal.requirePreconditionNotNull
 import androidx.compose.foundation.text.DefaultMinLines
 import androidx.compose.foundation.text.toTextStyle
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.ClipOp
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorProducer
 import androidx.compose.ui.graphics.Shadow
@@ -61,6 +64,7 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Constraints.Companion.fitPrioritizingWidth
+import androidx.compose.ui.unit.constrain
 import androidx.compose.ui.util.fastRoundToInt
 import androidx.compose.ui.util.trace
 import kotlin.jvm.JvmName
@@ -72,6 +76,7 @@ import kotlin.jvm.JvmName
  *
  * Note that this Node never calculates [TextLayoutResult] unless needed by semantics.
  */
+@OptIn(ExperimentalFoundationApi::class)
 internal class TextStringSimpleNode
 private constructor(
     private var text: String,
@@ -139,6 +144,10 @@ private constructor(
 
     override val shouldAutoInvalidate: Boolean
         get() = false
+
+    private var lookaheadConstraints: Constraints = Constraints()
+    private var hasLookaheadConstraints: Boolean = false
+    private var subpixelOffsetX: Float = 0f
 
     @Suppress("PrimitiveInCollection") // Map required for use in public API.
     // Usages of this collection are so few that the gains of using
@@ -587,10 +596,20 @@ private constructor(
         measurable: Measurable,
         constraints: Constraints,
     ): MeasureResult {
+        if (isLookingAhead) {
+            lookaheadConstraints = constraints
+            hasLookaheadConstraints = true
+        }
+        val hasLookahead =
+            hasLookaheadConstraints && ComposeFoundationFlags.isTextLookaheadOptimizationEnabled
         trace("TextStringSimpleNode::measure") {
             val layoutCache = getLayoutCacheForMeasure()
 
-            val didChangeLayout = layoutCache.layoutWithConstraints(constraints, layoutDirection)
+            val width: Int
+            val height: Int
+            val layoutConstraints = if (hasLookahead) lookaheadConstraints else constraints
+            val didChangeLayout =
+                layoutCache.layoutWithConstraints(layoutConstraints, layoutDirection)
             // ensure measure restarts when hasStaleResolvedFonts by reading in measure
             layoutCache.observeFontChanges
             val paragraph = layoutCache.paragraph!!
@@ -608,20 +627,42 @@ private constructor(
                 cache[LastBaseline] = paragraph.lastBaseline.fastRoundToInt()
             }
 
+            val isApproachConstraintsDifferent = hasLookahead && lookaheadConstraints != constraints
+
+            val localOffsetX =
+                if (isApproachConstraintsDifferent) {
+                    val constrainedSize = constraints.constrain(layoutSize)
+                    width = constrainedSize.width
+                    height = constrainedSize.height
+                    calculateAlignmentOffset(
+                        textAlign = (style ?: lastResolvedStyle).textAlign,
+                        layoutDirection = layoutDirection,
+                        nodeWidth = width,
+                        paragraphWidth = layoutSize.width,
+                    )
+                } else {
+                    width = layoutSize.width
+                    height = layoutSize.height
+                    0f
+                }
+            // Placing placeable at offsetInt shifts InnerNodeCoordinator (where this DrawModifier
+            // renders via NodeCoordinator.headNode) by integer pixels; keep only the +/-0.5f
+            // remainder for draw() so odd centered widths lock to float-animated parents.
+            val offsetInt = localOffsetX.fastRoundToInt()
+            subpixelOffsetX = localOffsetX - offsetInt
+
             // then allow children to measure _inside_ our final box, with the above placeholders
             val placeable =
                 measurable.measure(
                     fitPrioritizingWidth(
-                        minWidth = layoutSize.width,
-                        maxWidth = layoutSize.width,
-                        minHeight = layoutSize.height,
-                        maxHeight = layoutSize.height,
+                        minWidth = width,
+                        maxWidth = width,
+                        minHeight = height,
+                        maxHeight = height,
                     )
                 )
 
-            return layout(layoutSize.width, layoutSize.height, baselineCache!!) {
-                placeable.place(0, 0)
-            }
+            return layout(width, height, baselineCache!!) { placeable.place(offsetInt, 0) }
         }
     }
 
@@ -667,12 +708,26 @@ private constructor(
             }
 
         drawIntoCanvas { canvas ->
+            // measure() already shifted InnerNodeCoordinator by offsetInt; apply only the +/-0.5f
+            // remainder so odd centered widths lock to float-moving parents without canvas.save().
+            // Re-read subpixelOffsetX at the bottom to avoid keeping a live float across paint().
+            val startSubpixel = subpixelOffsetX
+            if (startSubpixel != 0f) {
+                canvas.translate(startSubpixel, 0f)
+            }
             val willClip = layoutCache.didOverflow
             if (willClip) {
                 val width = layoutCache.layoutSize.width.toFloat()
                 val height = layoutCache.layoutSize.height.toFloat()
                 canvas.save()
-                canvas.clipRect(left = 0f, top = 0f, right = width, bottom = height)
+                // Explicit ClipOp.Intersect avoids the 8-arg $default bridge (verify via dexdump).
+                canvas.clipRect(
+                    left = 0f,
+                    top = 0f,
+                    right = width,
+                    bottom = height,
+                    clipOp = ClipOp.Intersect,
+                )
             }
             try {
                 val staticStyle = style
@@ -718,6 +773,11 @@ private constructor(
                 if (willClip) {
                     canvas.restore()
                 }
+            }
+            // Re-read subpixelOffsetX instead of spilling startSubpixel across try/finally.
+            val endSubpixel = subpixelOffsetX
+            if (endSubpixel != 0f) {
+                canvas.translate(-endSubpixel, 0f)
             }
         }
     }

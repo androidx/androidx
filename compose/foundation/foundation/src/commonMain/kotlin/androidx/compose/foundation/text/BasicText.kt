@@ -16,6 +16,8 @@
 
 package androidx.compose.foundation.text
 
+import androidx.compose.foundation.ComposeFoundationFlags
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.text.modifiers.SelectableTextAnnotatedStringElement
 import androidx.compose.foundation.text.modifiers.SelectionController
 import androidx.compose.foundation.text.modifiers.TextAnnotatedStringElement
@@ -44,6 +46,7 @@ import androidx.compose.ui.layout.MeasurePolicy
 import androidx.compose.ui.layout.MeasureResult
 import androidx.compose.ui.layout.MeasureScope
 import androidx.compose.ui.layout.Placeable
+import androidx.compose.ui.node.Ref
 import androidx.compose.ui.platform.LocalFontFamilyResolver
 import androidx.compose.ui.platform.LocalLocaleList
 import androidx.compose.ui.text.AnnotatedString
@@ -59,6 +62,7 @@ import androidx.compose.ui.unit.Constraints.Companion.fitPrioritizingWidth
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.util.fastFilter
 import androidx.compose.ui.util.fastForEach
+import androidx.compose.ui.util.fastMapIndexed
 import androidx.compose.ui.util.fastMapIndexedNotNull
 import androidx.compose.ui.util.fastRoundToInt
 import kotlin.math.floor
@@ -719,46 +723,101 @@ private object EmptyMeasurePolicy : MeasurePolicy {
 }
 
 /** Measure policy for inline content and links */
-private class TextMeasurePolicy(
+@OptIn(ExperimentalFoundationApi::class)
+internal class TextMeasurePolicy(
     private val shouldMeasureLinks: () -> Boolean,
     private val placements: () -> List<Rect?>?,
+    private val hasLinks: Boolean,
 ) : MeasurePolicy {
     override fun MeasureScope.measure(
         measurables: List<Measurable>,
         constraints: Constraints,
     ): MeasureResult {
+        val useLookaheadPath = ComposeFoundationFlags.isTextLookaheadOptimizationEnabled
         // inline content
-        val inlineContentMeasurables = measurables.fastFilter {
-            it.parentData !is TextRangeLayoutParentData
-        }
+        val inlineContentMeasurables =
+            if (!useLookaheadPath || hasLinks) {
+                measurables.fastFilter { it.parentData !is TextRangeLayoutParentData }
+            } else {
+                measurables
+            }
+        val currentPlacements = placements()
         val inlineContentToPlace =
-            placements()?.fastMapIndexedNotNull { index, rect ->
-                // PlaceholderRect will be null if it's ellipsized. In that case, the corresponding
-                // inline children won't be measured or placed.
-                rect?.let {
-                    Pair(
+            if (useLookaheadPath) {
+                currentPlacements?.fastMapIndexed { index, rect ->
+                    // PlaceholderRect will be null if it's ellipsized. In that case, the
+                    // corresponding inline children won't be placed, but in lookahead we still
+                    // measure with empty constraints so LookaheadDelegate has a measureResult if
+                    // approach places it.
+                    if (rect != null) {
                         inlineContentMeasurables[index].measure(
                             Constraints(
-                                maxWidth = floor(it.width).toInt(),
-                                maxHeight = floor(it.height).toInt(),
+                                maxWidth = floor(rect.width).toInt(),
+                                maxHeight = floor(rect.height).toInt(),
                             )
-                        ),
-                        IntOffset(it.left.fastRoundToInt(), it.top.fastRoundToInt()),
-                    )
+                        )
+                    } else {
+                        if (isLookingAhead) {
+                            inlineContentMeasurables[index].measure(Constraints(0, 0, 0, 0))
+                        }
+                        null
+                    }
                 }
+            } else {
+                null
+            }
+        val legacyInlineContentToPlace =
+            if (!useLookaheadPath) {
+                currentPlacements?.fastMapIndexedNotNull { index, rect ->
+                    // PlaceholderRect will be null if it's ellipsized. In that case, the
+                    // corresponding inline children won't be measured or placed.
+                    rect?.let {
+                        Pair(
+                            inlineContentMeasurables[index].measure(
+                                Constraints(
+                                    maxWidth = floor(it.width).toInt(),
+                                    maxHeight = floor(it.height).toInt(),
+                                )
+                            ),
+                            IntOffset(it.left.fastRoundToInt(), it.top.fastRoundToInt()),
+                        )
+                    }
+                }
+            } else {
+                null
             }
 
         // links
-        val linksMeasurables = measurables.fastFilter { it.parentData is TextRangeLayoutParentData }
         val linksToPlace =
-            measureWithTextRangeMeasureConstraints(
-                measurables = linksMeasurables,
-                shouldMeasureLinks = shouldMeasureLinks,
-            )
+            if (!useLookaheadPath || hasLinks) {
+                val linksMeasurables = measurables.fastFilter {
+                    it.parentData is TextRangeLayoutParentData
+                }
+                measureWithTextRangeMeasureConstraints(
+                    measurables = linksMeasurables,
+                    shouldMeasureLinks = shouldMeasureLinks,
+                )
+            } else {
+                null
+            }
 
         return layout(constraints.maxWidth, constraints.maxHeight) {
             // inline content
-            inlineContentToPlace?.fastForEach { (placeable, position) -> placeable.place(position) }
+            if (inlineContentToPlace != null) {
+                val latestPlacements = placements() ?: currentPlacements
+                for (index in inlineContentToPlace.indices) {
+                    val placeable = inlineContentToPlace[index] ?: continue
+                    val targetRect = latestPlacements?.getOrNull(index) ?: continue
+                    placeable.place(
+                        targetRect.left.fastRoundToInt(),
+                        targetRect.top.fastRoundToInt(),
+                    )
+                }
+            } else {
+                legacyInlineContentToPlace?.fastForEach { (placeable, position) ->
+                    placeable.place(position)
+                }
+            }
             // links
             linksToPlace?.fastForEach { (placeable, measureResult) ->
                 placeable.place(measureResult?.invoke() ?: IntOffset.Zero)
@@ -916,14 +975,26 @@ private fun LayoutWithLinksAndInlineContent(
             text.resolveInlineContent(inlineContent = inlineContent)
         } else Pair(null, null)
 
+    @OptIn(ExperimentalFoundationApi::class)
+    val useLookaheadPath = ComposeFoundationFlags.isTextLookaheadOptimizationEnabled
+
     val measuredPlaceholderPositions =
-        if (hasInlineContent) {
+        if (hasInlineContent && !useLookaheadPath) {
             remember<MutableState<List<Rect?>?>> { mutableStateOf(null) }
+        } else null
+
+    val measuredPlaceholderPositionsRef =
+        if (hasInlineContent && useLookaheadPath) {
+            remember { Ref<List<Rect?>>() }
         } else null
 
     val onPlaceholderLayout: ((List<Rect?>) -> Unit)? =
         if (hasInlineContent) {
-            { measuredPlaceholderPositions?.value = it }
+            if (useLookaheadPath) {
+                { measuredPlaceholderPositionsRef?.value = it }
+            } else {
+                { measuredPlaceholderPositions?.value = it }
+            }
         } else null
 
     if (style != null) {
@@ -972,7 +1043,13 @@ private fun LayoutWithLinksAndInlineContent(
             } else {
                 TextMeasurePolicy(
                     shouldMeasureLinks = { textScope?.let { it.shouldMeasureLinks() } ?: false },
-                    placements = { measuredPlaceholderPositions?.value },
+                    placements =
+                        if (useLookaheadPath) {
+                            { measuredPlaceholderPositionsRef?.value }
+                        } else {
+                            { measuredPlaceholderPositions?.value }
+                        },
+                    hasLinks = textScope != null,
                 )
             },
     )

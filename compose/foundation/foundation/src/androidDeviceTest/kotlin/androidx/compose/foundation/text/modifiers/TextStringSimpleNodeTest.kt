@@ -17,8 +17,14 @@
 package androidx.compose.foundation.text.modifiers
 
 import android.content.Context
+import android.graphics.Bitmap
 import android.graphics.Typeface
+import android.os.Build
+import androidx.annotation.RequiresApi
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.ComposeFoundationFlags
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -28,6 +34,7 @@ import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.TEST_LOCALE_LIST
 import androidx.compose.foundation.text.selection.fetchTextLayoutResult
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.movableContentOf
@@ -38,12 +45,19 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.drawscope.ContentDrawScope
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.LookaheadScope
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.junit4.ComposeContentTestRule
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -57,9 +71,13 @@ import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.font.createFontFamilyResolver
 import androidx.compose.ui.text.font.toFontFamily
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.sp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.MediumTest
+import androidx.test.filters.SdkSuppress
 import androidx.test.platform.app.InstrumentationRegistry
 import com.google.common.truth.Truth
 import java.util.concurrent.atomic.AtomicInteger
@@ -72,17 +90,32 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
+import org.junit.After
+import org.junit.Before
 import org.junit.Ignore
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 
+@OptIn(ExperimentalFoundationApi::class)
 @MediumTest
 @RunWith(AndroidJUnit4::class)
 class TextStringSimpleNodeTest {
     @get:Rule val rule = createComposeRule()
     val context: Context = InstrumentationRegistry.getInstrumentation().context
     private val defaultLocaleList = TEST_LOCALE_LIST
+    private var originalLookaheadFlag: Boolean = false
+
+    @Before
+    fun setUp() {
+        originalLookaheadFlag = ComposeFoundationFlags.isTextLookaheadOptimizationEnabled
+        ComposeFoundationFlags.isTextLookaheadOptimizationEnabled = true
+    }
+
+    @After
+    fun tearDown() {
+        ComposeFoundationFlags.isTextLookaheadOptimizationEnabled = originalLookaheadFlag
+    }
 
     @Test
     fun draw_whenNotAttached_doesNotCrash() {
@@ -287,6 +320,200 @@ class TextStringSimpleNodeTest {
         Truth.assertThat(restoredLayout.layoutInput.text.text).isEqualTo(originalText)
     }
 
+    @Test
+    fun measure_inLookaheadScope_avoidsTextReflowOnApproachFrames() {
+        val subject =
+            TextStringSimpleElement(
+                "Lorem ipsum dolor sit amet, consectetur adipiscing elit.",
+                TextStyle.Default.copy(fontSize = 20.sp),
+                createFontFamilyResolver(context),
+                defaultLocaleList,
+            )
+        var approachWidth by mutableStateOf(100)
+
+        rule.setContent {
+            LookaheadScope {
+                Box(
+                    modifier =
+                        Modifier.layout { measurable, _ ->
+                                val placeable =
+                                    if (isLookingAhead) {
+                                        measurable.measure(
+                                            Constraints(maxWidth = 1000, maxHeight = 1000)
+                                        )
+                                    } else {
+                                        measurable.measure(Constraints.fixed(approachWidth, 100))
+                                    }
+                                layout(placeable.width, placeable.height) { placeable.place(0, 0) }
+                            }
+                            .then(subject)
+                            .testTag("textTarget")
+                )
+            }
+        }
+        rule.waitForIdle()
+
+        val initialLayout = rule.onNodeWithTag("textTarget").fetchTextLayoutResult()
+        Truth.assertThat(initialLayout.size.width).isGreaterThan(200)
+
+        approachWidth = 150
+        rule.waitForIdle()
+        val secondLayout = rule.onNodeWithTag("textTarget").fetchTextLayoutResult()
+        Truth.assertThat(secondLayout.size).isEqualTo(initialLayout.size)
+
+        approachWidth = 200
+        rule.waitForIdle()
+        val thirdLayout = rule.onNodeWithTag("textTarget").fetchTextLayoutResult()
+        Truth.assertThat(thirdLayout.size).isEqualTo(initialLayout.size)
+    }
+
+    @Test
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.O)
+    fun measure_inLookaheadScope_alignsTextCenterOnApproachFrames() {
+        runTestForAlignment(TextAlign.Center, LayoutDirection.Ltr, 80f, 120f)
+    }
+
+    @Test
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.O)
+    fun measure_inLookaheadScope_alignsTextRightOnApproachFrames() {
+        runTestForAlignment(TextAlign.Right, LayoutDirection.Ltr, 150f, 200f)
+    }
+
+    @Test
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.O)
+    fun measure_inLookaheadScope_alignsTextLeftOnApproachFrames() {
+        runTestForAlignment(TextAlign.Left, LayoutDirection.Ltr, 0f, 50f)
+    }
+
+    @Test
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.O)
+    fun measure_inLookaheadScope_alignsTextStartRtlOnApproachFrames() {
+        runTestForAlignment(TextAlign.Start, LayoutDirection.Rtl, 150f, 200f)
+    }
+
+    @Test
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.O)
+    fun measure_inLookaheadScope_alignsTextEndRtlOnApproachFrames() {
+        runTestForAlignment(TextAlign.End, LayoutDirection.Rtl, 0f, 50f)
+    }
+
+    @Test
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.O)
+    fun measure_inLookaheadScope_alignsTextUnspecifiedRtlOnApproachFrames() {
+        runTestForAlignment(null, LayoutDirection.Rtl, 150f, 200f)
+    }
+
+    @Test
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.O)
+    fun measure_inLookaheadScope_alignsTextUnspecifiedLtrOnApproachFrames() {
+        runTestForAlignment(null, LayoutDirection.Ltr, 0f, 50f)
+    }
+
+    @RequiresApi(Build.VERSION_CODES.O)
+    private fun runTestForAlignment(
+        textAlign: TextAlign?,
+        layoutDirection: LayoutDirection,
+        expectedMin: Float,
+        expectedMax: Float,
+    ) {
+        rule.assertLookaheadAlignment(textAlign, layoutDirection, expectedMin, expectedMax) { style
+            ->
+            TextStringSimpleElement(
+                "I",
+                style,
+                createFontFamilyResolver(context),
+                defaultLocaleList,
+            )
+        }
+    }
+
+    @Test
+    fun measure_inLookaheadScope_whenFlagDisabled_reflowsOnApproachFrames() {
+        ComposeFoundationFlags.isTextLookaheadOptimizationEnabled = false
+        val subject =
+            TextStringSimpleElement(
+                "Lorem ipsum dolor sit amet, consectetur adipiscing elit.",
+                TextStyle.Default.copy(fontSize = 20.sp),
+                createFontFamilyResolver(context),
+                defaultLocaleList,
+            )
+        var approachWidth by mutableStateOf(100)
+
+        rule.setContent {
+            LookaheadScope {
+                Box(
+                    modifier =
+                        Modifier.layout { measurable, _ ->
+                                val placeable =
+                                    if (isLookingAhead) {
+                                        measurable.measure(
+                                            Constraints(maxWidth = 1000, maxHeight = 1000)
+                                        )
+                                    } else {
+                                        measurable.measure(Constraints.fixed(approachWidth, 100))
+                                    }
+                                layout(placeable.width, placeable.height) { placeable.place(0, 0) }
+                            }
+                            .then(subject)
+                            .testTag("textTarget")
+                )
+            }
+        }
+        rule.waitForIdle()
+
+        val initialLayout = rule.onNodeWithTag("textTarget").fetchTextLayoutResult()
+        Truth.assertThat(initialLayout.size.width).isEqualTo(100)
+
+        approachWidth = 150
+        rule.waitForIdle()
+        val secondLayout = rule.onNodeWithTag("textTarget").fetchTextLayoutResult()
+        Truth.assertThat(secondLayout.size.width).isEqualTo(150)
+    }
+
+    @Test
+    fun measure_inLookaheadScope_whenFlagDisabledAfterLookahead_reflowsOnApproachFrames() {
+        val subject =
+            TextStringSimpleElement(
+                "Lorem ipsum dolor sit amet, consectetur adipiscing elit.",
+                TextStyle.Default.copy(fontSize = 20.sp),
+                createFontFamilyResolver(context),
+                defaultLocaleList,
+            )
+        var approachWidth by mutableStateOf(100)
+
+        rule.setContent {
+            LookaheadScope {
+                Box(
+                    modifier =
+                        Modifier.layout { measurable, _ ->
+                                val placeable =
+                                    if (isLookingAhead) {
+                                        measurable.measure(
+                                            Constraints(maxWidth = 1000, maxHeight = 1000)
+                                        )
+                                    } else {
+                                        measurable.measure(Constraints.fixed(approachWidth, 100))
+                                    }
+                                layout(placeable.width, placeable.height) { placeable.place(0, 0) }
+                            }
+                            .then(subject)
+                            .testTag("textTarget")
+                )
+            }
+        }
+        rule.waitForIdle()
+
+        val initialLayout = rule.onNodeWithTag("textTarget").fetchTextLayoutResult()
+        Truth.assertThat(initialLayout.size.width).isGreaterThan(200)
+
+        ComposeFoundationFlags.isTextLookaheadOptimizationEnabled = false
+        approachWidth = 150
+        rule.waitForIdle()
+
+        val secondLayout = rule.onNodeWithTag("textTarget").fetchTextLayoutResult()
+        Truth.assertThat(secondLayout.size.width).isEqualTo(150)
+    }
+
     private fun makeAsyncFont(loadDeferred: Deferred<Unit>): Font {
 
         val typefaceLoader =
@@ -309,4 +536,72 @@ class TextStringSimpleNodeTest {
                 get() = FontStyle.Normal
         }
     }
+}
+
+@RequiresApi(Build.VERSION_CODES.O)
+internal fun ComposeContentTestRule.assertLookaheadAlignment(
+    textAlign: TextAlign?,
+    layoutDirection: LayoutDirection,
+    expectedMin: Float,
+    expectedMax: Float,
+    createSubject: (TextStyle) -> Modifier,
+) {
+    val style =
+        TextStyle.Default.copy(
+            fontSize = 20.sp,
+            textAlign = textAlign ?: TextAlign.Unspecified,
+            color = Color.Black,
+        )
+    val subject = createSubject(style)
+
+    setContent {
+        CompositionLocalProvider(LocalLayoutDirection provides layoutDirection) {
+            Box(Modifier.fillMaxSize().background(Color.White)) {
+                LookaheadScope {
+                    Box(
+                        modifier =
+                            Modifier.layout { measurable, _ ->
+                                    val width = if (isLookingAhead) 400 else 200
+                                    val placeable =
+                                        measurable.measure(Constraints.fixed(width, 100))
+                                    layout(width, 100) { placeable.place(0, 0) }
+                                }
+                                .then(subject)
+                                .testTag("textNode")
+                    )
+                }
+            }
+        }
+    }
+    waitForIdle()
+
+    val bitmap = onNodeWithTag("textNode").captureToImage().asAndroidBitmap()
+    val averageX = calculateAverageXOfBlackPixels(bitmap)
+
+    Truth.assertWithMessage(
+            "Alignment $textAlign in $layoutDirection failed. Average X was $averageX, expected >= $expectedMin"
+        )
+        .that(averageX)
+        .isAtLeast(expectedMin)
+    Truth.assertWithMessage(
+            "Alignment $textAlign in $layoutDirection failed. Average X was $averageX, expected <= $expectedMax"
+        )
+        .that(averageX)
+        .isAtMost(expectedMax)
+}
+
+@RequiresApi(Build.VERSION_CODES.O)
+private fun calculateAverageXOfBlackPixels(bitmap: Bitmap): Float {
+    var sumX = 0f
+    var count = 0
+    for (y in 0 until bitmap.height) {
+        for (x in 0 until bitmap.width) {
+            val pixel = bitmap.getPixel(x, y)
+            if (pixel != Color.White.toArgb()) {
+                sumX += x
+                count++
+            }
+        }
+    }
+    return sumX / count
 }
