@@ -21,6 +21,7 @@ package androidx.compose.remote.creation.compose.capture
 
 import androidx.annotation.FloatRange
 import androidx.annotation.IntRange
+import androidx.annotation.RestrictTo
 import androidx.compose.remote.core.CoreDocument
 import androidx.compose.remote.creation.CreationDisplayInfo
 import androidx.compose.remote.creation.compose.state.rf
@@ -30,7 +31,7 @@ import kotlin.jvm.JvmInline
 
 private const val baseDensity = 160f
 
-/** Density behavior for the RemoteCompose document. */
+@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
 @Immutable
 @JvmInline
 public value class RemoteDensityBehavior internal constructor(internal val value: Int) {
@@ -43,51 +44,35 @@ public value class RemoteDensityBehavior internal constructor(internal val value
         }
 
     public companion object {
-        /**
-         * Legacy mode. Values are interpreted as pixels, but historically some layout properties
-         * might have behaved differently.
-         */
         @Stable
         public val Legacy: RemoteDensityBehavior =
             RemoteDensityBehavior(CoreDocument.DENSITY_BEHAVIOR_LEGACY)
 
-        /** Values are interpreted as pixels. No density scaling is applied by the player. */
         @Stable
         public val Pixels: RemoteDensityBehavior =
             RemoteDensityBehavior(CoreDocument.DENSITY_BEHAVIOR_PIXELS)
 
-        /** Values are interpreted as DP. Density scaling is applied by the player. */
         @Stable
         public val Dp: RemoteDensityBehavior =
             RemoteDensityBehavior(CoreDocument.DENSITY_BEHAVIOR_DP)
     }
 }
 
-/**
- * Represents the virtual display metrics and configuration used as guide values for rendering a
- * RemoteCompose document.
- *
- * These values serve as a guide for the predicted characteristics of the remote display, but the
- * actual characteristics may differ when the document is played back on a remote client.
- *
- * @property width The width of the virtual display in pixels.
- * @property height The height of the virtual display in pixels.
- * @property density The logical density of the virtual display.
- * @property fontScale The user preference for the scaling factor for fonts, relative to the base
- *   density scaling. Defaults to `1.0f`.
- * @property isInspectionMode Whether the capture is happening in an inspection or preview
- *   environment (e.g. inside an IDE preview). Defaults to `false`.
- * @property densityBehavior The [RemoteDensityBehavior] to use for interpreting dimension values.
- *   Defaults to [RemoteDensityBehavior.Legacy].
- */
+@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
 @Immutable
 public class RemoteCreationDisplayInfo
 internal constructor(
+    @get:RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
     public val width: Int,
+    @get:RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
     public val height: Int,
+    @get:RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
     public val density: Float,
+    @get:RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
     public val fontScale: Float = 1.0f,
+    @get:RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
     public val isInspectionMode: Boolean = false,
+    @get:RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
     public val densityBehavior: RemoteDensityBehavior = RemoteDensityBehavior.Legacy,
 ) {
     override fun equals(other: Any?): Boolean {
@@ -124,20 +109,7 @@ internal constructor(
     }
 }
 
-/**
- * Creates a [RemoteCreationDisplayInfo] instance from width, height, and density metrics.
- *
- * @param width The width of the display in pixels.
- * @param height The height of the display in pixels.
- * @param densityDpi The logical densityDpi of the display.
- * @param fontScale The user preference for the scaling factor for fonts, relative to the base
- *   density scaling. Defaults to `1.0f`.
- * @param isInspectionMode Whether the capture is happening in inspection mode (e.g. for a preview).
- *   Defaults to `false`.
- * @param densityBehavior The [RemoteDensityBehavior] to use. Defaults to
- *   [RemoteDensityBehavior.Legacy].
- * @return A [RemoteCreationDisplayInfo] object containing the specified display metrics.
- */
+@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
 public fun RemoteCreationDisplayInfo(
     @IntRange(from = 1) width: Int,
     @IntRange(from = 1) height: Int,

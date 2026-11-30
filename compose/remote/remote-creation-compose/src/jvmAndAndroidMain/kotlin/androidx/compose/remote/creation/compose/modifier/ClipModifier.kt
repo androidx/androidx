@@ -16,6 +16,7 @@
 
 package androidx.compose.remote.creation.compose.modifier
 
+import androidx.annotation.RestrictTo
 import androidx.compose.remote.creation.compose.capture.RemoteDensityBehavior
 import androidx.compose.remote.creation.compose.layout.RemoteLayoutDirection
 import androidx.compose.remote.creation.compose.layout.RemoteSize
@@ -84,15 +85,7 @@ internal data class ClipModifier(val shape: RemoteShape = RemoteRectangleShape) 
         }
 }
 
-/**
- * Clips the content to [shape].
- *
- * Example of clipping a background to rounded corners:
- *
- * @sample androidx.compose.remote.creation.compose.samples.ModifierBackgroundAndClipSample
- * @param shape The [RemoteShape] to clip the content to.
- * @return a [RemoteModifier] that clips the content to [shape]
- */
+@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
 @Stable
 public fun RemoteModifier.clip(shape: RemoteShape = RemoteRectangleShape): RemoteModifier =
     then(ClipModifier(shape))

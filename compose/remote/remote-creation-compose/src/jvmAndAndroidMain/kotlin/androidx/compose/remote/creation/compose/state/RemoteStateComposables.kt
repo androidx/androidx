@@ -35,14 +35,7 @@ import kotlin.enums.enumEntries
 // RemoteBoolean Composables
 // ==============================================================================================
 
-/**
- * Remembers a named [RemoteBoolean] initialized with [defaultValue].
- *
- * @param name unique name identifying this state within its [domain]
- * @param defaultValue initial [Boolean] value
- * @param domain domain for the named state, defaulting to [RemoteValue.Domain.User]
- * @return [RemoteBoolean] bound to the named boolean state
- */
+@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
 @Composable
 @RemoteComposable
 public fun rememberNamedRemoteBoolean(
@@ -57,14 +50,7 @@ public fun rememberNamedRemoteBoolean(
 // RemoteString Composables
 // ==============================================================================================
 
-/**
- * Remembers a named [RemoteString] initialized with [defaultValue].
- *
- * @param name unique name identifying this state within its [domain]
- * @param defaultValue initial [String] value
- * @param domain domain for the named state, defaulting to [RemoteValue.Domain.User]
- * @return [RemoteString] bound to the named string state
- */
+@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
 @RemoteComposable
 @Composable
 public fun rememberNamedRemoteString(
@@ -79,14 +65,7 @@ public fun rememberNamedRemoteString(
 // RemoteLong Composables
 // ==============================================================================================
 
-/**
- * Remembers a named [RemoteLong] initialized with [defaultValue].
- *
- * @param name unique name identifying this state within its [domain]
- * @param defaultValue initial [Long] value
- * @param domain domain for the named state, defaulting to [RemoteValue.Domain.User]
- * @return [RemoteLong] bound to the named long state
- */
+@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
 @RemoteComposable
 @Composable
 public fun rememberNamedRemoteLong(
@@ -101,18 +80,7 @@ public fun rememberNamedRemoteLong(
 // RemoteEnum Composables
 // ==============================================================================================
 
-/**
- * Remembers a named [RemoteEnum] initialized with [defaultValue].
- *
- * The enum value is stored in the remote document as a named integer holding the enum entry's
- * [Enum.ordinal]. Hosts updating this value by [name] should supply the target entry's ordinal.
- *
- * @param T the [Enum] type represented by this state
- * @param name unique name identifying this state within its [domain]
- * @param defaultValue initial [Enum] value
- * @param domain domain for the named state, defaulting to [RemoteValue.Domain.User]
- * @return [RemoteEnum] backed by the named integer ordinal state
- */
+@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
 @Composable
 @RemoteComposable
 public inline fun <reified T : Enum<T>> rememberNamedRemoteEnum(
@@ -123,19 +91,7 @@ public inline fun <reified T : Enum<T>> rememberNamedRemoteEnum(
     return rememberNamedRemoteEnum(name, defaultValue, enumEntries(), domain)
 }
 
-/**
- * Remembers a named [RemoteEnum] using the given [enumEntries].
- *
- * The enum value is stored in the remote document as a named integer holding the enum entry's
- * [Enum.ordinal]. Hosts updating this value by [name] should supply the target entry's ordinal.
- *
- * @param T the [Enum] type represented by this state
- * @param name unique name identifying this state within its [domain]
- * @param defaultValue initial [Enum] value
- * @param enumEntries [EnumEntries] containing all values of [T]
- * @param domain domain for the named state, defaulting to [RemoteValue.Domain.User]
- * @return [RemoteEnum] backed by the named integer ordinal state
- */
+@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
 @Composable
 @RemoteComposable
 public fun <T : Enum<T>> rememberNamedRemoteEnum(
@@ -153,15 +109,7 @@ public fun <T : Enum<T>> rememberNamedRemoteEnum(
 // RemoteFloat Composables
 // ==============================================================================================
 
-/**
- * Remembers a named [RemoteFloat] initialized with [defaultValue].
- *
- * @sample androidx.compose.remote.creation.compose.samples.RemoteTextDynamicFontSizeSample
- * @param name unique name identifying this state within its [domain]
- * @param defaultValue initial [RemoteFloat] constant or expression
- * @param domain domain for the named state, defaulting to [RemoteValue.Domain.User]
- * @return [RemoteFloat] bound to the named float state
- */
+@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
 @Composable
 @RemoteComposable
 public fun rememberNamedRemoteFloat(
@@ -176,14 +124,7 @@ public fun rememberNamedRemoteFloat(
 // RemoteColor Composables
 // ==============================================================================================
 
-/**
- * Remembers a named [RemoteColor] initialized with [defaultValue].
- *
- * @param name unique name identifying this state within its [domain]
- * @param defaultValue initial [RemoteColor] constant or expression
- * @param domain domain for the named state, defaulting to [RemoteValue.Domain.User]
- * @return [RemoteColor] bound to the named color state
- */
+@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
 @Composable
 @RemoteComposable
 public fun rememberNamedRemoteColor(
@@ -197,14 +138,7 @@ public fun rememberNamedRemoteColor(
 // RemoteDp Composables
 // ==============================================================================================
 
-/**
- * Remembers a named [RemoteDp] initialized with [defaultValue].
- *
- * @param name unique name identifying this state within its [domain]
- * @param defaultValue initial [RemoteDp] constant or expression
- * @param domain domain for the named state, defaulting to [RemoteValue.Domain.User]
- * @return [RemoteDp] bound to the named Dp state
- */
+@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
 @Composable
 @RemoteComposable
 public fun rememberNamedRemoteDp(
@@ -219,26 +153,14 @@ public fun rememberNamedRemoteDp(
 // RemoteImageBitmap Composables
 // ==============================================================================================
 
-/**
- * Remembers a [RemoteImageBitmap] loaded from [url].
- *
- * @param url URL where the bitmap can be fetched
- * @return [RemoteImageBitmap] representing the image at [url]
- */
+@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
 @RemoteComposable
 @Composable
 public fun rememberRemoteImageBitmap(url: String): RemoteImageBitmap {
     return remember(url) { RemoteImageBitmap(url) }
 }
 
-/**
- * Remembers a named [RemoteImageBitmap] loaded from [url].
- *
- * @param name unique name identifying this state within its [domain]
- * @param url URL where the bitmap can be fetched
- * @param domain domain for the named state, defaulting to [RemoteValue.Domain.User]
- * @return [RemoteImageBitmap] bound to the named bitmap state loaded from [url]
- */
+@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
 @RemoteComposable
 @Composable
 public fun rememberNamedRemoteImageBitmap(
@@ -255,14 +177,7 @@ public fun rememberNamedRemoteImageBitmap(
 // RemoteInt Composables
 // ==============================================================================================
 
-/**
- * Remembers a named [RemoteInt] initialized with [defaultValue].
- *
- * @param name unique name identifying this state within its [domain]
- * @param defaultValue initial [Int] value
- * @param domain domain for the named state, defaulting to [RemoteValue.Domain.User]
- * @return [RemoteInt] bound to the named integer state
- */
+@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
 @Composable
 @RemoteComposable
 public fun rememberNamedRemoteInt(
@@ -290,18 +205,6 @@ internal class RemoteHoistNode : RemoteComposeNode() {
     }
 }
 
-/**
- * Explicitly registers one or more [RemoteValue] expressions to be hoisted and evaluated at the
- * current container level in the document hierarchy.
- *
- * This ensures the operations underlying the given values (such as string formatting or
- * mathematical operations) are emitted at this container level, so that they are evaluated whenever
- * this container is rendered, rather than being trapped inside a conditionally hidden child
- * container (such as an inactive branch of a
- * [androidx.compose.remote.creation.compose.layout.RemoteAllStatesLayout]).
- *
- * @param values The [RemoteValue] expressions to hoist to the current container scope.
- */
 @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
 @RemoteComposable
 @Composable

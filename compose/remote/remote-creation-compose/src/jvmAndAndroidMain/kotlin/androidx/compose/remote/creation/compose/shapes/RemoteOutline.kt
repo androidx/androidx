@@ -16,6 +16,7 @@
 
 package androidx.compose.remote.creation.compose.shapes
 
+import androidx.annotation.RestrictTo
 import androidx.compose.remote.creation.RemotePath
 import androidx.compose.remote.creation.compose.layout.RemoteCanvasDrawTransform
 import androidx.compose.remote.creation.compose.layout.RemoteDrawScope
@@ -31,21 +32,10 @@ import androidx.compose.remote.creation.compose.state.rf
 import androidx.compose.remote.creation.compose.vector.RemotePathScope
 import androidx.compose.runtime.Immutable
 
-/**
- * Defines a simple shape, used for bounding graphical regions.
- *
- * Can be used for defining a shape of the component background, a shape of shadows cast by the
- * component, or to clip the contents.
- */
+@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
 @Immutable
 public sealed class RemoteOutline {
 
-    /**
-     * Rectangular area.
-     *
-     * @param topLeft The top-left offset of the rectangle.
-     * @param size The dimensions of the rectangle.
-     */
     @Immutable
     public class Rectangle(public val topLeft: RemoteOffset, public val size: RemoteSize) :
         RemoteOutline() {
@@ -64,20 +54,6 @@ public sealed class RemoteOutline {
         override fun toString(): String = "RemoteOutline.Rectangle(topLeft=$topLeft, size=$size)"
     }
 
-    /**
-     * Rectangular area with rounded corners.
-     *
-     * @param topStart the resolved corner radius of the top start corner
-     * @param topEnd the resolved corner radius of the top end corner
-     * @param bottomEnd the resolved corner radius of the bottom end corner
-     * @param bottomStart the resolved corner radius of the bottom start corner
-     * @param topLeft the top-left offset of the rounded rectangle bounding box (e.g. `(0, 0)` for a
-     *   solid background fill, or `(halfStroke, halfStroke)` to center a stroked border within the
-     *   component bounds)
-     * @param size the dimensions (width and height) of the rounded rectangle (e.g. `(width -
-     *   strokeWidth, height - strokeWidth)` for an inset stroked border). If null, defaults to full
-     *   canvas width and height.
-     */
     @Immutable
     public class Rounded(
         public val topStart: RemoteFloat,
@@ -114,7 +90,6 @@ public sealed class RemoteOutline {
         }
     }
 
-    /** An area defined as a path. */
     @Immutable
     public class Generic : RemoteOutline {
         internal val path: RemotePath?
@@ -125,11 +100,6 @@ public sealed class RemoteOutline {
             this.block = null
         }
 
-        /**
-         * Creates a generic outline defined by [block].
-         *
-         * @param block A builder lambda that populates a [RemotePathScope].
-         */
         public constructor(block: RemotePathScope.() -> Unit) : super() {
             this.path = null
             this.block = block
@@ -153,12 +123,7 @@ public sealed class RemoteOutline {
     private object NonExhaustive : RemoteOutline()
 }
 
-/**
- * Draws the [RemoteOutline] on a [RemoteDrawScope].
- *
- * @param outline the outline to draw.
- * @param paint the paint used for the drawing.
- */
+@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
 public fun RemoteDrawScope.drawOutline(outline: RemoteOutline, paint: RemotePaint) {
     when (outline) {
         is RemoteOutline.Rectangle -> {
@@ -187,14 +152,7 @@ public fun RemoteDrawScope.drawOutline(outline: RemoteOutline, paint: RemotePain
     }
 }
 
-/**
- * Intersects the current clip region with [outline].
- *
- * Emits a path clip, so callers must verify that the active profile supports path clipping (see
- * [androidx.compose.remote.creation.compose.capture.currentProfileSupportsPathClip]).
- *
- * @param outline [RemoteOutline] to clip to
- */
+@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
 public fun RemoteDrawTransform.clipOutline(outline: RemoteOutline) {
     when (this) {
         is RemoteCanvasDrawTransform -> {
@@ -203,15 +161,7 @@ public fun RemoteDrawTransform.clipOutline(outline: RemoteOutline) {
     }
 }
 
-/**
- * Clips the drawing area to [outline] while running [block].
- *
- * Emits a path clip, so callers must verify that the active profile supports path clipping (see
- * [androidx.compose.remote.creation.compose.capture.currentProfileSupportsPathClip]).
- *
- * @param outline [RemoteOutline] to clip to
- * @param block drawing commands to run within the clipped area
- */
+@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
 public fun RemoteDrawScope.clipOutline(outline: RemoteOutline, block: RemoteDrawScope.() -> Unit) {
     withTransform({ clipOutline(outline) }, block)
 }

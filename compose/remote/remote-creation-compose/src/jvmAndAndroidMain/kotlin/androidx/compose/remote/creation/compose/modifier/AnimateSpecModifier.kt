@@ -28,39 +28,27 @@ import androidx.compose.remote.creation.modifiers.RecordingModifier
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.Stable
 
-/** Transition effect applied when a component enters a state layout. */
+@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
 @Immutable
 public class RemoteEnterTransition
 internal constructor(internal val animation: ANIMATION, internal val functionId: Int = -1) {
     public companion object {
-        /** Fades the component in from transparent to opaque. */
         public val FadeIn: RemoteEnterTransition = RemoteEnterTransition(ANIMATION.FADE_IN)
 
-        /** Slides the component in towards the left. */
         public val SlideInLeft: RemoteEnterTransition = RemoteEnterTransition(ANIMATION.SLIDE_LEFT)
 
-        /** Slides the component in towards the right. */
         public val SlideInRight: RemoteEnterTransition =
             RemoteEnterTransition(ANIMATION.SLIDE_RIGHT)
 
-        /** Slides the component in towards the top. */
         public val SlideInTop: RemoteEnterTransition = RemoteEnterTransition(ANIMATION.SLIDE_TOP)
 
-        /** Slides the component in towards the bottom. */
         public val SlideInBottom: RemoteEnterTransition =
             RemoteEnterTransition(ANIMATION.SLIDE_BOTTOM)
 
-        /** Rotates the component during entry. */
         public val Rotate: RemoteEnterTransition = RemoteEnterTransition(ANIMATION.ROTATE)
 
-        /** Applies a particle effect during entry. */
         public val Particle: RemoteEnterTransition = RemoteEnterTransition(ANIMATION.PARTICLE)
 
-        /**
-         * Applies a custom float function animation during entry.
-         *
-         * @return a [RemoteEnterTransition] for [functionId]
-         */
         @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
         public fun Custom(functionId: Int): RemoteEnterTransition =
             RemoteEnterTransition(ANIMATION.CUSTOM, functionId)
@@ -78,38 +66,26 @@ internal constructor(internal val animation: ANIMATION, internal val functionId:
         else "RemoteEnterTransition.${animation.name}"
 }
 
-/** Transition effect applied when a component exits a state layout. */
+@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
 @Immutable
 public class RemoteExitTransition
 internal constructor(internal val animation: ANIMATION, internal val functionId: Int = -1) {
     public companion object {
-        /** Fades the component out from opaque to transparent. */
         public val FadeOut: RemoteExitTransition = RemoteExitTransition(ANIMATION.FADE_OUT)
 
-        /** Slides the component out towards the left. */
         public val SlideOutLeft: RemoteExitTransition = RemoteExitTransition(ANIMATION.SLIDE_LEFT)
 
-        /** Slides the component out towards the right. */
         public val SlideOutRight: RemoteExitTransition = RemoteExitTransition(ANIMATION.SLIDE_RIGHT)
 
-        /** Slides the component out towards the top. */
         public val SlideOutTop: RemoteExitTransition = RemoteExitTransition(ANIMATION.SLIDE_TOP)
 
-        /** Slides the component out towards the bottom. */
         public val SlideOutBottom: RemoteExitTransition =
             RemoteExitTransition(ANIMATION.SLIDE_BOTTOM)
 
-        /** Rotates the component during exit. */
         public val Rotate: RemoteExitTransition = RemoteExitTransition(ANIMATION.ROTATE)
 
-        /** Applies a particle effect during exit. */
         public val Particle: RemoteExitTransition = RemoteExitTransition(ANIMATION.PARTICLE)
 
-        /**
-         * Applies a custom float function animation during exit.
-         *
-         * @return a [RemoteExitTransition] for [functionId]
-         */
         @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
         public fun Custom(functionId: Int): RemoteExitTransition =
             RemoteExitTransition(ANIMATION.CUSTOM, functionId)
@@ -157,16 +133,7 @@ internal data class AnimateSpecModifier(
     }
 }
 
-/**
- * Marks this component as a shared element that smoothly transitions its bounds, position, and
- * styling between states in a state layout.
- *
- * @param key unique non-zero integer identifier matching this element across states
- * @param spec animation specification for bounds and transforms (e.g. [remoteTween])
- * @param enter transition effect when component enters the layout
- * @param exit transition effect when component exits the layout
- * @return a [RemoteModifier] that marks this component as a shared element
- */
+@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
 @Stable
 public fun RemoteModifier.sharedElement(
     key: Int,
@@ -192,16 +159,7 @@ public fun RemoteModifier.sharedElement(
     )
 }
 
-/**
- * Marks this component as a shared bounds container that smoothly transitions its bounds, position,
- * and styling between states in a state layout.
- *
- * @param key unique non-zero integer identifier matching this container across states
- * @param spec animation specification for bounds and transforms (e.g. [remoteTween])
- * @param enter transition effect when component enters the layout
- * @param exit transition effect when component exits the layout
- * @return a [RemoteModifier] that marks this component as a shared bounds container
- */
+@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
 @Stable
 public fun RemoteModifier.sharedBounds(
     key: Int,
@@ -210,15 +168,7 @@ public fun RemoteModifier.sharedBounds(
     exit: RemoteExitTransition = RemoteExitTransition.FadeOut,
 ): RemoteModifier = sharedElement(key = key, spec = spec, enter = enter, exit = exit)
 
-/**
- * Applies enter and exit visibility transitions to a component in a state layout.
- *
- * @param enter transition effect when component enters the layout
- * @param exit transition effect when component exits the layout
- * @param spec animation specification for visibility transitions (e.g. [remoteTween])
- * @param animationId non-zero identifier for the animation (-1 for default non-shared transition)
- * @return a [RemoteModifier] that applies [enter] and [exit] transitions
- */
+@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
 @Stable
 public fun RemoteModifier.animateEnterExit(
     enter: RemoteEnterTransition = RemoteEnterTransition.FadeIn,
@@ -244,17 +194,7 @@ public fun RemoteModifier.animateEnterExit(
     )
 }
 
-/**
- * Applies an animation specification for shared bounds and visibility transitions to a component.
- *
- * @param animationId identifier used to match elements for shared transitions (-1 for auto)
- * @param motionSpec animation specification for motion/bounds transitions (e.g. [remoteTween])
- * @param visibilitySpec animation specification for enter/exit visibility transitions
- * @param enter transition effect when component enters the layout
- * @param exit transition effect when component exits the layout
- * @param enabled whether animation transitions are enabled for this component
- * @return a [RemoteModifier] that applies the animation specification
- */
+@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
 @Stable
 public fun RemoteModifier.animationSpec(
     animationId: Int = -1,
@@ -279,11 +219,6 @@ public fun RemoteModifier.animationSpec(
     )
 }
 
-/**
- * Applies an animation specification to match elements for shared transitions across states.
- *
- * @return a [RemoteModifier] that applies the animation specification
- */
 @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
 public fun RemoteModifier.animationSpec(
     animationId: Int = -1,

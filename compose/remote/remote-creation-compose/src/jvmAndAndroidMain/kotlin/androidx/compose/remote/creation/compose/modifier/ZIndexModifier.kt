@@ -16,6 +16,7 @@
 
 package androidx.compose.remote.creation.compose.modifier
 
+import androidx.annotation.RestrictTo
 import androidx.compose.remote.creation.compose.state.InternalRemoteStateScope
 import androidx.compose.remote.creation.compose.state.RemoteFloat
 import androidx.compose.remote.creation.compose.state.RemoteStateScope
@@ -30,11 +31,6 @@ internal data class ZIndexModifier(public val value: RemoteFloat) : RemoteModifi
         }
 }
 
-/**
- * Controls the drawing order of the element relative to its siblings with [zIndex].
- *
- * @param zIndex The z-index value; higher values are drawn on top of lower values.
- * @return a [RemoteModifier] that sets the drawing order to [zIndex]
- */
+@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
 @Stable
 public fun RemoteModifier.zIndex(zIndex: RemoteFloat): RemoteModifier = then(ZIndexModifier(zIndex))

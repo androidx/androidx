@@ -16,12 +16,13 @@
 
 package androidx.compose.remote.creation.compose.text
 
+import androidx.annotation.RestrictTo
 import androidx.compose.remote.core.operations.layout.managers.TextLayout
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.Stable
 import kotlin.jvm.JvmInline
 
-/** Defines how text is aligned horizontally in Remote Compose. */
+@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
 @Immutable
 @JvmInline
 public value class RemoteTextAlign internal constructor(internal val value: Int) {
@@ -38,25 +39,18 @@ public value class RemoteTextAlign internal constructor(internal val value: Int)
         }
 
     public companion object {
-        /** Constant for when no text alignment is specified. */
         @Stable public val Unspecified: RemoteTextAlign = RemoteTextAlign(Int.MIN_VALUE)
 
-        /** Align the text on the left edge of the container. */
         @Stable public val Left: RemoteTextAlign = RemoteTextAlign(TextLayout.TEXT_ALIGN_LEFT)
 
-        /** Align the text on the right edge of the container. */
         @Stable public val Right: RemoteTextAlign = RemoteTextAlign(TextLayout.TEXT_ALIGN_RIGHT)
 
-        /** Align the text in the center of the container. */
         @Stable public val Center: RemoteTextAlign = RemoteTextAlign(TextLayout.TEXT_ALIGN_CENTER)
 
-        /** Stretch lines of text that end with a soft line break to fill the container width. */
         @Stable public val Justify: RemoteTextAlign = RemoteTextAlign(TextLayout.TEXT_ALIGN_JUSTIFY)
 
-        /** Align the text on the leading edge of the container. */
         @Stable public val Start: RemoteTextAlign = RemoteTextAlign(TextLayout.TEXT_ALIGN_START)
 
-        /** Align the text on the trailing edge of the container. */
         @Stable public val End: RemoteTextAlign = RemoteTextAlign(TextLayout.TEXT_ALIGN_END)
     }
 }

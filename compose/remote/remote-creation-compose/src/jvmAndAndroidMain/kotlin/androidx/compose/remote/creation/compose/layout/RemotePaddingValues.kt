@@ -15,36 +15,26 @@
  */
 package androidx.compose.remote.creation.compose.layout
 
+import androidx.annotation.RestrictTo
 import androidx.compose.remote.creation.compose.state.RemoteDp
 import androidx.compose.remote.creation.compose.state.rdp
 import androidx.compose.runtime.Immutable
 
-/**
- * Describes a padding to be applied along the edges inside a box. Use the various
- * [RemotePaddingValues] constructors for convenient ways to build instances.
- *
- * @param startPadding Padding at the start edge.
- * @param topPadding Padding at the top edge.
- * @param endPadding Padding at the end edge.
- * @param bottomPadding Padding at the bottom edge.
- */
+@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
 @Immutable
 public class RemotePaddingValues(
+    @get:RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
     public val startPadding: RemoteDp = 0.rdp,
+    @get:RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
     public val topPadding: RemoteDp = 0.rdp,
+    @get:RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
     public val endPadding: RemoteDp = 0.rdp,
+    @get:RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
     public val bottomPadding: RemoteDp = 0.rdp,
 ) {
 
-    /** Creates a padding of [all] RemoteDp along all 4 edges. */
-    public constructor(
-        all: RemoteDp
-    ) : this(startPadding = all, topPadding = all, endPadding = all, bottomPadding = all)
+    public constructor(all: RemoteDp) : this(startPadding = all, topPadding = all, endPadding = all, bottomPadding = all)
 
-    /**
-     * Creates a padding of [horizontal] RemoteDp along the start and end edges, and of [vertical]
-     * RemoteDp along the top and bottom edges.
-     */
     public constructor(
         horizontal: RemoteDp = 0.rdp,
         vertical: RemoteDp = 0.rdp,

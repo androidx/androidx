@@ -22,10 +22,7 @@ import androidx.collection.IntObjectMap
 import androidx.collection.MutableIntObjectMap
 import androidx.compose.remote.creation.compose.util.fastForEachIndexed
 
-/**
- * Collects side-band objects (such as [PendingIntent]s) during document capture that cannot be
- * serialized directly into the remote document.
- */
+@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
 public class RemoteWriterEvents {
     private val pendingIntentList: MutableList<PendingIntent> = mutableListOf()
     private val lambdaMap: MutableIntObjectMap<() -> Unit> = MutableIntObjectMap()
@@ -40,10 +37,6 @@ public class RemoteWriterEvents {
         return pendingIntentList.lastIndex
     }
 
-    /**
-     * An [IntObjectMap] of [PendingIntent]s collected during document capture, indexed by their
-     * action IDs.
-     */
     public val pendingIntents: IntObjectMap<PendingIntent>
         get() =
             MutableIntObjectMap<PendingIntent>().apply {
@@ -61,5 +54,4 @@ public class RemoteWriterEvents {
         get() = lambdaMap
 }
 
-/** Bridge for modules pinned to a prebuilt that still references `WriterEvents`. */
 @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP) public class WriterEvents

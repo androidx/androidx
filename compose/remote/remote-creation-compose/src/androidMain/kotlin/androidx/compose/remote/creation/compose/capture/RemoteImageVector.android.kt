@@ -20,6 +20,7 @@
 package androidx.compose.remote.creation.compose.capture
 
 import androidx.annotation.DrawableRes
+import androidx.annotation.RestrictTo
 import androidx.compose.remote.creation.compose.layout.RemoteComposable
 import androidx.compose.remote.creation.compose.layout.toRemoteBlendMode
 import androidx.compose.remote.creation.compose.layout.toRemotePathFillType
@@ -39,12 +40,7 @@ import androidx.compose.ui.graphics.vector.VectorPath
 import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.unit.isSpecified
 
-/**
- * Load a [RemoteImageVector] from an Android vector resource.
- *
- * @param id the drawable resource identifier of the vector drawable
- * @return the [RemoteImageVector] associated with the resource
- */
+@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
 @RemoteComposable
 @Composable
 public fun RemoteImageVector.Companion.vectorResource(@DrawableRes id: Int): RemoteImageVector {
@@ -52,11 +48,7 @@ public fun RemoteImageVector.Companion.vectorResource(@DrawableRes id: Int): Rem
     return remember(imageVector) { imageVector.toRemoteImageVector() }
 }
 
-/**
- * Converts a Compose UI [ImageVector] to a [RemoteImageVector].
- *
- * @return a [RemoteImageVector] with the paths and groups of this [ImageVector]
- */
+@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
 public fun ImageVector.toRemoteImageVector(): RemoteImageVector {
     val defWidth = if (defaultWidth.isSpecified) defaultWidth.asRdp() else DefaultIconSize.rdp
     val defHeight = if (defaultHeight.isSpecified) defaultHeight.asRdp() else DefaultIconSize.rdp

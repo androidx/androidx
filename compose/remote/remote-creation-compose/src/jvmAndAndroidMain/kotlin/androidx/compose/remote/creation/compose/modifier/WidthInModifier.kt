@@ -16,6 +16,7 @@
 
 package androidx.compose.remote.creation.compose.modifier
 
+import androidx.annotation.RestrictTo
 import androidx.compose.remote.creation.compose.capture.RemoteDensityBehavior
 import androidx.compose.remote.creation.compose.state.InternalRemoteStateScope
 import androidx.compose.remote.creation.compose.state.RemoteDp
@@ -42,13 +43,7 @@ internal data class WidthInModifier(val min: RemoteDp? = null, val max: RemoteDp
         }
 }
 
-/**
- * Sets the minimum and maximum width of the content.
- *
- * @param min The minimum width.
- * @param max The maximum width.
- * @return a [RemoteModifier] that constrains the width between [min] and [max]
- */
+@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
 @Stable
 public fun RemoteModifier.widthIn(min: RemoteDp? = null, max: RemoteDp? = null): RemoteModifier {
     return then(WidthInModifier(min = min, max = max))

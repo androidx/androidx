@@ -16,39 +16,30 @@
 
 package androidx.compose.remote.creation.compose.layout
 
+import androidx.annotation.RestrictTo
 import androidx.compose.remote.creation.compose.state.RemoteFloat
 import androidx.compose.remote.creation.compose.state.rf
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.Stable
 
-/**
- * An immutable, 2D floating-point size with [width] and [height] represented as [RemoteFloat]s.
- *
- * This class is used in remote creation to represent dimensions that may be backed by remote state.
- *
- * @property width The horizontal dimension.
- * @property height The vertical dimension.
- */
+@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
 @Immutable
-public class RemoteSize(public val width: RemoteFloat, public val height: RemoteFloat) {
+public class RemoteSize(
+    @get:RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
+    public val width: RemoteFloat,
+    @get:RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
+    public val height: RemoteFloat,
+) {
 
-    /**
-     * Returns a [RemoteSize] with the width and height decreased by [offset]'s x and y coordinates.
-     *
-     * @param offset The [RemoteOffset] to subtract from this size.
-     * @return a [RemoteSize] reduced by [offset]
-     */
     @Stable
     public operator fun minus(offset: RemoteOffset): RemoteSize {
         return RemoteSize(width - offset.x, height - offset.y)
     }
 
-    /** The lesser of the magnitudes of the [width] and the [height]. */
     @Stable
     public val minDimension: RemoteFloat
         get() = width.min(height)
 
-    /** The offset to the center of this [RemoteSize]. */
     @Stable
     public val center: RemoteOffset
         get() = RemoteOffset(width / 2f, height / 2f)
@@ -68,7 +59,6 @@ public class RemoteSize(public val width: RemoteFloat, public val height: Remote
     override fun toString(): String = "RemoteSize(width=$width, height=$height)"
 
     public companion object {
-        /** A [RemoteSize] with [width] and [height] set to 0. */
         public val Zero: RemoteSize = RemoteSize(0f.rf, 0f.rf)
     }
 }

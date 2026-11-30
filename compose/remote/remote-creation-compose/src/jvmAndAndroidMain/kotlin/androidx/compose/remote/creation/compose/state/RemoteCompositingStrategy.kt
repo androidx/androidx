@@ -16,11 +16,12 @@
 
 package androidx.compose.remote.creation.compose.state
 
+import androidx.annotation.RestrictTo
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.Stable
 import kotlin.jvm.JvmInline
 
-/** Determines when to render content into an offscreen buffer before compositing. */
+@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
 @Immutable
 @JvmInline
 public value class RemoteCompositingStrategy internal constructor(internal val value: Int) {
@@ -34,18 +35,10 @@ public value class RemoteCompositingStrategy internal constructor(internal val v
         }
 
     public companion object {
-        /**
-         * Renders content directly into the destination unless layer parameters require an
-         * offscreen buffer.
-         */
         @Stable public val Auto: RemoteCompositingStrategy = RemoteCompositingStrategy(0)
 
-        /**
-         * Always renders layer content into an intermediate offscreen buffer before compositing.
-         */
         @Stable public val Offscreen: RemoteCompositingStrategy = RemoteCompositingStrategy(1)
 
-        /** Modulates alpha directly during rendering operations where supported. */
         @Stable public val ModulateAlpha: RemoteCompositingStrategy = RemoteCompositingStrategy(2)
     }
 }

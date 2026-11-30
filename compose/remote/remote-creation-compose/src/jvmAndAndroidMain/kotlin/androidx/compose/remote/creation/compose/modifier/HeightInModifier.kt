@@ -16,6 +16,7 @@
 
 package androidx.compose.remote.creation.compose.modifier
 
+import androidx.annotation.RestrictTo
 import androidx.compose.remote.creation.compose.capture.RemoteDensityBehavior
 import androidx.compose.remote.creation.compose.state.InternalRemoteStateScope
 import androidx.compose.remote.creation.compose.state.RemoteDp
@@ -42,13 +43,7 @@ internal data class HeightInModifier(val min: RemoteDp? = null, val max: RemoteD
         }
 }
 
-/**
- * Sets the minimum and maximum height of the content.
- *
- * @param min The minimum height.
- * @param max The maximum height.
- * @return a [RemoteModifier] that constrains the height between [min] and [max]
- */
+@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
 @Stable
 public fun RemoteModifier.heightIn(min: RemoteDp? = null, max: RemoteDp? = null): RemoteModifier {
     return then(HeightInModifier(min = min, max = max))

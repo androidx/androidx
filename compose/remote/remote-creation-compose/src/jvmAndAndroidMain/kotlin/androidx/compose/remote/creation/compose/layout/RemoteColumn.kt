@@ -16,6 +16,7 @@
 
 package androidx.compose.remote.creation.compose.layout
 
+import androidx.annotation.RestrictTo
 import androidx.compose.remote.core.operations.layout.modifiers.DimensionModifierOperation.Type
 import androidx.compose.remote.creation.compose.capture.RemoteComposeCreationState
 import androidx.compose.remote.creation.compose.modifier.HeightModifier
@@ -27,19 +28,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.Stable
 
-/** Receiver scope used by [RemoteColumn] for its content. */
+@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
 @RemoteLayoutScopeMarker
 @Immutable
 public sealed interface RemoteColumnScope {
-    /**
-     * Sets the vertical weight of this element relative to its siblings in the [RemoteColumn].
-     *
-     * Example of distributing height proportionally across children using `weight`:
-     *
-     * @sample androidx.compose.remote.creation.compose.samples.RemoteColumnWeightSample
-     * @param weight proportional height to allocate to this element
-     * @return a [RemoteModifier] that allocates height proportional to `weight`
-     */
     @Stable
     public fun RemoteModifier.weight(weight: RemoteFloat): RemoteModifier =
         then(HeightModifier(Type.WEIGHT, weight))
@@ -68,24 +60,7 @@ internal class RemoteColumnNode : RemoteLayoutNode() {
     }
 }
 
-/**
- * A layout composable that positions its children in a vertical sequence.
- *
- * `RemoteColumn` allows you to arrange children vertically and control their [verticalArrangement]
- * (spacing) and [horizontalAlignment].
- *
- * Example of arranging children vertically with spacing:
- *
- * @sample androidx.compose.remote.creation.compose.samples.RemoteColumnSample
- *
- * Example of distributing vertical space using [RemoteColumnScope.weight]:
- *
- * @sample androidx.compose.remote.creation.compose.samples.RemoteColumnWeightSample
- * @param modifier modifier to be applied to this column
- * @param verticalArrangement vertical arrangement of the children
- * @param horizontalAlignment horizontal alignment of the children
- * @param content content of the column, which has access to [RemoteColumnScope]
- */
+@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
 @RemoteComposable
 @Composable
 public fun RemoteColumn(

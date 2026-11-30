@@ -18,6 +18,7 @@
 
 package androidx.compose.remote.creation.compose.modifier
 
+import androidx.annotation.RestrictTo
 import androidx.compose.remote.core.operations.layout.modifiers.GraphicsLayerModifierOperation
 import androidx.compose.remote.creation.compose.layout.RemoteSize
 import androidx.compose.remote.creation.compose.layout.remoteComponent
@@ -176,34 +177,7 @@ internal data class GraphicsLayerModifier(
         }
 }
 
-/**
- * Applies visual effects such as scaling, rotation, translation, shadow, alpha, or clipping to
- * content.
- *
- * This overload accepts [RemoteFloat] values, which allow binding properties to dynamic expressions
- * or state.
- *
- * Note: Graphics layer clipping only supports a uniform corner radius. If an asymmetric
- * [RemoteRoundedCornerShape] is provided, [RemoteRoundedCornerShape.topStart] is used for all
- * corners.
- *
- * @param scaleX horizontal scale factor
- * @param scaleY vertical scale factor
- * @param rotationX rotation of the layer around the X axis in degrees
- * @param rotationY rotation of the layer around the Y axis in degrees
- * @param rotationZ rotation of the layer around the Z axis in degrees
- * @param shadowElevation shadow elevation of the layer
- * @param transformOriginX horizontal center of the transform, as a fraction of the layer width
- * @param transformOriginY vertical center of the transform, as a fraction of the layer height
- * @param translationX horizontal translation of the layer
- * @param translationY vertical translation of the layer
- * @param alpha alpha (opacity) of the layer
- * @param shape [RemoteShape] of the layer
- * @param compositingStrategy [RemoteCompositingStrategy] to use for the layer
- * @param cameraDistance camera distance for 3D transforms
- * @param renderEffect [RemoteRenderEffect] to apply, or null
- * @return a [RemoteModifier] that applies the graphics layer effects
- */
+@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
 @Stable
 public fun RemoteModifier.graphicsLayer(
     scaleX: RemoteFloat = 1f.rf,
@@ -242,51 +216,36 @@ public fun RemoteModifier.graphicsLayer(
         )
     )
 
-/** Scope for configuring graphics layer properties in a type-safe builder lambda. */
+@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
 public interface RemoteGraphicsLayerScope {
-    /** The horizontal scale factor. */
     public var scaleX: RemoteFloat
 
-    /** The vertical scale factor. */
     public var scaleY: RemoteFloat
 
-    /** The rotation of the layer around the X axis, in degrees. */
     public var rotationX: RemoteFloat
 
-    /** The rotation of the layer around the Y axis, in degrees. */
     public var rotationY: RemoteFloat
 
-    /** The rotation of the layer around the Z axis, in degrees. */
     public var rotationZ: RemoteFloat
 
-    /** The shadow elevation of the layer. */
     public var shadowElevation: RemoteFloat
 
-    /** The horizontal center of the transform, as a fraction of the layer width. */
     public var transformOriginX: RemoteFloat
 
-    /** The vertical center of the transform, as a fraction of the layer height. */
     public var transformOriginY: RemoteFloat
 
-    /** The horizontal translation of the layer. */
     public var translationX: RemoteFloat
 
-    /** The vertical translation of the layer. */
     public var translationY: RemoteFloat
 
-    /** The alpha (opacity) of the layer, from 0f (transparent) to 1f (opaque). */
     public var alpha: RemoteFloat
 
-    /** The camera distance for 3D transforms. */
     public var cameraDistance: RemoteFloat
 
-    /** The shape of the layer. Used for clipping and outline shadows. */
     public var shape: RemoteShape
 
-    /** The compositing strategy to use for the layer. */
     public var compositingStrategy: RemoteCompositingStrategy
 
-    /** The [RemoteRenderEffect] to apply to this layer, or null. */
     public var renderEffect: RemoteRenderEffect?
 }
 
@@ -308,23 +267,7 @@ internal class GraphicsLayerScopeImpl : RemoteGraphicsLayerScope {
     override var renderEffect: RemoteRenderEffect? = null
 }
 
-/**
- * Applies a graphics layer modifier to the [RemoteModifier] using a type-safe builder lambda.
- *
- * This overload allows configuring layer properties within a [RemoteGraphicsLayerScope] block,
- * which is similar to standard Compose's `graphicsLayer { ... }`.
- *
- * Example usage:
- * ```
- * modifier.graphicsLayer {
- *     alpha = 0.5f.rf
- *     rotationZ = 45f.rf
- * }
- * ```
- *
- * @param block The lambda block to configure the [RemoteGraphicsLayerScope].
- * @return a [RemoteModifier] that applies the graphics layer configured by [block]
- */
+@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
 public fun RemoteModifier.graphicsLayer(
     block: RemoteGraphicsLayerScope.() -> Unit
 ): RemoteModifier {

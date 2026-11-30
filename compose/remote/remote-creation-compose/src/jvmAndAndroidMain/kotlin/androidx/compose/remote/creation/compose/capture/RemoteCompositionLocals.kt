@@ -36,6 +36,7 @@ public val LocalRemoteDensity: ProvidableCompositionLocal<RemoteDensity> =
  * Document capture provides the root layout direction; subtrees can override it with
  * [androidx.compose.runtime.CompositionLocalProvider].
  */
+@get:RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
 public val LocalRemoteLayoutDirection: ProvidableCompositionLocal<RemoteLayoutDirection> =
     staticCompositionLocalOf {
         RemoteLayoutDirection.Ltr

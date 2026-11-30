@@ -16,6 +16,7 @@
 
 package androidx.compose.remote.creation.compose.layout
 
+import androidx.annotation.RestrictTo
 import androidx.compose.remote.creation.compose.capture.RemoteComposeCreationState
 import androidx.compose.remote.creation.compose.modifier.RemoteModifier
 import androidx.compose.remote.creation.compose.modifier.prepareModifiers
@@ -39,25 +40,7 @@ internal class RemoteFitBoxNode : RemoteLayoutNode() {
     }
 }
 
-/**
- * Layout container that renders the first child that fits within available constraints.
- *
- * Functions as a [RemoteBox] and acts as an alternative-selector container during playback.
- *
- * Selection behavior:
- * - Measures children sequentially and renders only the first child whose width and height fit
- *   within available constraints.
- * - Matches container dimensions to the measured size of the selected child.
- * - Hides completely (`GONE`) if no child fits within the constraints.
- *
- * Interactive example switching container constraints so `RemoteFitBox` selects the fitting child:
- *
- * @sample androidx.compose.remote.creation.compose.samples.RemoteFitBoxSample
- * @param modifier modifier applied to this layout
- * @param contentAlignment default alignment inside the layout
- * @param content composable children to lay out inside this `RemoteFitBox`, which have access to
- *   [RemoteBoxScope]
- */
+@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
 @RemoteComposable
 @Composable
 public fun RemoteFitBox(

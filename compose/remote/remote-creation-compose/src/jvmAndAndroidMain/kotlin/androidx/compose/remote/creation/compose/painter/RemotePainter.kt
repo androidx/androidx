@@ -15,6 +15,7 @@
  */
 package androidx.compose.remote.creation.compose.painter
 
+import androidx.annotation.RestrictTo
 import androidx.compose.remote.creation.compose.layout.RemoteDrawScope
 import androidx.compose.remote.creation.compose.layout.RemoteSize
 import androidx.compose.remote.creation.compose.state.RemoteBlendMode
@@ -22,26 +23,16 @@ import androidx.compose.remote.creation.compose.state.RemoteFloat
 import androidx.compose.remote.creation.compose.state.RemotePaint
 import androidx.compose.remote.creation.compose.state.rf
 
-/** Default alpha value for remote painting operations (1.0f = opaque). */
+@get:RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
 public val RemoteDefaultAlpha: RemoteFloat = 1.0f.rf
 
-/**
- * A class that holds drawing operations for a remote component. This is analogous to the
- * [androidx.compose.ui.graphics.painter.Painter] class for remote compose operations. Subclasses of
- * [RemotePainter] are responsible for implementing the [onDraw] method, which defines the drawing
- * operations.
- */
+@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
 public abstract class RemotePainter {
 
     private var paint: RemotePaint? = null
 
-    /** Defines the drawing operations within [RemoteDrawScope]. */
     public abstract fun RemoteDrawScope.onDraw()
 
-    /**
-     * The intrinsic size of the painter. This is the size of the painter before any scaling or
-     * transformations are applied.
-     */
     public abstract val intrinsicSize: RemoteSize?
 
     /**
@@ -64,14 +55,6 @@ public abstract class RemotePainter {
         obtainPaint().apply { color = color.copy(alpha = alpha) }
     }
 
-    /**
-     * The main entry point for drawing. This method is called by the remote compose framework to
-     * draw the painter.
-     *
-     * @param blendMode Optional [RemoteBlendMode] applied when drawing the painter.
-     * @param alpha Alpha opacity applied when drawing the painter. Defaults to
-     *   [RemoteDefaultAlpha].
-     */
     public fun RemoteDrawScope.draw(
         blendMode: RemoteBlendMode? = null,
         alpha: RemoteFloat = RemoteDefaultAlpha,

@@ -16,6 +16,7 @@
 
 package androidx.compose.remote.creation.compose.layout
 
+import androidx.annotation.RestrictTo
 import androidx.compose.remote.creation.compose.action.RemoteAction
 import androidx.compose.remote.creation.compose.modifier.RemoteModifier
 import androidx.compose.remote.creation.compose.modifier.drawWithContent
@@ -33,19 +34,7 @@ internal val LocalRemoteComponentToken: ProvidableCompositionLocal<RemoteCompone
         null
     }
 
-/**
- * Returns a [RemoteComponent] bound to the enclosing layout component.
- *
- * @sample androidx.compose.remote.creation.compose.samples.RemoteComponentSample
- *
- * * Captures the enclosing layout component's identity at composition time.
- * * Resolves [RemoteComponent] properties to that component's ID regardless of where the resulting
- *   [RemoteFloat] is consumed (such as in sibling modifiers, nested containers, or [RemoteCanvas]
- *   draw commands).
- *
- * @return [RemoteComponent] bound to the current layout component in composition
- * @throws IllegalStateException if called outside a RemoteCompose layout component
- */
+@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
 @Composable
 @RemoteComposable
 public fun remoteComponent(): RemoteComponent {
@@ -56,18 +45,7 @@ public fun remoteComponent(): RemoteComponent {
     return remember(token) { RemoteComponent(token) }
 }
 
-/**
- * Returns a [RemoteComponent] bound to this [RemoteStateScope]'s active component.
- *
- * @sample androidx.compose.remote.creation.compose.samples.RemoteComponentDrawScopeSample
- *
- * * Resolves to the target layout component when called from a [RemoteModifier] or [RemoteAction]
- *   scope (such as [drawWithContent]).
- * * Resolves to the component currently being drawn when called from a [RemoteDrawScope] or
- *   [RemoteCanvas].
- *
- * @return [RemoteComponent] bound to the active component in this [RemoteStateScope]
- */
+@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
 public fun RemoteStateScope.remoteComponent(): RemoteComponent {
     val token = resolveComponentToken()
     return if (token != null) RemoteComponent(token)

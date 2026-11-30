@@ -16,16 +16,12 @@
 
 package androidx.compose.remote.creation.compose.modifier
 
+import androidx.annotation.RestrictTo
 import androidx.compose.remote.creation.compose.layout.RemoteContentDrawScope
 import androidx.compose.remote.creation.compose.state.RemoteStateScope
 import androidx.compose.remote.creation.modifiers.RecordingModifier
 
-/**
- * Creates a [RemoteModifier] that allows drawing with the component's content.
- *
- * @param onDraw The drawing block that provides access to [RemoteContentDrawScope].
- * @return a [RemoteModifier] that draws using [onDraw]
- */
+@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
 public fun RemoteModifier.drawWithContent(
     onDraw: RemoteContentDrawScope.() -> Unit
 ): RemoteModifier = then(DrawWithContentModifier(onDraw))

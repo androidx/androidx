@@ -17,6 +17,7 @@
 package androidx.compose.remote.creation.compose.layout
 
 import androidx.annotation.IntRange
+import androidx.annotation.RestrictTo
 import androidx.compose.remote.creation.compose.capture.RemoteComposeCreationState
 import androidx.compose.remote.creation.compose.modifier.RemoteModifier
 import androidx.compose.remote.creation.compose.modifier.prepareModifiers
@@ -78,27 +79,7 @@ internal fun <T> StateLayout(
     )
 }
 
-/**
- * Displays the child layout matching [currentState] across all entries of [T].
- *
- * Interactive example cycling through enum states:
- *
- * @sample androidx.compose.remote.creation.compose.samples.RemoteAllStatesLayoutEnumSample
- *
- * Reducing a larger enum domain to fewer UI states:
- *
- * @sample androidx.compose.remote.creation.compose.samples.RemoteAllStatesLayoutReducedDomainSample
- * * Note: During document creation, [content] runs once for every entry in [T] in declaration order
- *   and emits a separate child subtree per entry. Grouping entries in a `when` branch does not
- *   deduplicate emitted subtrees; document size scales linearly with [T].
- * * Note: When [T] has many entries mapping to fewer distinct UI states, map [currentState] to a
- *   [RemoteBoolean] or a `0 until stateCount` [RemoteInt] using [RemoteEnum.toRemoteInt] or
- *   [RemoteEnum.ordinal].
- *
- * @param currentState [RemoteEnum] selecting the active child layout
- * @param modifier [RemoteModifier] applied to this layout
- * @param content composable invoked once per entry of [T] to build each state's layout
- */
+@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
 @RemoteComposable
 @Composable
 public fun <T : Enum<T>> RemoteAllStatesLayout(
@@ -113,19 +94,7 @@ public fun <T : Enum<T>> RemoteAllStatesLayout(
     StateLayout(stateMachine, modifier, content)
 }
 
-/**
- * Displays the child layout matching [currentState] for both boolean states.
- *
- * Interactive example toggling between boolean states:
- *
- * @sample androidx.compose.remote.creation.compose.samples.RemoteAllStatesLayoutBooleanSample
- * * Note: During document creation, [content] runs twice (`false`, then `true`), emitting one child
- *   subtree per value into the remote document.
- *
- * @param currentState [RemoteBoolean] selecting the active child layout
- * @param modifier [RemoteModifier] applied to this layout
- * @param content composable invoked once for `false` and once for `true`
- */
+@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
 @RemoteComposable
 @Composable
 public fun RemoteAllStatesLayout(
@@ -138,24 +107,7 @@ public fun RemoteAllStatesLayout(
     StateLayout(stateMachine, modifier, content)
 }
 
-/**
- * Displays the child layout matching [currentState] across states `0` through `stateCount - 1`.
- *
- * Interactive example cycling through integer states:
- *
- * @sample androidx.compose.remote.creation.compose.samples.RemoteAllStatesLayoutIntSample
- * * Note: During document creation, [content] runs once for every index in `0 until stateCount`,
- *   emitting a separate child subtree into the remote document for each state. If [currentState]
- *   evaluates outside `0 until stateCount` at runtime, the player falls back to displaying the
- *   first state (`0`).
- *
- * @param currentState [RemoteInt] selecting the active child layout by zero-based index (falls back
- *   to index `0` if out of range at runtime)
- * @param stateCount number of integer states (`0` through `stateCount - 1`), must be positive
- * @param modifier [RemoteModifier] applied to this layout
- * @param content composable invoked once per index in `0 until stateCount` to build each state's
- *   layout
- */
+@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
 @RemoteComposable
 @Composable
 public fun RemoteAllStatesLayout(

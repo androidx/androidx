@@ -16,6 +16,7 @@
 
 package androidx.compose.remote.creation.compose.modifier
 
+import androidx.annotation.RestrictTo
 import androidx.compose.remote.creation.compose.capture.RemoteDensityBehavior
 import androidx.compose.remote.creation.compose.state.InternalRemoteStateScope
 import androidx.compose.remote.creation.compose.state.RemoteDp
@@ -28,7 +29,9 @@ import androidx.compose.remote.creation.modifiers.RecordingModifier
 import androidx.compose.runtime.Stable
 
 internal data class OffsetModifier(
+    @get:RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
     public val x: RemoteFloat? = null,
+    @get:RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
     public val y: RemoteFloat? = null,
     private val xDp: RemoteDp? = null,
     private val yDp: RemoteDp? = null,
@@ -54,13 +57,7 @@ internal data class OffsetModifier(
         }
 }
 
-/**
- * Offsets the content by ([x], [y]).
- *
- * @param x The horizontal offset in [RemoteDp].
- * @param y The vertical offset in [RemoteDp].
- * @return a [RemoteModifier] that offsets the content by ([x], [y])
- */
+@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
 @Stable
 public fun RemoteModifier.offset(x: RemoteDp = 0.rdp, y: RemoteDp = 0.rdp): RemoteModifier =
     then(OffsetModifier(x, y))

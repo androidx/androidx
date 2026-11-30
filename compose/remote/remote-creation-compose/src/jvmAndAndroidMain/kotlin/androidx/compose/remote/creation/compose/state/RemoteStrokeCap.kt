@@ -16,11 +16,12 @@
 
 package androidx.compose.remote.creation.compose.state
 
+import androidx.annotation.RestrictTo
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.Stable
 import kotlin.jvm.JvmInline
 
-/** Styles to use for line endings. */
+@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
 @Immutable
 @JvmInline
 public value class RemoteStrokeCap internal constructor(internal val value: Int) {
@@ -33,13 +34,10 @@ public value class RemoteStrokeCap internal constructor(internal val value: Int)
         }
 
     public companion object {
-        /** Begin and end contours with a flat edge and no extension. */
         @Stable public val Butt: RemoteStrokeCap = RemoteStrokeCap(0)
 
-        /** Begin and end contours with a semi-circle that extends half the stroke width. */
         @Stable public val Round: RemoteStrokeCap = RemoteStrokeCap(1)
 
-        /** Begin and end contours with a half square that extends half the stroke width. */
         @Stable public val Square: RemoteStrokeCap = RemoteStrokeCap(2)
     }
 }

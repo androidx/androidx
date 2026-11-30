@@ -16,6 +16,7 @@
 
 package androidx.compose.remote.creation.compose.painter
 
+import androidx.annotation.RestrictTo
 import androidx.compose.remote.creation.compose.layout.RemoteContentScale
 import androidx.compose.remote.creation.compose.layout.RemoteDrawScope
 import androidx.compose.remote.creation.compose.layout.RemoteOffset
@@ -48,12 +49,7 @@ internal data class RemoteImageBitmapPainter(
         get() = RemoteSize(image.width, image.height)
 }
 
-/**
- * Creates a [RemotePainter] from a [RemoteImageBitmap].
- *
- * @param image The [RemoteImageBitmap] to create the painter for.
- * @return a [RemotePainter] that draws [image]
- */
+@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
 @Stable
 public fun painterRemoteImageBitmap(image: RemoteImageBitmap): RemotePainter {
     return RemoteImageBitmapPainter(image)

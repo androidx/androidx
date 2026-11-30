@@ -16,6 +16,7 @@
 
 package androidx.compose.remote.creation.compose.painter
 
+import androidx.annotation.RestrictTo
 import androidx.compose.remote.creation.compose.layout.RemoteDrawScope
 import androidx.compose.remote.creation.compose.layout.RemoteSize
 import androidx.compose.remote.creation.compose.state.RemoteColor
@@ -38,11 +39,6 @@ internal data class RemoteColorPainter(private val color: RemoteColor) : RemoteP
     }
 }
 
-/**
- * Creates a [RemotePainter] that draws a [RemoteColor].
- *
- * @param color The [RemoteColor] to create the painter for.
- * @return a [RemotePainter] that draws [color]
- */
+@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
 @Stable
 public fun painterRemoteColor(color: RemoteColor): RemotePainter = RemoteColorPainter(color = color)

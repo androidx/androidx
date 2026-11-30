@@ -16,6 +16,7 @@
 
 package androidx.compose.remote.creation.compose.modifier
 
+import androidx.annotation.RestrictTo
 import androidx.compose.remote.core.operations.layout.MultiClickModifier
 import androidx.compose.remote.creation.compose.action.CombinedAction
 import androidx.compose.remote.creation.compose.action.RemoteAction
@@ -28,7 +29,9 @@ import androidx.compose.remote.creation.modifiers.RecordingModifier
 import androidx.compose.runtime.Stable
 
 internal data class ClickableModifier(
+    @get:RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
     public val actions: List<RemoteAction>,
+    @get:RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
     public val clickType: Int = MultiClickModifier.CLICK_TYPE_SINGLE,
 ) : RemoteModifier.Element {
     override fun RemoteStateScope.toRecordingModifierElement(): RecordingModifier.Element {
@@ -40,21 +43,7 @@ internal data class ClickableModifier(
 }
 
 // TODO provide an onClickLabel
-/**
- * Configure component to receive clicks via input or accessibility "click" event.
- *
- * Add this modifier to the element to make it clickable within its bounds.
- *
- * Example of toggling remote state when an element is clicked:
- *
- * @sample androidx.compose.remote.creation.compose.samples.ClickableValueChangeSample
- * @param onClick will be called when user clicks on the element
- * @param enabled Controls the enabled state. When `false`, [onClick], and this modifier will appear
- *   disabled for accessibility services. Non-constant values currently default to `true`.
- * @param role the type of user interface element. Accessibility services might use this to describe
- *   the element or do customizations. By default, no role is set (`null`).
- * @return a [RemoteModifier] that makes the component clickable
- */
+@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
 @Stable
 public fun RemoteModifier.clickable(
     onClick: RemoteAction,

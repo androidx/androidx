@@ -16,12 +16,13 @@
 
 package androidx.compose.remote.creation.compose.text
 
+import androidx.annotation.RestrictTo
 import androidx.compose.remote.core.operations.layout.managers.CoreText
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.Stable
 import kotlin.jvm.JvmInline
 
-/** Configuration for breaking lines in Remote Compose text layout. */
+@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
 @Immutable
 @JvmInline
 public value class RemoteLineBreak internal constructor(internal val value: Int) {
@@ -35,18 +36,14 @@ public value class RemoteLineBreak internal constructor(internal val value: Int)
         }
 
     public companion object {
-        /** Constant for when no line breaking strategy is specified. */
         @Stable public val Unspecified: RemoteLineBreak = RemoteLineBreak(Int.MIN_VALUE)
 
-        /** Basic, fast line breaking suitable for input fields. */
         @Stable public val Simple: RemoteLineBreak = RemoteLineBreak(CoreText.BREAK_STRATEGY_SIMPLE)
 
-        /** Slower, higher-quality line breaking suitable for body paragraphs. */
         @Stable
         public val Paragraph: RemoteLineBreak =
             RemoteLineBreak(CoreText.BREAK_STRATEGY_HIGH_QUALITY)
 
-        /** Balanced line lengths suitable for short headings. */
         @Stable
         public val Heading: RemoteLineBreak = RemoteLineBreak(CoreText.BREAK_STRATEGY_BALANCED)
     }

@@ -39,7 +39,9 @@ import androidx.compose.runtime.Stable
 
 /** Update a value on click. */
 internal data class ValueChangeAction<T>(
+    @get:RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
     public val remoteValue: MutableRemoteValue<T>,
+    @get:RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
     public val updatedValue: RemoteValue<T>,
 ) : RemoteAction {
     @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
@@ -71,7 +73,9 @@ internal data class ValueChangeAction<T>(
 }
 
 internal data class ValueFloatChangeAction(
+    @get:RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
     public val value: MutableRemoteFloat,
+    @get:RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
     public val updatedValue: Float,
 ) : RemoteAction {
     @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
@@ -79,17 +83,7 @@ internal data class ValueFloatChangeAction(
         with(this as InternalRemoteStateScope) { ValueFloatChange(value.id, updatedValue) }
 }
 
-/**
- * Creates an [RemoteAction] that updates the value of a [MutableRemoteValue] to a new
- * [RemoteValue].
- *
- * Example of toggling a [MutableRemoteValue] boolean value on click:
- *
- * @sample androidx.compose.remote.creation.compose.samples.ClickableValueChangeSample
- * @param remoteValue The mutable remote value to be updated.
- * @param updatedValue The new remote value to apply.
- * @return An [RemoteAction] representing the value change.
- */
+@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
 @Stable
 public fun <T> valueChangeAction(
     remoteValue: MutableRemoteValue<T>,

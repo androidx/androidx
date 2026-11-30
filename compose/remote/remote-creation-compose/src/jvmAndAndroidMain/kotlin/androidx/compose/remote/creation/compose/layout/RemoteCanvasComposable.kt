@@ -16,6 +16,7 @@
 
 package androidx.compose.remote.creation.compose.layout
 
+import androidx.annotation.RestrictTo
 import androidx.compose.remote.creation.compose.capture.RemoteComposeCreationState
 import androidx.compose.remote.creation.compose.modifier.DrawWithContentModifier
 import androidx.compose.remote.creation.compose.modifier.RemoteModifier
@@ -74,19 +75,7 @@ internal class RemoteCanvasNode : RemoteComposeNode() {
     }
 }
 
-/**
- * A Composable that provides a [RemoteDrawScope] for drawing operations in RemoteCompose.
- *
- * Basic example of drawing shapes on a [RemoteCanvas]:
- *
- * @sample androidx.compose.remote.creation.compose.samples.RemoteCanvasSample
- *
- * Example of animating canvas drawing with continuous remote time variables:
- *
- * @sample androidx.compose.remote.creation.compose.samples.RemoteCanvasAnimationSample
- * @param modifier The [RemoteModifier] to apply to this layout.
- * @param onDraw The drawing commands to be executed on the remote canvas via [RemoteDrawScope].
- */
+@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
 @RemoteComposable
 @Composable
 public fun RemoteCanvas(

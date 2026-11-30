@@ -31,91 +31,30 @@ import androidx.compose.remote.creation.compose.state.RemoteString
 import androidx.compose.remote.creation.compose.state.RemoteValue
 import androidx.compose.runtime.Stable
 
-/**
- * Creates a [RemoteAction] that triggers a named action on the host.
- *
- * Named actions are delivered to the `onNamedAction` callback of the Compose players. [name] may be
- * a constant or a dynamic [RemoteString]; a dynamic name is resolved to its current value when the
- * action runs.
- *
- * Launcher widgets (`RemoteViews`) only dispatch id actions; use [hostAction] with an `id` there.
- *
- * Example of dispatching a named action to the host when clicked:
- *
- * @sample androidx.compose.remote.creation.compose.samples.HostActionSample
- * @param name The name of the action.
- * @return a [RemoteAction] that triggers the named [name] action on the host
- */
+@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
 @Stable
 public fun hostAction(name: RemoteString): RemoteAction = HostAction(name, HostAction.Type.NONE)
 
-/**
- * Creates a [RemoteAction] that triggers a named action on the host with a float value.
- *
- * @param name The name of the action.
- * @param value The float value to pass with the action, delivered to the host as a [Float].
- * @return a [RemoteAction] that triggers the named [name] action with [value] on the host
- */
+@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
 @Stable
 public fun hostAction(name: RemoteString, value: RemoteFloat): RemoteAction =
     HostAction(name, value)
 
-/**
- * Creates a [RemoteAction] that triggers a named action on the host with an int value.
- *
- * @param name The name of the action.
- * @param value The int value to pass with the action, delivered to the host as an [Int].
- * @return a [RemoteAction] that triggers the named [name] action with [value] on the host
- */
+@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
 @Stable
 public fun hostAction(name: RemoteString, value: RemoteInt): RemoteAction = HostAction(name, value)
 
-/**
- * Creates a [RemoteAction] that triggers a named action on the host with a string value.
- *
- * @param name The name of the action.
- * @param value The string value to pass with the action, delivered to the host as a [String].
- * @return a [RemoteAction] that triggers the named [name] action with [value] on the host
- */
+@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
 @Stable
 public fun hostAction(name: RemoteString, value: RemoteString): RemoteAction =
     HostAction(name, value)
 
-/**
- * Creates a [RemoteAction] that triggers a named action on the host with a boolean value.
- *
- * The document format has no boolean payload, so the value is delivered to the host as an [Int]:
- * `1` for `true` and `0` for `false`.
- *
- * @param name The name of the action.
- * @param value The boolean value to pass with the action.
- * @return a [RemoteAction] that triggers the named [name] action with [value] on the host
- */
+@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
 @Stable
 public fun hostAction(name: RemoteString, value: RemoteBoolean): RemoteAction =
     HostAction(name, value.toRemoteInt())
 
-/**
- * Creates a [RemoteAction] that triggers an id action on the host, with optional string [metadata].
- *
- * Id actions are delivered to the `onAction` callback of the Compose players, and are the only host
- * actions that platform `RemoteViews` hosts (launcher widgets, notifications) dispatch: a click
- * runs the `PendingIntent` registered with `RemoteViews.setOnClickPendingIntent(id, ...)`.
- *
- * [id] is written into the document as a literal, so it is stable across captures and can be used
- * as a key on the host. Choose ids that do not collide with explicit component ids in the same
- * document, because players also treat an id action as a programmatic click on a component with
- * that id.
- *
- * To pass several values, combine them into [metadata] with [RemoteString] concatenation, for
- * example `"x=".rs + x.toRemoteString() + "&y=".rs + y.toRemoteString()`, and decode them on the
- * host.
- *
- * @param id The id of the action.
- * @param metadata Optional metadata delivered with the action. May be dynamic, for example built
- *   from touch positions or other remote state, and is resolved when the action runs.
- * @return a [RemoteAction] that triggers the host action for [id]
- */
+@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
 @Stable
 public fun hostAction(id: Int, metadata: RemoteString? = null): RemoteAction {
     require(id != -1) { "-1 is the default component id and cannot be used as a host action id" }
@@ -124,8 +63,11 @@ public fun hostAction(id: Int, metadata: RemoteString? = null): RemoteAction {
 
 /** Run the named host action when invoked. */
 internal data class HostAction(
+    @get:RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
     public val name: RemoteString,
+    @get:RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
     public val type: Type = Type.NONE,
+    @get:RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
     public val value: RemoteValue<*>? = null,
 ) : RemoteAction {
 

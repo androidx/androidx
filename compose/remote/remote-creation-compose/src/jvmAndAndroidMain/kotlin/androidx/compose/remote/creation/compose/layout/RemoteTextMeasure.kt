@@ -16,6 +16,7 @@
 
 package androidx.compose.remote.creation.compose.layout
 
+import androidx.annotation.RestrictTo
 import androidx.compose.remote.core.PaintContext
 import androidx.compose.remote.core.operations.TextAttribute
 import androidx.compose.remote.creation.compose.capture.LocalRemoteDensity
@@ -39,15 +40,7 @@ import androidx.compose.runtime.remember
 private val DefaultFontSize: RemoteTextUnit = 12.rsp
 private val EmptyRemoteString: RemoteString = "".rs
 
-/**
- * Creates and remembers a [RemoteTextMeasurer] using [LocalRemoteDensity] and an optional default
- * [style].
- *
- * Mirrors [androidx.compose.ui.text.rememberTextMeasurer] from Compose UI.
- *
- * @param style default [RemoteTextStyle] used when `style` is omitted in measurement calls
- * @return remembered [RemoteTextMeasurer] for the current [LocalRemoteDensity]
- */
+@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
 @RemoteComposable
 @Composable
 public fun rememberRemoteTextMeasurer(
@@ -57,66 +50,12 @@ public fun rememberRemoteTextMeasurer(
     return remember(density, style) { RemoteTextMeasurer(density = density, style = style) }
 }
 
-/**
- * Measures single-line remote text layout bounds, font metrics, tight paint bounds, and tabular
- * width.
- *
- * Each measurement method inspects a different aspect of text geometry:
- * * [measureSingleLine] returns [RemoteSingleLineTextBounds] with the single-line layout advance
- *   width (from [android.graphics.Paint.measureText], including leading/trailing spaces and glyph
- *   side-bearings), font-box height (`descent - ascent` from
- *   [android.graphics.Paint.getFontMetrics]), and alphabetic [RemoteSingleLineTextBounds.baseline]
- *   (`-ascent`). For example, `"ac"` and `"Ág"` share the same height and baseline, and `" Hello "`
- *   includes the advance width of the surrounding spaces.
- * * [measureFontMetrics] returns [RemoteFontMetrics] with the typeface's baseline-relative
- *   [RemoteFontMetrics.ascent] (negative above the baseline) and [RemoteFontMetrics.descent]
- *   (positive below the baseline), independent of any specific text string.
- * * [measurePaintBounds] returns [RemotePaintBounds] with the tight inked pixel bounding box of the
- *   rendered glyphs (from [android.graphics.Paint.getTextBounds]) relative to `(0, 0)` at the start
- *   of the text on its alphabetic baseline. Unlike [measureSingleLine], leading and trailing
- *   whitespace is excluded and vertical bounds wrap only the glyphs present in the string (for
- *   example, `"ac"` has a smaller height and higher bottom than `"Ág"`, and `" Hello "` has a
- *   positive [RemotePaintBounds.left] starting at the first inked pixel of `'H'`).
- * * [measureMonospaceWidth] returns the tabular width of the string using fixed-width `'0'`
- *   character slots.
- *
- * All measurements operate on a single unbroken run without paragraph line breaking; newline
- * characters (`'\n'`) are not split into multiple lines or replaced.
- *
- * @param density default [RemoteDensity] of the measurement environment, used to convert font sizes
- *   to pixels when not overridden in a measurement call
- * @param style default [RemoteTextStyle] applied when not overridden in a measurement call
- */
+@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
 @Immutable
 public class RemoteTextMeasurer(
     internal val density: RemoteDensity,
     internal val style: RemoteTextStyle = RemoteTextStyle.Default,
 ) {
-    /**
-     * Measures [text] as a single unconstrained line and returns [RemoteSingleLineTextBounds].
-     *
-     * Mirrors [androidx.compose.ui.text.TextMeasurer.measure] for single-line text (`softWrap =
-     * false`, `maxLines = 1`) with `includeFontPadding` disabled:
-     * * [RemoteSingleLineTextBounds.size] spans the advance width (from
-     *   [android.graphics.Paint.measureText], including leading/trailing spaces and glyph
-     *   side-bearings) and the font-box height (`descent - ascent` from
-     *   [android.graphics.Paint.getFontMetrics]), matching a single-line [RemoteText] layout box
-     *   and [androidx.compose.ui.text.TextLayoutResult.size]. Unlike [measurePaintBounds], vertical
-     *   bounds span the full font ascent-to-descent box regardless of which characters appear in
-     *   [text], and horizontal bounds include surrounding whitespace.
-     * * [RemoteSingleLineTextBounds.baseline] gives the distance from the top of the layout box to
-     *   the alphabetic baseline (`-ascent`).
-     * * [text] is measured as a single run without paragraph line breaking; newline characters
-     *   (`'\n'`) are not broken into multiple lines or replaced with whitespace.
-     * * Font size is resolved in order from `style.fontSize`, the measurer's default
-     *   `style.fontSize`, or `12.rsp`.
-     *
-     * @param text remote string to measure as a single line
-     * @param style [RemoteTextStyle] to apply, defaulting to the measurer's default style
-     * @param density [RemoteDensity] used to convert font sizes to pixels, defaulting to the
-     *   measurer's default density
-     * @return [RemoteSingleLineTextBounds] containing single-line layout [RemoteSize] and baseline
-     */
     @Stable
     public fun measureSingleLine(
         text: RemoteString,
@@ -132,23 +71,6 @@ public class RemoteTextMeasurer(
         )
     }
 
-    /**
-     * Measures the font ascent and descent for [style] and returns [RemoteFontMetrics].
-     *
-     * * Corresponds to [android.graphics.Paint.FontMetrics.ascent] and
-     *   [android.graphics.Paint.FontMetrics.descent].
-     * * Unlike [measurePaintBounds], [RemoteFontMetrics] reflects the typeface's vertical metrics
-     *   across all glyphs rather than the tight ink bounds of a specific string; `descent - ascent`
-     *   equals `measureSingleLine(...).size.height`.
-     * * Font size is resolved in order from `style.fontSize`, the measurer's default
-     *   `style.fontSize`, or `12.rsp`.
-     *
-     * @param style [RemoteTextStyle] to inspect, defaulting to the measurer's default style
-     * @param density [RemoteDensity] used to convert font sizes to pixels, defaulting to the
-     *   measurer's default density
-     * @return [RemoteFontMetrics] containing baseline-relative [RemoteFontMetrics.ascent] and
-     *   [RemoteFontMetrics.descent]
-     */
     @Stable
     public fun measureFontMetrics(
         style: RemoteTextStyle = this.style,
@@ -159,27 +81,6 @@ public class RemoteTextMeasurer(
             descent = measureDescent(EmptyRemoteString, style, density),
         )
 
-    /**
-     * Measures the tight paint bounds of [text] and returns [RemotePaintBounds].
-     *
-     * * Corresponds to [android.graphics.Paint.getTextBounds] with `(0, 0)` at the start of [text]
-     *   on its alphabetic baseline.
-     * * Unlike [measureSingleLine] and [measureFontMetrics], which span the full advance width
-     *   (including spaces) and font-wide ascent/descent box, [RemotePaintBounds] tightly wraps only
-     *   the inked pixels of [text]: for example, `"ac"` has a smaller height and higher bottom than
-     *   `"Ág"`, and `" Hello "` has a positive [RemotePaintBounds.left] starting at the first inked
-     *   pixel of `'H'` and excludes trailing spaces from [RemotePaintBounds.right].
-     * * [text] is measured as a single run without paragraph line breaking; newline characters
-     *   (`'\n'`) are not broken into multiple lines.
-     * * Font size is resolved in order from `style.fontSize`, the measurer's default
-     *   `style.fontSize`, or `12.rsp`.
-     *
-     * @param text remote string whose paint bounds to measure
-     * @param style [RemoteTextStyle] to apply, defaulting to the measurer's default style
-     * @param density [RemoteDensity] used to convert font sizes to pixels, defaulting to the
-     *   measurer's default density
-     * @return [RemotePaintBounds] containing baseline-relative tight paint bounds
-     */
     @Stable
     public fun measurePaintBounds(
         text: RemoteString,
@@ -193,22 +94,6 @@ public class RemoteTextMeasurer(
             bottom = measureGlyphBottom(text, style, density),
         )
 
-    /**
-     * Measures the tabular width of [text] in pixels using fixed-width `'0'` character slots.
-     *
-     * * Approximates measuring tabular numerals (`fontFeatureSettings = "tnum"` on
-     *   [androidx.compose.ui.text.TextStyle.fontFeatureSettings]).
-     * * [text] is measured as a single run without paragraph line breaking; newline characters
-     *   (`'\n'`) are not broken into multiple lines.
-     * * Font size is resolved in order from `style.fontSize`, the measurer's default
-     *   `style.fontSize`, or `12.rsp`.
-     *
-     * @param text remote string whose tabular width to measure
-     * @param style [RemoteTextStyle] to apply, defaulting to the measurer's default style
-     * @param density [RemoteDensity] used to convert font sizes to pixels, defaulting to the
-     *   measurer's default density
-     * @return tabular width in pixels as a [RemoteFloat]
-     */
     @Stable
     public fun measureMonospaceWidth(
         text: RemoteString,
@@ -337,29 +222,12 @@ public class RemoteTextMeasurer(
     }
 }
 
-/**
- * Contains the single-line layout dimensions and baseline from
- * [RemoteTextMeasurer.measureSingleLine].
- *
- * @property size single-line layout box dimensions in pixels
- * @property baseline distance in pixels from the top of the layout box to the alphabetic baseline
- */
+@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
 @Immutable
 public class RemoteSingleLineTextBounds(
-    /**
-     * Contains the single-line layout box dimensions in pixels.
-     *
-     * * Matches [androidx.compose.ui.text.TextLayoutResult.size] when `includeFontPadding` is
-     *   `false`: `size.width` includes glyph side-bearings and spaces, and `size.height` spans the
-     *   font box (`descent - ascent`).
-     */
+    @get:RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
     public val size: RemoteSize,
-    /**
-     * Contains the distance in pixels from the top of the layout box to the alphabetic baseline.
-     *
-     * * Matches [androidx.compose.ui.text.TextLayoutResult.firstBaseline] for a single-line layout
-     *   (`-ascent` when `includeFontPadding` is `false`).
-     */
+    @get:RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
     public val baseline: RemoteFloat,
 ) {
     override fun equals(other: Any?): Boolean {
@@ -380,29 +248,12 @@ public class RemoteSingleLineTextBounds(
     override fun toString(): String = "RemoteSingleLineTextBounds(size=$size, baseline=$baseline)"
 }
 
-/**
- * Contains the font ascent and descent measured by [RemoteTextMeasurer.measureFontMetrics].
- *
- * @property ascent font ascent in pixels relative to the baseline (negative above baseline)
- * @property descent font descent in pixels relative to the baseline (positive below baseline)
- */
+@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
 @Immutable
 public class RemoteFontMetrics(
-    /**
-     * Contains the font ascent in pixels relative to the baseline (negative above baseline).
-     *
-     * * Corresponds to [android.graphics.Paint.FontMetrics.ascent] (and `getLineTop(0) -
-     *   firstBaseline` on [androidx.compose.ui.text.TextLayoutResult] when `includeFontPadding` is
-     *   `false`).
-     */
+    @get:RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
     public val ascent: RemoteFloat,
-    /**
-     * Contains the font descent in pixels relative to the baseline (positive below baseline).
-     *
-     * * Corresponds to [android.graphics.Paint.FontMetrics.descent] (and `getLineBottom(0) -
-     *   firstBaseline` on [androidx.compose.ui.text.TextLayoutResult] when `includeFontPadding` is
-     *   `false`).
-     */
+    @get:RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
     public val descent: RemoteFloat,
 ) {
     override fun equals(other: Any?): Boolean {
@@ -420,54 +271,21 @@ public class RemoteFontMetrics(
     override fun toString(): String = "RemoteFontMetrics(ascent=$ascent, descent=$descent)"
 }
 
-/**
- * Contains the tight paint bounds measured by [RemoteTextMeasurer.measurePaintBounds].
- *
- * Coordinates are in pixels relative to `(0, 0)` at the start of the text on its alphabetic
- * baseline, matching [android.graphics.Paint.getTextBounds]:
- * * Add [RemoteSingleLineTextBounds.baseline] (`baseline + top` and `baseline + bottom`) to convert
- *   [top] and [bottom] into single-line layout-box `y` coordinates.
- *
- * @property left tight left paint bound in pixels relative to the text origin
- * @property top tight top paint bound in pixels relative to the baseline (negative above baseline)
- * @property right tight right paint bound in pixels relative to the text origin
- * @property bottom tight bottom paint bound in pixels relative to the baseline (positive below
- *   baseline)
- */
+@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
 @Immutable
 public class RemotePaintBounds(
-    /**
-     * Contains the tight left paint bound in pixels relative to the text origin.
-     *
-     * * Corresponds to [android.graphics.Rect.left] from [android.graphics.Paint.getTextBounds].
-     */
+    @get:RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
     public val left: RemoteFloat,
-    /**
-     * Contains the tight top paint bound in pixels relative to the baseline (negative above
-     * baseline).
-     *
-     * * Corresponds to [android.graphics.Rect.top] from [android.graphics.Paint.getTextBounds].
-     */
+    @get:RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
     public val top: RemoteFloat,
-    /**
-     * Contains the tight right paint bound in pixels relative to the text origin.
-     *
-     * * Corresponds to [android.graphics.Rect.right] from [android.graphics.Paint.getTextBounds].
-     */
+    @get:RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
     public val right: RemoteFloat,
-    /**
-     * Contains the tight bottom paint bound in pixels relative to the baseline (positive below
-     * baseline).
-     *
-     * * Corresponds to [android.graphics.Rect.bottom] from [android.graphics.Paint.getTextBounds].
-     */
+    @get:RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
     public val bottom: RemoteFloat,
 ) {
-    /** Returns the tight paint width (`right - left`) in pixels. */
     public val width: RemoteFloat
         get() = right - left
 
-    /** Returns the tight paint height (`bottom - top`) in pixels. */
     public val height: RemoteFloat
         get() = bottom - top
 

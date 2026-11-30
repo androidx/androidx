@@ -70,32 +70,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flow
 
-/**
- * Capture a single RemoteCompose document from the specified [content] Composable by rendering it
- * once inside a virtual display.
- *
- * This is a suspending function that performs the composition and rendering, returning a
- * [RemoteCapturedDocument] which contains the serialized bytes and metadata.
- *
- * Example of capturing a single RemoteCompose document as a byte array:
- *
- * @sample androidx.compose.remote.creation.compose.samples.CaptureSingleRemoteDocumentSample
- * @param context The Android [Context] to use.
- * @param creationDisplayInfo Details about the virtual display to capture for (size, density,
- *   etc.). Defaults to display metrics derived from [context].
- * @param remoteDensity The logical screen density and font scale to use for unit conversions.
- *   Defaults to density derived from [creationDisplayInfo]. Note: If passing custom values, they
- *   should typically match the density and font scale specified in [creationDisplayInfo] to avoid
- *   layout scaling discrepancies.
- * @param layoutDirection The layout direction (LTR or RTL) to use. Defaults to the layout direction
- *   of [context]'s configuration.
- * @param clock The clock used for the composition timeline. Defaults to [RemoteClock.SYSTEM].
- * @param profile The writing profile that determines supported operations. Defaults to
- *   [RcPlatformProfiles.ANDROIDX].
- * @param writerEvents Callback to handle non-serializable events (e.g. pending intents).
- * @param content The Composable content to render and capture.
- * @return A [RemoteCapturedDocument] containing the serialized document bytes.
- */
+@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
 public suspend fun captureSingleRemoteDocument(
     context: Context,
     creationDisplayInfo: RemoteCreationDisplayInfo = createRemoteCreationDisplayInfo(context),
@@ -124,22 +99,6 @@ public suspend fun captureSingleRemoteDocument(
         content = content,
     )
 
-/**
- * Like the public [captureSingleRemoteDocument], but with an optional [savedState] used to
- * initialize and save [LocalSaveableStateRegistry] during the capture so values held with
- * [androidx.compose.runtime.saveable.rememberSaveable] can be saved and restored across captures,
- * and an optional [retainedValuesStore] provided as
- * [androidx.compose.runtime.retain.LocalRetainedValuesStore] so values held with
- * [androidx.compose.runtime.retain.retain] are preserved across captures.
- *
- * **Security note:** [savedState] must only come from trusted in-process state or OS-managed
- * instance state. Do not pass a [SavedState] decoded from untrusted external or IPC input, as
- * restoring an Android `Bundle` instantiates arbitrary [Parcelable] and [Serializable] classes on
- * the classpath.
- *
- * @return a [RemoteCapturedDocument] containing the serialized document bytes and captured
- *   callbacks
- */
 @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
 public suspend fun captureSingleRemoteDocument(
     context: Context,
@@ -189,44 +148,7 @@ public suspend fun captureSingleRemoteDocument(
     return RemoteCapturedDocument(document, writerEvents.pendingIntents, writerEvents.lambdas)
 }
 
-/**
- * Capture a stream of RemoteCompose documents by rendering the specified [content] Composable in a
- * virtual display and emitting the resulting byte arrays whenever recomposition occurs and the
- * layout visually changes.
- *
- * This API allows capturing dynamic Compose content (e.g., containing animations, transitions, or
- * state updates) as a Flow of serialized document byte arrays.
- *
- * Crucially, recomposition is handled cleanly, and duplicate documents (where nothing visually
- * changed in the layout tree) are automatically filtered out, so new byte arrays are only emitted
- * when the document actually changes.
- *
- * Remote documents are expected to change rarely; animate with remote expressions rather than
- * recomposition. Content that updates faster than a few documents in quick succession followed by
- * about one per second is throttled, and a warning is logged. The latest state is still emitted
- * once the throttle allows.
- *
- * Example of capturing a [Flow] of updated RemoteCompose documents as state changes:
- *
- * @sample androidx.compose.remote.creation.compose.samples.CaptureRemoteDocumentSample
- * @param context The Android [Context] to use.
- * @param creationDisplayInfo Details about the virtual display to capture for (size, density,
- *   etc.).
- * @param remoteDensity The logical screen density and font scale to use for unit conversions.
- *   Defaults to density derived from [creationDisplayInfo]. Note: If passing custom values, they
- *   should typically match the density and font scale specified in [creationDisplayInfo] to avoid
- *   layout scaling discrepancies.
- * @param layoutDirection The layout direction (LTR or RTL) to use. Defaults to the layout direction
- *   of [context]'s configuration when `null`.
- * @param clock The clock used for the recomposer timeline. Defaults to [RemoteClock.SYSTEM].
- * @param profile The writing profile that determines supported operations. Defaults to
- *   [RcPlatformProfiles.ANDROIDX].
- * @param writerEvents Callback to handle non-serializable events (e.g. pending intents).
- * @param coroutineContext The CoroutineContext to run recomposition and rendering on. Defaults to
- *   [Dispatchers.Default].
- * @param content The Composable content to render and capture.
- * @return A [Flow] of [ByteArray]s containing the serialized RemoteCompose documents.
- */
+@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
 public fun captureRemoteDocument(
     context: Context,
     creationDisplayInfo: RemoteCreationDisplayInfo,
@@ -257,20 +179,6 @@ public fun captureRemoteDocument(
         content = content,
     )
 
-/**
- * Like the public [captureRemoteDocument], but with [updateThrottle] deciding how often documents
- * are emitted instead of [CaptureUpdateThrottle.Default], an optional [savedState], and an optional
- * [retainedValuesStore].
- *
- * **Security note:** [savedState] must only come from trusted in-process state or OS-managed
- * instance state. Do not pass a [SavedState] decoded from untrusted external or IPC input, as
- * restoring an Android `Bundle` instantiates arbitrary [Parcelable] and [Serializable] classes on
- * the classpath.
- *
- * @return a [Flow] of [ByteArray]s containing the serialized RemoteCompose documents
- *
- * TODO(b/567847315): Make the update strategy public together with [CaptureUpdateThrottle].
- */
 @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
 public fun captureRemoteDocument(
     context: Context,
@@ -466,10 +374,6 @@ internal fun canBeSavedToBundle(value: Any): Boolean {
     return false
 }
 
-/**
- * Bridge for modules pinned to a prebuilt that still references [WriterEvents] and
- * [CapturedDocument].
- */
 @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
 @Deprecated("Use overload with RemoteWriterEvents", level = DeprecationLevel.HIDDEN)
 public suspend fun captureSingleRemoteDocument(

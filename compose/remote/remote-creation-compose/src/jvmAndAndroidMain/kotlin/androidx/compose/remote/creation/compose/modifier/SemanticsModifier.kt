@@ -16,6 +16,7 @@
 
 package androidx.compose.remote.creation.compose.modifier
 
+import androidx.annotation.RestrictTo
 import androidx.compose.remote.core.semantics.AccessibleComponent.Mode
 import androidx.compose.remote.core.semantics.AccessibleComponent.Mode.CLEAR_AND_SET
 import androidx.compose.remote.core.semantics.AccessibleComponent.Mode.MERGE
@@ -29,13 +30,10 @@ import androidx.compose.remote.creation.compose.state.rb
 import androidx.compose.remote.creation.modifiers.RecordingModifier
 import androidx.compose.remote.creation.modifiers.SemanticsModifier as CreationSemanticsModifier
 
-/**
- * [RemoteSemanticsPropertyKey] is the infrastructure for setting key/value pairs inside semantics
- * block in a type-safe way. Each key has one particular statically defined value type T.
- */
+@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
 public class RemoteSemanticsPropertyKey<T>
 internal constructor(
-    /** The name of the property. Should be the same as the constant from which it is accessed. */
+    @get:RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
     public val name: String
 ) {
     override fun toString(): String {
@@ -53,17 +51,8 @@ internal constructor(
     }
 }
 
-/**
- * [RemoteSemanticsPropertyReceiver] is the scope provided by semantics {} blocks, letting you set
- * key/value pairs primarily via extension functions.
- */
+@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
 public sealed interface RemoteSemanticsPropertyReceiver {
-    /**
-     * Sets the semantics property [key] to [value].
-     *
-     * @param key The [RemoteSemanticsPropertyKey] to set.
-     * @param value The value to associate with [key].
-     */
     public operator fun <T> set(key: RemoteSemanticsPropertyKey<T>, value: T?)
 }
 
@@ -74,58 +63,55 @@ internal operator fun <T> RemoteSemanticsPropertyReceiver.get(
         is AccessibilitySemantics -> get(key)
     }
 
-/** General semantics properties, mainly used for accessibility and testing. */
+@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
 public object RemoteSemanticsProperties {
-    /** Semantics property key for [RemoteSemanticsPropertyReceiver.contentDescription]. */
     public val ContentDescription: RemoteSemanticsPropertyKey<RemoteString> =
         RemoteSemanticsPropertyKey("ContentDescription")
 
-    /** Semantics property key for [RemoteSemanticsPropertyReceiver.role]. */
     public val Role: RemoteSemanticsPropertyKey<RemoteRole> = RemoteSemanticsPropertyKey("Role")
 
-    /** Semantics property key for [RemoteSemanticsPropertyReceiver.text]. */
     public val Text: RemoteSemanticsPropertyKey<RemoteString> = RemoteSemanticsPropertyKey("Text")
 
-    /** Semantics property key for [RemoteSemanticsPropertyReceiver.stateDescription]. */
     public val StateDescription: RemoteSemanticsPropertyKey<RemoteString> =
         RemoteSemanticsPropertyKey("StateDescription")
 
-    /** Semantics property key for [RemoteSemanticsPropertyReceiver.isEnabled]. */
     public val Enabled: RemoteSemanticsPropertyKey<RemoteBoolean> =
         RemoteSemanticsPropertyKey("Enabled")
 }
 
-/**
- * Developer-set content description of the semantics node, for use in testing, accessibility and
- * similar use cases.
- */
+@get:RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
+@set:RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
 public var RemoteSemanticsPropertyReceiver.contentDescription: RemoteString?
     get() = get(RemoteSemanticsProperties.ContentDescription)
     set(value) {
         set(RemoteSemanticsProperties.ContentDescription, value)
     }
 
-/** The type of user interface element. Accessibility services can use this to describe the node. */
+@get:RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
+@set:RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
 public var RemoteSemanticsPropertyReceiver.role: RemoteRole?
     get() = get(RemoteSemanticsProperties.Role)
     set(value) {
         set(RemoteSemanticsProperties.Role, value)
     }
-/** Text content for the semantics node. */
+@get:RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
+@set:RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
 public var RemoteSemanticsPropertyReceiver.text: RemoteString?
     get() = get(RemoteSemanticsProperties.Text)
     set(value) {
         set(RemoteSemanticsProperties.Text, value)
     }
 
-/** Description of the state for the semantics node. */
+@get:RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
+@set:RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
 public var RemoteSemanticsPropertyReceiver.stateDescription: RemoteString?
     get() = get(RemoteSemanticsProperties.StateDescription)
     set(value) {
         set(RemoteSemanticsProperties.StateDescription, value)
     }
 
-/** Whether the component is enabled. */
+@get:RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
+@set:RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
 public var RemoteSemanticsPropertyReceiver.isEnabled: RemoteBoolean
     get() = get(RemoteSemanticsProperties.Enabled) ?: true.rb
     set(value) {
@@ -189,24 +175,13 @@ internal class AccessibilitySemantics : RemoteSemanticsPropertyReceiver {
     }
 }
 
-/**
- * Clears the semantics of all descendants and sets new semantics.
- *
- * @param properties A lambda to configure the semantics.
- * @return a [RemoteModifier] that clears descendant semantics and applies [properties]
- */
+@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
 public fun RemoteModifier.clearAndSetSemantics(
     properties: RemoteSemanticsPropertyReceiver.() -> Unit
 ): RemoteModifier =
     then(SemanticsModifier(CLEAR_AND_SET, AccessibilitySemantics().apply(properties).props.toMap()))
 
-/**
- * Adds semantics to the node.
- *
- * @param mergeDescendants Whether to merge the semantics of all descendants into this node.
- * @param properties A lambda to configure the semantics.
- * @return a [RemoteModifier] that configures semantics using [properties]
- */
+@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
 public fun RemoteModifier.semantics(
     mergeDescendants: Boolean = false,
     properties: RemoteSemanticsPropertyReceiver.() -> Unit,

@@ -19,6 +19,7 @@
 package androidx.compose.remote.creation.compose.layout
 
 import androidx.annotation.IntRange
+import androidx.annotation.RestrictTo
 import androidx.compose.remote.creation.compose.capture.LocalFontWeightAdjustment
 import androidx.compose.remote.creation.compose.capture.RemoteComposeCreationState
 import androidx.compose.remote.creation.compose.capture.RemoteDensity
@@ -46,41 +47,7 @@ import androidx.compose.remote.document.RemoteStringId
 import androidx.compose.remote.document.mvf
 import androidx.compose.runtime.Composable
 
-/**
- * Creates a text component that displays [text].
- *
- * Note that density-dependent values like [fontSize], [RemoteTextStyle.letterSpacing], and
- * [RemoteTextStyle.lineHeight] are converted to pixels using [RemoteDensity] from the environment
- * where the [RemoteText] is being *created*, not the remote environment where it will be displayed.
- * This means these values are fixed at creation time based on the local density.
- *
- * Basic text display with custom color and font size:
- *
- * @sample androidx.compose.remote.creation.compose.samples.RemoteTextSample
- *
- * Styling text with bold weight and italic font style:
- *
- * @sample androidx.compose.remote.creation.compose.samples.RemoteTextStylingSample
- *
- * Using standard font families and variable font settings:
- *
- * @sample androidx.compose.remote.creation.compose.samples.RemoteTextFontFamilySample
- * @param text text to be displayed
- * @param modifier [RemoteModifier] to be applied to this text
- * @param color [RemoteColor] to apply to the text. If [color] is not specified and not provided in
- *   [style], then opaque black (`0xFF000000`) is used.
- * @param fontSize size of the font
- * @param fontStyle font style to be applied to the text
- * @param fontWeight font weight to be applied to the text
- * @param fontFamily font family to be applied to the text
- * @param textAlign alignment of the text within its container
- * @param overflow how visual overflow should be handled
- * @param maxLines optional maximum number of lines for the text
- * @param fontFeatureSettings advanced typography settings provided by font in CSS format (e.g.
- *   "smcp" or "tnum")
- * @param fontVariationSettings font variation settings to be applied to the text
- * @param style [RemoteTextStyle] to be applied to the text
- */
+@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
 @Composable
 @RemoteComposable
 public fun RemoteText(

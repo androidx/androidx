@@ -17,6 +17,7 @@
 package androidx.compose.remote.creation.compose.modifier
 
 import androidx.annotation.IntRange
+import androidx.annotation.RestrictTo
 import androidx.compose.remote.creation.compose.layout.RemoteComposable
 import androidx.compose.remote.creation.compose.state.InternalRemoteStateScope
 import androidx.compose.remote.creation.compose.state.MutableRemoteFloat
@@ -28,23 +29,14 @@ import androidx.compose.runtime.Stable
 import androidx.compose.runtime.annotation.RememberInComposition
 import androidx.compose.runtime.remember
 
-/**
- * State object for controlling and observing scroll position in Remote Compose layouts.
- *
- * Note: [RemoteScrollState] uses `@RememberInComposition` because it holds mutable scroll position
- * state ([positionState]) that must be remembered across recompositions to avoid resetting scroll
- * position.
- *
- * @property positionState Remote float state tracking scroll position.
- * @property notches The number of equally spaced snap points (notches) along the scroll range. If
- *   greater than 0, the scroll position will snap to the nearest notch when the scroll gesture
- *   ends. If 0, scrolling is continuous.
- */
+@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
 @Stable
 public class RemoteScrollState
 @RememberInComposition
 constructor(
+    @get:RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
     public val positionState: MutableRemoteFloat = MutableRemoteFloat.createReserved(),
+    @get:RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
     @IntRange(from = 0) public val notches: Int = 0,
 ) {
     override fun equals(other: Any?): Boolean {
@@ -66,17 +58,7 @@ constructor(
     }
 }
 
-/**
- * Creates and remembers a [RemoteScrollState].
- *
- * Example of remembering scroll state for a vertically scrollable column:
- *
- * @sample androidx.compose.remote.creation.compose.samples.VerticalScrollSample
- * @param notches The number of equally spaced snap points (notches) along the scroll range. If
- *   greater than 0, the scroll position will snap to the nearest notch when the scroll gesture
- *   ends. If 0, scrolling is continuous.
- * @return remembered [RemoteScrollState]
- */
+@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
 @RemoteComposable
 @Composable
 public fun rememberRemoteScrollState(@IntRange(from = 0) notches: Int = 0): RemoteScrollState {
@@ -93,36 +75,13 @@ internal data class ScrollModifier(val direction: Int, val state: RemoteScrollSt
         }
 }
 
-/**
- * Modify element to allow it to scroll vertically when its content is larger than its constraints.
- *
- * Example of enabling vertical scrolling on a
- * [androidx.compose.remote.creation.compose.layout.RemoteColumn]:
- *
- * @sample androidx.compose.remote.creation.compose.samples.VerticalScrollSample
- * @param state The [RemoteScrollState] that tracks and controls the scroll position. It can be
- *   created and remembered using [rememberRemoteScrollState].
- * @return The modified [RemoteModifier].
- * @see rememberRemoteScrollState
- */
+@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
 @Stable
 public fun RemoteModifier.verticalScroll(state: RemoteScrollState): RemoteModifier {
     return this.then(ClipModifier()).then(ScrollModifier(CoreScrollModifier.VERTICAL, state))
 }
 
-/**
- * Modify element to allow it to scroll horizontally when its content is larger than its
- * constraints.
- *
- * Example of enabling horizontal scrolling on a
- * [androidx.compose.remote.creation.compose.layout.RemoteRow]:
- *
- * @sample androidx.compose.remote.creation.compose.samples.HorizontalScrollSample
- * @param state The [RemoteScrollState] that tracks and controls the scroll position. It can be
- *   created and remembered using [rememberRemoteScrollState].
- * @return The modified [RemoteModifier].
- * @see rememberRemoteScrollState
- */
+@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
 @Stable
 public fun RemoteModifier.horizontalScroll(state: RemoteScrollState): RemoteModifier {
     return this.then(ClipModifier()).then(ScrollModifier(CoreScrollModifier.HORIZONTAL, state))

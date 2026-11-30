@@ -32,15 +32,10 @@ import androidx.compose.remote.document.MaybeVariableFloat
 import androidx.compose.remote.document.RemoteDocumentWriter
 import androidx.compose.runtime.Composable
 
-/**
- * Scope providing access to remote environment properties ([density] and [layoutDirection]) during
- * document capture.
- */
+@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
 public sealed interface RemoteStateScope {
-    /** The [RemoteDensity] associated with the document being drawn into. */
     public val density: RemoteDensity
 
-    /** The [RemoteLayoutDirection] associated with the document being drawn into. */
     public val layoutDirection: RemoteLayoutDirection
 }
 
@@ -75,49 +70,29 @@ internal interface InternalRemoteStateScope : RemoteStateScope, RemoteDocumentSc
         get() = creationState.getLongId(this)
 }
 
-/** The [RemoteDocumentWriter] associated with the document being drawn into. */
 @get:RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
 public val RemoteStateScope.document: RemoteDocumentWriter
     get() = (this as InternalRemoteStateScope).document
 
-/**
- * Resolves the active [RemoteComponentToken] for this scope, or `null` if none is bound.
- *
- * @return the active [RemoteComponentToken], or `null` if none is bound
- */
 @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
 public fun RemoteStateScope.resolveComponentToken(): RemoteComponentToken? =
     (this as InternalRemoteStateScope).resolveComponentToken()
 
-/** The density behavior associated with the document being drawn into. */
 @get:RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
 public val RemoteStateScope.densityBehavior: RemoteDensityBehavior
     get() = (this as InternalRemoteStateScope).densityBehavior
 
-/**
- * Build the [RemotePath], encoding using this [RemoteStateScope].
- *
- * @return the constructed [RemotePath]
- */
 @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
 public fun RemoteStateScope.remotePath(fn: RemotePathScope.() -> Unit): RemotePath {
     return RemotePathScope().apply(fn).nodes.toRemotePath(creationState = this)
 }
 
-/** The [RemoteComposeCreationState] associated with the document being drawn into. */
 @get:RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
 public val RemoteStateScope.creationState: RemoteComposeCreationState
     get() =
         this as? RemoteComposeCreationState
             ?: (this as InternalRemoteStateScope).parentScope.creationState
 
-/**
- * Allocates the RemoteValue in global scope allowing assigning to global state IDs and
- * document-level properties.
- *
- * @param T the [RemoteValue] subtype allocated in global scope
- * @return this [RemoteValue] allocated in global scope
- */
 @Composable
 @RemoteComposable
 @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)

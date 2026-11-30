@@ -16,6 +16,7 @@
 
 package androidx.compose.remote.creation.compose.modifier
 
+import androidx.annotation.RestrictTo
 import androidx.compose.remote.creation.compose.capture.RemoteDensityBehavior
 import androidx.compose.remote.creation.compose.layout.RemoteLayoutDirection
 import androidx.compose.remote.creation.compose.layout.RemotePaddingValues
@@ -31,9 +32,13 @@ import androidx.compose.remote.creation.modifiers.RecordingModifier
 import androidx.compose.runtime.Stable
 
 internal data class PaddingModifier(
+    @get:RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
     public val start: RemoteFloat? = null,
+    @get:RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
     public val top: RemoteFloat? = null,
+    @get:RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
     public val end: RemoteFloat? = null,
+    @get:RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
     public val bottom: RemoteFloat? = null,
     internal val startDp: RemoteDp? = null,
     internal val topDp: RemoteDp? = null,
@@ -110,15 +115,7 @@ internal fun PaddingModifier.resolveRight(scope: RemoteStateScope): RemoteFloat 
     if (scope.layoutDirection == RemoteLayoutDirection.Ltr) resolveEnd(scope)
     else resolveStart(scope)
 
-/**
- * Adds padding to each edge of the content.
- *
- * @param start Padding at the start edge.
- * @param top Padding at the top edge.
- * @param end Padding at the end edge.
- * @param bottom Padding at the bottom edge.
- * @return a [RemoteModifier] that applies padding to each edge
- */
+@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
 @Stable
 public fun RemoteModifier.padding(
     start: RemoteFloat = 0f.rf,
@@ -127,35 +124,18 @@ public fun RemoteModifier.padding(
     bottom: RemoteFloat = 0f.rf,
 ): RemoteModifier = then(PaddingModifier(start = start, top = top, end = end, bottom = bottom))
 
-/**
- * Adds [all] padding to each edge of the content.
- *
- * @param all Padding in pixels applied to all four edges.
- * @return a [RemoteModifier] that applies [all] padding to all edges
- */
+@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
 @Stable
 public fun RemoteModifier.padding(all: RemoteFloat): RemoteModifier = padding(all, all, all, all)
 
-/**
- * Adds [horizontal] padding to the start and end edges, and [vertical] padding to the top and
- * bottom edges.
- *
- * @param horizontal Padding in pixels applied to the start and end edges.
- * @param vertical Padding in pixels applied to the top and bottom edges.
- * @return a [RemoteModifier] that applies [horizontal] and [vertical] padding
- */
+@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
 @Stable
 public fun RemoteModifier.padding(
     horizontal: RemoteFloat = 0f.rf,
     vertical: RemoteFloat = 0f.rf,
 ): RemoteModifier = padding(start = horizontal, top = vertical, end = horizontal, bottom = vertical)
 
-/**
- * Adds padding defined by the [paddingValues] object.
- *
- * @param paddingValues The [RemotePaddingValues] describing the padding for each edge.
- * @return a [RemoteModifier] that applies [paddingValues]
- */
+@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
 @Stable
 public fun RemoteModifier.padding(paddingValues: RemotePaddingValues): RemoteModifier =
     padding(
@@ -165,25 +145,12 @@ public fun RemoteModifier.padding(paddingValues: RemotePaddingValues): RemoteMod
         bottom = paddingValues.bottomPadding,
     )
 
-/**
- * Adds [all] padding to each edge of the content.
- *
- * @param all Padding in [RemoteDp] applied to all four edges.
- * @return a [RemoteModifier] that applies [all] padding to all edges
- */
+@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
 @Stable
 public fun RemoteModifier.padding(all: RemoteDp): RemoteModifier =
     padding(start = all, top = all, end = all, bottom = all)
 
-/**
- * Adds padding to each edge of the content using [RemoteDp] values.
- *
- * @param start Padding at the start edge.
- * @param top Padding at the top edge.
- * @param end Padding at the end edge.
- * @param bottom Padding at the bottom edge.
- * @return a [RemoteModifier] that applies padding to each edge
- */
+@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
 @Stable
 public fun RemoteModifier.padding(
     start: RemoteDp = 0.rdp,
@@ -194,14 +161,7 @@ public fun RemoteModifier.padding(
     return then(PaddingModifier(start = start, top = top, end = end, bottom = bottom))
 }
 
-/**
- * Adds [horizontal] padding to the start and end edges, and [vertical] padding to the top and
- * bottom edges.
- *
- * @param horizontal Padding in [RemoteDp] applied to the start and end edges.
- * @param vertical Padding in [RemoteDp] applied to the top and bottom edges.
- * @return a [RemoteModifier] that applies [horizontal] and [vertical] padding
- */
+@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
 @Stable
 public fun RemoteModifier.padding(
     horizontal: RemoteDp = 0.rdp,

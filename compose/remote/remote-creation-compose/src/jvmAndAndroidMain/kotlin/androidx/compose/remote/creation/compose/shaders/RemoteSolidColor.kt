@@ -16,6 +16,7 @@
 
 package androidx.compose.remote.creation.compose.shaders
 
+import androidx.annotation.RestrictTo
 import androidx.compose.remote.creation.compose.layout.RemoteSize
 import androidx.compose.remote.creation.compose.state.RemoteColor
 import androidx.compose.remote.creation.compose.state.RemotePaint
@@ -24,12 +25,7 @@ import androidx.compose.remote.creation.compose.state.cacheKey
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.Stable
 
-/**
- * Creates a solid color brush.
- *
- * @param color color to apply
- * @return a [RemoteBrush] that fills with [color]
- */
+@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
 @Stable
 public fun RemoteBrush.Companion.solidColor(color: RemoteColor): RemoteBrush =
     RemoteSolidColor(color)

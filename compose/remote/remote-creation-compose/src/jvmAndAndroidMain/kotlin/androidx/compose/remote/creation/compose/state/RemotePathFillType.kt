@@ -16,11 +16,12 @@
 
 package androidx.compose.remote.creation.compose.state
 
+import androidx.annotation.RestrictTo
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.Stable
 import kotlin.jvm.JvmInline
 
-/** Rule used to determine how the interior of a path is calculated. */
+@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
 @Immutable
 @JvmInline
 public value class RemotePathFillType internal constructor(internal val value: Int) {
@@ -32,10 +33,8 @@ public value class RemotePathFillType internal constructor(internal val value: I
         }
 
     public companion object {
-        /** The interior is defined by a non-zero sum of signed edge crossings. */
         @Stable public val NonZero: RemotePathFillType = RemotePathFillType(0)
 
-        /** The interior is defined by an odd number of edge crossings. */
         @Stable public val EvenOdd: RemotePathFillType = RemotePathFillType(1)
     }
 }

@@ -20,30 +20,21 @@ import android.app.PendingIntent
 import androidx.annotation.RestrictTo
 import androidx.collection.IntObjectMap
 
-/**
- * Represents the result of a remote Composable capture operation.
- *
- * This class encapsulates all the necessary data to reconstruct and display a RemoteCompose
- * document. It contains the serialized view hierarchy as a byte array and a map of any associated
- * `PendingIntent`s that need to be resolved on the host side.
- *
- * Example of capturing a [RemoteCapturedDocument] and reading its serialized [bytes]:
- *
- * @sample androidx.compose.remote.creation.compose.samples.CaptureSingleRemoteDocumentSample
- * @property bytes The bytes of the Remote Compose document.
- * @property pendingIntents A map of integer identifiers to `PendingIntent` objects.
- */
+@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
 public class RemoteCapturedDocument
 internal constructor(
+    @get:RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
     public val bytes: ByteArray,
+    @get:RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
     public val pendingIntents: IntObjectMap<PendingIntent>,
     @get:RestrictTo(RestrictTo.Scope.LIBRARY_GROUP) public val lambdas: IntObjectMap<() -> Unit>,
 )
 
-/** Bridge for modules pinned to a prebuilt that still references `CapturedDocument`. */
 @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
 public class CapturedDocument
 internal constructor(
+    @get:RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
     public val bytes: ByteArray,
+    @get:RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
     public val pendingIntents: IntObjectMap<PendingIntent>,
 )

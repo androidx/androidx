@@ -39,8 +39,11 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.Stable
 
 internal class RemoteImageShader(
+    @get:RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
     public val bitmap: RemoteImageBitmap,
+    @get:RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
     public val tileModeX: RemoteTileMode,
+    @get:RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
     public val tileModeY: RemoteTileMode,
 ) : RemoteShader() {
     override fun apply(creationState: RemoteComposeCreationState, paintWriter: RemotePaintWriter) {
@@ -56,9 +59,13 @@ internal class RemoteImageShader(
 
 @Immutable
 internal data class RemoteImageBrush(
+    @get:RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
     public val bitmap: RemoteImageBitmap,
+    @get:RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
     public val tileModeX: RemoteTileMode = RemoteTileMode.Clamp,
+    @get:RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
     public val tileModeY: RemoteTileMode = RemoteTileMode.Clamp,
+    @get:RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
     public val contentScale: RemoteContentScale = RemoteContentScale.None,
 ) : RemoteShaderBrush() {
 
@@ -120,18 +127,7 @@ internal data class RemoteImageBrush(
     }
 }
 
-/**
- * Creates a texture brush with a specified [image].
- *
- * @param image [RemoteImageBitmap] to use as a texture
- * @param tileModeX [RemoteTileMode] to use for the bitmap along the x-axis, defaulting to
- *   [RemoteTileMode.Clamp]
- * @param tileModeY [RemoteTileMode] to use for the bitmap along the y-axis, defaulting to
- *   [RemoteTileMode.Clamp]
- * @param contentScale [RemoteContentScale] to use when scaling the bitmap, defaulting to
- *   [RemoteContentScale.None]
- * @return a [RemoteShaderBrush] that draws [image] as a texture
- */
+@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
 @Stable
 public fun RemoteBrush.Companion.image(
     image: RemoteImageBitmap,

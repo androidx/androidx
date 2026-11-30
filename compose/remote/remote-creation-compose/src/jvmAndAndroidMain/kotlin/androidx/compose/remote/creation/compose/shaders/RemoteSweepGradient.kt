@@ -27,27 +27,7 @@ import androidx.compose.remote.document.RemotePaintWriter
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.Stable
 
-/**
- * Creates a sweep gradient with the given colors dispersed around the center with offsets defined
- * in each colorstop pair. The sweep begins relative to 3 o'clock and continues clockwise until it
- * reaches the starting position again.
- *
- * Ex:
- * ```
- *  RemoteBrush.sweepGradient(
- *      0.0f.rf to Color.Red.rc,
- *      0.3f.rf to Color.Green.rc,
- *      1.0f.rf to Color.Blue.rc,
- *      center = RemoteOffset(0.rf, 100.rf)
- * )
- * ```
- *
- * @param colorStops Colors and offsets to determine how the colors are dispersed throughout the
- *   sweep gradient
- * @param center Center position of the sweep gradient circle. If this is set to null then the
- *   center of the drawing area is used as the center for the sweep gradient
- * @return a [RemoteShaderBrush] that draws a sweep gradient with the given [colorStops]
- */
+@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
 @Stable
 public fun RemoteBrush.Companion.sweepGradient(
     vararg colorStops: Pair<RemoteFloat, RemoteColor>,
@@ -59,24 +39,7 @@ public fun RemoteBrush.Companion.sweepGradient(
         center = center,
     )
 
-/**
- * Creates a sweep gradient with the given colors dispersed evenly around the center. The sweep
- * begins relative to 3 o'clock and continues clockwise until it reaches the starting position
- * again.
- *
- * Ex:
- * ```
- *  RemoteBrush.sweepGradient(
- *      listOf(Color.Red.rc, Color.Blue.rc),
- *      center = RemoteOffset(10.rf, 20.rf)
- * )
- * ```
- *
- * @param colors List of colors to fill the sweep gradient
- * @param center Center position of the sweep gradient circle. If this is null then the center of
- *   the drawing area is used as the center for the sweep gradient
- * @return a [RemoteShaderBrush] that draws a sweep gradient across the given [colors]
- */
+@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
 @Stable
 public fun RemoteBrush.Companion.sweepGradient(
     colors: List<RemoteColor>,

@@ -19,6 +19,7 @@
 
 package androidx.compose.remote.creation.compose.text
 
+import androidx.annotation.RestrictTo
 import androidx.compose.remote.creation.compose.layout.toRemoteFontFamily
 import androidx.compose.remote.creation.compose.layout.toRemoteFontStyle
 import androidx.compose.remote.creation.compose.layout.toRemoteFontWeight
@@ -44,18 +45,7 @@ import androidx.compose.ui.text.style.Hyphens
 import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.unit.TextUnit
 
-/**
- * Creates a [RemoteTextStyle] from a [TextStyle].
- *
- * [TextStyle.fontFeatureSettings] is carried over as [RemoteTextStyle.fontFeatureSettings] and
- * never affects [RemoteTextStyle.fontVariationSettings]. The variation settings are taken from the
- * [Font] in the [FontListFontFamily] that best matches the style's [FontWeight] and [FontStyle],
- * using the same CSS font matching rules as Compose, among the fonts that declare variation
- * settings.
- *
- * @param style The Compose [TextStyle] to convert.
- * @return a [RemoteTextStyle] converted from [style]
- */
+@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
 public fun RemoteTextStyle.Companion.fromTextStyle(style: TextStyle): RemoteTextStyle {
     // Maps unspecified color into null as it's not supported in remote compose.
     val color = if (style.color == Color.Unspecified) null else style.color.rc

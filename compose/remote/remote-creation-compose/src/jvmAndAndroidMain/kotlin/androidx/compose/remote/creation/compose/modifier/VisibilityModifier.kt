@@ -16,6 +16,7 @@
 
 package androidx.compose.remote.creation.compose.modifier
 
+import androidx.annotation.RestrictTo
 import androidx.compose.remote.core.operations.layout.Component
 import androidx.compose.remote.creation.compose.state.InternalRemoteStateScope
 import androidx.compose.remote.creation.compose.state.RemoteEnum
@@ -25,7 +26,7 @@ import androidx.compose.remote.creation.compose.state.ri
 import androidx.compose.remote.creation.modifiers.RecordingModifier
 import androidx.compose.runtime.Stable
 
-/** Visibility states for a remote component. */
+@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
 public enum class RemoteVisibility(internal val value: Int) {
     /** The component is visible and takes up space in the layout. */
     Visible(Component.Visibility.VISIBLE),
@@ -44,23 +45,12 @@ internal data class VisibilityModifier(public val visible: RemoteInt) : RemoteMo
         }
 }
 
-/**
- * Sets the visibility of the element.
- *
- * @param visible A [RemoteEnum] of [RemoteVisibility] indicating the visibility state.
- * @return a [RemoteModifier] that sets visibility to [visible]
- */
+@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
 @Stable
 public fun RemoteModifier.visibility(visible: RemoteEnum<RemoteVisibility>): RemoteModifier =
     visibility(visible.toRemoteInt { it.value.ri })
 
-/**
- * Sets the visibility of the element.
- *
- * @param visible A [RemoteInt] indicating visibility (e.g. [RemoteVisibility.Visible],
- *   [RemoteVisibility.Invisible], or [RemoteVisibility.Gone]).
- * @return a [RemoteModifier] that sets visibility to [visible]
- */
+@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
 @Stable
 public fun RemoteModifier.visibility(visible: RemoteInt): RemoteModifier =
     then(VisibilityModifier(visible))

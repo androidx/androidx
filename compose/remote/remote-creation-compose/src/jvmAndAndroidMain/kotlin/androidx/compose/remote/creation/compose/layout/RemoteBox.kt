@@ -16,14 +16,17 @@
 
 package androidx.compose.remote.creation.compose.layout
 
+import androidx.annotation.RestrictTo
 import androidx.compose.remote.creation.compose.capture.RemoteComposeCreationState
 import androidx.compose.remote.creation.compose.modifier.RemoteModifier
 import androidx.compose.remote.creation.compose.modifier.prepareModifiers
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 
-/** Receiver scope used by [RemoteBox] for its content. */
-@RemoteLayoutScopeMarker @Immutable public sealed interface RemoteBoxScope
+@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
+@RemoteLayoutScopeMarker
+@Immutable
+public sealed interface RemoteBoxScope
 
 internal object RemoteBoxScopeInstance : RemoteBoxScope
 
@@ -46,19 +49,7 @@ internal class RemoteBoxNode : RemoteLayoutNode() {
     }
 }
 
-/**
- * A layout composable that positions its children relative to its own edges.
- *
- * `RemoteBox` allows you to wrap multiple children and position them using [contentAlignment]. In
- * Remote Compose, this layout is recorded as a Box command.
- *
- * Example of centering overlapping children inside a `RemoteBox`:
- *
- * @sample androidx.compose.remote.creation.compose.samples.RemoteBoxSample
- * @param modifier modifier to be applied to this box
- * @param contentAlignment default alignment inside the box
- * @param content content of the box, which has access to [RemoteBoxScope]
- */
+@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
 @RemoteComposable
 @Composable
 public fun RemoteBox(
@@ -81,11 +72,7 @@ public fun RemoteBox(
     )
 }
 
-/**
- * A version of `RemoteBox` with no content, often used as a spacer or a background placeholder.
- *
- * @param modifier modifier to be applied to this box
- */
+@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
 @RemoteComposable
 @Composable
 public fun RemoteBox(modifier: RemoteModifier = RemoteModifier) {

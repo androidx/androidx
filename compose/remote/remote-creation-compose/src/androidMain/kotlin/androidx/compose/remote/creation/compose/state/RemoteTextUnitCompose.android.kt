@@ -18,6 +18,7 @@
 
 package androidx.compose.remote.creation.compose.state
 
+import androidx.annotation.RestrictTo
 import androidx.compose.runtime.Stable
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
@@ -25,14 +26,7 @@ import androidx.compose.ui.unit.TextUnitType
 import androidx.compose.ui.unit.isSpecified
 import androidx.compose.ui.unit.sp
 
-/**
- * Creates a [RemoteTextUnit] from a [RemoteFloat] and a Compose [TextUnitType].
- *
- * @param value The [RemoteFloat] value of the text unit.
- * @param textUnitType The [TextUnitType] (only [TextUnitType.Sp] is supported).
- * @return a [RemoteTextUnit] with the given [value] and [textUnitType]
- * @throws IllegalArgumentException if [textUnitType] is not [TextUnitType.Sp].
- */
+@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
 @Stable
 public fun RemoteTextUnit(
     value: RemoteFloat,
@@ -49,23 +43,14 @@ public fun RemoteTextUnit(
         },
     )
 
-/**
- * Converts this [RemoteTextUnit] to a [TextUnit] if it has a constant value.
- *
- * @return the constant [TextUnit] value of this [RemoteTextUnit]
- * @throws IllegalStateException if this state does not have a constant value.
- */
+@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
 @Stable
 public fun RemoteTextUnit.toConstantTextUnit(): TextUnit =
     when (type) {
         RemoteTextUnitType.Sp -> constantValue.sp
     }
 
-/**
- * Converts this [RemoteTextUnit] to a [TextUnit] if it has a constant value, or null otherwise.
- *
- * @return the constant [TextUnit] value of this [RemoteTextUnit], or `null` if it is dynamic
- */
+@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
 @Stable
 public fun RemoteTextUnit.toConstantTextUnitOrNull(): TextUnit? {
     val constValue = constantValueOrNull ?: return null
@@ -74,11 +59,7 @@ public fun RemoteTextUnit.toConstantTextUnitOrNull(): TextUnit? {
     }
 }
 
-/**
- * Extension function to convert a [TextUnit] to a [RemoteTextUnit].
- *
- * @return a [RemoteTextUnit] representing this [TextUnit]
- */
+@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
 @Stable
 public fun TextUnit.asRemoteTextUnit(): RemoteTextUnit {
     val unitType =
@@ -89,11 +70,7 @@ public fun TextUnit.asRemoteTextUnit(): RemoteTextUnit {
     return RemoteTextUnit(this.value.rf, unitType)
 }
 
-/**
- * Extension function to convert a [Dp] to a [RemoteTextUnit] in Sp.
- *
- * @return a [RemoteTextUnit] in SP converted from this [Dp]
- */
+@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
 @Stable
 public fun Dp.toRsp(): RemoteTextUnit {
     check(isSpecified) { "Dp conversion not possible for unspecified Dp" }

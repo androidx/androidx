@@ -16,22 +16,14 @@
 
 package androidx.compose.remote.creation.compose.text
 
+import androidx.annotation.RestrictTo
 import androidx.compose.remote.creation.compose.state.RemoteFloat
 import androidx.compose.remote.creation.compose.state.cacheKey
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.Stable
 
-/** Font variation settings for variable fonts, with axis values as [RemoteFloat]s. */
+@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
 public object RemoteFontVariation {
-    /**
-     * A single variable font axis setting, such as `Setting("wght", weight)`.
-     *
-     * Constant values are compared numerically, so `0f` and `-0f` are equal, as for `Float` values
-     * of `androidx.compose.ui.text.font.FontVariation.Setting`.
-     *
-     * @param axisName The four-character OpenType axis tag, such as `wght` or `wdth`.
-     * @param value The value of the axis, which can be a remote expression.
-     */
     @Immutable
     public class Setting(public val axisName: String, public val value: RemoteFloat) {
         init {
@@ -68,20 +60,10 @@ public object RemoteFontVariation {
                 "value=${value.constantValueOrNull ?: value})"
     }
 
-    /**
-     * An ordered list of [Setting]s to apply to a variable font.
-     *
-     * @param settings The settings to apply, which must be unique by [Setting.axisName].
-     */
     @Immutable
     public class Settings(settings: List<Setting>) {
         public val settings: List<Setting> = List(settings.size) { settings[it] }
 
-        /**
-         * Creates [Settings] from the given [settings], which must be unique by [Setting.axisName].
-         *
-         * @param settings The settings to apply, which must be unique by [Setting.axisName].
-         */
         public constructor(vararg settings: Setting) : this(settings.asList())
 
         init {
@@ -123,49 +105,14 @@ public object RemoteFontVariation {
         }
     }
 
-    /**
-     * Creates a font weight (`wght`) variation [Setting].
-     *
-     * @param weight The font weight value, typically in `1f..1000f` (such as `400.rf` for normal or
-     *   `700.rf` for bold), or a dynamic [RemoteFloat] expression.
-     * @return A [Setting] for the `wght` OpenType variation axis.
-     */
     @Stable public fun weight(weight: RemoteFloat): Setting = Setting("wght", weight)
 
-    /**
-     * Creates a font width (`wdth`) variation [Setting].
-     *
-     * @param width The font width percentage value, typically `> 0f` (such as `100f.rf` for normal
-     *   width), or a dynamic [RemoteFloat] expression.
-     * @return A [Setting] for the `wdth` OpenType variation axis.
-     */
     @Stable public fun width(width: RemoteFloat): Setting = Setting("wdth", width)
 
-    /**
-     * Creates a font slant (`slnt`) variation [Setting].
-     *
-     * @param slant The font slant angle in degrees, typically in `-90f..90f` (`0f.rf` is upright),
-     *   or a dynamic [RemoteFloat] expression.
-     * @return A [Setting] for the `slnt` OpenType variation axis.
-     */
     @Stable public fun slant(slant: RemoteFloat): Setting = Setting("slnt", slant)
 
-    /**
-     * Creates a font optical size (`opsz`) variation [Setting].
-     *
-     * @param opticalSize The optical size value, typically in sp (such as `16f.rf`), or a dynamic
-     *   [RemoteFloat] expression.
-     * @return A [Setting] for the `opsz` OpenType variation axis.
-     */
     @Stable
     public fun opticalSizing(opticalSize: RemoteFloat): Setting = Setting("opsz", opticalSize)
 
-    /**
-     * Creates a font grade (`GRAD`) variation [Setting].
-     *
-     * @param grade The font grade value, typically in `-1000f..1000f` (such as `0.rf`), or a
-     *   dynamic [RemoteFloat] expression.
-     * @return A [Setting] for the `GRAD` OpenType variation axis.
-     */
     @Stable public fun grade(grade: RemoteFloat): Setting = Setting("GRAD", grade)
 }

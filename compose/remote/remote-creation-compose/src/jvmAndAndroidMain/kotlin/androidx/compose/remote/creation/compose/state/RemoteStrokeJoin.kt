@@ -16,11 +16,12 @@
 
 package androidx.compose.remote.creation.compose.state
 
+import androidx.annotation.RestrictTo
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.Stable
 import kotlin.jvm.JvmInline
 
-/** Styles to use for line segment joins. */
+@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
 @Immutable
 @JvmInline
 public value class RemoteStrokeJoin internal constructor(internal val value: Int) {
@@ -33,16 +34,10 @@ public value class RemoteStrokeJoin internal constructor(internal val value: Int
         }
 
     public companion object {
-        /** Joins between line segments form sharp corners. */
         @Stable public val Miter: RemoteStrokeJoin = RemoteStrokeJoin(0)
 
-        /** Joins between line segments are rounded. */
         @Stable public val Round: RemoteStrokeJoin = RemoteStrokeJoin(1)
 
-        /**
-         * Joins between line segments connect the outer corners of each segment with a straight
-         * line.
-         */
         @Stable public val Bevel: RemoteStrokeJoin = RemoteStrokeJoin(2)
     }
 }

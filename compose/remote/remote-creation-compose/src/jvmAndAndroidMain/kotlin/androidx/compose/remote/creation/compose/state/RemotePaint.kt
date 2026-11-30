@@ -20,75 +20,47 @@ import androidx.compose.remote.creation.compose.shaders.RemoteShader
 import androidx.compose.remote.creation.compose.text.RemoteFontVariation
 import androidx.compose.remote.creation.compose.text.RemoteTypeface
 
-/**
- * A paint object used for remote drawing operations.
- *
- * [RemotePaint] bridges standard platform paint properties with remote-first types like
- * [RemoteFloat] and [RemoteColor], allowing properties to be associated with remote IDs for
- * efficient serialization and dynamic expressions.
- *
- * This interface can be instantiated via the [RemotePaint] factory function, or converted from
- * platform paints using platform-specific extension functions.
- */
+@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
 public sealed interface RemotePaint {
 
-    /** The [RemoteBlendMode] to use when drawing with this paint. */
     public var blendMode: RemoteBlendMode
 
-    /** The [RemotePaintingStyle] to use (e.g., Fill, Stroke). */
     public var style: RemotePaintingStyle
 
-    /** The width of the stroke when [style] is set to Stroke. */
     public var strokeWidth: RemoteFloat
 
-    /** The [RemoteStrokeCap] to use for the ends of lines and paths. */
     public var strokeCap: RemoteStrokeCap
 
-    /** The [RemoteStrokeJoin] to use for the joints of lines and paths. */
     public var strokeJoin: RemoteStrokeJoin
 
-    /** The color to use for drawing. */
     public var color: RemoteColor
 
-    /** The size of the text to draw. */
     public var textSize: RemoteFloat
 
-    /** Whether anti-aliasing is enabled when drawing with this paint. */
     @get:RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
     @set:RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
     public var isAntiAlias: Boolean
 
-    /** The [RemoteFilterQuality] to use when scaling bitmaps. */
     @get:RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
     @set:RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
     public var filterQuality: RemoteFilterQuality
 
-    /** The [RemoteShader] to use for drawing gradients or other patterns. */
     @get:RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
     @set:RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
     public var shader: RemoteShader?
 
-    /** The color filter to apply to the drawn content. */
     @get:RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
     @set:RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
     public var colorFilter: RemoteColorFilter?
 
-    /** The [RemoteTypeface] to use for drawing text. */
     public var typeface: RemoteTypeface?
 
-    /** The CSS-style font feature settings string (e.g., "tnum", "zero"). */
     public var fontFeatureSettings: String?
 
-    /** The [RemoteFontVariation.Settings] to use for drawing text. */
     public var fontVariationSettings: RemoteFontVariation.Settings?
 }
 
-/**
- * Creates a new [RemotePaint] instance using [StandardRemotePaint].
- *
- * @param init An optional initialization block to configure the paint.
- * @return a new [RemotePaint] configured by [init]
- */
+@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
 public fun RemotePaint(init: RemotePaint.() -> Unit = {}): RemotePaint =
     StandardRemotePaint().apply(init)
 

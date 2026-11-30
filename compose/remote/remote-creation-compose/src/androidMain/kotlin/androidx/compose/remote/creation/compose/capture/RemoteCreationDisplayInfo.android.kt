@@ -22,6 +22,7 @@ package androidx.compose.remote.creation.compose.capture
 import android.content.Context
 import androidx.annotation.FloatRange
 import androidx.annotation.IntRange
+import androidx.annotation.RestrictTo
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.geometry.Size
@@ -31,30 +32,15 @@ import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
-/** The width of the display in [Dp] units. */
+@get:RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
 public val RemoteCreationDisplayInfo.widthDp: Dp
     get() = (width / density).dp
 
-/** The height of the display in [Dp] units. */
+@get:RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
 public val RemoteCreationDisplayInfo.heightDp: Dp
     get() = (height / density).dp
 
-/**
- * Creates and remembers a [RemoteCreationDisplayInfo] instance from display metrics.
- *
- * This function is used to capture the essential display properties required for remote rendering.
- * By default, it uses the system's current display metrics.
- *
- * @param width The width of the display in pixels. Defaults to the system display width.
- * @param height The height of the display in pixels. Defaults to the system display height.
- * @param densityDpi The logical densityDpi of the display. Defaults to the system display density.
- * @param fontScale The user preference for the scaling factor for fonts, relative to the base
- *   density scaling.
- * @param isInspectionMode Whether the capture is happening in inspection mode (e.g. for a preview).
- * @param densityBehavior The [RemoteDensityBehavior] to use. Defaults to
- *   [RemoteDensityBehavior.Legacy].
- * @return A [RemoteCreationDisplayInfo] object containing the specified display metrics.
- */
+@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
 @Composable
 public fun rememberRemoteCreationDisplayInfo(
     @IntRange(from = 1) width: Int = LocalResources.current.displayMetrics.widthPixels,
@@ -77,23 +63,7 @@ public fun rememberRemoteCreationDisplayInfo(
     }
 }
 
-/**
- * Creates a [RemoteCreationDisplayInfo] instance from the provided [Context].
- *
- * This function extracts the display metrics (width, height, and density) from the [Context]'s
- * resources.
- *
- * Example of creating display info with custom dimensions for document capture:
- *
- * @sample androidx.compose.remote.creation.compose.samples.CaptureSingleRemoteDocumentSample
- * @param context The [Context] used to access display metrics.
- * @param size The size of the display in pixels. Defaults to the display metrics from [context].
- * @param isInspectionMode Whether the capture is happening in inspection mode (e.g. for a preview).
- *   Defaults to `false`.
- * @param densityBehavior The [RemoteDensityBehavior] to use. Defaults to
- *   [RemoteDensityBehavior.Legacy].
- * @return A [RemoteCreationDisplayInfo] object containing the display metrics from the context.
- */
+@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
 public fun createRemoteCreationDisplayInfo(
     context: Context,
     size: Size =
@@ -115,17 +85,7 @@ public fun createRemoteCreationDisplayInfo(
     )
 }
 
-/**
- * Deprecated alias for [createRemoteCreationDisplayInfo].
- *
- * @param context The [Context] used to access display metrics.
- * @param size The size of the display in pixels. Defaults to the display metrics from [context].
- * @param isInspectionMode Whether the capture is happening in inspection mode (e.g. for a preview).
- *   Defaults to `false`.
- * @param densityBehavior The [RemoteDensityBehavior] to use. Defaults to
- *   [RemoteDensityBehavior.Legacy].
- * @return A [RemoteCreationDisplayInfo] object containing the display metrics from the context.
- */
+@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
 @Deprecated(
     message = "Use createRemoteCreationDisplayInfo instead",
     replaceWith =

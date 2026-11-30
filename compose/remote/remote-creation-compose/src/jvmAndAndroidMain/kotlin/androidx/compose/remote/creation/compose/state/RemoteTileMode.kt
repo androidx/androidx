@@ -16,11 +16,12 @@
 
 package androidx.compose.remote.creation.compose.state
 
+import androidx.annotation.RestrictTo
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.Stable
 import kotlin.jvm.JvmInline
 
-/** Defines what happens when an edge of a shader falls within the shape being painted. */
+@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
 @Immutable
 @JvmInline
 public value class RemoteTileMode internal constructor(internal val value: Int) {
@@ -34,18 +35,12 @@ public value class RemoteTileMode internal constructor(internal val value: Int) 
         }
 
     public companion object {
-        /** Edge is clamped to the edge of the shader. */
         @Stable public val Clamp: RemoteTileMode = RemoteTileMode(0)
 
-        /** Shader is repeated horizontally and vertically. */
         @Stable public val Repeated: RemoteTileMode = RemoteTileMode(1)
 
-        /** Shader is repeated horizontally and vertically, alternating mirror images. */
         @Stable public val Mirror: RemoteTileMode = RemoteTileMode(2)
 
-        /**
-         * Render the shader only within the original bounds, leaving outer areas transparent black.
-         */
         @Stable public val Decal: RemoteTileMode = RemoteTileMode(3)
     }
 }

@@ -16,7 +16,9 @@
 
 package androidx.compose.remote.creation.compose
 
-/** Annotation indicating experimental API for Remote Compose Creation Compose. */
+import androidx.annotation.RestrictTo
+
+@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
 @RequiresOptIn
 @Retention(AnnotationRetention.BINARY)
 @Target(

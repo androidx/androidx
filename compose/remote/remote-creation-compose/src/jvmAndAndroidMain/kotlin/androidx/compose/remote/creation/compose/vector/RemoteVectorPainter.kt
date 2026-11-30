@@ -18,6 +18,7 @@
 
 package androidx.compose.remote.creation.compose.vector
 
+import androidx.annotation.RestrictTo
 import androidx.compose.remote.creation.compose.capture.DefaultIconSize
 import androidx.compose.remote.creation.compose.capture.RemoteImageVector
 import androidx.compose.remote.creation.compose.capture.RemoteVectorGroup
@@ -110,13 +111,7 @@ internal class RemoteVectorPainter(
     }
 }
 
-/**
- * Creates a [RemotePainter] from a [RemoteImageVector].
- *
- * @param vector The [RemoteImageVector] to create the painter for.
- * @param tintColor the tint color to apply to the image.
- * @return a [RemotePainter] that draws [vector] with [tintColor]
- */
+@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
 @Stable
 public fun painterRemoteVector(
     vector: RemoteImageVector,

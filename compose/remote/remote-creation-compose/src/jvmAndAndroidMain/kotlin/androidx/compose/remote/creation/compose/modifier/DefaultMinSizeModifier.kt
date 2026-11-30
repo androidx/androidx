@@ -16,6 +16,7 @@
 
 package androidx.compose.remote.creation.compose.modifier
 
+import androidx.annotation.RestrictTo
 import androidx.compose.remote.core.operations.layout.modifiers.DimensionModifierOperation.Type
 import androidx.compose.remote.creation.compose.state.RemoteDp
 import androidx.compose.runtime.Stable
@@ -28,15 +29,7 @@ private fun RemoteModifier.Element.isHeightConstrained(): Boolean =
     (this is HeightModifier && this.type != Type.WRAP) ||
         (this is HeightInModifier && this.min != null)
 
-/**
- * Constrain the size of the wrapped layout only when it would be otherwise unconstrained: the
- * [minWidth] and [minHeight] constraints are only applied when the corresponding dimension has not
- * been constrained by another modifier (e.g. [width], [height], [size], or [fillMaxWidth]).
- *
- * @param minWidth The minimum width to be used if width is otherwise unconstrained.
- * @param minHeight The minimum height to be used if height is otherwise unconstrained.
- * @return a [RemoteModifier] that constrains the default minimum size
- */
+@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
 @Stable
 public fun RemoteModifier.defaultMinSize(
     minWidth: RemoteDp? = null,

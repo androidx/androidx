@@ -16,6 +16,7 @@
 
 package androidx.compose.remote.creation.compose.modifier
 
+import androidx.annotation.RestrictTo
 import androidx.compose.remote.creation.compose.action.RemoteAction
 import androidx.compose.remote.creation.compose.state.RemoteStateScope
 import androidx.compose.remote.creation.modifiers.RecordingModifier
@@ -32,12 +33,7 @@ internal data class TouchCancelActionModifier(public val action: RemoteAction) :
     }
 }
 
-/**
- * Performs [action] when a touch gesture is cancelled on the element.
- *
- * @param action The [RemoteAction] to perform when the touch is cancelled.
- * @return a [RemoteModifier] that runs [action] when a touch is cancelled
- */
+@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
 @Stable
 public fun RemoteModifier.onTouchCancel(action: RemoteAction): RemoteModifier =
     then(TouchCancelActionModifier(action))

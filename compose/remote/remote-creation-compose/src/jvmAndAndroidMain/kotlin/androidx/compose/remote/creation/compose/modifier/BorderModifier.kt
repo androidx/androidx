@@ -16,6 +16,7 @@
 
 package androidx.compose.remote.creation.compose.modifier
 
+import androidx.annotation.RestrictTo
 import androidx.compose.remote.core.operations.layout.modifiers.ShapeType
 import androidx.compose.remote.creation.compose.capture.RemoteDensityBehavior
 import androidx.compose.remote.creation.compose.layout.RemoteSize
@@ -36,8 +37,11 @@ import androidx.compose.remote.creation.modifiers.RecordingModifier
 import androidx.compose.runtime.Stable
 
 internal data class BorderModifier(
+    @get:RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
     public val width: RemoteDp,
+    @get:RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
     public val color: RemoteColor,
+    @get:RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
     public val shape: RemoteShape = RemoteRectangleShape,
 ) : RemoteModifier.Element {
     override fun RemoteStateScope.toRecordingModifierElement(): RecordingModifier.Element =
@@ -74,19 +78,7 @@ internal data class BorderModifier(
         }
 }
 
-/**
- * Draws a border around the element.
- *
- * Example of drawing a rounded border around a composable:
- *
- * @sample androidx.compose.remote.creation.compose.samples.ModifierBorderSample
- * @param width The width of the border.
- * @param color The color of the border.
- * @param shape The shape of the border. When [RemoteRoundedCornerShape] is used, only the
- *   [RemoteRoundedCornerShape.topStart] corner size is currently taken into consideration for all
- *   corners.
- * @return a [RemoteModifier] that draws a border around the element
- */
+@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
 @Stable
 public fun RemoteModifier.border(
     width: RemoteDp,

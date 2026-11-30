@@ -16,12 +16,13 @@
 
 package androidx.compose.remote.creation.compose.state
 
+import androidx.annotation.RestrictTo
 import androidx.compose.remote.core.operations.paint.PaintBundle
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.Stable
 import kotlin.jvm.JvmInline
 
-/** Strategies for painting shapes and paths on a remote canvas. */
+@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
 @Immutable
 @JvmInline
 public value class RemotePaintingStyle internal constructor(internal val value: Int) {
@@ -33,10 +34,8 @@ public value class RemotePaintingStyle internal constructor(internal val value: 
         }
 
     public companion object {
-        /** Apply the paint to the inside of the shape. */
         @Stable public val Fill: RemotePaintingStyle = RemotePaintingStyle(PaintBundle.STYLE_FILL)
 
-        /** Apply the paint to the edge of the shape. */
         @Stable
         public val Stroke: RemotePaintingStyle = RemotePaintingStyle(PaintBundle.STYLE_STROKE)
     }

@@ -16,7 +16,9 @@
 
 package androidx.compose.remote.creation.compose.layout
 
-/** Direction in which layout proceeds horizontally. */
+import androidx.annotation.RestrictTo
+
+@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
 public enum class RemoteLayoutDirection {
     /** Horizontal layout direction is from Left to Right. */
     Ltr,

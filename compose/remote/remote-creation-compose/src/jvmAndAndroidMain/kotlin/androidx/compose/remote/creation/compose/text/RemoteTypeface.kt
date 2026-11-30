@@ -17,51 +17,34 @@
 package androidx.compose.remote.creation.compose.text
 
 import androidx.annotation.IntRange
+import androidx.annotation.RestrictTo
 import androidx.compose.runtime.Immutable
 
-/**
- * A sealed interface that represent the concept of a Typeface in Remote Compose.
- *
- * Custom or named system fonts are represented by [Named] type and are registered in the document
- * as Strings to be referenced.
- */
+@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
 @Immutable
 public sealed interface RemoteTypeface {
-    /** The name used to identify the font in the document and player */
     public val name: String
 
-    /** Represents the default system font. */
     public object Default : RemoteTypeface {
         override val name: String = "default"
     }
 
-    /** Represents the default bold system font. */
     public object DefaultBold : RemoteTypeface {
         override val name: String = "default-bold"
     }
 
-    /** Represents the sans-serif system font. */
     public object SansSerif : RemoteTypeface {
         override val name: String = "sans-serif"
     }
 
-    /** Represents the serif system font. */
     public object Serif : RemoteTypeface {
         override val name: String = "serif"
     }
 
-    /** Represents the monospace system font. */
     public object Monospace : RemoteTypeface {
         override val name: String = "monospace"
     }
 
-    /**
-     * Represents a system font referenced by name.
-     *
-     * @param fontName The string name of the font family (e.g., "roboto-flex").
-     * @param weight The weight of the font (e.g., 400 for normal, 700 for bold).
-     * @param isItalic Whether the font is italic.
-     */
     @Immutable
     public class Named(
         private val fontName: String,
@@ -90,7 +73,6 @@ public sealed interface RemoteTypeface {
             "RemoteTypeface.Named(name='$name', weight=$weight, isItalic=$isItalic)"
     }
 
-    /** Represents the style of a [RemoteTypeface] (e.g., Normal, Bold, Italic). */
     public enum class Style {
         Normal,
         Bold,
@@ -99,13 +81,6 @@ public sealed interface RemoteTypeface {
     }
 
     public companion object {
-        /**
-         * Creates a [RemoteTypeface] with the given [fontName] and [style].
-         *
-         * @param fontName The font family name, or `null` for the default font.
-         * @param style The [Style] of the typeface.
-         * @return a [RemoteTypeface] matching [fontName] and [style]
-         */
         public fun create(fontName: String?, style: Style = Style.Normal): RemoteTypeface {
             if (fontName == null) {
                 return when (style) {
