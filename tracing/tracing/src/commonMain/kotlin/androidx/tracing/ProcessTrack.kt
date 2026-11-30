@@ -33,7 +33,9 @@ public open class ProcessTrack(
     public val id: Int,
     /** The name of the process. */
     public val name: String,
-) : SliceTrack(context = context, uuid = monotonicId()) {
+    /** The initial packet array pool size for this track. */
+    initialPoolSize: Int = PROCESS_TRACK_POOL_SIZE,
+) : SliceTrack(context = context, uuid = monotonicId(), initialPoolSize = initialPoolSize) {
 
     public val threads: MutableLongObjectMap<ThreadTrack> = mutableLongObjectMapOf()
     internal val counters: MutableScatterMap<String, CounterTrack> = mutableScatterMapOf()

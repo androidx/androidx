@@ -26,7 +26,15 @@ public open class CounterTrack(
     public val name: String,
     /** The parent track the counter belongs to. */
     public val parent: Track,
-) : Track(context = parent.context, uuid = monotonicId()), Counter {
+    /** The initial packet array pool size for this track. */
+    initialPoolSize: Int = COUNTER_TRACK_POOL_SIZE,
+) :
+    Track(
+        context = parent.context,
+        uuid = monotonicId(),
+        initialPoolSize = initialPoolSize,
+    ),
+    Counter {
 
     init {
         if (context.isGloballyEnabled) {

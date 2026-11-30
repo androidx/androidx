@@ -49,6 +49,9 @@ public abstract class Track(
     @JvmField // avoid getter generation
     @PublishedApi
     internal val uuid: Long,
+    /** The initial packet array pool size for this track. */
+    @JvmField // avoid getter generation
+    internal val initialPoolSize: Int = THREAD_TRACK_POOL_SIZE,
 ) : AutoCloseable {
 
     @JvmField // avoid getter generation
@@ -71,7 +74,13 @@ public abstract class Track(
         if (pool != null) return pool
 
         return synchronized(lock) {
-            this.pool ?: ProtoPool(isDebug = context.isDebug).also { this.pool = it }
+            this.pool
+                ?: ProtoPool(
+                        initialPoolSize = initialPoolSize,
+                        maxPoolSize = TRACE_PACKET_POOL_ARRAY_POOL_SIZE,
+                        isDebug = context.isDebug,
+                    )
+                    .also { this.pool = it }
         }
     }
 

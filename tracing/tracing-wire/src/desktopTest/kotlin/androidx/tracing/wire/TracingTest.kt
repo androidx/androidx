@@ -643,6 +643,39 @@ class TracingTest {
     }
 
     @Test
+    internal fun manyActiveTracksShouldNotCauseOutOfMemory() {
+        val blackholeSink =
+            TraceSink(
+                sequenceId = 1,
+                bufferedSink = blackholeSink().buffer(),
+                coroutineContext = EmptyCoroutineContext,
+            )
+        TraceDriver(sink = blackholeSink, isGloballyEnabled = true).use { activeDriver ->
+            val activeTracer = activeDriver.tracer
+            // Actively emit trace events across hundreds of ThreadTracks and CounterTracks
+            // to ensure per-Track ProtoPool allocation stays bounded (b/586597136).
+            repeat(200) { i ->
+                val id = (i + 1).toLong()
+                val track =
+                    activeDriver.context.process.getOrCreateThreadTrack(
+                        id = id,
+                        kernelTaskId = id,
+                        name = "ActiveThread-$i",
+                    )
+                track
+                    .instant(category = "category", name = "instant-$i", flowIds = emptyList())
+                    .metadata
+                    .dispatchToTraceSink()
+            }
+            repeat(50) { i ->
+                activeTracer
+                    .counter(category = "category", name = "Counter-$i")
+                    .setValue(i.toLong())
+            }
+        }
+    }
+
+    @Test
     internal fun imperativeBeginEndShouldNotEmitPackets() {
         TraceDriver(sink = sink, isGloballyEnabled = false).use { driver ->
             driver.tracer.beginSection(
