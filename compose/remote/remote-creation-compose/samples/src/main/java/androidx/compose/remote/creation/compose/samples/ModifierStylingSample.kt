@@ -29,6 +29,7 @@ import androidx.compose.remote.creation.compose.modifier.drawWithContent
 import androidx.compose.remote.creation.compose.modifier.padding
 import androidx.compose.remote.creation.compose.modifier.size
 import androidx.compose.remote.creation.compose.modifier.zIndex
+import androidx.compose.remote.creation.compose.painter.painterRemoteColor
 import androidx.compose.remote.creation.compose.previews.utils.RemoteComponentPreviewWrapper
 import androidx.compose.remote.creation.compose.shapes.RemoteRoundedCornerShape
 import androidx.compose.remote.creation.compose.state.RemotePaint
@@ -118,5 +119,20 @@ fun ModifierDrawWithContentSample() {
         contentAlignment = RemoteAlignment.Center,
     ) {
         RemoteText(text = "Foreground".rs, color = Color(0xFF0D47A1).rc)
+    }
+}
+
+@Sampled
+@Preview
+@PreviewWrapper(RemoteComponentPreviewWrapper::class)
+@Composable
+fun ModifierBackgroundPainterSample() {
+    RemoteBox(
+        modifier =
+            RemoteModifier.background(painterRemoteColor(Color(0xFFE3F2FD).rc))
+                .padding(horizontal = 20.rdp, vertical = 12.rdp),
+        contentAlignment = RemoteAlignment.Center,
+    ) {
+        RemoteText(text = "Painter Background".rs, color = Color(0xFF0D47A1).rc)
     }
 }

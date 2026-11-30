@@ -16,9 +16,11 @@
 
 package androidx.compose.remote.creation.compose.modifier
 
-import androidx.annotation.RestrictTo
 import androidx.compose.remote.creation.compose.painter.RemotePainter
 import androidx.compose.remote.creation.compose.shaders.RemoteBrush
+import androidx.compose.remote.creation.compose.shapes.RemoteRectangleShape
+import androidx.compose.remote.creation.compose.shapes.RemoteShape
+import androidx.compose.remote.creation.compose.shapes.drawOutline
 import androidx.compose.remote.creation.compose.state.InternalRemoteStateScope
 import androidx.compose.remote.creation.compose.state.RemoteColor
 import androidx.compose.remote.creation.compose.state.RemotePaint
@@ -44,29 +46,82 @@ internal data class BackgroundModifier(val color: RemoteColor) : RemoteModifier.
         }
 }
 
-@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
-@Stable
-public fun RemoteModifier.background(color: RemoteColor): RemoteModifier =
-    this.then(BackgroundModifier(color))
-
-internal data class BrushBackgroundModifier(val brush: RemoteBrush) :
+internal data class ShapedColorBackgroundModifier(
+    val color: RemoteColor,
+    val shape: RemoteShape,
+) :
     DrawWithContentModifier({
-        drawRect(paint = RemotePaint { with(brush) { applyTo(this@RemotePaint, size) } })
+        drawOutline(
+            shape.createOutline(size, layoutDirection, density),
+            paint = RemotePaint { this.color = color },
+        )
+        drawContent()
+    })
+
+/**
+ * Draws a solid [color] background with the given [shape] behind the content.
+ *
+ * Example of applying a clipped solid background color:
+ *
+ * @sample androidx.compose.remote.creation.compose.samples.ModifierBackgroundAndClipSample
+ * @param color The [RemoteColor] to use for the background.
+ * @param shape The [RemoteShape] of the background. Defaults to [RemoteRectangleShape].
+ * @return a [RemoteModifier] that draws a [color] background behind the content
+ */
+@Stable
+public fun RemoteModifier.background(
+    color: RemoteColor,
+    shape: RemoteShape = RemoteRectangleShape,
+): RemoteModifier =
+    if (shape == RemoteRectangleShape) {
+        this.then(BackgroundModifier(color))
+    } else {
+        this.then(ShapedColorBackgroundModifier(color, shape))
+    }
+
+internal data class BrushBackgroundModifier(
+    val brush: RemoteBrush,
+    val shape: RemoteShape = RemoteRectangleShape,
+) :
+    DrawWithContentModifier({
+        val paint = RemotePaint { with(brush) { applyTo(this@RemotePaint, size) } }
+        if (shape == RemoteRectangleShape) {
+            drawRect(paint = paint)
+        } else {
+            drawOutline(shape.createOutline(size, layoutDirection, density), paint = paint)
+        }
         drawContent()
     })
 
 internal data class PainterBackgroundModifier(val painter: RemotePainter) :
     DrawWithContentModifier({
-        with(painter) { onDraw() }
+        with(painter) { draw() }
         drawContent()
     })
 
-@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
+/**
+ * Draws a [brush] background with the given [shape] behind the content.
+ *
+ * @param brush The [RemoteBrush] to use for the background.
+ * @param shape The [RemoteShape] of the background. Defaults to [RemoteRectangleShape].
+ * @return a [RemoteModifier] that draws a [brush] background behind the content
+ */
 @Stable
-public fun RemoteModifier.background(brush: RemoteBrush): RemoteModifier =
-    this.then(BrushBackgroundModifier(brush))
+public fun RemoteModifier.background(
+    brush: RemoteBrush,
+    shape: RemoteShape = RemoteRectangleShape,
+): RemoteModifier = this.then(BrushBackgroundModifier(brush, shape))
 
-@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
+/**
+ * Draws a [painter] behind the content.
+ *
+ * Unlike Compose's `Modifier.paint`, this modifier ignores [RemotePainter.intrinsicSize], does not
+ * affect layout measurement, and draws into the component's current bounds.
+ *
+ * @sample androidx.compose.remote.creation.compose.samples.ModifierBackgroundPainterSample
+ * @param painter The [RemotePainter] to use for the background.
+ * @return a [RemoteModifier] that draws [painter] behind the content
+ */
 @Stable
 public fun RemoteModifier.background(painter: RemotePainter): RemoteModifier =
     this.then(PainterBackgroundModifier(painter))

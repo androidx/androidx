@@ -16,7 +16,6 @@
 
 package androidx.compose.remote.creation.compose.modifier
 
-import androidx.annotation.RestrictTo
 import androidx.compose.remote.core.operations.layout.modifiers.ShapeType
 import androidx.compose.remote.creation.compose.capture.RemoteDensityBehavior
 import androidx.compose.remote.creation.compose.layout.RemoteSize
@@ -37,11 +36,8 @@ import androidx.compose.remote.creation.modifiers.RecordingModifier
 import androidx.compose.runtime.Stable
 
 internal data class BorderModifier(
-    @get:RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
     public val width: RemoteDp,
-    @get:RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
     public val color: RemoteColor,
-    @get:RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
     public val shape: RemoteShape = RemoteRectangleShape,
 ) : RemoteModifier.Element {
     override fun RemoteStateScope.toRecordingModifierElement(): RecordingModifier.Element =
@@ -49,7 +45,7 @@ internal data class BorderModifier(
             var shapeType = ShapeType.RECTANGLE
             var roundedCorner = 0f
 
-            if (shape === RemoteCircleShape) {
+            if (shape == RemoteCircleShape) {
                 shapeType = ShapeType.CIRCLE
             } else if (shape == RemoteRectangleShape) {
                 shapeType = ShapeType.RECTANGLE
@@ -78,12 +74,29 @@ internal data class BorderModifier(
         }
 }
 
-@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
+/**
+ * Draws a border inset inside the element's bounds without affecting layout size.
+ *
+ * Example of drawing a rounded border around a composable:
+ *
+ * @sample androidx.compose.remote.creation.compose.samples.ModifierBorderSample
+ * @param width The width of the border in [RemoteDp]. Must be non-negative; a width of `0.rdp`
+ *   draws no border.
+ * @param color The [RemoteColor] of the border.
+ * @param shape The [RemoteShape] of the border. When [RemoteRoundedCornerShape] is used, only the
+ *   [RemoteRoundedCornerShape.topStart] corner size is currently taken into consideration for all
+ *   corners. Defaults to [RemoteRectangleShape].
+ * @return a [RemoteModifier] that draws a border around the element
+ * @throws IllegalArgumentException if [width] is a negative constant.
+ */
 @Stable
 public fun RemoteModifier.border(
     width: RemoteDp,
     color: RemoteColor,
     shape: RemoteShape = RemoteRectangleShape,
 ): RemoteModifier {
+    width.constantValueOrNull?.let {
+        require(it >= 0f) { "Border width must be non-negative, was $it" }
+    }
     return then(BorderModifier(width, color, shape))
 }
