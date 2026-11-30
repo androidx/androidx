@@ -330,7 +330,7 @@ public abstract class PagingDataPresenter<T : Any>(
         uiReceiver.refresh()
     }
 
-    /** @return Total number of presented items, including placeholders. */
+    /** Returns the total number of presented items, including placeholders. */
     public val size: Int
         get() = pageStore.size
 

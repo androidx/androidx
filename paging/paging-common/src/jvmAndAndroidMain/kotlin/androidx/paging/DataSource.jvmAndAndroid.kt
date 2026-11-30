@@ -107,7 +107,7 @@ internal constructor(internal val type: KeyType) {
     internal val invalidateCallbackCount: Int
         @VisibleForTesting get() = invalidateCallbackTracker.callbackCount()
 
-    /** @return `true` if the data source is invalid, and can no longer be queried for data. */
+    /** Returns `true` if the data source is invalid, and can no longer be queried for data. */
     public open val isInvalid: Boolean
         @WorkerThread get() = invalidateCallbackTracker.invalid
 
