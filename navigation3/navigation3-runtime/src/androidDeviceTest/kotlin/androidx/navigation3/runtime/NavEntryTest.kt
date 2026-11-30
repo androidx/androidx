@@ -25,7 +25,6 @@ class NavEntryTest {
     fun getContentKey_dataObject() {
         val entry1 = NavEntry(TestSubinterface1.Home) {}
         val entry2 = NavEntry(TestSubinterface2.Home) {}
-        println("cfok android ${entry1.contentKey}")
 
         assertThat(entry1.contentKey).isNotEqualTo(entry2.contentKey)
     }

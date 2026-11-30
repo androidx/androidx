@@ -92,6 +92,15 @@ private inline fun <T, R> List<T>.fastMap(transform: (T) -> R): List<R> {
 
 @Suppress("BanInlineOptIn")
 @OptIn(ExperimentalContracts::class)
+internal inline fun <T, R> List<T>.fastMapNotNull(transform: (T) -> R?): List<R> {
+    contract { callsInPlace(transform) }
+    val target = ArrayList<R>(size)
+    fastForEach { e -> transform(e)?.let { target += it } }
+    return target
+}
+
+@Suppress("BanInlineOptIn")
+@OptIn(ExperimentalContracts::class)
 private inline fun <T> List<T>.fastForEachReversed(action: (T) -> Unit) {
     contract { callsInPlace(action) }
     for (index in indices.reversed()) {

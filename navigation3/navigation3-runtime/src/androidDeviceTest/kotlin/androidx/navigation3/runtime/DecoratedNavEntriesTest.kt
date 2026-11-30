@@ -1706,6 +1706,77 @@ class DecoratedNavEntriesTest {
         assertThat(decoratorState).containsExactly(defaultContentKey(2))
     }
 
+    @Test
+    fun rememberDecoratedNavEntriesDisposedBeforeRecomposingPop_invokesOnPop() {
+        val backStack = mutableStateListOf(1, 2)
+        val poppedContentKeys = mutableListOf<Any>()
+        val decorators =
+            listOf(
+                NavEntryDecorator<Int>(onPop = { contentKey -> poppedContentKeys += contentKey }) {
+                    entry ->
+                    entry.Content()
+                }
+            )
+        val showEntries = mutableStateOf(true)
+
+        composeTestRule.setContent {
+            if (showEntries.value) {
+                val entries =
+                    rememberDecoratedNavEntries(
+                        backStack = backStack,
+                        entryDecorators = decorators,
+                        entryProvider = { key -> NavEntry(key, contentKey = key) {} },
+                    )
+                entries.last().Content()
+            }
+        }
+
+        composeTestRule.waitForIdle()
+        assertThat(poppedContentKeys).isEmpty()
+
+        composeTestRule.runOnUiThread {
+            backStack.removeAt(backStack.lastIndex)
+            showEntries.value = false
+        }
+        composeTestRule.waitForIdle()
+
+        assertThat(poppedContentKeys).containsExactly(2)
+    }
+
+    @Test
+    fun rememberDecoratedNavEntries_entriesOverloadDisposedBeforeRecomposingPop_invokesOnPop() {
+        val rawEntries =
+            mutableStateListOf(NavEntry(1, contentKey = 1) {}, NavEntry(2, contentKey = 2) {})
+        val poppedContentKeys = mutableListOf<Any>()
+        val decorators =
+            listOf(
+                NavEntryDecorator<Int>(onPop = { contentKey -> poppedContentKeys += contentKey }) {
+                    entry ->
+                    entry.Content()
+                }
+            )
+        val showEntries = mutableStateOf(true)
+
+        composeTestRule.setContent {
+            if (showEntries.value) {
+                val entries =
+                    rememberDecoratedNavEntries(entries = rawEntries, entryDecorators = decorators)
+                entries.last().Content()
+            }
+        }
+
+        composeTestRule.waitForIdle()
+        assertThat(poppedContentKeys).isEmpty()
+
+        composeTestRule.runOnUiThread {
+            rawEntries.removeAt(rawEntries.lastIndex)
+            showEntries.value = false
+        }
+        composeTestRule.waitForIdle()
+
+        assertThat(poppedContentKeys).containsExactly(2)
+    }
+
     private data class DataClass(val arg: Int)
 }
 
