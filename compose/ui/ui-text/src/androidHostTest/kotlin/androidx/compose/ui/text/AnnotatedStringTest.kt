@@ -27,7 +27,6 @@ import androidx.compose.ui.text.style.TextIndent
 import androidx.compose.ui.unit.sp
 import com.google.common.truth.Truth.assertThat
 import kotlin.test.assertFailsWith
-import org.junit.Assume.assumeTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.junit.runners.JUnit4
@@ -1000,7 +999,6 @@ class AnnotatedStringTest {
 
     @Test
     fun constructor_partitioning_reusesListWhenHomogeneous_andSplitsWhenMixed() {
-        assumeTrue(PackedTextStylesLatch.isEnabled)
         val spanRange = Range(SpanStyle(color = Color.Red), 0, 2)
         val parRange = Range(par1, 0, 2)
         val stringRange = Range(StringAnnotation("meta"), 0, 2, "tag")
@@ -1130,7 +1128,6 @@ class AnnotatedStringTest {
     @OptIn(ExperimentalTextApi::class)
     @Test
     fun subSequence_andSubstringWithoutParagraphStyles_andRangeIntervals() {
-        assumeTrue(PackedTextStylesLatch.isEnabled)
         val span = Range(SpanStyle(color = Color.Red), 1, 4)
         val par = Range(par1, 1, 4)
         val tts = Range(VerbatimTtsAnnotation("tts"), 1, 4)
@@ -1281,7 +1278,6 @@ class AnnotatedStringTest {
 
     @Test
     fun plus_fastPaths_andOffsetShifting() {
-        assumeTrue(PackedTextStylesLatch.isEnabled)
         val empty = AnnotatedString("")
         val plainLhs = AnnotatedString("Hello")
         val plainRhs = AnnotatedString("World")
@@ -1389,7 +1385,6 @@ class AnnotatedStringTest {
 
     @Test
     fun mapAnnotations_andFlatMapAnnotations_copyOnWriteAndExpansion() {
-        assumeTrue(PackedTextStylesLatch.isEnabled)
         val plain = AnnotatedString("hello")
         var invoked = false
         assertThat(

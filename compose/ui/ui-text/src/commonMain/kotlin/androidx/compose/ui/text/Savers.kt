@@ -25,18 +25,11 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.isUnspecified
 import androidx.compose.ui.graphics.toArgb
-import androidx.compose.ui.text.font.FontStyle
-import androidx.compose.ui.text.font.FontSynthesis
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.intl.Locale
 import androidx.compose.ui.text.intl.LocaleList
 import androidx.compose.ui.text.style.BaselineShift
-import androidx.compose.ui.text.style.Hyphens
-import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.text.style.LineHeightStyle
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextDecoration
-import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextGeometricTransform
 import androidx.compose.ui.text.style.TextIndent
 import androidx.compose.ui.text.style.TextMotion
@@ -315,55 +308,26 @@ private object StyleSavers {
     internal val ParagraphStyleSaverInstance: Saver<ParagraphStyle, Any> =
         Saver<ParagraphStyle, Any>(
             save = {
-                if (!PackedTextStylesLatch.isEnabled) {
-                    arrayListOf(
-                        save(it.textAlign, TextAlign.Saver, this),
-                        save(it.textDirection, TextDirection.Saver, this),
-                        save(it.lineHeight, TextUnit.Saver, this),
-                        save(it.textIndent, TextIndent.Saver, this),
-                        save(it.platformStyle, PlatformParagraphStyle.Saver, this),
-                        save(it.lineHeightStyle, LineHeightStyle.Saver, this),
-                        save(it.lineBreak, LineBreak.Saver, this),
-                        save(it.hyphens, Hyphens.Saver, this),
-                        save(it.textMotion, TextMotion.Saver, this),
-                    )
-                } else {
-                    val extras = it.extras
-                    arrayListOf(
-                        it.bits,
-                        save(extras?.textIndent, TextIndentSaverInstance, this),
-                        save(extras?.platformStyle, PlatformParagraphStyle.Saver, this),
-                        save(it.lineHeightStyle, LineHeightStyleSaverInstance, this),
-                        save(extras?.textMotion, TextMotion.Saver, this),
-                    )
-                }
+                val extras = it.extras
+                arrayListOf(
+                    it.bits,
+                    save(extras?.textIndent, TextIndentSaverInstance, this),
+                    save(extras?.platformStyle, PlatformParagraphStyle.Saver, this),
+                    save(it.lineHeightStyle, LineHeightStyleSaverInstance, this),
+                    save(extras?.textMotion, TextMotion.Saver, this),
+                )
             },
             restore = {
                 val list = it as List<Any?>
-                if (list.size > 5) {
-                    ParagraphStyle(
-                        textAlign = restore(list[0], TextAlign.Saver)!!,
-                        textDirection = restore(list[1], TextDirection.Saver)!!,
-                        lineHeight = restore(list[2], TextUnit.Saver)!!,
-                        textIndent = restore(list[3], TextIndent.Saver),
-                        platformStyle = restore(list[4], PlatformParagraphStyle.Saver),
-                        lineHeightStyle = restore(list[5], LineHeightStyle.Saver),
-                        lineBreak = restore(list[6], LineBreak.Saver)!!,
-                        hyphens = restore(list[7], Hyphens.Saver)!!,
-                        textMotion = restore(list[8], TextMotion.Saver),
-                    )
-                } else {
-                    ParagraphStyle(
-                            list[0] as Long,
-                            restore(list[3], LineHeightStyleSaverInstance),
-                            createParagraphStyleExtras(
-                                restore(list[1], TextIndentSaverInstance),
-                                restore(list[2], PlatformParagraphStyle.Saver),
-                                restore(list[4], TextMotion.Saver),
-                            ),
-                        )
-                        .let { if (PackedTextStylesLatch.isEnabled) it else it.copy() }
-                }
+                ParagraphStyle(
+                    list[0] as Long,
+                    restore(list[3], LineHeightStyleSaverInstance),
+                    createParagraphStyleExtras(
+                        restore(list[1], TextIndentSaverInstance),
+                        restore(list[2], PlatformParagraphStyle.Saver),
+                        restore(list[4], TextMotion.Saver),
+                    ),
+                )
             },
         )
 
@@ -371,101 +335,53 @@ private object StyleSavers {
     internal val SpanStyleSaverInstance: Saver<SpanStyle, Any> =
         Saver<SpanStyle, Any>(
             save = {
-                if (!PackedTextStylesLatch.isEnabled) {
-                    arrayListOf(
-                        save(it.color, Color.Saver, this),
-                        save(it.fontSize, TextUnit.Saver, this),
-                        save(it.fontWeight, FontWeight.Saver, this),
-                        save(it.fontStyle, FontStyle.Saver, this),
-                        save(it.fontSynthesis, FontSynthesis.Saver, this),
-                        save(-1), // TODO save fontFamily
-                        save(it.fontFeatureSettings),
-                        save(it.letterSpacing, TextUnit.Saver, this),
-                        save(it.baselineShift, BaselineShift.Saver, this),
-                        save(it.textGeometricTransform, TextGeometricTransform.Saver, this),
-                        save(it.localeList, LocaleList.Saver, this),
-                        save(it.background, Color.Saver, this),
-                        save(it.textDecoration, TextDecoration.Saver, this),
-                        save(it.shadow, Shadow.Saver, this),
-                    )
-                } else {
-                    val extras = it.extras
-                    // When background == Color.Transparent and extras == null, save writes false at
-                    // index 9 because extras == null. HAS_BACKGROUND in bits (index 1) preserves
-                    // the presence of background so restore decodes Color.Transparent.
-                    arrayListOf(
-                        if (extras?.brush != null) 0L else it.colorXor,
-                        it.bits and UNSAVED_SPAN_BITS.inv(),
-                        save(it.fontSize, TextUnitSaverInstance, this),
-                        save(it.letterSpacing, TextUnitSaverInstance, this),
-                        save(it.fontWeight, FontWeightSaverInstance, this),
-                        save(extras?.fontFeatureSettings),
-                        save(extras?.baselineShift, BaselineShiftSaverInstance, this),
-                        save(
-                            extras?.textGeometricTransform,
-                            TextGeometricTransformSaverInstance,
-                            this,
-                        ),
-                        save(extras?.localeList, LocaleListSaverInstance, this),
-                        if (extras == null) false
-                        else save(extras.background, ColorSaverInstance, this),
-                        save(extras?.shadow, ShadowSaverInstance, this),
-                    )
-                }
+                val extras = it.extras
+                // When background == Color.Transparent and extras == null, save writes false at
+                // index 9 because extras == null. HAS_BACKGROUND in bits (index 1) preserves
+                // the presence of background so restore decodes Color.Transparent.
+                arrayListOf(
+                    if (extras?.brush != null) 0L else it.colorXor,
+                    it.bits and UNSAVED_SPAN_BITS.inv(),
+                    save(it.fontSize, TextUnitSaverInstance, this),
+                    save(it.letterSpacing, TextUnitSaverInstance, this),
+                    save(it.fontWeight, FontWeightSaverInstance, this),
+                    save(extras?.fontFeatureSettings),
+                    save(extras?.baselineShift, BaselineShiftSaverInstance, this),
+                    save(
+                        extras?.textGeometricTransform,
+                        TextGeometricTransformSaverInstance,
+                        this,
+                    ),
+                    save(extras?.localeList, LocaleListSaverInstance, this),
+                    if (extras == null) false
+                    else save(extras.background, ColorSaverInstance, this),
+                    save(extras?.shadow, ShadowSaverInstance, this),
+                )
             },
             restore = {
                 val list = it as List<Any?>
-                if (list.size > 11) {
-                    SpanStyle(
-                        color = restore(list[0], Color.Saver)!!,
-                        fontSize = restore(list[1], TextUnit.Saver)!!,
-                        fontWeight = restore(list[2], FontWeight.Saver),
-                        fontStyle = restore(list[3], FontStyle.Saver),
-                        fontSynthesis = restore(list[4], FontSynthesis.Saver),
-                        // val fontFamily = list[5] // TODO restore fontFamily
-                        fontFeatureSettings = restore(list[6]),
-                        letterSpacing = restore(list[7], TextUnit.Saver)!!,
-                        baselineShift = restore(list[8], BaselineShift.Saver),
-                        textGeometricTransform = restore(list[9], TextGeometricTransform.Saver),
-                        localeList = restore(list[10], LocaleList.Saver),
-                        background = restore(list[11], Color.Saver)!!,
-                        textDecoration = restore(list[12], TextDecoration.Saver),
-                        shadow = restore(list[13], Shadow.Saver),
+                val extras =
+                    createSpanStyleExtras(
+                        brush = null,
+                        alpha = Float.NaN,
+                        fontFeatureSettings = restore(list[5]),
+                        baselineShift = restore(list[6], BaselineShiftSaverInstance),
+                        textGeometricTransform =
+                            restore(list[7], TextGeometricTransformSaverInstance),
+                        localeList = restore(list[8], LocaleListSaverInstance),
+                        background = restore(list[9], ColorSaverInstance)!!,
+                        shadow = restore(list[10], ShadowSaverInstance),
+                        drawStyle = null,
                     )
-                } else {
-                    val extras =
-                        createSpanStyleExtras(
-                            brush = null,
-                            alpha = Float.NaN,
-                            fontFeatureSettings = restore(list[5]),
-                            baselineShift = restore(list[6], BaselineShiftSaverInstance),
-                            textGeometricTransform =
-                                restore(list[7], TextGeometricTransformSaverInstance),
-                            localeList = restore(list[8], LocaleListSaverInstance),
-                            background = restore(list[9], ColorSaverInstance)!!,
-                            shadow = restore(list[10], ShadowSaverInstance),
-                            drawStyle = null,
-                        )
-                    val colorVal = list[0]
-                    val colorXor =
-                        when (colorVal) {
-                            is Int ->
-                                if (colorVal == 0) 0L
-                                else (Color(colorVal).value.toLong() xor 0x10L)
-                            is Long -> colorVal
-                            else -> 0L
-                        }
-                    SpanStyle(
-                            colorXor = colorXor,
-                            bits = list[1] as Int,
-                            extras = extras,
-                            fontSize = restore(list[2], TextUnitSaverInstance)!!,
-                            letterSpacing = restore(list[3], TextUnitSaverInstance)!!,
-                            fontWeight = restore(list[4], FontWeightSaverInstance),
-                            fontFamily = null,
-                        )
-                        .let { if (PackedTextStylesLatch.isEnabled) it else it.copy() }
-                }
+                SpanStyle(
+                    colorXor = list[0] as Long,
+                    bits = list[1] as Int,
+                    extras = extras,
+                    fontSize = restore(list[2], TextUnitSaverInstance)!!,
+                    letterSpacing = restore(list[3], TextUnitSaverInstance)!!,
+                    fontWeight = restore(list[4], FontWeightSaverInstance),
+                    fontFamily = null,
+                )
             },
         )
 
@@ -494,10 +410,6 @@ private object StyleSavers {
                 )
             },
         )
-
-    @JvmField
-    internal val TextDecorationSaverInstance: Saver<TextDecoration, Any> =
-        Saver<TextDecoration, Any>(save = { it.mask }, restore = { TextDecoration(it as Int) })
 
     @JvmField
     internal val TextGeometricTransformSaverInstance: Saver<TextGeometricTransform, Any> =
@@ -576,32 +488,6 @@ private object StyleSavers {
                 }
             },
         )
-
-    @JvmField
-    internal val TextAlignSaverInstance: NonNullValueClassSaver<TextAlign, Any> =
-        NonNullValueClassSaver<TextAlign, Any>(
-            save = { it.value },
-            restore = { TextAlign(it as Int) },
-        )
-
-    @JvmField
-    internal val TextDirectionSaverInstance: NonNullValueClassSaver<TextDirection, Any> =
-        NonNullValueClassSaver<TextDirection, Any>(
-            save = { it.value },
-            restore = { TextDirection(it as Int) },
-        )
-
-    @JvmField
-    internal val HyphensSaverInstance: NonNullValueClassSaver<Hyphens, Any> =
-        NonNullValueClassSaver<Hyphens, Any>(save = { it.value }, restore = { Hyphens(it as Int) })
-
-    @JvmField
-    internal val FontStyleSaverInstance: Saver<FontStyle, Any> =
-        Saver<FontStyle, Any>(save = { save(it.value) }, restore = { FontStyle(it as Int) })
-
-    @JvmField
-    internal val FontSynthesisSaverInstance: Saver<FontSynthesis, Any> =
-        Saver<FontSynthesis, Any>(save = { it.value }, restore = { FontSynthesis(it as Int) })
 
     @JvmField
     internal val TextUnitSaverInstance: NonNullValueClassSaver<TextUnit, Any> =
@@ -768,9 +654,6 @@ internal val SpanStyleSaver: Saver<SpanStyle, Any>
 internal val TextLinkStylesSaver: Saver<TextLinkStyles, Any>
     get() = StyleSavers.TextLinkStylesSaverInstance
 
-internal val TextDecoration.Companion.Saver: Saver<TextDecoration, Any>
-    get() = StyleSavers.TextDecorationSaverInstance
-
 internal val TextGeometricTransform.Companion.Saver: Saver<TextGeometricTransform, Any>
     get() = StyleSavers.TextGeometricTransformSaverInstance
 
@@ -791,27 +674,6 @@ internal val Shadow.Companion.Saver: Saver<Shadow, Any>
 
 internal val Color.Companion.Saver: Saver<Color, Any>
     get() = StyleSavers.ColorSaverInstance
-
-internal val TextAlign.Companion.Saver: Saver<TextAlign, Any>
-    get() = StyleSavers.TextAlignSaverInstance
-
-internal val TextDirection.Companion.Saver: Saver<TextDirection, Any>
-    get() = StyleSavers.TextDirectionSaverInstance
-
-internal val Hyphens.Companion.Saver: Saver<Hyphens, Any>
-    get() = StyleSavers.HyphensSaverInstance
-
-internal val FontStyle.Companion.Saver: Saver<FontStyle, Any>
-    get() = FontStyleSaver
-
-internal val FontStyleSaver: Saver<FontStyle, Any>
-    get() = StyleSavers.FontStyleSaverInstance
-
-internal val FontSynthesis.Companion.Saver: Saver<FontSynthesis, Any>
-    get() = FontSynthesisSaver
-
-internal val FontSynthesisSaver: Saver<FontSynthesis, Any>
-    get() = StyleSavers.FontSynthesisSaverInstance
 
 internal val TextUnit.Companion.Saver: Saver<TextUnit, Any>
     get() = StyleSavers.TextUnitSaverInstance
@@ -844,7 +706,5 @@ private val LineHeightStyle.Mode.Companion.Saver: Saver<LineHeightStyle.Mode, An
     get() = StyleSavers.LineHeightStyleModeSaverInstance
 
 internal expect val PlatformParagraphStyle.Companion.Saver: Saver<PlatformParagraphStyle, Any>
-
-internal expect val LineBreak.Companion.Saver: Saver<LineBreak, Any>
 
 internal expect val TextMotion.Companion.Saver: Saver<TextMotion, Any>

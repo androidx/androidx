@@ -39,19 +39,7 @@ import androidx.compose.ui.unit.sp
 import kotlin.jvm.JvmField
 import kotlin.jvm.JvmName
 
-internal val DefaultParagraphStyle =
-    if (PackedTextStylesLatch.isEnabled) {
-        ParagraphStyle(0L, null, null)
-    } else {
-        ParagraphStyle(DefaultLegacyParagraphStyle)
-    }
-
-private fun defaultLegacyParagraphStyle(lineHeightStyle: LineHeightStyle?): LegacyParagraphStyle =
-    if (lineHeightStyle == null) {
-        DefaultLegacyParagraphStyle
-    } else {
-        LegacyParagraphStyle(lineHeightStyle = lineHeightStyle)
-    }
+internal val DefaultParagraphStyle = ParagraphStyle(0L, null, null)
 
 /**
  * Rare [ParagraphStyle] fields that do not fit in the packed bits. Holds a custom [TextIndent], a
@@ -88,22 +76,6 @@ internal class ParagraphStyleExtras(
         return result
     }
 }
-
-@Suppress("NOTHING_TO_INLINE")
-internal inline fun ParagraphStyle(
-    bits: Long,
-    lineHeightStyle: LineHeightStyle?,
-    extras: ParagraphStyleExtras?,
-): ParagraphStyle = ParagraphStyle(bits, lineHeightStyle, extras, null)
-
-@Suppress("NOTHING_TO_INLINE")
-internal inline fun ParagraphStyle(legacyParagraphStyle: LegacyParagraphStyle): ParagraphStyle =
-    ParagraphStyle(
-        0L,
-        legacyParagraphStyle.lineHeightStyle,
-        null,
-        if (PackedTextStylesLatch.isEnabled) null else legacyParagraphStyle,
-    )
 
 /**
  * Paragraph styling configuration.
@@ -143,7 +115,6 @@ internal constructor(
      * so [extras] stays `null`.
      */
     internal val extras: ParagraphStyleExtras?,
-    internal val legacyParagraphStyle: LegacyParagraphStyle?,
 ) : AnnotatedString.Annotation {
 
     /**
@@ -182,13 +153,7 @@ internal constructor(
     internal val bits: Long =
         if (extras == null) bits and PARA_HAS_EXTRAS.inv() else bits or PARA_HAS_EXTRAS
 
-    public constructor() :
-        this(
-            0L,
-            null,
-            null,
-            if (PackedTextStylesLatch.isEnabled) null else defaultLegacyParagraphStyle(null),
-        )
+    public constructor() : this(0L, null, null)
 
     /**
      * @param textAlign alignment of the text within the lines of the paragraph.
@@ -214,64 +179,28 @@ internal constructor(
         textMotion: TextMotion? = null,
     ) : this(
         bits =
-            if (PackedTextStylesLatch.isEnabled) {
-                packParagraphStyleBits(
-                    textAlign,
-                    textDirection,
-                    lineHeight,
-                    textIndent,
-                    platformStyle,
-                    lineBreak,
-                    hyphens,
-                    textMotion,
-                )
-            } else {
-                0L
-            },
+            packParagraphStyleBits(
+                textAlign,
+                textDirection,
+                lineHeight,
+                textIndent,
+                platformStyle,
+                lineBreak,
+                hyphens,
+                textMotion,
+            ),
         lineHeightStyle = lineHeightStyle,
-        extras =
-            if (PackedTextStylesLatch.isEnabled) {
-                createParagraphStyleExtras(textIndent, platformStyle, textMotion)
-            } else {
-                null
-            },
-        legacyParagraphStyle =
-            if (PackedTextStylesLatch.isEnabled) {
-                null
-            } else {
-                LegacyParagraphStyle(
-                    textAlign = textAlign,
-                    textDirection = textDirection,
-                    lineHeight = lineHeight,
-                    textIndent = textIndent,
-                    platformStyle = platformStyle,
-                    lineHeightStyle = lineHeightStyle,
-                    lineBreak = lineBreak,
-                    hyphens = hyphens,
-                    textMotion = textMotion,
-                )
-            },
+        extras = createParagraphStyleExtras(textIndent, platformStyle, textMotion),
     )
 
     public val textAlign: TextAlign
-        get() =
-            if (legacyParagraphStyle != null) {
-                legacyParagraphStyle.textAlign
-            } else {
-                TextAlign(unpackParagraphField(bits, TEXT_ALIGN_MASK, TEXT_ALIGN_SHIFT))
-            }
+        get() = TextAlign(unpackParagraphField(bits, TEXT_ALIGN_MASK, TEXT_ALIGN_SHIFT))
 
     public val textDirection: TextDirection
-        get() =
-            if (legacyParagraphStyle != null) {
-                legacyParagraphStyle.textDirection
-            } else {
-                TextDirection(unpackParagraphField(bits, TEXT_DIRECTION_MASK, TEXT_DIRECTION_SHIFT))
-            }
+        get() = TextDirection(unpackParagraphField(bits, TEXT_DIRECTION_MASK, TEXT_DIRECTION_SHIFT))
 
     public val lineHeight: TextUnit
         get() {
-            if (legacyParagraphStyle != null) return legacyParagraphStyle.lineHeight
             val bits = bits
             if (bits and HAS_LINE_HEIGHT == 0L) return TextUnit.Unspecified
             val value = Float.fromBits((bits ushr LINE_HEIGHT_VALUE_SHIFT).toInt())
@@ -279,26 +208,15 @@ internal constructor(
         }
 
     public val textIndent: TextIndent?
-        get() =
-            if (legacyParagraphStyle != null) {
-                legacyParagraphStyle.textIndent
-            } else {
-                extras?.textIndent ?: if (bits and HAS_TEXT_INDENT != 0L) TextIndent.None else null
-            }
+        get() = extras?.textIndent ?: if (bits and HAS_TEXT_INDENT != 0L) TextIndent.None else null
 
     public val platformStyle: PlatformParagraphStyle?
         get() =
-            if (legacyParagraphStyle != null) {
-                legacyParagraphStyle.platformStyle
-            } else {
-                extras?.platformStyle
-                    ?: if (bits and PLATFORM_STYLE_MASK != 0L) PlatformParagraphStyle.Default
-                    else null
-            }
+            extras?.platformStyle
+                ?: if (bits and PLATFORM_STYLE_MASK != 0L) PlatformParagraphStyle.Default else null
 
     public val lineBreak: LineBreak
         get() {
-            if (legacyParagraphStyle != null) return legacyParagraphStyle.lineBreak
             val bits = bits
             if (bits and LINE_BREAK_MASK == 0L) return LineBreak.Unspecified
             val strategy =
@@ -316,7 +234,6 @@ internal constructor(
 
     public val hyphens: Hyphens
         get() {
-            if (legacyParagraphStyle != null) return legacyParagraphStyle.hyphens
             val code = (bits and HYPHENS_MASK).toInt()
             // Codes 1 and 3 are None (1) and Auto (2).
             return if (code == 0) Hyphens.Unspecified
@@ -325,16 +242,12 @@ internal constructor(
 
     public val textMotion: TextMotion?
         get() =
-            if (legacyParagraphStyle != null) {
-                legacyParagraphStyle.textMotion
-            } else {
-                extras?.textMotion
-                    ?: when (bits and TEXT_MOTION_MASK) {
-                        0L -> null
-                        ANIMATED_MOTION -> TextMotion.Animated
-                        else -> TextMotion.Static
-                    }
-            }
+            extras?.textMotion
+                ?: when (bits and TEXT_MOTION_MASK) {
+                    0L -> null
+                    ANIMATED_MOTION -> TextMotion.Animated
+                    else -> TextMotion.Static
+                }
 
     @Deprecated("Kept for backwards compatibility.", level = DeprecationLevel.WARNING)
     @get:JvmName("getTextAlign-buA522U") // b/320819734
@@ -470,13 +383,7 @@ internal constructor(
     @Suppress("NOTHING_TO_INLINE")
     internal inline fun isDefaultFast(): Boolean = bits == 0L && lineHeightStyle == null
 
-    internal fun isDefault(): Boolean {
-        if (legacyParagraphStyle != null) {
-            return legacyParagraphStyle === DefaultLegacyParagraphStyle ||
-                legacyParagraphStyle == DefaultLegacyParagraphStyle
-        }
-        return isDefaultFast()
-    }
+    internal fun isDefault(): Boolean = isDefaultFast()
 
     /**
      * Returns a new paragraph style that is a combination of this style and the given [other]
@@ -489,7 +396,6 @@ internal constructor(
     @Stable
     public fun merge(other: ParagraphStyle? = null): ParagraphStyle {
         if (other == null || other === this) return this
-        if (legacyParagraphStyle != null) return mergeLegacy(other)
         if (other.isDefaultFast()) return this
         if (isDefaultFast()) return other
         val otherBits = other.bits
@@ -523,14 +429,6 @@ internal constructor(
         return ParagraphStyle(bits, lineHeightStyle, extras)
     }
 
-    private fun mergeLegacy(other: ParagraphStyle): ParagraphStyle {
-        val legacy = legacyParagraphStyle!!
-        val mergedLegacy = legacy.merge(other.legacyParagraphStyle)
-        if (mergedLegacy === legacy) return this
-        if (mergedLegacy === other.legacyParagraphStyle) return other
-        return ParagraphStyle(mergedLegacy)
-    }
-
     internal fun fastMerge(
         textAlign: TextAlign,
         textDirection: TextDirection,
@@ -542,19 +440,6 @@ internal constructor(
         hyphens: Hyphens,
         textMotion: TextMotion?,
     ): ParagraphStyle {
-        if (legacyParagraphStyle != null) {
-            return fastMergeLegacy(
-                textAlign,
-                textDirection,
-                lineHeight,
-                textIndent,
-                platformStyle,
-                lineHeightStyle,
-                lineBreak,
-                hyphens,
-                textMotion,
-            )
-        }
         // prioritize the parameters to Text in diffs here
         /** textAlign: TextAlign? lineHeight: TextUnit */
         // any new vals should do a pre-merge check here
@@ -605,39 +490,7 @@ internal constructor(
         return ParagraphStyle(bits, mergedLineHeightStyle, extras)
     }
 
-    private fun fastMergeLegacy(
-        textAlign: TextAlign,
-        textDirection: TextDirection,
-        lineHeight: TextUnit,
-        textIndent: TextIndent?,
-        platformStyle: PlatformParagraphStyle?,
-        lineHeightStyle: LineHeightStyle?,
-        lineBreak: LineBreak,
-        hyphens: Hyphens,
-        textMotion: TextMotion?,
-    ): ParagraphStyle {
-        val legacy = legacyParagraphStyle!!
-        val mergedLegacy =
-            legacy.fastMerge(
-                textAlign = textAlign,
-                textDirection = textDirection,
-                lineHeight = lineHeight,
-                textIndent = textIndent,
-                platformStyle = platformStyle,
-                lineHeightStyle = lineHeightStyle,
-                lineBreak = lineBreak,
-                hyphens = hyphens,
-                textMotion = textMotion,
-            )
-        return if (mergedLegacy === legacy) this else ParagraphStyle(mergedLegacy)
-    }
-
     internal fun withResolvedDefaults(direction: LayoutDirection): ParagraphStyle {
-        if (legacyParagraphStyle != null) {
-            return ParagraphStyle(
-                resolveLegacyParagraphStyleDefaults(legacyParagraphStyle, direction)
-            )
-        }
         val resolved = resolveParagraphBits(bits, direction)
         return if (resolved == bits) this else ParagraphStyle(resolved, lineHeightStyle, extras)
     }
@@ -768,21 +621,6 @@ internal constructor(
         hyphens: Hyphens = this.hyphens,
         textMotion: TextMotion? = this.textMotion,
     ): ParagraphStyle {
-        if (legacyParagraphStyle != null) {
-            return ParagraphStyle(
-                legacyParagraphStyle.copy(
-                    textAlign = textAlign,
-                    textDirection = textDirection,
-                    lineHeight = lineHeight,
-                    textIndent = textIndent,
-                    platformStyle = platformStyle,
-                    lineHeightStyle = lineHeightStyle,
-                    lineBreak = lineBreak,
-                    hyphens = hyphens,
-                    textMotion = textMotion,
-                )
-            )
-        }
         return ParagraphStyle(
             textAlign = textAlign,
             textDirection = textDirection,
@@ -799,14 +637,12 @@ internal constructor(
     public override fun equals(other: Any?): Boolean {
         if (this === other) return true
         if (other !is ParagraphStyle) return false
-        if (legacyParagraphStyle != null) return legacyParagraphStyle == other.legacyParagraphStyle
         return bits == other.bits &&
             lineHeightStyle == other.lineHeightStyle &&
             extras == other.extras
     }
 
     public override fun hashCode(): Int {
-        if (legacyParagraphStyle != null) return legacyParagraphStyle.hashCode()
         var result = mixLongHash(bits)
         result = 31 * result + (lineHeightStyle?.hashCode() ?: 0)
         result = 31 * result + (extras?.hashCode() ?: 0)
@@ -838,7 +674,6 @@ internal constructor(
             this.extras === extras
 
     public override fun toString(): String {
-        if (legacyParagraphStyle != null) return legacyParagraphStyle.toString()
         return "ParagraphStyle(" +
             "textAlign=$textAlign, " +
             "textDirection=$textDirection, " +
@@ -1240,11 +1075,6 @@ internal fun mergeParagraphStyleExtras(
  */
 @Stable
 public fun lerp(start: ParagraphStyle, stop: ParagraphStyle, fraction: Float): ParagraphStyle {
-    if (start.legacyParagraphStyle != null) {
-        return ParagraphStyle(
-            lerp(start.legacyParagraphStyle, stop.legacyParagraphStyle!!, fraction)
-        )
-    }
     // `if` instead of lerpDiscrete, which would box each value class.
     val discrete = if (fraction < 0.5f) start else stop
     return createParagraphStyle(
@@ -1292,19 +1122,6 @@ internal fun createParagraphStyle(
     hyphens: Hyphens = Hyphens.Unspecified,
     textMotion: TextMotion? = null,
 ): ParagraphStyle {
-    if (!PackedTextStylesLatch.isEnabled) {
-        return createLegacyParagraphStyle(
-            textAlign,
-            textDirection,
-            lineHeight,
-            textIndent,
-            platformStyle,
-            lineHeightStyle,
-            lineBreak,
-            hyphens,
-            textMotion,
-        )
-    }
     val bits =
         packParagraphStyleBits(
             textAlign,
@@ -1328,41 +1145,11 @@ internal fun createParagraphStyle(
     )
 }
 
-private fun createLegacyParagraphStyle(
-    textAlign: TextAlign,
-    textDirection: TextDirection,
-    lineHeight: TextUnit,
-    textIndent: TextIndent?,
-    platformStyle: PlatformParagraphStyle?,
-    lineHeightStyle: LineHeightStyle?,
-    lineBreak: LineBreak,
-    hyphens: Hyphens,
-    textMotion: TextMotion?,
-): ParagraphStyle =
-    ParagraphStyle(
-        LegacyParagraphStyle(
-            textAlign = textAlign,
-            textDirection = textDirection,
-            lineHeight = lineHeight,
-            textIndent = textIndent,
-            platformStyle = platformStyle,
-            lineHeightStyle = lineHeightStyle,
-            lineBreak = lineBreak,
-            hyphens = hyphens,
-            textMotion = textMotion,
-        )
-    )
-
 /** Fills in all unset fields for [direction], reusing one object per dir when unset. */
 internal fun resolveParagraphStyleDefaults(
     style: ParagraphStyle,
     direction: LayoutDirection,
 ): ParagraphStyle {
-    if (style.legacyParagraphStyle != null) {
-        return ParagraphStyle(
-            resolveLegacyParagraphStyleDefaults(style.legacyParagraphStyle, direction)
-        )
-    }
     if (style.isDefaultFast()) {
         return if (direction == LayoutDirection.Ltr) {
             BoxedStyleValues.ResolvedDefaultParagraphStyleLtr

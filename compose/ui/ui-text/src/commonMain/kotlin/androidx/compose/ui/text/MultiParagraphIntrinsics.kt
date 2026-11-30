@@ -25,7 +25,6 @@ import androidx.compose.ui.text.intl.LocaleList
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.util.fastAny
-import androidx.compose.ui.util.fastFilteredMap
 
 /**
  * Calculates and provides the intrinsic width of text that contains [ParagraphStyle].
@@ -203,34 +202,7 @@ private fun createParagraphIntrinsicInfoList(
     softWrap: Boolean,
     defaultLocaleList: LocaleList,
 ): List<ParagraphIntrinsicInfo> =
-    if (!PackedTextStylesLatch.isEnabled) {
-        val paragraphStyle = style.toParagraphStyle()
-        annotatedString.mapEachParagraphStyle(paragraphStyle) { annotatedString, paragraphStyleItem
-            ->
-            val currentParagraphStyle =
-                resolveTextDirection(paragraphStyleItem.item, paragraphStyle)
-
-            ParagraphIntrinsicInfo(
-                intrinsics =
-                    ParagraphIntrinsics(
-                        text = annotatedString.text,
-                        style = style.merge(currentParagraphStyle),
-                        annotations = annotatedString.annotations ?: emptyList(),
-                        placeholders =
-                            placeholders.getLocalPlaceholders(
-                                paragraphStyleItem.start,
-                                paragraphStyleItem.end,
-                            ),
-                        density = density,
-                        fontFamilyResolver = fontFamilyResolver,
-                        softWrap = softWrap,
-                        defaultLocaleList = defaultLocaleList,
-                    ),
-                startIndex = paragraphStyleItem.start,
-                endIndex = paragraphStyleItem.end,
-            )
-        }
-    } else if (annotatedString.paragraphStylesOrNull.isNullOrEmpty()) {
+    if (annotatedString.paragraphStylesOrNull.isNullOrEmpty()) {
         listOf(
             paragraphInfo(
                 annotatedString,
@@ -286,14 +258,6 @@ internal fun List<AnnotatedString.Range<Placeholder>>.getLocalPlaceholders(
     start: Int,
     end: Int,
 ): List<AnnotatedString.Range<Placeholder>> {
-    if (!PackedTextStylesLatch.isEnabled) {
-        return fastFilteredMap({ intersect(start, end, it.start, it.end) }) {
-            requirePrecondition(start <= it.start && it.end <= end) {
-                "placeholder can not overlap with paragraph."
-            }
-            AnnotatedString.Range(it.item, it.start - start, it.end - start)
-        }
-    }
     if (isEmpty()) return emptyList()
     var result: ArrayList<AnnotatedString.Range<Placeholder>>? = null
     for (i in indices) {

@@ -32,7 +32,6 @@ import androidx.compose.ui.unit.sp
 import androidx.emoji2.text.EmojiCompat
 import com.google.common.truth.Truth.assertThat
 import org.junit.Assert.assertThrows
-import org.junit.Assume.assumeTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.junit.runners.JUnit4
@@ -188,7 +187,6 @@ class MultiParagraphTest {
 
     @Test
     fun multiParagraphIntrinsics_getLocalPlaceholders_handlesEmptyNoMatchStartZeroShiftedAndOverlap() {
-        assumeTrue(PackedTextStylesLatch.isEnabled)
         val placeholderA = Placeholder(10.sp, 10.sp, PlaceholderVerticalAlign.AboveBaseline)
         val placeholderB = Placeholder(20.sp, 12.sp, PlaceholderVerticalAlign.Bottom)
         val rangeAt0 = AnnotatedString.Range(placeholderA, 0, 2)
@@ -250,9 +248,8 @@ class MultiParagraphTest {
         for (dir in listOf(TextDirection.Unspecified, TextDirection.Ltr, TextDirection.Rtl)) {
             val style = TextStyle(textAlign = TextAlign.Center, textDirection = dir)
             val paragraphStyle = style.toParagraphStyle()
-            val legacyMergedStyle =
-                style.merge(resolveTextDirection(paragraphStyle, paragraphStyle))
-            assertThat(legacyMergedStyle).isEqualTo(style)
+            val mergedStyle = style.merge(resolveTextDirection(paragraphStyle, paragraphStyle))
+            assertThat(mergedStyle).isEqualTo(style)
         }
     }
 

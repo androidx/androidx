@@ -37,7 +37,6 @@ import androidx.compose.ui.graphics.isSpecified
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.Bullet
-import androidx.compose.ui.text.PackedTextStylesLatch
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.android.InternalPlatformTextApi
@@ -71,7 +70,6 @@ import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.TextUnitType
 import androidx.compose.ui.unit.isUnspecified
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.util.fastFilteredMap
 import androidx.compose.ui.util.fastForEach
 import androidx.compose.ui.util.fastForEachIndexed
 import kotlin.math.ceil
@@ -126,45 +124,6 @@ internal fun Spannable.setBulletSpans(
     density: Density,
     textIndent: TextIndent?,
 ) {
-    if (!PackedTextStylesLatch.isEnabled) {
-        val textIndentPx =
-            textIndent?.let {
-                with(density) {
-                    when (textIndent.firstLine.type) {
-                        TextUnitType.Sp -> textIndent.firstLine.toPx()
-                        TextUnitType.Em -> textIndent.firstLine.value * contextFontSize
-                        else -> 0f
-                    }
-                }
-            } ?: 0f
-        annotations.fastForEach {
-            (it.item as? Bullet)?.let { bullet ->
-                val bulletWidthPx =
-                    resolveBulletTextUnitToPx(bullet.width, contextFontSize, density)
-                val bulletHeightPx =
-                    resolveBulletTextUnitToPx(bullet.height, contextFontSize, density)
-                val gapWidthPx = resolveBulletTextUnitToPx(bullet.padding, contextFontSize, density)
-                if (!bulletWidthPx.isNaN() && !bulletHeightPx.isNaN() && !gapWidthPx.isNaN()) {
-                    setSpan(
-                        CustomBulletSpan(
-                            shape = bullet.shape,
-                            bulletWidthPx = bulletWidthPx,
-                            bulletHeightPx = bulletHeightPx,
-                            gapWidthPx = gapWidthPx,
-                            density = density,
-                            brush = bullet.brush,
-                            alpha = bullet.alpha,
-                            drawStyle = bullet.drawStyle,
-                            textIndentPx = textIndentPx,
-                        ),
-                        it.start,
-                        it.end,
-                    )
-                }
-            }
-        }
-        return
-    }
     // `setBulletSpans` is called on every paragraph in `createCharSequence`, but almost no
     // paragraphs contain `Bullet` annotations. Deferring `textIndentPx` resolution until the first
     // `Bullet` avoids eagerly reading `textIndent.firstLine`, unpacking `TextUnit.type`, and
@@ -313,7 +272,7 @@ internal fun Spannable.setSpanStyles(
     density: Density,
     resolveTypeface: (FontFamily?, FontWeight, FontStyle, FontSynthesis) -> Typeface,
 ) {
-    if (PackedTextStylesLatch.isEnabled && annotations.isEmpty()) return
+    if (annotations.isEmpty()) return
 
     setFontAttributes(contextTextStyle, annotations, resolveTypeface)
     var hasLetterSpacing = false
@@ -350,20 +309,6 @@ internal fun Spannable.setSpanStyles(
 }
 
 private fun Spannable.setSpanStyle(style: SpanStyle, start: Int, end: Int, density: Density) {
-    if (!PackedTextStylesLatch.isEnabled) {
-        style.baselineShift?.let { setBaselineShift(it, start, end) }
-        setRenderColor(style.color, start, end)
-        setBrush(style.brush, style.alpha, start, end)
-        setTextDecoration(style.textDecoration, start, end)
-        setFontSize(style.fontSize, density, start, end)
-        setFontFeatureSettings(style.fontFeatureSettings, start, end)
-        setGeometricTransform(style.textGeometricTransform, start, end)
-        setLocaleList(style.localeList, start, end)
-        setBackground(style.background, start, end)
-        setShadow(style.shadow, start, end)
-        setDrawStyle(style.drawStyle, start, end)
-        return
-    }
     // Be aware that SuperscriptSpan needs to be applied before all other spans which
     // affect FontMetrics
     if (style.hasBaselineShift) setBaselineShift(style.baselineShiftOrNone, start, end)
@@ -416,46 +361,6 @@ private fun Spannable.setFontAttributes(
     annotations: List<AnnotatedString.Range<out AnnotatedString.Annotation>>,
     resolveTypeface: (FontFamily?, FontWeight, FontStyle, FontSynthesis) -> Typeface,
 ) {
-    if (!PackedTextStylesLatch.isEnabled) {
-        @Suppress("UNCHECKED_CAST")
-        val fontRelatedSpanStyles =
-            annotations.fastFilteredMap({
-                it.item is SpanStyle &&
-                    (it.item.hasFontAttributes() || it.item.fontSynthesis != null)
-            }) {
-                it as AnnotatedString.Range<SpanStyle>
-            }
-        val contextFontSpanStyle =
-            if (contextTextStyle.hasFontAttributes()) {
-                SpanStyle(
-                    fontFamily = contextTextStyle.fontFamily,
-                    fontWeight = contextTextStyle.fontWeight,
-                    fontStyle = contextTextStyle.fontStyle,
-                    fontSynthesis = contextTextStyle.fontSynthesis,
-                )
-            } else {
-                null
-            }
-        flattenFontStylesAndApply(contextFontSpanStyle, fontRelatedSpanStyles) {
-            spanStyle,
-            start,
-            end ->
-            setSpan(
-                TypefaceSpan(
-                    resolveTypeface(
-                        spanStyle.fontFamily,
-                        spanStyle.fontWeight ?: FontWeight.Normal,
-                        spanStyle.fontStyle ?: FontStyle.Normal,
-                        spanStyle.fontSynthesis ?: FontSynthesis.All,
-                    )
-                ),
-                start,
-                end,
-                Spanned.SPAN_EXCLUSIVE_EXCLUSIVE,
-            )
-        }
-        return
-    }
     var fontRelatedSpanStyles: ArrayList<AnnotatedString.Range<SpanStyle>>? = null
     for (i in annotations.indices) {
         val itemRange = annotations[i]

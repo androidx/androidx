@@ -17,7 +17,6 @@
 package androidx.compose.ui.text
 
 import androidx.compose.runtime.saveable.Saver
-import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.text.style.TextMotion
 
 internal actual val PlatformParagraphStyle.Companion.Saver: Saver<PlatformParagraphStyle, Any>
@@ -25,25 +24,6 @@ internal actual val PlatformParagraphStyle.Companion.Saver: Saver<PlatformParagr
 
 private val PlatformParagraphStyleSaver =
     Saver<PlatformParagraphStyle, Any>(save = {}, restore = { PlatformParagraphStyle() })
-
-internal actual val LineBreak.Companion.Saver: Saver<LineBreak, Any>
-    get() = LineBreakSaver
-
-private val LineBreakSaver =
-    Saver<LineBreak, Any>(
-        save = { it.mask },
-        restore = {
-            val mask = it as Int
-            when (mask) {
-                1 -> LineBreak.Simple
-                2 -> LineBreak.Heading
-                3 -> LineBreak.Paragraph
-                else -> {
-                    LineBreak.Unspecified
-                }
-            }
-        },
-    )
 
 internal actual val TextMotion.Companion.Saver: Saver<TextMotion, Any>
     get() = TextMotionSaver

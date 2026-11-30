@@ -116,14 +116,6 @@ internal fun AndroidTextPaint.applySpanStyle(
 internal fun <R> SpanStyle.invokeResolveTypeface(
     resolveTypeface: (FontFamily?, FontWeight, FontStyle, FontSynthesis) -> R
 ): R {
-    if (legacySpanStyle != null) {
-        return resolveTypeface(
-            legacySpanStyle.fontFamily,
-            legacySpanStyle.fontWeight ?: FontWeight.Normal,
-            legacySpanStyle.fontStyle ?: FontStyle.Normal,
-            legacySpanStyle.fontSynthesis ?: FontSynthesis.All,
-        )
-    }
     return (resolveTypeface as (FontFamily?, FontWeight, Any?, Any?) -> R).invoke(
         fontFamily,
         fontWeight ?: FontWeight.Normal,

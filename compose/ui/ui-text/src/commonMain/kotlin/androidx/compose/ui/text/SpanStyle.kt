@@ -72,19 +72,15 @@ internal object BoxedStyleValues {
         TextDecoration.Underline + TextDecoration.LineThrough
     @JvmField
     internal val DefaultSpanStyle: SpanStyle =
-        if (PackedTextStylesLatch.isEnabled) {
-            SpanStyle(
-                colorXor = 0L,
-                bits = 0,
-                extras = null,
-                fontSize = TextUnit.Unspecified,
-                letterSpacing = TextUnit.Unspecified,
-                fontWeight = null,
-                fontFamily = null,
-            )
-        } else {
-            SpanStyle(DefaultLegacySpanStyle)
-        }
+        SpanStyle(
+            colorXor = 0L,
+            bits = 0,
+            extras = null,
+            fontSize = TextUnit.Unspecified,
+            letterSpacing = TextUnit.Unspecified,
+            fontWeight = null,
+            fontFamily = null,
+        )
     @JvmField
     internal val ResolvedDefaultSpanStyle: SpanStyle = DefaultSpanStyle.withResolvedDefaults()
     @JvmField
@@ -307,7 +303,6 @@ public class SpanStyle : AnnotatedString.Annotation {
      * [platformStyle]). Stays `null` when all rare fields are unset or match their bit presets.
      */
     @JvmField internal val extras: SpanStyleExtras?
-    internal val legacySpanStyle: LegacySpanStyle?
 
     /** Glyph size. If [TextUnit.Unspecified], inherits size from parent or default style. */
     public val fontSize: TextUnit
@@ -336,22 +331,10 @@ public class SpanStyle : AnnotatedString.Annotation {
         this.colorXor = colorXor
         this.bits = if (extras == null) bits and SPAN_HAS_EXTRAS.inv() else bits or SPAN_HAS_EXTRAS
         this.extras = extras
-        this.legacySpanStyle = null
         this.fontSize = fontSize
         this.letterSpacing = letterSpacing
         this.fontWeight = fontWeight
         this.fontFamily = fontFamily
-    }
-
-    internal constructor(legacySpanStyle: LegacySpanStyle) {
-        this.colorXor = 0L
-        this.bits = 0
-        this.extras = null
-        this.legacySpanStyle = if (PackedTextStylesLatch.isEnabled) null else legacySpanStyle
-        this.fontSize = legacySpanStyle.fontSize
-        this.letterSpacing = legacySpanStyle.letterSpacing
-        this.fontWeight = legacySpanStyle.fontWeight
-        this.fontFamily = legacySpanStyle.fontFamily
     }
 
     /**
@@ -547,71 +530,40 @@ public class SpanStyle : AnnotatedString.Annotation {
         platformStyle: PlatformSpanStyle? = null,
         drawStyle: DrawStyle? = null,
     ) {
-        if (PackedTextStylesLatch.isEnabled) {
-            val extras =
-                createSpanStyleExtras(
-                    /* brush = */ null,
-                    Float.NaN,
-                    fontFeatureSettings,
-                    baselineShift,
-                    textGeometricTransform,
-                    localeList,
-                    background,
-                    shadow,
-                    drawStyle,
-                    platformStyle,
-                )
-            val rawBits =
-                packSpanStyleBits(
-                    fontStyle,
-                    fontSynthesis,
-                    fontFeatureSettings,
-                    textGeometricTransform,
-                    background,
-                    textDecoration,
-                    shadow,
-                    platformStyle,
-                    drawStyle,
-                    baselineShift,
-                )
-            this.colorXor = packSpanColorXor(color)
-            this.bits =
-                if (extras == null) rawBits and SPAN_HAS_EXTRAS.inv()
-                else rawBits or SPAN_HAS_EXTRAS
-            this.extras = extras
-            this.legacySpanStyle = null
-            this.fontSize = fontSize
-            this.letterSpacing = letterSpacing
-            this.fontWeight = fontWeight
-            this.fontFamily = fontFamily
-        } else {
-            this.colorXor = 0L
-            this.bits = 0
-            this.extras = null
-            this.legacySpanStyle =
-                LegacySpanStyle(
-                    color = color,
-                    fontSize = fontSize,
-                    fontWeight = fontWeight,
-                    fontStyle = fontStyle,
-                    fontSynthesis = fontSynthesis,
-                    fontFamily = fontFamily,
-                    fontFeatureSettings = fontFeatureSettings,
-                    letterSpacing = letterSpacing,
-                    baselineShift = baselineShift,
-                    textGeometricTransform = textGeometricTransform,
-                    localeList = localeList,
-                    background = background,
-                    textDecoration = textDecoration,
-                    shadow = shadow,
-                    platformStyle = platformStyle,
-                    drawStyle = drawStyle,
-                )
-            this.fontSize = fontSize
-            this.letterSpacing = letterSpacing
-            this.fontWeight = fontWeight
-            this.fontFamily = fontFamily
-        }
+        val extras =
+            createSpanStyleExtras(
+                /* brush = */ null,
+                Float.NaN,
+                fontFeatureSettings,
+                baselineShift,
+                textGeometricTransform,
+                localeList,
+                background,
+                shadow,
+                drawStyle,
+                platformStyle,
+            )
+        val rawBits =
+            packSpanStyleBits(
+                fontStyle,
+                fontSynthesis,
+                fontFeatureSettings,
+                textGeometricTransform,
+                background,
+                textDecoration,
+                shadow,
+                platformStyle,
+                drawStyle,
+                baselineShift,
+            )
+        this.colorXor = packSpanColorXor(color)
+        this.bits =
+            if (extras == null) rawBits and SPAN_HAS_EXTRAS.inv() else rawBits or SPAN_HAS_EXTRAS
+        this.extras = extras
+        this.fontSize = fontSize
+        this.letterSpacing = letterSpacing
+        this.fontWeight = fontWeight
+        this.fontFamily = fontFamily
     }
 
     /**
@@ -669,73 +621,41 @@ public class SpanStyle : AnnotatedString.Annotation {
         platformStyle: PlatformSpanStyle? = null,
         drawStyle: DrawStyle? = null,
     ) {
-        if (PackedTextStylesLatch.isEnabled) {
-            val extras =
-                createSpanStyleExtras(
-                    if (brush is SolidColor) /* brush= */ null else brush,
-                    alpha,
-                    fontFeatureSettings,
-                    baselineShift,
-                    textGeometricTransform,
-                    localeList,
-                    background,
-                    shadow,
-                    drawStyle,
-                    platformStyle,
-                )
-            val rawBits =
-                packSpanStyleBits(
-                    fontStyle,
-                    fontSynthesis,
-                    fontFeatureSettings,
-                    textGeometricTransform,
-                    background,
-                    textDecoration,
-                    shadow,
-                    platformStyle,
-                    drawStyle,
-                    baselineShift,
-                )
-            this.colorXor =
-                if (brush is SolidColor) packSpanColorXor(brush.value.modulate(alpha)) else 0L
-            this.bits =
-                if (extras == null) rawBits and SPAN_HAS_EXTRAS.inv()
-                else rawBits or SPAN_HAS_EXTRAS
-            this.extras = extras
-            this.legacySpanStyle = null
-            this.fontSize = fontSize
-            this.letterSpacing = letterSpacing
-            this.fontWeight = fontWeight
-            this.fontFamily = fontFamily
-        } else {
-            this.colorXor = 0L
-            this.bits = 0
-            this.extras = null
-            this.legacySpanStyle =
-                LegacySpanStyle(
-                    brush = brush,
-                    alpha = alpha,
-                    fontSize = fontSize,
-                    fontWeight = fontWeight,
-                    fontStyle = fontStyle,
-                    fontSynthesis = fontSynthesis,
-                    fontFamily = fontFamily,
-                    fontFeatureSettings = fontFeatureSettings,
-                    letterSpacing = letterSpacing,
-                    baselineShift = baselineShift,
-                    textGeometricTransform = textGeometricTransform,
-                    localeList = localeList,
-                    background = background,
-                    textDecoration = textDecoration,
-                    shadow = shadow,
-                    platformStyle = platformStyle,
-                    drawStyle = drawStyle,
-                )
-            this.fontSize = fontSize
-            this.letterSpacing = letterSpacing
-            this.fontWeight = fontWeight
-            this.fontFamily = fontFamily
-        }
+        val extras =
+            createSpanStyleExtras(
+                if (brush is SolidColor) /* brush= */ null else brush,
+                alpha,
+                fontFeatureSettings,
+                baselineShift,
+                textGeometricTransform,
+                localeList,
+                background,
+                shadow,
+                drawStyle,
+                platformStyle,
+            )
+        val rawBits =
+            packSpanStyleBits(
+                fontStyle,
+                fontSynthesis,
+                fontFeatureSettings,
+                textGeometricTransform,
+                background,
+                textDecoration,
+                shadow,
+                platformStyle,
+                drawStyle,
+                baselineShift,
+            )
+        this.colorXor =
+            if (brush is SolidColor) packSpanColorXor(brush.value.modulate(alpha)) else 0L
+        this.bits =
+            if (extras == null) rawBits and SPAN_HAS_EXTRAS.inv() else rawBits or SPAN_HAS_EXTRAS
+        this.extras = extras
+        this.fontSize = fontSize
+        this.letterSpacing = letterSpacing
+        this.fontWeight = fontWeight
+        this.fontFamily = fontFamily
     }
 
     // Not called. The old primary constructor took a TextForegroundStyle with defaults, and
@@ -760,94 +680,58 @@ public class SpanStyle : AnnotatedString.Annotation {
         drawStyle: DrawStyle? = null,
     ) {
         val brush = textForegroundStyle.brush
-        if (PackedTextStylesLatch.isEnabled) {
-            val extras =
-                createSpanStyleExtras(
-                    if (brush is SolidColor) null else brush,
-                    if (brush != null) textForegroundStyle.alpha else Float.NaN,
-                    fontFeatureSettings,
-                    baselineShift,
-                    textGeometricTransform,
-                    localeList,
-                    background,
-                    shadow,
-                    drawStyle,
-                    platformStyle,
-                )
-            val rawBits =
-                packSpanStyleBits(
-                    fontStyle,
-                    fontSynthesis,
-                    fontFeatureSettings,
-                    textGeometricTransform,
-                    background,
-                    textDecoration,
-                    shadow,
-                    platformStyle,
-                    drawStyle,
-                    baselineShift,
-                )
-            this.colorXor =
-                if (brush != null) {
-                    if (brush is SolidColor) {
-                        packSpanColorXor(brush.value.modulate(textForegroundStyle.alpha))
-                    } else {
-                        0L
-                    }
+        val extras =
+            createSpanStyleExtras(
+                if (brush is SolidColor) null else brush,
+                if (brush != null) textForegroundStyle.alpha else Float.NaN,
+                fontFeatureSettings,
+                baselineShift,
+                textGeometricTransform,
+                localeList,
+                background,
+                shadow,
+                drawStyle,
+                platformStyle,
+            )
+        val rawBits =
+            packSpanStyleBits(
+                fontStyle,
+                fontSynthesis,
+                fontFeatureSettings,
+                textGeometricTransform,
+                background,
+                textDecoration,
+                shadow,
+                platformStyle,
+                drawStyle,
+                baselineShift,
+            )
+        this.colorXor =
+            if (brush != null) {
+                if (brush is SolidColor) {
+                    packSpanColorXor(brush.value.modulate(textForegroundStyle.alpha))
                 } else {
-                    packSpanColorXor(textForegroundStyle.color)
+                    0L
                 }
-            this.bits =
-                if (extras == null) rawBits and SPAN_HAS_EXTRAS.inv()
-                else rawBits or SPAN_HAS_EXTRAS
-            this.extras = extras
-            this.legacySpanStyle = null
-            this.fontSize = fontSize
-            this.letterSpacing = letterSpacing
-            this.fontWeight = fontWeight
-            this.fontFamily = fontFamily
-        } else {
-            this.colorXor = 0L
-            this.bits = 0
-            this.extras = null
-            this.legacySpanStyle =
-                LegacySpanStyle(
-                    textForegroundStyle = textForegroundStyle,
-                    fontSize = fontSize,
-                    fontWeight = fontWeight,
-                    fontStyle = fontStyle,
-                    fontSynthesis = fontSynthesis,
-                    fontFamily = fontFamily,
-                    fontFeatureSettings = fontFeatureSettings,
-                    letterSpacing = letterSpacing,
-                    baselineShift = baselineShift,
-                    textGeometricTransform = textGeometricTransform,
-                    localeList = localeList,
-                    background = background,
-                    textDecoration = textDecoration,
-                    shadow = shadow,
-                    platformStyle = platformStyle,
-                    drawStyle = drawStyle,
-                )
-            this.fontSize = fontSize
-            this.letterSpacing = letterSpacing
-            this.fontWeight = fontWeight
-            this.fontFamily = fontFamily
-        }
+            } else {
+                packSpanColorXor(textForegroundStyle.color)
+            }
+        this.bits =
+            if (extras == null) rawBits and SPAN_HAS_EXTRAS.inv() else rawBits or SPAN_HAS_EXTRAS
+        this.extras = extras
+        this.fontSize = fontSize
+        this.letterSpacing = letterSpacing
+        this.fontWeight = fontWeight
+        this.fontFamily = fontFamily
     }
 
     /** Color to draw text. */
     public val color: Color
-        get() =
-            if (legacySpanStyle != null) {
-                legacySpanStyle.color
-            } else {
-                Color((colorXor xor UNSPECIFIED_COLOR_BITS).toULong())
-            }
+        get() = Color((colorXor xor UNSPECIFIED_COLOR_BITS).toULong())
 
     /** Brush to draw text. If not null, overrides [color]. */
     public val brush: Brush?
-        get() = if (legacySpanStyle != null) legacySpanStyle.brush else extras?.brush
+        get() = extras?.brush
 
     /**
      * Opacity of text. This value is either provided along side Brush, or via alpha channel in
@@ -855,7 +739,6 @@ public class SpanStyle : AnnotatedString.Annotation {
      */
     public val alpha: Float
         get() {
-            if (legacySpanStyle != null) return legacySpanStyle.alpha
             val extras = extras
             if (extras != null && extras.brush != null) return extras.alpha
             return if (colorXor == 0L) Float.NaN else color.alpha
@@ -864,7 +747,6 @@ public class SpanStyle : AnnotatedString.Annotation {
     /** Typeface variant (e.g., italic). */
     public val fontStyle: FontStyle?
         get() {
-            if (legacySpanStyle != null) return legacySpanStyle.fontStyle
             val bits = bits
             if (bits and HAS_FONT_STYLE == 0) return null
             // `FontStyle` is an `@JvmInline value class`, so returning `FontStyle?` requires a
@@ -883,9 +765,7 @@ public class SpanStyle : AnnotatedString.Annotation {
      */
     public val fontSynthesis: FontSynthesis?
         get() =
-            if (legacySpanStyle != null) {
-                legacySpanStyle.fontSynthesis
-            } else if (bits and FONT_SYNTHESIS_MASK == 0) {
+            if (bits and FONT_SYNTHESIS_MASK == 0) {
                 null
             } else {
                 // The code is (value shl 1) or 1, so the value is the code without its low bit.
@@ -901,53 +781,34 @@ public class SpanStyle : AnnotatedString.Annotation {
 
     /** Advanced font features in CSS format (e.g., "smcp" for small caps). */
     public val fontFeatureSettings: String?
-        get() =
-            if (legacySpanStyle != null) {
-                legacySpanStyle.fontFeatureSettings
-            } else {
-                extras?.fontFeatureSettings ?: if (bits and HAS_FONT_FEATURES != 0) "" else null
-            }
+        get() = extras?.fontFeatureSettings ?: if (bits and HAS_FONT_FEATURES != 0) "" else null
 
     /** Vertical shift amount from the baseline (e.g., for superscript or subscript). */
     public val baselineShift: BaselineShift?
         get() =
-            if (legacySpanStyle != null) {
-                legacySpanStyle.baselineShift
-            } else {
-                extras?.baselineShift
-                    ?: if (bits and HAS_BASELINE_SHIFT != 0) {
-                        BoxedStyleValues.NoneBaselineShift
-                    } else {
-                        null
-                    }
-            }
+            extras?.baselineShift
+                ?: if (bits and HAS_BASELINE_SHIFT != 0) {
+                    BoxedStyleValues.NoneBaselineShift
+                } else {
+                    null
+                }
 
     internal val baselineShiftOrNone: BaselineShift
-        get() =
-            if (legacySpanStyle != null) {
-                legacySpanStyle.baselineShift ?: BaselineShift.None
-            } else {
-                extras?.baselineShift ?: BaselineShift.None
-            }
+        get() = extras?.baselineShift ?: BaselineShift.None
 
     /** Geometric transformation to apply. */
     public val textGeometricTransform: TextGeometricTransform?
         get() =
-            if (legacySpanStyle != null) {
-                legacySpanStyle.textGeometricTransform
-            } else {
-                extras?.textGeometricTransform
-                    ?: if (hasTextGeometricTransform) TextGeometricTransform.None else null
-            }
+            extras?.textGeometricTransform
+                ?: if (hasTextGeometricTransform) TextGeometricTransform.None else null
 
     /** Locale list for region-specific glyphs. */
     public val localeList: LocaleList?
-        get() = if (legacySpanStyle != null) legacySpanStyle.localeList else extras?.localeList
+        get() = extras?.localeList
 
     /** Color of background rectangle covering entire line height from start to end. */
     public val background: Color
         get() {
-            if (legacySpanStyle != null) return legacySpanStyle.background
             val extras = extras
             // Non-transparent background colors are stored in `extras.background`. A transparent
             // background (`Color.Transparent`) is encoded via `HAS_BACKGROUND` alone so that common
@@ -960,9 +821,7 @@ public class SpanStyle : AnnotatedString.Annotation {
     /** Decorations (e.g., underline). */
     public val textDecoration: TextDecoration?
         get() =
-            if (legacySpanStyle != null) {
-                legacySpanStyle.textDecoration
-            } else if (bits and TEXT_DECORATION_MASK == 0) {
+            if (bits and TEXT_DECORATION_MASK == 0) {
                 null
             } else {
                 when ((bits and TEXT_DECORATION_MASK) ushr (TEXT_DECORATION_SHIFT + 1)) {
@@ -975,59 +834,25 @@ public class SpanStyle : AnnotatedString.Annotation {
 
     /** Shadow effect. */
     public val shadow: Shadow?
-        get() =
-            if (legacySpanStyle != null) {
-                legacySpanStyle.shadow
-            } else {
-                extras?.shadow ?: if (bits and HAS_SHADOW != 0) Shadow.None else null
-            }
+        get() = extras?.shadow ?: if (bits and HAS_SHADOW != 0) Shadow.None else null
 
     /** Platform-specific parameters. */
     public val platformStyle: PlatformSpanStyle?
         get() =
-            if (legacySpanStyle != null) {
-                legacySpanStyle.platformStyle
-            } else {
-                extras?.platformStyle
-                    ?: if (bits and HAS_PLATFORM_STYLE != 0) PlatformSpanStyle.Default else null
-            }
+            extras?.platformStyle
+                ?: if (bits and HAS_PLATFORM_STYLE != 0) PlatformSpanStyle.Default else null
 
     /** Drawing style (fill or stroke). */
     public val drawStyle: DrawStyle?
-        get() =
-            if (legacySpanStyle != null) {
-                legacySpanStyle.drawStyle
-            } else {
-                extras?.drawStyle ?: if (bits and HAS_DRAW_STYLE != 0) Fill else null
-            }
+        get() = extras?.drawStyle ?: if (bits and HAS_DRAW_STYLE != 0) Fill else null
 
     internal val hasFontStyle: Boolean
-        get() =
-            if (legacySpanStyle != null) {
-                legacySpanStyle.fontStyle != null
-            } else {
-                bits and HAS_FONT_STYLE != 0
-            }
+        get() = bits and HAS_FONT_STYLE != 0
 
     internal val hasFontSynthesis: Boolean
-        get() =
-            if (legacySpanStyle != null) {
-                legacySpanStyle.fontSynthesis != null
-            } else {
-                bits and FONT_SYNTHESIS_MASK != 0
-            }
+        get() = bits and FONT_SYNTHESIS_MASK != 0
 
     internal fun copyFontAttributes(): SpanStyle {
-        if (legacySpanStyle != null) {
-            return SpanStyle(
-                LegacySpanStyle(
-                    fontFamily = legacySpanStyle.fontFamily,
-                    fontWeight = legacySpanStyle.fontWeight,
-                    fontStyle = legacySpanStyle.fontStyle,
-                    fontSynthesis = legacySpanStyle.fontSynthesis,
-                )
-            )
-        }
         return SpanStyle(
             colorXor = 0L,
             bits = bits and (FONT_STYLE_MASK or FONT_SYNTHESIS_MASK),
@@ -1040,33 +865,17 @@ public class SpanStyle : AnnotatedString.Annotation {
     }
 
     internal val hasTextDecoration: Boolean
-        get() =
-            if (legacySpanStyle != null) {
-                legacySpanStyle.textDecoration != null
-            } else {
-                bits and TEXT_DECORATION_MASK != 0
-            }
+        get() = bits and TEXT_DECORATION_MASK != 0
 
     internal val hasTextGeometricTransform: Boolean
-        get() =
-            if (legacySpanStyle != null) {
-                legacySpanStyle.textGeometricTransform != null
-            } else {
-                bits and HAS_GEOMETRIC_TRANSFORM != 0
-            }
+        get() = bits and HAS_GEOMETRIC_TRANSFORM != 0
 
     internal val hasBaselineShift: Boolean
-        get() =
-            if (legacySpanStyle != null) {
-                legacySpanStyle.baselineShift != null
-            } else {
-                bits and HAS_BASELINE_SHIFT != 0
-            }
+        get() = bits and HAS_BASELINE_SHIFT != 0
 
     /** True if a field that changes glyph size or spacing is set. */
     internal val hasMetricAffectingAttributes: Boolean
         get() {
-            if (legacySpanStyle != null) return legacySpanStyle.hasMetricAffectingAttributes()
             if (
                 bits and METRIC_BITS != 0 ||
                     fontSize.isSpecified ||
@@ -1090,13 +899,7 @@ public class SpanStyle : AnnotatedString.Annotation {
             fontWeight == null &&
             fontFamily == null
 
-    internal fun isDefault(): Boolean {
-        if (legacySpanStyle != null) {
-            return legacySpanStyle === DefaultLegacySpanStyle ||
-                legacySpanStyle == DefaultLegacySpanStyle
-        }
-        return isPackedDefault()
-    }
+    internal fun isDefault(): Boolean = isPackedDefault()
 
     /**
      * Returns a new span style that is a combination of this style and the given [other] style.
@@ -1112,7 +915,6 @@ public class SpanStyle : AnnotatedString.Annotation {
     @Stable
     public fun merge(other: SpanStyle? = null): SpanStyle {
         if (other == null || other === this) return this
-        if (legacySpanStyle != null) return mergeLegacy(other)
         if (other.isPackedDefault()) return this
         if (isPackedDefault()) return other
         val thisBits = bits
@@ -1222,14 +1024,6 @@ public class SpanStyle : AnnotatedString.Annotation {
         return SpanStyle(colorXor, bits, extras, fontSize, letterSpacing, fontWeight, fontFamily)
     }
 
-    private fun mergeLegacy(other: SpanStyle): SpanStyle {
-        val legacy = legacySpanStyle!!
-        val mergedLegacy = legacy.merge(other.legacySpanStyle)
-        if (mergedLegacy === legacy) return this
-        if (mergedLegacy === other.legacySpanStyle) return other
-        return SpanStyle(mergedLegacy)
-    }
-
     /**
      * Merges raw [SpanStyle] arguments onto `this`.
      *
@@ -1256,28 +1050,6 @@ public class SpanStyle : AnnotatedString.Annotation {
         platformStyle: PlatformSpanStyle?,
         drawStyle: DrawStyle?,
     ): SpanStyle {
-        if (legacySpanStyle != null) {
-            return fastMergeLegacy(
-                color,
-                brush,
-                alpha,
-                fontSize,
-                fontWeight,
-                fontStyle,
-                fontSynthesis,
-                fontFamily,
-                fontFeatureSettings,
-                letterSpacing,
-                baselineShift,
-                textGeometricTransform,
-                localeList,
-                background,
-                textDecoration,
-                shadow,
-                platformStyle,
-                drawStyle,
-            )
-        }
         // prioritize the parameters to Text in diffs here
         /**
          * color: Color fontSize: TextUnit fontStyle: FontStyle? fontWeight: FontWeight? fontFamily:
@@ -1399,59 +1171,7 @@ public class SpanStyle : AnnotatedString.Annotation {
         )
     }
 
-    private fun fastMergeLegacy(
-        color: Color,
-        brush: Brush?,
-        alpha: Float,
-        fontSize: TextUnit,
-        fontWeight: FontWeight?,
-        fontStyle: FontStyle?,
-        fontSynthesis: FontSynthesis?,
-        fontFamily: FontFamily?,
-        fontFeatureSettings: String?,
-        letterSpacing: TextUnit,
-        baselineShift: BaselineShift?,
-        textGeometricTransform: TextGeometricTransform?,
-        localeList: LocaleList?,
-        background: Color,
-        textDecoration: TextDecoration?,
-        shadow: Shadow?,
-        platformStyle: PlatformSpanStyle?,
-        drawStyle: DrawStyle?,
-    ): SpanStyle {
-        val legacy = legacySpanStyle!!
-        val merged =
-            legacy.fastMerge(
-                color = color,
-                brush = brush,
-                alpha = alpha,
-                fontSize = fontSize,
-                fontWeight = fontWeight,
-                fontStyle = fontStyle,
-                fontSynthesis = fontSynthesis,
-                fontFamily = fontFamily,
-                fontFeatureSettings = fontFeatureSettings,
-                letterSpacing = letterSpacing,
-                baselineShift = baselineShift,
-                textGeometricTransform = textGeometricTransform,
-                localeList = localeList,
-                background = background,
-                textDecoration = textDecoration,
-                shadow = shadow,
-                platformStyle = platformStyle,
-                drawStyle = drawStyle,
-            )
-        return if (merged === legacy) this else SpanStyle(merged)
-    }
-
-    /**
-     * Returns a [SpanStyle] with all unset (`null` or `Unspecified`) fields set to their layout and
-     * draw defaults (see [resolveSpanStyleDefaults]). Returns `this` if all fields are set.
-     */
     internal fun withResolvedDefaults(): SpanStyle {
-        if (legacySpanStyle != null) {
-            return SpanStyle(resolveLegacySpanStyleDefaults(legacySpanStyle))
-        }
         var extras = extras
         val shift = extras?.baselineShift
         if (shift != null && shift.multiplier.isNaN()) {
@@ -1588,28 +1308,6 @@ public class SpanStyle : AnnotatedString.Annotation {
         platformStyle: PlatformSpanStyle? = this.platformStyle,
         drawStyle: DrawStyle? = this.drawStyle,
     ): SpanStyle {
-        if (legacySpanStyle != null) {
-            return SpanStyle(
-                legacySpanStyle.copy(
-                    color = color,
-                    fontSize = fontSize,
-                    fontWeight = fontWeight,
-                    fontStyle = fontStyle,
-                    fontSynthesis = fontSynthesis,
-                    fontFamily = fontFamily,
-                    fontFeatureSettings = fontFeatureSettings,
-                    letterSpacing = letterSpacing,
-                    baselineShift = baselineShift,
-                    textGeometricTransform = textGeometricTransform,
-                    localeList = localeList,
-                    background = background,
-                    textDecoration = textDecoration,
-                    shadow = shadow,
-                    platformStyle = platformStyle,
-                    drawStyle = drawStyle,
-                )
-            )
-        }
         val extras = extras
         val keepBrush = extras?.brush != null && color == this.color
         return createSpanStyle(
@@ -1653,29 +1351,6 @@ public class SpanStyle : AnnotatedString.Annotation {
         platformStyle: PlatformSpanStyle? = this.platformStyle,
         drawStyle: DrawStyle? = this.drawStyle,
     ): SpanStyle {
-        if (legacySpanStyle != null) {
-            return SpanStyle(
-                legacySpanStyle.copy(
-                    brush = brush,
-                    alpha = alpha,
-                    fontSize = fontSize,
-                    fontWeight = fontWeight,
-                    fontStyle = fontStyle,
-                    fontSynthesis = fontSynthesis,
-                    fontFamily = fontFamily,
-                    fontFeatureSettings = fontFeatureSettings,
-                    letterSpacing = letterSpacing,
-                    baselineShift = baselineShift,
-                    textGeometricTransform = textGeometricTransform,
-                    localeList = localeList,
-                    background = background,
-                    textDecoration = textDecoration,
-                    shadow = shadow,
-                    platformStyle = platformStyle,
-                    drawStyle = drawStyle,
-                )
-            )
-        }
         return createSpanStyle(
             color = Color.Unspecified,
             brush = brush,
@@ -1706,9 +1381,6 @@ public class SpanStyle : AnnotatedString.Annotation {
 
     internal fun hasSameLayoutAffectingAttributes(other: SpanStyle): Boolean {
         if (this === other) return true
-        if (legacySpanStyle != null) {
-            return legacySpanStyle.hasSameLayoutAffectingAttributes(other.legacySpanStyle!!)
-        }
         if ((bits xor other.bits) and LAYOUT_BITS != 0) return false
         if (fontSize != other.fontSize || letterSpacing != other.letterSpacing) return false
         if (fontWeight != other.fontWeight || fontFamily != other.fontFamily) return false
@@ -1720,9 +1392,6 @@ public class SpanStyle : AnnotatedString.Annotation {
     }
 
     internal fun hasSameNonLayoutAttributes(other: SpanStyle): Boolean {
-        if (legacySpanStyle != null) {
-            return legacySpanStyle.hasSameNonLayoutAttributes(other.legacySpanStyle!!)
-        }
         if (colorXor != other.colorXor) return false
         if ((bits xor other.bits) and NON_LAYOUT_BITS != 0) return false
         val thisExtras = extras
@@ -1733,7 +1402,6 @@ public class SpanStyle : AnnotatedString.Annotation {
     }
 
     public override fun hashCode(): Int {
-        if (legacySpanStyle != null) return legacySpanStyle.hashCode()
         var result = mixLongHash(colorXor)
         result = 31 * result + (bits and NON_LAYOUT_BITS)
         result = 31 * result + hashCodeLayoutAffectingAttributes()
@@ -1742,7 +1410,6 @@ public class SpanStyle : AnnotatedString.Annotation {
     }
 
     internal fun hashCodeLayoutAffectingAttributes(): Int {
-        if (legacySpanStyle != null) return legacySpanStyle.hashCodeLayoutAffectingAttributes()
         var result = bits and LAYOUT_BITS
         result = 31 * result + mixLongHash(fontSize)
         result = 31 * result + mixLongHash(letterSpacing)
@@ -1783,7 +1450,6 @@ public class SpanStyle : AnnotatedString.Annotation {
             this.fontFamily === fontFamily
 
     public override fun toString(): String {
-        if (legacySpanStyle != null) return legacySpanStyle.toString()
         return "SpanStyle(" +
             "color=$color, " +
             "brush=$brush, " +
@@ -2219,28 +1885,6 @@ internal fun createSpanStyle(
     platformStyle: PlatformSpanStyle? = null,
     drawStyle: DrawStyle? = null,
 ): SpanStyle {
-    if (!PackedTextStylesLatch.isEnabled) {
-        return createLegacySpanStyle(
-            color,
-            brush,
-            alpha,
-            fontSize,
-            fontWeight,
-            fontStyle,
-            fontSynthesis,
-            fontFamily,
-            fontFeatureSettings,
-            letterSpacing,
-            baselineShift,
-            textGeometricTransform,
-            localeList,
-            background,
-            textDecoration,
-            shadow,
-            platformStyle,
-            drawStyle,
-        )
-    }
     // A SolidColor brush is stored as a color, like TextForegroundStyle.from does.
     val colorXor =
         when (brush) {
@@ -2293,74 +1937,8 @@ internal fun createSpanStyle(
     return SpanStyle(colorXor, bits, extras, fontSize, letterSpacing, fontWeight, fontFamily)
 }
 
-private fun createLegacySpanStyle(
-    color: Color,
-    brush: Brush?,
-    alpha: Float,
-    fontSize: TextUnit,
-    fontWeight: FontWeight?,
-    fontStyle: FontStyle?,
-    fontSynthesis: FontSynthesis?,
-    fontFamily: FontFamily?,
-    fontFeatureSettings: String?,
-    letterSpacing: TextUnit,
-    baselineShift: BaselineShift?,
-    textGeometricTransform: TextGeometricTransform?,
-    localeList: LocaleList?,
-    background: Color,
-    textDecoration: TextDecoration?,
-    shadow: Shadow?,
-    platformStyle: PlatformSpanStyle?,
-    drawStyle: DrawStyle?,
-): SpanStyle =
-    SpanStyle(
-        if (brush != null) {
-            LegacySpanStyle(
-                brush = brush,
-                alpha = alpha,
-                fontSize = fontSize,
-                fontWeight = fontWeight,
-                fontStyle = fontStyle,
-                fontSynthesis = fontSynthesis,
-                fontFamily = fontFamily,
-                fontFeatureSettings = fontFeatureSettings,
-                letterSpacing = letterSpacing,
-                baselineShift = baselineShift,
-                textGeometricTransform = textGeometricTransform,
-                localeList = localeList,
-                background = background,
-                textDecoration = textDecoration,
-                shadow = shadow,
-                platformStyle = platformStyle,
-                drawStyle = drawStyle,
-            )
-        } else {
-            LegacySpanStyle(
-                color = color,
-                fontSize = fontSize,
-                fontWeight = fontWeight,
-                fontStyle = fontStyle,
-                fontSynthesis = fontSynthesis,
-                fontFamily = fontFamily,
-                fontFeatureSettings = fontFeatureSettings,
-                letterSpacing = letterSpacing,
-                baselineShift = baselineShift,
-                textGeometricTransform = textGeometricTransform,
-                localeList = localeList,
-                background = background,
-                textDecoration = textDecoration,
-                shadow = shadow,
-                platformStyle = platformStyle,
-                drawStyle = drawStyle,
-            )
-        }
-    )
-
 /** Fills in all unset fields. Reuses one object for the default style. */
 internal fun resolveSpanStyleDefaults(style: SpanStyle): SpanStyle {
-    if (style.legacySpanStyle != null) {
-        return SpanStyle(resolveLegacySpanStyleDefaults(style.legacySpanStyle))
-    }
     return if (style.isPackedDefault()) BoxedStyleValues.ResolvedDefaultSpanStyle
     else style.withResolvedDefaults()
 }
@@ -2394,9 +1972,6 @@ internal fun <T> lerpDiscrete(a: T, b: T, fraction: Float): T = if (fraction < 0
  * negative values and values greater than 1.0 are valid.
  */
 public fun lerp(start: SpanStyle, stop: SpanStyle, fraction: Float): SpanStyle {
-    if (start.legacySpanStyle != null) {
-        return SpanStyle(lerp(start.legacySpanStyle, stop.legacySpanStyle!!, fraction))
-    }
     val startBrush = start.brush
     val stopBrush = stop.brush
     // Same rules as lerp(TextForegroundStyle): blend two colors, or blend the alpha of two

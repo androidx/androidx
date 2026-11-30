@@ -27,7 +27,6 @@ import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import com.google.common.truth.Truth.assertThat
 import kotlin.test.assertFailsWith
-import org.junit.Assume.assumeTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.junit.runners.JUnit4
@@ -1397,7 +1396,6 @@ class AnnotatedStringBuilderTest {
     @Suppress("DEPRECATION")
     @Test
     fun builder_addMethods_withAnnotationHelpers_andBulletScopeBranches() {
-        assumeTrue(PackedTextStylesLatch.isEnabled)
         val tts1 = VerbatimTtsAnnotation("tts1")
         val tts2 = VerbatimTtsAnnotation("tts2")
         val url1 = UrlAnnotation("https://url1")

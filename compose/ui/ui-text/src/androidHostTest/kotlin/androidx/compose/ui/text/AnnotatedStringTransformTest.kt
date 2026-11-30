@@ -435,7 +435,7 @@ class AnnotatedStringTransformTest {
     }
 
     @Test
-    fun `empty text with collapsed range never invokes transform callback and matches legacy`() {
+    fun `empty text with collapsed range never invokes transform callback`() {
         val emptyWithCollapsedRanges =
             AnnotatedString(
                 text = "",
@@ -445,20 +445,14 @@ class AnnotatedStringTransformTest {
                         AnnotatedString.Range(StringAnnotation("value"), 0, 0, "customTag"),
                     ),
             )
-        var packedCalls = 0
-        var legacyCalls = 0
-        val packedResult = emptyWithCollapsedRanges.transform { _, _, _ ->
-            packedCalls++
+        var calls = 0
+        val result = emptyWithCollapsedRanges.transform { _, _, _ ->
+            calls++
             "unexpected"
         }
-        val legacyResult = emptyWithCollapsedRanges.legacyTransform { _, _, _ ->
-            legacyCalls++
-            "unexpected"
-        }
-        assertThat(packedCalls).isEqualTo(0)
-        assertThat(legacyCalls).isEqualTo(0)
-        assertThat(packedResult).isEqualTo(legacyResult)
-        assertThat(packedResult.getStringAnnotations("customTag", 0, 0))
+        assertThat(calls).isEqualTo(0)
+        assertThat(result).isEqualTo(emptyWithCollapsedRanges)
+        assertThat(result.getStringAnnotations("customTag", 0, 0))
             .containsExactly(AnnotatedString.Range("value", 0, 0, "customTag"))
     }
 }

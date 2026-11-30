@@ -36,9 +36,6 @@ import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.util.fastAny
 import androidx.compose.ui.util.fastCoerceIn
-import androidx.compose.ui.util.fastFilter
-import androidx.compose.ui.util.fastFilteredMap
-import androidx.compose.ui.util.fastFlatMap
 import androidx.compose.ui.util.fastForEach
 import androidx.compose.ui.util.fastMap
 import kotlin.jvm.JvmField
@@ -104,7 +101,7 @@ internal constructor(
      * True when [annotations] contains any [Annotation] other than [SpanStyle] or [ParagraphStyle]
      * (such as [StringAnnotation], [LinkAnnotation], [TtsAnnotation], [UrlAnnotation], [Bullet], or
      * [DrawAnnotation]), allowing query methods to skip scanning [annotations] when only styles are
-     * present. Always `true` when [PackedTextStylesLatch.isEnabled] is `false`.
+     * present.
      */
     internal val hasOtherAnnotations: Boolean
 
@@ -172,156 +169,95 @@ internal constructor(
     )
 
     init {
-        if (!PackedTextStylesLatch.isEnabled) {
-            val (spanStyles, paragraphStyles) = legacyInit(annotations)
-            spanStylesOrNull = spanStyles
-            paragraphStylesOrNull = paragraphStyles
-            // In the legacy path, set hasOtherAnnotations to true so methods like
-            // hasStringAnnotations, hasLinkAnnotations, and hasDrawAnnotations work
-            // without needing an additional feature flag check.
-            hasOtherAnnotations = true
-        } else {
-            val rawAnnotations = annotations
-            var spanStyles: List<Range<SpanStyle>>? = null
-            var paragraphStyles: List<Range<ParagraphStyle>>? = null
-            var otherAnnotations = false
-            if (rawAnnotations != null) {
-                // Count spans and paragraphs in a first pass: profiling confirmed it is faster
-                // to count first and allocate exact-capacity lists than dynamically resizing in one
-                // pass.
-                val size = rawAnnotations.size
-                var spanCount = 0
-                var paragraphCount = 0
-                for (i in 0 until size) {
-                    when (rawAnnotations[i].item) {
-                        is SpanStyle -> spanCount++
-                        is ParagraphStyle -> paragraphCount++
-                        else -> otherAnnotations = true
-                    }
-                }
-                if (spanCount == size) {
-                    spanStyles =
-                        @Suppress("UNCHECKED_CAST") (rawAnnotations as List<Range<SpanStyle>>)
-                } else if (paragraphCount == size) {
-                    paragraphStyles =
-                        @Suppress("UNCHECKED_CAST") (rawAnnotations as List<Range<ParagraphStyle>>)
-                } else {
-                    val collectedSpans =
-                        if (spanCount > 0) ArrayList<Range<SpanStyle>>(spanCount) else null
-                    val collectedParagraphs =
-                        if (paragraphCount > 0) {
-                            ArrayList<Range<ParagraphStyle>>(paragraphCount)
-                        } else {
-                            null
-                        }
-                    for (i in 0 until size) {
-                        val annotation = rawAnnotations[i]
-                        when (annotation.item) {
-                            is SpanStyle ->
-                                collectedSpans?.add(
-                                    @Suppress("UNCHECKED_CAST") (annotation as Range<SpanStyle>)
-                                )
-                            is ParagraphStyle ->
-                                collectedParagraphs?.add(
-                                    @Suppress("UNCHECKED_CAST")
-                                    (annotation as Range<ParagraphStyle>)
-                                )
-                            else -> {}
-                        }
-                    }
-                    spanStyles = collectedSpans
-                    paragraphStyles = collectedParagraphs
+        val rawAnnotations = annotations
+        var spanStyles: List<Range<SpanStyle>>? = null
+        var paragraphStyles: List<Range<ParagraphStyle>>? = null
+        var otherAnnotations = false
+        if (rawAnnotations != null) {
+            // Count spans and paragraphs in a first pass: profiling confirmed it is faster
+            // to count first and allocate exact-capacity lists than dynamically resizing in one
+            // pass.
+            val size = rawAnnotations.size
+            var spanCount = 0
+            var paragraphCount = 0
+            for (i in 0 until size) {
+                when (rawAnnotations[i].item) {
+                    is SpanStyle -> spanCount++
+                    is ParagraphStyle -> paragraphCount++
+                    else -> otherAnnotations = true
                 }
             }
-            spanStylesOrNull = spanStyles
-            paragraphStylesOrNull = paragraphStyles
-            hasOtherAnnotations = otherAnnotations
-
-            val sorted = sortParagraphStyles(paragraphStyles)
-            if (sorted != null && sorted.size > 1) {
-                var hasNestedOrOverlap = false
-                for (i in 1 until sorted.size) {
-                    if (sorted[i].start < sorted[i - 1].end) {
-                        hasNestedOrOverlap = true
-                        break
-                    }
-                }
-                if (hasNestedOrOverlap) {
-                    // ParagraphStyle should not overlap, Throws an exception if there is
-                    // overlapping paragraphStyle.
-                    // [*************************************].....
-                    // ...[xxxxxx].................................
-                    // ...............[xxxxxxxxxx].................
-                    // ..............................[xxxxxxxxxxxx]
-                    // ................... [**]...[**]...[**]..[**]
-                    val previousEnds = mutableIntListOf(sorted[0].end)
-                    for (i in 1 until sorted.size) {
-                        val current = sorted[i]
-                        while (previousEnds.isNotEmpty()) {
-                            val previousEnd = previousEnds.last()
-                            if (current.start >= previousEnd) {
-                                previousEnds.removeAt(previousEnds.size - 1)
-                            } else {
-                                requirePrecondition(current.end <= previousEnd) {
-                                    "Paragraph overlap not allowed, end ${current.end} should be less than or equal to $previousEnd"
-                                }
-                                break
-                            }
-                        }
-                        previousEnds.add(current.end)
-                    }
-                }
-            }
-        }
-    }
-
-    private fun legacyInit(
-        annotations: List<Range<out Annotation>>?
-    ): Pair<List<Range<SpanStyle>>?, List<Range<ParagraphStyle>>?> {
-        var spanStyles: MutableList<Range<SpanStyle>>? = null
-        var paragraphStyles: MutableList<Range<ParagraphStyle>>? = null
-        @Suppress("UNCHECKED_CAST")
-        annotations?.fastForEach { annotation ->
-            if (annotation.item is SpanStyle) {
-                if (spanStyles == null) {
-                    spanStyles = mutableListOf()
-                }
-                spanStyles.add(annotation as Range<SpanStyle>)
-            } else if (annotation.item is ParagraphStyle) {
-                if (paragraphStyles == null) {
-                    paragraphStyles = mutableListOf()
-                }
-                paragraphStyles.add(annotation as Range<ParagraphStyle>)
-            }
-        }
-
-        // ParagraphStyle should not overlap, Throws an exception if there is overlapping
-        // paragraphStyle.
-        // [*************************************].....
-        // ...[xxxxxx].................................
-        // ...............[xxxxxxxxxx].................
-        // ..............................[xxxxxxxxxxxx]
-        // ................... [**]...[**]...[**]..[**]
-        @Suppress("ListIterator") val sorted = paragraphStyles?.sortedBy { it.start }
-        if (!sorted.isNullOrEmpty()) {
-            val previousEnds = mutableIntListOf(sorted.first().end)
-            for (i in 1 until sorted.size) {
-                val current = sorted[i]
-                while (previousEnds.isNotEmpty()) {
-                    val previousEnd = previousEnds.last()
-                    if (current.start >= previousEnd) {
-                        previousEnds.removeAt(previousEnds.size - 1)
+            if (spanCount == size) {
+                spanStyles = @Suppress("UNCHECKED_CAST") (rawAnnotations as List<Range<SpanStyle>>)
+            } else if (paragraphCount == size) {
+                paragraphStyles =
+                    @Suppress("UNCHECKED_CAST") (rawAnnotations as List<Range<ParagraphStyle>>)
+            } else {
+                val collectedSpans =
+                    if (spanCount > 0) ArrayList<Range<SpanStyle>>(spanCount) else null
+                val collectedParagraphs =
+                    if (paragraphCount > 0) {
+                        ArrayList<Range<ParagraphStyle>>(paragraphCount)
                     } else {
-                        requirePrecondition(current.end <= previousEnd) {
-                            "Paragraph overlap not allowed, end ${current.end} should be less than or equal to $previousEnd"
-                        }
-                        break
+                        null
+                    }
+                for (i in 0 until size) {
+                    val annotation = rawAnnotations[i]
+                    when (annotation.item) {
+                        is SpanStyle ->
+                            collectedSpans?.add(
+                                @Suppress("UNCHECKED_CAST") (annotation as Range<SpanStyle>)
+                            )
+                        is ParagraphStyle ->
+                            collectedParagraphs?.add(
+                                @Suppress("UNCHECKED_CAST") (annotation as Range<ParagraphStyle>)
+                            )
+                        else -> {}
                     }
                 }
-                previousEnds.add(current.end)
+                spanStyles = collectedSpans
+                paragraphStyles = collectedParagraphs
             }
         }
-        return Pair(spanStyles, paragraphStyles)
+        spanStylesOrNull = spanStyles
+        paragraphStylesOrNull = paragraphStyles
+        hasOtherAnnotations = otherAnnotations
+
+        val sorted = sortParagraphStyles(paragraphStyles)
+        if (sorted != null && sorted.size > 1) {
+            var hasNestedOrOverlap = false
+            for (i in 1 until sorted.size) {
+                if (sorted[i].start < sorted[i - 1].end) {
+                    hasNestedOrOverlap = true
+                    break
+                }
+            }
+            if (hasNestedOrOverlap) {
+                // ParagraphStyle should not overlap, Throws an exception if there is
+                // overlapping paragraphStyle.
+                // [*************************************].....
+                // ...[xxxxxx].................................
+                // ...............[xxxxxxxxxx].................
+                // ..............................[xxxxxxxxxxxx]
+                // ................... [**]...[**]...[**]..[**]
+                val previousEnds = mutableIntListOf(sorted[0].end)
+                for (i in 1 until sorted.size) {
+                    val current = sorted[i]
+                    while (previousEnds.isNotEmpty()) {
+                        val previousEnd = previousEnds.last()
+                        if (current.start >= previousEnd) {
+                            previousEnds.removeAt(previousEnds.size - 1)
+                        } else {
+                            requirePrecondition(current.end <= previousEnd) {
+                                "Paragraph overlap not allowed, end ${current.end} should be less than or equal to $previousEnd"
+                            }
+                            break
+                        }
+                    }
+                    previousEnds.add(current.end)
+                }
+            }
+        }
     }
 
     public override val length: Int
@@ -361,12 +297,6 @@ internal constructor(
 
     @Stable
     public operator fun plus(other: AnnotatedString): AnnotatedString {
-        if (!PackedTextStylesLatch.isEnabled) {
-            return with(Builder(this)) {
-                append(other)
-                toAnnotatedString()
-            }
-        }
         val lhsAnnotations = this.annotations
         val rhsAnnotations = other.annotations
         if (other.text.isEmpty() && rhsAnnotations == null) return this
@@ -412,23 +342,6 @@ internal constructor(
      * `""` tag via [Builder.addStringAnnotation] or [Builder.pushStringAnnotation].
      */
     private fun queryStringAnnotations(tag: String?, start: Int, end: Int): List<Range<String>> {
-        if (!PackedTextStylesLatch.isEnabled) {
-            return if (tag != null) {
-                annotations?.fastFilteredMap({
-                    it.item is StringAnnotation &&
-                        tag == it.tag &&
-                        intersect(start, end, it.start, it.end)
-                }) {
-                    Range((it.item as StringAnnotation).value, it.start, it.end, it.tag)
-                } ?: listOf()
-            } else {
-                annotations?.fastFilteredMap({
-                    it.item is StringAnnotation && intersect(start, end, it.start, it.end)
-                }) {
-                    Range((it.item as StringAnnotation).value, it.start, it.end, it.tag)
-                } ?: listOf()
-            }
-        }
         if (!hasOtherAnnotations) return emptyList()
         val list = annotations ?: return emptyList()
         var result: ArrayList<Range<String>>? = null
@@ -495,12 +408,6 @@ internal constructor(
      */
     @Suppress("UNCHECKED_CAST")
     public fun getTtsAnnotations(start: Int, end: Int): List<Range<TtsAnnotation>> {
-        if (!PackedTextStylesLatch.isEnabled) {
-            return ((annotations?.fastFilter {
-                it.item is TtsAnnotation && intersect(start, end, it.start, it.end)
-            } ?: listOf())
-                as List<Range<TtsAnnotation>>)
-        }
         if (!hasOtherAnnotations) return emptyList()
         val list = annotations ?: return emptyList()
         var result: ArrayList<Range<TtsAnnotation>>? = null
@@ -526,12 +433,6 @@ internal constructor(
     @Suppress("UNCHECKED_CAST", "Deprecation")
     @Deprecated("Use LinkAnnotation API instead", ReplaceWith("getLinkAnnotations(start, end)"))
     public fun getUrlAnnotations(start: Int, end: Int): List<Range<UrlAnnotation>> {
-        if (!PackedTextStylesLatch.isEnabled) {
-            return ((annotations?.fastFilter {
-                it.item is UrlAnnotation && intersect(start, end, it.start, it.end)
-            } ?: listOf())
-                as List<Range<UrlAnnotation>>)
-        }
         if (!hasOtherAnnotations) return emptyList()
         val list = annotations ?: return emptyList()
         var result: ArrayList<Range<UrlAnnotation>>? = null
@@ -555,12 +456,6 @@ internal constructor(
      */
     @Suppress("UNCHECKED_CAST")
     public fun getLinkAnnotations(start: Int, end: Int): List<Range<LinkAnnotation>> {
-        if (!PackedTextStylesLatch.isEnabled) {
-            return ((annotations?.fastFilter {
-                it.item is LinkAnnotation && intersect(start, end, it.start, it.end)
-            } ?: listOf())
-                as List<Range<LinkAnnotation>>)
-        }
         if (!hasOtherAnnotations) return emptyList()
         val list = annotations ?: return emptyList()
         var result: ArrayList<Range<LinkAnnotation>>? = null
@@ -593,12 +488,6 @@ internal constructor(
      */
     @Suppress("UNCHECKED_CAST")
     public fun getDrawAnnotations(start: Int, end: Int): List<Range<DrawAnnotation>> {
-        if (!PackedTextStylesLatch.isEnabled) {
-            return ((annotations?.fastFilter {
-                it.item is DrawAnnotation && intersect(start, end, it.start, it.end)
-            } ?: listOf())
-                as List<Range<DrawAnnotation>>)
-        }
         if (!hasOtherAnnotations) return emptyList()
         val list = annotations ?: return emptyList()
         var result: ArrayList<Range<DrawAnnotation>>? = null
@@ -759,11 +648,6 @@ internal constructor(
     public fun mapAnnotations(
         transform: (Range<out Annotation>) -> Range<out Annotation>
     ): AnnotatedString {
-        if (!PackedTextStylesLatch.isEnabled) {
-            val builder = Builder(this)
-            builder.mapAnnotations(transform)
-            return builder.toAnnotatedString()
-        }
         val current = annotations ?: return this
         var mapped: ArrayList<Range<out Annotation>>? = null
         for (i in 0 until current.size) {
@@ -795,11 +679,6 @@ internal constructor(
     public fun flatMapAnnotations(
         transform: (Range<out Annotation>) -> List<Range<out Annotation>>
     ): AnnotatedString {
-        if (!PackedTextStylesLatch.isEnabled) {
-            val builder = Builder(this)
-            builder.flatMapAnnotations(transform)
-            return builder.toAnnotatedString()
-        }
         val current = annotations ?: return this
         val mapped = ArrayList<Range<out Annotation>>(current.size)
         current.fastForEach { mapped.addAll(transform(it)) }
@@ -846,49 +725,17 @@ internal constructor(
      */
     public class Builder public constructor(capacity: Int = 16) : Appendable {
 
-        private data class MutableRange<T>(
-            val item: T,
-            val start: Int,
-            var end: Int = Int.MIN_VALUE,
-            val tag: String = "",
-        ) {
-            /**
-             * Create an immutable [Range] object.
-             *
-             * @param defaultEnd if the end is not set yet, it will be set to this value.
-             */
-            fun toRange(defaultEnd: Int = Int.MIN_VALUE): Range<T> {
-                val end = if (end == Int.MIN_VALUE) defaultEnd else end
-                checkPrecondition(end != Int.MIN_VALUE) { "Item.end should be set first" }
-                return Range(item = item, start = start, end = end, tag = tag)
-            }
-
-            companion object {
-                fun <T> fromRange(range: Range<T>) =
-                    MutableRange(range.item, range.start, range.end, range.tag)
-            }
-        }
-
         private val text: StringBuilder = StringBuilder(capacity)
-
-        private val legacyStyleStack: MutableList<MutableRange<out Any>>? =
-            if (PackedTextStylesLatch.isEnabled) null else mutableListOf()
-        /**
-         * Holds all objects of type [AnnotatedString.Annotation] including [SpanStyle]s and
-         * [ParagraphStyle]s in order.
-         */
-        private val legacyAnnotations: MutableList<MutableRange<out Annotation>>? =
-            if (PackedTextStylesLatch.isEnabled) null else mutableListOf()
 
         /**
          * Stack of slots in [rangeBounds] and [rangeItems] for open ranges from [pushStyle] or
          * [pushAnnotation] that [pop] has not closed yet.
          */
-        private val styleStack = if (PackedTextStylesLatch.isEnabled) mutableIntListOf() else null
+        private val styleStack = mutableIntListOf()
 
         /**
          * Flat `Long` list of packed `(start, end)` text offsets for each item in [rangeItems].
-         * This skips making a `MutableRange` object for each style added or pushed:
+         * This skips making a range wrapper object for each style added or pushed:
          * ```
          *  +----------------------------------+----------------------------------+
          *  |            bits 63..32           |            bits 31..0            |
@@ -900,14 +747,13 @@ internal constructor(
          * (`Int.MIN_VALUE`). Calling [pop] sets the low 32 bits in place to the current [text]
          * length.
          */
-        private val rangeBounds = if (PackedTextStylesLatch.isEnabled) mutableLongListOf() else null
+        private val rangeBounds = mutableLongListOf()
 
         /**
          * Holds all objects of type [AnnotatedString.Annotation] including [SpanStyle]s and
          * [ParagraphStyle]s in order, matching [rangeBounds] 1-to-1.
          */
-        private val rangeItems =
-            if (PackedTextStylesLatch.isEnabled) ArrayList<Annotation>() else null
+        private val rangeItems = ArrayList<Annotation>()
 
         /**
          * Lazy list of string tags that match [rangeBounds] 1-to-1.
@@ -922,13 +768,13 @@ internal constructor(
             (start.toLong() shl RANGE_START_SHIFT) or (end.toLong() and RANGE_END_MASK)
 
         private fun toRange(index: Int, defaultEnd: Int): Range<out Annotation> {
-            val packed = rangeBounds!![index]
+            val packed = rangeBounds[index]
             val start = (packed shr RANGE_START_SHIFT).toInt()
             val rawEnd = packed.toInt()
             val end = if (rawEnd == UNSET_RANGE_END) defaultEnd else rawEnd
             checkPrecondition(end != UNSET_RANGE_END) { "Item.end should be set first" }
             return Range(
-                item = rangeItems!![index],
+                item = rangeItems[index],
                 start = start,
                 end = end,
                 tag = rangeTags?.get(index) ?: "",
@@ -1051,19 +897,6 @@ internal constructor(
             val insertionStart = this.text.length
             this.text.append(text.text, start, end)
             // offset every annotation with insertionStart and add to the builder
-            if (!PackedTextStylesLatch.isEnabled) {
-                text.getLocalAnnotations(start, end)?.fastForEach {
-                    legacyAnnotations!!.add(
-                        MutableRange(
-                            it.item,
-                            insertionStart + it.start,
-                            insertionStart + it.end,
-                            it.tag,
-                        )
-                    )
-                }
-                return
-            }
             if (start != end) {
                 val fullRange = start == 0 && end >= text.text.length
                 filterRanges(text.annotations, start, end, false, fullRange)?.fastForEach {
@@ -1097,15 +930,9 @@ internal constructor(
          * Adds a closed range on `[start, end)` to [rangeBounds], [rangeItems], and [rangeTags].
          */
         private fun addAnnotation(item: Annotation, start: Int, end: Int, tag: String) {
-            val legacy = legacyAnnotations
-            if (legacy != null) {
-                legacy.add(MutableRange(item = item, start = start, end = end, tag = tag))
-                return
-            }
-            val items = rangeItems!!
-            val idx = items.size
-            rangeBounds!!.add(packRange(start, end))
-            items.add(item)
+            val idx = rangeItems.size
+            rangeBounds.add(packRange(start, end))
+            rangeItems.add(item)
             recordRangeTag(idx, tag)
         }
 
@@ -1114,20 +941,10 @@ internal constructor(
          * temp end. Pushes its index onto [styleStack] and returns the stack slot for [pop].
          */
         private fun pushAnnotation(item: Annotation, tag: String): Int {
-            val legacy = legacyAnnotations
-            val legacyStack = legacyStyleStack
-            if (legacy != null && legacyStack != null) {
-                MutableRange(item = item, start = text.length, tag = tag).also {
-                    legacyStack.add(it)
-                    legacy.add(it)
-                }
-                return legacyStack.size - 1
-            }
-            val stack = styleStack!!
-            val idx = rangeItems!!.size
+            val idx = rangeItems.size
             addAnnotation(item, text.length, UNSET_RANGE_END, tag)
-            stack.add(idx)
-            return stack.size - 1
+            styleStack.add(idx)
+            return styleStack.size - 1
         }
 
         /**
@@ -1324,11 +1141,9 @@ internal constructor(
         public class BulletScope internal constructor(internal val builder: Builder) {
             internal val bullets = ArrayList<Bullet>()
             internal val paragraphStyles = ArrayList<ParagraphStyle>()
-            internal val bulletListSettingStack = mutableListOf<Pair<TextUnit, Bullet>>()
         }
 
-        private var _bulletScope: BulletScope? =
-            if (PackedTextStylesLatch.isEnabled) null else BulletScope(this)
+        private var _bulletScope: BulletScope? = null
         private val bulletScope: BulletScope
             get() = _bulletScope ?: BulletScope(this).also { _bulletScope = it }
 
@@ -1352,37 +1167,6 @@ internal constructor(
             block: BulletScope.() -> R,
         ): R {
             val scope = bulletScope
-            if (!PackedTextStylesLatch.isEnabled) {
-                val adjustedIndentation =
-                    scope.bulletListSettingStack.lastOrNull()?.first?.let {
-                        checkPrecondition(it.type == indentation.type) {
-                            "Indentation unit types of nested bullet lists must match. Current $it and previous is $indentation"
-                        }
-                        when (indentation.type) {
-                            Sp -> (indentation.value + it.value).sp
-                            Em -> (indentation.value + it.value).em
-                            else -> indentation
-                        }
-                    } ?: indentation
-
-                val parIndex =
-                    pushStyle(
-                        ParagraphStyle(
-                            textIndent = TextIndent(adjustedIndentation, adjustedIndentation)
-                        )
-                    )
-                scope.bulletListSettingStack.add(Pair(adjustedIndentation, bullet))
-                return try {
-                    block(scope)
-                } finally {
-                    if (scope.bulletListSettingStack.isNotEmpty()) {
-                        scope.bulletListSettingStack.removeAt(
-                            scope.bulletListSettingStack.lastIndex
-                        )
-                    }
-                    pop(parIndex)
-                }
-            }
             val adjustedIndentation =
                 if (scope.paragraphStyles.isEmpty()) {
                     indentation
@@ -1431,22 +1215,6 @@ internal constructor(
             bullet: Bullet? = null,
             block: Builder.() -> R,
         ): R {
-            if (!PackedTextStylesLatch.isEnabled) {
-                val lastItemInStack = bulletListSettingStack.lastOrNull()
-                val itemIndentation = lastItemInStack?.first ?: Bullet.DefaultIndentation
-                val itemBullet = bullet ?: (lastItemInStack?.second ?: Bullet.Default)
-                val parIndex =
-                    builder.pushStyle(
-                        ParagraphStyle(textIndent = TextIndent(itemIndentation, itemIndentation))
-                    )
-                val bulletIndex = builder.pushBullet(itemBullet)
-                return try {
-                    block(builder)
-                } finally {
-                    builder.pop(bulletIndex)
-                    builder.pop(parIndex)
-                }
-            }
             val itemBullet =
                 bullet ?: (if (bullets.isEmpty()) Bullet.Default else bullets[bullets.size - 1])
             val parStyle =
@@ -1527,21 +1295,12 @@ internal constructor(
          * @see pushStringAnnotation
          */
         public fun pop() {
-            val legacyStack = legacyStyleStack
-            if (legacyStack != null) {
-                checkPrecondition(legacyStack.isNotEmpty()) { "Nothing to pop." }
-                // pop the last element
-                val item = legacyStack.removeAt(legacyStack.size - 1)
-                item.end = text.length
-                return
-            }
-            val stack = styleStack!!
-            checkPrecondition(stack.isNotEmpty()) { "Nothing to pop." }
+            checkPrecondition(styleStack.isNotEmpty()) { "Nothing to pop." }
             // pop the last element
-            val idx = stack.removeAt(stack.size - 1)
-            val bounds = rangeBounds!!
-            val packed = bounds[idx]
-            bounds[idx] = (packed and RANGE_START_MASK) or (text.length.toLong() and RANGE_END_MASK)
+            val idx = styleStack.removeAt(styleStack.size - 1)
+            val packed = rangeBounds[idx]
+            rangeBounds[idx] =
+                (packed and RANGE_START_MASK) or (text.length.toLong() and RANGE_END_MASK)
         }
 
         /**
@@ -1555,38 +1314,18 @@ internal constructor(
          * @see pushStringAnnotation
          */
         public fun pop(index: Int) {
-            val legacyStack = legacyStyleStack
-            if (legacyStack != null) {
-                checkPrecondition(index < legacyStack.size) {
-                    "$index should be less than ${legacyStack.size}"
-                }
-                while ((legacyStack.size - 1) >= index) {
-                    pop()
-                }
-                return
+            checkPrecondition(index < styleStack.size) {
+                "$index should be less than ${styleStack.size}"
             }
-            val stack = styleStack!!
-            checkPrecondition(index < stack.size) {
-                "$index should be less than ${stack.size}"
-            }
-            while ((stack.size - 1) >= index) {
+            while ((styleStack.size - 1) >= index) {
                 pop()
             }
         }
 
         /** Constructs an [AnnotatedString] based on the configurations applied to the [Builder]. */
         public fun toAnnotatedString(): AnnotatedString {
-            val legacy = legacyAnnotations
-            if (legacy != null) {
-                return AnnotatedString(
-                    text = text.toString(),
-                    annotations = legacy.fastMap { it.toRange(text.length) },
-                    trusted = true,
-                )
-            }
             val len = text.length
-            val items = rangeItems!!
-            val count = items.size
+            val count = rangeItems.size
             val list =
                 if (count == 0) {
                     null
@@ -1606,26 +1345,16 @@ internal constructor(
 
         /** @see AnnotatedString.mapAnnotations */
         internal fun mapAnnotations(transform: (Range<out Annotation>) -> Range<out Annotation>) {
-            val legacy = legacyAnnotations
-            if (legacy != null) {
-                for (i in legacy.indices) {
-                    val newAnnotation = transform(legacy[i].toRange())
-                    legacy[i] = MutableRange.fromRange(newAnnotation)
-                }
-                return
-            }
-            val items = rangeItems!!
-            val bounds = rangeBounds!!
-            for (i in 0 until items.size) {
+            for (i in 0 until rangeItems.size) {
                 val r = transform(toRange(i, UNSET_RANGE_END))
-                bounds[i] = packRange(r.start, r.end)
-                items[i] = r.item
+                rangeBounds[i] = packRange(r.start, r.end)
+                rangeItems[i] = r.item
                 val tags = rangeTags
                 if (tags != null) {
                     tags[i] = r.tag
                 } else if (r.tag.isNotEmpty()) {
-                    val newTags = ArrayList<String>(items.size)
-                    for (j in 0 until items.size) newTags.add(if (j == i) r.tag else "")
+                    val newTags = ArrayList<String>(rangeItems.size)
+                    for (j in 0 until rangeItems.size) newTags.add(if (j == i) r.tag else "")
                     rangeTags = newTags
                 }
             }
@@ -1635,25 +1364,14 @@ internal constructor(
         internal fun flatMapAnnotations(
             transform: (Range<out Annotation>) -> List<Range<out Annotation>>
         ) {
-            val legacy = legacyAnnotations
-            if (legacy != null) {
-                val replacedAnnotations = legacy.fastFlatMap { annotation ->
-                    transform(annotation.toRange()).fastMap { MutableRange.fromRange(it) }
-                }
-                legacy.clear()
-                legacy.addAll(replacedAnnotations)
-                return
-            }
-            val items = rangeItems!!
-            val bounds = rangeBounds!!
-            val count = items.size
+            val count = rangeItems.size
             if (count == 0) return
             val newRanges = ArrayList<Range<out Annotation>>(count)
             for (i in 0 until count) {
                 newRanges.addAll(transform(toRange(i, UNSET_RANGE_END)))
             }
-            bounds.clear()
-            items.clear()
+            rangeBounds.clear()
+            rangeItems.clear()
             rangeTags = null
             newRanges.fastForEach { r ->
                 addAnnotation(r.item, r.start, r.end, r.tag)
@@ -1838,33 +1556,31 @@ private fun constructAnnotationsFromSpansAndParagraphs(
 internal fun AnnotatedString.normalizedParagraphStyles(
     defaultParagraphStyle: ParagraphStyle
 ): List<Range<ParagraphStyle>> {
-    if (PackedTextStylesLatch.isEnabled) {
-        // 1. Fast path for zero paragraph styles: the whole string is a single default paragraph.
-        val paragraphRanges = paragraphStylesOrNull
-        if (paragraphRanges.isNullOrEmpty()) {
-            return listOf(Range(defaultParagraphStyle, 0, text.length))
-        }
+    // 1. Fast path for zero paragraph styles: the whole string is a single default paragraph.
+    val paragraphRanges = paragraphStylesOrNull
+    if (paragraphRanges.isNullOrEmpty()) {
+        return listOf(Range(defaultParagraphStyle, 0, text.length))
+    }
 
-        // 2. Fast path for a single non-empty paragraph style within `[0, text.length]`: no nesting
-        // or overlap is possible, so emit up to 3 contiguous ranges (`[0, start)`, `[start, end)`,
-        // and `[end, textLength)`) without allocating the `ArrayDeque` nesting stack.
-        val sortedParagraphs = sortParagraphStyles(paragraphRanges) ?: emptyList()
-        if (sortedParagraphs.size == 1) {
-            val singleRange = sortedParagraphs[0]
-            val start = singleRange.start
-            val end = singleRange.end
-            val textLength = text.length
-            if (start < end && end <= textLength) {
-                val mergedStyle = defaultParagraphStyle.merge(singleRange.item)
-                if (start == 0 && end == textLength) {
-                    return listOf(Range(mergedStyle, 0, textLength))
-                }
-                val result = ArrayList<Range<ParagraphStyle>>(3)
-                if (start > 0) result.add(Range(defaultParagraphStyle, 0, start))
-                result.add(Range(mergedStyle, start, end))
-                if (end < textLength) result.add(Range(defaultParagraphStyle, end, textLength))
-                return result
+    // 2. Fast path for a single non-empty paragraph style within `[0, text.length]`: no nesting
+    // or overlap is possible, so emit up to 3 contiguous ranges (`[0, start)`, `[start, end)`,
+    // and `[end, textLength)`) without allocating the `ArrayDeque` nesting stack.
+    val sortedParagraphs = sortParagraphStyles(paragraphRanges) ?: emptyList()
+    if (sortedParagraphs.size == 1) {
+        val singleRange = sortedParagraphs[0]
+        val start = singleRange.start
+        val end = singleRange.end
+        val textLength = text.length
+        if (start < end && end <= textLength) {
+            val mergedStyle = defaultParagraphStyle.merge(singleRange.item)
+            if (start == 0 && end == textLength) {
+                return listOf(Range(mergedStyle, 0, textLength))
             }
+            val result = ArrayList<Range<ParagraphStyle>>(3)
+            if (start > 0) result.add(Range(defaultParagraphStyle, 0, start))
+            result.add(Range(mergedStyle, start, end))
+            if (end < textLength) result.add(Range(defaultParagraphStyle, end, textLength))
+            return result
         }
     }
 
@@ -1872,13 +1588,6 @@ internal fun AnnotatedString.normalizedParagraphStyles(
     //    - `lastAdded` tracks the end offset of the last emitted paragraph range.
     //    - `stack` holds open enclosing paragraphs whose `end` has not yet been reached, with each
     //      nested entry pre-merged with its parent on the stack.
-    val sortedParagraphs =
-        if (PackedTextStylesLatch.isEnabled) {
-            sortParagraphStyles(paragraphStylesOrNull) ?: emptyList()
-        } else {
-            @Suppress("ListIterator")
-            paragraphStylesOrNull?.sortedBy { it.start } ?: emptyList()
-        }
     val result = ArrayList<Range<ParagraphStyle>>()
 
     // a pointer to the last character added to the result list, takes values from 0 to text.length
@@ -2001,13 +1710,6 @@ internal fun AnnotatedString.substringWithoutParagraphStyles(
     start: Int,
     end: Int,
 ): AnnotatedString {
-    if (!PackedTextStylesLatch.isEnabled) {
-        return AnnotatedString(
-            text = if (start != end) text.substring(start, end) else "",
-            annotations = getLocalAnnotations(start, end) { it !is ParagraphStyle } ?: listOf(),
-            trusted = true,
-        )
-    }
     // When the paragraph covers the whole text (`start == 0 && end >= text.length`):
     // - If there are no non-style annotations (`!hasOtherAnnotations`), `spanStylesOrNull` already
     //   contains every non-ParagraphStyle annotation for `[0, text.length]` and can be reused
@@ -2029,50 +1731,6 @@ internal fun AnnotatedString.substringWithoutParagraphStyles(
             },
         trusted = true,
     )
-}
-
-/**
- * Helper function used to find the annotations in the text range. Also transforms the range of the
- * Found [AnnotatedString.Annotation]s in the range to a local range.
- *
- * @param start The start index of the text range, inclusive.
- * @param end The end index of the text range, exclusive.
- * @param predicate Filter function on the [AnnotatedString.Annotation]s. Notice that every
- *   annotation is accepted if the predicate isnull.
- * @return The list of converted [AnnotatedString.Annotation]s stored in [Range]. Notice that All
- *   annotations that intersect with the range [start, end) will be returned. When [start] is bigger
- *   than [end], or equal to [end], null will be returned.
- */
-private fun AnnotatedString.getLocalAnnotations(
-    start: Int,
-    end: Int,
-    predicate: ((Annotation) -> Boolean)? = null,
-): List<Range<out Annotation>>? {
-    if (start == end) {
-        return null
-    }
-    val annotations = annotations ?: return null
-    // If the given range covers the whole AnnotatedString, return it without conversion.
-    if (start == 0 && end >= this.text.length) {
-        return if (predicate == null) {
-            annotations
-        } else {
-            annotations.fastFilter { predicate(it.item) }
-        }
-    }
-    return annotations
-        .fastFilter {
-            (predicate?.invoke(it.item) ?: true) && intersect(start, end, it.start, it.end)
-        }
-        .fastMap {
-            @Suppress("UNCHECKED_CAST")
-            Range(
-                it.item,
-                it.start.fastCoerceIn(start, end) - start,
-                it.end.fastCoerceIn(start, end) - start,
-                it.tag,
-            )
-        }
 }
 
 internal inline fun <T> AnnotatedString.mapEachParagraphStyle(
@@ -2480,19 +2138,6 @@ private fun filterRanges(
         "start ($start) should be less than or equal to end ($end)"
     }
     val nonNullRanges = ranges ?: return null
-    if (!PackedTextStylesLatch.isEnabled) {
-        return nonNullRanges
-            .fastFilter { intersect(start, end, it.start, it.end) }
-            .fastMap {
-                Range(
-                    item = it.item,
-                    start = it.start.fastCoerceIn(start, end) - start,
-                    end = it.end.fastCoerceIn(start, end) - start,
-                    tag = it.tag,
-                )
-            }
-            .ifEmpty { null }
-    }
     if (fullRange && !excludeParagraphStyles) return nonNullRanges
     val len = nonNullRanges.size
     var result: ArrayList<Range<out Annotation>>? = null

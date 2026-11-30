@@ -17,7 +17,6 @@
 package androidx.compose.ui.text
 
 import androidx.compose.runtime.saveable.Saver
-import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.text.style.TextMotion
 import kotlin.jvm.JvmField
 
@@ -56,10 +55,6 @@ private object AndroidStyleSavers {
         )
 
     @JvmField
-    internal val LineBreakSaverInstance: Saver<LineBreak, Any> =
-        Saver<LineBreak, Any>(save = { it.mask }, restore = { LineBreak(it as Int) })
-
-    @JvmField
     internal val TextMotionLinearitySaverInstance: Saver<TextMotion.Linearity, Any> =
         Saver<TextMotion.Linearity, Any>(
             save = { it.value },
@@ -90,9 +85,6 @@ internal actual val PlatformParagraphStyle.Companion.Saver: Saver<PlatformParagr
 
 internal val EmojiSupportMatch.Companion.Saver: Saver<EmojiSupportMatch, Any>
     get() = AndroidStyleSavers.EmojiSupportMatchSaverInstance
-
-internal actual val LineBreak.Companion.Saver: Saver<LineBreak, Any>
-    get() = AndroidStyleSavers.LineBreakSaverInstance
 
 internal actual val TextMotion.Companion.Saver: Saver<TextMotion, Any>
     get() = AndroidStyleSavers.TextMotionSaverInstance

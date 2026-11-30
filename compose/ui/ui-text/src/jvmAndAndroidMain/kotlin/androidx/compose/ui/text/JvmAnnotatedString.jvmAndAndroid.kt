@@ -16,15 +16,10 @@
 
 package androidx.compose.ui.text
 
-import androidx.annotation.VisibleForTesting
 import androidx.collection.MutableIntIntMap
-import androidx.collection.mutableIntIntMapOf
 import androidx.compose.ui.text.AnnotatedString.Annotation
 import androidx.compose.ui.text.AnnotatedString.Range
-import androidx.compose.ui.util.fastFold
 import androidx.compose.ui.util.fastForEach
-import androidx.compose.ui.util.fastMap
-import java.util.SortedSet
 
 /**
  * The core function of [AnnotatedString] transformation.
@@ -35,9 +30,6 @@ import java.util.SortedSet
 internal actual fun AnnotatedString.transform(
     transform: (String, Int, Int) -> String
 ): AnnotatedString {
-    if (!PackedTextStylesLatch.isEnabled) {
-        return legacyTransform(transform)
-    }
     val ranges = annotations
     if (ranges.isNullOrEmpty()) {
         return AnnotatedString(
@@ -79,42 +71,4 @@ internal actual fun AnnotatedString.transform(
     val newAnnotations = ArrayList<Range<out Annotation>>(ranges.size)
     ranges.fastForEach { newAnnotations.add(Range(it.item, map[it.start], map[it.end], it.tag)) }
     return AnnotatedString(text = builder.toString(), annotations = newAnnotations, trusted = true)
-}
-
-/** Legacy flag-off implementation of [AnnotatedString.transform]. */
-@VisibleForTesting
-internal fun AnnotatedString.legacyTransform(
-    transform: (String, Int, Int) -> String
-): AnnotatedString {
-    val transitions = sortedSetOf(0, text.length)
-    collectRangeTransitions(annotations, transitions)
-
-    var resultStr = ""
-    val offsetMap = mutableIntIntMapOf()
-    offsetMap[0] = 0
-    transitions.windowed(size = 2) { (start, end) ->
-        resultStr += transform(text, start, end)
-        offsetMap.put(end, resultStr.length)
-    }
-    // The offset map must have mapping entry from all style start, end position.
-    val newAnnotations = annotations?.fastMap {
-        Range(it.item, offsetMap[it.start], offsetMap[it.end], it.tag)
-    }
-
-    return AnnotatedString(text = resultStr, annotations = newAnnotations, trusted = true)
-}
-
-/**
- * Adds all [AnnotatedString.Range] transition points
- *
- * @param ranges The list of AnnotatedString.Range
- * @param target The output list
- */
-private fun collectRangeTransitions(ranges: List<Range<*>>?, target: SortedSet<Int>) {
-    ranges?.fastFold(target) { acc, range ->
-        acc.apply {
-            add(range.start)
-            add(range.end)
-        }
-    }
 }
