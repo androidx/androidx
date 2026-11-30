@@ -65,7 +65,7 @@ public class DimensionConstraintsModifierOperation extends DimensionInModifierOp
 
     @Override
     public void write(@NonNull WireBuffer buffer) {
-        apply(buffer, (byte) mType, getMin(), getMax());
+        apply(buffer, (byte) mType, getRawMin(), getRawMax());
     }
 
     /**

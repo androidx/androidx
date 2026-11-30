@@ -70,6 +70,21 @@ public class ComponentMeasure {
     /** Check if component has cached constraints matching specified parameters. */
     public boolean hasCachedConstraints(
             float minWidth, float maxWidth, float minHeight, float maxHeight) {
+        return hasCachedConstraints(minWidth, maxWidth, minHeight, maxHeight, true);
+    }
+
+    /**
+     * Check if component has cached constraints matching specified parameters.
+     *
+     * @param allowLooseCompatibility when true (legacy measure versions &lt; 5), also allows
+     *     single-axis compatibility matches; when false, requires exact constraint match.
+     */
+    public boolean hasCachedConstraints(
+            float minWidth,
+            float maxWidth,
+            float minHeight,
+            float maxHeight,
+            boolean allowLooseCompatibility) {
         if (!mHasCache) {
             return false;
         }
@@ -78,6 +93,10 @@ public class ComponentMeasure {
         if (mMinWidth == minWidth && mMaxWidth == maxWidth
                 && mMinHeight == minHeight && mMaxHeight == maxHeight) {
             return true;
+        }
+
+        if (!allowLooseCompatibility) {
+            return false;
         }
 
         // 2. Compatible vertical layout positioning pass: width constraints are identical,

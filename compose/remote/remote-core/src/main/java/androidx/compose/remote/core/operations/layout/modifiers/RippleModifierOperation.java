@@ -26,6 +26,7 @@ import androidx.compose.remote.core.documentation.DocumentationBuilder;
 import androidx.compose.remote.core.operations.Utils;
 import androidx.compose.remote.core.operations.layout.Component;
 import androidx.compose.remote.core.operations.layout.TouchHandler;
+import androidx.compose.remote.core.operations.layout.managers.LayoutManager;
 import androidx.compose.remote.core.operations.paint.PaintBundle;
 import androidx.compose.remote.core.operations.utilities.ColorUtils;
 import androidx.compose.remote.core.operations.utilities.StringSerializer;
@@ -189,11 +190,18 @@ public class RippleModifierOperation extends DecoratorModifierOperation implemen
             @NonNull Component component,
             float x,
             float y) {
-        locationInWindow[0] = 0f;
-        locationInWindow[1] = 0f;
-        component.getLocationInWindow(context, locationInWindow);
-        animateRipple(
-                x - locationInWindow[0], y - locationInWindow[1], context.getClock().millis());
+        if (LayoutManager.isCompositionalMeasure(document)
+                && context.getTouchVersion() == LayoutManager.FIX_TOUCH_EVENT) {
+            // Under FIX_TOUCH_EVENT, Component.onTouchDown and ComponentModifiers.onTouchDown
+            // already converted (x, y) into modifier-local coordinates.
+            animateRipple(x, y, context.getClock().millis());
+        } else {
+            locationInWindow[0] = 0f;
+            locationInWindow[1] = 0f;
+            component.getLocationInWindow(context, locationInWindow);
+            animateRipple(
+                    x - locationInWindow[0], y - locationInWindow[1], context.getClock().millis());
+        }
         context.hapticEffect(3);
         return true;
     }

@@ -48,9 +48,30 @@ public abstract class LayoutManager extends LayoutComponent implements Measurabl
 
     @SuppressWarnings("UnusedVariable")
     private static final int INLINE_EXPRESSION_MEASURE = 3;
-    private static final int ENFORCE_CONSTRAINTS = 4;
+    public static final int ENFORCE_CONSTRAINTS = 4;
+    public static final int COMPOSITIONAL_MEASURE = 5;
 
     public static final int DEFAULT_MEASURE_TYPE = ENFORCE_CONSTRAINTS;
+
+    /** Returns true if the given measure version uses the compositional layout engine. */
+    public static boolean isCompositionalMeasure(int measureVersion) {
+        return measureVersion >= COMPOSITIONAL_MEASURE;
+    }
+
+    /** Returns true if {@code document} uses the compositional layout engine. */
+    public static boolean isCompositionalMeasure(@Nullable CoreDocument document) {
+        return document != null && document.getMeasureVersion() >= COMPOSITIONAL_MEASURE;
+    }
+
+    /** Returns true if {@code context}'s document uses the compositional layout engine. */
+    public static boolean isCompositionalMeasure(@Nullable RemoteContext context) {
+        return context != null && isCompositionalMeasure(context.getDocument());
+    }
+
+    /** Returns true if {@code context} uses the compositional layout engine. */
+    public static boolean isCompositionalMeasure(@Nullable PaintContext context) {
+        return context != null && context.getMeasureVersion() >= COMPOSITIONAL_MEASURE;
+    }
 
     public static final int FIX_TOUCH_EVENT = 1;
     public static final int DEFAULT_TOUCH_VERSION = FIX_TOUCH_EVENT;
@@ -226,15 +247,19 @@ public abstract class LayoutManager extends LayoutComponent implements Measurabl
         ComponentMeasure m = measure.get(this);
         RemoteContext remoteContext = context.getContext();
         CoreDocument doc = remoteContext != null ? remoteContext.getDocument() : null;
+        int rawVersion = context.getMeasureVersion();
+        int version = Math.max(0, Math.min(rawVersion, POLICIES.length - 1));
         boolean useConstraintsCache = doc != null && doc.isConstraintsCacheEnabled();
         boolean useMeasureCache = doc != null && doc.isMeasureCacheEnabled();
+        boolean allowLooseConstraintCache = rawVersion < COMPOSITIONAL_MEASURE;
         if (useConstraintsCache && useMeasureCache && !this.mNeedsMeasure
                 && !hasDynamicComputes() && !hasChildWithComputedLayout()
-                && m.hasCachedConstraints(minWidth, maxWidth, minHeight, maxHeight)) {
+                && !(rawVersion >= COMPOSITIONAL_MEASURE && hasComputedLayout())
+                && m.hasCachedConstraints(
+                        minWidth, maxWidth, minHeight, maxHeight, allowLooseConstraintCache)) {
             return;
         }
 
-        int version = Math.min(context.getMeasureVersion(), POLICIES.length - 1);
         POLICIES[version].measure(this, context, minWidth, maxWidth, minHeight, maxHeight, measure);
 
         m.setCachedConstraints(minWidth, maxWidth, minHeight, maxHeight);

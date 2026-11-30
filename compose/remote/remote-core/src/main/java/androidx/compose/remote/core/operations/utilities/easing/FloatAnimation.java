@@ -288,12 +288,16 @@ public class FloatAnimation extends Easing implements Serializable {
                 mEasingCurve = new CubicEasing(type);
                 break;
             case CUBIC_CUSTOM:
-                mEasingCurve =
-                        new CubicEasing(
-                                params[offset + 0],
-                                params[offset + 1],
-                                params[offset + 2],
-                                params[offset + 3]);
+                if (params != null && offset + 3 < params.length) {
+                    mEasingCurve =
+                            new CubicEasing(
+                                    params[offset + 0],
+                                    params[offset + 1],
+                                    params[offset + 2],
+                                    params[offset + 3]);
+                } else {
+                    mEasingCurve = new CubicEasing(CUBIC_STANDARD);
+                }
                 break;
             case EASE_OUT_BOUNCE:
                 mEasingCurve = new BounceCurve(type);
@@ -302,7 +306,14 @@ public class FloatAnimation extends Easing implements Serializable {
                 mEasingCurve = new ElasticOutCurve();
                 break;
             case SPLINE_CUSTOM:
-                mEasingCurve = new StepCurve(params, offset, len);
+                if (params != null && len > 0 && offset + len <= params.length) {
+                    mEasingCurve = new StepCurve(params, offset, len);
+                } else {
+                    mEasingCurve = new CubicEasing(CUBIC_STANDARD);
+                }
+                break;
+            default:
+                mEasingCurve = new CubicEasing(CUBIC_STANDARD);
                 break;
         }
     }

@@ -26,11 +26,14 @@ import androidx.compose.remote.core.VariableSupport;
 import androidx.compose.remote.core.WireBuffer;
 import androidx.compose.remote.core.documentation.DocumentationBuilder;
 import androidx.compose.remote.core.operations.Utils;
+import androidx.compose.remote.core.operations.layout.LayoutComponent;
+import androidx.compose.remote.core.operations.layout.managers.LayoutManager;
 import androidx.compose.remote.core.operations.utilities.StringSerializer;
 import androidx.compose.remote.core.serialize.MapSerializer;
 import androidx.compose.remote.core.serialize.SerializeTags;
 
 import org.jspecify.annotations.NonNull;
+import org.jspecify.annotations.Nullable;
 
 import java.util.List;
 
@@ -52,6 +55,11 @@ public class PaddingModifierOperation extends Operation
     float mTopValue;
     float mRightValue;
     float mBottomValue;
+    private @Nullable LayoutComponent mParent;
+
+    public void setParent(@Nullable LayoutComponent parent) {
+        mParent = parent;
+    }
 
     public PaddingModifierOperation(float left, float top, float right, float bottom) {
         this.mLeft = left;
@@ -250,10 +258,18 @@ public class PaddingModifierOperation extends Operation
         if (Float.isNaN(mBottom)) {
             context.listensTo(Utils.idFromNan(mBottom), this);
         }
+        boolean compositional = LayoutManager.isCompositionalMeasure(context);
+        if (compositional && context.getDensityBehavior() == CoreDocument.DENSITY_BEHAVIOR_DP) {
+            context.listensTo(RemoteContext.ID_DENSITY, this);
+        }
     }
 
     @Override
     public void updateVariables(@NonNull RemoteContext context) {
+        float prevL = mLeftValue;
+        float prevT = mTopValue;
+        float prevR = mRightValue;
+        float prevB = mBottomValue;
         mLeftValue = Float.isNaN(mLeft) ? context.getFloat(Utils.idFromNan(mLeft)) : mLeft;
         mTopValue = Float.isNaN(mTop) ? context.getFloat(Utils.idFromNan(mTop)) : mTop;
         mRightValue = Float.isNaN(mRight) ? context.getFloat(Utils.idFromNan(mRight)) : mRight;
@@ -265,6 +281,15 @@ public class PaddingModifierOperation extends Operation
             mTopValue *= density;
             mRightValue *= density;
             mBottomValue *= density;
+        }
+        boolean compositional = LayoutManager.isCompositionalMeasure(context);
+        if (compositional
+                && mParent != null
+                && (prevL != mLeftValue
+                        || prevT != mTopValue
+                        || prevR != mRightValue
+                        || prevB != mBottomValue)) {
+            mParent.onPaddingUpdated();
         }
     }
 }

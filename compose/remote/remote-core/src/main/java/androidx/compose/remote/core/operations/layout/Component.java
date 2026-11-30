@@ -35,6 +35,9 @@ import androidx.compose.remote.core.operations.TextData;
 import androidx.compose.remote.core.operations.TouchExpression;
 import androidx.compose.remote.core.operations.layout.animation.AnimateMeasure;
 import androidx.compose.remote.core.operations.layout.animation.AnimationSpec;
+import androidx.compose.remote.core.operations.layout.managers.CollapsibleColumnLayout;
+import androidx.compose.remote.core.operations.layout.managers.CollapsibleRowLayout;
+import androidx.compose.remote.core.operations.layout.managers.FitBoxLayout;
 import androidx.compose.remote.core.operations.layout.managers.LayoutManager;
 import androidx.compose.remote.core.operations.layout.managers.StateLayout;
 import androidx.compose.remote.core.operations.layout.measure.ComponentMeasure;
@@ -70,8 +73,14 @@ public class Component extends PaintOperation
     protected float mWidth;
     protected float mHeight;
     @Nullable protected Component mParent;
+    @Nullable protected RootLayoutComponent mRoot = null;
+    @Nullable private StateLayout mSharedStateLayout = null;
+    private Component @Nullable [] mSharedStateSlots = null;
+    private byte mHasDynamicComputesCache = -1;
+    private byte mHasChildWithComputedLayoutCache = -1;
     protected int mAnimationId = -1;
     public int mVisibility = Visibility.VISIBLE;
+    protected int mAncestorVisibility = Visibility.VISIBLE;
     public int mInternalLayoutIndex = -1; // index used by FlatMeasurePass
     public int mScheduledVisibility = Visibility.VISIBLE;
     @NonNull public ArrayList<Operation> mList = new ArrayList<>();
@@ -123,6 +132,14 @@ public class Component extends PaintOperation
 
     public float getZIndex() {
         return mZIndex;
+    }
+
+    /**
+     * Returns the evaluated z-index of this component (for compositional measure Frame-1 sorting
+     * and hit-testing).
+     */
+    float getZIndex(@NonNull RemoteContext context) {
+        return getZIndex();
     }
 
     @Override
@@ -363,6 +380,14 @@ public class Component extends PaintOperation
         this.mWidth = width;
         this.mHeight = height;
         this.mParent = parent;
+        if (parent != null) {
+            this.mAncestorVisibility = parent.computeEffectiveVisibility();
+        }
+        if (parent instanceof RootLayoutComponent) {
+            this.mRoot = (RootLayoutComponent) parent;
+        } else if (parent != null && parent.mRoot != null) {
+            this.mRoot = parent.mRoot;
+        }
         this.mAnimationId = animationId;
     }
 
@@ -393,7 +418,7 @@ public class Component extends PaintOperation
     public void finalizeCreation() {
         for (Operation op : mList) {
             if (op instanceof Component) {
-                ((Component) op).mParent = this;
+                ((Component) op).setParent(this);
             }
             if (op instanceof AnimationSpec) {
                 mAnimationSpec = (AnimationSpec) op;
@@ -409,6 +434,42 @@ public class Component extends PaintOperation
 
     public void setParent(@Nullable Component parent) {
         mParent = parent;
+        clearCachedAncestors();
+        syncAncestorVisibilityFromParent();
+    }
+
+    private void clearCachedAncestors() {
+        mRoot = null;
+        for (int i = 0; i < mList.size(); i++) {
+            Operation op = mList.get(i);
+            if (op instanceof Component) {
+                Component child = (Component) op;
+                if (child.mRoot != null) {
+                    child.clearCachedAncestors();
+                }
+            }
+        }
+    }
+
+    /**
+     * Associates this component with its enclosing {@link StateLayout} shared-element slot array
+     * so visibility and paint checks avoid upward tree walks and map lookups.
+     */
+    public void setSharedStateLayout(
+            @Nullable StateLayout stateLayout, Component @Nullable [] slots) {
+        mSharedStateLayout = stateLayout;
+        mSharedStateSlots = slots;
+    }
+
+    /** Returns the shared-element slot array stamped by {@link StateLayout}, or {@code null}. */
+    public Component @Nullable [] getSharedStateSlots() {
+        return mSharedStateSlots;
+    }
+
+    /** Caches structural flags computed once for the fixed inflated component tree. */
+    void cacheFixedTreeFlags(boolean hasDynamicComputes, boolean hasChildWithComputedLayout) {
+        mHasDynamicComputesCache = hasDynamicComputes ? (byte) 1 : (byte) 0;
+        mHasChildWithComputedLayoutCache = hasChildWithComputedLayout ? (byte) 1 : (byte) 0;
     }
 
     /**
@@ -522,7 +583,11 @@ public class Component extends PaintOperation
 
     /** Returns true if any child component contains computed layout modifiers */
     public boolean hasChildWithComputedLayout() {
-        for (Operation op : mList) {
+        if (mHasChildWithComputedLayoutCache != -1) {
+            return mHasChildWithComputedLayoutCache == 1;
+        }
+        for (int i = 0; i < mList.size(); i++) {
+            Operation op = mList.get(i);
             if (op instanceof Component) {
                 Component child = (Component) op;
                 if (child.hasComputedLayout() || child.hasChildWithComputedLayout()) {
@@ -615,36 +680,159 @@ public class Component extends PaintOperation
 
         /** Add an override value */
         public static int add(int value, int visibility) {
-            int v = value & 15;
-            v += visibility;
-            if ((v & CLEAR_OVERRIDE) == CLEAR_OVERRIDE) {
-                v = v & 15;
+            int base = value & 15;
+            int override = visibility & ~15;
+            if ((override & CLEAR_OVERRIDE) == CLEAR_OVERRIDE) {
+                return base;
             }
-            return v;
+            return base | override;
+        }
+
+        /**
+         * Combines two visibility values under the semilattice
+         * {@code VISIBLE < INVISIBLE < GONE}.
+         */
+        public static int combine(int parentVisibility, int childVisibility) {
+            if (isGone(parentVisibility) || isGone(childVisibility)) {
+                return GONE;
+            }
+            if (isInvisible(parentVisibility) || isInvisible(childVisibility)) {
+                return INVISIBLE;
+            }
+            return VISIBLE;
+        }
+    }
+
+    /**
+     * Returns this component's effective visibility combined with its ancestors under the
+     * semilattice {@code VISIBLE < INVISIBLE < GONE}.
+     */
+    private int computeEffectiveVisibility() {
+        return Visibility.combine(mAncestorVisibility, mVisibility);
+    }
+
+    /**
+     * Updates this component's active visibility and propagates effective visibility to
+     * descendants if the combined state changed.
+     */
+    public void setCurrentVisibility(int visibility) {
+        int oldEffective = computeEffectiveVisibility();
+        mVisibility = visibility;
+        int newEffective = computeEffectiveVisibility();
+        if (newEffective != oldEffective) {
+            propagateAncestorVisibilityToChildren(newEffective);
+        }
+    }
+
+    /** Syncs cached ancestor visibility from the effective visibility parent. */
+    public void syncAncestorVisibilityFromParent() {
+        Component visibilityParent = getEffectiveVisibilityParent();
+        int nextAncestor =
+                visibilityParent != null
+                        ? visibilityParent.computeEffectiveVisibility()
+                        : Visibility.VISIBLE;
+        if (nextAncestor != mAncestorVisibility) {
+            int oldEffective = computeEffectiveVisibility();
+            mAncestorVisibility = nextAncestor;
+            int newEffective = computeEffectiveVisibility();
+            if (newEffective != oldEffective) {
+                propagateAncestorVisibilityToChildren(newEffective);
+            }
+        }
+    }
+
+    /**
+     * Updates this component's cached ancestor visibility when notified by {@code source}, and
+     * propagates further down if this component's effective visibility changed.
+     */
+    public void updateAncestorVisibility(
+            int parentEffectiveVisibility, @NonNull Component source) {
+        if (getEffectiveVisibilityParent() != source) {
+            return;
+        }
+        if (mAncestorVisibility == parentEffectiveVisibility) {
+            return;
+        }
+        int oldEffective = computeEffectiveVisibility();
+        mAncestorVisibility = parentEffectiveVisibility;
+        int newEffective = computeEffectiveVisibility();
+        if (newEffective != oldEffective) {
+            propagateAncestorVisibilityToChildren(newEffective);
+        }
+    }
+
+    /** Propagates this component's effective visibility to direct child components. */
+    protected void propagateAncestorVisibilityToChildren(int effectiveVisibility) {
+        for (int i = 0; i < mList.size(); i++) {
+            Operation op = mList.get(i);
+            if (op instanceof Component) {
+                ((Component) op).updateAncestorVisibility(effectiveVisibility, this);
+            }
         }
     }
 
     /** Returns true if the component is visible */
     public boolean isVisible() {
-        if (mParent == null || !Visibility.isVisible(mVisibility)) {
-            return Visibility.isVisible(mVisibility);
+        return Visibility.isVisible(mVisibility) && Visibility.isVisible(mAncestorVisibility);
+    }
+
+    /** Returns the cached top-level {@link RootLayoutComponent}, or {@code null} if detached. */
+    @Nullable
+    RootLayoutComponent getRootOrNull() {
+        if (this instanceof RootLayoutComponent) {
+            return (RootLayoutComponent) this;
         }
-        return mParent.isVisible();
+        if (mRoot != null) {
+            return mRoot;
+        }
+        Component current = mParent;
+        while (current != null) {
+            if (current instanceof RootLayoutComponent) {
+                mRoot = (RootLayoutComponent) current;
+                return mRoot;
+            }
+            if (current.mRoot != null) {
+                mRoot = current.mRoot;
+                return mRoot;
+            }
+            current = current.mParent;
+        }
+        return null;
+    }
+
+    /** Returns true if this component belongs to a document using compositional measure. */
+    public boolean isCompositionalMeasure() {
+        RootLayoutComponent root = getRootOrNull();
+        return root != null && LayoutManager.isCompositionalMeasure(root.getDocument());
+    }
+
+    private @Nullable Component getEffectiveVisibilityParent() {
+        if (mSharedStateLayout != null && mSharedStateSlots != null) {
+            int index = mSharedStateLayout.measuredLayoutIndex;
+            if (index >= 0
+                    && index < mSharedStateSlots.length
+                    && mSharedStateSlots[index] != null) {
+                return mSharedStateLayout;
+            }
+        }
+        return mParent;
     }
 
     /** Returns true if the component is gone */
     public boolean isGone() {
-        return Visibility.isGone(mVisibility);
+        return Visibility.isGone(mVisibility) || Visibility.isGone(mAncestorVisibility);
     }
 
     /** Returns true if the component is invisible */
     public boolean isInvisible() {
-        return Visibility.isInvisible(mVisibility);
+        return !isGone()
+                && (Visibility.isInvisible(mVisibility)
+                        || Visibility.isInvisible(mAncestorVisibility));
     }
 
     /**
      * Returns true if this component is currently holding its pre-change layout space while
-     * playing a BEFORE exit animation.
+     * playing a BEFORE visibility animation.
      */
     public boolean isHoldingLayoutForBeforeAnimation(@Nullable RemoteContext context) {
         if (mFirstLayout
@@ -653,11 +841,21 @@ public class Component extends PaintOperation
                 || !mAnimationSpec.isAnimationEnabled()) {
             return false;
         }
-        if (mVisibility != mScheduledVisibility
-                && Visibility.isVisible(mVisibility)
-                && (Visibility.isGone(mScheduledVisibility)
-                        || Visibility.isInvisible(mScheduledVisibility))) {
-            return mAnimationSpec.getExitSequence() == AnimationSpec.SEQUENCE.BEFORE;
+        if (mVisibility != mScheduledVisibility) {
+            if (Visibility.isVisible(mVisibility)
+                    && (Visibility.isGone(mScheduledVisibility)
+                            || Visibility.isInvisible(mScheduledVisibility))) {
+                return mAnimationSpec.getExitSequence() == AnimationSpec.SEQUENCE.BEFORE;
+            }
+            boolean compositional =
+                    context.getDocument() != null
+                            ? LayoutManager.isCompositionalMeasure(context.getDocument())
+                            : isCompositionalMeasure();
+            if (compositional
+                    && Visibility.isInvisible(mVisibility)
+                    && Visibility.isVisible(mScheduledVisibility)) {
+                return mAnimationSpec.getEnterSequence() == AnimationSpec.SEQUENCE.BEFORE;
+            }
         }
         return false;
     }
@@ -755,15 +953,12 @@ public class Component extends PaintOperation
      * @param m the ComponentMeasure to apply
      */
     public void applyMeasure(@NonNull ComponentMeasure m) {
-        if (!hasDynamicPosition()) {
-            mX = m.getX();
-            mY = m.getY();
-        }
-        if (!hasDynamicSize()) {
-            mWidth = m.getW();
-            mHeight = m.getH();
-        }
-        mVisibility = m.getVisibility();
+        mX = m.getX();
+        mY = m.getY();
+        mWidth = m.getW();
+        mHeight = m.getH();
+        syncAncestorVisibilityFromParent();
+        setCurrentVisibility(m.getVisibility());
     }
 
     @Override
@@ -845,7 +1040,7 @@ public class Component extends PaintOperation
             updateComponentValues(context, mWidth, mHeight);
             if (mAnimateMeasure.isDone()) {
                 boolean triggerLayout = mAnimateMeasure.isBeforeLayout();
-                mVisibility = mAnimateMeasure.getTarget().getVisibility();
+                setCurrentVisibility(mAnimateMeasure.getTarget().getVisibility());
                 ComponentMeasurePool pool = context.getComponentMeasurePool();
                 pool.recycle(mAnimateMeasure.getOriginal());
                 pool.recycle(mAnimateMeasure.getTarget());
@@ -907,6 +1102,16 @@ public class Component extends PaintOperation
         return 0;
     }
 
+    private @Nullable ArrayList<Component> getZOrderedChildren(
+            @NonNull RemoteContext context, @NonNull CoreDocument document) {
+        if (!LayoutManager.isCompositionalMeasure(document)
+                || !(this instanceof LayoutComponent)
+                || !((LayoutComponent) this).mChildrenHaveZIndex) {
+            return null;
+        }
+        return ((LayoutComponent) this).getSortedZIndexChildren(context);
+    }
+
     /**
      * Click handler
      *
@@ -933,10 +1138,23 @@ public class Component extends PaintOperation
             mLocation[1] = 0f;
             getLocationInWindow(context, mLocation, false);
 
+            // Under compositional measure, when children use z-index, hit-test child components in
+            // reverse z-index paint order so the visually topmost child handles the click first.
+            ArrayList<Component> zOrderedChildren = getZOrderedChildren(context, document);
+            if (zOrderedChildren != null) {
+                for (int i = zOrderedChildren.size() - 1; i >= 0; i--) {
+                    if (zOrderedChildren.get(i).onClick(context, document, x, y)) {
+                        return true;
+                    }
+                }
+            }
             // Iterate backwards so the top-most component handles the click first
             for (int i = mList.size() - 1; i >= 0; i--) {
                 Operation op = mList.get(i);
                 if (op instanceof Component) {
+                    if (zOrderedChildren != null) {
+                        continue;
+                    }
                     if (((Component) op).onClick(context, document, x, y)) {
                         return true;
                     }
@@ -988,10 +1206,22 @@ public class Component extends PaintOperation
         mLocation[1] = 0f;
         getLocationInWindow(context, mLocation, false);
 
+        ArrayList<Component> zOrderedChildren = getZOrderedChildren(context, document);
+        if (zOrderedChildren != null) {
+            for (int i = zOrderedChildren.size() - 1; i >= 0; i--) {
+                if (zOrderedChildren.get(i).onLongPress(context, document, x, y)) {
+                    return true;
+                }
+            }
+        }
+
         // Iterate backwards
         for (int i = mList.size() - 1; i >= 0; i--) {
             Operation op = mList.get(i);
             if (op instanceof Component) {
+                if (zOrderedChildren != null) {
+                    continue;
+                }
                 if (((Component) op).onLongPress(context, document, x, y)) {
                     return true;
                 }
@@ -1032,10 +1262,22 @@ public class Component extends PaintOperation
         mLocation[1] = 0f;
         getLocationInWindow(context, mLocation, false);
 
+        ArrayList<Component> zOrderedChildren = getZOrderedChildren(context, document);
+        if (zOrderedChildren != null) {
+            for (int i = zOrderedChildren.size() - 1; i >= 0; i--) {
+                if (zOrderedChildren.get(i).onDoubleClick(context, document, x, y)) {
+                    return true;
+                }
+            }
+        }
+
         // Iterate backwards
         for (int i = mList.size() - 1; i >= 0; i--) {
             Operation op = mList.get(i);
             if (op instanceof Component) {
+                if (zOrderedChildren != null) {
+                    continue;
+                }
                 if (((Component) op).onDoubleClick(context, document, x, y)) {
                     return true;
                 }
@@ -1075,11 +1317,20 @@ public class Component extends PaintOperation
 
             boolean handled = false;
             boolean componentHandled = false;
+            ArrayList<Component> zOrderedChildren = getZOrderedChildren(context, document);
+            if (zOrderedChildren != null) {
+                for (int i = zOrderedChildren.size() - 1; i >= 0; i--) {
+                    if (zOrderedChildren.get(i).onTouchDown(context, document, x, y)) {
+                        componentHandled = true;
+                        break;
+                    }
+                }
+            }
             // Iterate backwards so the top-most component handles the touch first
             for (int i = mList.size() - 1; i >= 0; i--) {
                 Operation op = mList.get(i);
                 if (op instanceof Component) {
-                    if (componentHandled) continue;
+                    if (zOrderedChildren != null || componentHandled) continue;
                     if (((Component) op).onTouchDown(context, document, x, y)) {
                         componentHandled = true;
                     }
@@ -1373,9 +1624,20 @@ public class Component extends PaintOperation
     public void getBoundsInSemanticParent(int @NonNull [] bounds, @Nullable Integer parentId) {
         float x = 0;
         float y = 0;
+        boolean compositional = isCompositionalMeasure();
 
         Component currentComponent = this;
         while (currentComponent != null) {
+            if (compositional
+                    && parentId != null
+                    && currentComponent.getComponentId() == parentId) {
+                if (currentComponent instanceof LayoutComponent && currentComponent != this) {
+                    LayoutComponent layoutComponent = (LayoutComponent) currentComponent;
+                    x += layoutComponent.getPaddingLeft() + layoutComponent.getScrollX();
+                    y += layoutComponent.getPaddingTop() + layoutComponent.getScrollY();
+                }
+                break;
+            }
             // Add offset from parent origin
             x += currentComponent.getX();
             y += currentComponent.getY();
@@ -1386,7 +1648,9 @@ public class Component extends PaintOperation
                 y += layoutComponent.getPaddingTop() + layoutComponent.getScrollY();
             }
 
-            if (parentId != null && currentComponent.getComponentId() == parentId) {
+            if (!compositional
+                    && parentId != null
+                    && currentComponent.getComponentId() == parentId) {
                 break;
             }
 
@@ -1457,17 +1721,11 @@ public class Component extends PaintOperation
     /** Returns the top-level RootLayoutComponent */
     @NonNull
     public RootLayoutComponent getRoot() throws Exception {
-        if (this instanceof RootLayoutComponent) {
-            return (RootLayoutComponent) this;
+        RootLayoutComponent root = getRootOrNull();
+        if (root == null) {
+            throw new Exception("No RootLayoutComponent found");
         }
-        Component p = mParent;
-        while (!(p instanceof RootLayoutComponent)) {
-            if (p == null) {
-                throw new Exception("No RootLayoutComponent found");
-            }
-            p = p.mParent;
-        }
-        return (RootLayoutComponent) p;
+        return root;
     }
 
     @NonNull
@@ -1489,8 +1747,11 @@ public class Component extends PaintOperation
      * Returns true if this component contains dynamic computed operations or variable expressions.
      */
     public boolean hasDynamicComputes() {
-        for (Operation op : mList) {
-            if (op instanceof androidx.compose.remote.core.VariableSupport) {
+        if (mHasDynamicComputesCache != -1) {
+            return mHasDynamicComputesCache == 1;
+        }
+        for (int i = 0; i < mList.size(); i++) {
+            if (mList.get(i) instanceof androidx.compose.remote.core.VariableSupport) {
                 return true;
             }
         }
@@ -1513,13 +1774,45 @@ public class Component extends PaintOperation
         if (hasComputedLayout()) {
             return false;
         }
+        boolean compositional = LayoutManager.isCompositionalMeasure(document);
+        if (compositional
+                && (this instanceof FitBoxLayout
+                        || this instanceof CollapsibleRowLayout
+                        || this instanceof CollapsibleColumnLayout)) {
+            // Child changes can flip these containers' own visibility (VISIBLE <-> GONE),
+            // altering sibling positions in their parent.
+            return false;
+        }
         if (this instanceof LayoutComponent) {
-            LayoutComponent lc = (LayoutComponent) this;
-            if (lc.getWidthModifier() != null && lc.getHeightModifier() != null) {
-                if (lc.getWidthModifier().isExact() && lc.getHeightModifier().isExact()) {
+            LayoutComponent layoutComponent = (LayoutComponent) this;
+            if (layoutComponent.getWidthModifier() != null
+                    && layoutComponent.getHeightModifier() != null) {
+                if (layoutComponent.getWidthModifier().isExact()
+                        && layoutComponent.getHeightModifier().isExact()) {
                     return true;
                 }
-                if (lc.getWidthModifier().isFill() && lc.getHeightModifier().isFill()) {
+                if (layoutComponent.getWidthModifier().isFill()
+                        && layoutComponent.getHeightModifier().isFill()) {
+                    if (!compositional) {
+                        return true;
+                    }
+                    float widthFraction = layoutComponent.getWidthModifier().getValue();
+                    float heightFraction = layoutComponent.getHeightModifier().getValue();
+                    boolean unfractionedWidth = Float.isNaN(widthFraction) || widthFraction == 1f;
+                    boolean unfractionedHeight =
+                            Float.isNaN(heightFraction) || heightFraction == 1f;
+                    if (!unfractionedWidth || !unfractionedHeight) {
+                        return false;
+                    }
+                    if (mParent instanceof LayoutComponent) {
+                        LayoutComponent parentLayout = (LayoutComponent) mParent;
+                        if ((parentLayout.getWidthModifier() != null
+                                        && parentLayout.getWidthModifier().isWrap())
+                                || (parentLayout.getHeightModifier() != null
+                                        && parentLayout.getHeightModifier().isWrap())) {
+                            return false;
+                        }
+                    }
                     return true;
                 }
             }
@@ -1538,10 +1831,13 @@ public class Component extends PaintOperation
         try {
             RootLayoutComponent root = getRoot();
             if (root != null) {
+                CoreDocument doc = root.getDocument();
                 Component p = mParent;
                 while (p != null) {
                     p.mNeedsMeasure = true;
-                    if (p.isRelayoutBoundary()) {
+                    boolean boundary =
+                            doc != null ? p.isRelayoutBoundary(doc) : p.isRelayoutBoundary();
+                    if (boundary) {
                         root.registerDirtyBoundary(p);
                         break;
                     }
@@ -1680,7 +1976,7 @@ public class Component extends PaintOperation
             mAnimateMeasure.paint(context);
             if (mAnimateMeasure.isDone()) {
                 boolean triggerLayout = mAnimateMeasure.isBeforeLayout();
-                mVisibility = mAnimateMeasure.getTarget().getVisibility();
+                setCurrentVisibility(mAnimateMeasure.getTarget().getVisibility());
                 ComponentMeasurePool pool = context.getContext().getComponentMeasurePool();
                 pool.recycle(mAnimateMeasure.getOriginal());
                 pool.recycle(mAnimateMeasure.getTarget());
@@ -1745,19 +2041,17 @@ public class Component extends PaintOperation
         if (applyAnimationAsNeeded(context)) {
             return;
         }
-        if (mAnimationId != -1) {
-            StateLayout stateLayout = findAncestor(StateLayout.class);
-            if (stateLayout != null) {
-                Component shared =
-                        stateLayout.getSharedComponent(
-                                mAnimationId, stateLayout.measuredLayoutIndex);
+        if (mSharedStateLayout != null && mSharedStateSlots != null) {
+            int index = mSharedStateLayout.measuredLayoutIndex;
+            if (index >= 0 && index < mSharedStateSlots.length) {
+                Component shared = mSharedStateSlots[index];
                 if (shared != null && shared != this) {
                     shared.paint(context);
                     return;
                 }
             }
         }
-        if (isGone() || isInvisible()) {
+        if (!isVisible()) {
             return;
         }
         paintingComponent(context);

@@ -21,6 +21,7 @@ import androidx.compose.remote.core.Operation;
 import androidx.compose.remote.core.RemoteContext;
 import androidx.compose.remote.core.VariableSupport;
 import androidx.compose.remote.core.operations.Utils;
+import androidx.compose.remote.core.operations.layout.managers.LayoutManager;
 import androidx.compose.remote.core.operations.utilities.StringSerializer;
 
 import org.jspecify.annotations.NonNull;
@@ -108,6 +109,20 @@ public abstract class DimensionModifierOperation extends Operation
                 context.getDocument().getRootLayoutComponent().invalidateMeasure();
             }
         }
+        boolean compositional = LayoutManager.isCompositionalMeasure(context);
+        if (compositional
+                && (mType == Type.WEIGHT
+                        || mType == Type.FILL
+                        || mType == Type.FILL_PARENT_MAX_WIDTH
+                        || mType == Type.FILL_PARENT_MAX_HEIGHT)
+                && Utils.isVariable(mValue)) {
+            float pre = mOutValue;
+            mOutValue = context.getFloat(Utils.idFromNan(mValue));
+            if (pre != mOutValue
+                    && context.getDocument().getRootLayoutComponent() != null) {
+                context.getDocument().getRootLayoutComponent().invalidateMeasure();
+            }
+        }
     }
 
     @Override
@@ -125,6 +140,15 @@ public abstract class DimensionModifierOperation extends Operation
                 context.listensTo(Utils.idFromNan(mValue), this);
             }
             context.listensTo(RemoteContext.ID_DENSITY, this);
+        }
+        boolean compositional = LayoutManager.isCompositionalMeasure(context);
+        if (compositional
+                && (mType == Type.WEIGHT
+                        || mType == Type.FILL
+                        || mType == Type.FILL_PARENT_MAX_WIDTH
+                        || mType == Type.FILL_PARENT_MAX_HEIGHT)
+                && Utils.isVariable(mValue)) {
+            context.listensTo(Utils.idFromNan(mValue), this);
         }
     }
 

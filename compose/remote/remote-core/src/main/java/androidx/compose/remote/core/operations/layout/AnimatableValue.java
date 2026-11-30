@@ -18,6 +18,7 @@ package androidx.compose.remote.core.operations.layout;
 import androidx.annotation.RestrictTo;
 import androidx.compose.remote.core.PaintContext;
 import androidx.compose.remote.core.operations.Utils;
+import androidx.compose.remote.core.operations.layout.managers.LayoutManager;
 import androidx.compose.remote.core.operations.utilities.easing.FloatAnimation;
 import androidx.compose.remote.core.operations.utilities.easing.GeneralEasing;
 import androidx.compose.remote.core.serialize.MapSerializer;
@@ -33,6 +34,9 @@ public class AnimatableValue implements Serializable {
     float mValue = 0f;
 
     boolean mAnimateValueChanges = true;
+    boolean mInitialAnimateValueChanges = true;
+    boolean mHasSourceValue = false;
+    float mLastSourceValue = 0f;
     boolean mAnimate = false;
     long mAnimateTargetTime = 0;
     float mAnimateDuration = 300f;
@@ -51,6 +55,7 @@ public class AnimatableValue implements Serializable {
      */
     public AnimatableValue(float value, boolean animateValueChanges) {
         mAnimateValueChanges = animateValueChanges;
+        mInitialAnimateValueChanges = animateValueChanges;
         if (Utils.isVariable(value)) {
             mId = Utils.idFromNan(value);
             mIsVariable = true;
@@ -95,6 +100,58 @@ public class AnimatableValue implements Serializable {
         return mIsVariable ? Utils.asNan(mId) : mValue;
     }
 
+    private float evaluateCompositional(
+            @NonNull PaintContext context, float value, long timeMillis) {
+        if (!mHasSourceValue) {
+            mHasSourceValue = true;
+            mLastSourceValue = value;
+            mLastUpdate = timeMillis;
+            mValue = value;
+            mTargetRotationX = value;
+            return mValue;
+        }
+        if (value != mLastSourceValue) {
+            long interval = timeMillis - mLastUpdate;
+            mLastSourceValue = value;
+            mLastUpdate = timeMillis;
+            if (mInitialAnimateValueChanges && interval > mAnimateDuration) {
+                mStartRotationX = mValue;
+                mTargetRotationX = value;
+                mAnimate = true;
+                mAnimateTargetTime = timeMillis;
+                if (mMotionEasing == null) {
+                    mMotionEasing =
+                            new FloatAnimation(
+                                    mMotionEasingType,
+                                    mAnimateDuration / 1000f,
+                                    null,
+                                    0f,
+                                    Float.NaN);
+                    mMotionEasing.setTargetValue(1f);
+                }
+            } else {
+                mAnimate = false;
+                mValue = value;
+                mTargetRotationX = value;
+            }
+        }
+        if (mAnimate) {
+            // FloatAnimation duration is in seconds (mAnimateDuration / 1000f), so pass
+            // elapsed seconds instead of normalized progress.
+            float elapsed = timeMillis - mAnimateTargetTime;
+            float effectiveDuration = Math.max(0f, mAnimateDuration);
+            if (elapsed >= effectiveDuration) {
+                mAnimate = false;
+                mValue = mTargetRotationX;
+            } else {
+                float progress = elapsed <= 0f ? 0f : mMotionEasing.get(elapsed / 1000f);
+                mValue = (1 - progress) * mStartRotationX + progress * mTargetRotationX;
+                context.needsRepaint();
+            }
+        }
+        return mValue;
+    }
+
     /**
      * Evaluate going through FloatAnimation if needed
      *
@@ -107,6 +164,9 @@ public class AnimatableValue implements Serializable {
         }
         float value = context.getContext().mRemoteComposeState.getFloat(mId);
         long timeMillis = context.getClock().millis();
+        if (LayoutManager.isCompositionalMeasure(context)) {
+            return evaluateCompositional(context, value, timeMillis);
+        }
         if (value != mValue) {
             long lastUpdate = timeMillis;
             long interval = lastUpdate - mLastUpdate;

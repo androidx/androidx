@@ -293,7 +293,13 @@ public class CoreText extends LayoutManager implements VariableSupport, Accessib
         }
 
         String cachedString = context.getText(mTextId);
-        if (cachedString != null && cachedString.equalsIgnoreCase(mCachedString) && mType != -1) {
+        boolean compositional = LayoutManager.isCompositionalMeasure(context);
+        boolean sameText =
+                cachedString != null
+                        && (compositional
+                                ? cachedString.equals(mCachedString)
+                                : cachedString.equalsIgnoreCase(mCachedString));
+        if (sameText && mType != -1) {
             if ((!mAutosize && mMeasureFontSize != mFontSizeValue)
                     || mMeasureFontWeight != mFontWeightValue) {
                 invalidateMeasure();
@@ -493,9 +499,13 @@ public class CoreText extends LayoutManager implements VariableSupport, Accessib
         RemoteContext remoteContext = context.getContext();
         remoteContext.mLastComponent = this;
 
+        boolean compositional = LayoutManager.isCompositionalMeasure(context);
         context.save();
         context.translate(mX, mY);
         if (mGraphicsLayerModifier != null) {
+            if (compositional) {
+                mGraphicsLayerModifier.paint(context);
+            }
             context.startGraphicsLayer((int) getWidth(), (int) getHeight());
             mCachedAttributes.clear();
             mGraphicsLayerModifier.fillInAttributes(mCachedAttributes);
@@ -527,6 +537,15 @@ public class CoreText extends LayoutManager implements VariableSupport, Accessib
         }
         context.replacePaint(mPaint);
         if (mCachedString == null) {
+            if (compositional) {
+                context.restorePaint();
+                if (mGraphicsLayerModifier != null) {
+                    context.endGraphicsLayer();
+                }
+                context.translate(-tx, -ty);
+                context.restore();
+                context.getContext().mLastComponent = prev;
+            }
             return;
         }
         int length = mCachedString.length();
@@ -712,6 +731,9 @@ public class CoreText extends LayoutManager implements VariableSupport, Accessib
             mCachedString = mNewString;
         }
         if (mCachedString == null) {
+            if (LayoutManager.isCompositionalMeasure(context)) {
+                context.restorePaint();
+            }
             return;
         }
 
@@ -822,7 +844,11 @@ public class CoreText extends LayoutManager implements VariableSupport, Accessib
             context.getTextBounds(mTextId, 0, mCachedString.length(), flags, bounds);
             mBaseline = -bounds[1];
         }
-        if (forceComplex || (bounds[2] - bounds[1] > maxWidth && mMaxLines > 1 && maxWidth > 0f)) {
+        float measuredTextWidth =
+                LayoutManager.isCompositionalMeasure(context)
+                        ? bounds[2] - bounds[0]
+                        : bounds[2] - bounds[1];
+        if (forceComplex || (measuredTextWidth > maxWidth && mMaxLines > 1 && maxWidth > 0f)) {
             if (inAutosize) {
                 flags |= PaintContext.TEXT_MEASURE_AUTOSIZE;
             }

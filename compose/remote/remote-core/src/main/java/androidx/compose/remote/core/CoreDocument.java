@@ -1335,7 +1335,10 @@ public class CoreDocument implements Serializable {
         mUseFeatureLTResize = useFeature(Header.FEATURE_LT_RESIZE);
         mUseFeatureDataPassCanvasOps = useFeature(Header.FEATURE_DATA_PASS_CANVAS_OPS);
 
-        mMeasureVersion = featureIntValue(Header.FEATURE_MEASURE_VERSION);
+        int measureVersion = featureIntValue(Header.FEATURE_MEASURE_VERSION);
+        if (measureVersion != -1) {
+            mMeasureVersion = measureVersion;
+        }
         int optLevel = featureIntValue(Header.FEATURE_OPTIMIZATION_LEVEL);
         if (optLevel != -1) {
             mOptimizationLevel = optLevel;
@@ -1356,6 +1359,7 @@ public class CoreDocument implements Serializable {
             }
         }
         if (mRootLayoutComponent != null) {
+            mRootLayoutComponent.setDocument(this);
             mRootLayoutComponent.setHasTouchListeners(hasTouchOperations);
             mRootLayoutComponent.assignIds(mLastId);
         }
@@ -2321,6 +2325,9 @@ public class CoreDocument implements Serializable {
         int w = getWidth();
         assignAllLayoutIndices();
         if (mRootLayoutComponent != null) {
+            if (context.getPaintContext() != null) {
+                context.getPaintContext().setMeasureVersion(mMeasureVersion);
+            }
             context.mWidth = maxWidth;
             context.mHeight = maxHeight;
 

@@ -105,6 +105,24 @@ public class OffsetModifierOperation extends DecoratorModifierOperation implemen
         return (indent != null ? indent : "") + toString();
     }
 
+    /** Returns the resolved horizontal offset in pixels for {@code context}. */
+    public float getResolvedX(@NonNull RemoteContext context) {
+        float x = mXValue;
+        if (context.getDensityBehavior() == CoreDocument.DENSITY_BEHAVIOR_DP) {
+            x *= context.getDensity();
+        }
+        return x;
+    }
+
+    /** Returns the resolved vertical offset in pixels for {@code context}. */
+    public float getResolvedY(@NonNull RemoteContext context) {
+        float y = mYValue;
+        if (context.getDensityBehavior() == CoreDocument.DENSITY_BEHAVIOR_DP) {
+            y *= context.getDensity();
+        }
+        return y;
+    }
+
     @Override
     public void paint(@NonNull PaintContext context) {
         float x = mXValue;

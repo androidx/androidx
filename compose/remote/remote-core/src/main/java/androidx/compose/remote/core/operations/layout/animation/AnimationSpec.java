@@ -454,9 +454,7 @@ public class AnimationSpec extends Operation implements ModifierOperation {
         buffer.writeInt(enterAnimation);
         buffer.writeInt(exitAnimation);
         if ((enterAnimation & 0xFF) == ANIMATION.CUSTOM.ordinal()
-                || (exitAnimation & 0xFF) == ANIMATION.CUSTOM.ordinal()
-                || enterFunctionId != -1
-                || exitFunctionId != -1) {
+                || (exitAnimation & 0xFF) == ANIMATION.CUSTOM.ordinal()) {
             buffer.writeInt(enterFunctionId);
             buffer.writeInt(exitFunctionId);
         }

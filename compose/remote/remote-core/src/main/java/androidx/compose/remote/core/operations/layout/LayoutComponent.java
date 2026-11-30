@@ -51,6 +51,7 @@ import androidx.compose.remote.core.operations.layout.modifiers.HeightInModifier
 import androidx.compose.remote.core.operations.layout.modifiers.HeightModifierOperation;
 import androidx.compose.remote.core.operations.layout.modifiers.LayoutComputeOperation;
 import androidx.compose.remote.core.operations.layout.modifiers.ModifierOperation;
+import androidx.compose.remote.core.operations.layout.modifiers.OffsetModifierOperation;
 import androidx.compose.remote.core.operations.layout.modifiers.PaddingModifierOperation;
 import androidx.compose.remote.core.operations.layout.modifiers.ScrollModifierOperation;
 import androidx.compose.remote.core.operations.layout.modifiers.ScrollModifierOperation2;
@@ -165,10 +166,94 @@ public class LayoutComponent extends Component {
     }
 
     @Nullable ArrayList<LayoutComputeOperation> mComputedLayoutModifiers = null;
+    private boolean mHasDynamicPosition = false;
+    private boolean mHasDynamicSize = false;
+    @Nullable private ArrayList<Component> mSortedZIndexChildren = null;
+    private float @Nullable [] mLastZIndices = null;
+    private boolean mZIndexSortDirty = true;
+
+    @Override
+    protected void propagateAncestorVisibilityToChildren(int effectiveVisibility) {
+        for (int i = 0; i < mChildrenComponents.size(); i++) {
+            mChildrenComponents.get(i).updateAncestorVisibility(effectiveVisibility, this);
+        }
+    }
 
     @Override
     public boolean hasComputedLayout() {
         return mComputedLayoutModifiers != null;
+    }
+
+    @Override
+    public boolean hasDynamicPosition() {
+        return mHasDynamicPosition || super.hasDynamicPosition();
+    }
+
+    @Override
+    public boolean hasDynamicSize() {
+        return mHasDynamicSize || super.hasDynamicSize();
+    }
+
+    private void addComputedLayoutModifier(@NonNull LayoutComputeOperation modifier) {
+        if (mComputedLayoutModifiers == null) {
+            mComputedLayoutModifiers = new ArrayList<>();
+        }
+        modifier.setParent(this);
+        mComputedLayoutModifiers.add(modifier);
+        if (modifier.getType() == LayoutComputeOperation.TYPE_POSITION) {
+            mHasDynamicPosition = true;
+        } else if (modifier.getType() == LayoutComputeOperation.TYPE_MEASURE) {
+            mHasDynamicSize = true;
+        }
+    }
+
+    /**
+     * Returns children sorted stably by evaluated z-index without per-frame allocations. Reuses
+     * the cached order when no child's z-index has changed since the last query.
+     */
+    @NonNull
+    ArrayList<Component> getSortedZIndexChildren(@NonNull RemoteContext context) {
+        int count = mChildrenComponents.size();
+        boolean needsRebuild =
+                mSortedZIndexChildren == null
+                        || mLastZIndices == null
+                        || mLastZIndices.length != count;
+        boolean valuesChanged = needsRebuild || mZIndexSortDirty;
+        if (needsRebuild) {
+            mSortedZIndexChildren = new ArrayList<>(count);
+            mLastZIndices = new float[count];
+        }
+        for (int i = 0; i < count; i++) {
+            float zIndex = mChildrenComponents.get(i).getZIndex(context);
+            if (!valuesChanged && Float.compare(zIndex, mLastZIndices[i]) != 0) {
+                valuesChanged = true;
+            }
+            mLastZIndices[i] = zIndex;
+        }
+        if (valuesChanged) {
+            mSortedZIndexChildren.clear();
+            for (int i = 0; i < count; i++) {
+                mSortedZIndexChildren.add(mChildrenComponents.get(i));
+            }
+            stableSortByZIndex(mSortedZIndexChildren);
+            mZIndexSortDirty = false;
+        }
+        return mSortedZIndexChildren;
+    }
+
+    /** In-place stable insertion sort by {@link Component#getZIndex()} with zero allocations. */
+    private static void stableSortByZIndex(@NonNull ArrayList<Component> children) {
+        int count = children.size();
+        for (int i = 1; i < count; i++) {
+            Component key = children.get(i);
+            float keyZIndex = key.getZIndex();
+            int j = i - 1;
+            while (j >= 0 && Float.compare(children.get(j).getZIndex(), keyZIndex) > 0) {
+                children.set(j + 1, children.get(j));
+                j--;
+            }
+            children.set(j + 1, key);
+        }
     }
 
     @Override
@@ -207,6 +292,14 @@ public class LayoutComponent extends Component {
         return mZIndex;
     }
 
+    @Override
+    float getZIndex(@NonNull RemoteContext context) {
+        if (mZIndexModifier != null) {
+            return mZIndexModifier.evaluateValue(context);
+        }
+        return mZIndex;
+    }
+
     @Nullable protected LayoutComponentContent mContent = null;
 
     // Should be removed after ImageLayout is in
@@ -239,13 +332,16 @@ public class LayoutComponent extends Component {
         ArrayList<Operation> supportedOperations = new ArrayList<>();
 
         mChildrenComponents.clear();
-        mComponentModifiers.getModifiersList().clear();
+        mComponentModifiers.clear();
         mWidthModifier = null;
         mHeightModifier = null;
         mZIndexModifier = null;
         mGraphicsLayerModifier = null;
         mPropertyBundle = null;
         mComputedLayoutModifiers = null;
+        mHasDynamicPosition = false;
+        mHasDynamicSize = false;
+        mZIndexSortDirty = true;
         mHorizontalScrollDelegate = null;
         mVerticalScrollDelegate = null;
 
@@ -291,15 +387,14 @@ public class LayoutComponent extends Component {
                 if (op instanceof ComponentVisibilityOperation) {
                     ((ComponentVisibilityOperation) op).setParent(this);
                 }
+                if (op instanceof PaddingModifierOperation) {
+                    ((PaddingModifierOperation) op).setParent(this);
+                }
                 if (op instanceof AlignByModifierOperation) {
                     ((AlignByModifierOperation) op).setParent(this);
                 }
                 if (op instanceof LayoutComputeOperation) {
-                    if (mComputedLayoutModifiers == null) {
-                        mComputedLayoutModifiers = new ArrayList<>();
-                    }
-                    ((LayoutComputeOperation) op).setParent(this);
-                    mComputedLayoutModifiers.add((LayoutComputeOperation) op);
+                    addComputedLayoutModifier((LayoutComputeOperation) op);
                 }
                 if (op instanceof ScrollModifierOperation) {
                     ((ScrollModifierOperation) op).inflate(this);
@@ -314,15 +409,14 @@ public class LayoutComponent extends Component {
                     if (modifier instanceof ComponentVisibilityOperation) {
                         ((ComponentVisibilityOperation) modifier).setParent(this);
                     }
+                    if (modifier instanceof PaddingModifierOperation) {
+                        ((PaddingModifierOperation) modifier).setParent(this);
+                    }
                     if (modifier instanceof AlignByModifierOperation) {
                         ((AlignByModifierOperation) modifier).setParent(this);
                     }
                     if (modifier instanceof LayoutComputeOperation) {
-                        if (mComputedLayoutModifiers == null) {
-                            mComputedLayoutModifiers = new ArrayList<>();
-                        }
-                        ((LayoutComputeOperation) modifier).setParent(this);
-                        mComputedLayoutModifiers.add((LayoutComputeOperation) modifier);
+                        addComputedLayoutModifier((LayoutComputeOperation) modifier);
                     }
                     if (modifier instanceof ScrollModifierOperation) {
                         ((ScrollModifierOperation) modifier).inflate(this);
@@ -481,6 +575,18 @@ public class LayoutComponent extends Component {
         if (context.getTouchVersion() == LayoutManager.FIX_TOUCH_EVENT) {
             value[0] += mX;
             value[1] += mY;
+            if (LayoutManager.isCompositionalMeasure(context)
+                    && mComponentModifiers.hasOffsetModifier()) {
+                ArrayList<ModifierOperation> modifiers = mComponentModifiers.getModifiersList();
+                for (int i = 0; i < modifiers.size(); i++) {
+                    ModifierOperation op = modifiers.get(i);
+                    if (op instanceof OffsetModifierOperation) {
+                        OffsetModifierOperation offsetModifier = (OffsetModifierOperation) op;
+                        value[0] += offsetModifier.getResolvedX(context);
+                        value[1] += offsetModifier.getResolvedY(context);
+                    }
+                }
+            }
             if (!forSelf) {
                 value[0] += mPaddingLeft + getScrollX();
                 value[1] += mPaddingTop + getScrollY();
@@ -564,7 +670,12 @@ public class LayoutComponent extends Component {
         if (context.isVisualDebug()) {
             debugBox(this, context);
         }
+        boolean compositional = LayoutManager.isCompositionalMeasure(context);
         if (mGraphicsLayerModifier != null) {
+            if (compositional) {
+                // Evaluate variable-bound attributes before filling in Frame-1 layer attributes.
+                mGraphicsLayerModifier.paint(context);
+            }
             context.startGraphicsLayer((int) getWidth(), (int) getHeight());
             mCachedAttributes.clear();
             mGraphicsLayerModifier.fillInAttributes(mCachedAttributes);
@@ -602,10 +713,15 @@ public class LayoutComponent extends Component {
             mVerticalScrollDelegate.applyEdgeEffect(context, this, ScrollingEdgeEffect.PRE_DRAW);
         }
         if (mChildrenHaveZIndex) {
-            // TODO -- should only sort when something has changed
-            ArrayList<Component> sorted = new ArrayList<Component>(mChildrenComponents);
-            sorted.sort((a, b) -> (int) (a.getZIndex() - b.getZIndex()));
-            for (Component child : sorted) {
+            ArrayList<Component> sorted;
+            if (compositional) {
+                sorted = getSortedZIndexChildren(remoteContext);
+            } else {
+                sorted = new ArrayList<Component>(mChildrenComponents);
+                sorted.sort((a, b) -> (int) (a.getZIndex() - b.getZIndex()));
+            }
+            for (int i = 0; i < sorted.size(); i++) {
+                Component child = sorted.get(i);
                 if (child.isDirty() && child instanceof VariableSupport) {
                     child.updateVariables(context.getContext());
                     child.markNotDirty();
@@ -623,7 +739,7 @@ public class LayoutComponent extends Component {
                 child.paint(context);
             }
         }
-        if (mGraphicsLayerModifier != null) {
+        if (!compositional && mGraphicsLayerModifier != null) {
             context.endGraphicsLayer();
         }
         if (mHorizontalScrollDelegate != null) {
@@ -633,6 +749,10 @@ public class LayoutComponent extends Component {
         if (mVerticalScrollDelegate != null) {
             mVerticalScrollDelegate.applyEdgeEffect(context, this, ScrollingEdgeEffect.POST_DRAW);
             context.restore();
+        }
+        if (compositional && mGraphicsLayerModifier != null) {
+            // End graphics layer after restoring inner scroll save() frames (LIFO nesting).
+            context.endGraphicsLayer();
         }
         context.translate(-tx, -ty);
         context.restore();
@@ -651,6 +771,12 @@ public class LayoutComponent extends Component {
         }
         updatePadding();
         context.mLastComponent = prev;
+    }
+
+    /** Recomputes aggregated padding and invalidates layout on dynamic padding changes. */
+    public void onPaddingUpdated() {
+        updatePadding();
+        invalidateMeasure();
     }
 
     private void updatePadding() {
@@ -696,7 +822,7 @@ public class LayoutComponent extends Component {
                     w = isMin ? 0f : Float.MAX_VALUE;
                 }
                 DimensionInModifierOperation widthIn = o.getWidthIn();
-                if (widthIn != null) {
+                if (widthIn != null && !LayoutManager.isCompositionalMeasure(context)) {
                     w = Math.max(w, widthIn.getMin());
                 }
                 break;
@@ -785,7 +911,7 @@ public class LayoutComponent extends Component {
                     h = isMin ? 0f : Float.MAX_VALUE;
                 }
                 DimensionInModifierOperation heightIn = o.getHeightIn();
-                if (heightIn != null) {
+                if (heightIn != null && !LayoutManager.isCompositionalMeasure(context)) {
                     h = Math.max(h, heightIn.getMin());
                 }
                 break;
