@@ -40,7 +40,10 @@ private constructor(tag: String, dimensions: Dimensions = Dimensions(0, 0)) :
         /** Mobile Phone lockscreen surface or Keyguard glanceable surface. */
         @JvmField public val MOBILE_LOCK_SCREEN: AppWidgetSurface = AppWidgetSurface("keyguard")
 
+        /** XR glasses surface. */
+        @JvmField public val XR: AppWidgetSurface = AppWidgetSurface("xr")
+
         internal val ALL: List<AppWidgetSurface> =
-            Collections.unmodifiableList(listOf(MOBILE_HOME_SCREEN, MOBILE_LOCK_SCREEN))
+            Collections.unmodifiableList(listOf(MOBILE_HOME_SCREEN, MOBILE_LOCK_SCREEN, XR))
     }
 }

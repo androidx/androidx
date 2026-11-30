@@ -25,6 +25,11 @@ import androidx.annotation.RestrictTo
 @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
 public object AppWidgetSurfaceDetector {
 
+    /** Bitmask value of platform `AppWidgetProviderInfo.WIDGET_CATEGORY_XR`, added in API 37. */
+    // TODO: Replace with AppWidgetProviderInfo.WIDGET_CATEGORY_XR once AndroidX SDK prebuilts
+    //  include it.
+    internal const val WIDGET_CATEGORY_XR: Int = 0x10
+
     /**
      * Resolves the [AppWidgetSurface] from platform [AppWidgetProviderInfo.widgetCategory] integer
      * flags.
@@ -34,6 +39,7 @@ public object AppWidgetSurfaceDetector {
      */
     public fun fromHostCategory(category: Int): AppWidgetSurface {
         return when {
+            (category and WIDGET_CATEGORY_XR) != 0 -> AppWidgetSurface.XR
             (category and AppWidgetProviderInfo.WIDGET_CATEGORY_KEYGUARD) != 0 &&
                 (category and AppWidgetProviderInfo.WIDGET_CATEGORY_NOT_KEYGUARD) == 0 -> {
                 AppWidgetSurface.MOBILE_LOCK_SCREEN
@@ -94,6 +100,9 @@ public object AppWidgetSurfaceDetector {
                 AppWidgetSurface.MOBILE_LOCK_SCREEN to
                     AppWidgetProviderInfo.WIDGET_CATEGORY_KEYGUARD
             )
+        }
+        if ((categories and WIDGET_CATEGORY_XR) != 0) {
+            results.add(AppWidgetSurface.XR to WIDGET_CATEGORY_XR)
         }
         if (results.isEmpty()) {
             val fallbackCategory =

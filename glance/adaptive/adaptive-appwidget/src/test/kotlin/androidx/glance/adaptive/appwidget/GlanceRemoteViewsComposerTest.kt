@@ -38,6 +38,7 @@ import androidx.glance.adaptive.appwidget.renderer.RemoteViewsRenderOutput
 import androidx.glance.adaptive.appwidget.renderer.remoteComposeRenderer
 import androidx.glance.adaptive.appwidget.renderer.remoteViewsRenderer
 import androidx.glance.adaptive.appwidget.selection.AppWidgetSurface
+import androidx.glance.adaptive.appwidget.selection.AppWidgetSurfaceDetector
 import androidx.glance.adaptive.core.renderer.TemplateRenderer
 import androidx.glance.adaptive.core.selection.Dimensions
 import androidx.glance.adaptive.core.templates.GlanceAdaptiveTemplate
@@ -90,8 +91,9 @@ class GlanceRemoteViewsComposerTest {
         bindWidget(401, hostCategory = AppWidgetProviderInfo.WIDGET_CATEGORY_HOME_SCREEN)
         bindWidget(402, hostCategory = AppWidgetProviderInfo.WIDGET_CATEGORY_KEYGUARD)
         bindWidget(403, hostCategory = AppWidgetProviderInfo.WIDGET_CATEGORY_NOT_KEYGUARD)
+        bindWidget(404, hostCategory = AppWidgetSurfaceDetector.WIDGET_CATEGORY_XR)
 
-        val groups = groupInstances(401, 402, 403)
+        val groups = groupInstances(401, 402, 403, 404)
 
         assertThat(groups)
             .containsExactly(
@@ -99,6 +101,8 @@ class GlanceRemoteViewsComposerTest {
                 listOf(401, 403),
                 RenderTarget(AppWidgetSurface.MOBILE_LOCK_SCREEN, UNSPECIFIED),
                 listOf(402),
+                RenderTarget(AppWidgetSurface.XR, UNSPECIFIED),
+                listOf(404),
             )
     }
 
