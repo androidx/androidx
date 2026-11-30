@@ -16,7 +16,6 @@
 
 package androidx.compose.remote.creation.compose.layout
 
-import androidx.annotation.RestrictTo
 import androidx.compose.remote.core.operations.layout.modifiers.DimensionModifierOperation.Type
 import androidx.compose.remote.creation.compose.capture.RemoteComposeCreationState
 import androidx.compose.remote.creation.compose.modifier.AlignByBaselineModifier
@@ -29,14 +28,29 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.Stable
 
-@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
+/** Receiver scope used by [RemoteRow] for its content. */
 @RemoteLayoutScopeMarker
 @Immutable
 public sealed interface RemoteRowScope {
+    /**
+     * Sets the horizontal weight of this element relative to its siblings in the [RemoteRow].
+     *
+     * Example of distributing width proportionally across children using `weight`:
+     *
+     * @sample androidx.compose.remote.creation.compose.samples.RemoteRowWeightSample
+     * @param weight proportional width to allocate to this element. Must be non-negative (`>= 0f`).
+     * @return a [RemoteModifier] that allocates width proportional to `weight`
+     */
     @Stable
     public fun RemoteModifier.weight(weight: RemoteFloat): RemoteModifier =
         then(WidthModifier(Type.WEIGHT, weight))
 
+    /**
+     * Aligns this layout with sibling layouts in a [RemoteRow] by their shared first baseline.
+     *
+     * @sample androidx.compose.remote.creation.compose.samples.RemoteRowAlignByBaselineSample
+     * @return a [RemoteModifier] that aligns the layout by its first baseline
+     */
     @Stable
     public fun RemoteModifier.alignByBaseline(): RemoteModifier = then(AlignByBaselineModifier)
 }
@@ -68,7 +82,25 @@ internal class RemoteRowNode : RemoteLayoutNode() {
     }
 }
 
-@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
+/**
+ * A layout composable that positions its children in a horizontal sequence.
+ *
+ * `RemoteRow` allows you to arrange children horizontally and control their [horizontalArrangement]
+ * (spacing) and [verticalAlignment].
+ *
+ * Example of arranging children horizontally with spacing:
+ *
+ * @sample androidx.compose.remote.creation.compose.samples.RemoteRowSample
+ *
+ * Example of distributing horizontal space using [RemoteRowScope.weight]:
+ *
+ * @sample androidx.compose.remote.creation.compose.samples.RemoteRowWeightSample
+ * @param modifier modifier to be applied to this row. Defaults to [RemoteModifier].
+ * @param horizontalArrangement The [RemoteArrangement.Horizontal] of the children. Defaults to
+ *   [RemoteArrangement.Start].
+ * @param verticalAlignment The [RemoteAlignment.Vertical] of the children. Defaults to [RemoteAlignment.Top].
+ * @param content content of the row, which has access to [RemoteRowScope]
+ */
 @RemoteComposable
 @Composable
 public fun RemoteRow(

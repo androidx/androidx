@@ -16,7 +16,6 @@
 
 package androidx.compose.remote.creation.compose.layout
 
-import androidx.annotation.RestrictTo
 import androidx.compose.remote.core.operations.layout.managers.CollapsiblePriority
 import androidx.compose.remote.creation.compose.capture.RemoteComposeCreationState
 import androidx.compose.remote.creation.compose.modifier.CollapsiblePriorityModifier
@@ -28,10 +27,23 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.Stable
 
-@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
+/** Scope for the children of [RemoteCollapsibleRow]. */
 @RemoteLayoutScopeMarker
 @Immutable
 public sealed interface RemoteCollapsibleRowScope : RemoteRowScope {
+    /**
+     * Sets the collapsible priority of the child.
+     *
+     * Priority determines the order in which children are hidden when space is limited. Higher
+     * priority items remain visible longer. Items with the same priority are hidden sequentially in
+     * reverse layout order (last child with same priority is hidden first).
+     *
+     * Example of assigning collapsible priorities to children in a [RemoteCollapsibleRow]:
+     *
+     * @sample androidx.compose.remote.creation.compose.samples.RemoteCollapsibleRowSample
+     * @param priority priority of the child; higher values are prioritized to remain visible longer
+     * @return a [RemoteModifier] that assigns horizontal collapsible `priority` to the child
+     */
     @Stable
     public fun RemoteModifier.collapsiblePriority(priority: Float): RemoteModifier =
         then(CollapsiblePriorityModifier(CollapsiblePriority.HORIZONTAL, RemoteFloat(priority)))
@@ -64,7 +76,27 @@ internal class RemoteCollapsibleRowNode : RemoteLayoutNode() {
     }
 }
 
-@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
+/**
+ * A collapsible row layout that organizes its children horizontally.
+ *
+ * When available horizontal space is insufficient, children are hidden (collapsed) rather than
+ * shrunk or wrapped. Children are hidden based on their
+ * [RemoteCollapsibleRowScope.collapsiblePriority], with lower priority items being hidden first.
+ * Children without priority set have the highest priority.
+ *
+ * Children can be configured with [RemoteCollapsibleRowScope.weight] and
+ * [RemoteCollapsibleRowScope.collapsiblePriority] to control how they behave when the row is
+ * collapsed.
+ *
+ * Example of hiding lower-priority children when horizontal space is constrained:
+ *
+ * @sample androidx.compose.remote.creation.compose.samples.RemoteCollapsibleRowSample
+ * @param modifier modifier to apply to this layout. Defaults to [RemoteModifier].
+ * @param horizontalArrangement The [RemoteArrangement.Horizontal] of the children. Defaults to
+ *   [RemoteArrangement.Start].
+ * @param verticalAlignment The [RemoteAlignment.Vertical] of the children. Defaults to [RemoteAlignment.Top].
+ * @param content children of the row
+ */
 @RemoteComposable
 @Composable
 public fun RemoteCollapsibleRow(

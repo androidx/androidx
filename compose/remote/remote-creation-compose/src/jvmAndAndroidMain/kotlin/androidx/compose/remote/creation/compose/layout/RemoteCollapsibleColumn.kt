@@ -16,7 +16,6 @@
 
 package androidx.compose.remote.creation.compose.layout
 
-import androidx.annotation.RestrictTo
 import androidx.compose.remote.core.operations.layout.managers.CollapsiblePriority
 import androidx.compose.remote.creation.compose.capture.RemoteComposeCreationState
 import androidx.compose.remote.creation.compose.modifier.CollapsiblePriorityModifier
@@ -28,10 +27,23 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.Stable
 
-@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
+/** Scope for the children of [RemoteCollapsibleColumn]. */
 @RemoteLayoutScopeMarker
 @Immutable
 public sealed interface RemoteCollapsibleColumnScope : RemoteColumnScope {
+    /**
+     * Sets the collapsible priority of the child.
+     *
+     * Priority determines the order in which children are hidden when space is limited. Higher
+     * priority items remain visible longer. Items with the same priority are hidden sequentially in
+     * reverse layout order (last child with same priority is hidden first).
+     *
+     * Example of assigning collapsible priorities to children in a [RemoteCollapsibleColumn]:
+     *
+     * @sample androidx.compose.remote.creation.compose.samples.RemoteCollapsibleColumnSample
+     * @param priority priority of the child; higher values are prioritized to remain visible longer
+     * @return a [RemoteModifier] that assigns vertical collapsible `priority` to the child
+     */
     @Stable
     public fun RemoteModifier.collapsiblePriority(priority: Float): RemoteModifier =
         then(CollapsiblePriorityModifier(CollapsiblePriority.VERTICAL, RemoteFloat(priority)))
@@ -60,7 +72,28 @@ internal class RemoteCollapsibleColumnNode : RemoteLayoutNode() {
     }
 }
 
-@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
+/**
+ * A collapsible column layout that organizes its children vertically.
+ *
+ * When available vertical space is insufficient, children are hidden (collapsed) rather than shrunk
+ * or wrapped. Children are hidden based on their
+ * [RemoteCollapsibleColumnScope.collapsiblePriority], with lower priority items being hidden first.
+ * Children without priority set have the highest priority.
+ *
+ * Children can be configured with [RemoteCollapsibleColumnScope.weight] and
+ * [RemoteCollapsibleColumnScope.collapsiblePriority] to control how they behave when the column is
+ * collapsed.
+ *
+ * Example of hiding lower-priority children when vertical space is constrained:
+ *
+ * @sample androidx.compose.remote.creation.compose.samples.RemoteCollapsibleColumnSample
+ * @param modifier modifier to apply to this layout. Defaults to [RemoteModifier].
+ * @param verticalArrangement The [RemoteArrangement.Vertical] of the children. Defaults to
+ *   [RemoteArrangement.Top].
+ * @param horizontalAlignment The [RemoteAlignment.Horizontal] of the children. Defaults to
+ *   [RemoteAlignment.Start].
+ * @param content children of the column
+ */
 @RemoteComposable
 @Composable
 public fun RemoteCollapsibleColumn(

@@ -16,7 +16,8 @@
 
 package androidx.compose.remote.creation.compose.layout
 
-import androidx.annotation.RestrictTo
-
-@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
+/**
+ * Marks a layout scope for RemoteCompose layout containers, preventing implicit access to outer
+ * layout scopes in nested layouts.
+ */
 @DslMarker public annotation class RemoteLayoutScopeMarker
