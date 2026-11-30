@@ -117,11 +117,11 @@ import java.util.zip.CRC32;
  *         <li>The XMP spec part 3 section 3.3.2 forbids the XMP tag (700) being present in the Exif
  *             segment of JPEG files (i.e. XMP should always be in a separate APP1 segment).
  *         <li>If XMP is present in both Exif and separate segments, the XMP from the Exif segment
- *             is returned from {@link #getAttributeBytes} and modifications to the XMP with {@link
- *             #setAttribute} are written back to the XMP in the Exif segment, the XMP in the
- *             separate segment is preserved unmodified. This is contrary to the spec described
- *             above (which suggests the standalone XMP should be preferred over the XMP in the Exif
- *             segment).
+ *             is returned from {@link #getAttributeBytes} and non-null modifications to the XMP
+ *             with {@link #setAttribute} are written back to the XMP in the Exif segment; the XMP
+ *             in the separate segment is preserved unmodified. This is contrary to the spec
+ *             described above (which suggests the standalone XMP should be preferred over the XMP
+ *             in the Exif segment).
  *         <li>If XMP is not present in either location, and is added with {@link #setAttribute}, it
  *             is written as a standalone segment, in line with the spec described above.
  *       </ul>
@@ -131,9 +131,9 @@ import java.util.zip.CRC32;
  *             WebP) define a separate chunk for XMP data (an {@code iTXt} chunk in PNG and an
  *             {@code 'XMP '} RIFF chunk in WebP).
  *         <li>If XMP is present in both Exif and the separate chunk, the XMP from the separate
- *             chunk is returned from {@link #getAttributeBytes} and modifications to the XMP with
- *             {@link #setAttribute} are written back to the separate chunk; the XMP in Exif is
- *             preserved unmodified.
+ *             chunk is returned from {@link #getAttributeBytes} and non-null modifications to the
+ *             XMP with {@link #setAttribute} are written back to the separate chunk; the XMP in
+ *             Exif is preserved unmodified.
  *         <li>If XMP is present only in Exif, it is read from and written back to Exif.
  *         <li>If XMP is not present in either location, and is added with {@link #setAttribute}, it
  *             is written in the separate chunk.
@@ -144,6 +144,9 @@ import java.util.zip.CRC32;
  *             segment is returned from {@link #getAttributeBytes}.
  *       </ul>
  * </ul>
+ *
+ * <p>In all formats, calling {@link #setAttribute} with {@link #TAG_XMP} and a {@code null} value
+ * removes XMP from both Exif (tag 700) and any separate segment or chunk.
  */
 public class ExifInterface {
     private static final String TAG = "ExifInterface";
@@ -4153,7 +4156,7 @@ public class ExifInterface {
      * <p>This means the file the instance was loaded with, or the file created by the last call to
      * {@link #saveAttributes()}.
      */
-    private boolean mFileOnDiskContainsSeparateXmpMarker;
+    @VisibleForTesting boolean mFileOnDiskContainsSeparateXmpMarker;
 
     // Pattern to check non zero timestamp
     private static final Pattern NON_ZERO_TIME_PATTERN = Pattern.compile(".*[1-9].*");
@@ -4586,6 +4589,14 @@ public class ExifInterface {
         }
 
         if (TAG_XMP.equals(tag)) {
+            if (value == null) {
+                // Setting TAG_XMP to null removes XMP from both the separate segment/chunk and
+                // all IFDs (including IFD_TYPE_THUMBNAIL if validateImages() moved an IFD there),
+                // so shadowed XMP is not left behind or re-exposed.
+                mXmpFromSeparateMarker = null;
+                removeAttribute(TAG_XMP);
+                return;
+            }
             boolean containsTiff700Xmp =
                     mAttributes[IFD_TYPE_PRIMARY].containsKey(TAG_XMP)
                             || mAttributes[IFD_TYPE_PREVIEW].containsKey(TAG_XMP);
@@ -4594,7 +4605,7 @@ public class ExifInterface {
                             && (mXmpFromSeparateMarker != null || !containsTiff700Xmp))
                     || (xmpHandling == XMP_HANDLING_PREFER_TIFF_700_IF_PRESENT
                             && !containsTiff700Xmp)) {
-                mXmpFromSeparateMarker = value != null ? ExifAttribute.createByte(value) : null;
+                mXmpFromSeparateMarker = ExifAttribute.createByte(value);
                 return;
             }
         }
@@ -5110,6 +5121,8 @@ public class ExifInterface {
                 tempFile.delete();
             }
         }
+
+        mFileOnDiskContainsSeparateXmpMarker = mXmpFromSeparateMarker != null;
 
         // Discard the thumbnail in memory
         mThumbnailBytes = null;
@@ -6689,7 +6702,6 @@ public class ExifInterface {
             dataOutputStream.writeUnsignedShort(length);
             dataOutputStream.write(IDENTIFIER_XMP_APP1);
             dataOutputStream.write(mXmpFromSeparateMarker.bytes);
-            mFileOnDiskContainsSeparateXmpMarker = true;
         }
 
         byte[] bytes = new byte[4096];
@@ -6872,7 +6884,6 @@ public class ExifInterface {
         dataOutputStream.write(mXmpFromSeparateMarker.bytes);
         crc.update(mXmpFromSeparateMarker.bytes);
         dataOutputStream.writeInt((int) crc.getValue());
-        mFileOnDiskContainsSeparateXmpMarker = true;
     }
 
     // A WebP file has a header and a series of chunks.
@@ -7135,7 +7146,6 @@ public class ExifInterface {
             // Copy any non-RIFF trailing data
             copy(totalInputStream, totalOutputStream);
             mOffsetToExifData = newOffsetToExifData;
-            mFileOnDiskContainsSeparateXmpMarker = mXmpFromSeparateMarker != null;
         } catch (Exception e) {
             throw new IOException("Failed to save WebP file", e);
         } finally {

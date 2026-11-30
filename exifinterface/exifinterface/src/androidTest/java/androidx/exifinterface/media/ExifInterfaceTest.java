@@ -64,6 +64,7 @@ import java.io.EOFException;
 import java.io.File;
 import java.io.FileDescriptor;
 import java.io.FileInputStream;
+import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.ByteBuffer;
@@ -296,6 +297,45 @@ public class ExifInterfaceTest {
 
     @Test
     @LargeTest
+    public void testJpegWithXmpInTwoSegments_setNullRemovesBoth() throws Throwable {
+        File imageFile =
+                copyFromResourceToFile(
+                        R.raw.jpeg_with_xmp_in_exif_first_then_separate_app1,
+                        "jpeg_with_xmp_in_exif_first_then_separate_app1.jpg");
+        byte[] imageBytes = Files.toByteArray(imageFile);
+        checkState(countOccurrences(imageBytes, XMP_XPACKET_BEGIN_BYTES) == 2);
+        ExifInterface exifInterface = new ExifInterface(imageFile.getAbsolutePath());
+
+        exifInterface.setAttribute(ExifInterface.TAG_XMP, null);
+
+        assertThat(exifInterface.hasAttribute(ExifInterface.TAG_XMP)).isFalse();
+        assertThat(exifInterface.getAttributeBytes(ExifInterface.TAG_XMP)).isNull();
+
+        exifInterface.saveAttributes();
+
+        imageBytes = Files.toByteArray(imageFile);
+        assertThat(countOccurrences(imageBytes, XMP_XPACKET_BEGIN_BYTES)).isEqualTo(0);
+        byte[] xmpApp1SegmentMarker = "http://ns.adobe.com/xap/1.0/\0".getBytes(Charsets.US_ASCII);
+        assertThat(countOccurrences(imageBytes, xmpApp1SegmentMarker)).isEqualTo(0);
+        assertThat(new ExifInterface(imageFile).hasAttribute(ExifInterface.TAG_XMP)).isFalse();
+
+        // Re-adding XMP after clearing writes to a standalone APP1 segment.
+        exifInterface.setAttribute(ExifInterface.TAG_XMP, TEST_XMP);
+        exifInterface.saveAttributes();
+
+        imageBytes = Files.toByteArray(imageFile);
+        assertThat(countOccurrences(imageBytes, XMP_XPACKET_BEGIN_BYTES)).isEqualTo(1);
+        assertThat(countOccurrences(imageBytes, xmpApp1SegmentMarker)).isEqualTo(1);
+        assertThat(
+                        new String(
+                                new ExifInterface(imageFile)
+                                        .getAttributeBytes(ExifInterface.TAG_XMP),
+                                Charsets.UTF_8))
+                .isEqualTo(TEST_XMP);
+    }
+
+    @Test
+    @LargeTest
     public void testJpeg_noXmp_addXmp_writtenInSeparateSegment() throws Throwable {
         File imageFile =
                 copyFromResourceToFile(
@@ -469,6 +509,20 @@ public class ExifInterfaceTest {
     }
 
     @Test
+    @SmallTest
+    public void testDngWithXmp_setNullClearsAttribute() throws Throwable {
+        File imageFile =
+                copyFromResourceToFile(R.raw.dng_with_exif_with_xmp, "dng_with_exif_with_xmp.dng");
+        ExifInterface exifInterface = new ExifInterface(imageFile.getAbsolutePath());
+        checkState(exifInterface.hasAttribute(ExifInterface.TAG_XMP));
+
+        exifInterface.setAttribute(ExifInterface.TAG_XMP, null);
+
+        assertThat(exifInterface.hasAttribute(ExifInterface.TAG_XMP)).isFalse();
+        assertThat(exifInterface.getAttributeBytes(ExifInterface.TAG_XMP)).isNull();
+    }
+
+    @Test
     @LargeTest
     public void testPngWithExifAndXmp() throws Throwable {
         File imageFile =
@@ -570,6 +624,71 @@ public class ExifInterfaceTest {
         assertThat(itxtIndex).isNotEqualTo(-1);
         assertThat(exifInterface.getAttributeRange(ExifInterface.TAG_XMP)[0])
                 .isEqualTo(itxtIndex + PNG_ITXT_XMP_CHUNK_PREFIX.length);
+    }
+
+    @Test
+    @LargeTest
+    public void testPngWithXmpInBothExifAndItxt_setNullRemovesBoth() throws Throwable {
+        File imageFile =
+                copyFromResourceToFile(
+                        R.raw.png_with_xmp_in_both_exif_and_itxt,
+                        "png_with_xmp_in_both_exif_and_itxt.png");
+        byte[] imageBytes = Files.toByteArray(imageFile);
+        checkState(countOccurrences(imageBytes, XMP_XPACKET_BEGIN_BYTES) == 2);
+        ExifInterface exifInterface = new ExifInterface(imageFile.getAbsolutePath());
+
+        exifInterface.setAttribute(ExifInterface.TAG_XMP, null);
+
+        assertThat(exifInterface.hasAttribute(ExifInterface.TAG_XMP)).isFalse();
+        assertThat(exifInterface.getAttributeBytes(ExifInterface.TAG_XMP)).isNull();
+
+        exifInterface.saveAttributes();
+
+        imageBytes = Files.toByteArray(imageFile);
+        assertThat(countOccurrences(imageBytes, XMP_XPACKET_BEGIN_BYTES)).isEqualTo(0);
+        assertThat(countOccurrences(imageBytes, PNG_ITXT_XMP_CHUNK_PREFIX)).isEqualTo(0);
+        assertThat(new ExifInterface(imageFile).hasAttribute(ExifInterface.TAG_XMP)).isFalse();
+
+        // Re-adding XMP after clearing writes to a standalone iTXt chunk.
+        exifInterface.setAttribute(ExifInterface.TAG_XMP, TEST_XMP);
+        exifInterface.saveAttributes();
+
+        imageBytes = Files.toByteArray(imageFile);
+        assertThat(countOccurrences(imageBytes, XMP_XPACKET_BEGIN_BYTES)).isEqualTo(1);
+        assertThat(countOccurrences(imageBytes, PNG_ITXT_XMP_CHUNK_PREFIX)).isEqualTo(1);
+        assertThat(
+                        new String(
+                                new ExifInterface(imageFile)
+                                        .getAttributeBytes(ExifInterface.TAG_XMP),
+                                Charsets.UTF_8))
+                .isEqualTo(TEST_XMP);
+    }
+
+    @Test
+    @SmallTest
+    public void testPngWithItxtXmp_failedSavePreservesSeparateXmpMarkerFlag() throws Throwable {
+        File imageFile = tempFolder.newFile("small_png_with_xmp.png");
+        try (FileOutputStream out = new FileOutputStream(imageFile)) {
+            Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888)
+                    .compress(Bitmap.CompressFormat.PNG, /* quality= */ 100, out);
+        }
+        ExifInterface setupExif = new ExifInterface(imageFile);
+        setupExif.setAttribute(ExifInterface.TAG_XMP, TEST_XMP);
+        setupExif.saveAttributes();
+        checkState(imageFile.length() < 8192);
+        FileDescriptor fd =
+                Os.open(imageFile.getAbsolutePath(), OsConstants.O_RDONLY, OsConstants.S_IRWXU);
+        try {
+            ExifInterface exifInterface = new ExifInterface(fd);
+            checkState(exifInterface.mFileOnDiskContainsSeparateXmpMarker);
+            exifInterface.setAttribute(ExifInterface.TAG_XMP, null);
+
+            assertThrows(IOException.class, exifInterface::saveAttributes);
+
+            assertThat(exifInterface.mFileOnDiskContainsSeparateXmpMarker).isTrue();
+        } finally {
+            closeQuietly(fd);
+        }
     }
 
     @Test
@@ -751,6 +870,46 @@ public class ExifInterfaceTest {
                                 + ExifInterface.WEBP_CHUNK_TYPE_XMP.length
                                 + 4 /* chunk size */);
         assertThat(hasVp8xXmpFlag(imageBytes)).isTrue();
+    }
+
+    @Test
+    @LargeTest
+    public void testWebpWithXmpInBothExifAndXmpChunk_setNullRemovesBoth() throws Throwable {
+        File imageFile =
+                copyFromResourceToFile(
+                        R.raw.webp_with_xmp_in_both_exif_and_xmp_chunk,
+                        "webp_with_xmp_in_both_exif_and_xmp_chunk.webp");
+        byte[] imageBytes = Files.toByteArray(imageFile);
+        checkState(countOccurrences(imageBytes, XMP_XPACKET_BEGIN_BYTES) == 2);
+        ExifInterface exifInterface = new ExifInterface(imageFile.getAbsolutePath());
+
+        exifInterface.setAttribute(ExifInterface.TAG_XMP, null);
+
+        assertThat(exifInterface.hasAttribute(ExifInterface.TAG_XMP)).isFalse();
+        assertThat(exifInterface.getAttributeBytes(ExifInterface.TAG_XMP)).isNull();
+
+        exifInterface.saveAttributes();
+
+        imageBytes = Files.toByteArray(imageFile);
+        assertThat(countOccurrences(imageBytes, XMP_XPACKET_BEGIN_BYTES)).isEqualTo(0);
+        assertThat(countOccurrences(imageBytes, ExifInterface.WEBP_CHUNK_TYPE_XMP)).isEqualTo(0);
+        assertThat(hasVp8xXmpFlag(imageBytes)).isFalse();
+        assertThat(new ExifInterface(imageFile).hasAttribute(ExifInterface.TAG_XMP)).isFalse();
+
+        // Re-adding XMP after clearing writes to a standalone 'XMP ' chunk.
+        exifInterface.setAttribute(ExifInterface.TAG_XMP, TEST_XMP);
+        exifInterface.saveAttributes();
+
+        imageBytes = Files.toByteArray(imageFile);
+        assertThat(countOccurrences(imageBytes, XMP_XPACKET_BEGIN_BYTES)).isEqualTo(1);
+        assertThat(countOccurrences(imageBytes, ExifInterface.WEBP_CHUNK_TYPE_XMP)).isEqualTo(1);
+        assertThat(hasVp8xXmpFlag(imageBytes)).isTrue();
+        assertThat(
+                        new String(
+                                new ExifInterface(imageFile)
+                                        .getAttributeBytes(ExifInterface.TAG_XMP),
+                                Charsets.UTF_8))
+                .isEqualTo(TEST_XMP);
     }
 
     // https://issuetracker.google.com/580289629
