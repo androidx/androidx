@@ -31,13 +31,13 @@ import androidx.compose.remote.creation.compose.modifier.RemoteModifier
 import androidx.compose.remote.creation.compose.modifier.background
 import androidx.compose.remote.creation.compose.modifier.size
 import androidx.compose.remote.creation.compose.state.RemoteColor
-import androidx.compose.remote.creation.compose.state.asRdp
-import androidx.compose.remote.creation.compose.state.asRemoteTextUnit
 import androidx.compose.remote.creation.compose.state.createThemedRemoteColor
 import androidx.compose.remote.creation.compose.state.lerp
 import androidx.compose.remote.creation.compose.state.rc
+import androidx.compose.remote.creation.compose.state.rdp
 import androidx.compose.remote.creation.compose.state.rf
 import androidx.compose.remote.creation.compose.state.rs
+import androidx.compose.remote.creation.compose.state.toRemoteTextUnit
 import androidx.compose.remote.creation.compose.text.RemoteFontWeight
 import androidx.compose.remote.creation.compose.text.RemoteTextOverflow
 import androidx.compose.remote.creation.compose.vector.painterRemoteVector
@@ -265,7 +265,7 @@ internal fun SlotText(
         text = text.rs,
         modifier = modifier,
         color = color,
-        fontSize = fontSize.asRemoteTextUnit(),
+        fontSize = fontSize.toRemoteTextUnit(),
         fontWeight = fontWeight,
         overflow = RemoteTextOverflow.Ellipsis,
         maxLines = maxLines,
@@ -285,7 +285,7 @@ internal fun RemoteVectorGlyph(
     RemoteBox(
         modifier =
             modifier
-                .size(size.asRdp())
+                .size(size.rdp)
                 .registerDynamicColor(tint)
                 .background(painterRemoteVector(vector, tintColor = tint))
     )

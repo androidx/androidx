@@ -27,8 +27,8 @@ import androidx.compose.remote.creation.compose.layout.toRemoteHyphens
 import androidx.compose.remote.creation.compose.layout.toRemoteLineBreak
 import androidx.compose.remote.creation.compose.layout.toRemoteTextAlign
 import androidx.compose.remote.creation.compose.layout.toRemoteTextDecoration
-import androidx.compose.remote.creation.compose.state.asRemoteTextUnit
 import androidx.compose.remote.creation.compose.state.rc
+import androidx.compose.remote.creation.compose.state.toRemoteTextUnit
 import androidx.compose.remote.creation.compose.util.fastFilter
 import androidx.compose.remote.creation.compose.util.fastFirstOrNull
 import androidx.compose.ui.graphics.Color
@@ -51,12 +51,12 @@ public fun RemoteTextStyle.Companion.fromTextStyle(style: TextStyle): RemoteText
     val color = if (style.color == Color.Unspecified) null else style.color.rc
     val background = if (style.background == Color.Unspecified) null else style.background.rc
     val fontSize =
-        if (style.fontSize == TextUnit.Unspecified) null else style.fontSize.asRemoteTextUnit()
+        if (style.fontSize == TextUnit.Unspecified) null else style.fontSize.toRemoteTextUnit()
     val letterSpacing =
         if (style.letterSpacing == TextUnit.Unspecified) null
-        else style.letterSpacing.asRemoteTextUnit()
+        else style.letterSpacing.toRemoteTextUnit()
     val lineHeight =
-        if (style.lineHeight == TextUnit.Unspecified) null else style.lineHeight.asRemoteTextUnit()
+        if (style.lineHeight == TextUnit.Unspecified) null else style.lineHeight.toRemoteTextUnit()
     val fontVariationSettings =
         (style.fontFamily as? FontListFontFamily)?.matchFontVariationSettings(
             fontWeight = style.fontWeight ?: FontWeight.Normal,

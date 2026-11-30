@@ -33,7 +33,6 @@ import androidx.compose.remote.creation.compose.modifier.height
 import androidx.compose.remote.creation.compose.modifier.size
 import androidx.compose.remote.creation.compose.modifier.width
 import androidx.compose.remote.creation.compose.shapes.RemoteCircleShape
-import androidx.compose.remote.creation.compose.state.asRdp
 import androidx.compose.remote.creation.compose.state.rdp
 import androidx.compose.remote.creation.compose.state.rf
 import androidx.compose.runtime.Composable
@@ -81,7 +80,7 @@ internal fun Graph.Content(barSpacing: Dp) {
         ) {
             for (index in values.indices) {
                 if (index > 0) {
-                    RemoteBox(modifier = RemoteModifier.width(barSpacing.asRdp()))
+                    RemoteBox(modifier = RemoteModifier.width(barSpacing.rdp))
                 }
                 RemoteColumn(
                     modifier = RemoteModifier.weight(1f.rf).fillMaxHeight(),

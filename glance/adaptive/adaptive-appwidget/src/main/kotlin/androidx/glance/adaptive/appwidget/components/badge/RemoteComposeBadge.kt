@@ -31,7 +31,6 @@ import androidx.compose.remote.creation.compose.modifier.padding
 import androidx.compose.remote.creation.compose.modifier.size
 import androidx.compose.remote.creation.compose.shapes.RemoteCircleShape
 import androidx.compose.remote.creation.compose.state.RemotePaint
-import androidx.compose.remote.creation.compose.state.asRdp
 import androidx.compose.remote.creation.compose.state.max
 import androidx.compose.remote.creation.compose.state.rc
 import androidx.compose.remote.creation.compose.state.rdp
@@ -111,7 +110,7 @@ internal fun Badge.Content() {
                         drawContent()
                     }
                     .padding(
-                        horizontal = BadgeDefaults.HorizontalPadding.asRdp(),
+                        horizontal = BadgeDefaults.HorizontalPadding.rdp,
                         vertical = (BADGE_VERTICAL_FONT_PADDING_SP * fontScale).rdp,
                     ),
             contentAlignment = RemoteAlignment.Center,

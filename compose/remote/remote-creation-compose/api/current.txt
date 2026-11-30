@@ -184,6 +184,16 @@ package androidx.compose.remote.creation.compose.state {
     property @androidx.compose.runtime.Stable public static androidx.compose.remote.creation.compose.state.RemoteColor androidx.compose.ui.graphics.Color.rc;
   }
 
+  public final class RemoteDpComposeKt {
+    method @KotlinOnly @androidx.compose.runtime.Stable public static androidx.compose.remote.creation.compose.state.RemoteDp RemoteDp(androidx.compose.ui.unit.Dp value);
+    method @BytecodeOnly @androidx.compose.runtime.Stable public static androidx.compose.remote.creation.compose.state.RemoteDp RemoteDp-0680j_4(float);
+    method @BytecodeOnly public static androidx.compose.remote.creation.compose.state.RemoteDp getRdp-0680j_4(float);
+    method @KotlinOnly @androidx.compose.runtime.Stable public static androidx.compose.ui.unit.Dp toConstantDp(androidx.compose.remote.creation.compose.state.RemoteDp);
+    method @BytecodeOnly @androidx.compose.runtime.Stable public static float toConstantDp(androidx.compose.remote.creation.compose.state.RemoteDp);
+    method @InaccessibleFromJava @androidx.compose.runtime.Stable public static androidx.compose.ui.unit.Dp? toConstantDpOrNull(androidx.compose.remote.creation.compose.state.RemoteDp);
+    property @androidx.compose.runtime.Stable public static androidx.compose.remote.creation.compose.state.RemoteDp androidx.compose.ui.unit.Dp.rdp;
+  }
+
   public final class RemoteStateComposablesKt {
     method @KotlinOnly @androidx.compose.remote.creation.compose.layout.RemoteComposable @androidx.compose.runtime.Composable public static androidx.compose.remote.creation.compose.state.RemoteBoolean rememberNamedRemoteBoolean(String name, boolean defaultValue, optional androidx.compose.remote.creation.compose.state.RemoteValue.Domain domain);
     method @BytecodeOnly @androidx.compose.remote.creation.compose.layout.RemoteComposable @androidx.compose.runtime.Composable public static androidx.compose.remote.creation.compose.state.RemoteBoolean rememberNamedRemoteBoolean(String, boolean, androidx.compose.remote.creation.compose.state.RemoteValue.Domain?, androidx.compose.runtime.Composer?, int, int);
@@ -213,6 +223,18 @@ package androidx.compose.remote.creation.compose.state {
     method @InaccessibleFromKotlin public androidx.compose.remote.creation.compose.layout.RemoteLayoutDirection getLayoutDirection();
     property public abstract androidx.compose.remote.creation.compose.capture.RemoteDensity density;
     property public abstract androidx.compose.remote.creation.compose.layout.RemoteLayoutDirection layoutDirection;
+  }
+
+  public final class RemoteTextUnitComposeKt {
+    method @KotlinOnly @androidx.compose.runtime.Stable public static androidx.compose.remote.creation.compose.state.RemoteTextUnit RemoteTextUnit(androidx.compose.remote.creation.compose.state.RemoteFloat value, androidx.compose.ui.unit.TextUnitType type);
+    method @BytecodeOnly @androidx.compose.runtime.Stable public static androidx.compose.remote.creation.compose.state.RemoteTextUnit RemoteTextUnit-anM5pPY(androidx.compose.remote.creation.compose.state.RemoteFloat, long);
+    method @KotlinOnly @androidx.compose.runtime.Stable public static androidx.compose.ui.unit.TextUnit toConstantTextUnit(androidx.compose.remote.creation.compose.state.RemoteTextUnit);
+    method @BytecodeOnly @androidx.compose.runtime.Stable public static long toConstantTextUnit(androidx.compose.remote.creation.compose.state.RemoteTextUnit);
+    method @InaccessibleFromJava @androidx.compose.runtime.Stable public static androidx.compose.ui.unit.TextUnit? toConstantTextUnitOrNull(androidx.compose.remote.creation.compose.state.RemoteTextUnit);
+    method @KotlinOnly @androidx.compose.runtime.Stable public static androidx.compose.remote.creation.compose.state.RemoteTextUnit toRemoteTextUnit(androidx.compose.ui.unit.TextUnit);
+    method @BytecodeOnly @androidx.compose.runtime.Stable public static androidx.compose.remote.creation.compose.state.RemoteTextUnit toRemoteTextUnit--R2X_6o(long);
+    method @KotlinOnly @androidx.compose.runtime.Stable public static androidx.compose.remote.creation.compose.state.RemoteTextUnit toRsp(androidx.compose.ui.unit.Dp);
+    method @BytecodeOnly @androidx.compose.runtime.Stable public static androidx.compose.remote.creation.compose.state.RemoteTextUnit toRsp-0680j_4(float);
   }
 
 }

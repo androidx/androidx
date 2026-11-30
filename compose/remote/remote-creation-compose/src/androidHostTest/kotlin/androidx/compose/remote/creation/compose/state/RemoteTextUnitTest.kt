@@ -85,8 +85,8 @@ class RemoteTextUnitTest {
         assertThat(16.5f.rsp.type).isEqualTo(RemoteTextUnitType.Sp)
         assertThat(18f.rf.rsp.constantValue).isEqualTo(18f)
         assertThat(18f.rf.rsp.type).isEqualTo(RemoteTextUnitType.Sp)
-        assertThat(16.sp.asRemoteTextUnit().constantValue).isEqualTo(16f)
-        assertThat(16.sp.asRemoteTextUnit().type).isEqualTo(RemoteTextUnitType.Sp)
+        assertThat(16.sp.toRemoteTextUnit().constantValue).isEqualTo(16f)
+        assertThat(16.sp.toRemoteTextUnit().type).isEqualTo(RemoteTextUnitType.Sp)
     }
 
     @Test

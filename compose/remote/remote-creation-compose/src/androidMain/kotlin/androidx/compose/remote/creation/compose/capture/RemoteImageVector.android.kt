@@ -27,7 +27,6 @@ import androidx.compose.remote.creation.compose.layout.toRemotePathFillType
 import androidx.compose.remote.creation.compose.layout.toRemoteStrokeCap
 import androidx.compose.remote.creation.compose.layout.toRemoteStrokeJoin
 import androidx.compose.remote.creation.compose.state.RemoteColor
-import androidx.compose.remote.creation.compose.state.asRdp
 import androidx.compose.remote.creation.compose.state.rdp
 import androidx.compose.remote.creation.compose.state.rf
 import androidx.compose.remote.creation.compose.vector.toRemoteBrush
@@ -50,8 +49,8 @@ public fun RemoteImageVector.Companion.vectorResource(@DrawableRes id: Int): Rem
 
 @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
 public fun ImageVector.toRemoteImageVector(): RemoteImageVector {
-    val defWidth = if (defaultWidth.isSpecified) defaultWidth.asRdp() else DefaultIconSize.rdp
-    val defHeight = if (defaultHeight.isSpecified) defaultHeight.asRdp() else DefaultIconSize.rdp
+    val defWidth = if (defaultWidth.isSpecified) defaultWidth.rdp else DefaultIconSize.rdp
+    val defHeight = if (defaultHeight.isSpecified) defaultHeight.rdp else DefaultIconSize.rdp
     val vWidth = if (viewportWidth.isNaN()) defWidth.value else viewportWidth.rf
     val vHeight = if (viewportHeight.isNaN()) defHeight.value else viewportHeight.rf
 
