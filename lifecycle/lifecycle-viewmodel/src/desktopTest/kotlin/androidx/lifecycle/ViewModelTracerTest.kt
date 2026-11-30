@@ -137,8 +137,7 @@ class ViewModelTracerTest {
         override fun enqueue(pooledPacketArray: PooledTracePacketArray) {
             pooledPacketArray.forEach { event ->
                 val metadata = buildMap {
-                    for (index in 0..event.lastMetadataEntryIndex) {
-                        val entry = event.metadataEntries[index]
+                    for (entry in event.metadataEntries) {
                         val entryName = entry.name
                         if (entryName != null) {
                             put(entryName, entry.stringValue)

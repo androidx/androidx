@@ -28,17 +28,14 @@ import androidx.annotation.RestrictTo
 
 @PublishedApi internal const val TRACE_EVENT_TYPE_COUNTER: Int = 4
 
-@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP) public const val METADATA_ENTRIES_EXPECTED_SIZE: Int = 4
+@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
+public const val METADATA_ENTRIES_INITIAL_BLOCK_COUNT: Int = 1
 
-@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP) public const val CATEGORIES_EXPECTED_SIZE: Int = 4
+@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP) public const val CATEGORIES_INITIAL_BLOCK_COUNT: Int = 1
 
-@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP) public const val FRAMES_EXPECTED_SIZE: Int = 4
+@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP) public const val FRAMES_INITIAL_BLOCK_COUNT: Int = 4
 
-@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP) public const val ATTRIBUTES_EXPECTED_SIZE: Int = 4
-
-@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP) public const val LAST_INDEX_WHEN_EMPTY: Int = -1
-
-@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP) public const val LAST_CATEGORY_INDEX: Int = 0
+@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP) public const val ATTRIBUTES_INITIAL_BLOCK_COUNT: Int = 1
 
 /**
  * Mutable in-memory only representation a trace event, such as a slice start, slice end, or counter
@@ -131,62 +128,48 @@ internal constructor(
     @field:Suppress("MutableBareField") // public / mutable to minimize overhead
     @JvmField
     public var primaryCategory: String,
-
-    /** The list of debug annotations associated with a slice */
-    @field:Suppress("MutableBareField") // public / mutable to minimize overhead
+    metadataEntriesBlockList: BlockList<MetadataEntry>,
+    categoriesBlockList: BlockList<String>,
+    framesBlockList: BlockList<Frame>,
+    attributesBlockList: BlockList<AttributeEntry>,
+) {
     @JvmField
-    public var metadataEntries: MutableList<MetadataEntry>,
+    internal val metadataEntriesBlockList: BlockList<MetadataEntry> = metadataEntriesBlockList
 
-    /**
-     * Keeping track of the index separately, because the MutableList is pre-allocated with sentinel
-     * objects for performance reasons. This `index` can be used to determine the true `size` of the
-     * [metadataEntries] `MutableList`.
-     */
-    @field:Suppress("MutableBareField") // public / mutable to minimize overhead
-    @JvmField
-    public var lastMetadataEntryIndex: Int,
+    @JvmField internal val categoriesBlockList: BlockList<String> = categoriesBlockList
+
+    @JvmField internal val framesBlockList: BlockList<Frame> = framesBlockList
+
+    @JvmField internal val attributesBlockList: BlockList<AttributeEntry> = attributesBlockList
+
+    /** The list of debug annotations associated with a slice. */
+    public val metadataEntries: List<MetadataEntry>
+        get() = metadataEntriesBlockList
 
     /** The categories that this Trace Event belongs to. */
-    // public / mutable to minimize overhead
-    @field:Suppress("MutableBareField") @JvmField public var categories: MutableList<String>,
-
-    /**
-     * Keeping track of the index separately for [categories], because the `MutableList` is
-     * pre-allocated with sentinel objects for performance reasons. This `index` can be used to
-     * determine the true `size` of the [categories] `MutableList`.
-     */
-    @field:Suppress("MutableBareField") // public / mutable to minimize overhead
-    @JvmField
-    public var lastCategoryIndex: Int,
+    public val categories: List<String>
+        get() = categoriesBlockList
 
     /** A list of call stack frames that can be associated to the [androidx.tracing.TraceEvent]. */
-    @field:Suppress("MutableBareField") // public / mutable to minimize overhead
-    @JvmField
-    public var frames: MutableList<Frame>,
-
-    /**
-     * Keeping track of the index separately for [frames], because the `MutableList` is
-     * pre-allocated with sentinel objects for performance reasons. This `index` can be used to
-     * determine the true `size` of the [frames] `MutableList`.
-     */
-    @field:Suppress("MutableBareField") // public / mutable to minimize overhead
-    @JvmField
-    public var lastFrameIndex: Int,
+    public val frames: List<Frame>
+        get() = framesBlockList
 
     /** The list of trace attributes associated with the trace. */
-    @field:Suppress("MutableBareField") // public / mutable to minimize overhead
-    @JvmField
-    public var attributes: MutableList<AttributeEntry>,
+    public val attributes: List<AttributeEntry>
+        get() = attributesBlockList
 
-    /**
-     * Keeping track of the index separately for [attributes], because the `MutableList` is
-     * pre-allocated with sentinel objects for performance reasons. This `index` can be used to
-     * determine the true `size` of the [attributes] `MutableList`.
-     */
-    @field:Suppress("MutableBareField") // public / mutable to minimize overhead
-    @JvmField
-    public var lastAttributeIndex: Int,
-) {
+    @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
+    public fun metadataEntriesBlockList(): BlockList<MetadataEntry> = metadataEntriesBlockList
+
+    @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
+    public fun categoriesBlockList(): BlockList<String> = categoriesBlockList
+
+    @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
+    public fun framesBlockList(): BlockList<Frame> = framesBlockList
+
+    @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
+    public fun attributesBlockList(): BlockList<AttributeEntry> = attributesBlockList
+
     public constructor() :
         this(
             type = DEFAULT_INT,
@@ -200,14 +183,11 @@ internal constructor(
             flowIds = emptyList(),
             trackDescriptor = null,
             primaryCategory = DEFAULT_STRING,
-            metadataEntries = MutableList(METADATA_ENTRIES_EXPECTED_SIZE) { MetadataEntry() },
-            lastMetadataEntryIndex = LAST_INDEX_WHEN_EMPTY,
-            categories = MutableList(size = CATEGORIES_EXPECTED_SIZE) { DEFAULT_STRING },
-            lastCategoryIndex = LAST_CATEGORY_INDEX,
-            frames = MutableList(size = FRAMES_EXPECTED_SIZE) { Frame() },
-            lastFrameIndex = LAST_INDEX_WHEN_EMPTY,
-            attributes = MutableList(ATTRIBUTES_EXPECTED_SIZE) { AttributeEntry() },
-            lastAttributeIndex = LAST_INDEX_WHEN_EMPTY,
+            metadataEntriesBlockList =
+                BlockList(initialBlockCount = METADATA_ENTRIES_INITIAL_BLOCK_COUNT),
+            categoriesBlockList = BlockList(initialBlockCount = CATEGORIES_INITIAL_BLOCK_COUNT),
+            framesBlockList = BlockList(initialBlockCount = FRAMES_INITIAL_BLOCK_COUNT),
+            attributesBlockList = BlockList(initialBlockCount = ATTRIBUTES_INITIAL_BLOCK_COUNT),
         )
 
     @Suppress("NOTHING_TO_INLINE")
@@ -277,10 +257,11 @@ internal constructor(
 
     @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
     public inline fun forEachMetadataEntry(block: (MetadataEntry) -> Unit) {
-        repeat(lastMetadataEntryIndex + 1) { block(metadataEntries[it]) }
+        metadataEntriesBlockList().forEach(block)
     }
 
     public fun copyFrom(src: TraceEvent) {
+        if (this === src) return
         type = src.type
         trackUuid = src.trackUuid
         timestamp = src.timestamp
@@ -294,13 +275,9 @@ internal constructor(
         primaryCategory = src.primaryCategory
 
         // Metadata
-        lastMetadataEntryIndex = src.lastMetadataEntryIndex
-        while (metadataEntries.size <= lastMetadataEntryIndex) {
-            metadataEntries.add(MetadataEntry())
-        }
-        for (i in 0..lastMetadataEntryIndex) {
-            val s = src.metadataEntries[i]
-            val d = metadataEntries[i]
+        metadataEntriesBlockList.reset { it.reset() }
+        src.metadataEntriesBlockList.forEach { s ->
+            val d = metadataEntriesBlockList.next { MetadataEntry() }
             d.name = s.name
             d.type = s.type
             d.booleanValue = s.booleanValue
@@ -308,52 +285,27 @@ internal constructor(
             d.doubleValue = s.doubleValue
             d.stringValue = s.stringValue
         }
-        for (i in (lastMetadataEntryIndex + 1) until metadataEntries.size) {
-            metadataEntries[i].reset()
-        }
 
         // Categories
-        lastCategoryIndex = src.lastCategoryIndex
-        while (categories.size <= lastCategoryIndex) {
-            categories.add(DEFAULT_STRING)
-        }
-        for (i in 0..lastCategoryIndex) {
-            categories[i] = src.categories[i]
-        }
-        for (i in (lastCategoryIndex + 1) until categories.size) {
-            categories[i] = DEFAULT_STRING
-        }
+        categoriesBlockList.reset()
+        src.categoriesBlockList.forEach { category -> categoriesBlockList.add(category) }
 
         // Frames
-        lastFrameIndex = src.lastFrameIndex
-        while (frames.size <= lastFrameIndex) {
-            frames.add(Frame())
-        }
-        for (i in 0..lastFrameIndex) {
-            val s = src.frames[i]
-            val d = frames[i]
+        framesBlockList.reset { it.reset() }
+        src.framesBlockList.forEach { s ->
+            val d = framesBlockList.next { Frame() }
             d.name = s.name
             d.sourceFile = s.sourceFile
             d.lineNumber = s.lineNumber
         }
-        for (i in (lastFrameIndex + 1) until frames.size) {
-            frames[i].reset()
-        }
 
         // Attributes
-        lastAttributeIndex = src.lastAttributeIndex
-        while (attributes.size <= lastAttributeIndex) {
-            attributes.add(AttributeEntry())
-        }
-        for (i in 0..lastAttributeIndex) {
-            val s = src.attributes[i]
-            val d = attributes[i]
+        attributesBlockList.reset { it.reset() }
+        src.attributesBlockList.forEach { s ->
+            val d = attributesBlockList.next { AttributeEntry() }
             d.name = s.name
             d.longValue = s.longValue
             d.stringValue = s.stringValue
-        }
-        for (i in (lastAttributeIndex + 1) until attributes.size) {
-            attributes[i].reset()
         }
     }
 
@@ -369,37 +321,9 @@ internal constructor(
         flowIds = emptyList()
         trackDescriptor = null
         primaryCategory = DEFAULT_STRING
-        if (lastMetadataEntryIndex >= 0) {
-            // Reset metadata entries and resize
-            // We are currently relocating here when the list size exceeds the expected size.
-            // We can do better, but that will happen in a future version.
-            forEachMetadataEntry { it.reset() }
-            if (lastMetadataEntryIndex >= METADATA_ENTRIES_EXPECTED_SIZE) {
-                metadataEntries = MutableList(METADATA_ENTRIES_EXPECTED_SIZE) { MetadataEntry() }
-            }
-            lastMetadataEntryIndex = LAST_INDEX_WHEN_EMPTY
-        }
-        if (lastCategoryIndex > LAST_CATEGORY_INDEX) {
-            // Reset categories and resize
-            repeat(lastCategoryIndex + 1) { categories[it] = DEFAULT_STRING }
-            if (lastCategoryIndex >= CATEGORIES_EXPECTED_SIZE) {
-                categories = MutableList(CATEGORIES_EXPECTED_SIZE) { DEFAULT_STRING }
-            }
-            lastCategoryIndex = LAST_CATEGORY_INDEX
-        }
-        if (lastFrameIndex >= 0) {
-            repeat(lastFrameIndex + 1) { frames[it].reset() }
-            if (lastFrameIndex >= FRAMES_EXPECTED_SIZE) {
-                frames = MutableList(FRAMES_EXPECTED_SIZE) { Frame() }
-            }
-            lastFrameIndex = LAST_INDEX_WHEN_EMPTY
-        }
-        if (lastAttributeIndex >= 0) {
-            repeat(lastAttributeIndex + 1) { attributes[it].reset() }
-            if (lastAttributeIndex >= ATTRIBUTES_EXPECTED_SIZE) {
-                attributes = MutableList(ATTRIBUTES_EXPECTED_SIZE) { AttributeEntry() }
-            }
-            lastAttributeIndex = LAST_INDEX_WHEN_EMPTY
-        }
+        metadataEntriesBlockList.reset { it.reset() }
+        categoriesBlockList.reset()
+        framesBlockList.reset { it.reset() }
+        attributesBlockList.reset { it.reset() }
     }
 }

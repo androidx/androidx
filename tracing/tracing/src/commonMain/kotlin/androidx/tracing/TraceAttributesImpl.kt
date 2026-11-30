@@ -45,11 +45,6 @@ internal class TraceAttributesImpl : TraceAttributes() {
     @Suppress("NOTHING_TO_INLINE")
     private inline fun nextAttributeEntry(): AttributeEntry {
         val event = event!!
-        event.lastAttributeIndex += 1
-        if (event.lastAttributeIndex >= event.attributes.size) {
-            // Resize if necessary.
-            event.attributes += AttributeEntry()
-        }
-        return event.attributes[event.lastAttributeIndex]
+        return event.attributesBlockList.next { AttributeEntry() }
     }
 }

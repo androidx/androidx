@@ -186,6 +186,10 @@ package androidx.tracing {
   @SuppressCompatibility @androidx.tracing.DelicateTracingApi public final class TraceEvent {
     ctor public TraceEvent();
     method public void copyFrom(androidx.tracing.TraceEvent src);
+    method @InaccessibleFromKotlin public java.util.List<androidx.tracing.AttributeEntry> getAttributes();
+    method @InaccessibleFromKotlin public java.util.List<java.lang.String> getCategories();
+    method @InaccessibleFromKotlin public java.util.List<androidx.tracing.Frame> getFrames();
+    method @InaccessibleFromKotlin public java.util.List<androidx.tracing.MetadataEntry> getMetadataEntries();
     method public void reset();
     method @BytecodeOnly @kotlin.PublishedApi internal void setBeginSection(long, String);
     method @BytecodeOnly @kotlin.PublishedApi internal void setBeginSectionWithFlows(long, String, java.util.List<java.lang.Long!>);
@@ -201,10 +205,6 @@ package androidx.tracing {
     property public Long? counterLongValue;
     property public java.util.List<java.lang.Long> flowIds;
     property public java.util.List<androidx.tracing.Frame> frames;
-    property public int lastAttributeIndex;
-    property public int lastCategoryIndex;
-    property public int lastFrameIndex;
-    property public int lastMetadataEntryIndex;
     property public java.util.List<androidx.tracing.MetadataEntry> metadataEntries;
     property public String? name;
     property public String primaryCategory;
@@ -212,19 +212,11 @@ package androidx.tracing {
     property public androidx.tracing.TrackDescriptor? trackDescriptor;
     property public long trackUuid;
     property public int type;
-    field public java.util.List<androidx.tracing.AttributeEntry> attributes;
-    field public java.util.List<java.lang.String> categories;
     field public Long? correlationId;
     field public String? correlationIdString;
     field public Double? counterDoubleValue;
     field public Long? counterLongValue;
     field public java.util.List<java.lang.Long> flowIds;
-    field public java.util.List<androidx.tracing.Frame> frames;
-    field public int lastAttributeIndex;
-    field public int lastCategoryIndex;
-    field public int lastFrameIndex;
-    field public int lastMetadataEntryIndex;
-    field public java.util.List<androidx.tracing.MetadataEntry> metadataEntries;
     field public String? name;
     field public String primaryCategory;
     field public long timestamp;
