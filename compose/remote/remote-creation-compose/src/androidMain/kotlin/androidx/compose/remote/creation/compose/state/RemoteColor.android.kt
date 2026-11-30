@@ -25,7 +25,20 @@ import androidx.annotation.RestrictTo
 import androidx.compose.remote.creation.Rc.AndroidColors
 import androidx.compose.runtime.Stable
 
-@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
+/**
+ * Creates a themed [RemoteColor] that resolves to different Android system colors in light and dark
+ * mode.
+ *
+ * @param lightColorRes The [android.R.color] resource ID for light mode.
+ * @param darkColorRes The [android.R.color] resource ID for dark mode.
+ * @param lightFallback The fallback ARGB color integer to use in light mode if the theme color
+ *   cannot be resolved.
+ * @param darkFallback The fallback ARGB color integer to use in dark mode if the theme color cannot
+ *   be resolved.
+ * @return A [RemoteColor] representing the themed color.
+ * @throws IllegalArgumentException if [lightColorRes] or [darkColorRes] is not a supported
+ *   [android.R.color] system color resource.
+ */
 @Stable
 public fun RemoteColor.Companion.createThemedRemoteColor(
     @ColorRes lightColorRes: Int,
@@ -50,6 +63,10 @@ public fun RemoteColor.Companion.createThemedRemoteColor(
     )
 }
 
+/**
+ * Maps standard [android.R.color] resource IDs to and from their 0..195 index in the `"android"`
+ * color group.
+ */
 @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
 public object AndroidSystemColorMap {
     private val colorResourceIds: IntArray =

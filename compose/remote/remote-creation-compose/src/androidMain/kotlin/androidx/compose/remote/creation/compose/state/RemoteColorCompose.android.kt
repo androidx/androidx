@@ -19,16 +19,32 @@
 package androidx.compose.remote.creation.compose.state
 
 import androidx.annotation.ColorRes
-import androidx.annotation.RestrictTo
 import androidx.compose.runtime.Stable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 
-@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
-@Stable
-public fun RemoteColor(color: Color): RemoteColor = RemoteColor(color.toArgb())
+/**
+ * Creates a [RemoteColor] from a literal [Color] value.
+ *
+ * @param color The [Color] value.
+ * @return A [RemoteColor] representing the constant color.
+ */
+@Stable public fun RemoteColor(color: Color): RemoteColor = RemoteColor(color.toArgb())
 
-@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
+/**
+ * Creates a themed [RemoteColor] that resolves to different Android system colors in light and dark
+ * mode.
+ *
+ * @param lightColorRes The [android.R.color] resource ID for light mode.
+ * @param darkColorRes The [android.R.color] resource ID for dark mode.
+ * @param lightFallback The fallback [Color] value to use in light mode if the theme color cannot be
+ *   resolved.
+ * @param darkFallback The fallback [Color] value to use in dark mode if the theme color cannot be
+ *   resolved.
+ * @return A [RemoteColor] representing the themed color.
+ * @throws IllegalArgumentException if [lightColorRes] or [darkColorRes] is not a supported
+ *   [android.R.color] system color resource.
+ */
 @Stable
 public fun RemoteColor.Companion.createThemedRemoteColor(
     @ColorRes lightColorRes: Int,
@@ -43,15 +59,23 @@ public fun RemoteColor.Companion.createThemedRemoteColor(
         darkFallback = darkFallback.toArgb(),
     )
 
-@get:RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
+/** Extension property to convert a [Color] to a [RemoteColor]. */
 @Stable
 public val Color.rc: RemoteColor
     get() = RemoteColor(this.toArgb())
 
-@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
-@Stable
-public fun RemoteColor.toConstantColor(): Color = Color(constantValue)
+/**
+ * Converts this [RemoteColor] to a [Color] if it has a constant value.
+ *
+ * @return the constant [Color] value of this [RemoteColor]
+ * @throws IllegalStateException if this state does not have a constant value.
+ */
+@Stable public fun RemoteColor.toConstantColor(): Color = Color(constantValue)
 
-@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
+/**
+ * Converts this [RemoteColor] to a [Color] if it has a constant value, or null otherwise.
+ *
+ * @return the constant [Color] value of this [RemoteColor], or `null` if it is dynamic
+ */
 @Stable
 public fun RemoteColor.toConstantColorOrNull(): Color? = constantValueOrNull?.let { Color(it) }
