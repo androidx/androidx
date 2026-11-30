@@ -16,17 +16,37 @@
 
 package androidx.compose.remote.creation.compose.modifier
 
-import androidx.annotation.RestrictTo
 import androidx.compose.remote.creation.compose.shapes.RemoteRectangleShape
 import androidx.compose.remote.creation.compose.state.RemoteFloat
 import androidx.compose.runtime.Stable
 
-@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
+/**
+ * Scale the contents of the composable by the following scale factors along the horizontal and
+ * vertical axis respectively. Negative scale factors can be used to mirror content across the
+ * corresponding horizontal or vertical axis.
+ *
+ * Example of scaling a composable independently along the horizontal and vertical axes:
+ *
+ * @sample androidx.compose.remote.creation.compose.samples.ScaleNonUniformSample
+ * @param scaleX Multiplier to scale content along the horizontal axis
+ * @param scaleY Multiplier to scale content along the vertical axis
+ * @return a [RemoteModifier] that scales content by [scaleX] and [scaleY]
+ * @see graphicsLayer
+ */
 @Stable
 public fun RemoteModifier.scale(scaleX: RemoteFloat, scaleY: RemoteFloat): RemoteModifier =
     graphicsLayer(scaleX = scaleX, scaleY = scaleY, shape = RemoteRectangleShape)
 
-@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
+/**
+ * Scale the contents of both the horizontal and vertical axis uniformly by the same scale factor.
+ *
+ * Example of uniformly scaling a composable along both axes:
+ *
+ * @sample androidx.compose.remote.creation.compose.samples.ScaleUniformSample
+ * @param scale Multiplier to scale content along the horizontal and vertical axis
+ * @return a [RemoteModifier] that uniformly scales content by [scale]
+ * @see graphicsLayer
+ */
 @Stable
 public fun RemoteModifier.scale(scale: RemoteFloat): RemoteModifier =
     scale(scaleX = scale, scaleY = scale)

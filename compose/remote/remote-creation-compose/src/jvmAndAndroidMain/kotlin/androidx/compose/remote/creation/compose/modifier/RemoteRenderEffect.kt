@@ -15,10 +15,9 @@
  */
 package androidx.compose.remote.creation.compose.modifier
 
-import androidx.annotation.RestrictTo
 import androidx.compose.runtime.Immutable
 
-@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
+/** Visual effect applied to a [graphicsLayer], such as blur. */
 @Immutable
 public sealed class RemoteRenderEffect {
     private object NonExhaustive : RemoteRenderEffect()
