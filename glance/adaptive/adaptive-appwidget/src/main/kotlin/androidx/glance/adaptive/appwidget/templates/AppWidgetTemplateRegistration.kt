@@ -19,6 +19,7 @@ package androidx.glance.adaptive.appwidget.templates
 import androidx.glance.adaptive.appwidget.matrix.MatrixContent
 import androidx.glance.adaptive.appwidget.matrix.remoteviews.RemoteViewsMatrixRenderer
 import androidx.glance.adaptive.appwidget.renderer.AppWidgetRenderOutput
+import androidx.glance.adaptive.appwidget.selection.AppWidgetSelectionResult
 import androidx.glance.adaptive.appwidget.selection.AppWidgetSurface
 import androidx.glance.adaptive.core.renderer.DefaultRendererRegistration
 import androidx.glance.adaptive.core.renderer.TemplateRenderer
@@ -27,13 +28,13 @@ import androidx.glance.adaptive.core.selection.ArchetypeSelector
 import androidx.glance.adaptive.core.templates.GlanceAdaptiveTemplate
 
 /**
- * Bundles the built-in default [AppWidgetRenderOutput] renderer and [MatrixContent] selector
- * registrations for a [GlanceAdaptiveTemplate] of type [T] so both registries in
+ * Bundles the built-in default [AppWidgetRenderOutput] renderer and [AppWidgetSelectionResult]
+ * selector registrations for a [GlanceAdaptiveTemplate] of type [T] so both registries in
  * [androidx.glance.adaptive.appwidget.AppWidgetTemplateRegistry] stay in sync by construction.
  */
 internal class AppWidgetTemplateRegistration<T : GlanceAdaptiveTemplate>(
     val renderer: DefaultRendererRegistration<T, AppWidgetSurface, AppWidgetRenderOutput>,
-    val selector: DefaultRendererRegistration<T, AppWidgetSurface, MatrixContent>,
+    val selector: DefaultRendererRegistration<T, AppWidgetSurface, AppWidgetSelectionResult>,
 )
 
 /**

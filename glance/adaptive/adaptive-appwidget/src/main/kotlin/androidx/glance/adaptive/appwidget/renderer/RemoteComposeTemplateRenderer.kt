@@ -24,6 +24,7 @@ import androidx.annotation.RequiresApi
 import androidx.annotation.RestrictTo
 import androidx.compose.remote.creation.compose.ExperimentalRemoteCreationComposeApi
 import androidx.compose.remote.creation.compose.capture.RemoteCreationDisplayInfo
+import androidx.compose.remote.creation.compose.capture.RemoteDensity
 import androidx.compose.remote.creation.compose.capture.captureSingleRemoteDocument
 import androidx.compose.remote.creation.compose.layout.RemoteComposable
 import androidx.compose.runtime.Composable
@@ -79,6 +80,9 @@ internal class RemoteComposeRenderOutput(val content: @RemoteComposable @Composa
                 captureSingleRemoteDocument(
                     context = context,
                     creationDisplayInfo = creationDisplayInfo(context, dimensions),
+                    density = RemoteDensity.Host,
+                    // TODO(b/590734152): Confirm whether XR Glasses SysUI requires a dedicated
+                    //  RemoteCompose Profile instead of GlanceAppWidgetProfiles.widgetsV7.
                     profile = GlanceAppWidgetProfiles.widgetsV7,
                     content = content,
                 )
@@ -99,9 +103,11 @@ internal class RemoteComposeRenderOutput(val content: @RemoteComposable @Composa
          * Describes the virtual display [captureSingleRemoteDocument] lays the content out on.
          *
          * Sized to the host-reported container [dimensions] (the same ones the renderer received as
-         * [GlanceSurface.dimensions]), converted from dp to px. Density and font scale come from
-         * [context] because the host renders on the same device. When the host has not reported a
-         * size, falls back to the library default, which is the full display.
+         * [GlanceSurface.dimensions]), converted from dp to px using [context]'s density as a
+         * guide. Actual unit conversions resolve against the playback host via
+         * [RemoteDensity.Host], so documents render at the target display's density and font scale
+         * even when projected to another device such as XR Glasses. When the host has not reported
+         * a size, falls back to the library default, which is the full display.
          */
         private fun creationDisplayInfo(
             context: Context,

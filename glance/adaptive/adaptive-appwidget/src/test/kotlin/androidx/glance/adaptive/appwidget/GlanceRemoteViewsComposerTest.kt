@@ -26,13 +26,17 @@ import android.os.Parcel
 import android.util.SizeF
 import android.widget.RemoteViews
 import androidx.compose.remote.creation.compose.ExperimentalRemoteCreationComposeApi
+import androidx.compose.remote.creation.compose.capture.RemoteCreationDisplayInfo
+import androidx.compose.remote.creation.compose.capture.RemoteDensity
 import androidx.compose.remote.creation.compose.capture.RemoteProfile
 import androidx.compose.remote.creation.compose.capture.captureSingleRemoteDocument
-import androidx.compose.remote.creation.compose.capture.createRemoteCreationDisplayInfo
 import androidx.compose.remote.creation.compose.layout.RemoteBox
 import androidx.compose.remote.creation.compose.layout.RemoteComposable
+import androidx.compose.remote.creation.compose.modifier.RemoteModifier
+import androidx.compose.remote.creation.compose.modifier.padding
+import androidx.compose.remote.creation.compose.state.rdp
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.unit.IntSize
 import androidx.glance.adaptive.appwidget.renderer.GlanceAppWidgetProfiles
 import androidx.glance.adaptive.appwidget.renderer.RemoteViewsRenderOutput
 import androidx.glance.adaptive.appwidget.renderer.remoteComposeRenderer
@@ -630,7 +634,7 @@ class GlanceRemoteViewsComposerTest {
         assertThat(observedSurface?.dimensions).isEqualTo(Dimensions(348, 88))
 
         val actualParcelBytes = result.marshallParcel()
-        val expectedSize = Size(348 * density, 88 * density)
+        val expectedSize = IntSize((348 * density).roundToInt(), (88 * density).roundToInt())
         assertThat(actualParcelBytes)
             .isEqualTo(
                 captureExpectedParcelBytes(
@@ -643,10 +647,45 @@ class GlanceRemoteViewsComposerTest {
                 )
             )
         assertThat(actualParcelBytes)
-            .isNotEqualTo(captureExpectedParcelBytes(size = Size(348f, 88f)))
+            .isNotEqualTo(captureExpectedParcelBytes(size = IntSize(348, 88)))
         assertThat(actualParcelBytes)
             .isNotEqualTo(
                 captureExpectedParcelBytes(size = expectedSize, profile = RemoteProfile())
+            )
+    }
+
+    @Test
+    @Config(sdk = [37], qualifiers = "xhdpi")
+    fun compose_remoteComposeRenderer_capturesWithHostRemoteDensity() = runTest {
+        val dpContent: @RemoteComposable @Composable () -> Unit = {
+            RemoteBox(modifier = RemoteModifier.padding(8.rdp)) {}
+        }
+        AppWidgetTemplateRegistry.registerDefault(
+            TestTemplate::class.java,
+            remoteComposeRenderer { _, _ -> dpContent },
+        )
+        val target = RenderTarget(AppWidgetSurface.MOBILE_HOME_SCREEN, Dimensions(348, 88))
+
+        val result = composer.compose(TestTemplate(), target)
+
+        val density = context.resources.displayMetrics.density
+        val expectedSize = IntSize((348 * density).roundToInt(), (88 * density).roundToInt())
+        val actualParcelBytes = result.marshallParcel()
+        assertThat(actualParcelBytes)
+            .isEqualTo(
+                captureExpectedParcelBytes(
+                    size = expectedSize,
+                    remoteDensity = RemoteDensity.Host,
+                    content = dpContent,
+                )
+            )
+        assertThat(actualParcelBytes)
+            .isNotEqualTo(
+                captureExpectedParcelBytes(
+                    size = expectedSize,
+                    remoteDensity = null,
+                    content = dpContent,
+                )
             )
     }
 
@@ -665,11 +704,7 @@ class GlanceRemoteViewsComposerTest {
         assertThat(result.marshallParcel())
             .isEqualTo(
                 captureExpectedParcelBytes(
-                    size =
-                        Size(
-                            displayMetrics.widthPixels.toFloat(),
-                            displayMetrics.heightPixels.toFloat(),
-                        )
+                    size = IntSize(displayMetrics.widthPixels, displayMetrics.heightPixels)
                 )
             )
     }
@@ -749,21 +784,32 @@ class GlanceRemoteViewsComposerTest {
 
     @OptIn(ExperimentalRemoteCreationComposeApi::class)
     private suspend fun captureExpectedParcelBytes(
-        size: Size,
+        size: IntSize,
         profile: RemoteProfile = GlanceAppWidgetProfiles.widgetsV7,
+        remoteDensity: RemoteDensity? = RemoteDensity.Host,
         content: @RemoteComposable @Composable () -> Unit = { RemoteBox {} },
     ): ByteArray {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.CINNAMON_BUN) {
             error("Requires API 37")
         }
+        val creationDisplayInfo = RemoteCreationDisplayInfo(context = context, size = size)
         val bytes =
-            captureSingleRemoteDocument(
-                    context = context,
-                    creationDisplayInfo =
-                        createRemoteCreationDisplayInfo(context = context, size = size),
-                    profile = profile,
-                    content = content,
-                )
+            if (remoteDensity != null) {
+                    captureSingleRemoteDocument(
+                        context = context,
+                        creationDisplayInfo = creationDisplayInfo,
+                        density = remoteDensity,
+                        profile = profile,
+                        content = content,
+                    )
+                } else {
+                    captureSingleRemoteDocument(
+                        context = context,
+                        creationDisplayInfo = creationDisplayInfo,
+                        profile = profile,
+                        content = content,
+                    )
+                }
                 .bytes
         return RemoteViews(RemoteViews.DrawInstructions.Builder(listOf(bytes)).build())
             .marshallParcel()
