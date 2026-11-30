@@ -37,8 +37,8 @@ import androidx.compose.remote.core.CoreDocument
 import androidx.compose.remote.core.Operations
 import androidx.compose.remote.core.RcProfiles.PROFILE_ANDROIDX
 import androidx.compose.remote.creation.RemoteComposeWriterAndroid
+import androidx.compose.remote.creation.compose.capture.RemoteCreationDisplayInfo
 import androidx.compose.remote.creation.compose.capture.captureRemoteDocument
-import androidx.compose.remote.creation.compose.capture.createRemoteCreationDisplayInfo
 import androidx.compose.remote.creation.compose.layout.RemoteComposable
 import androidx.compose.remote.creation.platform.AndroidxRcPlatformServices
 import androidx.compose.remote.creation.profile.Profile
@@ -87,7 +87,7 @@ internal fun remoteDocumentFlow(
 ): Flow<ByteArray> {
     return captureRemoteDocument(
         context = context,
-        creationDisplayInfo = createRemoteCreationDisplayInfo(context),
+        creationDisplayInfo = RemoteCreationDisplayInfo(context),
         profile = RemoteGlimmerProfile,
         content = content,
     )

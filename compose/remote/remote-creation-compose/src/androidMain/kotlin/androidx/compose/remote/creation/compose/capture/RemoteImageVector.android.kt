@@ -19,6 +19,7 @@
 
 package androidx.compose.remote.creation.compose.capture
 
+import android.content.res.Resources
 import androidx.annotation.DrawableRes
 import androidx.compose.remote.creation.compose.layout.RemoteComposable
 import androidx.compose.remote.creation.compose.layout.toRemoteBlendMode
@@ -26,13 +27,14 @@ import androidx.compose.remote.creation.compose.layout.toRemotePathFillType
 import androidx.compose.remote.creation.compose.layout.toRemoteStrokeCap
 import androidx.compose.remote.creation.compose.layout.toRemoteStrokeJoin
 import androidx.compose.remote.creation.compose.state.RemoteColor
-import androidx.compose.remote.creation.compose.state.asRdp
 import androidx.compose.remote.creation.compose.state.rdp
 import androidx.compose.remote.creation.compose.state.rf
 import androidx.compose.remote.creation.compose.vector.toRemoteBrush
 import androidx.compose.remote.creation.compose.vector.toRemotePathNodes
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.remember
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.VectorGroup
 import androidx.compose.ui.graphics.vector.VectorPath
@@ -42,6 +44,7 @@ import androidx.compose.ui.unit.isSpecified
 /**
  * Load a [RemoteImageVector] from an Android vector resource.
  *
+ * @sample androidx.compose.remote.creation.compose.samples.RemoteImageVectorResourceSample
  * @param id the drawable resource identifier of the vector drawable
  * @return the [RemoteImageVector] associated with the resource
  */
@@ -53,13 +56,31 @@ public fun RemoteImageVector.Companion.vectorResource(@DrawableRes id: Int): Rem
 }
 
 /**
+ * Load a [RemoteImageVector] from an Android vector resource outside of composition.
+ *
+ * @param res The [Resources] instance used to load the drawable.
+ * @param resId The drawable resource identifier of the vector drawable.
+ * @param theme Optional [Resources.Theme] used to resolve theme attributes in the vector drawable.
+ * @return The [RemoteImageVector] associated with the resource.
+ */
+public fun RemoteImageVector.Companion.vectorResource(
+    res: Resources,
+    @DrawableRes resId: Int,
+    theme: Resources.Theme? = null,
+): RemoteImageVector = ImageVector.vectorResource(theme, res, resId).toRemoteImageVector()
+
+/**
  * Converts a Compose UI [ImageVector] to a [RemoteImageVector].
+ *
+ * Note: [androidx.compose.ui.graphics.ShaderBrush] fills and strokes are not currently supported
+ * and are omitted (`null`).
  *
  * @return a [RemoteImageVector] with the paths and groups of this [ImageVector]
  */
+@Stable
 public fun ImageVector.toRemoteImageVector(): RemoteImageVector {
-    val defWidth = if (defaultWidth.isSpecified) defaultWidth.asRdp() else DefaultIconSize.rdp
-    val defHeight = if (defaultHeight.isSpecified) defaultHeight.asRdp() else DefaultIconSize.rdp
+    val defWidth = if (defaultWidth.isSpecified) defaultWidth.rdp else DefaultIconSize.rdp
+    val defHeight = if (defaultHeight.isSpecified) defaultHeight.rdp else DefaultIconSize.rdp
     val vWidth = if (viewportWidth.isNaN()) defWidth.value else viewportWidth.rf
     val vHeight = if (viewportHeight.isNaN()) defHeight.value else viewportHeight.rf
 
@@ -69,7 +90,7 @@ public fun ImageVector.toRemoteImageVector(): RemoteImageVector {
             defaultHeight = defHeight,
             viewportWidth = vWidth,
             viewportHeight = vHeight,
-            tintColor = RemoteColor(tintColor),
+            tintColor = if (tintColor == Color.Unspecified) null else RemoteColor(tintColor),
             name = name,
             tintBlendMode = tintBlendMode.toRemoteBlendMode(),
             autoMirror = autoMirror,

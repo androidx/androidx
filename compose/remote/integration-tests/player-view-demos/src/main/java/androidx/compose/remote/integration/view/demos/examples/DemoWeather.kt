@@ -40,7 +40,7 @@ import androidx.compose.remote.creation.compose.modifier.size
 import androidx.compose.remote.creation.compose.modifier.width
 import androidx.compose.remote.creation.compose.modifier.widthIn
 import androidx.compose.remote.creation.compose.shapes.RemoteRoundedCornerShape
-import androidx.compose.remote.creation.compose.state.rb
+import androidx.compose.remote.creation.compose.state.RemoteImageBitmap
 import androidx.compose.remote.creation.compose.state.rc
 import androidx.compose.remote.creation.compose.state.rdp
 import androidx.compose.remote.creation.compose.state.rf
@@ -111,7 +111,7 @@ fun WeatherDemo() {
                             fontWeight = RemoteFontWeight.Medium,
                         )
                         RemoteImage(
-                            image.rb,
+                            RemoteImageBitmap(image),
                             "".rs,
                             modifier = RemoteModifier.size(48.rdp),
                         )
@@ -183,8 +183,8 @@ fun WeatherBox2() {
         verticalArrangement = RemoteArrangement.Center,
         horizontalAlignment = RemoteAlignment.End,
     ) {
-        RemoteImage(refresh.rb, "".rs, modifier = RemoteModifier.size(20.rdp))
-        RemoteImage(image.rb, "".rs, modifier = RemoteModifier.size(48.rdp))
+        RemoteImage(RemoteImageBitmap(refresh), "".rs, modifier = RemoteModifier.size(20.rdp))
+        RemoteImage(RemoteImageBitmap(image), "".rs, modifier = RemoteModifier.size(48.rdp))
         RemoteText("Mostly cloudy".rs, fontSize = 10.rsp)
     }
 }
@@ -223,7 +223,7 @@ fun Weather(temperature: String, hour: String, resource: Int) {
             fontWeight = RemoteFontWeight.SemiBold,
             modifier = RemoteModifier.padding(bottom = 4.rdp),
         )
-        RemoteImage(image.rb, "".rs, RemoteModifier.size(24.rdp))
+        RemoteImage(RemoteImageBitmap(image), "".rs, RemoteModifier.size(24.rdp))
         RemoteText(hour.rs, modifier = RemoteModifier.padding(top = 4.rdp))
     }
 }
@@ -306,7 +306,7 @@ private fun Temp(
         RemoteBox(modifier = RemoteModifier.width(30.rdp)) {
             RemoteText(precipitation.rs, RemoteModifier.padding(end = 4.rdp))
         }
-        RemoteImage(image.rb, "".rs, RemoteModifier.size(24.rdp))
+        RemoteImage(RemoteImageBitmap(image), "".rs, RemoteModifier.size(24.rdp))
     }
     RemoteBox(modWeight.widthIn(min = 0.rdp))
     RemoteBox(modifier = RemoteModifier.width(60.rdp), contentAlignment = RemoteAlignment.Center) {

@@ -24,6 +24,7 @@ import androidx.compose.remote.core.operations.Header
 import androidx.compose.remote.creation.RemoteComposeWriter
 import androidx.compose.remote.creation.RemoteComposeWriterAndroid
 import androidx.compose.remote.creation.compose.capture.captureSingleRemoteDocument
+import androidx.compose.remote.creation.compose.capture.toRemoteProfile
 import androidx.compose.remote.creation.compose.layout.RemoteAlignment
 import androidx.compose.remote.creation.compose.layout.RemoteBox
 import androidx.compose.remote.creation.compose.layout.RemoteComposable
@@ -122,7 +123,7 @@ fun RemoteDemoItem(
         val captured =
             captureSingleRemoteDocument(
                 context = context,
-                profile = profileFeaturePaintMeasureDisabled,
+                profile = profileFeaturePaintMeasureDisabled.toRemoteProfile(),
             ) {
                 val selectedFontFamily =
                     if (selectedFontName == "Default") {

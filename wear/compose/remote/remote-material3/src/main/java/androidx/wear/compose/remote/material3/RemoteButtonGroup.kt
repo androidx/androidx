@@ -40,7 +40,6 @@ import androidx.compose.remote.creation.compose.state.RemoteAnimationSpec
 import androidx.compose.remote.creation.compose.state.RemoteDp
 import androidx.compose.remote.creation.compose.state.RemoteFloat
 import androidx.compose.remote.creation.compose.state.animateRemoteFloatAsState
-import androidx.compose.remote.creation.compose.state.asRemoteDp
 import androidx.compose.remote.creation.compose.state.clamp
 import androidx.compose.remote.creation.compose.state.max
 import androidx.compose.remote.creation.compose.state.min
@@ -306,7 +305,7 @@ private class RemoteButtonGroupScopeImpl(
         val item = ButtonGroupItem()
         val width = RemoteFloat { resolvedWidths[index] }
         val resultModifier =
-            modifier.width(width.asRemoteDp()).let {
+            modifier.width(RemoteDp(width)).let {
                 // Players animate size changes of components by default, which would smooth the
                 // springs that drive the widths. The widths are already animated, so turn it off.
                 if (pressAnimation != null) it.animationSpec(enabled = false) else it
@@ -324,9 +323,9 @@ private class RemoteButtonGroupScopeImpl(
         // The items share the width of the row minus the content padding and the spacing.
         val sharedWidth =
             max(
-                ((rowWidth / RemoteDensity.Host.density).asRemoteDp() -
-                    contentPadding.startPadding -
-                    contentPadding.endPadding -
+                (RemoteDp(rowWidth / RemoteDensity.Host.density) -
+                    contentPadding.start -
+                    contentPadding.end -
                     spacing * (items.size - 1)) / 1.rdp,
                 0f.rf,
             )

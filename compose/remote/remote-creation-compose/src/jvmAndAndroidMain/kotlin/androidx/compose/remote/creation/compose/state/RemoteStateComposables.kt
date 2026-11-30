@@ -38,6 +38,9 @@ import kotlin.enums.enumEntries
 /**
  * Remembers a named [RemoteBoolean] initialized with [defaultValue].
  *
+ * The state is keyed on [name] and [domain]; subsequent changes to [defaultValue] across
+ * recompositions are ignored.
+ *
  * @param name unique name identifying this state within its [domain]
  * @param defaultValue initial [Boolean] value
  * @param domain domain for the named state, defaulting to [RemoteValue.Domain.User]
@@ -60,6 +63,9 @@ public fun rememberNamedRemoteBoolean(
 /**
  * Remembers a named [RemoteString] initialized with [defaultValue].
  *
+ * The state is keyed on [name] and [domain]; subsequent changes to [defaultValue] across
+ * recompositions are ignored.
+ *
  * @param name unique name identifying this state within its [domain]
  * @param defaultValue initial [String] value
  * @param domain domain for the named state, defaulting to [RemoteValue.Domain.User]
@@ -81,6 +87,9 @@ public fun rememberNamedRemoteString(
 
 /**
  * Remembers a named [RemoteLong] initialized with [defaultValue].
+ *
+ * The state is keyed on [name] and [domain]; subsequent changes to [defaultValue] across
+ * recompositions are ignored.
  *
  * @param name unique name identifying this state within its [domain]
  * @param defaultValue initial [Long] value
@@ -107,6 +116,9 @@ public fun rememberNamedRemoteLong(
  * The enum value is stored in the remote document as a named integer holding the enum entry's
  * [Enum.ordinal]. Hosts updating this value by [name] should supply the target entry's ordinal.
  *
+ * The state is keyed on [name] and [domain]; subsequent changes to [defaultValue] across
+ * recompositions are ignored.
+ *
  * @param T the [Enum] type represented by this state
  * @param name unique name identifying this state within its [domain]
  * @param defaultValue initial [Enum] value
@@ -128,6 +140,9 @@ public inline fun <reified T : Enum<T>> rememberNamedRemoteEnum(
  *
  * The enum value is stored in the remote document as a named integer holding the enum entry's
  * [Enum.ordinal]. Hosts updating this value by [name] should supply the target entry's ordinal.
+ *
+ * The state is keyed on [name] and [domain]; subsequent changes to [defaultValue] or [enumEntries]
+ * across recompositions are ignored.
  *
  * @param T the [Enum] type represented by this state
  * @param name unique name identifying this state within its [domain]
@@ -156,9 +171,13 @@ public fun <T : Enum<T>> rememberNamedRemoteEnum(
 /**
  * Remembers a named [RemoteFloat] initialized with [defaultValue].
  *
+ * Accepts a [RemoteFloat] for [defaultValue] so callers can provide dynamic or expression-based
+ * defaults in addition to constants. The state is keyed on [name] and [domain]; subsequent changes
+ * to [defaultValue] across recompositions are ignored.
+ *
  * @sample androidx.compose.remote.creation.compose.samples.RemoteTextDynamicFontSizeSample
  * @param name unique name identifying this state within its [domain]
- * @param defaultValue initial [RemoteFloat] constant or expression
+ * @param defaultValue initial [RemoteFloat] constant or dynamic expression
  * @param domain domain for the named state, defaulting to [RemoteValue.Domain.User]
  * @return [RemoteFloat] bound to the named float state
  */
@@ -179,8 +198,12 @@ public fun rememberNamedRemoteFloat(
 /**
  * Remembers a named [RemoteColor] initialized with [defaultValue].
  *
+ * Accepts a [RemoteColor] for [defaultValue] so callers can provide dynamic or expression-based
+ * defaults in addition to constants. The state is keyed on [name] and [domain]; subsequent changes
+ * to [defaultValue] across recompositions are ignored.
+ *
  * @param name unique name identifying this state within its [domain]
- * @param defaultValue initial [RemoteColor] constant or expression
+ * @param defaultValue initial [RemoteColor] constant or dynamic expression
  * @param domain domain for the named state, defaulting to [RemoteValue.Domain.User]
  * @return [RemoteColor] bound to the named color state
  */
@@ -200,8 +223,12 @@ public fun rememberNamedRemoteColor(
 /**
  * Remembers a named [RemoteDp] initialized with [defaultValue].
  *
+ * Accepts a [RemoteDp] for [defaultValue] so callers can provide dynamic or expression-based
+ * defaults in addition to constants. The state is keyed on [name] and [domain]; subsequent changes
+ * to [defaultValue] across recompositions are ignored.
+ *
  * @param name unique name identifying this state within its [domain]
- * @param defaultValue initial [RemoteDp] constant or expression
+ * @param defaultValue initial [RemoteDp] constant or dynamic expression
  * @param domain domain for the named state, defaulting to [RemoteValue.Domain.User]
  * @return [RemoteDp] bound to the named Dp state
  */
@@ -257,6 +284,9 @@ public fun rememberNamedRemoteImageBitmap(
 
 /**
  * Remembers a named [RemoteInt] initialized with [defaultValue].
+ *
+ * The state is keyed on [name] and [domain]; subsequent changes to [defaultValue] across
+ * recompositions are ignored.
  *
  * @param name unique name identifying this state within its [domain]
  * @param defaultValue initial [Int] value

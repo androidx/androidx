@@ -33,6 +33,7 @@ import androidx.compose.remote.creation.compose.action.hostAction
 import androidx.compose.remote.creation.compose.action.valueChangeAction
 import androidx.compose.remote.creation.compose.capture.captureSingleRemoteDocument
 import androidx.compose.remote.creation.compose.capture.rememberRemoteCreationDisplayInfo
+import androidx.compose.remote.creation.compose.capture.toRemoteProfile
 import androidx.compose.remote.creation.compose.layout.RemoteAlignment
 import androidx.compose.remote.creation.compose.layout.RemoteBox
 import androidx.compose.remote.creation.compose.layout.RemoteColumn
@@ -220,7 +221,7 @@ private fun RemoteFrameLayoutDemo(
             captureSingleRemoteDocument(
                 creationDisplayInfo = creationDisplayInfo,
                 context = context,
-                profile = profile,
+                profile = profile.toRemoteProfile(),
                 content = content,
             )
         documentState = RemoteDocument(captured.bytes)

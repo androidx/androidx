@@ -18,6 +18,7 @@ package androidx.glance.wear
 
 import android.content.Context
 import androidx.compose.remote.creation.compose.capture.RemoteCreationDisplayInfo
+import androidx.compose.remote.creation.compose.capture.toCoreProfile
 import androidx.compose.remote.creation.compose.layout.RemoteBox
 import androidx.compose.remote.creation.compose.layout.RemoteComposable
 import androidx.compose.remote.creation.compose.modifier.RemoteModifier
@@ -53,7 +54,7 @@ class WearWidgetContainerScreenshotTest {
         remoteComposeTestRule.runScreenshotTest(
             remoteCreationDisplayInfo = getCreationDisplayInfo(SMALL_WIDGET_HEIGHT),
             playComposableWrapper = ComposableWrappers.blackBackground,
-            profile = GlanceWearProfiles.wearWidgets,
+            profile = GlanceWearProfiles.wearWidgets.toCoreProfile(),
         ) {
             TestWearWidget()
         }
@@ -64,7 +65,7 @@ class WearWidgetContainerScreenshotTest {
         remoteComposeTestRule.runScreenshotTest(
             remoteCreationDisplayInfo = getCreationDisplayInfo(LARGE_WIDGET_HEIGHT),
             playComposableWrapper = ComposableWrappers.blackBackground,
-            profile = GlanceWearProfiles.wearWidgets,
+            profile = GlanceWearProfiles.wearWidgets.toCoreProfile(),
         ) {
             TestWearWidget()
         }

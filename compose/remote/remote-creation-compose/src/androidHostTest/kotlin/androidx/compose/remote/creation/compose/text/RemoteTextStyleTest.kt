@@ -65,7 +65,7 @@ class RemoteTextStyleTest {
     @Test
     fun fromTextStyle_createsCorrectly() {
         // Unspecified values map to null
-        val defaultRemoteStyle = RemoteTextStyle.fromTextStyle(TextStyle.Default)
+        val defaultRemoteStyle = TextStyle.Default.toRemoteTextStyle()
 
         assertThat(defaultRemoteStyle.fontSize).isNull()
         assertThat(defaultRemoteStyle.color).isNull()
@@ -84,8 +84,7 @@ class RemoteTextStyleTest {
 
         // Explicit values
         val remoteStyle =
-            RemoteTextStyle.fromTextStyle(
-                TextStyle(
+            (TextStyle(
                     fontSize = 16.sp,
                     color = Color.Red,
                     letterSpacing = 1.2f.sp,
@@ -99,8 +98,8 @@ class RemoteTextStyleTest {
                     lineBreak = LineBreak.Heading,
                     hyphens = Hyphens.Auto,
                     fontFeatureSettings = "tnum",
-                )
-            )
+                ))
+                .toRemoteTextStyle()
 
         assertThat(remoteStyle.fontSize?.type).isEqualTo(RemoteTextUnitType.Sp)
         assertThat(remoteStyle.fontSize?.toConstantTextUnitOrNull()).isEqualTo(16.sp)
@@ -132,7 +131,7 @@ class RemoteTextStyleTest {
                         )
                     ),
             )
-        val remoteStyle = RemoteTextStyle.fromTextStyle(textStyle)
+        val remoteStyle = textStyle.toRemoteTextStyle()
 
         assertThat(remoteStyle.fontFeatureSettings).isEqualTo("smcp 1, tnum 1")
         assertThat(remoteStyle.fontVariationSettings).isNotNull()
@@ -157,7 +156,7 @@ class RemoteTextStyleTest {
                     ),
                 fontFeatureSettings = "pnum",
             )
-        val remoteStyle = RemoteTextStyle.fromTextStyle(style)
+        val remoteStyle = style.toRemoteTextStyle()
 
         assertThat(remoteStyle.fontFeatureSettings).isEqualTo("pnum")
         assertThat(remoteStyle.fontVariationSettings).isNotNull()
@@ -183,7 +182,7 @@ class RemoteTextStyleTest {
                 fontFeatureSettings = "pnum",
             )
 
-        val remoteStyle = RemoteTextStyle.fromTextStyle(textStyle)
+        val remoteStyle = textStyle.toRemoteTextStyle()
 
         assertThat(remoteStyle.fontVariationSettings.toAxisMap()).containsExactly("ROND", 100f)
         assertThat(remoteStyle.fontFeatureSettings).isEqualTo("pnum")
@@ -194,10 +193,8 @@ class RemoteTextStyleTest {
         val fontFamily = FontFamily(flexFont(FontWeight.Normal), flexFont(FontWeight.Bold))
 
         val bold =
-            RemoteTextStyle.fromTextStyle(
-                TextStyle(fontFamily = fontFamily, fontWeight = FontWeight.Bold)
-            )
-        val normal = RemoteTextStyle.fromTextStyle(TextStyle(fontFamily = fontFamily))
+            TextStyle(fontFamily = fontFamily, fontWeight = FontWeight.Bold).toRemoteTextStyle()
+        val normal = TextStyle(fontFamily = fontFamily).toRemoteTextStyle()
 
         assertThat(bold.fontVariationSettings.toAxisMap()).containsEntry("wght", 700f)
         assertThat(normal.fontVariationSettings.toAxisMap()).containsEntry("wght", 400f)
@@ -212,9 +209,7 @@ class RemoteTextStyleTest {
             )
 
         val italic =
-            RemoteTextStyle.fromTextStyle(
-                TextStyle(fontFamily = fontFamily, fontStyle = FontStyle.Italic)
-            )
+            TextStyle(fontFamily = fontFamily, fontStyle = FontStyle.Italic).toRemoteTextStyle()
 
         assertThat(italic.fontVariationSettings.toAxisMap()).containsEntry("ital", 1f)
     }
@@ -224,7 +219,8 @@ class RemoteTextStyleTest {
         val fontFamily = FontFamily(flexFont(FontWeight.W300), flexFont(FontWeight.W700))
 
         fun wghtFor(weight: FontWeight) =
-            RemoteTextStyle.fromTextStyle(TextStyle(fontFamily = fontFamily, fontWeight = weight))
+            TextStyle(fontFamily = fontFamily, fontWeight = weight)
+                .toRemoteTextStyle()
                 .fontVariationSettings
                 .toAxisMap()["wght"]
 
@@ -251,7 +247,7 @@ class RemoteTextStyleTest {
         val fontFamily = FontFamily(fontWithoutSettings, fontWithSettings)
 
         val textStyle = TextStyle(fontFamily = fontFamily)
-        val remoteStyle = RemoteTextStyle.fromTextStyle(textStyle)
+        val remoteStyle = textStyle.toRemoteTextStyle()
 
         assertThat(remoteStyle.fontFamily).isNull()
         assertThat(remoteStyle.fontVariationSettings).isNotNull()
@@ -268,7 +264,7 @@ class RemoteTextStyleTest {
     fun fromTextStyle_withFontListFontFamily_noVariationSettings_returnsNull() {
         val fontFamily = FontFamily(Font(DeviceFontFamilyName("google-sans")))
         val textStyle = TextStyle(fontFamily = fontFamily)
-        val remoteStyle = RemoteTextStyle.fromTextStyle(textStyle)
+        val remoteStyle = textStyle.toRemoteTextStyle()
 
         assertThat(remoteStyle.fontVariationSettings).isNull()
     }
@@ -276,7 +272,7 @@ class RemoteTextStyleTest {
     @Test
     fun fromTextStyle_withNonFontListFontFamily_returnsNullVariationSettings() {
         val textStyle = TextStyle(fontFamily = FontFamily.SansSerif)
-        val remoteStyle = RemoteTextStyle.fromTextStyle(textStyle)
+        val remoteStyle = textStyle.toRemoteTextStyle()
 
         assertThat(remoteStyle.fontVariationSettings).isNull()
     }
@@ -284,7 +280,7 @@ class RemoteTextStyleTest {
     @Test
     fun fromTextStyle_withNullFontFamily_returnsNullVariationSettings() {
         val textStyle = TextStyle(fontFamily = null)
-        val remoteStyle = RemoteTextStyle.fromTextStyle(textStyle)
+        val remoteStyle = textStyle.toRemoteTextStyle()
 
         assertThat(remoteStyle.fontVariationSettings).isNull()
     }
@@ -562,10 +558,7 @@ class RemoteTextStyleTest {
         assertThat(defaultStyle.fontWeight).isNull()
         assertThat(defaultStyle.fontStyle).isNull()
         assertThat(defaultStyle.textAlign).isEqualTo(RemoteTextAlign.Unspecified)
-        assertThat(
-                RemoteTextStyle.fromTextStyle(TextStyle(textAlign = TextAlign.Unspecified))
-                    .textAlign
-            )
+        assertThat(TextStyle(textAlign = TextAlign.Unspecified).toRemoteTextStyle().textAlign)
             .isEqualTo(RemoteTextAlign.Unspecified)
         assertThat(defaultStyle.textDecoration).isNull()
         assertThat(defaultStyle.lineBreak).isEqualTo(RemoteLineBreak.Unspecified)

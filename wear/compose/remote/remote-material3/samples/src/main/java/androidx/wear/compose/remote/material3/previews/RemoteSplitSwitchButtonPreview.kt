@@ -17,6 +17,7 @@
 package androidx.wear.compose.remote.material3.previews
 
 import androidx.compose.remote.creation.compose.action.hostAction
+import androidx.compose.remote.creation.compose.capture.RemoteProfile
 import androidx.compose.remote.creation.compose.layout.RemoteAlignment
 import androidx.compose.remote.creation.compose.layout.RemoteBox
 import androidx.compose.remote.creation.compose.layout.RemoteComposable
@@ -25,7 +26,6 @@ import androidx.compose.remote.creation.compose.modifier.fillMaxSize
 import androidx.compose.remote.creation.compose.state.rb
 import androidx.compose.remote.creation.compose.state.rf
 import androidx.compose.remote.creation.compose.state.rs
-import androidx.compose.remote.creation.profile.Profile
 import androidx.compose.remote.tooling.preview.RemoteContentPreview
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.tooling.preview.PreviewParameter
@@ -49,7 +49,7 @@ fun RemoteSplitSwitchButtonChecked() {
 @WearPreviewDevices
 @Composable
 private fun RemoteSplitSwitchButtonCheckedPreview(
-    @PreviewParameter(ProfilePreviewParameterProvider::class) profile: Profile
+    @PreviewParameter(ProfilePreviewParameterProvider::class) profile: RemoteProfile
 ) = RemoteContentPreview(profile = profile) { Container { RemoteSplitSwitchButtonChecked() } }
 
 @Composable
@@ -67,7 +67,7 @@ fun RemoteSplitSwitchButtonUnchecked() {
 @WearPreviewDevices
 @Composable
 private fun RemoteSplitSwitchButtonUncheckedPreview(
-    @PreviewParameter(ProfilePreviewParameterProvider::class) profile: Profile
+    @PreviewParameter(ProfilePreviewParameterProvider::class) profile: RemoteProfile
 ) = RemoteContentPreview(profile = profile) { Container { RemoteSplitSwitchButtonUnchecked() } }
 
 @Composable
@@ -86,7 +86,7 @@ fun RemoteSplitSwitchButtonDisabledChecked() {
 @WearPreviewDevices
 @Composable
 private fun RemoteSplitSwitchButtonDisabledCheckedPreview(
-    @PreviewParameter(ProfilePreviewParameterProvider::class) profile: Profile
+    @PreviewParameter(ProfilePreviewParameterProvider::class) profile: RemoteProfile
 ) =
     RemoteContentPreview(profile = profile) {
         Container { RemoteSplitSwitchButtonDisabledChecked() }
@@ -108,7 +108,7 @@ fun RemoteSplitSwitchButtonDisabledUnchecked() {
 @WearPreviewDevices
 @Composable
 private fun RemoteSplitSwitchButtonDisabledUncheckedPreview(
-    @PreviewParameter(ProfilePreviewParameterProvider::class) profile: Profile
+    @PreviewParameter(ProfilePreviewParameterProvider::class) profile: RemoteProfile
 ) =
     RemoteContentPreview(profile = profile) {
         Container { RemoteSplitSwitchButtonDisabledUnchecked() }
@@ -130,7 +130,7 @@ fun RemoteSplitSwitchButtonWithSecondaryLabel() {
 @WearPreviewDevices
 @Composable
 private fun RemoteSplitSwitchButtonWithSecondaryLabelPreview(
-    @PreviewParameter(ProfilePreviewParameterProvider::class) profile: Profile
+    @PreviewParameter(ProfilePreviewParameterProvider::class) profile: RemoteProfile
 ) =
     RemoteContentPreview(profile = profile) {
         Container { RemoteSplitSwitchButtonWithSecondaryLabel() }

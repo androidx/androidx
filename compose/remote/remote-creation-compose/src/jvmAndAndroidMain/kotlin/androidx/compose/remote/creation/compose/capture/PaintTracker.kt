@@ -252,11 +252,10 @@ internal class PaintTracker {
     }
 
     private fun getTypefaceId(
-        paintTypeface: RemoteTypeface?,
+        paintTypeface: RemoteTypeface,
         creationState: RemoteComposeCreationState,
     ): Int {
         return when (paintTypeface) {
-            null -> PaintBundle.FONT_TYPE_DEFAULT
             RemoteTypeface.Default -> PaintBundle.FONT_TYPE_DEFAULT
             RemoteTypeface.DefaultBold -> PaintBundle.FONT_TYPE_DEFAULT
             RemoteTypeface.Serif -> PaintBundle.FONT_TYPE_SERIF
@@ -271,6 +270,7 @@ internal class PaintTracker {
                     else -> creationState.document.addText(paintTypeface.name).id
                 }
             }
+            else -> PaintBundle.FONT_TYPE_DEFAULT
         }
     }
 

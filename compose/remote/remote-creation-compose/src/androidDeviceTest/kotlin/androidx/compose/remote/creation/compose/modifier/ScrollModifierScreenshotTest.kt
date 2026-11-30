@@ -140,7 +140,7 @@ class ScrollModifierScreenshotTest {
                         }
                     }
                 }
-                val hasScrolled = scrollState.positionState.isGreaterThan(100f.rf)
+                val hasScrolled = scrollState.value.isGreaterThan(100f.rf)
                 RemoteText(
                     text = "Position: ".rs + hasScrolled.select("Scrolled".rs, "Static".rs),
                     modifier = RemoteModifier.padding(16.rdp),

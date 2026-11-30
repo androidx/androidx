@@ -30,7 +30,6 @@ import androidx.compose.remote.creation.compose.modifier.size
 import androidx.compose.remote.creation.compose.shapes.RemoteCircleShape
 import androidx.compose.remote.creation.compose.shapes.RemoteRoundedCornerShape
 import androidx.compose.remote.creation.compose.state.RemoteDp
-import androidx.compose.remote.creation.compose.state.asRdp
 import androidx.compose.remote.creation.compose.state.rdp
 import androidx.compose.remote.creation.compose.state.rs
 import androidx.compose.runtime.Composable
@@ -66,11 +65,11 @@ internal fun IconButton.Content(
     val tappable = taps.isTappable(action)
     val description = contentDescription
     val resolvedHeight =
-        if (!contained && uncontainedHeight != null) uncontainedHeight else diameter.asRdp()
+        if (!contained && uncontainedHeight != null) uncontainedHeight else diameter.rdp
 
     RemoteBox(
         modifier =
-            RemoteModifier.size(width = width.asRdp(), height = resolvedHeight)
+            RemoteModifier.size(width = width.rdp, height = resolvedHeight)
                 .then(
                     if (contained) {
                         val shape =

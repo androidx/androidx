@@ -17,6 +17,7 @@
 package androidx.compose.remote.creation.compose.layout
 
 import androidx.compose.remote.creation.compose.state.RemoteFloat
+import androidx.compose.remote.creation.compose.state.min
 import androidx.compose.remote.creation.compose.state.rf
 import androidx.compose.runtime.Immutable
 
@@ -37,7 +38,7 @@ public class RemoteOffset(
 ) {
     /** The magnitude of the smaller of the two components, [x] and [y]. */
     public val minDimension: RemoteFloat
-        get() = x.min(y)
+        get() = min(x, y)
 
     public companion object {
         /** A [RemoteOffset] with both [x] and [y] set to zero. */

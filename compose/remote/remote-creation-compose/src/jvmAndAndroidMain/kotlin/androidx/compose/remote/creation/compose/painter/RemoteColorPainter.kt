@@ -27,22 +27,28 @@ import androidx.compose.runtime.Stable
  *
  * @param color The [RemoteColor] to draw.
  */
-internal data class RemoteColorPainter(private val color: RemoteColor) : RemotePainter() {
+internal data class RemoteColorPainterImpl(private val color: RemoteColor) : RemotePainter() {
 
     override val intrinsicSize: RemoteSize? = null
 
     override fun RemoteDrawScope.onDraw() {
         val paint = RemotePaint()
-        paint.color = color
+        paint.color = color.copy(alpha = color.alpha * currentAlpha)
+        currentBlendMode?.let { paint.blendMode = it }
         drawRect(paint = paint)
     }
 }
 
 /**
- * Creates a [RemotePainter] that draws a [RemoteColor].
+ * Creates a [RemotePainter] that fills its destination bounds with [color].
  *
- * @param color The [RemoteColor] to create the painter for.
+ * The returned painter has a `null` [RemotePainter.intrinsicSize] and stretches to fill the
+ * destination bounds.
+ *
+ * @sample androidx.compose.remote.creation.compose.samples.RemoteColorPainterSample
+ * @param color the [RemoteColor] to create the painter for
  * @return a [RemotePainter] that draws [color]
  */
 @Stable
-public fun painterRemoteColor(color: RemoteColor): RemotePainter = RemoteColorPainter(color = color)
+public fun RemoteColorPainter(color: RemoteColor): RemotePainter =
+    RemoteColorPainterImpl(color = color)

@@ -42,13 +42,12 @@ import androidx.compose.remote.creation.compose.layout.RemoteComposable
 import androidx.compose.remote.creation.compose.layout.RemoteImage
 import androidx.compose.remote.creation.compose.modifier.RemoteModifier
 import androidx.compose.remote.creation.compose.modifier.size
-import androidx.compose.remote.creation.compose.painter.painterRemoteColor
-import androidx.compose.remote.creation.compose.painter.painterRemoteImageBitmap
+import androidx.compose.remote.creation.compose.painter.RemoteColorPainter
+import androidx.compose.remote.creation.compose.painter.RemoteImageBitmapPainter
 import androidx.compose.remote.creation.compose.shaders.RemoteBrush
 import androidx.compose.remote.creation.compose.shaders.solidColor
 import androidx.compose.remote.creation.compose.state.RemoteDp
 import androidx.compose.remote.creation.compose.state.RemoteImageBitmap
-import androidx.compose.remote.creation.compose.state.asRemoteImageBitmap
 import androidx.compose.remote.creation.compose.state.rc
 import androidx.compose.remote.creation.compose.state.rdp
 import androidx.compose.remote.creation.compose.state.rf
@@ -203,7 +202,7 @@ class RemoteIconTest {
     @Test
     fun painter_noIntrinsicSize_defaultSize() = runTest {
         val doc = captureCoreDocument {
-            RemoteIcon(painter = painterRemoteColor(Color.Red.rc), contentDescription = null)
+            RemoteIcon(painter = RemoteColorPainter(Color.Red.rc), contentDescription = null)
         }
 
         val iconBox = doc.findFirstIconBox()
@@ -217,7 +216,7 @@ class RemoteIconTest {
     fun painter_noIntrinsicSize_localRemoteIconSize() = runTest {
         val doc = captureCoreDocument {
             CompositionLocalProvider(LocalRemoteIconSize provides 50.rdp) {
-                RemoteIcon(painter = painterRemoteColor(Color.Red.rc), contentDescription = null)
+                RemoteIcon(painter = RemoteColorPainter(Color.Red.rc), contentDescription = null)
             }
         }
 
@@ -230,7 +229,7 @@ class RemoteIconTest {
     fun painter_noIntrinsicSize_explicitModifierSize_overridesDefault() = runTest {
         val doc = captureCoreDocument {
             RemoteIcon(
-                painter = painterRemoteColor(Color.Red.rc),
+                painter = RemoteColorPainter(Color.Red.rc),
                 contentDescription = null,
                 modifier = RemoteModifier.size(30.rdp),
             )
@@ -245,7 +244,7 @@ class RemoteIconTest {
     fun painter_intrinsicSize_defaultSize() = runTest {
         val doc = captureCoreDocument {
             val bitmap = createTestBitmap(width = 35, height = 83)
-            RemoteIcon(painter = painterRemoteImageBitmap(bitmap), contentDescription = null)
+            RemoteIcon(painter = RemoteImageBitmapPainter(bitmap), contentDescription = null)
         }
 
         val iconBox = doc.findFirstIconBox()
@@ -260,7 +259,7 @@ class RemoteIconTest {
         val doc = captureCoreDocument {
             CompositionLocalProvider(LocalRemoteIconSize provides 50.rdp) {
                 val bitmap = createTestBitmap(width = 35, height = 83)
-                RemoteIcon(painter = painterRemoteImageBitmap(bitmap), contentDescription = null)
+                RemoteIcon(painter = RemoteImageBitmapPainter(bitmap), contentDescription = null)
             }
         }
 
@@ -274,7 +273,7 @@ class RemoteIconTest {
         val doc = captureCoreDocument {
             val bitmap = createTestBitmap(width = 35, height = 83)
             RemoteIcon(
-                painter = painterRemoteImageBitmap(bitmap),
+                painter = RemoteImageBitmapPainter(bitmap),
                 contentDescription = null,
                 modifier = RemoteModifier.size(48.rdp),
             )
@@ -337,7 +336,7 @@ class RemoteIconTest {
     fun painter_semantics_whenContentDescriptionProvided() = runTest {
         val doc = captureCoreDocument {
             RemoteIcon(
-                painter = painterRemoteColor(Color.Red.rc),
+                painter = RemoteColorPainter(Color.Red.rc),
                 contentDescription = "Indicator".rs,
             )
         }
@@ -351,7 +350,7 @@ class RemoteIconTest {
     @Test
     fun painter_noSemantics_whenContentDescriptionNull() = runTest {
         val doc = captureCoreDocument {
-            RemoteIcon(painter = painterRemoteColor(Color.Red.rc), contentDescription = null)
+            RemoteIcon(painter = RemoteColorPainter(Color.Red.rc), contentDescription = null)
         }
 
         val semantics = doc.findAllOperations<CoreSemantics>()
@@ -546,10 +545,11 @@ class RemoteIconTest {
         height: Int = 24,
         color: Color = Color.Red,
     ): RemoteImageBitmap =
-        Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
-            .apply { eraseColor(color.toArgb()) }
-            .asImageBitmap()
-            .asRemoteImageBitmap()
+        RemoteImageBitmap(
+            Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+                .apply { eraseColor(color.toArgb()) }
+                .asImageBitmap()
+        )
 
     private fun createTestVector(
         width: RemoteDp = 24.rdp,

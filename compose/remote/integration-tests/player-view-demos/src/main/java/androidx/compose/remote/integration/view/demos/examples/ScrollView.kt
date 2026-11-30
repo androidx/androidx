@@ -208,9 +208,8 @@ fun ScrollViewDemo() {
         ) {
             for (i in 0 until numElements) {
                 val scale =
-                    0.8f.rf +
-                        (1.rf - abs(scrollState.positionState - (height * i.rf)) / height) * 0.2f.rf
-                val rotation = (abs(scrollState.positionState - (height * i.rf)) / height) * 40.rf
+                    0.8f.rf + (1.rf - abs(scrollState.value - (height * i.rf)) / height) * 0.2f.rf
+                val rotation = (abs(scrollState.value - (height * i.rf)) / height) * 40.rf
                 CanvasCalendarMonth(
                     modifier =
                         RemoteModifier.graphicsLayer(

@@ -27,7 +27,6 @@ import androidx.compose.remote.creation.compose.modifier.size
 import androidx.compose.remote.creation.compose.state.MutableRemoteImageBitmap
 import androidx.compose.remote.creation.compose.state.RemoteImageBitmap
 import androidx.compose.remote.creation.compose.state.createNamedRemoteImageBitmap
-import androidx.compose.remote.creation.compose.state.rb
 import androidx.compose.remote.creation.compose.state.rdp
 import androidx.compose.remote.creation.compose.state.rf
 import androidx.compose.remote.creation.compose.state.rs
@@ -176,7 +175,7 @@ class RemoteImageTest {
         ) {
             val backgroundImage = createImage(size, size)
             RemoteImage(
-                bitmap = backgroundImage.asImageBitmap().rb,
+                bitmap = RemoteImageBitmap(backgroundImage.asImageBitmap()),
                 contentDescription = "background".rs,
                 modifier = RemoteModifier.size(size.rdp),
                 contentScale = RemoteContentScale.Fit,

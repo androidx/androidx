@@ -21,16 +21,27 @@ package androidx.compose.remote.creation.compose.capture
 
 import androidx.annotation.FloatRange
 import androidx.annotation.IntRange
+import androidx.annotation.Px
 import androidx.compose.remote.core.CoreDocument
 import androidx.compose.remote.creation.CreationDisplayInfo
 import androidx.compose.remote.creation.compose.state.rf
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.Stable
 import kotlin.jvm.JvmInline
+import kotlin.math.roundToInt
 
 private const val baseDensity = 160f
 
-/** Density behavior for the RemoteCompose document. */
+/**
+ * Density behavior for the RemoteCompose document, configured via
+ * [RemoteCreationDisplayInfo.densityBehavior].
+ *
+ * This governs how raw `RemoteFloat` layout/modifier dimensions and document header dimensions are
+ * interpreted by the player (whereas `RemoteDp`-based modifiers adapt automatically).
+ *
+ * Note: [Pixels] and [Dp] require a profile at API level 8 or higher; using them with an older
+ * profile throws [IllegalArgumentException] when creating the document.
+ */
 @Immutable
 @JvmInline
 public value class RemoteDensityBehavior internal constructor(internal val value: Int) {
@@ -83,10 +94,10 @@ public value class RemoteDensityBehavior internal constructor(internal val value
 @Immutable
 public class RemoteCreationDisplayInfo
 internal constructor(
-    public val width: Int,
-    public val height: Int,
+    @get:Px public val width: Int,
+    @get:Px public val height: Int,
     public val density: Float,
-    public val fontScale: Float = 1.0f,
+    @get:FloatRange(from = 0.0, fromInclusive = false) public val fontScale: Float = 1.0f,
     public val isInspectionMode: Boolean = false,
     public val densityBehavior: RemoteDensityBehavior = RemoteDensityBehavior.Legacy,
 ) {
@@ -138,9 +149,10 @@ internal constructor(
  *   [RemoteDensityBehavior.Legacy].
  * @return A [RemoteCreationDisplayInfo] object containing the specified display metrics.
  */
+@Stable
 public fun RemoteCreationDisplayInfo(
-    @IntRange(from = 1) width: Int,
-    @IntRange(from = 1) height: Int,
+    @Px @IntRange(from = 1) width: Int,
+    @Px @IntRange(from = 1) height: Int,
     @IntRange(from = 1) densityDpi: Int,
     @FloatRange(from = 0.0, fromInclusive = false) fontScale: Float = 1.0f,
     isInspectionMode: Boolean = false,
@@ -156,13 +168,26 @@ public fun RemoteCreationDisplayInfo(
     )
 }
 
-internal fun RemoteCreationDisplayInfo.toCreationDisplayInfo() =
-    CreationDisplayInfo(
-        /* width = */ this.width,
-        /* height = */ this.height,
+internal fun RemoteCreationDisplayInfo.toCreationDisplayInfo(): CreationDisplayInfo {
+    val docWidth =
+        if (this.densityBehavior == RemoteDensityBehavior.Dp) {
+            (this.width / this.density).roundToInt()
+        } else {
+            this.width
+        }
+    val docHeight =
+        if (this.densityBehavior == RemoteDensityBehavior.Dp) {
+            (this.height / this.density).roundToInt()
+        } else {
+            this.height
+        }
+    return CreationDisplayInfo(
+        /* width = */ docWidth,
+        /* height = */ docHeight,
         /* mDensityDpi = */ (this.density * baseDensity).toInt(),
         /* densityBehavior = */ this.densityBehavior.value,
     )
+}
 
 internal fun RemoteDensity.Companion.from(
     creationDisplayInfo: RemoteCreationDisplayInfo

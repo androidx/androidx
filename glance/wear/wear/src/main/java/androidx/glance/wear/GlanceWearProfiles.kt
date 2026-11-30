@@ -20,8 +20,7 @@ import androidx.annotation.RestrictTo
 import androidx.annotation.VisibleForTesting
 import androidx.collection.IntSet
 import androidx.collection.buildIntSet
-import androidx.compose.remote.creation.compose.capture.Profile
-import androidx.compose.remote.creation.profile.Profile
+import androidx.compose.remote.creation.compose.capture.RemoteProfile
 import androidx.glance.wear.core.RcWearOperations.CORE_TEXT
 import androidx.glance.wear.core.RcWearOperations.DATA_FONT
 import androidx.glance.wear.core.RcWearOperations.DYNAMIC_FLOAT_LIST
@@ -58,29 +57,29 @@ public object GlanceWearProfiles {
     }
 
     /** A profile for Wear Widgets, based on the allowed operations for widgets. */
-    public val wearWidgets: Profile by
+    public val wearWidgets: RemoteProfile by
         lazy(mode = LazyThreadSafetyMode.PUBLICATION) {
             createWearWidgetsProfileFromOperations(supportedOperations = null)
         }
 
     /**
-     * Creates a [Profile] for Wear Widgets using the host-supported operations from [params].
+     * Creates a [RemoteProfile] for Wear Widgets using the host-supported operations from [params].
      *
      * If `params` is null, only the safe fallback operations are used, that are guaranteed to be
      * supported by all hosts.
      *
      * @param params the [WearWidgetParams] for the widget request
-     * @return a [Profile] configured for the host's supported operations
+     * @return a [RemoteProfile] configured for the host's supported operations
      */
-    public fun createWearWidgetsProfile(params: WearWidgetParams?): Profile =
+    public fun createWearWidgetsProfile(params: WearWidgetParams?): RemoteProfile =
         createWearWidgetsProfileFromOperations(
             params?.rendererVersion?.supportedOperations
                 ?: RendererVersion.SAFE_FALLBACK_SUPPORTED_OPERATIONS
         )
 
     /**
-     * Creates a Profile for Wear Widgets, based on the allowed operations for widgets using only
-     * the supported Host operations from the list.
+     * Creates a [RemoteProfile] for Wear Widgets, based on the allowed operations for widgets using
+     * only the supported Host operations from the list.
      *
      * If `supportedOperations` is not specified, null or empty, all allowed operations are used.
      *
@@ -90,7 +89,7 @@ public object GlanceWearProfiles {
     @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
     public fun createWearWidgetsProfileFromOperations(
         supportedOperations: IntSet? = null
-    ): Profile {
+    ): RemoteProfile {
         val operationsToUse =
             if (supportedOperations != null && supportedOperations.isNotEmpty()) {
                 buildIntSet {
@@ -103,7 +102,7 @@ public object GlanceWearProfiles {
             } else {
                 WEAR_WIDGETS_ALLOWED_OPERATIONS
             }
-        return Profile(
+        return RemoteProfile(
             profileFlags = PROFILE_WEAR_WIDGETS,
             supportedOperations = operationsToUse,
         )

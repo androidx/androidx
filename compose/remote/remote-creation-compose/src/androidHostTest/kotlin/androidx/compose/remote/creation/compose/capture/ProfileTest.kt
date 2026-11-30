@@ -95,7 +95,7 @@ class ProfileTest {
             var themedColors: Boolean? = null
             var touchModifiers: Boolean? = null
 
-            captureSingleRemoteDocument(context, profile = RcPlatformProfiles.ANDROIDX) {
+            captureSingleRemoteDocument(context, profile = RemoteProfile.AndroidX) {
                 themedColors = currentProfileSupportsThemedColors()
                 touchModifiers = currentProfileSupportsTouchModifiers()
                 RemoteBox()
@@ -111,7 +111,7 @@ class ProfileTest {
             var themedColors: Boolean? = null
             var touchModifiers: Boolean? = null
 
-            captureSingleRemoteDocument(context, profile = minimalProfile) {
+            captureSingleRemoteDocument(context, profile = minimalProfile.toRemoteProfile()) {
                 themedColors = currentProfileSupportsThemedColors()
                 touchModifiers = currentProfileSupportsTouchModifiers()
                 RemoteBox()
@@ -134,7 +134,7 @@ class ProfileTest {
             )
         var touchModifiers: Boolean? = null
 
-        captureSingleRemoteDocument(context, profile = partialTouchProfile) {
+        captureSingleRemoteDocument(context, profile = partialTouchProfile.toRemoteProfile()) {
             touchModifiers = currentProfileSupportsTouchModifiers()
             RemoteBox()
         }
@@ -146,7 +146,7 @@ class ProfileTest {
     fun currentProfileSupportsPathClip_androidxProfile_returnsTrue() = runTest {
         var pathClip: Boolean? = null
 
-        captureSingleRemoteDocument(context, profile = RcPlatformProfiles.ANDROIDX) {
+        captureSingleRemoteDocument(context, profile = RemoteProfile.AndroidX) {
             pathClip = currentProfileSupportsPathClip()
             RemoteBox()
         }
@@ -158,7 +158,7 @@ class ProfileTest {
     fun currentProfileSupportsPathClip_minimalProfile_returnsFalse() = runTest {
         var pathClip: Boolean? = null
 
-        captureSingleRemoteDocument(context, profile = minimalProfile) {
+        captureSingleRemoteDocument(context, profile = minimalProfile.toRemoteProfile()) {
             pathClip = currentProfileSupportsPathClip()
             RemoteBox()
         }
@@ -172,7 +172,7 @@ class ProfileTest {
         var supportsColorTheme: Boolean? = null
         var supportsBoth: Boolean? = null
 
-        captureSingleRemoteDocument(context, profile = minimalProfile) {
+        captureSingleRemoteDocument(context, profile = minimalProfile.toRemoteProfile()) {
             supportsDrawRect = currentProfileSupports(Operations.DRAW_RECT)
             supportsColorTheme = currentProfileSupports(Operations.COLOR_THEME)
             supportsBoth = currentProfileSupports(Operations.DRAW_RECT, Operations.COLOR_THEME)
@@ -182,5 +182,32 @@ class ProfileTest {
         assertThat(supportsDrawRect).isTrue()
         assertThat(supportsColorTheme).isFalse()
         assertThat(supportsBoth).isFalse()
+    }
+
+    @Test
+    fun remoteProfile_androidX_wrapsAndroidXProfile() {
+        val profile = RemoteProfile.AndroidX
+
+        assertThat(profile.apiLevel).isEqualTo(RcPlatformProfiles.ANDROIDX.apiLevel)
+        assertThat(profile.toCoreProfile()).isSameInstanceAs(RcPlatformProfiles.ANDROIDX)
+        assertThat(profile).isEqualTo(RcPlatformProfiles.ANDROIDX.toRemoteProfile())
+        assertThat(profile.toString()).isEqualTo("RemoteProfile(apiLevel=${profile.apiLevel})")
+    }
+
+    @Test
+    fun remoteProfile_customParameters() {
+        val customOps = intSetOf(Operations.HEADER, Operations.DRAW_RECT)
+        val profile =
+            RemoteProfile(
+                apiLevel = 7,
+                profileFlags = RcProfiles.PROFILE_WEAR_WIDGETS,
+                supportedOperations = customOps,
+            )
+
+        assertThat(profile.apiLevel).isEqualTo(7)
+        assertThat(profile.toCoreProfile().operationsProfiles)
+            .isEqualTo(RcProfiles.PROFILE_WEAR_WIDGETS)
+        assertThat(profile.toCoreProfile().supportedOperations)
+            .containsExactly(Operations.HEADER, Operations.DRAW_RECT)
     }
 }

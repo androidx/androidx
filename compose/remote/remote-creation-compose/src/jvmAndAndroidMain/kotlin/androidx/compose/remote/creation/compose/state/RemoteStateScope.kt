@@ -36,7 +36,7 @@ import androidx.compose.runtime.Composable
  * Scope providing access to remote environment properties ([density] and [layoutDirection]) during
  * document capture.
  */
-public sealed interface RemoteStateScope {
+public interface RemoteStateScope {
     /** The [RemoteDensity] associated with the document being drawn into. */
     public val density: RemoteDensity
 

@@ -277,6 +277,18 @@ public class RemotePathScope constructor() {
     }
 
     /**
+     * Adds a cubic Bézier from the last point to [end], with the second control point at
+     * [control2]. The first control point is the reflection of the second control point of the
+     * previous command.
+     *
+     * @param control2 The second control point of the cubic curve
+     * @param end The end point of the cubic curve
+     */
+    public fun reflectiveCurveTo(control2: RemoteOffset, end: RemoteOffset) {
+        reflectiveCurveTo(control2.x, control2.y, end.x, end.y)
+    }
+
+    /**
      * Adds a cubic Bézier where the second control point and end points are defined by offsets
      * relative to the last point. If no contour has been created by calling [moveTo] first, the
      * origin of the curve is set to (0, 0). The reflective nature of the curve is described in
@@ -298,6 +310,18 @@ public class RemotePathScope constructor() {
         dy2: RemoteFloat,
     ) {
         _nodes.add(RemotePathNode.RelativeReflectiveCurveTo(dx1, dy1, dx2, dy2))
+    }
+
+    /**
+     * Adds a cubic Bézier where the second control point and end point are defined by offsets
+     * relative to the last point.
+     *
+     * @param control2Offset The offset of the second control point, relative to the last path
+     *   position
+     * @param endOffset The offset of the end point, relative to the last path position
+     */
+    public fun reflectiveCurveToRelative(control2Offset: RemoteOffset, endOffset: RemoteOffset) {
+        reflectiveCurveToRelative(control2Offset.x, control2Offset.y, endOffset.x, endOffset.y)
     }
 
     /**
@@ -375,6 +399,16 @@ public class RemotePathScope constructor() {
     }
 
     /**
+     * Adds a quadratic Bézier from the last point to [end]. The control point is the reflection of
+     * the control point of the previous command.
+     *
+     * @param end The end point of the quadratic curve
+     */
+    public fun reflectiveQuadTo(end: RemoteOffset) {
+        reflectiveQuadTo(end.x, end.y)
+    }
+
+    /**
      * Adds a quadratic Bézier where the end point is defined by an offset relative to the last
      * point. If no contour has been created by calling [moveTo] first, the origin of the curve is
      * set to (0, 0). The reflective nature of the curve is described in [reflectiveQuadTo].
@@ -386,6 +420,16 @@ public class RemotePathScope constructor() {
      */
     public fun reflectiveQuadToRelative(dx1: RemoteFloat, dy1: RemoteFloat) {
         _nodes.add(RemotePathNode.RelativeReflectiveQuadTo(dx1, dy1))
+    }
+
+    /**
+     * Adds a quadratic Bézier where the end point is defined by an offset relative to the last
+     * point.
+     *
+     * @param endOffset The offset of the end point, relative to the last path position
+     */
+    public fun reflectiveQuadToRelative(endOffset: RemoteOffset) {
+        reflectiveQuadToRelative(endOffset.x, endOffset.y)
     }
 
     /**
@@ -478,14 +522,15 @@ public class RemotePathScope constructor() {
      * candidates that represent an arc sweep greater than or equal to 180 degrees.
      *
      * When [isPositiveArc] is set to `true`, the added arc will be chosen amongst the two
-     * candidates with a positive-angle direction (counter-clockwise)
+     * candidates with a positive-angle direction (clockwise in y-down viewport coordinates).
      *
      * @param horizontalEllipseRadius The horizontal radius of the ellipse
      * @param verticalEllipseRadius The vertical radius of the ellipse
      * @param theta The rotation of the ellipse around the X-axis, in degrees
      * @param isMoreThanHalf Defines whether to use an arc candidate with a sweep greater than or
      *   equal to 180 degrees
-     * @param isPositiveArc Defines whether to use an arc candidate that's counter-clockwise or not
+     * @param isPositiveArc Defines whether to use an arc candidate that sweeps clockwise in y-down
+     *   coordinates (`true`) or counter-clockwise (`false`)
      * @param x1 The x coordinate of the end point of the arc
      * @param y1 The y coordinate of the end point of the arc
      */
@@ -527,14 +572,15 @@ public class RemotePathScope constructor() {
      * candidates that represent an arc sweep greater than or equal to 180 degrees.
      *
      * When [isPositiveArc] is set to `true`, the added arc will be chosen amongst the two
-     * candidates with a positive-angle direction (counter-clockwise)
+     * candidates with a positive-angle direction (clockwise in y-down viewport coordinates).
      *
      * @param horizontalEllipseRadius The horizontal radius of the ellipse
      * @param verticalEllipseRadius The vertical radius of the ellipse
      * @param theta The rotation of the ellipse around the X-axis, in degrees
      * @param isMoreThanHalf Defines whether to use an arc candidate with a sweep greater than or
      *   equal to 180 degrees
-     * @param isPositiveArc Defines whether to use an arc candidate that's counter-clockwise or not
+     * @param isPositiveArc Defines whether to use an arc candidate that sweeps clockwise in y-down
+     *   coordinates (`true`) or counter-clockwise (`false`)
      * @param dx1 The x offset of the end point of the arc, relative to the last path position
      * @param dy1 The y offset of the end point of the arc, relative to the last path position
      */
@@ -567,17 +613,17 @@ public class RemotePathScope constructor() {
      * @param top The top bound of the oval defining the shape of the arc
      * @param right The right bound of the oval defining the shape of the arc
      * @param bottom The bottom bound of the oval defining the shape of the arc
-     * @param startAngle Starting angle (in degrees) where the arc begins
-     * @param sweepAngle Sweep angle (in degrees) measured clockwise
-     * @param forceMoveTo If true, always begin a new contour with the arc
+     * @param startAngleDegrees Starting angle (in degrees) where the arc begins
+     * @param sweepAngleDegrees Sweep angle (in degrees) measured clockwise
+     * @param forceMoveTo If true, always begin a new contour with the arc. Defaults to `false`.
      */
     public fun arcTo(
         left: RemoteFloat,
         top: RemoteFloat,
         right: RemoteFloat,
         bottom: RemoteFloat,
-        startAngle: RemoteFloat,
-        sweepAngle: RemoteFloat,
+        startAngleDegrees: RemoteFloat,
+        sweepAngleDegrees: RemoteFloat,
         forceMoveTo: Boolean = false,
     ) {
         _nodes.add(
@@ -586,8 +632,8 @@ public class RemotePathScope constructor() {
                 top,
                 right,
                 bottom,
-                startAngle,
-                sweepAngle,
+                startAngleDegrees,
+                sweepAngleDegrees,
                 forceMoveTo = forceMoveTo,
             )
         )
@@ -600,34 +646,34 @@ public class RemotePathScope constructor() {
      * @param top The top bound of the oval defining the shape of the arc
      * @param right The right bound of the oval defining the shape of the arc
      * @param bottom The bottom bound of the oval defining the shape of the arc
-     * @param startAngle Starting angle (in degrees) where the arc begins
-     * @param sweepAngle Sweep angle (in degrees) measured clockwise
+     * @param startAngleDegrees Starting angle (in degrees) where the arc begins
+     * @param sweepAngleDegrees Sweep angle (in degrees) measured clockwise
      */
     public fun addArc(
         left: RemoteFloat,
         top: RemoteFloat,
         right: RemoteFloat,
         bottom: RemoteFloat,
-        startAngle: RemoteFloat,
-        sweepAngle: RemoteFloat,
+        startAngleDegrees: RemoteFloat,
+        sweepAngleDegrees: RemoteFloat,
     ) {
-        arcTo(left, top, right, bottom, startAngle, sweepAngle, forceMoveTo = true)
+        arcTo(left, top, right, bottom, startAngleDegrees, sweepAngleDegrees, forceMoveTo = true)
     }
 
     /**
      * Adds an elliptical arc to the path.
      *
      * @param topLeft The top-left corner of the bounding oval
-     * @param size The size of the bounding oval
-     * @param startAngle Starting angle (in degrees) where the arc begins
-     * @param sweepAngle Sweep angle (in degrees) measured clockwise
-     * @param forceMoveTo If true, always begin a new contour with the arc
+     * @param size The [RemoteSize] of the bounding oval
+     * @param startAngleDegrees Starting angle (in degrees) where the arc begins
+     * @param sweepAngleDegrees Sweep angle (in degrees) measured clockwise
+     * @param forceMoveTo If true, always begin a new contour with the arc. Defaults to `false`.
      */
     public fun arcTo(
         topLeft: RemoteOffset,
         size: RemoteSize,
-        startAngle: RemoteFloat,
-        sweepAngle: RemoteFloat,
+        startAngleDegrees: RemoteFloat,
+        sweepAngleDegrees: RemoteFloat,
         forceMoveTo: Boolean = false,
     ) {
         arcTo(
@@ -635,8 +681,8 @@ public class RemotePathScope constructor() {
             topLeft.y,
             topLeft.x + size.width,
             topLeft.y + size.height,
-            startAngle,
-            sweepAngle,
+            startAngleDegrees,
+            sweepAngleDegrees,
             forceMoveTo = forceMoveTo,
         )
     }
@@ -645,33 +691,37 @@ public class RemotePathScope constructor() {
      * Adds a new subpath with an arc that occupies the rectangle defined by [topLeft] and [size].
      *
      * @param topLeft The top-left corner of the bounding rectangle
-     * @param size The size of the bounding rectangle
-     * @param startAngle Starting angle (in degrees) where the arc begins
-     * @param sweepAngle Sweep angle (in degrees) measured clockwise
+     * @param size The [RemoteSize] of the bounding rectangle
+     * @param startAngleDegrees Starting angle (in degrees) where the arc begins
+     * @param sweepAngleDegrees Sweep angle (in degrees) measured clockwise
      */
     public fun addArc(
         topLeft: RemoteOffset,
         size: RemoteSize,
-        startAngle: RemoteFloat,
-        sweepAngle: RemoteFloat,
+        startAngleDegrees: RemoteFloat,
+        sweepAngleDegrees: RemoteFloat,
     ) {
-        arcTo(topLeft, size, startAngle, sweepAngle, forceMoveTo = true)
+        arcTo(topLeft, size, startAngleDegrees, sweepAngleDegrees, forceMoveTo = true)
     }
 
     /**
      * Adds a new subpath with an arc that occupies the rectangle defined by [size] starting at
      * [RemoteOffset.Zero].
      *
-     * @param size The size of the bounding rectangle
-     * @param startAngle Starting angle (in degrees) where the arc begins
-     * @param sweepAngle Sweep angle (in degrees) measured clockwise
+     * @param size The [RemoteSize] of the bounding rectangle
+     * @param startAngleDegrees Starting angle (in degrees) where the arc begins
+     * @param sweepAngleDegrees Sweep angle (in degrees) measured clockwise
      */
-    public fun addArc(size: RemoteSize, startAngle: RemoteFloat, sweepAngle: RemoteFloat) {
-        addArc(RemoteOffset.Zero, size, startAngle, sweepAngle)
+    public fun addArc(
+        size: RemoteSize,
+        startAngleDegrees: RemoteFloat,
+        sweepAngleDegrees: RemoteFloat,
+    ) {
+        addArc(RemoteOffset.Zero, size, startAngleDegrees, sweepAngleDegrees)
     }
 
     /**
-     * Adds a new subpath that consists of four lines that outline the given rectangle.
+     * Adds a new clockwise subpath that consists of four lines that outline the given rectangle.
      *
      * @param left The left bound of the rectangle
      * @param top The top bound of the rectangle
@@ -692,28 +742,29 @@ public class RemotePathScope constructor() {
     }
 
     /**
-     * Adds a new subpath that consists of four lines that outline the rectangle defined by
-     * [topLeft] and [size].
+     * Adds a new clockwise subpath that consists of four lines that outline the rectangle defined
+     * by [topLeft] and [size].
      *
      * @param topLeft The top-left corner of the rectangle
-     * @param size The size of the rectangle
+     * @param size The [RemoteSize] of the rectangle
      */
     public fun addRect(topLeft: RemoteOffset, size: RemoteSize) {
         addRect(topLeft.x, topLeft.y, topLeft.x + size.width, topLeft.y + size.height)
     }
 
     /**
-     * Adds a new subpath that consists of four lines that outline the rectangle defined by [size]
-     * starting at [RemoteOffset.Zero].
+     * Adds a new clockwise subpath that consists of four lines that outline the rectangle defined
+     * by [size] starting at [RemoteOffset.Zero].
      *
-     * @param size The size of the rectangle
+     * @param size The [RemoteSize] of the rectangle
      */
     public fun addRect(size: RemoteSize) {
         addRect(RemoteOffset.Zero, size)
     }
 
     /**
-     * Adds a new subpath that consists of the ellipse that fills the given rectangle bounds.
+     * Adds a new clockwise subpath that consists of the ellipse that fills the given rectangle
+     * bounds.
      *
      * @param left The left bound of the oval
      * @param top The top bound of the oval
@@ -731,28 +782,28 @@ public class RemotePathScope constructor() {
     }
 
     /**
-     * Adds a new subpath that consists of the ellipse that fills the rectangle defined by [topLeft]
-     * and [size].
+     * Adds a new clockwise subpath that consists of the ellipse that fills the rectangle defined by
+     * [topLeft] and [size].
      *
      * @param topLeft The top-left corner of the bounding rectangle
-     * @param size The size of the bounding rectangle
+     * @param size The [RemoteSize] of the bounding rectangle
      */
     public fun addOval(topLeft: RemoteOffset, size: RemoteSize) {
         addOval(topLeft.x, topLeft.y, topLeft.x + size.width, topLeft.y + size.height)
     }
 
     /**
-     * Adds a new subpath that consists of the ellipse that fills the rectangle defined by [size]
-     * starting at [RemoteOffset.Zero].
+     * Adds a new clockwise subpath that consists of the ellipse that fills the rectangle defined by
+     * [size] starting at [RemoteOffset.Zero].
      *
-     * @param size The size of the bounding rectangle
+     * @param size The [RemoteSize] of the bounding rectangle
      */
     public fun addOval(size: RemoteSize) {
         addOval(RemoteOffset.Zero, size)
     }
 
     /**
-     * Adds a new circular subpath centered at [center] with the given [radius].
+     * Adds a new clockwise circular subpath centered at [center] with the given [radius].
      *
      * @param center The center of the circle
      * @param radius The radius of the circle
@@ -762,7 +813,8 @@ public class RemotePathScope constructor() {
     }
 
     /**
-     * Adds a new circular subpath centered at ([centerX], [centerY]) with the given [radius].
+     * Adds a new clockwise circular subpath centered at ([centerX], [centerY]) with the given
+     * [radius].
      *
      * @param centerX The x coordinate of the center of the circle
      * @param centerY The y coordinate of the center of the circle
@@ -773,14 +825,14 @@ public class RemotePathScope constructor() {
     }
 
     /**
-     * Adds a new rounded rectangle subpath to the path.
+     * Adds a new clockwise rounded rectangle subpath to the path.
      *
      * @param left The left bound of the rounded rectangle
      * @param top The top bound of the rounded rectangle
      * @param right The right bound of the rounded rectangle
      * @param bottom The bottom bound of the rounded rectangle
      * @param radiusX The horizontal radius of the rounded corners
-     * @param radiusY The vertical radius of the rounded corners
+     * @param radiusY The vertical radius of the rounded corners. Defaults to `radiusX`.
      */
     public fun addRoundRect(
         left: RemoteFloat,
@@ -805,43 +857,12 @@ public class RemotePathScope constructor() {
     }
 
     /**
-     * Adds a new rounded rectangle subpath to the path defined by [topLeft] and [size].
+     * Adds a new clockwise rounded rectangle subpath to the path defined by [topLeft] and [size].
      *
      * @param topLeft The top-left corner of the rounded rectangle
-     * @param size The size of the rounded rectangle
-     * @param cornerRadius The corner radii as a [RemoteOffset] (x = horizontal radius, y = vertical
-     *   radius)
-     */
-    public fun addRoundRect(topLeft: RemoteOffset, size: RemoteSize, cornerRadius: RemoteOffset) {
-        addRoundRect(
-            topLeft.x,
-            topLeft.y,
-            topLeft.x + size.width,
-            topLeft.y + size.height,
-            cornerRadius.x,
-            cornerRadius.y,
-        )
-    }
-
-    /**
-     * Adds a new rounded rectangle subpath to the path defined by [size] starting at
-     * [RemoteOffset.Zero].
-     *
-     * @param size The size of the rounded rectangle
-     * @param cornerRadius The corner radii as a [RemoteOffset] (x = horizontal radius, y = vertical
-     *   radius)
-     */
-    public fun addRoundRect(size: RemoteSize, cornerRadius: RemoteOffset) {
-        addRoundRect(RemoteOffset.Zero, size, cornerRadius)
-    }
-
-    /**
-     * Adds a new rounded rectangle subpath to the path defined by [topLeft] and [size].
-     *
-     * @param topLeft The top-left corner of the rounded rectangle
-     * @param size The size of the rounded rectangle
+     * @param size The [RemoteSize] of the rounded rectangle
      * @param radiusX The horizontal radius of the rounded corners
-     * @param radiusY The vertical radius of the rounded corners
+     * @param radiusY The vertical radius of the rounded corners. Defaults to `radiusX`.
      */
     public fun addRoundRect(
         topLeft: RemoteOffset,
@@ -860,12 +881,12 @@ public class RemotePathScope constructor() {
     }
 
     /**
-     * Adds a new rounded rectangle subpath to the path defined by [size] starting at
+     * Adds a new clockwise rounded rectangle subpath to the path defined by [size] starting at
      * [RemoteOffset.Zero].
      *
-     * @param size The size of the rounded rectangle
+     * @param size The [RemoteSize] of the rounded rectangle
      * @param radiusX The horizontal radius of the rounded corners
-     * @param radiusY The vertical radius of the rounded corners
+     * @param radiusY The vertical radius of the rounded corners. Defaults to `radiusX`.
      */
     public fun addRoundRect(
         size: RemoteSize,

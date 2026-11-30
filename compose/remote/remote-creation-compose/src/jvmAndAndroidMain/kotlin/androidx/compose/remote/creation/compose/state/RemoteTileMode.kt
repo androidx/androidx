@@ -20,7 +20,10 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.Stable
 import kotlin.jvm.JvmInline
 
-/** Defines what happens when an edge of a shader falls within the shape being painted. */
+/**
+ * Defines what happens when an edge of a shader falls within the shape being painted (for example
+ * in [androidx.compose.remote.creation.compose.shaders.RemoteBrush]).
+ */
 @Immutable
 @JvmInline
 public value class RemoteTileMode internal constructor(internal val value: Int) {

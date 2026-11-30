@@ -22,7 +22,6 @@ import androidx.compose.remote.creation.compose.modifier.size
 import androidx.compose.remote.creation.compose.state.RemoteColor
 import androidx.compose.remote.creation.compose.state.RemoteDp
 import androidx.compose.remote.creation.compose.state.RemoteFloat
-import androidx.compose.remote.creation.compose.state.asRemoteDp
 import androidx.compose.remote.creation.compose.state.rb
 import androidx.compose.remote.creation.compose.state.rdp
 import androidx.compose.remote.creation.compose.state.rf
@@ -252,7 +251,7 @@ class RemoteProgressIndicatorUnitTest {
     }
 
     private fun namedStrokeWidth(initialDp: Float): RemoteDp =
-        RemoteFloat.createNamedRemoteFloat(StrokeWidthName, initialDp).asRemoteDp()
+        RemoteDp(RemoteFloat.createNamedRemoteFloat(StrokeWidthName, initialDp))
 
     private fun DocumentPainterRule.DocumentPainter.countDrawnPixels(): Int = countPixels { color ->
         isIndicator(color) || isTrack(color)

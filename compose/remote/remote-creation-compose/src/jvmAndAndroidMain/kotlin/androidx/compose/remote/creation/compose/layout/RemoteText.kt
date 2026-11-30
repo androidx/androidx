@@ -49,10 +49,11 @@ import androidx.compose.runtime.Composable
 /**
  * Creates a text component that displays [text].
  *
- * Note that density-dependent values like [fontSize], [RemoteTextStyle.letterSpacing], and
- * [RemoteTextStyle.lineHeight] are converted to pixels using [RemoteDensity] from the environment
- * where the [RemoteText] is being *created*, not the remote environment where it will be displayed.
- * This means these values are fixed at creation time based on the local density.
+ * [fontSize] is converted to pixels using the active [RemoteDensity], which defaults to
+ * [RemoteDensity.Host] so text scales dynamically with the host's display density and font scale at
+ * runtime unless a fixed [RemoteDensity] is explicitly provided. [RemoteTextStyle.letterSpacing]
+ * and [RemoteTextStyle.lineHeight] are applied relative to [fontSize] when they have constant
+ * values.
  *
  * Basic text display with custom color and font size:
  *
@@ -66,20 +67,29 @@ import androidx.compose.runtime.Composable
  *
  * @sample androidx.compose.remote.creation.compose.samples.RemoteTextFontFamilySample
  * @param text text to be displayed
- * @param modifier [RemoteModifier] to be applied to this text
- * @param color [RemoteColor] to apply to the text. If [color] is not specified and not provided in
- *   [style], then opaque black (`0xFF000000`) is used.
- * @param fontSize size of the font
- * @param fontStyle font style to be applied to the text
- * @param fontWeight font weight to be applied to the text
- * @param fontFamily font family to be applied to the text
- * @param textAlign alignment of the text within its container
- * @param overflow how visual overflow should be handled
- * @param maxLines optional maximum number of lines for the text
+ * @param modifier [RemoteModifier] to be applied to this text. Defaults to [RemoteModifier].
+ * @param color [RemoteColor] to apply to the text. If `null`, falls back to [style]'s color, or
+ *   opaque black (`0xFF000000`) if unspecified.
+ * @param fontSize size of the font, or `null` to fall back to [style]'s font size (defaulting to
+ *   `12.rsp` if also unspecified)
+ * @param fontStyle The [RemoteFontStyle] to apply to the text, or `null` to use [style]'s font
+ *   style (defaulting to [RemoteFontStyle.Normal] if also unspecified)
+ * @param fontWeight The [RemoteFontWeight] to apply to the text, or `null` to use [style]'s font
+ *   weight (defaulting to `400` if also unspecified)
+ * @param fontFamily The [RemoteFontFamily] to apply to the text, or `null` to use [style]'s font
+ *   family (defaulting to the platform default font if also unspecified)
+ * @param textAlign The [RemoteTextAlign] of the text within its container, or `null` to use
+ *   [style]'s alignment (defaulting to [RemoteTextAlign.Start] if also unspecified)
+ * @param overflow The [RemoteTextOverflow] specifying how visual overflow should be handled when
+ *   text exceeds the available bounds (e.g., [RemoteTextOverflow.Clip] or
+ *   [RemoteTextOverflow.Ellipsis]). Defaults to [RemoteTextOverflow.Clip].
+ * @param maxLines maximum number of lines for the text. Must be at least `1`. Defaults to
+ *   [Int.MAX_VALUE].
  * @param fontFeatureSettings advanced typography settings provided by font in CSS format (e.g.
- *   "smcp" or "tnum")
- * @param fontVariationSettings font variation settings to be applied to the text
- * @param style [RemoteTextStyle] to be applied to the text
+ *   "smcp" or "tnum"), or `null` to use [style]'s settings
+ * @param fontVariationSettings The [RemoteFontVariation.Settings] to apply to the text, or `null`
+ *   to use [style]'s variation settings
+ * @param style [RemoteTextStyle] to be applied to the text. Defaults to [RemoteTextStyle.Default].
  */
 @Composable
 @RemoteComposable

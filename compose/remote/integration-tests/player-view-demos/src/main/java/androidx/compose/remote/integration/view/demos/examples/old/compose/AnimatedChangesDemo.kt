@@ -27,6 +27,7 @@ import androidx.compose.remote.creation.compose.modifier.fillMaxSize
 import androidx.compose.remote.creation.compose.state.RemotePaint
 import androidx.compose.remote.creation.compose.state.RemoteTimeVariables
 import androidx.compose.remote.creation.compose.state.animateRemoteFloatAsState
+import androidx.compose.remote.creation.compose.state.min
 import androidx.compose.remote.creation.compose.state.rc
 import androidx.compose.remote.creation.compose.state.remoteTween
 import androidx.compose.remote.creation.compose.state.rf
@@ -47,7 +48,7 @@ fun AnimatedChangesDemo() {
         RemoteCanvas(modifier = RemoteModifier.fillMaxSize().background(Color.White.rc)) {
             val centerX = width / 2.rf
             val centerY = height / 2.rf
-            val rad = width.min(height) / 4.rf
+            val rad = min(width, height) / 4.rf
 
             val beat = RemoteTimeVariables.continuousSeconds * 2.rf
             val anim = animateRemoteFloatAsState(beat, remoteTween(durationMillis = 500))

@@ -30,11 +30,12 @@ import android.util.Size
 import android.util.SizeF
 import android.util.SparseArray
 import androidx.annotation.RestrictTo
-import androidx.compose.remote.core.RemoteClock
+import androidx.compose.remote.core.RemoteClock as CoreRemoteClock
 import androidx.compose.remote.creation.compose.ExperimentalRemoteCreationComposeApi
 import androidx.compose.remote.creation.compose.capture.headless.HeadlessLifecycleOwner
 import androidx.compose.remote.creation.compose.layout.RemoteComposable
 import androidx.compose.remote.creation.compose.layout.RemoteLayoutDirection
+import androidx.compose.remote.creation.compose.layout.toRemoteLayoutDirection
 import androidx.compose.remote.creation.compose.state.RemoteBoolean
 import androidx.compose.remote.creation.compose.state.rf
 import androidx.compose.remote.creation.profile.Profile
@@ -69,6 +70,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.map
 
 /**
  * Capture a single RemoteCompose document from the specified [content] Composable by rendering it
@@ -81,44 +83,46 @@ import kotlinx.coroutines.flow.flow
  *
  * @sample androidx.compose.remote.creation.compose.samples.CaptureSingleRemoteDocumentSample
  * @param context The Android [Context] to use.
- * @param creationDisplayInfo Details about the virtual display to capture for (size, density,
- *   etc.). Defaults to display metrics derived from [context].
- * @param remoteDensity The logical screen density and font scale to use for unit conversions.
- *   Defaults to density derived from [creationDisplayInfo]. Note: If passing custom values, they
- *   should typically match the density and font scale specified in [creationDisplayInfo] to avoid
- *   layout scaling discrepancies.
- * @param layoutDirection The layout direction (LTR or RTL) to use. Defaults to the layout direction
- *   of [context]'s configuration.
- * @param clock The clock used for the composition timeline. Defaults to [RemoteClock.SYSTEM].
- * @param profile The writing profile that determines supported operations. Defaults to
- *   [RcPlatformProfiles.ANDROIDX].
- * @param writerEvents Callback to handle non-serializable events (e.g. pending intents).
+ * @param creationDisplayInfo The [RemoteCreationDisplayInfo] describing the virtual display to
+ *   capture for (size, density, etc.). Defaults to display metrics derived from [context].
+ * @param density The logical screen density and font scale to use for unit conversions. Defaults to
+ *   density derived from [creationDisplayInfo]. Note: If passing custom values, they should
+ *   typically match the density and font scale specified in [creationDisplayInfo] to avoid layout
+ *   scaling discrepancies.
+ * @param layoutDirection The [RemoteLayoutDirection] (LTR or RTL) to use. Defaults to the layout
+ *   direction of [context]'s configuration.
+ * @param clock The [RemoteClock] used for the composition timeline. Defaults to
+ *   [RemoteClock.System].
+ * @param profile The [RemoteProfile] that determines supported operations. Defaults to
+ *   [RemoteProfile.AndroidX].
  * @param content The Composable content to render and capture.
  * @return A [RemoteCapturedDocument] containing the serialized document bytes.
+ * @throws IllegalStateException if [content] fails to reach quiescence (e.g., due to continuous
+ *   frame requests or unstable recomposition).
  */
 public suspend fun captureSingleRemoteDocument(
     context: Context,
-    creationDisplayInfo: RemoteCreationDisplayInfo = createRemoteCreationDisplayInfo(context),
-    remoteDensity: RemoteDensity =
+    creationDisplayInfo: RemoteCreationDisplayInfo = RemoteCreationDisplayInfo(context),
+    density: RemoteDensity =
         RemoteDensity(
             creationDisplayInfo.density.rf,
             creationDisplayInfo.fontScale.rf,
         ),
-    layoutDirection: LayoutDirection =
-        toLayoutDirection(context.resources.configuration.layoutDirection),
-    clock: RemoteClock = RemoteClock.SYSTEM,
-    profile: Profile = RcPlatformProfiles.ANDROIDX,
-    writerEvents: RemoteWriterEvents = RemoteWriterEvents(),
+    layoutDirection: RemoteLayoutDirection =
+        toLayoutDirection(context.resources.configuration.layoutDirection)
+            .toRemoteLayoutDirection(),
+    clock: RemoteClock = RemoteClock.System,
+    profile: RemoteProfile = RemoteProfile.AndroidX,
     content: @Composable @RemoteComposable () -> Unit,
 ): RemoteCapturedDocument =
     captureSingleRemoteDocument(
         context = context,
         creationDisplayInfo = creationDisplayInfo,
-        remoteDensity = remoteDensity,
+        remoteDensity = density,
         layoutDirection = layoutDirection,
-        clock = clock,
-        profile = profile,
-        writerEvents = writerEvents,
+        clock = clock.toCoreRemoteClock(),
+        profile = profile.toCoreProfile(),
+        writerEvents = RemoteWriterEvents(),
         savedState = null,
         retainedValuesStore = null,
         content = content,
@@ -143,15 +147,16 @@ public suspend fun captureSingleRemoteDocument(
 @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
 public suspend fun captureSingleRemoteDocument(
     context: Context,
-    creationDisplayInfo: RemoteCreationDisplayInfo = createRemoteCreationDisplayInfo(context),
+    creationDisplayInfo: RemoteCreationDisplayInfo = RemoteCreationDisplayInfo(context),
     remoteDensity: RemoteDensity =
         RemoteDensity(
             creationDisplayInfo.density.rf,
             creationDisplayInfo.fontScale.rf,
         ),
-    layoutDirection: LayoutDirection =
-        toLayoutDirection(context.resources.configuration.layoutDirection),
-    clock: RemoteClock = RemoteClock.SYSTEM,
+    layoutDirection: RemoteLayoutDirection =
+        toLayoutDirection(context.resources.configuration.layoutDirection)
+            .toRemoteLayoutDirection(),
+    clock: CoreRemoteClock = CoreRemoteClock.SYSTEM,
     profile: Profile = RcPlatformProfiles.ANDROIDX,
     writerEvents: RemoteWriterEvents = RemoteWriterEvents(),
     savedState: SavedState?,
@@ -169,7 +174,7 @@ public suspend fun captureSingleRemoteDocument(
         captureSingleRemoteDocument(
             creationDisplayInfo = creationDisplayInfo,
             remoteDensity = remoteDensity,
-            layoutDirection = layoutDirection.toRemoteLayoutDirection(),
+            layoutDirection = layoutDirection,
             clock = clock,
             profile = profile,
             writerCallback = writerEvents,
@@ -179,7 +184,7 @@ public suspend fun captureSingleRemoteDocument(
                 withAndroidLocals(
                     context = context,
                     creationDisplayInfo = creationDisplayInfo,
-                    layoutDirection = layoutDirection,
+                    layoutDirection = layoutDirection.toLayoutDirection(),
                     lifecycleOwner = lifecycleOwner,
                     saveableStateRegistry = saveableStateRegistry,
                     retainedValuesStore = retainedValuesStore,
@@ -191,71 +196,84 @@ public suspend fun captureSingleRemoteDocument(
 
 /**
  * Capture a stream of RemoteCompose documents by rendering the specified [content] Composable in a
- * virtual display and emitting the resulting byte arrays whenever recomposition occurs and the
+ * virtual display and emitting a [RemoteCapturedDocument] whenever recomposition occurs and the
  * layout visually changes.
  *
  * This API allows capturing dynamic Compose content (e.g., containing animations, transitions, or
- * state updates) as a Flow of serialized document byte arrays.
+ * state updates) as a [Flow] of [RemoteCapturedDocument] instances.
  *
  * Crucially, recomposition is handled cleanly, and duplicate documents (where nothing visually
- * changed in the layout tree) are automatically filtered out, so new byte arrays are only emitted
- * when the document actually changes.
+ * changed in the layout tree) are automatically filtered out, so a new [RemoteCapturedDocument] is
+ * only emitted when the document actually changes.
  *
  * Remote documents are expected to change rarely; animate with remote expressions rather than
  * recomposition. Content that updates faster than a few documents in quick succession followed by
- * about one per second is throttled, and a warning is logged. The latest state is still emitted
- * once the throttle allows.
+ * about one per second is throttled. The latest state is still emitted once the throttle allows.
  *
  * Example of capturing a [Flow] of updated RemoteCompose documents as state changes:
  *
  * @sample androidx.compose.remote.creation.compose.samples.CaptureRemoteDocumentSample
  * @param context The Android [Context] to use.
- * @param creationDisplayInfo Details about the virtual display to capture for (size, density,
- *   etc.).
- * @param remoteDensity The logical screen density and font scale to use for unit conversions.
- *   Defaults to density derived from [creationDisplayInfo]. Note: If passing custom values, they
- *   should typically match the density and font scale specified in [creationDisplayInfo] to avoid
- *   layout scaling discrepancies.
- * @param layoutDirection The layout direction (LTR or RTL) to use. Defaults to the layout direction
- *   of [context]'s configuration when `null`.
- * @param clock The clock used for the recomposer timeline. Defaults to [RemoteClock.SYSTEM].
- * @param profile The writing profile that determines supported operations. Defaults to
- *   [RcPlatformProfiles.ANDROIDX].
- * @param writerEvents Callback to handle non-serializable events (e.g. pending intents).
+ * @param creationDisplayInfo The [RemoteCreationDisplayInfo] describing the virtual display to
+ *   capture for (size, density, etc.). Defaults to display metrics derived from [context].
+ * @param density The logical screen density and font scale to use for unit conversions. Defaults to
+ *   density derived from [creationDisplayInfo]. Note: If passing custom values, they should
+ *   typically match the density and font scale specified in [creationDisplayInfo] to avoid layout
+ *   scaling discrepancies.
+ * @param layoutDirection The [RemoteLayoutDirection] (LTR or RTL) to use. Defaults to the layout
+ *   direction of [context]'s configuration.
+ * @param clock The [RemoteClock] used for the recomposer timeline. Defaults to
+ *   [RemoteClock.System].
+ * @param profile The [RemoteProfile] that determines supported operations. Defaults to
+ *   [RemoteProfile.AndroidX].
  * @param coroutineContext The CoroutineContext to run recomposition and rendering on. Defaults to
  *   [Dispatchers.Default].
  * @param content The Composable content to render and capture.
- * @return A [Flow] of [ByteArray]s containing the serialized RemoteCompose documents.
+ * @return A [Flow] of [RemoteCapturedDocument]s containing the serialized RemoteCompose documents
+ *   and captured side-band metadata.
+ * @throws IllegalArgumentException if clean recomposition enforcement is disabled.
  */
 public fun captureRemoteDocument(
     context: Context,
-    creationDisplayInfo: RemoteCreationDisplayInfo,
-    remoteDensity: RemoteDensity =
+    creationDisplayInfo: RemoteCreationDisplayInfo = RemoteCreationDisplayInfo(context),
+    density: RemoteDensity =
         RemoteDensity(
             creationDisplayInfo.density.rf,
             creationDisplayInfo.fontScale.rf,
         ),
-    layoutDirection: LayoutDirection? = null,
-    clock: RemoteClock = RemoteClock.SYSTEM,
-    profile: Profile = RcPlatformProfiles.ANDROIDX,
-    writerEvents: RemoteWriterEvents = RemoteWriterEvents(),
+    layoutDirection: RemoteLayoutDirection =
+        toLayoutDirection(context.resources.configuration.layoutDirection)
+            .toRemoteLayoutDirection(),
+    clock: RemoteClock = RemoteClock.System,
+    profile: RemoteProfile = RemoteProfile.AndroidX,
     coroutineContext: CoroutineContext = Dispatchers.Default,
     content: @Composable @RemoteComposable () -> Unit,
-): Flow<ByteArray> =
-    captureRemoteDocument(
-        context = context,
-        creationDisplayInfo = creationDisplayInfo,
-        updateThrottle = CaptureUpdateThrottle.Default,
-        remoteDensity = remoteDensity,
-        layoutDirection = layoutDirection,
-        writerEvents = writerEvents,
-        clock = clock,
-        profile = profile,
-        coroutineContext = coroutineContext,
-        savedState = null,
-        retainedValuesStore = null,
-        content = content,
+): Flow<RemoteCapturedDocument> = flow {
+    val writerEvents = RemoteWriterEvents()
+    emitAll(
+        captureRemoteDocument(
+                context = context,
+                creationDisplayInfo = creationDisplayInfo,
+                updateThrottle = CaptureUpdateThrottle.Default,
+                remoteDensity = density,
+                layoutDirection = layoutDirection,
+                writerEvents = writerEvents,
+                clock = clock.toCoreRemoteClock(),
+                profile = profile.toCoreProfile(),
+                coroutineContext = coroutineContext,
+                savedState = null,
+                retainedValuesStore = null,
+                content = content,
+            )
+            .map { bytes ->
+                RemoteCapturedDocument(
+                    bytes = bytes,
+                    pendingIntents = writerEvents.pendingIntents,
+                    lambdas = writerEvents.lambdas,
+                )
+            }
     )
+}
 
 /**
  * Like the public [captureRemoteDocument], but with [updateThrottle] deciding how often documents
@@ -281,9 +299,9 @@ public fun captureRemoteDocument(
             creationDisplayInfo.density.rf,
             creationDisplayInfo.fontScale.rf,
         ),
-    layoutDirection: LayoutDirection? = null,
+    layoutDirection: RemoteLayoutDirection? = null,
     writerEvents: RemoteWriterEvents = RemoteWriterEvents(),
-    clock: RemoteClock = RemoteClock.SYSTEM,
+    clock: CoreRemoteClock = CoreRemoteClock.SYSTEM,
     profile: Profile = RcPlatformProfiles.ANDROIDX,
     coroutineContext: CoroutineContext = Dispatchers.Default,
     savedState: SavedState? = null,
@@ -291,7 +309,9 @@ public fun captureRemoteDocument(
     content: @Composable @RemoteComposable () -> Unit,
 ): Flow<ByteArray> = flow {
     val resolvedLayoutDirection =
-        layoutDirection ?: toLayoutDirection(context.resources.configuration.layoutDirection)
+        layoutDirection
+            ?: toLayoutDirection(context.resources.configuration.layoutDirection)
+                .toRemoteLayoutDirection()
     val lifecycleOwner = HeadlessLifecycleOwner(savedState)
     val saveableStateRegistry =
         if (savedState != null) {
@@ -304,7 +324,7 @@ public fun captureRemoteDocument(
             creationDisplayInfo = creationDisplayInfo,
             updateThrottle = updateThrottle,
             remoteDensity = remoteDensity,
-            layoutDirection = resolvedLayoutDirection.toRemoteLayoutDirection(),
+            layoutDirection = resolvedLayoutDirection,
             clock = clock,
             profile = profile,
             writerCallback = writerEvents,
@@ -315,7 +335,7 @@ public fun captureRemoteDocument(
                 withAndroidLocals(
                     context = context,
                     creationDisplayInfo = creationDisplayInfo,
-                    layoutDirection = resolvedLayoutDirection,
+                    layoutDirection = resolvedLayoutDirection.toLayoutDirection(),
                     lifecycleOwner = lifecycleOwner,
                     saveableStateRegistry = saveableStateRegistry,
                     retainedValuesStore = retainedValuesStore,
@@ -474,7 +494,7 @@ internal fun canBeSavedToBundle(value: Any): Boolean {
 @Deprecated("Use overload with RemoteWriterEvents", level = DeprecationLevel.HIDDEN)
 public suspend fun captureSingleRemoteDocument(
     context: Context,
-    creationDisplayInfo: RemoteCreationDisplayInfo = createRemoteCreationDisplayInfo(context),
+    creationDisplayInfo: RemoteCreationDisplayInfo = RemoteCreationDisplayInfo(context),
     remoteDensity: RemoteDensity =
         RemoteDensity(
             creationDisplayInfo.density.rf,
@@ -482,7 +502,7 @@ public suspend fun captureSingleRemoteDocument(
         ),
     layoutDirection: LayoutDirection =
         toLayoutDirection(context.resources.configuration.layoutDirection),
-    @Suppress("UNUSED_PARAMETER") clock: RemoteClock = RemoteClock.SYSTEM,
+    clock: CoreRemoteClock = CoreRemoteClock.SYSTEM,
     profile: Profile = RcPlatformProfiles.ANDROIDX,
     @Suppress("UNUSED_PARAMETER") writerEvents: WriterEvents = WriterEvents(),
     content: @Composable @RemoteComposable () -> Unit,
@@ -492,13 +512,21 @@ public suspend fun captureSingleRemoteDocument(
             context = context,
             creationDisplayInfo = creationDisplayInfo,
             remoteDensity = remoteDensity,
-            layoutDirection = layoutDirection,
+            layoutDirection = layoutDirection.toRemoteLayoutDirection(),
+            clock = clock,
             profile = profile,
             writerEvents = RemoteWriterEvents(),
+            savedState = null,
             content = content,
         )
     return CapturedDocument(result.bytes, result.pendingIntents)
 }
+
+private fun RemoteLayoutDirection.toLayoutDirection(): LayoutDirection =
+    when (this) {
+        RemoteLayoutDirection.Ltr -> LayoutDirection.Ltr
+        RemoteLayoutDirection.Rtl -> LayoutDirection.Rtl
+    }
 
 internal object AndroidCaptureTracer : CaptureTracer {
     override fun <T> trace(lazyLabel: () -> String, block: () -> T): T =
@@ -513,9 +541,3 @@ internal object AndroidCaptureTracer : CaptureTracer {
             block()
         }
 }
-
-private fun LayoutDirection.toRemoteLayoutDirection(): RemoteLayoutDirection =
-    when (this) {
-        LayoutDirection.Ltr -> RemoteLayoutDirection.Ltr
-        LayoutDirection.Rtl -> RemoteLayoutDirection.Rtl
-    }

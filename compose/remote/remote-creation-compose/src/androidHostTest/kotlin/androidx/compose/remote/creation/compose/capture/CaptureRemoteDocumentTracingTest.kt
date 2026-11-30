@@ -18,7 +18,7 @@ package androidx.compose.remote.creation.compose.capture
 
 import android.content.Context
 import androidx.compose.remote.creation.compose.ExperimentalRemoteCreationComposeApi
-import androidx.compose.remote.creation.compose.RemoteComposeCreationComposeFlags
+import androidx.compose.remote.creation.compose.RemoteCreationComposeFlags
 import androidx.compose.remote.creation.compose.layout.RemoteBox
 import androidx.compose.remote.creation.compose.modifier.RemoteModifier
 import androidx.compose.remote.creation.compose.modifier.size
@@ -55,14 +55,14 @@ class CaptureRemoteDocumentTracingTest {
     @Before
     fun setUp() {
         previousEnforceCleanRecomposition =
-            RemoteComposeCreationComposeFlags.isEnforceCleanRecompositionEnabled
+            RemoteCreationComposeFlags.isEnforceCleanRecompositionEnabled
         ShadowTrace.setEnabled(true)
         ShadowTrace.reset()
     }
 
     @After
     fun tearDown() {
-        RemoteComposeCreationComposeFlags.isEnforceCleanRecompositionEnabled =
+        RemoteCreationComposeFlags.isEnforceCleanRecompositionEnabled =
             previousEnforceCleanRecomposition
         ShadowTrace.setEnabled(false)
         ShadowTrace.reset()
@@ -102,7 +102,7 @@ class CaptureRemoteDocumentTracingTest {
     @Test
     fun captureRemoteDocument_emitsExpectedTraceSectionsAcrossInitialAndSubsequentRenders() =
         runTest {
-            RemoteComposeCreationComposeFlags.isEnforceCleanRecompositionEnabled = true
+            RemoteCreationComposeFlags.isEnforceCleanRecompositionEnabled = true
             val context = ApplicationProvider.getApplicationContext<Context>()
             val sizeDp = mutableIntStateOf(50)
             val emitted = mutableListOf<ByteArray>()

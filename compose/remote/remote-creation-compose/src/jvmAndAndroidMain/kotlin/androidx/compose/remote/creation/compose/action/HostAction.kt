@@ -38,7 +38,7 @@ import androidx.compose.runtime.Stable
  * a constant or a dynamic [RemoteString]; a dynamic name is resolved to its current value when the
  * action runs.
  *
- * Launcher widgets (`RemoteViews`) only dispatch id actions; use [hostAction] with an `id` there.
+ * Launcher widgets (`RemoteViews`) only dispatch id actions; use `hostAction` with an `id` there.
  *
  * Example of dispatching a named action to the host when clicked:
  *
@@ -50,7 +50,7 @@ import androidx.compose.runtime.Stable
 public fun hostAction(name: RemoteString): RemoteAction = HostAction(name, HostAction.Type.NONE)
 
 /**
- * Creates a [RemoteAction] that triggers a named action on the host with a float value.
+ * Creates a [RemoteAction] that triggers a named action on the host with a float `value`.
  *
  * @param name The name of the action.
  * @param value The float value to pass with the action, delivered to the host as a [Float].
@@ -61,7 +61,7 @@ public fun hostAction(name: RemoteString, value: RemoteFloat): RemoteAction =
     HostAction(name, value)
 
 /**
- * Creates a [RemoteAction] that triggers a named action on the host with an int value.
+ * Creates a [RemoteAction] that triggers a named action on the host with an int `value`.
  *
  * @param name The name of the action.
  * @param value The int value to pass with the action, delivered to the host as an [Int].
@@ -71,7 +71,7 @@ public fun hostAction(name: RemoteString, value: RemoteFloat): RemoteAction =
 public fun hostAction(name: RemoteString, value: RemoteInt): RemoteAction = HostAction(name, value)
 
 /**
- * Creates a [RemoteAction] that triggers a named action on the host with a string value.
+ * Creates a [RemoteAction] that triggers a named action on the host with a string `value`.
  *
  * @param name The name of the action.
  * @param value The string value to pass with the action, delivered to the host as a [String].
@@ -82,7 +82,7 @@ public fun hostAction(name: RemoteString, value: RemoteString): RemoteAction =
     HostAction(name, value)
 
 /**
- * Creates a [RemoteAction] that triggers a named action on the host with a boolean value.
+ * Creates a [RemoteAction] that triggers a named action on the host with a boolean `value`.
  *
  * The document format has no boolean payload, so the value is delivered to the host as an [Int]:
  * `1` for `true` and `0` for `false`.

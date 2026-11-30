@@ -31,10 +31,11 @@ internal data class ZIndexModifier(public val value: RemoteFloat) : RemoteModifi
 }
 
 /**
- * Controls the drawing order of the element relative to its siblings with [zIndex].
+ * Controls the drawing order of the element relative to its siblings with `zIndex`.
  *
+ * @sample androidx.compose.remote.creation.compose.samples.ModifierZIndexSample
  * @param zIndex The z-index value; higher values are drawn on top of lower values.
- * @return a [RemoteModifier] that sets the drawing order to [zIndex]
+ * @return a [RemoteModifier] that sets the drawing order to `zIndex`
  */
 @Stable
 public fun RemoteModifier.zIndex(zIndex: RemoteFloat): RemoteModifier = then(ZIndexModifier(zIndex))

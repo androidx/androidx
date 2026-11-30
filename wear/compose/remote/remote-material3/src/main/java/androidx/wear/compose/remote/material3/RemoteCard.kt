@@ -332,10 +332,10 @@ public object RemoteCardDefaults {
      */
     public val CardWithContainerPainterContentPadding: RemotePaddingValues =
         RemotePaddingValues(
-            startPadding = 12.rdp,
-            topPadding = 12.rdp,
-            endPadding = 12.rdp,
-            bottomPadding = 12.rdp + ImageBottomPadding,
+            start = 12.rdp,
+            top = 12.rdp,
+            end = 12.rdp,
+            bottom = 12.rdp + ImageBottomPadding,
         )
 
     /**
@@ -608,7 +608,7 @@ private fun RemoteDrawScope.drawShapedBackground(
     containerPainter: RemotePainter? = null,
     border: RemoteBorderStroke? = null,
 ) {
-    containerPainter?.let { with(it) { onDraw() } }
+    containerPainter?.let { with(it) { draw() } }
         ?: drawSolidColorShape(shape, width, height, color)
 
     // Draw border if specified
@@ -641,9 +641,7 @@ private fun RemoteDrawScope.drawBorder(
         strokeWidth = strokeWidthPx
         style = RemotePaintingStyle.Stroke
     }
-    with(border.brush) {
-        applyTo(paint, RemoteSize(width, height))
-    }
+    border.brush.applyTo(paint, RemoteSize(width, height))
     drawOutline(outline, paint)
 }
 

@@ -35,7 +35,7 @@ public value class RemoteLineBreak internal constructor(internal val value: Int)
         }
 
     public companion object {
-        /** Constant for when no line breaking strategy is specified. */
+        /** Represents an unset [RemoteLineBreak] value. */
         @Stable public val Unspecified: RemoteLineBreak = RemoteLineBreak(Int.MIN_VALUE)
 
         /** Basic, fast line breaking suitable for input fields. */
@@ -51,3 +51,18 @@ public value class RemoteLineBreak internal constructor(internal val value: Int)
         public val Heading: RemoteLineBreak = RemoteLineBreak(CoreText.BREAK_STRATEGY_BALANCED)
     }
 }
+
+/** `true` when this [RemoteLineBreak] is not [RemoteLineBreak.Unspecified]. */
+@Stable
+public inline val RemoteLineBreak.isSpecified: Boolean
+    get() = this != RemoteLineBreak.Unspecified
+
+/**
+ * Returns this [RemoteLineBreak] if [isSpecified], or the result of [block] otherwise.
+ *
+ * @param block Fallback value provider invoked when this value is [RemoteLineBreak.Unspecified].
+ * @return this [RemoteLineBreak] if specified, or the result of [block]
+ */
+@Stable
+public inline fun RemoteLineBreak.takeOrElse(block: () -> RemoteLineBreak): RemoteLineBreak =
+    if (isSpecified) this else block()

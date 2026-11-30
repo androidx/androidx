@@ -24,6 +24,8 @@ import androidx.compose.remote.core.RemoteComposeBuffer
 import androidx.compose.remote.creation.compose.capture.RemoteCreationDisplayInfo
 import androidx.compose.remote.creation.compose.capture.captureSingleRemoteDocument
 import androidx.compose.remote.creation.compose.capture.createRemoteCreationDisplayInfo
+import androidx.compose.remote.creation.compose.capture.toRemoteClock
+import androidx.compose.remote.creation.compose.capture.toRemoteProfile
 import androidx.compose.remote.creation.compose.layout.RemoteComposable
 import androidx.compose.remote.creation.profile.Profile
 import androidx.compose.remote.creation.profile.RcPlatformProfiles
@@ -80,8 +82,8 @@ public class RemoteCaptureTestRule : TestRule {
             captureSingleRemoteDocument(
                 context = context,
                 creationDisplayInfo = creationDisplayInfo,
-                clock = clock,
-                profile = profile,
+                clock = clock.toRemoteClock(),
+                profile = profile.toRemoteProfile(),
                 content = content,
             )
         return RecordedDocument(

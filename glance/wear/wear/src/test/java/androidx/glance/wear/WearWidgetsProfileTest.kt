@@ -53,6 +53,7 @@ import androidx.compose.remote.core.Operations.THEME
 import androidx.compose.remote.core.Operations.TOUCH_EXPRESSION
 import androidx.compose.remote.core.Operations.UPDATE_DYNAMIC_FLOAT_LIST
 import androidx.compose.remote.core.Operations.WAKE_IN
+import androidx.compose.remote.creation.compose.capture.toCoreProfile
 import androidx.compose.remote.creation.profile.RcPlatformProfiles
 import androidx.glance.wear.core.ContainerInfo
 import androidx.glance.wear.core.RendererVersion
@@ -70,7 +71,7 @@ class WearWidgetsProfileTest {
     @Test
     fun testRequiredOperations() {
         val profile = GlanceWearProfiles.createWearWidgetsProfileFromOperations()
-        val operations = profile.supportedOperations
+        val operations = profile.toCoreProfile().supportedOperations
         val exclusions =
             setOf(
                 COLOR_THEME,
@@ -116,12 +117,17 @@ class WearWidgetsProfileTest {
 
         assertThat(RendererVersion.SAFE_FALLBACK_SUPPORTED_OPERATIONS.mapToList { it })
             .containsAtLeastElementsIn(touchOperations)
-        assertThat(GlanceWearProfiles.createWearWidgetsProfileFromOperations().supportedOperations)
+        assertThat(
+                GlanceWearProfiles.createWearWidgetsProfileFromOperations()
+                    .toCoreProfile()
+                    .supportedOperations
+            )
             .containsAtLeastElementsIn(touchOperations)
         assertThat(
                 GlanceWearProfiles.createWearWidgetsProfileFromOperations(
                         RendererVersion.SAFE_FALLBACK_SUPPORTED_OPERATIONS
                     )
+                    .toCoreProfile()
                     .supportedOperations
             )
             .containsAtLeastElementsIn(touchOperations)
@@ -130,6 +136,7 @@ class WearWidgetsProfileTest {
                 GlanceWearProfiles.createWearWidgetsProfileFromOperations(
                         intSetOf(HEADER, MODIFIER_CLICK)
                     )
+                    .toCoreProfile()
                     .supportedOperations
                     .intersect(touchOperations.toSet())
             )
@@ -139,7 +146,7 @@ class WearWidgetsProfileTest {
     @Test
     fun testSafeFallbackOperations() {
         val profile = GlanceWearProfiles.createWearWidgetsProfileFromOperations()
-        val operations = profile.supportedOperations
+        val operations = profile.toCoreProfile().supportedOperations
         val post160Operations =
             listOf(
                 DATA_FONT,
@@ -167,6 +174,7 @@ class WearWidgetsProfileTest {
                 GlanceWearProfiles.createWearWidgetsProfileFromOperations(
                         RendererVersion.SAFE_FALLBACK_SUPPORTED_OPERATIONS
                     )
+                    .toCoreProfile()
                     .supportedOperations
             )
             .containsNoneIn(post160Operations)
@@ -194,14 +202,14 @@ class WearWidgetsProfileTest {
 
         val profile = GlanceWearProfiles.createWearWidgetsProfile(params)
 
-        assertThat(profile.supportedOperations).containsExactly(LAYOUT_BOX)
+        assertThat(profile.toCoreProfile().supportedOperations).containsExactly(LAYOUT_BOX)
     }
 
     @Test
     fun createWearWidgetsProfile_withNullParams_usesSafeFallbackOperations() {
         val profile = GlanceWearProfiles.createWearWidgetsProfile(null)
 
-        assertThat(profile.supportedOperations)
+        assertThat(profile.toCoreProfile().supportedOperations)
             .containsExactlyElementsIn(
                 RendererVersion.SAFE_FALLBACK_SUPPORTED_OPERATIONS.mapToList { it }
             )

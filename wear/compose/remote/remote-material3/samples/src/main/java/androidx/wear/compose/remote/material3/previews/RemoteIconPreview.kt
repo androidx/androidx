@@ -17,6 +17,7 @@
 package androidx.wear.compose.remote.material3.previews
 
 import androidx.compose.remote.creation.compose.capture.RemoteImageVector
+import androidx.compose.remote.creation.compose.capture.RemoteProfile
 import androidx.compose.remote.creation.compose.capture.path
 import androidx.compose.remote.creation.compose.capture.vectorResource
 import androidx.compose.remote.creation.compose.layout.RemoteAlignment
@@ -29,7 +30,6 @@ import androidx.compose.remote.creation.compose.shaders.solidColor
 import androidx.compose.remote.creation.compose.state.RemoteColor
 import androidx.compose.remote.creation.compose.state.rc
 import androidx.compose.remote.creation.compose.state.rf
-import androidx.compose.remote.creation.profile.Profile
 import androidx.compose.remote.tooling.preview.RemoteContentPreview
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -50,7 +50,7 @@ fun RemoteIconDefault() {
 @WearPreviewDevices
 @Composable
 private fun RemoteIconPreview(
-    @PreviewParameter(ProfilePreviewParameterProvider::class) profile: Profile
+    @PreviewParameter(ProfilePreviewParameterProvider::class) profile: RemoteProfile
 ) = RemoteContentPreview(profile = profile) { Container { RemoteIconDefault() } }
 
 @Composable
@@ -66,7 +66,7 @@ fun RemoteIconFromResource() {
 @WearPreviewDevices
 @Composable
 private fun RemoteIconFromResourcePreview(
-    @PreviewParameter(ProfilePreviewParameterProvider::class) profile: Profile
+    @PreviewParameter(ProfilePreviewParameterProvider::class) profile: RemoteProfile
 ) = RemoteContentPreview(profile = profile) { Container { RemoteIconFromResource() } }
 
 @Composable
@@ -79,7 +79,7 @@ fun RemoteIconColor() {
 @WearPreviewDevices
 @Composable
 private fun RemoteIconColorPreview(
-    @PreviewParameter(ProfilePreviewParameterProvider::class) profile: Profile
+    @PreviewParameter(ProfilePreviewParameterProvider::class) profile: RemoteProfile
 ) = RemoteContentPreview(profile = profile) { Container { RemoteIconColor() } }
 
 @Composable

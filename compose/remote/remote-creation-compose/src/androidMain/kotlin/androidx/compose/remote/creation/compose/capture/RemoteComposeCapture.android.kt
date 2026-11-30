@@ -22,6 +22,7 @@ import androidx.compose.remote.core.CoreDocument
 import androidx.compose.remote.core.RemoteClock
 import androidx.compose.remote.core.RemoteComposeBuffer
 import androidx.compose.remote.creation.compose.layout.RemoteComposable
+import androidx.compose.remote.creation.compose.layout.toRemoteLayoutDirection
 import androidx.compose.remote.creation.profile.Profile
 import androidx.compose.remote.creation.profile.RcPlatformProfiles
 import androidx.compose.runtime.Composable
@@ -53,12 +54,13 @@ public fun rememberRemoteDocument(
             captureSingleRemoteDocument(
                 creationDisplayInfo = creationDisplayInfo,
                 remoteDensity = remoteDensity,
-                layoutDirection = layoutDirection,
+                layoutDirection = layoutDirection.toRemoteLayoutDirection(),
                 context = context,
                 content = content,
                 profile = profile,
                 writerEvents = writerEvents,
                 clock = clock,
+                savedState = null,
             )
         val coreDocument =
             CoreDocument(clock).apply {

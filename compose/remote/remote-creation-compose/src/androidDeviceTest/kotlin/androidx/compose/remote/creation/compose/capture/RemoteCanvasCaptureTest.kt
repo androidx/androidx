@@ -43,6 +43,7 @@ import androidx.compose.remote.creation.compose.state.RemoteBoolean
 import androidx.compose.remote.creation.compose.state.RemoteBoolean.Companion.createNamedRemoteBoolean
 import androidx.compose.remote.creation.compose.state.RemoteColor
 import androidx.compose.remote.creation.compose.state.RemoteFloat
+import androidx.compose.remote.creation.compose.state.RemoteImageBitmap
 import androidx.compose.remote.creation.compose.state.RemoteImageBitmap.Companion.createOffscreenRemoteBitmap
 import androidx.compose.remote.creation.compose.state.RemoteMatrix3x3.Companion.createRotate
 import androidx.compose.remote.creation.compose.state.RemotePaint
@@ -143,7 +144,7 @@ class RemoteCanvasCaptureTest {
             BitmapFactory.decodeResource(context.resources, R.drawable.android_image)
                 .asImageBitmap()
         remoteCanvas.drawBitmap(
-            bitmap.rb,
+            RemoteImageBitmap(bitmap),
             0f.rf,
             0f.rf,
             bitmap.width.toFloat().rf,

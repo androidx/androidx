@@ -29,52 +29,72 @@ import androidx.compose.runtime.annotation.RememberInComposition
 import androidx.compose.runtime.remember
 
 /**
- * State object for controlling and observing scroll position in Remote Compose layouts.
+ * State object for observing scroll position in Remote Compose layouts.
  *
- * Note: [RemoteScrollState] uses `@RememberInComposition` because it holds mutable scroll position
- * state ([positionState]) that must be remembered across recompositions to avoid resetting scroll
- * position.
+ * Scrolling is gesture-driven on the remote player; [value] exposes the current scroll offset so
+ * remote expressions can observe or drive animations from the scroll position. Pass an existing
+ * [MutableRemoteFloat] to supply an initial offset, or use the single-argument constructor to start
+ * at `0f`.
  *
- * @property positionState Remote float state tracking scroll position.
- * @property notches The number of equally spaced snap points (notches) along the scroll range. If
- *   greater than 0, the scroll position will snap to the nearest notch when the scroll gesture
- *   ends. If 0, scrolling is continuous.
+ * Note: `RemoteScrollState` uses [RememberInComposition] because it holds mutable scroll position
+ * state ([value]) that must be remembered across recompositions to avoid resetting scroll position.
+ *
+ * @property value The [MutableRemoteFloat] tracking the non-negative scroll offset in pixels,
+ *   ranging from `0f` up to the maximum scrollable distance (`contentSize - viewportSize`).
+ * @property notches The number of equally spaced intervals along the scroll range, producing
+ *   `notches + 1` snap points (`0`, `step`, ..., `max`). If greater than `0`, the scroll position
+ *   snaps to the nearest snap point when the scroll gesture ends. If `0`, scrolling is continuous.
  */
 @Stable
 public class RemoteScrollState
 @RememberInComposition
 constructor(
-    public val positionState: MutableRemoteFloat = MutableRemoteFloat.createReserved(),
-    @IntRange(from = 0) public val notches: Int = 0,
+    public val value: MutableRemoteFloat,
+    @param:IntRange(from = 0) @get:IntRange(from = 0) public val notches: Int = 0,
 ) {
+    /**
+     * Creates a [RemoteScrollState] with a newly reserved [MutableRemoteFloat] scroll offset.
+     *
+     * @param notches The number of equally spaced intervals along the scroll range, producing
+     *   `notches + 1` snap points (`0`, `step`, ..., `max`). If greater than `0`, the scroll
+     *   position snaps to the nearest snap point when the scroll gesture ends. If `0`, scrolling is
+     *   continuous. Defaults to `0`.
+     */
+    @RememberInComposition
+    public constructor(
+        @IntRange(from = 0) notches: Int = 0
+    ) : this(MutableRemoteFloat.createReserved(), notches)
+
     override fun equals(other: Any?): Boolean {
         if (this === other) return true
         if (other !is RemoteScrollState) return false
-        if (positionState != other.positionState) return false
+        if (value != other.value) return false
         if (notches != other.notches) return false
         return true
     }
 
     override fun hashCode(): Int {
-        var result = positionState.hashCode()
+        var result = value.hashCode()
         result = 31 * result + notches
         return result
     }
 
     override fun toString(): String {
-        return "RemoteScrollState(positionState=$positionState, notches=$notches)"
+        return "RemoteScrollState(value=$value, notches=$notches)"
     }
 }
 
 /**
- * Creates and remembers a [RemoteScrollState].
+ * Creates and remembers a [RemoteScrollState]. Changing [notches] creates a new
+ * [RemoteScrollState], resetting the scroll offset.
  *
  * Example of remembering scroll state for a vertically scrollable column:
  *
  * @sample androidx.compose.remote.creation.compose.samples.VerticalScrollSample
- * @param notches The number of equally spaced snap points (notches) along the scroll range. If
- *   greater than 0, the scroll position will snap to the nearest notch when the scroll gesture
- *   ends. If 0, scrolling is continuous.
+ * @param notches The number of equally spaced intervals along the scroll range, producing
+ *   `notches + 1` snap points (`0`, `step`, ..., `max`). If greater than 0, the scroll position
+ *   snaps to the nearest snap point when the scroll gesture ends. If 0, scrolling is continuous.
+ *   Defaults to `0`.
  * @return remembered [RemoteScrollState]
  */
 @RemoteComposable
@@ -86,10 +106,9 @@ public fun rememberRemoteScrollState(@IntRange(from = 0) notches: Int = 0): Remo
 internal data class ScrollModifier(val direction: Int, val state: RemoteScrollState) :
     RemoteModifier.Element {
 
-    // Not used
     override fun RemoteStateScope.toRecordingModifierElement(): RecordingModifier.Element =
         with(this as InternalRemoteStateScope) {
-            CoreScrollModifier(direction, state.positionState.floatId, state.notches)
+            CoreScrollModifier(direction, state.value.floatId, state.notches)
         }
 }
 
@@ -100,8 +119,8 @@ internal data class ScrollModifier(val direction: Int, val state: RemoteScrollSt
  * [androidx.compose.remote.creation.compose.layout.RemoteColumn]:
  *
  * @sample androidx.compose.remote.creation.compose.samples.VerticalScrollSample
- * @param state The [RemoteScrollState] that tracks and controls the scroll position. It can be
- *   created and remembered using [rememberRemoteScrollState].
+ * @param state The [RemoteScrollState] that observes the scroll position. It can be created and
+ *   remembered using [rememberRemoteScrollState].
  * @return The modified [RemoteModifier].
  * @see rememberRemoteScrollState
  */
@@ -118,8 +137,8 @@ public fun RemoteModifier.verticalScroll(state: RemoteScrollState): RemoteModifi
  * [androidx.compose.remote.creation.compose.layout.RemoteRow]:
  *
  * @sample androidx.compose.remote.creation.compose.samples.HorizontalScrollSample
- * @param state The [RemoteScrollState] that tracks and controls the scroll position. It can be
- *   created and remembered using [rememberRemoteScrollState].
+ * @param state The [RemoteScrollState] that observes the scroll position. It can be created and
+ *   remembered using [rememberRemoteScrollState].
  * @return The modified [RemoteModifier].
  * @see rememberRemoteScrollState
  */

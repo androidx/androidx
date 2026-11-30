@@ -18,7 +18,7 @@ package androidx.glance.wear
 
 import android.content.Context
 import androidx.annotation.RestrictTo
-import androidx.compose.remote.creation.compose.capture.createRemoteCreationDisplayInfo
+import androidx.compose.remote.creation.compose.capture.RemoteCreationDisplayInfo
 import androidx.compose.remote.creation.compose.layout.RemoteCanvas
 import androidx.compose.remote.creation.compose.layout.RemoteComposable
 import androidx.compose.remote.creation.compose.modifier.RemoteModifier
@@ -26,7 +26,7 @@ import androidx.compose.remote.creation.compose.modifier.fillMaxSize
 import androidx.compose.remote.creation.compose.state.RemotePaint
 import androidx.compose.remote.creation.compose.state.rdp
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.unit.IntSize
 import androidx.glance.wear.composable.WearWidgetContainer
 import androidx.glance.wear.core.WearWidgetParams
 import androidx.glance.wear.core.WearWidgetRawContent
@@ -77,7 +77,7 @@ public class WearWidgetDocument(
                     RemoteCanvas(modifier = RemoteModifier.fillMaxSize()) {
                         val paint = RemotePaint()
                         background.foldIn(Unit) { _, element ->
-                            with(element.brush) { applyTo(paint, size) }
+                            element.brush.applyTo(paint, size)
                             drawRect(paint = paint)
                         }
                     }
@@ -94,12 +94,12 @@ public class WearWidgetDocument(
     ): WearWidgetRawContent {
         return WearWidgetCapture.capture(
             context,
-            createRemoteCreationDisplayInfo(
+            RemoteCreationDisplayInfo(
                 context = context,
                 size =
-                    Size(
-                        width = params.widthDp.dpToPx(context).toFloat(),
-                        height = params.heightDp.dpToPx(context).toFloat(),
+                    IntSize(
+                        width = params.widthDp.dpToPx(context),
+                        height = params.heightDp.dpToPx(context),
                     ),
                 isInspectionMode = isInspectionMode,
             ),

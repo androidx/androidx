@@ -17,7 +17,7 @@
 package androidx.compose.remote.player.compose.creation.compose.state
 
 import androidx.compose.remote.creation.compose.ExperimentalRemoteCreationComposeApi
-import androidx.compose.remote.creation.compose.RemoteComposeCreationComposeFlags
+import androidx.compose.remote.creation.compose.RemoteCreationComposeFlags
 import androidx.compose.remote.creation.compose.capture.LocalRemoteComposeCreationState
 import androidx.compose.remote.creation.compose.capture.createRemoteCreationDisplayInfo
 import androidx.compose.remote.creation.compose.layout.RemoteColumn
@@ -54,12 +54,12 @@ class RemoteStateTest {
 
     @Before
     fun setup() {
-        RemoteComposeCreationComposeFlags.isEnforceCleanRecompositionEnabled = false
+        RemoteCreationComposeFlags.isEnforceCleanRecompositionEnabled = false
     }
 
     @After
     fun cleanup() {
-        RemoteComposeCreationComposeFlags.isEnforceCleanRecompositionEnabled = true
+        RemoteCreationComposeFlags.isEnforceCleanRecompositionEnabled = true
     }
 
     @Test

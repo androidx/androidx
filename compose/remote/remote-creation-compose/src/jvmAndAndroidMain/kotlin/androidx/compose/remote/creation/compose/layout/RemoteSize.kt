@@ -17,36 +17,29 @@
 package androidx.compose.remote.creation.compose.layout
 
 import androidx.compose.remote.creation.compose.state.RemoteFloat
+import androidx.compose.remote.creation.compose.state.min
 import androidx.compose.remote.creation.compose.state.rf
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.Stable
 
 /**
- * An immutable, 2D floating-point size with [width] and [height] represented as [RemoteFloat]s.
+ * An immutable, 2D floating-point size in pixels with [width] and [height] represented as
+ * [RemoteFloat]s.
  *
  * This class is used in remote creation to represent dimensions that may be backed by remote state.
+ * Negative values are not rejected at construction time (since dimensions may be dynamic remote
+ * expressions), though consumers generally expect non-negative pixel dimensions.
  *
- * @property width The horizontal dimension.
- * @property height The vertical dimension.
+ * @property width The horizontal dimension, in pixels.
+ * @property height The vertical dimension, in pixels.
  */
 @Immutable
 public class RemoteSize(public val width: RemoteFloat, public val height: RemoteFloat) {
 
-    /**
-     * Returns a [RemoteSize] with the width and height decreased by [offset]'s x and y coordinates.
-     *
-     * @param offset The [RemoteOffset] to subtract from this size.
-     * @return a [RemoteSize] reduced by [offset]
-     */
-    @Stable
-    public operator fun minus(offset: RemoteOffset): RemoteSize {
-        return RemoteSize(width - offset.x, height - offset.y)
-    }
-
-    /** The lesser of the magnitudes of the [width] and the [height]. */
+    /** The lesser of [width] and [height] (in pixels). */
     @Stable
     public val minDimension: RemoteFloat
-        get() = width.min(height)
+        get() = min(width, height)
 
     /** The offset to the center of this [RemoteSize]. */
     @Stable

@@ -30,7 +30,7 @@ public object RemoteConfiguration {
 
     /** The default system font size of the host as a [RemoteDp], using the host [density]. */
     public val fontSize: RemoteDp
-        get() = (fontSizePx / density).asRemoteDp()
+        get() = RemoteDp(fontSizePx / density)
 
     /** The width of the host window in pixels as a [RemoteFloat]. */
     public val windowWidthPx: RemoteFloat
@@ -38,7 +38,7 @@ public object RemoteConfiguration {
 
     /** The width of the host window as a [RemoteDp], using the host [density]. */
     public val windowWidth: RemoteDp
-        get() = (windowWidthPx / density).asRemoteDp()
+        get() = RemoteDp(windowWidthPx / density)
 
     /** The height of the host window in pixels as a [RemoteFloat]. */
     public val windowHeightPx: RemoteFloat
@@ -46,5 +46,5 @@ public object RemoteConfiguration {
 
     /** The height of the host window as a [RemoteDp], using the host [density]. */
     public val windowHeight: RemoteDp
-        get() = (windowHeightPx / density).asRemoteDp()
+        get() = RemoteDp(windowHeightPx / density)
 }

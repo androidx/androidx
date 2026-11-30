@@ -26,6 +26,7 @@ import androidx.compose.remote.creation.ExperimentalRemoteCreationApi
 import androidx.compose.remote.creation.compose.ExperimentalRemoteCreationComposeApi
 import androidx.compose.remote.creation.compose.capture.captureSingleRemoteDocument
 import androidx.compose.remote.creation.compose.capture.createRemoteCreationDisplayInfo
+import androidx.compose.remote.creation.compose.capture.toRemoteProfile
 import androidx.compose.remote.creation.compose.layout.RemoteComposable
 import androidx.compose.remote.creation.compose.modifier.RemoteModifier
 import androidx.compose.remote.creation.compose.modifier.fillMaxSize
@@ -64,7 +65,7 @@ suspend fun record(context: Context, content: @RemoteComposable @Composable () -
         captureSingleRemoteDocument(
                 context = context,
                 creationDisplayInfo = createRemoteCreationDisplayInfo(context),
-                profile = RcPlatformProfiles.WIDGETS_V6,
+                profile = RcPlatformProfiles.WIDGETS_V6.toRemoteProfile(),
                 content = content,
             )
             .bytes

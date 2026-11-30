@@ -48,11 +48,12 @@ internal data class ClickableModifier(
  * Example of toggling remote state when an element is clicked:
  *
  * @sample androidx.compose.remote.creation.compose.samples.ClickableValueChangeSample
- * @param onClick will be called when user clicks on the element
+ * @param onClick The [RemoteAction]s to execute when the user clicks on the element.
  * @param enabled Controls the enabled state. When `false`, [onClick], and this modifier will appear
  *   disabled for accessibility services. Non-constant values currently default to `true`.
- * @param role the type of user interface element. Accessibility services might use this to describe
- *   the element or do customizations. By default, no role is set (`null`).
+ * @param role The [RemoteRole] describing the type of user interface element. Accessibility
+ *   services might use this to describe the element or do customizations. By default, no role is
+ *   set (`null`).
  * @return a [RemoteModifier] that makes the component clickable
  */
 @Stable

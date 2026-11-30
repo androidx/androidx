@@ -123,7 +123,9 @@ class RemoteComposeTest {
         val displayInfo = RemoteCreationDisplayInfo(500, 500, 1, 1.0f)
         val document =
             captureSingleRemoteDocument(creationDisplayInfo = displayInfo, context = context) {
-                RemoteCanvas { drawRect(paint = RemotePaint { color = RemoteColor.Red }) }
+                RemoteCanvas(RemoteModifier) {
+                    drawRect(paint = RemotePaint { color = RemoteColor.Red })
+                }
             }
 
         assertNotNull(document)
@@ -216,7 +218,7 @@ class RemoteComposeTest {
 
     @Test
     fun captureDocumentFailsIfWritesDuringComposition() = runTest {
-        RemoteComposeCreationComposeFlags.isEnforceCleanRecompositionEnabled = true
+        RemoteCreationComposeFlags.isEnforceCleanRecompositionEnabled = true
         try {
             captureSingleRemoteDocument(context) {
                 val state = LocalRemoteComposeCreationState.current
@@ -227,13 +229,13 @@ class RemoteComposeTest {
         } catch (e: IllegalStateException) {
             assertTrue(e.message != null)
         } finally {
-            RemoteComposeCreationComposeFlags.isEnforceCleanRecompositionEnabled = false
+            RemoteCreationComposeFlags.isEnforceCleanRecompositionEnabled = false
         }
     }
 
     @Test
     fun flowFormFailsIfFlagIsFalse() = runTest {
-        RemoteComposeCreationComposeFlags.isEnforceCleanRecompositionEnabled = false
+        RemoteCreationComposeFlags.isEnforceCleanRecompositionEnabled = false
         try {
             val flow =
                 captureRemoteDocument(
@@ -251,7 +253,7 @@ class RemoteComposeTest {
                 )
             )
         } finally {
-            RemoteComposeCreationComposeFlags.isEnforceCleanRecompositionEnabled = false
+            RemoteCreationComposeFlags.isEnforceCleanRecompositionEnabled = false
         }
     }
 }

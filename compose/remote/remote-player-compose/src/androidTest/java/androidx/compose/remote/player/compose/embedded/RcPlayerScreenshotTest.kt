@@ -56,7 +56,7 @@ import androidx.compose.remote.creation.compose.state.rc
 import androidx.compose.remote.creation.compose.state.rdp
 import androidx.compose.remote.creation.compose.state.rf
 import androidx.compose.remote.creation.compose.state.rs
-import androidx.compose.remote.creation.compose.vector.painterRemoteVector
+import androidx.compose.remote.creation.compose.vector.RemoteVectorPainter
 import androidx.compose.remote.creation.platform.AndroidxRcPlatformServices
 import androidx.compose.remote.creation.profile.Profile
 import androidx.compose.remote.creation.profile.RcPlatformProfiles
@@ -216,9 +216,9 @@ class RcPlayerScreenshotTest {
         rule.setContent {
             val document =
                 rememberRemoteDocument(profile = TEST_PROFILE) {
-                    val painter = painterRemoteVector(vector)
+                    val painter = RemoteVectorPainter(vector)
                     RemoteCanvas(modifier = RemoteModifier.size(100.rdp)) {
-                        with(painter) { onDraw() }
+                        with(painter) { draw() }
                     }
                 }
 
@@ -264,9 +264,9 @@ class RcPlayerScreenshotTest {
         rule.setContent {
             val document =
                 rememberRemoteDocument(profile = TEST_PROFILE) {
-                    val painter = painterRemoteVector(vector)
+                    val painter = RemoteVectorPainter(vector)
                     RemoteCanvas(modifier = RemoteModifier.size(100.rdp)) {
-                        with(painter) { onDraw() }
+                        with(painter) { draw() }
                     }
                 }
 
@@ -306,9 +306,9 @@ class RcPlayerScreenshotTest {
         rule.setContent {
             val document =
                 rememberRemoteDocument(profile = TEST_PROFILE) {
-                    val painter = painterRemoteVector(vector)
+                    val painter = RemoteVectorPainter(vector)
                     RemoteCanvas(modifier = RemoteModifier.size(100.rdp)) {
-                        with(painter) { onDraw() }
+                        with(painter) { draw() }
                     }
                 }
 
@@ -332,12 +332,12 @@ class RcPlayerScreenshotTest {
             val document =
                 rememberRemoteDocument(profile = RcPlatformProfiles.ANDROIDX) {
                     val painter =
-                        painterRemoteVector(
+                        RemoteVectorPainter(
                             ImageVector.vectorResource(R.drawable.vector_icon_clip_path_1)
                                 .toRemoteImageVector()
                         )
                     RemoteCanvas(modifier = RemoteModifier.size(100.rdp)) {
-                        with(painter) { onDraw() }
+                        with(painter) { draw() }
                     }
                 }
 
@@ -361,12 +361,12 @@ class RcPlayerScreenshotTest {
             val document =
                 rememberRemoteDocument(profile = profileWithoutClipPath) {
                     val painter =
-                        painterRemoteVector(
+                        RemoteVectorPainter(
                             ImageVector.vectorResource(R.drawable.vector_icon_clip_path_1)
                                 .toRemoteImageVector()
                         )
                     RemoteCanvas(modifier = RemoteModifier.size(100.rdp)) {
-                        with(painter) { onDraw() }
+                        with(painter) { draw() }
                     }
                 }
 
@@ -436,18 +436,18 @@ class RcPlayerScreenshotTest {
         val docAndroidx =
             rememberRemoteDocument(profile = RcPlatformProfiles.ANDROIDX) {
                 val painter =
-                    painterRemoteVector(ImageVector.vectorResource(resId).toRemoteImageVector())
+                    RemoteVectorPainter(ImageVector.vectorResource(resId).toRemoteImageVector())
                 RemoteCanvas(modifier = RemoteModifier.size(80.rdp)) {
-                    with(painter) { onDraw() }
+                    with(painter) { draw() }
                 }
             }
 
         val docWithoutClipPath =
             rememberRemoteDocument(profile = profileWithoutClipPath) {
                 val painter =
-                    painterRemoteVector(ImageVector.vectorResource(resId).toRemoteImageVector())
+                    RemoteVectorPainter(ImageVector.vectorResource(resId).toRemoteImageVector())
                 RemoteCanvas(modifier = RemoteModifier.size(80.rdp)) {
-                    with(painter) { onDraw() }
+                    with(painter) { draw() }
                 }
             }
 

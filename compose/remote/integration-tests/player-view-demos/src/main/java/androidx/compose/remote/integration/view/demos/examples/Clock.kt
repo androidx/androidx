@@ -31,6 +31,7 @@ import androidx.compose.remote.creation.RemotePath
 import androidx.compose.remote.creation.compose.layout.RemoteAlignment
 import androidx.compose.remote.creation.compose.layout.RemoteCanvas
 import androidx.compose.remote.creation.compose.layout.RemoteComposable
+import androidx.compose.remote.creation.compose.layout.RemoteCornerRadius
 import androidx.compose.remote.creation.compose.layout.RemoteOffset
 import androidx.compose.remote.creation.compose.layout.RemoteRow
 import androidx.compose.remote.creation.compose.layout.RemoteSize
@@ -43,6 +44,7 @@ import androidx.compose.remote.creation.compose.state.RemotePaint
 import androidx.compose.remote.creation.compose.state.RemotePaintingStyle
 import androidx.compose.remote.creation.compose.state.RemoteStrokeCap
 import androidx.compose.remote.creation.compose.state.animateRemoteFloatAsState
+import androidx.compose.remote.creation.compose.state.min
 import androidx.compose.remote.creation.compose.state.rc
 import androidx.compose.remote.creation.compose.state.remotePath
 import androidx.compose.remote.creation.compose.state.remoteTween
@@ -130,7 +132,7 @@ fun RcSimpleClock1(
             val h = height
             val centerX = center.x
             val centerY = center.y
-            val rad = centerX.min(centerY)
+            val rad = min(centerX, centerY)
             val top = centerY - rad
             val bezel_thick: Float = 100f
             val hourHandLength = rad * 0.4f
@@ -239,7 +241,7 @@ fun RcSimpleClock1(
                                 minHandColor.paint(),
                                 topLeft = RemoteOffset(centerX - 10f, shift),
                                 size = RemoteSize(20f.rf, 40f.rf),
-                                RemoteOffset(10f.rf, 10f.rf),
+                                RemoteCornerRadius(10f.rf, 10f.rf),
                             )
                         }
                         // drawRect(rect1, 130f, rect2, 180f)

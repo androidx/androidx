@@ -25,6 +25,7 @@ import androidx.compose.remote.creation.compose.layout.RemoteBox
 import androidx.compose.remote.creation.compose.layout.RemoteCanvas
 import androidx.compose.remote.creation.compose.layout.RemoteColumn
 import androidx.compose.remote.creation.compose.layout.RemoteComposable
+import androidx.compose.remote.creation.compose.layout.RemoteCornerRadius
 import androidx.compose.remote.creation.compose.layout.RemoteOffset
 import androidx.compose.remote.creation.compose.layout.RemotePaddingValues
 import androidx.compose.remote.creation.compose.layout.RemoteRow
@@ -221,11 +222,7 @@ internal fun RemoteCheckboxControl(
             topLeft =
                 RemoteOffset(topCornerPx + halfStrokeWidthPx, topCornerPx + halfStrokeWidthPx),
             size = RemoteSize(boxSizePx - strokeWidthPx, boxSizePx - strokeWidthPx),
-            cornerRadius =
-                RemoteOffset(
-                    cornerRadiusPx - halfStrokeWidthPx,
-                    cornerRadiusPx - halfStrokeWidthPx,
-                ),
+            cornerRadius = RemoteCornerRadius(cornerRadiusPx - halfStrokeWidthPx),
         )
 
         val fillPaint = RemotePaint {
@@ -236,7 +233,7 @@ internal fun RemoteCheckboxControl(
             paint = fillPaint,
             topLeft = RemoteOffset(topCornerPx, topCornerPx),
             size = RemoteSize(boxSizePx, boxSizePx),
-            cornerRadius = RemoteOffset(cornerRadiusPx, cornerRadiusPx),
+            cornerRadius = RemoteCornerRadius(cornerRadiusPx),
         )
 
         val tickPaint = RemotePaint {
@@ -343,7 +340,7 @@ internal fun RemoteSwitchControl(
             paint = trackPaint,
             topLeft = RemoteOffset(0f.rf, trackTopPx),
             size = RemoteSize(trackWidthPx, trackHeightPx),
-            cornerRadius = RemoteOffset(trackRadiusPx, trackRadiusPx),
+            cornerRadius = RemoteCornerRadius(trackRadiusPx),
         )
 
         // Track border
@@ -357,7 +354,7 @@ internal fun RemoteSwitchControl(
             paint = borderPaint,
             topLeft = RemoteOffset(insetPx, trackTopPx + insetPx),
             size = RemoteSize(trackWidthPx - strokeWidthPx, trackHeightPx - strokeWidthPx),
-            cornerRadius = RemoteOffset(trackRadiusPx - insetPx, trackRadiusPx - insetPx),
+            cornerRadius = RemoteCornerRadius(trackRadiusPx - insetPx),
         )
 
         // Thumb

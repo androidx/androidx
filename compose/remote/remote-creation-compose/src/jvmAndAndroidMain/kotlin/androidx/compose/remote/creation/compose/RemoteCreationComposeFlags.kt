@@ -33,8 +33,9 @@ package androidx.compose.remote.creation.compose
  * library code has already been loaded can result in undefined behavior.
  *
  *      class MyApplication : Application() {
+ *          @OptIn(ExperimentalRemoteCreationComposeApi::class)
  *          override fun onCreate() {
- *              RemoteComposeCreationComposeFlags.isEnforceCleanRecompositionEnabled = false
+ *              RemoteCreationComposeFlags.isEnforceCleanRecompositionEnabled = false
  *              super.onCreate()
  *          }
  *      }
@@ -44,12 +45,12 @@ package androidx.compose.remote.creation.compose
  * paths being completely removed from the artifact, which can often have nontrivial positive
  * performance impact.
  *
- *      -assumevalues class androidx.compose.remote.creation.compose.RemoteComposeCreationComposeFlags {
+ *      -assumevalues class androidx.compose.remote.creation.compose.RemoteCreationComposeFlags {
  *          public static boolean isEnforceCleanRecompositionEnabled return false
  *      }
  */
 @ExperimentalRemoteCreationComposeApi
-public object RemoteComposeCreationComposeFlags {
+public object RemoteCreationComposeFlags {
     /**
      * When true, stops anything writing to the document (RemoteComposeWriter) before the
      * composition has settled. This ensures that documents are not partially written during

@@ -18,7 +18,7 @@ package androidx.compose.remote.creation.compose.layout
 
 import androidx.compose.remote.core.operations.utilities.ImageScaling
 import androidx.compose.remote.creation.compose.painter.RemoteColorPainter
-import androidx.compose.remote.creation.compose.painter.painterRemoteColor
+import androidx.compose.remote.creation.compose.painter.RemoteColorPainterImpl
 import androidx.compose.remote.creation.compose.state.RemoteColor
 import com.google.common.truth.Truth.assertThat
 import org.junit.Test
@@ -41,8 +41,8 @@ class RemoteContentScaleTest {
 
     @Test
     fun remoteColorPainter_instantiation() {
-        val painter = painterRemoteColor(RemoteColor.Red)
-        assertThat(painter).isInstanceOf(RemoteColorPainter::class.java)
+        val painter = RemoteColorPainter(RemoteColor.Red)
+        assertThat(painter).isInstanceOf(RemoteColorPainterImpl::class.java)
         assertThat(painter.intrinsicSize).isNull()
     }
 }

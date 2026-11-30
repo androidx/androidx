@@ -177,50 +177,64 @@ internal data class GraphicsLayerModifier(
 }
 
 /**
+ * The default camera distance for 3D transforms in [graphicsLayer] (matching
+ * `androidx.compose.ui.graphics.DefaultCameraDistance`).
+ */
+public const val DefaultCameraDistance: Float = 8.0f
+
+/**
  * Applies visual effects such as scaling, rotation, translation, shadow, alpha, or clipping to
- * content.
+ * content using individual parameters (as opposed to the [RemoteGraphicsLayerScope] lambda
+ * overload).
  *
- * This overload accepts [RemoteFloat] values, which allow binding properties to dynamic expressions
- * or state.
+ * Supported [shape] implementations are [RemoteRectangleShape],
+ * [androidx.compose.remote.creation.compose.shapes.RemoteCircleShape], and
+ * [RemoteRoundedCornerShape]; other [RemoteShape] implementations are ignored. For
+ * [RemoteRoundedCornerShape], only a uniform corner radius is supported (asymmetric shapes use
+ * [RemoteRoundedCornerShape.topStart] for all corners). Content is clipped to [shape] when a
+ * non-rectangular shape is supplied.
  *
- * Note: Graphics layer clipping only supports a uniform corner radius. If an asymmetric
- * [RemoteRoundedCornerShape] is provided, [RemoteRoundedCornerShape.topStart] is used for all
- * corners.
- *
- * @param scaleX horizontal scale factor
- * @param scaleY vertical scale factor
- * @param rotationX rotation of the layer around the X axis in degrees
- * @param rotationY rotation of the layer around the Y axis in degrees
- * @param rotationZ rotation of the layer around the Z axis in degrees
- * @param shadowElevation shadow elevation of the layer
+ * @sample androidx.compose.remote.creation.compose.samples.ModifierGraphicsLayerSample
+ * @param scaleX horizontal scale factor. Defaults to `1f.rf`.
+ * @param scaleY vertical scale factor. Defaults to `1f.rf`.
+ * @param alpha alpha (opacity) of the layer, in the range `0f` (transparent) to `1f` (opaque).
+ *   Defaults to `1f.rf`.
+ * @param translationX horizontal translation of the layer in pixels. Defaults to `0f.rf`.
+ * @param translationY vertical translation of the layer in pixels. Defaults to `0f.rf`.
+ * @param shadowElevation shadow elevation of the layer in pixels. Defaults to `0f.rf`.
+ * @param rotationX rotation of the layer around the X axis in degrees. Defaults to `0f.rf`.
+ * @param rotationY rotation of the layer around the Y axis in degrees. Defaults to `0f.rf`.
+ * @param rotationZ rotation of the layer around the Z axis in degrees. Defaults to `0f.rf`.
+ * @param cameraDistance camera distance for 3D transforms. Defaults to `DefaultCameraDistance.rf`
+ *   ([DefaultCameraDistance]).
  * @param transformOriginX horizontal center of the transform, as a fraction of the layer width
+ *   (typically `0f..1f`). Defaults to `0.5f.rf`.
  * @param transformOriginY vertical center of the transform, as a fraction of the layer height
- * @param translationX horizontal translation of the layer
- * @param translationY vertical translation of the layer
- * @param alpha alpha (opacity) of the layer
- * @param shape [RemoteShape] of the layer
- * @param compositingStrategy [RemoteCompositingStrategy] to use for the layer
- * @param cameraDistance camera distance for 3D transforms
- * @param renderEffect [RemoteRenderEffect] to apply, or null
+ *   (typically `0f..1f`). Defaults to `0.5f.rf`.
+ * @param shape [RemoteShape] of the layer. Defaults to [RemoteRectangleShape].
+ * @param renderEffect [RemoteRenderEffect] to apply, or `null` for no render effect. Defaults to
+ *   `null`.
+ * @param compositingStrategy [RemoteCompositingStrategy] to use for the layer. Defaults to
+ *   [RemoteCompositingStrategy.Auto].
  * @return a [RemoteModifier] that applies the graphics layer effects
  */
 @Stable
 public fun RemoteModifier.graphicsLayer(
     scaleX: RemoteFloat = 1f.rf,
     scaleY: RemoteFloat = 1f.rf,
+    alpha: RemoteFloat = 1f.rf,
+    translationX: RemoteFloat = 0f.rf,
+    translationY: RemoteFloat = 0f.rf,
+    shadowElevation: RemoteFloat = 0f.rf,
     rotationX: RemoteFloat = 0f.rf,
     rotationY: RemoteFloat = 0f.rf,
     rotationZ: RemoteFloat = 0f.rf,
-    shadowElevation: RemoteFloat = 0f.rf,
+    cameraDistance: RemoteFloat = DefaultCameraDistance.rf,
     transformOriginX: RemoteFloat = 0.5f.rf,
     transformOriginY: RemoteFloat = 0.5f.rf,
-    translationX: RemoteFloat = 0f.rf,
-    translationY: RemoteFloat = 0f.rf,
-    alpha: RemoteFloat = 1f.rf,
     shape: RemoteShape = RemoteRectangleShape,
-    compositingStrategy: RemoteCompositingStrategy = RemoteCompositingStrategy.Auto,
-    cameraDistance: RemoteFloat = 8f.rf, // Default Value for Camera Distance
     renderEffect: RemoteRenderEffect? = null,
+    compositingStrategy: RemoteCompositingStrategy = RemoteCompositingStrategy.Auto,
 ): RemoteModifier =
     then(
         GraphicsLayerModifier(
@@ -242,51 +256,75 @@ public fun RemoteModifier.graphicsLayer(
         )
     )
 
+/** DSL marker for [RemoteGraphicsLayerScope]. */
+@DslMarker public annotation class RemoteGraphicsLayerScopeMarker
+
 /** Scope for configuring graphics layer properties in a type-safe builder lambda. */
-public interface RemoteGraphicsLayerScope {
-    /** The horizontal scale factor. */
+@RemoteGraphicsLayerScopeMarker
+public sealed interface RemoteGraphicsLayerScope {
+    /** The horizontal scale factor. Defaults to `1f.rf`. */
     public var scaleX: RemoteFloat
 
-    /** The vertical scale factor. */
+    /** The vertical scale factor. Defaults to `1f.rf`. */
     public var scaleY: RemoteFloat
 
-    /** The rotation of the layer around the X axis, in degrees. */
+    /** The rotation of the layer around the X axis, in degrees. Defaults to `0f.rf`. */
     public var rotationX: RemoteFloat
 
-    /** The rotation of the layer around the Y axis, in degrees. */
+    /** The rotation of the layer around the Y axis, in degrees. Defaults to `0f.rf`. */
     public var rotationY: RemoteFloat
 
-    /** The rotation of the layer around the Z axis, in degrees. */
+    /** The rotation of the layer around the Z axis, in degrees. Defaults to `0f.rf`. */
     public var rotationZ: RemoteFloat
 
-    /** The shadow elevation of the layer. */
+    /** The shadow elevation of the layer in pixels. Defaults to `0f.rf`. */
     public var shadowElevation: RemoteFloat
 
-    /** The horizontal center of the transform, as a fraction of the layer width. */
+    /**
+     * The horizontal center of the transform, as a fraction of the layer width (typically
+     * `0f..1f`). Defaults to `0.5f.rf`.
+     */
     public var transformOriginX: RemoteFloat
 
-    /** The vertical center of the transform, as a fraction of the layer height. */
+    /**
+     * The vertical center of the transform, as a fraction of the layer height (typically `0f..1f`).
+     * Defaults to `0.5f.rf`.
+     */
     public var transformOriginY: RemoteFloat
 
-    /** The horizontal translation of the layer. */
+    /** The horizontal translation of the layer in pixels. Defaults to `0f.rf`. */
     public var translationX: RemoteFloat
 
-    /** The vertical translation of the layer. */
+    /** The vertical translation of the layer in pixels. Defaults to `0f.rf`. */
     public var translationY: RemoteFloat
 
-    /** The alpha (opacity) of the layer, from 0f (transparent) to 1f (opaque). */
+    /**
+     * The alpha (opacity) of the layer, from `0f` (transparent) to `1f` (opaque). Defaults to
+     * `1f.rf`.
+     */
     public var alpha: RemoteFloat
 
-    /** The camera distance for 3D transforms. */
+    /**
+     * The camera distance for 3D transforms. Defaults to `DefaultCameraDistance.rf`
+     * ([DefaultCameraDistance]).
+     */
     public var cameraDistance: RemoteFloat
 
-    /** The shape of the layer. Used for clipping and outline shadows. */
+    /**
+     * The shape of the layer. Used for clipping and outline shadows. Defaults to
+     * [RemoteRectangleShape].
+     */
     public var shape: RemoteShape
 
-    /** The compositing strategy to use for the layer. */
+    /**
+     * The compositing strategy to use for the layer. Defaults to [RemoteCompositingStrategy.Auto].
+     */
     public var compositingStrategy: RemoteCompositingStrategy
 
-    /** The [RemoteRenderEffect] to apply to this layer, or null. */
+    /**
+     * The [RemoteRenderEffect] to apply to this layer, or `null` for no render effect. Defaults to
+     * `null`.
+     */
     public var renderEffect: RemoteRenderEffect?
 }
 
@@ -302,7 +340,7 @@ internal class GraphicsLayerScopeImpl : RemoteGraphicsLayerScope {
     override var translationX: RemoteFloat = 0f.rf
     override var translationY: RemoteFloat = 0f.rf
     override var alpha: RemoteFloat = 1f.rf
-    override var cameraDistance: RemoteFloat = 8f.rf
+    override var cameraDistance: RemoteFloat = DefaultCameraDistance.rf
     override var shape: RemoteShape = RemoteRectangleShape
     override var compositingStrategy: RemoteCompositingStrategy = RemoteCompositingStrategy.Auto
     override var renderEffect: RemoteRenderEffect? = null
@@ -311,20 +349,15 @@ internal class GraphicsLayerScopeImpl : RemoteGraphicsLayerScope {
 /**
  * Applies a graphics layer modifier to the [RemoteModifier] using a type-safe builder lambda.
  *
- * This overload allows configuring layer properties within a [RemoteGraphicsLayerScope] block,
- * which is similar to standard Compose's `graphicsLayer { ... }`.
+ * Unlike standard Compose's `Modifier.graphicsLayer { ... }` (which defers block execution to the
+ * draw phase to avoid recomposition), this overload evaluates [block] eagerly during modifier
+ * construction to capture the remote properties.
  *
- * Example usage:
- * ```
- * modifier.graphicsLayer {
- *     alpha = 0.5f.rf
- *     rotationZ = 45f.rf
- * }
- * ```
- *
+ * @sample androidx.compose.remote.creation.compose.samples.ModifierGraphicsLayerSample
  * @param block The lambda block to configure the [RemoteGraphicsLayerScope].
  * @return a [RemoteModifier] that applies the graphics layer configured by [block]
  */
+@Stable
 public fun RemoteModifier.graphicsLayer(
     block: RemoteGraphicsLayerScope.() -> Unit
 ): RemoteModifier {
@@ -332,18 +365,18 @@ public fun RemoteModifier.graphicsLayer(
     return graphicsLayer(
         scaleX = scope.scaleX,
         scaleY = scope.scaleY,
+        alpha = scope.alpha,
+        translationX = scope.translationX,
+        translationY = scope.translationY,
+        shadowElevation = scope.shadowElevation,
         rotationX = scope.rotationX,
         rotationY = scope.rotationY,
         rotationZ = scope.rotationZ,
-        shadowElevation = scope.shadowElevation,
+        cameraDistance = scope.cameraDistance,
         transformOriginX = scope.transformOriginX,
         transformOriginY = scope.transformOriginY,
-        translationX = scope.translationX,
-        translationY = scope.translationY,
-        alpha = scope.alpha,
         shape = scope.shape,
-        compositingStrategy = scope.compositingStrategy,
-        cameraDistance = scope.cameraDistance,
         renderEffect = scope.renderEffect,
+        compositingStrategy = scope.compositingStrategy,
     )
 }

@@ -25,15 +25,15 @@ import androidx.annotation.RestrictTo
 import androidx.compose.remote.creation.compose.ExperimentalRemoteCreationComposeApi
 import androidx.compose.remote.creation.compose.capture.RemoteCreationDisplayInfo
 import androidx.compose.remote.creation.compose.capture.captureSingleRemoteDocument
-import androidx.compose.remote.creation.compose.capture.createRemoteCreationDisplayInfo
 import androidx.compose.remote.creation.compose.layout.RemoteComposable
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.unit.IntSize
 import androidx.glance.adaptive.core.renderer.ArchetypeRenderer
 import androidx.glance.adaptive.core.renderer.TemplateRenderer
 import androidx.glance.adaptive.core.selection.Dimensions
 import androidx.glance.adaptive.core.selection.GlanceSurface
 import androidx.glance.adaptive.core.templates.GlanceAdaptiveTemplate
+import kotlin.math.roundToInt
 
 /**
  * Render output backed by a [@RemoteComposable][RemoteComposable] `@Composable` lambda.
@@ -108,12 +108,16 @@ internal class RemoteComposeRenderOutput(val content: @RemoteComposable @Composa
             dimensions: Dimensions,
         ): RemoteCreationDisplayInfo {
             if (dimensions.widthDp <= 0 || dimensions.heightDp <= 0) {
-                return createRemoteCreationDisplayInfo(context)
+                return RemoteCreationDisplayInfo(context)
             }
             val density = context.resources.displayMetrics.density
-            return createRemoteCreationDisplayInfo(
+            return RemoteCreationDisplayInfo(
                 context = context,
-                size = Size(dimensions.widthDp * density, dimensions.heightDp * density),
+                size =
+                    IntSize(
+                        width = (dimensions.widthDp * density).roundToInt(),
+                        height = (dimensions.heightDp * density).roundToInt(),
+                    ),
             )
         }
     }

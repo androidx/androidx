@@ -28,6 +28,7 @@ import androidx.annotation.RestrictTo
 import androidx.compose.remote.creation.compose.action.PendingIntentAction
 import androidx.compose.remote.creation.compose.capture.RemoteCapturedDocument
 import androidx.compose.remote.creation.compose.capture.captureSingleRemoteDocument
+import androidx.compose.remote.creation.compose.capture.toRemoteProfile
 import androidx.compose.remote.creation.profile.Profile
 import androidx.compose.remote.creation.profile.RcPlatformProfiles
 import androidx.compose.runtime.Composable
@@ -59,7 +60,7 @@ public open class RCWidget(
         val doc = runBlocking {
             captureSingleRemoteDocument(
                 context = context,
-                profile = profile,
+                profile = profile.toRemoteProfile(),
                 content = {
                     CompositionLocalProvider(LocalWidget.provides(widgetInformation)) {
                         content(context, widgetId)
@@ -87,7 +88,7 @@ public open class RCWidget(
         runBlocking {
             captureSingleRemoteDocument(
                 context = context,
-                profile = profile,
+                profile = profile.toRemoteProfile(),
                 content = {
                     CompositionLocalProvider(LocalWidget.provides(widgetInformation)) {
                         content(context, widgetId)
@@ -104,7 +105,7 @@ public open class RCWidget(
         val doc = runBlocking {
             captureSingleRemoteDocument(
                 context = context,
-                profile = profile,
+                profile = profile.toRemoteProfile(),
                 content = {
                     CompositionLocalProvider(LocalWidget.provides(widgetInformation)) {
                         content(context, widgetId)

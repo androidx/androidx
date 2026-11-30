@@ -99,7 +99,7 @@ class RemoteColorTest {
 
                 val copy = namedColor.copy(alpha = 0f.rf)
 
-                RemoteCanvas {
+                RemoteCanvas(RemoteModifier) {
                     drawRect(paint = RemotePaint { color = copy })
                     drawCircle(
                         paint = RemotePaint { color = copy },

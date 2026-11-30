@@ -45,20 +45,21 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalInspectionMode
 
 /**
- * Creates a [RemoteAction] that sends a [PendingIntent], filling in [extras] when the action runs.
+ * Remembers a [RemoteAction] that sends a [PendingIntent], filling in [extras] when the action
+ * runs.
  *
  * The [PendingIntent] is not serialized into the document. It is stored in
  * [androidx.compose.remote.creation.compose.capture.RemoteCapturedDocument.pendingIntents], keyed
- * by its index, and the host sends it when the action runs: the embedded player through
- * `PendingIntentActionHandler`, and `RemoteViews` hosts once it is registered with
- * `setOnClickPendingIntent` using the action id associated with that index.
+ * by its index, and the host sends it when the action runs: either through the embedded player or,
+ * for `RemoteViews` hosts, once registered with `setOnClickPendingIntent` using the action id
+ * associated with that index.
  *
  * [extras] are for values that are only known during playback, such as remote state. Each one is
  * added to the sent [android.content.Intent] as a [String] extra. Put constant values in the
  * [android.content.Intent] of the [PendingIntent] instead, where every host delivers them; constant
  * entries in [extras] are ignored. Extras are only delivered when:
  * - the [PendingIntent] is created with [PendingIntent.FLAG_MUTABLE],
- * - the host fills them in, as `PendingIntentActionHandler` does, and
+ * - the host fills them in when sending the [PendingIntent], and
  * - the document is not captured for Wear widgets, whose hosts don't support them.
  *
  * Otherwise the [PendingIntent] is sent without them, so receivers should handle a missing key.
@@ -110,7 +111,7 @@ public fun rememberPendingIntentAction(
 public class PendingIntentAction(
     public val pendingIntent: () -> PendingIntent,
     public val extras: List<Pair<String, RemoteString>> = emptyList(),
-) : RemoteAction {
+) : InternalRemoteAction {
 
     @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
     override fun RemoteStateScope.toRemoteAction(): CreationAction {

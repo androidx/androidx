@@ -46,7 +46,7 @@ class RemoteDpTest {
         val px = with(Density(context.density, 1f)) { dp.toPx() }
 
         val resultDpId = remoteComposeTestRule.initialise {
-            val remoteFloatDp = dp.asRdp()
+            val remoteFloatDp = dp.rdp
             it.getId(remoteFloatDp)
         }
 
@@ -58,7 +58,7 @@ class RemoteDpTest {
         val dp = 152.dp
 
         val resultFloat = remoteComposeTestRule.initialise {
-            val remoteFloatDp = dp.asRdp()
+            val remoteFloatDp = dp.rdp
             with(it) { remoteFloatDp.floatId }
         }
 

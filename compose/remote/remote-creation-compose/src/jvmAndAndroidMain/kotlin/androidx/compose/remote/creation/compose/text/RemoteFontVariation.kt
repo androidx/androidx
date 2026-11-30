@@ -21,7 +21,11 @@ import androidx.compose.remote.creation.compose.state.cacheKey
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.Stable
 
-/** Font variation settings for variable fonts, with axis values as [RemoteFloat]s. */
+/**
+ * Font variation settings for variable fonts, with axis values as [RemoteFloat]s.
+ *
+ * @sample androidx.compose.remote.creation.compose.samples.RemoteTextFontFamilySample
+ */
 public object RemoteFontVariation {
     /**
      * A single variable font axis setting, such as `Setting("wght", weight)`.
@@ -29,8 +33,8 @@ public object RemoteFontVariation {
      * Constant values are compared numerically, so `0f` and `-0f` are equal, as for `Float` values
      * of `androidx.compose.ui.text.font.FontVariation.Setting`.
      *
-     * @param axisName The four-character OpenType axis tag, such as `wght` or `wdth`.
-     * @param value The value of the axis, which can be a remote expression.
+     * @property axisName The four-character OpenType axis tag, such as `wght` or `wdth`.
+     * @property value The value of the axis, which can be a remote expression.
      */
     @Immutable
     public class Setting(public val axisName: String, public val value: RemoteFloat) {
@@ -69,18 +73,29 @@ public object RemoteFontVariation {
     }
 
     /**
-     * An ordered list of [Setting]s to apply to a variable font.
+     * A collection of [Setting]s to apply to a variable font.
      *
-     * @param settings The settings to apply, which must be unique by [Setting.axisName].
+     * Equality and [hashCode] are order-independent because OpenType variation axes are unique by
+     * [Setting.axisName].
+     *
+     * @property settings The settings to apply, unique by [Setting.axisName].
      */
     @Immutable
-    public class Settings(settings: List<Setting>) {
+    public class Settings
+    /**
+     * Creates [Settings] from the given [settings], which must be unique by [Setting.axisName].
+     *
+     * @param settings The [Setting]s to apply, which must be unique by [Setting.axisName].
+     * @throws IllegalArgumentException if [settings] contains duplicate [Setting.axisName]s.
+     */
+    public constructor(settings: List<Setting>) {
         public val settings: List<Setting> = List(settings.size) { settings[it] }
 
         /**
          * Creates [Settings] from the given [settings], which must be unique by [Setting.axisName].
          *
-         * @param settings The settings to apply, which must be unique by [Setting.axisName].
+         * @param settings The [Setting]s to apply, which must be unique by [Setting.axisName].
+         * @throws IllegalArgumentException if [settings] contains duplicate [Setting.axisName]s.
          */
         public constructor(vararg settings: Setting) : this(settings.asList())
 
@@ -100,15 +115,15 @@ public object RemoteFontVariation {
             if (other !is Settings) return false
             if (settings.size != other.settings.size) return false
             for (i in settings.indices) {
-                if (settings[i] != other.settings[i]) return false
+                if (settings[i] !in other.settings) return false
             }
             return true
         }
 
         override fun hashCode(): Int {
-            var result = 1
+            var result = 0
             for (i in settings.indices) {
-                result = 31 * result + settings[i].hashCode()
+                result += settings[i].hashCode()
             }
             return result
         }

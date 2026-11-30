@@ -16,10 +16,9 @@
 
 package androidx.glance.adaptive.appwidget.renderer
 
-import androidx.compose.remote.creation.compose.capture.Profile as createProfile
-import androidx.compose.remote.creation.profile.Profile
+import androidx.compose.remote.creation.compose.capture.RemoteProfile
 
-/** Defines RemoteCompose [Profile]s for Glance Adaptive AppWidgets. */
+/** Defines [RemoteProfile]s for Glance Adaptive AppWidgets. */
 internal object GlanceAppWidgetProfiles {
     // Forked from androidx.compose.remote.core.RcProfiles.PROFILE_WIDGETS
     internal const val PROFILE_WIDGETS: Int = 0x100
@@ -27,11 +26,11 @@ internal object GlanceAppWidgetProfiles {
     /** Document API level supported by the Android 17 (API 37) platform widget player. */
     internal const val WIDGETS_V7_DOC_API_LEVEL: Int = 7
 
-    /** A [Profile] for Android 17 (API 37) AppWidgets (`WIDGETS_V7`). */
-    val widgetsV7: Profile by
+    /** A [RemoteProfile] for Android 17 (API 37) AppWidgets (`WIDGETS_V7`). */
+    val widgetsV7: RemoteProfile by
         lazy(mode = LazyThreadSafetyMode.PUBLICATION) {
-            createProfile(
-                docApiLevel = WIDGETS_V7_DOC_API_LEVEL,
+            RemoteProfile(
+                apiLevel = WIDGETS_V7_DOC_API_LEVEL,
                 profileFlags = PROFILE_WIDGETS,
             )
         }

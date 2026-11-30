@@ -20,7 +20,7 @@ import androidx.compose.remote.creation.compose.action.combinedAction
 import androidx.compose.remote.creation.compose.action.hostAction
 import androidx.compose.remote.creation.compose.action.valueChangeAction
 import androidx.compose.remote.creation.compose.layout.RemotePaddingValues
-import androidx.compose.remote.creation.compose.painter.painterRemoteColor
+import androidx.compose.remote.creation.compose.painter.RemoteColorPainter
 import androidx.compose.remote.creation.compose.shaders.RemoteBrush
 import androidx.compose.remote.creation.compose.shaders.solidColor
 import androidx.compose.remote.creation.compose.shapes.RemoteCircleShape
@@ -93,12 +93,12 @@ class RemoteModifierEqualityTest {
         val color = RemoteColor(0xFF112233.toInt())
         assertStructurallyEqual(RemoteModifier.background(color), RemoteModifier.background(color))
         assertStructurallyEqual(
-            RemoteModifier.background(painterRemoteColor(color)),
-            RemoteModifier.background(painterRemoteColor(color)),
+            RemoteModifier.background(RemoteColorPainter(color)),
+            RemoteModifier.background(RemoteColorPainter(color)),
         )
-        assertThat(RemoteModifier.background(painterRemoteColor(color)))
+        assertThat(RemoteModifier.background(RemoteColorPainter(color)))
             .isNotEqualTo(
-                RemoteModifier.background(painterRemoteColor(RemoteColor(0xFF445566.toInt())))
+                RemoteModifier.background(RemoteColorPainter(RemoteColor(0xFF445566.toInt())))
             )
         assertStructurallyEqual(
             RemoteModifier.background(RemoteBrush.solidColor(color)),

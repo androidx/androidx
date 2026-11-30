@@ -17,6 +17,7 @@
 package androidx.wear.compose.remote.material3.previews
 
 import androidx.compose.remote.creation.compose.action.RemoteAction
+import androidx.compose.remote.creation.compose.capture.RemoteProfile
 import androidx.compose.remote.creation.compose.layout.RemoteAlignment
 import androidx.compose.remote.creation.compose.layout.RemoteBox
 import androidx.compose.remote.creation.compose.layout.RemoteComposable
@@ -25,7 +26,6 @@ import androidx.compose.remote.creation.compose.modifier.fillMaxSize
 import androidx.compose.remote.creation.compose.modifier.size
 import androidx.compose.remote.creation.compose.state.RemoteDp
 import androidx.compose.remote.creation.compose.state.rb
-import androidx.compose.remote.creation.profile.Profile
 import androidx.compose.remote.tooling.preview.RemoteContentPreview
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.tooling.preview.PreviewParameter
@@ -39,20 +39,20 @@ import androidx.wear.compose.ui.tooling.preview.WearPreviewDevices
 @WearPreviewDevices
 @Composable
 public fun RemoteIconToggleButtonCheckedPreview(
-    @PreviewParameter(ProfilePreviewParameterProvider::class) profile: Profile
+    @PreviewParameter(ProfilePreviewParameterProvider::class) profile: RemoteProfile
 ): Unit = RemoteContentPreview(profile = profile) { Container { RemoteIconToggleButtonChecked() } }
 
 @WearPreviewDevices
 @Composable
 public fun RemoteIconToggleButtonUncheckedPreview(
-    @PreviewParameter(ProfilePreviewParameterProvider::class) profile: Profile
+    @PreviewParameter(ProfilePreviewParameterProvider::class) profile: RemoteProfile
 ): Unit =
     RemoteContentPreview(profile = profile) { Container { RemoteIconToggleButtonUnchecked() } }
 
 @WearPreviewDevices
 @Composable
 public fun RemoteIconToggleButtonDisabledCheckedPreview(
-    @PreviewParameter(ProfilePreviewParameterProvider::class) profile: Profile
+    @PreviewParameter(ProfilePreviewParameterProvider::class) profile: RemoteProfile
 ): Unit =
     RemoteContentPreview(profile = profile) {
         Container { RemoteIconToggleButtonDisabledChecked() }
@@ -61,7 +61,7 @@ public fun RemoteIconToggleButtonDisabledCheckedPreview(
 @WearPreviewDevices
 @Composable
 public fun RemoteIconToggleButtonDisabledUncheckedPreview(
-    @PreviewParameter(ProfilePreviewParameterProvider::class) profile: Profile
+    @PreviewParameter(ProfilePreviewParameterProvider::class) profile: RemoteProfile
 ): Unit =
     RemoteContentPreview(profile = profile) {
         Container { RemoteIconToggleButtonDisabledUnchecked() }
@@ -70,14 +70,14 @@ public fun RemoteIconToggleButtonDisabledUncheckedPreview(
 @WearPreviewDevices
 @Composable
 public fun RemoteIconToggleButtonVariantCheckedPreview(
-    @PreviewParameter(ProfilePreviewParameterProvider::class) profile: Profile
+    @PreviewParameter(ProfilePreviewParameterProvider::class) profile: RemoteProfile
 ): Unit =
     RemoteContentPreview(profile = profile) { Container { RemoteIconToggleButtonVariantChecked() } }
 
 @WearPreviewDevices
 @Composable
 public fun RemoteIconToggleButtonVariantUncheckedPreview(
-    @PreviewParameter(ProfilePreviewParameterProvider::class) profile: Profile
+    @PreviewParameter(ProfilePreviewParameterProvider::class) profile: RemoteProfile
 ): Unit =
     RemoteContentPreview(profile = profile) {
         Container { RemoteIconToggleButtonVariantUnchecked() }
@@ -86,19 +86,19 @@ public fun RemoteIconToggleButtonVariantUncheckedPreview(
 @WearPreviewDevices
 @Composable
 public fun RemoteIconToggleButtonSmallPreview(
-    @PreviewParameter(ProfilePreviewParameterProvider::class) profile: Profile
+    @PreviewParameter(ProfilePreviewParameterProvider::class) profile: RemoteProfile
 ): Unit = RemoteContentPreview(profile = profile) { Container { RemoteIconToggleButtonSmall() } }
 
 @WearPreviewDevices
 @Composable
 public fun RemoteIconToggleButtonLargePreview(
-    @PreviewParameter(ProfilePreviewParameterProvider::class) profile: Profile
+    @PreviewParameter(ProfilePreviewParameterProvider::class) profile: RemoteProfile
 ): Unit = RemoteContentPreview(profile = profile) { Container { RemoteIconToggleButtonLarge() } }
 
 @WearPreviewDevices
 @Composable
 public fun RemoteIconToggleButtonExtraLargePreview(
-    @PreviewParameter(ProfilePreviewParameterProvider::class) profile: Profile
+    @PreviewParameter(ProfilePreviewParameterProvider::class) profile: RemoteProfile
 ): Unit =
     RemoteContentPreview(profile = profile) { Container { RemoteIconToggleButtonExtraLarge() } }
 

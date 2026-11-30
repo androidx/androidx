@@ -34,7 +34,7 @@ public value class RemoteHyphens internal constructor(internal val value: Int) {
         }
 
     public companion object {
-        /** Constant for when no hyphens frequency is specified. */
+        /** Represents an unset [RemoteHyphens] value. */
         @Stable public val Unspecified: RemoteHyphens = RemoteHyphens(Int.MIN_VALUE)
 
         /** Do not automatically break words with hyphens. */
@@ -44,3 +44,18 @@ public value class RemoteHyphens internal constructor(internal val value: Int) {
         @Stable public val Auto: RemoteHyphens = RemoteHyphens(CoreText.HYPHENATION_FREQUENCY_FULL)
     }
 }
+
+/** `true` when this [RemoteHyphens] is not [RemoteHyphens.Unspecified]. */
+@Stable
+public inline val RemoteHyphens.isSpecified: Boolean
+    get() = this != RemoteHyphens.Unspecified
+
+/**
+ * Returns this [RemoteHyphens] if [isSpecified], or the result of [block] otherwise.
+ *
+ * @param block Fallback value provider invoked when this value is [RemoteHyphens.Unspecified].
+ * @return this [RemoteHyphens] if specified, or the result of [block]
+ */
+@Stable
+public inline fun RemoteHyphens.takeOrElse(block: () -> RemoteHyphens): RemoteHyphens =
+    if (isSpecified) this else block()

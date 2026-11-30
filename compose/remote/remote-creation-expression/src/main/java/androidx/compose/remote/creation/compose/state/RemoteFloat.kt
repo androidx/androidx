@@ -140,14 +140,6 @@ public sealed interface RemoteFloat : RemoteValue<Float> {
     @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP) public fun min(other: Float): RemoteFloat
 
     /**
-     * Returns a new [RemoteFloat] that evaluates to the minimum of this [RemoteFloat] and [other].
-     *
-     * @param other The [RemoteFloat] to compare with.
-     * @return A new [RemoteFloat] representing the smaller of `this` and [other].
-     */
-    public fun min(other: RemoteFloat): RemoteFloat
-
-    /**
      * Returns a new [RemoteFloat] that evaluates to this [RemoteFloat] plus [other].
      *
      * @param other The [Float] to add.
@@ -953,9 +945,6 @@ internal abstract class BaseRemoteFloat(cacheKey: RemoteStateCacheKey) :
         binaryOp(this, other, RemoteFloatOperationKey.Rem) { a, b -> a % b }
 
     override fun min(other: Float): RemoteFloat =
-        binaryOp(this, other, RemoteFloatOperationKey.Min) { a, b -> kotlin.math.min(a, b) }
-
-    override fun min(other: RemoteFloat): RemoteFloat =
         binaryOp(this, other, RemoteFloatOperationKey.Min) { a, b -> kotlin.math.min(a, b) }
 
     override fun plus(other: Float): RemoteFloat =

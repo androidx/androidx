@@ -27,7 +27,7 @@ import androidx.compose.remote.core.operations.layout.managers.CanvasLayout
 import androidx.compose.remote.creation.RemoteComposeWriter
 import androidx.compose.remote.creation.RemoteComposeWriterAndroid
 import androidx.compose.remote.creation.actions.Action as CreationAction
-import androidx.compose.remote.creation.compose.action.RemoteAction
+import androidx.compose.remote.creation.compose.action.InternalRemoteAction
 import androidx.compose.remote.creation.compose.action.hostAction
 import androidx.compose.remote.creation.compose.capture.RemoteComposeCaptureState
 import androidx.compose.remote.creation.compose.capture.RemoteCreationDisplayInfo
@@ -184,7 +184,7 @@ class RemoteComponentTest {
                             RemoteModifier.size(86.rdp, 52.rdp)
                                 .clip(RemoteRoundedCornerShape(percent = 50))
                                 .clickable(
-                                    object : RemoteAction {
+                                    object : InternalRemoteAction {
                                         override fun RemoteStateScope.toRemoteAction():
                                             CreationAction {
                                             val comp = remoteComponent()
@@ -246,7 +246,7 @@ class RemoteComponentTest {
                         modifier =
                             RemoteModifier.size(86.rdp, 52.rdp)
                                 .clickable(
-                                    object : RemoteAction {
+                                    object : InternalRemoteAction {
                                         override fun RemoteStateScope.toRemoteAction():
                                             CreationAction {
                                             actionComp1 = remoteComponent()

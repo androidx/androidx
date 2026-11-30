@@ -224,7 +224,7 @@ class RemoteDpTest {
     @Test
     fun cacheKeyDoesNotCollideWithRemoteFloat_constant_floatFirst() {
         val remoteFloat = 10f.rf
-        val remoteDp = remoteFloat.asRemoteDp()
+        val remoteDp = RemoteDp(remoteFloat)
 
         assertThat(remoteDp.cacheKey).isNotEqualTo(remoteFloat.cacheKey)
         assertThat(remoteDp).isNotEqualTo(remoteFloat)
@@ -261,7 +261,7 @@ class RemoteDpTest {
     @Test
     fun cacheKeyDoesNotCollideWithRemoteFloat_namedVariable() {
         val remoteFloat = createNamedRemoteFloat("val", 10f)
-        val remoteDp = remoteFloat.asRemoteDp()
+        val remoteDp = RemoteDp(remoteFloat)
 
         assertThat(remoteDp.cacheKey).isNotEqualTo(remoteFloat.cacheKey)
 

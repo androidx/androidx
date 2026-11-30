@@ -886,9 +886,10 @@ class RemoteRoundButtonPressAnimationTest {
             topEnd: RemoteFloat,
             bottomEnd: RemoteFloat,
             bottomStart: RemoteFloat,
-            size: RemoteSize?,
+            layoutDirection: RemoteLayoutDirection,
+            size: RemoteSize,
             offset: RemoteOffset,
-        ): RemoteOutline = RemoteOutline.Rectangle(offset, size ?: RemoteSize.Zero)
+        ): RemoteOutline = RemoteOutline.Rectangle(offset, size)
 
         override fun copy(
             topStart: RemoteCornerSize,

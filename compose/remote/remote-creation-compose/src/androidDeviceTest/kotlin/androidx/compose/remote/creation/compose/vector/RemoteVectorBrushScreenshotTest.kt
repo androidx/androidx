@@ -109,8 +109,8 @@ class RemoteVectorBrushScreenshotTest {
             playComposableWrapper = whiteBackground,
         ) {
             RemoteBox(RemoteModifier.fillMaxSize()) {
-                val painter = painterRemoteVector(gradientVector, RemoteColor.Transparent)
-                RemoteCanvas(modifier = RemoteModifier.fillMaxSize()) { with(painter) { onDraw() } }
+                val painter = RemoteVectorPainter(gradientVector, RemoteColor.Transparent)
+                RemoteCanvas(modifier = RemoteModifier.fillMaxSize()) { with(painter) { draw() } }
             }
         }
     }
@@ -147,8 +147,8 @@ class RemoteVectorBrushScreenshotTest {
         ) {
             RemoteBox(RemoteModifier.fillMaxSize()) {
                 val painter =
-                    painterRemoteVector(semiTransparentGradientVector, RemoteColor.Transparent)
-                RemoteCanvas(modifier = RemoteModifier.fillMaxSize()) { with(painter) { onDraw() } }
+                    RemoteVectorPainter(semiTransparentGradientVector, RemoteColor.Transparent)
+                RemoteCanvas(modifier = RemoteModifier.fillMaxSize()) { with(painter) { draw() } }
             }
         }
     }
@@ -180,8 +180,8 @@ class RemoteVectorBrushScreenshotTest {
                     .build()
 
             RemoteBox(RemoteModifier.fillMaxSize()) {
-                val painter = painterRemoteVector(dynamicVector, RemoteColor.Transparent)
-                RemoteCanvas(modifier = RemoteModifier.fillMaxSize()) { with(painter) { onDraw() } }
+                val painter = RemoteVectorPainter(dynamicVector, RemoteColor.Transparent)
+                RemoteCanvas(modifier = RemoteModifier.fillMaxSize()) { with(painter) { draw() } }
             }
         }
     }

@@ -21,7 +21,9 @@ import androidx.compose.material.icons.filled.Call
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.MailOutline
 import androidx.compose.remote.creation.compose.action.hostAction
+import androidx.compose.remote.creation.compose.capture.AndroidX
 import androidx.compose.remote.creation.compose.capture.RemoteImageVector
+import androidx.compose.remote.creation.compose.capture.RemoteProfile
 import androidx.compose.remote.creation.compose.capture.toRemoteImageVector
 import androidx.compose.remote.creation.compose.layout.RemoteAlignment
 import androidx.compose.remote.creation.compose.layout.RemoteBox
@@ -32,8 +34,6 @@ import androidx.compose.remote.creation.compose.modifier.fillMaxWidth
 import androidx.compose.remote.creation.compose.state.rb
 import androidx.compose.remote.creation.compose.state.rf
 import androidx.compose.remote.creation.compose.state.rs
-import androidx.compose.remote.creation.profile.Profile
-import androidx.compose.remote.creation.profile.RcPlatformProfiles
 import androidx.compose.remote.tooling.preview.RemoteContentPreview
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.tooling.preview.PreviewParameter
@@ -59,7 +59,7 @@ fun RemoteButtonGroupThreeButtons() {
 @WearPreviewDevices
 @Composable
 private fun RemoteButtonGroupThreeButtonsPreview(
-    @PreviewParameter(ProfilePreviewParameterProvider::class) profile: Profile
+    @PreviewParameter(ProfilePreviewParameterProvider::class) profile: RemoteProfile
 ) = RemoteContentPreview(profile = profile) { Container { RemoteButtonGroupThreeButtons() } }
 
 @Composable
@@ -74,7 +74,7 @@ fun RemoteButtonGroupTwoButtons() {
 @WearPreviewDevices
 @Composable
 private fun RemoteButtonGroupTwoButtonsPreview(
-    @PreviewParameter(ProfilePreviewParameterProvider::class) profile: Profile
+    @PreviewParameter(ProfilePreviewParameterProvider::class) profile: RemoteProfile
 ) = RemoteContentPreview(profile = profile) { Container { RemoteButtonGroupTwoButtons() } }
 
 @Composable
@@ -92,7 +92,7 @@ fun RemoteButtonGroupTwoButtonsAnimated() {
 @WearPreviewDevices
 @Composable
 private fun RemoteButtonGroupTwoButtonsAnimatedPreview() =
-    RemoteContentPreview(profile = RcPlatformProfiles.ANDROIDX) {
+    RemoteContentPreview(profile = RemoteProfile.AndroidX) {
         Container { RemoteButtonGroupTwoButtonsAnimated() }
     }
 
@@ -115,7 +115,7 @@ fun RemoteButtonGroupThreeButtonsAnimated() {
 @WearPreviewDevices
 @Composable
 private fun RemoteButtonGroupThreeButtonsAnimatedPreview() =
-    RemoteContentPreview(profile = RcPlatformProfiles.ANDROIDX) {
+    RemoteContentPreview(profile = RemoteProfile.AndroidX) {
         Container { RemoteButtonGroupThreeButtonsAnimated() }
     }
 

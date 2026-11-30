@@ -35,7 +35,6 @@ import androidx.compose.remote.creation.compose.state.RemoteColor
 import androidx.compose.remote.creation.compose.state.RemotePaint
 import androidx.compose.remote.creation.compose.state.RemotePaintingStyle
 import androidx.compose.remote.creation.compose.state.RemoteStrokeCap
-import androidx.compose.remote.creation.compose.state.asRdp
 import androidx.compose.remote.creation.compose.state.max
 import androidx.compose.remote.creation.compose.state.min
 import androidx.compose.remote.creation.compose.state.rdp
@@ -69,7 +68,7 @@ private const val FULL_SWEEP_DEGREES = 360f
 @Composable
 internal fun Ring.Content(size: Dp) {
     RemoteBox(
-        modifier = RemoteModifier.size(size.asRdp()),
+        modifier = RemoteModifier.size(size.rdp),
         contentAlignment = RemoteAlignment.Center,
     ) {
         ProgressRingCanvas(
@@ -102,7 +101,7 @@ internal fun ContainedRing.Content(containerSize: Dp) {
     val geometry = RingDefaults.containedRingGeometry(containerSize)
     RemoteBox(
         modifier =
-            RemoteModifier.size(containerSize.asRdp())
+            RemoteModifier.size(containerSize.rdp)
                 .clip(RemoteCircleShape)
                 .background(RemoteComposePalette.widgetBackground),
         contentAlignment = RemoteAlignment.Center,
@@ -126,7 +125,7 @@ internal fun ContainedRing.Content(containerSize: Dp) {
                 fontSize = geometry.fontSize,
                 fontWeight = RemoteComposeFonts.Bold,
                 color = RemoteComposePalette.primary,
-                modifier = RemoteModifier.widthIn(max = geometry.ringSize.asRdp()),
+                modifier = RemoteModifier.widthIn(max = geometry.ringSize.rdp),
             )
         }
     }
@@ -145,7 +144,7 @@ private fun ProgressRingCanvas(
     val clamped = progress?.coerceIn(0f, 1f) ?: 0f
     val ringTrackColor = RemoteComposePalette.ringTrack
     val primaryColor = RemoteComposePalette.primary
-    RemoteCanvas(modifier = RemoteModifier.size(size.asRdp())) {
+    RemoteCanvas(modifier = RemoteModifier.size(size.rdp)) {
         val diameter = min(width, height)
         val strokePx = max(diameter * RingDefaults.StrokeRatio.rf, 1f.rf)
         val fillRadius = max(diameter / 2f.rf - strokePx, 0f.rf)

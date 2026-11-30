@@ -28,11 +28,13 @@ import androidx.compose.remote.creation.compose.state.RemoteString
 import androidx.compose.remote.creation.compose.state.rb
 import androidx.compose.remote.creation.modifiers.RecordingModifier
 import androidx.compose.remote.creation.modifiers.SemanticsModifier as CreationSemanticsModifier
+import androidx.compose.runtime.Immutable
 
 /**
- * [RemoteSemanticsPropertyKey] is the infrastructure for setting key/value pairs inside semantics
+ * `RemoteSemanticsPropertyKey` is the infrastructure for setting key/value pairs inside semantics
  * block in a type-safe way. Each key has one particular statically defined value type T.
  */
+@Immutable
 public class RemoteSemanticsPropertyKey<T>
 internal constructor(
     /** The name of the property. Should be the same as the constant from which it is accessed. */
@@ -54,7 +56,7 @@ internal constructor(
 }
 
 /**
- * [RemoteSemanticsPropertyReceiver] is the scope provided by semantics {} blocks, letting you set
+ * `RemoteSemanticsPropertyReceiver` is the scope provided by semantics {} blocks, letting you set
  * key/value pairs primarily via extension functions.
  */
 public sealed interface RemoteSemanticsPropertyReceiver {
@@ -62,7 +64,7 @@ public sealed interface RemoteSemanticsPropertyReceiver {
      * Sets the semantics property [key] to [value].
      *
      * @param key The [RemoteSemanticsPropertyKey] to set.
-     * @param value The value to associate with [key].
+     * @param value The value to associate with [key]. May be `null`.
      */
     public operator fun <T> set(key: RemoteSemanticsPropertyKey<T>, value: T?)
 }
@@ -90,7 +92,11 @@ public object RemoteSemanticsProperties {
     public val StateDescription: RemoteSemanticsPropertyKey<RemoteString> =
         RemoteSemanticsPropertyKey("StateDescription")
 
-    /** Semantics property key for [RemoteSemanticsPropertyReceiver.isEnabled]. */
+    /**
+     * Semantics property key for [RemoteSemanticsPropertyReceiver.isEnabled].
+     *
+     * Non-constant values currently default to `true`.
+     */
     public val Enabled: RemoteSemanticsPropertyKey<RemoteBoolean> =
         RemoteSemanticsPropertyKey("Enabled")
 }
@@ -98,6 +104,9 @@ public object RemoteSemanticsProperties {
 /**
  * Developer-set content description of the semantics node, for use in testing, accessibility and
  * similar use cases.
+ *
+ * Reading this property only reflects values assigned within the current `semantics {}` lambda
+ * invocation.
  */
 public var RemoteSemanticsPropertyReceiver.contentDescription: RemoteString?
     get() = get(RemoteSemanticsProperties.ContentDescription)
@@ -105,27 +114,48 @@ public var RemoteSemanticsPropertyReceiver.contentDescription: RemoteString?
         set(RemoteSemanticsProperties.ContentDescription, value)
     }
 
-/** The type of user interface element. Accessibility services can use this to describe the node. */
+/**
+ * The type of user interface element. Accessibility services can use this to describe the node.
+ *
+ * Reading this property only reflects values assigned within the current `semantics {}` lambda
+ * invocation.
+ */
 public var RemoteSemanticsPropertyReceiver.role: RemoteRole?
     get() = get(RemoteSemanticsProperties.Role)
     set(value) {
         set(RemoteSemanticsProperties.Role, value)
     }
-/** Text content for the semantics node. */
+
+/**
+ * Text content for the semantics node.
+ *
+ * Reading this property only reflects values assigned within the current `semantics {}` lambda
+ * invocation.
+ */
 public var RemoteSemanticsPropertyReceiver.text: RemoteString?
     get() = get(RemoteSemanticsProperties.Text)
     set(value) {
         set(RemoteSemanticsProperties.Text, value)
     }
 
-/** Description of the state for the semantics node. */
+/**
+ * Description of the state for the semantics node.
+ *
+ * Reading this property only reflects values assigned within the current `semantics {}` lambda
+ * invocation.
+ */
 public var RemoteSemanticsPropertyReceiver.stateDescription: RemoteString?
     get() = get(RemoteSemanticsProperties.StateDescription)
     set(value) {
         set(RemoteSemanticsProperties.StateDescription, value)
     }
 
-/** Whether the component is enabled. */
+/**
+ * Whether the component is enabled.
+ *
+ * Non-constant values currently default to `true`. Reading this property only reflects values
+ * assigned within the current `semantics {}` lambda invocation.
+ */
 public var RemoteSemanticsPropertyReceiver.isEnabled: RemoteBoolean
     get() = get(RemoteSemanticsProperties.Enabled) ?: true.rb
     set(value) {
@@ -204,6 +234,7 @@ public fun RemoteModifier.clearAndSetSemantics(
  * Adds semantics to the node.
  *
  * @param mergeDescendants Whether to merge the semantics of all descendants into this node.
+ *   Defaults to `false`.
  * @param properties A lambda to configure the semantics.
  * @return a [RemoteModifier] that configures semantics using [properties]
  */

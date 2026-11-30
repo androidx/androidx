@@ -28,12 +28,11 @@ import androidx.compose.remote.creation.compose.modifier.size
 import androidx.compose.remote.creation.compose.shaders.RemoteBrush
 import androidx.compose.remote.creation.compose.shaders.solidColor
 import androidx.compose.remote.creation.compose.state.RemoteImageBitmap
-import androidx.compose.remote.creation.compose.state.asRemoteImageBitmap
 import androidx.compose.remote.creation.compose.state.rc
 import androidx.compose.remote.creation.compose.state.rdp
 import androidx.compose.remote.creation.compose.state.rf
 import androidx.compose.remote.creation.compose.state.rs
-import androidx.compose.remote.creation.compose.vector.painterRemoteVector
+import androidx.compose.remote.creation.compose.vector.RemoteVectorPainter
 import androidx.compose.remote.tooling.preview.RemotePreviewWrapper
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -89,7 +88,7 @@ fun RemoteIconImageBitmapWithSizeAndTintSample() {
 @RemoteComposable
 fun RemoteIconPainterSample() {
     RemoteIcon(
-        painter = painterRemoteVector(FavoriteIcon),
+        painter = RemoteVectorPainter(FavoriteIcon),
         contentDescription = "Localized description".rs,
     )
 }
@@ -157,10 +156,12 @@ internal val FavoriteIcon: RemoteImageVector =
 
 /** Creates a single-color circle bitmap to be used as an icon. */
 private fun createRemoteImageBitmap(): RemoteImageBitmap =
-    Bitmap.createBitmap(48, 48, Bitmap.Config.ARGB_8888)
-        .apply {
-            val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = android.graphics.Color.WHITE }
-            Canvas(this).drawCircle(24f, 24f, 20f, paint)
-        }
-        .asImageBitmap()
-        .asRemoteImageBitmap()
+    RemoteImageBitmap(
+        Bitmap.createBitmap(48, 48, Bitmap.Config.ARGB_8888)
+            .apply {
+                val paint =
+                    Paint(Paint.ANTI_ALIAS_FLAG).apply { color = android.graphics.Color.WHITE }
+                Canvas(this).drawCircle(24f, 24f, 20f, paint)
+            }
+            .asImageBitmap()
+    )

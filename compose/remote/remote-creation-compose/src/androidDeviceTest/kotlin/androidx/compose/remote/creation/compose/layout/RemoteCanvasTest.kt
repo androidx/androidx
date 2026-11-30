@@ -197,9 +197,7 @@ class RemoteCanvasTest {
                 anchorY = 40f.rf,
                 paint =
                     RemotePaint {
-                        with(RemoteBrush.solidColor(RemoteColor.Red)) {
-                            applyTo(this@RemotePaint, size)
-                        }
+                        RemoteBrush.solidColor(RemoteColor.Red).applyTo(this@RemotePaint, size)
                         textSize = SMALL_FONT_SIZE.rf
                     },
             )
@@ -209,9 +207,7 @@ class RemoteCanvasTest {
                 anchorY = 80f.rf,
                 paint =
                     RemotePaint {
-                        with(RemoteBrush.solidColor(RemoteColor.Green)) {
-                            applyTo(this@RemotePaint, size)
-                        }
+                        RemoteBrush.solidColor(RemoteColor.Green).applyTo(this@RemotePaint, size)
                         textSize = MEDIUM_FONT_SIZE.rf
                     },
             )
@@ -221,9 +217,7 @@ class RemoteCanvasTest {
                 anchorY = 120f.rf,
                 paint =
                     RemotePaint {
-                        with(RemoteBrush.solidColor(RemoteColor.Blue)) {
-                            applyTo(this@RemotePaint, size)
-                        }
+                        RemoteBrush.solidColor(RemoteColor.Blue).applyTo(this@RemotePaint, size)
                         textSize = LARGE_FONT_SIZE.rf
                     },
             )

@@ -320,8 +320,8 @@ class RcPlayerPathBuildingTest {
                             top = 10f.rf,
                             right = 90f.rf,
                             bottom = 90f.rf,
-                            startAngle = 0f.rf,
-                            sweepAngle = 180f.rf,
+                            startAngleDegrees = 0f.rf,
+                            sweepAngleDegrees = 180f.rf,
                             forceMoveTo = false,
                         )
                         close()
@@ -366,8 +366,8 @@ class RcPlayerPathBuildingTest {
                         addArc(
                             topLeft = RemoteOffset(10f.rf, 10f.rf),
                             size = RemoteSize(80f.rf, 80f.rf),
-                            startAngle = 180f.rf,
-                            sweepAngle = 180f.rf,
+                            startAngleDegrees = 180f.rf,
+                            sweepAngleDegrees = 180f.rf,
                         )
                         close()
                     }

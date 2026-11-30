@@ -16,10 +16,10 @@
 package androidx.compose.remote.tooling.preview
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.remote.creation.compose.capture.AndroidX
+import androidx.compose.remote.creation.compose.capture.RemoteProfile
 import androidx.compose.remote.creation.compose.capture.captureSingleRemoteDocument
 import androidx.compose.remote.creation.compose.layout.RemoteComposable
-import androidx.compose.remote.creation.profile.Profile
-import androidx.compose.remote.creation.profile.RcPlatformProfiles
 import androidx.compose.remote.player.core.RemoteDocument
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -34,16 +34,16 @@ import kotlinx.coroutines.runBlocking
  * This function captures the provided [content] using the specified [profile] and renders it as a
  * [RemoteDocument] to simulate how it would appear when played back in a remote context.
  *
- * @param profile The [Profile] defining the target environment for the remote content. Defaults to
- *   [RcPlatformProfiles.ANDROIDX].
  * @param modifier The modifier to be applied to the box containing the preview.
+ * @param profile The [RemoteProfile] defining the target environment for the remote content.
+ *   Defaults to [RemoteProfile.AndroidX].
  * @param content The Composable content to be captured and previewed. It does not have be annotated
  *   with [@RemoteComposable].
  */
 @Composable
 public fun RemoteContentPreview(
     modifier: Modifier = Modifier,
-    profile: Profile = RcPlatformProfiles.ANDROIDX,
+    profile: RemoteProfile = RemoteProfile.AndroidX,
     content: @RemoteComposable @Composable () -> Unit,
 ) {
     val context = LocalContext.current

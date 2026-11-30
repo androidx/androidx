@@ -282,4 +282,30 @@ class RemoteTextMeasurerTest {
         assertThat(boundsA.width.constantValueOrNull).isEqualTo(100f)
         assertThat(boundsA.height.constantValueOrNull).isEqualTo(20f)
     }
+
+    @Test
+    fun measurer_andMeasurements_supportStructuralEquality() {
+        val style = RemoteTextStyle(fontSize = 18.rsp, fontWeight = RemoteFontWeight.Bold)
+        val measurerA = RemoteTextMeasurer(density = density, style = style)
+        val measurerB = RemoteTextMeasurer(density = density, style = style)
+        val measurerC =
+            RemoteTextMeasurer(density = density, style = RemoteTextStyle(fontSize = 14.rsp))
+
+        assertThat(measurerA).isEqualTo(measurerB)
+        assertThat(measurerA.hashCode()).isEqualTo(measurerB.hashCode())
+        assertThat(measurerA).isNotEqualTo(measurerC)
+
+        val singleA = measurerA.measureSingleLine("Hello".rs)
+        val singleB = measurerB.measureSingleLine("Hello".rs)
+        val singleC = measurerA.measureSingleLine("World".rs)
+        assertThat(singleA).isEqualTo(singleB)
+        assertThat(singleA.hashCode()).isEqualTo(singleB.hashCode())
+        assertThat(singleA).isNotEqualTo(singleC)
+
+        assertThat(measurerA.measureFontMetrics()).isEqualTo(measurerB.measureFontMetrics())
+        assertThat(measurerA.measurePaintBounds("Hello".rs))
+            .isEqualTo(measurerB.measurePaintBounds("Hello".rs))
+        assertThat(measurerA.measureMonospaceWidth("12:34".rs))
+            .isEqualTo(measurerB.measureMonospaceWidth("12:34".rs))
+    }
 }

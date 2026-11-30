@@ -87,9 +87,11 @@ internal class RemoteCollapsibleColumnNode : RemoteLayoutNode() {
  * Example of hiding lower-priority children when vertical space is constrained:
  *
  * @sample androidx.compose.remote.creation.compose.samples.RemoteCollapsibleColumnSample
- * @param modifier modifier to apply to this layout
- * @param verticalArrangement vertical arrangement of the children
- * @param horizontalAlignment horizontal alignment of the children
+ * @param modifier modifier to apply to this layout. Defaults to [RemoteModifier].
+ * @param verticalArrangement The [RemoteArrangement.Vertical] of the children. Defaults to
+ *   [RemoteArrangement.Top].
+ * @param horizontalAlignment The [RemoteAlignment.Horizontal] of the children. Defaults to
+ *   [RemoteAlignment.Start].
  * @param content children of the column
  */
 @RemoteComposable

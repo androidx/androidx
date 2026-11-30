@@ -18,6 +18,8 @@ package androidx.compose.remote.integration.tests.benchmark
 
 import androidx.benchmark.junit4.BenchmarkRule
 import androidx.benchmark.junit4.measureRepeated
+import androidx.compose.remote.creation.compose.capture.AndroidX
+import androidx.compose.remote.creation.compose.capture.RemoteProfile
 import androidx.compose.remote.creation.compose.capture.captureSingleRemoteDocument
 import androidx.compose.remote.creation.compose.layout.RemoteColumn
 import androidx.compose.remote.creation.compose.layout.RemoteText
@@ -29,7 +31,6 @@ import androidx.compose.remote.creation.compose.modifier.padding
 import androidx.compose.remote.creation.compose.modifier.verticalScroll
 import androidx.compose.remote.creation.compose.state.rdp
 import androidx.compose.remote.creation.compose.state.rs
-import androidx.compose.remote.creation.profile.RcPlatformProfiles
 import androidx.compose.runtime.remember
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -48,7 +49,7 @@ class RemoteComposeBenchmark {
         benchmarkRule.measureRepeated {
             runBlocking {
                 captureSingleRemoteDocument(
-                    profile = RcPlatformProfiles.ANDROIDX,
+                    profile = RemoteProfile.AndroidX,
                     context = InstrumentationRegistry.getInstrumentation().context,
                 ) {
                     val scrollState = remember { RemoteScrollState() }

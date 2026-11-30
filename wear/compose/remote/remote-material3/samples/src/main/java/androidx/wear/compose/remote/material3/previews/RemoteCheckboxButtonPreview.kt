@@ -17,6 +17,7 @@
 package androidx.wear.compose.remote.material3.previews
 
 import androidx.compose.remote.creation.compose.action.RemoteAction
+import androidx.compose.remote.creation.compose.capture.RemoteProfile
 import androidx.compose.remote.creation.compose.layout.RemoteAlignment
 import androidx.compose.remote.creation.compose.layout.RemoteBox
 import androidx.compose.remote.creation.compose.layout.RemoteComposable
@@ -24,7 +25,6 @@ import androidx.compose.remote.creation.compose.modifier.RemoteModifier
 import androidx.compose.remote.creation.compose.modifier.fillMaxSize
 import androidx.compose.remote.creation.compose.state.rb
 import androidx.compose.remote.creation.compose.state.rs
-import androidx.compose.remote.creation.profile.Profile
 import androidx.compose.remote.tooling.preview.RemoteContentPreview
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.tooling.preview.PreviewParameter
@@ -38,26 +38,26 @@ import androidx.wear.compose.ui.tooling.preview.WearPreviewDevices
 @WearPreviewDevices
 @Composable
 public fun RemoteCheckboxButtonCheckedPreview(
-    @PreviewParameter(ProfilePreviewParameterProvider::class) profile: Profile
+    @PreviewParameter(ProfilePreviewParameterProvider::class) profile: RemoteProfile
 ): Unit = RemoteContentPreview(profile = profile) { Container { RemoteCheckboxButtonChecked() } }
 
 @WearPreviewDevices
 @Composable
 public fun RemoteCheckboxButtonUncheckedPreview(
-    @PreviewParameter(ProfilePreviewParameterProvider::class) profile: Profile
+    @PreviewParameter(ProfilePreviewParameterProvider::class) profile: RemoteProfile
 ): Unit = RemoteContentPreview(profile = profile) { Container { RemoteCheckboxButtonUnchecked() } }
 
 @WearPreviewDevices
 @Composable
 public fun RemoteCheckboxButtonDisabledCheckedPreview(
-    @PreviewParameter(ProfilePreviewParameterProvider::class) profile: Profile
+    @PreviewParameter(ProfilePreviewParameterProvider::class) profile: RemoteProfile
 ): Unit =
     RemoteContentPreview(profile = profile) { Container { RemoteCheckboxButtonDisabledChecked() } }
 
 @WearPreviewDevices
 @Composable
 public fun RemoteCheckboxButtonDisabledUncheckedPreview(
-    @PreviewParameter(ProfilePreviewParameterProvider::class) profile: Profile
+    @PreviewParameter(ProfilePreviewParameterProvider::class) profile: RemoteProfile
 ): Unit =
     RemoteContentPreview(profile = profile) {
         Container { RemoteCheckboxButtonDisabledUnchecked() }
@@ -66,13 +66,13 @@ public fun RemoteCheckboxButtonDisabledUncheckedPreview(
 @WearPreviewDevices
 @Composable
 public fun RemoteCheckboxButtonWithIconPreview(
-    @PreviewParameter(ProfilePreviewParameterProvider::class) profile: Profile
+    @PreviewParameter(ProfilePreviewParameterProvider::class) profile: RemoteProfile
 ): Unit = RemoteContentPreview(profile = profile) { Container { RemoteCheckboxButtonWithIcon() } }
 
 @WearPreviewDevices
 @Composable
 public fun RemoteCheckboxButtonWithSecondaryLabelPreview(
-    @PreviewParameter(ProfilePreviewParameterProvider::class) profile: Profile
+    @PreviewParameter(ProfilePreviewParameterProvider::class) profile: RemoteProfile
 ): Unit =
     RemoteContentPreview(profile = profile) {
         Container { RemoteCheckboxButtonWithSecondaryLabel() }

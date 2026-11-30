@@ -28,7 +28,7 @@ import androidx.compose.remote.creation.compose.modifier.role
 import androidx.compose.remote.creation.compose.modifier.semantics
 import androidx.compose.remote.creation.compose.modifier.size
 import androidx.compose.remote.creation.compose.shapes.RemoteCircleShape
-import androidx.compose.remote.creation.compose.state.asRdp
+import androidx.compose.remote.creation.compose.state.rdp
 import androidx.compose.remote.creation.compose.state.rs
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.unit.Dp
@@ -73,7 +73,7 @@ internal fun Icon.Content(size: Dp) {
     RemoteBox(
         modifier =
             semanticsModifier
-                .size(size.asRdp())
+                .size(size.rdp)
                 .clip(RemoteCircleShape)
                 .background(RemoteComposePalette.surfaceContainerHighest),
         contentAlignment = RemoteAlignment.Center,

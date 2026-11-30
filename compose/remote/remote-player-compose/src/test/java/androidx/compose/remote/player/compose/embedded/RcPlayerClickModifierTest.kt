@@ -88,7 +88,7 @@ class RcPlayerClickModifierTest {
             val count = remember { MutableRemoteInt(1) }
             val scrollState = rememberRemoteScrollState(notches = 0)
             val computedInt = count * 3.ri + 2.ri
-            val computedFloat = count.toRemoteFloat() * 1.5f.rf + scrollState.positionState
+            val computedFloat = count.toRemoteFloat() * 1.5f.rf + scrollState.value
             val computedString = "v=".rs + count.toRemoteString()
             val dynamicName = "item_".rs + count.toRemoteString()
 
@@ -172,7 +172,7 @@ class RcPlayerClickModifierTest {
             val savedFloat = remember { MutableRemoteFloat(0f) }
             val scrollState = rememberRemoteScrollState(notches = 0)
             val derivedInt = count * 10.ri + 5.ri
-            val derivedFloat = count.toRemoteFloat() * 2.5f.rf + scrollState.positionState
+            val derivedFloat = count.toRemoteFloat() * 2.5f.rf + scrollState.value
 
             RemoteColumn(modifier = RemoteModifier.size(120.rdp)) {
                 RemoteBox(

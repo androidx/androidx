@@ -36,7 +36,7 @@ import androidx.compose.remote.creation.compose.state.rf
 import androidx.compose.runtime.Stable
 
 /** A [RemotePainter] that draws a [RemoteImageVector] into the provided [RemoteCanvas]. */
-internal class RemoteVectorPainter(
+internal class RemoteVectorPainterImpl(
     private val sourceVector: RemoteImageVector? = null,
     private val sourceTintColor: RemoteColor? = null,
     private val sourceBlendMode: RemoteBlendMode? = null,
@@ -94,7 +94,7 @@ internal class RemoteVectorPainter(
 
     override fun equals(other: Any?): Boolean {
         if (this === other) return true
-        if (other !is RemoteVectorPainter) return false
+        if (other !is RemoteVectorPainterImpl) return false
         if (sourceVector == null || other.sourceVector == null) return false
         return sourceVector == other.sourceVector &&
             sourceTintColor == other.sourceTintColor &&
@@ -114,26 +114,27 @@ internal class RemoteVectorPainter(
  * Creates a [RemotePainter] from a [RemoteImageVector].
  *
  * @param vector The [RemoteImageVector] to create the painter for.
- * @param tintColor the tint color to apply to the image.
+ * @param tintColor The optional [RemoteColor] tint to apply to the image, or `null` for no tint.
+ *   Defaults to [RemoteImageVector.tintColor].
  * @return a [RemotePainter] that draws [vector] with [tintColor]
  */
 @Stable
-public fun painterRemoteVector(
+public fun RemoteVectorPainter(
     vector: RemoteImageVector,
-    tintColor: RemoteColor = vector.tintColor,
+    tintColor: RemoteColor? = vector.tintColor,
 ): RemotePainter {
     return createVectorPainterFromRemoteImageVector(vector, tintColor, vector.remoteTintBlendMode)
 }
 
 /** Helper method to configure the properties of a VectorPainter that maybe re-used */
-internal fun RemoteVectorPainter.configureRemoteVectorPainter(
+internal fun RemoteVectorPainterImpl.configureRemoteVectorPainter(
     root: RemoteGroupComponent,
     viewportSize: RemoteSize,
     name: String,
     intrinsicColorFilter: RemoteColorFilter?,
     autoMirror: Boolean = false,
     defaultSize: RemoteSize = RemoteSize(DefaultIconSize.rf, DefaultIconSize.rf),
-): RemoteVectorPainter = apply {
+): RemoteVectorPainterImpl = apply {
     this.root = root
     this.autoMirror = autoMirror
     this.intrinsicColorFilter = intrinsicColorFilter
@@ -143,10 +144,10 @@ internal fun RemoteVectorPainter.configureRemoteVectorPainter(
 }
 
 internal fun createColorFilter(
-    tintColor: RemoteColor,
+    tintColor: RemoteColor?,
     tintBlendMode: RemoteBlendMode,
 ): RemoteColorFilter? =
-    if (tintColor == RemoteColor.Transparent) {
+    if (tintColor == null || tintColor == RemoteColor.Transparent) {
         null
     } else {
         RemoteBlendModeColorFilter(tintColor, tintBlendMode)
@@ -155,13 +156,13 @@ internal fun createColorFilter(
 /** Helper method to create a VectorPainter instance from a RemoteImageVector */
 internal fun createVectorPainterFromRemoteImageVector(
     imageVector: RemoteImageVector,
-    tintColor: RemoteColor,
+    tintColor: RemoteColor?,
     blendMode: RemoteBlendMode,
-): RemoteVectorPainter {
+): RemoteVectorPainterImpl {
     val root = RemoteGroupComponent().createGroupComponent(imageVector.root)
     val viewport = RemoteSize(imageVector.viewportWidth, imageVector.viewportHeight)
-    val defaultSize = RemoteSize(imageVector.defaultWidth, imageVector.defaultHeight)
-    return RemoteVectorPainter(
+    val defaultSize = RemoteSize(imageVector.defaultWidth.toPx(), imageVector.defaultHeight.toPx())
+    return RemoteVectorPainterImpl(
             sourceVector = imageVector,
             sourceTintColor = tintColor,
             sourceBlendMode = blendMode,
@@ -225,8 +226,8 @@ internal fun RemoteGroupComponent.createGroupComponent(
  *
  * @param canvas The [RemoteCanvas] to draw onto.
  */
-internal fun RemoteVectorPainter.draw(canvas: RemoteCanvas) {
-    with(canvas.drawScope) { onDraw() }
+internal fun RemoteVectorPainterImpl.draw(canvas: RemoteCanvas) {
+    with(canvas.drawScope) { draw() }
 }
 
 /**
@@ -235,7 +236,10 @@ internal fun RemoteVectorPainter.draw(canvas: RemoteCanvas) {
  * @param canvas The [RemoteCanvas] to draw onto.
  * @param tintColor The tint color to apply to the vector.
  */
-internal fun RemoteImageVector.draw(canvas: RemoteCanvas, tintColor: RemoteColor = this.tintColor) {
-    val painter = painterRemoteVector(this, tintColor) as RemoteVectorPainter
+internal fun RemoteImageVector.draw(
+    canvas: RemoteCanvas,
+    tintColor: RemoteColor? = this.tintColor,
+) {
+    val painter = RemoteVectorPainter(this, tintColor) as RemoteVectorPainterImpl
     painter.draw(canvas)
 }

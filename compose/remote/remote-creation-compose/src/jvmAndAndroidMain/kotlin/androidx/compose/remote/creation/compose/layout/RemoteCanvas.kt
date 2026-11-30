@@ -75,6 +75,8 @@ public class RemoteCanvas(
 
     internal val tracker: PaintTracker = PaintTracker()
 
+    internal var currentPaint: RemotePaint? = null
+
     internal val buffer: CanvasOperationBuffer = CanvasOperationBuffer(enableOptimizations)
 
     private var forceSendingPaint: Boolean = false
@@ -129,6 +131,7 @@ public class RemoteCanvas(
     public fun usePaint(paint: RemotePaint?) {
         paint?.let {
             val paintSnapshot = snapshotPaint(it)
+            currentPaint = paintSnapshot
             recordRenderingOp { usePaintInternal(paintSnapshot) }
         }
     }

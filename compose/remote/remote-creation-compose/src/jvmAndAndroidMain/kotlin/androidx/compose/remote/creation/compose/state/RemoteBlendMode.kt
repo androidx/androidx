@@ -142,7 +142,9 @@ public value class RemoteBlendMode internal constructor(internal val value: Int)
          */
         @Stable public val Hardlight: RemoteBlendMode = RemoteBlendMode(20)
 
-        /** Use ColorDodge for source values below 0.5 and ColorBurn for source values above 0.5. */
+        /**
+         * Use [ColorDodge] for source values below 0.5 and [ColorBurn] for source values above 0.5.
+         */
         @Stable public val Softlight: RemoteBlendMode = RemoteBlendMode(21)
 
         /** Subtract the smaller value from the bigger value for each channel. */

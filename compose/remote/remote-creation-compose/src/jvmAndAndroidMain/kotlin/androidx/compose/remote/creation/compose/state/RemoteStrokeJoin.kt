@@ -20,7 +20,7 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.Stable
 import kotlin.jvm.JvmInline
 
-/** Styles to use for line segment joins. */
+/** Styles to use for line segment joins on [RemotePaint.strokeJoin]. */
 @Immutable
 @JvmInline
 public value class RemoteStrokeJoin internal constructor(internal val value: Int) {

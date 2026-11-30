@@ -37,7 +37,6 @@ import androidx.compose.remote.creation.compose.modifier.width
 import androidx.compose.remote.creation.compose.modifier.widthIn
 import androidx.compose.remote.creation.compose.shapes.RemoteRoundedCornerShape
 import androidx.compose.remote.creation.compose.state.RemoteColor
-import androidx.compose.remote.creation.compose.state.asRdp
 import androidx.compose.remote.creation.compose.state.rdp
 import androidx.compose.remote.creation.compose.state.rf
 import androidx.compose.remote.creation.compose.text.RemoteFontWeight
@@ -197,9 +196,9 @@ private fun MatrixCard(taps: RemoteComposeActions, card: ResolvedMatrixCard) {
         RemoteColumn(
             modifier =
                 RemoteModifier.fillMaxSize()
-                    .clip(RemoteRoundedCornerShape(cornerRadius.asRdp()))
+                    .clip(RemoteRoundedCornerShape(cornerRadius.rdp))
                     .background(RemoteComposePalette.widgetBackground)
-                    .padding(card.padding.asRdp()),
+                    .padding(card.padding.rdp),
             verticalArrangement = RemoteArrangement.Center,
             horizontalAlignment = RemoteAlignment.CenterHorizontally,
         ) {
@@ -217,8 +216,8 @@ private fun MatrixCard(taps: RemoteComposeActions, card: ResolvedMatrixCard) {
                         RemoteModifier.weight(1f.rf)
                             .fillMaxWidth()
                             .padding(
-                                top = if (hasHeader) card.slotSpacing.asRdp() else 0.rdp,
-                                bottom = if (hasActions) card.slotSpacing.asRdp() else 0.rdp,
+                                top = if (hasHeader) card.slotSpacing.rdp else 0.rdp,
+                                bottom = if (hasActions) card.slotSpacing.rdp else 0.rdp,
                             ),
                     contentAlignment = RemoteAlignment.Center,
                 ) {
@@ -259,7 +258,7 @@ private fun StackedHeader(card: ResolvedMatrixCard) {
         card.leading?.let { leading ->
             leading.Content(card.leadingSize)
             if (card.primary != null || card.secondary != null) {
-                RemoteBox(modifier = RemoteModifier.height(MatrixDefaults.HeaderSpacing.asRdp()))
+                RemoteBox(modifier = RemoteModifier.height(MatrixDefaults.HeaderSpacing.rdp))
             }
         }
         val primary = card.primary
@@ -275,7 +274,7 @@ private fun StackedHeader(card: ResolvedMatrixCard) {
             RemoteBox(modifier = RemoteModifier.height(card.primaryTextSize.value.rdp))
         }
         card.secondary?.let { secondary ->
-            RemoteBox(modifier = RemoteModifier.height(MatrixDefaults.HeaderSpacing.asRdp()))
+            RemoteBox(modifier = RemoteModifier.height(MatrixDefaults.HeaderSpacing.rdp))
             secondary.SecondaryContent(
                 maxWidth = null,
                 color = RemoteComposePalette.primary,
@@ -289,7 +288,7 @@ private fun StackedHeader(card: ResolvedMatrixCard) {
 private fun CompactRowHeader(taps: RemoteComposeActions, card: ResolvedMatrixCard) {
     val rowModifier =
         if (card.headerHorizontalPadding.value > 0f) {
-            RemoteModifier.fillMaxWidth().padding(horizontal = card.headerHorizontalPadding.asRdp())
+            RemoteModifier.fillMaxWidth().padding(horizontal = card.headerHorizontalPadding.rdp)
         } else {
             RemoteModifier.fillMaxWidth()
         }
@@ -299,7 +298,7 @@ private fun CompactRowHeader(taps: RemoteComposeActions, card: ResolvedMatrixCar
     ) {
         card.leading?.let { leading ->
             leading.Content(card.leadingSize)
-            RemoteBox(modifier = RemoteModifier.width(MatrixDefaults.HeaderSpacing.asRdp()))
+            RemoteBox(modifier = RemoteModifier.width(MatrixDefaults.HeaderSpacing.rdp))
         }
         RemoteColumn(
             modifier = RemoteModifier.weight(1f.rf),
@@ -323,7 +322,7 @@ private fun CompactRowHeader(taps: RemoteComposeActions, card: ResolvedMatrixCar
             }
         }
         card.trailing?.let { trailing ->
-            RemoteBox(modifier = RemoteModifier.width(MatrixDefaults.HeaderSpacing.asRdp()))
+            RemoteBox(modifier = RemoteModifier.width(MatrixDefaults.HeaderSpacing.rdp))
             trailing.Content(taps, card.trailingSize, card.tiers)
         }
     }
@@ -335,10 +334,10 @@ private fun RowHeader(taps: RemoteComposeActions, card: ResolvedMatrixCard) {
     val rowModifier =
         if (card.headerHorizontalPadding.value > 0f) {
             RemoteModifier.fillMaxWidth()
-                .heightIn(min = card.headerRowMinHeight.asRdp())
-                .padding(horizontal = card.headerHorizontalPadding.asRdp())
+                .heightIn(min = card.headerRowMinHeight.rdp)
+                .padding(horizontal = card.headerHorizontalPadding.rdp)
         } else {
-            RemoteModifier.fillMaxWidth().heightIn(min = card.headerRowMinHeight.asRdp())
+            RemoteModifier.fillMaxWidth().heightIn(min = card.headerRowMinHeight.rdp)
         }
     RemoteRow(
         modifier = rowModifier,
@@ -346,7 +345,7 @@ private fun RowHeader(taps: RemoteComposeActions, card: ResolvedMatrixCard) {
     ) {
         card.leading?.let { leading ->
             leading.Content(card.leadingSize)
-            RemoteBox(modifier = RemoteModifier.width(MatrixDefaults.HeaderSpacing.asRdp()))
+            RemoteBox(modifier = RemoteModifier.width(MatrixDefaults.HeaderSpacing.rdp))
         }
         RemoteBox(
             modifier = RemoteModifier.weight(1f.rf),
@@ -359,14 +358,14 @@ private fun RowHeader(taps: RemoteComposeActions, card: ResolvedMatrixCard) {
             )
         }
         card.secondary?.let { secondary ->
-            RemoteBox(modifier = RemoteModifier.width(MatrixDefaults.HeaderSpacing.asRdp()))
+            RemoteBox(modifier = RemoteModifier.width(MatrixDefaults.HeaderSpacing.rdp))
             secondary.SecondaryContent(
                 maxWidth = card.secondaryMaxWidth,
                 color = RemoteComposePalette.primary,
             )
         }
         card.trailing?.let { trailing ->
-            RemoteBox(modifier = RemoteModifier.width(MatrixDefaults.HeaderSpacing.asRdp()))
+            RemoteBox(modifier = RemoteModifier.width(MatrixDefaults.HeaderSpacing.rdp))
             trailing.Content(taps, card.trailingSize, card.tiers)
         }
     }
@@ -475,7 +474,7 @@ private fun SecondaryComponent.SecondaryContent(
         is TemplateText -> {
             val modifier =
                 if (maxWidth != null) {
-                    RemoteModifier.widthIn(max = maxWidth.asRdp())
+                    RemoteModifier.widthIn(max = maxWidth.rdp)
                 } else {
                     RemoteModifier
                 }

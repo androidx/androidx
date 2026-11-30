@@ -80,8 +80,8 @@ import androidx.compose.remote.core.operations.Theme
 import androidx.compose.remote.creation.RemoteComposeContext
 import androidx.compose.remote.creation.RemoteComposeWriter
 import androidx.compose.remote.creation.compose.capture.RemoteCreationDisplayInfo
-import androidx.compose.remote.creation.compose.capture.RemoteWriterEvents
 import androidx.compose.remote.creation.compose.capture.captureSingleRemoteDocument
+import androidx.compose.remote.creation.compose.capture.toRemoteProfile
 import androidx.compose.remote.creation.profile.Profile
 import androidx.compose.remote.creation.profile.RcPlatformProfiles
 import androidx.compose.remote.integration.view.demos.dsl.dslClickTouchDemo
@@ -466,9 +466,8 @@ fun getComposeDoc(
         ) {
             val result =
                 captureSingleRemoteDocument(
-                    profile = profile,
+                    profile = profile.toRemoteProfile(),
                     creationDisplayInfo = creationDisplayInfo,
-                    writerEvents = RemoteWriterEvents(),
                     context = context,
                     content = content,
                 )

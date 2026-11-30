@@ -16,10 +16,10 @@
 
 package androidx.wear.compose.remote.material3.previews.utils
 
-import androidx.compose.remote.creation.profile.Profile
-import androidx.compose.remote.creation.profile.RcPlatformProfiles
+import androidx.compose.remote.creation.compose.capture.AndroidX
+import androidx.compose.remote.creation.compose.capture.RemoteProfile
 import androidx.compose.ui.tooling.preview.PreviewParameterProvider
 
-class ProfilePreviewParameterProvider : PreviewParameterProvider<Profile> {
-    override val values = sequenceOf(RcPlatformProfiles.ANDROIDX)
+class ProfilePreviewParameterProvider : PreviewParameterProvider<RemoteProfile> {
+    override val values = sequenceOf(RemoteProfile.AndroidX)
 }

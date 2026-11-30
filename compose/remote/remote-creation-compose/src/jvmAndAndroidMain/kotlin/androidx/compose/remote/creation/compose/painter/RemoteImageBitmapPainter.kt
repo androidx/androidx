@@ -30,7 +30,7 @@ import androidx.compose.runtime.Stable
  * @param srcOffset The offset into the [image] to start drawing from.
  * @param srcSize The size of the section of the [image] to draw.
  */
-internal data class RemoteImageBitmapPainter(
+internal data class RemoteImageBitmapPainterImpl(
     private val image: RemoteImageBitmap,
     private val srcOffset: RemoteOffset = RemoteOffset.Zero,
     private val srcSize: RemoteSize = RemoteSize(image.width, image.height),
@@ -45,16 +45,26 @@ internal data class RemoteImageBitmapPainter(
     }
 
     override val intrinsicSize: RemoteSize
-        get() = RemoteSize(image.width, image.height)
+        get() = srcSize
 }
 
 /**
- * Creates a [RemotePainter] from a [RemoteImageBitmap].
+ * Creates a [RemotePainter] that draws [image], stretching the source region to fill the
+ * destination bounds ([RemoteContentScale.FillBounds]).
  *
- * @param image The [RemoteImageBitmap] to create the painter for.
+ * @sample androidx.compose.remote.creation.compose.samples.RemoteImageBitmapPainterSample
+ * @param image the [RemoteImageBitmap] to create the painter for
+ * @param srcOffset the offset into [image] to start drawing from, in pixels. Defaults to
+ *   [RemoteOffset.Zero].
+ * @param srcSize the size of the section of [image] to draw, in pixels. Defaults to the full size
+ *   of [image].
  * @return a [RemotePainter] that draws [image]
  */
 @Stable
-public fun painterRemoteImageBitmap(image: RemoteImageBitmap): RemotePainter {
-    return RemoteImageBitmapPainter(image)
+public fun RemoteImageBitmapPainter(
+    image: RemoteImageBitmap,
+    srcOffset: RemoteOffset = RemoteOffset.Zero,
+    srcSize: RemoteSize = RemoteSize(image.width, image.height),
+): RemotePainter {
+    return RemoteImageBitmapPainterImpl(image, srcOffset, srcSize)
 }

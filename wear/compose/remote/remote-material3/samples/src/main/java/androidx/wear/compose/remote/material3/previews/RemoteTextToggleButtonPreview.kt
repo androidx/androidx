@@ -17,6 +17,7 @@
 package androidx.wear.compose.remote.material3.previews
 
 import androidx.compose.remote.creation.compose.action.RemoteAction
+import androidx.compose.remote.creation.compose.capture.RemoteProfile
 import androidx.compose.remote.creation.compose.layout.RemoteAlignment
 import androidx.compose.remote.creation.compose.layout.RemoteBox
 import androidx.compose.remote.creation.compose.layout.RemoteComposable
@@ -25,7 +26,6 @@ import androidx.compose.remote.creation.compose.modifier.fillMaxSize
 import androidx.compose.remote.creation.compose.modifier.size
 import androidx.compose.remote.creation.compose.state.rb
 import androidx.compose.remote.creation.compose.state.rs
-import androidx.compose.remote.creation.profile.Profile
 import androidx.compose.remote.tooling.preview.RemoteContentPreview
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.tooling.preview.PreviewParameter
@@ -38,20 +38,20 @@ import androidx.wear.compose.ui.tooling.preview.WearPreviewDevices
 @WearPreviewDevices
 @Composable
 public fun RemoteTextToggleButtonCheckedPreview(
-    @PreviewParameter(ProfilePreviewParameterProvider::class) profile: Profile
+    @PreviewParameter(ProfilePreviewParameterProvider::class) profile: RemoteProfile
 ): Unit = RemoteContentPreview(profile = profile) { Container { RemoteTextToggleButtonChecked() } }
 
 @WearPreviewDevices
 @Composable
 public fun RemoteTextToggleButtonUncheckedPreview(
-    @PreviewParameter(ProfilePreviewParameterProvider::class) profile: Profile
+    @PreviewParameter(ProfilePreviewParameterProvider::class) profile: RemoteProfile
 ): Unit =
     RemoteContentPreview(profile = profile) { Container { RemoteTextToggleButtonUnchecked() } }
 
 @WearPreviewDevices
 @Composable
 public fun RemoteTextToggleButtonDisabledCheckedPreview(
-    @PreviewParameter(ProfilePreviewParameterProvider::class) profile: Profile
+    @PreviewParameter(ProfilePreviewParameterProvider::class) profile: RemoteProfile
 ): Unit =
     RemoteContentPreview(profile = profile) {
         Container { RemoteTextToggleButtonDisabledChecked() }
@@ -60,7 +60,7 @@ public fun RemoteTextToggleButtonDisabledCheckedPreview(
 @WearPreviewDevices
 @Composable
 public fun RemoteTextToggleButtonDisabledUncheckedPreview(
-    @PreviewParameter(ProfilePreviewParameterProvider::class) profile: Profile
+    @PreviewParameter(ProfilePreviewParameterProvider::class) profile: RemoteProfile
 ): Unit =
     RemoteContentPreview(profile = profile) {
         Container { RemoteTextToggleButtonDisabledUnchecked() }
@@ -69,14 +69,14 @@ public fun RemoteTextToggleButtonDisabledUncheckedPreview(
 @WearPreviewDevices
 @Composable
 public fun RemoteTextToggleButtonVariantCheckedPreview(
-    @PreviewParameter(ProfilePreviewParameterProvider::class) profile: Profile
+    @PreviewParameter(ProfilePreviewParameterProvider::class) profile: RemoteProfile
 ): Unit =
     RemoteContentPreview(profile = profile) { Container { RemoteTextToggleButtonVariantChecked() } }
 
 @WearPreviewDevices
 @Composable
 public fun RemoteTextToggleButtonVariantUncheckedPreview(
-    @PreviewParameter(ProfilePreviewParameterProvider::class) profile: Profile
+    @PreviewParameter(ProfilePreviewParameterProvider::class) profile: RemoteProfile
 ): Unit =
     RemoteContentPreview(profile = profile) {
         Container { RemoteTextToggleButtonVariantUnchecked() }
@@ -85,13 +85,13 @@ public fun RemoteTextToggleButtonVariantUncheckedPreview(
 @WearPreviewDevices
 @Composable
 public fun RemoteTextToggleButtonLargePreview(
-    @PreviewParameter(ProfilePreviewParameterProvider::class) profile: Profile
+    @PreviewParameter(ProfilePreviewParameterProvider::class) profile: RemoteProfile
 ): Unit = RemoteContentPreview(profile = profile) { Container { RemoteTextToggleButtonLarge() } }
 
 @WearPreviewDevices
 @Composable
 public fun RemoteTextToggleButtonExtraLargePreview(
-    @PreviewParameter(ProfilePreviewParameterProvider::class) profile: Profile
+    @PreviewParameter(ProfilePreviewParameterProvider::class) profile: RemoteProfile
 ): Unit =
     RemoteContentPreview(profile = profile) { Container { RemoteTextToggleButtonExtraLarge() } }
 

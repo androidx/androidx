@@ -20,7 +20,11 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.Stable
 import kotlin.jvm.JvmInline
 
-/** Defines whether a font should be styled as normal or italic in Remote Compose. */
+/**
+ * Defines whether a font should be styled as [Normal] or [Italic] in Remote Compose.
+ *
+ * @sample androidx.compose.remote.creation.compose.samples.RemoteTextStylingSample
+ */
 @Immutable
 @JvmInline
 public value class RemoteFontStyle internal constructor(internal val value: Int) {

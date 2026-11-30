@@ -26,19 +26,19 @@ import androidx.compose.runtime.Stable
 /**
  * Sets the width and height of the content.
  *
- * @param width The width to apply.
- * @param height The height to apply.
- * @return a [RemoteModifier] that sets the size to [width] by [height]
+ * @param width The width to apply in [RemoteDp].
+ * @param height The height to apply in [RemoteDp].
+ * @return a [RemoteModifier] that sets the size to `width` by `height`
  */
 @Stable
 public fun RemoteModifier.size(width: RemoteDp, height: RemoteDp): RemoteModifier =
     width(width).height(height)
 
 /**
- * Sets both the width and height of the content to [size].
+ * Sets both the width and height of the content to `size`.
  *
  * @param size The width and height to apply in [RemoteDp].
- * @return a [RemoteModifier] that sets both width and height to [size]
+ * @return a [RemoteModifier] that sets both width and height to `size`
  */
 @Stable public fun RemoteModifier.size(size: RemoteDp): RemoteModifier = width(size).height(size)
 
@@ -59,7 +59,8 @@ public fun RemoteModifier.fillParentMaxSize(fraction: Float): RemoteModifier =
 /**
  * Fills the maximum available width and height.
  *
- * @param fraction The fraction of the maximum available size to use.
+ * @param fraction The fraction of the maximum available size to use, between `0f` and `1f`.
+ *   Defaults to `1f`.
  * @return a [RemoteModifier] that fills [fraction] of the maximum available size
  */
 @Stable

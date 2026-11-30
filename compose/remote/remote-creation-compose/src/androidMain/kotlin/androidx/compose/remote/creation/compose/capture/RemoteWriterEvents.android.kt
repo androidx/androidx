@@ -26,6 +26,7 @@ import androidx.compose.remote.creation.compose.util.fastForEachIndexed
  * Collects side-band objects (such as [PendingIntent]s) during document capture that cannot be
  * serialized directly into the remote document.
  */
+@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
 public class RemoteWriterEvents {
     private val pendingIntentList: MutableList<PendingIntent> = mutableListOf()
     private val lambdaMap: MutableIntObjectMap<() -> Unit> = MutableIntObjectMap()

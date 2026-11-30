@@ -27,7 +27,7 @@ import androidx.collection.IntObjectMap
  * document. It contains the serialized view hierarchy as a byte array and a map of any associated
  * `PendingIntent`s that need to be resolved on the host side.
  *
- * Example of capturing a [RemoteCapturedDocument] and reading its serialized [bytes]:
+ * Example of capturing a `RemoteCapturedDocument` and reading its serialized [bytes]:
  *
  * @sample androidx.compose.remote.creation.compose.samples.CaptureSingleRemoteDocumentSample
  * @property bytes The bytes of the Remote Compose document.
@@ -38,7 +38,24 @@ internal constructor(
     public val bytes: ByteArray,
     public val pendingIntents: IntObjectMap<PendingIntent>,
     @get:RestrictTo(RestrictTo.Scope.LIBRARY_GROUP) public val lambdas: IntObjectMap<() -> Unit>,
-)
+) {
+    override fun equals(other: Any?): Boolean {
+        if (this === other) return true
+        if (other !is RemoteCapturedDocument) return false
+        if (!bytes.contentEquals(other.bytes)) return false
+        if (pendingIntents != other.pendingIntents) return false
+        return true
+    }
+
+    override fun hashCode(): Int {
+        var result = bytes.contentHashCode()
+        result = 31 * result + pendingIntents.hashCode()
+        return result
+    }
+
+    override fun toString(): String =
+        "RemoteCapturedDocument(bytesSize=${bytes.size}, pendingIntentsSize=${pendingIntents.size})"
+}
 
 /** Bridge for modules pinned to a prebuilt that still references `CapturedDocument`. */
 @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)

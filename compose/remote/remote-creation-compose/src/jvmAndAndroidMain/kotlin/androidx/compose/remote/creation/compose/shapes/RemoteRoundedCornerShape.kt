@@ -32,13 +32,25 @@ import androidx.compose.runtime.Stable
  *
  * This shape will automatically mirror the corner sizes in [RemoteLayoutDirection.Rtl].
  *
- * @param topStart a size of the top start corner
- * @param topEnd a size of the top end corner
- * @param bottomEnd a size of the bottom end corner
- * @param bottomStart a size of the bottom start corner
+ * @sample androidx.compose.remote.creation.compose.samples.RemoteRoundedCornerShapeSample
  */
 @Immutable
-public class RemoteRoundedCornerShape(
+public class RemoteRoundedCornerShape
+/**
+ * Creates a [RemoteRoundedCornerShape] with the specified corner sizes.
+ *
+ * In [RemoteLayoutDirection.Rtl], start corners ([topStart], [bottomStart]) are mapped to the right
+ * side and end corners ([topEnd], [bottomEnd]) are mapped to the left side.
+ *
+ * @param topStart The [RemoteCornerSize] of the top start corner (top-left in LTR, top-right in
+ *   RTL).
+ * @param topEnd The [RemoteCornerSize] of the top end corner (top-right in LTR, top-left in RTL).
+ * @param bottomEnd The [RemoteCornerSize] of the bottom end corner (bottom-right in LTR,
+ *   bottom-left in RTL).
+ * @param bottomStart The [RemoteCornerSize] of the bottom start corner (bottom-left in LTR,
+ *   bottom-right in RTL).
+ */
+public constructor(
     topStart: RemoteCornerSize,
     topEnd: RemoteCornerSize,
     bottomEnd: RemoteCornerSize,
@@ -55,17 +67,37 @@ public class RemoteRoundedCornerShape(
         topEnd: RemoteFloat,
         bottomEnd: RemoteFloat,
         bottomStart: RemoteFloat,
-        size: RemoteSize?,
+        layoutDirection: RemoteLayoutDirection,
+        size: RemoteSize,
         offset: RemoteOffset,
     ): RemoteOutline {
-        return RemoteOutline.Rounded(
-            topStart = topStart,
-            topEnd = topEnd,
-            bottomEnd = bottomEnd,
-            bottomStart = bottomStart,
-            topLeft = offset,
-            size = size,
-        )
+        if (
+            topStart.constantValueOrNull == 0f &&
+                topEnd.constantValueOrNull == 0f &&
+                bottomEnd.constantValueOrNull == 0f &&
+                bottomStart.constantValueOrNull == 0f
+        ) {
+            return RemoteOutline.Rectangle(topLeft = offset, size = size)
+        }
+        return if (layoutDirection == RemoteLayoutDirection.Ltr) {
+            RemoteOutline.Rounded(
+                topLeftRadius = topStart,
+                topRightRadius = topEnd,
+                bottomRightRadius = bottomEnd,
+                bottomLeftRadius = bottomStart,
+                size = size,
+                topLeft = offset,
+            )
+        } else {
+            RemoteOutline.Rounded(
+                topLeftRadius = topEnd,
+                topRightRadius = topStart,
+                bottomRightRadius = bottomStart,
+                bottomLeftRadius = bottomEnd,
+                size = size,
+                topLeft = offset,
+            )
+        }
     }
 
     override fun copy(
@@ -105,10 +137,10 @@ public class RemoteRoundedCornerShape(
     }
 }
 
-/** Circular shape with all the corners sized as the 50% of the shape size. */
+/** Circular [RemoteShape] with all the corners sized as 50% of the shape size. */
 public val RemoteCircleShape: RemoteRoundedCornerShape = RemoteRoundedCornerShape(50)
 
-/** A rectangular [RemoteRoundedCornerShape] with no rounded corners. */
+/** A rectangular [RemoteShape] with no rounded corners. */
 public val RemoteRectangleShape: RemoteRoundedCornerShape = RemoteRoundedCornerShape(0.rf)
 
 /**
@@ -158,10 +190,10 @@ public fun RemoteRoundedCornerShape(
 /**
  * Creates [RemoteRoundedCornerShape] with sizes defined in [RemoteDp].
  *
- * @param topStart A size of the top start corner.
- * @param topEnd A size of the top end corner.
- * @param bottomEnd A size of the bottom end corner.
- * @param bottomStart A size of the bottom start corner.
+ * @param topStart A size of the top start corner. Defaults to `0.rdp`.
+ * @param topEnd A size of the top end corner. Defaults to `0.rdp`.
+ * @param bottomEnd A size of the bottom end corner. Defaults to `0.rdp`.
+ * @param bottomStart A size of the bottom start corner. Defaults to `0.rdp`.
  * @return a [RemoteRoundedCornerShape] with the specified corner sizes
  */
 @Stable
@@ -181,10 +213,10 @@ public fun RemoteRoundedCornerShape(
 /**
  * Creates [RemoteRoundedCornerShape] with sizes defined in pixels.
  *
- * @param topStart A size of the top start corner in pixels.
- * @param topEnd A size of the top end corner in pixels.
- * @param bottomEnd A size of the bottom end corner in pixels.
- * @param bottomStart A size of the bottom start corner in pixels.
+ * @param topStart A size of the top start corner in pixels. Defaults to `0.rf`.
+ * @param topEnd A size of the top end corner in pixels. Defaults to `0.rf`.
+ * @param bottomEnd A size of the bottom end corner in pixels. Defaults to `0.rf`.
+ * @param bottomStart A size of the bottom start corner in pixels. Defaults to `0.rf`.
  * @return a [RemoteRoundedCornerShape] with the specified corner sizes in pixels
  */
 @Stable
@@ -205,13 +237,13 @@ public fun RemoteRoundedCornerShape(
  * Creates [RemoteRoundedCornerShape] with sizes defined in percents of the shape's smaller side.
  *
  * @param topStartPercent The top start corner radius as a percentage of the smaller side, with a
- *   range of 0 - 100.
+ *   range of 0 - 100. Defaults to `0`.
  * @param topEndPercent The top end corner radius as a percentage of the smaller side, with a range
- *   of 0 - 100.
+ *   of 0 - 100. Defaults to `0`.
  * @param bottomEndPercent The bottom end corner radius as a percentage of the smaller side, with a
- *   range of 0 - 100.
+ *   range of 0 - 100. Defaults to `0`.
  * @param bottomStartPercent The bottom start corner radius as a percentage of the smaller side,
- *   with a range of 0 - 100.
+ *   with a range of 0 - 100. Defaults to `0`.
  * @return a [RemoteRoundedCornerShape] with the specified corner percentages
  */
 @Stable

@@ -138,10 +138,10 @@ class RemoteRoundedCornerShapeTest {
 
         assertTrue(outline is RemoteOutline.Rounded)
         val rounded = outline as RemoteOutline.Rounded
-        assertEquals(20f, rounded.topStart.constantValue)
-        assertEquals(20f, rounded.topEnd.constantValue)
-        assertEquals(20f, rounded.bottomEnd.constantValue)
-        assertEquals(20f, rounded.bottomStart.constantValue)
+        assertEquals(20f, rounded.topLeftRadius.constantValue)
+        assertEquals(20f, rounded.topRightRadius.constantValue)
+        assertEquals(20f, rounded.bottomRightRadius.constantValue)
+        assertEquals(20f, rounded.bottomLeftRadius.constantValue)
     }
 
     @Test
@@ -160,65 +160,9 @@ class RemoteRoundedCornerShapeTest {
         val rounded = outline as RemoteOutline.Rounded
         assertEquals(5f, rounded.topLeft.x.constantValue)
         assertEquals(5f, rounded.topLeft.y.constantValue)
-        assertEquals(90f, rounded.size?.width?.constantValue)
-        assertEquals(40f, rounded.size?.height?.constantValue)
-        assertEquals(15f, rounded.topStart.constantValue)
-    }
-
-    @Test
-    fun drawOutline_rounded_withOffsetAndNullSize() {
-        val fakeBuffer = TestRemoteComposeBuffer()
-        val (drawScope, remoteCanvas) =
-            createRemoteDrawScope(width = 100, height = 50, fakeBuffer = fakeBuffer)
-        val outline =
-            RemoteOutline.Rounded(
-                topStart = 10f.rf,
-                topEnd = 10f.rf,
-                bottomEnd = 10f.rf,
-                bottomStart = 10f.rf,
-                topLeft = RemoteOffset(10f.rf, 20f.rf),
-                size = null,
-            )
-
-        drawScope.drawOutline(outline, RemotePaint())
-        remoteCanvas.flush()
-
-        assertThat(fakeBuffer.calls)
-            .containsExactly(
-                "addComponentValue(42, 0)",
-                "addComponentValue(43, 1)",
-                "addPaint",
-                "addAnimatedFloat(44) = ([42] 10.0 + )",
-                "addAnimatedFloat(45) = ([43] 20.0 + )",
-                "addDrawRoundRect(10.0, 20.0, ID(44), ID(45), 10.0, 10.0)",
-            )
-    }
-
-    @Test
-    fun drawOutline_rounded_withZeroOffsetAndNullSize() {
-        val fakeBuffer = TestRemoteComposeBuffer()
-        val (drawScope, remoteCanvas) =
-            createRemoteDrawScope(width = 100, height = 50, fakeBuffer = fakeBuffer)
-        val outline =
-            RemoteOutline.Rounded(
-                topStart = 10f.rf,
-                topEnd = 10f.rf,
-                bottomEnd = 10f.rf,
-                bottomStart = 10f.rf,
-                topLeft = RemoteOffset.Zero,
-                size = null,
-            )
-
-        drawScope.drawOutline(outline, RemotePaint())
-        remoteCanvas.flush()
-
-        assertThat(fakeBuffer.calls)
-            .containsExactly(
-                "addComponentValue(42, 0)",
-                "addComponentValue(43, 1)",
-                "addPaint",
-                "addDrawRoundRect(0.0, 0.0, ID(42), ID(43), 10.0, 10.0)",
-            )
+        assertEquals(90f, rounded.size.width.constantValue)
+        assertEquals(40f, rounded.size.height.constantValue)
+        assertEquals(15f, rounded.topLeftRadius.constantValue)
     }
 
     @Test
@@ -228,10 +172,10 @@ class RemoteRoundedCornerShapeTest {
             createRemoteDrawScope(width = 100, height = 50, fakeBuffer = fakeBuffer)
         val outline =
             RemoteOutline.Rounded(
-                topStart = 10f.rf,
-                topEnd = 10f.rf,
-                bottomEnd = 10f.rf,
-                bottomStart = 10f.rf,
+                topLeftRadius = 10f.rf,
+                topRightRadius = 10f.rf,
+                bottomRightRadius = 10f.rf,
+                bottomLeftRadius = 10f.rf,
                 topLeft = RemoteOffset(5f.rf, 5f.rf),
                 size = RemoteSize(90f.rf, 40f.rf),
             )

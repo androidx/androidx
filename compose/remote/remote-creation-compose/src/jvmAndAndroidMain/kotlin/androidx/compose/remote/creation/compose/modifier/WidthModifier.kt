@@ -45,7 +45,7 @@ internal data class WidthModifier(public val type: Type, public val value: Remot
  * Sets the width of the content using [RemoteDp].
  *
  * @param width The width to apply in [RemoteDp].
- * @return a [RemoteModifier] that sets the width to [width]
+ * @return a [RemoteModifier] that sets the width to `width`
  */
 @Stable
 public fun RemoteModifier.width(width: RemoteDp): RemoteModifier =
@@ -54,9 +54,11 @@ public fun RemoteModifier.width(width: RemoteDp): RemoteModifier =
 /**
  * Sets the width of the content using [RemoteFloat].
  *
- * @param width The width to apply in pixels.
- * @return a [RemoteModifier] that sets the width to [width]
+ * @param width The width to apply in pixels (not scaled by density; use the [RemoteDp] overload for
+ *   density-independent sizing).
+ * @return a [RemoteModifier] that sets the width to `width`
  */
+@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
 @Stable
 public fun RemoteModifier.width(width: RemoteFloat): RemoteModifier =
     then(WidthModifier(Type.EXACT, width))
@@ -64,7 +66,8 @@ public fun RemoteModifier.width(width: RemoteFloat): RemoteModifier =
 /**
  * Fills the maximum available width.
  *
- * @param fraction The fraction of the maximum width to use.
+ * @param fraction The fraction of the maximum width to use, between `0f` and `1f`. Defaults to
+ *   `1f`.
  * @return a [RemoteModifier] that fills [fraction] of the maximum available width
  */
 @Stable
@@ -91,6 +94,7 @@ public fun RemoteModifier.fillParentMaxWidth(fraction: Float): RemoteModifier =
  * @param fraction The fraction of the parent's maximum width to use.
  * @return a [RemoteModifier] that fills [fraction] of the parent's maximum width
  */
+@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
 @Stable
 public fun RemoteModifier.fillParentMaxWidth(fraction: RemoteFloat = 1f.rf): RemoteModifier =
     then(WidthModifier(Type.FILL_PARENT_MAX_WIDTH, fraction))

@@ -16,13 +16,13 @@
 
 package androidx.compose.remote.tooling.preview
 
-import androidx.compose.remote.creation.profile.RcPlatformProfiles
+import androidx.compose.remote.creation.compose.capture.AndroidX
+import androidx.compose.remote.creation.compose.capture.RemoteProfile
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.tooling.preview.PreviewWrapperProvider
 
 /**
- * Default [PreviewWrapperProvider] of Remote Compose, that uses [RcPlatformProfiles.ANDROIDX]
- * profile.
+ * Default [PreviewWrapperProvider] of Remote Compose, that uses [RemoteProfile.AndroidX] profile.
  *
  * To apply this wrapper to a Composable Preview, use the
  * [androidx.compose.ui.tooling.preview.PreviewWrapper] annotation:
@@ -38,6 +38,6 @@ import androidx.compose.ui.tooling.preview.PreviewWrapperProvider
 public class RemotePreviewWrapper : PreviewWrapperProvider {
     @Composable
     override fun Wrap(content: @Composable (() -> Unit)) {
-        RemoteContentPreview(profile = RcPlatformProfiles.ANDROIDX, content = content)
+        RemoteContentPreview(profile = RemoteProfile.AndroidX, content = content)
     }
 }

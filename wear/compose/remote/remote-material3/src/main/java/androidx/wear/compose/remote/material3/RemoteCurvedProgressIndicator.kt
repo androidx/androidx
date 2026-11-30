@@ -527,14 +527,13 @@ private fun RemoteDrawScope.drawCurvedProgressArcs(
     val finalRemainingStart = adjustStart(params.remainingStart)
     val finalRemainingSweep = adjustSweep(params.remainingSweep)
 
-    val trackPaint = RemotePaint {
-        style = RemotePaintingStyle.Stroke
-        this.strokeWidth = remainingStrokePx
-        strokeCap = RemoteStrokeCap.Round
-        with(colors.trackBrush(enabled)) { applyTo(this@RemotePaint, size) }
-        this.color = this.color.copy(alpha = this.color.alpha * remainingAlpha)
-        this.color = params.isRemainingHidden.select(RemoteColor.Transparent, this.color)
-    }
+    val trackPaint = RemotePaint()
+    trackPaint.style = RemotePaintingStyle.Stroke
+    trackPaint.strokeWidth = remainingStrokePx
+    trackPaint.strokeCap = RemoteStrokeCap.Round
+    colors.trackBrush(enabled).applyTo(trackPaint, size)
+    trackPaint.color = trackPaint.color.copy(alpha = trackPaint.color.alpha * remainingAlpha)
+    trackPaint.color = params.isRemainingHidden.select(RemoteColor.Transparent, trackPaint.color)
 
     drawArc(
         paint = trackPaint,
@@ -545,14 +544,15 @@ private fun RemoteDrawScope.drawCurvedProgressArcs(
         size = RemoteSize(arcDimen, arcDimen),
     )
 
-    val indicatorPaint = RemotePaint {
-        style = RemotePaintingStyle.Stroke
-        this.strokeWidth = activeStrokePx
-        strokeCap = RemoteStrokeCap.Round
-        with(colors.indicatorBrush(enabled)) { applyTo(this@RemotePaint, size) }
-        this.color = this.color.copy(alpha = this.color.alpha * activeAlpha)
-        this.color = params.isActiveHidden.select(RemoteColor.Transparent, this.color)
-    }
+    val indicatorPaint = RemotePaint()
+    indicatorPaint.style = RemotePaintingStyle.Stroke
+    indicatorPaint.strokeWidth = activeStrokePx
+    indicatorPaint.strokeCap = RemoteStrokeCap.Round
+    colors.indicatorBrush(enabled).applyTo(indicatorPaint, size)
+    indicatorPaint.color =
+        indicatorPaint.color.copy(alpha = indicatorPaint.color.alpha * activeAlpha)
+    indicatorPaint.color =
+        params.isActiveHidden.select(RemoteColor.Transparent, indicatorPaint.color)
 
     drawArc(
         paint = indicatorPaint,

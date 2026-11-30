@@ -18,7 +18,6 @@ package androidx.compose.remote.creation.compose.text
 
 import androidx.annotation.IntRange
 import androidx.compose.remote.creation.compose.state.RemoteFloat
-import androidx.compose.remote.creation.compose.state.cacheKey
 import androidx.compose.remote.creation.compose.state.rf
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.Stable
@@ -26,14 +25,24 @@ import androidx.compose.runtime.Stable
 /**
  * Represents the thickness of glyphs in a font for Remote Compose.
  *
- * @property weight The thickness of the font as a [RemoteFloat].
+ * @sample androidx.compose.remote.creation.compose.samples.RemoteTextStylingSample
+ * @property weight The thickness of the font as a [RemoteFloat], in the range `1f..1000f`.
+ * @throws IllegalArgumentException if [weight] is a constant outside `1f..1000f`.
  */
 @Immutable
 public class RemoteFontWeight(public val weight: RemoteFloat) {
+    init {
+        weight.constantValueOrNull?.let {
+            require(it in 1f..1000f) { "Font weight can be in range [1, 1000]. Current value: $it" }
+        }
+    }
+
     /**
      * Creates a [RemoteFontWeight] with the given integer [weight] value.
      *
-     * @param weight The thickness of the font as an integer (e.g. 400 for normal, 700 for bold).
+     * @param weight The thickness of the font as an integer in `1..1000` (e.g. 400 for normal, 700
+     *   for bold).
+     * @throws IllegalArgumentException if [weight] is outside `1..1000`.
      */
     public constructor(@IntRange(from = 1, to = 1000) weight: Int) : this(weight.toFloat().rf)
 
@@ -43,7 +52,7 @@ public class RemoteFontWeight(public val weight: RemoteFloat) {
         return weight == other.weight
     }
 
-    override fun hashCode(): Int = weight.cacheKey.hashCode()
+    override fun hashCode(): Int = weight.hashCode()
 
     override fun toString(): String = "RemoteFontWeight($weight)"
 

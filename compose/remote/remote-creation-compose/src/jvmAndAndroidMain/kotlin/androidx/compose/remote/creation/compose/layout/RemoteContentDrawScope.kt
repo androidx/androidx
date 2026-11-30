@@ -22,8 +22,29 @@ import androidx.compose.remote.creation.compose.state.rf
  * A remote-compatible drawing scope for RemoteCompose that provides access to the content of the
  * component being drawn.
  */
-public class RemoteContentDrawScope
-internal constructor(
+public sealed interface RemoteContentDrawScope : RemoteDrawScope {
+    /** Draws the content of the component. */
+    public fun drawContent()
+}
+
+internal fun RemoteContentDrawScope(
+    remoteCanvas: RemoteCanvas,
+    content: RemoteDrawScope.() -> Unit = { remoteCanvas.drawComponentContent() },
+    contentWidth: (() -> RemoteFloat)? = null,
+    contentHeight: (() -> RemoteFloat)? = null,
+    paddingLeft: RemoteFloat? = null,
+    paddingTop: RemoteFloat? = null,
+): RemoteContentDrawScope =
+    RemoteCanvasContentDrawScope(
+        remoteCanvas = remoteCanvas,
+        content = content,
+        contentWidth = contentWidth,
+        contentHeight = contentHeight,
+        paddingLeft = paddingLeft,
+        paddingTop = paddingTop,
+    )
+
+internal class RemoteCanvasContentDrawScope(
     remoteCanvas: RemoteCanvas,
     private val content: RemoteDrawScope.() -> Unit = {
         remoteCanvas.drawComponentContent()
@@ -32,7 +53,7 @@ internal constructor(
     private val contentHeight: (() -> RemoteFloat)? = null,
     private val paddingLeft: RemoteFloat? = null,
     private val paddingTop: RemoteFloat? = null,
-) : RemoteDrawScope(remoteCanvas) {
+) : RemoteCanvasDrawScope(remoteCanvas), RemoteContentDrawScope {
 
     // When padding precedes Modifier.drawWithContent, the drawing scope represents the inner
     // content area rather than the outer node dimensions. Overriding width and height ensures
@@ -44,8 +65,7 @@ internal constructor(
     override val height: RemoteFloat
         get() = contentHeight?.invoke() ?: super.height
 
-    /** Draws the content of the component. */
-    public fun drawContent() {
+    override fun drawContent() {
         val hasOffset = paddingLeft != null || paddingTop != null
         if (hasOffset) {
             val dx = paddingLeft ?: 0f.rf

@@ -4318,13 +4318,14 @@ class RemoteCanvasTest {
     fun testRemoteDrawScope_drawTextAndTransformsAndClips() {
         setupRemoteCanvas()
         val scope =
-            object : RemoteDrawScope(remoteCanvas) {
+            object : RemoteCanvasDrawScope(remoteCanvas) {
                 override val width: RemoteFloat = 100f.rf
                 override val height: RemoteFloat = 60f.rf
             }
 
         with(scope) {
-            drawText("Label".rs, 4f.rf, 12f.rf)
+            val paint = RemotePaint()
+            drawText("Label".rs, 4f.rf, 12f.rf, paint)
             withTransform({
                 translate(10f.rf, 20f.rf)
                 rotate(45f.rf, RemoteOffset(5f.rf, 5f.rf))
@@ -4332,15 +4333,15 @@ class RemoteCanvasTest {
                 clipRect(0f.rf, 0f.rf, 40f.rf, 40f.rf)
                 clipOutline(RemoteOutline.Rectangle(RemoteOffset.Zero, RemoteSize(20f.rf, 20f.rf)))
             }) {
-                drawRect(paint = null)
+                drawRect(paint = paint)
             }
             rotate(30f.rf) {
                 scale(1.5f.rf) {
-                    scale(2f.rf, 3f.rf, pivot = RemoteOffset.Zero) { drawRect(paint = null) }
+                    scale(2f.rf, 3f.rf, pivot = RemoteOffset.Zero) { drawRect(paint = paint) }
                 }
             }
             clipOutline(RemoteOutline.Rectangle(RemoteOffset.Zero, RemoteSize(25f.rf, 25f.rf))) {
-                drawRect(paint = null)
+                drawRect(paint = paint)
             }
         }
 

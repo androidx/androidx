@@ -90,7 +90,7 @@ internal data class ClipModifier(val shape: RemoteShape = RemoteRectangleShape) 
  * Example of clipping a background to rounded corners:
  *
  * @sample androidx.compose.remote.creation.compose.samples.ModifierBackgroundAndClipSample
- * @param shape The [RemoteShape] to clip the content to.
+ * @param shape The [RemoteShape] to clip the content to. Defaults to [RemoteRectangleShape].
  * @return a [RemoteModifier] that clips the content to [shape]
  */
 @Stable

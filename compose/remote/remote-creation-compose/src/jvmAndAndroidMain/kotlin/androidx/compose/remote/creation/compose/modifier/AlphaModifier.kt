@@ -23,12 +23,15 @@ import androidx.compose.runtime.Stable
 /**
  * Draw content with modified alpha that may be less than 1.
  *
+ * Applying alpha renders the content into a graphics layer and implicitly clips content to its
+ * rectangular bounds.
+ *
  * Example of rendering a box with semi-transparent alpha:
  *
  * @sample androidx.compose.remote.creation.compose.samples.AlphaSample
  * @param alpha the fraction of children's alpha value and must be between `0` and `1`, inclusive.
  * @return a [RemoteModifier] that draws content with the modified [alpha]
- * @see graphicsLayer
+ * @see RemoteModifier.graphicsLayer
  */
 @Stable
 public fun RemoteModifier.alpha(alpha: RemoteFloat): RemoteModifier =

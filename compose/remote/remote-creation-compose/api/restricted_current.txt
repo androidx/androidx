@@ -2,12 +2,12 @@
 // - surface=restricted-atomic-group
 package androidx.compose.remote.creation.compose {
 
-  @SuppressCompatibility @kotlin.RequiresOptIn @kotlin.annotation.Retention(kotlin.annotation.AnnotationRetention.BINARY) @kotlin.annotation.Target(allowedTargets={kotlin.annotation.AnnotationTarget.CLASS, kotlin.annotation.AnnotationTarget.FUNCTION, kotlin.annotation.AnnotationTarget.CONSTRUCTOR, kotlin.annotation.AnnotationTarget.FIELD, kotlin.annotation.AnnotationTarget.PROPERTY}) public @interface ExperimentalRemoteCreationComposeApi {
+  @SuppressCompatibility @kotlin.RequiresOptIn(message="This Remote Compose Creation API is experimental and is likely to change or be removed in the future.") @kotlin.annotation.Retention(kotlin.annotation.AnnotationRetention.BINARY) @kotlin.annotation.Target(allowedTargets={kotlin.annotation.AnnotationTarget.CLASS, kotlin.annotation.AnnotationTarget.FUNCTION, kotlin.annotation.AnnotationTarget.CONSTRUCTOR, kotlin.annotation.AnnotationTarget.FIELD, kotlin.annotation.AnnotationTarget.PROPERTY, kotlin.annotation.AnnotationTarget.PROPERTY_GETTER, kotlin.annotation.AnnotationTarget.PROPERTY_SETTER, kotlin.annotation.AnnotationTarget.TYPEALIAS}) public @interface ExperimentalRemoteCreationComposeApi {
   }
 
-  @SuppressCompatibility @androidx.compose.remote.creation.compose.ExperimentalRemoteCreationComposeApi public final class RemoteComposeCreationComposeFlags {
+  @SuppressCompatibility @androidx.compose.remote.creation.compose.ExperimentalRemoteCreationComposeApi public final class RemoteCreationComposeFlags {
     property public boolean isEnforceCleanRecompositionEnabled;
-    field public static final androidx.compose.remote.creation.compose.RemoteComposeCreationComposeFlags INSTANCE;
+    field public static final androidx.compose.remote.creation.compose.RemoteCreationComposeFlags INSTANCE;
     field public static boolean isEnforceCleanRecompositionEnabled;
   }
 
@@ -34,7 +34,7 @@ package androidx.compose.remote.creation.compose.action {
     method @KotlinOnly @androidx.compose.remote.creation.compose.layout.RemoteComposable @androidx.compose.runtime.Composable public static androidx.compose.remote.creation.compose.action.RemoteAction rememberPendingIntentAction(kotlin.Pair<java.lang.String,androidx.compose.remote.creation.compose.state.RemoteString>... extras, kotlin.jvm.functions.Function1<android.content.Context,android.app.PendingIntent> pendingIntent);
   }
 
-  @androidx.compose.runtime.Stable public interface RemoteAction {
+  @androidx.compose.runtime.Stable public sealed nonexhaustive interface RemoteAction {
     field public static final androidx.compose.remote.creation.compose.action.RemoteAction.Companion Companion;
   }
 
@@ -44,7 +44,11 @@ package androidx.compose.remote.creation.compose.action {
   }
 
   public final class ValueChangeActionKt {
-    method @androidx.compose.runtime.Stable public static <T> androidx.compose.remote.creation.compose.action.RemoteAction valueChangeAction(androidx.compose.remote.creation.compose.state.MutableRemoteValue<T> remoteValue, androidx.compose.remote.creation.compose.state.RemoteValue<T> updatedValue);
+    method @androidx.compose.runtime.Stable public static androidx.compose.remote.creation.compose.action.RemoteAction valueChangeAction(androidx.compose.remote.creation.compose.state.MutableRemoteBoolean remoteValue, androidx.compose.remote.creation.compose.state.RemoteBoolean updatedValue);
+    method @androidx.compose.runtime.Stable public static <T extends java.lang.Enum<T>> androidx.compose.remote.creation.compose.action.RemoteAction valueChangeAction(androidx.compose.remote.creation.compose.state.MutableRemoteEnum<T> remoteValue, androidx.compose.remote.creation.compose.state.RemoteEnum<T> updatedValue);
+    method @androidx.compose.runtime.Stable public static androidx.compose.remote.creation.compose.action.RemoteAction valueChangeAction(androidx.compose.remote.creation.compose.state.MutableRemoteFloat remoteValue, androidx.compose.remote.creation.compose.state.RemoteFloat updatedValue);
+    method @androidx.compose.runtime.Stable public static androidx.compose.remote.creation.compose.action.RemoteAction valueChangeAction(androidx.compose.remote.creation.compose.state.MutableRemoteInt remoteValue, androidx.compose.remote.creation.compose.state.RemoteInt updatedValue);
+    method @androidx.compose.runtime.Stable public static androidx.compose.remote.creation.compose.action.RemoteAction valueChangeAction(androidx.compose.remote.creation.compose.state.MutableRemoteString remoteValue, androidx.compose.remote.creation.compose.state.RemoteString updatedValue);
   }
 
 }
@@ -52,17 +56,12 @@ package androidx.compose.remote.creation.compose.action {
 package androidx.compose.remote.creation.compose.capture {
 
   public final class CaptureRemoteDocumentKt {
-    method public static kotlinx.coroutines.flow.Flow<byte[]> captureRemoteDocument(android.content.Context context, androidx.compose.remote.creation.compose.capture.RemoteCreationDisplayInfo creationDisplayInfo, optional androidx.compose.remote.creation.compose.capture.RemoteDensity remoteDensity, optional androidx.compose.ui.unit.LayoutDirection? layoutDirection, optional androidx.compose.remote.core.RemoteClock clock, optional androidx.compose.remote.creation.profile.Profile profile, optional androidx.compose.remote.creation.compose.capture.RemoteWriterEvents writerEvents, optional kotlin.coroutines.CoroutineContext coroutineContext, kotlin.jvm.functions.Function0<kotlin.Unit> content);
-    method @BytecodeOnly public static kotlinx.coroutines.flow.Flow<byte[]!> captureRemoteDocument(android.content.Context, androidx.compose.remote.creation.compose.capture.RemoteCreationDisplayInfo, androidx.compose.remote.creation.compose.capture.RemoteDensity, androidx.compose.ui.unit.LayoutDirection?, androidx.compose.remote.core.RemoteClock, androidx.compose.remote.creation.profile.Profile, androidx.compose.remote.creation.compose.capture.RemoteWriterEvents, kotlin.coroutines.CoroutineContext, kotlin.jvm.functions.Function2<? super androidx.compose.runtime.Composer!,? super java.lang.Integer!,kotlin.Unit!>);
-    method @BytecodeOnly public static kotlinx.coroutines.flow.Flow! captureRemoteDocument$default(android.content.Context!, androidx.compose.remote.creation.compose.capture.RemoteCreationDisplayInfo!, androidx.compose.remote.creation.compose.capture.RemoteDensity!, androidx.compose.ui.unit.LayoutDirection!, androidx.compose.remote.core.RemoteClock!, androidx.compose.remote.creation.profile.Profile!, androidx.compose.remote.creation.compose.capture.RemoteWriterEvents!, kotlin.coroutines.CoroutineContext!, kotlin.jvm.functions.Function2!, int, Object!);
-    method public static suspend Object? captureSingleRemoteDocument(android.content.Context context, optional androidx.compose.remote.creation.compose.capture.RemoteCreationDisplayInfo creationDisplayInfo, optional androidx.compose.remote.creation.compose.capture.RemoteDensity remoteDensity, optional androidx.compose.ui.unit.LayoutDirection layoutDirection, optional androidx.compose.remote.core.RemoteClock clock, optional androidx.compose.remote.creation.profile.Profile profile, optional androidx.compose.remote.creation.compose.capture.RemoteWriterEvents writerEvents, kotlin.jvm.functions.Function0<kotlin.Unit> content, kotlin.coroutines.Continuation<? super androidx.compose.remote.creation.compose.capture.RemoteCapturedDocument>);
-    method @BytecodeOnly public static Object? captureSingleRemoteDocument(android.content.Context, androidx.compose.remote.creation.compose.capture.RemoteCreationDisplayInfo, androidx.compose.remote.creation.compose.capture.RemoteDensity, androidx.compose.ui.unit.LayoutDirection, androidx.compose.remote.core.RemoteClock, androidx.compose.remote.creation.profile.Profile, androidx.compose.remote.creation.compose.capture.RemoteWriterEvents, kotlin.jvm.functions.Function2<? super androidx.compose.runtime.Composer!,? super java.lang.Integer!,kotlin.Unit!>, kotlin.coroutines.Continuation<? super androidx.compose.remote.creation.compose.capture.RemoteCapturedDocument!>);
-    method @BytecodeOnly public static Object! captureSingleRemoteDocument$default(android.content.Context!, androidx.compose.remote.creation.compose.capture.RemoteCreationDisplayInfo!, androidx.compose.remote.creation.compose.capture.RemoteDensity!, androidx.compose.ui.unit.LayoutDirection!, androidx.compose.remote.core.RemoteClock!, androidx.compose.remote.creation.profile.Profile!, androidx.compose.remote.creation.compose.capture.RemoteWriterEvents!, kotlin.jvm.functions.Function2!, kotlin.coroutines.Continuation!, int, Object!);
-  }
-
-  public final class ProfileKt {
-    method public static androidx.compose.remote.creation.profile.Profile Profile(optional int docApiLevel, optional int profileFlags, optional androidx.collection.IntSet? supportedOperations);
-    method @BytecodeOnly public static androidx.compose.remote.creation.profile.Profile! Profile$default(int, int, androidx.collection.IntSet!, int, Object!);
+    method public static kotlinx.coroutines.flow.Flow<androidx.compose.remote.creation.compose.capture.RemoteCapturedDocument> captureRemoteDocument(android.content.Context context, optional androidx.compose.remote.creation.compose.capture.RemoteCreationDisplayInfo creationDisplayInfo, optional androidx.compose.remote.creation.compose.capture.RemoteDensity density, optional androidx.compose.remote.creation.compose.layout.RemoteLayoutDirection layoutDirection, optional androidx.compose.remote.creation.compose.capture.RemoteClock clock, optional androidx.compose.remote.creation.compose.capture.RemoteProfile profile, optional kotlin.coroutines.CoroutineContext coroutineContext, kotlin.jvm.functions.Function0<kotlin.Unit> content);
+    method @BytecodeOnly public static kotlinx.coroutines.flow.Flow<androidx.compose.remote.creation.compose.capture.RemoteCapturedDocument!> captureRemoteDocument(android.content.Context, androidx.compose.remote.creation.compose.capture.RemoteCreationDisplayInfo, androidx.compose.remote.creation.compose.capture.RemoteDensity, androidx.compose.remote.creation.compose.layout.RemoteLayoutDirection, androidx.compose.remote.creation.compose.capture.RemoteClock, androidx.compose.remote.creation.compose.capture.RemoteProfile, kotlin.coroutines.CoroutineContext, kotlin.jvm.functions.Function2<? super androidx.compose.runtime.Composer!,? super java.lang.Integer!,kotlin.Unit!>);
+    method @BytecodeOnly public static kotlinx.coroutines.flow.Flow! captureRemoteDocument$default(android.content.Context!, androidx.compose.remote.creation.compose.capture.RemoteCreationDisplayInfo!, androidx.compose.remote.creation.compose.capture.RemoteDensity!, androidx.compose.remote.creation.compose.layout.RemoteLayoutDirection!, androidx.compose.remote.creation.compose.capture.RemoteClock!, androidx.compose.remote.creation.compose.capture.RemoteProfile!, kotlin.coroutines.CoroutineContext!, kotlin.jvm.functions.Function2!, int, Object!);
+    method public static suspend Object? captureSingleRemoteDocument(android.content.Context context, optional androidx.compose.remote.creation.compose.capture.RemoteCreationDisplayInfo creationDisplayInfo, optional androidx.compose.remote.creation.compose.capture.RemoteDensity density, optional androidx.compose.remote.creation.compose.layout.RemoteLayoutDirection layoutDirection, optional androidx.compose.remote.creation.compose.capture.RemoteClock clock, optional androidx.compose.remote.creation.compose.capture.RemoteProfile profile, kotlin.jvm.functions.Function0<kotlin.Unit> content, kotlin.coroutines.Continuation<? super androidx.compose.remote.creation.compose.capture.RemoteCapturedDocument>);
+    method @BytecodeOnly public static Object? captureSingleRemoteDocument(android.content.Context, androidx.compose.remote.creation.compose.capture.RemoteCreationDisplayInfo, androidx.compose.remote.creation.compose.capture.RemoteDensity, androidx.compose.remote.creation.compose.layout.RemoteLayoutDirection, androidx.compose.remote.creation.compose.capture.RemoteClock, androidx.compose.remote.creation.compose.capture.RemoteProfile, kotlin.jvm.functions.Function2<? super androidx.compose.runtime.Composer!,? super java.lang.Integer!,kotlin.Unit!>, kotlin.coroutines.Continuation<? super androidx.compose.remote.creation.compose.capture.RemoteCapturedDocument!>);
+    method @BytecodeOnly public static Object! captureSingleRemoteDocument$default(android.content.Context!, androidx.compose.remote.creation.compose.capture.RemoteCreationDisplayInfo!, androidx.compose.remote.creation.compose.capture.RemoteDensity!, androidx.compose.remote.creation.compose.layout.RemoteLayoutDirection!, androidx.compose.remote.creation.compose.capture.RemoteClock!, androidx.compose.remote.creation.compose.capture.RemoteProfile!, kotlin.jvm.functions.Function2!, kotlin.coroutines.Continuation!, int, Object!);
   }
 
   public final class RemoteCapturedDocument {
@@ -70,6 +69,19 @@ package androidx.compose.remote.creation.compose.capture {
     method @InaccessibleFromKotlin public androidx.collection.IntObjectMap<android.app.PendingIntent> getPendingIntents();
     property public byte[] bytes;
     property public androidx.collection.IntObjectMap<android.app.PendingIntent> pendingIntents;
+  }
+
+  public interface RemoteClock {
+    method @InaccessibleFromKotlin public java.time.ZoneId getZone();
+    method public java.time.Instant instant();
+    method public long nanoTime();
+    property public abstract java.time.ZoneId zone;
+    field public static final androidx.compose.remote.creation.compose.capture.RemoteClock.Companion Companion;
+  }
+
+  public static final class RemoteClock.Companion {
+    method @InaccessibleFromKotlin public androidx.compose.remote.creation.compose.capture.RemoteClock getSystem();
+    property @androidx.compose.runtime.Stable public androidx.compose.remote.creation.compose.capture.RemoteClock System;
   }
 
   public final class RemoteCompositionLocalsKt {
@@ -81,34 +93,34 @@ package androidx.compose.remote.creation.compose.capture {
     ctor @BytecodeOnly public RemoteCreationDisplayInfo(int, int, float, float, boolean, int, int, kotlin.jvm.internal.DefaultConstructorMarker!);
     method @InaccessibleFromKotlin public float getDensity();
     method @BytecodeOnly public int getDensityBehavior-mlTm0_4();
-    method @InaccessibleFromKotlin public float getFontScale();
-    method @InaccessibleFromKotlin public int getHeight();
-    method @InaccessibleFromKotlin public int getWidth();
+    method @InaccessibleFromKotlin @FloatRange(from=0.0, fromInclusive=false) public float getFontScale();
+    method @InaccessibleFromKotlin @Px public int getHeight();
+    method @InaccessibleFromKotlin @Px public int getWidth();
     method @InaccessibleFromKotlin public boolean isInspectionMode();
     property public float density;
     property public androidx.compose.remote.creation.compose.capture.RemoteDensityBehavior densityBehavior;
-    property public float fontScale;
-    property public int height;
+    property @FloatRange(from=0.0, fromInclusive=false) public float fontScale;
+    property @Px public int height;
     property public boolean isInspectionMode;
-    property public int width;
+    property @Px public int width;
   }
 
   public final class RemoteCreationDisplayInfoKt {
-    method @KotlinOnly public static androidx.compose.remote.creation.compose.capture.RemoteCreationDisplayInfo RemoteCreationDisplayInfo(@IntRange(from=1L) int width, @IntRange(from=1L) int height, @IntRange(from=1L) int densityDpi, optional @FloatRange(from=0.0, fromInclusive=false) float fontScale, optional boolean isInspectionMode, optional androidx.compose.remote.creation.compose.capture.RemoteDensityBehavior densityBehavior);
-    method @BytecodeOnly public static androidx.compose.remote.creation.compose.capture.RemoteCreationDisplayInfo RemoteCreationDisplayInfo-0WTOtow(@IntRange(from=1L) int, @IntRange(from=1L) int, @IntRange(from=1L) int, @FloatRange(from=0.0, fromInclusive=false) float, boolean, int);
-    method @BytecodeOnly public static androidx.compose.remote.creation.compose.capture.RemoteCreationDisplayInfo! RemoteCreationDisplayInfo-0WTOtow$default(int, int, int, float, boolean, int, int, Object!);
+    method @KotlinOnly public static androidx.compose.remote.creation.compose.capture.RemoteCreationDisplayInfo RemoteCreationDisplayInfo(android.content.Context context, optional androidx.compose.ui.unit.IntSize size, optional boolean isInspectionMode, optional androidx.compose.remote.creation.compose.capture.RemoteDensityBehavior densityBehavior);
+    method @KotlinOnly @androidx.compose.runtime.Stable public static androidx.compose.remote.creation.compose.capture.RemoteCreationDisplayInfo RemoteCreationDisplayInfo(@IntRange(from=1L) @Px int width, @IntRange(from=1L) @Px int height, @IntRange(from=1L) int densityDpi, optional @FloatRange(from=0.0, fromInclusive=false) float fontScale, optional boolean isInspectionMode, optional androidx.compose.remote.creation.compose.capture.RemoteDensityBehavior densityBehavior);
+    method @BytecodeOnly @androidx.compose.runtime.Stable public static androidx.compose.remote.creation.compose.capture.RemoteCreationDisplayInfo RemoteCreationDisplayInfo-0WTOtow(@IntRange(from=1L) @Px int, @IntRange(from=1L) @Px int, @IntRange(from=1L) int, @FloatRange(from=0.0, fromInclusive=false) float, boolean, int);
+    method @BytecodeOnly @androidx.compose.runtime.Stable public static androidx.compose.remote.creation.compose.capture.RemoteCreationDisplayInfo! RemoteCreationDisplayInfo-0WTOtow$default(int, int, int, float, boolean, int, int, Object!);
+    method @BytecodeOnly public static androidx.compose.remote.creation.compose.capture.RemoteCreationDisplayInfo RemoteCreationDisplayInfo-pkIqWsE(android.content.Context, long, boolean, int);
+    method @BytecodeOnly public static androidx.compose.remote.creation.compose.capture.RemoteCreationDisplayInfo! RemoteCreationDisplayInfo-pkIqWsE$default(android.content.Context!, long, boolean, int, int, Object!);
     method @KotlinOnly @Deprecated public static androidx.compose.remote.creation.compose.capture.RemoteCreationDisplayInfo createCreationDisplayInfo(android.content.Context context, optional androidx.compose.ui.geometry.Size size, optional boolean isInspectionMode, optional androidx.compose.remote.creation.compose.capture.RemoteDensityBehavior densityBehavior);
     method @BytecodeOnly @Deprecated public static androidx.compose.remote.creation.compose.capture.RemoteCreationDisplayInfo createCreationDisplayInfo-_MNDAuw(android.content.Context, long, boolean, int);
     method @BytecodeOnly @Deprecated public static androidx.compose.remote.creation.compose.capture.RemoteCreationDisplayInfo! createCreationDisplayInfo-_MNDAuw$default(android.content.Context!, long, boolean, int, int, Object!);
-    method @KotlinOnly public static androidx.compose.remote.creation.compose.capture.RemoteCreationDisplayInfo createRemoteCreationDisplayInfo(android.content.Context context, optional androidx.compose.ui.geometry.Size size, optional boolean isInspectionMode, optional androidx.compose.remote.creation.compose.capture.RemoteDensityBehavior densityBehavior);
-    method @BytecodeOnly public static androidx.compose.remote.creation.compose.capture.RemoteCreationDisplayInfo createRemoteCreationDisplayInfo-_MNDAuw(android.content.Context, long, boolean, int);
-    method @BytecodeOnly public static androidx.compose.remote.creation.compose.capture.RemoteCreationDisplayInfo! createRemoteCreationDisplayInfo-_MNDAuw$default(android.content.Context!, long, boolean, int, int, Object!);
     method @BytecodeOnly public static float getHeightDp(androidx.compose.remote.creation.compose.capture.RemoteCreationDisplayInfo);
     method @BytecodeOnly public static float getWidthDp(androidx.compose.remote.creation.compose.capture.RemoteCreationDisplayInfo);
     method @KotlinOnly @androidx.compose.runtime.Composable public static androidx.compose.remote.creation.compose.capture.RemoteCreationDisplayInfo rememberRemoteCreationDisplayInfo(optional @IntRange(from=1L) int width, optional @IntRange(from=1L) int height, optional @IntRange(from=1L) int densityDpi, optional @FloatRange(from=0.0, fromInclusive=false) float fontScale, optional boolean isInspectionMode, optional androidx.compose.remote.creation.compose.capture.RemoteDensityBehavior densityBehavior);
     method @BytecodeOnly @androidx.compose.runtime.Composable public static androidx.compose.remote.creation.compose.capture.RemoteCreationDisplayInfo rememberRemoteCreationDisplayInfo-4jz9G1w(@IntRange(from=1L) int, @IntRange(from=1L) int, @IntRange(from=1L) int, @FloatRange(from=0.0, fromInclusive=false) float, boolean, int, androidx.compose.runtime.Composer?, int, int);
-    property public static androidx.compose.ui.unit.Dp androidx.compose.remote.creation.compose.capture.RemoteCreationDisplayInfo.heightDp;
-    property public static androidx.compose.ui.unit.Dp androidx.compose.remote.creation.compose.capture.RemoteCreationDisplayInfo.widthDp;
+    property @androidx.compose.runtime.Stable public static androidx.compose.ui.unit.Dp androidx.compose.remote.creation.compose.capture.RemoteCreationDisplayInfo.heightDp;
+    property @androidx.compose.runtime.Stable public static androidx.compose.ui.unit.Dp androidx.compose.remote.creation.compose.capture.RemoteCreationDisplayInfo.widthDp;
   }
 
   @androidx.compose.runtime.Immutable @kotlin.jvm.JvmInline public final value class RemoteDensityBehavior {
@@ -127,16 +139,32 @@ package androidx.compose.remote.creation.compose.capture {
   }
 
   @androidx.compose.runtime.Immutable public final class RemoteImageVector {
+    ctor @BytecodeOnly public RemoteImageVector(String!, androidx.compose.remote.creation.compose.state.RemoteDp!, androidx.compose.remote.creation.compose.state.RemoteDp!, androidx.compose.remote.creation.compose.state.RemoteFloat!, androidx.compose.remote.creation.compose.state.RemoteFloat!, androidx.compose.remote.creation.compose.state.RemoteColor!, int, boolean, int, kotlin.jvm.internal.DefaultConstructorMarker!);
     ctor @BytecodeOnly public RemoteImageVector(String!, androidx.compose.remote.creation.compose.state.RemoteFloat!, androidx.compose.remote.creation.compose.state.RemoteFloat!, androidx.compose.remote.creation.compose.state.RemoteColor!, int, boolean, int, kotlin.jvm.internal.DefaultConstructorMarker!);
-    ctor @BytecodeOnly public RemoteImageVector(String!, androidx.compose.remote.creation.compose.state.RemoteFloat!, androidx.compose.remote.creation.compose.state.RemoteFloat!, androidx.compose.remote.creation.compose.state.RemoteFloat!, androidx.compose.remote.creation.compose.state.RemoteFloat!, androidx.compose.remote.creation.compose.state.RemoteColor!, int, boolean, int, kotlin.jvm.internal.DefaultConstructorMarker!);
+    method @InaccessibleFromKotlin public boolean getAutoMirror();
+    method @InaccessibleFromKotlin public androidx.compose.remote.creation.compose.state.RemoteDp getDefaultHeight();
+    method @InaccessibleFromKotlin public androidx.compose.remote.creation.compose.state.RemoteDp getDefaultWidth();
+    method @InaccessibleFromKotlin public String getName();
+    method @BytecodeOnly public int getTintBlendMode-0vVSDDA();
+    method @InaccessibleFromKotlin public androidx.compose.remote.creation.compose.state.RemoteColor? getTintColor();
+    method @InaccessibleFromKotlin public androidx.compose.remote.creation.compose.state.RemoteFloat getViewportHeight();
+    method @InaccessibleFromKotlin public androidx.compose.remote.creation.compose.state.RemoteFloat getViewportWidth();
+    property public boolean autoMirror;
+    property public androidx.compose.remote.creation.compose.state.RemoteDp defaultHeight;
+    property public androidx.compose.remote.creation.compose.state.RemoteDp defaultWidth;
+    property public String name;
+    property public androidx.compose.remote.creation.compose.state.RemoteBlendMode tintBlendMode;
+    property public androidx.compose.remote.creation.compose.state.RemoteColor? tintColor;
+    property public androidx.compose.remote.creation.compose.state.RemoteFloat viewportHeight;
+    property public androidx.compose.remote.creation.compose.state.RemoteFloat viewportWidth;
     field public static final androidx.compose.remote.creation.compose.capture.RemoteImageVector.Companion Companion;
   }
 
   public static final class RemoteImageVector.Builder {
-    ctor @KotlinOnly public RemoteImageVector.Builder(androidx.compose.remote.creation.compose.state.RemoteDp defaultWidth, androidx.compose.remote.creation.compose.state.RemoteDp defaultHeight, androidx.compose.remote.creation.compose.state.RemoteFloat viewportWidth, androidx.compose.remote.creation.compose.state.RemoteFloat viewportHeight, androidx.compose.remote.creation.compose.state.RemoteColor tintColor, optional String name, optional androidx.compose.remote.creation.compose.state.RemoteBlendMode tintBlendMode, optional boolean autoMirror);
+    ctor @KotlinOnly public RemoteImageVector.Builder(androidx.compose.remote.creation.compose.state.RemoteDp defaultWidth, androidx.compose.remote.creation.compose.state.RemoteDp defaultHeight, androidx.compose.remote.creation.compose.state.RemoteFloat viewportWidth, androidx.compose.remote.creation.compose.state.RemoteFloat viewportHeight, optional androidx.compose.remote.creation.compose.state.RemoteColor? tintColor, optional String name, optional androidx.compose.remote.creation.compose.state.RemoteBlendMode tintBlendMode, optional boolean autoMirror);
     ctor @BytecodeOnly public RemoteImageVector.Builder(androidx.compose.remote.creation.compose.state.RemoteDp!, androidx.compose.remote.creation.compose.state.RemoteDp!, androidx.compose.remote.creation.compose.state.RemoteFloat!, androidx.compose.remote.creation.compose.state.RemoteFloat!, androidx.compose.remote.creation.compose.state.RemoteColor!, String!, int, boolean, int, kotlin.jvm.internal.DefaultConstructorMarker!);
     ctor @BytecodeOnly public RemoteImageVector.Builder(androidx.compose.remote.creation.compose.state.RemoteDp!, androidx.compose.remote.creation.compose.state.RemoteDp!, androidx.compose.remote.creation.compose.state.RemoteFloat!, androidx.compose.remote.creation.compose.state.RemoteFloat!, androidx.compose.remote.creation.compose.state.RemoteColor!, String!, int, boolean, kotlin.jvm.internal.DefaultConstructorMarker!);
-    ctor @KotlinOnly public RemoteImageVector.Builder(androidx.compose.remote.creation.compose.state.RemoteFloat viewportWidth, androidx.compose.remote.creation.compose.state.RemoteFloat viewportHeight, androidx.compose.remote.creation.compose.state.RemoteColor tintColor, optional String name, optional androidx.compose.remote.creation.compose.state.RemoteBlendMode tintBlendMode, optional boolean autoMirror);
+    ctor @KotlinOnly public RemoteImageVector.Builder(androidx.compose.remote.creation.compose.state.RemoteFloat viewportWidth, androidx.compose.remote.creation.compose.state.RemoteFloat viewportHeight, optional androidx.compose.remote.creation.compose.state.RemoteColor? tintColor, optional String name, optional androidx.compose.remote.creation.compose.state.RemoteBlendMode tintBlendMode, optional boolean autoMirror);
     ctor @BytecodeOnly public RemoteImageVector.Builder(androidx.compose.remote.creation.compose.state.RemoteFloat!, androidx.compose.remote.creation.compose.state.RemoteFloat!, androidx.compose.remote.creation.compose.state.RemoteColor!, String!, int, boolean, int, kotlin.jvm.internal.DefaultConstructorMarker!);
     ctor @BytecodeOnly public RemoteImageVector.Builder(androidx.compose.remote.creation.compose.state.RemoteFloat!, androidx.compose.remote.creation.compose.state.RemoteFloat!, androidx.compose.remote.creation.compose.state.RemoteColor!, String!, int, boolean, kotlin.jvm.internal.DefaultConstructorMarker!);
     method public androidx.compose.remote.creation.compose.capture.RemoteImageVector build();
@@ -146,29 +174,41 @@ package androidx.compose.remote.creation.compose.capture {
   }
 
   public final class RemoteImageVectorKt {
+    method public static androidx.compose.remote.creation.compose.capture.RemoteImageVector.Builder group(androidx.compose.remote.creation.compose.capture.RemoteImageVector.Builder, optional String name, optional androidx.compose.remote.creation.compose.state.RemoteFloat rotate, optional androidx.compose.remote.creation.compose.state.RemoteFloat pivotX, optional androidx.compose.remote.creation.compose.state.RemoteFloat pivotY, optional androidx.compose.remote.creation.compose.state.RemoteFloat scaleX, optional androidx.compose.remote.creation.compose.state.RemoteFloat scaleY, optional androidx.compose.remote.creation.compose.state.RemoteFloat translationX, optional androidx.compose.remote.creation.compose.state.RemoteFloat translationY, optional kotlin.jvm.functions.Function1<? super androidx.compose.remote.creation.compose.vector.RemotePathScope,kotlin.Unit>? clipPath, kotlin.jvm.functions.Function1<? super androidx.compose.remote.creation.compose.capture.RemoteImageVector.Builder,kotlin.Unit> block);
+    method @BytecodeOnly public static androidx.compose.remote.creation.compose.capture.RemoteImageVector.Builder! group$default(androidx.compose.remote.creation.compose.capture.RemoteImageVector.Builder!, String!, androidx.compose.remote.creation.compose.state.RemoteFloat!, androidx.compose.remote.creation.compose.state.RemoteFloat!, androidx.compose.remote.creation.compose.state.RemoteFloat!, androidx.compose.remote.creation.compose.state.RemoteFloat!, androidx.compose.remote.creation.compose.state.RemoteFloat!, androidx.compose.remote.creation.compose.state.RemoteFloat!, androidx.compose.remote.creation.compose.state.RemoteFloat!, kotlin.jvm.functions.Function1!, kotlin.jvm.functions.Function1!, int, Object!);
     method @KotlinOnly public static androidx.compose.remote.creation.compose.capture.RemoteImageVector.Builder path(androidx.compose.remote.creation.compose.capture.RemoteImageVector.Builder, optional String name, optional androidx.compose.remote.creation.compose.shaders.RemoteBrush? fill, optional androidx.compose.remote.creation.compose.state.RemoteFloat fillAlpha, optional androidx.compose.remote.creation.compose.shaders.RemoteBrush? stroke, optional androidx.compose.remote.creation.compose.state.RemoteFloat strokeAlpha, optional androidx.compose.remote.creation.compose.state.RemoteFloat strokeLineWidth, optional androidx.compose.remote.creation.compose.state.RemoteStrokeCap strokeLineCap, optional androidx.compose.remote.creation.compose.state.RemoteStrokeJoin strokeLineJoin, optional androidx.compose.remote.creation.compose.state.RemoteFloat strokeLineMiter, optional androidx.compose.remote.creation.compose.state.RemotePathFillType pathFillType, kotlin.jvm.functions.Function1<androidx.compose.remote.creation.compose.vector.RemotePathScope,kotlin.Unit> pathBuilder);
     method @BytecodeOnly public static androidx.compose.remote.creation.compose.capture.RemoteImageVector.Builder path-3p5RWj4(androidx.compose.remote.creation.compose.capture.RemoteImageVector.Builder, String, androidx.compose.remote.creation.compose.shaders.RemoteBrush?, androidx.compose.remote.creation.compose.state.RemoteFloat, androidx.compose.remote.creation.compose.shaders.RemoteBrush?, androidx.compose.remote.creation.compose.state.RemoteFloat, androidx.compose.remote.creation.compose.state.RemoteFloat, int, int, androidx.compose.remote.creation.compose.state.RemoteFloat, int, kotlin.jvm.functions.Function1<? super androidx.compose.remote.creation.compose.vector.RemotePathScope!,kotlin.Unit!>);
     method @BytecodeOnly public static androidx.compose.remote.creation.compose.capture.RemoteImageVector.Builder! path-3p5RWj4$default(androidx.compose.remote.creation.compose.capture.RemoteImageVector.Builder!, String!, androidx.compose.remote.creation.compose.shaders.RemoteBrush!, androidx.compose.remote.creation.compose.state.RemoteFloat!, androidx.compose.remote.creation.compose.shaders.RemoteBrush!, androidx.compose.remote.creation.compose.state.RemoteFloat!, androidx.compose.remote.creation.compose.state.RemoteFloat!, int, int, androidx.compose.remote.creation.compose.state.RemoteFloat!, int, kotlin.jvm.functions.Function1!, int, Object!);
-    method public static androidx.compose.remote.creation.compose.capture.RemoteImageVector toRemoteImageVector(androidx.compose.ui.graphics.vector.ImageVector);
+    method @androidx.compose.runtime.Stable public static androidx.compose.remote.creation.compose.capture.RemoteImageVector toRemoteImageVector(androidx.compose.ui.graphics.vector.ImageVector);
+    method public static androidx.compose.remote.creation.compose.capture.RemoteImageVector vectorResource(androidx.compose.remote.creation.compose.capture.RemoteImageVector.Companion, android.content.res.Resources res, @DrawableRes int resId, optional android.content.res.Resources.Theme? theme);
     method @KotlinOnly @androidx.compose.remote.creation.compose.layout.RemoteComposable @androidx.compose.runtime.Composable public static androidx.compose.remote.creation.compose.capture.RemoteImageVector vectorResource(androidx.compose.remote.creation.compose.capture.RemoteImageVector.Companion, @DrawableRes int id);
     method @BytecodeOnly @androidx.compose.remote.creation.compose.layout.RemoteComposable @androidx.compose.runtime.Composable public static androidx.compose.remote.creation.compose.capture.RemoteImageVector vectorResource(androidx.compose.remote.creation.compose.capture.RemoteImageVector.Companion, @DrawableRes int, androidx.compose.runtime.Composer?, int);
+    method @BytecodeOnly public static androidx.compose.remote.creation.compose.capture.RemoteImageVector! vectorResource$default(androidx.compose.remote.creation.compose.capture.RemoteImageVector.Companion!, android.content.res.Resources!, int, android.content.res.Resources.Theme!, int, Object!);
+  }
+
+  @androidx.compose.runtime.Immutable public final class RemoteProfile {
+    method @InaccessibleFromKotlin @IntRange(from=1L) public int getApiLevel();
+    property @IntRange(from=1L) public int apiLevel;
+    field public static final androidx.compose.remote.creation.compose.capture.RemoteProfile.Companion Companion;
+  }
+
+  public static final class RemoteProfile.Companion {
   }
 
   public final class RemoteProfileCapabilitiesKt {
-    method @KotlinOnly @androidx.compose.remote.creation.compose.layout.RemoteComposable @androidx.compose.runtime.Composable public static boolean currentProfileSupports(int... operations);
-    method @BytecodeOnly @androidx.compose.remote.creation.compose.layout.RemoteComposable @androidx.compose.runtime.Composable public static boolean currentProfileSupports(int[], androidx.compose.runtime.Composer?, int);
-    method @KotlinOnly @androidx.compose.remote.creation.compose.layout.RemoteComposable @androidx.compose.runtime.Composable public static boolean currentProfileSupportsPathClip();
-    method @BytecodeOnly @androidx.compose.remote.creation.compose.layout.RemoteComposable @androidx.compose.runtime.Composable public static boolean currentProfileSupportsPathClip(androidx.compose.runtime.Composer?, int);
-    method @KotlinOnly @androidx.compose.remote.creation.compose.layout.RemoteComposable @androidx.compose.runtime.Composable public static boolean currentProfileSupportsThemedColors();
-    method @BytecodeOnly @androidx.compose.remote.creation.compose.layout.RemoteComposable @androidx.compose.runtime.Composable public static boolean currentProfileSupportsThemedColors(androidx.compose.runtime.Composer?, int);
-    method @KotlinOnly @androidx.compose.remote.creation.compose.layout.RemoteComposable @androidx.compose.runtime.Composable public static boolean currentProfileSupportsTouchModifiers();
-    method @BytecodeOnly @androidx.compose.remote.creation.compose.layout.RemoteComposable @androidx.compose.runtime.Composable public static boolean currentProfileSupportsTouchModifiers(androidx.compose.runtime.Composer?, int);
+    method @KotlinOnly @androidx.compose.remote.creation.compose.layout.RemoteComposable @androidx.compose.runtime.Composable @androidx.compose.runtime.ReadOnlyComposable public static boolean currentProfileSupportsPathClip();
+    method @BytecodeOnly @androidx.compose.remote.creation.compose.layout.RemoteComposable @androidx.compose.runtime.Composable @androidx.compose.runtime.ReadOnlyComposable public static boolean currentProfileSupportsPathClip(androidx.compose.runtime.Composer?, int);
+    method @KotlinOnly @androidx.compose.remote.creation.compose.layout.RemoteComposable @androidx.compose.runtime.Composable @androidx.compose.runtime.ReadOnlyComposable public static boolean currentProfileSupportsThemedColors();
+    method @BytecodeOnly @androidx.compose.remote.creation.compose.layout.RemoteComposable @androidx.compose.runtime.Composable @androidx.compose.runtime.ReadOnlyComposable public static boolean currentProfileSupportsThemedColors(androidx.compose.runtime.Composer?, int);
+    method @KotlinOnly @androidx.compose.remote.creation.compose.layout.RemoteComposable @androidx.compose.runtime.Composable @androidx.compose.runtime.ReadOnlyComposable public static boolean currentProfileSupportsTouchModifiers();
+    method @BytecodeOnly @androidx.compose.remote.creation.compose.layout.RemoteComposable @androidx.compose.runtime.Composable @androidx.compose.runtime.ReadOnlyComposable public static boolean currentProfileSupportsTouchModifiers(androidx.compose.runtime.Composer?, int);
   }
 
-  public final class RemoteWriterEvents {
-    ctor public RemoteWriterEvents();
-    method @InaccessibleFromKotlin public androidx.collection.IntObjectMap<android.app.PendingIntent> getPendingIntents();
-    property public androidx.collection.IntObjectMap<android.app.PendingIntent> pendingIntents;
+  public final class RemoteProfileKt {
+    method public static androidx.compose.remote.creation.compose.capture.RemoteProfile RemoteProfile(optional @IntRange(from=1L) int apiLevel, optional int profileFlags, optional androidx.collection.IntSet? supportedOperations);
+    method @BytecodeOnly public static androidx.compose.remote.creation.compose.capture.RemoteProfile! RemoteProfile$default(int, int, androidx.collection.IntSet!, int, Object!);
+    method @InaccessibleFromKotlin public static androidx.compose.remote.creation.compose.capture.RemoteProfile getAndroidX(androidx.compose.remote.creation.compose.capture.RemoteProfile.Companion);
+    property @androidx.compose.runtime.Stable public static androidx.compose.remote.creation.compose.capture.RemoteProfile androidx.compose.remote.creation.compose.capture.RemoteProfile.Companion.AndroidX;
   }
 
 }
@@ -259,9 +299,6 @@ package androidx.compose.remote.creation.compose.layout {
     method @androidx.compose.runtime.Stable public androidx.compose.remote.creation.compose.layout.RemoteArrangement.HorizontalOrVertical spacedBy(androidx.compose.remote.creation.compose.state.RemoteDp space);
     method @androidx.compose.runtime.Stable public androidx.compose.remote.creation.compose.layout.RemoteArrangement.Horizontal spacedBy(androidx.compose.remote.creation.compose.state.RemoteDp space, androidx.compose.remote.creation.compose.layout.RemoteAlignment.Horizontal alignment);
     method @androidx.compose.runtime.Stable public androidx.compose.remote.creation.compose.layout.RemoteArrangement.Vertical spacedBy(androidx.compose.remote.creation.compose.state.RemoteDp space, androidx.compose.remote.creation.compose.layout.RemoteAlignment.Vertical alignment);
-    method @androidx.compose.runtime.Stable public androidx.compose.remote.creation.compose.layout.RemoteArrangement.HorizontalOrVertical spacedBy(androidx.compose.remote.creation.compose.state.RemoteFloat space);
-    method @androidx.compose.runtime.Stable public androidx.compose.remote.creation.compose.layout.RemoteArrangement.Horizontal spacedBy(androidx.compose.remote.creation.compose.state.RemoteFloat space, androidx.compose.remote.creation.compose.layout.RemoteAlignment.Horizontal alignment);
-    method @androidx.compose.runtime.Stable public androidx.compose.remote.creation.compose.layout.RemoteArrangement.Vertical spacedBy(androidx.compose.remote.creation.compose.state.RemoteFloat space, androidx.compose.remote.creation.compose.layout.RemoteAlignment.Vertical alignment);
     property public androidx.compose.remote.creation.compose.layout.RemoteArrangement.Vertical Bottom;
     property public androidx.compose.remote.creation.compose.layout.RemoteArrangement.HorizontalOrVertical Center;
     property public androidx.compose.remote.creation.compose.layout.RemoteArrangement.Horizontal End;
@@ -293,8 +330,8 @@ package androidx.compose.remote.creation.compose.layout {
   }
 
   public final class RemoteCanvasComposableKt {
-    method @BytecodeOnly @androidx.compose.remote.creation.compose.layout.RemoteComposable @androidx.compose.runtime.Composable public static void RemoteCanvas(androidx.compose.remote.creation.compose.modifier.RemoteModifier?, kotlin.jvm.functions.Function1<? super androidx.compose.remote.creation.compose.layout.RemoteDrawScope!,kotlin.Unit!>, androidx.compose.runtime.Composer?, int, int);
-    method @KotlinOnly @androidx.compose.remote.creation.compose.layout.RemoteComposable @androidx.compose.runtime.Composable public static void RemoteCanvas(optional androidx.compose.remote.creation.compose.modifier.RemoteModifier modifier, kotlin.jvm.functions.Function1<androidx.compose.remote.creation.compose.layout.RemoteDrawScope,kotlin.Unit> onDraw);
+    method @BytecodeOnly @androidx.compose.remote.creation.compose.layout.RemoteComposable @androidx.compose.runtime.Composable public static void RemoteCanvas(androidx.compose.remote.creation.compose.modifier.RemoteModifier, kotlin.jvm.functions.Function1<? super androidx.compose.remote.creation.compose.layout.RemoteDrawScope!,kotlin.Unit!>, androidx.compose.runtime.Composer?, int);
+    method @KotlinOnly @androidx.compose.remote.creation.compose.layout.RemoteComposable @androidx.compose.runtime.Composable public static void RemoteCanvas(androidx.compose.remote.creation.compose.modifier.RemoteModifier modifier, kotlin.jvm.functions.Function1<androidx.compose.remote.creation.compose.layout.RemoteDrawScope,kotlin.Unit> onDraw);
   }
 
   public final class RemoteCollapsibleColumnKt {
@@ -333,10 +370,8 @@ package androidx.compose.remote.creation.compose.layout {
   @androidx.compose.runtime.ComposableTargetMarker(description="RemoteCompose Composable") @kotlin.annotation.Retention(kotlin.annotation.AnnotationRetention.BINARY) @kotlin.annotation.Target(allowedTargets={kotlin.annotation.AnnotationTarget.FUNCTION, kotlin.annotation.AnnotationTarget.PROPERTY_GETTER, kotlin.annotation.AnnotationTarget.TYPE, kotlin.annotation.AnnotationTarget.TYPE_PARAMETER}) public @interface RemoteComposable {
   }
 
-  public final class RemoteContentDrawScope extends androidx.compose.remote.creation.compose.layout.RemoteDrawScope {
+  public sealed nonexhaustive interface RemoteContentDrawScope extends androidx.compose.remote.creation.compose.layout.RemoteDrawScope {
     method public void drawContent();
-    property public androidx.compose.remote.creation.compose.state.RemoteFloat height;
-    property public androidx.compose.remote.creation.compose.state.RemoteFloat width;
   }
 
   @androidx.compose.runtime.Immutable @kotlin.jvm.JvmInline public final value class RemoteContentScale {
@@ -353,79 +388,95 @@ package androidx.compose.remote.creation.compose.layout {
     method @BytecodeOnly public int getFit-hNhX1dw();
     method @BytecodeOnly public int getInside-hNhX1dw();
     method @BytecodeOnly public int getNone-hNhX1dw();
-    property public androidx.compose.remote.creation.compose.layout.RemoteContentScale Crop;
-    property public androidx.compose.remote.creation.compose.layout.RemoteContentScale FillBounds;
-    property public androidx.compose.remote.creation.compose.layout.RemoteContentScale FillHeight;
-    property public androidx.compose.remote.creation.compose.layout.RemoteContentScale FillWidth;
-    property public androidx.compose.remote.creation.compose.layout.RemoteContentScale Fit;
-    property public androidx.compose.remote.creation.compose.layout.RemoteContentScale Inside;
-    property public androidx.compose.remote.creation.compose.layout.RemoteContentScale None;
+    property @androidx.compose.runtime.Stable public androidx.compose.remote.creation.compose.layout.RemoteContentScale Crop;
+    property @androidx.compose.runtime.Stable public androidx.compose.remote.creation.compose.layout.RemoteContentScale FillBounds;
+    property @androidx.compose.runtime.Stable public androidx.compose.remote.creation.compose.layout.RemoteContentScale FillHeight;
+    property @androidx.compose.runtime.Stable public androidx.compose.remote.creation.compose.layout.RemoteContentScale FillWidth;
+    property @androidx.compose.runtime.Stable public androidx.compose.remote.creation.compose.layout.RemoteContentScale Fit;
+    property @androidx.compose.runtime.Stable public androidx.compose.remote.creation.compose.layout.RemoteContentScale Inside;
+    property @androidx.compose.runtime.Stable public androidx.compose.remote.creation.compose.layout.RemoteContentScale None;
   }
 
-  @androidx.compose.remote.creation.compose.layout.RemoteDrawScopeMarker public class RemoteDrawScope implements androidx.compose.remote.creation.compose.state.RemoteStateScope {
-    method public final void clipRect(optional androidx.compose.remote.creation.compose.state.RemoteFloat left, optional androidx.compose.remote.creation.compose.state.RemoteFloat top, optional androidx.compose.remote.creation.compose.state.RemoteFloat right, optional androidx.compose.remote.creation.compose.state.RemoteFloat bottom, kotlin.jvm.functions.Function1<? super androidx.compose.remote.creation.compose.layout.RemoteDrawScope,kotlin.Unit> block);
+  @androidx.compose.runtime.Immutable public final class RemoteCornerRadius {
+    ctor public RemoteCornerRadius(androidx.compose.remote.creation.compose.state.RemoteFloat x, optional androidx.compose.remote.creation.compose.state.RemoteFloat y);
+    ctor @BytecodeOnly public RemoteCornerRadius(androidx.compose.remote.creation.compose.state.RemoteFloat!, androidx.compose.remote.creation.compose.state.RemoteFloat!, int, kotlin.jvm.internal.DefaultConstructorMarker!);
+    method @InaccessibleFromKotlin public androidx.compose.remote.creation.compose.state.RemoteFloat getX();
+    method @InaccessibleFromKotlin public androidx.compose.remote.creation.compose.state.RemoteFloat getY();
+    property public androidx.compose.remote.creation.compose.state.RemoteFloat x;
+    property public androidx.compose.remote.creation.compose.state.RemoteFloat y;
+    field public static final androidx.compose.remote.creation.compose.layout.RemoteCornerRadius.Companion Companion;
+  }
+
+  public static final class RemoteCornerRadius.Companion {
+    method @InaccessibleFromKotlin public androidx.compose.remote.creation.compose.layout.RemoteCornerRadius getZero();
+    property public androidx.compose.remote.creation.compose.layout.RemoteCornerRadius Zero;
+  }
+
+  @androidx.compose.remote.creation.compose.layout.RemoteDrawScopeMarker public sealed nonexhaustive interface RemoteDrawScope extends androidx.compose.remote.creation.compose.state.RemoteStateScope {
+    method public default void clipRect(optional androidx.compose.remote.creation.compose.state.RemoteFloat left, optional androidx.compose.remote.creation.compose.state.RemoteFloat top, optional androidx.compose.remote.creation.compose.state.RemoteFloat right, optional androidx.compose.remote.creation.compose.state.RemoteFloat bottom, kotlin.jvm.functions.Function1<? super androidx.compose.remote.creation.compose.layout.RemoteDrawScope,kotlin.Unit> block);
     method @BytecodeOnly public static void clipRect$default(androidx.compose.remote.creation.compose.layout.RemoteDrawScope!, androidx.compose.remote.creation.compose.state.RemoteFloat!, androidx.compose.remote.creation.compose.state.RemoteFloat!, androidx.compose.remote.creation.compose.state.RemoteFloat!, androidx.compose.remote.creation.compose.state.RemoteFloat!, kotlin.jvm.functions.Function1!, int, Object!);
-    method public final void drawArc(androidx.compose.remote.creation.compose.state.RemotePaint? paint, androidx.compose.remote.creation.compose.state.RemoteFloat startAngle, androidx.compose.remote.creation.compose.state.RemoteFloat sweepAngle, boolean useCenter, optional androidx.compose.remote.creation.compose.layout.RemoteOffset topLeft, optional androidx.compose.remote.creation.compose.layout.RemoteSize size);
+    method public void drawArc(androidx.compose.remote.creation.compose.state.RemotePaint paint, androidx.compose.remote.creation.compose.state.RemoteFloat startAngle, androidx.compose.remote.creation.compose.state.RemoteFloat sweepAngle, boolean useCenter, optional androidx.compose.remote.creation.compose.layout.RemoteOffset topLeft, optional androidx.compose.remote.creation.compose.layout.RemoteSize size);
     method @BytecodeOnly public static void drawArc$default(androidx.compose.remote.creation.compose.layout.RemoteDrawScope!, androidx.compose.remote.creation.compose.state.RemotePaint!, androidx.compose.remote.creation.compose.state.RemoteFloat!, androidx.compose.remote.creation.compose.state.RemoteFloat!, boolean, androidx.compose.remote.creation.compose.layout.RemoteOffset!, androidx.compose.remote.creation.compose.layout.RemoteSize!, int, Object!);
-    method public final void drawCircle(androidx.compose.remote.creation.compose.state.RemotePaint? paint, androidx.compose.remote.creation.compose.state.RemoteFloat radius, optional androidx.compose.remote.creation.compose.layout.RemoteOffset center);
+    method public void drawCircle(androidx.compose.remote.creation.compose.state.RemotePaint paint, androidx.compose.remote.creation.compose.state.RemoteFloat radius, optional androidx.compose.remote.creation.compose.layout.RemoteOffset center);
     method @BytecodeOnly public static void drawCircle$default(androidx.compose.remote.creation.compose.layout.RemoteDrawScope!, androidx.compose.remote.creation.compose.state.RemotePaint!, androidx.compose.remote.creation.compose.state.RemoteFloat!, androidx.compose.remote.creation.compose.layout.RemoteOffset!, int, Object!);
-    method public final void drawImage(androidx.compose.remote.creation.compose.state.RemoteImageBitmap image, optional androidx.compose.remote.creation.compose.layout.RemoteOffset topLeft, optional androidx.compose.remote.creation.compose.state.RemotePaint? paint);
+    method public void drawImage(androidx.compose.remote.creation.compose.state.RemoteImageBitmap image, optional androidx.compose.remote.creation.compose.layout.RemoteOffset topLeft, optional androidx.compose.remote.creation.compose.state.RemotePaint paint);
     method @BytecodeOnly public static void drawImage$default(androidx.compose.remote.creation.compose.layout.RemoteDrawScope!, androidx.compose.remote.creation.compose.state.RemoteImageBitmap!, androidx.compose.remote.creation.compose.layout.RemoteOffset!, androidx.compose.remote.creation.compose.state.RemotePaint!, int, Object!);
-    method public final void drawLine(androidx.compose.remote.creation.compose.state.RemotePaint? paint, androidx.compose.remote.creation.compose.layout.RemoteOffset start, androidx.compose.remote.creation.compose.layout.RemoteOffset end);
-    method public final void drawOval(androidx.compose.remote.creation.compose.state.RemotePaint? paint, optional androidx.compose.remote.creation.compose.layout.RemoteOffset topLeft, optional androidx.compose.remote.creation.compose.layout.RemoteSize size);
+    method public void drawLine(androidx.compose.remote.creation.compose.state.RemotePaint paint, androidx.compose.remote.creation.compose.layout.RemoteOffset start, androidx.compose.remote.creation.compose.layout.RemoteOffset end);
+    method public void drawOval(androidx.compose.remote.creation.compose.state.RemotePaint paint, optional androidx.compose.remote.creation.compose.layout.RemoteOffset topLeft, optional androidx.compose.remote.creation.compose.layout.RemoteSize size);
     method @BytecodeOnly public static void drawOval$default(androidx.compose.remote.creation.compose.layout.RemoteDrawScope!, androidx.compose.remote.creation.compose.state.RemotePaint!, androidx.compose.remote.creation.compose.layout.RemoteOffset!, androidx.compose.remote.creation.compose.layout.RemoteSize!, int, Object!);
-    method public final void drawRect(androidx.compose.remote.creation.compose.state.RemotePaint? paint, optional androidx.compose.remote.creation.compose.layout.RemoteOffset topLeft, optional androidx.compose.remote.creation.compose.layout.RemoteSize size);
+    method public void drawRect(androidx.compose.remote.creation.compose.state.RemotePaint paint, optional androidx.compose.remote.creation.compose.layout.RemoteOffset topLeft, optional androidx.compose.remote.creation.compose.layout.RemoteSize size);
     method @BytecodeOnly public static void drawRect$default(androidx.compose.remote.creation.compose.layout.RemoteDrawScope!, androidx.compose.remote.creation.compose.state.RemotePaint!, androidx.compose.remote.creation.compose.layout.RemoteOffset!, androidx.compose.remote.creation.compose.layout.RemoteSize!, int, Object!);
-    method public final void drawRoundRect(androidx.compose.remote.creation.compose.state.RemotePaint? paint, optional androidx.compose.remote.creation.compose.layout.RemoteOffset topLeft, optional androidx.compose.remote.creation.compose.layout.RemoteSize size, optional androidx.compose.remote.creation.compose.layout.RemoteOffset cornerRadius);
-    method @BytecodeOnly public static void drawRoundRect$default(androidx.compose.remote.creation.compose.layout.RemoteDrawScope!, androidx.compose.remote.creation.compose.state.RemotePaint!, androidx.compose.remote.creation.compose.layout.RemoteOffset!, androidx.compose.remote.creation.compose.layout.RemoteSize!, androidx.compose.remote.creation.compose.layout.RemoteOffset!, int, Object!);
-    method public final void drawText(androidx.compose.remote.creation.compose.state.RemoteString text, androidx.compose.remote.creation.compose.state.RemoteFloat x, androidx.compose.remote.creation.compose.state.RemoteFloat y, optional androidx.compose.remote.creation.compose.state.RemotePaint? paint);
-    method @BytecodeOnly public static void drawText$default(androidx.compose.remote.creation.compose.layout.RemoteDrawScope!, androidx.compose.remote.creation.compose.state.RemoteString!, androidx.compose.remote.creation.compose.state.RemoteFloat!, androidx.compose.remote.creation.compose.state.RemoteFloat!, androidx.compose.remote.creation.compose.state.RemotePaint!, int, Object!);
-    method public final void drawTextOnCircle(androidx.compose.remote.creation.compose.state.RemoteString text, androidx.compose.remote.creation.compose.layout.RemoteOffset center, androidx.compose.remote.creation.compose.state.RemoteFloat radius, androidx.compose.remote.creation.compose.state.RemoteFloat startAngle, androidx.compose.remote.creation.compose.state.RemoteFloat warpRadiusOffset, optional androidx.compose.remote.creation.compose.state.RemotePaint? paint, optional androidx.compose.remote.creation.compose.layout.RemoteDrawScope.CircularAlignment alignment, optional androidx.compose.remote.creation.compose.layout.RemoteDrawScope.CircularPlacement placement);
-    method @BytecodeOnly public static void drawTextOnCircle$default(androidx.compose.remote.creation.compose.layout.RemoteDrawScope!, androidx.compose.remote.creation.compose.state.RemoteString!, androidx.compose.remote.creation.compose.layout.RemoteOffset!, androidx.compose.remote.creation.compose.state.RemoteFloat!, androidx.compose.remote.creation.compose.state.RemoteFloat!, androidx.compose.remote.creation.compose.state.RemoteFloat!, androidx.compose.remote.creation.compose.state.RemotePaint!, androidx.compose.remote.creation.compose.layout.RemoteDrawScope.CircularAlignment!, androidx.compose.remote.creation.compose.layout.RemoteDrawScope.CircularPlacement!, int, Object!);
-    method @InaccessibleFromKotlin public final androidx.compose.remote.creation.compose.layout.RemoteOffset getCenter();
-    method @BytecodeOnly public androidx.compose.remote.creation.compose.capture.RemoteDensity getDensity();
-    method @BytecodeOnly public int getDensityBehavior-mlTm0_4();
-    method @BytecodeOnly public float getFloatId(androidx.compose.remote.creation.compose.state.RemoteValue<? extends java.lang.Object!>);
+    method public void drawRoundRect(androidx.compose.remote.creation.compose.state.RemotePaint paint, optional androidx.compose.remote.creation.compose.layout.RemoteOffset topLeft, optional androidx.compose.remote.creation.compose.layout.RemoteSize size, optional androidx.compose.remote.creation.compose.layout.RemoteCornerRadius cornerRadius);
+    method @BytecodeOnly public static void drawRoundRect$default(androidx.compose.remote.creation.compose.layout.RemoteDrawScope!, androidx.compose.remote.creation.compose.state.RemotePaint!, androidx.compose.remote.creation.compose.layout.RemoteOffset!, androidx.compose.remote.creation.compose.layout.RemoteSize!, androidx.compose.remote.creation.compose.layout.RemoteCornerRadius!, int, Object!);
+    method public void drawText(androidx.compose.remote.creation.compose.state.RemoteString text, androidx.compose.remote.creation.compose.state.RemoteFloat x, androidx.compose.remote.creation.compose.state.RemoteFloat y, androidx.compose.remote.creation.compose.state.RemotePaint paint);
+    method @KotlinOnly public void drawTextOnCircle(androidx.compose.remote.creation.compose.state.RemoteString text, androidx.compose.remote.creation.compose.layout.RemoteOffset center, androidx.compose.remote.creation.compose.state.RemoteFloat radius, androidx.compose.remote.creation.compose.state.RemoteFloat startAngle, androidx.compose.remote.creation.compose.state.RemoteFloat warpRadiusOffset, androidx.compose.remote.creation.compose.state.RemotePaint paint, optional androidx.compose.remote.creation.compose.layout.RemoteDrawScope.CircularAlignment alignment, optional androidx.compose.remote.creation.compose.layout.RemoteDrawScope.CircularPlacement placement);
+    method @BytecodeOnly public void drawTextOnCircle-zILJ5Lw(androidx.compose.remote.creation.compose.state.RemoteString, androidx.compose.remote.creation.compose.layout.RemoteOffset, androidx.compose.remote.creation.compose.state.RemoteFloat, androidx.compose.remote.creation.compose.state.RemoteFloat, androidx.compose.remote.creation.compose.state.RemoteFloat, androidx.compose.remote.creation.compose.state.RemotePaint, int, int);
+    method @BytecodeOnly public static void drawTextOnCircle-zILJ5Lw$default(androidx.compose.remote.creation.compose.layout.RemoteDrawScope!, androidx.compose.remote.creation.compose.state.RemoteString!, androidx.compose.remote.creation.compose.layout.RemoteOffset!, androidx.compose.remote.creation.compose.state.RemoteFloat!, androidx.compose.remote.creation.compose.state.RemoteFloat!, androidx.compose.remote.creation.compose.state.RemoteFloat!, androidx.compose.remote.creation.compose.state.RemotePaint!, int, int, int, Object!);
+    method @InaccessibleFromKotlin public default androidx.compose.remote.creation.compose.layout.RemoteOffset getCenter();
     method @InaccessibleFromKotlin public androidx.compose.remote.creation.compose.state.RemoteFloat getHeight();
-    method @BytecodeOnly public int getId(androidx.compose.remote.creation.compose.state.RemoteValue<? extends java.lang.Object!>);
-    method @BytecodeOnly public androidx.compose.remote.creation.compose.layout.RemoteLayoutDirection getLayoutDirection();
-    method @BytecodeOnly public long getLongId(androidx.compose.remote.creation.compose.state.RemoteValue<? extends java.lang.Object!>);
-    method @BytecodeOnly public androidx.compose.remote.creation.compose.state.RemoteStateScope getParentScope();
-    method @InaccessibleFromKotlin public final androidx.compose.remote.creation.compose.layout.RemoteSize getSize();
+    method @InaccessibleFromKotlin public default androidx.compose.remote.creation.compose.layout.RemoteSize getSize();
     method @InaccessibleFromKotlin public androidx.compose.remote.creation.compose.state.RemoteFloat getWidth();
-    method public androidx.compose.remote.creation.compose.layout.RemoteComponentToken? resolveComponentToken();
-    method public final void rotate(androidx.compose.remote.creation.compose.state.RemoteFloat degrees, optional androidx.compose.remote.creation.compose.layout.RemoteOffset pivot, kotlin.jvm.functions.Function1<? super androidx.compose.remote.creation.compose.layout.RemoteDrawScope,kotlin.Unit> block);
+    method public default void rotate(androidx.compose.remote.creation.compose.state.RemoteFloat degrees, optional androidx.compose.remote.creation.compose.layout.RemoteOffset pivot, kotlin.jvm.functions.Function1<? super androidx.compose.remote.creation.compose.layout.RemoteDrawScope,kotlin.Unit> block);
     method @BytecodeOnly public static void rotate$default(androidx.compose.remote.creation.compose.layout.RemoteDrawScope!, androidx.compose.remote.creation.compose.state.RemoteFloat!, androidx.compose.remote.creation.compose.layout.RemoteOffset!, kotlin.jvm.functions.Function1!, int, Object!);
-    method public final void scale(androidx.compose.remote.creation.compose.state.RemoteFloat scale, optional androidx.compose.remote.creation.compose.layout.RemoteOffset pivot, kotlin.jvm.functions.Function1<? super androidx.compose.remote.creation.compose.layout.RemoteDrawScope,kotlin.Unit> block);
-    method public final void scale(androidx.compose.remote.creation.compose.state.RemoteFloat scaleX, androidx.compose.remote.creation.compose.state.RemoteFloat scaleY, optional androidx.compose.remote.creation.compose.layout.RemoteOffset pivot, kotlin.jvm.functions.Function1<? super androidx.compose.remote.creation.compose.layout.RemoteDrawScope,kotlin.Unit> block);
+    method public default void scale(androidx.compose.remote.creation.compose.state.RemoteFloat scale, optional androidx.compose.remote.creation.compose.layout.RemoteOffset pivot, kotlin.jvm.functions.Function1<? super androidx.compose.remote.creation.compose.layout.RemoteDrawScope,kotlin.Unit> block);
+    method public default void scale(androidx.compose.remote.creation.compose.state.RemoteFloat scaleX, androidx.compose.remote.creation.compose.state.RemoteFloat scaleY, optional androidx.compose.remote.creation.compose.layout.RemoteOffset pivot, kotlin.jvm.functions.Function1<? super androidx.compose.remote.creation.compose.layout.RemoteDrawScope,kotlin.Unit> block);
     method @BytecodeOnly public static void scale$default(androidx.compose.remote.creation.compose.layout.RemoteDrawScope!, androidx.compose.remote.creation.compose.state.RemoteFloat!, androidx.compose.remote.creation.compose.layout.RemoteOffset!, kotlin.jvm.functions.Function1!, int, Object!);
     method @BytecodeOnly public static void scale$default(androidx.compose.remote.creation.compose.layout.RemoteDrawScope!, androidx.compose.remote.creation.compose.state.RemoteFloat!, androidx.compose.remote.creation.compose.state.RemoteFloat!, androidx.compose.remote.creation.compose.layout.RemoteOffset!, kotlin.jvm.functions.Function1!, int, Object!);
-    method public final void translate(optional androidx.compose.remote.creation.compose.state.RemoteFloat left, optional androidx.compose.remote.creation.compose.state.RemoteFloat top, kotlin.jvm.functions.Function1<? super androidx.compose.remote.creation.compose.layout.RemoteDrawScope,kotlin.Unit> block);
+    method public default void translate(optional androidx.compose.remote.creation.compose.state.RemoteFloat left, optional androidx.compose.remote.creation.compose.state.RemoteFloat top, kotlin.jvm.functions.Function1<? super androidx.compose.remote.creation.compose.layout.RemoteDrawScope,kotlin.Unit> block);
     method @BytecodeOnly public static void translate$default(androidx.compose.remote.creation.compose.layout.RemoteDrawScope!, androidx.compose.remote.creation.compose.state.RemoteFloat!, androidx.compose.remote.creation.compose.state.RemoteFloat!, kotlin.jvm.functions.Function1!, int, Object!);
-    method public final void usePaint(androidx.compose.remote.creation.compose.state.RemotePaint paint, kotlin.jvm.functions.Function0<kotlin.Unit> block);
-    method public final void withTransform(kotlin.jvm.functions.Function1<? super androidx.compose.remote.creation.compose.layout.RemoteDrawTransform,kotlin.Unit> transformBlock, kotlin.jvm.functions.Function1<? super androidx.compose.remote.creation.compose.layout.RemoteDrawScope,kotlin.Unit> drawBlock);
-    property public final androidx.compose.remote.creation.compose.layout.RemoteOffset center;
-    property public androidx.compose.remote.creation.compose.capture.RemoteDensity density;
-    property public androidx.compose.remote.creation.compose.capture.RemoteDensityBehavior densityBehavior;
-    property public float androidx.compose.remote.creation.compose.state.RemoteValue<? extends java.lang.Object?>.floatId;
-    property public androidx.compose.remote.creation.compose.state.RemoteFloat height;
-    property public int androidx.compose.remote.creation.compose.state.RemoteValue<? extends java.lang.Object?>.id;
-    property public androidx.compose.remote.creation.compose.layout.RemoteLayoutDirection layoutDirection;
-    property public long androidx.compose.remote.creation.compose.state.RemoteValue<? extends java.lang.Object?>.longId;
-    property public androidx.compose.remote.creation.compose.state.RemoteStateScope parentScope;
-    property public final androidx.compose.remote.creation.compose.layout.RemoteSize size;
-    property public androidx.compose.remote.creation.compose.state.RemoteFloat width;
+    method public void withTransform(kotlin.jvm.functions.Function1<? super androidx.compose.remote.creation.compose.layout.RemoteDrawTransform,kotlin.Unit> transformBlock, kotlin.jvm.functions.Function1<? super androidx.compose.remote.creation.compose.layout.RemoteDrawScope,kotlin.Unit> drawBlock);
+    property public default androidx.compose.remote.creation.compose.layout.RemoteOffset center;
+    property public abstract androidx.compose.remote.creation.compose.state.RemoteFloat height;
+    property public default androidx.compose.remote.creation.compose.layout.RemoteSize size;
+    property public abstract androidx.compose.remote.creation.compose.state.RemoteFloat width;
   }
 
-  public enum RemoteDrawScope.CircularAlignment {
-    enum_constant public static final androidx.compose.remote.creation.compose.layout.RemoteDrawScope.CircularAlignment Center;
-    enum_constant public static final androidx.compose.remote.creation.compose.layout.RemoteDrawScope.CircularAlignment End;
-    enum_constant public static final androidx.compose.remote.creation.compose.layout.RemoteDrawScope.CircularAlignment Start;
+  @androidx.compose.runtime.Immutable @kotlin.jvm.JvmInline public static final value class RemoteDrawScope.CircularAlignment {
+    method @BytecodeOnly public static androidx.compose.remote.creation.compose.layout.RemoteDrawScope.CircularAlignment! box-impl(int);
+    method @BytecodeOnly public int unbox-impl();
+    field public static final androidx.compose.remote.creation.compose.layout.RemoteDrawScope.CircularAlignment.Companion Companion;
   }
 
-  public enum RemoteDrawScope.CircularPlacement {
-    enum_constant public static final androidx.compose.remote.creation.compose.layout.RemoteDrawScope.CircularPlacement Inside;
-    enum_constant public static final androidx.compose.remote.creation.compose.layout.RemoteDrawScope.CircularPlacement Outside;
+  public static final class RemoteDrawScope.CircularAlignment.Companion {
+    method @BytecodeOnly public int getCenter-3yh83Mw();
+    method @BytecodeOnly public int getEnd-3yh83Mw();
+    method @BytecodeOnly public int getStart-3yh83Mw();
+    property @androidx.compose.runtime.Stable public androidx.compose.remote.creation.compose.layout.RemoteDrawScope.CircularAlignment Center;
+    property @androidx.compose.runtime.Stable public androidx.compose.remote.creation.compose.layout.RemoteDrawScope.CircularAlignment End;
+    property @androidx.compose.runtime.Stable public androidx.compose.remote.creation.compose.layout.RemoteDrawScope.CircularAlignment Start;
+  }
+
+  @androidx.compose.runtime.Immutable @kotlin.jvm.JvmInline public static final value class RemoteDrawScope.CircularPlacement {
+    method @BytecodeOnly public static androidx.compose.remote.creation.compose.layout.RemoteDrawScope.CircularPlacement! box-impl(int);
+    method @BytecodeOnly public int unbox-impl();
+    field public static final androidx.compose.remote.creation.compose.layout.RemoteDrawScope.CircularPlacement.Companion Companion;
+  }
+
+  public static final class RemoteDrawScope.CircularPlacement.Companion {
+    method @BytecodeOnly public int getInside-0QWxfmM();
+    method @BytecodeOnly public int getOutside-0QWxfmM();
+    property @androidx.compose.runtime.Stable public androidx.compose.remote.creation.compose.layout.RemoteDrawScope.CircularPlacement Inside;
+    property @androidx.compose.runtime.Stable public androidx.compose.remote.creation.compose.layout.RemoteDrawScope.CircularPlacement Outside;
   }
 
   @java.lang.annotation.Retention(java.lang.annotation.RetentionPolicy.RUNTIME) @kotlin.DslMarker public @interface RemoteDrawScopeMarker {
@@ -471,24 +522,36 @@ package androidx.compose.remote.creation.compose.layout {
     enum_constant public static final androidx.compose.remote.creation.compose.layout.RemoteLayoutDirection Rtl;
   }
 
+  public final class RemoteLayoutDirectionKt {
+    method @androidx.compose.runtime.Stable public static androidx.compose.remote.creation.compose.layout.RemoteLayoutDirection toRemoteLayoutDirection(androidx.compose.ui.unit.LayoutDirection);
+  }
+
   @java.lang.annotation.Retention(java.lang.annotation.RetentionPolicy.RUNTIME) @kotlin.DslMarker public @interface RemoteLayoutScopeMarker {
   }
 
-  @androidx.compose.runtime.Immutable public final class RemotePaddingValues {
-    ctor public RemotePaddingValues();
-    ctor public RemotePaddingValues(androidx.compose.remote.creation.compose.state.RemoteDp all);
-    ctor public RemotePaddingValues(optional androidx.compose.remote.creation.compose.state.RemoteDp horizontal, optional androidx.compose.remote.creation.compose.state.RemoteDp vertical);
-    ctor public RemotePaddingValues(optional androidx.compose.remote.creation.compose.state.RemoteDp startPadding, optional androidx.compose.remote.creation.compose.state.RemoteDp topPadding, optional androidx.compose.remote.creation.compose.state.RemoteDp endPadding, optional androidx.compose.remote.creation.compose.state.RemoteDp bottomPadding);
-    ctor @BytecodeOnly public RemotePaddingValues(androidx.compose.remote.creation.compose.state.RemoteDp!, androidx.compose.remote.creation.compose.state.RemoteDp!, androidx.compose.remote.creation.compose.state.RemoteDp!, androidx.compose.remote.creation.compose.state.RemoteDp!, int, kotlin.jvm.internal.DefaultConstructorMarker!);
-    ctor @BytecodeOnly public RemotePaddingValues(androidx.compose.remote.creation.compose.state.RemoteDp!, androidx.compose.remote.creation.compose.state.RemoteDp!, int, kotlin.jvm.internal.DefaultConstructorMarker!);
-    method @InaccessibleFromKotlin public androidx.compose.remote.creation.compose.state.RemoteDp getBottomPadding();
-    method @InaccessibleFromKotlin public androidx.compose.remote.creation.compose.state.RemoteDp getEndPadding();
-    method @InaccessibleFromKotlin public androidx.compose.remote.creation.compose.state.RemoteDp getStartPadding();
-    method @InaccessibleFromKotlin public androidx.compose.remote.creation.compose.state.RemoteDp getTopPadding();
-    property public androidx.compose.remote.creation.compose.state.RemoteDp bottomPadding;
-    property public androidx.compose.remote.creation.compose.state.RemoteDp endPadding;
-    property public androidx.compose.remote.creation.compose.state.RemoteDp startPadding;
-    property public androidx.compose.remote.creation.compose.state.RemoteDp topPadding;
+  @androidx.compose.runtime.Immutable public sealed nonexhaustive interface RemotePaddingValues {
+    method @InaccessibleFromKotlin public androidx.compose.remote.creation.compose.state.RemoteDp getBottom();
+    method @InaccessibleFromKotlin public androidx.compose.remote.creation.compose.state.RemoteDp getEnd();
+    method @InaccessibleFromKotlin public androidx.compose.remote.creation.compose.state.RemoteDp getStart();
+    method @InaccessibleFromKotlin public androidx.compose.remote.creation.compose.state.RemoteDp getTop();
+    property public abstract androidx.compose.remote.creation.compose.state.RemoteDp bottom;
+    property public abstract androidx.compose.remote.creation.compose.state.RemoteDp end;
+    property public abstract androidx.compose.remote.creation.compose.state.RemoteDp start;
+    property public abstract androidx.compose.remote.creation.compose.state.RemoteDp top;
+    field public static final androidx.compose.remote.creation.compose.layout.RemotePaddingValues.Companion Companion;
+  }
+
+  public static final class RemotePaddingValues.Companion {
+    method @InaccessibleFromKotlin public androidx.compose.remote.creation.compose.layout.RemotePaddingValues getZero();
+    property @androidx.compose.runtime.Stable public androidx.compose.remote.creation.compose.layout.RemotePaddingValues Zero;
+  }
+
+  public final class RemotePaddingValuesKt {
+    method @androidx.compose.runtime.Stable public static androidx.compose.remote.creation.compose.layout.RemotePaddingValues RemotePaddingValues(androidx.compose.remote.creation.compose.state.RemoteDp all);
+    method @androidx.compose.runtime.Stable public static androidx.compose.remote.creation.compose.layout.RemotePaddingValues RemotePaddingValues(optional androidx.compose.remote.creation.compose.state.RemoteDp horizontal, optional androidx.compose.remote.creation.compose.state.RemoteDp vertical);
+    method @androidx.compose.runtime.Stable public static androidx.compose.remote.creation.compose.layout.RemotePaddingValues RemotePaddingValues(optional androidx.compose.remote.creation.compose.state.RemoteDp start, optional androidx.compose.remote.creation.compose.state.RemoteDp top, optional androidx.compose.remote.creation.compose.state.RemoteDp end, optional androidx.compose.remote.creation.compose.state.RemoteDp bottom);
+    method @BytecodeOnly @androidx.compose.runtime.Stable public static androidx.compose.remote.creation.compose.layout.RemotePaddingValues! RemotePaddingValues$default(androidx.compose.remote.creation.compose.state.RemoteDp!, androidx.compose.remote.creation.compose.state.RemoteDp!, androidx.compose.remote.creation.compose.state.RemoteDp!, androidx.compose.remote.creation.compose.state.RemoteDp!, int, Object!);
+    method @BytecodeOnly @androidx.compose.runtime.Stable public static androidx.compose.remote.creation.compose.layout.RemotePaddingValues! RemotePaddingValues$default(androidx.compose.remote.creation.compose.state.RemoteDp!, androidx.compose.remote.creation.compose.state.RemoteDp!, int, Object!);
   }
 
   @androidx.compose.runtime.Immutable public final class RemotePaintBounds {
@@ -500,11 +563,11 @@ package androidx.compose.remote.creation.compose.layout {
     method @InaccessibleFromKotlin public androidx.compose.remote.creation.compose.state.RemoteFloat getTop();
     method @InaccessibleFromKotlin public androidx.compose.remote.creation.compose.state.RemoteFloat getWidth();
     property public androidx.compose.remote.creation.compose.state.RemoteFloat bottom;
-    property public androidx.compose.remote.creation.compose.state.RemoteFloat height;
+    property @androidx.compose.runtime.Stable public androidx.compose.remote.creation.compose.state.RemoteFloat height;
     property public androidx.compose.remote.creation.compose.state.RemoteFloat left;
     property public androidx.compose.remote.creation.compose.state.RemoteFloat right;
     property public androidx.compose.remote.creation.compose.state.RemoteFloat top;
-    property public androidx.compose.remote.creation.compose.state.RemoteFloat width;
+    property @androidx.compose.runtime.Stable public androidx.compose.remote.creation.compose.state.RemoteFloat width;
   }
 
   public final class RemoteRowKt {
@@ -531,7 +594,6 @@ package androidx.compose.remote.creation.compose.layout {
     method @InaccessibleFromKotlin public androidx.compose.remote.creation.compose.state.RemoteFloat getHeight();
     method @InaccessibleFromKotlin public androidx.compose.remote.creation.compose.state.RemoteFloat getMinDimension();
     method @InaccessibleFromKotlin public androidx.compose.remote.creation.compose.state.RemoteFloat getWidth();
-    method @androidx.compose.runtime.Stable public operator androidx.compose.remote.creation.compose.layout.RemoteSize minus(androidx.compose.remote.creation.compose.layout.RemoteOffset offset);
     property @androidx.compose.runtime.Stable public androidx.compose.remote.creation.compose.layout.RemoteOffset center;
     property public androidx.compose.remote.creation.compose.state.RemoteFloat height;
     property @androidx.compose.runtime.Stable public androidx.compose.remote.creation.compose.state.RemoteFloat minDimension;
@@ -580,15 +642,18 @@ package androidx.compose.remote.creation.compose.modifier {
     method @BytecodeOnly @androidx.compose.runtime.Stable public static androidx.compose.remote.creation.compose.modifier.RemoteModifier! animateEnterExit$default(androidx.compose.remote.creation.compose.modifier.RemoteModifier!, androidx.compose.remote.creation.compose.modifier.RemoteEnterTransition!, androidx.compose.remote.creation.compose.modifier.RemoteExitTransition!, androidx.compose.remote.creation.compose.state.RemoteTweenSpec!, int, int, Object!);
     method @androidx.compose.runtime.Stable public static androidx.compose.remote.creation.compose.modifier.RemoteModifier animationSpec(androidx.compose.remote.creation.compose.modifier.RemoteModifier, optional int animationId, optional androidx.compose.remote.creation.compose.state.RemoteTweenSpec motionSpec, optional androidx.compose.remote.creation.compose.state.RemoteTweenSpec visibilitySpec, optional androidx.compose.remote.creation.compose.modifier.RemoteEnterTransition enter, optional androidx.compose.remote.creation.compose.modifier.RemoteExitTransition exit, optional boolean enabled);
     method @BytecodeOnly @androidx.compose.runtime.Stable public static androidx.compose.remote.creation.compose.modifier.RemoteModifier! animationSpec$default(androidx.compose.remote.creation.compose.modifier.RemoteModifier!, int, androidx.compose.remote.creation.compose.state.RemoteTweenSpec!, androidx.compose.remote.creation.compose.state.RemoteTweenSpec!, androidx.compose.remote.creation.compose.modifier.RemoteEnterTransition!, androidx.compose.remote.creation.compose.modifier.RemoteExitTransition!, boolean, int, Object!);
-    method @androidx.compose.runtime.Stable public static androidx.compose.remote.creation.compose.modifier.RemoteModifier sharedBounds(androidx.compose.remote.creation.compose.modifier.RemoteModifier, int key, optional androidx.compose.remote.creation.compose.state.RemoteTweenSpec spec, optional androidx.compose.remote.creation.compose.modifier.RemoteEnterTransition enter, optional androidx.compose.remote.creation.compose.modifier.RemoteExitTransition exit);
+    method @androidx.compose.runtime.Stable public static androidx.compose.remote.creation.compose.modifier.RemoteModifier sharedBounds(androidx.compose.remote.creation.compose.modifier.RemoteModifier, @IntRange(from=1L) int key, optional androidx.compose.remote.creation.compose.state.RemoteTweenSpec spec, optional androidx.compose.remote.creation.compose.modifier.RemoteEnterTransition enter, optional androidx.compose.remote.creation.compose.modifier.RemoteExitTransition exit);
     method @BytecodeOnly @androidx.compose.runtime.Stable public static androidx.compose.remote.creation.compose.modifier.RemoteModifier! sharedBounds$default(androidx.compose.remote.creation.compose.modifier.RemoteModifier!, int, androidx.compose.remote.creation.compose.state.RemoteTweenSpec!, androidx.compose.remote.creation.compose.modifier.RemoteEnterTransition!, androidx.compose.remote.creation.compose.modifier.RemoteExitTransition!, int, Object!);
-    method @androidx.compose.runtime.Stable public static androidx.compose.remote.creation.compose.modifier.RemoteModifier sharedElement(androidx.compose.remote.creation.compose.modifier.RemoteModifier, int key, optional androidx.compose.remote.creation.compose.state.RemoteTweenSpec spec, optional androidx.compose.remote.creation.compose.modifier.RemoteEnterTransition enter, optional androidx.compose.remote.creation.compose.modifier.RemoteExitTransition exit);
+    method @androidx.compose.runtime.Stable public static androidx.compose.remote.creation.compose.modifier.RemoteModifier sharedElement(androidx.compose.remote.creation.compose.modifier.RemoteModifier, @IntRange(from=1L) int key, optional androidx.compose.remote.creation.compose.state.RemoteTweenSpec spec, optional androidx.compose.remote.creation.compose.modifier.RemoteEnterTransition enter, optional androidx.compose.remote.creation.compose.modifier.RemoteExitTransition exit);
     method @BytecodeOnly @androidx.compose.runtime.Stable public static androidx.compose.remote.creation.compose.modifier.RemoteModifier! sharedElement$default(androidx.compose.remote.creation.compose.modifier.RemoteModifier!, int, androidx.compose.remote.creation.compose.state.RemoteTweenSpec!, androidx.compose.remote.creation.compose.modifier.RemoteEnterTransition!, androidx.compose.remote.creation.compose.modifier.RemoteExitTransition!, int, Object!);
   }
 
   public final class BackgroundModifierKt {
     method @androidx.compose.runtime.Stable public static androidx.compose.remote.creation.compose.modifier.RemoteModifier background(androidx.compose.remote.creation.compose.modifier.RemoteModifier, androidx.compose.remote.creation.compose.painter.RemotePainter painter);
-    method @androidx.compose.runtime.Stable public static androidx.compose.remote.creation.compose.modifier.RemoteModifier background(androidx.compose.remote.creation.compose.modifier.RemoteModifier, androidx.compose.remote.creation.compose.state.RemoteColor color);
+    method @androidx.compose.runtime.Stable public static androidx.compose.remote.creation.compose.modifier.RemoteModifier background(androidx.compose.remote.creation.compose.modifier.RemoteModifier, androidx.compose.remote.creation.compose.shaders.RemoteBrush brush, optional androidx.compose.remote.creation.compose.shapes.RemoteShape shape);
+    method @androidx.compose.runtime.Stable public static androidx.compose.remote.creation.compose.modifier.RemoteModifier background(androidx.compose.remote.creation.compose.modifier.RemoteModifier, androidx.compose.remote.creation.compose.state.RemoteColor color, optional androidx.compose.remote.creation.compose.shapes.RemoteShape shape);
+    method @BytecodeOnly @androidx.compose.runtime.Stable public static androidx.compose.remote.creation.compose.modifier.RemoteModifier! background$default(androidx.compose.remote.creation.compose.modifier.RemoteModifier!, androidx.compose.remote.creation.compose.shaders.RemoteBrush!, androidx.compose.remote.creation.compose.shapes.RemoteShape!, int, Object!);
+    method @BytecodeOnly @androidx.compose.runtime.Stable public static androidx.compose.remote.creation.compose.modifier.RemoteModifier! background$default(androidx.compose.remote.creation.compose.modifier.RemoteModifier!, androidx.compose.remote.creation.compose.state.RemoteColor!, androidx.compose.remote.creation.compose.shapes.RemoteShape!, int, Object!);
   }
 
   public final class BorderModifierKt {
@@ -613,14 +678,16 @@ package androidx.compose.remote.creation.compose.modifier {
   }
 
   public final class DrawWithContentModifierKt {
-    method public static androidx.compose.remote.creation.compose.modifier.RemoteModifier drawWithContent(androidx.compose.remote.creation.compose.modifier.RemoteModifier, kotlin.jvm.functions.Function1<? super androidx.compose.remote.creation.compose.layout.RemoteContentDrawScope,kotlin.Unit> onDraw);
+    method @androidx.compose.runtime.Stable public static androidx.compose.remote.creation.compose.modifier.RemoteModifier drawWithContent(androidx.compose.remote.creation.compose.modifier.RemoteModifier, kotlin.jvm.functions.Function1<? super androidx.compose.remote.creation.compose.layout.RemoteContentDrawScope,kotlin.Unit> onDraw);
   }
 
   public final class GraphicsLayerModifierKt {
-    method @KotlinOnly @androidx.compose.runtime.Stable public static androidx.compose.remote.creation.compose.modifier.RemoteModifier graphicsLayer(androidx.compose.remote.creation.compose.modifier.RemoteModifier, optional androidx.compose.remote.creation.compose.state.RemoteFloat scaleX, optional androidx.compose.remote.creation.compose.state.RemoteFloat scaleY, optional androidx.compose.remote.creation.compose.state.RemoteFloat rotationX, optional androidx.compose.remote.creation.compose.state.RemoteFloat rotationY, optional androidx.compose.remote.creation.compose.state.RemoteFloat rotationZ, optional androidx.compose.remote.creation.compose.state.RemoteFloat shadowElevation, optional androidx.compose.remote.creation.compose.state.RemoteFloat transformOriginX, optional androidx.compose.remote.creation.compose.state.RemoteFloat transformOriginY, optional androidx.compose.remote.creation.compose.state.RemoteFloat translationX, optional androidx.compose.remote.creation.compose.state.RemoteFloat translationY, optional androidx.compose.remote.creation.compose.state.RemoteFloat alpha, optional androidx.compose.remote.creation.compose.shapes.RemoteShape shape, optional androidx.compose.remote.creation.compose.state.RemoteCompositingStrategy compositingStrategy, optional androidx.compose.remote.creation.compose.state.RemoteFloat cameraDistance, optional androidx.compose.remote.creation.compose.modifier.RemoteRenderEffect? renderEffect);
-    method public static androidx.compose.remote.creation.compose.modifier.RemoteModifier graphicsLayer(androidx.compose.remote.creation.compose.modifier.RemoteModifier, kotlin.jvm.functions.Function1<? super androidx.compose.remote.creation.compose.modifier.RemoteGraphicsLayerScope,kotlin.Unit> block);
-    method @BytecodeOnly @androidx.compose.runtime.Stable public static androidx.compose.remote.creation.compose.modifier.RemoteModifier graphicsLayer-TEzLLdU(androidx.compose.remote.creation.compose.modifier.RemoteModifier, androidx.compose.remote.creation.compose.state.RemoteFloat, androidx.compose.remote.creation.compose.state.RemoteFloat, androidx.compose.remote.creation.compose.state.RemoteFloat, androidx.compose.remote.creation.compose.state.RemoteFloat, androidx.compose.remote.creation.compose.state.RemoteFloat, androidx.compose.remote.creation.compose.state.RemoteFloat, androidx.compose.remote.creation.compose.state.RemoteFloat, androidx.compose.remote.creation.compose.state.RemoteFloat, androidx.compose.remote.creation.compose.state.RemoteFloat, androidx.compose.remote.creation.compose.state.RemoteFloat, androidx.compose.remote.creation.compose.state.RemoteFloat, androidx.compose.remote.creation.compose.shapes.RemoteShape, int, androidx.compose.remote.creation.compose.state.RemoteFloat, androidx.compose.remote.creation.compose.modifier.RemoteRenderEffect?);
-    method @BytecodeOnly @androidx.compose.runtime.Stable public static androidx.compose.remote.creation.compose.modifier.RemoteModifier! graphicsLayer-TEzLLdU$default(androidx.compose.remote.creation.compose.modifier.RemoteModifier!, androidx.compose.remote.creation.compose.state.RemoteFloat!, androidx.compose.remote.creation.compose.state.RemoteFloat!, androidx.compose.remote.creation.compose.state.RemoteFloat!, androidx.compose.remote.creation.compose.state.RemoteFloat!, androidx.compose.remote.creation.compose.state.RemoteFloat!, androidx.compose.remote.creation.compose.state.RemoteFloat!, androidx.compose.remote.creation.compose.state.RemoteFloat!, androidx.compose.remote.creation.compose.state.RemoteFloat!, androidx.compose.remote.creation.compose.state.RemoteFloat!, androidx.compose.remote.creation.compose.state.RemoteFloat!, androidx.compose.remote.creation.compose.state.RemoteFloat!, androidx.compose.remote.creation.compose.shapes.RemoteShape!, int, androidx.compose.remote.creation.compose.state.RemoteFloat!, androidx.compose.remote.creation.compose.modifier.RemoteRenderEffect!, int, Object!);
+    method @KotlinOnly @androidx.compose.runtime.Stable public static androidx.compose.remote.creation.compose.modifier.RemoteModifier graphicsLayer(androidx.compose.remote.creation.compose.modifier.RemoteModifier, optional androidx.compose.remote.creation.compose.state.RemoteFloat scaleX, optional androidx.compose.remote.creation.compose.state.RemoteFloat scaleY, optional androidx.compose.remote.creation.compose.state.RemoteFloat alpha, optional androidx.compose.remote.creation.compose.state.RemoteFloat translationX, optional androidx.compose.remote.creation.compose.state.RemoteFloat translationY, optional androidx.compose.remote.creation.compose.state.RemoteFloat shadowElevation, optional androidx.compose.remote.creation.compose.state.RemoteFloat rotationX, optional androidx.compose.remote.creation.compose.state.RemoteFloat rotationY, optional androidx.compose.remote.creation.compose.state.RemoteFloat rotationZ, optional androidx.compose.remote.creation.compose.state.RemoteFloat cameraDistance, optional androidx.compose.remote.creation.compose.state.RemoteFloat transformOriginX, optional androidx.compose.remote.creation.compose.state.RemoteFloat transformOriginY, optional androidx.compose.remote.creation.compose.shapes.RemoteShape shape, optional androidx.compose.remote.creation.compose.modifier.RemoteRenderEffect? renderEffect, optional androidx.compose.remote.creation.compose.state.RemoteCompositingStrategy compositingStrategy);
+    method @androidx.compose.runtime.Stable public static androidx.compose.remote.creation.compose.modifier.RemoteModifier graphicsLayer(androidx.compose.remote.creation.compose.modifier.RemoteModifier, kotlin.jvm.functions.Function1<? super androidx.compose.remote.creation.compose.modifier.RemoteGraphicsLayerScope,kotlin.Unit> block);
+    method @BytecodeOnly @androidx.compose.runtime.Stable public static androidx.compose.remote.creation.compose.modifier.RemoteModifier graphicsLayer-X7PwIJc(androidx.compose.remote.creation.compose.modifier.RemoteModifier, androidx.compose.remote.creation.compose.state.RemoteFloat, androidx.compose.remote.creation.compose.state.RemoteFloat, androidx.compose.remote.creation.compose.state.RemoteFloat, androidx.compose.remote.creation.compose.state.RemoteFloat, androidx.compose.remote.creation.compose.state.RemoteFloat, androidx.compose.remote.creation.compose.state.RemoteFloat, androidx.compose.remote.creation.compose.state.RemoteFloat, androidx.compose.remote.creation.compose.state.RemoteFloat, androidx.compose.remote.creation.compose.state.RemoteFloat, androidx.compose.remote.creation.compose.state.RemoteFloat, androidx.compose.remote.creation.compose.state.RemoteFloat, androidx.compose.remote.creation.compose.state.RemoteFloat, androidx.compose.remote.creation.compose.shapes.RemoteShape, androidx.compose.remote.creation.compose.modifier.RemoteRenderEffect?, int);
+    method @BytecodeOnly @androidx.compose.runtime.Stable public static androidx.compose.remote.creation.compose.modifier.RemoteModifier! graphicsLayer-X7PwIJc$default(androidx.compose.remote.creation.compose.modifier.RemoteModifier!, androidx.compose.remote.creation.compose.state.RemoteFloat!, androidx.compose.remote.creation.compose.state.RemoteFloat!, androidx.compose.remote.creation.compose.state.RemoteFloat!, androidx.compose.remote.creation.compose.state.RemoteFloat!, androidx.compose.remote.creation.compose.state.RemoteFloat!, androidx.compose.remote.creation.compose.state.RemoteFloat!, androidx.compose.remote.creation.compose.state.RemoteFloat!, androidx.compose.remote.creation.compose.state.RemoteFloat!, androidx.compose.remote.creation.compose.state.RemoteFloat!, androidx.compose.remote.creation.compose.state.RemoteFloat!, androidx.compose.remote.creation.compose.state.RemoteFloat!, androidx.compose.remote.creation.compose.state.RemoteFloat!, androidx.compose.remote.creation.compose.shapes.RemoteShape!, androidx.compose.remote.creation.compose.modifier.RemoteRenderEffect!, int, int, Object!);
+    property public static float DefaultCameraDistance;
+    field public static final float DefaultCameraDistance = 8.0f;
   }
 
   public final class HeightInModifierKt {
@@ -631,13 +698,12 @@ package androidx.compose.remote.creation.compose.modifier {
   public final class HeightModifierKt {
     method @androidx.compose.runtime.Stable public static androidx.compose.remote.creation.compose.modifier.RemoteModifier fillMaxHeight(androidx.compose.remote.creation.compose.modifier.RemoteModifier, optional androidx.compose.remote.creation.compose.state.RemoteFloat fraction);
     method @BytecodeOnly @androidx.compose.runtime.Stable public static androidx.compose.remote.creation.compose.modifier.RemoteModifier! fillMaxHeight$default(androidx.compose.remote.creation.compose.modifier.RemoteModifier!, androidx.compose.remote.creation.compose.state.RemoteFloat!, int, Object!);
-    method @androidx.compose.runtime.Stable public static androidx.compose.remote.creation.compose.modifier.RemoteModifier fillParentMaxHeight(androidx.compose.remote.creation.compose.modifier.RemoteModifier, optional androidx.compose.remote.creation.compose.state.RemoteFloat fraction);
-    method @BytecodeOnly @androidx.compose.runtime.Stable public static androidx.compose.remote.creation.compose.modifier.RemoteModifier! fillParentMaxHeight$default(androidx.compose.remote.creation.compose.modifier.RemoteModifier!, androidx.compose.remote.creation.compose.state.RemoteFloat!, int, Object!);
     method @androidx.compose.runtime.Stable public static androidx.compose.remote.creation.compose.modifier.RemoteModifier height(androidx.compose.remote.creation.compose.modifier.RemoteModifier, androidx.compose.remote.creation.compose.state.RemoteDp height);
-    method @androidx.compose.runtime.Stable public static androidx.compose.remote.creation.compose.modifier.RemoteModifier height(androidx.compose.remote.creation.compose.modifier.RemoteModifier, androidx.compose.remote.creation.compose.state.RemoteFloat height);
   }
 
   public final class OffsetModifierKt {
+    method @androidx.compose.runtime.Stable public static androidx.compose.remote.creation.compose.modifier.RemoteModifier absoluteOffset(androidx.compose.remote.creation.compose.modifier.RemoteModifier, optional androidx.compose.remote.creation.compose.state.RemoteDp x, optional androidx.compose.remote.creation.compose.state.RemoteDp y);
+    method @BytecodeOnly @androidx.compose.runtime.Stable public static androidx.compose.remote.creation.compose.modifier.RemoteModifier! absoluteOffset$default(androidx.compose.remote.creation.compose.modifier.RemoteModifier!, androidx.compose.remote.creation.compose.state.RemoteDp!, androidx.compose.remote.creation.compose.state.RemoteDp!, int, Object!);
     method @androidx.compose.runtime.Stable public static androidx.compose.remote.creation.compose.modifier.RemoteModifier offset(androidx.compose.remote.creation.compose.modifier.RemoteModifier, optional androidx.compose.remote.creation.compose.state.RemoteDp x, optional androidx.compose.remote.creation.compose.state.RemoteDp y);
     method @BytecodeOnly @androidx.compose.runtime.Stable public static androidx.compose.remote.creation.compose.modifier.RemoteModifier! offset$default(androidx.compose.remote.creation.compose.modifier.RemoteModifier!, androidx.compose.remote.creation.compose.state.RemoteDp!, androidx.compose.remote.creation.compose.state.RemoteDp!, int, Object!);
   }
@@ -647,13 +713,8 @@ package androidx.compose.remote.creation.compose.modifier {
     method @androidx.compose.runtime.Stable public static androidx.compose.remote.creation.compose.modifier.RemoteModifier padding(androidx.compose.remote.creation.compose.modifier.RemoteModifier, androidx.compose.remote.creation.compose.state.RemoteDp all);
     method @androidx.compose.runtime.Stable public static androidx.compose.remote.creation.compose.modifier.RemoteModifier padding(androidx.compose.remote.creation.compose.modifier.RemoteModifier, optional androidx.compose.remote.creation.compose.state.RemoteDp horizontal, optional androidx.compose.remote.creation.compose.state.RemoteDp vertical);
     method @androidx.compose.runtime.Stable public static androidx.compose.remote.creation.compose.modifier.RemoteModifier padding(androidx.compose.remote.creation.compose.modifier.RemoteModifier, optional androidx.compose.remote.creation.compose.state.RemoteDp start, optional androidx.compose.remote.creation.compose.state.RemoteDp top, optional androidx.compose.remote.creation.compose.state.RemoteDp end, optional androidx.compose.remote.creation.compose.state.RemoteDp bottom);
-    method @androidx.compose.runtime.Stable public static androidx.compose.remote.creation.compose.modifier.RemoteModifier padding(androidx.compose.remote.creation.compose.modifier.RemoteModifier, androidx.compose.remote.creation.compose.state.RemoteFloat all);
-    method @androidx.compose.runtime.Stable public static androidx.compose.remote.creation.compose.modifier.RemoteModifier padding(androidx.compose.remote.creation.compose.modifier.RemoteModifier, optional androidx.compose.remote.creation.compose.state.RemoteFloat horizontal, optional androidx.compose.remote.creation.compose.state.RemoteFloat vertical);
-    method @androidx.compose.runtime.Stable public static androidx.compose.remote.creation.compose.modifier.RemoteModifier padding(androidx.compose.remote.creation.compose.modifier.RemoteModifier, optional androidx.compose.remote.creation.compose.state.RemoteFloat start, optional androidx.compose.remote.creation.compose.state.RemoteFloat top, optional androidx.compose.remote.creation.compose.state.RemoteFloat end, optional androidx.compose.remote.creation.compose.state.RemoteFloat bottom);
     method @BytecodeOnly @androidx.compose.runtime.Stable public static androidx.compose.remote.creation.compose.modifier.RemoteModifier! padding$default(androidx.compose.remote.creation.compose.modifier.RemoteModifier!, androidx.compose.remote.creation.compose.state.RemoteDp!, androidx.compose.remote.creation.compose.state.RemoteDp!, androidx.compose.remote.creation.compose.state.RemoteDp!, androidx.compose.remote.creation.compose.state.RemoteDp!, int, Object!);
     method @BytecodeOnly @androidx.compose.runtime.Stable public static androidx.compose.remote.creation.compose.modifier.RemoteModifier! padding$default(androidx.compose.remote.creation.compose.modifier.RemoteModifier!, androidx.compose.remote.creation.compose.state.RemoteDp!, androidx.compose.remote.creation.compose.state.RemoteDp!, int, Object!);
-    method @BytecodeOnly @androidx.compose.runtime.Stable public static androidx.compose.remote.creation.compose.modifier.RemoteModifier! padding$default(androidx.compose.remote.creation.compose.modifier.RemoteModifier!, androidx.compose.remote.creation.compose.state.RemoteFloat!, androidx.compose.remote.creation.compose.state.RemoteFloat!, androidx.compose.remote.creation.compose.state.RemoteFloat!, androidx.compose.remote.creation.compose.state.RemoteFloat!, int, Object!);
-    method @BytecodeOnly @androidx.compose.runtime.Stable public static androidx.compose.remote.creation.compose.modifier.RemoteModifier! padding$default(androidx.compose.remote.creation.compose.modifier.RemoteModifier!, androidx.compose.remote.creation.compose.state.RemoteFloat!, androidx.compose.remote.creation.compose.state.RemoteFloat!, int, Object!);
   }
 
   @androidx.compose.runtime.Immutable public final class RemoteEnterTransition {
@@ -698,7 +759,7 @@ package androidx.compose.remote.creation.compose.modifier {
     property public androidx.compose.remote.creation.compose.modifier.RemoteExitTransition SlideOutTop;
   }
 
-  public interface RemoteGraphicsLayerScope {
+  @androidx.compose.remote.creation.compose.modifier.RemoteGraphicsLayerScopeMarker public sealed nonexhaustive interface RemoteGraphicsLayerScope {
     method @InaccessibleFromKotlin public androidx.compose.remote.creation.compose.state.RemoteFloat getAlpha();
     method @InaccessibleFromKotlin public androidx.compose.remote.creation.compose.state.RemoteFloat getCameraDistance();
     method @BytecodeOnly public int getCompositingStrategy-5qfakAM();
@@ -746,6 +807,9 @@ package androidx.compose.remote.creation.compose.modifier {
     property public abstract androidx.compose.remote.creation.compose.state.RemoteFloat translationY;
   }
 
+  @java.lang.annotation.Retention(java.lang.annotation.RetentionPolicy.RUNTIME) @kotlin.DslMarker public @interface RemoteGraphicsLayerScopeMarker {
+  }
+
   @androidx.compose.runtime.Stable public sealed nonexhaustive interface RemoteModifier {
     method public default infix androidx.compose.remote.creation.compose.modifier.RemoteModifier then(androidx.compose.remote.creation.compose.modifier.RemoteModifier other);
     field public static final androidx.compose.remote.creation.compose.modifier.RemoteModifier.Companion Companion;
@@ -773,25 +837,26 @@ package androidx.compose.remote.creation.compose.modifier {
     method @BytecodeOnly public int getSwitch-S3nNluk();
     method @BytecodeOnly public int getTab-S3nNluk();
     method @BytecodeOnly public int getValuePicker-S3nNluk();
-    property public androidx.compose.remote.creation.compose.modifier.RemoteRole Button;
-    property public androidx.compose.remote.creation.compose.modifier.RemoteRole Carousel;
-    property public androidx.compose.remote.creation.compose.modifier.RemoteRole Checkbox;
-    property public androidx.compose.remote.creation.compose.modifier.RemoteRole DropdownList;
-    property public androidx.compose.remote.creation.compose.modifier.RemoteRole Image;
-    property public androidx.compose.remote.creation.compose.modifier.RemoteRole RadioButton;
-    property public androidx.compose.remote.creation.compose.modifier.RemoteRole Switch;
-    property public androidx.compose.remote.creation.compose.modifier.RemoteRole Tab;
-    property public androidx.compose.remote.creation.compose.modifier.RemoteRole ValuePicker;
+    property @androidx.compose.runtime.Stable public androidx.compose.remote.creation.compose.modifier.RemoteRole Button;
+    property @androidx.compose.runtime.Stable public androidx.compose.remote.creation.compose.modifier.RemoteRole Carousel;
+    property @androidx.compose.runtime.Stable public androidx.compose.remote.creation.compose.modifier.RemoteRole Checkbox;
+    property @androidx.compose.runtime.Stable public androidx.compose.remote.creation.compose.modifier.RemoteRole DropdownList;
+    property @androidx.compose.runtime.Stable public androidx.compose.remote.creation.compose.modifier.RemoteRole Image;
+    property @androidx.compose.runtime.Stable public androidx.compose.remote.creation.compose.modifier.RemoteRole RadioButton;
+    property @androidx.compose.runtime.Stable public androidx.compose.remote.creation.compose.modifier.RemoteRole Switch;
+    property @androidx.compose.runtime.Stable public androidx.compose.remote.creation.compose.modifier.RemoteRole Tab;
+    property @androidx.compose.runtime.Stable public androidx.compose.remote.creation.compose.modifier.RemoteRole ValuePicker;
   }
 
   @androidx.compose.runtime.Stable public final class RemoteScrollState {
-    ctor @androidx.compose.runtime.annotation.RememberInComposition public RemoteScrollState();
-    ctor @androidx.compose.runtime.annotation.RememberInComposition public RemoteScrollState(optional androidx.compose.remote.creation.compose.state.MutableRemoteFloat positionState, optional @IntRange(from=0L) int notches);
+    ctor @androidx.compose.runtime.annotation.RememberInComposition public RemoteScrollState(androidx.compose.remote.creation.compose.state.MutableRemoteFloat value, optional @IntRange(from=0L) int notches);
     ctor @BytecodeOnly @androidx.compose.runtime.annotation.RememberInComposition public RemoteScrollState(androidx.compose.remote.creation.compose.state.MutableRemoteFloat!, int, int, kotlin.jvm.internal.DefaultConstructorMarker!);
-    method @InaccessibleFromKotlin public int getNotches();
-    method @InaccessibleFromKotlin public androidx.compose.remote.creation.compose.state.MutableRemoteFloat getPositionState();
-    property public int notches;
-    property public androidx.compose.remote.creation.compose.state.MutableRemoteFloat positionState;
+    ctor @androidx.compose.runtime.annotation.RememberInComposition public RemoteScrollState(optional @IntRange(from=0L) int notches);
+    ctor @BytecodeOnly @androidx.compose.runtime.annotation.RememberInComposition public RemoteScrollState(int, int, kotlin.jvm.internal.DefaultConstructorMarker!);
+    method @InaccessibleFromKotlin @IntRange(from=0L) public int getNotches();
+    method @InaccessibleFromKotlin public androidx.compose.remote.creation.compose.state.MutableRemoteFloat getValue();
+    property @IntRange(from=0L) public int notches;
+    property public androidx.compose.remote.creation.compose.state.MutableRemoteFloat value;
   }
 
   public final class RemoteSemanticsProperties {
@@ -808,7 +873,7 @@ package androidx.compose.remote.creation.compose.modifier {
     field public static final androidx.compose.remote.creation.compose.modifier.RemoteSemanticsProperties INSTANCE;
   }
 
-  public final class RemoteSemanticsPropertyKey<T> {
+  @androidx.compose.runtime.Immutable public final class RemoteSemanticsPropertyKey<T> {
     method @InaccessibleFromKotlin public String getName();
     property public String name;
   }
@@ -884,7 +949,6 @@ package androidx.compose.remote.creation.compose.modifier {
 
   public final class VisibilityModifierKt {
     method @androidx.compose.runtime.Stable public static androidx.compose.remote.creation.compose.modifier.RemoteModifier visibility(androidx.compose.remote.creation.compose.modifier.RemoteModifier, androidx.compose.remote.creation.compose.state.RemoteEnum<androidx.compose.remote.creation.compose.modifier.RemoteVisibility> visible);
-    method @androidx.compose.runtime.Stable public static androidx.compose.remote.creation.compose.modifier.RemoteModifier visibility(androidx.compose.remote.creation.compose.modifier.RemoteModifier, androidx.compose.remote.creation.compose.state.RemoteInt visible);
   }
 
   public final class WidthInModifierKt {
@@ -895,10 +959,7 @@ package androidx.compose.remote.creation.compose.modifier {
   public final class WidthModifierKt {
     method @androidx.compose.runtime.Stable public static androidx.compose.remote.creation.compose.modifier.RemoteModifier fillMaxWidth(androidx.compose.remote.creation.compose.modifier.RemoteModifier, optional androidx.compose.remote.creation.compose.state.RemoteFloat fraction);
     method @BytecodeOnly @androidx.compose.runtime.Stable public static androidx.compose.remote.creation.compose.modifier.RemoteModifier! fillMaxWidth$default(androidx.compose.remote.creation.compose.modifier.RemoteModifier!, androidx.compose.remote.creation.compose.state.RemoteFloat!, int, Object!);
-    method @androidx.compose.runtime.Stable public static androidx.compose.remote.creation.compose.modifier.RemoteModifier fillParentMaxWidth(androidx.compose.remote.creation.compose.modifier.RemoteModifier, optional androidx.compose.remote.creation.compose.state.RemoteFloat fraction);
-    method @BytecodeOnly @androidx.compose.runtime.Stable public static androidx.compose.remote.creation.compose.modifier.RemoteModifier! fillParentMaxWidth$default(androidx.compose.remote.creation.compose.modifier.RemoteModifier!, androidx.compose.remote.creation.compose.state.RemoteFloat!, int, Object!);
     method @androidx.compose.runtime.Stable public static androidx.compose.remote.creation.compose.modifier.RemoteModifier width(androidx.compose.remote.creation.compose.modifier.RemoteModifier, androidx.compose.remote.creation.compose.state.RemoteDp width);
-    method @androidx.compose.runtime.Stable public static androidx.compose.remote.creation.compose.modifier.RemoteModifier width(androidx.compose.remote.creation.compose.modifier.RemoteModifier, androidx.compose.remote.creation.compose.state.RemoteFloat width);
   }
 
   public final class ZIndexModifierKt {
@@ -910,26 +971,22 @@ package androidx.compose.remote.creation.compose.modifier {
 package androidx.compose.remote.creation.compose.painter {
 
   public final class RemoteColorPainterKt {
-    method @androidx.compose.runtime.Stable public static androidx.compose.remote.creation.compose.painter.RemotePainter painterRemoteColor(androidx.compose.remote.creation.compose.state.RemoteColor color);
+    method @androidx.compose.runtime.Stable public static androidx.compose.remote.creation.compose.painter.RemotePainter RemoteColorPainter(androidx.compose.remote.creation.compose.state.RemoteColor color);
   }
 
   public final class RemoteImageBitmapPainterKt {
-    method @androidx.compose.runtime.Stable public static androidx.compose.remote.creation.compose.painter.RemotePainter painterRemoteImageBitmap(androidx.compose.remote.creation.compose.state.RemoteImageBitmap image);
+    method @androidx.compose.runtime.Stable public static androidx.compose.remote.creation.compose.painter.RemotePainter RemoteImageBitmapPainter(androidx.compose.remote.creation.compose.state.RemoteImageBitmap image, optional androidx.compose.remote.creation.compose.layout.RemoteOffset srcOffset, optional androidx.compose.remote.creation.compose.layout.RemoteSize srcSize);
+    method @BytecodeOnly @androidx.compose.runtime.Stable public static androidx.compose.remote.creation.compose.painter.RemotePainter! RemoteImageBitmapPainter$default(androidx.compose.remote.creation.compose.state.RemoteImageBitmap!, androidx.compose.remote.creation.compose.layout.RemoteOffset!, androidx.compose.remote.creation.compose.layout.RemoteSize!, int, Object!);
   }
 
   public abstract class RemotePainter {
     ctor public RemotePainter();
-    method @KotlinOnly public final void draw(androidx.compose.remote.creation.compose.layout.RemoteDrawScope, optional androidx.compose.remote.creation.compose.state.RemoteBlendMode? blendMode, optional androidx.compose.remote.creation.compose.state.RemoteFloat alpha);
-    method @BytecodeOnly public final void draw-bfkoc2g(androidx.compose.remote.creation.compose.layout.RemoteDrawScope, androidx.compose.remote.creation.compose.state.RemoteBlendMode?, androidx.compose.remote.creation.compose.state.RemoteFloat);
-    method @BytecodeOnly public static void draw-bfkoc2g$default(androidx.compose.remote.creation.compose.painter.RemotePainter!, androidx.compose.remote.creation.compose.layout.RemoteDrawScope!, androidx.compose.remote.creation.compose.state.RemoteBlendMode!, androidx.compose.remote.creation.compose.state.RemoteFloat!, int, Object!);
+    method @KotlinOnly public final void draw(androidx.compose.remote.creation.compose.layout.RemoteDrawScope, optional androidx.compose.remote.creation.compose.state.RemoteFloat alpha, optional androidx.compose.remote.creation.compose.state.RemoteBlendMode blendMode);
+    method @BytecodeOnly public final void draw-bJAgq7Q(androidx.compose.remote.creation.compose.layout.RemoteDrawScope, androidx.compose.remote.creation.compose.state.RemoteFloat, int);
+    method @BytecodeOnly public static void draw-bJAgq7Q$default(androidx.compose.remote.creation.compose.painter.RemotePainter!, androidx.compose.remote.creation.compose.layout.RemoteDrawScope!, androidx.compose.remote.creation.compose.state.RemoteFloat!, int, int, Object!);
     method @InaccessibleFromKotlin public abstract androidx.compose.remote.creation.compose.layout.RemoteSize? getIntrinsicSize();
-    method public abstract void onDraw(androidx.compose.remote.creation.compose.layout.RemoteDrawScope);
+    method protected abstract void onDraw(androidx.compose.remote.creation.compose.layout.RemoteDrawScope);
     property public abstract androidx.compose.remote.creation.compose.layout.RemoteSize? intrinsicSize;
-  }
-
-  public final class RemotePainterKt {
-    method @InaccessibleFromKotlin public static androidx.compose.remote.creation.compose.state.RemoteFloat getRemoteDefaultAlpha();
-    property public static androidx.compose.remote.creation.compose.state.RemoteFloat RemoteDefaultAlpha;
   }
 
 }
@@ -937,7 +994,7 @@ package androidx.compose.remote.creation.compose.painter {
 package androidx.compose.remote.creation.compose.shaders {
 
   @androidx.compose.runtime.Immutable public abstract class RemoteBrush {
-    method public abstract void applyTo(androidx.compose.remote.creation.compose.state.RemoteStateScope, androidx.compose.remote.creation.compose.state.RemotePaint paint, androidx.compose.remote.creation.compose.layout.RemoteSize size);
+    method public abstract void applyTo(androidx.compose.remote.creation.compose.state.RemotePaint paint, androidx.compose.remote.creation.compose.layout.RemoteSize size);
     field public static final androidx.compose.remote.creation.compose.shaders.RemoteBrush.Companion Companion;
   }
 
@@ -981,8 +1038,8 @@ package androidx.compose.remote.creation.compose.shaders {
   }
 
   @androidx.compose.runtime.Immutable public abstract class RemoteShaderBrush extends androidx.compose.remote.creation.compose.shaders.RemoteBrush {
-    method public void applyTo(androidx.compose.remote.creation.compose.state.RemoteStateScope, androidx.compose.remote.creation.compose.state.RemotePaint paint, androidx.compose.remote.creation.compose.layout.RemoteSize size);
-    method public void applyTo(androidx.compose.remote.creation.compose.state.RemoteStateScope, androidx.compose.remote.creation.compose.state.RemotePaint paint, androidx.compose.remote.creation.compose.layout.RemoteSize size, androidx.compose.remote.creation.compose.state.RemoteMatrix3x3 matrix3x3);
+    method public final void applyTo(androidx.compose.remote.creation.compose.state.RemotePaint paint, androidx.compose.remote.creation.compose.layout.RemoteSize size);
+    method public final void applyTo(androidx.compose.remote.creation.compose.state.RemotePaint paint, androidx.compose.remote.creation.compose.layout.RemoteSize size, androidx.compose.remote.creation.compose.state.RemoteMatrix3x3 matrix3x3);
   }
 
   public final class RemoteSolidColorKt {
@@ -1006,9 +1063,9 @@ package androidx.compose.remote.creation.compose.shapes {
     method @BytecodeOnly public static androidx.compose.remote.creation.compose.shapes.RemoteCornerBasedShape! copy$default(androidx.compose.remote.creation.compose.shapes.RemoteCornerBasedShape!, androidx.compose.remote.creation.compose.shapes.RemoteCornerSize!, androidx.compose.remote.creation.compose.shapes.RemoteCornerSize!, androidx.compose.remote.creation.compose.shapes.RemoteCornerSize!, androidx.compose.remote.creation.compose.shapes.RemoteCornerSize!, int, Object!);
     method public final androidx.compose.remote.creation.compose.shapes.RemoteOutline createOutline(androidx.compose.remote.creation.compose.layout.RemoteSize size, androidx.compose.remote.creation.compose.layout.RemoteLayoutDirection layoutDirection, androidx.compose.remote.creation.compose.capture.RemoteDensity density);
     method public final androidx.compose.remote.creation.compose.shapes.RemoteOutline createOutline(androidx.compose.remote.creation.compose.layout.RemoteSize size, androidx.compose.remote.creation.compose.layout.RemoteLayoutDirection layoutDirection, androidx.compose.remote.creation.compose.capture.RemoteDensity density, optional androidx.compose.remote.creation.compose.state.RemoteFloat strokeWidth, optional androidx.compose.remote.creation.compose.layout.RemoteOffset offset);
-    method public abstract androidx.compose.remote.creation.compose.shapes.RemoteOutline createOutline(androidx.compose.remote.creation.compose.state.RemoteFloat topStart, androidx.compose.remote.creation.compose.state.RemoteFloat topEnd, androidx.compose.remote.creation.compose.state.RemoteFloat bottomEnd, androidx.compose.remote.creation.compose.state.RemoteFloat bottomStart, optional androidx.compose.remote.creation.compose.layout.RemoteSize? size, optional androidx.compose.remote.creation.compose.layout.RemoteOffset offset);
+    method public abstract androidx.compose.remote.creation.compose.shapes.RemoteOutline createOutline(androidx.compose.remote.creation.compose.state.RemoteFloat topStart, androidx.compose.remote.creation.compose.state.RemoteFloat topEnd, androidx.compose.remote.creation.compose.state.RemoteFloat bottomEnd, androidx.compose.remote.creation.compose.state.RemoteFloat bottomStart, androidx.compose.remote.creation.compose.layout.RemoteLayoutDirection layoutDirection, androidx.compose.remote.creation.compose.layout.RemoteSize size, optional androidx.compose.remote.creation.compose.layout.RemoteOffset offset);
     method @BytecodeOnly public static androidx.compose.remote.creation.compose.shapes.RemoteOutline! createOutline$default(androidx.compose.remote.creation.compose.shapes.RemoteCornerBasedShape!, androidx.compose.remote.creation.compose.layout.RemoteSize!, androidx.compose.remote.creation.compose.layout.RemoteLayoutDirection!, androidx.compose.remote.creation.compose.capture.RemoteDensity!, androidx.compose.remote.creation.compose.state.RemoteFloat!, androidx.compose.remote.creation.compose.layout.RemoteOffset!, int, Object!);
-    method @BytecodeOnly public static androidx.compose.remote.creation.compose.shapes.RemoteOutline! createOutline$default(androidx.compose.remote.creation.compose.shapes.RemoteCornerBasedShape!, androidx.compose.remote.creation.compose.state.RemoteFloat!, androidx.compose.remote.creation.compose.state.RemoteFloat!, androidx.compose.remote.creation.compose.state.RemoteFloat!, androidx.compose.remote.creation.compose.state.RemoteFloat!, androidx.compose.remote.creation.compose.layout.RemoteSize!, androidx.compose.remote.creation.compose.layout.RemoteOffset!, int, Object!);
+    method @BytecodeOnly public static androidx.compose.remote.creation.compose.shapes.RemoteOutline! createOutline$default(androidx.compose.remote.creation.compose.shapes.RemoteCornerBasedShape!, androidx.compose.remote.creation.compose.state.RemoteFloat!, androidx.compose.remote.creation.compose.state.RemoteFloat!, androidx.compose.remote.creation.compose.state.RemoteFloat!, androidx.compose.remote.creation.compose.state.RemoteFloat!, androidx.compose.remote.creation.compose.layout.RemoteLayoutDirection!, androidx.compose.remote.creation.compose.layout.RemoteSize!, androidx.compose.remote.creation.compose.layout.RemoteOffset!, int, Object!);
     method @InaccessibleFromKotlin public final androidx.compose.remote.creation.compose.shapes.RemoteCornerSize getBottomEnd();
     method @InaccessibleFromKotlin public final androidx.compose.remote.creation.compose.shapes.RemoteCornerSize getBottomStart();
     method @InaccessibleFromKotlin public final androidx.compose.remote.creation.compose.shapes.RemoteCornerSize getTopEnd();
@@ -1027,12 +1084,14 @@ package androidx.compose.remote.creation.compose.shapes {
     method @androidx.compose.runtime.Stable public static androidx.compose.remote.creation.compose.shapes.RemoteCornerSize RemoteCornerSize(androidx.compose.remote.creation.compose.state.RemoteDp size);
     method @androidx.compose.runtime.Stable public static androidx.compose.remote.creation.compose.shapes.RemoteCornerSize RemoteCornerSize(androidx.compose.remote.creation.compose.state.RemoteFloat size);
     method @androidx.compose.runtime.Stable public static androidx.compose.remote.creation.compose.shapes.RemoteCornerSize RemoteCornerSize(@IntRange(from=0L, to=100L) int percent);
+    method @InaccessibleFromKotlin public static androidx.compose.remote.creation.compose.shapes.RemoteCornerSize getRemoteZeroCornerSize();
+    property @androidx.compose.runtime.Stable public static androidx.compose.remote.creation.compose.shapes.RemoteCornerSize RemoteZeroCornerSize;
   }
 
-  @androidx.compose.runtime.Immutable public abstract sealed nonexhaustive class RemoteOutline {
+  public abstract sealed nonexhaustive class RemoteOutline {
   }
 
-  @androidx.compose.runtime.Immutable public static final class RemoteOutline.Generic extends androidx.compose.remote.creation.compose.shapes.RemoteOutline {
+  public static final class RemoteOutline.Generic extends androidx.compose.remote.creation.compose.shapes.RemoteOutline {
     ctor public RemoteOutline.Generic(kotlin.jvm.functions.Function1<? super androidx.compose.remote.creation.compose.vector.RemotePathScope,kotlin.Unit> block);
   }
 
@@ -1045,20 +1104,20 @@ package androidx.compose.remote.creation.compose.shapes {
   }
 
   @androidx.compose.runtime.Immutable public static final class RemoteOutline.Rounded extends androidx.compose.remote.creation.compose.shapes.RemoteOutline {
-    ctor public RemoteOutline.Rounded(androidx.compose.remote.creation.compose.state.RemoteFloat topStart, androidx.compose.remote.creation.compose.state.RemoteFloat topEnd, androidx.compose.remote.creation.compose.state.RemoteFloat bottomEnd, androidx.compose.remote.creation.compose.state.RemoteFloat bottomStart, optional androidx.compose.remote.creation.compose.layout.RemoteOffset topLeft, optional androidx.compose.remote.creation.compose.layout.RemoteSize? size);
-    ctor @BytecodeOnly public RemoteOutline.Rounded(androidx.compose.remote.creation.compose.state.RemoteFloat!, androidx.compose.remote.creation.compose.state.RemoteFloat!, androidx.compose.remote.creation.compose.state.RemoteFloat!, androidx.compose.remote.creation.compose.state.RemoteFloat!, androidx.compose.remote.creation.compose.layout.RemoteOffset!, androidx.compose.remote.creation.compose.layout.RemoteSize!, int, kotlin.jvm.internal.DefaultConstructorMarker!);
-    method @InaccessibleFromKotlin public androidx.compose.remote.creation.compose.state.RemoteFloat getBottomEnd();
-    method @InaccessibleFromKotlin public androidx.compose.remote.creation.compose.state.RemoteFloat getBottomStart();
-    method @InaccessibleFromKotlin public androidx.compose.remote.creation.compose.layout.RemoteSize? getSize();
-    method @InaccessibleFromKotlin public androidx.compose.remote.creation.compose.state.RemoteFloat getTopEnd();
+    ctor public RemoteOutline.Rounded(androidx.compose.remote.creation.compose.state.RemoteFloat topLeftRadius, androidx.compose.remote.creation.compose.state.RemoteFloat topRightRadius, androidx.compose.remote.creation.compose.state.RemoteFloat bottomRightRadius, androidx.compose.remote.creation.compose.state.RemoteFloat bottomLeftRadius, androidx.compose.remote.creation.compose.layout.RemoteSize size, optional androidx.compose.remote.creation.compose.layout.RemoteOffset topLeft);
+    ctor @BytecodeOnly public RemoteOutline.Rounded(androidx.compose.remote.creation.compose.state.RemoteFloat!, androidx.compose.remote.creation.compose.state.RemoteFloat!, androidx.compose.remote.creation.compose.state.RemoteFloat!, androidx.compose.remote.creation.compose.state.RemoteFloat!, androidx.compose.remote.creation.compose.layout.RemoteSize!, androidx.compose.remote.creation.compose.layout.RemoteOffset!, int, kotlin.jvm.internal.DefaultConstructorMarker!);
+    method @InaccessibleFromKotlin public androidx.compose.remote.creation.compose.state.RemoteFloat getBottomLeftRadius();
+    method @InaccessibleFromKotlin public androidx.compose.remote.creation.compose.state.RemoteFloat getBottomRightRadius();
+    method @InaccessibleFromKotlin public androidx.compose.remote.creation.compose.layout.RemoteSize getSize();
     method @InaccessibleFromKotlin public androidx.compose.remote.creation.compose.layout.RemoteOffset getTopLeft();
-    method @InaccessibleFromKotlin public androidx.compose.remote.creation.compose.state.RemoteFloat getTopStart();
-    property public androidx.compose.remote.creation.compose.state.RemoteFloat bottomEnd;
-    property public androidx.compose.remote.creation.compose.state.RemoteFloat bottomStart;
-    property public androidx.compose.remote.creation.compose.layout.RemoteSize? size;
-    property public androidx.compose.remote.creation.compose.state.RemoteFloat topEnd;
+    method @InaccessibleFromKotlin public androidx.compose.remote.creation.compose.state.RemoteFloat getTopLeftRadius();
+    method @InaccessibleFromKotlin public androidx.compose.remote.creation.compose.state.RemoteFloat getTopRightRadius();
+    property public androidx.compose.remote.creation.compose.state.RemoteFloat bottomLeftRadius;
+    property public androidx.compose.remote.creation.compose.state.RemoteFloat bottomRightRadius;
+    property public androidx.compose.remote.creation.compose.layout.RemoteSize size;
     property public androidx.compose.remote.creation.compose.layout.RemoteOffset topLeft;
-    property public androidx.compose.remote.creation.compose.state.RemoteFloat topStart;
+    property public androidx.compose.remote.creation.compose.state.RemoteFloat topLeftRadius;
+    property public androidx.compose.remote.creation.compose.state.RemoteFloat topRightRadius;
   }
 
   public final class RemoteOutlineKt {
@@ -1070,7 +1129,7 @@ package androidx.compose.remote.creation.compose.shapes {
   @androidx.compose.runtime.Immutable public final class RemoteRoundedCornerShape extends androidx.compose.remote.creation.compose.shapes.RemoteCornerBasedShape {
     ctor public RemoteRoundedCornerShape(androidx.compose.remote.creation.compose.shapes.RemoteCornerSize topStart, androidx.compose.remote.creation.compose.shapes.RemoteCornerSize topEnd, androidx.compose.remote.creation.compose.shapes.RemoteCornerSize bottomEnd, androidx.compose.remote.creation.compose.shapes.RemoteCornerSize bottomStart);
     method public androidx.compose.remote.creation.compose.shapes.RemoteRoundedCornerShape copy(optional androidx.compose.remote.creation.compose.shapes.RemoteCornerSize topStart, optional androidx.compose.remote.creation.compose.shapes.RemoteCornerSize topEnd, optional androidx.compose.remote.creation.compose.shapes.RemoteCornerSize bottomEnd, optional androidx.compose.remote.creation.compose.shapes.RemoteCornerSize bottomStart);
-    method public androidx.compose.remote.creation.compose.shapes.RemoteOutline createOutline(androidx.compose.remote.creation.compose.state.RemoteFloat topStart, androidx.compose.remote.creation.compose.state.RemoteFloat topEnd, androidx.compose.remote.creation.compose.state.RemoteFloat bottomEnd, androidx.compose.remote.creation.compose.state.RemoteFloat bottomStart, optional androidx.compose.remote.creation.compose.layout.RemoteSize? size, optional androidx.compose.remote.creation.compose.layout.RemoteOffset offset);
+    method public androidx.compose.remote.creation.compose.shapes.RemoteOutline createOutline(androidx.compose.remote.creation.compose.state.RemoteFloat topStart, androidx.compose.remote.creation.compose.state.RemoteFloat topEnd, androidx.compose.remote.creation.compose.state.RemoteFloat bottomEnd, androidx.compose.remote.creation.compose.state.RemoteFloat bottomStart, androidx.compose.remote.creation.compose.layout.RemoteLayoutDirection layoutDirection, androidx.compose.remote.creation.compose.layout.RemoteSize size, optional androidx.compose.remote.creation.compose.layout.RemoteOffset offset);
   }
 
   public final class RemoteRoundedCornerShapeKt {
@@ -1090,7 +1149,7 @@ package androidx.compose.remote.creation.compose.shapes {
     property public static androidx.compose.remote.creation.compose.shapes.RemoteRoundedCornerShape RemoteRectangleShape;
   }
 
-  @androidx.compose.runtime.Stable public interface RemoteShape {
+  @androidx.compose.runtime.Stable public fun interface RemoteShape {
     method public androidx.compose.remote.creation.compose.shapes.RemoteOutline createOutline(androidx.compose.remote.creation.compose.layout.RemoteSize size, androidx.compose.remote.creation.compose.layout.RemoteLayoutDirection layoutDirection, androidx.compose.remote.creation.compose.capture.RemoteDensity density);
   }
 
@@ -1199,8 +1258,6 @@ package androidx.compose.remote.creation.compose.state {
   public final class RemoteDpComposeKt {
     method @KotlinOnly @androidx.compose.runtime.Stable public static androidx.compose.remote.creation.compose.state.RemoteDp RemoteDp(androidx.compose.ui.unit.Dp value);
     method @BytecodeOnly @androidx.compose.runtime.Stable public static androidx.compose.remote.creation.compose.state.RemoteDp RemoteDp-0680j_4(float);
-    method @KotlinOnly @androidx.compose.runtime.Stable public static androidx.compose.remote.creation.compose.state.RemoteDp asRdp(androidx.compose.ui.unit.Dp);
-    method @BytecodeOnly @androidx.compose.runtime.Stable public static androidx.compose.remote.creation.compose.state.RemoteDp asRdp-0680j_4(float);
     method @BytecodeOnly public static androidx.compose.remote.creation.compose.state.RemoteDp getRdp-0680j_4(float);
     method @KotlinOnly @androidx.compose.runtime.Stable public static androidx.compose.ui.unit.Dp toConstantDp(androidx.compose.remote.creation.compose.state.RemoteDp);
     method @BytecodeOnly @androidx.compose.runtime.Stable public static float toConstantDp(androidx.compose.remote.creation.compose.state.RemoteDp);
@@ -1216,17 +1273,13 @@ package androidx.compose.remote.creation.compose.state {
   }
 
   public final class RemoteImageBitmapComposeKt {
-    method @androidx.compose.runtime.annotation.RememberInComposition public static androidx.compose.remote.creation.compose.state.MutableRemoteImageBitmap MutableRemoteImageBitmap(androidx.compose.ui.graphics.ImageBitmap initialValue);
-    method public static androidx.compose.remote.creation.compose.state.RemoteImageBitmap RemoteImageBitmap(androidx.compose.ui.graphics.ImageBitmap value);
-    method public static androidx.compose.remote.creation.compose.state.RemoteImageBitmap asRemoteImageBitmap(androidx.compose.ui.graphics.ImageBitmap);
-    method @androidx.compose.runtime.annotation.RememberInComposition public static androidx.compose.remote.creation.compose.state.RemoteImageBitmap createNamedRemoteImageBitmap(androidx.compose.remote.creation.compose.state.RemoteImageBitmap.Companion, String name, androidx.compose.ui.graphics.ImageBitmap defaultValue, optional androidx.compose.remote.creation.compose.state.RemoteValue.Domain domain);
-    method @BytecodeOnly @androidx.compose.runtime.annotation.RememberInComposition public static androidx.compose.remote.creation.compose.state.RemoteImageBitmap! createNamedRemoteImageBitmap$default(androidx.compose.remote.creation.compose.state.RemoteImageBitmap.Companion!, String!, androidx.compose.ui.graphics.ImageBitmap!, androidx.compose.remote.creation.compose.state.RemoteValue.Domain!, int, Object!);
-    method @InaccessibleFromKotlin public static androidx.compose.ui.graphics.ImageBitmap? getImageBitmap(androidx.compose.remote.creation.compose.state.RemoteImageBitmap);
-    method @InaccessibleFromKotlin public static androidx.compose.remote.creation.compose.state.RemoteImageBitmap getRb(androidx.compose.ui.graphics.ImageBitmap);
-    method @KotlinOnly @androidx.compose.remote.creation.compose.layout.RemoteComposable @androidx.compose.runtime.Composable public static androidx.compose.remote.creation.compose.state.MutableRemoteImageBitmap rememberMutableRemoteImageBitmap(androidx.compose.ui.graphics.ImageBitmap initialValue);
-    method @BytecodeOnly @androidx.compose.remote.creation.compose.layout.RemoteComposable @androidx.compose.runtime.Composable public static androidx.compose.remote.creation.compose.state.MutableRemoteImageBitmap rememberMutableRemoteImageBitmap(androidx.compose.ui.graphics.ImageBitmap, androidx.compose.runtime.Composer?, int);
-    property public static androidx.compose.ui.graphics.ImageBitmap? androidx.compose.remote.creation.compose.state.RemoteImageBitmap.imageBitmap;
-    property public static androidx.compose.remote.creation.compose.state.RemoteImageBitmap androidx.compose.ui.graphics.ImageBitmap.rb;
+    method @androidx.compose.runtime.Stable public static androidx.compose.remote.creation.compose.state.RemoteImageBitmap RemoteImageBitmap(androidx.compose.ui.graphics.ImageBitmap value);
+    method public static androidx.compose.remote.creation.compose.state.RemoteImageBitmap createNamedRemoteImageBitmap(androidx.compose.remote.creation.compose.state.RemoteImageBitmap.Companion, String name, androidx.compose.ui.graphics.ImageBitmap defaultValue, optional androidx.compose.remote.creation.compose.state.RemoteValue.Domain domain);
+    method @BytecodeOnly public static androidx.compose.remote.creation.compose.state.RemoteImageBitmap! createNamedRemoteImageBitmap$default(androidx.compose.remote.creation.compose.state.RemoteImageBitmap.Companion!, String!, androidx.compose.ui.graphics.ImageBitmap!, androidx.compose.remote.creation.compose.state.RemoteValue.Domain!, int, Object!);
+    method @KotlinOnly @androidx.compose.remote.creation.compose.layout.RemoteComposable @androidx.compose.runtime.Composable public static androidx.compose.remote.creation.compose.state.RemoteImageBitmap rememberNamedRemoteImageBitmap(String name, androidx.compose.ui.graphics.ImageBitmap defaultValue, optional androidx.compose.remote.creation.compose.state.RemoteValue.Domain domain);
+    method @BytecodeOnly @androidx.compose.remote.creation.compose.layout.RemoteComposable @androidx.compose.runtime.Composable public static androidx.compose.remote.creation.compose.state.RemoteImageBitmap rememberNamedRemoteImageBitmap(String, androidx.compose.ui.graphics.ImageBitmap, androidx.compose.remote.creation.compose.state.RemoteValue.Domain?, androidx.compose.runtime.Composer?, int, int);
+    method @androidx.compose.runtime.Stable public static androidx.compose.ui.graphics.ImageBitmap toConstantImageBitmap(androidx.compose.remote.creation.compose.state.RemoteImageBitmap);
+    method @androidx.compose.runtime.Stable public static androidx.compose.ui.graphics.ImageBitmap? toConstantImageBitmapOrNull(androidx.compose.remote.creation.compose.state.RemoteImageBitmap);
   }
 
   public sealed nonexhaustive interface RemotePaint {
@@ -1239,7 +1292,7 @@ package androidx.compose.remote.creation.compose.state {
     method @InaccessibleFromKotlin public androidx.compose.remote.creation.compose.state.RemoteFloat getStrokeWidth();
     method @BytecodeOnly public int getStyle-_ZYGA9Q();
     method @InaccessibleFromKotlin public androidx.compose.remote.creation.compose.state.RemoteFloat getTextSize();
-    method @InaccessibleFromKotlin public androidx.compose.remote.creation.compose.text.RemoteTypeface? getTypeface();
+    method @InaccessibleFromKotlin public androidx.compose.remote.creation.compose.text.RemoteTypeface getTypeface();
     method @BytecodeOnly public void setBlendMode-1B-nx3I(int);
     method @InaccessibleFromKotlin public void setColor(androidx.compose.remote.creation.compose.state.RemoteColor);
     method @InaccessibleFromKotlin public void setFontFeatureSettings(String?);
@@ -1249,7 +1302,7 @@ package androidx.compose.remote.creation.compose.state {
     method @InaccessibleFromKotlin public void setStrokeWidth(androidx.compose.remote.creation.compose.state.RemoteFloat);
     method @BytecodeOnly public void setStyle-oRXru0U(int);
     method @InaccessibleFromKotlin public void setTextSize(androidx.compose.remote.creation.compose.state.RemoteFloat);
-    method @InaccessibleFromKotlin public void setTypeface(androidx.compose.remote.creation.compose.text.RemoteTypeface?);
+    method @InaccessibleFromKotlin public void setTypeface(androidx.compose.remote.creation.compose.text.RemoteTypeface);
     property public abstract androidx.compose.remote.creation.compose.state.RemoteBlendMode blendMode;
     property public abstract androidx.compose.remote.creation.compose.state.RemoteColor color;
     property public abstract String? fontFeatureSettings;
@@ -1259,7 +1312,7 @@ package androidx.compose.remote.creation.compose.state {
     property public abstract androidx.compose.remote.creation.compose.state.RemoteFloat strokeWidth;
     property public abstract androidx.compose.remote.creation.compose.state.RemotePaintingStyle style;
     property public abstract androidx.compose.remote.creation.compose.state.RemoteFloat textSize;
-    property public abstract androidx.compose.remote.creation.compose.text.RemoteTypeface? typeface;
+    property public abstract androidx.compose.remote.creation.compose.text.RemoteTypeface typeface;
   }
 
   public final class RemotePaintKt {
@@ -1317,7 +1370,7 @@ package androidx.compose.remote.creation.compose.state {
     method @BytecodeOnly @androidx.compose.remote.creation.compose.layout.RemoteComposable @androidx.compose.runtime.Composable public static androidx.compose.remote.creation.compose.state.RemoteImageBitmap rememberRemoteImageBitmap(String, androidx.compose.runtime.Composer?, int);
   }
 
-  public sealed nonexhaustive interface RemoteStateScope {
+  public interface RemoteStateScope {
     method @InaccessibleFromKotlin public androidx.compose.remote.creation.compose.capture.RemoteDensity getDensity();
     method @InaccessibleFromKotlin public androidx.compose.remote.creation.compose.layout.RemoteLayoutDirection getLayoutDirection();
     property public abstract androidx.compose.remote.creation.compose.capture.RemoteDensity density;
@@ -1355,13 +1408,13 @@ package androidx.compose.remote.creation.compose.state {
   }
 
   public final class RemoteTextUnitComposeKt {
-    method @KotlinOnly @androidx.compose.runtime.Stable public static androidx.compose.remote.creation.compose.state.RemoteTextUnit RemoteTextUnit(androidx.compose.remote.creation.compose.state.RemoteFloat value, androidx.compose.ui.unit.TextUnitType textUnitType);
+    method @KotlinOnly @androidx.compose.runtime.Stable public static androidx.compose.remote.creation.compose.state.RemoteTextUnit RemoteTextUnit(androidx.compose.remote.creation.compose.state.RemoteFloat value, androidx.compose.ui.unit.TextUnitType type);
     method @BytecodeOnly @androidx.compose.runtime.Stable public static androidx.compose.remote.creation.compose.state.RemoteTextUnit RemoteTextUnit-anM5pPY(androidx.compose.remote.creation.compose.state.RemoteFloat, long);
-    method @KotlinOnly @androidx.compose.runtime.Stable public static androidx.compose.remote.creation.compose.state.RemoteTextUnit asRemoteTextUnit(androidx.compose.ui.unit.TextUnit);
-    method @BytecodeOnly @androidx.compose.runtime.Stable public static androidx.compose.remote.creation.compose.state.RemoteTextUnit asRemoteTextUnit--R2X_6o(long);
     method @KotlinOnly @androidx.compose.runtime.Stable public static androidx.compose.ui.unit.TextUnit toConstantTextUnit(androidx.compose.remote.creation.compose.state.RemoteTextUnit);
     method @BytecodeOnly @androidx.compose.runtime.Stable public static long toConstantTextUnit(androidx.compose.remote.creation.compose.state.RemoteTextUnit);
     method @InaccessibleFromJava @androidx.compose.runtime.Stable public static androidx.compose.ui.unit.TextUnit? toConstantTextUnitOrNull(androidx.compose.remote.creation.compose.state.RemoteTextUnit);
+    method @KotlinOnly @androidx.compose.runtime.Stable public static androidx.compose.remote.creation.compose.state.RemoteTextUnit toRemoteTextUnit(androidx.compose.ui.unit.TextUnit);
+    method @BytecodeOnly @androidx.compose.runtime.Stable public static androidx.compose.remote.creation.compose.state.RemoteTextUnit toRemoteTextUnit--R2X_6o(long);
     method @KotlinOnly @androidx.compose.runtime.Stable public static androidx.compose.remote.creation.compose.state.RemoteTextUnit toRsp(androidx.compose.ui.unit.Dp);
     method @BytecodeOnly @androidx.compose.runtime.Stable public static androidx.compose.remote.creation.compose.state.RemoteTextUnit toRsp-0680j_4(float);
   }
@@ -1387,8 +1440,10 @@ package androidx.compose.remote.creation.compose.state {
 
 package androidx.compose.remote.creation.compose.text {
 
-  @androidx.compose.runtime.Immutable public abstract sealed exhaustive class RemoteFontFamily {
+  @androidx.compose.runtime.Immutable public abstract sealed nonexhaustive class RemoteFontFamily {
     method @InaccessibleFromKotlin public final String getName();
+    method @androidx.compose.runtime.Stable public final androidx.compose.remote.creation.compose.text.RemoteTypeface toRemoteTypeface(optional @IntRange(from=1L, to=1000L) int weight, optional boolean isItalic);
+    method @BytecodeOnly @androidx.compose.runtime.Stable public static androidx.compose.remote.creation.compose.text.RemoteTypeface! toRemoteTypeface$default(androidx.compose.remote.creation.compose.text.RemoteFontFamily!, int, boolean, int, Object!);
     property public final String name;
   }
 
@@ -1414,10 +1469,6 @@ package androidx.compose.remote.creation.compose.text {
 
   public static final class RemoteFontFamily.Serif extends androidx.compose.remote.creation.compose.text.RemoteFontFamily {
     field public static final androidx.compose.remote.creation.compose.text.RemoteFontFamily.Serif INSTANCE;
-  }
-
-  public final class RemoteFontFamilyKt {
-    method public static androidx.compose.remote.creation.compose.text.RemoteTypeface toRemoteTypeface(androidx.compose.remote.creation.compose.text.RemoteFontFamily);
   }
 
   @androidx.compose.runtime.Immutable @kotlin.jvm.JvmInline public final value class RemoteFontStyle {
@@ -1519,6 +1570,13 @@ package androidx.compose.remote.creation.compose.text {
     property @androidx.compose.runtime.Stable public androidx.compose.remote.creation.compose.text.RemoteHyphens Unspecified;
   }
 
+  public final class RemoteHyphensKt {
+    method @BytecodeOnly public static boolean isSpecified-vK18-1E(int);
+    method @KotlinOnly @androidx.compose.runtime.Stable public static inline androidx.compose.remote.creation.compose.text.RemoteHyphens takeOrElse(androidx.compose.remote.creation.compose.text.RemoteHyphens, kotlin.jvm.functions.Function0<androidx.compose.remote.creation.compose.text.RemoteHyphens> block);
+    method @BytecodeOnly @androidx.compose.runtime.Stable public static int takeOrElse-C-QMKV0(int, kotlin.jvm.functions.Function0<androidx.compose.remote.creation.compose.text.RemoteHyphens!>);
+    property @androidx.compose.runtime.Stable public static inline boolean androidx.compose.remote.creation.compose.text.RemoteHyphens.isSpecified;
+  }
+
   @androidx.compose.runtime.Immutable @kotlin.jvm.JvmInline public final value class RemoteLineBreak {
     method @BytecodeOnly public static androidx.compose.remote.creation.compose.text.RemoteLineBreak! box-impl(int);
     method @BytecodeOnly public int unbox-impl();
@@ -1534,6 +1592,13 @@ package androidx.compose.remote.creation.compose.text {
     property @androidx.compose.runtime.Stable public androidx.compose.remote.creation.compose.text.RemoteLineBreak Paragraph;
     property @androidx.compose.runtime.Stable public androidx.compose.remote.creation.compose.text.RemoteLineBreak Simple;
     property @androidx.compose.runtime.Stable public androidx.compose.remote.creation.compose.text.RemoteLineBreak Unspecified;
+  }
+
+  public final class RemoteLineBreakKt {
+    method @BytecodeOnly public static boolean isSpecified-w3wd2Xc(int);
+    method @KotlinOnly @androidx.compose.runtime.Stable public static inline androidx.compose.remote.creation.compose.text.RemoteLineBreak takeOrElse(androidx.compose.remote.creation.compose.text.RemoteLineBreak, kotlin.jvm.functions.Function0<androidx.compose.remote.creation.compose.text.RemoteLineBreak> block);
+    method @BytecodeOnly @androidx.compose.runtime.Stable public static int takeOrElse-8asXvKs(int, kotlin.jvm.functions.Function0<androidx.compose.remote.creation.compose.text.RemoteLineBreak!>);
+    property @androidx.compose.runtime.Stable public static inline boolean androidx.compose.remote.creation.compose.text.RemoteLineBreak.isSpecified;
   }
 
   @androidx.compose.runtime.Immutable @kotlin.jvm.JvmInline public final value class RemoteTextAlign {
@@ -1557,6 +1622,13 @@ package androidx.compose.remote.creation.compose.text {
     property @androidx.compose.runtime.Stable public androidx.compose.remote.creation.compose.text.RemoteTextAlign Right;
     property @androidx.compose.runtime.Stable public androidx.compose.remote.creation.compose.text.RemoteTextAlign Start;
     property @androidx.compose.runtime.Stable public androidx.compose.remote.creation.compose.text.RemoteTextAlign Unspecified;
+  }
+
+  public final class RemoteTextAlignKt {
+    method @BytecodeOnly public static boolean isSpecified-2ula4tQ(int);
+    method @KotlinOnly @androidx.compose.runtime.Stable public static inline androidx.compose.remote.creation.compose.text.RemoteTextAlign takeOrElse(androidx.compose.remote.creation.compose.text.RemoteTextAlign, kotlin.jvm.functions.Function0<androidx.compose.remote.creation.compose.text.RemoteTextAlign> block);
+    method @BytecodeOnly @androidx.compose.runtime.Stable public static int takeOrElse-usnBg8A(int, kotlin.jvm.functions.Function0<androidx.compose.remote.creation.compose.text.RemoteTextAlign!>);
+    property @androidx.compose.runtime.Stable public static inline boolean androidx.compose.remote.creation.compose.text.RemoteTextAlign.isSpecified;
   }
 
   @androidx.compose.runtime.Immutable @kotlin.jvm.JvmInline public final value class RemoteTextDecoration {
@@ -1602,9 +1674,9 @@ package androidx.compose.remote.creation.compose.text {
     ctor @KotlinOnly public RemoteTextStyle(optional androidx.compose.remote.creation.compose.state.RemoteColor? color, optional androidx.compose.remote.creation.compose.state.RemoteTextUnit? fontSize, optional androidx.compose.remote.creation.compose.text.RemoteFontWeight? fontWeight, optional androidx.compose.remote.creation.compose.text.RemoteFontStyle? fontStyle, optional androidx.compose.remote.creation.compose.text.RemoteFontFamily? fontFamily, optional androidx.compose.remote.creation.compose.state.RemoteTextUnit? letterSpacing, optional androidx.compose.remote.creation.compose.state.RemoteColor? background, optional androidx.compose.remote.creation.compose.text.RemoteTextAlign textAlign, optional androidx.compose.remote.creation.compose.state.RemoteTextUnit? lineHeight, optional androidx.compose.remote.creation.compose.text.RemoteTextDecoration? textDecoration, optional androidx.compose.remote.creation.compose.text.RemoteLineBreak lineBreak, optional androidx.compose.remote.creation.compose.text.RemoteHyphens hyphens, optional String? fontFeatureSettings, optional androidx.compose.remote.creation.compose.text.RemoteFontVariation.Settings? fontVariationSettings);
     ctor @BytecodeOnly public RemoteTextStyle(androidx.compose.remote.creation.compose.state.RemoteColor!, androidx.compose.remote.creation.compose.state.RemoteTextUnit!, androidx.compose.remote.creation.compose.text.RemoteFontWeight!, androidx.compose.remote.creation.compose.text.RemoteFontStyle!, androidx.compose.remote.creation.compose.text.RemoteFontFamily!, androidx.compose.remote.creation.compose.state.RemoteTextUnit!, androidx.compose.remote.creation.compose.state.RemoteColor!, int, androidx.compose.remote.creation.compose.state.RemoteTextUnit!, androidx.compose.remote.creation.compose.text.RemoteTextDecoration!, int, int, String!, androidx.compose.remote.creation.compose.text.RemoteFontVariation.Settings!, int, kotlin.jvm.internal.DefaultConstructorMarker!);
     ctor @BytecodeOnly public RemoteTextStyle(androidx.compose.remote.creation.compose.state.RemoteColor!, androidx.compose.remote.creation.compose.state.RemoteTextUnit!, androidx.compose.remote.creation.compose.text.RemoteFontWeight!, androidx.compose.remote.creation.compose.text.RemoteFontStyle!, androidx.compose.remote.creation.compose.text.RemoteFontFamily!, androidx.compose.remote.creation.compose.state.RemoteTextUnit!, androidx.compose.remote.creation.compose.state.RemoteColor!, int, androidx.compose.remote.creation.compose.state.RemoteTextUnit!, androidx.compose.remote.creation.compose.text.RemoteTextDecoration!, int, int, String!, androidx.compose.remote.creation.compose.text.RemoteFontVariation.Settings!, kotlin.jvm.internal.DefaultConstructorMarker!);
-    method @KotlinOnly public androidx.compose.remote.creation.compose.text.RemoteTextStyle copy(optional androidx.compose.remote.creation.compose.state.RemoteColor? color, optional androidx.compose.remote.creation.compose.state.RemoteTextUnit? fontSize, optional androidx.compose.remote.creation.compose.text.RemoteFontWeight? fontWeight, optional androidx.compose.remote.creation.compose.text.RemoteFontStyle? fontStyle, optional androidx.compose.remote.creation.compose.text.RemoteFontFamily? fontFamily, optional androidx.compose.remote.creation.compose.state.RemoteTextUnit? letterSpacing, optional androidx.compose.remote.creation.compose.state.RemoteColor? background, optional androidx.compose.remote.creation.compose.text.RemoteTextAlign textAlign, optional androidx.compose.remote.creation.compose.state.RemoteTextUnit? lineHeight, optional androidx.compose.remote.creation.compose.text.RemoteTextDecoration? textDecoration, optional androidx.compose.remote.creation.compose.text.RemoteLineBreak lineBreak, optional androidx.compose.remote.creation.compose.text.RemoteHyphens hyphens, optional String? fontFeatureSettings, optional androidx.compose.remote.creation.compose.text.RemoteFontVariation.Settings? fontVariationSettings);
-    method @BytecodeOnly public androidx.compose.remote.creation.compose.text.RemoteTextStyle copy-nB71N00(androidx.compose.remote.creation.compose.state.RemoteColor?, androidx.compose.remote.creation.compose.state.RemoteTextUnit?, androidx.compose.remote.creation.compose.text.RemoteFontWeight?, androidx.compose.remote.creation.compose.text.RemoteFontStyle?, androidx.compose.remote.creation.compose.text.RemoteFontFamily?, androidx.compose.remote.creation.compose.state.RemoteTextUnit?, androidx.compose.remote.creation.compose.state.RemoteColor?, int, androidx.compose.remote.creation.compose.state.RemoteTextUnit?, androidx.compose.remote.creation.compose.text.RemoteTextDecoration?, int, int, String?, androidx.compose.remote.creation.compose.text.RemoteFontVariation.Settings?);
-    method @BytecodeOnly public static androidx.compose.remote.creation.compose.text.RemoteTextStyle! copy-nB71N00$default(androidx.compose.remote.creation.compose.text.RemoteTextStyle!, androidx.compose.remote.creation.compose.state.RemoteColor!, androidx.compose.remote.creation.compose.state.RemoteTextUnit!, androidx.compose.remote.creation.compose.text.RemoteFontWeight!, androidx.compose.remote.creation.compose.text.RemoteFontStyle!, androidx.compose.remote.creation.compose.text.RemoteFontFamily!, androidx.compose.remote.creation.compose.state.RemoteTextUnit!, androidx.compose.remote.creation.compose.state.RemoteColor!, int, androidx.compose.remote.creation.compose.state.RemoteTextUnit!, androidx.compose.remote.creation.compose.text.RemoteTextDecoration!, int, int, String!, androidx.compose.remote.creation.compose.text.RemoteFontVariation.Settings!, int, Object!);
+    method @KotlinOnly @androidx.compose.runtime.Stable public androidx.compose.remote.creation.compose.text.RemoteTextStyle copy(optional androidx.compose.remote.creation.compose.state.RemoteColor? color, optional androidx.compose.remote.creation.compose.state.RemoteTextUnit? fontSize, optional androidx.compose.remote.creation.compose.text.RemoteFontWeight? fontWeight, optional androidx.compose.remote.creation.compose.text.RemoteFontStyle? fontStyle, optional androidx.compose.remote.creation.compose.text.RemoteFontFamily? fontFamily, optional androidx.compose.remote.creation.compose.state.RemoteTextUnit? letterSpacing, optional androidx.compose.remote.creation.compose.state.RemoteColor? background, optional androidx.compose.remote.creation.compose.text.RemoteTextAlign textAlign, optional androidx.compose.remote.creation.compose.state.RemoteTextUnit? lineHeight, optional androidx.compose.remote.creation.compose.text.RemoteTextDecoration? textDecoration, optional androidx.compose.remote.creation.compose.text.RemoteLineBreak lineBreak, optional androidx.compose.remote.creation.compose.text.RemoteHyphens hyphens, optional String? fontFeatureSettings, optional androidx.compose.remote.creation.compose.text.RemoteFontVariation.Settings? fontVariationSettings);
+    method @BytecodeOnly @androidx.compose.runtime.Stable public androidx.compose.remote.creation.compose.text.RemoteTextStyle copy-nB71N00(androidx.compose.remote.creation.compose.state.RemoteColor?, androidx.compose.remote.creation.compose.state.RemoteTextUnit?, androidx.compose.remote.creation.compose.text.RemoteFontWeight?, androidx.compose.remote.creation.compose.text.RemoteFontStyle?, androidx.compose.remote.creation.compose.text.RemoteFontFamily?, androidx.compose.remote.creation.compose.state.RemoteTextUnit?, androidx.compose.remote.creation.compose.state.RemoteColor?, int, androidx.compose.remote.creation.compose.state.RemoteTextUnit?, androidx.compose.remote.creation.compose.text.RemoteTextDecoration?, int, int, String?, androidx.compose.remote.creation.compose.text.RemoteFontVariation.Settings?);
+    method @BytecodeOnly @androidx.compose.runtime.Stable public static androidx.compose.remote.creation.compose.text.RemoteTextStyle! copy-nB71N00$default(androidx.compose.remote.creation.compose.text.RemoteTextStyle!, androidx.compose.remote.creation.compose.state.RemoteColor!, androidx.compose.remote.creation.compose.state.RemoteTextUnit!, androidx.compose.remote.creation.compose.text.RemoteFontWeight!, androidx.compose.remote.creation.compose.text.RemoteFontStyle!, androidx.compose.remote.creation.compose.text.RemoteFontFamily!, androidx.compose.remote.creation.compose.state.RemoteTextUnit!, androidx.compose.remote.creation.compose.state.RemoteColor!, int, androidx.compose.remote.creation.compose.state.RemoteTextUnit!, androidx.compose.remote.creation.compose.text.RemoteTextDecoration!, int, int, String!, androidx.compose.remote.creation.compose.text.RemoteFontVariation.Settings!, int, Object!);
     method @InaccessibleFromKotlin public androidx.compose.remote.creation.compose.state.RemoteColor? getBackground();
     method @InaccessibleFromKotlin public androidx.compose.remote.creation.compose.state.RemoteColor? getColor();
     method @InaccessibleFromKotlin public androidx.compose.remote.creation.compose.text.RemoteFontFamily? getFontFamily();
@@ -1619,10 +1691,10 @@ package androidx.compose.remote.creation.compose.text {
     method @InaccessibleFromKotlin public androidx.compose.remote.creation.compose.state.RemoteTextUnit? getLineHeight();
     method @BytecodeOnly public int getTextAlign-OeM8DuM();
     method @BytecodeOnly public androidx.compose.remote.creation.compose.text.RemoteTextDecoration? getTextDecoration-LBllYf8();
-    method @KotlinOnly public androidx.compose.remote.creation.compose.text.RemoteTextStyle merge(optional androidx.compose.remote.creation.compose.state.RemoteColor? color, optional androidx.compose.remote.creation.compose.state.RemoteTextUnit? fontSize, optional androidx.compose.remote.creation.compose.text.RemoteFontWeight? fontWeight, optional androidx.compose.remote.creation.compose.text.RemoteFontStyle? fontStyle, optional androidx.compose.remote.creation.compose.text.RemoteFontFamily? fontFamily, optional androidx.compose.remote.creation.compose.state.RemoteTextUnit? letterSpacing, optional androidx.compose.remote.creation.compose.state.RemoteColor? background, optional androidx.compose.remote.creation.compose.text.RemoteTextAlign textAlign, optional androidx.compose.remote.creation.compose.state.RemoteTextUnit? lineHeight, optional androidx.compose.remote.creation.compose.text.RemoteTextDecoration? textDecoration, optional androidx.compose.remote.creation.compose.text.RemoteLineBreak lineBreak, optional androidx.compose.remote.creation.compose.text.RemoteHyphens hyphens, optional String? fontFeatureSettings, optional androidx.compose.remote.creation.compose.text.RemoteFontVariation.Settings? fontVariationSettings);
-    method public androidx.compose.remote.creation.compose.text.RemoteTextStyle merge(androidx.compose.remote.creation.compose.text.RemoteTextStyle? other);
-    method @BytecodeOnly public androidx.compose.remote.creation.compose.text.RemoteTextStyle merge-nB71N00(androidx.compose.remote.creation.compose.state.RemoteColor?, androidx.compose.remote.creation.compose.state.RemoteTextUnit?, androidx.compose.remote.creation.compose.text.RemoteFontWeight?, androidx.compose.remote.creation.compose.text.RemoteFontStyle?, androidx.compose.remote.creation.compose.text.RemoteFontFamily?, androidx.compose.remote.creation.compose.state.RemoteTextUnit?, androidx.compose.remote.creation.compose.state.RemoteColor?, int, androidx.compose.remote.creation.compose.state.RemoteTextUnit?, androidx.compose.remote.creation.compose.text.RemoteTextDecoration?, int, int, String?, androidx.compose.remote.creation.compose.text.RemoteFontVariation.Settings?);
-    method @BytecodeOnly public static androidx.compose.remote.creation.compose.text.RemoteTextStyle! merge-nB71N00$default(androidx.compose.remote.creation.compose.text.RemoteTextStyle!, androidx.compose.remote.creation.compose.state.RemoteColor!, androidx.compose.remote.creation.compose.state.RemoteTextUnit!, androidx.compose.remote.creation.compose.text.RemoteFontWeight!, androidx.compose.remote.creation.compose.text.RemoteFontStyle!, androidx.compose.remote.creation.compose.text.RemoteFontFamily!, androidx.compose.remote.creation.compose.state.RemoteTextUnit!, androidx.compose.remote.creation.compose.state.RemoteColor!, int, androidx.compose.remote.creation.compose.state.RemoteTextUnit!, androidx.compose.remote.creation.compose.text.RemoteTextDecoration!, int, int, String!, androidx.compose.remote.creation.compose.text.RemoteFontVariation.Settings!, int, Object!);
+    method @KotlinOnly @androidx.compose.runtime.Stable public androidx.compose.remote.creation.compose.text.RemoteTextStyle merge(optional androidx.compose.remote.creation.compose.state.RemoteColor? color, optional androidx.compose.remote.creation.compose.state.RemoteTextUnit? fontSize, optional androidx.compose.remote.creation.compose.text.RemoteFontWeight? fontWeight, optional androidx.compose.remote.creation.compose.text.RemoteFontStyle? fontStyle, optional androidx.compose.remote.creation.compose.text.RemoteFontFamily? fontFamily, optional androidx.compose.remote.creation.compose.state.RemoteTextUnit? letterSpacing, optional androidx.compose.remote.creation.compose.state.RemoteColor? background, optional androidx.compose.remote.creation.compose.text.RemoteTextAlign textAlign, optional androidx.compose.remote.creation.compose.state.RemoteTextUnit? lineHeight, optional androidx.compose.remote.creation.compose.text.RemoteTextDecoration? textDecoration, optional androidx.compose.remote.creation.compose.text.RemoteLineBreak lineBreak, optional androidx.compose.remote.creation.compose.text.RemoteHyphens hyphens, optional String? fontFeatureSettings, optional androidx.compose.remote.creation.compose.text.RemoteFontVariation.Settings? fontVariationSettings);
+    method @androidx.compose.runtime.Stable public androidx.compose.remote.creation.compose.text.RemoteTextStyle merge(androidx.compose.remote.creation.compose.text.RemoteTextStyle? other);
+    method @BytecodeOnly @androidx.compose.runtime.Stable public androidx.compose.remote.creation.compose.text.RemoteTextStyle merge-nB71N00(androidx.compose.remote.creation.compose.state.RemoteColor?, androidx.compose.remote.creation.compose.state.RemoteTextUnit?, androidx.compose.remote.creation.compose.text.RemoteFontWeight?, androidx.compose.remote.creation.compose.text.RemoteFontStyle?, androidx.compose.remote.creation.compose.text.RemoteFontFamily?, androidx.compose.remote.creation.compose.state.RemoteTextUnit?, androidx.compose.remote.creation.compose.state.RemoteColor?, int, androidx.compose.remote.creation.compose.state.RemoteTextUnit?, androidx.compose.remote.creation.compose.text.RemoteTextDecoration?, int, int, String?, androidx.compose.remote.creation.compose.text.RemoteFontVariation.Settings?);
+    method @BytecodeOnly @androidx.compose.runtime.Stable public static androidx.compose.remote.creation.compose.text.RemoteTextStyle! merge-nB71N00$default(androidx.compose.remote.creation.compose.text.RemoteTextStyle!, androidx.compose.remote.creation.compose.state.RemoteColor!, androidx.compose.remote.creation.compose.state.RemoteTextUnit!, androidx.compose.remote.creation.compose.text.RemoteFontWeight!, androidx.compose.remote.creation.compose.text.RemoteFontStyle!, androidx.compose.remote.creation.compose.text.RemoteFontFamily!, androidx.compose.remote.creation.compose.state.RemoteTextUnit!, androidx.compose.remote.creation.compose.state.RemoteColor!, int, androidx.compose.remote.creation.compose.state.RemoteTextUnit!, androidx.compose.remote.creation.compose.text.RemoteTextDecoration!, int, int, String!, androidx.compose.remote.creation.compose.text.RemoteFontVariation.Settings!, int, Object!);
     property public androidx.compose.remote.creation.compose.state.RemoteColor? background;
     property public androidx.compose.remote.creation.compose.state.RemoteColor? color;
     property public androidx.compose.remote.creation.compose.text.RemoteFontFamily? fontFamily;
@@ -1642,22 +1714,23 @@ package androidx.compose.remote.creation.compose.text {
 
   public static final class RemoteTextStyle.Companion {
     method @InaccessibleFromKotlin public androidx.compose.remote.creation.compose.text.RemoteTextStyle getDefault();
-    property public androidx.compose.remote.creation.compose.text.RemoteTextStyle Default;
+    property @androidx.compose.runtime.Stable public androidx.compose.remote.creation.compose.text.RemoteTextStyle Default;
   }
 
   public final class RemoteTextStyleKt {
-    method public static androidx.compose.remote.creation.compose.text.RemoteTextStyle fromTextStyle(androidx.compose.remote.creation.compose.text.RemoteTextStyle.Companion, androidx.compose.ui.text.TextStyle style);
+    method @androidx.compose.runtime.Stable public static androidx.compose.remote.creation.compose.text.RemoteTextStyle toRemoteTextStyle(androidx.compose.ui.text.TextStyle);
   }
 
-  @androidx.compose.runtime.Immutable public sealed exhaustive interface RemoteTypeface {
+  @androidx.compose.runtime.Immutable public sealed nonexhaustive interface RemoteTypeface {
     method @InaccessibleFromKotlin public String getName();
     property public abstract String name;
     field public static final androidx.compose.remote.creation.compose.text.RemoteTypeface.Companion Companion;
   }
 
   public static final class RemoteTypeface.Companion {
-    method public androidx.compose.remote.creation.compose.text.RemoteTypeface create(String? fontName, optional androidx.compose.remote.creation.compose.text.RemoteTypeface.Style style);
-    method @BytecodeOnly public static androidx.compose.remote.creation.compose.text.RemoteTypeface! create$default(androidx.compose.remote.creation.compose.text.RemoteTypeface.Companion!, String!, androidx.compose.remote.creation.compose.text.RemoteTypeface.Style!, int, Object!);
+    method @KotlinOnly @androidx.compose.runtime.Stable public androidx.compose.remote.creation.compose.text.RemoteTypeface create(String? fontName, optional androidx.compose.remote.creation.compose.text.RemoteTypeface.Style style);
+    method @BytecodeOnly @androidx.compose.runtime.Stable public androidx.compose.remote.creation.compose.text.RemoteTypeface create-YAufiMU(String?, int);
+    method @BytecodeOnly @androidx.compose.runtime.Stable public static androidx.compose.remote.creation.compose.text.RemoteTypeface! create-YAufiMU$default(androidx.compose.remote.creation.compose.text.RemoteTypeface.Companion!, String!, int, int, Object!);
   }
 
   public static final class RemoteTypeface.Default implements androidx.compose.remote.creation.compose.text.RemoteTypeface {
@@ -1682,11 +1755,11 @@ package androidx.compose.remote.creation.compose.text {
     ctor public RemoteTypeface.Named(String fontName, optional @IntRange(from=1L, to=1000L) int weight, optional boolean isItalic);
     ctor @BytecodeOnly public RemoteTypeface.Named(String!, int, boolean, int, kotlin.jvm.internal.DefaultConstructorMarker!);
     method @InaccessibleFromKotlin public String getName();
-    method @InaccessibleFromKotlin public int getWeight();
+    method @InaccessibleFromKotlin @IntRange(from=1L, to=1000L) public int getWeight();
     method @InaccessibleFromKotlin public boolean isItalic();
     property public boolean isItalic;
     property public String name;
-    property public int weight;
+    property @IntRange(from=1L, to=1000L) public int weight;
   }
 
   public static final class RemoteTypeface.SansSerif implements androidx.compose.remote.creation.compose.text.RemoteTypeface {
@@ -1701,11 +1774,21 @@ package androidx.compose.remote.creation.compose.text {
     field public static final androidx.compose.remote.creation.compose.text.RemoteTypeface.Serif INSTANCE;
   }
 
-  public enum RemoteTypeface.Style {
-    enum_constant public static final androidx.compose.remote.creation.compose.text.RemoteTypeface.Style Bold;
-    enum_constant public static final androidx.compose.remote.creation.compose.text.RemoteTypeface.Style BoldItalic;
-    enum_constant public static final androidx.compose.remote.creation.compose.text.RemoteTypeface.Style Italic;
-    enum_constant public static final androidx.compose.remote.creation.compose.text.RemoteTypeface.Style Normal;
+  @androidx.compose.runtime.Immutable @kotlin.jvm.JvmInline public static final value class RemoteTypeface.Style {
+    method @BytecodeOnly public static androidx.compose.remote.creation.compose.text.RemoteTypeface.Style! box-impl(int);
+    method @BytecodeOnly public int unbox-impl();
+    field public static final androidx.compose.remote.creation.compose.text.RemoteTypeface.Style.Companion Companion;
+  }
+
+  public static final class RemoteTypeface.Style.Companion {
+    method @BytecodeOnly public int getBold-ouhFFCo();
+    method @BytecodeOnly public int getBoldItalic-ouhFFCo();
+    method @BytecodeOnly public int getItalic-ouhFFCo();
+    method @BytecodeOnly public int getNormal-ouhFFCo();
+    property @androidx.compose.runtime.Stable public androidx.compose.remote.creation.compose.text.RemoteTypeface.Style Bold;
+    property @androidx.compose.runtime.Stable public androidx.compose.remote.creation.compose.text.RemoteTypeface.Style BoldItalic;
+    property @androidx.compose.runtime.Stable public androidx.compose.remote.creation.compose.text.RemoteTypeface.Style Italic;
+    property @androidx.compose.runtime.Stable public androidx.compose.remote.creation.compose.text.RemoteTypeface.Style Normal;
   }
 
 }
@@ -1714,9 +1797,9 @@ package androidx.compose.remote.creation.compose.vector {
 
   public final class RemotePathScope {
     ctor public RemotePathScope();
-    method public void addArc(androidx.compose.remote.creation.compose.layout.RemoteOffset topLeft, androidx.compose.remote.creation.compose.layout.RemoteSize size, androidx.compose.remote.creation.compose.state.RemoteFloat startAngle, androidx.compose.remote.creation.compose.state.RemoteFloat sweepAngle);
-    method public void addArc(androidx.compose.remote.creation.compose.layout.RemoteSize size, androidx.compose.remote.creation.compose.state.RemoteFloat startAngle, androidx.compose.remote.creation.compose.state.RemoteFloat sweepAngle);
-    method public void addArc(androidx.compose.remote.creation.compose.state.RemoteFloat left, androidx.compose.remote.creation.compose.state.RemoteFloat top, androidx.compose.remote.creation.compose.state.RemoteFloat right, androidx.compose.remote.creation.compose.state.RemoteFloat bottom, androidx.compose.remote.creation.compose.state.RemoteFloat startAngle, androidx.compose.remote.creation.compose.state.RemoteFloat sweepAngle);
+    method public void addArc(androidx.compose.remote.creation.compose.layout.RemoteOffset topLeft, androidx.compose.remote.creation.compose.layout.RemoteSize size, androidx.compose.remote.creation.compose.state.RemoteFloat startAngleDegrees, androidx.compose.remote.creation.compose.state.RemoteFloat sweepAngleDegrees);
+    method public void addArc(androidx.compose.remote.creation.compose.layout.RemoteSize size, androidx.compose.remote.creation.compose.state.RemoteFloat startAngleDegrees, androidx.compose.remote.creation.compose.state.RemoteFloat sweepAngleDegrees);
+    method public void addArc(androidx.compose.remote.creation.compose.state.RemoteFloat left, androidx.compose.remote.creation.compose.state.RemoteFloat top, androidx.compose.remote.creation.compose.state.RemoteFloat right, androidx.compose.remote.creation.compose.state.RemoteFloat bottom, androidx.compose.remote.creation.compose.state.RemoteFloat startAngleDegrees, androidx.compose.remote.creation.compose.state.RemoteFloat sweepAngleDegrees);
     method public void addCircle(androidx.compose.remote.creation.compose.layout.RemoteOffset center, androidx.compose.remote.creation.compose.state.RemoteFloat radius);
     method public void addCircle(androidx.compose.remote.creation.compose.state.RemoteFloat centerX, androidx.compose.remote.creation.compose.state.RemoteFloat centerY, androidx.compose.remote.creation.compose.state.RemoteFloat radius);
     method public void addOval(androidx.compose.remote.creation.compose.layout.RemoteOffset topLeft, androidx.compose.remote.creation.compose.layout.RemoteSize size);
@@ -1726,17 +1809,15 @@ package androidx.compose.remote.creation.compose.vector {
     method public void addRect(androidx.compose.remote.creation.compose.layout.RemoteOffset topLeft, androidx.compose.remote.creation.compose.layout.RemoteSize size);
     method public void addRect(androidx.compose.remote.creation.compose.layout.RemoteSize size);
     method public void addRect(androidx.compose.remote.creation.compose.state.RemoteFloat left, androidx.compose.remote.creation.compose.state.RemoteFloat top, androidx.compose.remote.creation.compose.state.RemoteFloat right, androidx.compose.remote.creation.compose.state.RemoteFloat bottom);
-    method public void addRoundRect(androidx.compose.remote.creation.compose.layout.RemoteOffset topLeft, androidx.compose.remote.creation.compose.layout.RemoteSize size, androidx.compose.remote.creation.compose.layout.RemoteOffset cornerRadius);
     method public void addRoundRect(androidx.compose.remote.creation.compose.layout.RemoteOffset topLeft, androidx.compose.remote.creation.compose.layout.RemoteSize size, androidx.compose.remote.creation.compose.state.RemoteFloat radiusX, optional androidx.compose.remote.creation.compose.state.RemoteFloat radiusY);
-    method public void addRoundRect(androidx.compose.remote.creation.compose.layout.RemoteSize size, androidx.compose.remote.creation.compose.layout.RemoteOffset cornerRadius);
     method public void addRoundRect(androidx.compose.remote.creation.compose.layout.RemoteSize size, androidx.compose.remote.creation.compose.state.RemoteFloat radiusX, optional androidx.compose.remote.creation.compose.state.RemoteFloat radiusY);
     method public void addRoundRect(androidx.compose.remote.creation.compose.state.RemoteFloat left, androidx.compose.remote.creation.compose.state.RemoteFloat top, androidx.compose.remote.creation.compose.state.RemoteFloat right, androidx.compose.remote.creation.compose.state.RemoteFloat bottom, androidx.compose.remote.creation.compose.state.RemoteFloat radiusX, optional androidx.compose.remote.creation.compose.state.RemoteFloat radiusY);
     method @BytecodeOnly public static void addRoundRect$default(androidx.compose.remote.creation.compose.vector.RemotePathScope!, androidx.compose.remote.creation.compose.layout.RemoteOffset!, androidx.compose.remote.creation.compose.layout.RemoteSize!, androidx.compose.remote.creation.compose.state.RemoteFloat!, androidx.compose.remote.creation.compose.state.RemoteFloat!, int, Object!);
     method @BytecodeOnly public static void addRoundRect$default(androidx.compose.remote.creation.compose.vector.RemotePathScope!, androidx.compose.remote.creation.compose.layout.RemoteSize!, androidx.compose.remote.creation.compose.state.RemoteFloat!, androidx.compose.remote.creation.compose.state.RemoteFloat!, int, Object!);
     method @BytecodeOnly public static void addRoundRect$default(androidx.compose.remote.creation.compose.vector.RemotePathScope!, androidx.compose.remote.creation.compose.state.RemoteFloat!, androidx.compose.remote.creation.compose.state.RemoteFloat!, androidx.compose.remote.creation.compose.state.RemoteFloat!, androidx.compose.remote.creation.compose.state.RemoteFloat!, androidx.compose.remote.creation.compose.state.RemoteFloat!, androidx.compose.remote.creation.compose.state.RemoteFloat!, int, Object!);
-    method public void arcTo(androidx.compose.remote.creation.compose.layout.RemoteOffset topLeft, androidx.compose.remote.creation.compose.layout.RemoteSize size, androidx.compose.remote.creation.compose.state.RemoteFloat startAngle, androidx.compose.remote.creation.compose.state.RemoteFloat sweepAngle, optional boolean forceMoveTo);
+    method public void arcTo(androidx.compose.remote.creation.compose.layout.RemoteOffset topLeft, androidx.compose.remote.creation.compose.layout.RemoteSize size, androidx.compose.remote.creation.compose.state.RemoteFloat startAngleDegrees, androidx.compose.remote.creation.compose.state.RemoteFloat sweepAngleDegrees, optional boolean forceMoveTo);
     method public void arcTo(androidx.compose.remote.creation.compose.state.RemoteFloat horizontalEllipseRadius, androidx.compose.remote.creation.compose.state.RemoteFloat verticalEllipseRadius, androidx.compose.remote.creation.compose.state.RemoteFloat theta, androidx.compose.remote.creation.compose.state.RemoteBoolean isMoreThanHalf, androidx.compose.remote.creation.compose.state.RemoteBoolean isPositiveArc, androidx.compose.remote.creation.compose.state.RemoteFloat x1, androidx.compose.remote.creation.compose.state.RemoteFloat y1);
-    method public void arcTo(androidx.compose.remote.creation.compose.state.RemoteFloat left, androidx.compose.remote.creation.compose.state.RemoteFloat top, androidx.compose.remote.creation.compose.state.RemoteFloat right, androidx.compose.remote.creation.compose.state.RemoteFloat bottom, androidx.compose.remote.creation.compose.state.RemoteFloat startAngle, androidx.compose.remote.creation.compose.state.RemoteFloat sweepAngle, optional boolean forceMoveTo);
+    method public void arcTo(androidx.compose.remote.creation.compose.state.RemoteFloat left, androidx.compose.remote.creation.compose.state.RemoteFloat top, androidx.compose.remote.creation.compose.state.RemoteFloat right, androidx.compose.remote.creation.compose.state.RemoteFloat bottom, androidx.compose.remote.creation.compose.state.RemoteFloat startAngleDegrees, androidx.compose.remote.creation.compose.state.RemoteFloat sweepAngleDegrees, optional boolean forceMoveTo);
     method @BytecodeOnly public static void arcTo$default(androidx.compose.remote.creation.compose.vector.RemotePathScope!, androidx.compose.remote.creation.compose.layout.RemoteOffset!, androidx.compose.remote.creation.compose.layout.RemoteSize!, androidx.compose.remote.creation.compose.state.RemoteFloat!, androidx.compose.remote.creation.compose.state.RemoteFloat!, boolean, int, Object!);
     method @BytecodeOnly public static void arcTo$default(androidx.compose.remote.creation.compose.vector.RemotePathScope!, androidx.compose.remote.creation.compose.state.RemoteFloat!, androidx.compose.remote.creation.compose.state.RemoteFloat!, androidx.compose.remote.creation.compose.state.RemoteFloat!, androidx.compose.remote.creation.compose.state.RemoteFloat!, androidx.compose.remote.creation.compose.state.RemoteFloat!, androidx.compose.remote.creation.compose.state.RemoteFloat!, boolean, int, Object!);
     method public void arcToRelative(androidx.compose.remote.creation.compose.state.RemoteFloat horizontalEllipseRadius, androidx.compose.remote.creation.compose.state.RemoteFloat verticalEllipseRadius, androidx.compose.remote.creation.compose.state.RemoteFloat theta, androidx.compose.remote.creation.compose.state.RemoteBoolean isMoreThanHalf, androidx.compose.remote.creation.compose.state.RemoteBoolean isPositiveArc, androidx.compose.remote.creation.compose.state.RemoteFloat dx1, androidx.compose.remote.creation.compose.state.RemoteFloat dy1);
@@ -1763,17 +1844,21 @@ package androidx.compose.remote.creation.compose.vector {
     method public void quadTo(androidx.compose.remote.creation.compose.state.RemoteFloat x1, androidx.compose.remote.creation.compose.state.RemoteFloat y1, androidx.compose.remote.creation.compose.state.RemoteFloat x2, androidx.compose.remote.creation.compose.state.RemoteFloat y2);
     method public void quadToRelative(androidx.compose.remote.creation.compose.layout.RemoteOffset controlOffset, androidx.compose.remote.creation.compose.layout.RemoteOffset endOffset);
     method public void quadToRelative(androidx.compose.remote.creation.compose.state.RemoteFloat dx1, androidx.compose.remote.creation.compose.state.RemoteFloat dy1, androidx.compose.remote.creation.compose.state.RemoteFloat dx2, androidx.compose.remote.creation.compose.state.RemoteFloat dy2);
+    method public void reflectiveCurveTo(androidx.compose.remote.creation.compose.layout.RemoteOffset control2, androidx.compose.remote.creation.compose.layout.RemoteOffset end);
     method public void reflectiveCurveTo(androidx.compose.remote.creation.compose.state.RemoteFloat x1, androidx.compose.remote.creation.compose.state.RemoteFloat y1, androidx.compose.remote.creation.compose.state.RemoteFloat x2, androidx.compose.remote.creation.compose.state.RemoteFloat y2);
+    method public void reflectiveCurveToRelative(androidx.compose.remote.creation.compose.layout.RemoteOffset control2Offset, androidx.compose.remote.creation.compose.layout.RemoteOffset endOffset);
     method public void reflectiveCurveToRelative(androidx.compose.remote.creation.compose.state.RemoteFloat dx1, androidx.compose.remote.creation.compose.state.RemoteFloat dy1, androidx.compose.remote.creation.compose.state.RemoteFloat dx2, androidx.compose.remote.creation.compose.state.RemoteFloat dy2);
+    method public void reflectiveQuadTo(androidx.compose.remote.creation.compose.layout.RemoteOffset end);
     method public void reflectiveQuadTo(androidx.compose.remote.creation.compose.state.RemoteFloat x1, androidx.compose.remote.creation.compose.state.RemoteFloat y1);
+    method public void reflectiveQuadToRelative(androidx.compose.remote.creation.compose.layout.RemoteOffset endOffset);
     method public void reflectiveQuadToRelative(androidx.compose.remote.creation.compose.state.RemoteFloat dx1, androidx.compose.remote.creation.compose.state.RemoteFloat dy1);
     method public void verticalLineTo(androidx.compose.remote.creation.compose.state.RemoteFloat y);
     method public void verticalLineToRelative(androidx.compose.remote.creation.compose.state.RemoteFloat dy);
   }
 
   public final class RemoteVectorPainterKt {
-    method @androidx.compose.runtime.Stable public static androidx.compose.remote.creation.compose.painter.RemotePainter painterRemoteVector(androidx.compose.remote.creation.compose.capture.RemoteImageVector vector, optional androidx.compose.remote.creation.compose.state.RemoteColor tintColor);
-    method @BytecodeOnly @androidx.compose.runtime.Stable public static androidx.compose.remote.creation.compose.painter.RemotePainter! painterRemoteVector$default(androidx.compose.remote.creation.compose.capture.RemoteImageVector!, androidx.compose.remote.creation.compose.state.RemoteColor!, int, Object!);
+    method @androidx.compose.runtime.Stable public static androidx.compose.remote.creation.compose.painter.RemotePainter RemoteVectorPainter(androidx.compose.remote.creation.compose.capture.RemoteImageVector vector, optional androidx.compose.remote.creation.compose.state.RemoteColor? tintColor);
+    method @BytecodeOnly @androidx.compose.runtime.Stable public static androidx.compose.remote.creation.compose.painter.RemotePainter! RemoteVectorPainter$default(androidx.compose.remote.creation.compose.capture.RemoteImageVector!, androidx.compose.remote.creation.compose.state.RemoteColor!, int, Object!);
   }
 
 }

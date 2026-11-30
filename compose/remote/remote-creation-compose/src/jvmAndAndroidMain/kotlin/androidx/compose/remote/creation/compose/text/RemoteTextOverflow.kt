@@ -47,12 +47,22 @@ public value class RemoteTextOverflow internal constructor(internal val value: I
         @Stable
         public val Visible: RemoteTextOverflow = RemoteTextOverflow(TextLayout.OVERFLOW_VISIBLE)
 
-        /** Use an ellipsis at the start to indicate that the text has overflowed. */
+        /**
+         * Use an ellipsis at the start to indicate that the text has overflowed.
+         *
+         * On Android players, `StartEllipsis` is only supported for single-line text (`maxLines =
+         * 1`) and falls back to [Clip] for multiline text.
+         */
         @Stable
         public val StartEllipsis: RemoteTextOverflow =
             RemoteTextOverflow(TextLayout.OVERFLOW_START_ELLIPSIS)
 
-        /** Use an ellipsis in the middle to indicate that the text has overflowed. */
+        /**
+         * Use an ellipsis in the middle to indicate that the text has overflowed.
+         *
+         * On Android players, `MiddleEllipsis` is only supported for single-line text (`maxLines =
+         * 1`) and falls back to [Clip] for multiline text.
+         */
         @Stable
         public val MiddleEllipsis: RemoteTextOverflow =
             RemoteTextOverflow(TextLayout.OVERFLOW_MIDDLE_ELLIPSIS)

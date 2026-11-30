@@ -32,6 +32,7 @@ import androidx.compose.runtime.Stable
  *
  * `RemoteModifier` is the remote-first equivalent of [androidx.compose.ui.Modifier]. It is used to
  * decorate or augment remote composables (e.g., adding padding, background, or click listeners).
+ * Outer elements wrap inner elements from left to right.
  *
  * Remote modifiers are designed to be encoded and evaluatable on a remote compose player.
  */
@@ -92,7 +93,7 @@ public sealed interface RemoteModifier {
      * Returns a [RemoteModifier] representing this modifier followed by [other] in sequence.
      *
      * @param other The [RemoteModifier] to append after this modifier.
-     * @return a [RemoteModifier] representing this modifier followed by [other]
+     * @return a [RemoteModifier] representing this modifier followed by [other] in sequence
      */
     public infix fun then(other: RemoteModifier): RemoteModifier =
         if (other === RemoteModifier) this else CombinedRemoteModifier(this, other)
@@ -121,8 +122,8 @@ public sealed interface RemoteModifier {
 
     /**
      * The `RemoteModifier` companion object is the empty, default, or starter [RemoteModifier] that
-     * contains no [elements][Element]. Use it to create a new [RemoteModifier] using modifier
-     * extension factory functions.
+     * contains no elements. Use it to create a new [RemoteModifier] using modifier extension
+     * factory functions.
      *
      * Example: `RemoteModifier.padding(16.rdp).background(Color.Red.rc)`
      */

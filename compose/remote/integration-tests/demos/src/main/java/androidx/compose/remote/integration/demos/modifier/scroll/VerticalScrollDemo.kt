@@ -72,7 +72,7 @@ private fun VerticalScrollDemoContent() {
             }
         }
         RemoteText(
-            text = "Position: ".rs + scrollState.positionState.toRemoteString(),
+            text = "Position: ".rs + scrollState.value.toRemoteString(),
             modifier = RemoteModifier.padding(16.rdp),
             color = Color.Black.rc,
         )

@@ -23,7 +23,7 @@ import androidx.compose.remote.creation.compose.layout.RemoteAlignment
 import androidx.compose.remote.creation.compose.layout.RemoteBox
 import androidx.compose.remote.creation.compose.layout.RemoteComposable
 import androidx.compose.remote.creation.compose.layout.RemoteText
-import androidx.compose.remote.creation.compose.painter.painterRemoteColor
+import androidx.compose.remote.creation.compose.painter.RemoteColorPainter
 import androidx.compose.remote.creation.compose.shaders.RemoteBrush
 import androidx.compose.remote.creation.compose.shaders.horizontalGradient
 import androidx.compose.remote.creation.compose.shaders.radialGradient
@@ -244,7 +244,7 @@ class BackgroundModifierTest {
             DemoBox("background(painterRemoteColor(Color.Blue))".rs) {
                 RemoteBox(
                     modifier =
-                        RemoteModifier.fillMaxSize().background(painter = painterRemoteColor(blue))
+                        RemoteModifier.fillMaxSize().background(painter = RemoteColorPainter(blue))
                 )
             }
         }

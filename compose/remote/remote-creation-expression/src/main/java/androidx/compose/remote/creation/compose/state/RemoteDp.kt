@@ -19,7 +19,6 @@ package androidx.compose.remote.creation.compose.state
 import androidx.annotation.RestrictTo
 import androidx.compose.remote.creation.compose.capture.RemoteComposeCreationState
 import androidx.compose.remote.creation.compose.capture.RemoteDensity
-import androidx.compose.remote.creation.compose.state.RemoteDp.Companion.createNamedRemoteDp
 import androidx.compose.remote.creation.compose.state.RemoteFloat.Companion.createNamedRemoteFloat
 import androidx.compose.remote.document.NanEncoding
 import androidx.compose.runtime.Stable
@@ -398,36 +397,6 @@ public fun RemoteDp(value: RemoteFloat): RemoteDp =
  */
 public fun RemoteDp(value: Float): RemoteDp = RemoteDp(value.rf)
 
-/**
- * Creates a named [RemoteDp] with an initial value.
- *
- * Named remote Dps can be set via AndroidRemoteContext.setNamedFloat.
- *
- * @param name A unique name to identify this state within its [domain].
- * @param defaultValue The initial [Float] value for the named remote Dp.
- * @param domain The domain for the named state. Defaults to [RemoteValue.Domain.User].
- * @return A [RemoteDp] representing the named Dp.
- */
-public fun createNamedRemoteDp(
-    name: String,
-    defaultValue: Float,
-    domain: RemoteValue.Domain = RemoteValue.Domain.User,
-): RemoteDp = RemoteDp.createNamedRemoteDp(name, defaultValue, domain)
-
-/**
- * Creates a named [RemoteDp] expression.
- *
- * @param name A unique name to identify this state within its [domain].
- * @param domain The domain for the named state. Defaults to [RemoteValue.Domain.User].
- * @param value A lambda that provides the [RemoteDp] expression.
- * @return A [RemoteDp] representing the named Dp expression.
- */
-public fun createNamedRemoteDp(
-    name: String,
-    domain: RemoteValue.Domain = RemoteValue.Domain.User,
-    value: () -> RemoteDp,
-): RemoteDp = RemoteDp.createNamedRemoteDp(name, domain, value)
-
 /** Extension property to convert an [Int] to a [RemoteDp]. */
 public val Int.rdp: RemoteDp
     get() {
@@ -439,15 +408,6 @@ public val Float.rdp: RemoteDp
     get() {
         return RemoteDp(this.rf)
     }
-
-/**
- * Wraps this [RemoteFloat] directly as a [RemoteDp] without density conversion (`1:1`).
- *
- * @return A [RemoteDp] wrapping this [RemoteFloat] scalar value.
- */
-public fun RemoteFloat.asRemoteDp(): RemoteDp {
-    return RemoteDp(this)
-}
 
 /**
  * Converts this [RemoteFloat] pixel value to a [RemoteDp] by dividing by the current density.

@@ -19,7 +19,6 @@ package androidx.compose.remote.creation.compose.shaders
 import androidx.compose.remote.creation.compose.layout.RemoteSize
 import androidx.compose.remote.creation.compose.state.RemoteColor
 import androidx.compose.remote.creation.compose.state.RemotePaint
-import androidx.compose.remote.creation.compose.state.RemoteStateScope
 import androidx.compose.remote.creation.compose.state.cacheKey
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.Stable
@@ -37,7 +36,7 @@ public fun RemoteBrush.Companion.solidColor(color: RemoteColor): RemoteBrush =
 @Immutable
 internal class RemoteSolidColor(val color: RemoteColor) : RemoteBrush() {
 
-    override fun RemoteStateScope.applyTo(paint: RemotePaint, size: RemoteSize) {
+    override fun applyTo(paint: RemotePaint, size: RemoteSize) {
         paint.color = color
         paint.shader = null
     }

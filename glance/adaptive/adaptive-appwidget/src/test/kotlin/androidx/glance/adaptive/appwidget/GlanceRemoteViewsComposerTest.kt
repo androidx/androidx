@@ -26,12 +26,11 @@ import android.os.Parcel
 import android.util.SizeF
 import android.widget.RemoteViews
 import androidx.compose.remote.creation.compose.ExperimentalRemoteCreationComposeApi
+import androidx.compose.remote.creation.compose.capture.RemoteProfile
 import androidx.compose.remote.creation.compose.capture.captureSingleRemoteDocument
-import androidx.compose.remote.creation.compose.capture.createProfile
 import androidx.compose.remote.creation.compose.capture.createRemoteCreationDisplayInfo
 import androidx.compose.remote.creation.compose.layout.RemoteBox
 import androidx.compose.remote.creation.compose.layout.RemoteComposable
-import androidx.compose.remote.creation.profile.Profile
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.geometry.Size
 import androidx.glance.adaptive.appwidget.renderer.GlanceAppWidgetProfiles
@@ -633,8 +632,8 @@ class GlanceRemoteViewsComposerTest {
                 captureExpectedParcelBytes(
                     size = expectedSize,
                     profile =
-                        createProfile(
-                            docApiLevel = GlanceAppWidgetProfiles.WIDGETS_V7_DOC_API_LEVEL,
+                        RemoteProfile(
+                            apiLevel = GlanceAppWidgetProfiles.WIDGETS_V7_DOC_API_LEVEL,
                             profileFlags = GlanceAppWidgetProfiles.PROFILE_WIDGETS,
                         ),
                 )
@@ -643,7 +642,7 @@ class GlanceRemoteViewsComposerTest {
             .isNotEqualTo(captureExpectedParcelBytes(size = Size(348f, 88f)))
         assertThat(actualParcelBytes)
             .isNotEqualTo(
-                captureExpectedParcelBytes(size = expectedSize, profile = createProfile())
+                captureExpectedParcelBytes(size = expectedSize, profile = RemoteProfile())
             )
     }
 
@@ -747,7 +746,7 @@ class GlanceRemoteViewsComposerTest {
     @OptIn(ExperimentalRemoteCreationComposeApi::class)
     private suspend fun captureExpectedParcelBytes(
         size: Size,
-        profile: Profile = GlanceAppWidgetProfiles.widgetsV7,
+        profile: RemoteProfile = GlanceAppWidgetProfiles.widgetsV7,
         content: @RemoteComposable @Composable () -> Unit = { RemoteBox {} },
     ): ByteArray {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.CINNAMON_BUN) {

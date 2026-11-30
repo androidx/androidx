@@ -29,22 +29,19 @@ import androidx.compose.ui.unit.sp
  * Creates a [RemoteTextUnit] from a [RemoteFloat] and a Compose [TextUnitType].
  *
  * @param value The [RemoteFloat] value of the text unit.
- * @param textUnitType The [TextUnitType] (only [TextUnitType.Sp] is supported).
- * @return a [RemoteTextUnit] with the given [value] and [textUnitType]
- * @throws IllegalArgumentException if [textUnitType] is not [TextUnitType.Sp].
+ * @param type The [TextUnitType] (only [TextUnitType.Sp] is supported).
+ * @return a [RemoteTextUnit] with the given [value] and [type]
+ * @throws IllegalArgumentException if [type] is not [TextUnitType.Sp].
  */
 @Stable
-public fun RemoteTextUnit(
-    value: RemoteFloat,
-    textUnitType: TextUnitType,
-): RemoteTextUnit =
+public fun RemoteTextUnit(value: RemoteFloat, type: TextUnitType): RemoteTextUnit =
     RemoteTextUnit(
         value,
-        when (textUnitType) {
+        when (type) {
             TextUnitType.Sp -> RemoteTextUnitType.Sp
             else ->
                 throw IllegalArgumentException(
-                    "Only Sp is supported for RemoteTextUnit, but was $textUnitType"
+                    "Only Sp is supported for RemoteTextUnit, but was $type"
                 )
         },
     )
@@ -62,7 +59,7 @@ public fun RemoteTextUnit.toConstantTextUnit(): TextUnit =
     }
 
 /**
- * Converts this [RemoteTextUnit] to a [TextUnit] if it has a constant value, or null otherwise.
+ * Converts this [RemoteTextUnit] to a [TextUnit] if it has a constant value, or `null` otherwise.
  *
  * @return the constant [TextUnit] value of this [RemoteTextUnit], or `null` if it is dynamic
  */
@@ -78,9 +75,10 @@ public fun RemoteTextUnit.toConstantTextUnitOrNull(): TextUnit? {
  * Extension function to convert a [TextUnit] to a [RemoteTextUnit].
  *
  * @return a [RemoteTextUnit] representing this [TextUnit]
+ * @throws IllegalArgumentException if [TextUnit.type] is not [TextUnitType.Sp].
  */
 @Stable
-public fun TextUnit.asRemoteTextUnit(): RemoteTextUnit {
+public fun TextUnit.toRemoteTextUnit(): RemoteTextUnit {
     val unitType =
         when (type) {
             TextUnitType.Sp -> RemoteTextUnitType.Sp

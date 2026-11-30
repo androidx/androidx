@@ -20,7 +20,10 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.Stable
 import kotlin.jvm.JvmInline
 
-/** Determines when to render content into an offscreen buffer before compositing. */
+/**
+ * Determines when to render content into an offscreen buffer before compositing in
+ * [androidx.compose.remote.creation.compose.modifier.graphicsLayer].
+ */
 @Immutable
 @JvmInline
 public value class RemoteCompositingStrategy internal constructor(internal val value: Int) {
@@ -35,8 +38,8 @@ public value class RemoteCompositingStrategy internal constructor(internal val v
 
     public companion object {
         /**
-         * Renders content directly into the destination unless layer parameters require an
-         * offscreen buffer.
+         * Default compositing strategy. Renders content directly into the destination unless layer
+         * parameters require an offscreen buffer.
          */
         @Stable public val Auto: RemoteCompositingStrategy = RemoteCompositingStrategy(0)
 
@@ -45,7 +48,13 @@ public value class RemoteCompositingStrategy internal constructor(internal val v
          */
         @Stable public val Offscreen: RemoteCompositingStrategy = RemoteCompositingStrategy(1)
 
-        /** Modulates alpha directly during rendering operations where supported. */
+        /**
+         * Modulates alpha directly on each drawing instruction instead of allocating an offscreen
+         * buffer (and avoids implicit bounds clipping when `alpha < 1f`). Because alpha is applied
+         * per draw call, overlapping drawing commands within the layer blend visibly with one
+         * another rather than compositing as a single translucent group; only use this strategy
+         * when layer contents do not overlap.
+         */
         @Stable public val ModulateAlpha: RemoteCompositingStrategy = RemoteCompositingStrategy(2)
     }
 }

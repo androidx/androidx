@@ -46,6 +46,7 @@ import androidx.compose.remote.creation.profile.RemoteComposeWriterFactory
  *   defined by [docApiLevel] and [profileFlags] are used.
  * @return A [Profile] configured for Android RemoteCompose creation.
  */
+@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
 public fun Profile(
     docApiLevel: Int = CoreDocument.DOCUMENT_API_LEVEL,
     profileFlags: Int = RcProfiles.PROFILE_ANDROIDX,

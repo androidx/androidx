@@ -38,7 +38,7 @@ public sealed interface RemoteRowScope {
      * Example of distributing width proportionally across children using `weight`:
      *
      * @sample androidx.compose.remote.creation.compose.samples.RemoteRowWeightSample
-     * @param weight proportional width to allocate to this element
+     * @param weight proportional width to allocate to this element. Must be non-negative (`>= 0f`).
      * @return a [RemoteModifier] that allocates width proportional to `weight`
      */
     @Stable
@@ -95,9 +95,11 @@ internal class RemoteRowNode : RemoteLayoutNode() {
  * Example of distributing horizontal space using [RemoteRowScope.weight]:
  *
  * @sample androidx.compose.remote.creation.compose.samples.RemoteRowWeightSample
- * @param modifier modifier to be applied to this row
- * @param horizontalArrangement horizontal arrangement of the children
- * @param verticalAlignment vertical alignment of the children
+ * @param modifier modifier to be applied to this row. Defaults to [RemoteModifier].
+ * @param horizontalArrangement The [RemoteArrangement.Horizontal] of the children. Defaults to
+ *   [RemoteArrangement.Start].
+ * @param verticalAlignment The [RemoteAlignment.Vertical] of the children. Defaults to
+ *   [RemoteAlignment.Top].
  * @param content content of the row, which has access to [RemoteRowScope]
  */
 @RemoteComposable

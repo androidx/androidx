@@ -49,11 +49,11 @@ import androidx.compose.remote.creation.compose.modifier.size
 import androidx.compose.remote.creation.compose.modifier.verticalScroll
 import androidx.compose.remote.creation.compose.shapes.RemoteRoundedCornerShape
 import androidx.compose.remote.creation.compose.state.MutableRemoteInt
+import androidx.compose.remote.creation.compose.state.RemoteDp
+import androidx.compose.remote.creation.compose.state.RemoteImageBitmap
 import androidx.compose.remote.creation.compose.state.RemotePaint
 import androidx.compose.remote.creation.compose.state.RemotePaintingStyle
 import androidx.compose.remote.creation.compose.state.RemoteString
-import androidx.compose.remote.creation.compose.state.asRemoteDp
-import androidx.compose.remote.creation.compose.state.rb
 import androidx.compose.remote.creation.compose.state.rc
 import androidx.compose.remote.creation.compose.state.rdp
 import androidx.compose.remote.creation.compose.state.rf
@@ -261,7 +261,7 @@ fun DogeCalendar(initialSelectedIndex: Int = -1) {
     val nextExpanded = isExpanded.isEqualTo(0.ri).select(1.ri, 0.ri)
     val toggleDetailAction = valueChangeAction(isExpanded, nextExpanded)
 
-    val scrimOffsetX = isExpanded.isEqualTo(1.ri).select(0f.rf, 2000f.rf).asRemoteDp()
+    val scrimOffsetX = RemoteDp(isExpanded.isEqualTo(1.ri).select(0f.rf, 2000f.rf))
 
     // Scrollable list stays visible underneath at all times; tapping toggles a floating gold-rimmed
     // pop-up card centered over the list, and scrolling updates both the list and open pop-up live.
@@ -290,13 +290,14 @@ fun DogeCalendar(initialSelectedIndex: Int = -1) {
 
         // Floating pop-up cards share the exact same topSlotDelta formula as DogeListItemRow
         DOGE_LIST_SCHEDULE.forEachIndexed { index, entry ->
-            val topSlotDelta = (index * 74f).rf - scrollState.positionState
+            val topSlotDelta = (index * 74f).rf - scrollState.value
             val isHighlighted = (topSlotDelta * topSlotDelta).isLessThan((37f * 37f).rf)
             val detailOffsetX =
-                isExpanded
-                    .isEqualTo(1.ri)
-                    .select(isHighlighted.select(0f.rf, 2000f.rf), 2000f.rf)
-                    .asRemoteDp()
+                RemoteDp(
+                    isExpanded
+                        .isEqualTo(1.ri)
+                        .select(isHighlighted.select(0f.rf, 2000f.rf), 2000f.rf)
+                )
 
             DogeExpandedSlot(
                 entry = entry,
@@ -431,8 +432,8 @@ private fun DogeScrollProgressBar(
 ) {
     // Track inner height inside 370.rdp list area with 6.rdp top/bottom inset = 358.rdp;
     // 46.rdp gold thumb travels smoothly across 312.rdp [0..312] as scroll moves [0..maxScrollPx].
-    val progress = scrollState.positionState / maxScrollPx.rf
-    val thumbOffsetY = (progress * 312f.rf).asRemoteDp()
+    val progress = scrollState.value / maxScrollPx.rf
+    val thumbOffsetY = RemoteDp(progress * 312f.rf)
 
     RemoteBox(
         modifier =
@@ -468,9 +469,9 @@ private fun DogeListItemRow(
     toggleDetailAction: RemoteAction,
 ) {
     // Highlight whichever pill's vertical center is closest to the top slot (rowTop in [-37, +37])
-    val topSlotDelta = (index * 74f).rf - scrollState.positionState
+    val topSlotDelta = (index * 74f).rf - scrollState.value
     val isHighlighted = (topSlotDelta * topSlotDelta).isLessThan((37f * 37f).rf)
-    val highlightOffsetX = isHighlighted.select(0f.rf, 2000f.rf).asRemoteDp()
+    val highlightOffsetX = RemoteDp(isHighlighted.select(0f.rf, 2000f.rf))
 
     RemoteBox(
         modifier =
@@ -564,7 +565,7 @@ private fun DogeExpandedSlot(
         }
 
         RemoteImage(
-            bitmap = icon.rb,
+            bitmap = RemoteImageBitmap(icon),
             contentDescription = RemoteString("Doge Icon"),
             modifier = RemoteModifier.size(176.rdp),
         )

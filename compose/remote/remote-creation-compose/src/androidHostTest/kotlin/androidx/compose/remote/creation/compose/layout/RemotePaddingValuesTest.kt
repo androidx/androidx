@@ -36,14 +36,15 @@ class RemotePaddingValuesTest {
     }
 
     @Test
-    fun equals_nonConstantValues_areNotEqual() {
+    fun equals_nonConstantValues_areEqual() {
         val namedRemoteFloat = createNamedRemoteFloat("testFloat", defaultValue = 100.0f)
         val nonConstantRemoteFloat = namedRemoteFloat * RemoteFloat(10f)
         assertThat(nonConstantRemoteFloat.hasConstantValue).isFalse()
 
         val padding1 = RemotePaddingValues(RemoteDp(nonConstantRemoteFloat))
         val padding2 = RemotePaddingValues(RemoteDp(nonConstantRemoteFloat))
-        assertThat(padding1).isNotEqualTo(padding2)
+        assertThat(padding1).isEqualTo(padding2)
+        assertThat(padding1.hashCode()).isEqualTo(padding2.hashCode())
     }
 
     @Test
@@ -92,10 +93,10 @@ class RemotePaddingValuesTest {
     fun init_singleArgument() {
         val all = 10.rdp
         val remotePaddingValues = RemotePaddingValues(all)
-        assertThat(remotePaddingValues.endPadding).isEqualTo(all)
-        assertThat(remotePaddingValues.topPadding).isEqualTo(all)
-        assertThat(remotePaddingValues.bottomPadding).isEqualTo(all)
-        assertThat(remotePaddingValues.startPadding).isEqualTo(all)
+        assertThat(remotePaddingValues.end).isEqualTo(all)
+        assertThat(remotePaddingValues.top).isEqualTo(all)
+        assertThat(remotePaddingValues.bottom).isEqualTo(all)
+        assertThat(remotePaddingValues.start).isEqualTo(all)
     }
 
     @Test
@@ -105,10 +106,10 @@ class RemotePaddingValuesTest {
         val end = 3.rdp
         val bottom = 4.rdp
         val remotePaddingValues = RemotePaddingValues(start, top, end, bottom)
-        assertThat(remotePaddingValues.endPadding).isEqualTo(end)
-        assertThat(remotePaddingValues.topPadding).isEqualTo(top)
-        assertThat(remotePaddingValues.bottomPadding).isEqualTo(bottom)
-        assertThat(remotePaddingValues.startPadding).isEqualTo(start)
+        assertThat(remotePaddingValues.end).isEqualTo(end)
+        assertThat(remotePaddingValues.top).isEqualTo(top)
+        assertThat(remotePaddingValues.bottom).isEqualTo(bottom)
+        assertThat(remotePaddingValues.start).isEqualTo(start)
     }
 
     @Test
@@ -116,9 +117,9 @@ class RemotePaddingValuesTest {
         val horizontal = 10.rdp
         val vertical = 20.rdp
         val remotePaddingValues = RemotePaddingValues(horizontal, vertical)
-        assertThat(remotePaddingValues.endPadding).isEqualTo(horizontal)
-        assertThat(remotePaddingValues.startPadding).isEqualTo(horizontal)
-        assertThat(remotePaddingValues.topPadding).isEqualTo(vertical)
-        assertThat(remotePaddingValues.bottomPadding).isEqualTo(vertical)
+        assertThat(remotePaddingValues.end).isEqualTo(horizontal)
+        assertThat(remotePaddingValues.start).isEqualTo(horizontal)
+        assertThat(remotePaddingValues.top).isEqualTo(vertical)
+        assertThat(remotePaddingValues.bottom).isEqualTo(vertical)
     }
 }

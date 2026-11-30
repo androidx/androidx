@@ -53,8 +53,8 @@ internal class RemoteFitBoxNode : RemoteLayoutNode() {
  * Interactive example switching container constraints so `RemoteFitBox` selects the fitting child:
  *
  * @sample androidx.compose.remote.creation.compose.samples.RemoteFitBoxSample
- * @param modifier modifier applied to this layout
- * @param contentAlignment default alignment inside the layout
+ * @param modifier modifier applied to this layout. Defaults to [RemoteModifier].
+ * @param contentAlignment The [RemoteAlignment] inside the layout.
  * @param content composable children to lay out inside this `RemoteFitBox`, which have access to
  *   [RemoteBoxScope]
  */

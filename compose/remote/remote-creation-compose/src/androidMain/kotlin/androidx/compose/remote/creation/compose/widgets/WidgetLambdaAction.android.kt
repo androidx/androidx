@@ -18,11 +18,12 @@ package androidx.compose.remote.creation.compose.widgets
 
 import androidx.compose.remote.creation.actions.Action as CreationAction
 import androidx.compose.remote.creation.actions.HostAction
-import androidx.compose.remote.creation.compose.action.RemoteAction
+import androidx.compose.remote.creation.compose.action.InternalRemoteAction
 import androidx.compose.remote.creation.compose.state.RemoteStateScope
 
 /** Keep track of lambda to be run when the corresponding id is sent back by the widget */
-internal class WidgetLambdaAction(val widgetId: Int, val content: () -> Unit) : RemoteAction {
+internal class WidgetLambdaAction(val widgetId: Int, val content: () -> Unit) :
+    InternalRemoteAction {
 
     override fun RemoteStateScope.toRemoteAction(): CreationAction {
         val actionId = widgetId * 1000 + counter

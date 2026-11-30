@@ -22,7 +22,7 @@ package androidx.compose.remote.creation.compose.capture
 
 import androidx.compose.remote.core.RemoteClock
 import androidx.compose.remote.creation.compose.ExperimentalRemoteCreationComposeApi
-import androidx.compose.remote.creation.compose.RemoteComposeCreationComposeFlags
+import androidx.compose.remote.creation.compose.RemoteCreationComposeFlags
 import androidx.compose.remote.creation.compose.capture.headless.MAX_FRAMES
 import androidx.compose.remote.creation.compose.capture.headless.MAX_IDLE_ITERATIONS
 import androidx.compose.remote.creation.compose.capture.headless.QuiescenceResult
@@ -188,7 +188,7 @@ internal fun captureRemoteDocument(
  * The flow completes after [maxDocuments] documents have been emitted. A single-document capture
  * (`maxDocuments == 1`) also fails instead of rendering when the composition does not settle, since
  * there will be no later document to correct an unsettled one, and may run without
- * [RemoteComposeCreationComposeFlags.isEnforceCleanRecompositionEnabled].
+ * [RemoteCreationComposeFlags.isEnforceCleanRecompositionEnabled].
  */
 private fun captureRemoteDocumentImpl(
     creationDisplayInfo: RemoteCreationDisplayInfo,
@@ -206,8 +206,7 @@ private fun captureRemoteDocumentImpl(
 ): Flow<ByteArray> = flow {
     require(maxDocuments > 0) { "maxDocuments must be positive, was $maxDocuments" }
     val isSingleDocument = maxDocuments == 1
-    val enforceCleanRecomposition =
-        RemoteComposeCreationComposeFlags.isEnforceCleanRecompositionEnabled
+    val enforceCleanRecomposition = RemoteCreationComposeFlags.isEnforceCleanRecompositionEnabled
     require(isSingleDocument || enforceCleanRecomposition) {
         "captureRemoteDocument requires isEnforceCleanRecompositionEnabled to be true"
     }

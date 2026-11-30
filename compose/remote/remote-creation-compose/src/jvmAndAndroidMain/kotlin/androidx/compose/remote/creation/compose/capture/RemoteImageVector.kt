@@ -28,56 +28,52 @@ import androidx.compose.remote.creation.compose.state.RemoteFloat
 import androidx.compose.remote.creation.compose.state.RemotePathFillType
 import androidx.compose.remote.creation.compose.state.RemoteStrokeCap
 import androidx.compose.remote.creation.compose.state.RemoteStrokeJoin
-import androidx.compose.remote.creation.compose.state.asRemoteDp
 import androidx.compose.remote.creation.compose.state.rf
 import androidx.compose.remote.creation.compose.vector.RemotePathData
 import androidx.compose.remote.creation.compose.vector.RemotePathNode
 import androidx.compose.remote.creation.compose.vector.RemotePathScope
-import androidx.compose.remote.creation.compose.vector.painterRemoteVector
+import androidx.compose.remote.creation.compose.vector.RemoteVectorPainter
 import androidx.compose.runtime.Immutable
 
 /**
  * A base class for defining vector graphics that can be drawn in a remote compose. It could be
- * rendered by passing it as an argument to [painterRemoteVector].
+ * rendered by passing it as an argument to [RemoteVectorPainter].
+ *
+ * @sample androidx.compose.remote.creation.compose.samples.RemoteImageVectorSample
+ * @property name Name of the vector asset.
+ * @property defaultWidth The default width of the vector asset in [RemoteDp].
+ * @property defaultHeight The default height of the vector asset in [RemoteDp].
+ * @property viewportWidth The width of the viewport space in virtual viewport units.
+ * @property viewportHeight The height of the viewport space in virtual viewport units.
+ * @property tintColor Optional [RemoteColor] tint applied to the vector graphic, or `null` if
+ *   untinted.
+ * @property tintBlendMode The [RemoteBlendMode] used to apply [tintColor].
+ * @property autoMirror Determines if the vector asset should automatically be mirrored for right to
+ *   left locales.
  */
 @Immutable
 public class RemoteImageVector
-/**
- * Create a RemoteImageVector.
- *
- * @param name Name of the Vector asset
- * @param defaultWidth The default width of the vector asset
- * @param defaultHeight The default height of the vector asset
- * @param viewportWidth Used to define the width of the viewport space. Viewport is basically the
- *   virtual canvas where the paths are drawn on.
- * @param viewportHeight Used to define the height of the viewport space. Viewport is basically the
- *   virtual canvas where the paths are drawn on.
- * @param tintColor Optional tint color to be applied to the vector graphic
- * @param tintBlendMode Blend mode used to apply [tintColor]
- * @param autoMirror Determines if the vector asset should automatically be mirrored for right to
- *   left locales
- */
 internal constructor(
-    internal val name: String,
-    internal val defaultWidth: RemoteFloat,
-    internal val defaultHeight: RemoteFloat,
-    internal val viewportWidth: RemoteFloat,
-    internal val viewportHeight: RemoteFloat,
-    internal val tintColor: RemoteColor = RemoteColor.Transparent,
-    internal val tintBlendMode: RemoteBlendMode = RemoteBlendMode.SrcIn,
-    internal val autoMirror: Boolean = false,
+    public val name: String,
+    public val defaultWidth: RemoteDp,
+    public val defaultHeight: RemoteDp,
+    public val viewportWidth: RemoteFloat,
+    public val viewportHeight: RemoteFloat,
+    public val tintColor: RemoteColor? = null,
+    public val tintBlendMode: RemoteBlendMode = RemoteBlendMode.SrcIn,
+    @get:Suppress("GetterSetterNames") public val autoMirror: Boolean = false,
 ) {
     internal constructor(
         name: String,
         viewportWidth: RemoteFloat,
         viewportHeight: RemoteFloat,
-        tintColor: RemoteColor = RemoteColor.Black,
+        tintColor: RemoteColor? = null,
         tintBlendMode: RemoteBlendMode = RemoteBlendMode.SrcIn,
         autoMirror: Boolean = false,
     ) : this(
         name = name,
-        defaultWidth = viewportWidth,
-        defaultHeight = viewportHeight,
+        defaultWidth = RemoteDp(viewportWidth),
+        defaultHeight = RemoteDp(viewportHeight),
         viewportWidth = viewportWidth,
         viewportHeight = viewportHeight,
         tintColor = tintColor,
@@ -99,6 +95,39 @@ internal constructor(
      */
     internal val hasClipPath: Boolean by lazy(LazyThreadSafetyMode.NONE) { root.hasClipPath }
 
+    override fun equals(other: Any?): Boolean {
+        if (this === other) return true
+        if (other !is RemoteImageVector) return false
+        if (name != other.name) return false
+        if (defaultWidth != other.defaultWidth) return false
+        if (defaultHeight != other.defaultHeight) return false
+        if (viewportWidth != other.viewportWidth) return false
+        if (viewportHeight != other.viewportHeight) return false
+        if (tintColor != other.tintColor) return false
+        if (tintBlendMode != other.tintBlendMode) return false
+        if (autoMirror != other.autoMirror) return false
+        if (root != other.root) return false
+        return true
+    }
+
+    override fun hashCode(): Int {
+        var result = name.hashCode()
+        result = 31 * result + defaultWidth.hashCode()
+        result = 31 * result + defaultHeight.hashCode()
+        result = 31 * result + viewportWidth.hashCode()
+        result = 31 * result + viewportHeight.hashCode()
+        result = 31 * result + (tintColor?.hashCode() ?: 0)
+        result = 31 * result + tintBlendMode.hashCode()
+        result = 31 * result + autoMirror.hashCode()
+        result = 31 * result + root.hashCode()
+        return result
+    }
+
+    override fun toString(): String =
+        "RemoteImageVector(name=$name, defaultWidth=$defaultWidth, defaultHeight=$defaultHeight, " +
+            "viewportWidth=$viewportWidth, viewportHeight=$viewportHeight, " +
+            "tintColor=$tintColor, tintBlendMode=$tintBlendMode, autoMirror=$autoMirror)"
+
     public companion object
 
     /**
@@ -107,26 +136,33 @@ internal constructor(
      * graphic could be serialized and downloaded from a server and represented internally in a
      * [RemoteImageVector] before it is composed. The generated [RemoteImageVector] is recommended
      * to be memoized across composition calls to avoid doing redundant work.
+     */
+    @Suppress("EmptyBuilder", "OptionalBuilderConstructorArgument")
+    public class Builder
+    /**
+     * Creates a [Builder] with the specified dimensions and configuration.
      *
      * @param defaultWidth The default width of the vector asset in [RemoteDp]
      * @param defaultHeight The default height of the vector asset in [RemoteDp]
-     * @param viewportWidth Used to define the width of the viewport space. Viewport is basically
-     *   the virtual canvas where the paths are drawn on.
-     * @param viewportHeight Used to define the height of the viewport space. Viewport is basically
-     *   the virtual canvas where the paths are drawn on.
-     * @param tintColor Color used to tint the entire vector image
-     * @param name Name of the vector asset
-     * @param tintBlendMode Blend mode used to apply the tint color
+     * @param viewportWidth The width of the viewport space in virtual viewport units (the virtual
+     *   canvas coordinate space where paths are drawn).
+     * @param viewportHeight The height of the viewport space in virtual viewport units (the virtual
+     *   canvas coordinate space where paths are drawn).
+     * @param tintColor Optional [RemoteColor] used to tint the entire vector image. Defaults to
+     *   `null` (no tint).
+     * @param name Name of the vector asset. Defaults to [DefaultGroupName].
+     * @param tintBlendMode The [RemoteBlendMode] used to apply the tint color. Defaults to
+     *   [RemoteBlendMode.SrcIn].
      * @param autoMirror Determines if the vector asset should automatically be mirrored for right
-     *   to left locales
+     *   to left locales. Defaults to `false`.
      */
-    @Suppress("MissingGetterMatchingBuilder", "EmptyBuilder")
-    public class Builder(
+    @Suppress("OptionalBuilderConstructorArgument")
+    public constructor(
         private val defaultWidth: RemoteDp,
         private val defaultHeight: RemoteDp,
         private val viewportWidth: RemoteFloat,
         private val viewportHeight: RemoteFloat,
-        private val tintColor: RemoteColor,
+        @Suppress("OptionalBuilderConstructorArgument") private val tintColor: RemoteColor? = null,
         private val name: String = DefaultGroupName,
         private val tintBlendMode: RemoteBlendMode = RemoteBlendMode.SrcIn,
         private val autoMirror: Boolean = false,
@@ -134,26 +170,29 @@ internal constructor(
         /**
          * Create a [Builder] with default dimensions matching [viewportWidth] and [viewportHeight].
          *
-         * @param viewportWidth Used to define the width of the viewport space. Viewport is
-         *   basically the virtual canvas where the paths are drawn on.
-         * @param viewportHeight Used to define the height of the viewport space. Viewport is
-         *   basically the virtual canvas where the paths are drawn on.
-         * @param tintColor Color used to tint the entire vector image
-         * @param name Name of the vector asset
-         * @param tintBlendMode Blend mode used to apply the tint color
+         * @param viewportWidth The width of the viewport space in virtual viewport units (also used
+         *   as the default width in Dp).
+         * @param viewportHeight The height of the viewport space in virtual viewport units (also
+         *   used as the default height in Dp).
+         * @param tintColor Optional [RemoteColor] used to tint the entire vector image. Defaults to
+         *   `null` (no tint).
+         * @param name Name of the vector asset. Defaults to [DefaultGroupName].
+         * @param tintBlendMode The [RemoteBlendMode] used to apply the tint color. Defaults to
+         *   [RemoteBlendMode.SrcIn].
          * @param autoMirror Determines if the vector asset should automatically be mirrored for
-         *   right to left locales
+         *   right to left locales. Defaults to `false`.
          */
+        @Suppress("OptionalBuilderConstructorArgument")
         public constructor(
             viewportWidth: RemoteFloat,
             viewportHeight: RemoteFloat,
-            tintColor: RemoteColor,
+            @Suppress("OptionalBuilderConstructorArgument") tintColor: RemoteColor? = null,
             name: String = DefaultGroupName,
             tintBlendMode: RemoteBlendMode = RemoteBlendMode.SrcIn,
             autoMirror: Boolean = false,
         ) : this(
-            defaultWidth = viewportWidth.asRemoteDp(),
-            defaultHeight = viewportHeight.asRemoteDp(),
+            defaultWidth = RemoteDp(viewportWidth),
+            defaultHeight = RemoteDp(viewportHeight),
             viewportWidth = viewportWidth,
             viewportHeight = viewportHeight,
             tintColor = tintColor,
@@ -238,22 +277,23 @@ internal constructor(
          * @param pathFillType rule to determine how the interior of the path is to be calculated
          * @param name the name of the path
          * @param fill specifies the [RemoteBrush] used to fill the path
-         * @param fillAlpha the alpha to fill the path
+         * @param fillAlpha the alpha opacity to fill the path, in the range `0.0f` to `1.0f`
          * @param stroke specifies the [RemoteBrush] used to fill the stroke
-         * @param strokeAlpha the alpha to stroke the path
-         * @param strokeLineWidth the width of the line to stroke the path
+         * @param strokeAlpha the alpha opacity to stroke the path, in the range `0.0f` to `1.0f`
+         * @param strokeLineWidth the width of the line to stroke the path, in virtual viewport
+         *   units
          * @param strokeLineCap specifies the linecap for a stroked path
          * @param strokeLineJoin specifies the linejoin for a stroked path
          * @param strokeLineMiter specifies the miter limit for a stroked path
          * @param trimPathStart specifies the fraction of the path to trim from the start in the
-         *   range from 0 to 1. Values outside the range will wrap around the length of the path.
-         *   Default is 0.
+         *   range `0.0f` to `1.0f`. Values outside the range will wrap around the length of the
+         *   path. Default is `0.0f`.
          * @param trimPathEnd specifies the fraction of the path to trim from the end in the range
-         *   from 0 to 1. Values outside the range will wrap around the length of the path. Default
-         *   is 1.
+         *   `0.0f` to `1.0f`. Values outside the range will wrap around the length of the path.
+         *   Default is `1.0f`.
          * @param trimPathOffset specifies the fraction to shift the path trim region in the range
-         *   from 0 to 1. Values outside the range will wrap around the length of the path. Default
-         *   is 0.
+         *   `0.0f` to `1.0f`. Values outside the range will wrap around the length of the path.
+         *   Default is `0.0f`.
          * @return This ImageVector.Builder instance as a convenience for chaining calls
          */
         @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
@@ -302,6 +342,7 @@ internal constructor(
          * [RemoteImageVector] instances.
          *
          * @return The newly created [RemoteImageVector] instance
+         * @throws IllegalStateException if [build] has already been called on this builder.
          */
         public fun build(): RemoteImageVector {
             ensureNotConsumed()
@@ -313,8 +354,8 @@ internal constructor(
             val vectorImage =
                 RemoteImageVector(
                         name = name,
-                        defaultWidth = defaultWidth.value,
-                        defaultHeight = defaultHeight.value,
+                        defaultWidth = defaultWidth,
+                        defaultHeight = defaultHeight,
                         viewportWidth = viewportWidth,
                         viewportHeight = viewportHeight,
                         tintColor = tintColor,
@@ -559,12 +600,14 @@ internal constructor(
  *
  * @param name the name of the group
  * @param rotate the rotation of the group in degrees
- * @param pivotX the x coordinate of the pivot point to rotate or scale the group
- * @param pivotY the y coordinate of the pivot point to rotate or scale the group
+ * @param pivotX the x coordinate of the pivot point in virtual viewport units to rotate or scale
+ *   the group
+ * @param pivotY the y coordinate of the pivot point in virtual viewport units to rotate or scale
+ *   the group
  * @param scaleX the scale factor in the X-axis to apply to the group
  * @param scaleY the scale factor in the Y-axis to apply to the group
- * @param translationX the translation in virtual pixels to apply along the x-axis
- * @param translationY the translation in virtual pixels to apply along the y-axis
+ * @param translationX the translation in virtual viewport units to apply along the x-axis
+ * @param translationY the translation in virtual viewport units to apply along the y-axis
  * @param clipPathData the path information used to clip the content within the group
  * @param block builder lambda to add children to this group
  * @return this [RemoteImageVector.Builder] instance for chaining calls
@@ -579,7 +622,7 @@ public fun RemoteImageVector.Builder.group(
     scaleY: RemoteFloat = DefaultScaleY,
     translationX: RemoteFloat = DefaultTranslationX,
     translationY: RemoteFloat = DefaultTranslationY,
-    clipPathData: List<RemotePathNode> = EmptyPath,
+    clipPathData: List<RemotePathNode>,
     block: RemoteImageVector.Builder.() -> Unit,
 ): RemoteImageVector.Builder = apply {
     addGroup(name, rotate, pivotX, pivotY, scaleX, scaleY, translationX, translationY, clipPathData)
@@ -588,19 +631,65 @@ public fun RemoteImageVector.Builder.group(
 }
 
 /**
+ * Adds a group to this [RemoteImageVector.Builder].
+ *
+ * @param name the name of the group
+ * @param rotate the rotation of the group in degrees
+ * @param pivotX the x coordinate of the pivot point in virtual viewport units to rotate or scale
+ *   the group
+ * @param pivotY the y coordinate of the pivot point in virtual viewport units to rotate or scale
+ *   the group
+ * @param scaleX the scale factor in the X-axis to apply to the group
+ * @param scaleY the scale factor in the Y-axis to apply to the group
+ * @param translationX the translation in virtual viewport units to apply along the x-axis
+ * @param translationY the translation in virtual viewport units to apply along the y-axis
+ * @param clipPath optional [RemotePathScope] lambda describing the clip path for the group's
+ *   content, or `null` for no clip path
+ * @param block builder lambda to add children to this group
+ * @return this [RemoteImageVector.Builder] instance for chaining calls
+ */
+public fun RemoteImageVector.Builder.group(
+    name: String = DefaultGroupName,
+    rotate: RemoteFloat = DefaultRotation,
+    pivotX: RemoteFloat = DefaultPivotX,
+    pivotY: RemoteFloat = DefaultPivotY,
+    scaleX: RemoteFloat = DefaultScaleX,
+    scaleY: RemoteFloat = DefaultScaleY,
+    translationX: RemoteFloat = DefaultTranslationX,
+    translationY: RemoteFloat = DefaultTranslationY,
+    clipPath: (RemotePathScope.() -> Unit)? = null,
+    block: RemoteImageVector.Builder.() -> Unit,
+): RemoteImageVector.Builder =
+    group(
+        name = name,
+        rotate = rotate,
+        pivotX = pivotX,
+        pivotY = pivotY,
+        scaleX = scaleX,
+        scaleY = scaleY,
+        translationX = translationX,
+        translationY = translationY,
+        clipPathData = if (clipPath != null) RemotePathData(clipPath) else EmptyPath,
+        block = block,
+    )
+
+/**
  * Adds a path to this [RemoteImageVector.Builder].
  *
- * @param name name for this path
- * @param fill [RemoteBrush] used to fill the path
- * @param fillAlpha alpha to fill the path
- * @param stroke [RemoteBrush] used to stroke the path
- * @param strokeAlpha alpha to stroke the path
- * @param strokeLineWidth width of the line to stroke the path
- * @param strokeLineCap [RemoteStrokeCap] for a stroked path
- * @param strokeLineJoin [RemoteStrokeJoin] for a stroked path
- * @param strokeLineMiter miter limit for a stroked path
+ * @param name name for this path. Defaults to [DefaultPathName].
+ * @param fill [RemoteBrush] used to fill the path. Defaults to `null`.
+ * @param fillAlpha alpha opacity to fill the path, in the range `0.0f` to `1.0f`. Defaults to
+ *   `1.0f.rf`.
+ * @param stroke [RemoteBrush] used to stroke the path. Defaults to `null`.
+ * @param strokeAlpha alpha opacity to stroke the path, in the range `0.0f` to `1.0f`. Defaults to
+ *   `1.0f.rf`.
+ * @param strokeLineWidth width of the line to stroke the path, in virtual viewport units. Defaults
+ *   to [DefaultStrokeLineWidth].
+ * @param strokeLineCap [RemoteStrokeCap] for a stroked path. Defaults to [DefaultStrokeLineCap].
+ * @param strokeLineJoin [RemoteStrokeJoin] for a stroked path. Defaults to [DefaultStrokeLineJoin].
+ * @param strokeLineMiter miter limit for a stroked path. Defaults to [DefaultStrokeLineMiter].
  * @param pathFillType [RemotePathFillType] winding rule that decides how the interior of a path is
- *   calculated
+ *   calculated. Defaults to [DefaultFillType].
  * @param pathBuilder [RemotePathScope] lambda for drawing commands in this path
  * @return this [RemoteImageVector.Builder] instance for chaining calls
  */

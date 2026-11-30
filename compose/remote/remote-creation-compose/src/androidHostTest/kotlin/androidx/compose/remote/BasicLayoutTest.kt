@@ -24,7 +24,7 @@ import android.view.View
 import androidx.compose.remote.core.operations.layout.LayoutComponent
 import androidx.compose.remote.core.operations.layout.managers.CoreText
 import androidx.compose.remote.creation.compose.ExperimentalRemoteCreationComposeApi
-import androidx.compose.remote.creation.compose.RemoteComposeCreationComposeFlags
+import androidx.compose.remote.creation.compose.RemoteCreationComposeFlags
 import androidx.compose.remote.creation.compose.action.hostAction
 import androidx.compose.remote.creation.compose.action.valueChangeAction
 import androidx.compose.remote.creation.compose.capture.LocalRemoteDensity
@@ -84,7 +84,7 @@ import androidx.compose.remote.creation.compose.state.withGlobalScope
 import androidx.compose.remote.creation.compose.text.RemoteFontFamily
 import androidx.compose.remote.creation.compose.text.RemoteFontStyle
 import androidx.compose.remote.creation.compose.text.RemoteFontWeight
-import androidx.compose.remote.creation.compose.vector.painterRemoteVector
+import androidx.compose.remote.creation.compose.vector.RemoteVectorPainter
 import androidx.compose.remote.player.core.RemoteDocument
 import androidx.compose.remote.player.view.RemoteComposePlayer
 import androidx.compose.remote.serialization.yaml.YAMLSerializer
@@ -126,12 +126,12 @@ class BasicLayoutTest {
 
     @Before
     fun setup() {
-        RemoteComposeCreationComposeFlags.isEnforceCleanRecompositionEnabled = false
+        RemoteCreationComposeFlags.isEnforceCleanRecompositionEnabled = false
     }
 
     @After
     fun cleanup() {
-        RemoteComposeCreationComposeFlags.isEnforceCleanRecompositionEnabled = true
+        RemoteCreationComposeFlags.isEnforceCleanRecompositionEnabled = true
     }
 
     private fun testLayout(result: String, content: @Composable @RemoteComposable () -> Unit) {
@@ -940,8 +940,8 @@ ROOT [-2:-1] = [0.0, 0.0, 715.0, 825.0] VISIBLE
         size: RemoteDp = 32.rdp,
         tint: RemoteColor = RemoteColor.White,
     ) {
-        val painter = painterRemoteVector(vector = icon, tintColor = tint)
-        RemoteCanvas(modifier = modifier.size(size)) { with(painter) { onDraw() } }
+        val painter = RemoteVectorPainter(vector = icon, tintColor = tint)
+        RemoteCanvas(modifier = modifier.size(size)) { with(painter) { draw() } }
     }
 
     @SdkSuppress(minSdkVersion = 29)

@@ -65,10 +65,13 @@ internal class RemoteImageNode : RemoteComposeNode() {
  * @sample androidx.compose.remote.creation.compose.samples.RemoteImageFitSample
  * @param bitmap [RemoteImageBitmap] to be drawn
  * @param contentDescription text used by accessibility services to describe what this image
- *   represents
- * @param modifier [RemoteModifier] to be applied to this layout node
- * @param contentScale rule to apply to scale the image when its size does not match layout size
- * @param alpha opacity to be applied to [bitmap] when rendered, defaulting to `1.0f`
+ *   represents. Set to `null` only for decorative images that do not convey meaningful information
+ *   to accessibility services.
+ * @param modifier [RemoteModifier] to be applied to this layout node. Defaults to [RemoteModifier].
+ * @param contentScale The [RemoteContentScale] rule to apply to scale the image when its size does
+ *   not match layout size. Defaults to [RemoteContentScale.Fit].
+ * @param alpha Opacity to be applied to [bitmap] when rendered, in the range `0.0f` (fully
+ *   transparent) to `1.0f` (fully opaque). Defaults to `1.0f`.
  */
 @Composable
 @RemoteComposable

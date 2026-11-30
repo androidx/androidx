@@ -17,6 +17,7 @@
 package androidx.wear.compose.remote.material3.previews
 
 import androidx.compose.remote.creation.compose.action.hostAction
+import androidx.compose.remote.creation.compose.capture.RemoteProfile
 import androidx.compose.remote.creation.compose.layout.RemoteAlignment
 import androidx.compose.remote.creation.compose.layout.RemoteBox
 import androidx.compose.remote.creation.compose.layout.RemoteComposable
@@ -28,7 +29,6 @@ import androidx.compose.remote.creation.compose.state.rc
 import androidx.compose.remote.creation.compose.state.rdp
 import androidx.compose.remote.creation.compose.state.rf
 import androidx.compose.remote.creation.compose.state.rs
-import androidx.compose.remote.creation.profile.Profile
 import androidx.compose.remote.tooling.preview.RemoteContentPreview
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
@@ -54,7 +54,7 @@ fun RemoteEdgeButtonExtraSmall() {
 @WearPreviewDevices
 @Composable
 private fun RemoteEdgeButtonExtraSmallPreview(
-    @PreviewParameter(ProfilePreviewParameterProvider::class) profile: Profile
+    @PreviewParameter(ProfilePreviewParameterProvider::class) profile: RemoteProfile
 ) = RemoteContentPreview(profile = profile) { Container { RemoteEdgeButtonExtraSmall() } }
 
 @Composable
@@ -71,7 +71,7 @@ fun RemoteEdgeButtonExtraSmallLongText() {
 @WearPreviewDevices
 @Composable
 private fun RemoteEdgeButtonExtraSmallLongTextPreview(
-    @PreviewParameter(ProfilePreviewParameterProvider::class) profile: Profile
+    @PreviewParameter(ProfilePreviewParameterProvider::class) profile: RemoteProfile
 ) = RemoteContentPreview(profile = profile) { Container { RemoteEdgeButtonExtraSmallLongText() } }
 
 @Composable
@@ -85,7 +85,7 @@ fun RemoteEdgeButtonSmall() {
 @WearPreviewDevices
 @Composable
 private fun RemoteEdgeButtonSmallPreview(
-    @PreviewParameter(ProfilePreviewParameterProvider::class) profile: Profile
+    @PreviewParameter(ProfilePreviewParameterProvider::class) profile: RemoteProfile
 ) = RemoteContentPreview(profile = profile) { Container { RemoteEdgeButtonSmall() } }
 
 @Composable
@@ -102,7 +102,7 @@ fun RemoteEdgeButtonSmallLongText() {
 @WearPreviewDevices
 @Composable
 private fun RemoteEdgeButtonSmallLongTextPreview(
-    @PreviewParameter(ProfilePreviewParameterProvider::class) profile: Profile
+    @PreviewParameter(ProfilePreviewParameterProvider::class) profile: RemoteProfile
 ) = RemoteContentPreview(profile = profile) { Container { RemoteEdgeButtonSmallLongText() } }
 
 @Composable
@@ -116,7 +116,7 @@ fun RemoteEdgeButtonMedium() {
 @WearPreviewDevices
 @Composable
 private fun RemoteEdgeButtonMediumPreview(
-    @PreviewParameter(ProfilePreviewParameterProvider::class) profile: Profile
+    @PreviewParameter(ProfilePreviewParameterProvider::class) profile: RemoteProfile
 ) = RemoteContentPreview(profile = profile) { Container { RemoteEdgeButtonMedium() } }
 
 @Composable
@@ -133,7 +133,7 @@ fun RemoteEdgeButtonMediumLongText() {
 @WearPreviewDevices
 @Composable
 private fun RemoteEdgeButtonMediumLongTextPreview(
-    @PreviewParameter(ProfilePreviewParameterProvider::class) profile: Profile
+    @PreviewParameter(ProfilePreviewParameterProvider::class) profile: RemoteProfile
 ) = RemoteContentPreview(profile = profile) { Container { RemoteEdgeButtonMediumLongText() } }
 
 @Composable
@@ -147,7 +147,7 @@ fun RemoteEdgeButtonLarge() {
 @WearPreviewDevices
 @Composable
 private fun RemoteEdgeButtonLargePreview(
-    @PreviewParameter(ProfilePreviewParameterProvider::class) profile: Profile
+    @PreviewParameter(ProfilePreviewParameterProvider::class) profile: RemoteProfile
 ) = RemoteContentPreview(profile = profile) { Container { RemoteEdgeButtonLarge() } }
 
 @Composable
@@ -164,7 +164,7 @@ fun RemoteEdgeButtonLargeLongText() {
 @WearPreviewDevices
 @Composable
 private fun RemoteEdgeButtonLargeLongTextPreview(
-    @PreviewParameter(ProfilePreviewParameterProvider::class) profile: Profile
+    @PreviewParameter(ProfilePreviewParameterProvider::class) profile: RemoteProfile
 ) = RemoteContentPreview(profile = profile) { Container { RemoteEdgeButtonLargeLongText() } }
 
 @Composable
@@ -182,7 +182,7 @@ fun RemoteEdgeButtonFilledTonal() {
 @WearPreviewDevices
 @Composable
 private fun RemoteEdgeButtonFilledTonalPreview(
-    @PreviewParameter(ProfilePreviewParameterProvider::class) profile: Profile
+    @PreviewParameter(ProfilePreviewParameterProvider::class) profile: RemoteProfile
 ) = RemoteContentPreview(profile = profile) { Container { RemoteEdgeButtonFilledTonal() } }
 
 @Composable
@@ -200,7 +200,7 @@ fun RemoteEdgeButtonFilledVariant() {
 @WearPreviewDevices
 @Composable
 private fun RemoteEdgeButtonFilledVariantPreview(
-    @PreviewParameter(ProfilePreviewParameterProvider::class) profile: Profile
+    @PreviewParameter(ProfilePreviewParameterProvider::class) profile: RemoteProfile
 ) = RemoteContentPreview(profile = profile) { Container { RemoteEdgeButtonFilledVariant() } }
 
 @Composable
@@ -219,7 +219,7 @@ fun RemoteEdgeButtonOutlined() {
 @WearPreviewDevices
 @Composable
 private fun RemoteEdgeButtonOutlinedPreview(
-    @PreviewParameter(ProfilePreviewParameterProvider::class) profile: Profile
+    @PreviewParameter(ProfilePreviewParameterProvider::class) profile: RemoteProfile
 ) = RemoteContentPreview(profile = profile) { Container { RemoteEdgeButtonOutlined() } }
 
 @Composable
@@ -237,7 +237,7 @@ fun RemoteEdgeButtonWithBorder() {
 @WearPreviewDevices
 @Composable
 private fun RemoteEdgeButtonWithBorderPreview(
-    @PreviewParameter(ProfilePreviewParameterProvider::class) profile: Profile
+    @PreviewParameter(ProfilePreviewParameterProvider::class) profile: RemoteProfile
 ) = RemoteContentPreview(profile = profile) { Container { RemoteEdgeButtonWithBorder() } }
 
 @Composable
@@ -255,7 +255,7 @@ fun RemoteEdgeButtonDisabled() {
 @WearPreviewDevices
 @Composable
 private fun RemoteEdgeButtonDisabledPreview(
-    @PreviewParameter(ProfilePreviewParameterProvider::class) profile: Profile
+    @PreviewParameter(ProfilePreviewParameterProvider::class) profile: RemoteProfile
 ) = RemoteContentPreview(profile = profile) { Container { RemoteEdgeButtonDisabled() } }
 
 @Composable
@@ -276,7 +276,7 @@ fun RemoteEdgeButtonWithIcon() {
 @WearPreviewDevices
 @Composable
 private fun RemoteEdgeButtonWithIconPreview(
-    @PreviewParameter(ProfilePreviewParameterProvider::class) profile: Profile
+    @PreviewParameter(ProfilePreviewParameterProvider::class) profile: RemoteProfile
 ) = RemoteContentPreview(profile = profile) { Container { RemoteEdgeButtonWithIcon() } }
 
 @Composable

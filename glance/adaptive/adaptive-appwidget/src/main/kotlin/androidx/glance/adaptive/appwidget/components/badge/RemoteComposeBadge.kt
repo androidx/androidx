@@ -20,6 +20,7 @@ import androidx.annotation.ColorInt
 import androidx.compose.remote.creation.compose.layout.RemoteAlignment
 import androidx.compose.remote.creation.compose.layout.RemoteBox
 import androidx.compose.remote.creation.compose.layout.RemoteComposable
+import androidx.compose.remote.creation.compose.layout.RemoteCornerRadius
 import androidx.compose.remote.creation.compose.layout.RemoteOffset
 import androidx.compose.remote.creation.compose.layout.RemoteRow
 import androidx.compose.remote.creation.compose.layout.RemoteSize
@@ -31,7 +32,6 @@ import androidx.compose.remote.creation.compose.modifier.padding
 import androidx.compose.remote.creation.compose.modifier.size
 import androidx.compose.remote.creation.compose.shapes.RemoteCircleShape
 import androidx.compose.remote.creation.compose.state.RemotePaint
-import androidx.compose.remote.creation.compose.state.asRdp
 import androidx.compose.remote.creation.compose.state.max
 import androidx.compose.remote.creation.compose.state.rc
 import androidx.compose.remote.creation.compose.state.rdp
@@ -97,7 +97,7 @@ internal fun Badge.Content() {
                             paint = RemotePaint { color = resolvedOutline },
                             topLeft = RemoteOffset.Zero,
                             size = size,
-                            cornerRadius = RemoteOffset(outerRadius, outerRadius),
+                            cornerRadius = RemoteCornerRadius(outerRadius),
                         )
                         val innerWidth = max(width - inset * 2f.rf, 0f.rf)
                         val innerHeight = max(height - inset * 2f.rf, 0f.rf)
@@ -106,12 +106,12 @@ internal fun Badge.Content() {
                             paint = RemotePaint { color = widgetBackground },
                             topLeft = RemoteOffset(inset, inset),
                             size = RemoteSize(innerWidth, innerHeight),
-                            cornerRadius = RemoteOffset(innerRadius, innerRadius),
+                            cornerRadius = RemoteCornerRadius(innerRadius),
                         )
                         drawContent()
                     }
                     .padding(
-                        horizontal = BadgeDefaults.HorizontalPadding.asRdp(),
+                        horizontal = BadgeDefaults.HorizontalPadding.rdp,
                         vertical = (BADGE_VERTICAL_FONT_PADDING_SP * fontScale).rdp,
                     ),
             contentAlignment = RemoteAlignment.Center,

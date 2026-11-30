@@ -20,6 +20,7 @@ import androidx.compose.remote.creation.compose.SCREENSHOT_GOLDEN_DIRECTORY
 import androidx.compose.remote.creation.compose.layout.RemoteBox
 import androidx.compose.remote.creation.compose.layout.RemoteCanvas
 import androidx.compose.remote.creation.compose.layout.RemoteComposable
+import androidx.compose.remote.creation.compose.layout.RemoteCornerRadius
 import androidx.compose.remote.creation.compose.layout.RemoteOffset
 import androidx.compose.remote.creation.compose.layout.RemoteSize
 import androidx.compose.remote.creation.compose.state.RemoteColor
@@ -289,7 +290,7 @@ class DrawWithContentModifierScreenshotTest {
                                             }
                                         drawRoundRect(
                                             paint = paintBlue,
-                                            cornerRadius = RemoteOffset(6f.rf, 6f.rf),
+                                            cornerRadius = RemoteCornerRadius(6f.rf, 6f.rf),
                                         )
                                         drawCircle(
                                             paint = paintYellow,
@@ -519,7 +520,7 @@ private fun SimulatedCard(
                     val paintBlue = RemotePaint { color = RemoteColor.Blue }
                     drawRoundRect(
                         paint = paintBlue,
-                        cornerRadius = RemoteOffset(16f.rf, 16f.rf),
+                        cornerRadius = RemoteCornerRadius(16f.rf, 16f.rf),
                     )
                     drawContent()
                 }

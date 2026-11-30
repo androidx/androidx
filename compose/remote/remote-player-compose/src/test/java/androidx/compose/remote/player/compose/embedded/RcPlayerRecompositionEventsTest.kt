@@ -23,7 +23,7 @@ import androidx.compose.remote.core.CoreDocument
 import androidx.compose.remote.core.RemoteClock
 import androidx.compose.remote.core.RemoteComposeBuffer
 import androidx.compose.remote.creation.compose.ExperimentalRemoteCreationComposeApi
-import androidx.compose.remote.creation.compose.RemoteComposeCreationComposeFlags
+import androidx.compose.remote.creation.compose.RemoteCreationComposeFlags
 import androidx.compose.remote.creation.compose.action.hostAction
 import androidx.compose.remote.creation.compose.capture.CaptureUpdateThrottle
 import androidx.compose.remote.creation.compose.capture.RemoteCreationDisplayInfo
@@ -99,12 +99,12 @@ class RcPlayerRecompositionEventsTest {
     @Before
     fun setUp() {
         context = ApplicationProvider.getApplicationContext()
-        RemoteComposeCreationComposeFlags.isEnforceCleanRecompositionEnabled = true
+        RemoteCreationComposeFlags.isEnforceCleanRecompositionEnabled = true
     }
 
     @After
     fun tearDown() {
-        RemoteComposeCreationComposeFlags.isEnforceCleanRecompositionEnabled = false
+        RemoteCreationComposeFlags.isEnforceCleanRecompositionEnabled = false
         testLambdaMap.clear()
         lambdaCounter = 0
         ShadowTrace.reset()

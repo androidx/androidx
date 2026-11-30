@@ -37,7 +37,8 @@ public sealed interface RemoteColumnScope {
      * Example of distributing height proportionally across children using `weight`:
      *
      * @sample androidx.compose.remote.creation.compose.samples.RemoteColumnWeightSample
-     * @param weight proportional height to allocate to this element
+     * @param weight proportional height to allocate to this element. Must be non-negative (`>=
+     *   0f`).
      * @return a [RemoteModifier] that allocates height proportional to `weight`
      */
     @Stable
@@ -81,9 +82,11 @@ internal class RemoteColumnNode : RemoteLayoutNode() {
  * Example of distributing vertical space using [RemoteColumnScope.weight]:
  *
  * @sample androidx.compose.remote.creation.compose.samples.RemoteColumnWeightSample
- * @param modifier modifier to be applied to this column
- * @param verticalArrangement vertical arrangement of the children
- * @param horizontalAlignment horizontal alignment of the children
+ * @param modifier modifier to be applied to this column. Defaults to [RemoteModifier].
+ * @param verticalArrangement The [RemoteArrangement.Vertical] of the children. Defaults to
+ *   [RemoteArrangement.Top].
+ * @param horizontalAlignment The [RemoteAlignment.Horizontal] of the children. Defaults to
+ *   [RemoteAlignment.Start].
  * @param content content of the column, which has access to [RemoteColumnScope]
  */
 @RemoteComposable

@@ -38,7 +38,7 @@ public value class RemoteTextAlign internal constructor(internal val value: Int)
         }
 
     public companion object {
-        /** Constant for when no text alignment is specified. */
+        /** Represents an unset [RemoteTextAlign] value. */
         @Stable public val Unspecified: RemoteTextAlign = RemoteTextAlign(Int.MIN_VALUE)
 
         /** Align the text on the left edge of the container. */
@@ -50,13 +50,37 @@ public value class RemoteTextAlign internal constructor(internal val value: Int)
         /** Align the text in the center of the container. */
         @Stable public val Center: RemoteTextAlign = RemoteTextAlign(TextLayout.TEXT_ALIGN_CENTER)
 
-        /** Stretch lines of text that end with a soft line break to fill the container width. */
+        /**
+         * Stretches wrapped lines of text to fill the container width. Lines ending with hard line
+         * breaks align to [Start].
+         */
         @Stable public val Justify: RemoteTextAlign = RemoteTextAlign(TextLayout.TEXT_ALIGN_JUSTIFY)
 
-        /** Align the text on the leading edge of the container. */
+        /**
+         * Align the text on the leading edge of the container (the left edge in LTR layouts and the
+         * right edge in RTL layouts).
+         */
         @Stable public val Start: RemoteTextAlign = RemoteTextAlign(TextLayout.TEXT_ALIGN_START)
 
-        /** Align the text on the trailing edge of the container. */
+        /**
+         * Align the text on the trailing edge of the container (the right edge in LTR layouts and
+         * the left edge in RTL layouts).
+         */
         @Stable public val End: RemoteTextAlign = RemoteTextAlign(TextLayout.TEXT_ALIGN_END)
     }
 }
+
+/** `true` when this [RemoteTextAlign] is not [RemoteTextAlign.Unspecified]. */
+@Stable
+public inline val RemoteTextAlign.isSpecified: Boolean
+    get() = this != RemoteTextAlign.Unspecified
+
+/**
+ * Returns this [RemoteTextAlign] if [isSpecified], or the result of [block] otherwise.
+ *
+ * @param block Fallback value provider invoked when this value is [RemoteTextAlign.Unspecified].
+ * @return this [RemoteTextAlign] if specified, or the result of [block]
+ */
+@Stable
+public inline fun RemoteTextAlign.takeOrElse(block: () -> RemoteTextAlign): RemoteTextAlign =
+    if (isSpecified) this else block()

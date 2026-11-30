@@ -230,7 +230,7 @@ class RemoteSurfaceOperationCountTest {
             numDrawOperations = DrawOperations
             numIntegerExpressions = 0
             numConditionalOperations = 0
-            documentSizeBytes = 4_113
+            documentSizeBytes = 4_121
         }
     }
 
@@ -348,7 +348,7 @@ class RemoteSurfaceOperationCountTest {
              * Size of the whole serialized `.rc` document in bytes, including the content that
              * isn't counted by the other stats (headers, layout, data, etc.).
              */
-            const val DocumentSizeBytes = 3_271
+            const val DocumentSizeBytes = 3_279
         }
     }
 }

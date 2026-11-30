@@ -29,13 +29,16 @@ private fun RemoteModifier.Element.isHeightConstrained(): Boolean =
         (this is HeightInModifier && this.min != null)
 
 /**
- * Constrain the size of the wrapped layout only when it would be otherwise unconstrained: the
+ * Constrains the size of the wrapped layout only when it would be otherwise unconstrained: the
  * [minWidth] and [minHeight] constraints are only applied when the corresponding dimension has not
  * been constrained by another modifier (e.g. [width], [height], [size], or [fillMaxWidth]).
  *
- * @param minWidth The minimum width to be used if width is otherwise unconstrained.
- * @param minHeight The minimum height to be used if height is otherwise unconstrained.
+ * @param minWidth The minimum width to be used if width is otherwise unconstrained, or `null` to
+ *   leave width unconstrained.
+ * @param minHeight The minimum height to be used if height is otherwise unconstrained, or `null` to
+ *   leave height unconstrained.
  * @return a [RemoteModifier] that constrains the default minimum size
+ * @throws IllegalArgumentException if [minWidth] or [minHeight] is a negative constant.
  */
 @Stable
 public fun RemoteModifier.defaultMinSize(

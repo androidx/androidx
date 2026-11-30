@@ -19,14 +19,14 @@ package androidx.compose.remote.creation.compose.state
 import android.content.Context
 import androidx.compose.remote.core.operations.NamedVariable
 import androidx.compose.remote.creation.compose.ExperimentalRemoteCreationComposeApi
-import androidx.compose.remote.creation.compose.RemoteComposeCreationComposeFlags
+import androidx.compose.remote.creation.compose.RemoteCreationComposeFlags
 import androidx.compose.remote.creation.compose.capture.LocalRemoteComposeCreationState
 import androidx.compose.remote.creation.compose.layout.RemoteBox
 import androidx.compose.remote.creation.compose.layout.RemoteText
 import androidx.compose.remote.creation.compose.modifier.RemoteModifier
 import androidx.compose.remote.creation.compose.modifier.background
 import androidx.compose.remote.creation.compose.modifier.size
-import androidx.compose.remote.creation.compose.painter.painterRemoteImageBitmap
+import androidx.compose.remote.creation.compose.painter.RemoteImageBitmapPainter
 import androidx.compose.remote.creation.compose.state.RemoteBoolean.Companion.createNamedRemoteBoolean
 import androidx.compose.remote.creation.compose.state.RemoteDp.Companion.createNamedRemoteDp
 import androidx.compose.remote.creation.compose.state.RemoteFloat.Companion.createNamedRemoteFloat
@@ -63,12 +63,12 @@ class NamedVariableDiscardedTest {
 
     @Before
     fun setup() {
-        RemoteComposeCreationComposeFlags.isEnforceCleanRecompositionEnabled = false
+        RemoteCreationComposeFlags.isEnforceCleanRecompositionEnabled = false
     }
 
     @After
     fun cleanup() {
-        RemoteComposeCreationComposeFlags.isEnforceCleanRecompositionEnabled = true
+        RemoteCreationComposeFlags.isEnforceCleanRecompositionEnabled = true
     }
 
     // --- Color ---
@@ -149,7 +149,7 @@ class NamedVariableDiscardedTest {
         val coreDoc =
             remoteCaptureRule.captureDocument(context) {
                 RemoteBox {
-                    val namedDp = remember { createNamedRemoteDp("testDp") { 10.rdp } }
+                    val namedDp = remember { RemoteDp.createNamedRemoteDp("testDp") { 10.rdp } }
                     RemoteBox(modifier = RemoteModifier.size(namedDp))
                 }
             }
@@ -164,7 +164,7 @@ class NamedVariableDiscardedTest {
             remoteCaptureRule.captureDocument(context) {
                 RemoteBox {
                     val namedDp = remember {
-                        createNamedRemoteDp("testDp") { 10.rdp }
+                        RemoteDp.createNamedRemoteDp("testDp") { 10.rdp }
                     }
                         .withGlobalScope()
                     RemoteBox(modifier = RemoteModifier.size(namedDp))
@@ -334,7 +334,7 @@ class NamedVariableDiscardedTest {
                     RemoteBox(
                         modifier =
                             RemoteModifier.size(10.rdp)
-                                .background(painterRemoteImageBitmap(namedBitmap))
+                                .background(RemoteImageBitmapPainter(namedBitmap))
                     )
                 }
             }
@@ -356,7 +356,7 @@ class NamedVariableDiscardedTest {
                     RemoteBox(
                         modifier =
                             RemoteModifier.size(10.rdp)
-                                .background(painterRemoteImageBitmap(namedBitmap))
+                                .background(RemoteImageBitmapPainter(namedBitmap))
                     )
                 }
             }

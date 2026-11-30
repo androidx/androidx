@@ -43,11 +43,13 @@ internal data class HeightInModifier(val min: RemoteDp? = null, val max: RemoteD
 }
 
 /**
- * Sets the minimum and maximum height of the content.
+ * Constrains the height of the content to be between [min] and [max].
  *
- * @param min The minimum height.
- * @param max The maximum height.
+ * @param min The minimum height, or `null` for no lower bound.
+ * @param max The maximum height, or `null` for no upper bound.
  * @return a [RemoteModifier] that constrains the height between [min] and [max]
+ * @throws IllegalArgumentException if [min] or [max] is a negative constant, or if both are
+ *   constant and [min] is greater than [max].
  */
 @Stable
 public fun RemoteModifier.heightIn(min: RemoteDp? = null, max: RemoteDp? = null): RemoteModifier {

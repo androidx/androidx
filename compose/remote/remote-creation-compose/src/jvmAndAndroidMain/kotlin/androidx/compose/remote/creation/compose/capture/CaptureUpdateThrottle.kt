@@ -18,7 +18,6 @@ package androidx.compose.remote.creation.compose.capture
 
 import androidx.annotation.RestrictTo
 import androidx.compose.remote.core.RcPlatformServices
-import androidx.compose.remote.core.RcPlatformServices.LogCategory
 import androidx.compose.remote.creation.compose.capture.headless.UpdateRateLimiter
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.TimeSource
@@ -48,18 +47,11 @@ private constructor(private val burst: Int, private val intervalMillis: Long) {
     /** Creates the per-collection limiter, or `null` if emissions are never throttled. */
     internal fun newLimiter(
         timeSource: TimeSource = TimeSource.Monotonic,
-        platform: RcPlatformServices = RcPlatformServices.None,
+        @Suppress("UNUSED_PARAMETER") platform: RcPlatformServices = RcPlatformServices.None,
     ): UpdateRateLimiter? {
         if (intervalMillis == 0L) return null
         val interval = intervalMillis.milliseconds
-        return UpdateRateLimiter(burst, interval, timeSource) { throttled ->
-            platform.log(
-                LogCategory.WARN,
-                "captureRemoteDocument content is updating faster than $burst documents, then " +
-                    "one every $interval; throttled $throttled update(s). Remote documents should " +
-                    "change rarely; animate with remote expressions instead of recomposition.",
-            )
-        }
+        return UpdateRateLimiter(burst, interval, timeSource)
     }
 
     public companion object {

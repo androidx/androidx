@@ -23,13 +23,13 @@ import androidx.compose.runtime.Stable
 
 /** Defines a generic remote shape. */
 @Stable
-public interface RemoteShape {
+public fun interface RemoteShape {
     /**
      * Creates [RemoteOutline] of this shape for the given [size].
      *
-     * @param size the size of the shape boundary.
-     * @param layoutDirection the current layout direction.
-     * @param density the remote density to apply to the shape.
+     * @param size The [RemoteSize] of the shape boundary, in pixels.
+     * @param layoutDirection The current [RemoteLayoutDirection].
+     * @param density The [RemoteDensity] to apply to the shape.
      * @return [RemoteOutline] of this shape for the given [size].
      */
     public fun createOutline(

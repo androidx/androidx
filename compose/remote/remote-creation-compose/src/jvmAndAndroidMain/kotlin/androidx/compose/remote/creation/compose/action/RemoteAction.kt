@@ -23,13 +23,14 @@ import androidx.compose.runtime.Stable
 
 /** A RemoteCompose frontend model of Actions that can be converted to RemoteCompose operations. */
 @Stable
-public interface RemoteAction {
-    @Suppress("HiddenAbstractMethodInInterface")
+public sealed interface RemoteAction {
     @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
     public fun RemoteStateScope.toRemoteAction(): CreationAction
 
     public companion object {
-        /** A [RemoteAction] that performs no operation when invoked. */
+        /** A `RemoteAction` that performs no operation when invoked. */
         public val None: RemoteAction = combinedAction()
     }
 }
+
+@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP) public interface InternalRemoteAction : RemoteAction

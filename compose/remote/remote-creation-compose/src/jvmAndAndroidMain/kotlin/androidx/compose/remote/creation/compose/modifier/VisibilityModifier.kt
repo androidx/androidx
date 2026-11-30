@@ -16,6 +16,7 @@
 
 package androidx.compose.remote.creation.compose.modifier
 
+import androidx.annotation.RestrictTo
 import androidx.compose.remote.core.operations.layout.Component
 import androidx.compose.remote.creation.compose.state.InternalRemoteStateScope
 import androidx.compose.remote.creation.compose.state.RemoteEnum
@@ -47,6 +48,7 @@ internal data class VisibilityModifier(public val visible: RemoteInt) : RemoteMo
 /**
  * Sets the visibility of the element.
  *
+ * @sample androidx.compose.remote.creation.compose.samples.VisibilityModifierSample
  * @param visible A [RemoteEnum] of [RemoteVisibility] indicating the visibility state.
  * @return a [RemoteModifier] that sets visibility to [visible]
  */
@@ -62,5 +64,6 @@ public fun RemoteModifier.visibility(visible: RemoteEnum<RemoteVisibility>): Rem
  * @return a [RemoteModifier] that sets visibility to [visible]
  */
 @Stable
+@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
 public fun RemoteModifier.visibility(visible: RemoteInt): RemoteModifier =
     then(VisibilityModifier(visible))
