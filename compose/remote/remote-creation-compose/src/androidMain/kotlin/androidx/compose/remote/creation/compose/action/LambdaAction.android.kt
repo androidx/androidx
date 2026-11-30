@@ -46,7 +46,8 @@ public fun lambdaAction(content: () -> Unit): RemoteAction {
  * @property content The lambda to execute.
  */
 @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
-public class LambdaAction(public val actionId: Int, public val content: () -> Unit) : RemoteAction {
+public class LambdaAction(public val actionId: Int, public val content: () -> Unit) :
+    InternalRemoteAction {
 
     override fun RemoteStateScope.toRemoteAction(): CreationAction {
         val action = CreationHostAction(LambdaAction.actionName(actionId))

@@ -24,9 +24,14 @@ import androidx.compose.remote.creation.actions.ValueIntegerChange
 import androidx.compose.remote.creation.actions.ValueIntegerExpressionChange
 import androidx.compose.remote.creation.actions.ValueStringChange
 import androidx.compose.remote.creation.compose.state.InternalRemoteStateScope
+import androidx.compose.remote.creation.compose.state.MutableRemoteBoolean
+import androidx.compose.remote.creation.compose.state.MutableRemoteEnum
 import androidx.compose.remote.creation.compose.state.MutableRemoteFloat
 import androidx.compose.remote.creation.compose.state.MutableRemoteInt
+import androidx.compose.remote.creation.compose.state.MutableRemoteString
 import androidx.compose.remote.creation.compose.state.MutableRemoteValue
+import androidx.compose.remote.creation.compose.state.RemoteBoolean
+import androidx.compose.remote.creation.compose.state.RemoteEnum
 import androidx.compose.remote.creation.compose.state.RemoteFloat
 import androidx.compose.remote.creation.compose.state.RemoteInt
 import androidx.compose.remote.creation.compose.state.RemoteStateScope
@@ -39,9 +44,7 @@ import androidx.compose.runtime.Stable
 
 /** Update a value on click. */
 internal data class ValueChangeAction<T>(
-    @get:RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
     public val remoteValue: MutableRemoteValue<T>,
-    @get:RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
     public val updatedValue: RemoteValue<T>,
 ) : RemoteAction {
     @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
@@ -65,7 +68,12 @@ internal data class ValueChangeAction<T>(
                 ValueFloatExpressionChange(actualMutable.id, actualValue.id)
             } else if (actualMutable is RemoteString) {
                 actualValue as RemoteString
-                ValueStringChange(actualMutable.id, actualValue.constantValue)
+                val constValue = actualValue.constantValueOrNull
+                if (constValue != null) {
+                    ValueStringChange(actualMutable.id, constValue)
+                } else {
+                    ValueStringChange(actualMutable.id, actualValue.id)
+                }
             } else {
                 TODO("println unsupported type in ValueChange $actualMutable")
             }
@@ -73,9 +81,7 @@ internal data class ValueChangeAction<T>(
 }
 
 internal data class ValueFloatChangeAction(
-    @get:RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
     public val value: MutableRemoteFloat,
-    @get:RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
     public val updatedValue: Float,
 ) : RemoteAction {
     @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
@@ -83,9 +89,71 @@ internal data class ValueFloatChangeAction(
         with(this as InternalRemoteStateScope) { ValueFloatChange(value.id, updatedValue) }
 }
 
-@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
+/**
+ * Creates a [RemoteAction] that updates the value of a [MutableRemoteInt] to [updatedValue].
+ *
+ * @param remoteValue The mutable remote integer to be updated.
+ * @param updatedValue The new remote integer value to apply.
+ * @return A [RemoteAction] representing the value change.
+ */
 @Stable
-public fun <T> valueChangeAction(
-    remoteValue: MutableRemoteValue<T>,
-    updatedValue: RemoteValue<T>,
+public fun valueChangeAction(
+    remoteValue: MutableRemoteInt,
+    updatedValue: RemoteInt,
+): RemoteAction = ValueChangeAction(remoteValue, updatedValue)
+
+/**
+ * Creates a [RemoteAction] that updates the value of a [MutableRemoteFloat] to [updatedValue].
+ *
+ * @param remoteValue The mutable remote float to be updated.
+ * @param updatedValue The new remote float value to apply.
+ * @return A [RemoteAction] representing the value change.
+ */
+@Stable
+public fun valueChangeAction(
+    remoteValue: MutableRemoteFloat,
+    updatedValue: RemoteFloat,
+): RemoteAction = ValueChangeAction(remoteValue, updatedValue)
+
+/**
+ * Creates a [RemoteAction] that updates the value of a [MutableRemoteString] to [updatedValue].
+ *
+ * @param remoteValue The mutable remote string to be updated.
+ * @param updatedValue The new remote string value to apply.
+ * @return A [RemoteAction] representing the value change.
+ */
+@Stable
+public fun valueChangeAction(
+    remoteValue: MutableRemoteString,
+    updatedValue: RemoteString,
+): RemoteAction = ValueChangeAction(remoteValue, updatedValue)
+
+/**
+ * Creates a [RemoteAction] that updates the value of a [MutableRemoteBoolean] to [updatedValue].
+ *
+ * Example of toggling a [MutableRemoteBoolean] value on click:
+ *
+ * @sample androidx.compose.remote.creation.compose.samples.ClickableValueChangeSample
+ * @param remoteValue The mutable remote boolean to be updated.
+ * @param updatedValue The new remote boolean value to apply.
+ * @return A [RemoteAction] representing the value change.
+ */
+@Stable
+public fun valueChangeAction(
+    remoteValue: MutableRemoteBoolean,
+    updatedValue: RemoteBoolean,
+): RemoteAction = ValueChangeAction(remoteValue, updatedValue)
+
+/**
+ * Creates a [RemoteAction] that updates the value of a [MutableRemoteEnum] to [updatedValue].
+ *
+ * @param T The enum type.
+ * @param remoteValue The mutable remote enum to be updated.
+ * @param updatedValue The new remote enum value to apply.
+ * @return A [RemoteAction] representing the value change.
+ */
+@Stable
+public fun <T : Enum<T>> valueChangeAction(
+    remoteValue: MutableRemoteEnum<T>,
+    updatedValue: RemoteEnum<T>,
 ): RemoteAction = ValueChangeAction(remoteValue, updatedValue)

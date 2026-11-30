@@ -16,7 +16,6 @@
 
 package androidx.compose.remote.creation.compose.modifier
 
-import androidx.annotation.RestrictTo
 import androidx.compose.remote.creation.compose.action.RemoteAction
 import androidx.compose.remote.creation.compose.state.RemoteStateScope
 import androidx.compose.remote.creation.modifiers.RecordingModifier
@@ -33,7 +32,12 @@ internal data class TouchDownActionModifier(public val action: RemoteAction) :
     }
 }
 
-@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
+/**
+ * Performs [action] when a touch down event occurs on the element.
+ *
+ * @param action The [RemoteAction] to perform on touch down.
+ * @return a [RemoteModifier] that runs [action] on touch down
+ */
 @Stable
 public fun RemoteModifier.onTouchDown(action: RemoteAction): RemoteModifier =
     then(TouchDownActionModifier(action))

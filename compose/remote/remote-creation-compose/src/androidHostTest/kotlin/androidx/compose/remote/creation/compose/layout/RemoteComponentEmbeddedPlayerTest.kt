@@ -30,6 +30,7 @@ import androidx.compose.remote.core.RemoteComposeBuffer
 import androidx.compose.remote.creation.actions.Action as CreationAction
 import androidx.compose.remote.creation.compose.ExperimentalRemoteCreationComposeApi
 import androidx.compose.remote.creation.compose.RemoteComposeCreationComposeFlags
+import androidx.compose.remote.creation.compose.action.InternalRemoteAction
 import androidx.compose.remote.creation.compose.action.RemoteAction
 import androidx.compose.remote.creation.compose.action.combinedAction
 import androidx.compose.remote.creation.compose.action.hostAction
@@ -454,7 +455,7 @@ class RemoteComponentEmbeddedPlayerTest {
         val recordedPx = mutableMapOf<String, Float>()
 
         fun eagerRecordOwnSizeAction(): RemoteAction =
-            object : RemoteAction {
+            object : InternalRemoteAction {
                 override fun RemoteStateScope.toRemoteAction(): CreationAction {
                     // Invoked synchronously inside ClickableModifier.toRecordingModifierElement().
                     val comp = remoteComponent()
@@ -547,7 +548,7 @@ class RemoteComponentEmbeddedPlayerTest {
             // during RecordingModifier.Element.write(writer) after component start.
             combinedAction(
                 combinedAction(
-                    object : RemoteAction {
+                    object : InternalRemoteAction {
                         override fun RemoteStateScope.toRemoteAction(): CreationAction {
                             val comp = remoteComponent()
                             return combinedAction(
@@ -644,17 +645,17 @@ class RemoteComponentEmbeddedPlayerTest {
                             drawRect(
                                 paint = RemotePaint { color = RemoteColor.Cyan },
                                 topLeft = RemoteOffset.Zero,
-                                size = RemoteSize(boxComp.width, RemoteComponent(this).height),
+                                size = RemoteSize(boxComp.width, remoteComponent().height),
                             )
                             drawContent()
                         }
                 )
 
                 // RemoteCanvas reading RemoteStateScope.remoteComponent() and
-                // RemoteComponent(this).
+                // RemoteComponent(remoteComposeCreationState).
                 RemoteCanvas(modifier = RemoteModifier.size(86.rdp, 52.rdp)) {
                     val canvasComp = remoteComponent()
-                    val dynamicComp = RemoteComponent(this)
+                    val dynamicComp = RemoteComponent(remoteComposeCreationState)
                     capturedCanvasWidth = canvasComp.width
                     capturedCanvasHeight = dynamicComp.height
                     drawRect(
@@ -670,7 +671,7 @@ class RemoteComponentEmbeddedPlayerTest {
                     modifier =
                         RemoteModifier.size(24.rdp, 24.rdp)
                             .clickable(
-                                object : RemoteAction {
+                                object : InternalRemoteAction {
                                     override fun RemoteStateScope.toRemoteAction(): CreationAction =
                                         combinedAction(
                                                 hostAction(

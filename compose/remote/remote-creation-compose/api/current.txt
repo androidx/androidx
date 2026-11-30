@@ -1,5 +1,45 @@
 // Signature format: 5.0
 // - surface=public
+package androidx.compose.remote.creation.compose.action {
+
+  public final class CombinedActionKt {
+    method @androidx.compose.runtime.Stable public static androidx.compose.remote.creation.compose.action.RemoteAction combinedAction(androidx.compose.remote.creation.compose.action.RemoteAction... actions);
+  }
+
+  public final class HostActionKt {
+    method @androidx.compose.runtime.Stable public static androidx.compose.remote.creation.compose.action.RemoteAction hostAction(androidx.compose.remote.creation.compose.state.RemoteString name);
+    method @androidx.compose.runtime.Stable public static androidx.compose.remote.creation.compose.action.RemoteAction hostAction(androidx.compose.remote.creation.compose.state.RemoteString name, androidx.compose.remote.creation.compose.state.RemoteBoolean value);
+    method @androidx.compose.runtime.Stable public static androidx.compose.remote.creation.compose.action.RemoteAction hostAction(androidx.compose.remote.creation.compose.state.RemoteString name, androidx.compose.remote.creation.compose.state.RemoteFloat value);
+    method @androidx.compose.runtime.Stable public static androidx.compose.remote.creation.compose.action.RemoteAction hostAction(androidx.compose.remote.creation.compose.state.RemoteString name, androidx.compose.remote.creation.compose.state.RemoteInt value);
+    method @androidx.compose.runtime.Stable public static androidx.compose.remote.creation.compose.action.RemoteAction hostAction(androidx.compose.remote.creation.compose.state.RemoteString name, androidx.compose.remote.creation.compose.state.RemoteString value);
+    method @androidx.compose.runtime.Stable public static androidx.compose.remote.creation.compose.action.RemoteAction hostAction(int id, optional androidx.compose.remote.creation.compose.state.RemoteString? metadata);
+    method @BytecodeOnly @androidx.compose.runtime.Stable public static androidx.compose.remote.creation.compose.action.RemoteAction! hostAction$default(int, androidx.compose.remote.creation.compose.state.RemoteString!, int, Object!);
+  }
+
+  public final class PendingIntentActionKt {
+    method @BytecodeOnly @androidx.compose.remote.creation.compose.layout.RemoteComposable @androidx.compose.runtime.Composable public static androidx.compose.remote.creation.compose.action.RemoteAction rememberPendingIntentAction(kotlin.Pair<java.lang.String!,? extends androidx.compose.remote.creation.compose.state.RemoteString!>![], kotlin.jvm.functions.Function1<? super android.content.Context!,android.app.PendingIntent!>, androidx.compose.runtime.Composer?, int);
+    method @KotlinOnly @androidx.compose.remote.creation.compose.layout.RemoteComposable @androidx.compose.runtime.Composable public static androidx.compose.remote.creation.compose.action.RemoteAction rememberPendingIntentAction(kotlin.Pair<java.lang.String,androidx.compose.remote.creation.compose.state.RemoteString>... extras, kotlin.jvm.functions.Function1<android.content.Context,android.app.PendingIntent> pendingIntent);
+  }
+
+  @androidx.compose.runtime.Stable public sealed nonexhaustive interface RemoteAction {
+    field public static final androidx.compose.remote.creation.compose.action.RemoteAction.Companion Companion;
+  }
+
+  public static final class RemoteAction.Companion {
+    method @InaccessibleFromKotlin public androidx.compose.remote.creation.compose.action.RemoteAction getNone();
+    property public androidx.compose.remote.creation.compose.action.RemoteAction None;
+  }
+
+  public final class ValueChangeActionKt {
+    method @androidx.compose.runtime.Stable public static androidx.compose.remote.creation.compose.action.RemoteAction valueChangeAction(androidx.compose.remote.creation.compose.state.MutableRemoteBoolean remoteValue, androidx.compose.remote.creation.compose.state.RemoteBoolean updatedValue);
+    method @androidx.compose.runtime.Stable public static <T extends java.lang.Enum<T>> androidx.compose.remote.creation.compose.action.RemoteAction valueChangeAction(androidx.compose.remote.creation.compose.state.MutableRemoteEnum<T> remoteValue, androidx.compose.remote.creation.compose.state.RemoteEnum<T> updatedValue);
+    method @androidx.compose.runtime.Stable public static androidx.compose.remote.creation.compose.action.RemoteAction valueChangeAction(androidx.compose.remote.creation.compose.state.MutableRemoteFloat remoteValue, androidx.compose.remote.creation.compose.state.RemoteFloat updatedValue);
+    method @androidx.compose.runtime.Stable public static androidx.compose.remote.creation.compose.action.RemoteAction valueChangeAction(androidx.compose.remote.creation.compose.state.MutableRemoteInt remoteValue, androidx.compose.remote.creation.compose.state.RemoteInt updatedValue);
+    method @androidx.compose.runtime.Stable public static androidx.compose.remote.creation.compose.action.RemoteAction valueChangeAction(androidx.compose.remote.creation.compose.state.MutableRemoteString remoteValue, androidx.compose.remote.creation.compose.state.RemoteString updatedValue);
+  }
+
+}
+
 package androidx.compose.remote.creation.compose.layout {
 
   @androidx.compose.runtime.Immutable public final class RemoteAbsoluteAlignment {
@@ -180,6 +220,28 @@ package androidx.compose.remote.creation.compose.layout {
   public static final class RemoteSize.Companion {
     method @InaccessibleFromKotlin public androidx.compose.remote.creation.compose.layout.RemoteSize getZero();
     property public androidx.compose.remote.creation.compose.layout.RemoteSize Zero;
+  }
+
+}
+
+package androidx.compose.remote.creation.compose.modifier {
+
+  public final class ClickableModifierKt {
+    method @KotlinOnly @androidx.compose.runtime.Stable public static androidx.compose.remote.creation.compose.modifier.RemoteModifier clickable(androidx.compose.remote.creation.compose.modifier.RemoteModifier, androidx.compose.remote.creation.compose.action.RemoteAction onClick, optional androidx.compose.remote.creation.compose.state.RemoteBoolean enabled, optional androidx.compose.remote.creation.compose.modifier.RemoteRole? role);
+    method @BytecodeOnly @androidx.compose.runtime.Stable public static androidx.compose.remote.creation.compose.modifier.RemoteModifier clickable-UyQ4Jmk(androidx.compose.remote.creation.compose.modifier.RemoteModifier, androidx.compose.remote.creation.compose.action.RemoteAction, androidx.compose.remote.creation.compose.state.RemoteBoolean, androidx.compose.remote.creation.compose.modifier.RemoteRole?);
+    method @BytecodeOnly @androidx.compose.runtime.Stable public static androidx.compose.remote.creation.compose.modifier.RemoteModifier! clickable-UyQ4Jmk$default(androidx.compose.remote.creation.compose.modifier.RemoteModifier!, androidx.compose.remote.creation.compose.action.RemoteAction!, androidx.compose.remote.creation.compose.state.RemoteBoolean!, androidx.compose.remote.creation.compose.modifier.RemoteRole!, int, Object!);
+  }
+
+  public final class TouchCancelActionModifierKt {
+    method @androidx.compose.runtime.Stable public static androidx.compose.remote.creation.compose.modifier.RemoteModifier onTouchCancel(androidx.compose.remote.creation.compose.modifier.RemoteModifier, androidx.compose.remote.creation.compose.action.RemoteAction action);
+  }
+
+  public final class TouchDownActionModifierKt {
+    method @androidx.compose.runtime.Stable public static androidx.compose.remote.creation.compose.modifier.RemoteModifier onTouchDown(androidx.compose.remote.creation.compose.modifier.RemoteModifier, androidx.compose.remote.creation.compose.action.RemoteAction action);
+  }
+
+  public final class TouchUpActionModifierKt {
+    method @androidx.compose.runtime.Stable public static androidx.compose.remote.creation.compose.modifier.RemoteModifier onTouchUp(androidx.compose.remote.creation.compose.modifier.RemoteModifier, androidx.compose.remote.creation.compose.action.RemoteAction action);
   }
 
 }

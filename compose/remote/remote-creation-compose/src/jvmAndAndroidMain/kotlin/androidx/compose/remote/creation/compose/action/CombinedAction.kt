@@ -21,7 +21,15 @@ import androidx.compose.remote.creation.actions.Action as CreationAction
 import androidx.compose.remote.creation.compose.state.RemoteStateScope
 import androidx.compose.runtime.Stable
 
-@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
+/**
+ * Creates an action that's a composite of multiple actions.
+ *
+ * Example of updating local remote state and sending a host action from a single click:
+ *
+ * @sample androidx.compose.remote.creation.compose.samples.CombinedActionSample
+ * @param actions The actions to combine.
+ * @return a [RemoteAction] that runs all [actions] in order
+ */
 @Stable
 public fun combinedAction(vararg actions: RemoteAction): RemoteAction = CombinedAction(*actions)
 

@@ -44,7 +44,36 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalInspectionMode
 
-@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
+/**
+ * Remembers a [RemoteAction] that sends a [PendingIntent], filling in [extras] when the action
+ * runs.
+ *
+ * The [PendingIntent] is not serialized into the document. It is stored in
+ * [androidx.compose.remote.creation.compose.capture.RemoteCapturedDocument.pendingIntents], keyed
+ * by its index, and the host sends it when the action runs: either through the embedded player or,
+ * for `RemoteViews` hosts, once registered with `setOnClickPendingIntent` using the action id
+ * associated with that index.
+ *
+ * [extras] are for values that are only known during playback, such as remote state. Each one is
+ * added to the sent [android.content.Intent] as a [String] extra. Put constant values in the
+ * [android.content.Intent] of the [PendingIntent] instead, where every host delivers them; constant
+ * entries in [extras] are ignored. Extras are only delivered when:
+ * - the [PendingIntent] is created with [PendingIntent.FLAG_MUTABLE],
+ * - the host fills them in when sending the [PendingIntent], and
+ * - the document is not captured for Wear widgets, whose hosts don't support them.
+ *
+ * Otherwise the [PendingIntent] is sent without them, so receivers should handle a missing key.
+ * Don't also put these keys in the [android.content.Intent]: filled in extras never replace extras
+ * the [android.content.Intent] already has (see [android.content.Intent.fillIn]).
+ *
+ * Example of remembering an action that triggers a [PendingIntent] when clicked:
+ *
+ * @sample androidx.compose.remote.creation.compose.samples.PendingIntentActionSample
+ * @param extras The [String] extras to fill in, as key to value pairs.
+ * @param pendingIntent A lambda that returns the [PendingIntent] to trigger. The [Context] is
+ *   provided to the lambda to ensure it's available during serialization.
+ * @return a remembered [RemoteAction] that sends the [PendingIntent]
+ */
 @RemoteComposable
 @Composable
 public fun rememberPendingIntentAction(
@@ -65,13 +94,24 @@ public fun rememberPendingIntentAction(
     }
 }
 
+/**
+ * Send the [PendingIntent] when invoked.
+ *
+ * How the action is written depends on where the document is played, because hosts outside androidx
+ * dispatch it:
+ * - Launcher widgets ([RcProfiles.PROFILE_WIDGETS], or the API level 6 widgets writer): an id
+ *   action with id [FIRST_ACTION_ID] + index. This is the only host action `RemoteViews`
+ *   dispatches, to the `PendingIntent` registered with `setOnClickPendingIntent` for that id.
+ * - With dynamic [extras], outside Wear widgets: the same id action, carrying the extras as its
+ *   metadata, for players that use `PendingIntentActionHandler`.
+ * - Otherwise, including Wear widgets: a named action [ACTION_NAME] with the index as an int value,
+ *   the encoding existing hosts dispatch. It cannot carry extras.
+ */
 @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
 public class PendingIntentAction(
-    @get:RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
     public val pendingIntent: () -> PendingIntent,
-    @get:RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
     public val extras: List<Pair<String, RemoteString>> = emptyList(),
-) : RemoteAction {
+) : InternalRemoteAction {
 
     @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
     override fun RemoteStateScope.toRemoteAction(): CreationAction {
@@ -157,6 +197,13 @@ public class PendingIntentAction(
             return result
         }
 
+        /**
+         * Decodes metadata written by [encodeExtras]. Never throws: malformed metadata decodes to
+         * fewer, or no, entries.
+         *
+         * @return a [Map] of decoded extra keys to [String] values, or an empty map if [metadata]
+         *   is `null` or malformed
+         */
         @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
         public fun decodeExtras(metadata: String?): Map<String, String> {
             if (metadata == null) return emptyMap()
@@ -175,8 +222,13 @@ public class PendingIntentAction(
             return result
         }
 
+        /** The name of the named action used for [PendingIntent]s without extras. */
         public const val ACTION_NAME: String = "SendPendingIntent"
 
+        /**
+         * The id of the id action for the [PendingIntent] at index 0. Chosen to stay clear of
+         * explicit action and component ids, and of every id the writer allocates.
+         */
         public const val FIRST_ACTION_ID: Int = 0x7E000000
 
         /**
@@ -188,9 +240,26 @@ public class PendingIntentAction(
             (creationState.profile.operationsProfiles and RcProfiles.PROFILE_WIDGETS) != 0 ||
                 (document as? RemoteComposeWriterAdapter)?.delegate is WidgetsProfileWriterV6
 
+        /**
+         * Returns the index of the [PendingIntent] that a host action triggers, or `null` if the
+         * action is not a [PendingIntentAction].
+         *
+         * @param actionId The id of an id action.
+         * @return the index of the [PendingIntent], or `null` if [actionId] is not a
+         *   [PendingIntentAction]
+         */
         public fun indexForActionId(actionId: Int): Int? =
             (actionId - FIRST_ACTION_ID).takeIf { actionId >= FIRST_ACTION_ID }
 
+        /**
+         * Returns the index of the [PendingIntent] that a named host action triggers, or `null` if
+         * the action is not a [PendingIntentAction].
+         *
+         * @param name The name of a named action.
+         * @param value The value of a named action.
+         * @return the index of the [PendingIntent], or `null` if the action is not a
+         *   [PendingIntentAction]
+         */
         public fun indexForNamedAction(name: String, value: Any?): Int? =
             if (name == ACTION_NAME) value as? Int else null
     }
