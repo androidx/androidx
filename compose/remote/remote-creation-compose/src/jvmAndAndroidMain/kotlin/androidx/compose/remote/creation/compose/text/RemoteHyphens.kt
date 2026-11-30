@@ -16,13 +16,12 @@
 
 package androidx.compose.remote.creation.compose.text
 
-import androidx.annotation.RestrictTo
 import androidx.compose.remote.core.operations.layout.managers.CoreText
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.Stable
 import kotlin.jvm.JvmInline
 
-@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
+/** Configuration for automatic hyphenation in Remote Compose text layout. */
 @Immutable
 @JvmInline
 public value class RemoteHyphens internal constructor(internal val value: Int) {
@@ -35,10 +34,28 @@ public value class RemoteHyphens internal constructor(internal val value: Int) {
         }
 
     public companion object {
+        /** Represents an unset [RemoteHyphens] value. */
         @Stable public val Unspecified: RemoteHyphens = RemoteHyphens(Int.MIN_VALUE)
 
+        /** Do not automatically break words with hyphens. */
         @Stable public val None: RemoteHyphens = RemoteHyphens(CoreText.HYPHENATION_FREQUENCY_NONE)
 
+        /** Automatically break words with hyphens where appropriate. */
         @Stable public val Auto: RemoteHyphens = RemoteHyphens(CoreText.HYPHENATION_FREQUENCY_FULL)
     }
 }
+
+/** `true` when this [RemoteHyphens] is not [RemoteHyphens.Unspecified]. */
+@Stable
+public inline val RemoteHyphens.isSpecified: Boolean
+    get() = this != RemoteHyphens.Unspecified
+
+/**
+ * Returns this [RemoteHyphens] if [isSpecified], or the result of [block] otherwise.
+ *
+ * @param block Fallback value provider invoked when this value is [RemoteHyphens.Unspecified].
+ * @return this [RemoteHyphens] if specified, or the result of [block]
+ */
+@Stable
+public inline fun RemoteHyphens.takeOrElse(block: () -> RemoteHyphens): RemoteHyphens =
+    if (isSpecified) this else block()

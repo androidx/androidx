@@ -170,18 +170,18 @@ class RemoteFontVariationTest {
     }
 
     @Test
-    fun settings_equalsComparesSettingsInOrder() {
+    fun settings_equalsIgnoresOrder() {
         val settings =
             Settings(RemoteFontVariation.weight(700.rf), RemoteFontVariation.width(80f.rf))
         val sameSettings =
             Settings(RemoteFontVariation.weight(700.rf), RemoteFontVariation.width(80f.rf))
+        val reorderedSettings =
+            Settings(RemoteFontVariation.width(80f.rf), RemoteFontVariation.weight(700.rf))
 
         assertThat(settings).isEqualTo(sameSettings)
         assertThat(settings.hashCode()).isEqualTo(sameSettings.hashCode())
-        assertThat(settings)
-            .isNotEqualTo(
-                Settings(RemoteFontVariation.width(80f.rf), RemoteFontVariation.weight(700.rf))
-            )
+        assertThat(settings).isEqualTo(reorderedSettings)
+        assertThat(settings.hashCode()).isEqualTo(reorderedSettings.hashCode())
         assertThat(settings).isNotEqualTo(Settings(RemoteFontVariation.weight(700.rf)))
         assertThat(settings.toString())
             .isEqualTo(

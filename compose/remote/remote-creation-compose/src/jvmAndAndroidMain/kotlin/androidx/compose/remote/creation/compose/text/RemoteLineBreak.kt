@@ -16,13 +16,12 @@
 
 package androidx.compose.remote.creation.compose.text
 
-import androidx.annotation.RestrictTo
 import androidx.compose.remote.core.operations.layout.managers.CoreText
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.Stable
 import kotlin.jvm.JvmInline
 
-@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
+/** Configuration for breaking lines in Remote Compose text layout. */
 @Immutable
 @JvmInline
 public value class RemoteLineBreak internal constructor(internal val value: Int) {
@@ -36,15 +35,34 @@ public value class RemoteLineBreak internal constructor(internal val value: Int)
         }
 
     public companion object {
+        /** Represents an unset [RemoteLineBreak] value. */
         @Stable public val Unspecified: RemoteLineBreak = RemoteLineBreak(Int.MIN_VALUE)
 
+        /** Basic, fast line breaking suitable for input fields. */
         @Stable public val Simple: RemoteLineBreak = RemoteLineBreak(CoreText.BREAK_STRATEGY_SIMPLE)
 
+        /** Slower, higher-quality line breaking suitable for body paragraphs. */
         @Stable
         public val Paragraph: RemoteLineBreak =
             RemoteLineBreak(CoreText.BREAK_STRATEGY_HIGH_QUALITY)
 
+        /** Balanced line lengths suitable for short headings. */
         @Stable
         public val Heading: RemoteLineBreak = RemoteLineBreak(CoreText.BREAK_STRATEGY_BALANCED)
     }
 }
+
+/** `true` when this [RemoteLineBreak] is not [RemoteLineBreak.Unspecified]. */
+@Stable
+public inline val RemoteLineBreak.isSpecified: Boolean
+    get() = this != RemoteLineBreak.Unspecified
+
+/**
+ * Returns this [RemoteLineBreak] if [isSpecified], or the result of [block] otherwise.
+ *
+ * @param block Fallback value provider invoked when this value is [RemoteLineBreak.Unspecified].
+ * @return this [RemoteLineBreak] if specified, or the result of [block]
+ */
+@Stable
+public inline fun RemoteLineBreak.takeOrElse(block: () -> RemoteLineBreak): RemoteLineBreak =
+    if (isSpecified) this else block()
