@@ -26,6 +26,7 @@ import androidx.compose.remote.creation.compose.capture.captureSingleRemoteDocum
 import androidx.compose.remote.creation.compose.layout.RemoteCanvas
 import androidx.compose.remote.creation.compose.modifier.RemoteModifier
 import androidx.compose.remote.creation.compose.modifier.size
+import androidx.compose.remote.creation.compose.state.document
 import androidx.compose.remote.creation.compose.state.rdp
 import androidx.test.core.app.ApplicationProvider
 import com.google.common.truth.Truth.assertThat

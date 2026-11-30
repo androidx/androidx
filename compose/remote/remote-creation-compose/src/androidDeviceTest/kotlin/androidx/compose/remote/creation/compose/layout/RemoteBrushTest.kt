@@ -237,7 +237,7 @@ class RemoteBrushTest {
                                             paint,
                                             RemoteOffset(topLeftX.rf, topLeftY.rf),
                                             imageSize,
-                                            RemoteOffset(50.rf, 50.rf),
+                                            RemoteCornerRadius(50.rf, 50.rf),
                                         )
                                     }
 

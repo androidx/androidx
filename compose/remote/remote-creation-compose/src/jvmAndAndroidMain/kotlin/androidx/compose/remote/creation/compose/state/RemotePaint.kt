@@ -20,47 +20,101 @@ import androidx.compose.remote.creation.compose.shaders.RemoteShader
 import androidx.compose.remote.creation.compose.text.RemoteFontVariation
 import androidx.compose.remote.creation.compose.text.RemoteTypeface
 
-@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
+/**
+ * A paint object used for remote drawing operations.
+ *
+ * `RemotePaint` bridges standard platform paint properties with remote-first types like
+ * [RemoteFloat] and [RemoteColor], allowing properties to be associated with remote IDs for
+ * efficient serialization and dynamic expressions.
+ *
+ * This interface can be instantiated via the [RemotePaint] factory function, or converted from
+ * platform paints using platform-specific extension functions.
+ */
 public sealed interface RemotePaint {
 
+    /**
+     * The [RemoteBlendMode] to use when drawing with this paint. Defaults to
+     * [RemoteBlendMode.SrcOver].
+     */
     public var blendMode: RemoteBlendMode
 
+    /**
+     * The [RemotePaintingStyle] to use (e.g., [RemotePaintingStyle.Fill],
+     * [RemotePaintingStyle.Stroke]). Defaults to [RemotePaintingStyle.Fill].
+     */
     public var style: RemotePaintingStyle
 
+    /**
+     * The width of the stroke in pixels when [style] is set to [RemotePaintingStyle.Stroke].
+     * Defaults to `0.0f.rf`.
+     */
     public var strokeWidth: RemoteFloat
 
+    /**
+     * The [RemoteStrokeCap] to use for the ends of lines and paths. Defaults to
+     * [RemoteStrokeCap.Butt].
+     */
     public var strokeCap: RemoteStrokeCap
 
+    /**
+     * The [RemoteStrokeJoin] to use for the joints of lines and paths. Defaults to
+     * [RemoteStrokeJoin.Miter].
+     */
     public var strokeJoin: RemoteStrokeJoin
 
+    /** The color to use for drawing. Defaults to [RemoteColor.Black]. */
     public var color: RemoteColor
 
+    /** The size of the text to draw in pixels. Defaults to `12f.rf`. */
     public var textSize: RemoteFloat
 
+    /** Whether anti-aliasing is enabled when drawing with this paint. Defaults to `true`. */
     @get:RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
     @set:RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
     public var isAntiAlias: Boolean
 
+    /**
+     * The [RemoteFilterQuality] to use when scaling bitmaps. Defaults to [RemoteFilterQuality.Low].
+     */
     @get:RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
     @set:RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
     public var filterQuality: RemoteFilterQuality
 
+    /**
+     * The [RemoteShader] to use for drawing gradients or other patterns, or `null` for none.
+     * Defaults to `null`.
+     */
     @get:RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
     @set:RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
     public var shader: RemoteShader?
 
+    /** The color filter to apply to the drawn content, or `null` for none. Defaults to `null`. */
     @get:RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
     @set:RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
     public var colorFilter: RemoteColorFilter?
 
-    public var typeface: RemoteTypeface?
+    /** The [RemoteTypeface] to use for drawing text. Defaults to [RemoteTypeface.Default]. */
+    public var typeface: RemoteTypeface
 
+    /**
+     * The CSS-style font feature settings string (e.g., "tnum", "zero"), or `null` for default
+     * font features. Defaults to `null`.
+     */
     public var fontFeatureSettings: String?
 
+    /**
+     * The [RemoteFontVariation.Settings] to use for drawing text, or `null` for default font
+     * variations. Defaults to `null`.
+     */
     public var fontVariationSettings: RemoteFontVariation.Settings?
 }
 
-@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
+/**
+ * Creates a new [RemotePaint] instance using [StandardRemotePaint].
+ *
+ * @param init An optional initialization block to configure the paint.
+ * @return a new [RemotePaint] configured by [init]
+ */
 public fun RemotePaint(init: RemotePaint.() -> Unit = {}): RemotePaint =
     StandardRemotePaint().apply(init)
 
@@ -78,7 +132,7 @@ internal class StandardRemotePaint() : RemotePaint {
     public override var filterQuality: RemoteFilterQuality = RemoteFilterQuality.Low
     public override var shader: RemoteShader? = null
     public override var textSize: RemoteFloat = 12f.rf
-    public override var typeface: RemoteTypeface? = RemoteTypeface.Default
+    public override var typeface: RemoteTypeface = RemoteTypeface.Default
     public override var color: RemoteColor = RemoteColor.Black
     public override var colorFilter: RemoteColorFilter? = null
     public override var fontFeatureSettings: String? = null

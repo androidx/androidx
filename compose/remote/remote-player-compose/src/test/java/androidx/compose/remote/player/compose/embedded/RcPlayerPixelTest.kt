@@ -63,6 +63,7 @@ import androidx.compose.remote.creation.compose.state.RemoteImageBitmap
 import androidx.compose.remote.creation.compose.state.RemotePaint
 import androidx.compose.remote.creation.compose.state.RemoteTileMode
 import androidx.compose.remote.creation.compose.state.createNamedRemoteImageBitmap
+import androidx.compose.remote.creation.compose.state.document
 import androidx.compose.remote.creation.compose.state.rb
 import androidx.compose.remote.creation.compose.state.rc
 import androidx.compose.remote.creation.compose.state.rdp
@@ -154,7 +155,7 @@ class RcPlayerPixelTest {
         val remoteBitmap = red.asImageBitmap().rb
         val bmp = renderPlayerToBitmap {
             RemoteCanvas(modifier = RemoteModifier.size(100.rdp)) {
-                drawImage(remoteBitmap, RemoteOffset(0f.rf, 0f.rf), null)
+                drawImage(remoteBitmap, RemoteOffset(0f.rf, 0f.rf))
             }
         }
         val px = bmp.getPixel(10, 10)
@@ -181,7 +182,7 @@ class RcPlayerPixelTest {
                         size = RemoteSize(100f.rf, 100f.rf),
                     )
                 }
-                drawImage(offscreen, RemoteOffset(0f.rf, 0f.rf), null)
+                drawImage(offscreen, RemoteOffset(0f.rf, 0f.rf))
             }
         }
         val px = bmp.getPixel(50, 50)

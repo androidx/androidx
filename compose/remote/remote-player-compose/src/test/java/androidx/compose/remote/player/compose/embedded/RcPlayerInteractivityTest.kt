@@ -93,6 +93,7 @@ import androidx.compose.remote.creation.compose.state.MutableRemoteFloat
 import androidx.compose.remote.creation.compose.state.MutableRemoteInt
 import androidx.compose.remote.creation.compose.state.RemoteEasing
 import androidx.compose.remote.creation.compose.state.RemoteFloat
+import androidx.compose.remote.creation.compose.state.RemotePaint
 import androidx.compose.remote.creation.compose.state.abs
 import androidx.compose.remote.creation.compose.state.acos
 import androidx.compose.remote.creation.compose.state.animateRemoteFloatAsState
@@ -2141,7 +2142,7 @@ class RcPlayerInteractivityTest {
                         // Draw using selectedFraction so Canvas redraws on every touch update,
                         // verifying CanvasOperations does not reset selectedFraction back to -1f.
                         drawCircle(
-                            paint = null,
+                            paint = RemotePaint(),
                             radius = 4f.rf,
                             center = RemoteOffset(selectedFraction * width.rf, height / 2f),
                         )

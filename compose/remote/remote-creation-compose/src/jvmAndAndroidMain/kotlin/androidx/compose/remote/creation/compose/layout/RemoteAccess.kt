@@ -33,7 +33,7 @@ public class RemoteAccess(private val scope: RemoteDrawScope) {
     public val time: RemoteTime = RemoteTime()
 
     /** Access to remote component information. */
-    public val component: RemoteComponent = RemoteComponent(scope)
+    public val component: RemoteComponent = scope.remoteComponent()
 
     /**
      * Wraps a constant value as a [RemoteFloat].

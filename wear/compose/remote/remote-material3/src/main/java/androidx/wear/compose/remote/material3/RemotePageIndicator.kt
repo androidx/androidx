@@ -19,6 +19,7 @@ package androidx.wear.compose.remote.material3
 import androidx.annotation.IntRange
 import androidx.compose.remote.creation.compose.layout.RemoteCanvas
 import androidx.compose.remote.creation.compose.layout.RemoteComposable
+import androidx.compose.remote.creation.compose.layout.RemoteCornerRadius
 import androidx.compose.remote.creation.compose.layout.RemoteDrawScope
 import androidx.compose.remote.creation.compose.layout.RemoteOffset
 import androidx.compose.remote.creation.compose.layout.RemoteSize
@@ -245,7 +246,7 @@ private fun RemoteFloat.coerceIn(min: RemoteFloat, max: RemoteFloat): RemoteFloa
  * member.
  */
 private fun RemoteDrawScope.drawCircleIndicator(
-    paint: RemotePaint?,
+    paint: RemotePaint,
     center: RemoteOffset,
     radius: RemoteFloat,
 ) {
@@ -254,7 +255,7 @@ private fun RemoteDrawScope.drawCircleIndicator(
         paint = paint,
         topLeft = RemoteOffset(center.x - radius, center.y - radius),
         size = RemoteSize(size, size),
-        cornerRadius = RemoteOffset(radius, radius),
+        cornerRadius = RemoteCornerRadius(radius),
     )
 }
 

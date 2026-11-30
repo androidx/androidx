@@ -126,6 +126,7 @@ public fun RemoteIcon(
         if (colorFilter != null) {
             @SuppressLint("RestrictedApiAndroidX")
             val paint = RemotePaint { this.colorFilter = colorFilter }
+            @SuppressLint("RestrictedApiAndroidX")
             usePaint(paint) {
                 @SuppressLint("RestrictedApiAndroidX")
                 drawScaledBitmap(image = bitmap, scaleType = RemoteContentScale.Fit)
@@ -197,7 +198,7 @@ private fun RemoteIcon(
         modifier.size(LocalRemoteIconSize.current).then(semantics).drawWithContent {
             onDraw()
             // TODO: b/578385644 - Delete this workaround once RC framework fixes the color leaking.
-            usePaint(RemotePaint()) {}
+            @SuppressLint("RestrictedApiAndroidX") usePaint(RemotePaint()) {}
         }
     )
 }

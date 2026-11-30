@@ -31,6 +31,7 @@ import androidx.compose.remote.creation.RemotePath
 import androidx.compose.remote.creation.compose.layout.RemoteAlignment
 import androidx.compose.remote.creation.compose.layout.RemoteCanvas
 import androidx.compose.remote.creation.compose.layout.RemoteComposable
+import androidx.compose.remote.creation.compose.layout.RemoteCornerRadius
 import androidx.compose.remote.creation.compose.layout.RemoteOffset
 import androidx.compose.remote.creation.compose.layout.RemoteRow
 import androidx.compose.remote.creation.compose.layout.RemoteSize
@@ -239,7 +240,7 @@ fun RcSimpleClock1(
                                 minHandColor.paint(),
                                 topLeft = RemoteOffset(centerX - 10f, shift),
                                 size = RemoteSize(20f.rf, 40f.rf),
-                                RemoteOffset(10f.rf, 10f.rf),
+                                RemoteCornerRadius(10f.rf, 10f.rf),
                             )
                         }
                         // drawRect(rect1, 130f, rect2, 180f)

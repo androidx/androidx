@@ -25,11 +25,13 @@ import androidx.compose.remote.creation.compose.modifier.RemoteModifier
 import androidx.compose.remote.creation.compose.modifier.background
 import androidx.compose.remote.creation.compose.modifier.border
 import androidx.compose.remote.creation.compose.modifier.clip
+import androidx.compose.remote.creation.compose.modifier.drawWithContent
 import androidx.compose.remote.creation.compose.modifier.padding
 import androidx.compose.remote.creation.compose.modifier.size
 import androidx.compose.remote.creation.compose.modifier.zIndex
 import androidx.compose.remote.creation.compose.previews.utils.RemoteComponentPreviewWrapper
 import androidx.compose.remote.creation.compose.shapes.RemoteRoundedCornerShape
+import androidx.compose.remote.creation.compose.state.RemotePaint
 import androidx.compose.remote.creation.compose.state.rc
 import androidx.compose.remote.creation.compose.state.rdp
 import androidx.compose.remote.creation.compose.state.rf
@@ -99,5 +101,22 @@ fun ModifierZIndexSample() {
         RemoteBox(
             modifier = RemoteModifier.zIndex(0f.rf).size(96.rdp).background(Color(0xFFE3F2FD).rc)
         )
+    }
+}
+
+@Sampled
+@Preview
+@PreviewWrapper(RemoteComponentPreviewWrapper::class)
+@Composable
+fun ModifierDrawWithContentSample() {
+    RemoteBox(
+        modifier =
+            RemoteModifier.size(96.rdp).drawWithContent {
+                drawRect(paint = RemotePaint { color = Color(0xFFE3F2FD).rc })
+                drawContent()
+            },
+        contentAlignment = RemoteAlignment.Center,
+    ) {
+        RemoteText(text = "Foreground".rs, color = Color(0xFF0D47A1).rc)
     }
 }

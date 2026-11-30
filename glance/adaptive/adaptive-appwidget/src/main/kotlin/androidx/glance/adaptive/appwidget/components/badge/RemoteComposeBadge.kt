@@ -20,6 +20,7 @@ import androidx.annotation.ColorInt
 import androidx.compose.remote.creation.compose.layout.RemoteAlignment
 import androidx.compose.remote.creation.compose.layout.RemoteBox
 import androidx.compose.remote.creation.compose.layout.RemoteComposable
+import androidx.compose.remote.creation.compose.layout.RemoteCornerRadius
 import androidx.compose.remote.creation.compose.layout.RemoteOffset
 import androidx.compose.remote.creation.compose.layout.RemoteRow
 import androidx.compose.remote.creation.compose.layout.RemoteSize
@@ -96,7 +97,7 @@ internal fun Badge.Content() {
                             paint = RemotePaint { color = resolvedOutline },
                             topLeft = RemoteOffset.Zero,
                             size = size,
-                            cornerRadius = RemoteOffset(outerRadius, outerRadius),
+                            cornerRadius = RemoteCornerRadius(outerRadius),
                         )
                         val innerWidth = max(width - inset * 2f.rf, 0f.rf)
                         val innerHeight = max(height - inset * 2f.rf, 0f.rf)
@@ -105,7 +106,7 @@ internal fun Badge.Content() {
                             paint = RemotePaint { color = widgetBackground },
                             topLeft = RemoteOffset(inset, inset),
                             size = RemoteSize(innerWidth, innerHeight),
-                            cornerRadius = RemoteOffset(innerRadius, innerRadius),
+                            cornerRadius = RemoteCornerRadius(innerRadius),
                         )
                         drawContent()
                     }

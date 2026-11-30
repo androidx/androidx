@@ -47,6 +47,8 @@ import androidx.compose.remote.creation.compose.modifier.padding
 import androidx.compose.remote.creation.compose.state.RemoteFloat
 import androidx.compose.remote.creation.compose.state.RemotePaint
 import androidx.compose.remote.creation.compose.state.RemotePaintingStyle
+import androidx.compose.remote.creation.compose.state.creationState
+import androidx.compose.remote.creation.compose.state.document
 import androidx.compose.remote.creation.compose.state.rc
 import androidx.compose.remote.creation.compose.state.rdp
 import androidx.compose.remote.creation.compose.state.rf
@@ -462,7 +464,7 @@ class RcPlayerAttributesTest {
                             drawContent()
                             fun export(name: String, value: RemoteFloat) {
                                 document.setNamedVariable(
-                                    value.id,
+                                    creationState.getId(value),
                                     "USER:$name",
                                     NamedVariable.FLOAT_TYPE,
                                 )
@@ -539,7 +541,7 @@ class RcPlayerAttributesTest {
                                     RemoteTextStyle(fontSize = 72.rsp),
                                 )
                             document.setNamedVariable(
-                                largeLayout.size.width.id,
+                                creationState.getId(largeLayout.size.width),
                                 "USER:largeWidth",
                                 NamedVariable.FLOAT_TYPE,
                             )

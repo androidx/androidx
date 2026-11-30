@@ -25,6 +25,7 @@ import androidx.compose.remote.creation.compose.layout.RemoteArrangement
 import androidx.compose.remote.creation.compose.layout.RemoteBox
 import androidx.compose.remote.creation.compose.layout.RemoteCanvas
 import androidx.compose.remote.creation.compose.layout.RemoteComposable
+import androidx.compose.remote.creation.compose.layout.RemoteCornerRadius
 import androidx.compose.remote.creation.compose.layout.RemoteDrawScope
 import androidx.compose.remote.creation.compose.layout.RemoteOffset
 import androidx.compose.remote.creation.compose.layout.RemoteRow
@@ -645,8 +646,7 @@ private fun RemoteDrawScope.drawProgressBar(
         paint = unselectedPaint,
         topLeft = RemoteOffset(unselectedTopLeftX, (height - unselectedBarHeightInPx) / 2f.rf),
         size = RemoteSize(max(width - barWidthInPx, 0f.rf), unselectedBarHeightInPx),
-        cornerRadius =
-            RemoteOffset(unselectedBarHeightInPx / 2f.rf, unselectedBarHeightInPx / 2f.rf),
+        cornerRadius = RemoteCornerRadius(unselectedBarHeightInPx / 2f.rf),
     )
 
     // Selected bar
@@ -658,7 +658,7 @@ private fun RemoteDrawScope.drawProgressBar(
         paint = selectedPaint,
         topLeft = RemoteOffset(selectedTopLeftX, (height - barHeightInPx) / 2f.rf),
         size = RemoteSize(barWidthInPx, barHeightInPx),
-        cornerRadius = RemoteOffset(barHeightInPx / 2f.rf, barHeightInPx / 2f.rf),
+        cornerRadius = RemoteCornerRadius(barHeightInPx / 2f.rf),
     )
 
     // Separators

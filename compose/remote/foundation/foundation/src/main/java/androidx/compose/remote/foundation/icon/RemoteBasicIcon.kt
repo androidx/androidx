@@ -16,6 +16,7 @@
 
 package androidx.compose.remote.foundation.icon
 
+import android.annotation.SuppressLint
 import androidx.compose.remote.creation.compose.capture.RemoteImageVector
 import androidx.compose.remote.creation.compose.layout.RemoteBox
 import androidx.compose.remote.creation.compose.layout.RemoteCanvas
@@ -74,7 +75,7 @@ public fun RemoteBasicIcon(
         RemoteCanvas(modifier = RemoteModifier.fillMaxSize()) {
             with(painter) { onDraw() }
             // TODO(b/474687917): Temporary fix to reset tinted paint
-            usePaint(RemotePaint()) {}
+            @SuppressLint("RestrictedApiAndroidX") usePaint(RemotePaint()) {}
         }
     }
 }

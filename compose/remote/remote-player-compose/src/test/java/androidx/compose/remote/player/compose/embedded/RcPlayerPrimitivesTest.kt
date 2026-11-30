@@ -48,6 +48,7 @@ import androidx.compose.remote.creation.compose.layout.RemoteCanvas
 import androidx.compose.remote.creation.compose.layout.RemoteCollapsibleColumn
 import androidx.compose.remote.creation.compose.layout.RemoteCollapsibleRow
 import androidx.compose.remote.creation.compose.layout.RemoteColumn
+import androidx.compose.remote.creation.compose.layout.RemoteCornerRadius
 import androidx.compose.remote.creation.compose.layout.RemoteFitBox
 import androidx.compose.remote.creation.compose.layout.RemoteFlowRow
 import androidx.compose.remote.creation.compose.layout.RemoteImage
@@ -103,6 +104,7 @@ import androidx.compose.remote.creation.compose.state.RemoteStrokeJoin
 import androidx.compose.remote.creation.compose.state.RemoteTileMode
 import androidx.compose.remote.creation.compose.state.animateRemoteFloatAsState
 import androidx.compose.remote.creation.compose.state.deltaFromReferenceInSeconds
+import androidx.compose.remote.creation.compose.state.document
 import androidx.compose.remote.creation.compose.state.lerp
 import androidx.compose.remote.creation.compose.state.rb
 import androidx.compose.remote.creation.compose.state.rc
@@ -228,7 +230,7 @@ class RcPlayerPrimitivesTest {
             RemoteBox(
                 modifier =
                     RemoteModifier.size(100.rdp).drawWithContent {
-                        drawCircle(paint = null, radius = 50f.rf)
+                        drawCircle(paint = RemotePaint(), radius = 50f.rf)
                         drawContent()
                     }
             ) {
@@ -288,7 +290,7 @@ class RcPlayerPrimitivesTest {
 
         rule.setRemoteContent(modifier = Modifier.size(100.dp).testTag("canvasParent")) {
             RemoteCanvas(modifier = RemoteModifier.size(100.rdp)) {
-                drawImage(remoteBitmap, RemoteOffset.Zero, null)
+                drawImage(remoteBitmap, RemoteOffset.Zero)
             }
         }
 
@@ -414,7 +416,7 @@ class RcPlayerPrimitivesTest {
                         },
                     topLeft = RemoteOffset(10f.rf, 10f.rf),
                     size = RemoteSize(80f.rf, 80f.rf),
-                    cornerRadius = RemoteOffset(10f.rf, 10f.rf),
+                    cornerRadius = RemoteCornerRadius(10f.rf, 10f.rf),
                 )
             }
         }

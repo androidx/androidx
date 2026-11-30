@@ -22,6 +22,7 @@ import androidx.compose.remote.creation.compose.capture.rememberRemoteDocument
 import androidx.compose.remote.creation.compose.layout.RemoteCanvas
 import androidx.compose.remote.creation.compose.layout.RemoteOffset
 import androidx.compose.remote.creation.compose.layout.RemoteSize
+import androidx.compose.remote.creation.compose.modifier.RemoteModifier
 import androidx.compose.remote.creation.compose.state.RemotePaint
 import androidx.compose.remote.creation.compose.state.rc
 import androidx.compose.remote.creation.compose.state.rf
@@ -58,7 +59,7 @@ class RcPlayerCanvasTest {
     fun canvasDrawRect() {
         rule.setContent {
             val document = rememberRemoteDocument {
-                RemoteCanvas {
+                RemoteCanvas(RemoteModifier) {
                     drawRect(
                         paint = RemotePaint().apply { color = Color.Red.rc },
                         topLeft = RemoteOffset(10.rf, 10.rf),
