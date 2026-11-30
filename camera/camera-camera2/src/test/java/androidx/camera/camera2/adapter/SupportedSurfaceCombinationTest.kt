@@ -2387,6 +2387,123 @@ class SupportedSurfaceCombinationTest {
         )
     }
 
+    @Config(minSdk = Build.VERSION_CODES.TIRAMISU)
+    @Test
+    fun dynamicRangeResolver_resolvesWithinUseCaseSupportedDynamicRanges() {
+        // Arrange: the use case only supports SDR and HLG10, while HDR10 is recommended.
+        val useCase =
+            createUseCase(
+                CaptureType.PREVIEW,
+                dynamicRange = DynamicRange.HDR_UNSPECIFIED_10_BIT,
+                supportedDynamicRanges = setOf(SDR, DynamicRange.HLG_10_BIT),
+            )
+        val useCaseExpectedSizeMap = mapOf(useCase to maximumSize)
+        val useCaseExpectedDynamicRangeMap = mapOf(useCase to DynamicRange.HLG_10_BIT)
+
+        // Act & Assert.
+        getSuggestedSpecsAndVerify(
+            useCaseExpectedSizeMap,
+            dynamicRangeProfiles = HDR10_UNCONSTRAINED,
+            capabilities = intArrayOf(REQUEST_AVAILABLE_CAPABILITIES_DYNAMIC_RANGE_TEN_BIT),
+            useCasesExpectedDynamicRangeMap = useCaseExpectedDynamicRangeMap,
+            default10BitProfile = DynamicRangeProfiles.HDR10,
+        )
+    }
+
+    @Config(minSdk = Build.VERSION_CODES.TIRAMISU)
+    @Test
+    fun dynamicRangeResolver_doesNotMatchOtherUseCase_outsideUseCaseSupportedDynamicRanges() {
+        // Arrange: preview requests HDR10, while the video use case only supports SDR and HLG10.
+        val previewUseCase =
+            createUseCase(CaptureType.PREVIEW, dynamicRange = DynamicRange.HDR10_10_BIT)
+        val videoUseCase =
+            createUseCase(
+                CaptureType.VIDEO_CAPTURE,
+                dynamicRange = DynamicRange.HDR_UNSPECIFIED_10_BIT,
+                supportedDynamicRanges = setOf(SDR, DynamicRange.HLG_10_BIT),
+            )
+        // Sizes are not the target of this test.
+        val useCaseExpectedSizeMap = mapOf(previewUseCase to recordSize, videoUseCase to recordSize)
+        val useCaseExpectedDynamicRangeMap =
+            mapOf(
+                previewUseCase to DynamicRange.HDR10_10_BIT,
+                videoUseCase to DynamicRange.HLG_10_BIT,
+            )
+
+        // Act & Assert.
+        getSuggestedSpecsAndVerify(
+            useCaseExpectedSizeMap,
+            dynamicRangeProfiles = HDR10_UNCONSTRAINED,
+            capabilities = intArrayOf(REQUEST_AVAILABLE_CAPABILITIES_DYNAMIC_RANGE_TEN_BIT),
+            useCasesExpectedDynamicRangeMap = useCaseExpectedDynamicRangeMap,
+            compareWithAtMost = true,
+        )
+    }
+
+    @Config(minSdk = Build.VERSION_CODES.TIRAMISU)
+    @Test
+    fun dynamicRangeResolver_doesNotMatchAttachedSurface_outsideUseCaseSupportedDynamicRanges() {
+        // Arrange: an HDR10 preview surface is attached, while the video use case only supports
+        // SDR and HLG10.
+        val videoUseCase =
+            createUseCase(
+                CaptureType.VIDEO_CAPTURE,
+                dynamicRange = DynamicRange.HDR_UNSPECIFIED_10_BIT,
+                supportedDynamicRanges = setOf(SDR, DynamicRange.HLG_10_BIT),
+            )
+        val attachedPreview =
+            AttachedSurfaceInfo.create(
+                SurfaceConfig.create(ConfigType.PRIV, ConfigSize.PREVIEW),
+                PRIVATE,
+                previewSize,
+                DynamicRange.HDR10_10_BIT,
+                listOf(CaptureType.PREVIEW),
+                videoUseCase.currentConfig,
+                SESSION_TYPE_REGULAR,
+                FRAME_RATE_RANGE_UNSPECIFIED,
+                /*isStrictFrameRateRequired=*/ false,
+                FRAME_RATE_UNLIMITED,
+            )
+        // Sizes are not the target of this test.
+        val useCaseExpectedSizeMap = mapOf(videoUseCase to recordSize)
+        val useCaseExpectedDynamicRangeMap = mapOf(videoUseCase to DynamicRange.HLG_10_BIT)
+
+        // Act & Assert.
+        getSuggestedSpecsAndVerify(
+            useCaseExpectedSizeMap,
+            attachedSurfaceInfoList = listOf(attachedPreview),
+            dynamicRangeProfiles = HDR10_UNCONSTRAINED,
+            capabilities = intArrayOf(REQUEST_AVAILABLE_CAPABILITIES_DYNAMIC_RANGE_TEN_BIT),
+            useCasesExpectedDynamicRangeMap = useCaseExpectedDynamicRangeMap,
+            compareWithAtMost = true,
+        )
+    }
+
+    @Config(minSdk = Build.VERSION_CODES.TIRAMISU)
+    @Test
+    fun dynamicRangeResolver_useCaseSupportedDynamicRangesNotSupportedByCamera_throws() {
+        // Arrange: the use case only supports Dolby Vision, which the camera doesn't support.
+        val useCase =
+            createUseCase(
+                CaptureType.PREVIEW,
+                dynamicRange = DynamicRange.HDR_UNSPECIFIED_10_BIT,
+                supportedDynamicRanges = setOf(DynamicRange.DOLBY_VISION_10_BIT),
+            )
+        val useCaseExpectedSizeMap =
+            mapOf(
+                useCase to Size(0, 0) // Should throw before verifying size
+            )
+
+        // Act & Assert.
+        Assert.assertThrows(IllegalArgumentException::class.java) {
+            getSuggestedSpecsAndVerify(
+                useCaseExpectedSizeMap,
+                dynamicRangeProfiles = HDR10_UNCONSTRAINED,
+                capabilities = intArrayOf(REQUEST_AVAILABLE_CAPABILITIES_DYNAMIC_RANGE_TEN_BIT),
+            )
+        }
+    }
+
     // b/570642640: Profiles and the recommended 10-bit profile are listed without the
     // DYNAMIC_RANGE_TEN_BIT capability, so no 10-bit dynamic range can be resolved.
     @Config(minSdk = Build.VERSION_CODES.TIRAMISU)
@@ -5845,6 +5962,7 @@ class SupportedSurfaceCombinationTest {
         dynamicRange: DynamicRange = DynamicRange.UNSPECIFIED,
         surfaceOccupancyPriority: Int? = null,
         streamUseCase: StreamUseCase? = null,
+        supportedDynamicRanges: Set<DynamicRange>? = null,
     ): UseCase {
         return createUseCase(
             captureType = captureType,
@@ -5856,6 +5974,7 @@ class SupportedSurfaceCombinationTest {
             surfaceOccupancyPriority = surfaceOccupancyPriority,
             streamUseCase = streamUseCase,
             streamUseCaseOverride = null,
+            supportedDynamicRanges = supportedDynamicRanges,
         )
     }
 
@@ -5877,6 +5996,7 @@ class SupportedSurfaceCombinationTest {
         surfaceOccupancyPriority: Int? = null,
         streamUseCase: StreamUseCase? = null,
         streamUseCaseOverride: StreamUseCase? = null,
+        supportedDynamicRanges: Set<DynamicRange>? = null,
     ): UseCase {
         val builder =
             FakeUseCaseConfig.Builder(
@@ -5913,6 +6033,12 @@ class SupportedSurfaceCombinationTest {
             ImageInputConfig.OPTION_INPUT_DYNAMIC_RANGE,
             dynamicRange,
         )
+        supportedDynamicRanges?.let {
+            builder.mutableConfig.insertOption(
+                ImageInputConfig.OPTION_INPUT_SUPPORTED_DYNAMIC_RANGES,
+                it,
+            )
+        }
         streamUseCaseOverride?.let {
             builder.mutableConfig.insertOption(streamUseCaseOption, it.value)
         }

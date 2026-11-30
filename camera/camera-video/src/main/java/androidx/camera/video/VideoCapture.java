@@ -19,6 +19,7 @@ package androidx.camera.video;
 import static androidx.camera.core.CameraEffect.VIDEO_CAPTURE;
 import static androidx.camera.core.impl.ImageFormatConstants.INTERNAL_DEFINED_IMAGE_FORMAT_PRIVATE;
 import static androidx.camera.core.impl.ImageInputConfig.OPTION_INPUT_DYNAMIC_RANGE;
+import static androidx.camera.core.impl.ImageInputConfig.OPTION_INPUT_SUPPORTED_DYNAMIC_RANGES;
 import static androidx.camera.core.impl.ImageOutputConfig.OPTION_CUSTOM_ORDERED_RESOLUTIONS;
 import static androidx.camera.core.impl.ImageOutputConfig.OPTION_DEFAULT_RESOLUTION;
 import static androidx.camera.core.impl.ImageOutputConfig.OPTION_MAX_RESOLUTION;
@@ -148,6 +149,7 @@ import org.jspecify.annotations.Nullable;
 
 import java.lang.reflect.Type;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -639,6 +641,7 @@ public final class VideoCapture<T extends VideoOutput> extends UseCase {
     /**
      * {@inheritDoc}
      */
+    @SuppressWarnings("unchecked") // Cast to VideoCaptureConfig<T>
     @RestrictTo(Scope.LIBRARY_GROUP)
     @Override
     protected @NonNull UseCaseConfig<?> onMergeConfig(@NonNull CameraInfoInternal cameraInfo,
@@ -646,9 +649,40 @@ public final class VideoCapture<T extends VideoOutput> extends UseCase {
 
         getOutput().onValidateConfig();
 
-        updateCustomOrderedResolutionsByQuality(cameraInfo, builder);
+        VideoCaptureConfig<T> config = (VideoCaptureConfig<T>) builder.getUseCaseConfig();
+        VideoCapabilities videoCapabilities = getVideoCapabilities(cameraInfo,
+                getSessionType(config));
+        // Validates the requested dynamic range before any early return below, e.g. when custom
+        // ordered resolutions or a ResolutionSelector is set.
+        DynamicRange requestedDynamicRange = getRequestedDynamicRangeOrThrow(config,
+                videoCapabilities);
+
+        updateCustomOrderedResolutionsByQuality(cameraInfo, builder, videoCapabilities,
+                requestedDynamicRange);
+
+        updateSupportedDynamicRanges(builder, videoCapabilities);
 
         return builder.getUseCaseConfig();
+    }
+
+    /**
+     * Sets {@link ImageInputConfig#OPTION_INPUT_SUPPORTED_DYNAMIC_RANGES} to the dynamic ranges
+     * supported by the {@link VideoOutput}.
+     *
+     * <p>This ensures a dynamic range that is not fully specified, such as
+     * {@link DynamicRange#HDR_UNSPECIFIED_10_BIT}, is resolved to a dynamic range supported by the
+     * {@link VideoOutput}. Unlike the custom ordered resolutions, this is also needed when custom
+     * ordered resolutions or a ResolutionSelector is set. Nothing is set if the
+     * {@link VideoOutput} doesn't report any supported dynamic range, which means unknown.
+     */
+    private static void updateSupportedDynamicRanges(
+            UseCaseConfig.@NonNull Builder<?, ?, ?> builder,
+            @NonNull VideoCapabilities videoCapabilities) {
+        Set<DynamicRange> supportedDynamicRanges = videoCapabilities.getSupportedDynamicRanges();
+        if (!supportedDynamicRanges.isEmpty()) {
+            builder.getMutableConfig().insertOption(OPTION_INPUT_SUPPORTED_DYNAMIC_RANGES,
+                    Collections.unmodifiableSet(new HashSet<>(supportedDynamicRanges)));
+        }
     }
 
     /**
@@ -1575,7 +1609,9 @@ public final class VideoCapture<T extends VideoOutput> extends UseCase {
      */
     @SuppressWarnings("unchecked") // Cast to VideoCaptureConfig<T>
     private void updateCustomOrderedResolutionsByQuality(@NonNull CameraInfoInternal cameraInfo,
-            UseCaseConfig.@NonNull Builder<?, ?, ?> builder) throws IllegalArgumentException {
+            UseCaseConfig.@NonNull Builder<?, ?, ?> builder,
+            @NonNull VideoCapabilities videoCapabilities,
+            @NonNull DynamicRange requestedDynamicRange) throws IllegalArgumentException {
         MediaSpec mediaSpec = getMediaSpecOrThrow();
 
         QualitySelector qualitySelector = getQualitySelector(mediaSpec);
@@ -1603,9 +1639,6 @@ public final class VideoCapture<T extends VideoOutput> extends UseCase {
 
         int sessionType = getSessionType(config);
         Range<Integer> targetFrameRate = getTargetFrameRate(config);
-        VideoCapabilities videoCapabilities = getVideoCapabilities(cameraInfo, sessionType);
-        DynamicRange requestedDynamicRange = getRequestedDynamicRangeOrThrow(config,
-                videoCapabilities);
         EncoderProfilesResolver profilesResolver = getEncoderProfilesResolver(cameraInfo,
                 sessionType);
         Logger.d(TAG, "Update custom order resolutions: "

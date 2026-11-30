@@ -29,6 +29,8 @@ import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 
@@ -53,6 +55,31 @@ public class DynamicRangeUtils {
         }
 
         return intersectDynamicRange(dynamicRanges);
+    }
+
+    /**
+     * Resolves the supported dynamic ranges from use case configs.
+     *
+     * <p>Returns the intersection of the supported dynamic ranges of the use case configs that set
+     * {@link androidx.camera.core.impl.ImageInputConfig#OPTION_INPUT_SUPPORTED_DYNAMIC_RANGES}, or
+     * null if none of them sets it. The intersection can be empty if they have no common dynamic
+     * range, in which case no dynamic range can be resolved.
+     */
+    public static @Nullable Set<DynamicRange> resolveSupportedDynamicRanges(
+            @NonNull Set<UseCaseConfig<?>> useCaseConfigs) {
+        Set<DynamicRange> result = null;
+        for (UseCaseConfig<?> useCaseConfig : useCaseConfigs) {
+            Set<DynamicRange> supportedDynamicRanges = useCaseConfig.getSupportedDynamicRanges();
+            if (supportedDynamicRanges == null) {
+                continue;
+            }
+            if (result == null) {
+                result = new HashSet<>(supportedDynamicRanges);
+            } else {
+                result.retainAll(supportedDynamicRanges);
+            }
+        }
+        return result != null ? Collections.unmodifiableSet(result) : null;
     }
 
     /**

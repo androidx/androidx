@@ -20,6 +20,7 @@ import static androidx.camera.core.CameraEffect.PREVIEW;
 import static androidx.camera.core.CameraEffect.VIDEO_CAPTURE;
 import static androidx.camera.core.impl.ImageFormatConstants.INTERNAL_DEFINED_IMAGE_FORMAT_PRIVATE;
 import static androidx.camera.core.impl.ImageInputConfig.OPTION_INPUT_DYNAMIC_RANGE;
+import static androidx.camera.core.impl.ImageInputConfig.OPTION_INPUT_SUPPORTED_DYNAMIC_RANGES;
 import static androidx.camera.core.impl.ImageOutputConfig.OPTION_CUSTOM_ORDERED_RESOLUTIONS;
 import static androidx.camera.core.impl.UseCaseConfig.OPTION_EFFECT_RESOLUTION_VALIDATOR;
 import static androidx.camera.core.impl.UseCaseConfig.OPTION_PREVIEW_STABILIZATION_MODE;
@@ -33,6 +34,7 @@ import static androidx.camera.core.impl.utils.TransformUtils.rotateSize;
 import static androidx.camera.core.impl.utils.TransformUtils.within360;
 import static androidx.camera.core.impl.utils.executor.CameraXExecutors.mainThreadExecutor;
 import static androidx.camera.core.streamsharing.DynamicRangeUtils.resolveDynamicRange;
+import static androidx.camera.core.streamsharing.DynamicRangeUtils.resolveSupportedDynamicRanges;
 import static androidx.core.util.Preconditions.checkNotNull;
 import static androidx.core.util.Preconditions.checkState;
 
@@ -187,6 +189,12 @@ class VirtualCameraAdapter implements UseCase.StateChangeCallback {
                     + " a dynamic range that satisfies all children.");
         }
         mutableConfig.insertOption(OPTION_INPUT_DYNAMIC_RANGE, dynamicRange);
+        Set<DynamicRange> supportedDynamicRanges =
+                resolveSupportedDynamicRanges(mChildrenBindConfigs);
+        if (supportedDynamicRanges != null) {
+            mutableConfig.insertOption(OPTION_INPUT_SUPPORTED_DYNAMIC_RANGES,
+                    supportedDynamicRanges);
+        }
 
         mutableConfig.insertOption(OPTION_TARGET_FRAME_RATE,
                 resolveTargetFrameRate(mChildrenBindConfigs));
