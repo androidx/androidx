@@ -35,11 +35,13 @@ import androidx.compose.remote.core.operations.TextData;
 import androidx.compose.remote.core.operations.TouchExpression;
 import androidx.compose.remote.core.operations.layout.animation.AnimateMeasure;
 import androidx.compose.remote.core.operations.layout.animation.AnimationSpec;
+import androidx.compose.remote.core.operations.layout.animation.ComponentAnimation;
 import androidx.compose.remote.core.operations.layout.managers.CollapsibleColumnLayout;
 import androidx.compose.remote.core.operations.layout.managers.CollapsibleRowLayout;
 import androidx.compose.remote.core.operations.layout.managers.FitBoxLayout;
 import androidx.compose.remote.core.operations.layout.managers.LayoutManager;
 import androidx.compose.remote.core.operations.layout.managers.StateLayout;
+import androidx.compose.remote.core.operations.layout.managers.policies.MeasurePolicy;
 import androidx.compose.remote.core.operations.layout.measure.ComponentMeasure;
 import androidx.compose.remote.core.operations.layout.measure.ComponentMeasurePool;
 import androidx.compose.remote.core.operations.layout.measure.Measurable;
@@ -91,8 +93,94 @@ public class Component extends PaintOperation
     public boolean mNeedsMeasure = true;
     public boolean mNeedsRepaint = false;
     @Nullable public AnimateMeasure mAnimateMeasure;
+    @Nullable public ComponentAnimation mComponentAnimation;
+    private @Nullable ComponentAnimation mCachedComponentAnimation;
     @NonNull public AnimationSpec mAnimationSpec = AnimationSpec.DEFAULT;
     public boolean mFirstLayout = true;
+
+    // Authoritative compositional layout snapshot (never mutated by animations).
+    protected float mLayoutX = 0f;
+    protected float mLayoutY = 0f;
+    protected float mLayoutWidth = 0f;
+    protected float mLayoutHeight = 0f;
+    protected int mLayoutVisibility = Visibility.VISIBLE;
+    protected boolean mLayoutSelfHidden = false;
+
+    // Cached incoming measure constraints for Compose-style dynamic relayout boundaries.
+    protected boolean mHasLastMeasureConstraints = false;
+    protected float mLastMinW = 0f;
+    protected float mLastMaxW = 0f;
+    protected float mLastMinH = 0f;
+    protected float mLastMaxH = 0f;
+
+    /**
+     * Returns true if either the compositional ({@link #mComponentAnimation}) or legacy ({@link
+     * #mAnimateMeasure}) layout animation controller is currently attached to this component.
+     */
+    public boolean hasActiveAnimation() {
+        return mComponentAnimation != null || mAnimateMeasure != null;
+    }
+
+    /** Returns the authoritative (un-animated) layout X under compositional measure. */
+    public float getLayoutX() {
+        return mLayoutX;
+    }
+
+    /** Returns the authoritative (un-animated) layout Y under compositional measure. */
+    public float getLayoutY() {
+        return mLayoutY;
+    }
+
+    /** Returns the authoritative (un-animated) layout width under compositional measure. */
+    public float getLayoutWidth() {
+        return mLayoutWidth;
+    }
+
+    /** Returns the authoritative (un-animated) layout height under compositional measure. */
+    public float getLayoutHeight() {
+        return mLayoutHeight;
+    }
+
+    /** Returns the authoritative (un-animated) layout visibility under compositional measure. */
+    public int getLayoutVis() {
+        return mLayoutVisibility;
+    }
+
+    /** Returns whether this container self-hid on the last compositional layout pass. */
+    public boolean isLayoutSelfHidden() {
+        return mLayoutSelfHidden;
+    }
+
+    /** Records the incoming measure constraints used to measure this component. */
+    public void recordLastMeasureConstraints(
+            float minW, float maxW, float minH, float maxH) {
+        mLastMinW = minW;
+        mLastMaxW = maxW;
+        mLastMinH = minH;
+        mLastMaxH = maxH;
+        mHasLastMeasureConstraints = true;
+    }
+
+    /** Returns true when cached incoming measure constraints are available for dynamic relayout. */
+    public boolean hasLastMeasureConstraints() {
+        return mHasLastMeasureConstraints;
+    }
+
+    public float getLastMinW() {
+        return mLastMinW;
+    }
+
+    public float getLastMaxW() {
+        return mLastMaxW;
+    }
+
+    public float getLastMinH() {
+        return mLastMinH;
+    }
+
+    public float getLastMaxH() {
+        return mLastMaxH;
+    }
     @NonNull PaintBundle mPaint = new PaintBundle();
     @NonNull protected HashSet<ComponentValue> mComponentValues = new HashSet<>();
 
@@ -779,8 +867,7 @@ public class Component extends PaintOperation
     }
 
     /** Returns the cached top-level {@link RootLayoutComponent}, or {@code null} if detached. */
-    @Nullable
-    RootLayoutComponent getRootOrNull() {
+    public @Nullable RootLayoutComponent getRootOrNull() {
         if (this instanceof RootLayoutComponent) {
             return (RootLayoutComponent) this;
         }
@@ -919,8 +1006,9 @@ public class Component extends PaintOperation
             float maxHeight,
             @NonNull MeasurePass measure) {
         ComponentMeasure m = measure.get(this);
-        m.setW(mWidth);
-        m.setH(mHeight);
+        boolean useLayout = !mFirstLayout && LayoutManager.isCompositionalMeasure(context);
+        m.setW(useLayout ? mLayoutWidth : mWidth);
+        m.setH(useLayout ? mLayoutHeight : mHeight);
     }
 
     /** Returns true if the component has dynamic position computed modifiers. */
@@ -965,6 +1053,11 @@ public class Component extends PaintOperation
 
     @Override
     public void layout(@NonNull RemoteContext context, @NonNull MeasurePass measure) {
+        LayoutManager.getMeasurePolicy(context).applyLayout(this, context, measure);
+    }
+
+    /** Legacy (pre-v5) layout application invoked by default {@link MeasurePolicy#applyLayout}. */
+    public void applyLegacyLayout(@NonNull RemoteContext context, @NonNull MeasurePass measure) {
         ComponentMeasure m = measure.get(this);
         int targetVisibility =
                 isHoldingLayoutForBeforeAnimation(context)
@@ -1030,6 +1123,312 @@ public class Component extends PaintOperation
         mFirstLayout = false;
     }
 
+    private @NonNull ComponentAnimation obtainComponentAnimation() {
+        if (mCachedComponentAnimation != null) {
+            ComponentAnimation animation = mCachedComponentAnimation;
+            mCachedComponentAnimation = null;
+            animation.resetFromComponent(this);
+            return animation;
+        }
+        return new ComponentAnimation(this);
+    }
+
+    private void recycleComponentAnimation() {
+        if (mComponentAnimation != null) {
+            mCachedComponentAnimation = mComponentAnimation;
+            mComponentAnimation = null;
+        }
+    }
+
+    /**
+     * Seeds this component's compositional layout/presented origin from {@code source}'s current
+     * presented bounds at {@code nowMs} before a cross-state transition (e.g. {@code StateLayout}
+     * switching from an active state's component to a counterpart in a newly selected state).
+     *
+     * <p>Clears any stale animation track on {@code this} and clears {@link #mFirstLayout} so the
+     * upcoming {@link #applyCompositionalLayout} animates smoothly from {@code source}'s live
+     * position and size instead of from uninitialized {@code (0, 0, 0, 0)} coordinates.
+     */
+    public void seedCompositionalTransitionOrigin(@NonNull Component source, long nowMs) {
+        float srcX;
+        float srcY;
+        float srcW;
+        float srcH;
+        if (source.mComponentAnimation != null) {
+            source.mComponentAnimation.evaluate(nowMs);
+            srcX = source.mComponentAnimation.getPresentedX();
+            srcY = source.mComponentAnimation.getPresentedY();
+            srcW = source.mComponentAnimation.getPresentedW();
+            srcH = source.mComponentAnimation.getPresentedH();
+        } else {
+            srcX = source.mLayoutX;
+            srcY = source.mLayoutY;
+            srcW = source.mLayoutWidth;
+            srcH = source.mLayoutHeight;
+        }
+        int srcVis = source.mLayoutVisibility;
+        recycleComponentAnimation();
+        mFirstLayout = false;
+        mLayoutX = srcX;
+        mLayoutY = srcY;
+        mLayoutWidth = srcW;
+        mLayoutHeight = srcH;
+        mLayoutVisibility = srcVis;
+        mX = srcX;
+        mY = srcY;
+        mWidth = srcW;
+        mHeight = srcH;
+    }
+
+    private void snapToAuthoritativeLayout(
+            @NonNull RemoteContext context, boolean triggerLayout, boolean syncDecorators) {
+        recycleComponentAnimation();
+        mX = mLayoutX;
+        mY = mLayoutY;
+        mWidth = mLayoutWidth;
+        mHeight = mLayoutHeight;
+        setCurrentVisibility(mLayoutVisibility);
+        updateComponentValues(context, mWidth, mHeight);
+        if (syncDecorators) {
+            syncDecoratorsCompositional(context);
+        }
+        if (mParent != null) {
+            clearNeedsBoundsAnimation();
+        }
+        if (triggerLayout) {
+            invalidateMeasure();
+            if (mParent != null) {
+                mParent.invalidateMeasure();
+            }
+        }
+    }
+
+    /**
+     * Dual-box compositional layout application invoked by {@code
+     * CompositionalMeasurePolicy#applyLayout}:
+     *
+     * <ul>
+     *   <li>Authoritative layout state ({@code mLayoutX/Y/Width/Height/Visibility/SelfHidden}) is
+     *       ALWAYS updated to exact {@code m} and NEVER overwritten by animations.
+     *   <li>Presented state ({@code mX/Y/Width/Height}) is driven by {@link ComponentAnimation}
+     *       while active, and snapped to {@code mLayout*} when idle or animations disabled.
+     * </ul>
+     */
+    public void applyCompositionalLayout(
+            @NonNull RemoteContext context, @NonNull MeasurePass measure) {
+        ComponentMeasure m = measure.get(this);
+        boolean holdingBefore = isHoldingLayoutForBeforeAnimation(context);
+        int targetVisibility = holdingBefore ? mScheduledVisibility : m.getVisibility();
+
+        float oldX = mLayoutX;
+        float oldY = mLayoutY;
+        float oldW = mLayoutWidth;
+        float oldH = mLayoutHeight;
+        int oldVis = mLayoutVisibility;
+
+        // Always update authoritative layout snapshot first (immutable during animation).
+        mLayoutX = m.getX();
+        mLayoutY = m.getY();
+        mLayoutWidth = m.getW();
+        mLayoutHeight = m.getH();
+        mLayoutVisibility = targetVisibility;
+        mLayoutSelfHidden = m.isSelfHidden();
+
+        // Flush dirty ComponentData VariableSupport operations (e.g. PropertyBundleLookupOperation)
+        // when measure() was skipped for a GONE component or subtree.
+        syncAncestorVisibilityFromParent();
+        if (!(this instanceof RootLayoutComponent)
+                && (Visibility.isGone(targetVisibility) || isGone())) {
+            flushDirtyComponentData(context);
+        }
+
+        boolean canAnimate =
+                !mFirstLayout
+                        && context.isAnimationEnabled()
+                        && mAnimationSpec.isAnimationEnabled()
+                        && m.getAllowsAnimation()
+                        && !(this instanceof LayoutComponentContent);
+        if (!canAnimate) {
+            snapToAuthoritativeLayout(
+                    context, /* triggerLayout= */ false, /* syncDecorators= */ false);
+            mFirstLayout = false;
+            return;
+        }
+
+        if (mComponentAnimation == null) {
+            if (!ComponentAnimation.hasAnimatableChange(
+                    oldX,
+                    oldY,
+                    oldW,
+                    oldH,
+                    oldVis,
+                    mLayoutX,
+                    mLayoutY,
+                    mLayoutWidth,
+                    mLayoutHeight,
+                    targetVisibility)) {
+                snapToAuthoritativeLayout(
+                        context, /* triggerLayout= */ false, /* syncDecorators= */ false);
+                mFirstLayout = false;
+                return;
+            }
+            mComponentAnimation = obtainComponentAnimation();
+        }
+
+        boolean active =
+                mComponentAnimation.onLayoutChanged(
+                        oldX,
+                        oldY,
+                        oldW,
+                        oldH,
+                        oldVis,
+                        mLayoutX,
+                        mLayoutY,
+                        mLayoutWidth,
+                        mLayoutHeight,
+                        mLayoutVisibility,
+                        mAnimationSpec,
+                        holdingBefore,
+                        context.currentTime);
+        if (active) {
+            mX = mComponentAnimation.getPresentedX();
+            mY = mComponentAnimation.getPresentedY();
+            mWidth = mComponentAnimation.getPresentedW();
+            mHeight = mComponentAnimation.getPresentedH();
+            // Keep mVisibility at VISIBLE while an exit animation is running (including BEFORE
+            // exits) so descendants continue painting inside the exit layer; for entering
+            // animations (including INVISIBLE -> VISIBLE with BEFORE), propagate VISIBLE right away
+            // so child components render inside the enter layer instead of popping in at
+            // completion.
+            if (!mComponentAnimation.isExiting()) {
+                setCurrentVisibility(mLayoutVisibility);
+            }
+            updateComponentValues(context, mWidth, mHeight);
+            markNeedsBoundsAnimation();
+        } else {
+            snapToAuthoritativeLayout(
+                    context, mComponentAnimation.isHoldingLayout(), /* syncDecorators= */ false);
+        }
+        mFirstLayout = false;
+    }
+
+    protected void flushDirtyComponentData(@NonNull RemoteContext context) {
+        Component prev = context.mLastComponent;
+        context.mLastComponent = this;
+        for (int i = 0; i < mList.size(); i++) {
+            Operation op = mList.get(i);
+            if (op.isDirty() && op instanceof ComponentData && op instanceof VariableSupport) {
+                op.markNotDirty();
+                ((VariableSupport) op).updateVariables(context);
+                op.apply(context);
+            }
+        }
+        context.mLastComponent = prev;
+    }
+
+    /**
+     * Flushes dirty {@link ComponentData} operations and refreshes any live {@link ComponentValue}
+     * publications across this component's descendants without running {@link #layout} on
+     * unmeasured {@code GONE} subtrees.
+     */
+    protected void flushDirtyComponentDataSubtree(@NonNull RemoteContext context) {
+        for (int i = 0; i < mList.size(); i++) {
+            Operation op = mList.get(i);
+            if (op instanceof Component) {
+                Component child = (Component) op;
+                child.flushDirtyComponentData(context);
+                if (!child.mComponentValues.isEmpty()) {
+                    child.updateComponentValues(context, child.mWidth, child.mHeight);
+                }
+                child.flushDirtyComponentDataSubtree(context);
+            }
+        }
+    }
+
+    /**
+     * Resets compositional first-layout / stale animation state across this container's child
+     * subtrees when this container transitions from {@code GONE} to {@code VISIBLE}, so descendants
+     * snap cleanly to their newly measured coordinates inside the container's enter animation
+     * rather than sliding from stale bounds captured at a previous container size.
+     */
+    protected void prepareChildrenForAncestorEnterFromGone() {
+        for (int i = 0; i < mList.size(); i++) {
+            Operation op = mList.get(i);
+            if (op instanceof Component) {
+                ((Component) op).prepareSubtreeForAncestorEnterFromGone();
+            }
+        }
+    }
+
+    private void prepareSubtreeForAncestorEnterFromGone() {
+        recycleComponentAnimation();
+        mFirstLayout = true;
+        for (int i = 0; i < mList.size(); i++) {
+            Operation op = mList.get(i);
+            if (op instanceof Component) {
+                ((Component) op).prepareSubtreeForAncestorEnterFromGone();
+            }
+        }
+    }
+
+    /**
+     * Top-down pre-paint animation tick for compositional measure: evaluates presented bounds,
+     * refreshes decorators, and publishes live {@code ComponentValue}s — including {@code
+     * POS_ROOT_X/Y} on non-animating descendants of an animating ancestor — without ever modifying
+     * authoritative {@code mLayout*} fields.
+     */
+    public void tickAnimationsCompositional(@NonNull RemoteContext context, boolean ancestorMoved) {
+        if (mParent != null
+                && !needsBoundsAnimation()
+                && mComponentAnimation == null
+                && !ancestorMoved) {
+            return;
+        }
+        boolean moved = false;
+        if (mComponentAnimation != null) {
+            long now = context.currentTime;
+            mComponentAnimation.evaluate(now);
+            mX = mComponentAnimation.getPresentedX();
+            mY = mComponentAnimation.getPresentedY();
+            mWidth = mComponentAnimation.getPresentedW();
+            mHeight = mComponentAnimation.getPresentedH();
+            syncDecoratorsCompositional(context);
+            updateComponentValues(context, mWidth, mHeight);
+            moved = true;
+
+            if (mComponentAnimation.isDone(now)) {
+                snapToAuthoritativeLayout(
+                        context, mComponentAnimation.isHoldingLayout(), /* syncDecorators= */ true);
+            } else {
+                markNeedsBoundsAnimation();
+            }
+        } else {
+            if (mParent != null) {
+                clearNeedsBoundsAnimation();
+            }
+            if (ancestorMoved && !mComponentValues.isEmpty()) {
+                updateComponentValues(context, mWidth, mHeight);
+            }
+        }
+
+        boolean childAncestorMoved = ancestorMoved || moved;
+        for (int i = 0; i < mList.size(); i++) {
+            Operation op = mList.get(i);
+            if (op instanceof Component) {
+                ((Component) op).tickAnimationsCompositional(context, childAncestorMoved);
+            }
+        }
+    }
+
+    private void syncDecoratorsCompositional(@NonNull RemoteContext context) {
+        updateVariables(context);
+        if (this instanceof LayoutComponent) {
+            ((LayoutComponent) this)
+                    .getComponentModifiers()
+                    .layout(context, this, mWidth, mHeight);
+        }
+    }
+
     /**
      * Animate the bounds of the component as needed
      *
@@ -1037,6 +1436,11 @@ public class Component extends PaintOperation
      */
     @Override
     public void animatingBounds(@NonNull RemoteContext context) {
+        LayoutManager.getMeasurePolicy(context).animatingBounds(this, context);
+    }
+
+    /** Legacy (pre-v5) bounds animation tick invoked by {@link MeasurePolicy#animatingBounds}. */
+    public void animatingBoundsLegacy(@NonNull RemoteContext context) {
         if (mAnimateMeasure != null) {
             mAnimateMeasure.apply(context);
             updateComponentValues(context, mWidth, mHeight);
@@ -1880,12 +2284,11 @@ public class Component extends PaintOperation
             RootLayoutComponent root = getRoot();
             if (root != null) {
                 CoreDocument doc = root.getDocument();
+                MeasurePolicy policy = LayoutManager.getMeasurePolicy(doc);
                 Component p = mParent;
                 while (p != null) {
                     p.mNeedsMeasure = true;
-                    boolean boundary =
-                            doc != null ? p.isRelayoutBoundary(doc) : p.isRelayoutBoundary();
-                    if (boundary) {
+                    if (policy.isRelayoutBoundary(p, doc)) {
                         root.registerDirtyBoundary(p);
                         break;
                     }
@@ -2020,6 +2423,29 @@ public class Component extends PaintOperation
 
     /** If animation is turned on and we need to be animated, we'll apply it. */
     public boolean applyAnimationAsNeeded(@NonNull PaintContext context) {
+        return LayoutManager.getMeasurePolicy(context).applyAnimationAsNeeded(this, context);
+    }
+
+    /** Compositional animation paint invoked by {@code CompositionalMeasurePolicy}. */
+    public boolean applyCompositionalAnimationAsNeeded(@NonNull PaintContext context) {
+        if (context.isAnimationEnabled() && mComponentAnimation != null) {
+            RemoteContext rc = context.getContext();
+            mComponentAnimation.paint(context);
+            if (mComponentAnimation.isDone(rc.currentTime)) {
+                snapToAuthoritativeLayout(
+                        rc, mComponentAnimation.isHoldingLayout(), /* syncDecorators= */ true);
+                needsRepaint();
+            } else {
+                markNeedsBoundsAnimation();
+                needsRepaint();
+            }
+            return true;
+        }
+        return applyLegacyAnimationAsNeeded(context);
+    }
+
+    /** Legacy (pre-v5) animation paint invoked by {@link MeasurePolicy#applyAnimationAsNeeded}. */
+    public boolean applyLegacyAnimationAsNeeded(@NonNull PaintContext context) {
         if (context.isAnimationEnabled() && mAnimateMeasure != null) {
             mAnimateMeasure.paint(context);
             if (mAnimateMeasure.isDone()) {

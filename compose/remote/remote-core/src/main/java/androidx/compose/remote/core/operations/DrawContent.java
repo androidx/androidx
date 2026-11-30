@@ -142,7 +142,7 @@ public class DrawContent extends PaintOperation implements Serializable {
                         context.restore();
                         context.setOffscreenComponent(offscreenComp);
                     }
-                } else if (target.mAnimateMeasure != null) {
+                } else if (target.hasActiveAnimation()) {
                     context.saveLayer(
                             target.getX(),
                             target.getY(),

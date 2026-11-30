@@ -16,10 +16,12 @@
 package androidx.compose.remote.core.operations.layout.managers.policies;
 
 import androidx.annotation.RestrictTo;
+import androidx.compose.remote.core.CoreDocument;
 import androidx.compose.remote.core.PaintContext;
 import androidx.compose.remote.core.RemoteContext;
 import androidx.compose.remote.core.VariableSupport;
 import androidx.compose.remote.core.operations.layout.Component;
+import androidx.compose.remote.core.operations.layout.RootLayoutComponent;
 import androidx.compose.remote.core.operations.layout.managers.LayoutManager;
 import androidx.compose.remote.core.operations.layout.measure.ComponentMeasure;
 import androidx.compose.remote.core.operations.layout.measure.MeasurePass;
@@ -81,6 +83,43 @@ public class CompositionalMeasurePolicy implements MeasurePolicy {
     @Override
     public boolean allowCacheWithComputedLayout() {
         return false;
+    }
+
+    @Override
+    public void applyLayout(
+            @NonNull Component component,
+            @NonNull RemoteContext context,
+            @NonNull MeasurePass measure) {
+        component.applyCompositionalLayout(context, measure);
+    }
+
+    @Override
+    public void animatingBounds(@NonNull Component component, @NonNull RemoteContext context) {
+        component.tickAnimationsCompositional(context, false);
+    }
+
+    @Override
+    public boolean applyAnimationAsNeeded(
+            @NonNull Component component, @NonNull PaintContext context) {
+        return component.applyCompositionalAnimationAsNeeded(context);
+    }
+
+    @Override
+    public boolean isRelayoutBoundary(
+            @NonNull Component component, @Nullable CoreDocument document) {
+        return document != null
+                && document.isRelayoutBoundaryEnabled()
+                && component instanceof LayoutManager
+                && !(component instanceof RootLayoutComponent)
+                && component.hasLastMeasureConstraints()
+                && !component.hasComputedLayout()
+                && !Component.Visibility.hasOverride(component.getLayoutVis());
+    }
+
+    @Override
+    public void performPartialLayoutPass(
+            @NonNull RootLayoutComponent root, @NonNull RemoteContext context) {
+        root.performDynamicPartialLayoutPass(context);
     }
 
     /** Returns {@code value} if finite and positive, otherwise {@code 0f}. */

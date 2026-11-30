@@ -16,14 +16,20 @@
 package androidx.compose.remote.core.operations.layout.managers.policies;
 
 import androidx.annotation.RestrictTo;
+import androidx.compose.remote.core.CoreDocument;
 import androidx.compose.remote.core.PaintContext;
+import androidx.compose.remote.core.RemoteContext;
+import androidx.compose.remote.core.operations.layout.Component;
+import androidx.compose.remote.core.operations.layout.RootLayoutComponent;
 import androidx.compose.remote.core.operations.layout.managers.LayoutManager;
 import androidx.compose.remote.core.operations.layout.measure.MeasurePass;
 
 import org.jspecify.annotations.NonNull;
+import org.jspecify.annotations.Nullable;
 
 /**
- * Strategy interface for resolving LayoutManager measurement.
+ * Strategy interface for resolving LayoutManager measurement, layout application, animations, and
+ * partial relayout boundaries.
  */
 @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
 public interface MeasurePolicy {
@@ -52,5 +58,38 @@ public interface MeasurePolicy {
      */
     default boolean allowCacheWithComputedLayout() {
         return true;
+    }
+
+    /** Applies the measured bounds and visibility of {@code component} for this policy. */
+    default void applyLayout(
+            @NonNull Component component,
+            @NonNull RemoteContext context,
+            @NonNull MeasurePass measure) {
+        component.applyLegacyLayout(context, measure);
+    }
+
+    /** Advances any active bounds/visibility animations on {@code component} before painting. */
+    default void animatingBounds(@NonNull Component component, @NonNull RemoteContext context) {
+        component.animatingBoundsLegacy(context);
+    }
+
+    /** Paints any active bounds/visibility animation on {@code component}. */
+    default boolean applyAnimationAsNeeded(
+            @NonNull Component component, @NonNull PaintContext context) {
+        return component.applyLegacyAnimationAsNeeded(context);
+    }
+
+    /** Returns true if {@code component} acts as a relayout boundary during invalidation. */
+    default boolean isRelayoutBoundary(
+            @NonNull Component component, @Nullable CoreDocument document) {
+        return document != null
+                ? component.isRelayoutBoundary(document)
+                : component.isRelayoutBoundary();
+    }
+
+    /** Runs a partial relayout pass over dirty boundaries registered on {@code root}. */
+    default void performPartialLayoutPass(
+            @NonNull RootLayoutComponent root, @NonNull RemoteContext context) {
+        root.performLegacyPartialLayoutPass(context);
     }
 }

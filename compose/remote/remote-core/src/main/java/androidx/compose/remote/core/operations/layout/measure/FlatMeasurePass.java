@@ -16,6 +16,7 @@
 package androidx.compose.remote.core.operations.layout.measure;
 
 import androidx.annotation.RestrictTo;
+import androidx.compose.remote.core.CoreDocument;
 import androidx.compose.remote.core.RemoteContext;
 import androidx.compose.remote.core.operations.layout.Component;
 import androidx.compose.remote.core.operations.layout.managers.LayoutManager;
@@ -153,6 +154,28 @@ public class FlatMeasurePass extends MeasurePass {
         return LayoutManager.isCompositionalMeasure(mContext);
     }
 
+    private boolean isRegisteredInDocument(@NonNull Component c) {
+        CoreDocument doc = mContext != null ? mContext.getDocument() : null;
+        return doc != null
+                && doc.getRootLayoutComponent() != null
+                && c.getRootOrNull() == doc.getRootLayoutComponent();
+    }
+
+    @Override
+    public boolean contains(@NonNull Component c) {
+        if (isCompositionalMeasure() && !isRegisteredInDocument(c)) {
+            return super.contains(c.getComponentId());
+        }
+        int idx = c.mInternalLayoutIndex;
+        if (idx >= 0 && idx < mMetrics.length) {
+            ComponentMeasure m = mMetrics[idx];
+            if (m != null && m.mGeneration == mGeneration) {
+                return true;
+            }
+        }
+        return super.contains(c.getComponentId());
+    }
+
     /**
      * Return the ComponentMeasure associated with a given component.
      * Direct O(1) constant-time array access using dense indexing.
@@ -162,16 +185,10 @@ public class FlatMeasurePass extends MeasurePass {
      */
     @Override
     public @NonNull ComponentMeasure get(@NonNull Component c) {
-        if (isCompositionalMeasure()) {
-            Component registered =
-                    mContext != null && mContext.getDocument() != null
-                            ? mContext.getDocument().getComponent(c.getComponentId())
-                            : null;
-            if (registered != c) {
-                ComponentMeasure fallback = super.get(c);
-                fallback.mGeneration = mGeneration;
-                return fallback;
-            }
+        if (isCompositionalMeasure() && !isRegisteredInDocument(c)) {
+            ComponentMeasure fallback = super.get(c);
+            fallback.mGeneration = mGeneration;
+            return fallback;
         }
         int idx = getLayoutIndex(c);
         if (idx >= mMetrics.length) {
@@ -180,17 +197,22 @@ public class FlatMeasurePass extends MeasurePass {
             mMetrics = expanded;
         }
         ComponentMeasure measure = mMetrics[idx];
-        if (measure != null) {
-            if (measure.mGeneration != mGeneration) {
-                measure.reset(c.getComponentId(), c.getX(), c.getY(),
-                        c.getWidth(), c.getHeight(), c.mVisibility);
-                measure.mGeneration = mGeneration;
-                measure.mInternalLayoutIndex = idx;
-            }
+        if (measure != null && measure.mGeneration == mGeneration) {
             return measure;
         }
-        measure = obtain(c, c.getX(), c.getY(), c.getWidth(), c.getHeight(),
-                c.mVisibility);
+        boolean useLayoutSeed = useCompositionalLayoutSeed(c);
+        float seedX = useLayoutSeed ? c.getLayoutX() : c.getX();
+        float seedY = useLayoutSeed ? c.getLayoutY() : c.getY();
+        float seedW = useLayoutSeed ? c.getLayoutWidth() : c.getWidth();
+        float seedH = useLayoutSeed ? c.getLayoutHeight() : c.getHeight();
+        int seedVis = useLayoutSeed ? c.getLayoutVis() : c.mVisibility;
+        if (measure != null) {
+            measure.reset(c.getComponentId(), seedX, seedY, seedW, seedH, seedVis);
+            measure.mGeneration = mGeneration;
+            measure.mInternalLayoutIndex = idx;
+            return measure;
+        }
+        measure = obtain(c, seedX, seedY, seedW, seedH, seedVis);
         mMetrics[idx] = measure;
         return measure;
     }

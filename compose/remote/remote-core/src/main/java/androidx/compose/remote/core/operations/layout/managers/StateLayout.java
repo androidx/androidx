@@ -305,7 +305,7 @@ public class StateLayout extends LayoutManager {
                     }
                 }
             }
-            if (!containsIdentity(laidOut, child) && measure.contains(child.getComponentId())) {
+            if (!containsIdentity(laidOut, child) && measure.contains(child)) {
                 laidOut.add(child);
                 child.layout(context, measure);
             }
@@ -326,6 +326,29 @@ public class StateLayout extends LayoutManager {
         return false;
     }
 
+    private static void collectSubtreeComponents(
+            @NonNull Component root, @NonNull ArrayList<Component> out) {
+        out.add(root);
+        if (root instanceof LayoutComponent) {
+            ArrayList<Component> children = ((LayoutComponent) root).getChildrenComponents();
+            for (int i = 0; i < children.size(); i++) {
+                collectSubtreeComponents(children.get(i), out);
+            }
+        }
+    }
+
+    private void markStatePaneDirtyForSwitch(
+            @NonNull Component component, @NonNull MeasurePass measure) {
+        component.mNeedsMeasure = true;
+        measure.get(component).clearCache();
+        for (int i = 0; i < component.mList.size(); i++) {
+            Operation op = component.mList.get(i);
+            if (op instanceof Component) {
+                markStatePaneDirtyForSwitch((Component) op, measure);
+            }
+        }
+    }
+
     private void markExitingComponentsCompositional(
             @NonNull LayoutComponent parent, @NonNull MeasurePass measure) {
         ArrayList<Component> children = parent.getChildrenComponents();
@@ -341,11 +364,11 @@ public class StateLayout extends LayoutManager {
                 }
             }
             if (!inNewLayout) {
-                ComponentMeasure m = measure.get(child.getComponentId());
-                m.setX(child.getX());
-                m.setY(child.getY());
-                m.setW(child.getWidth());
-                m.setH(child.getHeight());
+                ComponentMeasure m = measure.get(child);
+                m.setX(child.getLayoutX());
+                m.setY(child.getLayoutY());
+                m.setW(child.getLayoutWidth());
+                m.setH(child.getLayoutHeight());
                 m.setVisibility(Visibility.GONE);
             }
             if (child instanceof LayoutComponent && sharedInNew != child) {
@@ -373,7 +396,8 @@ public class StateLayout extends LayoutManager {
 
         // Pass through the measure information from the state layout to the currently
         // selected component that this being laid out.
-        ComponentMeasure layoutMeasure = measure.get(layout.getComponentId());
+        ComponentMeasure layoutMeasure =
+                compositional ? measure.get(layout) : measure.get(layout.getComponentId());
         layoutMeasure.copyFrom(self);
         layoutMeasure.setX(0f);
         layoutMeasure.setY(0f);
@@ -385,6 +409,7 @@ public class StateLayout extends LayoutManager {
             LayoutManager previous = getLayout(previousLayoutIndex);
             if (compositional) {
                 mLaidOutScratch.clear();
+                collectSubtreeComponents(layout, mLaidOutScratch);
                 layoutPreviousTreeCompositional(previous, context, measure, mLaidOutScratch);
                 mLaidOutScratch.clear();
             } else {
@@ -442,33 +467,52 @@ public class StateLayout extends LayoutManager {
         LayoutManager layout = getLayout(currentLayoutIndex);
 
         layout.setVisibility(Visibility.VISIBLE);
+        if (compositional && measuredLayoutIndex != currentLayoutIndex) {
+            markStatePaneDirtyForSwitch(layout, measure);
+        }
         layout.measure(context, minWidth, maxWidth, minHeight, maxHeight, measure);
 
         // ok so *after* we do the layout, we should make sure to set the *new* widgets (that
         // share the same id) to be at the same bounds / position as the current displayed ones
-        if (inTransition && currentLayoutIndex != previousLayoutIndex) {
-            LayoutManager previousLayout = getLayout(previousLayoutIndex);
-            ArrayList<Component> currentAnimated = getAnimatedComponentsIn((Component) layout);
-            ArrayList<Component> previousAnimated =
-                    getAnimatedComponentsIn((Component) previousLayout);
-            for (Component c : currentAnimated) {
-                int id = c.getAnimationId();
-                for (Component pc : previousAnimated) {
-                    if (pc.getAnimationId() == id) {
-                        Component prev =
-                                compositional
-                                        ? getSharedComponent(
-                                                c.getAnimationId(), previousLayoutIndex)
-                                        : statePaintedComponents.get(
-                                                c.getAnimationId())[previousLayoutIndex];
-                        if (c != prev && prev != null) {
-                            c.mFirstLayout = false;
-                            c.setX(prev.getX());
-                            c.setY(prev.getY());
-                            c.setWidth(prev.getWidth());
-                            c.setHeight(prev.getHeight());
+        boolean shouldSeedTransition =
+                inTransition
+                        && currentLayoutIndex != previousLayoutIndex
+                        && (!compositional || measuredLayoutIndex != currentLayoutIndex);
+        if (shouldSeedTransition) {
+            if (compositional) {
+                RemoteContext rc = context.getContext();
+                long nowMs = rc != null ? rc.currentTime : 0L;
+                for (int i = 0; i < mSharedSlotLists.size(); i++) {
+                    Component[] slots = mSharedSlotLists.get(i);
+                    if (currentLayoutIndex < slots.length && previousLayoutIndex < slots.length) {
+                        Component cur = slots[currentLayoutIndex];
+                        Component prev = slots[previousLayoutIndex];
+                        if (cur != null && prev != null && cur != prev && !prev.mFirstLayout) {
+                            cur.seedCompositionalTransitionOrigin(prev, nowMs);
                         }
-                        break;
+                    }
+                }
+            } else {
+                LayoutManager previousLayout = getLayout(previousLayoutIndex);
+                ArrayList<Component> currentAnimated = getAnimatedComponentsIn((Component) layout);
+                ArrayList<Component> previousAnimated =
+                        getAnimatedComponentsIn((Component) previousLayout);
+                for (Component c : currentAnimated) {
+                    int id = c.getAnimationId();
+                    for (Component pc : previousAnimated) {
+                        if (pc.getAnimationId() == id) {
+                            Component prev =
+                                    statePaintedComponents
+                                            .get(c.getAnimationId())[previousLayoutIndex];
+                            if (c != prev && prev != null) {
+                                c.mFirstLayout = false;
+                                c.setX(prev.getX());
+                                c.setY(prev.getY());
+                                c.setWidth(prev.getWidth());
+                                c.setHeight(prev.getHeight());
+                            }
+                            break;
+                        }
                     }
                 }
             }
@@ -498,7 +542,10 @@ public class StateLayout extends LayoutManager {
                     for (int idx = 0; idx < components.length; idx++) {
                         Component ac = components[idx];
                         if (ac != null) {
-                            ComponentMeasure m2 = measure.get(ac.getComponentId());
+                            ComponentMeasure m2 =
+                                    compositional
+                                            ? measure.get(ac)
+                                            : measure.get(ac.getComponentId());
 
                             // ... we set their measures to be the measure of the current component
                             if (m2 != null && c != ac) {
@@ -772,11 +819,15 @@ public class StateLayout extends LayoutManager {
         if (layout == null) {
             return false;
         }
-        if (layout.mAnimateMeasure != null && !layout.mAnimateMeasure.isDone()) {
+        if ((layout.mAnimateMeasure != null && !layout.mAnimateMeasure.isDone())
+                || layout.mComponentAnimation != null) {
             return true;
         }
-        for (Component c : layout.getChildrenComponents()) {
-            if (c.mAnimateMeasure != null && !c.mAnimateMeasure.isDone()) {
+        ArrayList<Component> children = layout.getChildrenComponents();
+        for (int i = 0; i < children.size(); i++) {
+            Component c = children.get(i);
+            if ((c.mAnimateMeasure != null && !c.mAnimateMeasure.isDone())
+                    || c.mComponentAnimation != null) {
                 return true;
             }
             if (c instanceof LayoutManager) {
