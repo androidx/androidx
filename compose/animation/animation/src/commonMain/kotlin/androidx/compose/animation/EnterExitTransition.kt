@@ -1634,7 +1634,7 @@ internal val TransformOriginVectorConverter =
 
 private val DefaultAlphaSpring = spring<Float>(stiffness = Spring.StiffnessMediumLow)
 
-private val DefaultScaleSpring =
+internal val DefaultScaleSpring =
     spring<Float>(
         stiffness = Spring.StiffnessMediumLow,
         // 0.002f threshold (0.2%) prevents visual discontinuities/popping near the target scale
