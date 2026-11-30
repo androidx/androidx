@@ -31,6 +31,7 @@ plugins {
 dependencies {
     api(project(":glance:adaptive:adaptive-core"))
     implementation(project(":compose:remote:remote-creation-compose"))
+    implementation(project(":xr:glimmer:glimmer-remote"))
     api("androidx.annotation:annotation:1.8.1")
     api("androidx.compose.runtime:runtime:1.12.0")
     implementation("androidx.collection:collection:1.4.2")
@@ -65,7 +66,7 @@ tasks.withType(Test).configureEach { test ->
 }
 
 android {
-    compileSdk { version = release(37) }
+    compileSdk { version = release(37) { minorApiLevel = 1 } }
     resourcePrefix = "glance_adaptive_appwidget_"
     namespace = "androidx.glance.adaptive.appwidget"
 }

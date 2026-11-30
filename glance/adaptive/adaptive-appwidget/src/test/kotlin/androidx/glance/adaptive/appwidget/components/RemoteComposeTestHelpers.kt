@@ -31,14 +31,15 @@ import androidx.compose.remote.core.operations.layout.RootLayoutComponent
 import androidx.compose.remote.core.operations.layout.managers.CoreText
 import androidx.compose.remote.creation.compose.ExperimentalRemoteCreationComposeApi
 import androidx.compose.remote.creation.compose.capture.RemoteCapturedDocument
+import androidx.compose.remote.creation.compose.capture.RemoteCreationDisplayInfo
+import androidx.compose.remote.creation.compose.capture.RemoteDensity
 import androidx.compose.remote.creation.compose.capture.captureSingleRemoteDocument
-import androidx.compose.remote.creation.compose.capture.createRemoteCreationDisplayInfo
 import androidx.compose.remote.creation.compose.layout.RemoteComposable
 import androidx.compose.remote.player.core.RemoteDocument
 import androidx.compose.remote.player.core.platform.AndroidRemoteContext
 import androidx.compose.remote.player.view.RemoteComposePlayer
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.unit.IntSize
 import androidx.glance.adaptive.appwidget.renderer.GlanceAppWidgetProfiles
 import kotlin.math.roundToInt
 
@@ -71,10 +72,15 @@ internal suspend fun captureAndRender(
         captureSingleRemoteDocument(
             context = captureContext,
             creationDisplayInfo =
-                createRemoteCreationDisplayInfo(
+                RemoteCreationDisplayInfo(
                     context = captureContext,
-                    size = Size(widthPx.toFloat(), heightPx.toFloat()),
+                    size =
+                        IntSize(
+                            width = widthDp.dpToPxInt(captureContext),
+                            height = heightDp.dpToPxInt(captureContext),
+                        ),
                 ),
+            density = RemoteDensity.Host,
             profile = GlanceAppWidgetProfiles.widgetsV7,
             content = content,
         )
@@ -97,7 +103,7 @@ internal suspend fun captureAndRender(
         AndroidRemoteContext().apply {
             useCanvas(Canvas(Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888)))
         }
-    coreDocument.initializeContext(textContext)
+    RemoteDocument(captured.bytes).document.initializeContext(textContext)
 
     return RenderedDocument(
         captured = captured,
@@ -115,6 +121,11 @@ internal fun Int.dpToPxInt(context: Context): Int = dpToPx(context).roundToInt()
 internal fun Context.withFontScale(fontScale: Float): Context =
     createConfigurationContext(
         Configuration(resources.configuration).apply { this.fontScale = fontScale }
+    )
+
+internal fun Context.withDensityDpi(densityDpi: Int): Context =
+    createConfigurationContext(
+        Configuration(resources.configuration).apply { this.densityDpi = densityDpi }
     )
 
 @Suppress("RestrictedApiAndroidX")

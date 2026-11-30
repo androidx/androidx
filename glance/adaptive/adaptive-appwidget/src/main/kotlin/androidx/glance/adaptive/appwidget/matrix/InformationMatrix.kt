@@ -24,6 +24,7 @@ import androidx.compose.ui.unit.sp
 import androidx.glance.adaptive.appwidget.components.actionrail.ActionRailDefaults
 import androidx.glance.adaptive.appwidget.components.estimateTextWidthDp
 import androidx.glance.adaptive.appwidget.components.fitMetric
+import androidx.glance.adaptive.appwidget.selection.AppWidgetSelectionResult
 import androidx.glance.adaptive.appwidget.selection.AppWidgetSurface
 import androidx.glance.adaptive.appwidget.selection.from
 import androidx.glance.adaptive.core.selection.HeightTier
@@ -183,12 +184,12 @@ internal object MatrixDefaults {
  * The archetype a matrix selector hands to a matrix renderer.
  */
 @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
-public sealed interface MatrixContent {
+public sealed interface MatrixContent : AppWidgetSelectionResult {
     /**
      * Whether any non-blank optional template slot was omitted from this matrix content due to
      * responsive container size compaction.
      */
-    public val hasDroppedSlots: Boolean
+    override val hasDroppedSlots: Boolean
 }
 
 /**

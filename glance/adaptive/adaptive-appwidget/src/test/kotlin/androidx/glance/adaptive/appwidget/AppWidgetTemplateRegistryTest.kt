@@ -109,7 +109,13 @@ class AppWidgetTemplateRegistryTest {
                     template,
                     targetSurface.withDimensions(Dimensions(200, 100)),
                 )
-            assertThat(output).isInstanceOf(RemoteViewsRenderOutput::class.java)
+            val expectedOutputClass =
+                if (targetSurface == AppWidgetSurface.XR) {
+                    RemoteComposeRenderOutput::class.java
+                } else {
+                    RemoteViewsRenderOutput::class.java
+                }
+            assertThat(output).isInstanceOf(expectedOutputClass)
         }
     }
 
@@ -392,6 +398,20 @@ class AppWidgetTemplateRegistryTest {
                 AppWidgetTemplateRegistry.hasDroppedSlots(
                     track,
                     AppWidgetSurface.MOBILE_HOME_SCREEN.withDimensions(Dimensions(348, 264)),
+                )
+            )
+            .isFalse()
+        assertThat(
+                AppWidgetTemplateRegistry.hasDroppedSlots(
+                    track,
+                    AppWidgetSurface.XR.withDimensions(Dimensions(420, 96)),
+                )
+            )
+            .isTrue()
+        assertThat(
+                AppWidgetTemplateRegistry.hasDroppedSlots(
+                    track,
+                    AppWidgetSurface.XR.withDimensions(Dimensions(420, 136)),
                 )
             )
             .isFalse()

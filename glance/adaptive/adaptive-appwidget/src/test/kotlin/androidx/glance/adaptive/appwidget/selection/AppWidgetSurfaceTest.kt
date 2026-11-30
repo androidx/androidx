@@ -59,6 +59,26 @@ class AppWidgetSurfaceTest {
             .isEqualTo(AppWidgetSurface.MOBILE_HOME_SCREEN)
         assertThat(AppWidgetSurfaceDetector.fromHostCategory(0))
             .isEqualTo(AppWidgetSurface.MOBILE_HOME_SCREEN)
+        assertThat(
+                AppWidgetSurfaceDetector.fromHostCategory(
+                    AppWidgetSurfaceDetector.WIDGET_CATEGORY_XR
+                )
+            )
+            .isEqualTo(AppWidgetSurface.XR)
+        assertThat(
+                AppWidgetSurfaceDetector.fromHostCategory(
+                    AppWidgetProviderInfo.WIDGET_CATEGORY_HOME_SCREEN or
+                        AppWidgetSurfaceDetector.WIDGET_CATEGORY_XR
+                )
+            )
+            .isEqualTo(AppWidgetSurface.XR)
+        assertThat(
+                AppWidgetSurfaceDetector.fromHostCategory(
+                    AppWidgetProviderInfo.WIDGET_CATEGORY_KEYGUARD or
+                        AppWidgetSurfaceDetector.WIDGET_CATEGORY_XR
+                )
+            )
+            .isEqualTo(AppWidgetSurface.XR)
     }
 
     @Test
@@ -95,99 +115,130 @@ class AppWidgetSurfaceTest {
             }
         assertThat(AppWidgetSurfaceDetector.fromAppWidgetOptions(lockOptions))
             .isEqualTo(AppWidgetSurface.MOBILE_LOCK_SCREEN)
+
+        val xrOptions =
+            Bundle().apply {
+                putInt(
+                    AppWidgetManager.OPTION_APPWIDGET_HOST_CATEGORY,
+                    AppWidgetSurfaceDetector.WIDGET_CATEGORY_XR,
+                )
+            }
+        assertThat(AppWidgetSurfaceDetector.fromAppWidgetOptions(xrOptions))
+            .isEqualTo(AppWidgetSurface.XR)
     }
 
     @Test
-    fun surfaceDetector_resolvePreviewCategories_resolvesAllApplicableSurfaces() {
-        // Home screen only (offers keyguard by default since not_keyguard is false)
-        val homeTargets =
+    fun resolvePreviewCategories_homeScreenOnly_includesKeyguardByDefault() {
+        val targets =
             AppWidgetSurfaceDetector.resolvePreviewCategories(
                 AppWidgetProviderInfo.WIDGET_CATEGORY_HOME_SCREEN
             )
-        assertThat(homeTargets)
+
+        assertThat(targets)
             .containsExactly(
                 AppWidgetSurface.MOBILE_HOME_SCREEN to
                     AppWidgetProviderInfo.WIDGET_CATEGORY_HOME_SCREEN,
                 AppWidgetSurface.MOBILE_LOCK_SCREEN to
                     AppWidgetProviderInfo.WIDGET_CATEGORY_KEYGUARD,
             )
+    }
 
-        // Home screen with Not Keyguard (excludes keyguard)
-        val homeAndNotKeyguardTargets =
+    @Test
+    fun resolvePreviewCategories_homeScreenAndNotKeyguard_excludesKeyguard() {
+        val targets =
             AppWidgetSurfaceDetector.resolvePreviewCategories(
                 AppWidgetProviderInfo.WIDGET_CATEGORY_HOME_SCREEN or
                     AppWidgetProviderInfo.WIDGET_CATEGORY_NOT_KEYGUARD
             )
-        assertThat(homeAndNotKeyguardTargets)
+
+        assertThat(targets)
             .containsExactly(
                 AppWidgetSurface.MOBILE_HOME_SCREEN to
                     AppWidgetProviderInfo.WIDGET_CATEGORY_HOME_SCREEN
             )
+    }
 
-        // Keyguard only
-        val lockTargets =
+    @Test
+    fun resolvePreviewCategories_keyguardOnly_returnsOnlyKeyguard() {
+        val targets =
             AppWidgetSurfaceDetector.resolvePreviewCategories(
                 AppWidgetProviderInfo.WIDGET_CATEGORY_KEYGUARD
             )
-        assertThat(lockTargets)
+
+        assertThat(targets)
             .containsExactly(
                 AppWidgetSurface.MOBILE_LOCK_SCREEN to
                     AppWidgetProviderInfo.WIDGET_CATEGORY_KEYGUARD
             )
+    }
 
-        // Not keyguard only (defaults to home screen, excludes keyguard)
-        val notKeyguardTargets =
+    @Test
+    fun resolvePreviewCategories_notKeyguardOnly_defaultsToHomeScreen() {
+        val targets =
             AppWidgetSurfaceDetector.resolvePreviewCategories(
                 AppWidgetProviderInfo.WIDGET_CATEGORY_NOT_KEYGUARD
             )
-        assertThat(notKeyguardTargets)
+
+        assertThat(targets)
             .containsExactly(
                 AppWidgetSurface.MOBILE_HOME_SCREEN to
                     AppWidgetProviderInfo.WIDGET_CATEGORY_HOME_SCREEN
             )
+    }
 
-        // Both Home Screen and Keyguard
-        val multiTargets =
+    @Test
+    fun resolvePreviewCategories_homeScreenAndKeyguard_returnsBoth() {
+        val targets =
             AppWidgetSurfaceDetector.resolvePreviewCategories(
                 AppWidgetProviderInfo.WIDGET_CATEGORY_HOME_SCREEN or
                     AppWidgetProviderInfo.WIDGET_CATEGORY_KEYGUARD
             )
-        assertThat(multiTargets)
+
+        assertThat(targets)
             .containsExactly(
                 AppWidgetSurface.MOBILE_HOME_SCREEN to
                     AppWidgetProviderInfo.WIDGET_CATEGORY_HOME_SCREEN,
                 AppWidgetSurface.MOBILE_LOCK_SCREEN to
                     AppWidgetProviderInfo.WIDGET_CATEGORY_KEYGUARD,
             )
+    }
 
-        // Both Not Keyguard and Keyguard (not_keyguard suppresses keyguard)
-        val notKeyguardAndLockTargets =
+    @Test
+    fun resolvePreviewCategories_notKeyguardAndKeyguard_suppressesKeyguard() {
+        val targets =
             AppWidgetSurfaceDetector.resolvePreviewCategories(
                 AppWidgetProviderInfo.WIDGET_CATEGORY_NOT_KEYGUARD or
                     AppWidgetProviderInfo.WIDGET_CATEGORY_KEYGUARD
             )
-        assertThat(notKeyguardAndLockTargets)
+
+        assertThat(targets)
             .containsExactly(
                 AppWidgetSurface.MOBILE_HOME_SCREEN to
                     AppWidgetProviderInfo.WIDGET_CATEGORY_HOME_SCREEN
             )
+    }
 
-        // Unspecified (0) defaults to home screen, which offers keyguard as well
-        val zeroTargets = AppWidgetSurfaceDetector.resolvePreviewCategories(0)
-        assertThat(zeroTargets)
+    @Test
+    fun resolvePreviewCategories_unspecified_defaultsToHomeScreenAndKeyguard() {
+        val targets = AppWidgetSurfaceDetector.resolvePreviewCategories(0)
+
+        assertThat(targets)
             .containsExactly(
                 AppWidgetSurface.MOBILE_HOME_SCREEN to
                     AppWidgetProviderInfo.WIDGET_CATEGORY_HOME_SCREEN,
                 AppWidgetSurface.MOBILE_LOCK_SCREEN to
                     AppWidgetProviderInfo.WIDGET_CATEGORY_KEYGUARD,
             )
+    }
 
-        // Custom / searchbox flag
-        val searchTargets =
+    @Test
+    fun resolvePreviewCategories_searchbox_returnsHomeScreenWithSearchbox() {
+        val targets =
             AppWidgetSurfaceDetector.resolvePreviewCategories(
                 AppWidgetProviderInfo.WIDGET_CATEGORY_SEARCHBOX
             )
-        assertThat(searchTargets)
+
+        assertThat(targets)
             .containsExactly(
                 AppWidgetSurface.MOBILE_HOME_SCREEN to
                     AppWidgetProviderInfo.WIDGET_CATEGORY_SEARCHBOX
@@ -195,9 +246,84 @@ class AppWidgetSurfaceTest {
     }
 
     @Test
+    fun resolvePreviewCategories_xrOnly_returnsOnlyXr() {
+        val targets =
+            AppWidgetSurfaceDetector.resolvePreviewCategories(
+                AppWidgetSurfaceDetector.WIDGET_CATEGORY_XR
+            )
+
+        assertThat(targets)
+            .containsExactly(AppWidgetSurface.XR to AppWidgetSurfaceDetector.WIDGET_CATEGORY_XR)
+    }
+
+    @Test
+    fun resolvePreviewCategories_homeScreenAndXr_returnsHomeKeyguardAndXr() {
+        val targets =
+            AppWidgetSurfaceDetector.resolvePreviewCategories(
+                AppWidgetProviderInfo.WIDGET_CATEGORY_HOME_SCREEN or
+                    AppWidgetSurfaceDetector.WIDGET_CATEGORY_XR
+            )
+
+        assertThat(targets)
+            .containsExactly(
+                AppWidgetSurface.MOBILE_HOME_SCREEN to
+                    AppWidgetProviderInfo.WIDGET_CATEGORY_HOME_SCREEN,
+                AppWidgetSurface.MOBILE_LOCK_SCREEN to
+                    AppWidgetProviderInfo.WIDGET_CATEGORY_KEYGUARD,
+                AppWidgetSurface.XR to AppWidgetSurfaceDetector.WIDGET_CATEGORY_XR,
+            )
+    }
+
+    @Test
+    fun resolvePreviewCategories_homeScreenNotKeyguardAndXr_excludesKeyguard() {
+        val targets =
+            AppWidgetSurfaceDetector.resolvePreviewCategories(
+                AppWidgetProviderInfo.WIDGET_CATEGORY_HOME_SCREEN or
+                    AppWidgetProviderInfo.WIDGET_CATEGORY_NOT_KEYGUARD or
+                    AppWidgetSurfaceDetector.WIDGET_CATEGORY_XR
+            )
+
+        assertThat(targets)
+            .containsExactly(
+                AppWidgetSurface.MOBILE_HOME_SCREEN to
+                    AppWidgetProviderInfo.WIDGET_CATEGORY_HOME_SCREEN,
+                AppWidgetSurface.XR to AppWidgetSurfaceDetector.WIDGET_CATEGORY_XR,
+            )
+    }
+
+    @Test
+    fun resolvePreviewCategories_keyguardAndXr_returnsKeyguardAndXr() {
+        val targets =
+            AppWidgetSurfaceDetector.resolvePreviewCategories(
+                AppWidgetProviderInfo.WIDGET_CATEGORY_KEYGUARD or
+                    AppWidgetSurfaceDetector.WIDGET_CATEGORY_XR
+            )
+
+        assertThat(targets)
+            .containsExactly(
+                AppWidgetSurface.MOBILE_LOCK_SCREEN to
+                    AppWidgetProviderInfo.WIDGET_CATEGORY_KEYGUARD,
+                AppWidgetSurface.XR to AppWidgetSurfaceDetector.WIDGET_CATEGORY_XR,
+            )
+    }
+
+    @Test
+    fun resolvePreviewCategories_notKeyguardAndXr_returnsOnlyXr() {
+        val targets =
+            AppWidgetSurfaceDetector.resolvePreviewCategories(
+                AppWidgetProviderInfo.WIDGET_CATEGORY_NOT_KEYGUARD or
+                    AppWidgetSurfaceDetector.WIDGET_CATEGORY_XR
+            )
+
+        assertThat(targets)
+            .containsExactly(AppWidgetSurface.XR to AppWidgetSurfaceDetector.WIDGET_CATEGORY_XR)
+    }
+
+    @Test
     fun appWidgetSurface_tags_resolveCorrectly() {
         assertThat(AppWidgetSurface.MOBILE_HOME_SCREEN.tag).isEqualTo("home_screen")
         assertThat(AppWidgetSurface.MOBILE_LOCK_SCREEN.tag).isEqualTo("keyguard")
+        assertThat(AppWidgetSurface.XR.tag).isEqualTo("xr")
     }
 
     @Test

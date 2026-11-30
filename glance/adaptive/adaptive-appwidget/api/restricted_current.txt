@@ -34,11 +34,13 @@ package androidx.glance.adaptive.appwidget.selection {
     field public static final androidx.glance.adaptive.appwidget.selection.AppWidgetSurface.Companion Companion;
     field public static final androidx.glance.adaptive.appwidget.selection.AppWidgetSurface MOBILE_HOME_SCREEN;
     field public static final androidx.glance.adaptive.appwidget.selection.AppWidgetSurface MOBILE_LOCK_SCREEN;
+    field public static final androidx.glance.adaptive.appwidget.selection.AppWidgetSurface XR;
   }
 
   public static final class AppWidgetSurface.Companion {
     property public androidx.glance.adaptive.appwidget.selection.AppWidgetSurface MOBILE_HOME_SCREEN;
     property public androidx.glance.adaptive.appwidget.selection.AppWidgetSurface MOBILE_LOCK_SCREEN;
+    property public androidx.glance.adaptive.appwidget.selection.AppWidgetSurface XR;
   }
 
 }
