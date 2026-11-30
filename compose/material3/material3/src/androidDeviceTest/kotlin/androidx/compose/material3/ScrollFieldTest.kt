@@ -16,7 +16,11 @@
 
 package androidx.compose.material3
 
+import androidx.compose.animation.core.FiniteAnimationSpec
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.pager.PagerState
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.semantics.SemanticsActions
@@ -325,6 +329,91 @@ class ScrollFieldTest {
 
         assertThat(stateHigh.selectedOption).isEqualTo(9)
         assertThat(stateLow.selectedOption).isEqualTo(0)
+    }
+
+    @Test
+    fun scrollField_selectionAnimationSpec_propagated() {
+        val itemCount = 10
+        lateinit var state: ScrollFieldState
+        var capturedSpec: FiniteAnimationSpec<Float>? = null
+        val customSpec = tween<Float>(durationMillis = 500)
+
+        rule.setContent {
+            state = rememberScrollFieldState(itemCount = itemCount, index = 0)
+            ScrollField(
+                state = state,
+                contentDescription = null,
+                selectionAnimationSpec = customSpec,
+                field = { index, selected, _ ->
+                    capturedSpec = LocalSelectionAnimationSpec.current
+                    ScrollFieldDefaults.Item(
+                        index = index,
+                        selected = selected,
+                        enabled = true,
+                        colors = ScrollFieldDefaults.colors(),
+                    )
+                },
+            )
+        }
+
+        assertThat(capturedSpec).isEqualTo(customSpec)
+    }
+
+    @Test
+    fun scrollField_overshootSelectionAnimationSpec() {
+        val itemCount = 10
+        lateinit var state: ScrollFieldState
+        var capturedSpec: FiniteAnimationSpec<Float>? = null
+        var maxSelectionFraction = 0f
+        lateinit var scope: CoroutineScope
+        lateinit var expectedOvershootSpec: FiniteAnimationSpec<Float>
+
+        rule.mainClock.autoAdvance = false
+
+        rule.setContent {
+            scope = rememberCoroutineScope()
+            state = rememberScrollFieldState(itemCount = itemCount, index = 0)
+            expectedOvershootSpec = ScrollFieldDefaults.overshootSelectionAnimationSpec
+            ScrollField(
+                state = state,
+                contentDescription = null,
+                selectionAnimationSpec = expectedOvershootSpec,
+                field = { index, selected, enabled ->
+                    capturedSpec = LocalSelectionAnimationSpec.current
+                    val selectionFraction by
+                        animateFloatAsState(
+                            targetValue = if (selected) 1f else 0f,
+                            animationSpec =
+                                LocalSelectionAnimationSpec.current ?: expectedOvershootSpec,
+                        )
+                    if (index == 1) {
+                        maxSelectionFraction = maxOf(maxSelectionFraction, selectionFraction)
+                    }
+                    ScrollFieldDefaults.Item(
+                        index = index,
+                        selected = selected,
+                        enabled = true,
+                        colors = ScrollFieldDefaults.colors(),
+                    )
+                },
+            )
+        }
+
+        assertThat(capturedSpec).isEqualTo(expectedOvershootSpec)
+
+        scope.launch { state.animateScrollToOption(1) }
+
+        // Advance the clock frame by frame (100 frames = 1600ms) to ensure
+        // the page scroll transition finishes and the spring animation reaches its peak
+        repeat(100) {
+            rule.mainClock.advanceTimeBy(16)
+        }
+
+        rule.mainClock.autoAdvance = true
+        rule.waitForIdle()
+
+        assertThat(state.selectedOption).isEqualTo(1)
+        assertThat(maxSelectionFraction).isGreaterThan(1.0f)
     }
 
     private fun assertDistanceBetweenItemCenters(expected: Dp) {

@@ -210,6 +210,7 @@ import androidx.compose.material3.samples.OutlinedTextFieldWithInitialValueAndSe
 import androidx.compose.material3.samples.OutlinedToggleButtonSample
 import androidx.compose.material3.samples.OverflowingHorizontalFloatingToolbarSample
 import androidx.compose.material3.samples.OverflowingVerticalFloatingToolbarSample
+import androidx.compose.material3.samples.OvershootScrollFieldSample
 import androidx.compose.material3.samples.PasswordTextField
 import androidx.compose.material3.samples.PermanentNavigationDrawerSample
 import androidx.compose.material3.samples.PinnedTopAppBar
@@ -2331,6 +2332,14 @@ val ScrollFieldExamples =
             isExpressive = true,
         ) {
             UnitScrollFieldSample()
+        },
+        Example(
+            name = "OvershootScrollFieldSample",
+            description = ScrollFieldDescription,
+            sourceUrl = ScrollFieldSourceUrl,
+            isExpressive = true,
+        ) {
+            OvershootScrollFieldSample()
         },
     )
 
