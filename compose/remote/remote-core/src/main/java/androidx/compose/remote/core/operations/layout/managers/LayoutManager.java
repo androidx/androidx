@@ -118,7 +118,7 @@ public abstract class LayoutManager extends LayoutComponent implements Measurabl
     public static final int ENFORCE_CONSTRAINTS = 4;
     public static final int COMPOSITIONAL_MEASURE = 5;
 
-    public static final int DEFAULT_MEASURE_TYPE = ENFORCE_CONSTRAINTS;
+    public static final int DEFAULT_MEASURE_TYPE = COMPOSITIONAL_MEASURE;
 
     /** Returns true if the given measure version uses the compositional layout engine. */
     public static boolean isCompositionalMeasure(int measureVersion) {
@@ -346,6 +346,31 @@ public abstract class LayoutManager extends LayoutComponent implements Measurabl
         if (Visibility.isGone(selfVisAfter) && Visibility.hasOverride(selfVisAfter)) {
             measure.get(this).setSelfHidden(true);
         }
+    }
+
+    /**
+     * Computes the inner intrinsic size of this layout manager along {@code horizontal ? width :
+     * height} given available cross-axis space {@code crossAvailable} for {@link
+     * #COMPOSITIONAL_MEASURE} {@code IntrinsicSize.Min}/{@code IntrinsicSize.Max}.
+     */
+    public float computeInnerIntrinsicCompositional(
+            @NonNull PaintContext context,
+            boolean horizontal,
+            boolean isMax,
+            float crossAvailable) {
+        float max = 0f;
+        for (int i = 0; i < mChildrenComponents.size(); i++) {
+            max =
+                    Math.max(
+                            max,
+                            CompositionalMeasurePolicy.computeIntrinsic(
+                                    mChildrenComponents.get(i),
+                                    context,
+                                    horizontal,
+                                    isMax,
+                                    crossAvailable));
+        }
+        return max;
     }
 
     /**

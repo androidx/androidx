@@ -390,6 +390,9 @@ public class LayoutComponent extends Component {
                 if (op instanceof PaddingModifierOperation) {
                     ((PaddingModifierOperation) op).setParent(this);
                 }
+                if (op instanceof DimensionInModifierOperation) {
+                    ((DimensionInModifierOperation) op).setParent(this);
+                }
                 if (op instanceof AlignByModifierOperation) {
                     ((AlignByModifierOperation) op).setParent(this);
                 }
@@ -411,6 +414,9 @@ public class LayoutComponent extends Component {
                     }
                     if (modifier instanceof PaddingModifierOperation) {
                         ((PaddingModifierOperation) modifier).setParent(this);
+                    }
+                    if (modifier instanceof DimensionInModifierOperation) {
+                        ((DimensionInModifierOperation) modifier).setParent(this);
                     }
                     if (modifier instanceof AlignByModifierOperation) {
                         ((AlignByModifierOperation) modifier).setParent(this);
@@ -679,6 +685,15 @@ public class LayoutComponent extends Component {
             context.save();
             context.translate(mX, mY);
             mComponentModifiers.paint(context);
+            if (mComponentModifiers.hasLayoutFrames() && mComponentModifiers.hasOffsetModifier()) {
+                mComponentModifiers.getOffsetBeforeDrawContent(
+                        context.getContext(), mContentOriginScratch);
+                float offX = mContentOriginScratch[0];
+                float offY = mContentOriginScratch[1];
+                if (offX != 0f || offY != 0f) {
+                    context.translate(offX, offY);
+                }
+            }
             mDrawContentOperations.paint(context);
             context.restore();
             return;
@@ -732,6 +747,12 @@ public class LayoutComponent extends Component {
             mComponentModifiers.getContentLiveOrigin(remoteContext, mContentOriginScratch);
             tx = mContentOriginScratch[0] + getScrollX();
             ty = mContentOriginScratch[1] + getScrollY();
+            if (skipModifiers && mComponentModifiers.hasOffsetModifier()) {
+                mComponentModifiers.getOffsetBeforeDrawContent(
+                        remoteContext, mContentOriginScratch);
+                tx -= mContentOriginScratch[0];
+                ty -= mContentOriginScratch[1];
+            }
         } else {
             tx = mPaddingLeft + getScrollX();
             ty = mPaddingTop + getScrollY();

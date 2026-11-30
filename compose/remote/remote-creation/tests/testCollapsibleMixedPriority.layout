@@ -35,7 +35,7 @@
           y: 0.0
           width: 1000.0
           height: 200.0
-          visibility: OVERRIDE_VISIBLE
+          visibility: VISIBLE
           list:
           - type: ComponentModifiers
             modifiers:
@@ -193,7 +193,7 @@
           y: 0.0
           width: 1000.0
           height: 200.0
-          visibility: OVERRIDE_VISIBLE
+          visibility: VISIBLE
           list:
           - type: ComponentModifiers
             modifiers:
@@ -351,7 +351,7 @@
           y: 0.0
           width: 250.0
           height: 200.0
-          visibility: OVERRIDE_VISIBLE
+          visibility: VISIBLE
           list:
           - type: ComponentModifiers
             modifiers:

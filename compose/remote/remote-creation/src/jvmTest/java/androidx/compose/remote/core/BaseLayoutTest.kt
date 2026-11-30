@@ -228,6 +228,57 @@ open class BaseLayoutTest : LayoutTestPlayer() {
 
     fun validateSize(id: Int, w: Float, h: Float): TestOperation = ValidateSize(id, w, h)
 
+    class ValidateBackgroundFrame(
+        val id: Int,
+        val expectedX: Float,
+        val expectedY: Float,
+        val expectedW: Float,
+        val expectedH: Float,
+    ) : TestOperation() {
+        override fun apply(
+            context: RemoteContext,
+            document: CoreDocument,
+            testParameters: TestParameters,
+            commands: MutableList<Map<String, Any>>?,
+        ): Boolean {
+            val component =
+                document.getComponent(id)
+                    as? androidx.compose.remote.core.operations.layout.LayoutComponent
+                    ?: throw AssertionError("LayoutComponent with id $id not found")
+            val mods = component.componentModifiers
+            val list = mods.modifiersList
+            val bgIndex = list.indexOfFirst {
+                it is
+                    androidx.compose.remote.core.operations.layout.modifiers.BackgroundModifierOperation
+            }
+            if (bgIndex < 0) {
+                throw AssertionError("Component $id has no BackgroundModifierOperation")
+            }
+            val frame = FloatArray(4)
+            mods.getLayoutFrame(bgIndex, frame)
+            if (
+                frame[0] != expectedX ||
+                    frame[1] != expectedY ||
+                    frame[2] != expectedW ||
+                    frame[3] != expectedH
+            ) {
+                throw AssertionError(
+                    "Component $id background frame: Expected ($expectedX, $expectedY, $expectedW, $expectedH), " +
+                        "actual (${frame[0]}, ${frame[1]}, ${frame[2]}, ${frame[3]})"
+                )
+            }
+            return false
+        }
+    }
+
+    fun validateBackgroundFrame(
+        id: Int,
+        x: Float,
+        y: Float,
+        w: Float,
+        h: Float,
+    ): TestOperation = ValidateBackgroundFrame(id, x, y, w, h)
+
     fun validateChildCount(id: Int, expectedCount: Int): TestOperation =
         ValidateChildCount(id, expectedCount)
 
@@ -239,8 +290,8 @@ open class BaseLayoutTest : LayoutTestPlayer() {
             commands: MutableList<Map<String, Any>>?,
         ): Boolean {
             val root = document.rootLayoutComponent
-            if (root!!.mAnimateMeasure != null) {
-                throw AssertionError("Expected no animation, but mAnimateMeasure is not null")
+            if (root!!.mAnimateMeasure != null || root.mComponentAnimation != null) {
+                throw AssertionError("Expected no animation, but root animation is active")
             }
             return false
         }

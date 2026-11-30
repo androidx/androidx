@@ -910,6 +910,52 @@ public class CoreText extends LayoutManager implements VariableSupport, Accessib
     }
 
     @Override
+    public float computeInnerIntrinsicCompositional(
+            @NonNull PaintContext context,
+            boolean horizontal,
+            boolean isMax,
+            float crossAvailable) {
+        RemoteContext rc = context.getContext();
+        if (rc != null && (isDirty() || (mCachedString == null && mNewString == null))) {
+            updateVariables(rc);
+            markNotDirty();
+        }
+        if (mNewString != null && !mNewString.equals(mCachedString)) {
+            mCachedString = mNewString;
+        }
+        if (mCachedString == null) {
+            return 0f;
+        }
+        RcPlatformServices.ComputedTextLayout savedLayout = mComputedTextLayout;
+        float savedBaseline = mBaseline;
+        float[] bounds = new float[4];
+        context.savePaint();
+        mPaint.reset();
+        mPaint.setTextSize(mFontSizeValue);
+        mPaint.setTextStyle(mType == -1 ? 0 : mType, (int) mFontWeightValue, mFontStyle == 1);
+        if (mFontAxis != null && mFontAxis.length > 0) {
+            float[] values = new float[mFontAxis.length];
+            for (int i = 0; i < mFontAxis.length; i++) {
+                values[i] = mFontAxisValues[i];
+                if (Utils.isVariable(values[i]) && rc != null) {
+                    values[i] = rc.getFloat(Utils.idFromNan(values[i]));
+                }
+            }
+            mPaint.setTextAxis(mFontAxis, values);
+        }
+        mPaint.setColor(mColorValue);
+        context.replacePaint(mPaint);
+        float maxW = horizontal ? Float.MAX_VALUE : crossAvailable;
+        float maxH = horizontal ? crossAvailable : Float.MAX_VALUE;
+        textLayout(context, maxW, maxH, bounds);
+        context.restorePaint();
+        mComputedTextLayout = savedLayout;
+        mBaseline = savedBaseline;
+        float result = horizontal ? (bounds[2] - bounds[0]) : (bounds[3] - bounds[1]);
+        return result > 0f && result <= Float.MAX_VALUE ? result : 0f;
+    }
+
+    @Override
     public float minIntrinsicHeight(@NonNull RemoteContext context) {
         return mTextH;
     }

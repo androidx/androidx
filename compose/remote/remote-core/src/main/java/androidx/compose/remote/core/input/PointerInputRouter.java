@@ -25,6 +25,7 @@ import androidx.compose.remote.core.events.EventHandler;
 import androidx.compose.remote.core.events.EventManager;
 import androidx.compose.remote.core.events.EventRouter;
 import androidx.compose.remote.core.operations.layout.Component;
+import androidx.compose.remote.core.operations.layout.DecoratorComponent;
 import androidx.compose.remote.core.operations.layout.LayoutComponent;
 import androidx.compose.remote.core.operations.layout.modifiers.ComponentModifiers;
 import androidx.compose.remote.core.operations.layout.modifiers.ModifierOperation;
@@ -308,7 +309,10 @@ public class PointerInputRouter implements EventRouter {
             int index = dispatchMode == DISPATCH_MODE_BUBBLING ? size - 1 - i : i;
             ModifierOperation modifier = modifiers.get(index);
             if (modifier instanceof EventHandler) {
-                if (useFrames) {
+                // Only DecoratorComponent modifiers are laid out and painted in their modifier
+                // coordinator frame; generic EventHandlerModifierOperations receive component
+                // outer-bounds coordinates, matching the embedded player's pointerEventActions.
+                if (useFrames && modifier instanceof DecoratorComponent) {
                     componentModifiers.getModifierLiveOrigin(context, index, mModifierOrigin);
                     float savedX = event.getX();
                     float savedY = event.getY();

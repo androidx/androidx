@@ -129,14 +129,23 @@ public class LayoutMemoryChurnTest {
         // Reset allocation counter before starting animation
         ComponentMeasure.sAllocationCount = 0;
 
-        // Paint 1st frame with layout change: this triggers/starts the animation,
-        // allocating ComponentMeasures
+        // Paint 1st frame with layout change: this triggers/starts the animation.
         doc.paint(context, 0);
 
-        // Verify that we allocated ComponentMeasures for animation bounds
+        // Compositional ComponentAnimation uses primitive tracks with zero ComponentMeasure
+        // allocations; legacy AnimateMeasure allocates pooled ComponentMeasures on first start.
         int allocatedForAnimationStart = ComponentMeasure.sAllocationCount;
-        org.junit.Assert.assertTrue("Should allocate ComponentMeasures on animation start",
-                allocatedForAnimationStart > 0);
+        if (androidx.compose.remote.core.operations.layout.managers.LayoutManager
+                .isCompositionalMeasure(doc)) {
+            assertEquals(
+                    "Compositional animation should not allocate ComponentMeasures",
+                    0,
+                    allocatedForAnimationStart);
+        } else {
+            org.junit.Assert.assertTrue(
+                    "Should allocate ComponentMeasures on animation start",
+                    allocatedForAnimationStart > 0);
+        }
 
         // Advance time to complete the animation (default motion duration is 600ms)
         context.currentTime = 1000L;

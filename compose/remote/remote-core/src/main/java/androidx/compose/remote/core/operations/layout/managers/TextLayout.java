@@ -598,6 +598,90 @@ public class TextLayout extends LayoutManager implements VariableSupport, Access
     }
 
     @Override
+    public float computeInnerIntrinsicCompositional(
+            @NonNull PaintContext context,
+            boolean horizontal,
+            boolean isMax,
+            float crossAvailable) {
+        RemoteContext rc = context.getContext();
+        if (rc != null && (isDirty() || (mCachedString == null && mNewString == null))) {
+            updateVariables(rc);
+            markNotDirty();
+        }
+        if (mNewString != null && !mNewString.equals(mCachedString)) {
+            mCachedString = mNewString;
+        }
+        if (mCachedString == null) {
+            return 0f;
+        }
+        RcPlatformServices.ComputedTextLayout savedLayout = mComputedTextLayout;
+        float savedBaseline = mBaseline;
+        float[] bounds = new float[4];
+        context.savePaint();
+        mPaint.reset();
+        mPaint.setTextSize(mFontSizeValue);
+        mPaint.setTextStyle(mType == -1 ? 0 : mType, (int) mFontWeight, mFontStyle == 1);
+        mPaint.setColor(mColorValue);
+        context.replacePaint(mPaint);
+        float maxW = horizontal ? Float.MAX_VALUE : crossAvailable;
+        float maxH = horizontal ? crossAvailable : Float.MAX_VALUE;
+        boolean forceComplex = false;
+        int flags = PaintContext.TEXT_MEASURE_FONT_HEIGHT | PaintContext.TEXT_MEASURE_SPACES;
+        if (mMaxLines == 1
+                && (mOverflow == OVERFLOW_START_ELLIPSIS
+                        || mOverflow == OVERFLOW_MIDDLE_ELLIPSIS
+                        || mOverflow == OVERFLOW_ELLIPSIS)) {
+            flags |= PaintContext.TEXT_COMPLEX;
+        }
+        if ((flags & PaintContext.TEXT_COMPLEX) != PaintContext.TEXT_COMPLEX) {
+            for (int i = 0; i < mCachedString.length(); i++) {
+                char c = mCachedString.charAt(i);
+                if ((c == '\n') || (c == '\t')) {
+                    flags |= PaintContext.TEXT_COMPLEX;
+                    forceComplex = true;
+                    break;
+                }
+            }
+        }
+        if (!forceComplex) {
+            context.getTextBounds(mTextId, 0, mCachedString.length(), flags, bounds);
+        }
+        float measuredTextWidth = bounds[2] - bounds[0];
+        if (forceComplex || (measuredTextWidth > maxW && mMaxLines > 1 && maxW > 0f)) {
+            RcPlatformServices.ComputedTextLayout layout =
+                    context.layoutComplexText(
+                            mTextId,
+                            0,
+                            mCachedString.length(),
+                            mTextAlignValue,
+                            mOverflow,
+                            mMaxLines,
+                            maxW,
+                            maxH,
+                            0f,
+                            0f,
+                            1f,
+                            0,
+                            0,
+                            0,
+                            false,
+                            false,
+                            flags);
+            if (layout != null) {
+                bounds[0] = 0f;
+                bounds[1] = 0f;
+                bounds[2] = layout.getWidth();
+                bounds[3] = layout.getHeight();
+            }
+        }
+        context.restorePaint();
+        mComputedTextLayout = savedLayout;
+        mBaseline = savedBaseline;
+        float result = horizontal ? (bounds[2] - bounds[0]) : (bounds[3] - bounds[1]);
+        return result > 0f && result <= Float.MAX_VALUE ? result : 0f;
+    }
+
+    @Override
     public float minIntrinsicHeight(@NonNull RemoteContext context) {
         return mTextH;
     }

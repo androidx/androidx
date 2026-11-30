@@ -439,6 +439,31 @@ public class ComponentModifiers extends PaintOperation
     }
 
     /**
+     * Computes the accumulated live offset of {@link OffsetModifierOperation}s preceding the
+     * first {@link DrawContentOperation} (or all offsets if no marker is present).
+     */
+    public void getOffsetBeforeDrawContent(
+            @NonNull RemoteContext context, float @NonNull [] out) {
+        float ox = 0f;
+        float oy = 0f;
+        if (hasOffsetModifier()) {
+            for (int i = 0; i < mList.size(); i++) {
+                ModifierOperation op = mList.get(i);
+                if (op instanceof DrawContentOperation) {
+                    break;
+                }
+                if (op instanceof OffsetModifierOperation) {
+                    OffsetModifierOperation offsetModifier = (OffsetModifierOperation) op;
+                    ox += offsetModifier.getResolvedX(context);
+                    oy += offsetModifier.getResolvedY(context);
+                }
+            }
+        }
+        out[0] = ox;
+        out[1] = oy;
+    }
+
+    /**
      * Returns true if component-local point {@code (localX, localY)} falls inside any
      * interactive modifier's live coordinator frame.
      */

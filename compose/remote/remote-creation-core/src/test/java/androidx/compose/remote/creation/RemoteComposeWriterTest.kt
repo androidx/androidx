@@ -26,6 +26,7 @@ import androidx.compose.remote.core.operations.PathData
 import androidx.compose.remote.core.operations.TextData
 import androidx.compose.remote.core.operations.layout.RootLayoutComponent
 import androidx.compose.remote.core.operations.layout.managers.BoxLayout
+import androidx.compose.remote.core.operations.layout.managers.LayoutManager
 import androidx.compose.remote.core.operations.layout.modifiers.EventHandlerModifierOperation
 import androidx.compose.remote.core.operations.layout.modifiers.ValueFloatChangeActionOperation
 import androidx.compose.remote.core.operations.utilities.IntMap
@@ -509,6 +510,51 @@ class RemoteComposeWriterTest {
                 )
             }
         assertThat(e).hasMessageThat().contains("API level 7")
+    }
+
+    @Test
+    fun measureVersionTag_omittedByDefault_andRespectsExplicitOverride() {
+        val defaultApi8 = RemoteComposeWriter(createProfile(CoreDocument.DOCUMENT_API_LEVEL))
+        val defaultHeader = Header.readDirect(ByteArrayInputStream(defaultApi8.encodeToByteArray()))
+        assertThat(defaultHeader.get(Header.FEATURE_MEASURE_VERSION)).isNull()
+        assertThat(parseDocument(defaultApi8).measureVersion)
+            .isEqualTo(LayoutManager.COMPOSITIONAL_MEASURE)
+
+        val explicitLegacy =
+            RemoteComposeWriter(
+                createProfile(CoreDocument.DOCUMENT_API_LEVEL),
+                RemoteComposeWriter.hTag(
+                    Header.FEATURE_MEASURE_VERSION,
+                    LayoutManager.ENFORCE_CONSTRAINTS,
+                ),
+            )
+        val explicitHeader =
+            Header.readDirect(ByteArrayInputStream(explicitLegacy.encodeToByteArray()))
+        assertThat(explicitHeader.get(Header.FEATURE_MEASURE_VERSION))
+            .isEqualTo(LayoutManager.ENFORCE_CONSTRAINTS)
+        assertThat(parseDocument(explicitLegacy).measureVersion)
+            .isEqualTo(LayoutManager.ENFORCE_CONSTRAINTS)
+
+        val api7 = RemoteComposeWriter(createProfile(7))
+        val api7Header = Header.readDirect(ByteArrayInputStream(api7.encodeToByteArray()))
+        assertThat(api7Header.get(Header.FEATURE_MEASURE_VERSION)).isNull()
+        assertThat(parseDocument(api7).measureVersion)
+            .isEqualTo(LayoutManager.COMPOSITIONAL_MEASURE)
+
+        val api7Legacy =
+            RemoteComposeWriter(
+                createProfile(7),
+                RemoteComposeWriter.hTag(
+                    Header.FEATURE_MEASURE_VERSION,
+                    LayoutManager.ENFORCE_CONSTRAINTS,
+                ),
+            )
+        val api7LegacyHeader =
+            Header.readDirect(ByteArrayInputStream(api7Legacy.encodeToByteArray()))
+        assertThat(api7LegacyHeader.get(Header.FEATURE_MEASURE_VERSION))
+            .isEqualTo(LayoutManager.ENFORCE_CONSTRAINTS)
+        assertThat(parseDocument(api7Legacy).measureVersion)
+            .isEqualTo(LayoutManager.ENFORCE_CONSTRAINTS)
     }
 
     private fun createCompressingWriter(profile: Profile): RemoteComposeWriter =
