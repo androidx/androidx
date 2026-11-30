@@ -17,12 +17,17 @@
 package androidx.xr.glimmer.stack
 
 import android.os.Build
+import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusDirection
@@ -34,7 +39,9 @@ import androidx.compose.ui.focus.focusTarget
 import androidx.compose.ui.focus.onFocusEvent
 import androidx.compose.ui.input.InputMode
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.node.RootForTest
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.ComposeUiTestConfig
 import androidx.compose.ui.test.assertIsFocused
@@ -567,6 +574,167 @@ class VerticalStackFocusTest {
             assertThat(item2FocusEvents).hasSize(1)
             assertThat(item2FocusEvents[0].isFocused).isTrue()
         }
+    }
+
+    @Test
+    fun reorderItems_withKeys_midMeasure_preservesTopItemAndFocus() = runTest {
+        val state = StackState()
+        var items by mutableStateOf(listOf("A", "B", "C", "D"))
+        lateinit var rootForTest: RootForTest
+        rule.setContent {
+            rootForTest = LocalView.current as RootForTest
+            VerticalStack(modifier = Modifier.size(100.dp), state = state) {
+                item(key = "First") { StackItem("First") }
+                items(items, key = { it }) { StackItem(it) }
+                items(1, key = { "Last" }) { StackItem("Last") }
+            }
+        }
+        runOnUiThread { state.scrollToItem(2) }
+        rule.onNodeWithTag("B").assertIsFocused()
+        assertThat(state.topItem).isEqualTo(2)
+
+        // Pause the frame clock so Recomposer does not recompose cached item content before layout.
+        rule.mainClock.autoAdvance = false
+        rule.runOnUiThread {
+            items = listOf("A", "C", "B", "D")
+            Snapshot.sendApplyNotifications()
+            // Perform a synchronous layout pass while the frame clock is paused so SubcomposeLayout
+            // recomposes "B" mid-measure before "C" recomposes (b/585175890).
+            rootForTest.measureAndLayoutForTest()
+        }
+        rule.mainClock.autoAdvance = true
+
+        rule.waitForIdle()
+        assertThat(state.topItem).isEqualTo(3)
+        rule.onNodeWithTag("B").assertIsFocused()
+        rule.onNodeWithTag("C").assertIsNotFocused()
+    }
+
+    @Test
+    fun reorderItems_withKeys_swipeBackward_movesFocusToReorderedPreviousItem() = runTest {
+        var itemHeight = 0
+        val state = StackState()
+        var items by mutableStateOf(listOf("A", "B", "C", "D"))
+        rule.setContent {
+            VerticalStack(modifier = Modifier.size(100.dp), state = state) {
+                item(key = "First") { StackItem("First") { itemHeight = it } }
+                items(items, key = { it }) { StackItem(it) }
+                items(1, key = { "Last" }) { StackItem("Last") }
+            }
+        }
+        runOnUiThread { state.scrollToItem(2) }
+        rule.onNodeWithTag("B").assertIsFocused()
+        assertThat(state.topItem).isEqualTo(2)
+
+        rule.runOnIdle { items = listOf("A", "C", "B", "D") }
+
+        rule.onNodeWithTag("B").assertIsFocused()
+        assertThat(state.topItem).isEqualTo(3)
+
+        performIndirectSwipe(-itemHeight)
+        rule.waitForIdle()
+
+        assertThat(state.topItem).isEqualTo(2)
+        rule.onNodeWithTag("C").assertIsFocused()
+        rule.onNodeWithTag("B").assertIsNotFocused()
+    }
+
+    @Test
+    fun reorderItems_withoutKeys_midMeasure_keepsTopItemIndexAndFocus() = runTest {
+        val state = StackState()
+        var items by mutableStateOf(listOf("A", "B", "C", "D"))
+        lateinit var rootForTest: RootForTest
+        rule.setContent {
+            rootForTest = LocalView.current as RootForTest
+            VerticalStack(modifier = Modifier.size(100.dp), state = state) {
+                item { StackItem("First") }
+                items(items) { StackItem(it) }
+                items(1) { StackItem("Last") }
+            }
+        }
+        runOnUiThread { state.scrollToItem(2) }
+        rule.onNodeWithTag("B").assertIsFocused()
+        assertThat(state.topItem).isEqualTo(2)
+
+        // Pause the frame clock so Recomposer does not recompose cached item content before layout.
+        rule.mainClock.autoAdvance = false
+        rule.runOnUiThread {
+            items = listOf("A", "C", "B", "D")
+            Snapshot.sendApplyNotifications()
+            // Perform a synchronous layout pass while the frame clock is paused.
+            rootForTest.measureAndLayoutForTest()
+        }
+        rule.mainClock.autoAdvance = true
+
+        rule.waitForIdle()
+        assertThat(state.topItem).isEqualTo(2)
+        rule.onNodeWithTag("C").assertIsFocused()
+        rule.onNodeWithTag("B").assertIsNotFocused()
+    }
+
+    @Test
+    fun reorderItems_withoutKeys_swipeBackward_movesFocusToPreviousItem() = runTest {
+        var itemHeight = 0
+        val state = StackState()
+        var items by mutableStateOf(listOf("A", "B", "C", "D"))
+        rule.setContent {
+            VerticalStack(modifier = Modifier.size(100.dp), state = state) {
+                item { StackItem("First") { itemHeight = it } }
+                items(items) { StackItem(it) }
+                items(1) { StackItem("Last") }
+            }
+        }
+        runOnUiThread { state.scrollToItem(2) }
+        rule.onNodeWithTag("B").assertIsFocused()
+        assertThat(state.topItem).isEqualTo(2)
+
+        rule.runOnIdle { items = listOf("A", "C", "B", "D") }
+        rule.waitForIdle()
+
+        assertThat(state.topItem).isEqualTo(2)
+        rule.onNodeWithTag("C").assertIsFocused()
+        rule.onNodeWithTag("B").assertIsNotFocused()
+
+        performIndirectSwipe(-itemHeight)
+        rule.waitForIdle()
+
+        assertThat(state.topItem).isEqualTo(1)
+        rule.onNodeWithTag("A").assertIsFocused()
+        rule.onNodeWithTag("C").assertIsNotFocused()
+    }
+
+    @Test
+    fun swipeForwardShortDistance_focusGroupItem_preservesFocusedChild() {
+        var itemHeight = 0
+        val secondChildFocusRequester = FocusRequester()
+        val state = StackState()
+        rule.setContent {
+            VerticalStack(modifier = Modifier.size(100.dp), state = state) {
+                item {
+                    Column(
+                        Modifier.fillMaxSize().onSizeChanged { itemHeight = it.height }.focusGroup()
+                    ) {
+                        Box(Modifier.size(20.dp).focusable().testTag("Child 0"))
+                        Box(
+                            Modifier.size(20.dp)
+                                .focusRequester(secondChildFocusRequester)
+                                .focusable()
+                                .testTag("Child 1")
+                        )
+                    }
+                }
+                item { StackItem("Item 1") }
+            }
+        }
+        rule.onNodeWithTag("Child 0").assertIsFocused()
+
+        rule.runOnIdle { secondChildFocusRequester.requestFocus() }
+        rule.onNodeWithTag("Child 1").assertIsFocused()
+
+        performIndirectSwipe((itemHeight * 0.1f).toInt())
+
+        rule.onNodeWithTag("Child 1").assertIsFocused()
+        rule.onNodeWithTag("Child 0").assertIsNotFocused()
     }
 
     @Composable
