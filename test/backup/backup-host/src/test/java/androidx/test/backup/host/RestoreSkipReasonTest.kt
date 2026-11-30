@@ -17,7 +17,9 @@
 package androidx.test.backup.host
 
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 import org.junit.Test
 
 class RestoreSkipReasonTest {
@@ -95,6 +97,55 @@ class RestoreSkipReasonTest {
             )
 
         assertNull(restoreSkipReason(logcat, PACKAGE))
+    }
+
+    @Test
+    fun allowsEmptyBackupAndAllowBackupFalseWhenAuthDataWasRestored() {
+        val emptyLog = logcat(emptyBackup(PACKAGE))
+        val allowBackupFalseLog =
+            logcat(
+                "[CacheRestoreHelper] Skipping restore of package: $PACKAGE as allow_backup is " +
+                    "set to false."
+            )
+
+        assertNull(restoreSkipReason(emptyLog, PACKAGE, authDataRestored = true))
+        assertNull(restoreSkipReason(allowBackupFalseLog, PACKAGE, authDataRestored = true))
+    }
+
+    @Test
+    fun stillReportsIneligibleAppEvenWhenAuthDataWasRestored() {
+        val logcat = logcat(notEligible(PACKAGE, "INELIGIBLE_FIRST_PARTY"))
+
+        assertEquals(
+            "Google Play services skipped the app as not eligible for restore " +
+                "(INELIGIBLE_FIRST_PARTY), since it doesn't restore apps whose application ID " +
+                "starts with \"com.google.\" or \"com.android.\". Test this app with " +
+                "BackupTransportMode.LOCAL, or give it another application ID",
+            restoreSkipReason(logcat, PACKAGE, authDataRestored = true),
+        )
+    }
+
+    @Test
+    fun restoredAuthDataNeedsAFullBlockstoreWriteAfterTheKeyOfThePackage() {
+        val key = "[TestingFlowsUtils] Restore Credential Key present for package: $PACKAGE"
+        val fullWrite = "[TestingFlowsUtils] Written 202 out of 202 bytes to Blockstore."
+
+        assertTrue(restoredAuthData(logcat(key, fullWrite), PACKAGE))
+        assertFalse(restoredAuthData(logcat(key), PACKAGE))
+        assertFalse(restoredAuthData(logcat(fullWrite, key), PACKAGE))
+        assertFalse(
+            restoredAuthData(
+                logcat(key, "[TestingFlowsUtils] Written 0 out of 202 bytes to Blockstore."),
+                PACKAGE,
+            )
+        )
+        assertFalse(
+            restoredAuthData(
+                logcat(key, "[TestingFlowsUtils] Written 4 out of 202 bytes to Blockstore."),
+                PACKAGE,
+            )
+        )
+        assertFalse(restoredAuthData(logcat("$key.other", fullWrite), PACKAGE))
     }
 
     private companion object {
