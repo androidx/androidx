@@ -33,9 +33,10 @@ import androidx.camera.core.processing.OpenGlRenderer
  * The pipeline consists of two [OpenGlBridge] stages sharing the GL thread of `glHandler`:
  * 1. [inputBridge] (`LlbInputBridge`): Receives raw camera frames from the upstream
  *    [SurfaceRequest]. When Low Light Boost is active and a valid Low Light Boost session exists,
- *    it renders camera frames into the session's camera surface. In passthrough mode, and while the
- *    session warms up until its first boosted frame, it also renders them directly to the
- *    downstream [SurfaceOutput].
+ *    it renders camera frames into the session's camera surface. In passthrough mode, while the
+ *    session warms up until its first boosted frame, or while boosted output temporarily stalls
+ *    (see [LowLightBoostFrameRouter]), it also renders them directly to the downstream
+ *    [SurfaceOutput].
  * 2. [outputBridge] (`LlbOutputBridge`): Provides a [SessionTargetSurface] that receives boosted
  *    frames from the Low Light Boost session and renders them to the downstream [SurfaceOutput].
  *
@@ -178,12 +179,15 @@ internal class LowLightBoostRenderPipeline(
      * them; it only updates the default buffer size of the bridge's input
      * [android.graphics.SurfaceTexture].
      *
+     * @param onResourcesDetached Receives the detached resources of [outputBridge] when they are
+     *   replaced. Releases them by default.
      * @return true if [outputBridge] has a usable input surface.
      */
     @WorkerThread
     internal fun ensureBoostedGlInitialized(
         resolution: Size,
         forceNewIntermediate: Boolean = false,
+        onResourcesDetached: (OpenGlBridge.DetachedResources) -> Unit = { it.release() },
     ): Boolean {
         outputBridge.ensureInitialized(
             resolution,
@@ -194,7 +198,7 @@ internal class LowLightBoostRenderPipeline(
                 if (currentOutputRouting == OutputRoutingTarget.BOOSTED) {
                     currentOutputRouting = OutputRoutingTarget.NONE
                 }
-                detached.release()
+                onResourcesDetached(detached)
             },
         )
         return outputBridge.isValid()

@@ -45,6 +45,9 @@ internal class FakeGlRenderer(
     /** The output surface of each [render] call, in order. */
     val renderedSurfaces = mutableListOf<Surface>()
 
+    /** Surfaces for which [render] throws [IllegalStateException]. */
+    val failRenderSurfaces = mutableSetOf<Surface>()
+
     override fun init(dynamicRange: DynamicRange): GraphicDeviceInfo {
         if (failInit) {
             throw IllegalStateException("Failed to initialize EGL")
@@ -68,6 +71,9 @@ internal class FakeGlRenderer(
     }
 
     override fun render(timestampNs: Long, textureTransform: FloatArray, surface: Surface) {
+        if (surface in failRenderSurfaces) {
+            throw IllegalStateException("glDrawArrays: GL error 0x505")
+        }
         renderedSurfaces.add(surface)
     }
 }

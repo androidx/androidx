@@ -209,6 +209,54 @@ class LowLightBoostFrameRouterTest {
     }
 
     @Test
+    fun boostedOutputStall_fallsBackToPassthroughAndDropsLaggedResumedFrames() {
+        // Arrange: boosted output runs past the initial 1000 ms catch-up window.
+        startBoosting()
+        repeat(12) {
+            feedCameraFrames(count = 1)
+            router.onOutputFrameAvailable(nextTimestampNs(), IDENTITY)
+        }
+        assertThat(outputRenderer().renderedSurfaces).contains(outputSurface)
+        outputRenderer().renderedSurfaces.clear()
+        inputRenderer().renderedSurfaces.clear()
+
+        // Act: session silently stops producing boosted frames across >=3 frames / >=350 ms.
+        feedCameraFrames(count = 4) // 400 ms without boosted output
+
+        // Assert: preview falls back to passthrough without destroying the session yet.
+        assertThat(host.unusableSessions).isEmpty()
+        assertThat(inputRenderer().renderedSurfaces).contains(outputSurface)
+        val passthroughTs = lastTimestampNs
+
+        // Act: session resumes after soft fallback with a lagged frame (<= passthroughTs), then a
+        // newer frame (> passthroughTs). Even though >1000 ms elapsed since the first boosted
+        // frame, the catch-up window anchored to the resume switch drops the lagged frame.
+        router.onOutputFrameAvailable(passthroughTs - 1, IDENTITY)
+        assertThat(outputRenderer().renderedSurfaces).isEmpty()
+        val newerTs = nextTimestampNs()
+        router.onOutputFrameAvailable(newerTs, IDENTITY)
+        assertThat(outputRenderer().renderedSurfaces).containsExactly(outputSurface)
+    }
+
+    @Test
+    fun sessionCameraSurfaceRenderFailure_immediatelyFallsBackAndReportsSessionUnusable() {
+        // Arrange: start boosting with boosted output active, then fail rendering to camSurface.
+        startBoosting()
+        router.onInputFrameAvailable(nextTimestampNs(), IDENTITY)
+        router.onOutputFrameAvailable(lastTimestampNs, IDENTITY)
+        inputRenderer().renderedSurfaces.clear()
+        outputRenderer().renderedSurfaces.clear()
+        inputRenderer().failRenderSurfaces.add(session.cameraSurfaceForTest)
+
+        // Act.
+        router.onInputFrameAvailable(nextTimestampNs(), IDENTITY)
+
+        // Assert: passthrough renders immediately and the session is reported unusable.
+        assertThat(inputRenderer().renderedSurfaces).containsExactly(outputSurface)
+        assertThat(host.unusableSessions).containsExactly(session)
+    }
+
+    @Test
     fun cameraStreamPause_isReportedAsResumed() {
         // Arrange.
         feedCameraFrames(count = 3)
