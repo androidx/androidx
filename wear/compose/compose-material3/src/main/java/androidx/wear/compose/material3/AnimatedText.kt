@@ -243,27 +243,20 @@ public class AnimatedTextFontRegistry(
      * extract the initial font to draw the text animation.
      */
     internal fun getFont(text: String, fraction: Float): Font {
-        val snappedFraction =
-            floor(fraction / AnimatedTextDefaults.FractionStep) * AnimatedTextDefaults.FractionStep
-        return when (fraction) {
-            0f -> getStartFont(text)
-            1f -> getEndFont(text)
-            else -> {
-                val font =
-                    fontCache[fraction]
-                        ?: Font.Builder(getStartFont(text))
-                            .setFontVariationSettings(
-                                lerpFontVariationSettings(
-                                    startFontVariationSettings,
-                                    endFontVariationSettings,
-                                    snappedFraction,
-                                )
-                            )
-                            .build()
-                fontCache.put(fraction, font)
-                font
-            }
-        }
+        if (fraction == 1f) return getEndFont(text)
+        val step = floor(fraction / AnimatedTextDefaults.FractionStep).toInt()
+        if (step == 0) return getStartFont(text)
+        return fontCache[step]
+            ?: Font.Builder(getStartFont(text))
+                .setFontVariationSettings(
+                    lerpFontVariationSettings(
+                        startFontVariationSettings,
+                        endFontVariationSettings,
+                        step * AnimatedTextDefaults.FractionStep,
+                    )
+                )
+                .build()
+                .also { fontCache.put(step, it) }
     }
 
     /** Returns the font size at a certain point in the animation. */
@@ -271,7 +264,7 @@ public class AnimatedTextFontRegistry(
         lerp(startFontSizePx, endFontSizePx, fraction)
 
     /** Font cache for animation steps, between start font at 0f and end font at 1f */
-    private var fontCache = LruCache<Float, Font>(cacheSize)
+    private val fontCache = LruCache<Int, Font>(cacheSize)
 
     /**
      * Array to store current font variation axes, empty at the start.
@@ -283,6 +276,13 @@ public class AnimatedTextFontRegistry(
 
     /** Font at the start of the animation. */
     private var startFont: Font? = null
+
+    /**
+     * Cached file name of [startFont] to avoid per-glyph `File.getName()` String allocations during
+     * draw.
+     */
+    internal var startFontFileName: String? = null
+        private set
 
     /** Font at the end of the animation. */
     private var endFont: Font? = null
@@ -407,6 +407,7 @@ public class AnimatedTextFontRegistry(
                     )
                 )
                 .build()
+                .also { startFontFileName = it.file?.name }
         return startFont as Font
     }
 }
@@ -479,26 +480,27 @@ internal constructor(
                 lerp(startAscentPx, endAscentPx, fraction) / 4,
         )
         val currentFont = animatedFontRegistry.getFont(currentText, fraction)
+        val currentFontFileName = animatedFontRegistry.startFontFileName
         animatedFontRegistry.startWorkingPaint.textSize = animatedFontRegistry.getFontSize(fraction)
 
         val numGlyphs = minOf(startPositionedGlyphs.size, endPositionedGlyphs.size)
         for (i in 0 until numGlyphs) {
             val startGlyphs = startPositionedGlyphs[i]
             val endGlyphs = endPositionedGlyphs[i]
+            val glyphFontNames = startGlyphFontFileNames[i]
 
             for (j in 0 until startGlyphs.glyphCount()) {
-                val glyphFont = startGlyphs.getFont(j)
+                singleGlyphId[0] = startGlyphs.getGlyphId(j)
+                singleGlyphPos[0] = lerp(startGlyphs.getGlyphX(j), endGlyphs.getGlyphX(j), fraction)
+                singleGlyphPos[1] = lerp(startGlyphs.getGlyphY(j), endGlyphs.getGlyphY(j), fraction)
                 canvas.drawGlyphs(
-                    intArrayOf(startGlyphs.getGlyphId(j)),
+                    singleGlyphId,
                     0,
-                    floatArrayOf(
-                        lerp(startGlyphs.getGlyphX(j), endGlyphs.getGlyphX(j), fraction),
-                        lerp(startGlyphs.getGlyphY(j), endGlyphs.getGlyphY(j), fraction),
-                    ),
+                    singleGlyphPos,
                     0,
                     1,
-                    if (currentFont.file?.name != glyphFont.file?.name) {
-                        glyphFont
+                    if (currentFontFileName != glyphFontNames[j]) {
+                        startGlyphs.getFont(j)
                     } else {
                         currentFont
                     },
@@ -551,6 +553,18 @@ internal constructor(
     private val endPositionedGlyphs = mutableListOf<PositionedGlyphs>()
 
     /**
+     * Cached font file names for each glyph in [startPositionedGlyphs] to avoid per-glyph
+     * `File.getName()` String allocations during draw.
+     */
+    private val startGlyphFontFileNames = mutableListOf<Array<String?>>()
+
+    /** Reusable single-glyph ID buffer to avoid per-glyph allocations during draw. */
+    private val singleGlyphId = IntArray(1)
+
+    /** Reusable single-glyph position buffer to avoid per-glyph allocations during draw. */
+    private val singleGlyphPos = FloatArray(2)
+
+    /**
      * Calculates required canvas size to draw the text, font ascent and baseline offset for the
      * font, positions for the glyphs at the start and the end of the animation.
      */
@@ -564,6 +578,7 @@ internal constructor(
     private fun calculateMaxWidth(): Float {
         startWidthPx = 0f
         startPositionedGlyphs.clear()
+        startGlyphFontFileNames.clear()
         endWidthPx = 0f
         endPositionedGlyphs.clear()
         if (currentText.isEmpty()) {
@@ -581,6 +596,9 @@ internal constructor(
             animatedFontRegistry.startWorkingPaint,
         ) { _, _, glyphs, _ ->
             startPositionedGlyphs.add(glyphs)
+            startGlyphFontFileNames.add(
+                Array(glyphs.glyphCount()) { idx -> glyphs.getFont(idx).file?.name }
+            )
             startWidthPx += glyphs.advance
         }
         TextShaper.shapeText(
