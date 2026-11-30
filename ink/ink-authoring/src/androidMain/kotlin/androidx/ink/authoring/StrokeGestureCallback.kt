@@ -20,7 +20,6 @@ import android.annotation.SuppressLint
 import android.graphics.Matrix
 import android.view.MotionEvent
 import android.view.View
-import androidx.annotation.RestrictTo
 import androidx.collection.MutableIntObjectMap
 import androidx.ink.brush.Brush
 import androidx.input.motionprediction.MotionEventPredictor
@@ -104,7 +103,6 @@ import androidx.input.motionprediction.MotionEventPredictor
  * @param isRestrictedToSingleShape If `true`, then only the first pointer should be treated as a
  *   shape.
  */
-@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP) // FutureJetpackApi
 @ExperimentalInkCustomShapeWorkflowApi
 public class ShapeGestureCallback<ShapeSpecT : Any>(
     private val inProgressShapesView: InProgressShapesView<ShapeSpecT, *, *>,
@@ -249,7 +247,6 @@ public class ShapeGestureCallback<ShapeSpecT : Any>(
  * @param isRestrictedToSingleStroke If `true`, then only the first pointer should be treated as a
  *   stroke.
  */
-@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP) // FutureJetpackApi
 @ExperimentalInkGestureHandlingApi
 public class StrokeGestureCallback(
     private val inProgressStrokesView: InProgressStrokesView,
