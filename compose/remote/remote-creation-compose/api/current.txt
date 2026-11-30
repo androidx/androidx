@@ -2,6 +2,104 @@
 // - surface=public
 package androidx.compose.remote.creation.compose.layout {
 
+  @androidx.compose.runtime.Immutable public final class RemoteAbsoluteAlignment {
+    method @InaccessibleFromKotlin public androidx.compose.remote.creation.compose.layout.RemoteAlignment getBottomLeft();
+    method @InaccessibleFromKotlin public androidx.compose.remote.creation.compose.layout.RemoteAlignment getBottomRight();
+    method @InaccessibleFromKotlin public androidx.compose.remote.creation.compose.layout.RemoteAlignment getCenterLeft();
+    method @InaccessibleFromKotlin public androidx.compose.remote.creation.compose.layout.RemoteAlignment getCenterRight();
+    method @InaccessibleFromKotlin public androidx.compose.remote.creation.compose.layout.RemoteAlignment.Horizontal getLeft();
+    method @InaccessibleFromKotlin public androidx.compose.remote.creation.compose.layout.RemoteAlignment.Horizontal getRight();
+    method @InaccessibleFromKotlin public androidx.compose.remote.creation.compose.layout.RemoteAlignment getTopLeft();
+    method @InaccessibleFromKotlin public androidx.compose.remote.creation.compose.layout.RemoteAlignment getTopRight();
+    property public androidx.compose.remote.creation.compose.layout.RemoteAlignment BottomLeft;
+    property public androidx.compose.remote.creation.compose.layout.RemoteAlignment BottomRight;
+    property public androidx.compose.remote.creation.compose.layout.RemoteAlignment CenterLeft;
+    property public androidx.compose.remote.creation.compose.layout.RemoteAlignment CenterRight;
+    property public androidx.compose.remote.creation.compose.layout.RemoteAlignment.Horizontal Left;
+    property public androidx.compose.remote.creation.compose.layout.RemoteAlignment.Horizontal Right;
+    property public androidx.compose.remote.creation.compose.layout.RemoteAlignment TopLeft;
+    property public androidx.compose.remote.creation.compose.layout.RemoteAlignment TopRight;
+    field public static final androidx.compose.remote.creation.compose.layout.RemoteAbsoluteAlignment INSTANCE;
+  }
+
+  @androidx.compose.runtime.Stable public sealed nonexhaustive interface RemoteAlignment {
+    field public static final androidx.compose.remote.creation.compose.layout.RemoteAlignment.Companion Companion;
+  }
+
+  public static final class RemoteAlignment.Companion {
+    method @InaccessibleFromKotlin public androidx.compose.remote.creation.compose.layout.RemoteAlignment.Vertical getBottom();
+    method @InaccessibleFromKotlin public androidx.compose.remote.creation.compose.layout.RemoteAlignment getBottomCenter();
+    method @InaccessibleFromKotlin public androidx.compose.remote.creation.compose.layout.RemoteAlignment getBottomEnd();
+    method @InaccessibleFromKotlin public androidx.compose.remote.creation.compose.layout.RemoteAlignment getBottomStart();
+    method @InaccessibleFromKotlin public androidx.compose.remote.creation.compose.layout.RemoteAlignment getCenter();
+    method @InaccessibleFromKotlin public androidx.compose.remote.creation.compose.layout.RemoteAlignment getCenterEnd();
+    method @InaccessibleFromKotlin public androidx.compose.remote.creation.compose.layout.RemoteAlignment.Horizontal getCenterHorizontally();
+    method @InaccessibleFromKotlin public androidx.compose.remote.creation.compose.layout.RemoteAlignment getCenterStart();
+    method @InaccessibleFromKotlin public androidx.compose.remote.creation.compose.layout.RemoteAlignment.Vertical getCenterVertically();
+    method @InaccessibleFromKotlin public androidx.compose.remote.creation.compose.layout.RemoteAlignment.Horizontal getEnd();
+    method @InaccessibleFromKotlin public androidx.compose.remote.creation.compose.layout.RemoteAlignment.Horizontal getStart();
+    method @InaccessibleFromKotlin public androidx.compose.remote.creation.compose.layout.RemoteAlignment.Vertical getTop();
+    method @InaccessibleFromKotlin public androidx.compose.remote.creation.compose.layout.RemoteAlignment getTopCenter();
+    method @InaccessibleFromKotlin public androidx.compose.remote.creation.compose.layout.RemoteAlignment getTopEnd();
+    method @InaccessibleFromKotlin public androidx.compose.remote.creation.compose.layout.RemoteAlignment getTopStart();
+    property public androidx.compose.remote.creation.compose.layout.RemoteAlignment.Vertical Bottom;
+    property public androidx.compose.remote.creation.compose.layout.RemoteAlignment BottomCenter;
+    property public androidx.compose.remote.creation.compose.layout.RemoteAlignment BottomEnd;
+    property public androidx.compose.remote.creation.compose.layout.RemoteAlignment BottomStart;
+    property public androidx.compose.remote.creation.compose.layout.RemoteAlignment Center;
+    property public androidx.compose.remote.creation.compose.layout.RemoteAlignment CenterEnd;
+    property public androidx.compose.remote.creation.compose.layout.RemoteAlignment.Horizontal CenterHorizontally;
+    property public androidx.compose.remote.creation.compose.layout.RemoteAlignment CenterStart;
+    property public androidx.compose.remote.creation.compose.layout.RemoteAlignment.Vertical CenterVertically;
+    property public androidx.compose.remote.creation.compose.layout.RemoteAlignment.Horizontal End;
+    property public androidx.compose.remote.creation.compose.layout.RemoteAlignment.Horizontal Start;
+    property public androidx.compose.remote.creation.compose.layout.RemoteAlignment.Vertical Top;
+    property public androidx.compose.remote.creation.compose.layout.RemoteAlignment TopCenter;
+    property public androidx.compose.remote.creation.compose.layout.RemoteAlignment TopEnd;
+    property public androidx.compose.remote.creation.compose.layout.RemoteAlignment TopStart;
+  }
+
+  @androidx.compose.runtime.Stable public static sealed nonexhaustive interface RemoteAlignment.Horizontal {
+  }
+
+  @androidx.compose.runtime.Stable public static sealed nonexhaustive interface RemoteAlignment.Vertical {
+  }
+
+  @androidx.compose.runtime.Immutable public final class RemoteArrangement {
+    method @InaccessibleFromKotlin public androidx.compose.remote.creation.compose.layout.RemoteArrangement.Vertical getBottom();
+    method @InaccessibleFromKotlin public androidx.compose.remote.creation.compose.layout.RemoteArrangement.HorizontalOrVertical getCenter();
+    method @InaccessibleFromKotlin public androidx.compose.remote.creation.compose.layout.RemoteArrangement.Horizontal getEnd();
+    method @InaccessibleFromKotlin public androidx.compose.remote.creation.compose.layout.RemoteArrangement.HorizontalOrVertical getSpaceAround();
+    method @InaccessibleFromKotlin public androidx.compose.remote.creation.compose.layout.RemoteArrangement.HorizontalOrVertical getSpaceBetween();
+    method @InaccessibleFromKotlin public androidx.compose.remote.creation.compose.layout.RemoteArrangement.HorizontalOrVertical getSpaceEvenly();
+    method @InaccessibleFromKotlin public androidx.compose.remote.creation.compose.layout.RemoteArrangement.Horizontal getStart();
+    method @InaccessibleFromKotlin public androidx.compose.remote.creation.compose.layout.RemoteArrangement.Vertical getTop();
+    method @androidx.compose.runtime.Stable public androidx.compose.remote.creation.compose.layout.RemoteArrangement.HorizontalOrVertical spacedBy(androidx.compose.remote.creation.compose.state.RemoteDp space);
+    method @androidx.compose.runtime.Stable public androidx.compose.remote.creation.compose.layout.RemoteArrangement.Horizontal spacedBy(androidx.compose.remote.creation.compose.state.RemoteDp space, androidx.compose.remote.creation.compose.layout.RemoteAlignment.Horizontal alignment);
+    method @androidx.compose.runtime.Stable public androidx.compose.remote.creation.compose.layout.RemoteArrangement.Vertical spacedBy(androidx.compose.remote.creation.compose.state.RemoteDp space, androidx.compose.remote.creation.compose.layout.RemoteAlignment.Vertical alignment);
+    method @androidx.compose.runtime.Stable public androidx.compose.remote.creation.compose.layout.RemoteArrangement.HorizontalOrVertical spacedBy(androidx.compose.remote.creation.compose.state.RemoteFloat space);
+    method @androidx.compose.runtime.Stable public androidx.compose.remote.creation.compose.layout.RemoteArrangement.Horizontal spacedBy(androidx.compose.remote.creation.compose.state.RemoteFloat space, androidx.compose.remote.creation.compose.layout.RemoteAlignment.Horizontal alignment);
+    method @androidx.compose.runtime.Stable public androidx.compose.remote.creation.compose.layout.RemoteArrangement.Vertical spacedBy(androidx.compose.remote.creation.compose.state.RemoteFloat space, androidx.compose.remote.creation.compose.layout.RemoteAlignment.Vertical alignment);
+    property public androidx.compose.remote.creation.compose.layout.RemoteArrangement.Vertical Bottom;
+    property public androidx.compose.remote.creation.compose.layout.RemoteArrangement.HorizontalOrVertical Center;
+    property public androidx.compose.remote.creation.compose.layout.RemoteArrangement.Horizontal End;
+    property public androidx.compose.remote.creation.compose.layout.RemoteArrangement.HorizontalOrVertical SpaceAround;
+    property public androidx.compose.remote.creation.compose.layout.RemoteArrangement.HorizontalOrVertical SpaceBetween;
+    property public androidx.compose.remote.creation.compose.layout.RemoteArrangement.HorizontalOrVertical SpaceEvenly;
+    property public androidx.compose.remote.creation.compose.layout.RemoteArrangement.Horizontal Start;
+    property public androidx.compose.remote.creation.compose.layout.RemoteArrangement.Vertical Top;
+    field public static final androidx.compose.remote.creation.compose.layout.RemoteArrangement INSTANCE;
+  }
+
+  @androidx.compose.runtime.Stable public static sealed nonexhaustive interface RemoteArrangement.Horizontal {
+  }
+
+  @androidx.compose.runtime.Stable public static sealed nonexhaustive interface RemoteArrangement.HorizontalOrVertical extends androidx.compose.remote.creation.compose.layout.RemoteArrangement.Horizontal androidx.compose.remote.creation.compose.layout.RemoteArrangement.Vertical {
+  }
+
+  @androidx.compose.runtime.Stable public static sealed nonexhaustive interface RemoteArrangement.Vertical {
+  }
+
   public final class RemoteBoxKt {
     method @KotlinOnly @androidx.compose.remote.creation.compose.layout.RemoteComposable @androidx.compose.runtime.Composable public static void RemoteBox(optional androidx.compose.remote.creation.compose.modifier.RemoteModifier modifier);
     method @KotlinOnly @androidx.compose.remote.creation.compose.layout.RemoteComposable @androidx.compose.runtime.Composable public static void RemoteBox(optional androidx.compose.remote.creation.compose.modifier.RemoteModifier modifier, optional androidx.compose.remote.creation.compose.layout.RemoteAlignment contentAlignment, kotlin.jvm.functions.Function1<androidx.compose.remote.creation.compose.layout.RemoteBoxScope,kotlin.Unit> content);

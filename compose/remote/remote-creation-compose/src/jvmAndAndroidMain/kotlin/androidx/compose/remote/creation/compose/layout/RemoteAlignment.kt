@@ -27,7 +27,14 @@ import androidx.compose.remote.creation.compose.layout.RemoteAlignment.Companion
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.Stable
 
-@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
+/**
+ * A remote equivalent of [androidx.compose.ui.Alignment]. It is used to define how a layout's
+ * children should be positioned.
+ *
+ * Pre-defined alignment objects are available through the companion object:
+ * - Horizontal: [Start], [CenterHorizontally], [End]
+ * - Vertical: [Top], [CenterVertically], [Bottom]
+ */
 @Stable
 public sealed interface RemoteAlignment {
     @get:Suppress("HiddenAbstractMethodInInterface")
@@ -37,86 +44,124 @@ public sealed interface RemoteAlignment {
     @get:RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
     public val vertical: Vertical
 
+    /**
+     * A remote equivalent of [androidx.compose.ui.Alignment.Horizontal]. It is used to define how a
+     * layout's children should be positioned horizontally.
+     *
+     * Pre-defined alignment objects are available: [Start], [CenterHorizontally], and [End].
+     */
     @Stable public sealed interface Horizontal
 
+    /**
+     * An alignment that defines how to place a child vertically inside a parent layout. This
+     * corresponds to [androidx.compose.ui.Alignment.Vertical].
+     *
+     * @see Top
+     * @see CenterVertically
+     * @see Bottom
+     */
     @Stable public sealed interface Vertical
 
+    /** A collection of common [RemoteAlignment]s aware of layout direction. */
     public companion object {
         // 2D Alignments.
 
+        /** Aligns the child at the top-start corner of the parent. */
         public val TopStart: RemoteAlignment =
             RemoteBiasAlignment(ColumnLayout.START, ColumnLayout.TOP)
 
+        /** Aligns the child at the top-center edge of the parent. */
         public val TopCenter: RemoteAlignment =
             RemoteBiasAlignment(ColumnLayout.CENTER, ColumnLayout.TOP)
 
+        /** Aligns the child at the top-end corner of the parent. */
         public val TopEnd: RemoteAlignment = RemoteBiasAlignment(ColumnLayout.END, ColumnLayout.TOP)
 
+        /** Aligns the child at the center-start edge of the parent. */
         public val CenterStart: RemoteAlignment =
             RemoteBiasAlignment(ColumnLayout.START, ColumnLayout.CENTER)
 
+        /** Aligns the child at the center of the parent both horizontally and vertically. */
         public val Center: RemoteAlignment =
             RemoteBiasAlignment(ColumnLayout.CENTER, ColumnLayout.CENTER)
 
+        /** Aligns the child at the center-end edge of the parent. */
         public val CenterEnd: RemoteAlignment =
             RemoteBiasAlignment(ColumnLayout.END, ColumnLayout.CENTER)
 
+        /** Aligns the child at the bottom-start corner of the parent. */
         public val BottomStart: RemoteAlignment =
             RemoteBiasAlignment(ColumnLayout.START, ColumnLayout.BOTTOM)
 
+        /** Aligns the child at the bottom-center edge of the parent. */
         public val BottomCenter: RemoteAlignment =
             RemoteBiasAlignment(ColumnLayout.CENTER, ColumnLayout.BOTTOM)
 
+        /** Aligns the child at the bottom-end corner of the parent. */
         public val BottomEnd: RemoteAlignment =
             RemoteBiasAlignment(ColumnLayout.END, ColumnLayout.BOTTOM)
 
         // 1D Alignment.Verticals.
 
+        /** Aligns the child at the top edge of the parent. */
         public val Top: Vertical = RemoteBiasAlignment.Vertical(ColumnLayout.TOP)
 
+        /** Aligns the child vertically in the center of the parent. */
         public val CenterVertically: Vertical = RemoteBiasAlignment.Vertical(ColumnLayout.CENTER)
 
+        /** Aligns the child at the bottom edge of the parent. */
         public val Bottom: Vertical = RemoteBiasAlignment.Vertical(ColumnLayout.BOTTOM)
 
         // 1D Alignment.Horizontals.
 
+        /** Aligns the child at the start edge of the parent. */
         public val Start: Horizontal = RemoteBiasAlignment.Horizontal(ColumnLayout.START)
 
+        /** Aligns the child horizontally in the center of the parent. */
         public val CenterHorizontally: Horizontal =
             RemoteBiasAlignment.Horizontal(ColumnLayout.CENTER)
 
+        /** Aligns the child at the end edge of the parent. */
         public val End: Horizontal = RemoteBiasAlignment.Horizontal(ColumnLayout.END)
     }
 }
 
-@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
+/** A collection of common [RemoteAlignment]s unaware of the layout direction. */
 @Immutable
 public object RemoteAbsoluteAlignment {
     // 2D AbsoluteAlignments.
 
+    /** The child is positioned at the top-left corner of the parent. */
     public val TopLeft: RemoteAlignment =
         RemoteBiasAbsoluteAlignment(ColumnLayout.START, ColumnLayout.TOP)
 
+    /** The child is positioned at the top-right corner of the parent. */
     public val TopRight: RemoteAlignment =
         RemoteBiasAbsoluteAlignment(ColumnLayout.END, ColumnLayout.TOP)
 
+    /** The child is positioned at the center-left edge of the parent. */
     public val CenterLeft: RemoteAlignment =
         RemoteBiasAbsoluteAlignment(ColumnLayout.START, ColumnLayout.CENTER)
 
+    /** The child is positioned at the center-right edge of the parent. */
     public val CenterRight: RemoteAlignment =
         RemoteBiasAbsoluteAlignment(ColumnLayout.END, ColumnLayout.CENTER)
 
+    /** The child is positioned at the bottom-left corner of the parent. */
     public val BottomLeft: RemoteAlignment =
         RemoteBiasAbsoluteAlignment(ColumnLayout.START, ColumnLayout.BOTTOM)
 
+    /** The child is positioned at the bottom-right corner of the parent. */
     public val BottomRight: RemoteAlignment =
         RemoteBiasAbsoluteAlignment(ColumnLayout.END, ColumnLayout.BOTTOM)
 
     // 1D RemoteBiasAbsoluteAlignment.Horizontals.
 
+    /** The child is positioned at the left edge of the parent. */
     public val Left: RemoteAlignment.Horizontal =
         RemoteBiasAbsoluteAlignment.Horizontal(ColumnLayout.START)
 
+    /** The child is positioned at the right edge of the parent. */
     public val Right: RemoteAlignment.Horizontal =
         RemoteBiasAbsoluteAlignment.Horizontal(ColumnLayout.END)
 }

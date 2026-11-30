@@ -31,56 +31,143 @@ private const val LEFT = 101
 private const val CENTER = 102
 private const val RIGHT = 103
 
-@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
+/**
+ * In remote-compose, an arrangement is a contract for how to lay out children in a container that
+ * allows for more than one child. This is a mirror of
+ * [androidx.compose.foundation.layout.Arrangement]
+ */
 @Immutable
 public object RemoteArrangement {
 
+    /** A contract for laying out children horizontally. */
     @Stable public sealed interface Horizontal
 
+    /** A contract for laying out children vertically. */
     @Stable public sealed interface Vertical
 
+    /** A contract for laying out children horizontally or vertically. */
     @Stable public sealed interface HorizontalOrVertical : Horizontal, Vertical
 
+    /**
+     * Place children horizontally such that they are as close as possible to the start of the main
+     * axis.
+     */
     public val Start: RemoteArrangement.Horizontal = HorizontalArrangement(ColumnLayout.START)
+    /**
+     * Place children horizontally such that they are as close as possible to the end of the main
+     * axis.
+     */
     public val End: RemoteArrangement.Horizontal = HorizontalArrangement(ColumnLayout.END)
+    /**
+     * Place children vertically such that they are as close as possible to the top of the main
+     * axis.
+     */
     public val Top: RemoteArrangement.Vertical = VerticalArrangement(ColumnLayout.TOP)
+    /**
+     * Place children vertically such that they are as close as possible to the bottom of the main
+     * axis.
+     */
     public val Bottom: RemoteArrangement.Vertical = VerticalArrangement(ColumnLayout.BOTTOM)
+    /** Place children such that they are centered on the main axis. */
     public val Center: RemoteArrangement.HorizontalOrVertical =
         HorizontalOrVerticalArrangement(ColumnLayout.CENTER)
 
+    /** Place children with equal space between them, including the edges. */
     public val SpaceEvenly: RemoteArrangement.HorizontalOrVertical =
         HorizontalOrVerticalArrangement(ColumnLayout.SPACE_EVENLY)
+    /** Place children with equal space between them, but not on the edges. */
     public val SpaceBetween: RemoteArrangement.HorizontalOrVertical =
         HorizontalOrVerticalArrangement(ColumnLayout.SPACE_BETWEEN)
+    /** Place children with equal space around them. */
     public val SpaceAround: RemoteArrangement.HorizontalOrVertical =
         HorizontalOrVerticalArrangement(ColumnLayout.SPACE_AROUND)
 
+    /**
+     * Place children such that each two adjacent ones are spaced by a fixed [space] distance across
+     * the main axis. The spacing will be subtracted from the available space that the children can
+     * occupy.
+     *
+     * @param space The space between adjacent children.
+     * @return a [RemoteArrangement.HorizontalOrVertical] that spaces adjacent children by [space]
+     */
     @Stable
     public fun spacedBy(space: RemoteDp): RemoteArrangement.HorizontalOrVertical =
         RemoteSpacedArrangement(space)
 
+    /**
+     * Place children such that each two adjacent ones are spaced by a fixed [space] distance in
+     * pixels across the main axis. The spacing will be subtracted from the available space that the
+     * children can occupy.
+     *
+     * @param space The space between adjacent children, in pixels.
+     * @return a [RemoteArrangement.HorizontalOrVertical] that spaces adjacent children by [space]
+     */
     @Stable
     public fun spacedBy(space: RemoteFloat): RemoteArrangement.HorizontalOrVertical =
         RemoteFloatSpacedArrangement(space)
 
+    /**
+     * Place children horizontally such that each two adjacent ones are spaced by a fixed [space]
+     * distance. The spacing will be subtracted from the available width that the children can
+     * occupy. An [alignment] can be specified to align the spaced children horizontally inside the
+     * parent, in case there is empty width remaining.
+     *
+     * @param space The [RemoteDp] space between adjacent children.
+     * @param alignment The [RemoteAlignment.Horizontal] of the spaced children inside the parent.
+     * @return a [RemoteArrangement.Horizontal] that spaces adjacent children by [space] aligned by
+     *   [alignment]
+     */
     @Stable
     public fun spacedBy(
         space: RemoteDp,
         alignment: RemoteAlignment.Horizontal,
     ): RemoteArrangement.Horizontal = RemoteSpacedHorizontalArrangement(space, alignment)
 
+    /**
+     * Place children horizontally such that each two adjacent ones are spaced by a fixed [space]
+     * distance in pixels. The spacing will be subtracted from the available width that the children
+     * can occupy. An [alignment] can be specified to align the spaced children horizontally inside
+     * the parent, in case there is empty width remaining.
+     *
+     * @param space The [RemoteFloat] space between adjacent children, in pixels.
+     * @param alignment The [RemoteAlignment.Horizontal] of the spaced children inside the parent.
+     * @return a [RemoteArrangement.Horizontal] that spaces adjacent children by [space] aligned by
+     *   [alignment]
+     */
     @Stable
     public fun spacedBy(
         space: RemoteFloat,
         alignment: RemoteAlignment.Horizontal,
     ): RemoteArrangement.Horizontal = RemoteFloatSpacedHorizontalArrangement(space, alignment)
 
+    /**
+     * Place children vertically such that each two adjacent ones are spaced by a fixed [space]
+     * distance. The spacing will be subtracted from the available height that the children can
+     * occupy. An [alignment] can be specified to align the spaced children vertically inside the
+     * parent, in case there is empty height remaining.
+     *
+     * @param space The [RemoteDp] space between adjacent children.
+     * @param alignment The [RemoteAlignment.Vertical] of the spaced children inside the parent.
+     * @return a [RemoteArrangement.Vertical] that spaces adjacent children by [space] aligned by
+     *   [alignment]
+     */
     @Stable
     public fun spacedBy(
         space: RemoteDp,
         alignment: RemoteAlignment.Vertical,
     ): RemoteArrangement.Vertical = RemoteSpacedVerticalArrangement(space, alignment)
 
+    /**
+     * Place children vertically such that each two adjacent ones are spaced by a fixed [space]
+     * distance in pixels. The spacing will be subtracted from the available height that the
+     * children can occupy. An [alignment] can be specified to align the spaced children vertically
+     * inside the parent, in case there is empty height remaining.
+     *
+     * @param space The [RemoteFloat] space between adjacent children, in pixels.
+     * @param alignment The [RemoteAlignment.Vertical] of the spaced children inside the parent.
+     * @return a [RemoteArrangement.Vertical] that spaces adjacent children by [space] aligned by
+     *   [alignment]
+     */
     @Stable
     public fun spacedBy(
         space: RemoteFloat,
@@ -89,29 +176,82 @@ public object RemoteArrangement {
 
     @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
     public object Absolute {
+        /**
+         * Place children horizontally such that they are as close as possible to the left edge of
+         * the [RemoteRow].
+         */
         public val Left: RemoteArrangement.Horizontal = HorizontalArrangement(LEFT)
 
+        /**
+         * Place children such that they are as close as possible to the middle of the [RemoteRow].
+         */
         public val Center: RemoteArrangement.Horizontal = HorizontalArrangement(CENTER)
 
+        /**
+         * Place children horizontally such that they are as close as possible to the right edge of
+         * the [RemoteRow].
+         */
         public val Right: RemoteArrangement.Horizontal = HorizontalArrangement(RIGHT)
 
+        /**
+         * Place children such that they are spaced evenly across the main axis, without free space
+         * before the first child or after the last child.
+         */
         public val SpaceBetween: RemoteArrangement.Horizontal =
             HorizontalArrangement(ColumnLayout.SPACE_BETWEEN)
 
+        /**
+         * Place children such that they are spaced evenly across the main axis, including free
+         * space before the first child and after the last child.
+         */
         public val SpaceEvenly: RemoteArrangement.Horizontal =
             HorizontalArrangement(ColumnLayout.SPACE_EVENLY)
 
+        /**
+         * Place children such that they are spaced evenly horizontally, including free space before
+         * the first child and after the last child, but half the amount of space existing otherwise
+         * between two consecutive children.
+         */
         public val SpaceAround: RemoteArrangement.Horizontal =
             HorizontalArrangement(ColumnLayout.SPACE_AROUND)
 
+        /**
+         * Place children such that each two adjacent ones are spaced by a fixed [space] distance
+         * across the main axis. The spacing will be subtracted from the available space that the
+         * children can occupy.
+         *
+         * @param space The space between adjacent children.
+         * @return a [RemoteArrangement.HorizontalOrVertical] that spaces adjacent children by
+         *   [space]
+         */
         @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
         public fun spacedBy(space: RemoteDp): RemoteArrangement.HorizontalOrVertical =
             RemoteSpacedArrangement(space)
 
+        /**
+         * Place children such that each two adjacent ones are spaced by a fixed [space] distance
+         * across the main axis. The spacing will be subtracted from the available space that the
+         * children can occupy.
+         *
+         * @param space The space between adjacent children.
+         * @return a [RemoteArrangement.HorizontalOrVertical] that spaces adjacent children by
+         *   [space]
+         */
         @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
         public fun spacedBy(space: RemoteFloat): RemoteArrangement.HorizontalOrVertical =
             RemoteFloatSpacedArrangement(space)
 
+        /**
+         * Place children horizontally such that each two adjacent ones are spaced by a fixed
+         * [space] distance. The spacing will be subtracted from the available width that the
+         * children can occupy. An [alignment] can be specified to align the spaced children
+         * horizontally inside the parent, in case there is empty width remaining.
+         *
+         * @param space The space between adjacent children.
+         * @param alignment The alignment of the spaced children inside the parent.
+         * @return a [RemoteArrangement.Horizontal] that spaces adjacent children by [space],
+         *   aligned by [alignment]
+         */
         @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
         public fun spacedBy(
             space: RemoteDp,
@@ -119,6 +259,17 @@ public object RemoteArrangement {
         ): RemoteArrangement.Horizontal =
             RemoteSpacedAbsoluteHorizontalArrangement(space, alignment)
 
+        /**
+         * Place children horizontally such that each two adjacent ones are spaced by a fixed
+         * [space] distance. The spacing will be subtracted from the available width that the
+         * children can occupy. An [alignment] can be specified to align the spaced children
+         * horizontally inside the parent, in case there is empty width remaining.
+         *
+         * @param space The space between adjacent children.
+         * @param alignment The alignment of the spaced children inside the parent.
+         * @return a [RemoteArrangement.Horizontal] that spaces adjacent children by [space],
+         *   aligned by [alignment]
+         */
         @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
         public fun spacedBy(
             space: RemoteFloat,
@@ -126,12 +277,34 @@ public object RemoteArrangement {
         ): RemoteArrangement.Horizontal =
             RemoteFloatSpacedAbsoluteHorizontalArrangement(space, alignment)
 
+        /**
+         * Place children horizontally such that each two adjacent ones are spaced by a fixed
+         * [space] distance. The spacing will be subtracted from the available width that the
+         * children can occupy. An [alignment] can be specified to align the spaced children
+         * horizontally inside the parent, in case there is empty width remaining.
+         *
+         * @param space The space between adjacent children.
+         * @param alignment The alignment of the spaced children inside the parent.
+         * @return a [RemoteArrangement.Vertical] that spaces adjacent children by [space] aligned
+         *   by [alignment]
+         */
         @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
         public fun spacedBy(
             space: RemoteDp,
             alignment: RemoteAlignment.Vertical,
         ): RemoteArrangement.Vertical = RemoteSpacedVerticalArrangement(space, alignment)
 
+        /**
+         * Place children horizontally such that each two adjacent ones are spaced by a fixed
+         * [space] distance. The spacing will be subtracted from the available width that the
+         * children can occupy. An [alignment] can be specified to align the spaced children
+         * horizontally inside the parent, in case there is empty width remaining.
+         *
+         * @param space The space between adjacent children.
+         * @param alignment The alignment of the spaced children inside the parent.
+         * @return a [RemoteArrangement.Vertical] that spaces adjacent children by [space] aligned
+         *   by [alignment]
+         */
         @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
         public fun spacedBy(
             space: RemoteFloat,
