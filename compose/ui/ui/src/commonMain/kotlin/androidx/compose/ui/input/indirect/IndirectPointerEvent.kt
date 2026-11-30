@@ -225,3 +225,9 @@ public class IndirectPointerInputChange(
         }
     }
 }
+
+internal fun IndirectPointerInputChange.changedToDownIgnoreConsumed(): Boolean =
+    !previousPressed && pressed
+
+internal fun IndirectPointerInputChange.changedToUpIgnoreConsumed(): Boolean =
+    previousPressed && !pressed

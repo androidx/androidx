@@ -22,6 +22,9 @@ import android.view.VelocityTracker
 import androidx.compose.ui.AndroidComposeUiFlags
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.indirect.IndirectPointerInputChange
+import androidx.compose.ui.input.indirect.changedToDownIgnoreConsumed
+import androidx.compose.ui.input.indirect.changedToUpIgnoreConsumed
 import androidx.compose.ui.input.pointer.PointerInputChange
 import androidx.compose.ui.input.pointer.changedToDownIgnoreConsumed
 import androidx.compose.ui.input.pointer.changedToUpIgnoreConsumed
@@ -111,6 +114,56 @@ internal class FrameworkVelocityTracker : PlatformVelocityTracker {
                 MotionEvent.ACTION_UP,
                 event.originalEventPosition + offset,
             )
+        }
+    }
+
+    override fun addIndirectPointerInputChange(event: IndirectPointerInputChange) {
+        // Indirect pointer positions are on the input device, not relative to a layout node, so
+        // position is used directly instead of originalEventPosition.
+        if (event.changedToDownIgnoreConsumed()) {
+            addMovement(event.uptimeMillis, MotionEvent.ACTION_DOWN, event.position)
+        } else if (!event.changedToUpIgnoreConsumed()) {
+            // On API 33 and below, send each historical event separately so consumeMotionEvent can
+            // check per-sample timestamp gaps (and duplicate timestamps on API 28).
+            if (Build.VERSION.SDK_INT <= Build.VERSION_CODES.TIRAMISU) {
+                event.historical.fastForEach {
+                    addMovement(it.uptimeMillis, MotionEvent.ACTION_MOVE, it.position)
+                }
+                addMovement(event.uptimeMillis, MotionEvent.ACTION_MOVE, event.position)
+            } else if (event.historical.isNotEmpty()) {
+                val oldestEvent = event.historical.first()
+                val motionEvent =
+                    obtainMotionEvent(
+                        oldestEvent.uptimeMillis,
+                        MotionEvent.ACTION_MOVE,
+                        oldestEvent.position,
+                    )
+                for (i in 1..event.historical.lastIndex) {
+                    val historicalChange = event.historical[i]
+                    motionEvent.addBatch(
+                        historicalChange.uptimeMillis,
+                        historicalChange.position.x,
+                        historicalChange.position.y,
+                        0f, /* pressure */
+                        0f, /* size */
+                        0, /* metaState */
+                    )
+                }
+
+                motionEvent.addBatch(
+                    event.uptimeMillis,
+                    event.position.x,
+                    event.position.y,
+                    0f, /* pressure */
+                    0f, /* size */
+                    0, /* metaState */
+                )
+                consumeMotionEvent(motionEvent)
+            } else {
+                addMovement(event.uptimeMillis, MotionEvent.ACTION_MOVE, event.position)
+            }
+        } else if (event.changedToUpIgnoreConsumed()) {
+            addMovement(event.uptimeMillis, MotionEvent.ACTION_UP, event.position)
         }
     }
 

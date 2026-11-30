@@ -17,6 +17,7 @@
 package androidx.compose.ui.input.pointer.util
 
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.indirect.IndirectPointerInputChange
 import androidx.compose.ui.input.pointer.HistoricalChange
 import androidx.compose.ui.input.pointer.PointerId
 import androidx.compose.ui.input.pointer.PointerInputChange
@@ -210,6 +211,318 @@ class FrameworkVelocityTrackerTest {
 
         tracker.addPosition(1000L, Offset(1000f, 1000f))
         assertThat(tracker.calculateVelocity(MaximumVelocity)).isEqualTo(Velocity.Zero)
+    }
+
+    @Test
+    fun addIndirectPointerInputChange_generatesVelocityAndResetsOnDown() {
+        val tracker = FrameworkVelocityTracker()
+        val timeStep = 10L
+        val stepCount = 10
+        val xStep = 10f
+        val yStep = -10f
+
+        tracker.addIndirectPointerInputChange(
+            IndirectPointerInputChange(
+                id = PointerId(0L),
+                uptimeMillis = 0L,
+                position = Offset.Zero,
+                pressed = true,
+                pressure = 1.0f,
+                previousUptimeMillis = 0L,
+                previousPosition = Offset.Zero,
+                previousPressed = false,
+            )
+        )
+        for (i in 1..stepCount) {
+            tracker.addIndirectPointerInputChange(
+                IndirectPointerInputChange(
+                    id = PointerId(0L),
+                    uptimeMillis = i * timeStep,
+                    position = Offset(i * xStep, i * yStep),
+                    pressed = true,
+                    pressure = 1.0f,
+                    previousUptimeMillis = (i - 1) * timeStep,
+                    previousPosition = Offset((i - 1) * xStep, (i - 1) * yStep),
+                    previousPressed = true,
+                )
+            )
+        }
+        tracker.addIndirectPointerInputChange(
+            IndirectPointerInputChange(
+                id = PointerId(0L),
+                uptimeMillis = stepCount * timeStep,
+                position = Offset(stepCount * xStep, stepCount * yStep),
+                pressed = false,
+                pressure = 0.0f,
+                previousUptimeMillis = stepCount * timeStep,
+                previousPosition = Offset(stepCount * xStep, stepCount * yStep),
+                previousPressed = true,
+            )
+        )
+
+        val velocity = tracker.calculateVelocity(MaximumVelocity)
+        assertThat(velocity.x).isGreaterThan(0f)
+        assertThat(velocity.y).isLessThan(0f)
+
+        tracker.addIndirectPointerInputChange(
+            IndirectPointerInputChange(
+                id = PointerId(0L),
+                uptimeMillis = (stepCount + 1) * timeStep,
+                position = Offset.Zero,
+                pressed = true,
+                pressure = 1.0f,
+                previousUptimeMillis = stepCount * timeStep,
+                previousPosition = Offset(stepCount * xStep, stepCount * yStep),
+                previousPressed = false,
+            )
+        )
+        assertThat(tracker.calculateVelocity(MaximumVelocity)).isEqualTo(Velocity.Zero)
+    }
+
+    @Test
+    fun addIndirectPointerInputChange_withHistory_matchesAddPositionAndResetsOnDown() {
+        val tracker = FrameworkVelocityTracker()
+        val reference = FrameworkVelocityTracker()
+        val timeStep = 10L
+        val stepCount = 10
+        val start = Offset(1000f, 1000f)
+
+        tracker.addIndirectPointerInputChange(
+            IndirectPointerInputChange(
+                id = PointerId(0L),
+                uptimeMillis = 0L,
+                position = start,
+                pressed = true,
+                pressure = 1.0f,
+                previousUptimeMillis = 0L,
+                previousPosition = start,
+                previousPressed = false,
+            )
+        )
+        reference.addPosition(0L, start)
+
+        val history = mutableListOf<HistoricalChange>()
+        for (i in 1 until stepCount) {
+            val pos = Offset(start.x - (i * i * 10f), start.y - (i * i * 5f))
+            history.add(HistoricalChange(i * timeStep, pos))
+            reference.addPosition(i * timeStep, pos)
+        }
+        val finalPos =
+            Offset(start.x - (stepCount * stepCount * 10f), start.y - (stepCount * stepCount * 5f))
+        tracker.addIndirectPointerInputChange(
+            IndirectPointerInputChange(
+                id = PointerId(0L),
+                uptimeMillis = stepCount * timeStep,
+                position = finalPos,
+                pressed = true,
+                pressure = 1.0f,
+                previousUptimeMillis = 0L,
+                previousPosition = start,
+                previousPressed = true,
+                historical = history,
+            )
+        )
+        reference.addPosition(stepCount * timeStep, finalPos)
+
+        tracker.addIndirectPointerInputChange(
+            IndirectPointerInputChange(
+                id = PointerId(0L),
+                uptimeMillis = (stepCount + 1) * timeStep,
+                position = finalPos,
+                pressed = false,
+                pressure = 0.0f,
+                previousUptimeMillis = stepCount * timeStep,
+                previousPosition = finalPos,
+                previousPressed = true,
+            )
+        )
+
+        val velocity = tracker.calculateVelocity(MaximumVelocity)
+        val expected = reference.calculateVelocity(MaximumVelocity)
+        assertThat(velocity.x).isLessThan(0f)
+        assertThat(velocity.y).isLessThan(0f)
+        assertThat(velocity.x).isWithin(0.1f).of(expected.x)
+        assertThat(velocity.y).isWithin(0.1f).of(expected.y)
+
+        tracker.addIndirectPointerInputChange(
+            IndirectPointerInputChange(
+                id = PointerId(0L),
+                uptimeMillis = (stepCount + 2) * timeStep,
+                position = start,
+                pressed = true,
+                pressure = 1.0f,
+                previousUptimeMillis = (stepCount + 1) * timeStep,
+                previousPosition = finalPos,
+                previousPressed = false,
+            )
+        )
+        assertThat(tracker.calculateVelocity(MaximumVelocity)).isEqualTo(Velocity.Zero)
+    }
+
+    @Test
+    fun addIndirectPointerInputChange_singleHistoricalEvent_matchesAddPosition() {
+        val tracker = FrameworkVelocityTracker()
+        val reference = FrameworkVelocityTracker()
+
+        tracker.addIndirectPointerInputChange(
+            IndirectPointerInputChange(
+                id = PointerId(0L),
+                uptimeMillis = 0L,
+                position = Offset(1000f, 500f),
+                pressed = true,
+                pressure = 1.0f,
+                previousUptimeMillis = 0L,
+                previousPosition = Offset(1000f, 500f),
+                previousPressed = false,
+            )
+        )
+        reference.addPosition(0L, Offset(1000f, 500f))
+
+        tracker.addIndirectPointerInputChange(
+            IndirectPointerInputChange(
+                id = PointerId(0L),
+                uptimeMillis = 20L,
+                position = Offset(800f, 400f),
+                pressed = true,
+                pressure = 1.0f,
+                previousUptimeMillis = 0L,
+                previousPosition = Offset(1000f, 500f),
+                previousPressed = true,
+                historical = listOf(HistoricalChange(10L, Offset(990f, 495f))),
+            )
+        )
+        reference.addPosition(10L, Offset(990f, 495f))
+        reference.addPosition(20L, Offset(800f, 400f))
+
+        val velocity = tracker.calculateVelocity(MaximumVelocity)
+        val expected = reference.calculateVelocity(MaximumVelocity)
+        assertThat(velocity.x).isLessThan(0f)
+        assertThat(velocity.y).isLessThan(0f)
+        assertThat(velocity.x).isWithin(0.1f).of(expected.x)
+        assertThat(velocity.y).isWithin(0.1f).of(expected.y)
+    }
+
+    @Test
+    fun addIndirectPointerInputChange_upAfter40msGap_resetsTracking() {
+        val tracker = FrameworkVelocityTracker()
+
+        tracker.addIndirectPointerInputChange(
+            IndirectPointerInputChange(
+                id = PointerId(0L),
+                uptimeMillis = 0L,
+                position = Offset(1000f, 0f),
+                pressed = true,
+                pressure = 1.0f,
+                previousUptimeMillis = 0L,
+                previousPosition = Offset(1000f, 0f),
+                previousPressed = false,
+            )
+        )
+        tracker.addIndirectPointerInputChange(
+            IndirectPointerInputChange(
+                id = PointerId(0L),
+                uptimeMillis = 10L,
+                position = Offset(900f, 0f),
+                pressed = true,
+                pressure = 1.0f,
+                previousUptimeMillis = 0L,
+                previousPosition = Offset(1000f, 0f),
+                previousPressed = true,
+            )
+        )
+        tracker.addIndirectPointerInputChange(
+            IndirectPointerInputChange(
+                id = PointerId(0L),
+                uptimeMillis = 20L,
+                position = Offset(800f, 0f),
+                pressed = true,
+                pressure = 1.0f,
+                previousUptimeMillis = 10L,
+                previousPosition = Offset(900f, 0f),
+                previousPressed = true,
+            )
+        )
+        tracker.addIndirectPointerInputChange(
+            IndirectPointerInputChange(
+                id = PointerId(0L),
+                uptimeMillis = 70L,
+                position = Offset(800f, 0f),
+                pressed = false,
+                pressure = 0.0f,
+                previousUptimeMillis = 20L,
+                previousPosition = Offset(800f, 0f),
+                previousPressed = true,
+            )
+        )
+
+        assertThat(tracker.calculateVelocity(MaximumVelocity)).isEqualTo(Velocity.Zero)
+    }
+
+    @Test
+    fun addIndirectPointerInputChange_upWithin40msGap_ignoresUpPosition() {
+        val tracker = FrameworkVelocityTracker()
+        val reference = FrameworkVelocityTracker()
+
+        tracker.addIndirectPointerInputChange(
+            IndirectPointerInputChange(
+                id = PointerId(0L),
+                uptimeMillis = 0L,
+                position = Offset(1000f, 0f),
+                pressed = true,
+                pressure = 1.0f,
+                previousUptimeMillis = 0L,
+                previousPosition = Offset(1000f, 0f),
+                previousPressed = false,
+            )
+        )
+        reference.addPosition(0L, Offset(1000f, 0f))
+
+        tracker.addIndirectPointerInputChange(
+            IndirectPointerInputChange(
+                id = PointerId(0L),
+                uptimeMillis = 10L,
+                position = Offset(900f, 0f),
+                pressed = true,
+                pressure = 1.0f,
+                previousUptimeMillis = 0L,
+                previousPosition = Offset(1000f, 0f),
+                previousPressed = true,
+            )
+        )
+        reference.addPosition(10L, Offset(900f, 0f))
+
+        tracker.addIndirectPointerInputChange(
+            IndirectPointerInputChange(
+                id = PointerId(0L),
+                uptimeMillis = 20L,
+                position = Offset(800f, 0f),
+                pressed = true,
+                pressure = 1.0f,
+                previousUptimeMillis = 10L,
+                previousPosition = Offset(900f, 0f),
+                previousPressed = true,
+            )
+        )
+        reference.addPosition(20L, Offset(800f, 0f))
+
+        tracker.addIndirectPointerInputChange(
+            IndirectPointerInputChange(
+                id = PointerId(0L),
+                uptimeMillis = 30L,
+                position = Offset(5000f, 5000f),
+                pressed = false,
+                pressure = 0.0f,
+                previousUptimeMillis = 20L,
+                previousPosition = Offset(800f, 0f),
+                previousPressed = true,
+            )
+        )
+
+        val velocity = tracker.calculateVelocity(MaximumVelocity)
+        val expected = reference.calculateVelocity(MaximumVelocity)
+        assertThat(velocity.x).isLessThan(0f)
+        assertThat(velocity.x).isWithin(0.1f).of(expected.x)
+        assertThat(velocity.y).isWithin(0.1f).of(expected.y)
     }
 }
 
