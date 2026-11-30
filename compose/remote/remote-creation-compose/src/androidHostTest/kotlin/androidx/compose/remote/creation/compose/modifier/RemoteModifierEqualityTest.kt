@@ -223,4 +223,9 @@ class RemoteModifierEqualityTest {
         val paddingValues = RemotePaddingValues(all = dynamicDp)
         assertThat(paddingValues).isEqualTo(paddingValues)
     }
+
+    @Test
+    fun companion_toString_returnsRemoteModifier() {
+        assertThat(RemoteModifier.toString()).isEqualTo("RemoteModifier")
+    }
 }
