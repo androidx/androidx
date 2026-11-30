@@ -20,7 +20,7 @@ package androidx.tracing
 
 /**
  * Records an exceptional event in a trace. This method rethrows the [throwable] after having
- * extracting all metadata worth tracing.
+ * extracting all metadata worth tracing. Nothing is recorded when the [category] is not enabled.
  *
  * @param category The [String] category. It's useful to categorize [TraceEvent]s, so that they can
  *   be filtered if necessary using the appropriate trace configuration.
@@ -32,7 +32,9 @@ public fun Tracer.recordExceptionAndThrow(
     name: String,
     throwable: Throwable,
 ): Nothing {
-    instant(category = category, name = name, metadataBlock = { addThrowable(throwable) })
+    if (isCategoryEnabled(category)) {
+        instant(category = category, name = name, metadataBlock = { addThrowable(throwable) })
+    }
     // Rethrow the exception so the caller knows something bad happened.
     throw throwable
 }

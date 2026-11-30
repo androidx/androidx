@@ -265,8 +265,9 @@ public abstract class Tracer {
         crossinline metadataBlock: EventMetadata.() -> Unit = {},
         crossinline block: () -> T,
     ): T {
+        val isEnabled = isCategoryEnabled(category)
         val closeable =
-            if (!isCategoryEnabled(category)) {
+            if (!isEnabled) {
                 EmptyCloseable
             } else {
                 beginSection(
@@ -282,11 +283,16 @@ public abstract class Tracer {
         try {
             return block()
         } catch (throwable: Throwable) {
-            recordExceptionAndThrow(
-                category = category,
-                name = "$name.exception",
-                throwable = throwable,
-            )
+            // Check isEnabled here to avoid string formatting for "$name.exception" (and
+            // exception stack-trace capture) in the tracing-disabled case.
+            if (isEnabled) {
+                recordExceptionAndThrow(
+                    category = category,
+                    name = "$name.exception",
+                    throwable = throwable,
+                )
+            }
+            throw throwable
         } finally {
             closeable.close()
         }
@@ -322,8 +328,9 @@ public abstract class Tracer {
         crossinline metadataBlock: EventMetadata.() -> Unit = {},
         crossinline block: suspend () -> T,
     ): T {
+        val isEnabled = isCategoryEnabled(category)
         val result =
-            if (!isCategoryEnabled(category)) {
+            if (!isEnabled) {
                 EmptyEventMetadataCloseable
             } else {
                 beginCoroutineSection(
@@ -354,11 +361,16 @@ public abstract class Tracer {
                 block()
             }
         } catch (throwable: Throwable) {
-            recordExceptionAndThrow(
-                category = category,
-                name = "$name.exception",
-                throwable = throwable,
-            )
+            // Check isEnabled here to avoid string formatting for "$name.exception" (and
+            // exception stack-trace capture) in the tracing-disabled case.
+            if (isEnabled) {
+                recordExceptionAndThrow(
+                    category = category,
+                    name = "$name.exception",
+                    throwable = throwable,
+                )
+            }
+            throw throwable
         } finally {
             // Only have the tokenContextElement be relevant for the execution of the suspending
             // `block` and not in this finally block.
@@ -368,6 +380,9 @@ public abstract class Tracer {
 
     /**
      * Emits a zero duration trace section.
+     *
+     * The event is dropped, and the [metadataBlock] is not invoked, when the [category] is not
+     * enabled.
      *
      * @param category The category that the trace section belongs to. Apps can potentially filter
      *   sections to the categories that they are interested in looking into.
@@ -383,6 +398,7 @@ public abstract class Tracer {
         token: PropagationToken? = null,
         crossinline metadataBlock: EventMetadata.() -> Unit = {},
     ) {
+        if (!isCategoryEnabled(category)) return
         val result = writeInstant(category = category, name = name, token = token)
         metadataBlock(result.metadata)
         result.metadata.dispatchToTraceSink()
