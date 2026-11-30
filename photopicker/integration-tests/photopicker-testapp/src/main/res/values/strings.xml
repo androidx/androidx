@@ -16,4 +16,120 @@
   -->
 <resources>
     <string name="app_label">Embedded Test Tool</string>
+    <string name="title_config">Configure Embedded PhotoPicker</string>
+    <string name="title_compose_picker">Compose Embedded Picker</string>
+    <string name="content_desc_back">Back</string>
+    <string name="content_desc_selected">Selected</string>
+    <string name="content_desc_expand">Expand</string>
+    <string name="content_desc_collapse">Collapse</string>
+    <string name="action_reset_defaults">Reset to defaults</string>
+
+    <!-- Extension gating chips -->
+    <string name="chip_ext_level">Ext %1$d+</string>
+    <string name="chip_requires_ext_level">Requires Ext %1$d</string>
+
+    <!-- Selection group -->
+    <string name="group_selection">Selection</string>
+    <string name="label_max_selection_limit">Max selection limit</string>
+    <string name="label_ordered_selection">Ordered selection</string>
+    <string name="desc_ordered_selection">Number items in the order they were picked</string>
+    <string name="label_media_types">Media types</string>
+    <string name="media_type_all">All</string>
+    <string name="media_type_images">Images</string>
+    <string name="media_type_videos">Videos</string>
+    <string name="media_type_custom">Custom</string>
+    <string name="label_custom_mime_types">Custom MIME types (comma separated)</string>
+    <string name="placeholder_custom_mime_types">e.g. image/gif, image/jpeg</string>
+
+    <!-- Appearance group -->
+    <string name="group_appearance">Appearance</string>
+
+    <!-- Selection: location metadata (Ext 23+) -->
+    <string name="label_request_location_metadata">Request location metadata</string>
+    <string name="desc_request_location_metadata">Ask for location metadata of the selected items; the user may still decline</string>
+    <string name="summary_location">Location</string>
+
+    <!-- Selection filters group (PhotoPickerSelectionParams, Ext 22+) -->
+    <string name="group_selection_filters">Selection filters</string>
+    <string name="label_apply_selection_filters">Apply selection filters</string>
+    <string name="desc_apply_selection_filters">Restrict pickable items by duration, resolution and size. Empty fields are not sent.</string>
+    <string name="label_min_video_duration">Min video (s)</string>
+    <string name="label_max_video_duration">Max video (s)</string>
+    <string name="label_min_resolution">Min resolution (px)</string>
+    <string name="label_max_resolution">Max resolution (px)</string>
+    <string name="label_max_item_size">Max item size (MB)</string>
+    <string name="label_max_batch_size">Max batch size (MB)</string>
+    <string name="summary_filters_active">Filters</string>
+
+    <!-- Launch behaviour: highlight type (Ext 21+) -->
+    <string name="label_highlight_type">Highlight layout</string>
+    <string name="desc_highlight_type">Grid requires “Start expanded”; otherwise the picker falls back to a section</string>
+    <string name="highlight_type_section">Section</string>
+    <string name="highlight_type_grid">Grid</string>
+    <string name="label_accent_color">Accent color</string>
+    <string name="accent_system_default">System accent</string>
+    <string name="accent_custom">Custom accent</string>
+    <string name="label_theme">Theme</string>
+    <string name="theme_system">System</string>
+    <string name="theme_light">Light</string>
+    <string name="theme_dark">Dark</string>
+
+    <!-- Launch behaviour group -->
+    <string name="group_launch_behaviour">Launch behaviour</string>
+    <string name="label_launch_expanded">Start expanded</string>
+    <string name="desc_launch_expanded">Open the picker in expanded mode instead of collapsed</string>
+    <string name="label_highlight">Highlight on open</string>
+    <string name="desc_highlight">Surface search results or an album first</string>
+    <string name="highlight_none">None</string>
+    <string name="highlight_search_query">Search query</string>
+    <string name="highlight_album">Album</string>
+    <string name="label_highlight_search_query">Search query to highlight</string>
+    <string name="label_highlight_album">Album to highlight</string>
+    <string name="album_camera">Camera</string>
+    <string name="album_favorites">Favorites</string>
+    <string name="album_videos">Videos</string>
+    <string name="album_screenshots">Screenshots</string>
+    <string name="album_downloads">Downloads</string>
+    <string name="album_custom">Custom</string>
+    <string name="label_custom_highlight_album_id">Custom album ID</string>
+    <string name="summary_launch_expanded">Expanded</string>
+    <string name="label_launch_tab">Starting tab</string>
+    <string name="tab_default">Default</string>
+    <string name="tab_photos">Photos</string>
+    <string name="tab_albums">Albums</string>
+    <string name="label_collapsed_mode_scrolling">Allow scrolling while collapsed</string>
+    <string name="desc_collapsed_mode_scrolling">Let the media grid scroll without expanding the picker first</string>
+    <string name="summary_collapsed_scrolling">Collapsed scrolling</string>
+
+    <!-- Appearance: grid aspect ratio (Ext 23+) -->
+    <string name="label_grid_aspect_ratio">Media grid aspect ratio</string>
+    <string name="aspect_ratio_default">Default</string>
+    <string name="aspect_ratio_1_1">1:1</string>
+    <string name="aspect_ratio_9_16">9:16</string>
+
+    <!-- Expanded-mode UI group (Ext 23+) -->
+    <string name="group_expanded_mode_ui">Expanded-mode UI</string>
+    <string name="label_show_selection_bar">Show selection bar</string>
+    <string name="desc_show_selection_bar">Show the selected-items bar while the picker is expanded</string>
+    <string name="summary_selection_bar_hidden">Selection bar hidden</string>
+
+    <!-- Summary / bottom bar -->
+    <string name="summary_limit">Limit %1$s</string>
+    <string name="summary_ordered">Ordered</string>
+    <string name="summary_accent">Custom accent</string>
+    <string name="btn_launch_picker">Launch picker</string>
+
+    <!-- Picker screen -->
+    <string name="hint_swipe_up">Swipe up the PhotoPicker to browse more media</string>
+    <string name="toast_selection_complete">Selection complete</string>
+    <string name="toast_session_error">Session error: %1$s</string>
+
+    <!-- Selection preview -->
+    <string name="preview_title">Selected media preview (%1$d)</string>
+    <string name="preview_no_media">No media selected</string>
+    <string name="preview_loading">Loading…</string>
+    <string name="content_desc_selected_media">Selected media</string>
+    <string name="label_pre_select_previous">Pre-select previously picked items (%1$d)</string>
+    <string name="desc_pre_select_previous">Start the next session with the items picked last time already selected</string>
+    <string name="summary_pre_selected">%1$d pre-selected</string>
 </resources>
