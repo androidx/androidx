@@ -49,8 +49,8 @@ public sealed class RemotePathNode(
      * Starts a new subpath at a point defined by a relative offset from the current point.
      * Corresponds to the `m` path data command.
      *
-     * @param dx The relative change in the x-coordinate.
-     * @param dy The relative change in the y-coordinate.
+     * @property dx The relative change in the x-coordinate.
+     * @property dy The relative change in the y-coordinate.
      */
     @Immutable
     @Suppress("DataClassDefinition")
@@ -60,8 +60,8 @@ public sealed class RemotePathNode(
      * Starts a new subpath at the given absolute (x,y) coordinate. Corresponds to the `M` path data
      * command.
      *
-     * @param x The absolute x-coordinate to move to.
-     * @param y The absolute y-coordinate to move to.
+     * @property x The absolute x-coordinate to move to.
+     * @property y The absolute y-coordinate to move to.
      */
     @Immutable
     @Suppress("DataClassDefinition")
@@ -71,8 +71,8 @@ public sealed class RemotePathNode(
      * Draws a line from the current point to a new point, defined by a relative offset. Corresponds
      * to the `l` path data command.
      *
-     * @param dx The relative change in the x-coordinate.
-     * @param dy The relative change in the y-coordinate.
+     * @property dx The relative change in the x-coordinate.
+     * @property dy The relative change in the y-coordinate.
      */
     @Immutable
     @Suppress("DataClassDefinition")
@@ -82,8 +82,8 @@ public sealed class RemotePathNode(
      * Draws a line from the current point to the specified absolute (x,y) coordinate. Corresponds
      * to the `L` path data command.
      *
-     * @param x The absolute x-coordinate of the line's end point.
-     * @param y The absolute y-coordinate of the line's end point.
+     * @property x The absolute x-coordinate of the line's end point.
+     * @property y The absolute y-coordinate of the line's end point.
      */
     @Immutable
     @Suppress("DataClassDefinition")
@@ -93,7 +93,7 @@ public sealed class RemotePathNode(
      * Draws a horizontal line from the current point, offset by a relative distance `dx`.
      * Corresponds to the `h` path data command.
      *
-     * @param dx The relative change in the x-coordinate.
+     * @property dx The relative change in the x-coordinate.
      */
     @Immutable
     @Suppress("DataClassDefinition")
@@ -103,7 +103,7 @@ public sealed class RemotePathNode(
      * Draws a horizontal line from the current point to the specified absolute x-coordinate.
      * Corresponds to the `H` path data command.
      *
-     * @param x The absolute x-coordinate of the line's end point.
+     * @property x The absolute x-coordinate of the line's end point.
      */
     @Immutable
     @Suppress("DataClassDefinition")
@@ -113,7 +113,7 @@ public sealed class RemotePathNode(
      * Draws a vertical line from the current point, offset by a relative distance `dy`. Corresponds
      * to the `v` path data command.
      *
-     * @param dy The relative change in the y-coordinate.
+     * @property dy The relative change in the y-coordinate.
      */
     @Immutable
     @Suppress("DataClassDefinition")
@@ -123,7 +123,7 @@ public sealed class RemotePathNode(
      * Draws a vertical line from the current point to the specified absolute y-coordinate.
      * Corresponds to the `V` path data command.
      *
-     * @param y The absolute y-coordinate of the line's end point.
+     * @property y The absolute y-coordinate of the line's end point.
      */
     @Immutable
     @Suppress("DataClassDefinition")
@@ -133,12 +133,12 @@ public sealed class RemotePathNode(
      * Draws a cubic Bézier curve from the current point to a new point using relative coordinates.
      * Corresponds to the `c` path data command.
      *
-     * @param dx1 The relative x-offset of the first control point.
-     * @param dy1 The relative y-offset of the first control point.
-     * @param dx2 The relative x-offset of the second control point.
-     * @param dy2 The relative y-offset of the second control point.
-     * @param dx3 The relative x-offset of the curve's end point.
-     * @param dy3 The relative y-offset of the curve's end point.
+     * @property dx1 The relative x-offset of the first control point.
+     * @property dy1 The relative y-offset of the first control point.
+     * @property dx2 The relative x-offset of the second control point.
+     * @property dy2 The relative y-offset of the second control point.
+     * @property dx3 The relative x-offset of the curve's end point.
+     * @property dy3 The relative y-offset of the curve's end point.
      */
     @Immutable
     @Suppress("DataClassDefinition")
@@ -155,12 +155,12 @@ public sealed class RemotePathNode(
      * Draws a cubic Bézier curve from the current point to a new point using absolute coordinates.
      * Corresponds to the `C` path data command.
      *
-     * @param x1 The absolute x-coordinate of the first control point.
-     * @param y1 The absolute y-coordinate of the first control point.
-     * @param x2 The absolute x-coordinate of the second control point.
-     * @param y2 The absolute y-coordinate of the second control point.
-     * @param x3 The absolute x-coordinate of the curve's end point.
-     * @param y3 The absolute y-coordinate of the curve's end point.
+     * @property x1 The absolute x-coordinate of the first control point.
+     * @property y1 The absolute y-coordinate of the first control point.
+     * @property x2 The absolute x-coordinate of the second control point.
+     * @property y2 The absolute y-coordinate of the second control point.
+     * @property x3 The absolute x-coordinate of the curve's end point.
+     * @property y3 The absolute y-coordinate of the curve's end point.
      */
     @Immutable
     @Suppress("DataClassDefinition")
@@ -178,10 +178,10 @@ public sealed class RemotePathNode(
      * connection to a previous curve by inferring its first control point as a reflection of the
      * last control point of the preceding command. Corresponds to the `s` path data command.
      *
-     * @param dx1 The relative x-offset of the second control point.
-     * @param dy1 The relative y-offset of the second control point.
-     * @param dx2 The relative x-offset of the curve's end point.
-     * @param dy2 The relative y-offset of the curve's end point.
+     * @property dx1 The relative x-offset of the second control point.
+     * @property dy1 The relative y-offset of the second control point.
+     * @property dx2 The relative x-offset of the curve's end point.
+     * @property dy2 The relative y-offset of the curve's end point.
      */
     @Immutable
     @Suppress("DataClassDefinition")
@@ -197,10 +197,10 @@ public sealed class RemotePathNode(
      * connection to a previous curve by inferring its first control point as a reflection of the
      * last control point of the preceding command. Corresponds to the `S` path data command.
      *
-     * @param x1 The absolute x-coordinate of the second control point.
-     * @param y1 The absolute y-coordinate of the second control point.
-     * @param x2 The absolute x-coordinate of the curve's end point.
-     * @param y2 The absolute y-coordinate of the curve's end point.
+     * @property x1 The absolute x-coordinate of the second control point.
+     * @property y1 The absolute y-coordinate of the second control point.
+     * @property x2 The absolute x-coordinate of the curve's end point.
+     * @property y2 The absolute y-coordinate of the curve's end point.
      */
     @Immutable
     @Suppress("DataClassDefinition")
@@ -215,10 +215,10 @@ public sealed class RemotePathNode(
      * Draws a quadratic Bézier curve from the current point to a new point using relative
      * coordinates. Corresponds to the `q` path data command.
      *
-     * @param dx1 The relative x-offset of the control point.
-     * @param dy1 The relative y-offset of the control point.
-     * @param dx2 The relative x-offset of the curve's end point.
-     * @param dy2 The relative y-offset of the curve's end point.
+     * @property dx1 The relative x-offset of the control point.
+     * @property dy1 The relative y-offset of the control point.
+     * @property dx2 The relative x-offset of the curve's end point.
+     * @property dy2 The relative y-offset of the curve's end point.
      */
     @Immutable
     @Suppress("DataClassDefinition")
@@ -233,10 +233,10 @@ public sealed class RemotePathNode(
      * Draws a quadratic Bézier curve from the current point to a new point using absolute
      * coordinates. Corresponds to the `Q` path data command.
      *
-     * @param x1 The absolute x-coordinate of the control point.
-     * @param y1 The absolute y-coordinate of the control point.
-     * @param x2 The absolute x-coordinate of the curve's end point.
-     * @param y2 The absolute y-coordinate of the curve's end point.
+     * @property x1 The absolute x-coordinate of the control point.
+     * @property y1 The absolute y-coordinate of the control point.
+     * @property x2 The absolute x-coordinate of the curve's end point.
+     * @property y2 The absolute y-coordinate of the curve's end point.
      */
     @Immutable
     @Suppress("DataClassDefinition")
@@ -252,8 +252,8 @@ public sealed class RemotePathNode(
      * seamless connection by inferring its control point as a reflection of the control point of
      * the preceding command. Corresponds to the `t` path data command.
      *
-     * @param dx The relative x-offset of the curve's end point.
-     * @param dy The relative y-offset of the curve's end point.
+     * @property dx The relative x-offset of the curve's end point.
+     * @property dy The relative y-offset of the curve's end point.
      */
     @Immutable
     @Suppress("DataClassDefinition")
@@ -265,8 +265,8 @@ public sealed class RemotePathNode(
      * seamless connection by inferring its control point as a reflection of the control point of
      * the preceding command. Corresponds to the `T` path data command.
      *
-     * @param x The absolute x-coordinate of the curve's end point.
-     * @param y The absolute y-coordinate of the curve's end point.
+     * @property x The absolute x-coordinate of the curve's end point.
+     * @property y The absolute y-coordinate of the curve's end point.
      */
     @Immutable
     @Suppress("DataClassDefinition")
@@ -276,11 +276,11 @@ public sealed class RemotePathNode(
     /**
      * Draws a conic curve from the current point to a new point using relative coordinates.
      *
-     * @param dx1 The relative x-offset of the control point.
-     * @param dy1 The relative y-offset of the control point.
-     * @param dx2 The relative x-offset of the curve's end point.
-     * @param dy2 The relative y-offset of the curve's end point.
-     * @param weight The weight of the conic curve.
+     * @property dx1 The relative x-offset of the control point.
+     * @property dy1 The relative y-offset of the control point.
+     * @property dx2 The relative x-offset of the curve's end point.
+     * @property dy2 The relative y-offset of the curve's end point.
+     * @property weight The weight of the conic curve.
      */
     @Immutable
     @Suppress("DataClassDefinition")
@@ -295,11 +295,11 @@ public sealed class RemotePathNode(
     /**
      * Draws a conic curve from the current point to a new point using absolute coordinates.
      *
-     * @param x1 The absolute x-coordinate of the control point.
-     * @param y1 The absolute y-coordinate of the control point.
-     * @param x2 The absolute x-coordinate of the curve's end point.
-     * @param y2 The absolute y-coordinate of the curve's end point.
-     * @param weight The weight of the conic curve.
+     * @property x1 The absolute x-coordinate of the control point.
+     * @property y1 The absolute y-coordinate of the control point.
+     * @property x2 The absolute x-coordinate of the curve's end point.
+     * @property y2 The absolute y-coordinate of the curve's end point.
+     * @property weight The weight of the conic curve.
      */
     @Immutable
     @Suppress("DataClassDefinition")
@@ -315,13 +315,13 @@ public sealed class RemotePathNode(
      * Draws an elliptical arc from the current point to a new point using relative coordinates.
      * Corresponds to the `a` path data command.
      *
-     * @param horizontalEllipseRadius The radius of the ellipse on the x-axis.
-     * @param verticalEllipseRadius The radius of the ellipse on the y-axis.
-     * @param theta The rotation angle of the ellipse in degrees.
-     * @param isMoreThanHalf If `true`, the larger of the two possible arcs is chosen.
-     * @param isPositiveArc If `true`, the arc is drawn in a "positive-angle" direction.
-     * @param arcStartDx The relative x-offset of the arc's end point.
-     * @param arcStartDy The relative y-offset of the arc's end point.
+     * @property horizontalEllipseRadius The radius of the ellipse on the x-axis.
+     * @property verticalEllipseRadius The radius of the ellipse on the y-axis.
+     * @property theta The rotation angle of the ellipse in degrees.
+     * @property isMoreThanHalf If `true`, the larger of the two possible arcs is chosen.
+     * @property isPositiveArc If `true`, the arc is drawn in a "positive-angle" direction.
+     * @property arcStartDx The relative x-offset of the arc's end point.
+     * @property arcStartDy The relative y-offset of the arc's end point.
      */
     @Immutable
     @Suppress("DataClassDefinition")
@@ -339,13 +339,13 @@ public sealed class RemotePathNode(
      * Draws an elliptical arc from the current point to a new point using absolute coordinates.
      * Corresponds to the `A` path data command.
      *
-     * @param horizontalEllipseRadius The radius of the ellipse on the x-axis.
-     * @param verticalEllipseRadius The radius of the ellipse on the y-axis.
-     * @param theta The rotation angle of the ellipse in degrees.
-     * @param isMoreThanHalf If `true`, the larger of the two possible arcs is chosen.
-     * @param isPositiveArc If `true`, the arc is drawn in a "positive-angle" direction.
-     * @param arcStartX The absolute x-coordinate of the arc's end point.
-     * @param arcStartY The absolute y-coordinate of the arc's end point.
+     * @property horizontalEllipseRadius The radius of the ellipse on the x-axis.
+     * @property verticalEllipseRadius The radius of the ellipse on the y-axis.
+     * @property theta The rotation angle of the ellipse in degrees.
+     * @property isMoreThanHalf If `true`, the larger of the two possible arcs is chosen.
+     * @property isPositiveArc If `true`, the arc is drawn in a "positive-angle" direction.
+     * @property arcStartX The absolute x-coordinate of the arc's end point.
+     * @property arcStartY The absolute y-coordinate of the arc's end point.
      */
     @Immutable
     @Suppress("DataClassDefinition")

@@ -26,14 +26,11 @@ import androidx.compose.remote.creation.compose.modifier.contentDescription
 import androidx.compose.remote.creation.compose.modifier.fillMaxSize
 import androidx.compose.remote.creation.compose.modifier.semantics
 import androidx.compose.remote.creation.compose.modifier.size
-import androidx.compose.remote.creation.compose.painter.RemotePainter
 import androidx.compose.remote.creation.compose.state.RemoteColor
 import androidx.compose.remote.creation.compose.state.RemotePaint
 import androidx.compose.remote.creation.compose.state.RemoteString
-import androidx.compose.remote.creation.compose.state.asRemoteDp
 import androidx.compose.remote.creation.compose.state.rc
-import androidx.compose.remote.creation.compose.state.rdp
-import androidx.compose.remote.creation.compose.vector.painterRemoteVector
+import androidx.compose.remote.creation.compose.vector.RemoteVectorPainter
 import androidx.compose.runtime.Composable
 
 /**
@@ -68,29 +65,16 @@ public fun RemoteBasicIcon(
     modifier: RemoteModifier = RemoteModifier,
     tint: RemoteColor = 0xFFFFFFFF.toInt().rc,
 ) {
-    val painter = painterRemoteVector(imageVector, tint)
+    val painter = RemoteVectorPainter(imageVector, tint)
     RemoteBox(
-        modifier.semantics { this.contentDescription = contentDescription }.defaultSizeFor(painter)
+        modifier
+            .semantics { this.contentDescription = contentDescription }
+            .size(width = imageVector.defaultWidth, height = imageVector.defaultHeight)
     ) {
         RemoteCanvas(modifier = RemoteModifier.fillMaxSize()) {
-            with(painter) { onDraw() }
+            with(painter) { draw() }
             // TODO(b/474687917): Temporary fix to reset tinted paint
             @SuppressLint("RestrictedApiAndroidX") usePaint(RemotePaint()) {}
         }
     }
-}
-
-/** Sets a default icon size if painter doesn't specify a size, else sets to intrinsic size. */
-private fun RemoteModifier.defaultSizeFor(painter: RemotePainter): RemoteModifier {
-    val intrinsicSize = painter.intrinsicSize
-    return this.then(
-        if (intrinsicSize != null) {
-            RemoteModifier.size(
-                width = intrinsicSize.width.asRemoteDp(),
-                height = intrinsicSize.height.asRemoteDp(),
-            )
-        } else {
-            RemoteModifier.size(24.rdp)
-        }
-    )
 }

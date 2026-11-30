@@ -40,7 +40,7 @@ import androidx.compose.remote.creation.compose.state.rs
 import androidx.compose.remote.creation.compose.state.toRemoteTextUnit
 import androidx.compose.remote.creation.compose.text.RemoteFontWeight
 import androidx.compose.remote.creation.compose.text.RemoteTextOverflow
-import androidx.compose.remote.creation.compose.vector.painterRemoteVector
+import androidx.compose.remote.creation.compose.vector.RemoteVectorPainter
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.ui.graphics.Color
@@ -287,7 +287,7 @@ internal fun RemoteVectorGlyph(
             modifier
                 .size(size.rdp)
                 .registerDynamicColor(tint)
-                .background(painterRemoteVector(vector, tintColor = tint))
+                .background(RemoteVectorPainter(vector, tintColor = tint))
     )
 }
 

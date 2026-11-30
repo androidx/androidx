@@ -188,7 +188,8 @@ class RemotePathScopeTest {
         scope.addRoundRect(
             RemoteOffset(0f.rf, 0f.rf),
             RemoteSize(100f.rf, 100f.rf),
-            RemoteOffset(10f.rf, 10f.rf),
+            10f.rf,
+            10f.rf,
         )
 
         // 1 MoveTo + (1 LineTo + 1 ArcTo) * 4 + 1 Close = 10 nodes

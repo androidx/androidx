@@ -84,7 +84,7 @@ import androidx.compose.remote.creation.compose.state.withGlobalScope
 import androidx.compose.remote.creation.compose.text.RemoteFontFamily
 import androidx.compose.remote.creation.compose.text.RemoteFontStyle
 import androidx.compose.remote.creation.compose.text.RemoteFontWeight
-import androidx.compose.remote.creation.compose.vector.painterRemoteVector
+import androidx.compose.remote.creation.compose.vector.RemoteVectorPainter
 import androidx.compose.remote.player.core.RemoteDocument
 import androidx.compose.remote.player.view.RemoteComposePlayer
 import androidx.compose.remote.serialization.yaml.YAMLSerializer
@@ -940,8 +940,8 @@ ROOT [-2:-1] = [0.0, 0.0, 715.0, 825.0] VISIBLE
         size: RemoteDp = 32.rdp,
         tint: RemoteColor = RemoteColor.White,
     ) {
-        val painter = painterRemoteVector(vector = icon, tintColor = tint)
-        RemoteCanvas(modifier = modifier.size(size)) { with(painter) { onDraw() } }
+        val painter = RemoteVectorPainter(vector = icon, tintColor = tint)
+        RemoteCanvas(modifier = modifier.size(size)) { with(painter) { draw() } }
     }
 
     @SdkSuppress(minSdkVersion = 29)

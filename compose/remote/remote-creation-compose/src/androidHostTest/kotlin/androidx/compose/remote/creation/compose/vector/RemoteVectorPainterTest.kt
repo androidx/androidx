@@ -29,6 +29,7 @@ import androidx.compose.remote.creation.compose.state.RemoteBlendMode
 import androidx.compose.remote.creation.compose.state.RemoteBlendModeColorFilter
 import androidx.compose.remote.creation.compose.state.RemoteColor
 import androidx.compose.remote.creation.compose.state.RemotePathFillType
+import androidx.compose.remote.creation.compose.state.rdp
 import androidx.compose.remote.creation.compose.state.rf
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
@@ -68,11 +69,11 @@ class RemoteVectorPainterTest {
                 )
                 .build()
 
-        val painter = painterRemoteVector(imageVector.toRemoteImageVector())
+        val painter = RemoteVectorPainter(imageVector.toRemoteImageVector())
         val intrinsicSize = requireNotNull(painter.intrinsicSize)
 
-        assertThat(intrinsicSize.width.constantValueOrNull).isEqualTo(18f)
-        assertThat(intrinsicSize.height.constantValueOrNull).isEqualTo(18f)
+        assertThat(intrinsicSize.width).isEqualTo(18.rdp.toPx())
+        assertThat(intrinsicSize.height).isEqualTo(18.rdp.toPx())
     }
 
     @Test
@@ -93,11 +94,11 @@ class RemoteVectorPainterTest {
                 }
                 .build()
 
-        val painter = painterRemoteVector(remoteImageVector)
+        val painter = RemoteVectorPainter(remoteImageVector)
         val intrinsicSize = requireNotNull(painter.intrinsicSize)
 
-        assertThat(intrinsicSize.width.constantValueOrNull).isEqualTo(20f)
-        assertThat(intrinsicSize.height.constantValueOrNull).isEqualTo(20f)
+        assertThat(intrinsicSize.width).isEqualTo(20.rdp.toPx())
+        assertThat(intrinsicSize.height).isEqualTo(20.rdp.toPx())
     }
 
     @Test
@@ -132,7 +133,7 @@ class RemoteVectorPainterTest {
                 .build()
 
         val remoteImageVector = imageVector.toRemoteImageVector()
-        val painter = painterRemoteVector(remoteImageVector) as RemoteVectorPainter
+        val painter = RemoteVectorPainter(remoteImageVector) as RemoteVectorPainterImpl
         val rootGroup = painter.vector.root
         assertThat(rootGroup.numChildren).isEqualTo(2)
 
@@ -201,7 +202,7 @@ class RemoteVectorPainterTest {
                 }
                 .build()
 
-        val painter = painterRemoteVector(remoteImageVector) as RemoteVectorPainter
+        val painter = RemoteVectorPainter(remoteImageVector) as RemoteVectorPainterImpl
         val pathComponent = painter.vector.root[0] as RemotePathComponent
         assertThat(pathComponent.fill).isEqualTo(fillGradient)
         assertThat(pathComponent.stroke).isEqualTo(strokeGradient)
@@ -235,7 +236,7 @@ class RemoteVectorPainterTest {
         val remoteImageVector = imageVector.toRemoteImageVector()
         assertThat(remoteImageVector.remoteTintBlendMode).isEqualTo(RemoteBlendMode.Modulate)
 
-        val painter = painterRemoteVector(remoteImageVector) as RemoteVectorPainter
+        val painter = RemoteVectorPainter(remoteImageVector) as RemoteVectorPainterImpl
         val colorFilter = painter.intrinsicColorFilter as RemoteBlendModeColorFilter
         assertThat(colorFilter.blendMode).isEqualTo(RemoteBlendMode.Modulate)
     }
@@ -261,8 +262,8 @@ class RemoteVectorPainterTest {
         val defaultVector =
             RemoteImageVector(
                 name = "DefaultTintVector",
-                defaultWidth = 24f.rf,
-                defaultHeight = 24f.rf,
+                defaultWidth = 24.rdp,
+                defaultHeight = 24.rdp,
                 viewportWidth = 24f.rf,
                 viewportHeight = 24f.rf,
             )
