@@ -545,7 +545,7 @@ public final class ProfileVerifier {
         }
 
         /**
-         * @return a result code that indicates whether there is a baseline profile installed and
+         * Returns a result code that indicates whether there is a baseline profile installed and
          * whether the app has been compiled with it. This depends on the installation method: if it
          * was installed through app store or package manager the app gets compiled immediately
          * with the profile and the return code is
@@ -555,7 +555,7 @@ public final class ProfileVerifier {
          * {@link CompilationStatus#RESULT_CODE_PROFILE_ENQUEUED_FOR_COMPILATION}.
          * In the case that no profile was installed, the result code will be
          * {@link CompilationStatus#RESULT_CODE_NO_PROFILE_INSTALLED}.
-         *
+         * <p>
          * Note that even if no profile was installed it's still possible for the app to have a
          * profile and be compiled with it, as result of background dex optimization.
          * The result code does a simple size check to ensure the compilation process completed
@@ -563,13 +563,15 @@ public final class ProfileVerifier {
          * {@link CompilationStatus#RESULT_CODE_COMPILED_WITH_PROFILE_NON_MATCHING}. The size
          * check is
          * not 100% accurate as the actual compiled methods are not checked.
-         *
+         * <p>
          * If something fails during the verification process, this method will return one of the
          * result codes associated with an error.
-         *
+         * <p>
          * Note that only api 28 {@link Build.VERSION_CODES#P} and above is supported
          * and that {@link #RESULT_CODE_ERROR_UNSUPPORTED_API_VERSION} is returned when calling
          * this api on pre api 28.
+         *
+         * @return the result code for the baseline profile and app compiled with it
          */
         @ResultCode
         public int getProfileInstallResultCode() {
@@ -577,33 +579,42 @@ public final class ProfileVerifier {
         }
 
         /**
-         * @return True whether this app has been compiled with a profile, false otherwise. An
+         * Returns whether this app has been compiled with a profile. An
          * app can be compiled with a profile because of profile installation through app store,
          * package manager or profileinstaller and subsequent background dex optimization. There
          * should be a performance improvement when an app has been compiled with a profile. Note
          * that if {@link #getProfileInstallResultCode()} returns
          * {@link #RESULT_CODE_ERROR_UNSUPPORTED_API_VERSION} this method always returns
          * always false.
+         *
+         * @return {@code true} if this app has been compiled with a profile, {@code false}
+         *   otherwise
          */
         public boolean isCompiledWithProfile() {
             return mHasReferenceProfile;
         }
 
         /**
-         * @return True whether this app has a profile enqueued for compilation, false otherwise. An
+         * Returns whether this app has a profile enqueued for compilation. An
          * app can have a profile enqueued for compilation because of profile installation through
          * profileinstaller or simply when the user starts interacting with the app. Note that if
          * {@link #getProfileInstallResultCode()} returns
          * {@link #RESULT_CODE_ERROR_UNSUPPORTED_API_VERSION} this method always returns false.
+         *
+         * @return {@code true} if this app has a profile enqueued for compilation, {@code false}
+         *   otherwise
          */
         public boolean hasProfileEnqueuedForCompilation() {
             return mHasCurrentProfile;
         }
 
         /**
-         * @return True when the application apk has an embedded profile in the assets, false
-         * otherwise. Note that if the profile is not embedded, the result code is always
+         * Returns whether the application apk has an embedded profile in the assets.
+         * Note that if the profile is not embedded, the result code is always
          * {@link #RESULT_CODE_ERROR_NO_PROFILE_EMBEDDED}.
+         *
+         * @return {@code true} if the application apk has an embedded profile in the assets,
+         *   {@code false} otherwise
          */
         public boolean appApkHasEmbeddedProfile() {
             return mHasEmbeddedProfile;
