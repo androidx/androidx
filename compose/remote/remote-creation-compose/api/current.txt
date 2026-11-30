@@ -487,3 +487,160 @@ package androidx.compose.remote.creation.compose.state {
 
 }
 
+package androidx.compose.remote.creation.compose.text {
+
+  @androidx.compose.runtime.Immutable public abstract sealed nonexhaustive class RemoteFontFamily {
+    method @InaccessibleFromKotlin public final String getName();
+    method @androidx.compose.runtime.Stable public final androidx.compose.remote.creation.compose.text.RemoteTypeface toRemoteTypeface(optional @IntRange(from=1L, to=1000L) int weight, optional boolean isItalic);
+    method @BytecodeOnly @androidx.compose.runtime.Stable public static androidx.compose.remote.creation.compose.text.RemoteTypeface! toRemoteTypeface$default(androidx.compose.remote.creation.compose.text.RemoteFontFamily!, int, boolean, int, Object!);
+    property public final String name;
+  }
+
+  public static final class RemoteFontFamily.Cursive extends androidx.compose.remote.creation.compose.text.RemoteFontFamily {
+    field public static final androidx.compose.remote.creation.compose.text.RemoteFontFamily.Cursive INSTANCE;
+  }
+
+  public static final class RemoteFontFamily.Default extends androidx.compose.remote.creation.compose.text.RemoteFontFamily {
+    field public static final androidx.compose.remote.creation.compose.text.RemoteFontFamily.Default INSTANCE;
+  }
+
+  public static final class RemoteFontFamily.Monospace extends androidx.compose.remote.creation.compose.text.RemoteFontFamily {
+    field public static final androidx.compose.remote.creation.compose.text.RemoteFontFamily.Monospace INSTANCE;
+  }
+
+  @androidx.compose.runtime.Immutable public static final class RemoteFontFamily.Named extends androidx.compose.remote.creation.compose.text.RemoteFontFamily {
+    ctor public RemoteFontFamily.Named(String name);
+  }
+
+  public static final class RemoteFontFamily.SansSerif extends androidx.compose.remote.creation.compose.text.RemoteFontFamily {
+    field public static final androidx.compose.remote.creation.compose.text.RemoteFontFamily.SansSerif INSTANCE;
+  }
+
+  public static final class RemoteFontFamily.Serif extends androidx.compose.remote.creation.compose.text.RemoteFontFamily {
+    field public static final androidx.compose.remote.creation.compose.text.RemoteFontFamily.Serif INSTANCE;
+  }
+
+  @androidx.compose.runtime.Immutable public final class RemoteTextStyle {
+    ctor @BytecodeOnly public RemoteTextStyle();
+    ctor @KotlinOnly public RemoteTextStyle(optional androidx.compose.remote.creation.compose.state.RemoteColor? color, optional androidx.compose.remote.creation.compose.state.RemoteTextUnit? fontSize, optional androidx.compose.remote.creation.compose.text.RemoteFontWeight? fontWeight, optional androidx.compose.remote.creation.compose.text.RemoteFontStyle? fontStyle, optional androidx.compose.remote.creation.compose.text.RemoteFontFamily? fontFamily, optional androidx.compose.remote.creation.compose.state.RemoteTextUnit? letterSpacing, optional androidx.compose.remote.creation.compose.state.RemoteColor? background, optional androidx.compose.remote.creation.compose.text.RemoteTextAlign textAlign, optional androidx.compose.remote.creation.compose.state.RemoteTextUnit? lineHeight, optional androidx.compose.remote.creation.compose.text.RemoteTextDecoration? textDecoration, optional androidx.compose.remote.creation.compose.text.RemoteLineBreak lineBreak, optional androidx.compose.remote.creation.compose.text.RemoteHyphens hyphens, optional String? fontFeatureSettings, optional androidx.compose.remote.creation.compose.text.RemoteFontVariation.Settings? fontVariationSettings);
+    ctor @BytecodeOnly public RemoteTextStyle(androidx.compose.remote.creation.compose.state.RemoteColor!, androidx.compose.remote.creation.compose.state.RemoteTextUnit!, androidx.compose.remote.creation.compose.text.RemoteFontWeight!, androidx.compose.remote.creation.compose.text.RemoteFontStyle!, androidx.compose.remote.creation.compose.text.RemoteFontFamily!, androidx.compose.remote.creation.compose.state.RemoteTextUnit!, androidx.compose.remote.creation.compose.state.RemoteColor!, int, androidx.compose.remote.creation.compose.state.RemoteTextUnit!, androidx.compose.remote.creation.compose.text.RemoteTextDecoration!, int, int, String!, androidx.compose.remote.creation.compose.text.RemoteFontVariation.Settings!, int, kotlin.jvm.internal.DefaultConstructorMarker!);
+    ctor @BytecodeOnly public RemoteTextStyle(androidx.compose.remote.creation.compose.state.RemoteColor!, androidx.compose.remote.creation.compose.state.RemoteTextUnit!, androidx.compose.remote.creation.compose.text.RemoteFontWeight!, androidx.compose.remote.creation.compose.text.RemoteFontStyle!, androidx.compose.remote.creation.compose.text.RemoteFontFamily!, androidx.compose.remote.creation.compose.state.RemoteTextUnit!, androidx.compose.remote.creation.compose.state.RemoteColor!, int, androidx.compose.remote.creation.compose.state.RemoteTextUnit!, androidx.compose.remote.creation.compose.text.RemoteTextDecoration!, int, int, String!, androidx.compose.remote.creation.compose.text.RemoteFontVariation.Settings!, kotlin.jvm.internal.DefaultConstructorMarker!);
+    method @KotlinOnly @androidx.compose.runtime.Stable public androidx.compose.remote.creation.compose.text.RemoteTextStyle copy(optional androidx.compose.remote.creation.compose.state.RemoteColor? color, optional androidx.compose.remote.creation.compose.state.RemoteTextUnit? fontSize, optional androidx.compose.remote.creation.compose.text.RemoteFontWeight? fontWeight, optional androidx.compose.remote.creation.compose.text.RemoteFontStyle? fontStyle, optional androidx.compose.remote.creation.compose.text.RemoteFontFamily? fontFamily, optional androidx.compose.remote.creation.compose.state.RemoteTextUnit? letterSpacing, optional androidx.compose.remote.creation.compose.state.RemoteColor? background, optional androidx.compose.remote.creation.compose.text.RemoteTextAlign textAlign, optional androidx.compose.remote.creation.compose.state.RemoteTextUnit? lineHeight, optional androidx.compose.remote.creation.compose.text.RemoteTextDecoration? textDecoration, optional androidx.compose.remote.creation.compose.text.RemoteLineBreak lineBreak, optional androidx.compose.remote.creation.compose.text.RemoteHyphens hyphens, optional String? fontFeatureSettings, optional androidx.compose.remote.creation.compose.text.RemoteFontVariation.Settings? fontVariationSettings);
+    method @BytecodeOnly @androidx.compose.runtime.Stable public androidx.compose.remote.creation.compose.text.RemoteTextStyle copy-nB71N00(androidx.compose.remote.creation.compose.state.RemoteColor?, androidx.compose.remote.creation.compose.state.RemoteTextUnit?, androidx.compose.remote.creation.compose.text.RemoteFontWeight?, androidx.compose.remote.creation.compose.text.RemoteFontStyle?, androidx.compose.remote.creation.compose.text.RemoteFontFamily?, androidx.compose.remote.creation.compose.state.RemoteTextUnit?, androidx.compose.remote.creation.compose.state.RemoteColor?, int, androidx.compose.remote.creation.compose.state.RemoteTextUnit?, androidx.compose.remote.creation.compose.text.RemoteTextDecoration?, int, int, String?, androidx.compose.remote.creation.compose.text.RemoteFontVariation.Settings?);
+    method @BytecodeOnly @androidx.compose.runtime.Stable public static androidx.compose.remote.creation.compose.text.RemoteTextStyle! copy-nB71N00$default(androidx.compose.remote.creation.compose.text.RemoteTextStyle!, androidx.compose.remote.creation.compose.state.RemoteColor!, androidx.compose.remote.creation.compose.state.RemoteTextUnit!, androidx.compose.remote.creation.compose.text.RemoteFontWeight!, androidx.compose.remote.creation.compose.text.RemoteFontStyle!, androidx.compose.remote.creation.compose.text.RemoteFontFamily!, androidx.compose.remote.creation.compose.state.RemoteTextUnit!, androidx.compose.remote.creation.compose.state.RemoteColor!, int, androidx.compose.remote.creation.compose.state.RemoteTextUnit!, androidx.compose.remote.creation.compose.text.RemoteTextDecoration!, int, int, String!, androidx.compose.remote.creation.compose.text.RemoteFontVariation.Settings!, int, Object!);
+    method @InaccessibleFromKotlin public androidx.compose.remote.creation.compose.state.RemoteColor? getBackground();
+    method @InaccessibleFromKotlin public androidx.compose.remote.creation.compose.state.RemoteColor? getColor();
+    method @InaccessibleFromKotlin public androidx.compose.remote.creation.compose.text.RemoteFontFamily? getFontFamily();
+    method @InaccessibleFromKotlin public String? getFontFeatureSettings();
+    method @InaccessibleFromKotlin public androidx.compose.remote.creation.compose.state.RemoteTextUnit? getFontSize();
+    method @BytecodeOnly public androidx.compose.remote.creation.compose.text.RemoteFontStyle? getFontStyle--iCHqws();
+    method @InaccessibleFromKotlin public androidx.compose.remote.creation.compose.text.RemoteFontVariation.Settings? getFontVariationSettings();
+    method @InaccessibleFromKotlin public androidx.compose.remote.creation.compose.text.RemoteFontWeight? getFontWeight();
+    method @BytecodeOnly public int getHyphens-CC6Bl3o();
+    method @InaccessibleFromKotlin public androidx.compose.remote.creation.compose.state.RemoteTextUnit? getLetterSpacing();
+    method @BytecodeOnly public int getLineBreak-31ovqj0();
+    method @InaccessibleFromKotlin public androidx.compose.remote.creation.compose.state.RemoteTextUnit? getLineHeight();
+    method @BytecodeOnly public int getTextAlign-OeM8DuM();
+    method @BytecodeOnly public androidx.compose.remote.creation.compose.text.RemoteTextDecoration? getTextDecoration-LBllYf8();
+    method @KotlinOnly @androidx.compose.runtime.Stable public androidx.compose.remote.creation.compose.text.RemoteTextStyle merge(optional androidx.compose.remote.creation.compose.state.RemoteColor? color, optional androidx.compose.remote.creation.compose.state.RemoteTextUnit? fontSize, optional androidx.compose.remote.creation.compose.text.RemoteFontWeight? fontWeight, optional androidx.compose.remote.creation.compose.text.RemoteFontStyle? fontStyle, optional androidx.compose.remote.creation.compose.text.RemoteFontFamily? fontFamily, optional androidx.compose.remote.creation.compose.state.RemoteTextUnit? letterSpacing, optional androidx.compose.remote.creation.compose.state.RemoteColor? background, optional androidx.compose.remote.creation.compose.text.RemoteTextAlign textAlign, optional androidx.compose.remote.creation.compose.state.RemoteTextUnit? lineHeight, optional androidx.compose.remote.creation.compose.text.RemoteTextDecoration? textDecoration, optional androidx.compose.remote.creation.compose.text.RemoteLineBreak lineBreak, optional androidx.compose.remote.creation.compose.text.RemoteHyphens hyphens, optional String? fontFeatureSettings, optional androidx.compose.remote.creation.compose.text.RemoteFontVariation.Settings? fontVariationSettings);
+    method @androidx.compose.runtime.Stable public androidx.compose.remote.creation.compose.text.RemoteTextStyle merge(androidx.compose.remote.creation.compose.text.RemoteTextStyle? other);
+    method @BytecodeOnly @androidx.compose.runtime.Stable public androidx.compose.remote.creation.compose.text.RemoteTextStyle merge-nB71N00(androidx.compose.remote.creation.compose.state.RemoteColor?, androidx.compose.remote.creation.compose.state.RemoteTextUnit?, androidx.compose.remote.creation.compose.text.RemoteFontWeight?, androidx.compose.remote.creation.compose.text.RemoteFontStyle?, androidx.compose.remote.creation.compose.text.RemoteFontFamily?, androidx.compose.remote.creation.compose.state.RemoteTextUnit?, androidx.compose.remote.creation.compose.state.RemoteColor?, int, androidx.compose.remote.creation.compose.state.RemoteTextUnit?, androidx.compose.remote.creation.compose.text.RemoteTextDecoration?, int, int, String?, androidx.compose.remote.creation.compose.text.RemoteFontVariation.Settings?);
+    method @BytecodeOnly @androidx.compose.runtime.Stable public static androidx.compose.remote.creation.compose.text.RemoteTextStyle! merge-nB71N00$default(androidx.compose.remote.creation.compose.text.RemoteTextStyle!, androidx.compose.remote.creation.compose.state.RemoteColor!, androidx.compose.remote.creation.compose.state.RemoteTextUnit!, androidx.compose.remote.creation.compose.text.RemoteFontWeight!, androidx.compose.remote.creation.compose.text.RemoteFontStyle!, androidx.compose.remote.creation.compose.text.RemoteFontFamily!, androidx.compose.remote.creation.compose.state.RemoteTextUnit!, androidx.compose.remote.creation.compose.state.RemoteColor!, int, androidx.compose.remote.creation.compose.state.RemoteTextUnit!, androidx.compose.remote.creation.compose.text.RemoteTextDecoration!, int, int, String!, androidx.compose.remote.creation.compose.text.RemoteFontVariation.Settings!, int, Object!);
+    property public androidx.compose.remote.creation.compose.state.RemoteColor? background;
+    property public androidx.compose.remote.creation.compose.state.RemoteColor? color;
+    property public androidx.compose.remote.creation.compose.text.RemoteFontFamily? fontFamily;
+    property public String? fontFeatureSettings;
+    property public androidx.compose.remote.creation.compose.state.RemoteTextUnit? fontSize;
+    property public androidx.compose.remote.creation.compose.text.RemoteFontStyle? fontStyle;
+    property public androidx.compose.remote.creation.compose.text.RemoteFontVariation.Settings? fontVariationSettings;
+    property public androidx.compose.remote.creation.compose.text.RemoteFontWeight? fontWeight;
+    property public androidx.compose.remote.creation.compose.text.RemoteHyphens hyphens;
+    property public androidx.compose.remote.creation.compose.state.RemoteTextUnit? letterSpacing;
+    property public androidx.compose.remote.creation.compose.text.RemoteLineBreak lineBreak;
+    property public androidx.compose.remote.creation.compose.state.RemoteTextUnit? lineHeight;
+    property public androidx.compose.remote.creation.compose.text.RemoteTextAlign textAlign;
+    property public androidx.compose.remote.creation.compose.text.RemoteTextDecoration? textDecoration;
+    field public static final androidx.compose.remote.creation.compose.text.RemoteTextStyle.Companion Companion;
+  }
+
+  public static final class RemoteTextStyle.Companion {
+    method @InaccessibleFromKotlin public androidx.compose.remote.creation.compose.text.RemoteTextStyle getDefault();
+    property @androidx.compose.runtime.Stable public androidx.compose.remote.creation.compose.text.RemoteTextStyle Default;
+  }
+
+  public final class RemoteTextStyleKt {
+    method @androidx.compose.runtime.Stable public static androidx.compose.remote.creation.compose.text.RemoteTextStyle toRemoteTextStyle(androidx.compose.ui.text.TextStyle);
+  }
+
+  @androidx.compose.runtime.Immutable public sealed nonexhaustive interface RemoteTypeface {
+    method @InaccessibleFromKotlin public String getName();
+    property public abstract String name;
+    field public static final androidx.compose.remote.creation.compose.text.RemoteTypeface.Companion Companion;
+  }
+
+  public static final class RemoteTypeface.Companion {
+    method @KotlinOnly @androidx.compose.runtime.Stable public androidx.compose.remote.creation.compose.text.RemoteTypeface create(String? fontName, optional androidx.compose.remote.creation.compose.text.RemoteTypeface.Style style);
+    method @BytecodeOnly @androidx.compose.runtime.Stable public androidx.compose.remote.creation.compose.text.RemoteTypeface create-YAufiMU(String?, int);
+    method @BytecodeOnly @androidx.compose.runtime.Stable public static androidx.compose.remote.creation.compose.text.RemoteTypeface! create-YAufiMU$default(androidx.compose.remote.creation.compose.text.RemoteTypeface.Companion!, String!, int, int, Object!);
+  }
+
+  public static final class RemoteTypeface.Default implements androidx.compose.remote.creation.compose.text.RemoteTypeface {
+    method @InaccessibleFromKotlin public String getName();
+    property public String name;
+    field public static final androidx.compose.remote.creation.compose.text.RemoteTypeface.Default INSTANCE;
+  }
+
+  public static final class RemoteTypeface.DefaultBold implements androidx.compose.remote.creation.compose.text.RemoteTypeface {
+    method @InaccessibleFromKotlin public String getName();
+    property public String name;
+    field public static final androidx.compose.remote.creation.compose.text.RemoteTypeface.DefaultBold INSTANCE;
+  }
+
+  public static final class RemoteTypeface.Monospace implements androidx.compose.remote.creation.compose.text.RemoteTypeface {
+    method @InaccessibleFromKotlin public String getName();
+    property public String name;
+    field public static final androidx.compose.remote.creation.compose.text.RemoteTypeface.Monospace INSTANCE;
+  }
+
+  @androidx.compose.runtime.Immutable public static final class RemoteTypeface.Named implements androidx.compose.remote.creation.compose.text.RemoteTypeface {
+    ctor public RemoteTypeface.Named(String fontName, optional @IntRange(from=1L, to=1000L) int weight, optional boolean isItalic);
+    ctor @BytecodeOnly public RemoteTypeface.Named(String!, int, boolean, int, kotlin.jvm.internal.DefaultConstructorMarker!);
+    method @InaccessibleFromKotlin public String getName();
+    method @InaccessibleFromKotlin @IntRange(from=1L, to=1000L) public int getWeight();
+    method @InaccessibleFromKotlin public boolean isItalic();
+    property public boolean isItalic;
+    property public String name;
+    property @IntRange(from=1L, to=1000L) public int weight;
+  }
+
+  public static final class RemoteTypeface.SansSerif implements androidx.compose.remote.creation.compose.text.RemoteTypeface {
+    method @InaccessibleFromKotlin public String getName();
+    property public String name;
+    field public static final androidx.compose.remote.creation.compose.text.RemoteTypeface.SansSerif INSTANCE;
+  }
+
+  public static final class RemoteTypeface.Serif implements androidx.compose.remote.creation.compose.text.RemoteTypeface {
+    method @InaccessibleFromKotlin public String getName();
+    property public String name;
+    field public static final androidx.compose.remote.creation.compose.text.RemoteTypeface.Serif INSTANCE;
+  }
+
+  @androidx.compose.runtime.Immutable @kotlin.jvm.JvmInline public static final value class RemoteTypeface.Style {
+    method @BytecodeOnly public static androidx.compose.remote.creation.compose.text.RemoteTypeface.Style! box-impl(int);
+    method @BytecodeOnly public int unbox-impl();
+    field public static final androidx.compose.remote.creation.compose.text.RemoteTypeface.Style.Companion Companion;
+  }
+
+  public static final class RemoteTypeface.Style.Companion {
+    method @BytecodeOnly public int getBold-ouhFFCo();
+    method @BytecodeOnly public int getBoldItalic-ouhFFCo();
+    method @BytecodeOnly public int getItalic-ouhFFCo();
+    method @BytecodeOnly public int getNormal-ouhFFCo();
+    property @androidx.compose.runtime.Stable public androidx.compose.remote.creation.compose.text.RemoteTypeface.Style Bold;
+    property @androidx.compose.runtime.Stable public androidx.compose.remote.creation.compose.text.RemoteTypeface.Style BoldItalic;
+    property @androidx.compose.runtime.Stable public androidx.compose.remote.creation.compose.text.RemoteTypeface.Style Italic;
+    property @androidx.compose.runtime.Stable public androidx.compose.remote.creation.compose.text.RemoteTypeface.Style Normal;
+  }
+
+}
+

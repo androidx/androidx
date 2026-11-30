@@ -375,6 +375,7 @@ public constructor(
                             else -> document.addText(resolvedFontFamily.name).id
                         }
                     }
+                    else -> PaintBundle.FONT_TYPE_DEFAULT
                 }
             val combinedSettings =
                 combineFontSettings(resolvedFontFeatureSettings, resolvedFontVariationSettings)

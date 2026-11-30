@@ -17,31 +17,31 @@
 package androidx.wear.compose.remote.material3
 
 import androidx.compose.remote.creation.compose.text.RemoteTextStyle
-import androidx.compose.remote.creation.compose.text.fromTextStyle
+import androidx.compose.remote.creation.compose.text.toRemoteTextStyle
 import androidx.wear.compose.material3.Typography
 
 internal object RemoteTypographyTokens {
     private val defaultTypography = Typography()
-    val DisplayLarge = RemoteTextStyle.fromTextStyle(defaultTypography.displayLarge)
-    val DisplayMedium = RemoteTextStyle.fromTextStyle(defaultTypography.displayMedium)
-    val DisplaySmall = RemoteTextStyle.fromTextStyle(defaultTypography.displaySmall)
+    val DisplayLarge = defaultTypography.displayLarge.toRemoteTextStyle()
+    val DisplayMedium = defaultTypography.displayMedium.toRemoteTextStyle()
+    val DisplaySmall = defaultTypography.displaySmall.toRemoteTextStyle()
 
-    val TitleLarge = RemoteTextStyle.fromTextStyle(defaultTypography.titleLarge)
-    val TitleMedium = RemoteTextStyle.fromTextStyle(defaultTypography.titleMedium)
-    val TitleSmall = RemoteTextStyle.fromTextStyle(defaultTypography.titleSmall)
+    val TitleLarge = defaultTypography.titleLarge.toRemoteTextStyle()
+    val TitleMedium = defaultTypography.titleMedium.toRemoteTextStyle()
+    val TitleSmall = defaultTypography.titleSmall.toRemoteTextStyle()
 
-    val LabelLarge = RemoteTextStyle.fromTextStyle(defaultTypography.labelLarge)
-    val LabelMedium = RemoteTextStyle.fromTextStyle(defaultTypography.labelMedium)
-    val LabelSmall = RemoteTextStyle.fromTextStyle(defaultTypography.labelSmall)
+    val LabelLarge = defaultTypography.labelLarge.toRemoteTextStyle()
+    val LabelMedium = defaultTypography.labelMedium.toRemoteTextStyle()
+    val LabelSmall = defaultTypography.labelSmall.toRemoteTextStyle()
 
-    val BodyLarge = RemoteTextStyle.fromTextStyle(defaultTypography.bodyLarge)
-    val BodyMedium = RemoteTextStyle.fromTextStyle(defaultTypography.bodyMedium)
-    val BodySmall = RemoteTextStyle.fromTextStyle(defaultTypography.bodySmall)
-    val BodyExtraSmall = RemoteTextStyle.fromTextStyle(defaultTypography.bodyExtraSmall)
+    val BodyLarge = defaultTypography.bodyLarge.toRemoteTextStyle()
+    val BodyMedium = defaultTypography.bodyMedium.toRemoteTextStyle()
+    val BodySmall = defaultTypography.bodySmall.toRemoteTextStyle()
+    val BodyExtraSmall = defaultTypography.bodyExtraSmall.toRemoteTextStyle()
 
-    val NumeralExtraLarge = RemoteTextStyle.fromTextStyle(defaultTypography.numeralExtraLarge)
-    val NumeralLarge = RemoteTextStyle.fromTextStyle(defaultTypography.numeralLarge)
-    val NumeralMedium = RemoteTextStyle.fromTextStyle(defaultTypography.numeralMedium)
-    val NumeralSmall = RemoteTextStyle.fromTextStyle(defaultTypography.numeralSmall)
-    val NumeralExtraSmall = RemoteTextStyle.fromTextStyle(defaultTypography.numeralExtraSmall)
+    val NumeralExtraLarge = defaultTypography.numeralExtraLarge.toRemoteTextStyle()
+    val NumeralLarge = defaultTypography.numeralLarge.toRemoteTextStyle()
+    val NumeralMedium = defaultTypography.numeralMedium.toRemoteTextStyle()
+    val NumeralSmall = defaultTypography.numeralSmall.toRemoteTextStyle()
+    val NumeralExtraSmall = defaultTypography.numeralExtraSmall.toRemoteTextStyle()
 }

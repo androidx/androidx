@@ -16,25 +16,42 @@
 
 package androidx.compose.remote.creation.compose.text
 
-import androidx.annotation.RestrictTo
+import androidx.annotation.IntRange
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.Stable
 
-@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
+/**
+ * A sealed class that represents the concept of a FontFamily in Remote Compose.
+ *
+ * @property name The name used by the player to resolve the font (e.g., "serif").
+ */
 @Immutable
 public sealed class RemoteFontFamily(public val name: String, private val fontFamilyName: String) {
 
+    /** Represents the default system font family. */
     public object Default : RemoteFontFamily("default", "RemoteFontFamily.Default")
 
+    /** Represents the sans-serif system font family. */
     public object SansSerif : RemoteFontFamily("sans-serif", "RemoteFontFamily.SansSerif")
 
+    /** Represents the serif system font family. */
     public object Serif : RemoteFontFamily("serif", "RemoteFontFamily.Serif")
 
+    /** Represents the monospace system font family. */
     public object Monospace : RemoteFontFamily("monospace", "RemoteFontFamily.Monospace")
 
+    /** Represents the cursive system font family. */
     public object Cursive : RemoteFontFamily("cursive", "RemoteFontFamily.Cursive")
 
+    /** Represents a custom or system font family referenced by name. */
     @Immutable
-    public class Named(name: String) : RemoteFontFamily(name, "RemoteFontFamily.Named($name)") {
+    public class Named
+    /**
+     * Creates a [Named] font family.
+     *
+     * @param name The font family name resolved by the player.
+     */
+    public constructor(name: String) : RemoteFontFamily(name, "RemoteFontFamily.Named($name)") {
         override fun equals(other: Any?): Boolean {
             if (this === other) return true
             if (other !is Named) return false
@@ -47,19 +64,36 @@ public sealed class RemoteFontFamily(public val name: String, private val fontFa
         }
     }
 
-    override fun toString(): String = fontFamilyName
-}
-
-@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
-public fun RemoteFontFamily.toRemoteTypeface(): RemoteTypeface {
-    return when (this) {
-        RemoteFontFamily.Default -> RemoteTypeface.Default
-        RemoteFontFamily.SansSerif -> RemoteTypeface.SansSerif
-        RemoteFontFamily.Serif -> RemoteTypeface.Serif
-        RemoteFontFamily.Monospace -> RemoteTypeface.Monospace
-        RemoteFontFamily.Cursive -> RemoteTypeface.Named("cursive", weight = 400, isItalic = false)
-        is RemoteFontFamily.Named -> {
-            RemoteTypeface.Named(name, weight = 400, isItalic = false)
+    /**
+     * Converts this [RemoteFontFamily] into a [RemoteTypeface].
+     *
+     * @param weight The font weight in the range `1..1000`. Defaults to `400` (normal).
+     * @param isItalic Whether the typeface is italic. Defaults to `false`.
+     * @return the corresponding [RemoteTypeface] for this [RemoteFontFamily]
+     */
+    @Stable
+    public fun toRemoteTypeface(
+        @IntRange(from = 1, to = 1000) weight: Int = 400,
+        isItalic: Boolean = false,
+    ): RemoteTypeface {
+        if (weight == 400 && !isItalic) {
+            return when (this) {
+                Default -> RemoteTypeface.Default
+                SansSerif -> RemoteTypeface.SansSerif
+                Serif -> RemoteTypeface.Serif
+                Monospace -> RemoteTypeface.Monospace
+                Cursive -> RemoteTypeface.Named("cursive", weight = 400, isItalic = false)
+                is Named -> RemoteTypeface.Named(name, weight = 400, isItalic = false)
+                NonExhaustive -> RemoteTypeface.Default
+            }
         }
+        if (this === Default && weight == 700 && !isItalic) {
+            return RemoteTypeface.DefaultBold
+        }
+        return RemoteTypeface.Named(name, weight = weight, isItalic = isItalic)
     }
+
+    override fun toString(): String = fontFamilyName
+
+    private object NonExhaustive : RemoteFontFamily("", "RemoteFontFamily.NonExhaustive")
 }

@@ -19,45 +19,69 @@
 
 package androidx.compose.remote.creation.compose.text
 
-import androidx.annotation.RestrictTo
 import androidx.compose.remote.creation.compose.state.RemoteColor
 import androidx.compose.remote.creation.compose.state.RemoteTextUnit
 import androidx.compose.remote.creation.compose.state.rf
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.Stable
 
-@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
+/**
+ * A remote-aware text style that mirrors `androidx.compose.ui.text.TextStyle` but uses remote types
+ * where applicable.
+ *
+ * @property color The color of the text. Defaults to `null`.
+ * @property fontSize The size of glyphs to use when painting the text in [RemoteTextUnit]. Defaults
+ *   to `null`.
+ * @property fontWeight The [RemoteFontWeight] thickness to use when painting the text (e.g.,
+ *   [RemoteFontWeight.Bold]). Defaults to `null`.
+ * @property fontStyle The [RemoteFontStyle] to use when painting the text (e.g.,
+ *   [RemoteFontStyle.Italic]). Defaults to `null`.
+ * @property fontFamily The [RemoteFontFamily] to use when rendering the text. Defaults to `null`.
+ * @property letterSpacing The amount of space to add between each letter in [RemoteTextUnit].
+ *   Defaults to `null`.
+ * @property background The background color for the text. Defaults to `null`.
+ * @property textAlign The [RemoteTextAlign] of the text within the lines of the paragraph. Defaults to
+ *   [RemoteTextAlign.Unspecified].
+ * @property lineHeight Line height for the text in [RemoteTextUnit] (SP). Defaults
+ *   to `null`.
+ * @property textDecoration The [RemoteTextDecoration] to paint on the text (e.g.,
+ *   [RemoteTextDecoration.Underline]). Defaults to `null`.
+ * @property lineBreak The [RemoteLineBreak] configuration. Defaults to [RemoteLineBreak.Unspecified].
+ * @property hyphens The [RemoteHyphens] configuration. Defaults to [RemoteHyphens.Unspecified].
+ * @property fontFeatureSettings The advanced typography settings provided by font in CSS format
+ *   (e.g. "smcp" or "tnum"). Defaults to `null`.
+ * @property fontVariationSettings The [RemoteFontVariation.Settings] to apply to the text. Defaults
+ *   to `null`.
+ */
 @Immutable
 public class RemoteTextStyle(
-    @get:RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
     public val color: RemoteColor? = null,
-    @get:RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
     public val fontSize: RemoteTextUnit? = null,
-    @get:RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
     public val fontWeight: RemoteFontWeight? = null,
-    @get:RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
     public val fontStyle: RemoteFontStyle? = null,
-    @get:RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
     public val fontFamily: RemoteFontFamily? = null,
-    @get:RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
     public val letterSpacing: RemoteTextUnit? = null,
-    @get:RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
     public val background: RemoteColor? = null,
-    @get:RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
     public val textAlign: RemoteTextAlign = RemoteTextAlign.Unspecified,
-    @get:RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
     public val lineHeight: RemoteTextUnit? = null,
-    @get:RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
     public val textDecoration: RemoteTextDecoration? = null,
-    @get:RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
     public val lineBreak: RemoteLineBreak = RemoteLineBreak.Unspecified,
-    @get:RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
     public val hyphens: RemoteHyphens = RemoteHyphens.Unspecified,
-    @get:RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
     public val fontFeatureSettings: String? = null,
-    @get:RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
     public val fontVariationSettings: RemoteFontVariation.Settings? = null,
 ) {
 
+    /**
+     * Returns a new [RemoteTextStyle] that is a combination of this style and the given [other]
+     * style.
+     *
+     * If [other] is null, this style is returned. If [other] has any unspecified properties, the
+     * values from this style are used for those properties.
+     *
+     * @param other The [RemoteTextStyle] to merge into this style. May be `null`.
+     * @return A new [RemoteTextStyle] with properties from [other] taking precedence.
+     */
+    @Stable
     public fun merge(other: RemoteTextStyle?): RemoteTextStyle {
         if (other == null) return this
         return RemoteTextStyle(
@@ -83,6 +107,36 @@ public class RemoteTextStyle(
         )
     }
 
+    /**
+     * Returns a new [RemoteTextStyle] that is a combination of this style and the given attributes,
+     * keeping this style's values for any attributes left unspecified (`null` or `Unspecified`).
+     *
+     * @param color The color of the text. Defaults to `null`.
+     * @param fontSize The size of glyphs to use when painting the text in [RemoteTextUnit].
+     *   Defaults to `null`.
+     * @param fontWeight The [RemoteFontWeight] thickness to use when painting the text (e.g.,
+     *   [RemoteFontWeight.Bold]). Defaults to `null`.
+     * @param fontStyle The [RemoteFontStyle] to use when painting the text (e.g.,
+     *   [RemoteFontStyle.Italic]). Defaults to `null`.
+     * @param fontFamily The [RemoteFontFamily] to use when rendering the text. Defaults to `null`.
+     * @param letterSpacing The amount of space to add between each letter in [RemoteTextUnit].
+     *   Defaults to `null`.
+     * @param background The background color for the text. Defaults to `null`.
+     * @param textAlign The [RemoteTextAlign] of the text within the lines of the paragraph. Defaults to
+     *   [RemoteTextAlign.Unspecified].
+     * @param lineHeight Line height for the text in [RemoteTextUnit] (SP). Defaults
+     *   to `null`.
+     * @param textDecoration The [RemoteTextDecoration] to paint on the text (e.g.,
+     *   [RemoteTextDecoration.Underline]). Defaults to `null`.
+     * @param lineBreak The [RemoteLineBreak] configuration. Defaults to [RemoteLineBreak.Unspecified].
+     * @param hyphens The [RemoteHyphens] configuration. Defaults to [RemoteHyphens.Unspecified].
+     * @param fontFeatureSettings The advanced typography settings provided by font in CSS format
+     *   (e.g. "smcp" or "tnum"). Defaults to `null`.
+     * @param fontVariationSettings The [RemoteFontVariation.Settings] to apply to the text. Defaults
+     *   to `null`.
+     * @return a new [RemoteTextStyle] with the specified attributes merged into this style
+     */
+    @Stable
     public fun merge(
         color: RemoteColor? = null,
         fontSize: RemoteTextUnit? = null,
@@ -117,6 +171,39 @@ public class RemoteTextStyle(
         )
     }
 
+    /**
+     * Creates a copy of this [RemoteTextStyle] with the ability to override individual attributes.
+     *
+     * Omitting a parameter preserves this style's current value, whereas explicitly passing `null`
+     * (or `Unspecified` for value-class attributes) clears that attribute in the returned style.
+     *
+     * @param color The color of the text. Defaults to `this.color`.
+     * @param fontSize The size of glyphs to use when painting the text in [RemoteTextUnit].
+     *   Defaults to `this.fontSize`.
+     * @param fontWeight The [RemoteFontWeight] thickness to use when painting the text (e.g.,
+     *   [RemoteFontWeight.Bold]). Defaults to `this.fontWeight`.
+     * @param fontStyle The [RemoteFontStyle] to use when painting the text (e.g.,
+     *   [RemoteFontStyle.Italic]). Defaults to `this.fontStyle`.
+     * @param fontFamily The [RemoteFontFamily] to use when rendering the text. Defaults to
+     *   `this.fontFamily`.
+     * @param letterSpacing The amount of space to add between each letter in [RemoteTextUnit].
+     *   Defaults to `this.letterSpacing`.
+     * @param background The background color for the text. Defaults to `this.background`.
+     * @param textAlign The [RemoteTextAlign] of the text within the lines of the paragraph. Defaults to
+     *   `this.textAlign`.
+     * @param lineHeight Line height for the text in [RemoteTextUnit] (SP). Defaults
+     *   to `this.lineHeight`.
+     * @param textDecoration The [RemoteTextDecoration] to paint on the text (e.g.,
+     *   [RemoteTextDecoration.Underline]). Defaults to `this.textDecoration`.
+     * @param lineBreak The [RemoteLineBreak] configuration. Defaults to `this.lineBreak`.
+     * @param hyphens The [RemoteHyphens] configuration. Defaults to `this.hyphens`.
+     * @param fontFeatureSettings The advanced typography settings provided by font in CSS format
+     *   (e.g. "smcp" or "tnum"). Defaults to `this.fontFeatureSettings`.
+     * @param fontVariationSettings The [RemoteFontVariation.Settings] to apply to the text. Defaults
+     *   to `this.fontVariationSettings`.
+     * @return a new [RemoteTextStyle] with the specified attributes overridden
+     */
+    @Stable
     public fun copy(
         color: RemoteColor? = this.color,
         fontSize: RemoteTextUnit? = this.fontSize,
@@ -211,7 +298,8 @@ public class RemoteTextStyle(
     }
 
     public companion object {
-        public val Default: RemoteTextStyle = RemoteTextStyle()
+        /** Constant for default [RemoteTextStyle] with no overridden properties. */
+        @Stable public val Default: RemoteTextStyle = RemoteTextStyle()
     }
 }
 

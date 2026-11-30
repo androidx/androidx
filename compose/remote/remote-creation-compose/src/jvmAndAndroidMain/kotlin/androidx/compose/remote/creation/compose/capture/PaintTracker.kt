@@ -271,6 +271,7 @@ internal class PaintTracker {
                     else -> creationState.document.addText(paintTypeface.name).id
                 }
             }
+            else -> PaintBundle.FONT_TYPE_DEFAULT
         }
     }
 

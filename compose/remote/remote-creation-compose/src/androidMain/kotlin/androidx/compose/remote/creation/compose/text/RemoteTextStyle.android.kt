@@ -19,7 +19,6 @@
 
 package androidx.compose.remote.creation.compose.text
 
-import androidx.annotation.RestrictTo
 import androidx.compose.remote.creation.compose.layout.toRemoteFontFamily
 import androidx.compose.remote.creation.compose.layout.toRemoteFontStyle
 import androidx.compose.remote.creation.compose.layout.toRemoteFontWeight
@@ -31,6 +30,7 @@ import androidx.compose.remote.creation.compose.state.rc
 import androidx.compose.remote.creation.compose.state.toRemoteTextUnit
 import androidx.compose.remote.creation.compose.util.fastFilter
 import androidx.compose.remote.creation.compose.util.fastFirstOrNull
+import androidx.compose.runtime.Stable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.ExperimentalTextApi
 import androidx.compose.ui.text.TextStyle
@@ -45,41 +45,68 @@ import androidx.compose.ui.text.style.Hyphens
 import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.unit.TextUnit
 
-@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
-public fun RemoteTextStyle.Companion.fromTextStyle(style: TextStyle): RemoteTextStyle {
+/**
+ * Converts this Compose [TextStyle] to a [RemoteTextStyle].
+ *
+ * Preserved properties: `color`, `background`, `fontSize`, `fontWeight`, `fontStyle`,
+ * `fontFamily` (generic system families only), `letterSpacing`, `textAlign`, `lineHeight`,
+ * `textDecoration`, `lineBreak`, `hyphens`, `fontFeatureSettings`, and font variation settings
+ * extracted from [FontListFontFamily].
+ *
+ * Unmapped [TextStyle] properties without a [RemoteTextStyle] counterpart (such as `brush`,
+ * `shadow`, `baselineShift`, `textIndent`, `lineHeightStyle`, `localeList`, `fontSynthesis`,
+ * `textDirection`, `textGeometricTransform`, `platformStyle`, `drawStyle`, and `textMotion`) are
+ * ignored. Non-generic [androidx.compose.ui.text.font.FontFamily] instances (such as
+ * [FontListFontFamily] and `LoadedFontFamily`) map to `fontFamily = null` even when variation
+ * settings are extracted from a [FontListFontFamily]. A brush-styled [TextStyle] has
+ * [Color.Unspecified] for `color`, producing `color = null`.
+ *
+ * [TextStyle.fontFeatureSettings] is carried over as [RemoteTextStyle.fontFeatureSettings] and
+ * never affects [RemoteTextStyle.fontVariationSettings]. The variation settings are taken from the
+ * [Font] in the [FontListFontFamily] that best matches the style's [FontWeight] and [FontStyle],
+ * using the same CSS font matching rules as Compose, among the fonts that declare variation
+ * settings.
+ *
+ * @return a [RemoteTextStyle] converted from this [TextStyle]
+ * @throws IllegalArgumentException if [TextStyle.fontSize], [TextStyle.letterSpacing], or
+ *   [TextStyle.lineHeight] is specified with a [androidx.compose.ui.unit.TextUnitType] other than
+ *   [androidx.compose.ui.unit.TextUnitType.Sp] (for example, `Em`).
+ */
+@Stable
+public fun TextStyle.toRemoteTextStyle(): RemoteTextStyle {
     // Maps unspecified color into null as it's not supported in remote compose.
-    val color = if (style.color == Color.Unspecified) null else style.color.rc
-    val background = if (style.background == Color.Unspecified) null else style.background.rc
+    val color = if (this.color == Color.Unspecified) null else this.color.rc
+    val background = if (this.background == Color.Unspecified) null else this.background.rc
     val fontSize =
-        if (style.fontSize == TextUnit.Unspecified) null else style.fontSize.toRemoteTextUnit()
+        if (this.fontSize == TextUnit.Unspecified) null else this.fontSize.toRemoteTextUnit()
     val letterSpacing =
-        if (style.letterSpacing == TextUnit.Unspecified) null
-        else style.letterSpacing.toRemoteTextUnit()
+        if (this.letterSpacing == TextUnit.Unspecified) null
+        else this.letterSpacing.toRemoteTextUnit()
     val lineHeight =
-        if (style.lineHeight == TextUnit.Unspecified) null else style.lineHeight.toRemoteTextUnit()
+        if (this.lineHeight == TextUnit.Unspecified) null else this.lineHeight.toRemoteTextUnit()
     val fontVariationSettings =
-        (style.fontFamily as? FontListFontFamily)?.matchFontVariationSettings(
-            fontWeight = style.fontWeight ?: FontWeight.Normal,
-            fontStyle = style.fontStyle ?: FontStyle.Normal,
+        (this.fontFamily as? FontListFontFamily)?.matchFontVariationSettings(
+            fontWeight = this.fontWeight ?: FontWeight.Normal,
+            fontStyle = this.fontStyle ?: FontStyle.Normal,
         )
     return RemoteTextStyle(
         color = color,
         fontSize = fontSize,
-        fontWeight = style.fontWeight?.toRemoteFontWeight(),
-        fontStyle = style.fontStyle?.toRemoteFontStyle(),
-        fontFamily = style.fontFamily?.toRemoteFontFamily(),
+        fontWeight = this.fontWeight?.toRemoteFontWeight(),
+        fontStyle = this.fontStyle?.toRemoteFontStyle(),
+        fontFamily = this.fontFamily?.toRemoteFontFamily(),
         letterSpacing = letterSpacing,
         background = background,
-        textAlign = style.textAlign.toRemoteTextAlign(),
+        textAlign = this.textAlign.toRemoteTextAlign(),
         lineHeight = lineHeight,
-        textDecoration = style.textDecoration?.toRemoteTextDecoration(),
+        textDecoration = this.textDecoration?.toRemoteTextDecoration(),
         lineBreak =
-            if (style.lineBreak == LineBreak.Unspecified) RemoteLineBreak.Unspecified
-            else style.lineBreak.toRemoteLineBreak(),
+            if (this.lineBreak == LineBreak.Unspecified) RemoteLineBreak.Unspecified
+            else this.lineBreak.toRemoteLineBreak(),
         hyphens =
-            if (style.hyphens == Hyphens.Unspecified) RemoteHyphens.Unspecified
-            else style.hyphens.toRemoteHyphens(),
-        fontFeatureSettings = style.fontFeatureSettings,
+            if (this.hyphens == Hyphens.Unspecified) RemoteHyphens.Unspecified
+            else this.hyphens.toRemoteHyphens(),
+        fontFeatureSettings = this.fontFeatureSettings,
         fontVariationSettings = fontVariationSettings?.toRemoteFontVariationSettings(),
     )
 }

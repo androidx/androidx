@@ -16,13 +16,11 @@
 
 package androidx.xr.glimmer.remote
 
+import androidx.compose.remote.creation.compose.state.rsp
 import androidx.compose.remote.creation.compose.text.RemoteFontFamily
+import androidx.compose.remote.creation.compose.text.RemoteFontWeight
 import androidx.compose.remote.creation.compose.text.RemoteTextStyle
-import androidx.compose.remote.creation.compose.text.fromTextStyle
 import androidx.compose.runtime.Immutable
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.sp
 
 /**
  * The Remote Compose Glimmer type scale includes a range of contrasting styles that support the
@@ -151,83 +149,69 @@ public object RemoteTypographyDefaults {
 
     /** Default [RemoteTextStyle] for [RemoteTypography.titleLarge]. */
     public val TitleLarge: RemoteTextStyle =
-        RemoteTextStyle.fromTextStyle(
-            TextStyle(
-                fontWeight = FontWeight(750),
-                fontSize = 30.sp,
-                lineHeight = 36.sp,
-                letterSpacing = DefaultLetterSpacing,
-            )
+        RemoteTextStyle(
+            fontWeight = RemoteFontWeight(750),
+            fontSize = 30.rsp,
+            lineHeight = 36.rsp,
+            letterSpacing = DefaultLetterSpacing,
         )
 
     /** Default [RemoteTextStyle] for [RemoteTypography.titleMedium]. */
     public val TitleMedium: RemoteTextStyle =
-        RemoteTextStyle.fromTextStyle(
-            TextStyle(
-                fontWeight = FontWeight(750),
-                fontSize = 24.sp,
-                lineHeight = 28.sp,
-                letterSpacing = DefaultLetterSpacing,
-            )
+        RemoteTextStyle(
+            fontWeight = RemoteFontWeight(750),
+            fontSize = 24.rsp,
+            lineHeight = 28.rsp,
+            letterSpacing = DefaultLetterSpacing,
         )
 
     /** Default [RemoteTextStyle] for [RemoteTypography.titleSmall]. */
     public val TitleSmall: RemoteTextStyle =
-        RemoteTextStyle.fromTextStyle(
-            TextStyle(
-                fontWeight = FontWeight(750),
-                fontSize = 20.sp,
-                lineHeight = 28.sp,
-                letterSpacing = DefaultLetterSpacing,
-            )
+        RemoteTextStyle(
+            fontWeight = RemoteFontWeight(750),
+            fontSize = 20.rsp,
+            lineHeight = 28.rsp,
+            letterSpacing = DefaultLetterSpacing,
         )
 
     /** Default [RemoteTextStyle] for [RemoteTypography.bodyLarge]. */
     public val BodyLarge: RemoteTextStyle =
-        RemoteTextStyle.fromTextStyle(
-            TextStyle(
-                fontWeight = FontWeight(520),
-                fontSize = 30.sp,
-                lineHeight = 36.sp,
-                letterSpacing = DefaultLetterSpacing,
-            )
+        RemoteTextStyle(
+            fontWeight = RemoteFontWeight(520),
+            fontSize = 30.rsp,
+            lineHeight = 36.rsp,
+            letterSpacing = DefaultLetterSpacing,
         )
 
     /** Default [RemoteTextStyle] for [RemoteTypography.bodyMedium]. */
     public val BodyMedium: RemoteTextStyle =
-        RemoteTextStyle.fromTextStyle(
-            TextStyle(
-                fontWeight = FontWeight(520),
-                fontSize = 24.sp,
-                lineHeight = 36.sp,
-                letterSpacing = DefaultLetterSpacing,
-            )
+        RemoteTextStyle(
+            fontWeight = RemoteFontWeight(520),
+            fontSize = 24.rsp,
+            lineHeight = 36.rsp,
+            letterSpacing = DefaultLetterSpacing,
         )
 
     /** Default [RemoteTextStyle] for [RemoteTypography.bodySmall]. */
     public val BodySmall: RemoteTextStyle =
-        RemoteTextStyle.fromTextStyle(
-            TextStyle(
-                fontWeight = FontWeight(520),
-                fontSize = 20.sp,
-                lineHeight = 28.sp,
-                letterSpacing = DefaultLetterSpacing,
-            )
+        RemoteTextStyle(
+            fontWeight = RemoteFontWeight(520),
+            fontSize = 20.rsp,
+            lineHeight = 28.rsp,
+            letterSpacing = DefaultLetterSpacing,
         )
 
     /** Default [RemoteTextStyle] for [RemoteTypography.caption]. */
     public val Caption: RemoteTextStyle =
-        RemoteTextStyle.fromTextStyle(
-            TextStyle(
-                fontWeight = FontWeight(650),
-                fontSize = 18.sp,
-                lineHeight = 24.sp,
-                letterSpacing = DefaultLetterSpacing,
-            )
+        RemoteTextStyle(
+            fontWeight = RemoteFontWeight(650),
+            fontSize = 18.rsp,
+            lineHeight = 24.rsp,
+            letterSpacing = DefaultLetterSpacing,
         )
 }
 
-private val DefaultLetterSpacing = 0.sp
+private val DefaultLetterSpacing = 0.rsp
 
 /**
  * Uses [default] as the [RemoteFontFamily] for [this] [RemoteTextStyle] if no [RemoteFontFamily] is

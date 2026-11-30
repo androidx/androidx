@@ -30,7 +30,7 @@ import androidx.compose.remote.creation.compose.text.RemoteFontVariation
 import androidx.compose.remote.creation.compose.text.RemoteTextAlign
 import androidx.compose.remote.creation.compose.text.RemoteTextOverflow
 import androidx.compose.remote.creation.compose.text.RemoteTextStyle
-import androidx.compose.remote.creation.compose.text.fromTextStyle
+import androidx.compose.remote.creation.compose.text.toRemoteTextStyle
 import androidx.compose.remote.creation.compose.text.toRemoteFontVariationSettings
 import androidx.compose.remote.player.core.platform.AndroidRemoteContext
 import androidx.compose.remote.serialization.yaml.YAMLSerializer
@@ -79,7 +79,7 @@ class RemoteTextFontSettingsTest {
                 fontFeatureSettings = "pnum",
             )
 
-        val axes = captureTextAxes(RemoteTextStyle.fromTextStyle(style))
+        val axes = captureTextAxes(style.toRemoteTextStyle())
 
         // The font axes are kept. The document format has no separate channel for OpenType
         // features, so RemoteText still writes them after the font axes.
@@ -103,7 +103,7 @@ class RemoteTextFontSettingsTest {
                 fontFeatureSettings = "pnum",
             )
 
-        val axes = captureTextAxes(RemoteTextStyle.fromTextStyle(style))
+        val axes = captureTextAxes(style.toRemoteTextStyle())
 
         assertThat(axes).containsExactly("ROND", 100f, "pnum", 1f).inOrder()
     }
@@ -128,7 +128,7 @@ class RemoteTextFontSettingsTest {
                 fontWeight = FontWeight.Bold,
             )
 
-        val axes = captureTextAxes(RemoteTextStyle.fromTextStyle(style))
+        val axes = captureTextAxes(style.toRemoteTextStyle())
 
         assertThat(axes).containsEntry("wght", 700f)
     }

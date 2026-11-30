@@ -18,7 +18,7 @@ package androidx.wear.compose.remote.material3
 
 import androidx.compose.remote.creation.compose.text.RemoteFontFamily
 import androidx.compose.remote.creation.compose.text.RemoteTextStyle
-import androidx.compose.remote.creation.compose.text.fromTextStyle
+import androidx.compose.remote.creation.compose.text.toRemoteTextStyle
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.text.font.FontFamily
 import androidx.wear.compose.material3.Typography
@@ -196,24 +196,24 @@ public class RemoteTypography(
         defaultFontFamily: RemoteFontFamily,
     ) : this(
         defaultFontFamily = defaultFontFamily,
-        displayLarge = RemoteTextStyle.fromTextStyle(typography.displayLarge),
-        displayMedium = RemoteTextStyle.fromTextStyle(typography.displayMedium),
-        displaySmall = RemoteTextStyle.fromTextStyle(typography.displaySmall),
-        titleLarge = RemoteTextStyle.fromTextStyle(typography.titleLarge),
-        titleMedium = RemoteTextStyle.fromTextStyle(typography.titleMedium),
-        titleSmall = RemoteTextStyle.fromTextStyle(typography.titleSmall),
-        labelLarge = RemoteTextStyle.fromTextStyle(typography.labelLarge),
-        labelMedium = RemoteTextStyle.fromTextStyle(typography.labelMedium),
-        labelSmall = RemoteTextStyle.fromTextStyle(typography.labelSmall),
-        bodyLarge = RemoteTextStyle.fromTextStyle(typography.bodyLarge),
-        bodyMedium = RemoteTextStyle.fromTextStyle(typography.bodyMedium),
-        bodySmall = RemoteTextStyle.fromTextStyle(typography.bodySmall),
-        bodyExtraSmall = RemoteTextStyle.fromTextStyle(typography.bodyExtraSmall),
-        numeralExtraLarge = RemoteTextStyle.fromTextStyle(typography.numeralExtraLarge),
-        numeralLarge = RemoteTextStyle.fromTextStyle(typography.numeralLarge),
-        numeralMedium = RemoteTextStyle.fromTextStyle(typography.numeralMedium),
-        numeralSmall = RemoteTextStyle.fromTextStyle(typography.numeralSmall),
-        numeralExtraSmall = RemoteTextStyle.fromTextStyle(typography.numeralExtraSmall),
+        displayLarge = typography.displayLarge.toRemoteTextStyle(),
+        displayMedium = typography.displayMedium.toRemoteTextStyle(),
+        displaySmall = typography.displaySmall.toRemoteTextStyle(),
+        titleLarge = typography.titleLarge.toRemoteTextStyle(),
+        titleMedium = typography.titleMedium.toRemoteTextStyle(),
+        titleSmall = typography.titleSmall.toRemoteTextStyle(),
+        labelLarge = typography.labelLarge.toRemoteTextStyle(),
+        labelMedium = typography.labelMedium.toRemoteTextStyle(),
+        labelSmall = typography.labelSmall.toRemoteTextStyle(),
+        bodyLarge = typography.bodyLarge.toRemoteTextStyle(),
+        bodyMedium = typography.bodyMedium.toRemoteTextStyle(),
+        bodySmall = typography.bodySmall.toRemoteTextStyle(),
+        bodyExtraSmall = typography.bodyExtraSmall.toRemoteTextStyle(),
+        numeralExtraLarge = typography.numeralExtraLarge.toRemoteTextStyle(),
+        numeralLarge = typography.numeralLarge.toRemoteTextStyle(),
+        numeralMedium = typography.numeralMedium.toRemoteTextStyle(),
+        numeralSmall = typography.numeralSmall.toRemoteTextStyle(),
+        numeralExtraSmall = typography.numeralExtraSmall.toRemoteTextStyle(),
     )
 
     /**
