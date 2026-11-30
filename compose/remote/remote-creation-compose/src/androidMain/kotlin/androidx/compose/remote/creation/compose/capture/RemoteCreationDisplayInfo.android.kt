@@ -24,23 +24,43 @@ import androidx.annotation.FloatRange
 import androidx.annotation.IntRange
 import androidx.annotation.RestrictTo
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 
-@get:RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
+/** The width of the display in [Dp] units. */
+@Stable
 public val RemoteCreationDisplayInfo.widthDp: Dp
     get() = (width / density).dp
 
-@get:RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
+/** The height of the display in [Dp] units. */
+@Stable
 public val RemoteCreationDisplayInfo.heightDp: Dp
     get() = (height / density).dp
 
-@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
+/**
+ * Creates and remembers a [RemoteCreationDisplayInfo] instance from display metrics.
+ *
+ * This function is used to capture the essential display properties required for remote rendering.
+ * By default, it uses the system's current display metrics.
+ *
+ * @param width The width of the display in pixels. Defaults to the system display width.
+ * @param height The height of the display in pixels. Defaults to the system display height.
+ * @param densityDpi The logical densityDpi of the display. Defaults to the system display density.
+ * @param fontScale The user preference for the scaling factor for fonts, relative to the base
+ *   density scaling. Defaults to `LocalConfiguration.current.fontScale`.
+ * @param isInspectionMode Whether the capture is happening in inspection mode (e.g. for a preview).
+ *   Defaults to `LocalInspectionMode.current`.
+ * @param densityBehavior The [RemoteDensityBehavior] to use. Defaults to
+ *   [RemoteDensityBehavior.Legacy].
+ * @return A [RemoteCreationDisplayInfo] object containing the specified display metrics.
+ */
 @Composable
 public fun rememberRemoteCreationDisplayInfo(
     @IntRange(from = 1) width: Int = LocalResources.current.displayMetrics.widthPixels,
@@ -63,6 +83,57 @@ public fun rememberRemoteCreationDisplayInfo(
     }
 }
 
+/**
+ * Creates a [RemoteCreationDisplayInfo] instance from the provided [Context].
+ *
+ * This function extracts the display metrics (width, height, density, and `fontScale` from
+ * `context.resources.configuration.fontScale`) from the [Context]'s resources.
+ *
+ * Example of creating display info with custom dimensions for document capture:
+ *
+ * @sample androidx.compose.remote.creation.compose.samples.CaptureSingleRemoteDocumentSample
+ * @param context The [Context] used to access display metrics.
+ * @param size The [IntSize] of the display in pixels. Defaults to the display metrics from
+ *   [context].
+ * @param isInspectionMode Whether the capture is happening in inspection mode (e.g. for a preview).
+ *   Defaults to `false`.
+ * @param densityBehavior The [RemoteDensityBehavior] to use. Defaults to
+ *   [RemoteDensityBehavior.Legacy].
+ * @return A [RemoteCreationDisplayInfo] object containing the display metrics from the context.
+ */
+public fun RemoteCreationDisplayInfo(
+    context: Context,
+    size: IntSize =
+        IntSize(
+            width = context.resources.displayMetrics.widthPixels,
+            height = context.resources.displayMetrics.heightPixels,
+        ),
+    isInspectionMode: Boolean = false,
+    densityBehavior: RemoteDensityBehavior = RemoteDensityBehavior.Legacy,
+): RemoteCreationDisplayInfo {
+    val resources = context.resources
+    return RemoteCreationDisplayInfo(
+        width = size.width,
+        height = size.height,
+        densityDpi = resources.displayMetrics.densityDpi,
+        fontScale = resources.configuration.fontScale,
+        isInspectionMode = isInspectionMode,
+        densityBehavior = densityBehavior,
+    )
+}
+
+/**
+ * Alias for [RemoteCreationDisplayInfo].
+ *
+ * @param context The [Context] used to access display metrics.
+ * @param size The size of the display in pixels. Defaults to the display metrics from [context].
+ * @param isInspectionMode Whether the capture is happening in inspection mode (e.g. for a preview).
+ *   Defaults to `false`.
+ * @param densityBehavior The [RemoteDensityBehavior] to use. Defaults to
+ *   [RemoteDensityBehavior.Legacy].
+ * @return A [RemoteCreationDisplayInfo] object containing the display metrics from the context.
+ */
+// TODO: Deprecate once internal callers are migrated to RemoteCreationDisplayInfo.
 @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
 public fun createRemoteCreationDisplayInfo(
     context: Context,
@@ -73,19 +144,25 @@ public fun createRemoteCreationDisplayInfo(
         ),
     isInspectionMode: Boolean = false,
     densityBehavior: RemoteDensityBehavior = RemoteDensityBehavior.Legacy,
-): RemoteCreationDisplayInfo {
-    val resources = context.resources
-    return RemoteCreationDisplayInfo(
-        width = size.width.toInt(),
-        height = size.height.toInt(),
-        densityDpi = resources.displayMetrics.densityDpi,
-        fontScale = resources.configuration.fontScale,
+): RemoteCreationDisplayInfo =
+    RemoteCreationDisplayInfo(
+        context = context,
+        size = IntSize(size.width.toInt(), size.height.toInt()),
         isInspectionMode = isInspectionMode,
         densityBehavior = densityBehavior,
     )
-}
 
-@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
+/**
+ * Deprecated alias for [createRemoteCreationDisplayInfo].
+ *
+ * @param context The [Context] used to access display metrics.
+ * @param size The size of the display in pixels. Defaults to the display metrics from [context].
+ * @param isInspectionMode Whether the capture is happening in inspection mode (e.g. for a preview).
+ *   Defaults to `false`.
+ * @param densityBehavior The [RemoteDensityBehavior] to use. Defaults to
+ *   [RemoteDensityBehavior.Legacy].
+ * @return A [RemoteCreationDisplayInfo] object containing the display metrics from the context.
+ */
 @Deprecated(
     message = "Use createRemoteCreationDisplayInfo instead",
     replaceWith =
