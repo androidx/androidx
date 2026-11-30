@@ -164,6 +164,24 @@ package androidx.compose.remote.creation.compose.layout {
     method @androidx.compose.runtime.Stable public default androidx.compose.remote.creation.compose.modifier.RemoteModifier weight(androidx.compose.remote.creation.compose.modifier.RemoteModifier, androidx.compose.remote.creation.compose.state.RemoteFloat weight);
   }
 
+  @androidx.compose.runtime.Immutable public final class RemoteSize {
+    ctor public RemoteSize(androidx.compose.remote.creation.compose.state.RemoteFloat width, androidx.compose.remote.creation.compose.state.RemoteFloat height);
+    method @InaccessibleFromKotlin public androidx.compose.remote.creation.compose.layout.RemoteOffset getCenter();
+    method @InaccessibleFromKotlin public androidx.compose.remote.creation.compose.state.RemoteFloat getHeight();
+    method @InaccessibleFromKotlin public androidx.compose.remote.creation.compose.state.RemoteFloat getMinDimension();
+    method @InaccessibleFromKotlin public androidx.compose.remote.creation.compose.state.RemoteFloat getWidth();
+    property @androidx.compose.runtime.Stable public androidx.compose.remote.creation.compose.layout.RemoteOffset center;
+    property public androidx.compose.remote.creation.compose.state.RemoteFloat height;
+    property @androidx.compose.runtime.Stable public androidx.compose.remote.creation.compose.state.RemoteFloat minDimension;
+    property public androidx.compose.remote.creation.compose.state.RemoteFloat width;
+    field public static final androidx.compose.remote.creation.compose.layout.RemoteSize.Companion Companion;
+  }
+
+  public static final class RemoteSize.Companion {
+    method @InaccessibleFromKotlin public androidx.compose.remote.creation.compose.layout.RemoteSize getZero();
+    property public androidx.compose.remote.creation.compose.layout.RemoteSize Zero;
+  }
+
 }
 
 package androidx.compose.remote.creation.compose.state {

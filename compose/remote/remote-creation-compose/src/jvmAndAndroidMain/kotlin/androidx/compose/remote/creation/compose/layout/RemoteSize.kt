@@ -16,30 +16,31 @@
 
 package androidx.compose.remote.creation.compose.layout
 
-import androidx.annotation.RestrictTo
 import androidx.compose.remote.creation.compose.state.RemoteFloat
 import androidx.compose.remote.creation.compose.state.rf
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.Stable
 
-@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
+/**
+ * An immutable, 2D floating-point size in pixels with [width] and [height] represented as
+ * [RemoteFloat]s.
+ *
+ * This class is used in remote creation to represent dimensions that may be backed by remote state.
+ * Negative values are not rejected at construction time (since dimensions may be dynamic remote
+ * expressions), though consumers generally expect non-negative pixel dimensions.
+ *
+ * @property width The horizontal dimension, in pixels.
+ * @property height The vertical dimension, in pixels.
+ */
 @Immutable
-public class RemoteSize(
-    @get:RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
-    public val width: RemoteFloat,
-    @get:RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
-    public val height: RemoteFloat,
-) {
+public class RemoteSize(public val width: RemoteFloat, public val height: RemoteFloat) {
 
-    @Stable
-    public operator fun minus(offset: RemoteOffset): RemoteSize {
-        return RemoteSize(width - offset.x, height - offset.y)
-    }
-
+    /** The lesser of [width] and [height] (in pixels). */
     @Stable
     public val minDimension: RemoteFloat
         get() = width.min(height)
 
+    /** The offset to the center of this [RemoteSize]. */
     @Stable
     public val center: RemoteOffset
         get() = RemoteOffset(width / 2f, height / 2f)
@@ -59,6 +60,7 @@ public class RemoteSize(
     override fun toString(): String = "RemoteSize(width=$width, height=$height)"
 
     public companion object {
+        /** A [RemoteSize] with [width] and [height] set to 0. */
         public val Zero: RemoteSize = RemoteSize(0f.rf, 0f.rf)
     }
 }
