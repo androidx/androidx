@@ -234,7 +234,9 @@ public class RootLayoutComponent extends Component {
         for (int i = 0; i < list.size(); i++) {
             Operation op = list.get(i);
             if (op instanceof VariableSupport) {
-                hasDynamicComputes = true;
+                if (!(op instanceof Component) || ((Component) op).hasDirectVariableReference()) {
+                    hasDynamicComputes = true;
+                }
             }
             if (op instanceof Component) {
                 if (assignId((Component) op)) {

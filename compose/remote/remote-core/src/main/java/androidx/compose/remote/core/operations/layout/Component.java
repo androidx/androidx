@@ -78,6 +78,8 @@ public class Component extends PaintOperation
     private Component @Nullable [] mSharedStateSlots = null;
     private byte mHasDynamicComputesCache = -1;
     private byte mHasChildWithComputedLayoutCache = -1;
+    private byte mHasHorizontalMainFillCache = -1;
+    private byte mHasVerticalMainFillCache = -1;
     protected int mAnimationId = -1;
     public int mVisibility = Visibility.VISIBLE;
     protected int mAncestorVisibility = Visibility.VISIBLE;
@@ -1744,6 +1746,49 @@ public class Component extends PaintOperation
     }
 
     /**
+     * Returns true if this component's own fields reference dynamic variables that should disable
+     * parent constraints caching. Subclasses implementing {@link VariableSupport} whose fields are
+     * static constants may override this to return {@code false}.
+     */
+    public boolean hasDirectVariableReference() {
+        return this instanceof VariableSupport;
+    }
+
+    /**
+     * Returns true if this component or any descendant contains a {@code FILL}, {@code WEIGHT}, or
+     * {@code FILL_PARENT_MAX_*} modifier on the requested axis. Cached lazily per fixed tree.
+     */
+    public boolean hasMainFillInSubtree(boolean horizontal) {
+        byte cached = horizontal ? mHasHorizontalMainFillCache : mHasVerticalMainFillCache;
+        if (cached != -1) {
+            return cached == 1;
+        }
+        boolean result = false;
+        if (this instanceof LayoutComponent) {
+            ComponentModifiers mods = ((LayoutComponent) this).getComponentModifiers();
+            result =
+                    horizontal
+                            ? mods.hasHorizontalFillModifier()
+                            : mods.hasVerticalFillModifier();
+        }
+        if (!result) {
+            for (int i = 0; i < mList.size(); i++) {
+                Operation op = mList.get(i);
+                if (op instanceof Component && ((Component) op).hasMainFillInSubtree(horizontal)) {
+                    result = true;
+                    break;
+                }
+            }
+        }
+        if (horizontal) {
+            mHasHorizontalMainFillCache = (byte) (result ? 1 : 0);
+        } else {
+            mHasVerticalMainFillCache = (byte) (result ? 1 : 0);
+        }
+        return result;
+    }
+
+    /**
      * Returns true if this component contains dynamic computed operations or variable expressions.
      */
     public boolean hasDynamicComputes() {
@@ -1751,8 +1796,11 @@ public class Component extends PaintOperation
             return mHasDynamicComputesCache == 1;
         }
         for (int i = 0; i < mList.size(); i++) {
-            if (mList.get(i) instanceof androidx.compose.remote.core.VariableSupport) {
-                return true;
+            Operation op = mList.get(i);
+            if (op instanceof androidx.compose.remote.core.VariableSupport) {
+                if (!(op instanceof Component) || ((Component) op).hasDirectVariableReference()) {
+                    return true;
+                }
             }
         }
         return false;
