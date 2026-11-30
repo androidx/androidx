@@ -111,6 +111,19 @@ internal class XrResources(timeSource: OpenXrTimeSource) {
         return _annotationConfigs.remove(id)?.handle
     }
 
+    /**
+     * Removes the annotation config for [id] only if its currently registered handle equals
+     * [handle], avoiding clobbering a newer handle after re-tracking.
+     *
+     * @return true if the config was removed; the caller is then responsible for stopping [handle]
+     *   natively.
+     */
+    internal fun removeAnnotationHandleIfMatches(id: SpatialAnnotationId, handle: Long): Boolean {
+        val current = _annotationConfigs[id] ?: return false
+        if (current.handle != handle) return false
+        return _annotationConfigs.remove(id, current)
+    }
+
     internal fun clear() {
         _annotationConfigs.clear()
         _trackablesMap.clear()

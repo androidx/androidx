@@ -42,11 +42,7 @@ internal constructor(
 
     override fun update(xrTime: Long) {
         val spatialAnnotationState =
-            nativeGetSpatialAnnotationState(nativeSpatialAnnotationId, xrTime)
-        if (spatialAnnotationState == null) {
-            trackingState = TrackingState.STOPPED
-            return
-        }
+            nativeGetSpatialAnnotationState(nativeSpatialAnnotationId, xrTime) ?: return
 
         trackingState = spatialAnnotationState.trackingState
         spatialAnnotationState.pose?.let { pose = it }

@@ -312,14 +312,21 @@ internal class OpenXrPerceptionManager(private val timeSource: OpenXrTimeSource)
 
         // Remove spatial annotations that are no longer tracked.
         val activeHandles = xrResources.annotationConfigs.values.map { it.handle }.toSet()
+        val handlesToStop = mutableListOf<Long>()
         for ((key, value) in xrResources.trackablesMap.toMap()) {
-            if (
-                value is OpenXrSpatialAnnotation &&
-                    (!activeHandles.contains(key) || value.trackingState == TrackingState.STOPPED)
-            ) {
+            if (value !is OpenXrSpatialAnnotation) continue
+            val isStopped = value.trackingState == TrackingState.STOPPED
+            val isInactive = !activeHandles.contains(key)
+            if (isInactive || isStopped) {
                 xrResources.removeUpdatable(value as Updatable)
                 xrResources.removeTrackable(key)
+                if (isStopped && xrResources.removeAnnotationHandleIfMatches(value.id, key)) {
+                    handlesToStop.add(key)
+                }
             }
+        }
+        if (handlesToStop.isNotEmpty()) {
+            nativeStopSpatialAnnotationTracking(handlesToStop.toLongArray())
         }
     }
 
