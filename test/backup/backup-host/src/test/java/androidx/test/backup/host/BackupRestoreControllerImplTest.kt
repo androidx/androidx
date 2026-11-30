@@ -34,6 +34,7 @@ import java.util.logging.Level
 import java.util.logging.LogRecord
 import java.util.logging.Logger
 import java.util.zip.ZipEntry
+import java.util.zip.ZipFile
 import java.util.zip.ZipOutputStream
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -795,6 +796,56 @@ class BackupRestoreControllerImplTest {
             )
             assertTrue(outputDir().toFile().list().isNullOrEmpty())
         }
+    }
+
+    @Test
+    fun performBackupClearsAuthBackupInCloudUnencryptedArchive() = runBlocking {
+        onServiceBackup = { path ->
+            writeServiceArchive(
+                path,
+                appBackup = "app-bytes".toByteArray(),
+                authBackup = "secret-key".toByteArray(),
+            )
+        }
+
+        val archive = controller.performBackup(BackupTransportMode.CLOUD_UNENCRYPTED, outputDir())
+
+        assertEquals(listOf(archive.fileName.toString()), outputDir().toFile().list()?.toList())
+        assertEquals(0L, BackupRestoreControllerImpl.authBackupByteSize(archive.toFile()))
+        ZipFile(archive.toFile()).use { zip ->
+            assertNotNull(zip.getEntry(BackupService.AUTH_DATA_FILE))
+            assertEquals(
+                "app-bytes",
+                zip.getInputStream(zip.getEntry(BackupService.APP_DATA_FILE))
+                    .readBytes()
+                    .decodeToString(),
+            )
+            assertEquals(
+                "metadata",
+                zip.getInputStream(zip.getEntry(BackupService.METADATA_FILE))
+                    .readBytes()
+                    .decodeToString(),
+            )
+        }
+    }
+
+    /** An archive that may still have authentication data must not stay behind as a backup. */
+    @Test
+    fun performBackupDeletesACloudUnencryptedArchiveThatItCannotRead() {
+        onServiceBackup = { path -> path.toFile().writeText("not a zip file") }
+
+        val e =
+            assertFailsWith<IOException> {
+                runBlocking {
+                    controller.performBackup(BackupTransportMode.CLOUD_UNENCRYPTED, outputDir())
+                }
+            }
+
+        assertEquals(
+            "Failed to remove authentication data from backup_cloud_unencrypted_device.zip",
+            e.message,
+        )
+        assertFalse(outputDir().resolve("backup_cloud_unencrypted_device.zip").toFile().exists())
     }
 
     @Test

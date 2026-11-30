@@ -150,7 +150,8 @@ public interface BackupRestoreController : AutoCloseable {
      *
      * When the app sets `android:allowBackup="false"`, only a
      * [BackupTransportMode.DEVICE_TO_DEVICE] backup succeeds, and only if the archive contains
-     * authentication data, such as a restore credential.
+     * authentication data, such as a restore credential. In
+     * [BackupTransportMode.CLOUD_UNENCRYPTED], authentication data is excluded from the archive.
      *
      * @param mode transport mode to test
      * @param outputDir directory where the backup archive is saved
