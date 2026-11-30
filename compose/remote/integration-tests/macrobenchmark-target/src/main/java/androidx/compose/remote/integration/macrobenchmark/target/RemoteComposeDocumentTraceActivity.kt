@@ -27,6 +27,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
+import androidx.compose.remote.creation.compose.capture.AndroidX
+import androidx.compose.remote.creation.compose.capture.RemoteProfile
 import androidx.compose.remote.creation.compose.capture.captureSingleRemoteDocument
 import androidx.compose.remote.creation.compose.layout.RemoteColumn
 import androidx.compose.remote.creation.compose.layout.RemoteText
@@ -40,7 +42,6 @@ import androidx.compose.remote.creation.compose.modifier.semantics
 import androidx.compose.remote.creation.compose.modifier.verticalScroll
 import androidx.compose.remote.creation.compose.state.rdp
 import androidx.compose.remote.creation.compose.state.rs
-import androidx.compose.remote.creation.profile.RcPlatformProfiles
 import androidx.compose.remote.player.compose.RemoteDocumentPlayer
 import androidx.compose.remote.player.core.RemoteDocument
 import androidx.compose.runtime.Composable
@@ -123,7 +124,7 @@ open class RemoteComposeDocumentTraceActivity : ComponentActivity() {
         LaunchedEffect(Unit) {
             documentBytes =
                 captureSingleRemoteDocument(
-                        profile = RcPlatformProfiles.ANDROIDX,
+                        profile = RemoteProfile.AndroidX,
                         context = context,
                     ) {
                         val scrollState = remember { RemoteScrollState() }

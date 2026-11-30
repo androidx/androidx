@@ -20,7 +20,8 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.remote.core.CoreDocument
 import androidx.compose.remote.core.RemoteComposeBuffer
-import androidx.compose.remote.creation.profile.Profile
+import androidx.compose.remote.creation.compose.capture.RemoteProfile
+import androidx.compose.remote.creation.compose.capture.toCoreProfile
 import androidx.compose.remote.player.compose.RemoteDocumentPlayer
 import androidx.compose.remote.player.core.RemoteDocument
 import androidx.compose.runtime.Composable
@@ -62,25 +63,26 @@ public fun RemoteDocumentPreview(remoteDocument: RemoteDocument, modifier: Modif
  *
  * @param document The raw byte array representing the [RemoteDocument].
  * @param modifier The modifier to be applied to the box containing the preview.
- * @param profile Optional [Profile] used to configure the document buffer before inflation.
+ * @param profile Optional [RemoteProfile] used to configure the document buffer before inflation.
  */
 @Composable
 public fun RemoteDocumentPreview(
     document: ByteArray,
     modifier: Modifier = Modifier,
-    profile: Profile? = null,
+    profile: RemoteProfile? = null,
 ) {
     val remoteDocument =
         remember(document, profile) {
             if (profile != null) {
+                val coreProfile = profile.toCoreProfile()
                 val coreDoc =
                     CoreDocument().apply {
                         val buffer =
                             RemoteComposeBuffer.fromInputStream(ByteArrayInputStream(document))
                         buffer.setVersion(
-                            profile.apiLevel,
-                            profile.operationsProfiles,
-                            profile.supportedOperations,
+                            coreProfile.apiLevel,
+                            coreProfile.operationsProfiles,
+                            coreProfile.supportedOperations,
                         )
                         initFromBuffer(buffer)
                     }

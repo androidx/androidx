@@ -69,7 +69,7 @@ private class DefaultRemoteContainerPainter(
         // Draw shaped scrim
         scrim?.let {
             val paint = RemotePaint {
-                it.applyTo(this@onDraw, this, size)
+                it.applyTo(this, size)
                 color = color.copy(alpha = color.alpha * this@DefaultRemoteContainerPainter.alpha)
             }
             val outline =
@@ -92,7 +92,7 @@ internal class ShapedBitmapPainter(
 ) : RemotePainter() {
     override fun RemoteDrawScope.onDraw() {
         val paint = RemotePaint {
-            RemoteBrush.image(image, contentScale = contentScale).applyTo(this@onDraw, this, size)
+            RemoteBrush.image(image, contentScale = contentScale).applyTo(this, size)
             color = color.copy(alpha = color.alpha * this@ShapedBitmapPainter.alpha)
         }
 

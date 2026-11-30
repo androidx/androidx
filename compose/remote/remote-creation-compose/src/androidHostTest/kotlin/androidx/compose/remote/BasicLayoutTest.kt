@@ -24,7 +24,7 @@ import android.view.View
 import androidx.compose.remote.core.operations.layout.LayoutComponent
 import androidx.compose.remote.core.operations.layout.managers.CoreText
 import androidx.compose.remote.creation.compose.ExperimentalRemoteCreationComposeApi
-import androidx.compose.remote.creation.compose.RemoteComposeCreationComposeFlags
+import androidx.compose.remote.creation.compose.RemoteCreationComposeFlags
 import androidx.compose.remote.creation.compose.action.hostAction
 import androidx.compose.remote.creation.compose.action.valueChangeAction
 import androidx.compose.remote.creation.compose.capture.LocalRemoteDensity
@@ -126,12 +126,12 @@ class BasicLayoutTest {
 
     @Before
     fun setup() {
-        RemoteComposeCreationComposeFlags.isEnforceCleanRecompositionEnabled = false
+        RemoteCreationComposeFlags.isEnforceCleanRecompositionEnabled = false
     }
 
     @After
     fun cleanup() {
-        RemoteComposeCreationComposeFlags.isEnforceCleanRecompositionEnabled = true
+        RemoteCreationComposeFlags.isEnforceCleanRecompositionEnabled = true
     }
 
     private fun testLayout(result: String, content: @Composable @RemoteComposable () -> Unit) {

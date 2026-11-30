@@ -706,7 +706,7 @@ class RcPlayerPixelTest {
                         // Right half: Gradient brush with paint.color alpha = 0.25f
                         val gradPaint = RemotePaint {
                             RemoteBrush.verticalGradient(listOf(Color.Red.rc, Color.Red.rc))
-                                .applyTo(this@drawWithContent, this, size)
+                                .applyTo(this, size)
                             color = color.copy(alpha = 0.25f.rf)
                         }
                         drawRect(
@@ -765,7 +765,7 @@ class RcPlayerPixelTest {
                                     remoteImage,
                                     contentScale = RemoteContentScale.Crop,
                                 )
-                                .applyTo(this@drawWithContent, this, size)
+                                .applyTo(this, size)
                             color = color.copy(alpha = 0.25f.rf)
                         }
                         drawRect(paint = imgPaint, topLeft = RemoteOffset.Zero, size = size)

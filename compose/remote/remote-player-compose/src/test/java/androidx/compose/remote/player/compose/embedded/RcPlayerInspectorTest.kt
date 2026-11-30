@@ -48,9 +48,9 @@ import androidx.compose.remote.creation.compose.modifier.semantics
 import androidx.compose.remote.creation.compose.modifier.size
 import androidx.compose.remote.creation.compose.modifier.visibility
 import androidx.compose.remote.creation.compose.modifier.width
+import androidx.compose.remote.creation.compose.state.RemoteDp
 import androidx.compose.remote.creation.compose.state.RemoteFloat.Companion.createNamedRemoteFloat
 import androidx.compose.remote.creation.compose.state.RemoteString.Companion.createNamedRemoteString
-import androidx.compose.remote.creation.compose.state.asRemoteDp
 import androidx.compose.remote.creation.compose.state.rc
 import androidx.compose.remote.creation.compose.state.rdp
 import androidx.compose.remote.creation.compose.state.ri
@@ -112,7 +112,7 @@ class RcPlayerInspectorTest {
         ) {
             RemoteBox(
                 modifier =
-                    RemoteModifier.size(speed.asRemoteDp(), 40.rdp).semantics {
+                    RemoteModifier.size(RemoteDp(speed), 40.rdp).semantics {
                         contentDescription = label
                     }
             )
@@ -298,7 +298,7 @@ class RcPlayerInspectorTest {
                     fontWeight = RemoteFontWeight.Bold,
                     maxLines = 2,
                     modifier =
-                        RemoteModifier.width(textWidth.asRemoteDp())
+                        RemoteModifier.width(RemoteDp(textWidth))
                             .height(40.rdp)
                             .padding(4.rdp, 6.rdp, 4.rdp, 6.rdp)
                             .semantics { contentDescription = greeting },

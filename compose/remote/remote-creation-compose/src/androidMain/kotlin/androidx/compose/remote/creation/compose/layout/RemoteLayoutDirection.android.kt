@@ -14,6 +14,8 @@
  * limitations under the License.
  */
 
+@file:JvmName("RemoteLayoutDirectionKt")
+
 package androidx.compose.remote.creation.compose.layout
 
 import androidx.compose.runtime.Stable

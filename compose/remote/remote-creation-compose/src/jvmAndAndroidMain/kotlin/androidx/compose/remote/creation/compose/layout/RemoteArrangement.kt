@@ -102,6 +102,7 @@ public object RemoteArrangement {
      * @param space The space between adjacent children, in pixels.
      * @return a [RemoteArrangement.HorizontalOrVertical] that spaces adjacent children by [space]
      */
+    @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
     @Stable
     public fun spacedBy(space: RemoteFloat): RemoteArrangement.HorizontalOrVertical =
         RemoteFloatSpacedArrangement(space)
@@ -134,6 +135,7 @@ public object RemoteArrangement {
      * @return a [RemoteArrangement.Horizontal] that spaces adjacent children by [space] aligned by
      *   [alignment]
      */
+    @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
     @Stable
     public fun spacedBy(
         space: RemoteFloat,
@@ -168,6 +170,7 @@ public object RemoteArrangement {
      * @return a [RemoteArrangement.Vertical] that spaces adjacent children by [space] aligned by
      *   [alignment]
      */
+    @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
     @Stable
     public fun spacedBy(
         space: RemoteFloat,

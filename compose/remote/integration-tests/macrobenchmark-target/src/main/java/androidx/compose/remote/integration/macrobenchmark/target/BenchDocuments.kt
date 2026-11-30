@@ -21,8 +21,9 @@ import androidx.compose.remote.core.CoreDocument
 import androidx.compose.remote.core.RcProfiles
 import androidx.compose.remote.creation.RemoteComposeWriterAndroid
 import androidx.compose.remote.creation.compose.ExperimentalRemoteCreationComposeApi
-import androidx.compose.remote.creation.compose.RemoteComposeCreationComposeFlags
+import androidx.compose.remote.creation.compose.RemoteCreationComposeFlags
 import androidx.compose.remote.creation.compose.capture.captureSingleRemoteDocument
+import androidx.compose.remote.creation.compose.capture.toRemoteProfile
 import androidx.compose.remote.creation.compose.layout.RemoteComposable
 import androidx.compose.remote.creation.compose.state.RemoteValue
 import androidx.compose.remote.creation.compose.state.withGlobalScope
@@ -42,12 +43,13 @@ object BenchDocuments {
 
     private val benchProfile =
         Profile(
-            CoreDocument.DOCUMENT_API_LEVEL,
-            RcProfiles.PROFILE_ANDROIDX or RcProfiles.PROFILE_EXPERIMENTAL,
-            AndroidxRcPlatformServices(),
-        ) { creationDisplayInfo, profile, callback ->
-            RemoteComposeWriterAndroid(creationDisplayInfo, null, profile, callback)
-        }
+                CoreDocument.DOCUMENT_API_LEVEL,
+                RcProfiles.PROFILE_ANDROIDX or RcProfiles.PROFILE_EXPERIMENTAL,
+                AndroidxRcPlatformServices(),
+            ) { creationDisplayInfo, profile, callback ->
+                RemoteComposeWriterAndroid(creationDisplayInfo, null, profile, callback)
+            }
+            .toRemoteProfile()
 
     suspend fun getOrCapture(
         context: Context,
@@ -106,8 +108,8 @@ object BenchDocuments {
                 )
                 .bytes
         }
-        val prevFlag = RemoteComposeCreationComposeFlags.isEnforceCleanRecompositionEnabled
-        RemoteComposeCreationComposeFlags.isEnforceCleanRecompositionEnabled = false
+        val prevFlag = RemoteCreationComposeFlags.isEnforceCleanRecompositionEnabled
+        RemoteCreationComposeFlags.isEnforceCleanRecompositionEnabled = false
         return try {
             captureSingleRemoteDocument(
                     profile = benchProfile,
@@ -116,7 +118,7 @@ object BenchDocuments {
                 )
                 .bytes
         } finally {
-            RemoteComposeCreationComposeFlags.isEnforceCleanRecompositionEnabled = prevFlag
+            RemoteCreationComposeFlags.isEnforceCleanRecompositionEnabled = prevFlag
         }
     }
 }

@@ -219,7 +219,7 @@ class AnimatedVectorComparisonScreenshotTest {
                                             progress = progress.rf,
                                         )
                                     RemoteCanvas(modifier = RemoteModifier.fillMaxSize()) {
-                                        with(painter) { onDraw() }
+                                        with(painter) { draw() }
                                     }
                                 }
                             }

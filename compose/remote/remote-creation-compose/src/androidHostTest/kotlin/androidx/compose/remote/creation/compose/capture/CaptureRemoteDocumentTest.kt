@@ -34,7 +34,7 @@ import androidx.compose.remote.core.RemoteComposeBuffer
 import androidx.compose.remote.core.operations.TextMerge
 import androidx.compose.remote.core.operations.layout.LayoutComponent
 import androidx.compose.remote.creation.compose.ExperimentalRemoteCreationComposeApi
-import androidx.compose.remote.creation.compose.RemoteComposeCreationComposeFlags
+import androidx.compose.remote.creation.compose.RemoteCreationComposeFlags
 import androidx.compose.remote.creation.compose.capture.headless.SnapshotWriteMonitor
 import androidx.compose.remote.creation.compose.capture.headless.onCaptureAwaitingWriteDelivery
 import androidx.compose.remote.creation.compose.layout.RemoteArrangement
@@ -159,7 +159,7 @@ class CaptureRemoteDocumentTest {
 
     @Before
     fun setUp() {
-        RemoteComposeCreationComposeFlags.isEnforceCleanRecompositionEnabled = true
+        RemoteCreationComposeFlags.isEnforceCleanRecompositionEnabled = true
     }
 
     /**
@@ -168,7 +168,7 @@ class CaptureRemoteDocumentTest {
      */
     @Test
     fun captureSingleRemoteDocument_withoutEnforceClean_appliesRenderWrites() = runTest {
-        RemoteComposeCreationComposeFlags.isEnforceCleanRecompositionEnabled = false
+        RemoteCreationComposeFlags.isEnforceCleanRecompositionEnabled = false
         val drawCount = mutableStateOf(0)
 
         captureSingleRemoteDocument(context) {
@@ -238,7 +238,7 @@ class CaptureRemoteDocumentTest {
                     supportedOperations = customOps,
                 )
             val document: ByteArray =
-                captureSingleRemoteDocument(context, profile = customProfile) {
+                captureSingleRemoteDocument(context, profile = customProfile.toRemoteProfile()) {
                         RemoteCanvas(modifier = RemoteModifier.fillMaxSize()) {
                             val redPaint = RemotePaint { color = RemoteColor.Red }
                             drawRect(paint = redPaint)
@@ -276,7 +276,7 @@ class CaptureRemoteDocumentTest {
     fun captureDocument_withHostDensity() =
         runTest(UnconfinedTestDispatcher()) {
             var capturedDensity: RemoteDensity? = null
-            captureSingleRemoteDocument(context = context, remoteDensity = RemoteDensity.Host) {
+            captureSingleRemoteDocument(context = context, density = RemoteDensity.Host) {
                 capturedDensity = LocalRemoteComposeCreationState.current.remoteDensity
                 RemoteBox(modifier = RemoteModifier.fillMaxSize())
             }
@@ -1928,7 +1928,7 @@ class CaptureRemoteDocumentTest {
                 captureSingleRemoteDocument(
                     context = context,
                     creationDisplayInfo = displayInfo,
-                    layoutDirection = LayoutDirection.Ltr,
+                    layoutDirection = RemoteLayoutDirection.Ltr,
                 ) {
                     rootDirection = LocalRemoteLayoutDirection.current
                     RemoteColumn(modifier = RemoteModifier.fillMaxSize()) {
@@ -2077,7 +2077,7 @@ class CaptureRemoteDocumentTest {
                                 }
                             }
                         }
-                        val hasScrolled = scrollState.positionState.isGreaterThan(100f.rf)
+                        val hasScrolled = scrollState.value.isGreaterThan(100f.rf)
                         RemoteText(
                             text = "Position: ".rs + hasScrolled.select("Scrolled".rs, "Static".rs),
                             color = RemoteColor.Black,

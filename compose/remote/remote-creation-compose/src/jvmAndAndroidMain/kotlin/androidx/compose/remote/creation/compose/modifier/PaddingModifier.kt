@@ -16,6 +16,7 @@
 
 package androidx.compose.remote.creation.compose.modifier
 
+import androidx.annotation.RestrictTo
 import androidx.compose.remote.creation.compose.capture.RemoteDensityBehavior
 import androidx.compose.remote.creation.compose.layout.RemoteLayoutDirection
 import androidx.compose.remote.creation.compose.layout.RemotePaddingValues
@@ -120,6 +121,7 @@ internal fun PaddingModifier.resolveRight(scope: RemoteStateScope): RemoteFloat 
  * @return a [RemoteModifier] that applies padding to each edge
  * @throws IllegalArgumentException if any constant padding value is negative.
  */
+@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
 @Stable
 public fun RemoteModifier.padding(
     start: RemoteFloat = 0f.rf,
@@ -135,6 +137,7 @@ public fun RemoteModifier.padding(
  * @return a [RemoteModifier] that applies [all] padding to all edges
  * @throws IllegalArgumentException if [all] is a negative constant.
  */
+@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
 @Stable
 public fun RemoteModifier.padding(all: RemoteFloat): RemoteModifier = padding(all, all, all, all)
 
@@ -147,6 +150,7 @@ public fun RemoteModifier.padding(all: RemoteFloat): RemoteModifier = padding(al
  * @return a [RemoteModifier] that applies [horizontal] and [vertical] padding
  * @throws IllegalArgumentException if [horizontal] or [vertical] is a negative constant.
  */
+@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
 @Stable
 public fun RemoteModifier.padding(
     horizontal: RemoteFloat = 0f.rf,

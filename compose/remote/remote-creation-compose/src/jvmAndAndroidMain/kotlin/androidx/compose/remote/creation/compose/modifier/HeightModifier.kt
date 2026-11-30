@@ -58,6 +58,7 @@ public fun RemoteModifier.height(height: RemoteDp): RemoteModifier =
  *   for density-independent sizing).
  * @return a [RemoteModifier] that sets the height to `height`
  */
+@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
 @Stable
 public fun RemoteModifier.height(height: RemoteFloat): RemoteModifier =
     then(HeightModifier(Type.EXACT, height))

@@ -118,7 +118,7 @@ internal data class RemoteRadialGradient(
 
     override fun createShader(size: RemoteSize): RemoteShader {
         val realCenter = center ?: size.center
-        val realRadius = radius ?: (size.width.min(size.height) / 2f)
+        val realRadius = radius ?: (size.minDimension / 2f)
 
         val centerX = resolve(realCenter.x, size.width)
         val centerY = resolve(realCenter.y, size.height)

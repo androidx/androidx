@@ -17,6 +17,7 @@
 package androidx.wear.compose.remote.material3.previews
 
 import androidx.compose.remote.creation.compose.action.RemoteAction
+import androidx.compose.remote.creation.compose.capture.RemoteProfile
 import androidx.compose.remote.creation.compose.layout.RemoteAlignment
 import androidx.compose.remote.creation.compose.layout.RemoteBox
 import androidx.compose.remote.creation.compose.layout.RemoteComposable
@@ -27,7 +28,6 @@ import androidx.compose.remote.creation.compose.state.RemoteImageBitmap
 import androidx.compose.remote.creation.compose.state.createNamedRemoteImageBitmap
 import androidx.compose.remote.creation.compose.state.rdp
 import androidx.compose.remote.creation.compose.state.rs
-import androidx.compose.remote.creation.profile.Profile
 import androidx.compose.remote.tooling.preview.RemoteContentPreview
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -43,25 +43,26 @@ import androidx.wear.compose.ui.tooling.preview.WearPreviewDevices
 
 @WearPreviewDevices
 @Composable
-fun RemoteCardPreview(@PreviewParameter(ProfilePreviewParameterProvider::class) profile: Profile) =
-    RemoteContentPreview(profile = profile) { Container { RemoteCardDefault() } }
+fun RemoteCardPreview(
+    @PreviewParameter(ProfilePreviewParameterProvider::class) profile: RemoteProfile
+) = RemoteContentPreview(profile = profile) { Container { RemoteCardDefault() } }
 
 @WearPreviewDevices
 @Composable
 fun RemoteCardOutlinePreview(
-    @PreviewParameter(ProfilePreviewParameterProvider::class) profile: Profile
+    @PreviewParameter(ProfilePreviewParameterProvider::class) profile: RemoteProfile
 ) = RemoteContentPreview(profile = profile) { Container { RemoteCardOutline() } }
 
 @WearPreviewDevices
 @Composable
 fun RemoteCardWithImagePreview(
-    @PreviewParameter(ProfilePreviewParameterProvider::class) profile: Profile
+    @PreviewParameter(ProfilePreviewParameterProvider::class) profile: RemoteProfile
 ) = RemoteContentPreview(profile = profile) { Container { RemoteCardWithImage() } }
 
 @WearPreviewDevices
 @Composable
 fun RemoteCardWithImageAndBorderPreview(
-    @PreviewParameter(ProfilePreviewParameterProvider::class) profile: Profile
+    @PreviewParameter(ProfilePreviewParameterProvider::class) profile: RemoteProfile
 ) = RemoteContentPreview(profile = profile) { Container { RemoteCardWithImageAndBorder() } }
 
 @Composable

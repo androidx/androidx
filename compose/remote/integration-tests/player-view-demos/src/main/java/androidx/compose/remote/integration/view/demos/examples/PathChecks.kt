@@ -58,8 +58,8 @@ fun SimplePath() {
                     top = 20f.rf,
                     right = 240f.rf,
                     bottom = 240f.rf,
-                    startAngle = 240f.rf,
-                    sweepAngle = 360f.rf,
+                    startAngleDegrees = 240f.rf,
+                    sweepAngleDegrees = 360f.rf,
                 )
                 close()
             }

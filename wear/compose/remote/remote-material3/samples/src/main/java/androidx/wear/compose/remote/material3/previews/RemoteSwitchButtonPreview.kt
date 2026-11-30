@@ -17,6 +17,7 @@
 package androidx.wear.compose.remote.material3.previews
 
 import androidx.compose.remote.creation.compose.action.RemoteAction
+import androidx.compose.remote.creation.compose.capture.RemoteProfile
 import androidx.compose.remote.creation.compose.layout.RemoteAlignment
 import androidx.compose.remote.creation.compose.layout.RemoteBox
 import androidx.compose.remote.creation.compose.layout.RemoteComposable
@@ -24,7 +25,6 @@ import androidx.compose.remote.creation.compose.modifier.RemoteModifier
 import androidx.compose.remote.creation.compose.modifier.fillMaxSize
 import androidx.compose.remote.creation.compose.state.rb
 import androidx.compose.remote.creation.compose.state.rs
-import androidx.compose.remote.creation.profile.Profile
 import androidx.compose.remote.tooling.preview.RemoteContentPreview
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.tooling.preview.PreviewParameter
@@ -38,39 +38,39 @@ import androidx.wear.compose.ui.tooling.preview.WearPreviewDevices
 @WearPreviewDevices
 @Composable
 public fun RemoteSwitchButtonCheckedPreview(
-    @PreviewParameter(ProfilePreviewParameterProvider::class) profile: Profile
+    @PreviewParameter(ProfilePreviewParameterProvider::class) profile: RemoteProfile
 ): Unit = RemoteContentPreview(profile = profile) { Container { RemoteSwitchButtonChecked() } }
 
 @WearPreviewDevices
 @Composable
 public fun RemoteSwitchButtonUncheckedPreview(
-    @PreviewParameter(ProfilePreviewParameterProvider::class) profile: Profile
+    @PreviewParameter(ProfilePreviewParameterProvider::class) profile: RemoteProfile
 ): Unit = RemoteContentPreview(profile = profile) { Container { RemoteSwitchButtonUnchecked() } }
 
 @WearPreviewDevices
 @Composable
 public fun RemoteSwitchButtonDisabledCheckedPreview(
-    @PreviewParameter(ProfilePreviewParameterProvider::class) profile: Profile
+    @PreviewParameter(ProfilePreviewParameterProvider::class) profile: RemoteProfile
 ): Unit =
     RemoteContentPreview(profile = profile) { Container { RemoteSwitchButtonDisabledChecked() } }
 
 @WearPreviewDevices
 @Composable
 public fun RemoteSwitchButtonDisabledUncheckedPreview(
-    @PreviewParameter(ProfilePreviewParameterProvider::class) profile: Profile
+    @PreviewParameter(ProfilePreviewParameterProvider::class) profile: RemoteProfile
 ): Unit =
     RemoteContentPreview(profile = profile) { Container { RemoteSwitchButtonDisabledUnchecked() } }
 
 @WearPreviewDevices
 @Composable
 public fun RemoteSwitchButtonWithIconPreview(
-    @PreviewParameter(ProfilePreviewParameterProvider::class) profile: Profile
+    @PreviewParameter(ProfilePreviewParameterProvider::class) profile: RemoteProfile
 ): Unit = RemoteContentPreview(profile = profile) { Container { RemoteSwitchButtonWithIcon() } }
 
 @WearPreviewDevices
 @Composable
 public fun RemoteSwitchButtonWithSecondaryLabelPreview(
-    @PreviewParameter(ProfilePreviewParameterProvider::class) profile: Profile
+    @PreviewParameter(ProfilePreviewParameterProvider::class) profile: RemoteProfile
 ): Unit =
     RemoteContentPreview(profile = profile) { Container { RemoteSwitchButtonWithSecondaryLabel() } }
 

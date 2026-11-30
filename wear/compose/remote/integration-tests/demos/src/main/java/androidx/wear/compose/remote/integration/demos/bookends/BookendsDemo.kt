@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.remote.core.RcProfiles
 import androidx.compose.remote.creation.compose.action.valueChangeAction
 import androidx.compose.remote.creation.compose.capture.captureSingleRemoteDocument
+import androidx.compose.remote.creation.compose.capture.toRemoteProfile
 import androidx.compose.remote.creation.compose.layout.RemoteComposable
 import androidx.compose.remote.creation.compose.state.MutableRemoteBoolean
 import androidx.compose.remote.creation.compose.state.MutableRemoteInt
@@ -130,7 +131,10 @@ fun BookendsDemo(modifier: Modifier = Modifier) {
     var bytes by remember { mutableStateOf<ByteArray?>(null) }
     LaunchedEffect(Unit) {
         bytes =
-            captureSingleRemoteDocument(context = context, profile = BookendsProfile) {
+            captureSingleRemoteDocument(
+                    context = context,
+                    profile = BookendsProfile.toRemoteProfile(),
+                ) {
                     BookendsDemoContent()
                 }
                 .bytes

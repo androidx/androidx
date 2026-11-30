@@ -38,7 +38,7 @@ import androidx.compose.remote.creation.compose.state.RemoteDp
 import androidx.compose.remote.creation.compose.state.RemoteImageBitmap
 import androidx.compose.remote.creation.compose.state.RemotePaint
 import androidx.compose.remote.creation.compose.state.RemoteString
-import androidx.compose.remote.creation.compose.vector.painterRemoteVector
+import androidx.compose.remote.creation.compose.vector.RemoteVectorPainter
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ProvidableCompositionLocal
 import androidx.compose.runtime.compositionLocalOf
@@ -80,9 +80,9 @@ public fun RemoteIcon(
     modifier: RemoteModifier = RemoteModifier,
     tint: RemoteColor = RemoteGlimmerTheme.colors.content,
 ) {
-    val painter = painterRemoteVector(imageVector, tint)
+    val painter = RemoteVectorPainter(imageVector, tint)
     RemoteIcon(contentDescription = contentDescription, modifier = modifier) {
-        with(painter) { onDraw() }
+        with(painter) { draw() }
     }
 }
 
@@ -165,7 +165,7 @@ public fun RemoteIcon(
     modifier: RemoteModifier = RemoteModifier,
 ) {
     RemoteIcon(contentDescription = contentDescription, modifier = modifier) {
-        with(painter) { onDraw() }
+        with(painter) { draw() }
     }
 }
 

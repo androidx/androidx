@@ -28,6 +28,7 @@ import androidx.compose.remote.core.RemoteComposeBuffer
 import androidx.compose.remote.creation.compose.SCREENSHOT_GOLDEN_DIRECTORY
 import androidx.compose.remote.creation.compose.capture.captureSingleRemoteDocument
 import androidx.compose.remote.creation.compose.capture.heightDp
+import androidx.compose.remote.creation.compose.capture.toRemoteProfile
 import androidx.compose.remote.creation.compose.capture.widthDp
 import androidx.compose.remote.creation.compose.modifier.RemoteModifier
 import androidx.compose.remote.creation.compose.modifier.size
@@ -114,7 +115,7 @@ class RemoteCustomComponentScreenshotTest {
             captureSingleRemoteDocument(
                 context = context,
                 creationDisplayInfo = creationDisplayInfo,
-                profile = profile,
+                profile = profile.toRemoteProfile(),
             ) {
                 gridScreenshotUI.GridContent(getTests())
             }

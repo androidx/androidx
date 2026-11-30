@@ -16,10 +16,12 @@
 
 package androidx.compose.remote.creation.compose
 
-import androidx.annotation.RestrictTo
-
-@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
-@RequiresOptIn
+/** Annotation indicating experimental API for Remote Compose Creation Compose. */
+@RequiresOptIn(
+    message =
+        "This Remote Compose Creation API is experimental and is likely to change or be removed " +
+            "in the future."
+)
 @Retention(AnnotationRetention.BINARY)
 @Target(
     AnnotationTarget.CLASS,
@@ -27,5 +29,8 @@ import androidx.annotation.RestrictTo
     AnnotationTarget.CONSTRUCTOR,
     AnnotationTarget.FIELD,
     AnnotationTarget.PROPERTY,
+    AnnotationTarget.PROPERTY_GETTER,
+    AnnotationTarget.PROPERTY_SETTER,
+    AnnotationTarget.TYPEALIAS,
 )
 public annotation class ExperimentalRemoteCreationComposeApi

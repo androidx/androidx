@@ -272,7 +272,7 @@ class RemoteFloatTest {
                 context = applicationContext,
             ) {
                 val myFloatFromConstant = rememberNamedRemoteFloat("C", 5.rf)
-                RemoteBox(modifier = RemoteModifier.size(myFloatFromConstant.asRemoteDp()))
+                RemoteBox(modifier = RemoteModifier.size(RemoteDp(myFloatFromConstant)))
             }
 
         makeAndUpdateCoreDocument(
@@ -295,7 +295,7 @@ class RemoteFloatTest {
             ) {
                 val myFloatFromConstant =
                     rememberNamedRemoteFloat("E", RemoteTimeVariables.continuousSeconds)
-                RemoteBox(modifier = RemoteModifier.size(myFloatFromConstant.asRemoteDp()))
+                RemoteBox(modifier = RemoteModifier.size(RemoteDp(myFloatFromConstant)))
             }
 
         makeAndUpdateCoreDocument(
@@ -318,7 +318,7 @@ class RemoteFloatTest {
                 context = applicationContext,
             ) {
                 val myFloatFromConstant = remember { MutableRemoteFloat(5.rf) }
-                RemoteBox(modifier = RemoteModifier.size(myFloatFromConstant.asRemoteDp()))
+                RemoteBox(modifier = RemoteModifier.size(RemoteDp(myFloatFromConstant)))
             }
 
         var floatId = 0
@@ -347,7 +347,7 @@ class RemoteFloatTest {
                 val myFloatFromConstant = remember {
                     MutableRemoteFloat(RemoteTimeVariables.continuousSeconds)
                 }
-                RemoteBox(modifier = RemoteModifier.size(myFloatFromConstant.asRemoteDp()))
+                RemoteBox(modifier = RemoteModifier.size(RemoteDp(myFloatFromConstant)))
             }
 
         var floatId = 0
@@ -374,7 +374,7 @@ class RemoteFloatTest {
                 context = applicationContext,
             ) {
                 val myFloatFromConstant = remember { MutableRemoteFloat(5f) }
-                RemoteBox(modifier = RemoteModifier.size(myFloatFromConstant.asRemoteDp()))
+                RemoteBox(modifier = RemoteModifier.size(RemoteDp(myFloatFromConstant)))
             }
 
         var floatId = 0
@@ -402,7 +402,7 @@ class RemoteFloatTest {
                 context = applicationContext,
             ) {
                 val myFloat = remember { MutableRemoteFloat(5.rf) }
-                RemoteBox(modifier = RemoteModifier.size(myFloat.asRemoteDp()))
+                RemoteBox(modifier = RemoteModifier.size(RemoteDp(myFloat)))
             }
 
         var floatId = 0

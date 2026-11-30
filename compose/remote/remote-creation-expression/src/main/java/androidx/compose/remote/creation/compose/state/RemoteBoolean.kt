@@ -503,7 +503,7 @@ private abstract class BaseRemoteBoolean(cacheKey: RemoteStateCacheKey) :
     }
 
     override fun select(ifTrue: RemoteDp, ifFalse: RemoteDp): RemoteDp {
-        return select(ifTrue.value, ifFalse.value).asRemoteDp()
+        return RemoteDp(select(ifTrue.value, ifFalse.value))
     }
 
     override fun isEqualTo(other: RemoteBoolean): RemoteBoolean {

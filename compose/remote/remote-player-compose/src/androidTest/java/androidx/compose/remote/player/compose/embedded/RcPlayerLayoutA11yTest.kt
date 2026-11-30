@@ -130,7 +130,7 @@ class RcPlayerLayoutA11yTest {
                 }
                 RemoteBox(
                     modifier =
-                        RemoteModifier.width(scrollState.positionState).height(10.rdp).semantics {
+                        RemoteModifier.width(scrollState.value).height(10.rdp).semantics {
                             contentDescription = "marker".rs
                         }
                 )
@@ -166,7 +166,7 @@ class RcPlayerLayoutA11yTest {
         ) {
             val scrollState = remember {
                 RemoteScrollState(
-                    positionState = MutableRemoteFloat(RemoteDensity.Host.toPx(100.rdp)),
+                    value = MutableRemoteFloat(RemoteDensity.Host.toPx(100.rdp)),
                     notches = 2,
                 )
             }

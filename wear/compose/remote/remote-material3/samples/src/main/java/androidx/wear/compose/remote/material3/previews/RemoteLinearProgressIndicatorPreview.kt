@@ -16,6 +16,7 @@
 
 package androidx.wear.compose.remote.material3.previews
 
+import androidx.compose.remote.creation.compose.capture.RemoteProfile
 import androidx.compose.remote.creation.compose.layout.RemoteAlignment
 import androidx.compose.remote.creation.compose.layout.RemoteBox
 import androidx.compose.remote.creation.compose.layout.RemoteComposable
@@ -26,7 +27,6 @@ import androidx.compose.remote.creation.compose.state.rb
 import androidx.compose.remote.creation.compose.state.rc
 import androidx.compose.remote.creation.compose.state.rdp
 import androidx.compose.remote.creation.compose.state.rf
-import androidx.compose.remote.creation.profile.Profile
 import androidx.compose.remote.tooling.preview.RemoteContentPreview
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
@@ -40,7 +40,7 @@ import androidx.wear.compose.ui.tooling.preview.WearPreviewDevices
 @WearPreviewDevices
 @Composable
 private fun RemoteLinearProgressIndicatorPreview(
-    @PreviewParameter(ProfilePreviewParameterProvider::class) profile: Profile
+    @PreviewParameter(ProfilePreviewParameterProvider::class) profile: RemoteProfile
 ) {
     RemoteContentPreview(profile = profile) { Container { RemoteLinearProgressDefault() } }
 }
@@ -53,7 +53,7 @@ fun RemoteLinearProgressDefault() {
 @WearPreviewDevices
 @Composable
 private fun RemoteLinearProgressIndicatorCustomWidthPreview(
-    @PreviewParameter(ProfilePreviewParameterProvider::class) profile: Profile
+    @PreviewParameter(ProfilePreviewParameterProvider::class) profile: RemoteProfile
 ) {
     RemoteContentPreview(profile = profile) { Container { RemoteLinearProgressCustomWidth() } }
 }
@@ -66,7 +66,7 @@ fun RemoteLinearProgressCustomWidth() {
 @WearPreviewDevices
 @Composable
 private fun RemoteLinearProgressIndicatorScaledDotPreview(
-    @PreviewParameter(ProfilePreviewParameterProvider::class) profile: Profile
+    @PreviewParameter(ProfilePreviewParameterProvider::class) profile: RemoteProfile
 ) {
     RemoteContentPreview(profile = profile) { Container { RemoteLinearProgressScaledDot() } }
 }
@@ -79,7 +79,7 @@ fun RemoteLinearProgressScaledDot() {
 @WearPreviewDevices
 @Composable
 private fun RemoteLinearProgressIndicatorCustomColorPreview(
-    @PreviewParameter(ProfilePreviewParameterProvider::class) profile: Profile
+    @PreviewParameter(ProfilePreviewParameterProvider::class) profile: RemoteProfile
 ) {
     RemoteContentPreview(profile = profile) { Container { RemoteLinearProgressCustomColor() } }
 }
@@ -100,7 +100,7 @@ fun RemoteLinearProgressCustomColor() {
 @WearPreviewDevices
 @Composable
 private fun RemoteLinearProgressIndicatorDisabledPreview(
-    @PreviewParameter(ProfilePreviewParameterProvider::class) profile: Profile
+    @PreviewParameter(ProfilePreviewParameterProvider::class) profile: RemoteProfile
 ) {
     RemoteContentPreview(profile = profile) { Container { RemoteLinearProgressDisabled() } }
 }
@@ -117,7 +117,7 @@ fun RemoteLinearProgressDisabled() {
 @WearPreviewDevices
 @Composable
 private fun RemoteLinearProgressSmallStrokePreview(
-    @PreviewParameter(ProfilePreviewParameterProvider::class) profile: Profile
+    @PreviewParameter(ProfilePreviewParameterProvider::class) profile: RemoteProfile
 ) {
     RemoteContentPreview(profile = profile) { Container { RemoteLinearProgressSmallStroke() } }
 }
@@ -134,7 +134,7 @@ fun RemoteLinearProgressSmallStroke() {
 @WearPreviewDevices
 @Composable
 private fun RemoteLinearProgressZeroPreview(
-    @PreviewParameter(ProfilePreviewParameterProvider::class) profile: Profile
+    @PreviewParameter(ProfilePreviewParameterProvider::class) profile: RemoteProfile
 ) {
     RemoteContentPreview(profile = profile) { Container { RemoteLinearProgressZero() } }
 }
@@ -147,7 +147,7 @@ fun RemoteLinearProgressZero() {
 @WearPreviewDevices
 @Composable
 private fun RemoteLinearProgressCompletePreview(
-    @PreviewParameter(ProfilePreviewParameterProvider::class) profile: Profile
+    @PreviewParameter(ProfilePreviewParameterProvider::class) profile: RemoteProfile
 ) {
     RemoteContentPreview(profile = profile) { Container { RemoteLinearProgressComplete() } }
 }

@@ -26,6 +26,7 @@ import androidx.compose.remote.creation.compose.capture.RemoteCreationDisplayInf
 import androidx.compose.remote.creation.compose.capture.RemoteWriterEvents
 import androidx.compose.remote.creation.compose.capture.captureSingleRemoteDocument
 import androidx.compose.remote.creation.compose.layout.RemoteComposable
+import androidx.compose.remote.creation.compose.layout.toRemoteLayoutDirection
 import androidx.compose.remote.creation.profile.Profile
 import androidx.compose.remote.creation.profile.RcPlatformProfiles
 import androidx.compose.runtime.Composable
@@ -86,10 +87,11 @@ public fun rememberRecordedDocument(
             captureSingleRemoteDocument(
                 context = context,
                 creationDisplayInfo = creationDisplayInfo,
-                layoutDirection = layoutDirection,
+                layoutDirection = layoutDirection.toRemoteLayoutDirection(),
                 clock = clock,
                 profile = profile,
                 writerEvents = writerEvents,
+                savedState = null,
                 content = content,
             )
         val recordedDocument =

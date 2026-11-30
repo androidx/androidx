@@ -58,6 +58,7 @@ public fun RemoteModifier.width(width: RemoteDp): RemoteModifier =
  *   density-independent sizing).
  * @return a [RemoteModifier] that sets the width to `width`
  */
+@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
 @Stable
 public fun RemoteModifier.width(width: RemoteFloat): RemoteModifier =
     then(WidthModifier(Type.EXACT, width))

@@ -20,7 +20,7 @@ package androidx.compose.remote.creation.compose.capture
 
 import android.content.Context
 import androidx.compose.remote.creation.compose.ExperimentalRemoteCreationComposeApi
-import androidx.compose.remote.creation.compose.RemoteComposeCreationComposeFlags
+import androidx.compose.remote.creation.compose.RemoteCreationComposeFlags
 import androidx.compose.remote.creation.compose.layout.RemoteCanvas
 import androidx.compose.remote.creation.compose.layout.RemoteText
 import androidx.compose.remote.creation.compose.modifier.RemoteModifier
@@ -64,12 +64,12 @@ class CaptureRemoteDocumentRecompositionTest {
     @Before
     fun setUp() {
         context = ApplicationProvider.getApplicationContext()
-        RemoteComposeCreationComposeFlags.isEnforceCleanRecompositionEnabled = true
+        RemoteCreationComposeFlags.isEnforceCleanRecompositionEnabled = true
     }
 
     @After
     fun tearDown() {
-        RemoteComposeCreationComposeFlags.isEnforceCleanRecompositionEnabled = false
+        RemoteCreationComposeFlags.isEnforceCleanRecompositionEnabled = false
     }
 
     @Test
@@ -257,7 +257,7 @@ class CaptureRemoteDocumentRecompositionTest {
                 },
             )
 
-        val documents = mutableListOf<ByteArray>()
+        val documents = mutableListOf<RemoteCapturedDocument>()
         val job = launch { flow.take(2).toList(documents) }
         testScheduler.advanceUntilIdle()
         assertThat(documents).hasSize(1)
@@ -295,7 +295,7 @@ class CaptureRemoteDocumentRecompositionTest {
                 },
             )
 
-        val documents = mutableListOf<ByteArray>()
+        val documents = mutableListOf<RemoteCapturedDocument>()
         val job = launch { flow.toList(documents) }
         testScheduler.advanceUntilIdle()
         assertThat(documents).hasSize(1)
@@ -369,7 +369,7 @@ class CaptureRemoteDocumentRecompositionTest {
                 },
             )
 
-        val documents = mutableListOf<ByteArray>()
+        val documents = mutableListOf<RemoteCapturedDocument>()
         val job = launch { flow.toList(documents) }
         testScheduler.advanceUntilIdle()
         assertThat(renders.get()).isEqualTo(1)

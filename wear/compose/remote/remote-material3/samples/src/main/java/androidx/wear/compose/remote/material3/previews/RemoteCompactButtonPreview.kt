@@ -17,6 +17,7 @@
 package androidx.wear.compose.remote.material3.previews
 
 import androidx.compose.remote.creation.compose.action.hostAction
+import androidx.compose.remote.creation.compose.capture.RemoteProfile
 import androidx.compose.remote.creation.compose.layout.RemoteAlignment
 import androidx.compose.remote.creation.compose.layout.RemoteBox
 import androidx.compose.remote.creation.compose.layout.RemoteComposable
@@ -28,7 +29,6 @@ import androidx.compose.remote.creation.compose.state.rc
 import androidx.compose.remote.creation.compose.state.rdp
 import androidx.compose.remote.creation.compose.state.rf
 import androidx.compose.remote.creation.compose.state.rs
-import androidx.compose.remote.creation.profile.Profile
 import androidx.compose.remote.tooling.preview.RemoteContentPreview
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
@@ -63,7 +63,7 @@ fun RemoteCompactButtonWithIcon() {
 @WearPreviewDevices
 @Composable
 private fun RemoteCompactButtonWithIconPreview(
-    @PreviewParameter(ProfilePreviewParameterProvider::class) profile: Profile
+    @PreviewParameter(ProfilePreviewParameterProvider::class) profile: RemoteProfile
 ) = RemoteContentPreview(profile = profile) { Container { RemoteCompactButtonWithIcon() } }
 
 @Composable
@@ -79,7 +79,7 @@ fun RemoteCompactButtonWithLabel() {
 @WearPreviewDevices
 @Composable
 private fun RemoteCompactButtonWithLabelPreview(
-    @PreviewParameter(ProfilePreviewParameterProvider::class) profile: Profile
+    @PreviewParameter(ProfilePreviewParameterProvider::class) profile: RemoteProfile
 ) = RemoteContentPreview(profile = profile) { Container { RemoteCompactButtonWithLabel() } }
 
 @Composable
@@ -103,7 +103,7 @@ fun RemoteCompactButtonWithIconAndLabel() {
 @WearPreviewDevices
 @Composable
 private fun RemoteCompactButtonWithIconAndLabelPreview(
-    @PreviewParameter(ProfilePreviewParameterProvider::class) profile: Profile
+    @PreviewParameter(ProfilePreviewParameterProvider::class) profile: RemoteProfile
 ) = RemoteContentPreview(profile = profile) { Container { RemoteCompactButtonWithIconAndLabel() } }
 
 @Composable
@@ -119,7 +119,7 @@ fun RemoteCompactButtonWithBorder() {
 @WearPreviewDevices
 @Composable
 private fun RemoteCompactButtonWithBorderPreview(
-    @PreviewParameter(ProfilePreviewParameterProvider::class) profile: Profile
+    @PreviewParameter(ProfilePreviewParameterProvider::class) profile: RemoteProfile
 ) = RemoteContentPreview(profile = profile) { Container { RemoteCompactButtonWithBorder() } }
 
 @Composable
@@ -135,7 +135,7 @@ fun RemoteCompactButtonWithShape() {
 @WearPreviewDevices
 @Composable
 private fun RemoteCompactButtonWithShapePreview(
-    @PreviewParameter(ProfilePreviewParameterProvider::class) profile: Profile
+    @PreviewParameter(ProfilePreviewParameterProvider::class) profile: RemoteProfile
 ) = RemoteContentPreview(profile = profile) { Container { RemoteCompactButtonWithShape() } }
 
 @Composable

@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.remote.core.CoreDocument
 import androidx.compose.remote.creation.compose.capture.captureSingleRemoteDocument
 import androidx.compose.remote.creation.compose.capture.rememberRemoteCreationDisplayInfo
+import androidx.compose.remote.creation.compose.capture.toRemoteProfile
 import androidx.compose.remote.creation.compose.layout.RemoteComposable
 import androidx.compose.remote.creation.profile.Profile
 import androidx.compose.remote.creation.profile.RcPlatformProfiles
@@ -70,7 +71,7 @@ fun RemoteDemo(
                 captureSingleRemoteDocument(
                     creationDisplayInfo = creationDisplayInfo,
                     context = context,
-                    profile = profile,
+                    profile = profile.toRemoteProfile(),
                     content = content,
                 )
             capturedBytes = captured.bytes

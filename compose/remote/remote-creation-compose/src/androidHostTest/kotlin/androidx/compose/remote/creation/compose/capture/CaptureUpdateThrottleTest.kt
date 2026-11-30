@@ -22,7 +22,7 @@ import android.content.Context
 import android.util.Log
 import androidx.compose.remote.core.RemoteClock
 import androidx.compose.remote.creation.compose.ExperimentalRemoteCreationComposeApi
-import androidx.compose.remote.creation.compose.RemoteComposeCreationComposeFlags
+import androidx.compose.remote.creation.compose.RemoteCreationComposeFlags
 import androidx.compose.remote.creation.compose.capture.headless.UpdateRateLimiter
 import androidx.compose.remote.creation.compose.layout.RemoteComposable
 import androidx.compose.remote.creation.compose.layout.RemoteText
@@ -69,13 +69,13 @@ class CaptureUpdateThrottleTest {
     @Before
     fun setUp() {
         context = ApplicationProvider.getApplicationContext()
-        RemoteComposeCreationComposeFlags.isEnforceCleanRecompositionEnabled = true
+        RemoteCreationComposeFlags.isEnforceCleanRecompositionEnabled = true
         ShadowLog.reset()
     }
 
     @After
     fun tearDown() {
-        RemoteComposeCreationComposeFlags.isEnforceCleanRecompositionEnabled = false
+        RemoteCreationComposeFlags.isEnforceCleanRecompositionEnabled = false
     }
 
     private fun TestScope.limiter(burst: Int, intervalMillis: Long): UpdateRateLimiter =
@@ -141,23 +141,14 @@ class CaptureUpdateThrottleTest {
         assertThat(currentTime).isEqualTo(0)
     }
 
-    /**
-     * Throttling is logged so that content animating through recomposition is visible to the
-     * developer, but at most once per minute so that it does not flood the log.
-     */
+    /** Throttling does not log warnings by default in production library code. */
     @Test
-    fun throttling_logsAtMostOncePerMinute() = runTest {
+    fun throttling_doesNotLogByDefault() = runTest {
         val limiter = limiter(burst = 1, intervalMillis = 1_000)
         limiter.emit()
 
         repeat(10) { limiter.emit() }
-        assertThat(throttleWarnings()).hasSize(1)
-
-        delay(60.seconds)
-        limiter.emit()
-        limiter.emit()
-        assertThat(throttleWarnings()).hasSize(2)
-        assertThat(throttleWarnings().last().msg).contains("throttled")
+        assertThat(throttleWarnings()).isEmpty()
     }
 
     @Test
@@ -167,16 +158,15 @@ class CaptureUpdateThrottleTest {
     }
 
     /**
-     * End to end: with the burst used up by the initial document, a state change is held back (and
-     * logged) rather than emitted immediately, whereas [CaptureUpdateThrottle.None] emits it
-     * straight away.
+     * End to end: with the burst used up by the initial document, a state change is held back
+     * rather than emitted immediately, whereas [CaptureUpdateThrottle.None] emits it straight away.
      */
     @Test
-    fun captureRemoteDocument_rateLimited_holdsBackUpdateAndLogs() = runTest {
+    fun captureRemoteDocument_rateLimited_holdsBackUpdate() = runTest {
         val emitted = captureTwoStates(CaptureUpdateThrottle.rateLimited(1, 600_000))
 
         assertThat(emitted).isEqualTo(1)
-        assertThat(throttleWarnings()).hasSize(1)
+        assertThat(throttleWarnings()).isEmpty()
     }
 
     /**

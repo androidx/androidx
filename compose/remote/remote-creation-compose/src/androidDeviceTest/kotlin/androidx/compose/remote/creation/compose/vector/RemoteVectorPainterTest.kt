@@ -166,8 +166,8 @@ private fun LoadFromImageVector(
     tint: RemoteColor = RemoteColor.Black,
 ) {
     RemoteBox(modifier) {
-        val painter = painterRemoteVector(imageVector.toRemoteImageVector(), tint)
-        RemoteCanvas(modifier = RemoteModifier.fillMaxSize()) { with(painter) { onDraw() } }
+        val painter = RemoteVectorPainter(imageVector.toRemoteImageVector(), tint)
+        RemoteCanvas(modifier = RemoteModifier.fillMaxSize()) { with(painter) { draw() } }
     }
 }
 
@@ -179,8 +179,8 @@ private fun LoadFromRes(
     tint: RemoteColor = RemoteColor.Black,
 ) {
     RemoteBox(modifier) {
-        val painter = painterRemoteVector(RemoteImageVector.vectorResource(res), tint)
-        RemoteCanvas(modifier = RemoteModifier.fillMaxSize()) { with(painter) { onDraw() } }
+        val painter = RemoteVectorPainter(RemoteImageVector.vectorResource(res), tint)
+        RemoteCanvas(modifier = RemoteModifier.fillMaxSize()) { with(painter) { draw() } }
     }
 }
 
@@ -192,8 +192,8 @@ private fun LoadFromRemoteImageVector(
     tint: RemoteColor = RemoteColor.Black,
 ) {
     RemoteBox(modifier) {
-        val painter = painterRemoteVector(imageVector, tint)
-        RemoteCanvas(modifier = RemoteModifier.fillMaxSize()) { with(painter) { onDraw() } }
+        val painter = RemoteVectorPainter(imageVector, tint)
+        RemoteCanvas(modifier = RemoteModifier.fillMaxSize()) { with(painter) { draw() } }
     }
 }
 

@@ -47,8 +47,8 @@ import androidx.compose.remote.creation.compose.modifier.semantics
 import androidx.compose.remote.creation.compose.modifier.size
 import androidx.compose.remote.creation.compose.state.MutableRemoteFloat
 import androidx.compose.remote.creation.compose.state.MutableRemoteString
+import androidx.compose.remote.creation.compose.state.RemoteDp
 import androidx.compose.remote.creation.compose.state.RemoteImageBitmap
-import androidx.compose.remote.creation.compose.state.asRemoteDp
 import androidx.compose.remote.creation.compose.state.rc
 import androidx.compose.remote.creation.compose.state.rdp
 import androidx.compose.remote.creation.compose.state.rs
@@ -206,7 +206,7 @@ class RcPlayerCustomComponentTest {
                 RemoteText(textState)
                 RemoteBox(
                     modifier =
-                        RemoteModifier.size(floatState.asRemoteDp(), 20.rdp).semantics {
+                        RemoteModifier.size(RemoteDp(floatState), 20.rdp).semantics {
                             contentDescription = textState
                         }
                 )

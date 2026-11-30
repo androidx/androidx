@@ -77,7 +77,7 @@ public class WearWidgetDocument(
                     RemoteCanvas(modifier = RemoteModifier.fillMaxSize()) {
                         val paint = RemotePaint()
                         background.foldIn(Unit) { _, element ->
-                            with(element.brush) { applyTo(paint, size) }
+                            element.brush.applyTo(paint, size)
                             drawRect(paint = paint)
                         }
                     }

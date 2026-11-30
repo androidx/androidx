@@ -22,7 +22,7 @@ import androidx.compose.remote.core.operations.BitmapData
 import androidx.compose.remote.core.operations.NamedVariable
 import androidx.compose.remote.core.operations.layout.LayoutComponent
 import androidx.compose.remote.creation.compose.ExperimentalRemoteCreationComposeApi
-import androidx.compose.remote.creation.compose.RemoteComposeCreationComposeFlags
+import androidx.compose.remote.creation.compose.RemoteCreationComposeFlags
 import androidx.compose.remote.creation.compose.capture.LocalRemoteComposeCreationState
 import androidx.compose.remote.creation.compose.layout.RemoteBox
 import androidx.compose.remote.creation.compose.layout.RemoteText
@@ -69,12 +69,12 @@ class RemoteStateCreationTest {
 
     @Before
     fun setup() {
-        RemoteComposeCreationComposeFlags.isEnforceCleanRecompositionEnabled = false
+        RemoteCreationComposeFlags.isEnforceCleanRecompositionEnabled = false
     }
 
     @After
     fun cleanup() {
-        RemoteComposeCreationComposeFlags.isEnforceCleanRecompositionEnabled = true
+        RemoteCreationComposeFlags.isEnforceCleanRecompositionEnabled = true
     }
 
     @Test
@@ -495,7 +495,7 @@ class RemoteStateCreationTest {
             state.getId(createNamedRemoteBoolean("b", defaultValue = true))
             state.getId(createNamedRemoteString("s", defaultValue = "h"))
             state.getId(RemoteColor.createNamedRemoteColor("c", defaultValue = RemoteColor.Red))
-            state.getId(createNamedRemoteDp("d", defaultValue = 1f))
+            state.getId(RemoteDp.createNamedRemoteDp("d", defaultValue = 1f))
         }
     }
 

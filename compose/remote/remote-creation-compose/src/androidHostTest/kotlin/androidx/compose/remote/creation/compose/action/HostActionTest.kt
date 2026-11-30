@@ -30,7 +30,9 @@ import androidx.compose.remote.core.operations.layout.modifiers.HostActionOperat
 import androidx.compose.remote.core.operations.layout.modifiers.HostNamedActionOperation
 import androidx.compose.remote.creation.compose.capture.Profile
 import androidx.compose.remote.creation.compose.capture.RemoteCapturedDocument
+import androidx.compose.remote.creation.compose.capture.RemoteProfile
 import androidx.compose.remote.creation.compose.capture.captureSingleRemoteDocument
+import androidx.compose.remote.creation.compose.capture.toRemoteProfile
 import androidx.compose.remote.creation.compose.layout.RemoteBox
 import androidx.compose.remote.creation.compose.modifier.RemoteModifier
 import androidx.compose.remote.creation.compose.modifier.clickable
@@ -158,7 +160,7 @@ class HostActionTest {
     private suspend fun assertWritesNamedAction(profile: Profile) {
         val pendingIntent = testPendingIntent()
         val captured =
-            captureSingleRemoteDocument(context = context, profile = profile) {
+            captureSingleRemoteDocument(context = context, profile = profile.toRemoteProfile()) {
                 RemoteBox(
                     modifier =
                         RemoteModifier.clickable(rememberPendingIntentAction { pendingIntent })
@@ -175,7 +177,7 @@ class HostActionTest {
     private suspend fun assertWritesIdAction(profile: Profile) {
         val pendingIntent = testPendingIntent()
         val captured =
-            captureSingleRemoteDocument(context = context, profile = profile) {
+            captureSingleRemoteDocument(context = context, profile = profile.toRemoteProfile()) {
                 RemoteBox(
                     modifier =
                         RemoteModifier.clickable(rememberPendingIntentAction { pendingIntent })
@@ -279,7 +281,7 @@ class HostActionTest {
         val captured =
             captureSingleRemoteDocument(
                 context = context,
-                profile = Profile(profileFlags = RcProfiles.PROFILE_WEAR_WIDGETS),
+                profile = RemoteProfile(profileFlags = RcProfiles.PROFILE_WEAR_WIDGETS),
             ) {
                 val taps = remember { MutableRemoteInt(3) }
                 RemoteBox(

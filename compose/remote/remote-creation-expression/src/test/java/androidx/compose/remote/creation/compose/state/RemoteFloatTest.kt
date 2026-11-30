@@ -788,7 +788,7 @@ class RemoteFloatTest {
     fun asRemoteDp_createsCorrectly() {
         val floatValue = 10.5f
         val remoteFloat = RemoteFloat(floatValue)
-        val remoteFloatDp = remoteFloat.asRemoteDp()
+        val remoteFloatDp = RemoteDp(remoteFloat)
 
         assertThat(remoteFloatDp.value).isEqualTo(remoteFloat)
     }
@@ -797,7 +797,7 @@ class RemoteFloatTest {
     fun asRemoteDp_hasSameFloatValueAsOriginalRemoteFloat() {
         val floatValue = 10.5f
         val remoteFloat = RemoteFloat(floatValue)
-        val remoteFloatDp = remoteFloat.asRemoteDp()
+        val remoteFloatDp = RemoteDp(remoteFloat)
         val resultId = creationState.getId(remoteFloat)
         val resultDpId = creationState.getId(remoteFloatDp.value)
 
@@ -811,7 +811,7 @@ class RemoteFloatTest {
     fun asRemoteDp_hasSameIdFromOriginalRemoteFloat() {
         val floatValue = 10.5f
         val remoteFloat = RemoteFloat(floatValue)
-        val remoteFloatDp = remoteFloat.asRemoteDp()
+        val remoteFloatDp = RemoteDp(remoteFloat)
 
         val resultId = creationState.getId(remoteFloat)
         val resultDpId = creationState.getId(remoteFloatDp.value)

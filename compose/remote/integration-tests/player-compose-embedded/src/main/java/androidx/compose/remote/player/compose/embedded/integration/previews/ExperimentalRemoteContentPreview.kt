@@ -19,10 +19,10 @@
 package androidx.compose.remote.player.compose.embedded.integration.previews
 
 import android.annotation.SuppressLint
+import androidx.compose.remote.creation.compose.capture.AndroidX
+import androidx.compose.remote.creation.compose.capture.RemoteProfile
 import androidx.compose.remote.creation.compose.capture.captureSingleRemoteDocument
 import androidx.compose.remote.creation.compose.layout.RemoteComposable
-import androidx.compose.remote.creation.profile.Profile
-import androidx.compose.remote.creation.profile.RcPlatformProfiles
 import androidx.compose.remote.player.compose.embedded.RcPlayer
 import androidx.compose.remote.player.compose.embedded.integration.previews.utils.PlayerImpl
 import androidx.compose.remote.tooling.preview.RemoteContentPreview
@@ -41,7 +41,7 @@ import kotlinx.coroutines.runBlocking
 @Composable
 public fun ExperimentalRemoteContentPreview(
     modifier: Modifier = Modifier,
-    profile: Profile = RcPlatformProfiles.ANDROIDX,
+    profile: RemoteProfile = RemoteProfile.AndroidX,
     playerImpl: PlayerImpl = PlayerImpl.JAVA,
     content: @RemoteComposable @Composable () -> Unit,
 ) {

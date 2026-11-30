@@ -46,10 +46,10 @@ import androidx.compose.remote.creation.compose.modifier.size
 import androidx.compose.remote.creation.compose.shaders.RemoteShader
 import androidx.compose.remote.creation.compose.shapes.RemoteRoundedCornerShape
 import androidx.compose.remote.creation.compose.state.CUBIC_DECELERATE
+import androidx.compose.remote.creation.compose.state.RemoteDp
 import androidx.compose.remote.creation.compose.state.RemoteFloat
 import androidx.compose.remote.creation.compose.state.RemotePaint
 import androidx.compose.remote.creation.compose.state.RemotePaintingStyle
-import androidx.compose.remote.creation.compose.state.asRemoteDp
 import androidx.compose.remote.creation.compose.state.clamp
 import androidx.compose.remote.creation.compose.state.creationState
 import androidx.compose.remote.creation.compose.state.document
@@ -140,7 +140,7 @@ fun AiAgent(currentTimeSeconds: Float = 1000f, animate: Boolean = true) {
 
                     RemoteBox(
                         modifier =
-                            RemoteModifier.height(height.asRemoteDp())
+                            RemoteModifier.height(RemoteDp(height))
                                 .fillMaxWidth()
                                 .padding(horizontal = 16.rdp)
                     ) {

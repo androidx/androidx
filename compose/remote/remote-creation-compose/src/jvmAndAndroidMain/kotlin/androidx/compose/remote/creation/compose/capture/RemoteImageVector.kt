@@ -28,7 +28,6 @@ import androidx.compose.remote.creation.compose.state.RemoteFloat
 import androidx.compose.remote.creation.compose.state.RemotePathFillType
 import androidx.compose.remote.creation.compose.state.RemoteStrokeCap
 import androidx.compose.remote.creation.compose.state.RemoteStrokeJoin
-import androidx.compose.remote.creation.compose.state.asRemoteDp
 import androidx.compose.remote.creation.compose.state.rf
 import androidx.compose.remote.creation.compose.vector.RemotePathData
 import androidx.compose.remote.creation.compose.vector.RemotePathNode
@@ -73,8 +72,8 @@ internal constructor(
         autoMirror: Boolean = false,
     ) : this(
         name = name,
-        defaultWidth = viewportWidth.asRemoteDp(),
-        defaultHeight = viewportHeight.asRemoteDp(),
+        defaultWidth = RemoteDp(viewportWidth),
+        defaultHeight = RemoteDp(viewportHeight),
         viewportWidth = viewportWidth,
         viewportHeight = viewportHeight,
         tintColor = tintColor,
@@ -192,8 +191,8 @@ internal constructor(
             tintBlendMode: RemoteBlendMode = RemoteBlendMode.SrcIn,
             autoMirror: Boolean = false,
         ) : this(
-            defaultWidth = viewportWidth.asRemoteDp(),
-            defaultHeight = viewportHeight.asRemoteDp(),
+            defaultWidth = RemoteDp(viewportWidth),
+            defaultHeight = RemoteDp(viewportHeight),
             viewportWidth = viewportWidth,
             viewportHeight = viewportHeight,
             tintColor = tintColor,

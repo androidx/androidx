@@ -40,7 +40,7 @@ import androidx.compose.remote.creation.compose.modifier.semantics
 import androidx.compose.remote.creation.compose.modifier.width
 import androidx.compose.remote.creation.compose.state.MutableRemoteFloat
 import androidx.compose.remote.creation.compose.state.RemoteAnimationSpec
-import androidx.compose.remote.creation.compose.state.asRemoteDp
+import androidx.compose.remote.creation.compose.state.RemoteDp
 import androidx.compose.remote.creation.compose.state.rb
 import androidx.compose.remote.creation.compose.state.rdp
 import androidx.compose.remote.creation.compose.state.remoteSpring
@@ -811,7 +811,7 @@ class RemoteButtonGroupAnimationTest {
     @Test
     fun invalidParameters_throwIllegalArgumentException() {
         val dynamicWeight = MutableRemoteFloat(1f)
-        val dynamicMinWidth = MutableRemoteFloat(48f).asRemoteDp()
+        val dynamicMinWidth = RemoteDp(MutableRemoteFloat(48f))
 
         assertFailsWith<IllegalArgumentException> {
             capture { RemoteButtonGroup { TestButton("b0", RemoteModifier.weight(0f.rf)) } }

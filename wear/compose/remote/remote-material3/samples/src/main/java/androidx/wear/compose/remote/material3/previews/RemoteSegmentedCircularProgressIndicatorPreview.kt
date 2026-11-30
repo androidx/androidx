@@ -16,6 +16,7 @@
 
 package androidx.wear.compose.remote.material3.previews
 
+import androidx.compose.remote.creation.compose.capture.RemoteProfile
 import androidx.compose.remote.creation.compose.layout.RemoteAlignment
 import androidx.compose.remote.creation.compose.layout.RemoteBox
 import androidx.compose.remote.creation.compose.layout.RemoteComposable
@@ -27,7 +28,6 @@ import androidx.compose.remote.creation.compose.state.rc
 import androidx.compose.remote.creation.compose.state.rdp
 import androidx.compose.remote.creation.compose.state.rf
 import androidx.compose.remote.creation.compose.state.ri
-import androidx.compose.remote.creation.profile.Profile
 import androidx.compose.remote.tooling.preview.RemoteContentPreview
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
@@ -40,14 +40,14 @@ import androidx.wear.compose.ui.tooling.preview.WearPreviewDevices
 @WearPreviewDevices
 @Composable
 public fun RemoteSegmentedCircularProgressHalfPreview(
-    @PreviewParameter(ProfilePreviewParameterProvider::class) profile: Profile
+    @PreviewParameter(ProfilePreviewParameterProvider::class) profile: RemoteProfile
 ): Unit =
     RemoteContentPreview(profile = profile) { Container { RemoteSegmentedCircularProgressHalf() } }
 
 @WearPreviewDevices
 @Composable
 public fun RemoteSegmentedCircularProgressPartialSegmentPreview(
-    @PreviewParameter(ProfilePreviewParameterProvider::class) profile: Profile
+    @PreviewParameter(ProfilePreviewParameterProvider::class) profile: RemoteProfile
 ): Unit =
     RemoteContentPreview(profile = profile) {
         Container { RemoteSegmentedCircularProgressPartialSegment() }
@@ -56,21 +56,21 @@ public fun RemoteSegmentedCircularProgressPartialSegmentPreview(
 @WearPreviewDevices
 @Composable
 public fun RemoteSegmentedCircularProgressDotPreview(
-    @PreviewParameter(ProfilePreviewParameterProvider::class) profile: Profile
+    @PreviewParameter(ProfilePreviewParameterProvider::class) profile: RemoteProfile
 ): Unit =
     RemoteContentPreview(profile = profile) { Container { RemoteSegmentedCircularProgressDot() } }
 
 @WearPreviewDevices
 @Composable
 public fun RemoteSegmentedCircularProgressFullPreview(
-    @PreviewParameter(ProfilePreviewParameterProvider::class) profile: Profile
+    @PreviewParameter(ProfilePreviewParameterProvider::class) profile: RemoteProfile
 ): Unit =
     RemoteContentPreview(profile = profile) { Container { RemoteSegmentedCircularProgressFull() } }
 
 @WearPreviewDevices
 @Composable
 public fun RemoteSegmentedCircularProgressBinaryPreview(
-    @PreviewParameter(ProfilePreviewParameterProvider::class) profile: Profile
+    @PreviewParameter(ProfilePreviewParameterProvider::class) profile: RemoteProfile
 ): Unit =
     RemoteContentPreview(profile = profile) {
         Container { RemoteSegmentedCircularProgressBinary() }
@@ -79,7 +79,7 @@ public fun RemoteSegmentedCircularProgressBinaryPreview(
 @WearPreviewDevices
 @Composable
 public fun RemoteSegmentedCircularProgressCustomAnglePreview(
-    @PreviewParameter(ProfilePreviewParameterProvider::class) profile: Profile
+    @PreviewParameter(ProfilePreviewParameterProvider::class) profile: RemoteProfile
 ): Unit =
     RemoteContentPreview(profile = profile) {
         Container { RemoteSegmentedCircularProgressCustomAngle() }
@@ -88,7 +88,7 @@ public fun RemoteSegmentedCircularProgressCustomAnglePreview(
 @WearPreviewDevices
 @Composable
 public fun RemoteSegmentedCircularProgressCustomColorPreview(
-    @PreviewParameter(ProfilePreviewParameterProvider::class) profile: Profile
+    @PreviewParameter(ProfilePreviewParameterProvider::class) profile: RemoteProfile
 ): Unit =
     RemoteContentPreview(profile = profile) {
         Container { RemoteSegmentedCircularProgressCustomColor() }
@@ -97,7 +97,7 @@ public fun RemoteSegmentedCircularProgressCustomColorPreview(
 @WearPreviewDevices
 @Composable
 public fun RemoteSegmentedCircularProgressDisabledPreview(
-    @PreviewParameter(ProfilePreviewParameterProvider::class) profile: Profile
+    @PreviewParameter(ProfilePreviewParameterProvider::class) profile: RemoteProfile
 ): Unit =
     RemoteContentPreview(profile = profile) {
         Container { RemoteSegmentedCircularProgressDisabled() }
@@ -106,7 +106,7 @@ public fun RemoteSegmentedCircularProgressDisabledPreview(
 @WearPreviewDevices
 @Composable
 public fun RemoteSegmentedCircularProgressSmallStrokePreview(
-    @PreviewParameter(ProfilePreviewParameterProvider::class) profile: Profile
+    @PreviewParameter(ProfilePreviewParameterProvider::class) profile: RemoteProfile
 ): Unit =
     RemoteContentPreview(profile = profile) {
         Container { RemoteSegmentedCircularProgressSmallStroke() }

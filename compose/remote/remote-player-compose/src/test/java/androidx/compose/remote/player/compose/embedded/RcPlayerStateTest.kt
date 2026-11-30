@@ -40,6 +40,7 @@ import androidx.compose.remote.creation.compose.modifier.size
 import androidx.compose.remote.creation.compose.modifier.visibility
 import androidx.compose.remote.creation.compose.state.RemoteBoolean.Companion.createNamedRemoteBoolean
 import androidx.compose.remote.creation.compose.state.RemoteColor
+import androidx.compose.remote.creation.compose.state.RemoteDp
 import androidx.compose.remote.creation.compose.state.RemoteFloat.Companion.createNamedRemoteFloat
 import androidx.compose.remote.creation.compose.state.RemoteFloatArray.Companion.createNamedRemoteFloatArray
 import androidx.compose.remote.creation.compose.state.RemoteImageBitmap
@@ -47,7 +48,6 @@ import androidx.compose.remote.creation.compose.state.RemoteImageBitmap.Companio
 import androidx.compose.remote.creation.compose.state.RemoteInt.Companion.createNamedRemoteInt
 import androidx.compose.remote.creation.compose.state.RemoteString.Companion.createNamedRemoteString
 import androidx.compose.remote.creation.compose.state.RemoteValue
-import androidx.compose.remote.creation.compose.state.asRemoteDp
 import androidx.compose.remote.creation.compose.state.createNamedRemoteImageBitmap
 import androidx.compose.remote.creation.compose.state.rc
 import androidx.compose.remote.creation.compose.state.rdp
@@ -106,8 +106,8 @@ class RcPlayerStateTest {
             val title = remember { createNamedRemoteString("title", "Initial Title") }
             val color = remember { RemoteColor.createNamedRemoteColor("accent", Color.Red.rc) }
 
-            val widthDp = progress.asRemoteDp()
-            val heightDp = count.toRemoteFloat().asRemoteDp()
+            val widthDp = RemoteDp(progress)
+            val heightDp = RemoteDp(count.toRemoteFloat())
             val visibilityInt =
                 flag.select(Component.Visibility.VISIBLE.ri, Component.Visibility.GONE.ri)
 
@@ -197,7 +197,7 @@ class RcPlayerStateTest {
             val progress = remember { createNamedRemoteFloat("progress", 10f) }
             RemoteBox(
                 modifier =
-                    RemoteModifier.size(progress.asRemoteDp(), 50.rdp).semantics {
+                    RemoteModifier.size(RemoteDp(progress), 50.rdp).semantics {
                         contentDescription = "box".rs
                     }
             )
@@ -232,7 +232,7 @@ class RcPlayerStateTest {
             val title = remember { createNamedRemoteString("title", "Initial") }
             RemoteBox(
                 modifier =
-                    RemoteModifier.size(progress.asRemoteDp(), count.toRemoteFloat().asRemoteDp())
+                    RemoteModifier.size(RemoteDp(progress), RemoteDp(count.toRemoteFloat()))
                         .semantics { contentDescription = title }
             )
         }
@@ -271,7 +271,7 @@ class RcPlayerStateTest {
             }
             RemoteBox(
                 modifier =
-                    RemoteModifier.size(userVar.asRemoteDp(), rawVar.asRemoteDp()).semantics {
+                    RemoteModifier.size(RemoteDp(userVar), RemoteDp(rawVar)).semantics {
                         contentDescription = "box".rs
                     }
             )
@@ -307,7 +307,7 @@ class RcPlayerStateTest {
                     domain = RemoteValue.Domain.None,
                 )
             }
-            RemoteBox(modifier = RemoteModifier.size(rawVar.asRemoteDp(), 10.rdp))
+            RemoteBox(modifier = RemoteModifier.size(RemoteDp(rawVar), 10.rdp))
         }
 
         // defaultPrefix = null means no prefix and no colon
@@ -358,7 +358,7 @@ class RcPlayerStateTest {
     fun testFloatArrayState() {
         val document = createDocument {
             val chartData = createNamedRemoteFloatArray("chartData", floatArrayOf(10f, 20f, 30f))
-            RemoteBox(modifier = RemoteModifier.size(chartData[0].asRemoteDp()))
+            RemoteBox(modifier = RemoteModifier.size(RemoteDp(chartData[0])))
         }
 
         val playerState = RcPlayerState(document)

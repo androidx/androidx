@@ -33,7 +33,7 @@ import androidx.compose.remote.core.operations.layout.LayoutComponent
 import androidx.compose.remote.creation.RemoteComposeWriterAndroid
 import androidx.compose.remote.creation.RemotePath
 import androidx.compose.remote.creation.compose.ExperimentalRemoteCreationComposeApi
-import androidx.compose.remote.creation.compose.RemoteComposeCreationComposeFlags
+import androidx.compose.remote.creation.compose.RemoteCreationComposeFlags
 import androidx.compose.remote.creation.compose.action.RemoteAction
 import androidx.compose.remote.creation.compose.action.combinedAction
 import androidx.compose.remote.creation.compose.action.hostAction
@@ -93,6 +93,7 @@ import androidx.compose.remote.creation.compose.state.RemoteBoolean
 import androidx.compose.remote.creation.compose.state.RemoteColor
 import androidx.compose.remote.creation.compose.state.RemoteFilterQuality
 import androidx.compose.remote.creation.compose.state.RemoteFloatArray.Companion.createNamedRemoteFloatArray
+import androidx.compose.remote.creation.compose.state.RemoteImageBitmap
 import androidx.compose.remote.creation.compose.state.RemoteInt
 import androidx.compose.remote.creation.compose.state.RemoteLong.Companion.createNamedRemoteLong
 import androidx.compose.remote.creation.compose.state.RemoteMatrix3x3.Companion.createRotate
@@ -793,7 +794,7 @@ class RcPlayerPrimitivesTest {
     @Test
     @OptIn(ExperimentalRemoteCreationComposeApi::class)
     fun testLayoutTextStyle() {
-        RemoteComposeCreationComposeFlags.isEnforceCleanRecompositionEnabled = false
+        RemoteCreationComposeFlags.isEnforceCleanRecompositionEnabled = false
         try {
             rule.setRemoteContent(modifier = Modifier.size(100.dp).testTag("canvasParent")) {
                 val doc = LocalRemoteComposeCreationState.current.document
@@ -810,7 +811,7 @@ class RcPlayerPrimitivesTest {
 
             rule.onNodeWithTag("canvasParent").assertExists()
         } finally {
-            RemoteComposeCreationComposeFlags.isEnforceCleanRecompositionEnabled = true
+            RemoteCreationComposeFlags.isEnforceCleanRecompositionEnabled = true
         }
     }
 

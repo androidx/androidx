@@ -46,7 +46,6 @@ import androidx.compose.remote.creation.compose.state.RemoteBoolean
 import androidx.compose.remote.creation.compose.state.RemoteColor
 import androidx.compose.remote.creation.compose.state.RemoteDp
 import androidx.compose.remote.creation.compose.state.RemoteFloat
-import androidx.compose.remote.creation.compose.state.asRemoteDp
 import androidx.compose.remote.creation.compose.state.clamp
 import androidx.compose.remote.creation.compose.state.max
 import androidx.compose.remote.creation.compose.state.min
@@ -644,8 +643,9 @@ internal fun calculateEdgeButtonContentWidth(
     val screenRadiusScalar = screenRadius / 1.rdp
     val diffScalar = diff / 1.rdp
     val localHalfWidth =
-        sqrt(max(screenRadiusScalar * screenRadiusScalar - diffScalar * diffScalar, 0f.rf))
-            .asRemoteDp()
+        RemoteDp(
+            sqrt(max(screenRadiusScalar * screenRadiusScalar - diffScalar * diffScalar, 0f.rf))
+        )
     val r = buttonHeight - ellipseHeight / 2f.rf
 
     return max(localHalfWidth - targetSidePadding - r, 0.rdp) * 2f.rf

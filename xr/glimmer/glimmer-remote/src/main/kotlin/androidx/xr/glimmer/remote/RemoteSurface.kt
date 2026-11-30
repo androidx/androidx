@@ -196,7 +196,7 @@ private fun RemoteDrawScope.getBorderPaints(
             style = RemotePaintingStyle.Stroke
             // The stroke is centered on the outline and its outer half is clipped away.
             strokeWidth = width * 2f
-            with(brush) { applyTo(this@RemotePaint, size, transformation) }
+            brush.applyTo(this@RemotePaint, size, transformation)
         }
     }
 }

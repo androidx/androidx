@@ -19,7 +19,7 @@ package androidx.compose.remote.creation.compose.state
 import android.content.Context
 import androidx.compose.remote.core.operations.NamedVariable
 import androidx.compose.remote.creation.compose.ExperimentalRemoteCreationComposeApi
-import androidx.compose.remote.creation.compose.RemoteComposeCreationComposeFlags
+import androidx.compose.remote.creation.compose.RemoteCreationComposeFlags
 import androidx.compose.remote.creation.compose.capture.LocalRemoteComposeCreationState
 import androidx.compose.remote.creation.compose.layout.RemoteBox
 import androidx.compose.remote.creation.compose.layout.RemoteText
@@ -63,12 +63,12 @@ class NamedVariableDiscardedTest {
 
     @Before
     fun setup() {
-        RemoteComposeCreationComposeFlags.isEnforceCleanRecompositionEnabled = false
+        RemoteCreationComposeFlags.isEnforceCleanRecompositionEnabled = false
     }
 
     @After
     fun cleanup() {
-        RemoteComposeCreationComposeFlags.isEnforceCleanRecompositionEnabled = true
+        RemoteCreationComposeFlags.isEnforceCleanRecompositionEnabled = true
     }
 
     // --- Color ---
@@ -149,7 +149,7 @@ class NamedVariableDiscardedTest {
         val coreDoc =
             remoteCaptureRule.captureDocument(context) {
                 RemoteBox {
-                    val namedDp = remember { createNamedRemoteDp("testDp") { 10.rdp } }
+                    val namedDp = remember { RemoteDp.createNamedRemoteDp("testDp") { 10.rdp } }
                     RemoteBox(modifier = RemoteModifier.size(namedDp))
                 }
             }
@@ -164,7 +164,7 @@ class NamedVariableDiscardedTest {
             remoteCaptureRule.captureDocument(context) {
                 RemoteBox {
                     val namedDp = remember {
-                        createNamedRemoteDp("testDp") { 10.rdp }
+                        RemoteDp.createNamedRemoteDp("testDp") { 10.rdp }
                     }
                         .withGlobalScope()
                     RemoteBox(modifier = RemoteModifier.size(namedDp))

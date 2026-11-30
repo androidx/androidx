@@ -121,7 +121,7 @@ class CaptureRemoteDocumentV2Test {
         val bytes =
             captureSingleRemoteDocument(
                     creationDisplayInfo = creationDisplayInfo,
-                    remoteDensity = RemoteDensity(3f.rf, 1.5f.rf),
+                    density = RemoteDensity(3f.rf, 1.5f.rf),
                     context = context,
                 ) {
                     RemoteBox(
@@ -155,7 +155,7 @@ class CaptureRemoteDocumentV2Test {
         val bytes =
             captureSingleRemoteDocument(
                     creationDisplayInfo = creationDisplayInfo,
-                    remoteDensity = RemoteDensity.Host,
+                    density = RemoteDensity.Host,
                     context = context,
                 ) {
                     RemoteBox(
@@ -186,7 +186,7 @@ class CaptureRemoteDocumentV2Test {
     @Test
     fun captureDocumentV2_withHostDensityAndDefaultDensityOverride() = runTest {
         val bytes =
-            captureSingleRemoteDocument(remoteDensity = RemoteDensity.Host, context = context) {
+            captureSingleRemoteDocument(density = RemoteDensity.Host, context = context) {
                     RemoteBox(
                         modifier =
                             RemoteModifier.fillMaxSize()
@@ -220,7 +220,7 @@ class CaptureRemoteDocumentV2Test {
     @Test
     fun captureDocumentV2_withHostDensityAndDensityOverride() = runTest {
         val bytes =
-            captureSingleRemoteDocument(remoteDensity = RemoteDensity.Host, context = context) {
+            captureSingleRemoteDocument(density = RemoteDensity.Host, context = context) {
                     RemoteBox(
                         modifier =
                             RemoteModifier.fillMaxSize()
@@ -303,8 +303,7 @@ class CaptureRemoteDocumentV2Test {
             captureSingleRemoteDocument(
                     creationDisplayInfo = creationDisplayInfo,
                     context = context,
-                    remoteDensity =
-                        RemoteDensity(context.resources.displayMetrics.density.rf, 1.5f.rf),
+                    density = RemoteDensity(context.resources.displayMetrics.density.rf, 1.5f.rf),
                 ) {
                     RemoteBox(
                         modifier =
@@ -346,8 +345,7 @@ class CaptureRemoteDocumentV2Test {
             captureSingleRemoteDocument(
                     creationDisplayInfo = creationDisplayInfo,
                     context = context,
-                    remoteDensity =
-                        RemoteDensity(context.resources.displayMetrics.density.rf, 2f.rf),
+                    density = RemoteDensity(context.resources.displayMetrics.density.rf, 2f.rf),
                 ) {
                     RemoteBox(
                         modifier =

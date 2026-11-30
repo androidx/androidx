@@ -32,7 +32,7 @@ import androidx.compose.remote.creation.compose.shaders.verticalGradient
 import androidx.compose.remote.creation.compose.state.RemotePathFillType
 import androidx.compose.remote.creation.compose.state.rc
 import androidx.compose.remote.creation.compose.state.rf
-import androidx.compose.remote.creation.compose.vector.painterRemoteVector
+import androidx.compose.remote.creation.compose.vector.RemoteVectorPainter
 import androidx.compose.remote.player.compose.test.utils.RemoteEmbeddedScreenshotTestRule
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -94,8 +94,8 @@ class RcPlayerVectorBrushScreenshotTest {
             playComposableWrapper = whiteBackground,
         ) {
             RemoteBox(RemoteModifier.fillMaxSize()) {
-                val painter = painterRemoteVector(vector, Color.Unspecified.rc)
-                RemoteCanvas(modifier = RemoteModifier.fillMaxSize()) { with(painter) { onDraw() } }
+                val painter = RemoteVectorPainter(vector, Color.Unspecified.rc)
+                RemoteCanvas(modifier = RemoteModifier.fillMaxSize()) { with(painter) { draw() } }
             }
         }
     }

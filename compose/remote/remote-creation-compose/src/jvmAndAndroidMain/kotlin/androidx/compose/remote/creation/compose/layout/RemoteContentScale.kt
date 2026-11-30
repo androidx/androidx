@@ -23,7 +23,7 @@ import kotlin.jvm.JvmInline
 
 /**
  * Scaling rule used when drawing content into a destination rectangle, such as in [RemoteImage] or
- * [androidx.compose.remote.creation.compose.shaders.RemoteBrush.Companion.image].
+ * `RemoteBrush.image`.
  *
  * When the scaled content dimensions differ from the destination bounds, the scaled content is
  * centered within the destination rectangle.

@@ -19,6 +19,7 @@ package androidx.wear.compose.remote.material3.previews
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.remote.creation.compose.action.RemoteAction
+import androidx.compose.remote.creation.compose.capture.RemoteProfile
 import androidx.compose.remote.creation.compose.capture.toRemoteImageVector
 import androidx.compose.remote.creation.compose.layout.RemoteAlignment
 import androidx.compose.remote.creation.compose.layout.RemoteBox
@@ -28,7 +29,6 @@ import androidx.compose.remote.creation.compose.modifier.fillMaxSize
 import androidx.compose.remote.creation.compose.modifier.padding
 import androidx.compose.remote.creation.compose.state.rdp
 import androidx.compose.remote.creation.compose.state.rs
-import androidx.compose.remote.creation.profile.Profile
 import androidx.compose.remote.tooling.preview.RemoteContentPreview
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.tooling.preview.PreviewParameter
@@ -42,19 +42,19 @@ import androidx.wear.compose.ui.tooling.preview.WearPreviewDevices
 @WearPreviewDevices
 @Composable
 fun RemoteAppCardPreview(
-    @PreviewParameter(ProfilePreviewParameterProvider::class) profile: Profile
+    @PreviewParameter(ProfilePreviewParameterProvider::class) profile: RemoteProfile
 ) = RemoteContentPreview(profile = profile) { Container { RemoteAppCardDefault() } }
 
 @WearPreviewDevices
 @Composable
 fun RemoteAppCardWithAppNameTimeTitlePreview(
-    @PreviewParameter(ProfilePreviewParameterProvider::class) profile: Profile
+    @PreviewParameter(ProfilePreviewParameterProvider::class) profile: RemoteProfile
 ) = RemoteContentPreview(profile = profile) { Container { RemoteAppCardWithAppNameTimeTitle() } }
 
 @WearPreviewDevices
 @Composable
 fun RemoteAppCardWithAppNameTitleSubtitlePreview(
-    @PreviewParameter(ProfilePreviewParameterProvider::class) profile: Profile
+    @PreviewParameter(ProfilePreviewParameterProvider::class) profile: RemoteProfile
 ) =
     RemoteContentPreview(profile = profile) {
         Container { RemoteAppCardWithAppNameTitleSubtitle() }
@@ -63,7 +63,7 @@ fun RemoteAppCardWithAppNameTitleSubtitlePreview(
 @WearPreviewDevices
 @Composable
 fun RemoteAppCardWithBorderPreview(
-    @PreviewParameter(ProfilePreviewParameterProvider::class) profile: Profile
+    @PreviewParameter(ProfilePreviewParameterProvider::class) profile: RemoteProfile
 ) = RemoteContentPreview(profile = profile) { Container { RemoteAppCardWithBorder() } }
 
 @Composable
@@ -113,7 +113,7 @@ fun RemoteAppCardWithAppNameTitleSubtitle() {
 @WearPreviewDevices
 @Composable
 fun RemoteAppCardWithTwoLineContentPreview(
-    @PreviewParameter(ProfilePreviewParameterProvider::class) profile: Profile
+    @PreviewParameter(ProfilePreviewParameterProvider::class) profile: RemoteProfile
 ) = RemoteContentPreview(profile = profile) { Container { RemoteAppCardWithTwoLineContent() } }
 
 @Composable

@@ -16,13 +16,13 @@
 
 package androidx.wear.compose.remote.material3.previews
 
+import androidx.compose.remote.creation.compose.capture.RemoteProfile
 import androidx.compose.remote.creation.compose.modifier.RemoteModifier
 import androidx.compose.remote.creation.compose.modifier.fillMaxSize
 import androidx.compose.remote.creation.compose.state.RemoteTimeVariables
 import androidx.compose.remote.creation.compose.state.floor
 import androidx.compose.remote.creation.compose.state.rf
 import androidx.compose.remote.creation.compose.state.ri
-import androidx.compose.remote.creation.profile.Profile
 import androidx.compose.remote.tooling.preview.RemoteContentPreview
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.tooling.preview.PreviewParameter
@@ -35,7 +35,7 @@ import androidx.wear.compose.ui.tooling.preview.WearPreviewDevices
 @WearPreviewDevices
 @Composable
 fun RemoteHorizontalPageIndicatorPreview(
-    @PreviewParameter(ProfilePreviewParameterProvider::class) profile: Profile
+    @PreviewParameter(ProfilePreviewParameterProvider::class) profile: RemoteProfile
 ) =
     RemoteContentPreview(profile = profile) {
         val state = rememberRemotePageIndicatorState(selectedPage = 1.ri, pageCount = 3)
@@ -45,7 +45,7 @@ fun RemoteHorizontalPageIndicatorPreview(
 @WearPreviewDevices
 @Composable
 fun RemoteVerticalPageIndicatorPreview(
-    @PreviewParameter(ProfilePreviewParameterProvider::class) profile: Profile
+    @PreviewParameter(ProfilePreviewParameterProvider::class) profile: RemoteProfile
 ) =
     RemoteContentPreview(profile = profile) {
         val state = rememberRemotePageIndicatorState(selectedPage = 1.ri, pageCount = 3)
@@ -55,7 +55,7 @@ fun RemoteVerticalPageIndicatorPreview(
 @WearPreviewDevices
 @Composable
 fun RemoteHorizontalPageIndicatorAnimatedPreview(
-    @PreviewParameter(ProfilePreviewParameterProvider::class) profile: Profile
+    @PreviewParameter(ProfilePreviewParameterProvider::class) profile: RemoteProfile
 ) =
     RemoteContentPreview(profile = profile) {
         RemotePageIndicatorAnimatedPreviewHelper(isHorizontal = true)
@@ -64,7 +64,7 @@ fun RemoteHorizontalPageIndicatorAnimatedPreview(
 @WearPreviewDevices
 @Composable
 fun RemoteVerticalPageIndicatorAnimatedPreview(
-    @PreviewParameter(ProfilePreviewParameterProvider::class) profile: Profile
+    @PreviewParameter(ProfilePreviewParameterProvider::class) profile: RemoteProfile
 ) =
     RemoteContentPreview(profile = profile) {
         RemotePageIndicatorAnimatedPreviewHelper(isHorizontal = false)

@@ -17,6 +17,7 @@
 package androidx.wear.compose.remote.material3.previews
 
 import androidx.compose.remote.creation.compose.action.valueChangeAction
+import androidx.compose.remote.creation.compose.capture.RemoteProfile
 import androidx.compose.remote.creation.compose.layout.RemoteAlignment
 import androidx.compose.remote.creation.compose.layout.RemoteBox
 import androidx.compose.remote.creation.compose.layout.RemoteComposable
@@ -30,7 +31,6 @@ import androidx.compose.remote.creation.compose.state.min
 import androidx.compose.remote.creation.compose.state.rb
 import androidx.compose.remote.creation.compose.state.rdp
 import androidx.compose.remote.creation.compose.state.rf
-import androidx.compose.remote.creation.profile.Profile
 import androidx.compose.remote.tooling.preview.RemoteContentPreview
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -56,7 +56,7 @@ public fun RemoteSliderDefault() {
 @WearPreviewDevices
 @Composable
 private fun RemoteSliderDefaultPreview(
-    @PreviewParameter(ProfilePreviewParameterProvider::class) profile: Profile
+    @PreviewParameter(ProfilePreviewParameterProvider::class) profile: RemoteProfile
 ) = RemoteContentPreview(profile = profile) { Container { RemoteSliderDefault() } }
 
 @Composable
@@ -68,7 +68,7 @@ public fun RemoteSliderDisabled() {
 @WearPreviewDevices
 @Composable
 private fun RemoteSliderDisabledPreview(
-    @PreviewParameter(ProfilePreviewParameterProvider::class) profile: Profile
+    @PreviewParameter(ProfilePreviewParameterProvider::class) profile: RemoteProfile
 ) = RemoteContentPreview(profile = profile) { Container { RemoteSliderDisabled() } }
 
 @Composable
@@ -87,7 +87,7 @@ public fun RemoteSliderNotSegmented() {
 @WearPreviewDevices
 @Composable
 private fun RemoteSliderNotSegmentedPreview(
-    @PreviewParameter(ProfilePreviewParameterProvider::class) profile: Profile
+    @PreviewParameter(ProfilePreviewParameterProvider::class) profile: RemoteProfile
 ) = RemoteContentPreview(profile = profile) { Container { RemoteSliderNotSegmented() } }
 
 @Composable
@@ -110,7 +110,7 @@ public fun RemoteSliderCustomColors() {
 @WearPreviewDevices
 @Composable
 private fun RemoteSliderCustomColorsPreview(
-    @PreviewParameter(ProfilePreviewParameterProvider::class) profile: Profile
+    @PreviewParameter(ProfilePreviewParameterProvider::class) profile: RemoteProfile
 ) = RemoteContentPreview(profile = profile) { Container { RemoteSliderCustomColors() } }
 
 @Composable
@@ -128,7 +128,7 @@ public fun RemoteSliderMaxValue() {
 @WearPreviewDevices
 @Composable
 private fun RemoteSliderMaxValuePreview(
-    @PreviewParameter(ProfilePreviewParameterProvider::class) profile: Profile
+    @PreviewParameter(ProfilePreviewParameterProvider::class) profile: RemoteProfile
 ) = RemoteContentPreview(profile = profile) { Container { RemoteSliderMaxValue() } }
 
 @Composable

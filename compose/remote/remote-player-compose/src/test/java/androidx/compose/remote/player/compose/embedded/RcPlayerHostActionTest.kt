@@ -32,6 +32,7 @@ import androidx.compose.remote.creation.compose.action.RemoteAction
 import androidx.compose.remote.creation.compose.action.hostAction
 import androidx.compose.remote.creation.compose.action.rememberPendingIntentAction
 import androidx.compose.remote.creation.compose.capture.captureSingleRemoteDocument
+import androidx.compose.remote.creation.compose.capture.toRemoteProfile
 import androidx.compose.remote.creation.compose.layout.RemoteBox
 import androidx.compose.remote.creation.compose.modifier.RemoteModifier
 import androidx.compose.remote.creation.compose.modifier.clickable
@@ -79,7 +80,7 @@ class RcPlayerHostActionTest {
         action: @Composable () -> RemoteAction,
     ): Fired? {
         val captured = runBlocking {
-            captureSingleRemoteDocument(context = context, profile = profile) {
+            captureSingleRemoteDocument(context = context, profile = profile.toRemoteProfile()) {
                 RemoteBox(modifier = RemoteModifier.size(100.rdp).clickable(action()))
             }
         }

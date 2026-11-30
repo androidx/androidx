@@ -1358,7 +1358,7 @@ private fun RemoteDrawScope.drawBorder(
         strokeWidth = strokeWidthPx
         style = RemotePaintingStyle.Stroke
     }
-    border.brush.applyTo(this, paint, RemoteSize(width, height))
+    border.brush.applyTo(paint, RemoteSize(width, height))
     drawOutline(outline, paint)
 }
 

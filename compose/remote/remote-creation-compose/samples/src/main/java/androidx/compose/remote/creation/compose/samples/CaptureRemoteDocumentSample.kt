@@ -18,9 +18,9 @@ package androidx.compose.remote.creation.compose.samples
 
 import android.content.Context
 import androidx.annotation.Sampled
+import androidx.compose.remote.creation.compose.capture.RemoteCreationDisplayInfo
 import androidx.compose.remote.creation.compose.capture.captureRemoteDocument
 import androidx.compose.remote.creation.compose.capture.captureSingleRemoteDocument
-import androidx.compose.remote.creation.compose.capture.createRemoteCreationDisplayInfo
 import androidx.compose.remote.creation.compose.layout.RemoteAlignment
 import androidx.compose.remote.creation.compose.layout.RemoteBox
 import androidx.compose.remote.creation.compose.layout.RemoteText
@@ -33,13 +33,13 @@ import androidx.compose.remote.creation.compose.state.rdp
 import androidx.compose.remote.creation.compose.state.rs
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.IntSize
 import kotlinx.coroutines.flow.Flow
 
 @Sampled
 suspend fun CaptureSingleRemoteDocumentSample(context: Context): ByteArray {
-    val displayInfo = createRemoteCreationDisplayInfo(context, Size(width = 400f, height = 200f))
+    val displayInfo = RemoteCreationDisplayInfo(context, IntSize(width = 400, height = 200))
     val capturedDocument =
         captureSingleRemoteDocument(context = context, creationDisplayInfo = displayInfo) {
             RemoteBox(
@@ -58,7 +58,7 @@ suspend fun CaptureRemoteDocumentSample(
     titleFlow: Flow<String>,
     onDocumentUpdated: (ByteArray) -> Unit,
 ) {
-    val displayInfo = createRemoteCreationDisplayInfo(context, Size(width = 400f, height = 200f))
+    val displayInfo = RemoteCreationDisplayInfo(context, IntSize(width = 400, height = 200))
     captureRemoteDocument(context = context, creationDisplayInfo = displayInfo) {
             val title by titleFlow.collectAsState(initial = "Loading...")
             RemoteBox(
@@ -69,5 +69,5 @@ suspend fun CaptureRemoteDocumentSample(
                 RemoteText(text = title.rs, color = Color.White.rc)
             }
         }
-        .collect { documentBytes -> onDocumentUpdated(documentBytes) }
+        .collect { document -> onDocumentUpdated(document.bytes) }
 }

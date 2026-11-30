@@ -17,6 +17,7 @@
 package androidx.compose.remote.creation.compose.layout
 
 import androidx.compose.remote.creation.compose.state.RemoteFloat
+import androidx.compose.remote.creation.compose.state.min
 import androidx.compose.remote.creation.compose.state.rf
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.Stable
@@ -38,7 +39,7 @@ public class RemoteSize(public val width: RemoteFloat, public val height: Remote
     /** The lesser of [width] and [height] (in pixels). */
     @Stable
     public val minDimension: RemoteFloat
-        get() = width.min(height)
+        get() = min(width, height)
 
     /** The offset to the center of this [RemoteSize]. */
     @Stable
