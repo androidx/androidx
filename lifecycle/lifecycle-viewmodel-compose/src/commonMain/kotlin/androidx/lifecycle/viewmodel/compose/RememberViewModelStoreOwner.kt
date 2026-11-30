@@ -165,7 +165,9 @@ public fun rememberViewModelStoreOwner(
             provider.getOrCreateOwner(key, savedStateRegistryOwner)
         }
 
-    DisposableEffect(owner) {
+    // Key on (provider, key) instead of owner so recreating owner on a savedStateRegistryOwner
+    // change does not release the token and risk clearing a disposable store.
+    DisposableEffect(provider, key) {
         val token = provider.acquireToken(key)
         onDispose { token.close() }
     }

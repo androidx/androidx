@@ -126,9 +126,13 @@ public constructor(
         entry.refCount++
         return ReferenceToken {
             entry.refCount--
-            if (entry.isDisposable && entry.refCount <= 0) {
+            if (entry.refCount <= 0) {
+                // Evict cached owner when no active tokens remain so a disposed
+                // SavedStateRegistryOwner is not pinned while the store stays alive.
                 owners.remove(key)
-                stateHolder.remove(key)
+                if (entry.isDisposable) {
+                    stateHolder.remove(key)
+                }
             }
         }
     }
@@ -150,7 +154,9 @@ public constructor(
     /**
      * Retrieves or creates a [ViewModelStoreOwner] associated with the given [key].
      *
-     * This method creates a new lightweight wrapper around the [ViewModelStore].
+     * This method caches a lightweight wrapper around the [ViewModelStore] while active. The
+     * wrapper is recreated if [savedStateRegistryOwner] changes, and evicted once all
+     * [ReferenceToken]s for [key] are released.
      *
      * **Important:** This does *not* automatically increment the reference count. If you are
      * holding onto this owner asynchronously or across recompositions, you should call
@@ -183,6 +189,12 @@ public constructor(
         defaultCreationExtras: CreationExtras = this.defaultCreationExtras,
         defaultFactory: Factory = this.defaultFactory,
     ): ViewModelStoreOwner {
+        // Evict cached owner when SavedStateRegistry changes so SavedStateHandleController
+        // attaches to the new registry.
+        val previous = owners[key] as? SavedStateRegistryOwner
+        if (previous?.savedStateRegistry !== savedStateRegistryOwner?.savedStateRegistry) {
+            owners.remove(key)
+        }
         return owners.getOrPut(key) {
             val viewModelStore = getOrCreate(key)
             if (savedStateRegistryOwner == null) {

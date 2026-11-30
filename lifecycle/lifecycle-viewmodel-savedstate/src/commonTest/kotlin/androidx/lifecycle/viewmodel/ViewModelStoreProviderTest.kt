@@ -21,12 +21,14 @@ import androidx.lifecycle.DEFAULT_ARGS_KEY
 import androidx.lifecycle.HasDefaultViewModelProviderFactory
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.SAVED_STATE_REGISTRY_OWNER_KEY
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.SavedStateViewModelFactory
 import androidx.lifecycle.VIEW_MODEL_STORE_OWNER_KEY
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.ViewModelStore
 import androidx.lifecycle.ViewModelStoreOwner
+import androidx.lifecycle.createSavedStateHandle
 import androidx.lifecycle.get
 import androidx.lifecycle.testing.TestLifecycleOwner
 import androidx.savedstate.SavedStateRegistry
@@ -365,6 +367,80 @@ internal class ViewModelStoreProviderTest {
         assertThat(vm2AfterClear).isSameInstanceAs(vm2)
     }
 
+    @Test
+    @IgnoreAndroidHostTarget
+    fun getOrCreateOwner_whenSavedStateRegistryOwnerChanges_reattachesSavedStateHandle() {
+        val parentOwner = TestViewModelStoreOwner()
+        val provider = ViewModelStoreProvider(parentOwner = parentOwner)
+        val key = "key"
+
+        val registryOwner1 =
+            TestSavedStateRegistryOwner().apply {
+                controller.performRestore(null)
+                lifecycleRegistry.currentState = Lifecycle.State.CREATED
+            }
+        val wrapper1 = provider.getOrCreateOwner(key, savedStateRegistryOwner = registryOwner1)
+
+        val vm =
+            ViewModelProvider.create(wrapper1, SavedStateTestViewModel.FACTORY)
+                .get<SavedStateTestViewModel>()
+        vm.handle["value"] = "before"
+
+        // Simulate SaveableStateHolder disposing registry1 and creating a fresh registry2.
+        val registryOwner2 =
+            TestSavedStateRegistryOwner().apply {
+                controller.performRestore(null)
+                lifecycleRegistry.currentState = Lifecycle.State.CREATED
+            }
+        val wrapper2 = provider.getOrCreateOwner(key, savedStateRegistryOwner = registryOwner2)
+
+        assertThat(wrapper2).isNotSameInstanceAs(wrapper1)
+        assertThat(wrapper2.viewModelStore).isSameInstanceAs(wrapper1.viewModelStore)
+        assertThat((wrapper2 as SavedStateRegistryOwner).savedStateRegistry)
+            .isSameInstanceAs(registryOwner2.savedStateRegistry)
+
+        // Mutate the handle after reattachment and verify registry2 saves the latest value.
+        vm.handle["value"] = "after"
+        val saved = savedState()
+        registryOwner2.controller.performSave(saved)
+
+        // Restore into a brand-new provider to simulate process death.
+        val restoredProvider = ViewModelStoreProvider(parentOwner = TestViewModelStoreOwner())
+        val restoredRegistryOwner =
+            TestSavedStateRegistryOwner().apply {
+                controller.performRestore(saved)
+                lifecycleRegistry.currentState = Lifecycle.State.CREATED
+            }
+        val restoredWrapper =
+            restoredProvider.getOrCreateOwner(key, savedStateRegistryOwner = restoredRegistryOwner)
+
+        val restoredVm =
+            ViewModelProvider.create(restoredWrapper, SavedStateTestViewModel.FACTORY)
+                .get<SavedStateTestViewModel>()
+        assertThat(restoredVm.handle.get<String>("value")).isEqualTo("after")
+    }
+
+    @Test
+    fun acquireToken_whenReleasedWithoutClear_evictsCachedOwnerButKeepsStore() {
+        val parentOwner = TestViewModelStoreOwner()
+        val provider = ViewModelStoreProvider(parentOwner = parentOwner)
+        val key = "key"
+
+        val token = provider.acquireToken(key)
+        val wrapper1 = provider.getOrCreateOwner(key)
+        val vm1 = createViewModel(wrapper1.viewModelStore)
+
+        // Releasing the last token without clearKey() drops the cached wrapper but keeps the store.
+        token.close()
+
+        val wrapper2 = provider.getOrCreateOwner(key)
+        val vm2 = createViewModel(wrapper2.viewModelStore)
+
+        assertThat(wrapper2).isNotSameInstanceAs(wrapper1)
+        assertThat(wrapper2.viewModelStore).isSameInstanceAs(wrapper1.viewModelStore)
+        assertThat(vm2).isSameInstanceAs(vm1)
+    }
+
     private fun createViewModel(store: ViewModelStore): TestViewModel {
         return ViewModelProvider.create(store, TestViewModel.FACTORY).get<TestViewModel>()
     }
@@ -372,6 +448,14 @@ internal class ViewModelStoreProviderTest {
     private class TestViewModel : ViewModel() {
         companion object {
             val FACTORY = viewModelFactory { initializer { TestViewModel() } }
+        }
+    }
+
+    private class SavedStateTestViewModel(val handle: SavedStateHandle) : ViewModel() {
+        companion object {
+            val FACTORY = viewModelFactory {
+                initializer { SavedStateTestViewModel(createSavedStateHandle()) }
+            }
         }
     }
 
