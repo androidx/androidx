@@ -394,7 +394,7 @@ class VideoEncoderTest(private val implName: String, private val cameraConfig: C
     fun startVideoEncoderAfterFramesQueuedWhileConfigured_dropsPreStartFramesAndEncodes() {
         initVideoEncoder(inputTimebase = (camera.cameraInfo as CameraInfoInternal).timebase)
         val firstBatchLatch = CountDownLatch(4)
-        val secondBatchLatch = CountDownLatch(10)
+        val secondBatchLatch = CountDownLatch(30)
         val frameCount = AtomicInteger(0)
         val preStartCutoffTimeUs = AtomicLong(0L)
         instrumentation.runOnMainSync {
@@ -416,9 +416,9 @@ class VideoEncoderTest(private val implName: String, private val cameraConfig: C
         // Wait for camera frames to reach the configured encoder's input surface while it is
         // still in CONFIGURED state.
         assertThat(firstBatchLatch.await(15, TimeUnit.SECONDS)).isTrue()
-        // Wait for 10 additional camera frames (exceeding camera pipeline depth) so no frame
-        // with sensor timestamp < preStartCutoffTimeUs remains in flight when start() resumes
-        // the input surface.
+        // Wait for 30 additional camera frames (exceeding deep camera HAL lookahead pipelines such
+        // as EIS/LLV) so pre-start frames reach the suspended encoder surface and no frame with
+        // sensor timestamp < preStartCutoffTimeUs remains in flight when start() resumes it.
         assertThat(secondBatchLatch.await(15, TimeUnit.SECONDS)).isTrue()
 
         // Start from timestamp 0 so EncoderImpl does not filter pre-start frames by
