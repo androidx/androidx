@@ -31,7 +31,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.withTimeout
 
 /** Establishes a connection to the projected service. */
-@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
+@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX)
 public class ProjectedServiceConnection(
     private val context: Context,
     private val projectedIntentAction: ProjectedIntentAction,
@@ -64,18 +64,23 @@ public class ProjectedServiceConnection(
     public val isServiceConnected: StateFlow<Boolean> = _isServiceConnected.asStateFlow()
 
     /**
-     * Connects to the projected service and returns an [IProjectedService] instance.
+     * Connects to the projected service and returns a [ProjectedService] instance.
      *
      * This method binds to the projected service and waits for the connection to be established. A
      * new connection can be established after a successful call to [disconnect].
      *
-     * @return An [IProjectedService] instance.
+     * The returned [ProjectedService] keeps wrapping the binder of this connection. If the
+     * Projected service restarts, [isServiceConnected] can emit `true` again, but the returned
+     * instance isn't updated, and its calls fail with [android.os.DeadObjectException]. To use the
+     * restarted service, call [disconnect] and then [connect] again.
+     *
+     * @return A [ProjectedService] instance.
      * @throws IllegalStateException if the projected service is not found or binding is not
      *   permitted, if the service dies or disconnects before binding completes, or if [connect] is
      *   called while a connection is already active.
      * @throws kotlinx.coroutines.TimeoutCancellationException if the connection times out.
      */
-    public suspend fun connect(): IProjectedService {
+    public suspend fun connect(): ProjectedService {
         val serviceDeferred = CompletableDeferred<IProjectedService>()
         val connection =
             object : ServiceConnection {
@@ -154,7 +159,9 @@ public class ProjectedServiceConnection(
             check(isBindingPermitted) {
                 "Projected service not found or binding was not permitted."
             }
-            return withTimeout(SERVICE_CONNECTION_TIMEOUT_MS) { serviceDeferred.await() }
+            return withTimeout(SERVICE_CONNECTION_TIMEOUT_MS) {
+                ProjectedService(serviceDeferred.await())
+            }
         } catch (e: Throwable) {
             // Unbind and clear state for this connection if binding fails, times out, or is
             // cancelled, without affecting any newer connection established after a disconnect().

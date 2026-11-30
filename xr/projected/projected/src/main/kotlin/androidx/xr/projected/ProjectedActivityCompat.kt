@@ -285,7 +285,7 @@ private constructor(
             val serviceConnection = ProjectedServiceConnection(context, ACTION_BIND)
             return ProjectedActivityCompat(
                 serviceConnection,
-                projectedService = serviceConnection.connect(),
+                projectedService = serviceConnection.connect().service,
                 EmptyCoroutineContext,
             )
         }
@@ -319,7 +319,7 @@ private constructor(
             val serviceConnection = ProjectedServiceConnection(activity, ACTION_BIND)
             return ProjectedActivityCompat(
                 serviceConnection,
-                projectedService = serviceConnection.connect(),
+                projectedService = serviceConnection.connect().service,
                 coroutineContext,
             )
         }
@@ -361,7 +361,7 @@ private constructor(
             )
             val serviceConnection = ProjectedServiceConnection(activity, ACTION_BIND)
             runBlocking {
-                val projectedService = serviceConnection.connect()
+                val projectedService = serviceConnection.connect().service
                 val componentName =
                     ComponentName(activity, TrampolineRequestPermissionsOnHostActivity::class.java)
                 projectedService.launchProjectedPermissionRequest(
