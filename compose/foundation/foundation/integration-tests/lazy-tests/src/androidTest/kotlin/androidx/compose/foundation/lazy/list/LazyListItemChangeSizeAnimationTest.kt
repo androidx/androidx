@@ -29,6 +29,8 @@ import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkHorizontally
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.ComposeFoundationFlags
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -1842,6 +1844,228 @@ class LazyListItemChangeSizeAnimationTest(orientation: Orientation) :
         assertThat(maxContainerSize).isGreaterThan(ItemMainAxisSize * 2)
         assertThat(containerSize).isEqualTo(ItemMainAxisSize * 2)
     }
+
+    @Test
+    fun shrinkMainAxis_oneItemRemoved() {
+        var list by mutableStateOf(listOf(StartColor))
+        rule.setContent {
+            LazyList(containerMainAxisSize = ItemMainAxisSize) {
+                items(list, key = { it.toArgb() }) { ExpandingItem(exit = shrinkMainAxis()) }
+            }
+        }
+
+        rule.runOnUiThread { list = emptyList() }
+
+        onAnimationFrame { fraction ->
+            assertItems(
+                containerMainAxisSize = ItemMainAxisSize,
+                *expandingItem(size = interpolate(ItemMainAxisSize, 0, fraction)),
+            )
+        }
+    }
+
+    @Test
+    fun shrinkMainAxis_towardsStart_keepsContentStartVisible() {
+        var list by mutableStateOf(listOf(StartColor))
+        rule.setContent {
+            LazyList(containerMainAxisSize = ItemMainAxisSize) {
+                items(list, key = { it.toArgb() }) {
+                    ExpandingItem(exit = shrinkMainAxis(towardsEnd = false))
+                }
+            }
+        }
+
+        rule.runOnUiThread { list = emptyList() }
+
+        onAnimationFrame { fraction ->
+            assertItems(
+                containerMainAxisSize = ItemMainAxisSize,
+                *expandingItem(
+                    size = interpolate(ItemMainAxisSize, 0, fraction),
+                    alignToEnd = false,
+                ),
+            )
+        }
+    }
+
+    @Test
+    fun shrinkMainAxis_partialTargetSize() {
+        var list by mutableStateOf(listOf(StartColor))
+        rule.setContent {
+            LazyList(containerMainAxisSize = ItemMainAxisSize) {
+                items(list, key = { it.toArgb() }) {
+                    ExpandingItem(exit = shrinkMainAxis(targetSize = { it / 2 }))
+                }
+            }
+        }
+
+        rule.runOnUiThread { list = emptyList() }
+
+        // The item is removed once the exit transition finishes, so only the frames up to then
+        // are asserted.
+        onAnimationStep(steps = Steps - 1) { step ->
+            val fraction = step / Steps.toFloat()
+            assertItems(
+                containerMainAxisSize = ItemMainAxisSize,
+                *expandingItem(
+                    size = interpolate(ItemMainAxisSize, ItemMainAxisSize / 2, fraction)
+                ),
+            )
+        }
+    }
+
+    @Test
+    fun shrinkCrossAxis_oneItemRemoved() {
+        var list by mutableStateOf(listOf(Color.Black))
+        rule.setContent {
+            LazyList(containerMainAxisSize = ItemMainAxisSize) {
+                items(list, key = { it.toArgb() }) { Item(it, exit = shrinkCrossAxis()) }
+            }
+        }
+
+        rule.runOnUiThread { list = emptyList() }
+
+        onAnimationFrame { fraction ->
+            assertItems(
+                containerMainAxisSize = ItemMainAxisSize,
+                ExpectedItem(
+                    Color.Black,
+                    crossAxisSize = interpolate(ItemCrossAxisSize, 0, fraction),
+                ),
+            )
+        }
+    }
+
+    @Test
+    fun shrinkWithoutClip_contentIsDrawnOutsideShrunkBounds() {
+        var list by mutableStateOf(listOf(StartColor))
+        rule.setContent {
+            LazyList(containerMainAxisSize = ItemMainAxisSize) {
+                items(list, key = { it.toArgb() }) {
+                    ExpandingItem(exit = shrinkMainAxis(clip = false))
+                }
+            }
+        }
+
+        rule.runOnUiThread { list = emptyList() }
+
+        // The content stays aligned to the end of the shrinking bounds, but isn't clipped to them.
+        onAnimationFrame { fraction ->
+            assertItems(
+                containerMainAxisSize = ItemMainAxisSize,
+                *expandingItem(size = interpolate(ItemMainAxisSize, 0, fraction), clip = false),
+            )
+        }
+    }
+
+    @Test
+    fun shrinkCombinedWithFadeOut() {
+        var list by mutableStateOf(listOf(StartColor))
+        rule.setContent {
+            LazyList(containerMainAxisSize = ItemMainAxisSize) {
+                items(list, key = { it.toArgb() }) {
+                    ExpandingItem(exit = fadeOut(FadeSpec) + shrinkMainAxis())
+                }
+            }
+        }
+
+        rule.runOnUiThread { list = emptyList() }
+
+        onAnimationFrame { fraction ->
+            assertItems(
+                containerMainAxisSize = ItemMainAxisSize,
+                *expandingItem(
+                    size = interpolate(ItemMainAxisSize, 0, fraction),
+                    startColor = StartColor.copy(alpha = 1f - fraction),
+                    endColor = EndColor.copy(alpha = 1f - fraction),
+                ),
+            )
+        }
+    }
+
+    @Test
+    fun reAddItemBeingShrunk_expandsFromCurrentSize() {
+        var list by mutableStateOf(listOf(StartColor))
+        rule.setContent {
+            LazyList(containerMainAxisSize = ItemMainAxisSize) {
+                items(list, key = { it.toArgb() }) {
+                    ExpandingItem(enter = expandMainAxis(), exit = shrinkMainAxis())
+                }
+            }
+        }
+
+        rule.runOnUiThread { list = emptyList() }
+        onAnimationStep(steps = Steps / 2) { step ->
+            assertItems(
+                containerMainAxisSize = ItemMainAxisSize,
+                *expandingItem(size = interpolate(ItemMainAxisSize, 0, step / Steps.toFloat())),
+            )
+        }
+
+        rule.runOnUiThread { list = listOf(StartColor) }
+
+        // The shrink is reversed from the size it had reached, rather than the item expanding
+        // from the enter transition's initial size. The interrupted size animation continues
+        // from the time of its last frame, so the expansion is already one frame in on the first
+        // frame after the item is added back.
+        onAnimationStep { step ->
+            val fraction = minOf(step + 1, Steps) / Steps.toFloat()
+            assertItems(
+                containerMainAxisSize = ItemMainAxisSize,
+                *expandingItem(
+                    size = interpolate(ItemMainAxisSize / 2, ItemMainAxisSize, fraction)
+                ),
+            )
+        }
+    }
+
+    @Test
+    fun reAddItemBeingShrunk_withoutExpand_isFullSizeImmediately() {
+        var list by mutableStateOf(listOf(StartColor))
+        rule.setContent {
+            LazyList(containerMainAxisSize = ItemMainAxisSize) {
+                items(list, key = { it.toArgb() }) {
+                    ExpandingItem(enter = null, exit = shrinkMainAxis())
+                }
+            }
+        }
+
+        rule.runOnUiThread { list = emptyList() }
+        onAnimationStep(steps = Steps / 2) { step ->
+            assertItems(
+                containerMainAxisSize = ItemMainAxisSize,
+                *expandingItem(size = interpolate(ItemMainAxisSize, 0, step / Steps.toFloat())),
+            )
+        }
+
+        rule.runOnUiThread { list = listOf(StartColor) }
+
+        onAnimationFrame {
+            assertItems(
+                containerMainAxisSize = ItemMainAxisSize,
+                *expandingItem(size = ItemMainAxisSize),
+            )
+        }
+    }
+
+    private fun shrinkCrossAxis(): ExitTransition =
+        if (vertical) {
+            shrinkHorizontally(ExpandSpec, targetWidth = { 0 })
+        } else {
+            shrinkVertically(ExpandSpec, targetHeight = { 0 })
+        }
+
+    private fun shrinkMainAxis(
+        towardsEnd: Boolean = true,
+        clip: Boolean = true,
+        targetSize: (fullSize: Int) -> Int = { 0 },
+    ) =
+        this.shrinkMainAxis(
+            animationSpec = ExpandSpec,
+            towardsEnd = towardsEnd,
+            clip = clip,
+            targetSize = targetSize,
+        )
 
     private var config = ListConfig()
 

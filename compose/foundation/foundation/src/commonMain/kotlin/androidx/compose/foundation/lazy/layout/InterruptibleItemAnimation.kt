@@ -240,16 +240,7 @@ internal class EnterExitSizeAnimation(onSizeChange: () -> Unit) :
             initialValue = expandConfig?.size?.invoke(itemSize),
             targetValue = itemSize,
             animationSpec = expandConfig?.animationSpec,
-            onStart = { wasAnimating ->
-                if (expandConfig != null) {
-                    if (wasAnimating) {
-                        clip = clip && expandConfig.clip
-                    } else {
-                        alignment = expandConfig.alignment
-                        clip = expandConfig.clip
-                    }
-                }
-            },
+            onStart = { wasAnimating -> latch(expandConfig, wasAnimating) },
         )
     }
 
@@ -258,6 +249,26 @@ internal class EnterExitSizeAnimation(onSizeChange: () -> Unit) :
             targetValue = itemSize,
             animationSpec = expandConfig?.animationSpec as? SpringSpec<IntSize> ?: SizeRetargetSpec,
         )
+
+    suspend fun animateShrinkOut(shrinkConfig: ChangeSizeConfig?, itemSize: IntSize) {
+        if (shrinkConfig == null) return
+        animateExit(
+            targetValue = shrinkConfig.size(itemSize),
+            animationSpec = shrinkConfig.animationSpec,
+            exitOnlyInitialValue = { itemSize },
+            onStart = { wasAnimating -> latch(shrinkConfig, wasAnimating) },
+        )
+    }
+
+    private fun latch(config: ChangeSizeConfig?, wasAnimating: Boolean) {
+        if (config == null) return
+        if (wasAnimating) {
+            clip = clip && config.clip
+        } else {
+            alignment = config.alignment
+            clip = config.clip
+        }
+    }
 }
 
 private val SizeRetargetSpec: AnimationSpec<IntSize> =

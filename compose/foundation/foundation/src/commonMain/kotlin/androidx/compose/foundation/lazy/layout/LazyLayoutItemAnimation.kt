@@ -32,6 +32,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshots.Snapshot
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.GraphicsContext
@@ -120,7 +121,7 @@ internal sealed interface LazyLayoutItemAnimation {
      */
     var placementOffset: IntOffset
 
-    private val isPlacementMainAxisReversed: Boolean
+    val isPlacementMainAxisReversed: Boolean
         get() = reverseLayout xor (!isVertical && layoutDirection == LayoutDirection.Rtl)
 
     /**
@@ -201,6 +202,9 @@ internal class StateBasedLazyLayoutItemAnimation(
         }
 
     private var enterTransitionScope: CoroutineScope? = null
+
+    var crossAxisHorizontalAlignment: Alignment.Horizontal = Alignment.Start
+    var crossAxisVerticalAlignment: Alignment.Vertical = Alignment.Top
 
     private val scopeInvalidator = ObservableScopeInvalidator()
 
@@ -369,6 +373,7 @@ internal class StateBasedLazyLayoutItemAnimation(
                 slideAnimation.animateSlideOut(config?.slide, size, { IntOffset.Zero })
             }
             launchUndispatched { scaleAnimation.animateScaleOut(config?.scale) }
+            launchUndispatched { sizeAnimation.animateShrinkOut(config?.changeSize, itemSize) }
         }
     }
 
@@ -418,13 +423,25 @@ internal class StateBasedLazyLayoutItemAnimation(
         animatedSize = UnspecifiedSize
         placedSize = UnspecifiedSize
         placedContentOffset = IntOffset.Zero
+        crossAxisHorizontalAlignment = Alignment.Start
+        crossAxisVerticalAlignment = Alignment.Top
     }
 
     private fun updateLayerProperties() {
         val boundsSize = sizeAnimation.value
         animatedSize = boundsSize ?: UnspecifiedSize
         val layer = layer ?: return
-        val offset = slideAnimation.value ?: IntOffset.Zero
+        val isShrinking =
+            boundsSize != null &&
+                Snapshot.withoutReadObservation { isDisappearanceAnimationInProgress }
+        val slideOffset = slideAnimation.value ?: IntOffset.Zero
+        val contentOffset = if (isShrinking) contentOffsetIn(boundsSize) else placedContentOffset
+        val offset =
+            if (isShrinking) {
+                slideOffset + shrunkBoundsOffset(boundsSize) + contentOffset - placedContentOffset
+            } else {
+                slideOffset
+            }
         val scale = scaleAnimation.value ?: 1f
         val size = containerSize
         val origin = scaleAnimation.transformOrigin
@@ -438,11 +455,12 @@ internal class StateBasedLazyLayoutItemAnimation(
             Offset(origin.pivotFractionX * size.width, origin.pivotFractionY * size.height)
 
         if (boundsSize != null && sizeAnimation.shouldClip) {
-            val clipSize = if (placedSize == UnspecifiedSize) boundsSize else placedSize
+            val clipSize =
+                if (isShrinking || placedSize == UnspecifiedSize) boundsSize else placedSize
             val pivot = layer.pivotOffset
             val inverseScale = if (scale > 0f) 1f / scale else 1f
-            val boundsLeft = -(offset.x + placedContentOffset.x).toFloat()
-            val boundsTop = -(offset.y + placedContentOffset.y).toFloat()
+            val boundsLeft = -(slideOffset.x + contentOffset.x).toFloat()
+            val boundsTop = -(slideOffset.y + contentOffset.y).toFloat()
             val left = pivot.x + (boundsLeft - pivot.x) * inverseScale
             val top = pivot.y + (boundsTop - pivot.y) * inverseScale
             val right = pivot.x + (boundsLeft + clipSize.width - pivot.x) * inverseScale
@@ -457,6 +475,26 @@ internal class StateBasedLazyLayoutItemAnimation(
         }
 
         onLayerPropertyChanged()
+    }
+
+    private fun shrunkBoundsOffset(shrunkSize: IntSize): IntOffset {
+        val space = if (placedSize == UnspecifiedSize) itemSize else placedSize
+        return if (isVertical) {
+            IntOffset(
+                x =
+                    crossAxisHorizontalAlignment.align(
+                        shrunkSize.width,
+                        space.width,
+                        layoutDirection,
+                    ),
+                y = if (isPlacementMainAxisReversed) space.height - shrunkSize.height else 0,
+            )
+        } else {
+            IntOffset(
+                x = if (isPlacementMainAxisReversed) space.width - shrunkSize.width else 0,
+                y = crossAxisVerticalAlignment.align(shrunkSize.height, space.height),
+            )
+        }
     }
 }
 

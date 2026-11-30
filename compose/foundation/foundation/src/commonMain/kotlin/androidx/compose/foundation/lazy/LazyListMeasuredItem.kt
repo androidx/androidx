@@ -104,6 +104,12 @@ constructor(
     override val hasAnimatedSize: Boolean
         get() = placeableOffsets.size > placeables.size * 2
 
+    override val crossAxisHorizontalAlignment: Alignment.Horizontal
+        get() = horizontalAlignment ?: Alignment.Start
+
+    override val crossAxisVerticalAlignment: Alignment.Vertical
+        get() = verticalAlignment ?: Alignment.Top
+
     init {
         var mainAxisSize = 0
         var maxCrossAxis = 0
@@ -313,14 +319,18 @@ constructor(
                 }
                 offset += visualOffset
                 var zIndex = 0f
-                if (hasBounds && animation is StateBasedLazyLayoutItemAnimation) {
-                    offset +=
-                        animation.placeWithinBounds(
-                            placeable,
-                            IntSize(boundsWidth(index), boundsHeight(index)),
-                        )
-                    if (animation.isClippedToBounds && !nonScrollableItem) {
-                        zIndex = ClippedItemZIndex
+                if (animation is StateBasedLazyLayoutItemAnimation) {
+                    if (hasBounds) {
+                        offset +=
+                            animation.placeWithinBounds(
+                                placeable,
+                                IntSize(boundsWidth(index), boundsHeight(index)),
+                            )
+                        if (animation.isClippedToBounds && !nonScrollableItem) {
+                            zIndex = ClippedItemZIndex
+                        }
+                    } else {
+                        animation.onPlaced(UnspecifiedSize, IntOffset.Zero)
                     }
                 }
                 if (!isLookingAhead) {
