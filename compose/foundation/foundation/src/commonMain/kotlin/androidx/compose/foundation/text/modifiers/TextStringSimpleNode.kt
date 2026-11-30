@@ -146,8 +146,23 @@ private constructor(
         get() = false
 
     private var lookaheadConstraints: Constraints = Constraints()
-    private var hasLookaheadConstraints: Boolean = false
-    private var subpixelOffsetX: Float = 0f
+    private var lookaheadState: Byte = LookaheadStateNone
+
+    private inline val subpixelOffsetX: Float
+        get() = lookaheadSubpixelOffsetX(lookaheadState)
+
+    override fun onAttach() {
+        if (lookaheadState == LookaheadStateDetached) {
+            lookaheadState = LookaheadStateNone
+            invalidateMeasurement()
+        }
+    }
+
+    override fun onDetach() {
+        if (isLookaheadActive(lookaheadState)) {
+            lookaheadState = LookaheadStateDetached
+        }
+    }
 
     @Suppress("PrimitiveInCollection") // Map required for use in public API.
     // Usages of this collection are so few that the gains of using
@@ -596,12 +611,16 @@ private constructor(
         measurable: Measurable,
         constraints: Constraints,
     ): MeasureResult {
-        if (isLookingAhead) {
-            lookaheadConstraints = constraints
-            hasLookaheadConstraints = true
-        }
         val hasLookahead =
-            hasLookaheadConstraints && ComposeFoundationFlags.isTextLookaheadOptimizationEnabled
+            if (ComposeFoundationFlags.isTextLookaheadOptimizationEnabled) {
+                if (isLookingAhead) {
+                    lookaheadConstraints = constraints
+                    lookaheadState = LookaheadStateActive
+                }
+                isLookaheadActive(lookaheadState)
+            } else {
+                false
+            }
         trace("TextStringSimpleNode::measure") {
             val layoutCache = getLayoutCacheForMeasure()
 
@@ -649,7 +668,14 @@ private constructor(
             // renders via NodeCoordinator.headNode) by integer pixels; keep only the +/-0.5f
             // remainder for draw() so odd centered widths lock to float-animated parents.
             val offsetInt = localOffsetX.fastRoundToInt()
-            subpixelOffsetX = localOffsetX - offsetInt
+            if (hasLookahead) {
+                lookaheadState =
+                    if (localOffsetX != offsetInt.toFloat()) {
+                        LookaheadStateActiveWithSubpixel
+                    } else {
+                        LookaheadStateActive
+                    }
+            }
 
             // then allow children to measure _inside_ our final box, with the above placeholders
             val placeable =

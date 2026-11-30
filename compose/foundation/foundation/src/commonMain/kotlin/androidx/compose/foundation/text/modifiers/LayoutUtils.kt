@@ -94,6 +94,16 @@ internal val TextOverflow.isEllipsis: Boolean
             this == TextOverflow.MiddleEllipsis
     }
 
+internal const val LookaheadStateNone: Byte = 0
+internal const val LookaheadStateActive: Byte = 1
+internal const val LookaheadStateDetached: Byte = 2
+internal const val LookaheadStateActiveWithSubpixel: Byte = 5
+
+internal fun isLookaheadActive(state: Byte): Boolean = state.toInt() and 1 != 0
+
+internal fun lookaheadSubpixelOffsetX(state: Byte): Float =
+    if (state.toInt() and 4 != 0) -0.5f else 0f
+
 internal fun calculateAlignmentOffset(
     textAlign: TextAlign,
     layoutDirection: LayoutDirection,
