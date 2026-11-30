@@ -567,4 +567,105 @@ class Camera2CameraControllerTest {
 
             cameraController.close()
         }
+
+    @Test
+    fun testControllerCanStartAfterCameraClosed() =
+        testScope.runTest(20.seconds) {
+            val cameraController = createCamera2CameraController()
+            cameraController.updateSurfaceMap(mapOf(streamId1 to fakeSurface))
+            cameraController.start()
+            val firstCamera = checkNotNull(fakeCamera2DeviceManager.getFakeVirtualCamera(cameraId))
+            fakeCamera2DeviceManager.simulateCameraOpen(cameraId)
+            testScheduler.advanceUntilIdle()
+            verify(fakeCaptureSessionFactory, times(1)).create(any(), any(), any())
+
+            fakeCamera2DeviceManager.simulateCameraClose(cameraId)
+            testScheduler.advanceUntilIdle()
+            assertThat(cameraController.controllerState).isEqualTo(ControllerState.STOPPED)
+            assertThat(firstCamera.isDisconnected).isTrue()
+
+            cameraController.start()
+            fakeCamera2DeviceManager.simulateCameraOpen(cameraId)
+            testScheduler.advanceUntilIdle()
+            assertThat(cameraController.controllerState).isEqualTo(ControllerState.STARTED)
+            verify(fakeCaptureSessionFactory, times(2)).create(any(), any(), any())
+
+            cameraController.close()
+        }
+
+    @Test
+    fun testControllerCanStartAfterCameraError() =
+        testScope.runTest(20.seconds) {
+            val cameraController = createCamera2CameraController()
+            cameraController.updateSurfaceMap(mapOf(streamId1 to fakeSurface))
+            cameraController.start()
+            val firstCamera = checkNotNull(fakeCamera2DeviceManager.getFakeVirtualCamera(cameraId))
+            fakeCamera2DeviceManager.simulateCameraOpen(cameraId)
+            testScheduler.advanceUntilIdle()
+            verify(fakeCaptureSessionFactory, times(1)).create(any(), any(), any())
+
+            fakeCameraStatusMonitor.simulateCameraUnavailable()
+            fakeCamera2DeviceManager.simulateCameraError(cameraId, CameraError.ERROR_CAMERA_DEVICE)
+            testScheduler.advanceUntilIdle()
+            assertThat(cameraController.controllerState).isEqualTo(ControllerState.ERROR)
+            assertThat(firstCamera.isDisconnected).isTrue()
+
+            cameraController.start()
+            fakeCamera2DeviceManager.simulateCameraOpen(cameraId)
+            testScheduler.advanceUntilIdle()
+            assertThat(cameraController.controllerState).isEqualTo(ControllerState.STARTED)
+            verify(fakeCaptureSessionFactory, times(2)).create(any(), any(), any())
+
+            cameraController.close()
+        }
+
+    @Test
+    fun testControllerCanStartAfterCameraDisconnected() =
+        testScope.runTest(20.seconds) {
+            val cameraController = createCamera2CameraController()
+            cameraController.updateSurfaceMap(mapOf(streamId1 to fakeSurface))
+            cameraController.start()
+            val firstCamera = checkNotNull(fakeCamera2DeviceManager.getFakeVirtualCamera(cameraId))
+            fakeCamera2DeviceManager.simulateCameraOpen(cameraId)
+            testScheduler.advanceUntilIdle()
+            verify(fakeCaptureSessionFactory, times(1)).create(any(), any(), any())
+
+            fakeCameraStatusMonitor.simulateCameraUnavailable()
+            fakeCamera2DeviceManager.simulateCameraError(cameraId, CameraError.ERROR_CAMERA_IN_USE)
+            testScheduler.advanceUntilIdle()
+            assertThat(firstCamera.isDisconnected).isTrue()
+
+            if (Build.VERSION.SDK_INT !in (Build.VERSION_CODES.Q..Build.VERSION_CODES.S_V2)) {
+                assertThat(cameraController.controllerState).isEqualTo(ControllerState.DISCONNECTED)
+                cameraController.start()
+            }
+            fakeCamera2DeviceManager.simulateCameraOpen(cameraId)
+            testScheduler.advanceUntilIdle()
+            assertThat(cameraController.controllerState).isEqualTo(ControllerState.STARTED)
+            verify(fakeCaptureSessionFactory, times(2)).create(any(), any(), any())
+
+            cameraController.close()
+        }
+
+    @Test
+    fun testControllerIgnoresLateStateClosedAfterStop() =
+        testScope.runTest(20.seconds) {
+            val cameraController = createCamera2CameraController()
+            cameraController.updateSurfaceMap(mapOf(streamId1 to fakeSurface))
+            cameraController.start()
+            fakeCamera2DeviceManager.simulateCameraOpen(cameraId)
+            testScheduler.advanceUntilIdle()
+
+            fakeCameraStatusMonitor.simulateCameraAvailable()
+            cameraController.stop()
+            testScheduler.advanceUntilIdle()
+            assertThat(cameraController.controllerState).isEqualTo(ControllerState.STOPPING)
+
+            fakeCamera2DeviceManager.simulateCameraError(cameraId, CameraError.ERROR_CAMERA_IN_USE)
+            testScheduler.advanceUntilIdle()
+            assertThat(cameraController.controllerState).isEqualTo(ControllerState.STOPPING)
+            verify(fakeCaptureSessionFactory, times(1)).create(any(), any(), any())
+
+            cameraController.close()
+        }
 }

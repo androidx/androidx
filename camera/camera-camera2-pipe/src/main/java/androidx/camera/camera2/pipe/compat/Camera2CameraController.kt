@@ -406,7 +406,8 @@ constructor(
                     }
                     is CameraStateClosed -> {
                         session.shutdown()
-                        onStateClosed(cameraState)
+                        camera.disconnect()
+                        onStateClosed(cameraState, camera, session)
                     }
                     else -> {
                         // Do nothing
@@ -416,11 +417,26 @@ constructor(
         }
     }
 
-    private fun onStateClosed(cameraState: CameraStateClosed) {
+    private fun onStateClosed(
+        cameraState: CameraStateClosed,
+        camera: VirtualCamera,
+        session: CaptureSessionState,
+    ) {
         synchronized(lock) {
             if (isClosed()) {
                 return
             }
+            if (currentCamera == null || currentSession == null) {
+                // Another transition (e.g. stop or close) is already in progress; ignore late
+                // events.
+                return
+            }
+            if (currentCamera != camera || currentSession != session) {
+                // Ignore stale callbacks from a previous camera/session after a newer start.
+                return
+            }
+            currentCamera = null
+            currentSession = null
             if (cameraState.cameraErrorCode != null) {
                 lastCameraError = cameraState.cameraErrorCode
                 if (cameraState.cameraErrorCode.isDisconnected()) {
