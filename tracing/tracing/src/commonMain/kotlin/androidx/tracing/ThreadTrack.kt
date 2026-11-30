@@ -34,7 +34,14 @@ public open class ThreadTrack(
     public val name: String,
     /** The process track that the thread belongs to. */
     public val process: ProcessTrack,
-) : SliceTrack(context = process.context, uuid = monotonicId()) {
+    /** The initial packet array pool size for this track. */
+    initialPoolSize: Int = THREAD_TRACK_POOL_SIZE,
+) :
+    SliceTrack(
+        context = process.context,
+        uuid = monotonicId(),
+        initialPoolSize = initialPoolSize,
+    ) {
 
     override fun preamblePacket(): TraceEvent? {
         val event = obtainTraceEvent()

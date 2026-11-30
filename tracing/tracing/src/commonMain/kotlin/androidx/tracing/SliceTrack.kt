@@ -33,7 +33,9 @@ public abstract class SliceTrack(
      * [AbstractTraceDriver] - it is used to connect recorded trace events to the containing track.
      */
     uuid: Long,
-) : Track(context = context, uuid = uuid) {
+    /** The initial packet array pool size for this track. */
+    initialPoolSize: Int = THREAD_TRACK_POOL_SIZE,
+) : Track(context = context, uuid = uuid, initialPoolSize = initialPoolSize) {
 
     @JvmField // avoid getter generation
     internal var preamble = false
