@@ -122,9 +122,20 @@ internal class CameraGraphSessionImpl(
         aeRegions: List<MeteringRectangle>?,
         afRegions: List<MeteringRectangle>?,
         awbRegions: List<MeteringRectangle>?,
+        frameLimit: Int,
+        timeLimitNs: Long,
     ): Deferred<Result3A> {
         check(!token.released) { "Cannot call submit3A on $this after close." }
-        return controller3A.submit3A(aeMode, afMode, awbMode, aeRegions, afRegions, awbRegions)
+        return controller3A.submit3A(
+            aeMode = aeMode,
+            afMode = afMode,
+            awbMode = awbMode,
+            aeRegions = aeRegions,
+            afRegions = afRegions,
+            awbRegions = awbRegions,
+            frameLimit = frameLimit,
+            timeLimitNs = timeLimitNs,
+        )
     }
 
     override fun setTorchOn(): Deferred<Result3A> {

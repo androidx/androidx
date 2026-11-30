@@ -144,7 +144,14 @@ public interface CameraControls3A {
      * camera device, the returned [Deferred] completes immediately with
      * [Result3A.Status.SUBMIT_FAILED].
      *
-     * @return the CameraFrameNumber for which these parameters were applied.
+     * @param frameLimit the maximum number of frames to wait before giving up waiting for the
+     *   submitted parameters to be applied. Defaults to [DEFAULT_FRAME_LIMIT].
+     * @param timeLimitNs the maximum time limit in nanoseconds to wait before giving up waiting for
+     *   the submitted parameters to be applied. Defaults to [DEFAULT_TIME_LIMIT_NS].
+     * @return A [Deferred] of [Result3A] containing the frame at which these parameters were
+     *   applied, or the frame at which the method returned early because either [frameLimit] or
+     *   [timeLimitNs] was reached (with [Result3A.Status.FRAME_LIMIT_REACHED] or
+     *   [Result3A.Status.TIME_LIMIT_REACHED]).
      */
     public fun submit3A(
         aeMode: AeMode? = null,
@@ -153,6 +160,8 @@ public interface CameraControls3A {
         aeRegions: List<MeteringRectangle>? = null,
         afRegions: List<MeteringRectangle>? = null,
         awbRegions: List<MeteringRectangle>? = null,
+        frameLimit: Int = DEFAULT_FRAME_LIMIT,
+        timeLimitNs: Long = DEFAULT_TIME_LIMIT_NS,
     ): Deferred<Result3A>
 
     /**

@@ -54,6 +54,10 @@ internal class UpdateCounting3AStateListener(private val listener: Result3AState
         return listener.onTotalCaptureResult(requestMetadata, frameNumber, totalCaptureResult)
     }
 
+    override fun onFailed(requestMetadata: RequestMetadata, frameNumber: CameraFrameNumber) {
+        listener.onFailed(requestMetadata, frameNumber)
+    }
+
     override fun onStopRepeating() {
         listener.onStopRepeating()
     }

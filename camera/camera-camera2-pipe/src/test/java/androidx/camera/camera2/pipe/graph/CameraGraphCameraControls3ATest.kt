@@ -19,6 +19,7 @@ package androidx.camera.camera2.pipe.graph
 import android.content.Context
 import android.hardware.camera2.CaptureRequest
 import android.hardware.camera2.CaptureResult
+import android.hardware.camera2.params.MeteringRectangle
 import android.util.Size
 import androidx.camera.camera2.pipe.AeMode
 import androidx.camera.camera2.pipe.CameraGraph
@@ -31,6 +32,7 @@ import androidx.camera.camera2.pipe.StreamFormat
 import androidx.camera.camera2.pipe.testing.CameraGraphSimulator
 import androidx.camera.camera2.pipe.testing.CameraPipeSimulator
 import androidx.camera.camera2.pipe.testing.FakeCameraMetadata
+import androidx.camera.camera2.pipe.testing.FakeRequestFailure
 import androidx.camera.camera2.pipe.testing.HighEndDeviceTemplate
 import androidx.camera.camera2.pipe.testing.RobolectricCameraPipeTestRunner
 import androidx.test.core.app.ApplicationProvider
@@ -140,6 +142,117 @@ class CameraGraphCameraControls3ATest {
     }
 
     @Test
+    fun submit3A_completesWithStatusOK() = testScope.runTest {
+        val result3ADeferred = cameraGraph.submit3A(aeMode = AeMode.ON_ALWAYS_FLASH)
+
+        val frame = cameraGraph.simulateNextFrame()
+        frame.simulateTotalCaptureResult(
+            mapOf(CaptureResult.CONTROL_AE_MODE to CaptureResult.CONTROL_AE_MODE_ON_ALWAYS_FLASH)
+        )
+        advanceUntilIdle()
+
+        val result3A = result3ADeferred.await()
+        assertThat(result3A.status).isEqualTo(Result3A.Status.OK)
+        assertThat(result3A.frameMetadata).isNotNull()
+    }
+
+    @Test
+    fun submit3A_reachesFrameLimitWhenModeNeverMatches() = testScope.runTest {
+        val result3ADeferred = cameraGraph.submit3A(aeMode = AeMode.ON_ALWAYS_FLASH, frameLimit = 3)
+
+        // Frame 1 is the one-shot trigger frame (mismatched); frames 2..5 are repeating frames with
+        // an older RequestNumber that still advance frameLimit until frame 5 (diff 4 > 3).
+        repeat(4) {
+            cameraGraph
+                .simulateNextFrame()
+                .simulateTotalCaptureResult(
+                    mapOf(CaptureResult.CONTROL_AE_MODE to CaptureResult.CONTROL_AE_MODE_ON)
+                )
+            advanceUntilIdle()
+            assertThat(result3ADeferred.isCompleted).isFalse()
+        }
+
+        cameraGraph
+            .simulateNextFrame()
+            .simulateTotalCaptureResult(
+                mapOf(CaptureResult.CONTROL_AE_MODE to CaptureResult.CONTROL_AE_MODE_ON)
+            )
+        advanceUntilIdle()
+
+        val result3A = result3ADeferred.await()
+        assertThat(result3A.status).isEqualTo(Result3A.Status.FRAME_LIMIT_REACHED)
+        assertThat(result3A.frameMetadata).isNotNull()
+        assertThat(result3A.frameInfo.isCompleted).isTrue()
+    }
+
+    @Test
+    fun submit3A_reachesTimeLimitWhenModeNeverMatches() = testScope.runTest {
+        val result3ADeferred =
+            cameraGraph.submit3A(aeMode = AeMode.ON_ALWAYS_FLASH, timeLimitNs = 500_000_000L)
+
+        cameraGraph
+            .simulateNextFrame(advanceClockByNanos = 100_000_000L)
+            .simulateTotalCaptureResult(
+                mapOf(CaptureResult.CONTROL_AE_MODE to CaptureResult.CONTROL_AE_MODE_ON)
+            )
+        advanceUntilIdle()
+        assertThat(result3ADeferred.isCompleted).isFalse()
+
+        cameraGraph
+            .simulateNextFrame(advanceClockByNanos = 600_000_000L)
+            .simulateTotalCaptureResult(
+                mapOf(CaptureResult.CONTROL_AE_MODE to CaptureResult.CONTROL_AE_MODE_ON)
+            )
+        advanceUntilIdle()
+
+        val result3A = result3ADeferred.await()
+        assertThat(result3A.status).isEqualTo(Result3A.Status.TIME_LIMIT_REACHED)
+        assertThat(result3A.frameMetadata).isNotNull()
+        assertThat(result3A.frameInfo.isCompleted).isTrue()
+    }
+
+    @Test
+    fun submit3A_regionsOnlyWhenTriggerFrameFails_reachesFrameLimitWithoutFalseOk() =
+        testScope.runTest {
+            val result3ADeferred =
+                cameraGraph.submit3A(
+                    aeRegions = listOf(MeteringRectangle(1, 1, 100, 100, 1)),
+                    frameLimit = 2,
+                )
+
+            // Trigger frame fails instead of completing.
+            val failedTriggerFrame = cameraGraph.simulateNextFrame()
+            failedTriggerFrame.simulateFailure(
+                FakeRequestFailure(
+                    requestMetadata =
+                        requireNotNull(
+                            failedTriggerFrame.requestSequence.requestMetadata[
+                                    failedTriggerFrame.request]
+                        ),
+                    frameNumber = failedTriggerFrame.frameNumber,
+                )
+            )
+            advanceUntilIdle()
+            assertThat(result3ADeferred.isCompleted).isFalse()
+
+            // Subsequent repeating frames (without the one-shot regions) must NOT trigger a false
+            // OK, and instead time out once frameLimit = 2 is exceeded.
+            repeat(2) {
+                cameraGraph.simulateNextFrame().simulateTotalCaptureResult(emptyMap())
+                advanceUntilIdle()
+                assertThat(result3ADeferred.isCompleted).isFalse()
+            }
+
+            cameraGraph.simulateNextFrame().simulateTotalCaptureResult(emptyMap())
+            advanceUntilIdle()
+
+            val result3A = result3ADeferred.await()
+            assertThat(result3A.status).isEqualTo(Result3A.Status.FRAME_LIMIT_REACHED)
+            assertThat(result3A.frameMetadata).isNotNull()
+            assertThat(result3A.frameInfo.isCompleted).isTrue()
+        }
+
+    @Test
     fun sessionUpdate3A_forwardsFrameLimit() = testScope.runTest {
         val updateDeferred = cameraGraph.useSession { session ->
             session.update3A(aeMode = AeMode.OFF, frameLimit = 2)
@@ -160,6 +273,28 @@ class CameraGraphCameraControls3ATest {
             )
         advanceUntilIdle()
         assertThat(updateDeferred.await().status).isEqualTo(Result3A.Status.FRAME_LIMIT_REACHED)
+    }
+
+    @Test
+    fun sessionSubmit3A_forwardsTimeLimit() = testScope.runTest {
+        val submitDeferred = cameraGraph.useSession { session ->
+            session.submit3A(aeMode = AeMode.ON_ALWAYS_FLASH, timeLimitNs = 500_000_000L)
+        }
+        cameraGraph
+            .simulateNextFrame(advanceClockByNanos = 100_000_000L)
+            .simulateTotalCaptureResult(
+                mapOf(CaptureResult.CONTROL_AE_MODE to CaptureResult.CONTROL_AE_MODE_ON)
+            )
+        advanceUntilIdle()
+        assertThat(submitDeferred.isCompleted).isFalse()
+
+        cameraGraph
+            .simulateNextFrame(advanceClockByNanos = 600_000_000L)
+            .simulateTotalCaptureResult(
+                mapOf(CaptureResult.CONTROL_AE_MODE to CaptureResult.CONTROL_AE_MODE_ON)
+            )
+        advanceUntilIdle()
+        assertThat(submitDeferred.await().status).isEqualTo(Result3A.Status.TIME_LIMIT_REACHED)
     }
 
     @Test
