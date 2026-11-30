@@ -1406,8 +1406,10 @@ abstract class AndroidXImplPlugin @Inject constructor() : Plugin<Project> {
                 if (parsed.specifiesVersion) {
                     continue
                 }
-                val dependencyConstraint = project(otherGradlePath)
-                constraints.add(constraintConfiguration.name, dependencyConstraint) {
+                constraints.add(
+                    constraintConfiguration.name,
+                    dependencyFactory.createProjectDependency(otherGradlePath),
+                ) {
                     it.because("${project.name} is in atomic group ${projectGroup.group}")
                 }
             }

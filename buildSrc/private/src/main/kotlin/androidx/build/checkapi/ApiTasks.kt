@@ -209,7 +209,9 @@ internal fun Project.createReleaseApiConfiguration(): Configuration {
     return configurations.findByName("ReleaseApiDependencies")
         ?: configurations
             .create("ReleaseApiDependencies") { it.setResolveReleaseApi(project) }
-            .apply { project.dependencies.add(name, project.project(path)) }
+            .apply {
+                project.dependencies.add(name, dependencyFactory.createProjectDependency(path))
+            }
 }
 
 internal fun Configuration.setResolveReleaseApi(project: Project) {

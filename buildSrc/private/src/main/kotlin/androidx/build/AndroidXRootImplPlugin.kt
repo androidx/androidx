@@ -384,10 +384,16 @@ private fun Project.configureArtifactConfigurations(): RootArtifactCollection {
         )
 
     subprojects { sub ->
-        dependencies.add(releaseProvider.name, dependencies.create(sub))
-        dependencies.add(sbomProvider.name, dependencies.create(sub))
-        dependencies.add(dependencyExemptionsReportsProvider.name, dependencies.create(sub))
-        dependencies.add(keepRulesAnalysisReportsProvider.name, dependencies.create(sub))
+        dependencies.add(releaseProvider.name, dependencyFactory.createProjectDependency(sub.path))
+        dependencies.add(sbomProvider.name, dependencyFactory.createProjectDependency(sub.path))
+        dependencies.add(
+            dependencyExemptionsReportsProvider.name,
+            dependencyFactory.createProjectDependency(sub.path),
+        )
+        dependencies.add(
+            keepRulesAnalysisReportsProvider.name,
+            dependencyFactory.createProjectDependency(sub.path),
+        )
     }
 
     val releaseView = releaseProvider.map { conf ->

@@ -105,11 +105,17 @@ private fun Project.configureLint(lint: Lint, isLibrary: Boolean) {
     val extension = project.androidXExtension
     val type = extension.type.get()
     val lintChecksProject = findLintProject(":lint-checks") ?: return
-    project.dependencies.add("lintChecks", lintChecksProject)
+    project.dependencies.add(
+        "lintChecks",
+        dependencyFactory.createProjectDependency(lintChecksProject.path),
+    )
 
     if (type in setOf(SoftwareType.GRADLE_PLUGIN, SoftwareType.INTERNAL_GRADLE_PLUGIN)) {
         project.rootProject.findProject(":lint:lint-gradle")?.let {
-            project.dependencies.add("lintChecks", it)
+            project.dependencies.add(
+                "lintChecks",
+                dependencyFactory.createProjectDependency(it.path),
+            )
         }
     }
 
