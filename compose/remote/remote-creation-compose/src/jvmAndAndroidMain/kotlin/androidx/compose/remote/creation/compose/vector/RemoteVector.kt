@@ -209,7 +209,7 @@ internal class RemotePathComponent : RemoteVNode() {
         alpha: RemoteFloat,
         viewportSize: RemoteSize,
     ) {
-        with(brush) { applyTo(paint, viewportSize) }
+        brush.applyTo(paint, viewportSize)
         if (!(alpha.hasConstantValue && alpha.constantValue == 1f)) {
             paint.color =
                 if (paint.shader != null) {

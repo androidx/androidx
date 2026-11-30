@@ -82,7 +82,7 @@ fun RemoteCanvasShaderMatrixSample() {
             )
         val matrix = createRotate(45f.rf)
         val paint = RemotePaint()
-        with(brush) { applyTo(paint, size, matrix) }
+        brush.applyTo(paint, size, matrix)
         drawRect(paint = paint)
     }
 }

@@ -246,14 +246,13 @@ private fun RemoteDrawScope.drawIndicatorSegment(
     // From 0 to 1 while the segment is within the gap, then 1 once it is an arc.
     val fill = min(1f.rf, sweepAngle / max(0.001f.rf, gapSweep))
     val isVisible = geometry.isZeroStroke.select(false.rb, sweepAngle.isGreaterThan(0f.rf))
-    val paint = RemotePaint {
-        style = RemotePaintingStyle.Stroke
-        strokeCap = RemoteStrokeCap.Round
-        strokeWidth = geometry.strokePx * fill
-        with(brush) { applyTo(this@RemotePaint, size) }
-        // A stroke width of 0 still draws a hairline, and an arc a dot, so hide them instead.
-        color = isVisible.select(color, RemoteColor.Transparent)
-    }
+    val paint = RemotePaint()
+    paint.style = RemotePaintingStyle.Stroke
+    paint.strokeCap = RemoteStrokeCap.Round
+    paint.strokeWidth = geometry.strokePx * fill
+    brush.applyTo(paint, size)
+    // A stroke width of 0 still draws a hairline, and an arc a dot, so hide them instead.
+    paint.color = isVisible.select(paint.color, RemoteColor.Transparent)
     drawArc(
         paint = paint,
         // Within the gap, this is the center of the segment, where its dot is drawn.

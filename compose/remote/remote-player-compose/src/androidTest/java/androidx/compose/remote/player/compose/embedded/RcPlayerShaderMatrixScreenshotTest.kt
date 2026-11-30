@@ -147,16 +147,13 @@ class RcPlayerShaderMatrixScreenshotTest {
                 modifier =
                     RemoteModifier.size(80.rdp).background(Color.Black.rc).drawWithContent {
                         val imgPaint = RemotePaint {
-                            with(
-                                RemoteBrush.image(
+                            RemoteBrush.image(
                                     image = banner,
                                     tileModeX = RemoteTileMode.Decal,
                                     tileModeY = RemoteTileMode.Decal,
                                     contentScale = RemoteContentScale.Crop,
                                 )
-                            ) {
-                                applyTo(this@RemotePaint, size)
-                            }
+                                .applyTo(this, size)
                             color = color.copy(alpha = 0.35f.rf)
                         }
                         drawRect(paint = imgPaint, topLeft = RemoteOffset.Zero, size = size)
@@ -182,7 +179,7 @@ class RcPlayerShaderMatrixScreenshotTest {
                     )
                 val matrix = createRotationAround(45f.rf, width / 2f.rf, height / 2f.rf)
                 val paint = RemotePaint()
-                with(gradient) { applyTo(paint, size, matrix) }
+                gradient.applyTo(paint, size, matrix)
                 drawRect(paint = paint)
             }
         }

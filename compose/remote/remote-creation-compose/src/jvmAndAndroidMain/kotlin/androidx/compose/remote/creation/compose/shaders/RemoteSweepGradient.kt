@@ -21,13 +21,32 @@ import androidx.compose.remote.creation.compose.layout.RemoteOffset
 import androidx.compose.remote.creation.compose.layout.RemoteSize
 import androidx.compose.remote.creation.compose.state.RemoteColor
 import androidx.compose.remote.creation.compose.state.RemoteFloat
-import androidx.compose.remote.creation.compose.state.RemoteStateScope
 import androidx.compose.remote.creation.compose.util.fastMap
 import androidx.compose.remote.document.RemotePaintWriter
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.Stable
 
-@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
+/**
+ * Creates a sweep gradient with the given colors dispersed around the center with offsets defined
+ * in each colorstop pair. The sweep begins relative to 3 o'clock and continues clockwise until it
+ * reaches the starting position again.
+ *
+ * Ex:
+ * ```
+ *  RemoteBrush.sweepGradient(
+ *      0.0f.rf to Color.Red.rc,
+ *      0.3f.rf to Color.Green.rc,
+ *      1.0f.rf to Color.Blue.rc,
+ *      center = RemoteOffset(0.rf, 100.rf)
+ * )
+ * ```
+ *
+ * @param colorStops Colors and offsets to determine how the colors are dispersed throughout the
+ *   sweep gradient
+ * @param center Center position of the sweep gradient circle. If this is set to null then the
+ *   center of the drawing area is used as the center for the sweep gradient. Defaults to `null`.
+ * @return a [RemoteShaderBrush] that draws a sweep gradient with the given [colorStops]
+ */
 @Stable
 public fun RemoteBrush.Companion.sweepGradient(
     vararg colorStops: Pair<RemoteFloat, RemoteColor>,
@@ -39,7 +58,24 @@ public fun RemoteBrush.Companion.sweepGradient(
         center = center,
     )
 
-@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
+/**
+ * Creates a sweep gradient with the given colors dispersed evenly around the center. The sweep
+ * begins relative to 3 o'clock and continues clockwise until it reaches the starting position
+ * again.
+ *
+ * Ex:
+ * ```
+ *  RemoteBrush.sweepGradient(
+ *      listOf(Color.Red.rc, Color.Blue.rc),
+ *      center = RemoteOffset(10.rf, 20.rf)
+ * )
+ * ```
+ *
+ * @param colors List of colors to fill the sweep gradient
+ * @param center Center position of the sweep gradient circle. If this is null then the center of
+ *   the drawing area is used as the center for the sweep gradient. Defaults to `null`.
+ * @return a [RemoteShaderBrush] that draws a sweep gradient across the given [colors]
+ */
 @Stable
 public fun RemoteBrush.Companion.sweepGradient(
     colors: List<RemoteColor>,
@@ -54,7 +90,7 @@ public data class RemoteSweepGradient(
     private val center: RemoteOffset? = null,
 ) : RemoteShaderBrush() {
 
-    override fun RemoteStateScope.createShader(size: RemoteSize): RemoteShader {
+    override fun createShader(size: RemoteSize): RemoteShader {
         val realCenter = center ?: size.center
         val centerX = resolve(realCenter.x, size.width)
         val centerY = resolve(realCenter.y, size.height)

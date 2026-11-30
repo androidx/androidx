@@ -84,7 +84,8 @@ internal data class BrushBackgroundModifier(
     val shape: RemoteShape = RemoteRectangleShape,
 ) :
     DrawWithContentModifier({
-        val paint = RemotePaint { with(brush) { applyTo(this@RemotePaint, size) } }
+        val paint = RemotePaint()
+        brush.applyTo(paint, size)
         if (shape == RemoteRectangleShape) {
             drawRect(paint = paint)
         } else {

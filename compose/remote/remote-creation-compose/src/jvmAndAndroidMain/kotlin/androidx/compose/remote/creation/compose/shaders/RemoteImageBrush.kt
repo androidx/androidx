@@ -30,7 +30,6 @@ import androidx.compose.remote.creation.compose.state.RemoteMatrix3x3.Companion.
 import androidx.compose.remote.creation.compose.state.RemoteMatrix3x3.Companion.createScaleX
 import androidx.compose.remote.creation.compose.state.RemoteMatrix3x3.Companion.createScaleY
 import androidx.compose.remote.creation.compose.state.RemoteMatrix3x3.Companion.createTranslateXy
-import androidx.compose.remote.creation.compose.state.RemoteStateScope
 import androidx.compose.remote.creation.compose.state.RemoteTileMode
 import androidx.compose.remote.creation.compose.state.rf
 import androidx.compose.remote.document.RemoteBitmapId
@@ -39,11 +38,8 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.Stable
 
 internal class RemoteImageShader(
-    @get:RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
     public val bitmap: RemoteImageBitmap,
-    @get:RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
     public val tileModeX: RemoteTileMode,
-    @get:RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
     public val tileModeY: RemoteTileMode,
 ) : RemoteShader() {
     override fun apply(creationState: RemoteComposeCreationState, paintWriter: RemotePaintWriter) {
@@ -59,18 +55,14 @@ internal class RemoteImageShader(
 
 @Immutable
 internal data class RemoteImageBrush(
-    @get:RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
     public val bitmap: RemoteImageBitmap,
-    @get:RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
     public val tileModeX: RemoteTileMode = RemoteTileMode.Clamp,
-    @get:RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
     public val tileModeY: RemoteTileMode = RemoteTileMode.Clamp,
-    @get:RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
     public val contentScale: RemoteContentScale = RemoteContentScale.None,
 ) : RemoteShaderBrush() {
 
     @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
-    override fun RemoteStateScope.createShader(size: RemoteSize): RemoteShader {
+    override fun createShader(size: RemoteSize): RemoteShader {
         return RemoteImageShader(bitmap, tileModeX, tileModeY).apply {
             remoteMatrix3x3 = createScaleMatrix(size)
         }
@@ -127,7 +119,19 @@ internal data class RemoteImageBrush(
     }
 }
 
-@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
+/**
+ * Creates a texture brush with a specified [image].
+ *
+ * @sample androidx.compose.remote.creation.compose.samples.RemoteImageBrushSample
+ * @param image [RemoteImageBitmap] to use as a texture
+ * @param tileModeX [RemoteTileMode] to use for the bitmap along the x-axis, defaulting to
+ *   [RemoteTileMode.Clamp]
+ * @param tileModeY [RemoteTileMode] to use for the bitmap along the y-axis, defaulting to
+ *   [RemoteTileMode.Clamp]
+ * @param contentScale [RemoteContentScale] to use when scaling the bitmap, defaulting to
+ *   [RemoteContentScale.None]
+ * @return a [RemoteShaderBrush] that draws [image] as a texture
+ */
 @Stable
 public fun RemoteBrush.Companion.image(
     image: RemoteImageBitmap,

@@ -22,14 +22,27 @@ import androidx.compose.remote.creation.compose.state.RemoteColor
 import androidx.compose.remote.creation.compose.state.RemoteFloat
 import androidx.compose.remote.creation.compose.state.RemoteMatrix3x3
 import androidx.compose.remote.creation.compose.state.RemotePaint
-import androidx.compose.remote.creation.compose.state.RemoteStateScope
 import androidx.compose.runtime.Immutable
 
-@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
+/**
+ * A remote representation of a [androidx.compose.ui.graphics.Brush] that can be serialized and
+ * reconstructed on a remote surface.
+ */
 @Immutable
 public abstract class RemoteBrush internal constructor() {
 
-    public abstract fun RemoteStateScope.applyTo(paint: RemotePaint, size: RemoteSize)
+    /**
+     * Applies this [RemoteBrush] to [paint] for a drawing area of the given [size].
+     *
+     * Implementations update [RemotePaint.color] and/or [RemotePaint.shader] on [paint] (for
+     * example, a solid color brush sets [RemotePaint.color] and clears [RemotePaint.shader], while
+     * a shader brush sets [RemotePaint.shader] and resets [RemotePaint.color] to
+     * [RemoteColor.Black]).
+     *
+     * @param paint The [RemotePaint] to configure.
+     * @param size The [RemoteSize] of the drawing area in pixels, used for shader calculation.
+     */
+    public abstract fun applyTo(paint: RemotePaint, size: RemoteSize)
 
     public companion object {
         internal fun resolve(value: RemoteFloat, infinityValue: RemoteFloat): RemoteFloat {
@@ -42,23 +55,37 @@ public abstract class RemoteBrush internal constructor() {
     }
 }
 
-@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
+/**
+ * Brush that applies a shader to the drawn area.
+ *
+ * Base class for shader-based brushes such as gradients and image textures.
+ */
 @Immutable
 public abstract class RemoteShaderBrush internal constructor() : RemoteBrush() {
     @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
-    public abstract fun RemoteStateScope.createShader(size: RemoteSize): RemoteShader
+    public abstract fun createShader(size: RemoteSize): RemoteShader
 
-    override fun RemoteStateScope.applyTo(paint: RemotePaint, size: RemoteSize) {
+    final override fun applyTo(paint: RemotePaint, size: RemoteSize) {
         val shader = createShader(size)
         paint.shader = shader
         paint.color = RemoteColor.Black
     }
 
-    public open fun RemoteStateScope.applyTo(
-        paint: RemotePaint,
-        size: RemoteSize,
-        matrix3x3: RemoteMatrix3x3,
-    ) {
+    /**
+     * Applies this [RemoteShaderBrush] to [paint] with a given [size] and [matrix3x3]
+     * transformation.
+     *
+     * Sets [RemotePaint.shader] to the created shader with [matrix3x3] applied and resets
+     * [RemotePaint.color] to [RemoteColor.Black].
+     *
+     * Example of applying a rotated gradient shader brush to a [RemotePaint]:
+     *
+     * @sample androidx.compose.remote.creation.compose.samples.RemoteCanvasShaderMatrixSample
+     * @param paint The [RemotePaint] to apply the shader to.
+     * @param size The [RemoteSize] of the drawing area in pixels.
+     * @param matrix3x3 The 3x3 matrix to apply to the shader.
+     */
+    public fun applyTo(paint: RemotePaint, size: RemoteSize, matrix3x3: RemoteMatrix3x3) {
         val shader = createShader(size)
         shader.remoteMatrix3x3 = matrix3x3
         paint.shader = shader

@@ -243,24 +243,21 @@ private fun RemoteDrawScope.drawSegments(
     val gapSweep = geometry.gapSweep
     val segmentSweep = fullSweep / segmentCount.toFloat().rf
 
-    val trackPaint = RemotePaint {
-        style = RemotePaintingStyle.Stroke
-        this.strokeWidth = strokePx
-        strokeCap = RemoteStrokeCap.Round
-        with(colors.trackBrush(enabled)) { applyTo(this@RemotePaint, size) }
-    }
+    val trackPaint = RemotePaint()
+    trackPaint.style = RemotePaintingStyle.Stroke
+    trackPaint.strokeWidth = strokePx
+    trackPaint.strokeCap = RemoteStrokeCap.Round
+    colors.trackBrush(enabled).applyTo(trackPaint, size)
     val indicatorStrokePx = strokePx + AntiAliasingStrokePadding.rf
-    val indicatorPaint = RemotePaint {
-        style = RemotePaintingStyle.Stroke
-        this.strokeWidth = indicatorStrokePx
-        strokeCap = RemoteStrokeCap.Round
-        with(colors.indicatorBrush(enabled)) { applyTo(this@RemotePaint, size) }
-    }
+    val indicatorPaint = RemotePaint()
+    indicatorPaint.style = RemotePaintingStyle.Stroke
+    indicatorPaint.strokeWidth = indicatorStrokePx
+    indicatorPaint.strokeCap = RemoteStrokeCap.Round
+    colors.indicatorBrush(enabled).applyTo(indicatorPaint, size)
     val indicatorColor = indicatorPaint.color
-    val dotPaint = RemotePaint {
-        style = RemotePaintingStyle.Fill
-        with(colors.indicatorBrush(enabled)) { applyTo(this@RemotePaint, size) }
-    }
+    val dotPaint = RemotePaint()
+    dotPaint.style = RemotePaintingStyle.Fill
+    colors.indicatorBrush(enabled).applyTo(dotPaint, size)
 
     for (segment in 0 until segmentCount) {
         val segmentStartAngle =

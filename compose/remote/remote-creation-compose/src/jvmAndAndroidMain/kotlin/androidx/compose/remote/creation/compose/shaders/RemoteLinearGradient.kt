@@ -15,7 +15,6 @@
  */
 
 @file:JvmName("RemoteLinearGradientKt")
-@file:JvmMultifileClass
 
 package androidx.compose.remote.creation.compose.shaders
 
@@ -25,7 +24,6 @@ import androidx.compose.remote.creation.compose.layout.RemoteOffset
 import androidx.compose.remote.creation.compose.layout.RemoteSize
 import androidx.compose.remote.creation.compose.state.RemoteColor
 import androidx.compose.remote.creation.compose.state.RemoteFloat
-import androidx.compose.remote.creation.compose.state.RemoteStateScope
 import androidx.compose.remote.creation.compose.state.RemoteTileMode
 import androidx.compose.remote.creation.compose.state.rf
 import androidx.compose.remote.creation.compose.util.fastMap
@@ -33,7 +31,29 @@ import androidx.compose.remote.document.RemotePaintWriter
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.Stable
 
-@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
+/**
+ * Creates a linear gradient with the provided colors along the given start and end coordinates. The
+ * colors are dispersed at the provided offset defined in the colorstop pair.
+ *
+ * ```
+ *  RemoteBrush.linearGradient(
+ *      0.0f.rf to Color.Red.rc,
+ *      0.3f.rf to Color.Green.rc,
+ *      1.0f.rf to Color.Blue.rc,
+ *      start = RemoteOffset(0.0f.rf, 50.0f.rf),
+ *      end = RemoteOffset(0.0f.rf, 100.0f.rf)
+ * )
+ * ```
+ *
+ * @param colorStops Colors and their offset in the gradient area
+ * @param start Starting position of the linear gradient. This can be set to [RemoteOffset.Zero] to
+ *   position at the far left and top of the drawing area. Defaults to `null`.
+ * @param end Ending position of the linear gradient. This can be set to [RemoteOffset.Infinite] to
+ *   position at the far right and bottom of the drawing area. Defaults to `null`.
+ * @param tileMode The [RemoteTileMode] determining how the shader fills regions outside its
+ *   bounds. Defaults to [RemoteTileMode.Clamp] to repeat the edge pixels
+ * @return a [RemoteShaderBrush] that draws a linear gradient with the given [colorStops]
+ */
 @Stable
 public fun RemoteBrush.Companion.linearGradient(
     vararg colorStops: Pair<RemoteFloat, RemoteColor>,
@@ -49,7 +69,26 @@ public fun RemoteBrush.Companion.linearGradient(
         tileMode = tileMode,
     )
 
-@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
+/**
+ * Creates a linear gradient with the provided colors along the given start and end coordinates.
+ *
+ * ```
+ *  RemoteBrush.linearGradient(
+ *      listOf(Color.Red.rc, Color.Blue.rc),
+ *      start = RemoteOffset(0.rf, 50.rf),
+ *      end = RemoteOffset(0.rf, 100.rf)
+ * )
+ * ```
+ *
+ * @param colors Colors to be rendered as part of the gradient
+ * @param start Starting position of the linear gradient. This can be set to [RemoteOffset.Zero] to
+ *   position at the far left and top of the drawing area. Defaults to `null`.
+ * @param end Ending position of the linear gradient. This can be set to [RemoteOffset.Infinite] to
+ *   position at the far right and bottom of the drawing area. Defaults to `null`.
+ * @param tileMode The [RemoteTileMode] determining how the shader fills regions outside its
+ *   bounds. Defaults to [RemoteTileMode.Clamp] to repeat the edge pixels
+ * @return a [RemoteShaderBrush] that draws a linear gradient across the given [colors]
+ */
 @Stable
 public fun RemoteBrush.Companion.linearGradient(
     colors: List<RemoteColor>,
@@ -65,7 +104,27 @@ public fun RemoteBrush.Companion.linearGradient(
         tileMode = tileMode,
     )
 
-@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
+/**
+ * Creates a horizontal gradient with the given colors evenly dispersed within the gradient
+ *
+ * Ex:
+ * ```
+ *  RemoteBrush.horizontalGradient(
+ *      listOf(Color.Red.rc, Color.Green.rc, Color.Blue.rc),
+ *      startX = 10.rf,
+ *      endX = 20.rf
+ * )
+ * ```
+ *
+ * @param colors colors to be rendered as part of the gradient
+ * @param startX Starting x position of the horizontal gradient, or `null` to default to the left of
+ *   the drawing area (`0`).
+ * @param endX Ending x position of the horizontal gradient, or `null` to default to the right of
+ *   the drawing area.
+ * @param tileMode The [RemoteTileMode] determining how the shader fills regions outside its
+ *   bounds. Defaults to [RemoteTileMode.Clamp] to repeat the edge pixels
+ * @return a [RemoteShaderBrush] that draws a horizontal gradient across the given [colors]
+ */
 @Stable
 public fun RemoteBrush.Companion.horizontalGradient(
     colors: List<RemoteColor>,
@@ -82,7 +141,31 @@ public fun RemoteBrush.Companion.horizontalGradient(
         tileMode = tileMode,
     )
 
-@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
+/**
+ * Creates a horizontal gradient with the given colors dispersed at the provided offset defined in
+ * the colorstop pair.
+ *
+ * Ex:
+ * ```
+ *  RemoteBrush.horizontalGradient(
+ *      0.rf to Color.Red.rc,
+ *      0.3f.rf to Color.Green.rc,
+ *      1.rf to Color.Blue.rc,
+ *      startX = 0.rf,
+ *      endX = 100.rf
+ * )
+ * ```
+ *
+ * @param colorStops Colors and offsets to determine how the colors are dispersed throughout the
+ *   horizontal gradient
+ * @param startX Starting x position of the horizontal gradient, or `null` to default to the left of
+ *   the drawing area (`0`).
+ * @param endX Ending x position of the horizontal gradient, or `null` to default to the right of
+ *   the drawing area.
+ * @param tileMode The [RemoteTileMode] determining how the shader fills regions outside its
+ *   bounds. Defaults to [RemoteTileMode.Clamp] to repeat the edge pixels
+ * @return a [RemoteShaderBrush] that draws a horizontal gradient with the given [colorStops]
+ */
 @Stable
 public fun RemoteBrush.Companion.horizontalGradient(
     vararg colorStops: Pair<RemoteFloat, RemoteColor>,
@@ -99,7 +182,25 @@ public fun RemoteBrush.Companion.horizontalGradient(
         tileMode = tileMode,
     )
 
-@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
+/**
+ * Creates a vertical gradient with the given colors evenly dispersed within the gradient Ex:
+ * ```
+ *  RemoteBrush.verticalGradient(
+ *      listOf(Color.Red.rc, Color.Green.rc, Color.Blue.rc),
+ *      startY = 0.rf,
+ *      endY = 100.rf
+ * )
+ * ```
+ *
+ * @param colors colors to be rendered as part of the gradient
+ * @param startY Starting y position of the vertical gradient, or `null` to default to the top of the
+ *   drawing area (`0`).
+ * @param endY Ending y position of the vertical gradient, or `null` to default to the bottom of the
+ *   drawing area.
+ * @param tileMode The [RemoteTileMode] determining how the shader fills regions outside its
+ *   bounds. Defaults to [RemoteTileMode.Clamp] to repeat the edge pixels
+ * @return a [RemoteShaderBrush] that draws a vertical gradient across the given [colors]
+ */
 @Stable
 @Suppress("PrimitiveInCollection")
 public fun RemoteBrush.Companion.verticalGradient(
@@ -117,7 +218,31 @@ public fun RemoteBrush.Companion.verticalGradient(
         tileMode = tileMode,
     )
 
-@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
+/**
+ * Creates a vertical gradient with the given colors at the provided offset defined in the
+ * [Pair<RemoteFloat, RemoteColor>]
+ *
+ * Ex:
+ * ```
+ *  RemoteBrush.verticalGradient(
+ *      0.1f.rf to Color.Red.rc,
+ *      0.3f.rf to Color.Green.rc,
+ *      0.5f.rf to Color.Blue.rc,
+ *      startY = 0.0f.rf,
+ *      endY = 100.0f.rf
+ * )
+ * ```
+ *
+ * @param colorStops Colors and offsets to determine how the colors are dispersed throughout the
+ *   vertical gradient
+ * @param startY Starting y position of the vertical gradient, or `null` to default to the top of the
+ *   drawing area (`0`).
+ * @param endY Ending y position of the vertical gradient, or `null` to default to the bottom of the
+ *   drawing area.
+ * @param tileMode The [RemoteTileMode] determining how the shader fills regions outside its
+ *   bounds. Defaults to [RemoteTileMode.Clamp] to repeat the edge pixels
+ * @return a [RemoteShaderBrush] that draws a vertical gradient with the given [colorStops]
+ */
 @Stable
 public fun RemoteBrush.Companion.verticalGradient(
     vararg colorStops: Pair<RemoteFloat, RemoteColor>,
@@ -136,19 +261,12 @@ public fun RemoteBrush.Companion.verticalGradient(
 
 @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
 public class RemoteLinearShader(
-    @get:RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
     public val x0: RemoteFloat,
-    @get:RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
     public val y0: RemoteFloat,
-    @get:RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
     public val x1: RemoteFloat,
-    @get:RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
     public val y1: RemoteFloat,
-    @get:RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
     public val colors: List<RemoteColor>,
-    @get:RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
     public val positions: List<RemoteFloat>?,
-    @get:RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
     public val tileMode: RemoteTileMode,
 ) : RemoteShader() {
     override fun apply(creationState: RemoteComposeCreationState, paintWriter: RemotePaintWriter) {
@@ -192,7 +310,7 @@ internal data class RemoteLinearGradient(
     private val tileMode: RemoteTileMode = RemoteTileMode.Clamp,
 ) : RemoteShaderBrush() {
 
-    override fun RemoteStateScope.createShader(size: RemoteSize): RemoteShader {
+    override fun createShader(size: RemoteSize): RemoteShader {
         val realStart = start ?: RemoteOffset(0.0f.rf, 0.0f.rf)
         val realEnd = end ?: endVector(size)
 
