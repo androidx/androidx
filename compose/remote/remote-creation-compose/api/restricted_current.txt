@@ -40,6 +40,15 @@ package androidx.compose.remote.creation.compose.action {
 
 }
 
+package androidx.compose.remote.creation.compose.capture {
+
+  public final class RemoteCompositionLocalsKt {
+    method @InaccessibleFromKotlin public static androidx.compose.runtime.ProvidableCompositionLocal<androidx.compose.remote.creation.compose.layout.RemoteLayoutDirection> getLocalRemoteLayoutDirection();
+    property public static androidx.compose.runtime.ProvidableCompositionLocal<androidx.compose.remote.creation.compose.layout.RemoteLayoutDirection> LocalRemoteLayoutDirection;
+  }
+
+}
+
 package androidx.compose.remote.creation.compose.layout {
 
   @androidx.compose.runtime.Immutable public final class RemoteAbsoluteAlignment {
@@ -319,6 +328,15 @@ package androidx.compose.remote.creation.compose.layout {
     property public androidx.compose.remote.creation.compose.state.RemoteFloat descent;
   }
 
+  public enum RemoteLayoutDirection {
+    enum_constant public static final androidx.compose.remote.creation.compose.layout.RemoteLayoutDirection Ltr;
+    enum_constant public static final androidx.compose.remote.creation.compose.layout.RemoteLayoutDirection Rtl;
+  }
+
+  public final class RemoteLayoutDirection_androidKt {
+    method @androidx.compose.runtime.Stable public static androidx.compose.remote.creation.compose.layout.RemoteLayoutDirection toRemoteLayoutDirection(androidx.compose.ui.unit.LayoutDirection);
+  }
+
   @java.lang.annotation.Retention(java.lang.annotation.RetentionPolicy.RUNTIME) @kotlin.DslMarker public @interface RemoteLayoutScopeMarker {
   }
 
@@ -528,6 +546,73 @@ package androidx.compose.remote.creation.compose.state {
     method @androidx.compose.runtime.Stable public static androidx.compose.remote.creation.compose.state.RemoteColor createThemedRemoteColor(androidx.compose.remote.creation.compose.state.RemoteColor.Companion, @ColorRes int lightColorRes, @ColorRes int darkColorRes, @ColorInt int lightFallback, @ColorInt int darkFallback);
   }
 
+  @androidx.compose.runtime.Immutable @kotlin.jvm.JvmInline public final value class RemoteBlendMode {
+    method @BytecodeOnly public static androidx.compose.remote.creation.compose.state.RemoteBlendMode! box-impl(int);
+    method @BytecodeOnly public int unbox-impl();
+    field public static final androidx.compose.remote.creation.compose.state.RemoteBlendMode.Companion Companion;
+  }
+
+  public static final class RemoteBlendMode.Companion {
+    method @BytecodeOnly public int getClear-0vVSDDA();
+    method @BytecodeOnly public int getColor-0vVSDDA();
+    method @BytecodeOnly public int getColorBurn-0vVSDDA();
+    method @BytecodeOnly public int getColorDodge-0vVSDDA();
+    method @BytecodeOnly public int getDarken-0vVSDDA();
+    method @BytecodeOnly public int getDifference-0vVSDDA();
+    method @BytecodeOnly public int getDst-0vVSDDA();
+    method @BytecodeOnly public int getDstAtop-0vVSDDA();
+    method @BytecodeOnly public int getDstIn-0vVSDDA();
+    method @BytecodeOnly public int getDstOut-0vVSDDA();
+    method @BytecodeOnly public int getDstOver-0vVSDDA();
+    method @BytecodeOnly public int getExclusion-0vVSDDA();
+    method @BytecodeOnly public int getHardlight-0vVSDDA();
+    method @BytecodeOnly public int getHue-0vVSDDA();
+    method @BytecodeOnly public int getLighten-0vVSDDA();
+    method @BytecodeOnly public int getLuminosity-0vVSDDA();
+    method @BytecodeOnly public int getModulate-0vVSDDA();
+    method @BytecodeOnly public int getMultiply-0vVSDDA();
+    method @BytecodeOnly public int getOverlay-0vVSDDA();
+    method @BytecodeOnly public int getPlus-0vVSDDA();
+    method @BytecodeOnly public int getSaturation-0vVSDDA();
+    method @BytecodeOnly public int getScreen-0vVSDDA();
+    method @BytecodeOnly public int getSoftlight-0vVSDDA();
+    method @BytecodeOnly public int getSrc-0vVSDDA();
+    method @BytecodeOnly public int getSrcAtop-0vVSDDA();
+    method @BytecodeOnly public int getSrcIn-0vVSDDA();
+    method @BytecodeOnly public int getSrcOut-0vVSDDA();
+    method @BytecodeOnly public int getSrcOver-0vVSDDA();
+    method @BytecodeOnly public int getXor-0vVSDDA();
+    property @androidx.compose.runtime.Stable public androidx.compose.remote.creation.compose.state.RemoteBlendMode Clear;
+    property @androidx.compose.runtime.Stable public androidx.compose.remote.creation.compose.state.RemoteBlendMode Color;
+    property @androidx.compose.runtime.Stable public androidx.compose.remote.creation.compose.state.RemoteBlendMode ColorBurn;
+    property @androidx.compose.runtime.Stable public androidx.compose.remote.creation.compose.state.RemoteBlendMode ColorDodge;
+    property @androidx.compose.runtime.Stable public androidx.compose.remote.creation.compose.state.RemoteBlendMode Darken;
+    property @androidx.compose.runtime.Stable public androidx.compose.remote.creation.compose.state.RemoteBlendMode Difference;
+    property @androidx.compose.runtime.Stable public androidx.compose.remote.creation.compose.state.RemoteBlendMode Dst;
+    property @androidx.compose.runtime.Stable public androidx.compose.remote.creation.compose.state.RemoteBlendMode DstAtop;
+    property @androidx.compose.runtime.Stable public androidx.compose.remote.creation.compose.state.RemoteBlendMode DstIn;
+    property @androidx.compose.runtime.Stable public androidx.compose.remote.creation.compose.state.RemoteBlendMode DstOut;
+    property @androidx.compose.runtime.Stable public androidx.compose.remote.creation.compose.state.RemoteBlendMode DstOver;
+    property @androidx.compose.runtime.Stable public androidx.compose.remote.creation.compose.state.RemoteBlendMode Exclusion;
+    property @androidx.compose.runtime.Stable public androidx.compose.remote.creation.compose.state.RemoteBlendMode Hardlight;
+    property @androidx.compose.runtime.Stable public androidx.compose.remote.creation.compose.state.RemoteBlendMode Hue;
+    property @androidx.compose.runtime.Stable public androidx.compose.remote.creation.compose.state.RemoteBlendMode Lighten;
+    property @androidx.compose.runtime.Stable public androidx.compose.remote.creation.compose.state.RemoteBlendMode Luminosity;
+    property @androidx.compose.runtime.Stable public androidx.compose.remote.creation.compose.state.RemoteBlendMode Modulate;
+    property @androidx.compose.runtime.Stable public androidx.compose.remote.creation.compose.state.RemoteBlendMode Multiply;
+    property @androidx.compose.runtime.Stable public androidx.compose.remote.creation.compose.state.RemoteBlendMode Overlay;
+    property @androidx.compose.runtime.Stable public androidx.compose.remote.creation.compose.state.RemoteBlendMode Plus;
+    property @androidx.compose.runtime.Stable public androidx.compose.remote.creation.compose.state.RemoteBlendMode Saturation;
+    property @androidx.compose.runtime.Stable public androidx.compose.remote.creation.compose.state.RemoteBlendMode Screen;
+    property @androidx.compose.runtime.Stable public androidx.compose.remote.creation.compose.state.RemoteBlendMode Softlight;
+    property @androidx.compose.runtime.Stable public androidx.compose.remote.creation.compose.state.RemoteBlendMode Src;
+    property @androidx.compose.runtime.Stable public androidx.compose.remote.creation.compose.state.RemoteBlendMode SrcAtop;
+    property @androidx.compose.runtime.Stable public androidx.compose.remote.creation.compose.state.RemoteBlendMode SrcIn;
+    property @androidx.compose.runtime.Stable public androidx.compose.remote.creation.compose.state.RemoteBlendMode SrcOut;
+    property @androidx.compose.runtime.Stable public androidx.compose.remote.creation.compose.state.RemoteBlendMode SrcOver;
+    property @androidx.compose.runtime.Stable public androidx.compose.remote.creation.compose.state.RemoteBlendMode Xor;
+  }
+
   public final class RemoteColorComposeKt {
     method @KotlinOnly @androidx.compose.runtime.Stable public static androidx.compose.remote.creation.compose.state.RemoteColor RemoteColor(androidx.compose.ui.graphics.Color color);
     method @BytecodeOnly @androidx.compose.runtime.Stable public static androidx.compose.remote.creation.compose.state.RemoteColor RemoteColor-8_81llA(long);
@@ -538,6 +623,21 @@ package androidx.compose.remote.creation.compose.state {
     method @BytecodeOnly @androidx.compose.runtime.Stable public static long toConstantColor(androidx.compose.remote.creation.compose.state.RemoteColor);
     method @InaccessibleFromJava @androidx.compose.runtime.Stable public static androidx.compose.ui.graphics.Color? toConstantColorOrNull(androidx.compose.remote.creation.compose.state.RemoteColor);
     property @androidx.compose.runtime.Stable public static androidx.compose.remote.creation.compose.state.RemoteColor androidx.compose.ui.graphics.Color.rc;
+  }
+
+  @androidx.compose.runtime.Immutable @kotlin.jvm.JvmInline public final value class RemoteCompositingStrategy {
+    method @BytecodeOnly public static androidx.compose.remote.creation.compose.state.RemoteCompositingStrategy! box-impl(int);
+    method @BytecodeOnly public int unbox-impl();
+    field public static final androidx.compose.remote.creation.compose.state.RemoteCompositingStrategy.Companion Companion;
+  }
+
+  public static final class RemoteCompositingStrategy.Companion {
+    method @BytecodeOnly public int getAuto-5qfakAM();
+    method @BytecodeOnly public int getModulateAlpha-5qfakAM();
+    method @BytecodeOnly public int getOffscreen-5qfakAM();
+    property @androidx.compose.runtime.Stable public androidx.compose.remote.creation.compose.state.RemoteCompositingStrategy Auto;
+    property @androidx.compose.runtime.Stable public androidx.compose.remote.creation.compose.state.RemoteCompositingStrategy ModulateAlpha;
+    property @androidx.compose.runtime.Stable public androidx.compose.remote.creation.compose.state.RemoteCompositingStrategy Offscreen;
   }
 
   public final class RemoteDpComposeKt {
@@ -595,6 +695,32 @@ package androidx.compose.remote.creation.compose.state {
     method @BytecodeOnly public static androidx.compose.remote.creation.compose.state.RemotePaint! RemotePaint$default(kotlin.jvm.functions.Function1!, int, Object!);
   }
 
+  @androidx.compose.runtime.Immutable @kotlin.jvm.JvmInline public final value class RemotePaintingStyle {
+    method @BytecodeOnly public static androidx.compose.remote.creation.compose.state.RemotePaintingStyle! box-impl(int);
+    method @BytecodeOnly public int unbox-impl();
+    field public static final androidx.compose.remote.creation.compose.state.RemotePaintingStyle.Companion Companion;
+  }
+
+  public static final class RemotePaintingStyle.Companion {
+    method @BytecodeOnly public int getFill-_ZYGA9Q();
+    method @BytecodeOnly public int getStroke-_ZYGA9Q();
+    property @androidx.compose.runtime.Stable public androidx.compose.remote.creation.compose.state.RemotePaintingStyle Fill;
+    property @androidx.compose.runtime.Stable public androidx.compose.remote.creation.compose.state.RemotePaintingStyle Stroke;
+  }
+
+  @androidx.compose.runtime.Immutable @kotlin.jvm.JvmInline public final value class RemotePathFillType {
+    method @BytecodeOnly public static androidx.compose.remote.creation.compose.state.RemotePathFillType! box-impl(int);
+    method @BytecodeOnly public int unbox-impl();
+    field public static final androidx.compose.remote.creation.compose.state.RemotePathFillType.Companion Companion;
+  }
+
+  public static final class RemotePathFillType.Companion {
+    method @BytecodeOnly public int getEvenOdd-Y7Jnevs();
+    method @BytecodeOnly public int getNonZero-Y7Jnevs();
+    property @androidx.compose.runtime.Stable public androidx.compose.remote.creation.compose.state.RemotePathFillType EvenOdd;
+    property @androidx.compose.runtime.Stable public androidx.compose.remote.creation.compose.state.RemotePathFillType NonZero;
+  }
+
   public final class RemoteStateComposablesKt {
     method @KotlinOnly @androidx.compose.remote.creation.compose.layout.RemoteComposable @androidx.compose.runtime.Composable public static androidx.compose.remote.creation.compose.state.RemoteBoolean rememberNamedRemoteBoolean(String name, boolean defaultValue, optional androidx.compose.remote.creation.compose.state.RemoteValue.Domain domain);
     method @BytecodeOnly @androidx.compose.remote.creation.compose.layout.RemoteComposable @androidx.compose.runtime.Composable public static androidx.compose.remote.creation.compose.state.RemoteBoolean rememberNamedRemoteBoolean(String, boolean, androidx.compose.remote.creation.compose.state.RemoteValue.Domain?, androidx.compose.runtime.Composer?, int, int);
@@ -626,6 +752,36 @@ package androidx.compose.remote.creation.compose.state {
     property public abstract androidx.compose.remote.creation.compose.layout.RemoteLayoutDirection layoutDirection;
   }
 
+  @androidx.compose.runtime.Immutable @kotlin.jvm.JvmInline public final value class RemoteStrokeCap {
+    method @BytecodeOnly public static androidx.compose.remote.creation.compose.state.RemoteStrokeCap! box-impl(int);
+    method @BytecodeOnly public int unbox-impl();
+    field public static final androidx.compose.remote.creation.compose.state.RemoteStrokeCap.Companion Companion;
+  }
+
+  public static final class RemoteStrokeCap.Companion {
+    method @BytecodeOnly public int getButt-7-imn-Y();
+    method @BytecodeOnly public int getRound-7-imn-Y();
+    method @BytecodeOnly public int getSquare-7-imn-Y();
+    property @androidx.compose.runtime.Stable public androidx.compose.remote.creation.compose.state.RemoteStrokeCap Butt;
+    property @androidx.compose.runtime.Stable public androidx.compose.remote.creation.compose.state.RemoteStrokeCap Round;
+    property @androidx.compose.runtime.Stable public androidx.compose.remote.creation.compose.state.RemoteStrokeCap Square;
+  }
+
+  @androidx.compose.runtime.Immutable @kotlin.jvm.JvmInline public final value class RemoteStrokeJoin {
+    method @BytecodeOnly public static androidx.compose.remote.creation.compose.state.RemoteStrokeJoin! box-impl(int);
+    method @BytecodeOnly public int unbox-impl();
+    field public static final androidx.compose.remote.creation.compose.state.RemoteStrokeJoin.Companion Companion;
+  }
+
+  public static final class RemoteStrokeJoin.Companion {
+    method @BytecodeOnly public int getBevel-frcHR-o();
+    method @BytecodeOnly public int getMiter-frcHR-o();
+    method @BytecodeOnly public int getRound-frcHR-o();
+    property @androidx.compose.runtime.Stable public androidx.compose.remote.creation.compose.state.RemoteStrokeJoin Bevel;
+    property @androidx.compose.runtime.Stable public androidx.compose.remote.creation.compose.state.RemoteStrokeJoin Miter;
+    property @androidx.compose.runtime.Stable public androidx.compose.remote.creation.compose.state.RemoteStrokeJoin Round;
+  }
+
   public final class RemoteTextUnitComposeKt {
     method @KotlinOnly @androidx.compose.runtime.Stable public static androidx.compose.remote.creation.compose.state.RemoteTextUnit RemoteTextUnit(androidx.compose.remote.creation.compose.state.RemoteFloat value, androidx.compose.ui.unit.TextUnitType type);
     method @BytecodeOnly @androidx.compose.runtime.Stable public static androidx.compose.remote.creation.compose.state.RemoteTextUnit RemoteTextUnit-anM5pPY(androidx.compose.remote.creation.compose.state.RemoteFloat, long);
@@ -636,6 +792,23 @@ package androidx.compose.remote.creation.compose.state {
     method @BytecodeOnly @androidx.compose.runtime.Stable public static androidx.compose.remote.creation.compose.state.RemoteTextUnit toRemoteTextUnit--R2X_6o(long);
     method @KotlinOnly @androidx.compose.runtime.Stable public static androidx.compose.remote.creation.compose.state.RemoteTextUnit toRsp(androidx.compose.ui.unit.Dp);
     method @BytecodeOnly @androidx.compose.runtime.Stable public static androidx.compose.remote.creation.compose.state.RemoteTextUnit toRsp-0680j_4(float);
+  }
+
+  @androidx.compose.runtime.Immutable @kotlin.jvm.JvmInline public final value class RemoteTileMode {
+    method @BytecodeOnly public static androidx.compose.remote.creation.compose.state.RemoteTileMode! box-impl(int);
+    method @BytecodeOnly public int unbox-impl();
+    field public static final androidx.compose.remote.creation.compose.state.RemoteTileMode.Companion Companion;
+  }
+
+  public static final class RemoteTileMode.Companion {
+    method @BytecodeOnly public int getClamp-MnlTbZo();
+    method @BytecodeOnly public int getDecal-MnlTbZo();
+    method @BytecodeOnly public int getMirror-MnlTbZo();
+    method @BytecodeOnly public int getRepeated-MnlTbZo();
+    property @androidx.compose.runtime.Stable public androidx.compose.remote.creation.compose.state.RemoteTileMode Clamp;
+    property @androidx.compose.runtime.Stable public androidx.compose.remote.creation.compose.state.RemoteTileMode Decal;
+    property @androidx.compose.runtime.Stable public androidx.compose.remote.creation.compose.state.RemoteTileMode Mirror;
+    property @androidx.compose.runtime.Stable public androidx.compose.remote.creation.compose.state.RemoteTileMode Repeated;
   }
 
 }

@@ -1,13 +1,3 @@
 // Baseline format: 1.0
 ReferencesHidden: androidx.compose.remote.creation.compose.modifier.ClickableModifierKt#clickable(androidx.compose.remote.creation.compose.modifier.RemoteModifier, androidx.compose.remote.creation.compose.action.RemoteAction, androidx.compose.remote.creation.compose.state.RemoteBoolean, androidx.compose.remote.creation.compose.modifier.RemoteRole) parameter #3:
     Class androidx.compose.remote.creation.compose.modifier.RemoteRole is hidden but was referenced (in parameter type) from public parameter role in androidx.compose.remote.creation.compose.modifier.ClickableModifierKt.clickable(androidx.compose.remote.creation.compose.modifier.RemoteModifier receiver, androidx.compose.remote.creation.compose.action.RemoteAction onClick, androidx.compose.remote.creation.compose.state.RemoteBoolean enabled, androidx.compose.remote.creation.compose.modifier.RemoteRole role)
-ReferencesHidden: androidx.compose.remote.creation.compose.state.RemotePaint#blendMode:
-    Class androidx.compose.remote.creation.compose.state.RemoteBlendMode is hidden but was referenced (in property type) from public property androidx.compose.remote.creation.compose.state.RemotePaint#blendMode
-ReferencesHidden: androidx.compose.remote.creation.compose.state.RemotePaint#strokeCap:
-    Class androidx.compose.remote.creation.compose.state.RemoteStrokeCap is hidden but was referenced (in property type) from public property androidx.compose.remote.creation.compose.state.RemotePaint#strokeCap
-ReferencesHidden: androidx.compose.remote.creation.compose.state.RemotePaint#strokeJoin:
-    Class androidx.compose.remote.creation.compose.state.RemoteStrokeJoin is hidden but was referenced (in property type) from public property androidx.compose.remote.creation.compose.state.RemotePaint#strokeJoin
-ReferencesHidden: androidx.compose.remote.creation.compose.state.RemotePaint#style:
-    Class androidx.compose.remote.creation.compose.state.RemotePaintingStyle is hidden but was referenced (in property type) from public property androidx.compose.remote.creation.compose.state.RemotePaint#style
-ReferencesHidden: androidx.compose.remote.creation.compose.state.RemoteStateScope#getLayoutDirection():
-    Class androidx.compose.remote.creation.compose.layout.RemoteLayoutDirection is hidden but was referenced (in return type) from public method androidx.compose.remote.creation.compose.state.RemoteStateScope.getLayoutDirection()
