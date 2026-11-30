@@ -200,6 +200,14 @@ package androidx.compose.remote.creation.compose.layout {
     method @BytecodeOnly @androidx.compose.remote.creation.compose.layout.RemoteComposable @androidx.compose.runtime.Composable public static void RemoteFitBox(androidx.compose.remote.creation.compose.modifier.RemoteModifier?, androidx.compose.remote.creation.compose.layout.RemoteAlignment?, kotlin.jvm.functions.Function3<? super androidx.compose.remote.creation.compose.layout.RemoteBoxScope!,? super androidx.compose.runtime.Composer!,? super java.lang.Integer!,kotlin.Unit!>, androidx.compose.runtime.Composer?, int, int);
   }
 
+  @androidx.compose.runtime.Immutable public final class RemoteFontMetrics {
+    ctor public RemoteFontMetrics(androidx.compose.remote.creation.compose.state.RemoteFloat ascent, androidx.compose.remote.creation.compose.state.RemoteFloat descent);
+    method @InaccessibleFromKotlin public androidx.compose.remote.creation.compose.state.RemoteFloat getAscent();
+    method @InaccessibleFromKotlin public androidx.compose.remote.creation.compose.state.RemoteFloat getDescent();
+    property public androidx.compose.remote.creation.compose.state.RemoteFloat ascent;
+    property public androidx.compose.remote.creation.compose.state.RemoteFloat descent;
+  }
+
   @java.lang.annotation.Retention(java.lang.annotation.RetentionPolicy.RUNTIME) @kotlin.DslMarker public @interface RemoteLayoutScopeMarker {
   }
 
@@ -228,6 +236,22 @@ package androidx.compose.remote.creation.compose.layout {
     method @BytecodeOnly @androidx.compose.runtime.Stable public static androidx.compose.remote.creation.compose.layout.RemotePaddingValues! RemotePaddingValues$default(androidx.compose.remote.creation.compose.state.RemoteDp!, androidx.compose.remote.creation.compose.state.RemoteDp!, int, Object!);
   }
 
+  @androidx.compose.runtime.Immutable public final class RemotePaintBounds {
+    ctor public RemotePaintBounds(androidx.compose.remote.creation.compose.state.RemoteFloat left, androidx.compose.remote.creation.compose.state.RemoteFloat top, androidx.compose.remote.creation.compose.state.RemoteFloat right, androidx.compose.remote.creation.compose.state.RemoteFloat bottom);
+    method @InaccessibleFromKotlin public androidx.compose.remote.creation.compose.state.RemoteFloat getBottom();
+    method @InaccessibleFromKotlin public androidx.compose.remote.creation.compose.state.RemoteFloat getHeight();
+    method @InaccessibleFromKotlin public androidx.compose.remote.creation.compose.state.RemoteFloat getLeft();
+    method @InaccessibleFromKotlin public androidx.compose.remote.creation.compose.state.RemoteFloat getRight();
+    method @InaccessibleFromKotlin public androidx.compose.remote.creation.compose.state.RemoteFloat getTop();
+    method @InaccessibleFromKotlin public androidx.compose.remote.creation.compose.state.RemoteFloat getWidth();
+    property public androidx.compose.remote.creation.compose.state.RemoteFloat bottom;
+    property @androidx.compose.runtime.Stable public androidx.compose.remote.creation.compose.state.RemoteFloat height;
+    property public androidx.compose.remote.creation.compose.state.RemoteFloat left;
+    property public androidx.compose.remote.creation.compose.state.RemoteFloat right;
+    property public androidx.compose.remote.creation.compose.state.RemoteFloat top;
+    property @androidx.compose.runtime.Stable public androidx.compose.remote.creation.compose.state.RemoteFloat width;
+  }
+
   public final class RemoteRowKt {
     method @KotlinOnly @androidx.compose.remote.creation.compose.layout.RemoteComposable @androidx.compose.runtime.Composable public static void RemoteRow(optional androidx.compose.remote.creation.compose.modifier.RemoteModifier modifier, optional androidx.compose.remote.creation.compose.layout.RemoteArrangement.Horizontal horizontalArrangement, optional androidx.compose.remote.creation.compose.layout.RemoteAlignment.Vertical verticalAlignment, kotlin.jvm.functions.Function1<androidx.compose.remote.creation.compose.layout.RemoteRowScope,kotlin.Unit> content);
     method @BytecodeOnly @androidx.compose.remote.creation.compose.layout.RemoteComposable @androidx.compose.runtime.Composable public static void RemoteRow(androidx.compose.remote.creation.compose.modifier.RemoteModifier?, androidx.compose.remote.creation.compose.layout.RemoteArrangement.Horizontal?, androidx.compose.remote.creation.compose.layout.RemoteAlignment.Vertical?, kotlin.jvm.functions.Function3<? super androidx.compose.remote.creation.compose.layout.RemoteRowScope!,? super androidx.compose.runtime.Composer!,? super java.lang.Integer!,kotlin.Unit!>, androidx.compose.runtime.Composer?, int, int);
@@ -236,6 +260,14 @@ package androidx.compose.remote.creation.compose.layout {
   @androidx.compose.remote.creation.compose.layout.RemoteLayoutScopeMarker @androidx.compose.runtime.Immutable public sealed nonexhaustive interface RemoteRowScope {
     method @androidx.compose.runtime.Stable public default androidx.compose.remote.creation.compose.modifier.RemoteModifier alignByBaseline(androidx.compose.remote.creation.compose.modifier.RemoteModifier);
     method @androidx.compose.runtime.Stable public default androidx.compose.remote.creation.compose.modifier.RemoteModifier weight(androidx.compose.remote.creation.compose.modifier.RemoteModifier, androidx.compose.remote.creation.compose.state.RemoteFloat weight);
+  }
+
+  @androidx.compose.runtime.Immutable public final class RemoteSingleLineTextBounds {
+    ctor public RemoteSingleLineTextBounds(androidx.compose.remote.creation.compose.layout.RemoteSize size, androidx.compose.remote.creation.compose.state.RemoteFloat baseline);
+    method @InaccessibleFromKotlin public androidx.compose.remote.creation.compose.state.RemoteFloat getBaseline();
+    method @InaccessibleFromKotlin public androidx.compose.remote.creation.compose.layout.RemoteSize getSize();
+    property public androidx.compose.remote.creation.compose.state.RemoteFloat baseline;
+    property public androidx.compose.remote.creation.compose.layout.RemoteSize size;
   }
 
   @androidx.compose.runtime.Immutable public final class RemoteSize {
@@ -254,6 +286,29 @@ package androidx.compose.remote.creation.compose.layout {
   public static final class RemoteSize.Companion {
     method @InaccessibleFromKotlin public androidx.compose.remote.creation.compose.layout.RemoteSize getZero();
     property public androidx.compose.remote.creation.compose.layout.RemoteSize Zero;
+  }
+
+  public final class RemoteTextKt {
+    method @KotlinOnly @androidx.compose.remote.creation.compose.layout.RemoteComposable @androidx.compose.runtime.Composable public static void RemoteText(androidx.compose.remote.creation.compose.state.RemoteString text, optional androidx.compose.remote.creation.compose.modifier.RemoteModifier modifier, optional androidx.compose.remote.creation.compose.state.RemoteColor? color, optional androidx.compose.remote.creation.compose.state.RemoteTextUnit? fontSize, optional androidx.compose.remote.creation.compose.text.RemoteFontStyle? fontStyle, optional androidx.compose.remote.creation.compose.text.RemoteFontWeight? fontWeight, optional androidx.compose.remote.creation.compose.text.RemoteFontFamily? fontFamily, optional androidx.compose.remote.creation.compose.text.RemoteTextAlign? textAlign, optional androidx.compose.remote.creation.compose.text.RemoteTextOverflow overflow, optional @IntRange(from=1L) int maxLines, optional String? fontFeatureSettings, optional androidx.compose.remote.creation.compose.text.RemoteFontVariation.Settings? fontVariationSettings, optional androidx.compose.remote.creation.compose.text.RemoteTextStyle style);
+    method @BytecodeOnly @androidx.compose.remote.creation.compose.layout.RemoteComposable @androidx.compose.runtime.Composable public static void RemoteText-FB4sgHk(androidx.compose.remote.creation.compose.state.RemoteString, androidx.compose.remote.creation.compose.modifier.RemoteModifier?, androidx.compose.remote.creation.compose.state.RemoteColor?, androidx.compose.remote.creation.compose.state.RemoteTextUnit?, androidx.compose.remote.creation.compose.text.RemoteFontStyle?, androidx.compose.remote.creation.compose.text.RemoteFontWeight?, androidx.compose.remote.creation.compose.text.RemoteFontFamily?, androidx.compose.remote.creation.compose.text.RemoteTextAlign?, int, @IntRange(from=1L) int, String?, androidx.compose.remote.creation.compose.text.RemoteFontVariation.Settings?, androidx.compose.remote.creation.compose.text.RemoteTextStyle?, androidx.compose.runtime.Composer?, int, int, int);
+  }
+
+  public final class RemoteTextMeasureKt {
+    method @KotlinOnly @androidx.compose.remote.creation.compose.layout.RemoteComposable @androidx.compose.runtime.Composable public static androidx.compose.remote.creation.compose.layout.RemoteTextMeasurer rememberRemoteTextMeasurer(optional androidx.compose.remote.creation.compose.text.RemoteTextStyle style);
+    method @BytecodeOnly @androidx.compose.remote.creation.compose.layout.RemoteComposable @androidx.compose.runtime.Composable public static androidx.compose.remote.creation.compose.layout.RemoteTextMeasurer rememberRemoteTextMeasurer(androidx.compose.remote.creation.compose.text.RemoteTextStyle?, androidx.compose.runtime.Composer?, int, int);
+  }
+
+  @androidx.compose.runtime.Immutable public final class RemoteTextMeasurer {
+    ctor public RemoteTextMeasurer(androidx.compose.remote.creation.compose.capture.RemoteDensity density, optional androidx.compose.remote.creation.compose.text.RemoteTextStyle style);
+    ctor @BytecodeOnly public RemoteTextMeasurer(androidx.compose.remote.creation.compose.capture.RemoteDensity!, androidx.compose.remote.creation.compose.text.RemoteTextStyle!, int, kotlin.jvm.internal.DefaultConstructorMarker!);
+    method @androidx.compose.runtime.Stable public androidx.compose.remote.creation.compose.layout.RemoteFontMetrics measureFontMetrics(optional androidx.compose.remote.creation.compose.text.RemoteTextStyle style, optional androidx.compose.remote.creation.compose.capture.RemoteDensity density);
+    method @BytecodeOnly @androidx.compose.runtime.Stable public static androidx.compose.remote.creation.compose.layout.RemoteFontMetrics! measureFontMetrics$default(androidx.compose.remote.creation.compose.layout.RemoteTextMeasurer!, androidx.compose.remote.creation.compose.text.RemoteTextStyle!, androidx.compose.remote.creation.compose.capture.RemoteDensity!, int, Object!);
+    method @androidx.compose.runtime.Stable public androidx.compose.remote.creation.compose.state.RemoteFloat measureMonospaceWidth(androidx.compose.remote.creation.compose.state.RemoteString text, optional androidx.compose.remote.creation.compose.text.RemoteTextStyle style, optional androidx.compose.remote.creation.compose.capture.RemoteDensity density);
+    method @BytecodeOnly @androidx.compose.runtime.Stable public static androidx.compose.remote.creation.compose.state.RemoteFloat! measureMonospaceWidth$default(androidx.compose.remote.creation.compose.layout.RemoteTextMeasurer!, androidx.compose.remote.creation.compose.state.RemoteString!, androidx.compose.remote.creation.compose.text.RemoteTextStyle!, androidx.compose.remote.creation.compose.capture.RemoteDensity!, int, Object!);
+    method @androidx.compose.runtime.Stable public androidx.compose.remote.creation.compose.layout.RemotePaintBounds measurePaintBounds(androidx.compose.remote.creation.compose.state.RemoteString text, optional androidx.compose.remote.creation.compose.text.RemoteTextStyle style, optional androidx.compose.remote.creation.compose.capture.RemoteDensity density);
+    method @BytecodeOnly @androidx.compose.runtime.Stable public static androidx.compose.remote.creation.compose.layout.RemotePaintBounds! measurePaintBounds$default(androidx.compose.remote.creation.compose.layout.RemoteTextMeasurer!, androidx.compose.remote.creation.compose.state.RemoteString!, androidx.compose.remote.creation.compose.text.RemoteTextStyle!, androidx.compose.remote.creation.compose.capture.RemoteDensity!, int, Object!);
+    method @androidx.compose.runtime.Stable public androidx.compose.remote.creation.compose.layout.RemoteSingleLineTextBounds measureSingleLine(androidx.compose.remote.creation.compose.state.RemoteString text, optional androidx.compose.remote.creation.compose.text.RemoteTextStyle style, optional androidx.compose.remote.creation.compose.capture.RemoteDensity density);
+    method @BytecodeOnly @androidx.compose.runtime.Stable public static androidx.compose.remote.creation.compose.layout.RemoteSingleLineTextBounds! measureSingleLine$default(androidx.compose.remote.creation.compose.layout.RemoteTextMeasurer!, androidx.compose.remote.creation.compose.state.RemoteString!, androidx.compose.remote.creation.compose.text.RemoteTextStyle!, androidx.compose.remote.creation.compose.capture.RemoteDensity!, int, Object!);
   }
 
 }
