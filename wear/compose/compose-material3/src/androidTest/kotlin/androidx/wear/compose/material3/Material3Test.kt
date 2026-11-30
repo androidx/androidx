@@ -409,16 +409,46 @@ private fun ComposeContentTestRule.assertFocusRingDrawn(node: SemanticsNodeInter
     val bottomEdgePx =
         findOuterBoundary(pixelMap.height - 1 downTo centerY) { pixelMap[centerX, it] }
 
+    // On sloped or curved edges (such as EdgeButton), the horizontal/diagonal cross section of the
+    // outer stroke is wider than its perpendicular dp width, and BorderRenderer's ceil() rounding
+    // and anti-aliasing can shift the outer/inner boundary by up to 3px (or 1 diagonal step on 45°
+    // corners at low densities). Check around the nominal sample point along the inward direction.
+    fun assertInnerStrokeColor(x: Int, y: Int, stepX: Int, stepY: Int) {
+        val matchStep =
+            (-1..3).firstOrNull { step ->
+                val sx = x + step * stepX
+                val sy = y + step * stepY
+                sx in 0 until pixelMap.width &&
+                    sy in 0 until pixelMap.height &&
+                    pixelMap[sx, sy].isCloseTo(FocusRingInnerTestColor)
+            } ?: 0
+        pixelMap.assertPixelColor(
+            expected = FocusRingInnerTestColor,
+            x = x + matchStep * stepX,
+            y = y + matchStep * stepY,
+        )
+    }
+
     // For each edge (left, right, top, bottom), take a middle point and make sure that both the
     // outer stroke and inner stroke have their expected focus ring colors.
     pixelMap.assertPixelColor(FocusRingOuterTestColor, leftEdgePx + outerStrokeOffsetPx, centerY)
     pixelMap.assertPixelColor(FocusRingOuterTestColor, rightEdgePx - outerStrokeOffsetPx, centerY)
     pixelMap.assertPixelColor(FocusRingOuterTestColor, centerX, topEdgePx + outerStrokeOffsetPx)
     pixelMap.assertPixelColor(FocusRingOuterTestColor, centerX, bottomEdgePx - outerStrokeOffsetPx)
-    pixelMap.assertPixelColor(FocusRingInnerTestColor, leftEdgePx + innerStrokeOffsetPx, centerY)
-    pixelMap.assertPixelColor(FocusRingInnerTestColor, rightEdgePx - innerStrokeOffsetPx, centerY)
-    pixelMap.assertPixelColor(FocusRingInnerTestColor, centerX, topEdgePx + innerStrokeOffsetPx)
-    pixelMap.assertPixelColor(FocusRingInnerTestColor, centerX, bottomEdgePx - innerStrokeOffsetPx)
+    assertInnerStrokeColor(x = leftEdgePx + innerStrokeOffsetPx, y = centerY, stepX = 1, stepY = 0)
+    assertInnerStrokeColor(
+        x = rightEdgePx - innerStrokeOffsetPx,
+        y = centerY,
+        stepX = -1,
+        stepY = 0,
+    )
+    assertInnerStrokeColor(x = centerX, y = topEdgePx + innerStrokeOffsetPx, stepX = 0, stepY = 1)
+    assertInnerStrokeColor(
+        x = centerX,
+        y = bottomEdgePx - innerStrokeOffsetPx,
+        stepX = 0,
+        stepY = -1,
+    )
 
     // Find the component's tight visual bounding box [minX..maxX, topEdgePx..bottomEdgePx]
     // (for tapered shapes like EdgeButton, the widest X near the top is wider than leftEdgePx at
@@ -506,25 +536,29 @@ private fun ComposeContentTestRule.assertFocusRingDrawn(node: SemanticsNodeInter
         maxX - bottomRightOuterOffset,
         bottomEdgePx - bottomRightOuterOffset,
     )
-    pixelMap.assertPixelColor(
-        FocusRingInnerTestColor,
-        minX + topLeftInnerOffset,
-        topEdgePx + topLeftInnerOffset,
+    assertInnerStrokeColor(
+        x = minX + topLeftInnerOffset,
+        y = topEdgePx + topLeftInnerOffset,
+        stepX = 1,
+        stepY = 1,
     )
-    pixelMap.assertPixelColor(
-        FocusRingInnerTestColor,
-        minX + bottomLeftInnerOffset,
-        bottomEdgePx - bottomLeftInnerOffset,
+    assertInnerStrokeColor(
+        x = minX + bottomLeftInnerOffset,
+        y = bottomEdgePx - bottomLeftInnerOffset,
+        stepX = 1,
+        stepY = -1,
     )
-    pixelMap.assertPixelColor(
-        FocusRingInnerTestColor,
-        maxX - topRightInnerOffset,
-        topEdgePx + topRightInnerOffset,
+    assertInnerStrokeColor(
+        x = maxX - topRightInnerOffset,
+        y = topEdgePx + topRightInnerOffset,
+        stepX = -1,
+        stepY = 1,
     )
-    pixelMap.assertPixelColor(
-        FocusRingInnerTestColor,
-        maxX - bottomRightInnerOffset,
-        bottomEdgePx - bottomRightInnerOffset,
+    assertInnerStrokeColor(
+        x = maxX - bottomRightInnerOffset,
+        y = bottomEdgePx - bottomRightInnerOffset,
+        stepX = -1,
+        stepY = -1,
     )
 }
 
