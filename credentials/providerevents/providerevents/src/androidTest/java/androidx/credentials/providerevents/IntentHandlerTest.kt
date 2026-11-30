@@ -16,6 +16,7 @@
 
 package androidx.credentials.providerevents
 
+import android.content.Context
 import android.content.Intent
 import android.content.pm.SigningInfo
 import android.net.Uri
@@ -34,10 +35,13 @@ import androidx.credentials.providerevents.exception.ImportCredentialsUnknownCal
 import androidx.credentials.providerevents.exception.ImportCredentialsUnknownErrorException
 import androidx.credentials.providerevents.service.BatchCreateCredentialResponse
 import androidx.credentials.providerevents.service.CreateCredentialResult
+import androidx.credentials.providerevents.transfer.ImportCredentialsResponse
+import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.SdkSuppress
 import androidx.test.filters.SmallTest
 import com.google.common.truth.Truth
+import java.io.File
 import org.junit.Test
 import org.junit.runner.RunWith
 
@@ -197,6 +201,92 @@ class IntentHandlerTest {
         val retrievedException = IntentHandler.retrieveImportCredentialsException(intent)
 
         Truth.assertThat(retrievedException).isNull()
+    }
+
+    @Test
+    fun setImportCredentialsException_onEchoedLaunchIntent_stripsImportRequestData() {
+        val resultIntent = newEchoedLaunchIntent()
+
+        IntentHandler.setImportCredentialsException(
+            resultIntent,
+            ImportCredentialsCancellationException("User cancelled the import"),
+        )
+
+        assertImportRequestDataStripped(resultIntent)
+        Truth.assertThat(resultIntent.getStringExtra("exporter_private_extra")).isEqualTo("value")
+        Truth.assertThat(IntentHandler.retrieveImportCredentialsException(resultIntent))
+            .isInstanceOf(ImportCredentialsCancellationException::class.java)
+    }
+
+    @Test
+    fun setImportCredentialsResponse_onEchoedLaunchIntent_stripsImportRequestData() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val transferFile = File.createTempFile("transfer", ".json", context.cacheDir)
+        try {
+            val resultIntent = newEchoedLaunchIntent()
+
+            IntentHandler.setImportCredentialsResponse(
+                context,
+                Uri.fromFile(transferFile),
+                resultIntent,
+                ImportCredentialsResponse(TEST_RESPONSE_JSON),
+            )
+
+            assertImportRequestDataStripped(resultIntent)
+            Truth.assertThat(transferFile.readText()).isEqualTo(TEST_RESPONSE_JSON)
+        } finally {
+            transferFile.delete()
+        }
+    }
+
+    @Test
+    fun setImportCredentialsResponse_freshIntent_leavesIntentUntouched() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val transferFile = File.createTempFile("transfer", ".json", context.cacheDir)
+        try {
+            val resultIntent = Intent()
+
+            IntentHandler.setImportCredentialsResponse(
+                context,
+                Uri.fromFile(transferFile),
+                resultIntent,
+                ImportCredentialsResponse(TEST_RESPONSE_JSON),
+            )
+
+            Truth.assertThat(resultIntent.extras).isNull()
+            Truth.assertThat(resultIntent.data).isNull()
+        } finally {
+            transferFile.delete()
+        }
+    }
+
+    /**
+     * Mirrors an exporter that reuses the intent it was launched with as its activity result: the
+     * importer-provided uri with a write grant, the secret export entry id, the request JSON and
+     * the importer's identity extras.
+     */
+    private fun newEchoedLaunchIntent(): Intent =
+        Intent("androidx.identitycredentials.action.IMPORT_CREDENTIALS").apply {
+            data = Uri.parse("content://com.importer.app.importexport.provider/import_export/temp")
+            addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
+            putExtra(EXTRA_CRED_ID, "secret-export-entry-id")
+            putExtra(EXTRA_REQUEST_JSON, TEST_REQUEST_JSON)
+            putExtra(EXTRA_PACKAGE_NAME, TEST_PACKAGE_NAME)
+            putExtra(EXTRA_SIGNING_INFO, SigningInfo())
+            putExtra(EXTRA_SIGNATURE_COUNT, 1)
+            putExtra("${EXTRA_SIGNATURE_PREFIX}0", byteArrayOf(1, 2, 3))
+            putExtra("exporter_private_extra", "value")
+        }
+
+    private fun assertImportRequestDataStripped(intent: Intent) {
+        Truth.assertThat(intent.data).isNull()
+        Truth.assertThat(intent.flags and Intent.FLAG_GRANT_WRITE_URI_PERMISSION).isEqualTo(0)
+        Truth.assertThat(intent.hasExtra(EXTRA_CRED_ID)).isFalse()
+        Truth.assertThat(intent.hasExtra(EXTRA_REQUEST_JSON)).isFalse()
+        Truth.assertThat(intent.hasExtra(EXTRA_PACKAGE_NAME)).isFalse()
+        Truth.assertThat(intent.hasExtra(EXTRA_SIGNING_INFO)).isFalse()
+        Truth.assertThat(intent.hasExtra(EXTRA_SIGNATURE_COUNT)).isFalse()
+        Truth.assertThat(intent.hasExtra("${EXTRA_SIGNATURE_PREFIX}0")).isFalse()
     }
 
     @Test
@@ -410,6 +500,11 @@ class IntentHandlerTest {
         private const val EXTRA_SIGNING_INFO =
             "androidx.credentials.providerevents.extra.SIGNING_INFO"
         private const val EXTRA_CRED_ID = "androidx.credentials.providerevents.extra.CREDENTIAL_ID"
+        private const val EXTRA_SIGNATURE_COUNT =
+            "androidx.credentials.providerevents.extra.SIGNATURE_COUNT"
+        private const val EXTRA_SIGNATURE_PREFIX =
+            "androidx.credentials.providerevents.extra.SIGNATURE_"
+        private const val TEST_RESPONSE_JSON = "{\"items\":[]}"
         private const val EXTRA_BATCH_CREATE_CREDENTIAL_REQUESTS =
             "androidx.credentials.providerevents.extra.BATCH_CREATE_CREDENTIAL_REQUESTS"
         private const val EXTRA_BATCH_CREATE_CREDENTIAL_RESULTS =
