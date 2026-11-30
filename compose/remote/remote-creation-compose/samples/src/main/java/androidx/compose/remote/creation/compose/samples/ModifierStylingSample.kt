@@ -19,16 +19,20 @@ package androidx.compose.remote.creation.compose.samples
 import androidx.annotation.Sampled
 import androidx.compose.remote.creation.compose.layout.RemoteAlignment
 import androidx.compose.remote.creation.compose.layout.RemoteBox
+import androidx.compose.remote.creation.compose.layout.RemotePaddingValues
 import androidx.compose.remote.creation.compose.layout.RemoteText
 import androidx.compose.remote.creation.compose.modifier.RemoteModifier
 import androidx.compose.remote.creation.compose.modifier.background
 import androidx.compose.remote.creation.compose.modifier.border
 import androidx.compose.remote.creation.compose.modifier.clip
 import androidx.compose.remote.creation.compose.modifier.padding
+import androidx.compose.remote.creation.compose.modifier.size
+import androidx.compose.remote.creation.compose.modifier.zIndex
 import androidx.compose.remote.creation.compose.previews.utils.RemoteComponentPreviewWrapper
 import androidx.compose.remote.creation.compose.shapes.RemoteRoundedCornerShape
 import androidx.compose.remote.creation.compose.state.rc
 import androidx.compose.remote.creation.compose.state.rdp
+import androidx.compose.remote.creation.compose.state.rf
 import androidx.compose.remote.creation.compose.state.rs
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
@@ -66,5 +70,34 @@ fun ModifierBorderSample() {
         contentAlignment = RemoteAlignment.Center,
     ) {
         RemoteText(text = "Rounded Border".rs, color = Color(0xFF0D47A1).rc)
+    }
+}
+
+@Sampled
+@Preview
+@PreviewWrapper(RemoteComponentPreviewWrapper::class)
+@Composable
+fun RemotePaddingValuesSample() {
+    val contentPadding = RemotePaddingValues(horizontal = 24.rdp, vertical = 12.rdp)
+    RemoteBox(
+        modifier = RemoteModifier.background(Color(0xFFE3F2FD).rc).padding(contentPadding),
+        contentAlignment = RemoteAlignment.Center,
+    ) {
+        RemoteText(text = "Padded Content".rs, color = Color(0xFF0D47A1).rc)
+    }
+}
+
+@Sampled
+@Preview
+@PreviewWrapper(RemoteComponentPreviewWrapper::class)
+@Composable
+fun ModifierZIndexSample() {
+    RemoteBox(contentAlignment = RemoteAlignment.Center) {
+        RemoteBox(
+            modifier = RemoteModifier.zIndex(1f.rf).size(64.rdp).background(Color(0xFF1E88E5).rc)
+        )
+        RemoteBox(
+            modifier = RemoteModifier.zIndex(0f.rf).size(96.rdp).background(Color(0xFFE3F2FD).rc)
+        )
     }
 }

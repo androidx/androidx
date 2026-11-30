@@ -27,28 +27,78 @@ import androidx.compose.remote.creation.modifiers.RecordingModifier
 import androidx.compose.remote.document.RemoteDocumentWriter
 import androidx.compose.runtime.Stable
 
-@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
+/**
+ * An ordered, immutable collection of modifier elements for Remote Compose.
+ *
+ * `RemoteModifier` is the remote-first equivalent of [androidx.compose.ui.Modifier]. It is used to
+ * decorate or augment remote composables (e.g., adding padding, background, or click listeners).
+ * Outer elements wrap inner elements from left to right.
+ *
+ * Remote modifiers are designed to be encoded and evaluatable on a remote compose player.
+ */
 @Stable
 public sealed interface RemoteModifier {
 
     @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
     public fun RemoteStateScope.toRecordingModifier(): RecordingModifier
 
+    /**
+     * Accumulates a value starting with [initial] and applying [operation] to the current value and
+     * each element from outside in.
+     *
+     * Elements wrap one another in a chain from left to right; an [Element] that appears to the
+     * left of another in a `+` expression or in [operation]'s parameter order affects all of the
+     * elements that appear after it. [foldIn] may be used to accumulate a value starting from the
+     * parent or head of the modifier chain to the final wrapped child.
+     *
+     * @return the accumulated value after applying [operation] from outside in
+     */
     @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
     public fun <R> foldIn(initial: R, operation: (R, Element) -> R): R
 
+    /**
+     * Accumulates a value starting with [initial] and applying [operation] to the current value and
+     * each element from inside out.
+     *
+     * Elements wrap one another in a chain from left to right; an [Element] that appears to the
+     * left of another in a `+` expression or in [operation]'s parameter order affects all of the
+     * elements that appear after it. [foldOut] may be used to accumulate a value starting from the
+     * child or tail of the modifier chain up to the parent or head of the chain.
+     *
+     * @return the accumulated value after applying [operation] from inside out
+     */
     @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
     public fun <R> foldOut(initial: R, operation: (Element, R) -> R): R
 
+    /**
+     * Returns `true` if [predicate] returns true for any [Element] in this [RemoteModifier].
+     *
+     * @return `true` if any [Element] matches [predicate], or `false` otherwise
+     */
     @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
     public fun any(predicate: (Element) -> Boolean): Boolean
 
+    /**
+     * Returns `true` if [predicate] returns true for all [Element]s in this [RemoteModifier] or if
+     * this [RemoteModifier] contains no [Element]s.
+     *
+     * @return `true` if all [Element]s match [predicate] or this modifier is empty
+     */
     @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
     public fun all(predicate: (Element) -> Boolean): Boolean
 
+    /**
+     * Concatenates this modifier with another.
+     *
+     * Returns a [RemoteModifier] representing this modifier followed by [other] in sequence.
+     *
+     * @param other The [RemoteModifier] to append after this modifier.
+     * @return a [RemoteModifier] representing this modifier followed by [other] in sequence
+     */
     public infix fun then(other: RemoteModifier): RemoteModifier =
         if (other === RemoteModifier) this else CombinedRemoteModifier(this, other)
 
+    /** A single element contained within a [RemoteModifier] chain. */
     @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
     public sealed interface Element : RemoteModifier {
         override fun <R> foldIn(initial: R, operation: (R, Element) -> R): R =
@@ -70,6 +120,15 @@ public sealed interface RemoteModifier {
         public fun RemoteStateScope.toRecordingModifierElement(): RecordingModifier.Element
     }
 
+    /**
+     * The `RemoteModifier` companion object is the empty, default, or starter [RemoteModifier] that
+     * contains no elements. Use it to create a new [RemoteModifier] using modifier extension
+     * factory functions.
+     *
+     * Example: `RemoteModifier.padding(16.rdp).background(Color.Red.rc)`
+     */
+    // The companion object implements `Modifier` so that it may be used  as the start of a
+    // modifier extension factory expression.
     public companion object : RemoteModifier {
         @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
         override fun <R> foldIn(initial: R, operation: (R, Element) -> R): R = initial
@@ -92,6 +151,13 @@ public sealed interface RemoteModifier {
     }
 }
 
+/**
+ * Converts a [RemoteModifier] to a [RecordingModifier] within a [RemoteStateScope].
+ *
+ * This is the primary entry point for converting remote modifiers during document capture.
+ *
+ * @return a [RecordingModifier] encoding [modifier]
+ */
 @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
 public fun RemoteStateScope.toRecordingModifier(modifier: RemoteModifier): RecordingModifier {
     val recordingModifier = with(modifier) { toRecordingModifier() }

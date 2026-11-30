@@ -15,47 +15,55 @@
  */
 package androidx.compose.remote.creation.compose.layout
 
-import androidx.annotation.RestrictTo
 import androidx.compose.remote.creation.compose.state.RemoteDp
 import androidx.compose.remote.creation.compose.state.rdp
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.Stable
 
-@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
+/**
+ * Describes padding to be applied along the edges inside a box. Use the various
+ * `RemotePaddingValues` factory functions or [Zero] for convenient ways to build instances.
+ *
+ * @sample androidx.compose.remote.creation.compose.samples.RemotePaddingValuesSample
+ * @property start Padding at the start edge.
+ * @property top Padding at the top edge.
+ * @property end Padding at the end edge.
+ * @property bottom Padding at the bottom edge.
+ */
 @Immutable
-public class RemotePaddingValues(
-    @get:RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
-    public val startPadding: RemoteDp = 0.rdp,
-    @get:RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
-    public val topPadding: RemoteDp = 0.rdp,
-    @get:RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
-    public val endPadding: RemoteDp = 0.rdp,
-    @get:RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
-    public val bottomPadding: RemoteDp = 0.rdp,
-) {
+public sealed interface RemotePaddingValues {
+    /** Padding at the start edge. */
+    public val start: RemoteDp
 
-    public constructor(all: RemoteDp) : this(startPadding = all, topPadding = all, endPadding = all, bottomPadding = all)
+    /** Padding at the top edge. */
+    public val top: RemoteDp
 
-    public constructor(
-        horizontal: RemoteDp = 0.rdp,
-        vertical: RemoteDp = 0.rdp,
-    ) : this(
-        startPadding = horizontal,
-        topPadding = vertical,
-        endPadding = horizontal,
-        bottomPadding = vertical,
-    )
+    /** Padding at the end edge. */
+    public val end: RemoteDp
 
+    /** Padding at the bottom edge. */
+    public val bottom: RemoteDp
+
+    public companion object {
+        /** A [RemotePaddingValues] with zero padding on all four edges. */
+        @Stable public val Zero: RemotePaddingValues = RemotePaddingValues(0.rdp)
+    }
+}
+
+@Immutable
+private class RemotePaddingValuesImpl(
+    override val start: RemoteDp,
+    override val top: RemoteDp,
+    override val end: RemoteDp,
+    override val bottom: RemoteDp,
+) : RemotePaddingValues {
     init {
-        startPadding.constantValueOrNull?.let {
+        start.constantValueOrNull?.let {
             require(it >= 0f) { "Start padding must be non negative" }
         }
-        topPadding.constantValueOrNull?.let {
-            require(it >= 0f) { "Top padding must be non negative" }
-        }
-        endPadding.constantValueOrNull?.let {
-            require(it >= 0f) { "End padding must be non negative" }
-        }
-        bottomPadding.constantValueOrNull?.let {
+        top.constantValueOrNull?.let { require(it >= 0f) { "Top padding must be non negative" } }
+        end.constantValueOrNull?.let { require(it >= 0f) { "End padding must be non negative" } }
+        bottom.constantValueOrNull?.let {
             require(it >= 0f) { "Bottom padding must be non negative" }
         }
     }
@@ -63,30 +71,60 @@ public class RemotePaddingValues(
     override fun equals(other: Any?): Boolean {
         if (this === other) return true
         if (other !is RemotePaddingValues) return false
-
-        // If any of the values is an expression, the paddings are not considered equals.
-        if (
-            !startPadding.hasConstantValue ||
-                !topPadding.hasConstantValue ||
-                !endPadding.hasConstantValue ||
-                !bottomPadding.hasConstantValue ||
-                !other.startPadding.hasConstantValue ||
-                !other.topPadding.hasConstantValue ||
-                !other.endPadding.hasConstantValue ||
-                !other.bottomPadding.hasConstantValue
-        ) {
-            return false
-        }
-        return startPadding.constantValueOrNull == other.startPadding.constantValueOrNull &&
-            topPadding.constantValueOrNull == other.topPadding.constantValueOrNull &&
-            endPadding.constantValueOrNull == other.endPadding.constantValueOrNull &&
-            bottomPadding.constantValueOrNull == other.bottomPadding.constantValueOrNull
+        return start == other.start &&
+            top == other.top &&
+            end == other.end &&
+            bottom == other.bottom
     }
 
     override fun hashCode(): Int =
-        ((startPadding.hashCode() * 31 + topPadding.hashCode()) * 31 + endPadding.hashCode()) * 31 +
-            bottomPadding.hashCode()
+        ((start.hashCode() * 31 + top.hashCode()) * 31 + end.hashCode()) * 31 + bottom.hashCode()
 
     override fun toString(): String =
-        "RemotePaddingValues(start=$startPadding, top=$topPadding, end=$endPadding, bottom=$bottomPadding)"
+        "RemotePaddingValues(start=$start, top=$top, end=$end, bottom=$bottom)"
 }
+
+/**
+ * Creates a [RemotePaddingValues] with [all] [RemoteDp] padding along all 4 edges.
+ *
+ * @param all Padding applied to all four edges.
+ * @return A [RemotePaddingValues] with [all] applied to each edge.
+ * @throws IllegalArgumentException if [all] is a negative constant.
+ */
+@Stable
+public fun RemotePaddingValues(all: RemoteDp): RemotePaddingValues =
+    RemotePaddingValuesImpl(start = all, top = all, end = all, bottom = all)
+
+/**
+ * Creates a [RemotePaddingValues] with [horizontal] [RemoteDp] along the start and end edges, and
+ * [vertical] [RemoteDp] along the top and bottom edges.
+ *
+ * @param horizontal Padding along the start and end edges. Defaults to `0.rdp`.
+ * @param vertical Padding along the top and bottom edges. Defaults to `0.rdp`.
+ * @return A [RemotePaddingValues] with the specified horizontal and vertical padding.
+ * @throws IllegalArgumentException if [horizontal] or [vertical] is a negative constant.
+ */
+@Stable
+public fun RemotePaddingValues(
+    horizontal: RemoteDp = 0.rdp,
+    vertical: RemoteDp = 0.rdp,
+): RemotePaddingValues =
+    RemotePaddingValuesImpl(start = horizontal, top = vertical, end = horizontal, bottom = vertical)
+
+/**
+ * Creates a [RemotePaddingValues] with explicit padding for each edge.
+ *
+ * @param start Padding at the start edge. Defaults to `0.rdp`.
+ * @param top Padding at the top edge. Defaults to `0.rdp`.
+ * @param end Padding at the end edge. Defaults to `0.rdp`.
+ * @param bottom Padding at the bottom edge. Defaults to `0.rdp`.
+ * @return A [RemotePaddingValues] with the specified edge paddings.
+ * @throws IllegalArgumentException if any constant padding value is negative.
+ */
+@Stable
+public fun RemotePaddingValues(
+    start: RemoteDp = 0.rdp,
+    top: RemoteDp = 0.rdp,
+    end: RemoteDp = 0.rdp,
+    bottom: RemoteDp = 0.rdp,
+): RemotePaddingValues = RemotePaddingValuesImpl(start, top, end, bottom)

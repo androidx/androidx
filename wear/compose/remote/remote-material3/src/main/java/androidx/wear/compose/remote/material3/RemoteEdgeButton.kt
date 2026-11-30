@@ -482,10 +482,10 @@ public object RemoteEdgeButtonDefaults {
     /** The default content padding used by [RemoteEdgeButton]. */
     public val ContentPadding: RemotePaddingValues =
         RemotePaddingValues(
-            startPadding = HorizontalContentPadding,
-            topPadding = TopContentPadding,
-            endPadding = HorizontalContentPadding,
-            bottomPadding = BottomContentPadding,
+            start = HorizontalContentPadding,
+            top = TopContentPadding,
+            end = HorizontalContentPadding,
+            bottom = BottomContentPadding,
         )
 }
 

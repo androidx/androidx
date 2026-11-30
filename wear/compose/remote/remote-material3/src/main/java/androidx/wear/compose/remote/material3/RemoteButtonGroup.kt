@@ -325,8 +325,8 @@ private class RemoteButtonGroupScopeImpl(
         val sharedWidth =
             max(
                 ((rowWidth / RemoteDensity.Host.density).asRemoteDp() -
-                    contentPadding.startPadding -
-                    contentPadding.endPadding -
+                    contentPadding.start -
+                    contentPadding.end -
                     spacing * (items.size - 1)) / 1.rdp,
                 0f.rf,
             )

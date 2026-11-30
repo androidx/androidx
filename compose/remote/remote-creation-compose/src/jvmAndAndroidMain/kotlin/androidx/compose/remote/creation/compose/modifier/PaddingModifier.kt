@@ -16,7 +16,6 @@
 
 package androidx.compose.remote.creation.compose.modifier
 
-import androidx.annotation.RestrictTo
 import androidx.compose.remote.creation.compose.capture.RemoteDensityBehavior
 import androidx.compose.remote.creation.compose.layout.RemoteLayoutDirection
 import androidx.compose.remote.creation.compose.layout.RemotePaddingValues
@@ -32,13 +31,9 @@ import androidx.compose.remote.creation.modifiers.RecordingModifier
 import androidx.compose.runtime.Stable
 
 internal data class PaddingModifier(
-    @get:RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
     public val start: RemoteFloat? = null,
-    @get:RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
     public val top: RemoteFloat? = null,
-    @get:RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
     public val end: RemoteFloat? = null,
-    @get:RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
     public val bottom: RemoteFloat? = null,
     internal val startDp: RemoteDp? = null,
     internal val topDp: RemoteDp? = null,
@@ -115,7 +110,16 @@ internal fun PaddingModifier.resolveRight(scope: RemoteStateScope): RemoteFloat 
     if (scope.layoutDirection == RemoteLayoutDirection.Ltr) resolveEnd(scope)
     else resolveStart(scope)
 
-@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
+/**
+ * Adds padding to each edge of the content.
+ *
+ * @param start Padding at the start edge. Defaults to `0f.rf`.
+ * @param top Padding at the top edge. Defaults to `0f.rf`.
+ * @param end Padding at the end edge. Defaults to `0f.rf`.
+ * @param bottom Padding at the bottom edge. Defaults to `0f.rf`.
+ * @return a [RemoteModifier] that applies padding to each edge
+ * @throws IllegalArgumentException if any constant padding value is negative.
+ */
 @Stable
 public fun RemoteModifier.padding(
     start: RemoteFloat = 0f.rf,
@@ -124,33 +128,68 @@ public fun RemoteModifier.padding(
     bottom: RemoteFloat = 0f.rf,
 ): RemoteModifier = then(PaddingModifier(start = start, top = top, end = end, bottom = bottom))
 
-@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
+/**
+ * Adds [all] padding to each edge of the content.
+ *
+ * @param all Padding in pixels applied to all four edges.
+ * @return a [RemoteModifier] that applies [all] padding to all edges
+ * @throws IllegalArgumentException if [all] is a negative constant.
+ */
 @Stable
 public fun RemoteModifier.padding(all: RemoteFloat): RemoteModifier = padding(all, all, all, all)
 
-@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
+/**
+ * Adds [horizontal] padding to the start and end edges, and [vertical] padding to the top and
+ * bottom edges.
+ *
+ * @param horizontal Padding in pixels applied to the start and end edges. Defaults to `0f.rf`.
+ * @param vertical Padding in pixels applied to the top and bottom edges. Defaults to `0f.rf`.
+ * @return a [RemoteModifier] that applies [horizontal] and [vertical] padding
+ * @throws IllegalArgumentException if [horizontal] or [vertical] is a negative constant.
+ */
 @Stable
 public fun RemoteModifier.padding(
     horizontal: RemoteFloat = 0f.rf,
     vertical: RemoteFloat = 0f.rf,
 ): RemoteModifier = padding(start = horizontal, top = vertical, end = horizontal, bottom = vertical)
 
-@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
+/**
+ * Adds padding defined by the [paddingValues] object.
+ *
+ * @param paddingValues The [RemotePaddingValues] describing the padding for each edge.
+ * @return a [RemoteModifier] that applies [paddingValues]
+ * @throws IllegalArgumentException if any constant padding value in [paddingValues] is negative.
+ */
 @Stable
 public fun RemoteModifier.padding(paddingValues: RemotePaddingValues): RemoteModifier =
     padding(
-        start = paddingValues.startPadding,
-        top = paddingValues.topPadding,
-        end = paddingValues.endPadding,
-        bottom = paddingValues.bottomPadding,
+        start = paddingValues.start,
+        top = paddingValues.top,
+        end = paddingValues.end,
+        bottom = paddingValues.bottom,
     )
 
-@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
+/**
+ * Adds [all] padding to each edge of the content.
+ *
+ * @param all Padding in [RemoteDp] applied to all four edges.
+ * @return a [RemoteModifier] that applies [all] padding to all edges
+ * @throws IllegalArgumentException if [all] is a negative constant.
+ */
 @Stable
 public fun RemoteModifier.padding(all: RemoteDp): RemoteModifier =
     padding(start = all, top = all, end = all, bottom = all)
 
-@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
+/**
+ * Adds padding to each edge of the content using [RemoteDp] values.
+ *
+ * @param start Padding at the start edge. Defaults to `0.rdp`.
+ * @param top Padding at the top edge. Defaults to `0.rdp`.
+ * @param end Padding at the end edge. Defaults to `0.rdp`.
+ * @param bottom Padding at the bottom edge. Defaults to `0.rdp`.
+ * @return a [RemoteModifier] that applies padding to each edge
+ * @throws IllegalArgumentException if any constant padding value is negative.
+ */
 @Stable
 public fun RemoteModifier.padding(
     start: RemoteDp = 0.rdp,
@@ -161,7 +200,15 @@ public fun RemoteModifier.padding(
     return then(PaddingModifier(start = start, top = top, end = end, bottom = bottom))
 }
 
-@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
+/**
+ * Adds [horizontal] padding to the start and end edges, and [vertical] padding to the top and
+ * bottom edges.
+ *
+ * @param horizontal Padding in [RemoteDp] applied to the start and end edges. Defaults to `0.rdp`.
+ * @param vertical Padding in [RemoteDp] applied to the top and bottom edges. Defaults to `0.rdp`.
+ * @return a [RemoteModifier] that applies [horizontal] and [vertical] padding
+ * @throws IllegalArgumentException if [horizontal] or [vertical] is a negative constant.
+ */
 @Stable
 public fun RemoteModifier.padding(
     horizontal: RemoteDp = 0.rdp,

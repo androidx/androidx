@@ -16,7 +16,6 @@
 
 package androidx.compose.remote.creation.compose.modifier
 
-import androidx.annotation.RestrictTo
 import androidx.compose.remote.creation.compose.capture.RemoteDensityBehavior
 import androidx.compose.remote.creation.compose.state.InternalRemoteStateScope
 import androidx.compose.remote.creation.compose.state.RemoteDp
@@ -29,15 +28,18 @@ import androidx.compose.remote.creation.modifiers.RecordingModifier
 import androidx.compose.runtime.Stable
 
 internal data class OffsetModifier(
-    @get:RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
     public val x: RemoteFloat? = null,
-    @get:RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
     public val y: RemoteFloat? = null,
     private val xDp: RemoteDp? = null,
     private val yDp: RemoteDp? = null,
+    internal val rtlAware: Boolean = true,
 ) : RemoteModifier.Element {
 
-    public constructor(x: RemoteDp, y: RemoteDp) : this(xDp = x, yDp = y)
+    public constructor(
+        x: RemoteDp,
+        y: RemoteDp,
+        rtlAware: Boolean = true,
+    ) : this(xDp = x, yDp = y, rtlAware = rtlAware)
 
     override fun RemoteStateScope.toRecordingModifierElement(): RecordingModifier.Element =
         with(this as InternalRemoteStateScope) {
@@ -57,7 +59,32 @@ internal data class OffsetModifier(
         }
 }
 
-@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
+/**
+ * Offsets the content by ([x], [y]). The [x] offset is automatically mirrored in right-to-left
+ * (RTL) layouts.
+ *
+ * This modifier only shifts the visual placement of the content without altering its measured size
+ * or affecting sibling layout.
+ *
+ * @param x The horizontal offset in [RemoteDp]. Defaults to `0.rdp`.
+ * @param y The vertical offset in [RemoteDp]. Defaults to `0.rdp`.
+ * @return a [RemoteModifier] that offsets the content by ([x], [y])
+ */
 @Stable
 public fun RemoteModifier.offset(x: RemoteDp = 0.rdp, y: RemoteDp = 0.rdp): RemoteModifier =
-    then(OffsetModifier(x, y))
+    then(OffsetModifier(x, y, rtlAware = true))
+
+/**
+ * Offsets the content by ([x], [y]). Unlike [offset], the [x] offset is not mirrored in
+ * right-to-left (RTL) layouts: a positive [x] always shifts the content to the right.
+ *
+ * This modifier only shifts the visual placement of the content without altering its measured size
+ * or affecting sibling layout.
+ *
+ * @param x The horizontal offset in [RemoteDp]. Defaults to `0.rdp`.
+ * @param y The vertical offset in [RemoteDp]. Defaults to `0.rdp`.
+ * @return a [RemoteModifier] that offsets the content by ([x], [y]) without RTL mirroring
+ */
+@Stable
+public fun RemoteModifier.absoluteOffset(x: RemoteDp = 0.rdp, y: RemoteDp = 0.rdp): RemoteModifier =
+    then(OffsetModifier(x, y, rtlAware = false))

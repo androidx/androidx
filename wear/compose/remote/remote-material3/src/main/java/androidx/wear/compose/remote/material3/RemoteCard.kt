@@ -332,10 +332,10 @@ public object RemoteCardDefaults {
      */
     public val CardWithContainerPainterContentPadding: RemotePaddingValues =
         RemotePaddingValues(
-            startPadding = 12.rdp,
-            topPadding = 12.rdp,
-            endPadding = 12.rdp,
-            bottomPadding = 12.rdp + ImageBottomPadding,
+            start = 12.rdp,
+            top = 12.rdp,
+            end = 12.rdp,
+            bottom = 12.rdp + ImageBottomPadding,
         )
 
     /**

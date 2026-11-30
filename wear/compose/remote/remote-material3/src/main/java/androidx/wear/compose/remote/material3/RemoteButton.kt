@@ -1012,7 +1012,7 @@ public object RemoteButtonDefaults {
      * tappable area meets minimum UX guidance.
      */
     internal val CompactButtonTapTargetPadding: RemotePaddingValues =
-        RemotePaddingValues(topPadding = 8.rdp, bottomPadding = 8.rdp)
+        RemotePaddingValues(top = 8.rdp, bottom = 8.rdp)
 
     internal val IconOnlyCompactButtonWidth = 52.rdp
 
@@ -1022,10 +1022,10 @@ public object RemoteButtonDefaults {
     /** The default content padding used by [RemoteCompactButton] */
     public val CompactButtonContentPadding: RemotePaddingValues =
         RemotePaddingValues(
-            startPadding = CompactButtonHorizontalPadding,
-            topPadding = CompactButtonVerticalPadding,
-            endPadding = CompactButtonHorizontalPadding,
-            bottomPadding = CompactButtonVerticalPadding,
+            start = CompactButtonHorizontalPadding,
+            top = CompactButtonVerticalPadding,
+            end = CompactButtonHorizontalPadding,
+            bottom = CompactButtonVerticalPadding,
         )
 
     /** The default alpha applied to the container when the button is disabled. */

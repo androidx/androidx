@@ -41,17 +41,34 @@ internal data class HeightModifier(val type: Type, val value: RemoteFloat) :
     override fun toString(): String = "HeightModifier(type=$type, value=$value)"
 }
 
-@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
+/**
+ * Sets the height of the content using [RemoteDp].
+ *
+ * @param height The height to apply in [RemoteDp].
+ * @return a [RemoteModifier] that sets the height to `height`
+ */
 @Stable
 public fun RemoteModifier.height(height: RemoteDp): RemoteModifier =
     then(HeightModifier(Type.EXACT_DP, height.value))
 
-@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
+/**
+ * Sets the height of the content using [RemoteFloat].
+ *
+ * @param height The height to apply in pixels (not scaled by density; use the [RemoteDp] overload
+ *   for density-independent sizing).
+ * @return a [RemoteModifier] that sets the height to `height`
+ */
 @Stable
 public fun RemoteModifier.height(height: RemoteFloat): RemoteModifier =
     then(HeightModifier(Type.EXACT, height))
 
-@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
+/**
+ * Fills the maximum available height.
+ *
+ * @param fraction The fraction of the maximum height to use, between `0f` and `1f`. Defaults to
+ *   `1f`.
+ * @return a [RemoteModifier] that fills [fraction] of the maximum available height
+ */
 @Stable
 public fun RemoteModifier.fillMaxHeight(fraction: RemoteFloat = 1f.rf): RemoteModifier =
     then(HeightModifier(Type.FILL, fraction))
@@ -64,6 +81,12 @@ public fun RemoteModifier.fillMaxHeight(fraction: Float): RemoteModifier =
 public fun RemoteModifier.fillParentMaxHeight(fraction: Float): RemoteModifier =
     then(HeightModifier(Type.FILL_PARENT_MAX_HEIGHT, RemoteFloat(fraction)))
 
+/**
+ * Fills the parent's maximum available height.
+ *
+ * @param fraction The fraction of the parent's maximum height to use.
+ * @return a [RemoteModifier] that fills [fraction] of the parent's maximum height
+ */
 @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
 @Stable
 public fun RemoteModifier.fillParentMaxHeight(fraction: RemoteFloat = 1f.rf): RemoteModifier =
@@ -73,6 +96,12 @@ public fun RemoteModifier.fillParentMaxHeight(fraction: RemoteFloat = 1f.rf): Re
 public fun RemoteModifier.height(height: Int): RemoteModifier =
     then(HeightModifier(Type.EXACT, height.rf))
 
+/**
+ * Sets the height of the content to be its intrinsic size.
+ *
+ * @param intrinsicSize The intrinsic size to apply.
+ * @return a [RemoteModifier] that sets the height to [intrinsicSize]
+ */
 @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
 public fun RemoteModifier.height(intrinsicSize: RemoteIntrinsicSize): RemoteModifier =
     then(HeightModifier(intrinsicSize.value, 0f.rf))

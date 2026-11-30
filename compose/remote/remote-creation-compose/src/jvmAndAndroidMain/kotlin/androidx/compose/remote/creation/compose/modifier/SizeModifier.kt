@@ -23,38 +23,72 @@ import androidx.compose.remote.creation.compose.state.RemoteFloat
 import androidx.compose.remote.creation.compose.state.rf
 import androidx.compose.runtime.Stable
 
-@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
+/**
+ * Sets the width and height of the content.
+ *
+ * @param width The width to apply in [RemoteDp].
+ * @param height The height to apply in [RemoteDp].
+ * @return a [RemoteModifier] that sets the size to `width` by `height`
+ */
 @Stable
 public fun RemoteModifier.size(width: RemoteDp, height: RemoteDp): RemoteModifier =
     width(width).height(height)
 
-@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
-@Stable
-public fun RemoteModifier.size(size: RemoteDp): RemoteModifier = width(size).height(size)
+/**
+ * Sets both the width and height of the content to `size`.
+ *
+ * @param size The width and height to apply in [RemoteDp].
+ * @return a [RemoteModifier] that sets both width and height to `size`
+ */
+@Stable public fun RemoteModifier.size(size: RemoteDp): RemoteModifier = width(size).height(size)
 
 @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
 public fun RemoteModifier.fillMaxSize(fraction: Float): RemoteModifier =
     fillMaxWidth(fraction).fillMaxHeight(fraction)
 
+/**
+ * Fills the parent's maximum available width and height.
+ *
+ * @param fraction The fraction of the parent's maximum size to use.
+ * @return a [RemoteModifier] that fills [fraction] of the parent's maximum size
+ */
 @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
 public fun RemoteModifier.fillParentMaxSize(fraction: Float): RemoteModifier =
     fillParentMaxWidth(fraction).fillParentMaxHeight(fraction)
 
-@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
+/**
+ * Fills the maximum available width and height.
+ *
+ * @param fraction The fraction of the maximum available size to use, between `0f` and `1f`.
+ *   Defaults to `1f`.
+ * @return a [RemoteModifier] that fills [fraction] of the maximum available size
+ */
 @Stable
 public fun RemoteModifier.fillMaxSize(fraction: RemoteFloat = 1f.rf): RemoteModifier =
     fillMaxWidth(fraction).fillMaxHeight(fraction)
 
-@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
+/**
+ * Wraps the content width to its intrinsic dimensions.
+ *
+ * @return a [RemoteModifier] that wraps the content width
+ */
 @Stable
 public fun RemoteModifier.wrapContentWidth(): RemoteModifier =
     then(WidthModifier(Type.WRAP, RemoteFloat(1f)))
 
-@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
+/**
+ * Wraps the content height to its intrinsic dimensions.
+ *
+ * @return a [RemoteModifier] that wraps the content height
+ */
 @Stable
 public fun RemoteModifier.wrapContentHeight(): RemoteModifier =
     then(HeightModifier(Type.WRAP, RemoteFloat(1f)))
 
-@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
+/**
+ * Wraps the content size to its intrinsic dimensions.
+ *
+ * @return a [RemoteModifier] that wraps the content size
+ */
 @Stable
 public fun RemoteModifier.wrapContentSize(): RemoteModifier = wrapContentWidth().wrapContentHeight()
