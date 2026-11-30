@@ -729,47 +729,242 @@ theorem ideal_linear_unbounded_weight_zero :
     res.w = 0 ∧ res.children = [⟨1, ⟨0, 0, 0, 30⟩, .visible, 0, false⟩] := by
   decide +kernel
 
-/-- Clean axis-polymorphic `Collapsible` result carrying explicit `selfHidden : Bool`
-    (honors the `CollapsibleUI` product contract that an empty/all-collapsed container hides
-    its own background pill, WITHOUT mutating any 8-bit visibility bitmask!). -/
+/-- Arbitrary-depth node in a same-axis `Collapsible` tree: either a flat leaf `IdealItem` or a
+    nested same-axis collapsible group with main-axis inset `padMain` and inner spacing `sp`. -/
+inductive CollapsibleNode where
+  | leaf (item : IdealItem)
+  | group (id : Nat) (padMain : Rat) (sp : Rat) (priority : Option Rat)
+      (vis : Visibility) (children : List CollapsibleNode)
+deriving Repr, Inhabited
+
+def CollapsibleNode.id : CollapsibleNode → Nat
+  | .leaf it => it.id
+  | .group id .. => id
+
+def CollapsibleNode.priority : CollapsibleNode → Option Rat
+  | .leaf it => it.priority
+  | .group _ _ _ p .. => p
+
+def CollapsibleNode.vis : CollapsibleNode → Visibility
+  | .leaf it => it.vis
+  | .group _ _ _ _ v _ => v
+
+mutual
+def CollapsibleNode.size : CollapsibleNode → Nat
+  | .leaf _ => 1
+  | .group _ _ _ _ _ chs => 1 + CollapsibleNode.listSize chs
+
+def CollapsibleNode.listSize : List CollapsibleNode → Nat
+  | [] => 0
+  | n :: ns => 1 + n.size + CollapsibleNode.listSize ns
+end
+
+def collapsiblePrioGe (a b : CollapsibleNode) : Bool :=
+  match a.priority, b.priority with
+  | none, _ => true
+  | some _, none => false
+  | some pa, some pb => decide (pb ≤ pa)
+
+def collapsibleInsert (x : CollapsibleNode) : List CollapsibleNode → List CollapsibleNode
+  | [] => [x]
+  | y :: ys => if collapsiblePrioGe x y then x :: y :: ys else y :: collapsibleInsert x ys
+
+def collapsibleSort : List CollapsibleNode → List CollapsibleNode
+  | [] => []
+  | x :: xs => collapsibleInsert x (collapsibleSort xs)
+
+private theorem collapsibleInsert_listSize (x : CollapsibleNode) (ys : List CollapsibleNode) :
+    CollapsibleNode.listSize (collapsibleInsert x ys) =
+      1 + x.size + CollapsibleNode.listSize ys := by
+  induction ys with
+  | nil => rfl
+  | cons y ys ih =>
+    unfold collapsibleInsert
+    split
+    · rfl
+    · simp only [CollapsibleNode.listSize, ih]; omega
+
+private theorem collapsibleSort_listSize (xs : List CollapsibleNode) :
+    CollapsibleNode.listSize (collapsibleSort xs) = CollapsibleNode.listSize xs := by
+  induction xs with
+  | nil => rfl
+  | cons x xs ih =>
+    simp only [collapsibleSort, collapsibleInsert_listSize, CollapsibleNode.listSize, ih]
+
+/-- Per-node selection outcome for arbitrary-depth same-axis `Collapsible` selection. -/
+structure CollapsibleTreeSelection where
+  id : Nat
+  kept : Bool
+  usedMain : Rat
+  children : List CollapsibleTreeSelection := []
+deriving Repr, Inhabited
+
+/-- Result of arbitrary-depth priority-ordered same-axis `Collapsible` selection. -/
+structure CollapsibleTreeResult where
+  selections : List CollapsibleTreeSelection
+  usedMain : Rat
+  selfHidden : Bool
+deriving Repr, Inhabited
+
+mutual
+/-- Unified arbitrary-depth axis-polymorphic `Collapsible` selector:
+    - Sorts children in descending priority (`none` first), preserving declaration order on ties.
+    - Accounts for `max 0 sp` spacing and uses `minSize` for weighted leaves.
+    - Probes nested same-axis groups against the remaining main-axis budget `max 0 (limit - used - gap)`
+      so nested collapsible containers collapse progressively rather than all-or-nothing.
+    - Exposes `selfHidden = (cnt == 0)` explicitly without mutating visibility state. -/
+def collapsibleSelectTree (axis : Axis) (limit sp : Rat)
+    (nodes : List CollapsibleNode) : CollapsibleTreeResult :=
+  let effSp := max 0 sp
+  let (used, cnt, sortedSels) :=
+    collapsibleSelectTreeGo axis limit effSp 0 0 false (collapsibleSort nodes)
+  let lookup (nid : Nat) : CollapsibleTreeSelection :=
+    (sortedSels.find? fun s => s.id == nid).getD ⟨nid, false, 0, []⟩
+  { selections := nodes.map fun n => lookup n.id,
+    usedMain := used,
+    selfHidden := cnt == 0 }
+termination_by 2 * CollapsibleNode.listSize nodes + 1
+decreasing_by
+  rw [collapsibleSort_listSize]; omega
+
+def collapsibleSelectTreeGo (axis : Axis) (limit effSp : Rat)
+    (used : Rat) (cnt : Nat) (overflow : Bool) :
+    (nodes : List CollapsibleNode) → Rat × Nat × List CollapsibleTreeSelection
+  | [] => (used, cnt, [])
+  | ch :: rest =>
+    if ch.vis.isGone then
+      let (u, k, sel) := collapsibleSelectTreeGo axis limit effSp used cnt overflow rest
+      (u, k, ⟨ch.id, false, 0, []⟩ :: sel)
+    else if overflow then
+      let (u, k, sel) := collapsibleSelectTreeGo axis limit effSp used cnt true rest
+      (u, k, ⟨ch.id, false, 0, []⟩ :: sel)
+    else
+      let gap := if cnt > 0 then effSp else 0
+      let rem := max 0 (limit - used - gap)
+      match ch with
+      | .leaf it =>
+        let cost := match it.weight with
+          | some _ => max 0 (it.minSize.main axis)
+          | none => max 0 (it.size.main axis)
+        if used + gap + cost > limit then
+          let (u, k, sel) := collapsibleSelectTreeGo axis limit effSp used cnt true rest
+          (u, k, ⟨it.id, false, 0, []⟩ :: sel)
+        else
+          let (u, k, sel) :=
+            collapsibleSelectTreeGo axis limit effSp (used + gap + cost) (cnt + 1) false rest
+          (u, k, ⟨it.id, true, cost, []⟩ :: sel)
+      | .group id padMain innerSp _ _ innerChildren =>
+        let effPad := max 0 padMain
+        let innerBudget := max 0 (rem - effPad)
+        let innerRes := collapsibleSelectTree axis innerBudget innerSp innerChildren
+        if innerRes.selfHidden then
+          let (u, k, sel) := collapsibleSelectTreeGo axis limit effSp used cnt true rest
+          (u, k, ⟨id, false, 0, innerRes.selections⟩ :: sel)
+        else
+          let cost := effPad + innerRes.usedMain
+          if used + gap + cost > limit then
+            let (u, k, sel) := collapsibleSelectTreeGo axis limit effSp used cnt true rest
+            (u, k, ⟨id, false, 0, innerRes.selections⟩ :: sel)
+          else
+            let (u, k, sel) :=
+              collapsibleSelectTreeGo axis limit effSp (used + gap + cost) (cnt + 1) false rest
+            (u, k, ⟨id, true, cost, innerRes.selections⟩ :: sel)
+termination_by nodes => 2 * CollapsibleNode.listSize nodes
+decreasing_by
+  all_goals simp only [CollapsibleNode.listSize, CollapsibleNode.size]; omega
+end
+
+mutual
+/-- **Universal Arbitrary-Depth Collapsible Budget Soundness**:
+    For ANY axis, ANY non-negative outer limit, ANY spacing, and ANY arbitrary-depth tree of leaf
+    and nested same-axis collapsible groups (in any priority order), the total consumed main-axis
+    span ALWAYS lies in `[0, limit]` (zero overflow!). -/
+theorem ideal_collapsible_tree_budget_sound (axis : Axis) (limit sp : Rat)
+    (nodes : List CollapsibleNode) (hLimit : 0 ≤ limit) :
+    let r := collapsibleSelectTree axis limit sp nodes
+    0 ≤ r.usedMain ∧ r.usedMain ≤ limit := by
+  unfold collapsibleSelectTree
+  exact collapsibleSelectTreeGo_bounds axis limit (max 0 sp) (by grind)
+    0 0 false (collapsibleSort nodes) (by decide) hLimit
+termination_by 2 * CollapsibleNode.listSize nodes + 1
+decreasing_by
+  rw [collapsibleSort_listSize]; omega
+
+private theorem collapsibleSelectTreeGo_bounds (axis : Axis) (limit effSp : Rat)
+    (hSp : 0 ≤ effSp) (used : Rat) (cnt : Nat) (overflow : Bool)
+    (nodes : List CollapsibleNode) (h0 : 0 ≤ used) (hle : used ≤ limit) :
+    let r := collapsibleSelectTreeGo axis limit effSp used cnt overflow nodes
+    0 ≤ r.1 ∧ r.1 ≤ limit := by
+  cases nodes with
+  | nil => unfold collapsibleSelectTreeGo; exact ⟨h0, hle⟩
+  | cons ch rest =>
+    unfold collapsibleSelectTreeGo
+    by_cases hG : ch.vis.isGone = true
+    · simp only [hG, ↓reduceIte]
+      exact collapsibleSelectTreeGo_bounds axis limit effSp hSp used cnt overflow rest h0 hle
+    · simp only [hG, Bool.false_eq_true, ↓reduceIte]
+      by_cases hOv : overflow = true
+      · simp only [hOv, ↓reduceIte]
+        exact collapsibleSelectTreeGo_bounds axis limit effSp hSp used cnt true rest h0 hle
+      · simp only [hOv, Bool.false_eq_true, ↓reduceIte]
+        have hGap : 0 ≤ (if cnt > 0 then effSp else 0) := by split <;> grind
+        cases ch with
+        | leaf it =>
+          dsimp only
+          generalize hGapEq : (if cnt > 0 then effSp else 0) = gap at hGap ⊢
+          have hCost : 0 ≤ (match it.weight with
+            | some _ => max 0 (it.minSize.main axis)
+            | none => max 0 (it.size.main axis)) := by cases it.weight <;> grind
+          generalize hCostEq : (match it.weight with
+            | some _ => max 0 (it.minSize.main axis)
+            | none => max 0 (it.size.main axis)) = cost at hCost ⊢
+          by_cases hFit : used + gap + cost > limit
+          · simp only [hFit, ↓reduceIte]
+            exact collapsibleSelectTreeGo_bounds axis limit effSp hSp used cnt true rest h0 hle
+          · simp only [hFit, ↓reduceIte]
+            exact collapsibleSelectTreeGo_bounds axis limit effSp hSp
+              (used + gap + cost) (cnt + 1) false rest (by grind) (by grind)
+        | group id padMain innerSp prio vis innerChildren =>
+          dsimp only
+          generalize hGapEq : (if cnt > 0 then effSp else 0) = gap at hGap ⊢
+          have hEffPad : 0 ≤ max 0 padMain := by grind
+          generalize hPadEq : max 0 padMain = effPad at hEffPad ⊢
+          have hInner :=
+            ideal_collapsible_tree_budget_sound axis
+              (max 0 (max 0 (limit - used - gap) - effPad)) innerSp innerChildren (by grind)
+          generalize hResEq :
+            collapsibleSelectTree axis (max 0 (max 0 (limit - used - gap) - effPad)) innerSp
+              innerChildren = innerRes at hInner ⊢
+          by_cases hHid : innerRes.selfHidden = true
+          · simp only [hHid, ↓reduceIte]
+            exact collapsibleSelectTreeGo_bounds axis limit effSp hSp used cnt true rest h0 hle
+          · simp only [hHid, Bool.false_eq_true, ↓reduceIte]
+            have hCost : 0 ≤ effPad + innerRes.usedMain := by grind
+            generalize hCostEq : effPad + innerRes.usedMain = cost at hCost ⊢
+            by_cases hFit : used + gap + cost > limit
+            · simp only [hFit, ↓reduceIte]
+              exact collapsibleSelectTreeGo_bounds axis limit effSp hSp used cnt true rest h0 hle
+            · simp only [hFit, ↓reduceIte]
+              exact collapsibleSelectTreeGo_bounds axis limit effSp hSp
+                (used + gap + cost) (cnt + 1) false rest (by grind) (by grind)
+termination_by 2 * CollapsibleNode.listSize nodes
+decreasing_by
+  all_goals simp only [CollapsibleNode.listSize, CollapsibleNode.size]; omega
+end
+
+/-- Clean flat-list `Collapsible` result carrying explicit `selfHidden : Bool`. -/
 structure CollapsibleResult where
   items : List IdealItem
   selfHidden : Bool
 deriving Repr, DecidableEq, Inhabited
 
-/-- Clean axis-polymorphic `Collapsible` selector:
-    - Preserves `INVISIBLE` on survivors (never overwrites `.invisible → .visible`!).
-    - Accounts for `arr.measureSpacing` in fit test.
-    - Uses `minSize` for weighted items (not free 0px ghosts).
-    - Exposes `selfHidden = keepIds.isEmpty` explicitly for render & dynamic relayout checks. -/
+/-- Flat-list specialization of `collapsibleSelectTree` (preserves `INVISIBLE` on survivors). -/
 def collapsibleSelect (axis : Axis) (limit sp : Rat) (items : List IdealItem) : CollapsibleResult :=
-  let prioGe (a b : IdealItem) : Bool :=
-    match a.priority, b.priority with
-    | none, _ => true
-    | some _, none => false
-    | some pa, some pb => decide (pb ≤ pa)
-  let rec insertBy (x : IdealItem) : List IdealItem → List IdealItem
-    | [] => [x]
-    | y :: ys => if prioGe x y then x :: y :: ys else y :: insertBy x ys
-  let rec sortBy : List IdealItem → List IdealItem
-    | [] => []
-    | x :: xs => insertBy x (sortBy xs)
-  let rec select (used : Rat) (cnt : Nat) (overflow : Bool) : List IdealItem → List Nat
-    | [] => []
-    | it :: rest =>
-      if overflow || it.vis.isGone then select used cnt overflow rest
-      else
-        let gap := if cnt > 0 then sp else 0
-        -- Use `minSize` for weighted items so weighted items are NOT free 0px ghosts!
-        let cost := match it.weight with
-          | some _ => max 0 (it.minSize.main axis)
-          | none => max 0 (it.size.main axis)
-        if used + gap + cost > limit then select used cnt true rest
-        else it.id :: select (used + gap + cost) (cnt + 1) false rest
-  let keepIds := select 0 0 false (sortBy items)
+  let r := collapsibleSelectTree axis limit sp (items.map CollapsibleNode.leaf)
+  let keptIds := (r.selections.filter (·.kept)).map (·.id)
   { items := items.map fun it =>
-      if keepIds.contains it.id then it else { it with vis := .gone }
-    selfHidden := keepIds.isEmpty }
+      if keptIds.contains it.id then it else { it with vis := .gone }
+    selfHidden := r.selfHidden }
 
 def collapsibleFilter (axis : Axis) (limit sp : Rat) (items : List IdealItem) : List IdealItem :=
   (collapsibleSelect axis limit sp items).items
@@ -804,6 +999,298 @@ theorem ideal_fitBox_none_fits_selfHides :
     fitBoxSelect 50 200 cs = ⟨none, true⟩ := by
   decide +kernel
 
+/-- Child specification for `BoxLayout` (fixed size or fractional `fillMaxWidth`/`fillMaxHeight`). -/
+structure BoxItem where
+  id : Nat
+  size : Vec2
+  fillW : Option Rat := none
+  fillH : Option Rat := none
+  vis : Visibility := .visible
+deriving Repr, DecidableEq, Inhabited
+
+/-- Measure a single `BoxItem` under loose `(0..maxW, 0..maxH)` bounds matching `BoxLayout`. -/
+def BoxItem.measureIn (maxW maxH : Option Rat) (it : BoxItem) : Vec2 :=
+  let w := match it.fillW, maxW with
+    | some f, some mx => AxisBounds.clampVal ⟨0, some mx⟩ (mx * f)
+    | _, _ => AxisBounds.clampVal ⟨0, maxW⟩ (max 0 it.size.x)
+  let h := match it.fillH, maxH with
+    | some f, some my => AxisBounds.clampVal ⟨0, some my⟩ (my * f)
+    | _, _ => AxisBounds.clampVal ⟨0, maxH⟩ (max 0 it.size.y)
+  ⟨w, h⟩
+
+/-- Unified `BoxLayout` measurement & 9-way alignment placement:
+    - Measures every non-`GONE` child under loose `(0..c.horiz.hi, 0..c.vert.hi)`.
+    - Wraps to the max `(w, h)` over non-`GONE` children, then clamps into incoming `c`.
+    - Places each non-`GONE` child via `(Align.offset hAlign selfW cw, Align.offset vAlign selfH ch)`. -/
+def measureBox (hAlign vAlign : Align) (items : List BoxItem) (c : IdealConstraints) : PlaceResult :=
+  let active := items.filter fun it => !it.vis.isGone
+  let measured := active.map fun it => (it, it.measureIn c.horiz.hi c.vert.hi)
+  let maxW := measured.foldl (fun acc (_, s) => max acc s.x) (0 : Rat)
+  let maxH := measured.foldl (fun acc (_, s) => max acc s.y) (0 : Rat)
+  let selfW := c.horiz.clampVal maxW
+  let selfH := c.vert.clampVal maxH
+  let placed := measured.map fun (it, s) =>
+    let px := Align.offset hAlign selfW s.x
+    let py := Align.offset vAlign selfH s.y
+    { id := it.id, rect := ⟨px, py, s.x, s.y⟩, vis := it.vis : PlacedChild }
+  { w := selfW, h := selfH, contentW := selfW, contentH := selfH, children := placed }
+
+private theorem axisBounds_clampVal_le_hi (b : AxisBounds) (v mx : Rat)
+    (hb : b.valid) (hm : b.hi = some mx) : b.clampVal v ≤ mx := by
+  have h := (axisBounds_clampVal_in_bounds b v hb).2
+  rw [hm] at h
+  exact h
+
+/-- **`BoxLayout` Constraint Adherence**: output `(w, h)` always satisfies valid parent `c`. -/
+theorem ideal_box_respects_constraints (hAlign vAlign : Align) (items : List BoxItem)
+    (c : IdealConstraints) (hc : c.valid) :
+    let res := measureBox hAlign vAlign items c
+    c.horiz.lo ≤ res.w ∧ (∀ mx, c.horiz.hi = some mx → res.w ≤ mx) ∧
+    c.vert.lo ≤ res.h ∧ (∀ my, c.vert.hi = some my → res.h ≤ my) := by
+  dsimp only [measureBox]
+  exact ⟨(axisBounds_clampVal_in_bounds c.horiz _ hc.1).1,
+         fun mx hm => axisBounds_clampVal_le_hi c.horiz _ mx hc.1 hm,
+         (axisBounds_clampVal_in_bounds c.vert _ hc.2).1,
+         fun my hm => axisBounds_clampVal_le_hi c.vert _ my hc.2 hm⟩
+
+/-- **`BoxLayout` `GONE` Transparency**: stripping `GONE` items leaves `measureBox` identical. -/
+theorem ideal_box_gone_transparent (hAlign vAlign : Align) (items : List BoxItem)
+    (c : IdealConstraints) :
+    measureBox hAlign vAlign (items.filter fun it => !it.vis.isGone) c =
+      measureBox hAlign vAlign items c := by
+  have hIdem :
+      (items.filter fun it => !it.vis.isGone).filter (fun it => !it.vis.isGone) =
+        items.filter fun it => !it.vis.isGone := by
+    induction items with
+    | nil => rfl
+    | cons x xs ih =>
+      by_cases h : (!x.vis.isGone) = true <;> simp [List.filter, h, ih]
+  simp only [measureBox, hIdem]
+
+private def flowExceedsW (maxW : Option Rat) (candW : Rat) : Bool :=
+  match maxW with | none => false | some mw => decide (candW > mw)
+
+private def flowExceedsH (maxH : Option Rat) (candH : Rat) : Bool :=
+  match maxH with | none => false | some mh => decide (candH > mh)
+
+private def flowItemW (maxW : Option Rat) (it : IdealItem) : Rat :=
+  match it.weight with
+  | some _ => max 0 it.minSize.x
+  | none => AxisBounds.clampVal ⟨0, maxW⟩ (max 0 it.size.x)
+
+private def flowItemH (maxH : Option Rat) (it : IdealItem) : Rat :=
+  match it.weight with
+  | some _ => max 0 it.size.y
+  | none => AxisBounds.clampVal ⟨0, maxH⟩ (max 0 it.size.y)
+
+private def flowCandW (curRow : List IdealItem) (curW gap compW : Rat) : Rat :=
+  if curRow.isEmpty then compW else curW + gap + compW
+
+/-- Line segmentation for `FlowLayout` matching `FlowLayout.segmentComponentsCompositional`:
+    - Skips `GONE` items cleanly without affecting row counts or spacing.
+    - Respects `maxItems` (`maxItemsInEachRow`), `maxLines`, `maxW`, `maxH`, and
+      `gap = arr.measureSpacing` (`0` for `SPACE_*`).
+    - Weighted items use `max 0 it.minSize.x` for segmentation width.
+    - Overflowing items past `maxLines` or `maxH` are dropped (`OVERRIDE_GONE` in Java). -/
+def segmentFlowLoop (maxW maxH : Option Rat) (gap : Rat) (maxItems maxLines : Nat)
+    (rows : List (List IdealItem)) (curRow : List IdealItem)
+    (curW curRowMaxH curTotalH : Rat) (overflow : Bool) :
+    List IdealItem → List (List IdealItem)
+  | [] => rows ++ [curRow]
+  | it :: rest =>
+    if it.vis.isGone then
+      segmentFlowLoop maxW maxH gap maxItems maxLines rows curRow curW curRowMaxH curTotalH overflow rest
+    else if overflow then
+      segmentFlowLoop maxW maxH gap maxItems maxLines rows curRow curW curRowMaxH curTotalH true rest
+    else
+      let compW := flowItemW maxW it
+      let compH := flowItemH maxH it
+      let candW := flowCandW curRow curW gap compW
+      if !curRow.isEmpty && (flowExceedsW maxW candW || decide (curRow.length ≥ maxItems)) then
+        if decide (rows.length + 1 ≥ maxLines) || flowExceedsH maxH (curTotalH + curRowMaxH + compH) then
+          segmentFlowLoop maxW maxH gap maxItems maxLines rows curRow curW curRowMaxH curTotalH true rest
+        else
+          segmentFlowLoop maxW maxH gap maxItems maxLines (rows ++ [curRow]) [it] compW compH (curTotalH + curRowMaxH) false rest
+      else if curRow.isEmpty && (maxLines == 0 || maxItems == 0 || flowExceedsH maxH (curTotalH + compH)) then
+        segmentFlowLoop maxW maxH gap maxItems maxLines rows curRow curW curRowMaxH curTotalH true rest
+      else
+        segmentFlowLoop maxW maxH gap maxItems maxLines rows (curRow ++ [it]) candW (max curRowMaxH compH) curTotalH false rest
+
+/-- Segment non-`GONE` flow items into non-empty rows. -/
+def segmentFlow (maxW maxH : Option Rat) (hArr : Arrange) (maxItems maxLines : Nat)
+    (items : List IdealItem) : List (List IdealItem) :=
+  (segmentFlowLoop maxW maxH hArr.measureSpacing maxItems maxLines [] [] 0 0 0 false items).filter
+    fun row => !row.isEmpty
+
+/-- Place one already-measured row of `FlowLayout` children across `selfW` at vertical offset `posY`. -/
+def placeFlowRow (hArr : Arrange) (vAlign : Align) (selfW rowH posY : Rat)
+    (chs : List PlacedChild) : List PlacedChild :=
+  let sumW := chs.foldl (fun acc ch => acc + ch.rect.w) (0 : Rat)
+  let (startX, stepGap) := hArr.params selfW sumW chs.length
+  let rec go (curX : Rat) : List PlacedChild → List PlacedChild
+    | [] => []
+    | ch :: rest =>
+      let py := posY + Align.offset vAlign rowH ch.rect.h
+      let placed : PlacedChild :=
+        { ch with rect := ⟨curX, py, ch.rect.w, ch.rect.h⟩ }
+      placed :: go (curX + ch.rect.w + stepGap) rest
+  go startX chs
+
+/-- Unified `FlowLayout` measurement & multi-row placement:
+    - Segments active items into rows via `segmentFlow`.
+    - Measures each row with `measureLinear .horizontal hArr vAlign`.
+    - Wraps `(totalW, totalH)` = `(max rowW, sum rowH)` and clamps into `c`.
+    - Aligns the vertical stack via `Align.offset vAlign selfH rowsH` and places each row
+      across `selfW` via `placeFlowRow`. -/
+def measureFlow (hArr : Arrange) (vAlign : Align) (maxItems maxLines : Nat)
+    (items : List IdealItem) (c : IdealConstraints) : PlaceResult :=
+  let rows := segmentFlow c.horiz.hi c.vert.hi hArr maxItems maxLines items
+  let rowMeasures := rows.map fun row =>
+    measureLinear .horizontal hArr vAlign row ⟨⟨0, c.horiz.hi⟩, ⟨0, c.vert.hi⟩, (none, none)⟩
+  let totalW := rowMeasures.foldl (fun acc r => max acc r.w) (0 : Rat)
+  let totalH := rowMeasures.foldl (fun acc r => acc + r.h) (0 : Rat)
+  let selfW := c.horiz.clampVal totalW
+  let selfH := c.vert.clampVal totalH
+  let startY := Align.offset vAlign selfH totalH
+  let rec placeAll (curY : Rat) : List PlaceResult → List PlacedChild
+    | [] => []
+    | r :: rs => placeFlowRow hArr vAlign selfW r.h curY r.children ++ placeAll (curY + r.h) rs
+  { w := selfW, h := selfH, contentW := selfW, contentH := selfH,
+    children := placeAll startY rowMeasures }
+
+/-- **`FlowLayout` Constraint Adherence**: output `(w, h)` always satisfies valid parent `c`. -/
+theorem ideal_flow_respects_constraints (hArr : Arrange) (vAlign : Align)
+    (maxItems maxLines : Nat) (items : List IdealItem)
+    (c : IdealConstraints) (hc : c.valid) :
+    let res := measureFlow hArr vAlign maxItems maxLines items c
+    c.horiz.lo ≤ res.w ∧ (∀ mx, c.horiz.hi = some mx → res.w ≤ mx) ∧
+    c.vert.lo ≤ res.h ∧ (∀ my, c.vert.hi = some my → res.h ≤ my) := by
+  dsimp only [measureFlow]
+  exact ⟨(axisBounds_clampVal_in_bounds c.horiz _ hc.1).1,
+         fun mx hm => axisBounds_clampVal_le_hi c.horiz _ mx hc.1 hm,
+         (axisBounds_clampVal_in_bounds c.vert _ hc.2).1,
+         fun my hm => axisBounds_clampVal_le_hi c.vert _ my hc.2 hm⟩
+
+private theorem segmentFlowLoop_gone_transparent (maxW maxH : Option Rat) (gap : Rat)
+    (maxItems maxLines : Nat) (items : List IdealItem) :
+    ∀ rows curRow curW curRowMaxH curTotalH overflow,
+      segmentFlowLoop maxW maxH gap maxItems maxLines rows curRow curW curRowMaxH curTotalH overflow
+        (items.filter fun it => !it.vis.isGone) =
+      segmentFlowLoop maxW maxH gap maxItems maxLines rows curRow curW curRowMaxH curTotalH overflow
+        items := by
+  induction items with
+  | nil => intros; rfl
+  | cons x xs ih =>
+    intro rows curRow curW curRowMaxH curTotalH overflow
+    by_cases hg : x.vis.isGone = true
+    · simp [List.filter, hg, segmentFlowLoop, ih]
+    · have hgf : x.vis.isGone = false := by
+        cases h : x.vis.isGone <;> simp_all
+      simp only [List.filter_cons, hgf, Bool.not_false, ↓reduceIte]
+      simp only [segmentFlowLoop, hgf, Bool.false_eq_true, ↓reduceIte, ih]
+
+/-- **`FlowLayout` `GONE` Transparency**: stripping `GONE` items leaves `measureFlow` identical. -/
+theorem ideal_flow_gone_transparent (hArr : Arrange) (vAlign : Align)
+    (maxItems maxLines : Nat) (items : List IdealItem) (c : IdealConstraints) :
+    measureFlow hArr vAlign maxItems maxLines (items.filter fun it => !it.vis.isGone) c =
+      measureFlow hArr vAlign maxItems maxLines items c := by
+  simp only [measureFlow, segmentFlow, segmentFlowLoop_gone_transparent]
+
+private theorem segmentFlowLoop_row_count_le (maxW maxH : Option Rat) (gap : Rat)
+    (maxItems maxLines : Nat) (items : List IdealItem) :
+    ∀ rows curRow curW curRowMaxH curTotalH overflow,
+      (curRow.isEmpty = true → rows = []) →
+      rows.length + (if curRow.isEmpty then 0 else 1) ≤ maxLines →
+      ((segmentFlowLoop maxW maxH gap maxItems maxLines rows curRow curW curRowMaxH curTotalH
+          overflow items).filter fun r => !r.isEmpty).length ≤ maxLines := by
+  induction items with
+  | nil =>
+    intro rows curRow curW curRowMaxH curTotalH overflow _ hle
+    simp only [segmentFlowLoop, List.filter_append, List.length_append]
+    have hrows : (rows.filter fun r => !r.isEmpty).length ≤ rows.length :=
+      List.length_filter_le _ _
+    cases curRow with
+    | nil =>
+      simp only [List.isEmpty_nil, ↓reduceIte, Nat.add_zero] at hle
+      simp [List.filter]
+      omega
+    | cons _ _ =>
+      simp only [List.isEmpty_cons, Bool.false_eq_true, ↓reduceIte] at hle
+      simp [List.filter]
+      omega
+  | cons x xs ih =>
+    intro rows curRow curW curRowMaxH curTotalH overflow hemp hle
+    simp only [segmentFlowLoop]
+    by_cases hg : x.vis.isGone = true
+    · simp only [hg, ↓reduceIte]; exact ih _ _ _ _ _ _ hemp hle
+    · simp only [hg, Bool.false_eq_true, ↓reduceIte]
+      by_cases hov : overflow = true
+      · simp only [hov, ↓reduceIte]; exact ih _ _ _ _ _ _ hemp hle
+      · simp only [hov, Bool.false_eq_true, ↓reduceIte]
+        split
+        · split
+          · exact ih _ _ _ _ _ _ hemp hle
+          · rename_i hNotOver
+            have hlt : rows.length + 1 < maxLines := by
+              simp only [Bool.or_eq_true, decide_eq_true_eq, not_or] at hNotOver
+              omega
+            apply ih
+            · intro h; exact Bool.noConfusion h
+            · simp only [List.length_append, List.length_singleton, List.isEmpty_cons,
+                Bool.false_eq_true, ↓reduceIte]
+              omega
+        · split
+          · exact ih _ _ _ _ _ _ hemp hle
+          · rename_i hEmptyOver
+            apply ih
+            · intro h
+              cases curRow <;> exact Bool.noConfusion h
+            · cases curRow with
+              | nil =>
+                have hrowsNil : rows = [] := hemp rfl
+                subst hrowsNil
+                simp only [List.isEmpty_nil, Bool.true_and, Bool.or_eq_true, beq_iff_eq,
+                  not_or] at hEmptyOver
+                simp only [List.length_nil, List.nil_append, List.isEmpty_cons,
+                  Bool.false_eq_true, ↓reduceIte]
+                omega
+              | cons _ _ =>
+                simp only [List.isEmpty_cons, Bool.false_eq_true, ↓reduceIte] at hle ⊢
+                exact hle
+
+/-- **`FlowLayout` `maxLines` Bound**: `segmentFlow` never emits more than `maxLines` rows. -/
+theorem ideal_flow_respects_maxLines (maxW maxH : Option Rat) (hArr : Arrange)
+    (maxItems maxLines : Nat) (items : List IdealItem) :
+    (segmentFlow maxW maxH hArr maxItems maxLines items).length ≤ maxLines := by
+  unfold segmentFlow
+  exact segmentFlowLoop_row_count_le maxW maxH hArr.measureSpacing maxItems maxLines items
+    [] [] 0 0 0 false (fun _ => rfl) (by simp)
+
+/-- Safe normalized state index for `StateLayout` (falls back to `0` on out-of-bounds index,
+    matching `StateLayout.normalizeLayoutIndex` and preventing OOB crash D40/D45). -/
+def selectStateIndex (count : Nat) (rawIdx : Int) : Option Nat :=
+  if count == 0 then none
+  else if rawIdx < 0 || rawIdx ≥ (count : Int) then some 0
+  else some rawIdx.toNat
+
+/-- **`StateLayout` Index Safety**: any returned index is strictly in-bounds (`k < count`). -/
+theorem ideal_state_index_in_bounds (count : Nat) (rawIdx : Int) (k : Nat)
+    (hk : selectStateIndex count rawIdx = some k) : k < count := by
+  unfold selectStateIndex at hk
+  by_cases hz : count = 0
+  · simp [hz] at hk
+  · have hne : (count == 0) = false := by simp [hz]
+    simp only [hne, Bool.false_eq_true, ↓reduceIte] at hk
+    split at hk
+    · simp only [Option.some.injEq] at hk
+      subst hk
+      omega
+    · rename_i hIn
+      simp only [Option.some.injEq] at hk
+      subst hk
+      simp only [Bool.or_eq_true, decide_eq_true_eq, not_or] at hIn
+      omega
+
 /-- Clean topmost-visible-interactive z-order hit-test (fixes D33 & M1.5). -/
 def zOrderHitTest (children : List PlacedChild) (px py : Rat) : Option Nat :=
   let rec insertZ (x : PlacedChild) : List PlacedChild → List PlacedChild
@@ -832,6 +1319,9 @@ structure EasingFn where
   eval : Rat → Rat
   atZero : eval 0 = 0
   atOne : eval 1 = 1
+
+def linearEasing : EasingFn :=
+  { eval := fun x => x, atZero := rfl, atOne := rfl }
 
 /-- Pure stateless 5-field interpolation track (replaces 19-field imperative `SpecAnimMeasure`
     AND eliminates `RootAnimateMeasure` as a separate 3-clock subclass!). -/
@@ -994,16 +1484,123 @@ theorem ideal_presence_hidden_to_hidden_silent (v1 v2 : Visibility)
   unfold PresenceTrack.retarget PresenceTrack.alpha
   simp [ha1, ha2]
 
+/-- Whether a `PresenceTrack` is currently inside its frozen delay window (`0 < delay ∧ now - sT < delay`). -/
+def PresenceTrack.inFrozenDelay (pt : PresenceTrack) (now : Rat) : Bool :=
+  match pt with
+  | .steady _ => false
+  | .fading _ _ sT delay _ _ _ =>
+    let d := max 0 delay
+    decide (0 < d ∧ now - sT < d)
+
+/-- Raw eased `[0, 1]` progress of a `PresenceTrack` (`0` during frozen delay, `1` when steady/done). -/
+def PresenceTrack.progress (pt : PresenceTrack) (now : Rat) : Rat :=
+  match pt with
+  | .steady _ => 1
+  | .fading sA tA sT delay dur eas _ =>
+    let d := max 0 delay
+    if 0 < d ∧ now - sT < d then 0
+    else (Track.mk sA tA (sT + d) dur eas).progress now
+
+/-- Whether a `PresenceTrack` has completed by elapsed time (`max 0 delay + max 0 dur ≤ now - sT`). -/
+def PresenceTrack.isDone (pt : PresenceTrack) (now : Rat) : Bool :=
+  match pt with
+  | .steady _ => true
+  | .fading _ _ sT delay dur _ _ =>
+    decide (max 0 delay + max 0 dur ≤ now - sT)
+
+/-- **Universal Frozen-Delay Law (`AFTER` Sequencing)**:
+    During any positive frozen delay (`0 < delay ∧ now - sT < delay`), `inFrozenDelay = true`,
+    `progress = 0`, and `alpha` stays clamped at `startAlpha`. -/
+theorem ideal_presence_frozen_delay_holds_start
+    (sA tA sT delay dur now : Rat) (eas : EasingFn) (tv : Visibility)
+    (hDelay : 0 < delay) (hBefore : now - sT < delay) :
+    let pt := PresenceTrack.fading sA tA sT delay dur eas tv
+    pt.inFrozenDelay now = true ∧ pt.progress now = 0 ∧ pt.alpha now = clamp 0 1 sA := by
+  dsimp only
+  have hm : max 0 delay = delay := by grind
+  have hle : now - sT ≤ delay := by grind
+  refine ⟨?_, ?_, ?_⟩
+  · unfold PresenceTrack.inFrozenDelay; simp [hm, hDelay, hBefore]
+  · unfold PresenceTrack.progress; simp [hm, hDelay, hBefore]
+  · unfold PresenceTrack.alpha; simp [hm, hle]
+
+/-- **Universal Linear-Easing Midpoint Law**:
+    At `tMid = sT + delay + dur / 2` (for `0 ≤ delay`, `0 < dur`), the track has left its frozen
+    delay, `progress = 1 / 2`, and `alpha = clamp 0 1 ((sA + tA) / 2)`. -/
+theorem ideal_presence_linear_midpoint
+    (sA tA sT delay dur : Rat) (tv : Visibility)
+    (hDelay : 0 ≤ delay) (hDur : 0 < dur) :
+    let pt := PresenceTrack.fading sA tA sT delay dur linearEasing tv
+    let tMid := sT + delay + dur / 2
+    pt.inFrozenDelay tMid = false ∧
+    pt.progress tMid = 1 / 2 ∧
+    pt.alpha tMid = clamp 0 1 ((sA + tA) / 2) := by
+  dsimp only
+  have hmd : max 0 delay = delay := by grind
+  have hmdur : max 0 dur = dur := by grind
+  have hNotLt : ¬ (sT + delay + dur / 2 - sT < delay) := by grind
+  have hNotLeD : ¬ (sT + delay + dur / 2 - sT ≤ delay) := by grind
+  have hNotLe0 : ¬ (sT + delay + dur / 2 - (sT + delay) ≤ 0) := by grind
+  have hNotLeDur : ¬ (dur ≤ 0) := by grind
+  have hNotDone : ¬ (dur ≤ sT + delay + dur / 2 - (sT + delay)) := by grind
+  have hDiv : (sT + delay + dur / 2 - (sT + delay)) / dur = 1 / 2 := by
+    have hne : dur ≠ 0 := by grind
+    have hnum : sT + delay + dur / 2 - (sT + delay) = dur / 2 := by grind
+    rw [hnum]; grind
+  refine ⟨?_, ?_, ?_⟩
+  · unfold PresenceTrack.inFrozenDelay; simp [hmd, hNotLt]
+  · unfold PresenceTrack.progress Track.progress linearEasing
+    simp [hmd, hmdur, hNotLt, hNotLe0, hNotLeDur, hNotDone, hDiv]
+  · unfold PresenceTrack.alpha Track.eval Track.progress linearEasing
+    simp only [hmd, hmdur, hNotLeD, hNotLe0, hNotLeDur, hNotDone, hDiv, ↓reduceIte]
+    have hAvg : sA * (1 - 1 / 2) + tA * (1 / 2) = (sA + tA) / 2 := by grind
+    rw [hAvg]
+
+/-- **Universal Presence Completion Snap Law**:
+    At `tDone = sT + delay + dur` (for `0 ≤ delay`, `0 < dur`, ANY easing curve), `isDone = true`
+    and `alpha = clamp 0 1 tA`. -/
+theorem ideal_presence_done_at_end
+    (sA tA sT delay dur : Rat) (eas : EasingFn) (tv : Visibility)
+    (hDelay : 0 ≤ delay) (hDur : 0 < dur) :
+    let pt := PresenceTrack.fading sA tA sT delay dur eas tv
+    let tDone := sT + delay + dur
+    pt.isDone tDone = true ∧ pt.alpha tDone = clamp 0 1 tA := by
+  dsimp only
+  have hmd : max 0 delay = delay := by grind
+  have hmdur : max 0 dur = dur := by grind
+  have hDone : delay + dur ≤ sT + delay + dur - sT := by grind
+  have hNotLeD : ¬ (sT + delay + dur - sT ≤ delay) := by grind
+  have hNotLe0 : ¬ (sT + delay + dur - (sT + delay) ≤ 0) := by grind
+  have hNotLeDur : ¬ (dur ≤ 0) := by grind
+  have hLeDur : dur ≤ sT + delay + dur - (sT + delay) := by grind
+  refine ⟨by unfold PresenceTrack.isDone; simp [hmd, hmdur, hDone], ?_⟩
+  unfold PresenceTrack.alpha Track.eval Track.progress
+  simp only [hmd, hmdur, hNotLeD, hNotLe0, hNotLeDur, hLeDur, ↓reduceIte]
+  have hOne : sA * (1 - 1) + tA * 1 = tA := by grind
+  rw [hOne]
+
 /-- Component state with DUAL-BOX Layout-vs-Presented separation:
     - `layout` is owned exclusively by Measure/Layout (immune to animations!).
     - `geomAnim`, `presence`, and `exitBox?` drive the pre-paint Animation Tick `presented(now)`,
       which publishes live `ComponentValue` (`POS_X/Y`, `POS_ROOT_X/Y`, `WIDTH/HEIGHT`),
-      decorator sizes, and hit-testing WITHOUT ever writing back into `layout`! -/
+      decorator sizes, and hit-testing WITHOUT ever writing back into `layout`!
+    - `firstLayout` marks freshly inflated components that have not yet been laid out
+      (matches Java `Component.mFirstLayout`). -/
 structure IdealComponent where
   layout : LayoutSnapshot
   geomAnim : Option (Track Rect) := none
   presence : PresenceTrack := .steady .visible
   exitBox? : Option Rect := none
+  firstLayout : Bool := false
+
+/-- Freshly inflated component before its first layout pass (matches Java `Component`:
+    `mFirstLayout = true`, `mLayout = (0, 0, 0, 0)`, `mLayoutVisibility = VISIBLE`). -/
+def IdealComponent.uninitialized : IdealComponent :=
+  { layout := ⟨some ⟨0, 0, 0, 0⟩, .visible⟩,
+    geomAnim := none,
+    presence := .steady .visible,
+    exitBox? := none,
+    firstLayout := true }
 
 /-- Evaluate the live presented rectangle at timestamp `now` during the pre-paint Animation Tick. -/
 def IdealComponent.presentedBox (c : IdealComponent) (now : Rat) : Option Rect :=
@@ -1014,13 +1611,36 @@ def IdealComponent.presentedBox (c : IdealComponent) (now : Rat) : Option Rect :
     | some b => some b
     | none => if c.presence.alpha now > 0 then c.exitBox? else none
 
+/-- Cross-state transition origin handoff (matches `Component.seedCompositionalTransitionOrigin`
+    called by `StateLayout.measure` when switching from an active state component `source` to a
+    distinct counterpart `target` in the newly selected state):
+    - If `source.firstLayout = true`, `source` has never been laid out, so `target` is NOT seeded
+      (prevents flying in from uninitialized `(0, 0, 0, 0)` on initial startup).
+    - Otherwise, copies `source`'s live presented bounds at `now` (and `source.layout.vis`) into
+      `target.layout`, clears any stale `target.geomAnim`, and clears `target.firstLayout`. -/
+def IdealComponent.seedTransitionOrigin (target source : IdealComponent) (now : Rat) :
+    IdealComponent :=
+  if source.firstLayout then target
+  else
+    let srcBox? : Option Rect :=
+      match source.geomAnim with
+      | some tr => some (tr.eval rectLerp now)
+      | none => source.layout.box?
+    { layout := ⟨srcBox?, source.layout.vis⟩,
+      geomAnim := none,
+      presence := .steady source.layout.vis,
+      exitBox? := none,
+      firstLayout := false }
+
 /-- Updating layout on a component NEVER overwrites an active `presence` fade when target
     visibility is unchanged (Bug S1 is structurally impossible!), and NEVER touches `presence`
-    when only geometry changes (Bug S2 is structurally impossible!). -/
+    when only geometry changes (Bug S2 is structurally impossible!). On the component's first
+    layout (`firstLayout = true`), it snaps directly to `next` without animating from `(0, 0)`. -/
 def IdealComponent.applyLayout (c : IdealComponent) (next : LayoutSnapshot)
     (animEnabled : Bool) (dur visDur : Rat) (eas : EasingFn) (now : Rat) : IdealComponent :=
-  if !animEnabled then
-    { layout := next, geomAnim := none, presence := .steady next.vis, exitBox? := none }
+  if c.firstLayout || !animEnabled then
+    { layout := next, geomAnim := none, presence := .steady next.vis,
+      exitBox? := none, firstLayout := false }
   else
     let curPresented := c.presentedBox now
     let nextGeom : Option (Track Rect) :=
@@ -1039,23 +1659,136 @@ def IdealComponent.applyLayout (c : IdealComponent) (next : LayoutSnapshot)
       match next.box? with
       | some _ => none
       | none => curPresented
-    { layout := next, geomAnim := nextGeom, presence := nextPres, exitBox? := nextExitBox }
+    { layout := next, geomAnim := nextGeom, presence := nextPres,
+      exitBox? := nextExitBox, firstLayout := false }
 
 /-- **Structural Immunity Theorem (Fixes D46a, D47c, D50, D53, S1, S2 in One Stroke!)**:
     1. `applyLayout` ALWAYS records exact `next` in `layout` (never corrupted by animation!).
     2. Disabling animation ALWAYS clears `geomAnim` and snaps `presence` to `.steady next.vis`.
-    3. Re-running layout mid-exit (`c.layout.vis = next.vis = .gone`) ALWAYS preserves `c.presence`! -/
+    3. Re-running layout mid-exit (`c.firstLayout = false`, `c.layout.vis = next.vis = .gone`)
+       ALWAYS preserves `c.presence`! -/
 theorem ideal_component_layout_render_separation (c : IdealComponent) (next : LayoutSnapshot)
     (animEnabled : Bool) (dur visDur : Rat) (eas : EasingFn) (now : Rat) :
     (c.applyLayout next animEnabled dur visDur eas now).layout = next ∧
     (animEnabled = false →
       (c.applyLayout next false dur visDur eas now).geomAnim = none) ∧
-    (animEnabled = true → c.layout.vis = next.vis →
+    (c.firstLayout = false → animEnabled = true → c.layout.vis = next.vis →
       (c.applyLayout next true dur visDur eas now).presence = c.presence) := by
   refine ⟨?_, ?_, ?_⟩
   · unfold IdealComponent.applyLayout; split <;> rfl
   · intro _; unfold IdealComponent.applyLayout; simp
-  · intro _ hvis; unfold IdealComponent.applyLayout; simp [hvis]
+  · intro hfl _ hvis; unfold IdealComponent.applyLayout; simp [hfl, hvis]
+
+/-- **First Cross-State Handoff Theorem (Anti-(0,0)-Origin Regression Law)**:
+    When `StateLayout` transitions for the first time from a previously laid-out component `prev`
+    (with visible box `b0`) to a freshly inflated `IdealComponent.uninitialized` counterpart in
+    the target state (whose raw uninitialized `layout` is `(0, 0, 0, 0)`), seeding via
+    `seedTransitionOrigin` followed by `applyLayout` to `b1` guarantees:
+    1. Authoritative layout is immediately `b1`.
+    2. Presented box at `now` is `some b0` — NEVER `(0, 0, 0, 0)`!
+    3. Presented box at `now + dur` snaps cleanly to `some b1`. -/
+theorem ideal_first_state_handoff_starts_at_previous_box
+    (prev : IdealComponent) (b0 b1 : Rect) (dur visDur : Rat) (eas : EasingFn) (now : Rat)
+    (hLaidOut : prev.firstLayout = false)
+    (hIdle : prev.geomAnim = none)
+    (hPrevBox : prev.layout = ⟨some b0, .visible⟩)
+    (hDur : 0 < dur) :
+    let seeded := IdealComponent.uninitialized.seedTransitionOrigin prev now
+    let after := seeded.applyLayout ⟨some b1, .visible⟩ true dur visDur eas now
+    after.layout = ⟨some b1, .visible⟩ ∧
+    after.presentedBox now = some b0 ∧
+    after.presentedBox (now + dur) = some b1 := by
+  dsimp only
+  have hSeed : IdealComponent.uninitialized.seedTransitionOrigin prev now =
+      { layout := ⟨some b0, .visible⟩, geomAnim := none, presence := .steady .visible,
+        exitBox? := none, firstLayout := false } := by
+    unfold IdealComponent.seedTransitionOrigin
+    simp [hLaidOut, hIdle, hPrevBox]
+  rw [hSeed]
+  by_cases hEq : b0 = b1
+  · subst hEq
+    unfold IdealComponent.applyLayout IdealComponent.presentedBox
+    simp
+  · have hBeq : (b0 == b1) = false := beq_false_of_ne hEq
+    have hAfter :
+        ({ layout := ⟨some b0, .visible⟩, geomAnim := none, presence := .steady .visible,
+           exitBox? := none, firstLayout := false } : IdealComponent).applyLayout
+          ⟨some b1, .visible⟩ true dur visDur eas now =
+        { layout := ⟨some b1, .visible⟩,
+          geomAnim := some ⟨b0, b1, now, max 0 dur, eas⟩,
+          presence := .steady .visible,
+          exitBox? := none,
+          firstLayout := false } := by
+      unfold IdealComponent.applyLayout
+      simp [hBeq]
+    rw [hAfter]
+    refine ⟨rfl, ?_, ?_⟩
+    · unfold IdealComponent.presentedBox Track.eval Track.progress
+      have hmax : max 0 (max 0 dur) = dur := by grind
+      have hnotle : ¬ (dur ≤ 0) := by grind
+      have hsub : now - now = 0 := by grind
+      simp [hmax, hnotle, hsub, rectLerp_zero]
+    · unfold IdealComponent.presentedBox Track.eval Track.progress
+      have hmax : max 0 (max 0 dur) = dur := by grind
+      have hnotle : ¬ (dur ≤ 0) := by grind
+      have hsub : now + dur - now = dur := by grind
+      simp [hmax, hnotle, hsub, rectLerp_one]
+
+/-- **Universal Mid-Flight Cross-State $C^0$ Continuity Theorem**:
+    When `StateLayout` switches mid-flight from an animating component `prev` (on ANY track `tr`
+    and ANY easing curve) to ANY counterpart `target` (whether freshly uninitialized OR carrying
+    a stale `geomAnim` from an earlier visit), `seedTransitionOrigin` followed by `applyLayout`
+    produces ZERO visual discontinuity at `now` (`presentedBox now = prev.presentedBox now`)! -/
+theorem ideal_mid_flight_state_handoff_c0_continuous
+    (target prev : IdealComponent) (tr : Track Rect) (b2 : Rect)
+    (dur visDur : Rat) (eas : EasingFn) (now : Rat)
+    (hLaidOut : prev.firstLayout = false)
+    (hAnim : prev.geomAnim = some tr)
+    (hDur : 0 < dur) :
+    let seeded := target.seedTransitionOrigin prev now
+    let after := seeded.applyLayout ⟨some b2, .visible⟩ true dur visDur eas now
+    after.presentedBox now = prev.presentedBox now ∧
+    after.layout = ⟨some b2, .visible⟩ := by
+  dsimp only
+  have hPrevPres : prev.presentedBox now = some (tr.eval rectLerp now) := by
+    unfold IdealComponent.presentedBox; simp [hAnim]
+  rw [hPrevPres]
+  have hSeed : target.seedTransitionOrigin prev now =
+      { layout := ⟨some (tr.eval rectLerp now), prev.layout.vis⟩,
+        geomAnim := none, presence := .steady prev.layout.vis,
+        exitBox? := none, firstLayout := false } := by
+    unfold IdealComponent.seedTransitionOrigin
+    simp [hLaidOut, hAnim]
+  rw [hSeed]
+  generalize tr.eval rectLerp now = curB
+  by_cases hEq : curB = b2
+  · subst hEq
+    unfold IdealComponent.applyLayout IdealComponent.presentedBox
+    simp
+  · have hBeq : (curB == b2) = false := beq_false_of_ne hEq
+    refine ⟨?_, by unfold IdealComponent.applyLayout; simp⟩
+    unfold IdealComponent.applyLayout
+    simp only [Bool.false_or, Bool.not_true, Bool.false_eq_true, ↓reduceIte, hBeq]
+    unfold IdealComponent.presentedBox Track.eval Track.progress
+    have hmax : max 0 (max 0 dur) = dur := by grind
+    have hnotle : ¬ (dur ≤ 0) := by grind
+    have hsub : now - now = 0 := by grind
+    simp [hmax, hnotle, hsub, rectLerp_zero]
+
+/-- **Unlaid-Out Source Guard Theorem**:
+    If the previous state's component was never laid out (`prev.firstLayout = true`),
+    `seedTransitionOrigin` refuses to seed from its uninitialized `(0, 0, 0, 0)` bounds, so
+    `target.applyLayout` snaps directly to `b1` with `geomAnim = none`. -/
+theorem ideal_unlaid_out_source_never_flies_from_zero
+    (prev : IdealComponent) (b1 : Rect) (dur visDur : Rat) (eas : EasingFn) (now : Rat)
+    (hUnlaidOut : prev.firstLayout = true) :
+    let seeded := IdealComponent.uninitialized.seedTransitionOrigin prev now
+    let after := seeded.applyLayout ⟨some b1, .visible⟩ true dur visDur eas now
+    after.geomAnim = none ∧ after.presentedBox now = some b1 ∧ after.firstLayout = false := by
+  dsimp only
+  unfold IdealComponent.seedTransitionOrigin IdealComponent.uninitialized
+    IdealComponent.applyLayout IdealComponent.presentedBox
+  simp [hUnlaidOut]
 
 /-- Live `ComponentValue` snapshot published during the pre-paint Animation Tick
     (equivalent to `CoreDocument.paint` running `animatingBounds` before `PAINT`). -/
@@ -1096,9 +1829,6 @@ def tickTreeList (parentRootX parentRootY now : Rat) : List IdealTree → List (
   | t :: ts => tickTree parentRootX parentRootY now t ++ tickTreeList parentRootX parentRootY now ts
 end
 
-def linearEasing : EasingFn :=
-  { eval := fun x => x, atZero := rfl, atOne := rfl }
-
 /-- **Live Ancestor-to-Descendant `POS_ROOT` Propagation Law**:
     When parent `P` animates from `x = 0` to `x = 100` (at midpoint `now = 50`, `P.presented.x = 50`),
     a **non-animating** child `C` at local `x = 10` publishes live `posRootX = 60` while `P.layout`
@@ -1116,6 +1846,316 @@ theorem ideal_tick_propagates_ancestor_motion_to_descendant_root_pos :
       (2, ⟨10, 20, 60, 20, 40, 30, 1⟩)
     ] ∧ parentComp.layout.box? = some ⟨100, 0, 200, 100⟩ := by
   decide +kernel
+
+/-! ### Multi-Frame Tree-Recursive Layout, Unmeasured `GONE` Subtree Preservation,
+        & Exit-Fade Child Rendering -/
+
+/-- Sparse per-pass measurement table (mirrors Java `MeasurePass`): unmeasured descendants of
+    `GONE` / `OVERRIDE_GONE` containers are absent (`none`). -/
+abbrev MeasureMap := Nat → Option LayoutSnapshot
+
+mutual
+/-- Structural node measure on `IdealTree` used to prove total termination of tree-recursive
+    layout even after `prepareListForAncestorEnter` rewrites descendant components. -/
+def IdealTree.nodeWeight : IdealTree → Nat
+  | .node _ _ children => 1 + IdealTree.listNodeWeight children
+
+def IdealTree.listNodeWeight : List IdealTree → Nat
+  | [] => 0
+  | t :: ts => 1 + t.nodeWeight + IdealTree.listNodeWeight ts
+end
+
+mutual
+/-- Resets `firstLayout := true` and clears stale `geomAnim` across a subtree when an ancestor
+    transitions from `GONE` to `VISIBLE` (mirrors `Component.prepareChildrenForAncestorEnterFromGone`),
+    so descendants snap cleanly to newly measured coordinates inside the ancestor's enter fade
+    instead of sliding from stale coordinates captured at a previous container size. -/
+def prepareSubtreeForAncestorEnter : IdealTree → IdealTree
+  | .node id comp children =>
+    .node id { comp with geomAnim := none, firstLayout := true }
+      (prepareListForAncestorEnter children)
+
+def prepareListForAncestorEnter : List IdealTree → List IdealTree
+  | [] => []
+  | t :: ts => prepareSubtreeForAncestorEnter t :: prepareListForAncestorEnter ts
+end
+
+mutual
+private theorem prepareSubtreeForAncestorEnter_nodeWeight :
+    ∀ t : IdealTree, (prepareSubtreeForAncestorEnter t).nodeWeight = t.nodeWeight
+  | .node _ _ children => by
+    simp only [prepareSubtreeForAncestorEnter, IdealTree.nodeWeight,
+      prepareListForAncestorEnter_nodeWeight]
+
+private theorem prepareListForAncestorEnter_nodeWeight :
+    ∀ ts : List IdealTree,
+      IdealTree.listNodeWeight (prepareListForAncestorEnter ts) = IdealTree.listNodeWeight ts
+  | [] => rfl
+  | t :: ts => by
+    simp only [prepareListForAncestorEnter, IdealTree.listNodeWeight,
+      prepareSubtreeForAncestorEnter_nodeWeight, prepareListForAncestorEnter_nodeWeight]
+end
+
+mutual
+/-- Tree-recursive compositional layout pass (mirrors `LayoutManager.layout` +
+    `Component.applyCompositionalLayout`):
+    1. Applies `comp.applyLayout` using `mp id` (falling back to `comp.layout` if absent).
+    2. If `snap.vis.isGone`, stops recursion immediately and preserves `children` UNTOUCHED —
+       never fabricating `(0, 0, 0, 0, VISIBLE)` on unmeasured `FitBox` / `Collapsible` subtrees!
+    3. If the node transitioned from laid-out `GONE` to non-`GONE`, resets descendants via
+       `prepareListForAncestorEnter` before recursing so children snap to new bounds cleanly. -/
+def applyLayoutTree (mp : MeasureMap) (animEnabled : Bool)
+    (dur visDur : Rat) (eas : EasingFn) (now : Rat) : IdealTree → IdealTree
+  | .node id comp children =>
+    let snap := (mp id).getD comp.layout
+    let wasLayoutGone := !comp.firstLayout && comp.layout.vis.isGone
+    let comp' := comp.applyLayout snap animEnabled dur visDur eas now
+    if snap.vis.isGone then
+      .node id comp' children
+    else
+      let prepped := if wasLayoutGone then prepareListForAncestorEnter children else children
+      .node id comp' (applyLayoutTreeList mp animEnabled dur visDur eas now prepped)
+termination_by t => t.nodeWeight
+decreasing_by
+  simp only [IdealTree.nodeWeight]
+  split
+  · rw [prepareListForAncestorEnter_nodeWeight]; omega
+  · omega
+
+def applyLayoutTreeList (mp : MeasureMap) (animEnabled : Bool)
+    (dur visDur : Rat) (eas : EasingFn) (now : Rat) : List IdealTree → List IdealTree
+  | [] => []
+  | t :: ts =>
+    applyLayoutTree mp animEnabled dur visDur eas now t ::
+      applyLayoutTreeList mp animEnabled dur visDur eas now ts
+termination_by ts => IdealTree.listNodeWeight ts
+decreasing_by
+  · simp only [IdealTree.listNodeWeight]; omega
+  · simp only [IdealTree.listNodeWeight]; omega
+end
+
+/-- Effective paint-visibility of a component at `now` (mirrors `Component.applyCompositionalLayout`
+    keeping `mVisibility` visible while `mComponentAnimation.isExiting()` is active):
+    a node paints (and paints its children inside its alpha layer) whenever `presence.alpha now > 0`. -/
+def IdealComponent.isPaintedAt (c : IdealComponent) (now : Rat) : Bool :=
+  decide (0 < c.presence.alpha now)
+
+mutual
+/-- Collects IDs of all nodes painted in `tree` at `now`. While an exiting container has
+    `presence.alpha now > 0`, its children remain painted inside the fade layer! -/
+def paintVisibleIds (now : Rat) : IdealTree → List Nat
+  | .node id comp children =>
+    if comp.isPaintedAt now then id :: paintVisibleIdsList now children
+    else []
+
+def paintVisibleIdsList (now : Rat) : List IdealTree → List Nat
+  | [] => []
+  | t :: ts => paintVisibleIds now t ++ paintVisibleIdsList now ts
+end
+
+/-- **Universal Unmeasured `GONE` Subtree Preservation Law**:
+    For ANY container receiving a `GONE` snapshot (`mp id = some snap`, `snap.vis = .gone`),
+    `applyLayoutTree` NEVER touches its `children` list:
+    - Never-measured `FitBox` branches retain `firstLayout = true` (zero fly-out from `(0, 0)`).
+    - Exiting branches retain their exact pre-exit child coordinates (zero collapse to `(0, 0)`). -/
+theorem ideal_tree_layout_gone_preserves_unmeasured_children
+    (id : Nat) (comp : IdealComponent) (children : List IdealTree)
+    (mp : MeasureMap) (snap : LayoutSnapshot) (animEnabled : Bool)
+    (dur visDur : Rat) (eas : EasingFn) (now : Rat)
+    (hMp : mp id = some snap) (hGone : snap.vis = .gone) :
+    applyLayoutTree mp animEnabled dur visDur eas now (.node id comp children) =
+      .node id (comp.applyLayout snap animEnabled dur visDur eas now) children := by
+  unfold applyLayoutTree
+  simp [hMp, hGone, Visibility.isGone]
+
+mutual
+/-- Predicate: every node in an arbitrary-depth tree has `firstLayout = true` and `geomAnim = none`
+    (e.g. an unmeasured `FitBox` branch or a subtree prepared for ancestor re-entry). -/
+def IdealTree.allFirstLayout : IdealTree → Prop
+  | .node _ comp children =>
+    comp.firstLayout = true ∧ comp.geomAnim = none ∧ IdealTree.listAllFirstLayout children
+
+def IdealTree.listAllFirstLayout : List IdealTree → Prop
+  | [] => True
+  | t :: ts => t.allFirstLayout ∧ IdealTree.listAllFirstLayout ts
+end
+
+mutual
+/-- Predicate: every node in an arbitrary-depth tree has `geomAnim = none` (snapped cleanly with
+    zero `(0, 0)` fly-out or stale-coordinate sliding). -/
+def IdealTree.allSnapped : IdealTree → Prop
+  | .node _ comp children => comp.geomAnim = none ∧ IdealTree.listAllSnapped children
+
+def IdealTree.listAllSnapped : List IdealTree → Prop
+  | [] => True
+  | t :: ts => t.allSnapped ∧ IdealTree.listAllSnapped ts
+end
+
+mutual
+private theorem allFirstLayout_imp_allSnapped :
+    ∀ t : IdealTree, t.allFirstLayout → t.allSnapped
+  | .node _ _ children, ⟨_, hGA, hCh⟩ => ⟨hGA, listAllFirstLayout_imp_listAllSnapped children hCh⟩
+
+private theorem listAllFirstLayout_imp_listAllSnapped :
+    ∀ ts : List IdealTree, IdealTree.listAllFirstLayout ts → IdealTree.listAllSnapped ts
+  | [], _ => trivial
+  | t :: ts, ⟨ht, hts⟩ =>
+    ⟨allFirstLayout_imp_allSnapped t ht, listAllFirstLayout_imp_listAllSnapped ts hts⟩
+end
+
+mutual
+private theorem prepareSubtreeForAncestorEnter_allFirstLayout :
+    ∀ t : IdealTree, (prepareSubtreeForAncestorEnter t).allFirstLayout
+  | .node _ _ children =>
+    ⟨rfl, rfl, prepareListForAncestorEnter_allFirstLayout children⟩
+
+private theorem prepareListForAncestorEnter_allFirstLayout :
+    ∀ ts : List IdealTree, IdealTree.listAllFirstLayout (prepareListForAncestorEnter ts)
+  | [] => trivial
+  | t :: ts =>
+    ⟨prepareSubtreeForAncestorEnter_allFirstLayout t,
+     prepareListForAncestorEnter_allFirstLayout ts⟩
+end
+
+mutual
+/-- **Universal Arbitrary-Depth First-Mount Snap Law**:
+    For ANY tree `t` of ANY shape/depth whose nodes are uninitialized (`t.allFirstLayout`, e.g.
+    a previously unmeasured `FitBox` branch preserved across earlier `GONE` passes), applying
+    `applyLayoutTree` snaps EVERY node at every depth (`allSnapped`, zero `(0, 0)` fly-out!)
+    under ANY `MeasureMap`, `dur`, `visDur`, and `EasingFn`. -/
+theorem ideal_tree_first_layout_all_snapped
+    (mp : MeasureMap) (animEnabled : Bool) (dur visDur : Rat) (eas : EasingFn) (now : Rat) :
+    ∀ t : IdealTree, t.allFirstLayout →
+      (applyLayoutTree mp animEnabled dur visDur eas now t).allSnapped
+  | .node id comp children, ⟨hFL, _, hCh⟩ => by
+    unfold applyLayoutTree
+    have hCompSnap :
+        (comp.applyLayout ((mp id).getD comp.layout) animEnabled dur visDur eas now).geomAnim = none := by
+      unfold IdealComponent.applyLayout; simp [hFL]
+    by_cases hG : ((mp id).getD comp.layout).vis.isGone = true
+    · simp only [hG, ↓reduceIte, IdealTree.allSnapped]
+      exact ⟨hCompSnap, listAllFirstLayout_imp_listAllSnapped children hCh⟩
+    · simp only [hG, Bool.false_eq_true, ↓reduceIte, hFL, Bool.not_true, Bool.false_and,
+        IdealTree.allSnapped]
+      exact ⟨hCompSnap, ideal_tree_first_layout_list_all_snapped mp animEnabled dur visDur eas now
+        children hCh⟩
+termination_by t => t.nodeWeight
+decreasing_by
+  simp only [IdealTree.nodeWeight]; omega
+
+theorem ideal_tree_first_layout_list_all_snapped
+    (mp : MeasureMap) (animEnabled : Bool) (dur visDur : Rat) (eas : EasingFn) (now : Rat) :
+    ∀ ts : List IdealTree, IdealTree.listAllFirstLayout ts →
+      IdealTree.listAllSnapped (applyLayoutTreeList mp animEnabled dur visDur eas now ts)
+  | [], _ => by unfold applyLayoutTreeList IdealTree.listAllSnapped; trivial
+  | t :: ts, ⟨ht, hts⟩ => by
+    unfold applyLayoutTreeList IdealTree.listAllSnapped
+    exact ⟨ideal_tree_first_layout_all_snapped mp animEnabled dur visDur eas now t ht,
+      ideal_tree_first_layout_list_all_snapped mp animEnabled dur visDur eas now ts hts⟩
+termination_by ts => IdealTree.listNodeWeight ts
+decreasing_by
+  · simp only [IdealTree.listNodeWeight]; omega
+  · simp only [IdealTree.listNodeWeight]; omega
+end
+
+/-- **Universal Arbitrary-Depth Ancestor `GONE → VISIBLE` Re-Entry Snap Law**:
+    For ANY container `.node id comp children` (with ANY descendant tree of arbitrary depth)
+    transitioning from laid-out `GONE` (`comp.firstLayout = false`, `comp.layout.vis = .gone`) to
+    non-`GONE` (`mp id = some snap`, `snap.vis.isGone = false`), EVERY descendant at every depth
+    snaps cleanly (`listAllSnapped`, zero sliding from stale pre-`GONE` coordinates!). -/
+theorem ideal_tree_ancestor_reenter_snaps_all_descendants
+    (id : Nat) (comp : IdealComponent) (children : List IdealTree)
+    (mp : MeasureMap) (snap : LayoutSnapshot) (animEnabled : Bool)
+    (dur visDur : Rat) (eas : EasingFn) (now : Rat)
+    (hLaidOut : comp.firstLayout = false)
+    (hWasGone : comp.layout.vis = .gone)
+    (hMp : mp id = some snap)
+    (hNotGone : snap.vis.isGone = false) :
+    match applyLayoutTree mp animEnabled dur visDur eas now (.node id comp children) with
+    | .node _ _ children' => IdealTree.listAllSnapped children' := by
+  unfold applyLayoutTree
+  have hWasGoneB : comp.layout.vis.isGone = true := by simp [hWasGone, Visibility.isGone]
+  simp only [hMp, Option.getD_some, hNotGone, hLaidOut, hWasGoneB,
+    Bool.not_false, Bool.and_self, Bool.false_eq_true, ↓reduceIte]
+  exact ideal_tree_first_layout_list_all_snapped mp animEnabled dur visDur eas now
+    (prepareListForAncestorEnter children) (prepareListForAncestorEnter_allFirstLayout children)
+
+/-- **Universal Arbitrary-Subtree Exit-Fade Lifecycle Law**:
+    For ANY laid-out visible container `.node id comp children` (with ANY `children` subtree)
+    transitioning to `GONE` (`mp id = some ⟨none, .gone⟩`) with `visDur > 0` and `linearEasing`:
+    1. `children` is preserved untouched (zero collapse to `(0, 0)`).
+    2. Mid-fade (`now + visDur / 2`): both `id` AND `paintVisibleIdsList (now + visDur / 2) children`
+       remain painted inside the exit fade layer.
+    3. At completion (`now + visDur`): `paintVisibleIds` returns `[]` (cleanly stops painting). -/
+theorem ideal_tree_exit_fade_paints_then_hides
+    (id : Nat) (comp : IdealComponent) (children : List IdealTree)
+    (mp : MeasureMap) (dur visDur now : Rat)
+    (hLaidOut : comp.firstLayout = false)
+    (hWasVis : comp.layout.vis = .visible)
+    (hSteady : comp.presence = .steady .visible)
+    (hMp : mp id = some ⟨none, .gone⟩)
+    (hVisDur : 0 < visDur) :
+    let tree' := applyLayoutTree mp true dur visDur linearEasing now (.node id comp children)
+    tree' = .node id (comp.applyLayout ⟨none, .gone⟩ true dur visDur linearEasing now) children ∧
+    paintVisibleIds (now + visDur / 2) tree' = id :: paintVisibleIdsList (now + visDur / 2) children ∧
+    paintVisibleIds (now + visDur) tree' = [] := by
+  dsimp only
+  have hTree :
+      applyLayoutTree mp true dur visDur linearEasing now (.node id comp children) =
+      .node id (comp.applyLayout ⟨none, .gone⟩ true dur visDur linearEasing now) children :=
+    ideal_tree_layout_gone_preserves_unmeasured_children id comp children mp ⟨none, .gone⟩
+      true dur visDur linearEasing now hMp rfl
+  rw [hTree]
+  have hPres :
+      (comp.applyLayout ⟨none, .gone⟩ true dur visDur linearEasing now).presence =
+      PresenceTrack.fading 1 0 now 0 (max 0 visDur) linearEasing .gone := by
+    have h10 : ((1 : Rat) == 0) = false := by decide
+    have hMax0 : max (0 : Rat) 0 = 0 := by grind
+    unfold IdealComponent.applyLayout
+    simp [hLaidOut, hWasVis, hSteady, PresenceTrack.retarget, PresenceTrack.alpha,
+      visTargetAlpha, h10, hMax0]
+  have hVisMax : max (0 : Rat) visDur = visDur := by grind
+  have hNowZero : now + 0 = now := by grind
+  have hMid :
+      (comp.applyLayout ⟨none, .gone⟩ true dur visDur linearEasing now).isPaintedAt
+        (now + visDur / 2) = true := by
+    unfold IdealComponent.isPaintedAt
+    rw [hPres, hVisMax]
+    have h := (ideal_presence_linear_midpoint 1 0 now 0 visDur .gone (by decide) hVisDur).2.2
+    rw [hNowZero] at h
+    rw [h]; unfold clamp; simp; grind
+  have hDone :
+      (comp.applyLayout ⟨none, .gone⟩ true dur visDur linearEasing now).isPaintedAt
+        (now + visDur) = false := by
+    unfold IdealComponent.isPaintedAt
+    rw [hPres, hVisMax]
+    have h := (ideal_presence_done_at_end 1 0 now 0 visDur linearEasing .gone (by decide) hVisDur).2
+    rw [hNowZero] at h
+    rw [h]; unfold clamp; simp; grind
+  refine ⟨rfl, ?_, ?_⟩
+  · unfold paintVisibleIds; simp [hMid]
+  · unfold paintVisibleIds; simp [hDone]
+
+/-- **Universal Mid-Animation Relayout Stability Law** (formalizes `FlatMeasurePass` seeding
+    authoritative `mLayout*` instead of animated `mX/Y/W/H`):
+    If a component is animating `b0 → b1` and a redundant relayout fires mid-flight at `t2` with
+    the SAME authoritative snapshot `⟨some b1, .visible⟩`, neither `geomAnim` nor `presence` is
+    restarted or perturbed — `presentedBox t` is unchanged for ALL `t`! -/
+theorem ideal_mid_animation_relayout_same_target_no_restart
+    (b0 b1 : Rect) (dur visDur t0 t1 t2 : Rat) (eas : EasingFn) :
+    let c0 := IdealComponent.uninitialized.applyLayout ⟨some b0, .visible⟩ true dur visDur eas t0
+    let c1 := c0.applyLayout ⟨some b1, .visible⟩ true dur visDur eas t1
+    let c2 := c1.applyLayout ⟨some b1, .visible⟩ true dur visDur eas t2
+    c2 = c1 ∧ ∀ t : Rat, c2.presentedBox t = c1.presentedBox t := by
+  dsimp only
+  have hEq :
+      ((IdealComponent.uninitialized.applyLayout ⟨some b0, .visible⟩ true dur visDur eas t0).applyLayout
+          ⟨some b1, .visible⟩ true dur visDur eas t1).applyLayout
+        ⟨some b1, .visible⟩ true dur visDur eas t2 =
+      (IdealComponent.uninitialized.applyLayout ⟨some b0, .visible⟩ true dur visDur eas t0).applyLayout
+        ⟨some b1, .visible⟩ true dur visDur eas t1 := by
+    simp [IdealComponent.uninitialized, IdealComponent.applyLayout]
+  exact ⟨hEq, fun t => by rw [hEq]⟩
 
 /-! ============================================================================
     SECTION 6: Compose-Style Dynamic Relayout Boundary Soundness
