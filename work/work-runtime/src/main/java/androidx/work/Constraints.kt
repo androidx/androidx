@@ -224,22 +224,22 @@ public class Constraints {
         contentTriggerMaxDelayMillis = other.contentTriggerMaxDelayMillis
     }
 
-    /** @return `true` if the work should only execute while the device is charging */
+    /** Returns `true` if the work should only execute while the device is charging */
     public fun requiresCharging(): Boolean {
         return requiresCharging
     }
 
-    /** @return `true` if the work should only execute while the device is idle */
+    /** Returns `true` if the work should only execute while the device is idle */
     public fun requiresDeviceIdle(): Boolean {
         return requiresDeviceIdle
     }
 
-    /** @return `true` if the work should only execute when the battery isn't low */
+    /** Returns `true` if the work should only execute when the battery isn't low */
     public fun requiresBatteryNotLow(): Boolean {
         return requiresBatteryNotLow
     }
 
-    /** @return `true` if the work should only execute when the storage isn't low */
+    /** Returns `true` if the work should only execute when the storage isn't low */
     public fun requiresStorageNotLow(): Boolean {
         return requiresStorageNotLow
     }
