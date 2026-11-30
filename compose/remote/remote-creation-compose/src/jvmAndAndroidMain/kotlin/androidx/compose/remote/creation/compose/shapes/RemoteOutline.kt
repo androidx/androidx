@@ -16,12 +16,10 @@
 
 package androidx.compose.remote.creation.compose.shapes
 
-import androidx.annotation.RestrictTo
 import androidx.compose.remote.creation.RemotePath
 import androidx.compose.remote.creation.compose.layout.RemoteCanvasDrawTransform
 import androidx.compose.remote.creation.compose.layout.RemoteDrawScope
 import androidx.compose.remote.creation.compose.layout.RemoteDrawTransform
-import androidx.compose.remote.creation.compose.layout.RemoteLayoutDirection
 import androidx.compose.remote.creation.compose.layout.RemoteOffset
 import androidx.compose.remote.creation.compose.layout.RemoteSize
 import androidx.compose.remote.creation.compose.state.RemoteFloat
@@ -32,10 +30,20 @@ import androidx.compose.remote.creation.compose.state.rf
 import androidx.compose.remote.creation.compose.vector.RemotePathScope
 import androidx.compose.runtime.Immutable
 
-@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
-@Immutable
+/**
+ * Defines a simple shape, used for bounding graphical regions.
+ *
+ * Can be used for defining a shape of the component background, a shape of shadows cast by the
+ * component, or to clip the contents.
+ */
 public sealed class RemoteOutline {
 
+    /**
+     * Rectangular area.
+     *
+     * @property topLeft The top-left offset of the rectangle.
+     * @property size The [RemoteSize] dimensions of the rectangle.
+     */
     @Immutable
     public class Rectangle(public val topLeft: RemoteOffset, public val size: RemoteSize) :
         RemoteOutline() {
@@ -54,43 +62,56 @@ public sealed class RemoteOutline {
         override fun toString(): String = "RemoteOutline.Rectangle(topLeft=$topLeft, size=$size)"
     }
 
+    /**
+     * Rectangular area with rounded corners in physical coordinates.
+     *
+     * @property topLeftRadius The resolved corner radius of the top-left corner, in pixels.
+     * @property topRightRadius The resolved corner radius of the top-right corner, in pixels.
+     * @property bottomRightRadius The resolved corner radius of the bottom-right corner, in pixels.
+     * @property bottomLeftRadius The resolved corner radius of the bottom-left corner, in pixels.
+     * @property size The [RemoteSize] dimensions (width and height) of the rounded rectangle in
+     *   pixels (e.g. `(width - strokeWidth, height - strokeWidth)` for an inset stroked border).
+     * @property topLeft The top-left [RemoteOffset] of the rounded rectangle bounding box in pixels
+     *   (e.g. `(0, 0)` for a solid background fill, or `(halfStroke, halfStroke)` to center a
+     *   stroked border within the component bounds). Defaults to [RemoteOffset.Zero].
+     */
     @Immutable
     public class Rounded(
-        public val topStart: RemoteFloat,
-        public val topEnd: RemoteFloat,
-        public val bottomEnd: RemoteFloat,
-        public val bottomStart: RemoteFloat,
+        public val topLeftRadius: RemoteFloat,
+        public val topRightRadius: RemoteFloat,
+        public val bottomRightRadius: RemoteFloat,
+        public val bottomLeftRadius: RemoteFloat,
+        public val size: RemoteSize,
         public val topLeft: RemoteOffset = RemoteOffset.Zero,
-        public val size: RemoteSize? = null,
     ) : RemoteOutline() {
         override fun equals(other: Any?): Boolean {
             if (this === other) return true
             if (other !is Rounded) return false
-            if (topStart != other.topStart) return false
-            if (topEnd != other.topEnd) return false
-            if (bottomEnd != other.bottomEnd) return false
-            if (bottomStart != other.bottomStart) return false
+            if (topLeftRadius != other.topLeftRadius) return false
+            if (topRightRadius != other.topRightRadius) return false
+            if (bottomRightRadius != other.bottomRightRadius) return false
+            if (bottomLeftRadius != other.bottomLeftRadius) return false
             if (topLeft != other.topLeft) return false
             if (size != other.size) return false
             return true
         }
 
         override fun hashCode(): Int {
-            var result = topStart.hashCode()
-            result = 31 * result + topEnd.hashCode()
-            result = 31 * result + bottomEnd.hashCode()
-            result = 31 * result + bottomStart.hashCode()
+            var result = topLeftRadius.hashCode()
+            result = 31 * result + topRightRadius.hashCode()
+            result = 31 * result + bottomRightRadius.hashCode()
+            result = 31 * result + bottomLeftRadius.hashCode()
             result = 31 * result + topLeft.hashCode()
-            result = 31 * result + (size?.hashCode() ?: 0)
+            result = 31 * result + size.hashCode()
             return result
         }
 
         override fun toString(): String {
-            return "RemoteOutline.Rounded(topStart=$topStart, topEnd=$topEnd, bottomEnd=$bottomEnd, bottomStart=$bottomStart, topLeft=$topLeft, size=$size)"
+            return "RemoteOutline.Rounded(topLeftRadius=$topLeftRadius, topRightRadius=$topRightRadius, bottomRightRadius=$bottomRightRadius, bottomLeftRadius=$bottomLeftRadius, topLeft=$topLeft, size=$size)"
         }
     }
 
-    @Immutable
+    /** An area defined as a path. */
     public class Generic : RemoteOutline {
         internal val path: RemotePath?
         internal val block: (RemotePathScope.() -> Unit)?
@@ -100,6 +121,15 @@ public sealed class RemoteOutline {
             this.block = null
         }
 
+        /**
+         * Creates a generic outline defined by [block].
+         *
+         * Coordinates in [RemotePathScope] are in pixels relative to `(0, 0)` of the drawing scope.
+         * [block] is invoked when this outline is drawn or clipped.
+         *
+         * @param block A builder lambda that populates a [RemotePathScope] in pixels relative to
+         *   `(0, 0)` of the drawing scope.
+         */
         public constructor(block: RemotePathScope.() -> Unit) : super() {
             this.path = null
             this.block = block
@@ -123,7 +153,18 @@ public sealed class RemoteOutline {
     private object NonExhaustive : RemoteOutline()
 }
 
-@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
+/**
+ * Draws the [RemoteOutline] on a [RemoteDrawScope].
+ *
+ * The drawing style is controlled by `paint.style`:
+ * [androidx.compose.remote.creation.compose.state.RemotePaintingStyle.Fill] fills the interior of
+ * the outline, whereas [androidx.compose.remote.creation.compose.state.RemotePaintingStyle.Stroke]
+ * strokes its perimeter using `paint.strokeWidth`.
+ *
+ * @param outline The [RemoteOutline] to draw.
+ * @param paint The [RemotePaint] used for the drawing.
+ * @receiver The [RemoteDrawScope] to draw into.
+ */
 public fun RemoteDrawScope.drawOutline(outline: RemoteOutline, paint: RemotePaint) {
     when (outline) {
         is RemoteOutline.Rectangle -> {
@@ -152,7 +193,15 @@ public fun RemoteDrawScope.drawOutline(outline: RemoteOutline, paint: RemotePain
     }
 }
 
-@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
+/**
+ * Intersects the current clip region with [outline].
+ *
+ * Emits a path clip, so callers must verify that the active profile supports path clipping (see
+ * [androidx.compose.remote.creation.compose.capture.currentProfileSupportsPathClip]).
+ *
+ * @param outline The [RemoteOutline] to clip to.
+ * @receiver The [RemoteDrawTransform] whose clip region is intersected.
+ */
 public fun RemoteDrawTransform.clipOutline(outline: RemoteOutline) {
     when (this) {
         is RemoteCanvasDrawTransform -> {
@@ -161,7 +210,16 @@ public fun RemoteDrawTransform.clipOutline(outline: RemoteOutline) {
     }
 }
 
-@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
+/**
+ * Clips the drawing area to [outline] while running [block].
+ *
+ * Emits a path clip, so callers must verify that the active profile supports path clipping (see
+ * [androidx.compose.remote.creation.compose.capture.currentProfileSupportsPathClip]).
+ *
+ * @param outline The [RemoteOutline] to clip to.
+ * @param block Drawing commands to run within the clipped area.
+ * @receiver The [RemoteDrawScope] to clip and draw into.
+ */
 public fun RemoteDrawScope.clipOutline(outline: RemoteOutline, block: RemoteDrawScope.() -> Unit) {
     withTransform({ clipOutline(outline) }, block)
 }
@@ -211,34 +269,19 @@ private fun RemoteDrawScope.resolveRoundedCorners(outline: RemoteOutline.Rounded
     // S/2].
     val left = outline.topLeft.x
     val top = outline.topLeft.y
-    val right = left + (outline.size?.width ?: width)
-    val bottom = top + (outline.size?.height ?: height)
+    val right = left + outline.size.width
+    val bottom = top + outline.size.height
 
-    // Remap corner radii based on layout direction
-    return when (layoutDirection) {
-        RemoteLayoutDirection.Ltr ->
-            RoundedCorners(
-                left = left,
-                top = top,
-                right = right,
-                bottom = bottom,
-                topLeft = outline.topStart,
-                topRight = outline.topEnd,
-                bottomRight = outline.bottomEnd,
-                bottomLeft = outline.bottomStart,
-            )
-        RemoteLayoutDirection.Rtl ->
-            RoundedCorners(
-                left = left,
-                top = top,
-                right = right,
-                bottom = bottom,
-                topLeft = outline.topEnd,
-                topRight = outline.topStart,
-                bottomRight = outline.bottomStart,
-                bottomLeft = outline.bottomEnd,
-            )
-    }
+    return RoundedCorners(
+        left = left,
+        top = top,
+        right = right,
+        bottom = bottom,
+        topLeft = outline.topLeftRadius,
+        topRight = outline.topRightRadius,
+        bottomRight = outline.bottomRightRadius,
+        bottomLeft = outline.bottomLeftRadius,
+    )
 }
 
 private fun RemoteDrawScope.roundedOutlinePath(corners: RoundedCorners): RemotePath {

@@ -698,6 +698,106 @@ package androidx.compose.remote.creation.compose.shaders {
 
 }
 
+package androidx.compose.remote.creation.compose.shapes {
+
+  @androidx.compose.runtime.Immutable public abstract class RemoteCornerBasedShape implements androidx.compose.remote.creation.compose.shapes.RemoteShape {
+    ctor public RemoteCornerBasedShape(androidx.compose.remote.creation.compose.shapes.RemoteCornerSize topStart, androidx.compose.remote.creation.compose.shapes.RemoteCornerSize topEnd, androidx.compose.remote.creation.compose.shapes.RemoteCornerSize bottomEnd, androidx.compose.remote.creation.compose.shapes.RemoteCornerSize bottomStart);
+    method public abstract androidx.compose.remote.creation.compose.shapes.RemoteCornerBasedShape copy(optional androidx.compose.remote.creation.compose.shapes.RemoteCornerSize topStart, optional androidx.compose.remote.creation.compose.shapes.RemoteCornerSize topEnd, optional androidx.compose.remote.creation.compose.shapes.RemoteCornerSize bottomEnd, optional androidx.compose.remote.creation.compose.shapes.RemoteCornerSize bottomStart);
+    method @BytecodeOnly public static androidx.compose.remote.creation.compose.shapes.RemoteCornerBasedShape! copy$default(androidx.compose.remote.creation.compose.shapes.RemoteCornerBasedShape!, androidx.compose.remote.creation.compose.shapes.RemoteCornerSize!, androidx.compose.remote.creation.compose.shapes.RemoteCornerSize!, androidx.compose.remote.creation.compose.shapes.RemoteCornerSize!, androidx.compose.remote.creation.compose.shapes.RemoteCornerSize!, int, Object!);
+    method public final androidx.compose.remote.creation.compose.shapes.RemoteOutline createOutline(androidx.compose.remote.creation.compose.layout.RemoteSize size, androidx.compose.remote.creation.compose.layout.RemoteLayoutDirection layoutDirection, androidx.compose.remote.creation.compose.capture.RemoteDensity density);
+    method public final androidx.compose.remote.creation.compose.shapes.RemoteOutline createOutline(androidx.compose.remote.creation.compose.layout.RemoteSize size, androidx.compose.remote.creation.compose.layout.RemoteLayoutDirection layoutDirection, androidx.compose.remote.creation.compose.capture.RemoteDensity density, optional androidx.compose.remote.creation.compose.state.RemoteFloat strokeWidth, optional androidx.compose.remote.creation.compose.layout.RemoteOffset offset);
+    method public abstract androidx.compose.remote.creation.compose.shapes.RemoteOutline createOutline(androidx.compose.remote.creation.compose.state.RemoteFloat topStart, androidx.compose.remote.creation.compose.state.RemoteFloat topEnd, androidx.compose.remote.creation.compose.state.RemoteFloat bottomEnd, androidx.compose.remote.creation.compose.state.RemoteFloat bottomStart, androidx.compose.remote.creation.compose.layout.RemoteLayoutDirection layoutDirection, androidx.compose.remote.creation.compose.layout.RemoteSize size, optional androidx.compose.remote.creation.compose.layout.RemoteOffset offset);
+    method @BytecodeOnly public static androidx.compose.remote.creation.compose.shapes.RemoteOutline! createOutline$default(androidx.compose.remote.creation.compose.shapes.RemoteCornerBasedShape!, androidx.compose.remote.creation.compose.layout.RemoteSize!, androidx.compose.remote.creation.compose.layout.RemoteLayoutDirection!, androidx.compose.remote.creation.compose.capture.RemoteDensity!, androidx.compose.remote.creation.compose.state.RemoteFloat!, androidx.compose.remote.creation.compose.layout.RemoteOffset!, int, Object!);
+    method @BytecodeOnly public static androidx.compose.remote.creation.compose.shapes.RemoteOutline! createOutline$default(androidx.compose.remote.creation.compose.shapes.RemoteCornerBasedShape!, androidx.compose.remote.creation.compose.state.RemoteFloat!, androidx.compose.remote.creation.compose.state.RemoteFloat!, androidx.compose.remote.creation.compose.state.RemoteFloat!, androidx.compose.remote.creation.compose.state.RemoteFloat!, androidx.compose.remote.creation.compose.layout.RemoteLayoutDirection!, androidx.compose.remote.creation.compose.layout.RemoteSize!, androidx.compose.remote.creation.compose.layout.RemoteOffset!, int, Object!);
+    method @InaccessibleFromKotlin public final androidx.compose.remote.creation.compose.shapes.RemoteCornerSize getBottomEnd();
+    method @InaccessibleFromKotlin public final androidx.compose.remote.creation.compose.shapes.RemoteCornerSize getBottomStart();
+    method @InaccessibleFromKotlin public final androidx.compose.remote.creation.compose.shapes.RemoteCornerSize getTopEnd();
+    method @InaccessibleFromKotlin public final androidx.compose.remote.creation.compose.shapes.RemoteCornerSize getTopStart();
+    property public final androidx.compose.remote.creation.compose.shapes.RemoteCornerSize bottomEnd;
+    property public final androidx.compose.remote.creation.compose.shapes.RemoteCornerSize bottomStart;
+    property public final androidx.compose.remote.creation.compose.shapes.RemoteCornerSize topEnd;
+    property public final androidx.compose.remote.creation.compose.shapes.RemoteCornerSize topStart;
+  }
+
+  @androidx.compose.runtime.Immutable public interface RemoteCornerSize {
+    method public androidx.compose.remote.creation.compose.state.RemoteFloat toPx(androidx.compose.remote.creation.compose.layout.RemoteSize shapeSize, androidx.compose.remote.creation.compose.capture.RemoteDensity density);
+  }
+
+  public final class RemoteCornerSizeKt {
+    method @androidx.compose.runtime.Stable public static androidx.compose.remote.creation.compose.shapes.RemoteCornerSize RemoteCornerSize(androidx.compose.remote.creation.compose.state.RemoteDp size);
+    method @androidx.compose.runtime.Stable public static androidx.compose.remote.creation.compose.shapes.RemoteCornerSize RemoteCornerSize(androidx.compose.remote.creation.compose.state.RemoteFloat size);
+    method @androidx.compose.runtime.Stable public static androidx.compose.remote.creation.compose.shapes.RemoteCornerSize RemoteCornerSize(@IntRange(from=0L, to=100L) int percent);
+    method @InaccessibleFromKotlin public static androidx.compose.remote.creation.compose.shapes.RemoteCornerSize getRemoteZeroCornerSize();
+    property @androidx.compose.runtime.Stable public static androidx.compose.remote.creation.compose.shapes.RemoteCornerSize RemoteZeroCornerSize;
+  }
+
+  public abstract sealed nonexhaustive class RemoteOutline {
+  }
+
+  public static final class RemoteOutline.Generic extends androidx.compose.remote.creation.compose.shapes.RemoteOutline {
+    ctor public RemoteOutline.Generic(kotlin.jvm.functions.Function1<? super androidx.compose.remote.creation.compose.vector.RemotePathScope,kotlin.Unit> block);
+  }
+
+  @androidx.compose.runtime.Immutable public static final class RemoteOutline.Rectangle extends androidx.compose.remote.creation.compose.shapes.RemoteOutline {
+    ctor public RemoteOutline.Rectangle(androidx.compose.remote.creation.compose.layout.RemoteOffset topLeft, androidx.compose.remote.creation.compose.layout.RemoteSize size);
+    method @InaccessibleFromKotlin public androidx.compose.remote.creation.compose.layout.RemoteSize getSize();
+    method @InaccessibleFromKotlin public androidx.compose.remote.creation.compose.layout.RemoteOffset getTopLeft();
+    property public androidx.compose.remote.creation.compose.layout.RemoteSize size;
+    property public androidx.compose.remote.creation.compose.layout.RemoteOffset topLeft;
+  }
+
+  @androidx.compose.runtime.Immutable public static final class RemoteOutline.Rounded extends androidx.compose.remote.creation.compose.shapes.RemoteOutline {
+    ctor public RemoteOutline.Rounded(androidx.compose.remote.creation.compose.state.RemoteFloat topLeftRadius, androidx.compose.remote.creation.compose.state.RemoteFloat topRightRadius, androidx.compose.remote.creation.compose.state.RemoteFloat bottomRightRadius, androidx.compose.remote.creation.compose.state.RemoteFloat bottomLeftRadius, androidx.compose.remote.creation.compose.layout.RemoteSize size, optional androidx.compose.remote.creation.compose.layout.RemoteOffset topLeft);
+    ctor @BytecodeOnly public RemoteOutline.Rounded(androidx.compose.remote.creation.compose.state.RemoteFloat!, androidx.compose.remote.creation.compose.state.RemoteFloat!, androidx.compose.remote.creation.compose.state.RemoteFloat!, androidx.compose.remote.creation.compose.state.RemoteFloat!, androidx.compose.remote.creation.compose.layout.RemoteSize!, androidx.compose.remote.creation.compose.layout.RemoteOffset!, int, kotlin.jvm.internal.DefaultConstructorMarker!);
+    method @InaccessibleFromKotlin public androidx.compose.remote.creation.compose.state.RemoteFloat getBottomLeftRadius();
+    method @InaccessibleFromKotlin public androidx.compose.remote.creation.compose.state.RemoteFloat getBottomRightRadius();
+    method @InaccessibleFromKotlin public androidx.compose.remote.creation.compose.layout.RemoteSize getSize();
+    method @InaccessibleFromKotlin public androidx.compose.remote.creation.compose.layout.RemoteOffset getTopLeft();
+    method @InaccessibleFromKotlin public androidx.compose.remote.creation.compose.state.RemoteFloat getTopLeftRadius();
+    method @InaccessibleFromKotlin public androidx.compose.remote.creation.compose.state.RemoteFloat getTopRightRadius();
+    property public androidx.compose.remote.creation.compose.state.RemoteFloat bottomLeftRadius;
+    property public androidx.compose.remote.creation.compose.state.RemoteFloat bottomRightRadius;
+    property public androidx.compose.remote.creation.compose.layout.RemoteSize size;
+    property public androidx.compose.remote.creation.compose.layout.RemoteOffset topLeft;
+    property public androidx.compose.remote.creation.compose.state.RemoteFloat topLeftRadius;
+    property public androidx.compose.remote.creation.compose.state.RemoteFloat topRightRadius;
+  }
+
+  public final class RemoteOutlineKt {
+    method public static void clipOutline(androidx.compose.remote.creation.compose.layout.RemoteDrawScope, androidx.compose.remote.creation.compose.shapes.RemoteOutline outline, kotlin.jvm.functions.Function1<? super androidx.compose.remote.creation.compose.layout.RemoteDrawScope,kotlin.Unit> block);
+    method public static void clipOutline(androidx.compose.remote.creation.compose.layout.RemoteDrawTransform, androidx.compose.remote.creation.compose.shapes.RemoteOutline outline);
+    method public static void drawOutline(androidx.compose.remote.creation.compose.layout.RemoteDrawScope, androidx.compose.remote.creation.compose.shapes.RemoteOutline outline, androidx.compose.remote.creation.compose.state.RemotePaint paint);
+  }
+
+  @androidx.compose.runtime.Immutable public final class RemoteRoundedCornerShape extends androidx.compose.remote.creation.compose.shapes.RemoteCornerBasedShape {
+    ctor public RemoteRoundedCornerShape(androidx.compose.remote.creation.compose.shapes.RemoteCornerSize topStart, androidx.compose.remote.creation.compose.shapes.RemoteCornerSize topEnd, androidx.compose.remote.creation.compose.shapes.RemoteCornerSize bottomEnd, androidx.compose.remote.creation.compose.shapes.RemoteCornerSize bottomStart);
+    method public androidx.compose.remote.creation.compose.shapes.RemoteRoundedCornerShape copy(optional androidx.compose.remote.creation.compose.shapes.RemoteCornerSize topStart, optional androidx.compose.remote.creation.compose.shapes.RemoteCornerSize topEnd, optional androidx.compose.remote.creation.compose.shapes.RemoteCornerSize bottomEnd, optional androidx.compose.remote.creation.compose.shapes.RemoteCornerSize bottomStart);
+    method public androidx.compose.remote.creation.compose.shapes.RemoteOutline createOutline(androidx.compose.remote.creation.compose.state.RemoteFloat topStart, androidx.compose.remote.creation.compose.state.RemoteFloat topEnd, androidx.compose.remote.creation.compose.state.RemoteFloat bottomEnd, androidx.compose.remote.creation.compose.state.RemoteFloat bottomStart, androidx.compose.remote.creation.compose.layout.RemoteLayoutDirection layoutDirection, androidx.compose.remote.creation.compose.layout.RemoteSize size, optional androidx.compose.remote.creation.compose.layout.RemoteOffset offset);
+  }
+
+  public final class RemoteRoundedCornerShapeKt {
+    method @androidx.compose.runtime.Stable public static androidx.compose.remote.creation.compose.shapes.RemoteRoundedCornerShape RemoteRoundedCornerShape(androidx.compose.remote.creation.compose.shapes.RemoteCornerSize corner);
+    method @androidx.compose.runtime.Stable public static androidx.compose.remote.creation.compose.shapes.RemoteRoundedCornerShape RemoteRoundedCornerShape(androidx.compose.remote.creation.compose.state.RemoteDp size);
+    method @androidx.compose.runtime.Stable public static androidx.compose.remote.creation.compose.shapes.RemoteRoundedCornerShape RemoteRoundedCornerShape(optional androidx.compose.remote.creation.compose.state.RemoteDp topStart, optional androidx.compose.remote.creation.compose.state.RemoteDp topEnd, optional androidx.compose.remote.creation.compose.state.RemoteDp bottomEnd, optional androidx.compose.remote.creation.compose.state.RemoteDp bottomStart);
+    method @androidx.compose.runtime.Stable public static androidx.compose.remote.creation.compose.shapes.RemoteRoundedCornerShape RemoteRoundedCornerShape(androidx.compose.remote.creation.compose.state.RemoteFloat size);
+    method @androidx.compose.runtime.Stable public static androidx.compose.remote.creation.compose.shapes.RemoteRoundedCornerShape RemoteRoundedCornerShape(optional androidx.compose.remote.creation.compose.state.RemoteFloat topStart, optional androidx.compose.remote.creation.compose.state.RemoteFloat topEnd, optional androidx.compose.remote.creation.compose.state.RemoteFloat bottomEnd, optional androidx.compose.remote.creation.compose.state.RemoteFloat bottomStart);
+    method @androidx.compose.runtime.Stable public static androidx.compose.remote.creation.compose.shapes.RemoteRoundedCornerShape RemoteRoundedCornerShape(@IntRange(from=0L, to=100L) int percent);
+    method @androidx.compose.runtime.Stable public static androidx.compose.remote.creation.compose.shapes.RemoteRoundedCornerShape RemoteRoundedCornerShape(optional @IntRange(from=0L, to=100L) int topStartPercent, optional @IntRange(from=0L, to=100L) int topEndPercent, optional @IntRange(from=0L, to=100L) int bottomEndPercent, optional @IntRange(from=0L, to=100L) int bottomStartPercent);
+    method @BytecodeOnly @androidx.compose.runtime.Stable public static androidx.compose.remote.creation.compose.shapes.RemoteRoundedCornerShape! RemoteRoundedCornerShape$default(androidx.compose.remote.creation.compose.state.RemoteDp!, androidx.compose.remote.creation.compose.state.RemoteDp!, androidx.compose.remote.creation.compose.state.RemoteDp!, androidx.compose.remote.creation.compose.state.RemoteDp!, int, Object!);
+    method @BytecodeOnly @androidx.compose.runtime.Stable public static androidx.compose.remote.creation.compose.shapes.RemoteRoundedCornerShape! RemoteRoundedCornerShape$default(androidx.compose.remote.creation.compose.state.RemoteFloat!, androidx.compose.remote.creation.compose.state.RemoteFloat!, androidx.compose.remote.creation.compose.state.RemoteFloat!, androidx.compose.remote.creation.compose.state.RemoteFloat!, int, Object!);
+    method @BytecodeOnly @androidx.compose.runtime.Stable public static androidx.compose.remote.creation.compose.shapes.RemoteRoundedCornerShape! RemoteRoundedCornerShape$default(int, int, int, int, int, Object!);
+    method @InaccessibleFromKotlin public static androidx.compose.remote.creation.compose.shapes.RemoteRoundedCornerShape getRemoteCircleShape();
+    method @InaccessibleFromKotlin public static androidx.compose.remote.creation.compose.shapes.RemoteRoundedCornerShape getRemoteRectangleShape();
+    property public static androidx.compose.remote.creation.compose.shapes.RemoteRoundedCornerShape RemoteCircleShape;
+    property public static androidx.compose.remote.creation.compose.shapes.RemoteRoundedCornerShape RemoteRectangleShape;
+  }
+
+  @androidx.compose.runtime.Stable public fun interface RemoteShape {
+    method public androidx.compose.remote.creation.compose.shapes.RemoteOutline createOutline(androidx.compose.remote.creation.compose.layout.RemoteSize size, androidx.compose.remote.creation.compose.layout.RemoteLayoutDirection layoutDirection, androidx.compose.remote.creation.compose.capture.RemoteDensity density);
+  }
+
+}
+
 package androidx.compose.remote.creation.compose.state {
 
   public final class AndroidRemoteColorKt {

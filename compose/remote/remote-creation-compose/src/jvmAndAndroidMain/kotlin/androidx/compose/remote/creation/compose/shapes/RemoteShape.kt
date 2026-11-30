@@ -16,15 +16,22 @@
 
 package androidx.compose.remote.creation.compose.shapes
 
-import androidx.annotation.RestrictTo
 import androidx.compose.remote.creation.compose.capture.RemoteDensity
 import androidx.compose.remote.creation.compose.layout.RemoteLayoutDirection
 import androidx.compose.remote.creation.compose.layout.RemoteSize
 import androidx.compose.runtime.Stable
 
-@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
+/** Defines a generic remote shape. */
 @Stable
-public interface RemoteShape {
+public fun interface RemoteShape {
+    /**
+     * Creates [RemoteOutline] of this shape for the given [size].
+     *
+     * @param size The [RemoteSize] of the shape boundary, in pixels.
+     * @param layoutDirection The current [RemoteLayoutDirection].
+     * @param density The [RemoteDensity] to apply to the shape.
+     * @return [RemoteOutline] of this shape for the given [size].
+     */
     public fun createOutline(
         size: RemoteSize,
         layoutDirection: RemoteLayoutDirection,

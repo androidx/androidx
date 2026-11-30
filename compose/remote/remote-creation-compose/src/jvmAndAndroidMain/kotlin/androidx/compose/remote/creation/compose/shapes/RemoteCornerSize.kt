@@ -17,25 +17,39 @@
 package androidx.compose.remote.creation.compose.shapes
 
 import androidx.annotation.IntRange
-import androidx.annotation.RestrictTo
 import androidx.compose.remote.creation.compose.capture.RemoteDensity
 import androidx.compose.remote.creation.compose.capture.RemoteDensityBehavior
 import androidx.compose.remote.creation.compose.layout.RemoteSize
 import androidx.compose.remote.creation.compose.state.RemoteDp
 import androidx.compose.remote.creation.compose.state.RemoteFloat
+import androidx.compose.remote.creation.compose.state.rf
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.Stable
 
-@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
+/**
+ * Defines the size of a corner, which can be specified in [RemoteDp], pixels, or percentage and
+ * resolved to pixels via [toPx]. For example, for a rounded shape it can be a corner radius.
+ */
 @Immutable
 public interface RemoteCornerSize {
 
+    /**
+     * Converts the [RemoteCornerSize] to pixels in [RemoteFloat].
+     *
+     * @param shapeSize The [RemoteSize] of the shape in pixels.
+     * @param density The current [RemoteDensity].
+     * @return the corner size in pixels as a [RemoteFloat]
+     */
     public fun toPx(shapeSize: RemoteSize, density: RemoteDensity): RemoteFloat
 }
 
-@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
-@Stable
-public fun RemoteCornerSize(size: RemoteDp): RemoteCornerSize = RemoteDpCornerSize(size)
+/**
+ * Creates [RemoteCornerSize] with provided size.
+ *
+ * @param size the non-negative corner size defined in [RemoteDp] (`>= 0`).
+ * @return a [RemoteCornerSize] with the given [size]
+ */
+@Stable public fun RemoteCornerSize(size: RemoteDp): RemoteCornerSize = RemoteDpCornerSize(size)
 
 internal data class RemoteDpCornerSize(val size: RemoteDp) : RemoteCornerSize {
     override fun toString(): String = "CornerSize(size = ${size.value}.dp)"
@@ -45,9 +59,13 @@ internal data class RemoteDpCornerSize(val size: RemoteDp) : RemoteCornerSize {
     }
 }
 
-@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
-@Stable
-public fun RemoteCornerSize(size: RemoteFloat): RemoteCornerSize = PxCornerSize(size)
+/**
+ * Creates [RemoteCornerSize] with provided size.
+ *
+ * @param size the non-negative corner size defined in pixels (`>= 0`).
+ * @return a [RemoteCornerSize] with the given [size] in pixels
+ */
+@Stable public fun RemoteCornerSize(size: RemoteFloat): RemoteCornerSize = PxCornerSize(size)
 
 internal data class PxCornerSize(val size: RemoteFloat) : RemoteCornerSize {
     override fun toString(): String = "CornerSize(size = $size.px)"
@@ -57,10 +75,22 @@ internal data class PxCornerSize(val size: RemoteFloat) : RemoteCornerSize {
     }
 }
 
-@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
+/**
+ * Creates [RemoteCornerSize] with provided size.
+ *
+ * @param percent the corner size defined in percents of the shape's smaller side. Can't be negative
+ *   or larger than 100 percent.
+ * @return a [RemoteCornerSize] with the given [percent] of the shape's smaller side
+ * @throws IllegalArgumentException if [percent] is not in `0..100`.
+ */
 @Stable
-public fun RemoteCornerSize(@IntRange(from = 0, to = 100) percent: Int): RemoteCornerSize =
-    RemotePercentCornerSize(percent)
+public fun RemoteCornerSize(@IntRange(from = 0, to = 100) percent: Int): RemoteCornerSize {
+    require(percent in 0..100) { "The percent should be in the range of [0, 100]" }
+    return RemotePercentCornerSize(percent)
+}
+
+/** A [RemoteCornerSize] representing a sharp corner with a radius of zero. */
+@Stable public val RemoteZeroCornerSize: RemoteCornerSize = RemoteCornerSize(0f.rf)
 
 internal data class RemotePercentCornerSize(val percent: Int) : RemoteCornerSize {
     override fun toString(): String = "CornerSize(size = $percent%)"

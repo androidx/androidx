@@ -16,7 +16,6 @@
 
 package androidx.compose.remote.creation.compose.shapes
 
-import androidx.annotation.RestrictTo
 import androidx.compose.remote.creation.compose.capture.RemoteDensity
 import androidx.compose.remote.creation.compose.layout.RemoteLayoutDirection
 import androidx.compose.remote.creation.compose.layout.RemoteOffset
@@ -28,16 +27,22 @@ import androidx.compose.remote.creation.compose.state.rf
 import androidx.compose.runtime.Immutable
 import kotlin.math.min as kotlinMin
 
-@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
+/**
+ * Base class for [RemoteShape]s defined by four [RemoteCornerSize]s.
+ *
+ * See [RemoteRoundedCornerShape] for an example of usage.
+ *
+ * @property topStart The [RemoteCornerSize] of the top start corner.
+ * @property topEnd The [RemoteCornerSize] of the top end corner.
+ * @property bottomEnd The [RemoteCornerSize] of the bottom end corner.
+ * @property bottomStart The [RemoteCornerSize] of the bottom start corner.
+ * @see RemoteRoundedCornerShape
+ */
 @Immutable
 public abstract class RemoteCornerBasedShape(
-    @get:RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
     public val topStart: RemoteCornerSize,
-    @get:RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
     public val topEnd: RemoteCornerSize,
-    @get:RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
     public val bottomEnd: RemoteCornerSize,
-    @get:RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
     public val bottomStart: RemoteCornerSize,
 ) : RemoteShape {
 
@@ -53,6 +58,20 @@ public abstract class RemoteCornerBasedShape(
             strokeWidth = 0f.rf,
         )
 
+    /**
+     * Creates a [RemoteOutline] for this shape, optionally configured for drawing a stroked border.
+     *
+     * @param size The [RemoteSize] of the outer component boundary, in pixels.
+     * @param layoutDirection The current [RemoteLayoutDirection].
+     * @param density The [RemoteDensity] to apply to the shape.
+     * @param strokeWidth The stroke width of the border in pixels (`0f.rf` if drawing a solid
+     *   background fill). When positive, each corner radius is inset by `strokeWidth / 2` and the
+     *   outline bounds are inset by `strokeWidth / 2` to keep the centered stroke within component
+     *   bounds. Defaults to `0f.rf`.
+     * @param offset The top-left [RemoteOffset] of the outline in pixels (defaults to `(strokeWidth
+     *   / 2, strokeWidth / 2)` for stroked borders).
+     * @return The [RemoteOutline] for this shape.
+     */
     public fun createOutline(
         size: RemoteSize,
         layoutDirection: RemoteLayoutDirection,
@@ -78,6 +97,7 @@ public abstract class RemoteCornerBasedShape(
             radius = max(radius - halfStroke, 0f)
             return createOutline(
                 corner = radius,
+                layoutDirection = layoutDirection,
                 size = RemoteSize(size.width - strokeWidth, size.height - strokeWidth),
                 offset = offset,
             )
@@ -113,6 +133,7 @@ public abstract class RemoteCornerBasedShape(
             topEnd = topEnd,
             bottomEnd = bottomEnd,
             bottomStart = bottomStart,
+            layoutDirection = layoutDirection,
             size = RemoteSize(size.width - strokeWidth, size.height - strokeWidth),
             offset = offset,
         )
@@ -124,7 +145,8 @@ public abstract class RemoteCornerBasedShape(
      */
     internal fun createOutline(
         corner: RemoteFloat,
-        size: RemoteSize? = null,
+        layoutDirection: RemoteLayoutDirection,
+        size: RemoteSize,
         offset: RemoteOffset = RemoteOffset.Zero,
     ): RemoteOutline =
         createOutline(
@@ -132,19 +154,45 @@ public abstract class RemoteCornerBasedShape(
             topEnd = corner,
             bottomEnd = corner,
             bottomStart = corner,
+            layoutDirection = layoutDirection,
             size = size,
             offset = offset,
         )
 
+    /**
+     * Creates [RemoteOutline] of this shape.
+     *
+     * @param topStart The resolved size of the top start corner, in pixels.
+     * @param topEnd The resolved size of the top end corner, in pixels.
+     * @param bottomEnd The resolved size of the bottom end corner, in pixels.
+     * @param bottomStart The resolved size of the bottom start corner, in pixels.
+     * @param layoutDirection The current [RemoteLayoutDirection].
+     * @param size The resolved [RemoteSize] of the shape outline, in pixels.
+     * @param offset The top-left [RemoteOffset] of the shape outline, in pixels. Defaults to
+     *   [RemoteOffset.Zero].
+     * @return The [RemoteOutline] for this shape with the resolved corner sizes.
+     */
     public abstract fun createOutline(
         topStart: RemoteFloat,
         topEnd: RemoteFloat,
         bottomEnd: RemoteFloat,
         bottomStart: RemoteFloat,
-        size: RemoteSize? = null,
+        layoutDirection: RemoteLayoutDirection,
+        size: RemoteSize,
         offset: RemoteOffset = RemoteOffset.Zero,
     ): RemoteOutline
 
+    /**
+     * Creates a copy of this Shape with new corner sizes.
+     *
+     * @param topStart The [RemoteCornerSize] of the top start corner. Defaults to `this.topStart`.
+     * @param topEnd The [RemoteCornerSize] of the top end corner. Defaults to `this.topEnd`.
+     * @param bottomEnd The [RemoteCornerSize] of the bottom end corner. Defaults to
+     *   `this.bottomEnd`.
+     * @param bottomStart The [RemoteCornerSize] of the bottom start corner. Defaults to
+     *   `this.bottomStart`.
+     * @return a copy of this [RemoteCornerBasedShape] with the updated corner sizes
+     */
     public abstract fun copy(
         topStart: RemoteCornerSize = this.topStart,
         topEnd: RemoteCornerSize = this.topEnd,
