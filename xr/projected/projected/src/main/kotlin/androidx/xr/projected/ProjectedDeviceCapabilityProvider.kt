@@ -27,10 +27,12 @@ import androidx.xr.runtime.interfaces.RenderingMode
 import androidx.xr.runtime.interfaces.XrDeviceCapabilityProvider
 import kotlin.coroutines.CoroutineContext
 
+@Deprecated("Use androidx.xr.runtime.projected.ProjectedDeviceCapabilityProvider instead.")
 internal class ProjectedDeviceCapabilityProvider(
     override val context: Context,
     private val coroutineContext: CoroutineContext,
 ) : XrDeviceCapabilityProvider {
+    @Suppress("DEPRECATION")
     override val lifecycle: Lifecycle
         get() = ProjectedDeviceLifecycle(provider = this, context, coroutineContext)
 

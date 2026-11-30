@@ -34,6 +34,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 /** Class representing lifecycle of a Projected device. */
+@Deprecated("Use androidx.xr.runtime.projected.ProjectedDeviceLifecycle instead.")
 internal class ProjectedDeviceLifecycle(
     provider: LifecycleOwner,
     private val context: Context,

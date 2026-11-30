@@ -14,6 +14,8 @@
  * limitations under the License.
  */
 
+@file:Suppress("DEPRECATION")
+
 package androidx.xr.projected
 
 import android.app.Application
@@ -102,7 +104,7 @@ class ProjectedDeviceLifecycleTest {
     }
 
     @Test
-    fun removeObserver_multipleObservers_removesOneObserver_doesNotChangeStateToIntialized() =
+    fun removeObserver_multipleObservers_removesOneObserver_doesNotChangeStateToInitialized() =
         runBlocking {
             val secondLifecycleObserver = mock<LifecycleEventObserver>()
             val projectedDeviceLifecycle =

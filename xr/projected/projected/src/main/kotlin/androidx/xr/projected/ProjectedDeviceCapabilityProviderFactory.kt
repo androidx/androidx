@@ -23,10 +23,12 @@ import androidx.xr.runtime.interfaces.XrDeviceCapabilityProviderFactory
 import androidx.xr.runtime.interfaces.XrNativeInstanceProvider
 import kotlin.coroutines.CoroutineContext
 
+@Deprecated("Use androidx.xr.runtime.projected.ProjectedDeviceCapabilityProviderFactory instead.")
 internal class ProjectedDeviceCapabilityProviderFactory : XrDeviceCapabilityProviderFactory {
 
     override val requirements: Set<Feature> = setOf(Feature.FULLSTACK, Feature.PROJECTED)
 
+    @Suppress("DEPRECATION")
     override fun create(
         context: Context,
         coroutineContext: CoroutineContext,
