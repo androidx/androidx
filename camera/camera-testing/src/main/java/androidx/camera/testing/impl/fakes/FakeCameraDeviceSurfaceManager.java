@@ -25,6 +25,7 @@ import static com.google.common.primitives.Ints.asList;
 
 import android.util.Size;
 
+import androidx.camera.core.ColorSpace;
 import androidx.camera.core.Logger;
 import androidx.camera.core.impl.AttachedSurfaceInfo;
 import androidx.camera.core.impl.CameraDeviceSurfaceManager;
@@ -109,7 +110,8 @@ public final class FakeCameraDeviceSurfaceManager implements CameraDeviceSurface
         Map<UseCaseConfig<?>, StreamSpec> suggestedStreamSpecs = new HashMap<>();
         for (UseCaseConfig<?> useCaseConfig : newUseCaseConfigs) {
             suggestedStreamSpecs.put(useCaseConfig,
-                    getStreamSpec(cameraId, useCaseConfig.getClass(), hasVideoCapture));
+                    getStreamSpec(cameraId, useCaseConfig.getClass(), hasVideoCapture,
+                            useCaseConfig.getColorSpace(ColorSpace.UNSPECIFIED)));
         }
 
         // Populate the stream specs for existing use cases.
@@ -117,15 +119,17 @@ public final class FakeCameraDeviceSurfaceManager implements CameraDeviceSurface
         for (AttachedSurfaceInfo attachedSurfaceInfo : existingSurfaces) {
             existingStreamSpecs.put(attachedSurfaceInfo, getStreamSpec(cameraId,
                     captureTypeToUseCaseConfigType(attachedSurfaceInfo.getCaptureTypes().get(0)),
-                    hasVideoCapture));
+                    hasVideoCapture,
+                    attachedSurfaceInfo.getColorSpace()));
         }
 
         return new SurfaceStreamSpecQueryResult(suggestedStreamSpecs, existingStreamSpecs);
     }
 
     private @NonNull StreamSpec getStreamSpec(@NonNull String cameraId, @NonNull Class<?> classType,
-            boolean hasVideoCapture) {
+            boolean hasVideoCapture, @NonNull ColorSpace colorSpace) {
         StreamSpec streamSpec = StreamSpec.builder(MAX_OUTPUT_SIZE)
+                .setColorSpace(colorSpace)
                 .setZslDisabled(hasVideoCapture)
                 .build();
         Map<Class<? extends UseCaseConfig<?>>, StreamSpec> definedStreamSpecs =

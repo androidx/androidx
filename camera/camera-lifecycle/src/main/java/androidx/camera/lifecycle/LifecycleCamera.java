@@ -27,6 +27,7 @@ import androidx.annotation.VisibleForTesting;
 import androidx.camera.core.Camera;
 import androidx.camera.core.CameraControl;
 import androidx.camera.core.CameraInfo;
+import androidx.camera.core.ColorSpace;
 import androidx.camera.core.CompositionSettings;
 import androidx.camera.core.LegacySessionConfig;
 import androidx.camera.core.RotationProvider;
@@ -291,6 +292,7 @@ public final class LifecycleCamera implements LifecycleObserver, Camera {
             mCameraUseCaseAdapter.setEffects(sessionConfig.getEffects());
             mCameraUseCaseAdapter.setSessionType(sessionConfig.getSessionType());
             mCameraUseCaseAdapter.setFrameRate(sessionConfig.getFrameRateRange());
+            mCameraUseCaseAdapter.setColorSpace(sessionConfig.getColorSpace());
             mCameraUseCaseAdapter.setSessionInteropConfig(sessionConfig.getInteropConfig());
 
             // Sets RotationProvider to ImageCapture, ImageAnalysis and VideoCapture when
@@ -334,8 +336,10 @@ public final class LifecycleCamera implements LifecycleObserver, Camera {
                     mCameraUseCaseAdapter.setEffects(mBoundSessionConfig.getEffects());
                     mCameraUseCaseAdapter.setSessionType(mBoundSessionConfig.getSessionType());
                     mCameraUseCaseAdapter.setFrameRate(mBoundSessionConfig.getFrameRateRange());
+                    mCameraUseCaseAdapter.setColorSpace(mBoundSessionConfig.getColorSpace());
                 } else {
                     mCameraUseCaseAdapter.setEffects(Collections.emptyList());
+                    mCameraUseCaseAdapter.setColorSpace(ColorSpace.UNSPECIFIED);
                 }
                 throw e;
             }
@@ -409,8 +413,9 @@ public final class LifecycleCamera implements LifecycleObserver, Camera {
             // UseCase is unbound.
             updateUseCasesRotationProvider(useCasesToRemove, null);
             if (mBoundSessionConfig == null) {
-                // Don't retain CameraEffect references once nothing is bound.
+                // Don't retain CameraEffect references or ColorSpace once nothing is bound.
                 mCameraUseCaseAdapter.setEffects(Collections.emptyList());
+                mCameraUseCaseAdapter.setColorSpace(ColorSpace.UNSPECIFIED);
             }
         }
     }
@@ -429,8 +434,9 @@ public final class LifecycleCamera implements LifecycleObserver, Camera {
             updateUseCasesRotationProvider(useCases, null);
             mBoundSessionConfig = null;
             mCameraUseCaseAdapter.setSessionInteropConfig(null);
-            // Don't retain CameraEffect references once nothing is bound.
+            // Don't retain CameraEffect references or ColorSpace once nothing is bound.
             mCameraUseCaseAdapter.setEffects(Collections.emptyList());
+            mCameraUseCaseAdapter.setColorSpace(ColorSpace.UNSPECIFIED);
         }
     }
 

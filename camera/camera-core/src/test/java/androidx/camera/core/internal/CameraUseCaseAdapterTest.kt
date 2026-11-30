@@ -2326,4 +2326,228 @@ class CameraUseCaseAdapterTest {
             ReflectionHelpers.setStaticField(Build::class.java, "MODEL", initialModel)
         }
     }
+
+    @Test
+    @org.robolectric.annotation.Config(minSdk = Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
+    fun addUseCases_withDisplayP3_propagatesColorSpaceToStreamSpecAndResetsOnEmpty() {
+        val adapter = createCameraUseCaseAdapter(fakeCamera)
+        adapter.colorSpace = androidx.camera.core.ColorSpace.DISPLAY_P3
+
+        adapter.addUseCases(listOf(preview, image))
+
+        assertThat(requireNotNull(preview.attachedStreamSpec).colorSpace)
+            .isEqualTo(androidx.camera.core.ColorSpace.DISPLAY_P3)
+        assertThat(requireNotNull(image.attachedStreamSpec).colorSpace)
+            .isEqualTo(androidx.camera.core.ColorSpace.DISPLAY_P3)
+
+        adapter.removeUseCases(listOf(preview, image))
+        assertThat(adapter.colorSpace).isEqualTo(androidx.camera.core.ColorSpace.UNSPECIFIED)
+    }
+
+    @Test
+    @org.robolectric.annotation.Config(maxSdk = Build.VERSION_CODES.TIRAMISU)
+    fun addUseCases_belowApi34_allowsSrgbAndRejectsDisplayP3() {
+        val adapter = createCameraUseCaseAdapter(fakeCamera)
+
+        adapter.colorSpace = androidx.camera.core.ColorSpace.SRGB
+        adapter.addUseCases(listOf(preview))
+        adapter.removeUseCases(listOf(preview))
+
+        adapter.colorSpace = androidx.camera.core.ColorSpace.DISPLAY_P3
+        assertThrows<CameraUseCaseAdapter.CameraException> { adapter.addUseCases(listOf(preview)) }
+            .hasCauseThat()
+            .apply {
+                isInstanceOf(IllegalArgumentException::class.java)
+                hasMessageThat().contains("API 34")
+            }
+    }
+
+    @Test
+    @org.robolectric.annotation.Config(minSdk = Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
+    fun addUseCases_withVideoCapture_rejectsDisplayP3AndValidatesSrgbAndBt2020() {
+        val adapter = createCameraUseCaseAdapter(fakeCamera)
+
+        // Direct VideoCapture rejected for DISPLAY_P3
+        adapter.colorSpace = androidx.camera.core.ColorSpace.DISPLAY_P3
+        assertThrows<CameraUseCaseAdapter.CameraException> {
+                adapter.addUseCases(listOf(preview, video))
+            }
+            .hasCauseThat()
+            .apply {
+                isInstanceOf(IllegalArgumentException::class.java)
+                hasMessageThat().contains("VideoCapture")
+            }
+
+        // StreamSharing-wrapped VideoCapture (4 use cases forcing StreamSharing) also rejected
+        adapter.colorSpace = androidx.camera.core.ColorSpace.DISPLAY_P3
+        assertThrows<CameraUseCaseAdapter.CameraException> {
+                adapter.addUseCases(listOf(preview, image, analysis, video))
+            }
+            .hasCauseThat()
+            .apply {
+                isInstanceOf(IllegalArgumentException::class.java)
+                hasMessageThat().contains("VideoCapture")
+            }
+
+        // SRGB with SDR VideoCapture is allowed
+        adapter.colorSpace = androidx.camera.core.ColorSpace.SRGB
+        adapter.addUseCases(listOf(preview, video))
+        assertThat(requireNotNull(video.attachedStreamSpec).colorSpace)
+            .isEqualTo(androidx.camera.core.ColorSpace.SRGB)
+        adapter.removeUseCases(listOf(preview, video))
+
+        // BT2020_HLG with SDR VideoCapture is rejected by ColorSpaceResolver
+        val sdrVideo =
+            FakeUseCaseConfig.Builder(CaptureType.VIDEO_CAPTURE)
+                .setDynamicRange(DynamicRange.SDR)
+                .build()
+        adapter.colorSpace = androidx.camera.core.ColorSpace.BT2020_HLG
+        assertThrows<CameraUseCaseAdapter.CameraException> {
+                adapter.addUseCases(listOf(preview, sdrVideo))
+            }
+            .hasCauseThat()
+            .apply {
+                isInstanceOf(IllegalArgumentException::class.java)
+                hasMessageThat().contains("incompatible with dynamic range")
+            }
+
+        // BT2020_HLG with HLG_10_BIT VideoCapture is allowed
+        val hlgVideo =
+            FakeUseCaseConfig.Builder(CaptureType.VIDEO_CAPTURE)
+                .setDynamicRange(DynamicRange.HLG_10_BIT)
+                .build()
+        adapter.colorSpace = androidx.camera.core.ColorSpace.BT2020_HLG
+        adapter.addUseCases(listOf(preview, hlgVideo))
+        assertThat(requireNotNull(hlgVideo.attachedStreamSpec).colorSpace)
+            .isEqualTo(androidx.camera.core.ColorSpace.BT2020_HLG)
+        adapter.removeUseCases(listOf(preview, hlgVideo))
+    }
+
+    @Test
+    @org.robolectric.annotation.Config(minSdk = Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
+    fun addUseCases_withEffect_checksIsColorSpaceSupportedNotTargetBitmask() {
+        val adapter = createCameraUseCaseAdapter(fakeCamera)
+        val customEffect =
+            FakeSurfaceEffect(
+                CameraEffect.PREVIEW or CameraEffect.VIDEO_CAPTURE or CameraEffect.IMAGE_CAPTURE,
+                surfaceProcessorInternal,
+            )
+        val p3CapableEffect =
+            object :
+                CameraEffect(
+                    PREVIEW or VIDEO_CAPTURE or IMAGE_CAPTURE,
+                    mainThreadExecutor(),
+                    surfaceProcessorInternal,
+                    {},
+                ) {
+                override fun isColorSpaceSupported(
+                    colorSpace: androidx.camera.core.ColorSpace
+                ): Boolean =
+                    colorSpace == androidx.camera.core.ColorSpace.UNSPECIFIED ||
+                        colorSpace == androidx.camera.core.ColorSpace.SRGB ||
+                        colorSpace == androidx.camera.core.ColorSpace.DISPLAY_P3
+            }
+
+        // Custom effect rejects DISPLAY_P3
+        adapter.effects = listOf(customEffect)
+        adapter.colorSpace = androidx.camera.core.ColorSpace.DISPLAY_P3
+        assertThrows<CameraUseCaseAdapter.CameraException> {
+                adapter.addUseCases(listOf(preview, image))
+            }
+            .hasCauseThat()
+            .apply {
+                isInstanceOf(IllegalArgumentException::class.java)
+                hasMessageThat().contains("does not support color space")
+            }
+
+        // First-party P3-capable effect with PREVIEW | VIDEO_CAPTURE | IMAGE_CAPTURE targets
+        // succeeds when VideoCapture is NOT bound
+        adapter.effects = listOf(p3CapableEffect)
+        adapter.addUseCases(listOf(preview, image))
+        assertThat(requireNotNull(preview.attachedStreamSpec).colorSpace)
+            .isEqualTo(androidx.camera.core.ColorSpace.DISPLAY_P3)
+        adapter.removeUseCases(listOf(preview, image))
+    }
+
+    @Test
+    @org.robolectric.annotation.Config(minSdk = Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
+    fun addUseCases_withExtensions_rejectsDisplayP3AndAllowsSrgb() {
+        val extensionConfig = FakeCameraConfig(sessionProcessor = FakeSessionProcessor())
+        val adapter = createCameraUseCaseAdapter(fakeCamera, extensionConfig)
+
+        adapter.colorSpace = androidx.camera.core.ColorSpace.DISPLAY_P3
+        assertThrows<CameraUseCaseAdapter.CameraException> {
+                adapter.addUseCases(listOf(preview, image))
+            }
+            .hasCauseThat()
+            .apply {
+                isInstanceOf(IllegalArgumentException::class.java)
+                hasMessageThat().contains("Extensions")
+            }
+
+        adapter.colorSpace = androidx.camera.core.ColorSpace.SRGB
+        adapter.addUseCases(listOf(preview, image))
+        adapter.removeUseCases(listOf(preview, image))
+    }
+
+    @Test
+    @org.robolectric.annotation.Config(minSdk = Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
+    fun addUseCases_withHighSpeedSession_rejectsDisplayP3AndAllowsSrgb() {
+        val adapter = createCameraUseCaseAdapter(fakeCamera)
+        adapter.sessionType = androidx.camera.core.impl.SessionConfig.SESSION_TYPE_HIGH_SPEED
+
+        adapter.colorSpace = androidx.camera.core.ColorSpace.DISPLAY_P3
+        assertThrows<CameraUseCaseAdapter.CameraException> { adapter.addUseCases(listOf(preview)) }
+            .hasCauseThat()
+            .apply {
+                isInstanceOf(IllegalArgumentException::class.java)
+                hasMessageThat().contains("High-speed")
+            }
+
+        adapter.colorSpace = androidx.camera.core.ColorSpace.SRGB
+        adapter.addUseCases(listOf(preview))
+        adapter.removeUseCases(listOf(preview))
+    }
+
+    @Test
+    @org.robolectric.annotation.Config(minSdk = Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
+    fun addUseCases_withUnknownColorSpaceOrdinal_throwsCameraException() {
+        val adapter = createCameraUseCaseAdapter(fakeCamera)
+        adapter.colorSpace = androidx.camera.core.ColorSpace.fromNamedOrdinal(999)
+
+        assertThrows<CameraUseCaseAdapter.CameraException> { adapter.addUseCases(listOf(preview)) }
+            .hasCauseThat()
+            .apply {
+                isInstanceOf(IllegalArgumentException::class.java)
+                hasMessageThat().contains("Unsupported color space")
+            }
+    }
+
+    @Test
+    @org.robolectric.annotation.Config(minSdk = Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
+    fun addUseCases_camera2InteropSessionColorSpace_isPassedThroughWithoutValidation() {
+        val adapter = createCameraUseCaseAdapter(fakeCamera)
+        val interopColorSpaceOption =
+            Config.Option.create<Int>(
+                "camera2.cameraCaptureSession.colorSpace",
+                Int::class.javaPrimitiveType!!,
+            )
+        val interopBundle =
+            MutableOptionsBundle.create().apply {
+                insertOption(
+                    interopColorSpaceOption,
+                    android.graphics.ColorSpace.Named.DISPLAY_P3.ordinal,
+                )
+            }
+        adapter.setSessionInteropConfig(interopBundle)
+
+        // VideoCapture is rejected for an explicit SessionConfig color space, but an interop
+        // color space keeps its pre-existing behavior and binds without CameraX validation.
+        adapter.addUseCases(listOf(preview, video))
+
+        // CameraX doesn't own the interop color space, so it doesn't report it on StreamSpecs.
+        assertThat(requireNotNull(preview.attachedStreamSpec).colorSpace)
+            .isEqualTo(androidx.camera.core.ColorSpace.UNSPECIFIED)
+        adapter.removeUseCases(listOf(preview, video))
+    }
 }

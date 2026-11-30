@@ -443,4 +443,16 @@ public abstract class CameraEffect {
     public @Nullable Predicate<Size> getResolutionValidator() {
         return null;
     }
+
+    /**
+     * Returns whether this effect supports processing frames in the given {@link ColorSpace}.
+     *
+     * <p>By default, custom {@link CameraEffect} implementations only support
+     * {@link ColorSpace#UNSPECIFIED} and {@link ColorSpace#SRGB}. First-party effects that handle
+     * wide-gamut color spaces (such as Display P3) can override this method.
+     */
+    @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
+    public boolean isColorSpaceSupported(@NonNull ColorSpace colorSpace) {
+        return colorSpace.equals(ColorSpace.UNSPECIFIED) || colorSpace.equals(ColorSpace.SRGB);
+    }
 }

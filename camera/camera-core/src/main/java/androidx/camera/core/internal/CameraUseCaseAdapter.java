@@ -28,6 +28,7 @@ import static androidx.camera.core.impl.ImageCaptureConfig.OPTION_OUTPUT_FORMAT;
 import static androidx.camera.core.impl.SessionConfig.SESSION_TYPE_HIGH_SPEED;
 import static androidx.camera.core.impl.SessionConfig.SESSION_TYPE_REGULAR;
 import static androidx.camera.core.impl.StreamSpec.FRAME_RATE_RANGE_UNSPECIFIED;
+import static androidx.camera.core.impl.UseCaseConfig.OPTION_COLOR_SPACE;
 import static androidx.camera.core.impl.UseCaseConfig.OPTION_EFFECT_RESOLUTION_VALIDATOR;
 import static androidx.camera.core.impl.UseCaseConfig.OPTION_IS_STRICT_FRAME_RATE_REQUIRED;
 import static androidx.camera.core.impl.UseCaseConfig.OPTION_SESSION_TYPE;
@@ -45,6 +46,7 @@ import android.graphics.Matrix;
 import android.graphics.Rect;
 import android.graphics.RectF;
 import android.graphics.SurfaceTexture;
+import android.os.Build;
 import android.util.Range;
 import android.util.Size;
 import android.view.Surface;
@@ -57,6 +59,7 @@ import androidx.camera.core.CameraEffect;
 import androidx.camera.core.CameraIdentifier;
 import androidx.camera.core.CameraInfo;
 import androidx.camera.core.CameraSelector;
+import androidx.camera.core.ColorSpace;
 import androidx.camera.core.CompositionSettings;
 import androidx.camera.core.DynamicRange;
 import androidx.camera.core.ImageCapture;
@@ -146,6 +149,9 @@ public final class CameraUseCaseAdapter implements Camera {
 
     @GuardedBy("mLock")
     private @NonNull Range<Integer> mFrameRate = FRAME_RATE_RANGE_UNSPECIFIED;
+
+    @GuardedBy("mLock")
+    private @NonNull ColorSpace mColorSpace = ColorSpace.UNSPECIFIED;
 
     // Additional configs to apply onto the UseCases when added to this Camera
     @GuardedBy("mLock")
@@ -407,6 +413,24 @@ public final class CameraUseCaseAdapter implements Camera {
     }
 
     /**
+     * Sets the {@link ColorSpace} that will be used for the camera session.
+     */
+    public void setColorSpace(@NonNull ColorSpace colorSpace) {
+        synchronized (mLock) {
+            mColorSpace = colorSpace;
+        }
+    }
+
+    /**
+     * Gets the {@link ColorSpace} configured on this adapter.
+     */
+    public @NonNull ColorSpace getColorSpace() {
+        synchronized (mLock) {
+            return mColorSpace;
+        }
+    }
+
+    /**
      * Add the specified collection of {@link UseCase} to the adapter with dual camera support.
      *
      * @throws CameraException Thrown if the combination of newly added UseCases and the
@@ -584,11 +608,15 @@ public final class CameraUseCaseAdapter implements Camera {
 
         // Calculate suggested resolutions. This step throws exception if the camera UseCases
         // fails the supported stream combination rules.
+        // Only a color space set explicitly through SessionConfig is plumbed and validated. A
+        // Camera2Interop session color space is passed through to the camera unchanged so that
+        // existing interop users keep their current behavior.
+        ColorSpace effectiveColorSpace = mColorSpace;
         Map<UseCase, Predicate<Size>> effectResolutionValidators =
                 resolveEffectResolutionValidators(mEffects, cameraUseCases, appUseCases);
         Map<UseCase, ConfigPair> configs = getConfigs(cameraUseCasesToAttach,
                 mCameraConfig.getUseCaseConfigFactory(), mUseCaseConfigFactory,
-                mSessionType, mFrameRate, effectResolutionValidators);
+                mSessionType, mFrameRate, effectResolutionValidators, effectiveColorSpace);
         StreamSpecQueryResult primaryStreamSpecResult;
         StreamSpecQueryResult secondaryStreamSpecResult = null;
 
@@ -606,7 +634,8 @@ public final class CameraUseCaseAdapter implements Camera {
                     mFrameRate,
                     isFeatureComboInvocation,
                     findSupportedFrameRateRanges,
-                    effectResolutionValidators);
+                    effectResolutionValidators,
+                    effectiveColorSpace);
             if (mSecondaryCameraInternal != null) {
                 secondaryStreamSpecResult = mStreamSpecsCalculator.calculateSuggestedStreamSpecs(
                         getCameraMode(),
@@ -618,7 +647,8 @@ public final class CameraUseCaseAdapter implements Camera {
                         mFrameRate,
                         isFeatureComboInvocation,
                         findSupportedFrameRateRanges,
-                        effectResolutionValidators);
+                        effectResolutionValidators,
+                        effectiveColorSpace);
             }
             // TODO(b/265704882): enable stream sharing for LEVEL_3 and high preview
             //  resolution. Throw exception here if (applyStreamSharing == false), both video
@@ -686,6 +716,7 @@ public final class CameraUseCaseAdapter implements Camera {
             mBoundSessionConfig = null;
             mEnabledUseCases = null;
             mSessionInteropConfig = null;
+            mColorSpace = ColorSpace.UNSPECIFIED;
             if (mAttached && hadAppUseCases) {
                 syncSessionInteropConfigToCamera();
                 syncEnabledUseCasesToCamera(null);
@@ -1330,6 +1361,21 @@ public final class CameraUseCaseAdapter implements Camera {
             int sessionType,
             @NonNull Range<Integer> targetFrameRate,
             @NonNull Map<UseCase, Predicate<Size>> effectResolutionValidators) {
+        return getConfigs(useCases, extendedFactory, cameraFactory, sessionType, targetFrameRate,
+                effectResolutionValidators, ColorSpace.UNSPECIFIED);
+    }
+
+    /**
+     * Gets a map of the configs for the use cases from the respective factories, including the
+     * session {@link ColorSpace}.
+     */
+    static Map<UseCase, ConfigPair> getConfigs(@NonNull Collection<UseCase> useCases,
+            @NonNull UseCaseConfigFactory extendedFactory,
+            @NonNull UseCaseConfigFactory cameraFactory,
+            int sessionType,
+            @NonNull Range<Integer> targetFrameRate,
+            @NonNull Map<UseCase, Predicate<Size>> effectResolutionValidators,
+            @NonNull ColorSpace colorSpace) {
         Map<UseCase, ConfigPair> configs = new HashMap<>();
 
         for (UseCase useCase : useCases) {
@@ -1342,7 +1388,7 @@ public final class CameraUseCaseAdapter implements Camera {
             }
             UseCaseConfig<?> cameraConfig = useCase.getDefaultConfig(true, cameraFactory);
             cameraConfig = attachUseCaseSharedConfigs(useCase, cameraConfig, sessionType,
-                    targetFrameRate, effectResolutionValidators.get(useCase));
+                    targetFrameRate, effectResolutionValidators.get(useCase), colorSpace);
             configs.put(useCase, new ConfigPair(extendedConfig, cameraConfig));
         }
         return configs;
@@ -1354,7 +1400,8 @@ public final class CameraUseCaseAdapter implements Camera {
             @Nullable UseCaseConfig<?> useCaseConfig,
             int sessionType,
             @NonNull Range<Integer> targetFrameRate,
-            @Nullable Predicate<Size> effectResolutionValidator) {
+            @Nullable Predicate<Size> effectResolutionValidator,
+            @NonNull ColorSpace colorSpace) {
         MutableOptionsBundle mutableConfig = useCaseConfig != null
                 ? MutableOptionsBundle.from(useCaseConfig) : MutableOptionsBundle.create();
 
@@ -1374,6 +1421,10 @@ public final class CameraUseCaseAdapter implements Camera {
         if (effectResolutionValidator != null) {
             mutableConfig.insertOption(OPTION_EFFECT_RESOLUTION_VALIDATOR,
                     effectResolutionValidator);
+        }
+
+        if (!ColorSpace.UNSPECIFIED.equals(colorSpace)) {
+            mutableConfig.insertOption(OPTION_COLOR_SPACE, colorSpace);
         }
 
         return useCase.getUseCaseConfigBuilder(mutableConfig).getUseCaseConfig();
@@ -1424,7 +1475,51 @@ public final class CameraUseCaseAdapter implements Camera {
                 throw new IllegalArgumentException("Ultra HDR image and Raw capture does not "
                         + "support for use with CameraEffect.");
             }
+
+            if (!useCases.isEmpty()) {
+                ColorSpace effectiveColorSpace = mColorSpace;
+                if (!ColorSpace.UNSPECIFIED.equals(effectiveColorSpace)) {
+                    if (UseCaseUtil.containsVideoCapture(useCases)
+                            && !isVideoCaptureSupportedColorSpace(effectiveColorSpace)) {
+                        throw new IllegalArgumentException(
+                                "VideoCapture does not support explicit session color space "
+                                        + effectiveColorSpace + ".");
+                    }
+                    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                        if (!ColorSpace.SRGB.equals(effectiveColorSpace)) {
+                            throw new IllegalArgumentException("Color space " + effectiveColorSpace
+                                    + " requires Android 14 (API 34) or higher.");
+                        }
+                    } else if (effectiveColorSpace.toNamed() == null) {
+                        throw new IllegalArgumentException(
+                                "Unsupported color space: " + effectiveColorSpace);
+                    }
+                    if (hasExtension() && !ColorSpace.SRGB.equals(effectiveColorSpace)) {
+                        throw new IllegalArgumentException(
+                                "Extensions do not support non-sRGB color space "
+                                        + effectiveColorSpace + ".");
+                    }
+                    if (mSessionType == SESSION_TYPE_HIGH_SPEED
+                            && !ColorSpace.SRGB.equals(effectiveColorSpace)) {
+                        throw new IllegalArgumentException(
+                                "High-speed sessions do not support non-sRGB color space "
+                                        + effectiveColorSpace + ".");
+                    }
+                    for (CameraEffect effect : mEffects) {
+                        if (!effect.isColorSpaceSupported(effectiveColorSpace)) {
+                            throw new IllegalArgumentException("CameraEffect " + effect
+                                    + " does not support color space " + effectiveColorSpace + ".");
+                        }
+                    }
+                }
+            }
         }
+    }
+
+    private static boolean isVideoCaptureSupportedColorSpace(@NonNull ColorSpace colorSpace) {
+        return ColorSpace.SRGB.equals(colorSpace)
+                || ColorSpace.BT2020_HLG.equals(colorSpace)
+                || ColorSpace.BT2020_PQ.equals(colorSpace);
     }
 
     private static boolean hasNonSdrConfig(@NonNull Collection<UseCase> useCases) {

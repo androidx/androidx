@@ -19,6 +19,7 @@ package androidx.camera.core.impl;
 import android.util.Range;
 import android.util.Size;
 
+import androidx.camera.core.ColorSpace;
 import androidx.camera.core.DynamicRange;
 
 import com.google.auto.value.AutoValue;
@@ -52,9 +53,28 @@ public abstract class AttachedSurfaceInfo {
             @NonNull Range<Integer> targetFrameRate,
             boolean isStrictFrameRateRequired,
             int customMaxFrameRate) {
+        return create(surfaceConfig, imageFormat, size, dynamicRange, captureTypes,
+                implementationOptions, sessionType, targetFrameRate, isStrictFrameRateRequired,
+                customMaxFrameRate, ColorSpace.UNSPECIFIED);
+    }
+
+    /**
+     * Creates a new instance of AttachedSurfaceInfo with the given parameters and color space.
+     */
+    public static @NonNull AttachedSurfaceInfo create(@NonNull SurfaceConfig surfaceConfig,
+            int imageFormat,
+            @NonNull Size size,
+            @NonNull DynamicRange dynamicRange,
+            @NonNull List<UseCaseConfigFactory.CaptureType> captureTypes,
+            @Nullable Config implementationOptions,
+            int sessionType,
+            @NonNull Range<Integer> targetFrameRate,
+            boolean isStrictFrameRateRequired,
+            int customMaxFrameRate,
+            @NonNull ColorSpace colorSpace) {
         return new AutoValue_AttachedSurfaceInfo(surfaceConfig, imageFormat, size,
                 dynamicRange, captureTypes, implementationOptions, sessionType, targetFrameRate,
-                isStrictFrameRateRequired, customMaxFrameRate);
+                isStrictFrameRateRequired, customMaxFrameRate, colorSpace);
     }
 
     /**
@@ -68,6 +88,7 @@ public abstract class AttachedSurfaceInfo {
                         .setSessionType(getSessionType())
                         .setExpectedFrameRateRange(getTargetFrameRate())
                         .setDynamicRange(getDynamicRange())
+                        .setColorSpace(getColorSpace())
                         .setImplementationOptions(implementationOptions);
         return streamSpecBuilder.build();
     }
@@ -103,6 +124,9 @@ public abstract class AttachedSurfaceInfo {
 
     /** Returns the custom max frame rate. */
     public abstract int getCustomMaxFrameRate();
+
+    /** Returns the session color space of this surface. */
+    public abstract @NonNull ColorSpace getColorSpace();
 }
 
 

@@ -96,6 +96,7 @@ public object UseCaseAdditionSimulator {
         cameraUseCaseAdapter.viewPort = sessionConfig.viewPort
         cameraUseCaseAdapter.effects = sessionConfig.effects
         cameraUseCaseAdapter.sessionType = sessionConfig.sessionType
+        cameraUseCaseAdapter.colorSpace = sessionConfig.colorSpace
         // The target frame rate of the session config must not constrain the query for its
         // supported frame rate ranges, see CameraInfo#getSupportedFrameRateRanges(SessionConfig).
         cameraUseCaseAdapter.frameRate =

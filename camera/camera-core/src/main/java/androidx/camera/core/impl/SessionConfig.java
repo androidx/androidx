@@ -25,6 +25,7 @@ import android.hardware.camera2.params.SessionConfiguration;
 import android.util.Range;
 import android.util.Size;
 
+import androidx.camera.core.ColorSpace;
 import androidx.camera.core.DynamicRange;
 import androidx.camera.core.Logger;
 import androidx.camera.core.MirrorMode;
@@ -84,6 +85,8 @@ public final class SessionConfig {
     private final CaptureConfig mRepeatingCaptureConfig;
     /** The type of the session */
     private final int mSessionType;
+    /** The color space of the session */
+    private final @NonNull ColorSpace mColorSpace;
 
     /**
      * Immutable class to store an input configuration that is used to create a reprocessable
@@ -237,7 +240,8 @@ public final class SessionConfig {
             @Nullable ErrorListener errorListener,
             @Nullable InputConfiguration inputConfiguration,
             int sessionType,
-            @Nullable OutputConfig postviewOutputConfig) {
+            @Nullable OutputConfig postviewOutputConfig,
+            @NonNull ColorSpace colorSpace) {
         mOutputConfigs = outputConfigs;
         mDeviceStateCallbacks = Collections.unmodifiableList(deviceStateCallbacks);
         mSessionStateCallbacks = Collections.unmodifiableList(sessionStateCallbacks);
@@ -248,6 +252,7 @@ public final class SessionConfig {
         mInputConfiguration = inputConfiguration;
         mSessionType = sessionType;
         mPostviewOutputConfig = postviewOutputConfig;
+        mColorSpace = colorSpace;
     }
 
     /** Returns an instance of a session configuration with minimal configurations. */
@@ -261,7 +266,8 @@ public final class SessionConfig {
                 /* errorListener */ null,
                 /* inputConfiguration */ null,
                 DEFAULT_SESSION_TYPE,
-                /* postviewOutputConfig */ null);
+                /* postviewOutputConfig */ null,
+                ColorSpace.UNSPECIFIED);
     }
 
     public @Nullable InputConfiguration getInputConfiguration() {
@@ -302,6 +308,10 @@ public final class SessionConfig {
 
     public int getSessionType() {
         return mSessionType;
+    }
+
+    public @NonNull ColorSpace getColorSpace() {
+        return mColorSpace;
     }
 
     public @NonNull Range<Integer> getExpectedFrameRateRange() {
@@ -432,6 +442,7 @@ public final class SessionConfig {
         @Nullable InputConfiguration mInputConfiguration;
         int mSessionType = DEFAULT_SESSION_TYPE;
         @Nullable OutputConfig mPostviewOutputConfig;
+        @NonNull ColorSpace mColorSpace = ColorSpace.UNSPECIFIED;
     }
 
     /**
@@ -489,6 +500,14 @@ public final class SessionConfig {
          */
         public @NonNull Builder setSessionType(int sessionType) {
             mSessionType = sessionType;
+            return this;
+        }
+
+        /**
+         * Sets the session {@link ColorSpace}.
+         */
+        public @NonNull Builder setColorSpace(@NonNull ColorSpace colorSpace) {
+            mColorSpace = colorSpace;
             return this;
         }
 
@@ -839,7 +858,8 @@ public final class SessionConfig {
                     mErrorListener,
                     mInputConfiguration,
                     mSessionType,
-                    mPostviewOutputConfig);
+                    mPostviewOutputConfig,
+                    mColorSpace);
         }
     }
 
@@ -890,6 +910,7 @@ public final class SessionConfig {
             }
 
             setOrVerifyExpectFrameRateRange(captureConfig.getExpectedFrameRateRange());
+            setOrVerifyColorSpace(sessionConfig.getColorSpace());
             setPreviewStabilizationMode(captureConfig.getPreviewStabilizationMode());
             setVideoStabilizationMode(captureConfig.getVideoStabilizationMode());
 
@@ -965,6 +986,23 @@ public final class SessionConfig {
             // throw an IllegalArgumentException if the conflict cannot be resolved.
             mCaptureConfigBuilder.addImplementationOptions(
                     captureConfig.getImplementationOptions());
+        }
+
+        private void setOrVerifyColorSpace(@NonNull ColorSpace colorSpace) {
+            if (colorSpace.equals(ColorSpace.UNSPECIFIED)) {
+                return;
+            }
+            if (mColorSpace.equals(ColorSpace.UNSPECIFIED)) {
+                mColorSpace = colorSpace;
+                return;
+            }
+            if (!mColorSpace.equals(colorSpace)) {
+                mValid = false;
+                String errorMessage = "Different ColorSpace values; current = "
+                        + mColorSpace + ", new = " + colorSpace;
+                Logger.e(TAG, errorMessage);
+                mInvalidReason.append(errorMessage);
+            }
         }
 
         private void setOrVerifyExpectFrameRateRange(
@@ -1070,7 +1108,8 @@ public final class SessionConfig {
                     errorListener,
                     mInputConfiguration,
                     mSessionType,
-                    mPostviewOutputConfig);
+                    mPostviewOutputConfig,
+                    mColorSpace);
         }
     }
 }
