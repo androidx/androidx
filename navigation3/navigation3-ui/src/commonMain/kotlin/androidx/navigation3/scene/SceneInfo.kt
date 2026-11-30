@@ -67,6 +67,8 @@ public class SceneInfo<T : Any>(
     /**
      * Binary-compatible constructor for callers compiled against versions without [title] and
      * [url].
+     *
+     * @param scene The scene whose state is used by the NavigationEvent
      */
     public constructor(scene: Scene<T>) : this(scene = scene, title = null, url = null)
 
