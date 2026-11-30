@@ -32,7 +32,7 @@ public object LocalNavigationEventDispatcherOwner {
 
     /**
      * Returns current composition local value for the owner or `null` if one has not been provided
-     * nor is one available via [findViewTreeNavigationEventDispatcherOwner] on the current
+     * nor is one available via `findViewTreeNavigationEventDispatcherOwner` on the current
      * `androidx.compose.ui.platform.LocalView`.
      */
     public val current: NavigationEventDispatcherOwner?
