@@ -311,7 +311,7 @@ private fun Project.registerSamplesLibraries(
     publishingVariants: List<PublishingVariant>,
 ) =
     samplesProjects.get().forEach { sampleProject ->
-        dependencies.add("samples", sampleProject)
+        dependencies.add("samples", dependencyFactory.createProjectDependency(sampleProject.path))
         updateCopySampleSourceJarsTaskWithVariant(publishingVariants.map { it.name })
     }
 
