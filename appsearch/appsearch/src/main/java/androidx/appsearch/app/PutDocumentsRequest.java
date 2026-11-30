@@ -17,10 +17,12 @@
 package androidx.appsearch.app;
 
 import android.annotation.SuppressLint;
+import android.os.Build;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.RestrictTo;
 import androidx.appsearch.annotation.CanIgnoreReturnValue;
+import androidx.appsearch.annotation.SdkExtensionApi;
 import androidx.appsearch.exceptions.AppSearchException;
 import androidx.appsearch.flags.FlaggedApi;
 import androidx.appsearch.flags.Flags;
@@ -75,6 +77,7 @@ public final class PutDocumentsRequest {
      * -->
      */
     @FlaggedApi(Flags.FLAG_ENABLE_PUT_DOCUMENTS_REQUEST_ADD_TAKEN_ACTIONS)
+    @SdkExtensionApi(Build.VERSION_CODES.TIRAMISU)
     public @NonNull List<GenericDocument> getTakenActionGenericDocuments() {
         return Collections.unmodifiableList(mTakenActions);
     }
@@ -302,6 +305,7 @@ public final class PutDocumentsRequest {
         @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
         @CanIgnoreReturnValue
         @FlaggedApi(Flags.FLAG_ENABLE_PUT_DOCUMENTS_REQUEST_ADD_TAKEN_ACTIONS)
+        @SdkExtensionApi(Build.VERSION_CODES.TIRAMISU)
         public @NonNull Builder addTakenActionGenericDocuments(
                 @NonNull GenericDocument... takenActionGenericDocuments)
                 throws AppSearchException {
@@ -322,6 +326,7 @@ public final class PutDocumentsRequest {
         @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
         @CanIgnoreReturnValue
         @FlaggedApi(Flags.FLAG_ENABLE_PUT_DOCUMENTS_REQUEST_ADD_TAKEN_ACTIONS)
+        @SdkExtensionApi(Build.VERSION_CODES.TIRAMISU)
         public @NonNull Builder addTakenActionGenericDocuments(@NonNull Collection<?
                 extends GenericDocument> takenActionGenericDocuments) throws AppSearchException {
             Preconditions.checkNotNull(takenActionGenericDocuments);

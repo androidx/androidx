@@ -17,7 +17,9 @@
 package androidx.appsearch.app;
 
 import android.annotation.SuppressLint;
+import android.os.Build;
 
+import androidx.appsearch.annotation.SdkExtensionApi;
 import androidx.appsearch.checker.initialization.qual.UnderInitialization;
 import androidx.appsearch.checker.nullness.qual.RequiresNonNull;
 import androidx.core.util.ObjectsCompat;
@@ -48,6 +50,7 @@ import java.util.List;
  *
  * @see SearchResult.MatchInfo
  */
+@SdkExtensionApi(Build.VERSION_CODES.TIRAMISU)
 public class PropertyPath implements Iterable<PropertyPath.PathSegment> {
     private final List<PathSegment> mPathList;
 

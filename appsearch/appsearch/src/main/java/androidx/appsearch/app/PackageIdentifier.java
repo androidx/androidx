@@ -16,10 +16,13 @@
 
 package androidx.appsearch.app;
 
+import android.os.Build;
+
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.annotation.RestrictTo;
 import androidx.appsearch.annotation.HideInPlatform;
+import androidx.appsearch.annotation.SdkExtensionApi;
 import androidx.appsearch.flags.FlaggedApi;
 import androidx.appsearch.flags.Flags;
 import androidx.appsearch.safeparcel.PackageIdentifierParcel;
@@ -76,6 +79,7 @@ public class PackageIdentifier {
      *                                     must be provided.
      */
     @FlaggedApi(Flags.FLAG_ENABLE_PACKAGE_IDENTIFIER_MULTI_CERT)
+    @SdkExtensionApi(Build.VERSION_CODES.TIRAMISU)
     public PackageIdentifier(
             @NonNull String packageName,
             @NonNull List<byte[]> multiSignerSha256Certificates) {
@@ -140,6 +144,7 @@ public class PackageIdentifier {
      * {@link #getSha256Certificate()}.
      */
     @FlaggedApi(Flags.FLAG_ENABLE_PACKAGE_IDENTIFIER_MULTI_CERT)
+    @SdkExtensionApi(Build.VERSION_CODES.TIRAMISU)
     public @NonNull List<byte[]> getMultiSignerSha256Certificates() {
         byte[][] certs = mPackageIdentifierParcel.getMultiSignerSha256Certificates();
         if (certs == null) {

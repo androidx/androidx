@@ -16,6 +16,9 @@
 
 package androidx.appsearch.observer;
 
+import android.os.Build;
+
+import androidx.appsearch.annotation.SdkExtensionApi;
 import androidx.core.util.ObjectsCompat;
 import androidx.core.util.Preconditions;
 
@@ -41,6 +44,7 @@ import java.util.Set;
  * {@link androidx.appsearch.app.AppSearchSession#setSchemaAsync} are not reported via this class.
  * Such changes are reported through {@link SchemaChangeInfo}.
  */
+@SdkExtensionApi(Build.VERSION_CODES.TIRAMISU)
 public final class DocumentChangeInfo {
     private final String mPackageName;
     private final String mDatabase;

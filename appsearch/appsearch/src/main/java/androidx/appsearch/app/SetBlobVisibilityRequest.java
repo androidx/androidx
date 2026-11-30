@@ -17,8 +17,10 @@
 package androidx.appsearch.app;
 
 import android.annotation.SuppressLint;
+import android.os.Build;
 
 import androidx.appsearch.annotation.CanIgnoreReturnValue;
+import androidx.appsearch.annotation.SdkExtensionApi;
 import androidx.collection.ArrayMap;
 import androidx.collection.ArraySet;
 import androidx.core.util.Preconditions;
@@ -39,6 +41,7 @@ import java.util.Set;
  * @see AppSearchSession#openBlobForWriteAsync
  * @see GlobalSearchSession#openBlobForReadAsync
  */
+@SdkExtensionApi(Build.VERSION_CODES.TIRAMISU)
 public class SetBlobVisibilityRequest {
 
     private final Set<String> mNamespacesNotDisplayedBySystem;

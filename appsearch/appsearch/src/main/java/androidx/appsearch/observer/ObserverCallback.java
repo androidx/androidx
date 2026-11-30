@@ -16,11 +16,16 @@
 
 package androidx.appsearch.observer;
 
+import android.os.Build;
+
+import androidx.appsearch.annotation.SdkExtensionApi;
+
 import org.jspecify.annotations.NonNull;
 
 /**
  * An interface which apps can implement to subscribe to notifications of changes to AppSearch data.
  */
+@SdkExtensionApi(Build.VERSION_CODES.TIRAMISU)
 public interface ObserverCallback {
     /**
      * Callback to trigger after schema changes (schema type added, updated or removed).

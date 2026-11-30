@@ -31,6 +31,7 @@ import androidx.appsearch.annotation.CanIgnoreReturnValue;
 import androidx.appsearch.annotation.CurrentTimeMillisLong;
 import androidx.appsearch.annotation.Document;
 import androidx.appsearch.annotation.HideInPlatform;
+import androidx.appsearch.annotation.SdkExtensionApi;
 import androidx.appsearch.annotation.SystemApi;
 import androidx.appsearch.exceptions.AppSearchException;
 import androidx.appsearch.flags.FlaggedApi;
@@ -171,6 +172,7 @@ public class GenericDocument {
     // and getting confused by the inheritability.
     @SystemApi(client = SystemApi.Client.MODULE_LIBRARIES)
     @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
+    @SdkExtensionApi(Build.VERSION_CODES.TIRAMISU)
     public final void writeToParcel(@NonNull Parcel dest, int flags) {
         Objects.requireNonNull(dest);
         dest.writeParcelable(mDocumentParcel, flags);
@@ -187,6 +189,7 @@ public class GenericDocument {
     @SuppressWarnings("deprecation")
     @SystemApi(client = SystemApi.Client.MODULE_LIBRARIES)
     @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
+    @SdkExtensionApi(Build.VERSION_CODES.TIRAMISU)
     public static @NonNull GenericDocument createFromParcel(@NonNull Parcel parcel) {
         Objects.requireNonNull(parcel);
         GenericDocumentParcel documentParcel;
@@ -810,6 +813,7 @@ public class GenericDocument {
      * @return The first {@code EmbeddingVector[]} associated with the given path or
      * {@code null} if there is no such value or the value is of a different type.
      */
+    @SdkExtensionApi(Build.VERSION_CODES.TIRAMISU)
     public @Nullable EmbeddingVector getPropertyEmbedding(@NonNull String path) {
         Preconditions.checkNotNull(path);
         EmbeddingVector[] propertyArray = getPropertyEmbeddingArray(path);
@@ -832,6 +836,7 @@ public class GenericDocument {
      * @return The first {@link AppSearchBlobHandle} associated with the given path or
      * {@code null} if there is no such value or the value is of a different type.
      */
+    @SdkExtensionApi(Build.VERSION_CODES.TIRAMISU)
     public @Nullable AppSearchBlobHandle getPropertyBlobHandle(@NonNull String path) {
         Preconditions.checkNotNull(path);
         AppSearchBlobHandle[] propertyArray = getPropertyBlobHandleArray(path);
@@ -1012,6 +1017,7 @@ public class GenericDocument {
      * {@code null} if no value is set or the value is of a different type.
      */
     @SuppressLint({"ArrayReturn", "NullableCollection"})
+    @SdkExtensionApi(Build.VERSION_CODES.TIRAMISU)
     public @Nullable EmbeddingVector[] getPropertyEmbeddingArray(@NonNull String path) {
         Preconditions.checkNotNull(path);
         Object value = getProperty(path);
@@ -1035,6 +1041,7 @@ public class GenericDocument {
      * {@code null} if no value is set or the value is of a different type.
      */
     @SuppressLint({"ArrayReturn", "NullableCollection"})
+    @SdkExtensionApi(Build.VERSION_CODES.TIRAMISU)
     public @Nullable AppSearchBlobHandle[] getPropertyBlobHandleArray(@NonNull String path) {
         Preconditions.checkNotNull(path);
         Object value = getProperty(path);
@@ -1371,6 +1378,7 @@ public class GenericDocument {
          * returned by this function and will NOT affect the original GenericDocument.
          */
         @FlaggedApi(Flags.FLAG_ENABLE_GENERIC_DOCUMENT_COPY_CONSTRUCTOR)
+        @SdkExtensionApi(Build.VERSION_CODES.TIRAMISU)
         public Builder(@NonNull GenericDocument document) {
             this(new GenericDocumentParcel.Builder(document.mDocumentParcel));
         }
@@ -1385,6 +1393,7 @@ public class GenericDocument {
          */
         @FlaggedApi(Flags.FLAG_ENABLE_GENERIC_DOCUMENT_BUILDER_HIDDEN_METHODS)
         @CanIgnoreReturnValue
+        @SdkExtensionApi(Build.VERSION_CODES.TIRAMISU)
         public @NonNull BuilderType setNamespace(@NonNull String namespace) {
             Preconditions.checkNotNull(namespace);
             mDocumentParcelBuilder.setNamespace(namespace);
@@ -1402,6 +1411,7 @@ public class GenericDocument {
          */
         @FlaggedApi(Flags.FLAG_ENABLE_GENERIC_DOCUMENT_BUILDER_HIDDEN_METHODS)
         @CanIgnoreReturnValue
+        @SdkExtensionApi(Build.VERSION_CODES.TIRAMISU)
         public @NonNull BuilderType setId(@NonNull String id) {
             Preconditions.checkNotNull(id);
             mDocumentParcelBuilder.setId(id);
@@ -1417,6 +1427,7 @@ public class GenericDocument {
          */
         @FlaggedApi(Flags.FLAG_ENABLE_GENERIC_DOCUMENT_BUILDER_HIDDEN_METHODS)
         @CanIgnoreReturnValue
+        @SdkExtensionApi(Build.VERSION_CODES.TIRAMISU)
         public @NonNull BuilderType setSchemaType(@NonNull String schemaType) {
             Preconditions.checkNotNull(schemaType);
             mDocumentParcelBuilder.setSchemaType(schemaType);
@@ -1660,6 +1671,7 @@ public class GenericDocument {
         @RequiresFeature(
                 enforcement = "androidx.appsearch.app.Features#isFeatureSupported",
                 name = Features.SCHEMA_EMBEDDING_PROPERTY_CONFIG)
+        @SdkExtensionApi(Build.VERSION_CODES.TIRAMISU)
         public @NonNull BuilderType setPropertyEmbedding(@NonNull String name,
                 @NonNull EmbeddingVector... values) {
             Preconditions.checkNotNull(name);
@@ -1696,6 +1708,7 @@ public class GenericDocument {
         @RequiresFeature(
                 enforcement = "androidx.appsearch.app.Features#isFeatureSupported",
                 name = Features.SCHEMA_BLOB_HANDLE)
+        @SdkExtensionApi(Build.VERSION_CODES.TIRAMISU)
         public @NonNull BuilderType setPropertyBlobHandle(@NonNull String name,
                 @NonNull AppSearchBlobHandle... values) {
             Preconditions.checkNotNull(name);
@@ -1726,6 +1739,7 @@ public class GenericDocument {
          */
         @FlaggedApi(Flags.FLAG_ENABLE_GENERIC_DOCUMENT_BUILDER_HIDDEN_METHODS)
         @CanIgnoreReturnValue
+        @SdkExtensionApi(Build.VERSION_CODES.TIRAMISU)
         public @NonNull BuilderType clearProperty(@NonNull String name) {
             Preconditions.checkNotNull(name);
             mDocumentParcelBuilder.clearProperty(name);
