@@ -118,6 +118,39 @@ class SavedStateRegistryTest {
 
     @UiThreadTest
     @Test
+    fun restorerRestoresBeforeOnCreate() {
+        val owner1 = FakeSavedStateRegistryOwner()
+        owner1.savedStateRegistry.registerSavedStateProvider("a") { bundleOf("foo", 42) }
+
+        val savedState = Bundle()
+        owner1.savedStateRegistryController.performSave(savedState)
+
+        val owner2 = FakeSavedStateRegistryOwner()
+        var restoreCount = 0
+        var restoredValue: Int? = null
+        val providerRestorer =
+            TestProviderRestorer(
+                onRestore = { state ->
+                    restoreCount++
+                    restoredValue = state?.read { getInt("foo") }
+                }
+            )
+        owner2.savedStateRegistry.registerSavedStateProvider("a", providerRestorer)
+        assertThat(owner2.lifecycle.currentState).isEqualTo(Lifecycle.State.INITIALIZED)
+        assertThat(restoreCount).isEqualTo(0)
+
+        // SavedStateRestorer runs immediately in performRestore() without waiting for ON_CREATE.
+        owner2.savedStateRegistryController.performRestore(savedState)
+        assertThat(owner2.lifecycle.currentState).isEqualTo(Lifecycle.State.INITIALIZED)
+        assertThat(restoreCount).isEqualTo(1)
+        assertThat(restoredValue).isEqualTo(42)
+
+        owner2.lifecycleRegistry.currentState = Lifecycle.State.CREATED
+        assertThat(restoreCount).isEqualTo(1)
+    }
+
+    @UiThreadTest
+    @Test
     fun registerWithSameKey() {
         startFlow { registry ->
             val provider1 = SavedStateRegistry.SavedStateProvider { bundleOf("foo", "a") }
