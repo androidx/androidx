@@ -123,7 +123,9 @@ class RemoteComposeTest {
         val displayInfo = RemoteCreationDisplayInfo(500, 500, 1, 1.0f)
         val document =
             captureSingleRemoteDocument(creationDisplayInfo = displayInfo, context = context) {
-                RemoteCanvas(RemoteModifier) { drawRect(paint = RemotePaint { color = RemoteColor.Red }) }
+                RemoteCanvas(RemoteModifier) {
+                    drawRect(paint = RemotePaint { color = RemoteColor.Red })
+                }
             }
 
         assertNotNull(document)

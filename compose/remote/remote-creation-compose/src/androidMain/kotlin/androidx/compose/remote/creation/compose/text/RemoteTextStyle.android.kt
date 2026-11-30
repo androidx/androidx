@@ -48,10 +48,10 @@ import androidx.compose.ui.unit.TextUnit
 /**
  * Converts this Compose [TextStyle] to a [RemoteTextStyle].
  *
- * Preserved properties: `color`, `background`, `fontSize`, `fontWeight`, `fontStyle`,
- * `fontFamily` (generic system families only), `letterSpacing`, `textAlign`, `lineHeight`,
- * `textDecoration`, `lineBreak`, `hyphens`, `fontFeatureSettings`, and font variation settings
- * extracted from [FontListFontFamily].
+ * Preserved properties: `color`, `background`, `fontSize`, `fontWeight`, `fontStyle`, `fontFamily`
+ * (generic system families only), `letterSpacing`, `textAlign`, `lineHeight`, `textDecoration`,
+ * `lineBreak`, `hyphens`, `fontFeatureSettings`, and font variation settings extracted from
+ * [FontListFontFamily].
  *
  * Unmapped [TextStyle] properties without a [RemoteTextStyle] counterpart (such as `brush`,
  * `shadow`, `baselineShift`, `textIndent`, `lineHeightStyle`, `localeList`, `fontSynthesis`,

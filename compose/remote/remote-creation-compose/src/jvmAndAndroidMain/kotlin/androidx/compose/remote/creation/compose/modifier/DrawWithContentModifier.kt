@@ -24,9 +24,9 @@ import androidx.compose.runtime.Stable
 /**
  * Creates a [RemoteModifier] that allows drawing with the component's content.
  *
- * Call [RemoteContentDrawScope.drawContent] inside [onDraw] to draw the wrapped component's
- * content (otherwise the content is omitted). Drawing before [RemoteContentDrawScope.drawContent]
- * renders behind the content; drawing after renders in front of it.
+ * Call [RemoteContentDrawScope.drawContent] inside [onDraw] to draw the wrapped component's content
+ * (otherwise the content is omitted). Drawing before [RemoteContentDrawScope.drawContent] renders
+ * behind the content; drawing after renders in front of it.
  *
  * @sample androidx.compose.remote.creation.compose.samples.ModifierDrawWithContentSample
  * @param onDraw The drawing block that provides access to [RemoteContentDrawScope].

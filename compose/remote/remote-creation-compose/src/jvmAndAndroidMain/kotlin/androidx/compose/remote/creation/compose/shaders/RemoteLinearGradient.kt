@@ -50,8 +50,8 @@ import androidx.compose.runtime.Stable
  *   position at the far left and top of the drawing area. Defaults to `null`.
  * @param end Ending position of the linear gradient. This can be set to [RemoteOffset.Infinite] to
  *   position at the far right and bottom of the drawing area. Defaults to `null`.
- * @param tileMode The [RemoteTileMode] determining how the shader fills regions outside its
- *   bounds. Defaults to [RemoteTileMode.Clamp] to repeat the edge pixels
+ * @param tileMode The [RemoteTileMode] determining how the shader fills regions outside its bounds.
+ *   Defaults to [RemoteTileMode.Clamp] to repeat the edge pixels
  * @return a [RemoteShaderBrush] that draws a linear gradient with the given [colorStops]
  */
 @Stable
@@ -85,8 +85,8 @@ public fun RemoteBrush.Companion.linearGradient(
  *   position at the far left and top of the drawing area. Defaults to `null`.
  * @param end Ending position of the linear gradient. This can be set to [RemoteOffset.Infinite] to
  *   position at the far right and bottom of the drawing area. Defaults to `null`.
- * @param tileMode The [RemoteTileMode] determining how the shader fills regions outside its
- *   bounds. Defaults to [RemoteTileMode.Clamp] to repeat the edge pixels
+ * @param tileMode The [RemoteTileMode] determining how the shader fills regions outside its bounds.
+ *   Defaults to [RemoteTileMode.Clamp] to repeat the edge pixels
  * @return a [RemoteShaderBrush] that draws a linear gradient across the given [colors]
  */
 @Stable
@@ -121,8 +121,8 @@ public fun RemoteBrush.Companion.linearGradient(
  *   the drawing area (`0`).
  * @param endX Ending x position of the horizontal gradient, or `null` to default to the right of
  *   the drawing area.
- * @param tileMode The [RemoteTileMode] determining how the shader fills regions outside its
- *   bounds. Defaults to [RemoteTileMode.Clamp] to repeat the edge pixels
+ * @param tileMode The [RemoteTileMode] determining how the shader fills regions outside its bounds.
+ *   Defaults to [RemoteTileMode.Clamp] to repeat the edge pixels
  * @return a [RemoteShaderBrush] that draws a horizontal gradient across the given [colors]
  */
 @Stable
@@ -162,8 +162,8 @@ public fun RemoteBrush.Companion.horizontalGradient(
  *   the drawing area (`0`).
  * @param endX Ending x position of the horizontal gradient, or `null` to default to the right of
  *   the drawing area.
- * @param tileMode The [RemoteTileMode] determining how the shader fills regions outside its
- *   bounds. Defaults to [RemoteTileMode.Clamp] to repeat the edge pixels
+ * @param tileMode The [RemoteTileMode] determining how the shader fills regions outside its bounds.
+ *   Defaults to [RemoteTileMode.Clamp] to repeat the edge pixels
  * @return a [RemoteShaderBrush] that draws a horizontal gradient with the given [colorStops]
  */
 @Stable
@@ -193,12 +193,12 @@ public fun RemoteBrush.Companion.horizontalGradient(
  * ```
  *
  * @param colors colors to be rendered as part of the gradient
- * @param startY Starting y position of the vertical gradient, or `null` to default to the top of the
- *   drawing area (`0`).
+ * @param startY Starting y position of the vertical gradient, or `null` to default to the top of
+ *   the drawing area (`0`).
  * @param endY Ending y position of the vertical gradient, or `null` to default to the bottom of the
  *   drawing area.
- * @param tileMode The [RemoteTileMode] determining how the shader fills regions outside its
- *   bounds. Defaults to [RemoteTileMode.Clamp] to repeat the edge pixels
+ * @param tileMode The [RemoteTileMode] determining how the shader fills regions outside its bounds.
+ *   Defaults to [RemoteTileMode.Clamp] to repeat the edge pixels
  * @return a [RemoteShaderBrush] that draws a vertical gradient across the given [colors]
  */
 @Stable
@@ -235,12 +235,12 @@ public fun RemoteBrush.Companion.verticalGradient(
  *
  * @param colorStops Colors and offsets to determine how the colors are dispersed throughout the
  *   vertical gradient
- * @param startY Starting y position of the vertical gradient, or `null` to default to the top of the
- *   drawing area (`0`).
+ * @param startY Starting y position of the vertical gradient, or `null` to default to the top of
+ *   the drawing area (`0`).
  * @param endY Ending y position of the vertical gradient, or `null` to default to the bottom of the
  *   drawing area.
- * @param tileMode The [RemoteTileMode] determining how the shader fills regions outside its
- *   bounds. Defaults to [RemoteTileMode.Clamp] to repeat the edge pixels
+ * @param tileMode The [RemoteTileMode] determining how the shader fills regions outside its bounds.
+ *   Defaults to [RemoteTileMode.Clamp] to repeat the edge pixels
  * @return a [RemoteShaderBrush] that draws a vertical gradient with the given [colorStops]
  */
 @Stable

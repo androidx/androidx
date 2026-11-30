@@ -51,8 +51,8 @@ import androidx.compose.runtime.Stable
  *   [RemoteOffset.y] to indicate the far right or far bottom of the drawing area respectively.
  * @param radius radius for the radial gradient, or `null` to use the largest radius fitting the
  *   drawing area
- * @param tileMode The [RemoteTileMode] determining how the shader fills regions outside its bounds. Defaults to
- *   [RemoteTileMode.Clamp].
+ * @param tileMode The [RemoteTileMode] determining how the shader fills regions outside its bounds.
+ *   Defaults to [RemoteTileMode.Clamp].
  * @return a [RemoteShaderBrush] that draws a radial gradient with the given [colorStops]
  */
 @Stable
@@ -88,8 +88,8 @@ public fun RemoteBrush.Companion.radialGradient(
  *   [RemoteOffset.y] to indicate the far right or far bottom of the drawing area respectively.
  * @param radius radius for the radial gradient, or `null` to use the largest radius fitting the
  *   drawing area
- * @param tileMode The [RemoteTileMode] determining how the shader fills regions outside its bounds. Defaults to
- *   [RemoteTileMode.Clamp].
+ * @param tileMode The [RemoteTileMode] determining how the shader fills regions outside its bounds.
+ *   Defaults to [RemoteTileMode.Clamp].
  * @return a [RemoteShaderBrush] that draws a radial gradient across the given [colors]
  */
 @Stable

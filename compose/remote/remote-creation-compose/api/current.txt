@@ -741,6 +741,17 @@ package androidx.compose.remote.creation.compose.modifier {
     property @androidx.compose.runtime.Stable public androidx.compose.remote.creation.compose.modifier.RemoteRole ValuePicker;
   }
 
+  @androidx.compose.runtime.Stable public final class RemoteScrollState {
+    ctor @androidx.compose.runtime.annotation.RememberInComposition public RemoteScrollState(androidx.compose.remote.creation.compose.state.MutableRemoteFloat value, optional @IntRange(from=0L) int notches);
+    ctor @BytecodeOnly @androidx.compose.runtime.annotation.RememberInComposition public RemoteScrollState(androidx.compose.remote.creation.compose.state.MutableRemoteFloat!, int, int, kotlin.jvm.internal.DefaultConstructorMarker!);
+    ctor @androidx.compose.runtime.annotation.RememberInComposition public RemoteScrollState(optional @IntRange(from=0L) int notches);
+    ctor @BytecodeOnly @androidx.compose.runtime.annotation.RememberInComposition public RemoteScrollState(int, int, kotlin.jvm.internal.DefaultConstructorMarker!);
+    method @InaccessibleFromKotlin @IntRange(from=0L) public int getNotches();
+    method @InaccessibleFromKotlin public androidx.compose.remote.creation.compose.state.MutableRemoteFloat getValue();
+    property @IntRange(from=0L) public int notches;
+    property public androidx.compose.remote.creation.compose.state.MutableRemoteFloat value;
+  }
+
   public final class RemoteSemanticsProperties {
     method @InaccessibleFromKotlin public androidx.compose.remote.creation.compose.modifier.RemoteSemanticsPropertyKey<androidx.compose.remote.creation.compose.state.RemoteString> getContentDescription();
     method @InaccessibleFromKotlin public androidx.compose.remote.creation.compose.modifier.RemoteSemanticsPropertyKey<androidx.compose.remote.creation.compose.state.RemoteBoolean> getEnabled();
@@ -777,6 +788,13 @@ package androidx.compose.remote.creation.compose.modifier {
   public final class ScaleModifierKt {
     method @androidx.compose.runtime.Stable public static androidx.compose.remote.creation.compose.modifier.RemoteModifier scale(androidx.compose.remote.creation.compose.modifier.RemoteModifier, androidx.compose.remote.creation.compose.state.RemoteFloat scale);
     method @androidx.compose.runtime.Stable public static androidx.compose.remote.creation.compose.modifier.RemoteModifier scale(androidx.compose.remote.creation.compose.modifier.RemoteModifier, androidx.compose.remote.creation.compose.state.RemoteFloat scaleX, androidx.compose.remote.creation.compose.state.RemoteFloat scaleY);
+  }
+
+  public final class ScrollModifierKt {
+    method @androidx.compose.runtime.Stable public static androidx.compose.remote.creation.compose.modifier.RemoteModifier horizontalScroll(androidx.compose.remote.creation.compose.modifier.RemoteModifier, androidx.compose.remote.creation.compose.modifier.RemoteScrollState state);
+    method @KotlinOnly @androidx.compose.remote.creation.compose.layout.RemoteComposable @androidx.compose.runtime.Composable public static androidx.compose.remote.creation.compose.modifier.RemoteScrollState rememberRemoteScrollState(optional @IntRange(from=0L) int notches);
+    method @BytecodeOnly @androidx.compose.remote.creation.compose.layout.RemoteComposable @androidx.compose.runtime.Composable public static androidx.compose.remote.creation.compose.modifier.RemoteScrollState rememberRemoteScrollState(@IntRange(from=0L) int, androidx.compose.runtime.Composer?, int, int);
+    method @androidx.compose.runtime.Stable public static androidx.compose.remote.creation.compose.modifier.RemoteModifier verticalScroll(androidx.compose.remote.creation.compose.modifier.RemoteModifier, androidx.compose.remote.creation.compose.modifier.RemoteScrollState state);
   }
 
   public final class SemanticsModifierKt {

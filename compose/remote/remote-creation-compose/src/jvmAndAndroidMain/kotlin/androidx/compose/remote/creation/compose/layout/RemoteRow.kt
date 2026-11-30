@@ -98,7 +98,8 @@ internal class RemoteRowNode : RemoteLayoutNode() {
  * @param modifier modifier to be applied to this row. Defaults to [RemoteModifier].
  * @param horizontalArrangement The [RemoteArrangement.Horizontal] of the children. Defaults to
  *   [RemoteArrangement.Start].
- * @param verticalAlignment The [RemoteAlignment.Vertical] of the children. Defaults to [RemoteAlignment.Top].
+ * @param verticalAlignment The [RemoteAlignment.Vertical] of the children. Defaults to
+ *   [RemoteAlignment.Top].
  * @param content content of the row, which has access to [RemoteRowScope]
  */
 @RemoteComposable

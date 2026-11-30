@@ -21,10 +21,6 @@ package androidx.compose.remote.creation.compose.capture
 import androidx.annotation.RestrictTo
 import androidx.compose.remote.core.Operations
 import androidx.compose.remote.creation.compose.layout.RemoteComposable
-import androidx.compose.remote.creation.compose.modifier.clip
-import androidx.compose.remote.creation.compose.modifier.onTouchCancel
-import androidx.compose.remote.creation.compose.modifier.onTouchDown
-import androidx.compose.remote.creation.compose.modifier.onTouchUp
 import androidx.compose.runtime.Composable
 
 @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)

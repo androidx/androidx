@@ -32,7 +32,7 @@ internal data class ScrollByAction(
     @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
     override fun RemoteStateScope.toRemoteAction(): CreationAction =
         with(this as InternalRemoteStateScope) {
-            val positionState = scrollState.positionState
+            val positionState = scrollState.value
             val updatedValue = positionState + value
             ValueFloatExpressionChange(positionState.id, updatedValue.id)
         }
@@ -45,7 +45,7 @@ internal data class ScrollToAction(
     @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
     override fun RemoteStateScope.toRemoteAction(): CreationAction =
         with(this as InternalRemoteStateScope) {
-            val positionState = scrollState.positionState
+            val positionState = scrollState.value
             ValueFloatExpressionChange(positionState.id, value.id)
         }
 }

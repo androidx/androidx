@@ -98,7 +98,8 @@ class RemoteTextStyleTest {
                     lineBreak = LineBreak.Heading,
                     hyphens = Hyphens.Auto,
                     fontFeatureSettings = "tnum",
-                )).toRemoteTextStyle()
+                ))
+                .toRemoteTextStyle()
 
         assertThat(remoteStyle.fontSize?.type).isEqualTo(RemoteTextUnitType.Sp)
         assertThat(remoteStyle.fontSize?.toConstantTextUnitOrNull()).isEqualTo(16.sp)
@@ -218,7 +219,8 @@ class RemoteTextStyleTest {
         val fontFamily = FontFamily(flexFont(FontWeight.W300), flexFont(FontWeight.W700))
 
         fun wghtFor(weight: FontWeight) =
-            TextStyle(fontFamily = fontFamily, fontWeight = weight).toRemoteTextStyle()
+            TextStyle(fontFamily = fontFamily, fontWeight = weight)
+                .toRemoteTextStyle()
                 .fontVariationSettings
                 .toAxisMap()["wght"]
 
@@ -556,10 +558,7 @@ class RemoteTextStyleTest {
         assertThat(defaultStyle.fontWeight).isNull()
         assertThat(defaultStyle.fontStyle).isNull()
         assertThat(defaultStyle.textAlign).isEqualTo(RemoteTextAlign.Unspecified)
-        assertThat(
-                TextStyle(textAlign = TextAlign.Unspecified).toRemoteTextStyle()
-                    .textAlign
-            )
+        assertThat(TextStyle(textAlign = TextAlign.Unspecified).toRemoteTextStyle().textAlign)
             .isEqualTo(RemoteTextAlign.Unspecified)
         assertThat(defaultStyle.textDecoration).isNull()
         assertThat(defaultStyle.lineBreak).isEqualTo(RemoteLineBreak.Unspecified)

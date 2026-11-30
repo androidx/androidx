@@ -30,8 +30,8 @@ import androidx.compose.remote.creation.compose.text.RemoteFontVariation
 import androidx.compose.remote.creation.compose.text.RemoteTextAlign
 import androidx.compose.remote.creation.compose.text.RemoteTextOverflow
 import androidx.compose.remote.creation.compose.text.RemoteTextStyle
-import androidx.compose.remote.creation.compose.text.toRemoteTextStyle
 import androidx.compose.remote.creation.compose.text.toRemoteFontVariationSettings
+import androidx.compose.remote.creation.compose.text.toRemoteTextStyle
 import androidx.compose.remote.player.core.platform.AndroidRemoteContext
 import androidx.compose.remote.serialization.yaml.YAMLSerializer
 import androidx.compose.remote.testing.RemoteCaptureTestRule

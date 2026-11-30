@@ -95,24 +95,24 @@ class RcPlayerScrollSnapAndGraphicsLayerTest {
                 contentAlignment = RemoteAlignment.TopCenter,
             ) {
                 val hostHeight = max(remoteComponent().height, 1f.rf)
-                val progress = clamp(scrollState.positionState / hostHeight, 0f.rf, 1f.rf)
+                val progress = clamp(scrollState.value / hostHeight, 0f.rf, 1f.rf)
 
                 // Red indicator whose translationY and scaleX derive transitively from
-                // scrollState.positionState and remoteComponent().height.
+                // scrollState.value and remoteComponent().height.
                 RemoteBox(
                     modifier =
                         RemoteModifier.width(80.rdp)
                             .height(20.rdp)
                             .graphicsLayer(
                                 scaleX = 1f.rf - progress * 0.5f.rf,
-                                translationY = scrollState.positionState * 0.5f.rf,
+                                translationY = scrollState.value * 0.5f.rf,
                                 transformOriginX = 0.5f.rf,
                                 transformOriginY = 0f.rf,
                             )
                             .background(Color.Red.rc)
                 )
 
-                // Transparent scroll track on top so drag drives scrollState.positionState
+                // Transparent scroll track on top so drag drives scrollState.value
                 // directly.
                 RemoteColumn(
                     modifier =

@@ -64,7 +64,6 @@ import androidx.compose.remote.creation.compose.state.RemotePaint
 import androidx.compose.remote.creation.compose.state.RemoteTileMode
 import androidx.compose.remote.creation.compose.state.createNamedRemoteImageBitmap
 import androidx.compose.remote.creation.compose.state.document
-import androidx.compose.remote.creation.compose.state.rb
 import androidx.compose.remote.creation.compose.state.rc
 import androidx.compose.remote.creation.compose.state.rdp
 import androidx.compose.remote.creation.compose.state.rf
@@ -152,7 +151,7 @@ class RcPlayerPixelTest {
             Bitmap.createBitmap(20, 20, Bitmap.Config.ARGB_8888).apply {
                 eraseColor(AndroidColor.RED)
             }
-        val remoteBitmap = red.asImageBitmap().rb
+        val remoteBitmap = RemoteImageBitmap(red.asImageBitmap())
         val bmp = renderPlayerToBitmap {
             RemoteCanvas(modifier = RemoteModifier.size(100.rdp)) {
                 drawImage(remoteBitmap, RemoteOffset(0f.rf, 0f.rf))
@@ -172,7 +171,10 @@ class RcPlayerPixelTest {
      */
     @Test
     fun drawToOffscreenBitmapRoundTripsToScreen() {
-        val offscreen = Bitmap.createBitmap(100, 100, Bitmap.Config.ARGB_8888).asImageBitmap().rb
+        val offscreen =
+            RemoteImageBitmap(
+                Bitmap.createBitmap(100, 100, Bitmap.Config.ARGB_8888).asImageBitmap()
+            )
         val bmp = renderPlayerToBitmap {
             RemoteCanvas(modifier = RemoteModifier.size(100.rdp)) {
                 drawToOffscreenBitmap(offscreen) {
@@ -703,9 +705,8 @@ class RcPlayerPixelTest {
 
                         // Right half: Gradient brush with paint.color alpha = 0.25f
                         val gradPaint = RemotePaint {
-                            with(RemoteBrush.verticalGradient(listOf(Color.Red.rc, Color.Red.rc))) {
-                                applyTo(this@RemotePaint, size)
-                            }
+                            RemoteBrush.verticalGradient(listOf(Color.Red.rc, Color.Red.rc))
+                                .applyTo(this@drawWithContent, this, size)
                             color = color.copy(alpha = 0.25f.rf)
                         }
                         drawRect(
@@ -760,14 +761,11 @@ class RcPlayerPixelTest {
                 modifier =
                     RemoteModifier.size(100.rdp).background(Color.Black.rc).drawWithContent {
                         val imgPaint = RemotePaint {
-                            with(
-                                RemoteBrush.image(
+                            RemoteBrush.image(
                                     remoteImage,
                                     contentScale = RemoteContentScale.Crop,
                                 )
-                            ) {
-                                applyTo(this@RemotePaint, size)
-                            }
+                                .applyTo(this@drawWithContent, this, size)
                             color = color.copy(alpha = 0.25f.rf)
                         }
                         drawRect(paint = imgPaint, topLeft = RemoteOffset.Zero, size = size)
@@ -834,7 +832,7 @@ class RcPlayerPixelTest {
             }
         ) {
             val scrollState = remember {
-                RemoteScrollState(positionState = MutableRemoteFloat(100f), notches = 2)
+                RemoteScrollState(value = MutableRemoteFloat(100f), notches = 2)
             }
             RemoteRow(modifier = RemoteModifier.size(100.rdp).horizontalScroll(scrollState)) {
                 RemoteBox(modifier = RemoteModifier.size(100.rdp).background(Color.Red.rc))
@@ -1063,7 +1061,7 @@ class RcPlayerPixelTest {
                 context = context,
             ) {
                 val scrollState = remember {
-                    RemoteScrollState(positionState = MutableRemoteFloat(0f), notches = 2)
+                    RemoteScrollState(value = MutableRemoteFloat(0f), notches = 2)
                 }
                 RemoteRow(modifier = RemoteModifier.size(100.rdp).horizontalScroll(scrollState)) {
                     RemoteBox(modifier = RemoteModifier.size(100.rdp).background(Color.Red.rc))
@@ -1122,7 +1120,7 @@ class RcPlayerPixelTest {
                     LocalRemoteLayoutDirection provides RemoteLayoutDirection.Rtl
                 ) {
                     val scrollState = remember {
-                        RemoteScrollState(positionState = MutableRemoteFloat(0f), notches = 2)
+                        RemoteScrollState(value = MutableRemoteFloat(0f), notches = 2)
                     }
                     RemoteRow(
                         modifier = RemoteModifier.size(100.rdp).horizontalScroll(scrollState)
@@ -1154,7 +1152,7 @@ class RcPlayerPixelTest {
             hostLayoutDirection = hostLayoutDirection,
         ) {
             val scrollState = remember {
-                RemoteScrollState(positionState = MutableRemoteFloat(position), notches = 2)
+                RemoteScrollState(value = MutableRemoteFloat(position), notches = 2)
             }
             RemoteRow(modifier = RemoteModifier.size(100.rdp).horizontalScroll(scrollState)) {
                 RemoteBox(modifier = RemoteModifier.size(100.rdp).background(Color.Red.rc))

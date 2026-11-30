@@ -97,8 +97,8 @@ public sealed interface RemotePaint {
     public var typeface: RemoteTypeface
 
     /**
-     * The CSS-style font feature settings string (e.g., "tnum", "zero"), or `null` for default
-     * font features. Defaults to `null`.
+     * The CSS-style font feature settings string (e.g., "tnum", "zero"), or `null` for default font
+     * features. Defaults to `null`.
      */
     public var fontFeatureSettings: String?
 

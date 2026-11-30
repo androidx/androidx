@@ -72,23 +72,23 @@ import androidx.compose.runtime.Composable
  *   opaque black (`0xFF000000`) if unspecified.
  * @param fontSize size of the font, or `null` to fall back to [style]'s font size (defaulting to
  *   `12.rsp` if also unspecified)
- * @param fontStyle The [RemoteFontStyle] to apply to the text, or `null` to use [style]'s font style
- *   (defaulting to [RemoteFontStyle.Normal] if also unspecified)
- * @param fontWeight The [RemoteFontWeight] to apply to the text, or `null` to use [style]'s font weight
- *   (defaulting to `400` if also unspecified)
- * @param fontFamily The [RemoteFontFamily] to apply to the text, or `null` to use [style]'s font family
- *   (defaulting to the platform default font if also unspecified)
- * @param textAlign The [RemoteTextAlign] of the text within its container, or `null` to use [style]'s alignment
- *   (defaulting to [RemoteTextAlign.Start] if also unspecified)
- * @param overflow The [RemoteTextOverflow] specifying how visual overflow should be handled when text exceeds the available bounds
- *   (e.g., [RemoteTextOverflow.Clip] or [RemoteTextOverflow.Ellipsis]). Defaults to
- *   [RemoteTextOverflow.Clip].
+ * @param fontStyle The [RemoteFontStyle] to apply to the text, or `null` to use [style]'s font
+ *   style (defaulting to [RemoteFontStyle.Normal] if also unspecified)
+ * @param fontWeight The [RemoteFontWeight] to apply to the text, or `null` to use [style]'s font
+ *   weight (defaulting to `400` if also unspecified)
+ * @param fontFamily The [RemoteFontFamily] to apply to the text, or `null` to use [style]'s font
+ *   family (defaulting to the platform default font if also unspecified)
+ * @param textAlign The [RemoteTextAlign] of the text within its container, or `null` to use
+ *   [style]'s alignment (defaulting to [RemoteTextAlign.Start] if also unspecified)
+ * @param overflow The [RemoteTextOverflow] specifying how visual overflow should be handled when
+ *   text exceeds the available bounds (e.g., [RemoteTextOverflow.Clip] or
+ *   [RemoteTextOverflow.Ellipsis]). Defaults to [RemoteTextOverflow.Clip].
  * @param maxLines maximum number of lines for the text. Must be at least `1`. Defaults to
  *   [Int.MAX_VALUE].
  * @param fontFeatureSettings advanced typography settings provided by font in CSS format (e.g.
  *   "smcp" or "tnum"), or `null` to use [style]'s settings
- * @param fontVariationSettings The [RemoteFontVariation.Settings] to apply to the text, or `null` to use
- *   [style]'s variation settings
+ * @param fontVariationSettings The [RemoteFontVariation.Settings] to apply to the text, or `null`
+ *   to use [style]'s variation settings
  * @param style [RemoteTextStyle] to be applied to the text. Defaults to [RemoteTextStyle.Default].
  */
 @Composable

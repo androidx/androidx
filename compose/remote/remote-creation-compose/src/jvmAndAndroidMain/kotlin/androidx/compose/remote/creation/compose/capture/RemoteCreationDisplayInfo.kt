@@ -62,16 +62,11 @@ public value class RemoteDensityBehavior internal constructor(internal val value
 @Immutable
 public class RemoteCreationDisplayInfo
 internal constructor(
-    @get:RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
-    public val width: Int,
-    @get:RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
-    public val height: Int,
-    @get:RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
-    public val density: Float,
-    @get:RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
-    public val fontScale: Float = 1.0f,
-    @get:RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
-    public val isInspectionMode: Boolean = false,
+    @get:RestrictTo(RestrictTo.Scope.LIBRARY_GROUP) public val width: Int,
+    @get:RestrictTo(RestrictTo.Scope.LIBRARY_GROUP) public val height: Int,
+    @get:RestrictTo(RestrictTo.Scope.LIBRARY_GROUP) public val density: Float,
+    @get:RestrictTo(RestrictTo.Scope.LIBRARY_GROUP) public val fontScale: Float = 1.0f,
+    @get:RestrictTo(RestrictTo.Scope.LIBRARY_GROUP) public val isInspectionMode: Boolean = false,
     @get:RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
     public val densityBehavior: RemoteDensityBehavior = RemoteDensityBehavior.Legacy,
 ) {

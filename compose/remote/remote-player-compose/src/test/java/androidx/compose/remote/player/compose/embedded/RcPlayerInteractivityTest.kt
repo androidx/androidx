@@ -987,7 +987,7 @@ class RcPlayerInteractivityTest {
                 // Marker width is bound to the scroll-position variable.
                 RemoteBox(
                     modifier =
-                        RemoteModifier.width(scrollState.positionState).height(10.rdp).semantics {
+                        RemoteModifier.width(scrollState.value).height(10.rdp).semantics {
                             contentDescription = "marker".rs
                         }
                 )
@@ -1330,7 +1330,7 @@ class RcPlayerInteractivityTest {
                 }
                 RemoteBox(
                     modifier =
-                        RemoteModifier.width(scrollState.positionState).height(10.rdp).semantics {
+                        RemoteModifier.width(scrollState.value).height(10.rdp).semantics {
                             contentDescription = "ScrollPosition".rs
                         }
                 )
@@ -3257,7 +3257,7 @@ class RcPlayerInteractivityTest {
             playComposableWrapper = { Box(modifier = Modifier.size(100.dp)) { it() } }
         ) {
             val scrollState = remember {
-                RemoteScrollState(positionState = MutableRemoteFloat(100f), notches = 2)
+                RemoteScrollState(value = MutableRemoteFloat(100f), notches = 2)
             }
             RemoteColumn(modifier = RemoteModifier.size(100.rdp)) {
                 RemoteRow(
@@ -3274,7 +3274,7 @@ class RcPlayerInteractivityTest {
                 }
                 RemoteBox(
                     modifier =
-                        RemoteModifier.width(scrollState.positionState).height(10.rdp).semantics {
+                        RemoteModifier.width(scrollState.value).height(10.rdp).semantics {
                             contentDescription = "ScrollPosMarker".rs
                         }
                 )
@@ -3305,7 +3305,7 @@ class RcPlayerInteractivityTest {
                     captureSingleRemoteDocument(context = context) {
                             val scrollState = remember {
                                 RemoteScrollState(
-                                    positionState = MutableRemoteFloat(initialPositionPx),
+                                    value = MutableRemoteFloat(initialPositionPx),
                                     notches = (pageCount - 1).coerceAtLeast(0),
                                 )
                             }
@@ -3381,7 +3381,7 @@ class RcPlayerInteractivityTest {
             // RemoteDensity.Host.toPx(100.rdp) evaluates to 200px at player density 2.0 (100dp).
             val scrollState = remember {
                 RemoteScrollState(
-                    positionState = MutableRemoteFloat(RemoteDensity.Host.toPx(100.rdp)),
+                    value = MutableRemoteFloat(RemoteDensity.Host.toPx(100.rdp)),
                     notches = 0,
                 )
             }

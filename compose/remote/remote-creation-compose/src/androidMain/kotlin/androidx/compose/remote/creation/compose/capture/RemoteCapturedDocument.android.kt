@@ -23,8 +23,7 @@ import androidx.collection.IntObjectMap
 @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
 public class RemoteCapturedDocument
 internal constructor(
-    @get:RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
-    public val bytes: ByteArray,
+    @get:RestrictTo(RestrictTo.Scope.LIBRARY_GROUP) public val bytes: ByteArray,
     @get:RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
     public val pendingIntents: IntObjectMap<PendingIntent>,
     @get:RestrictTo(RestrictTo.Scope.LIBRARY_GROUP) public val lambdas: IntObjectMap<() -> Unit>,
@@ -33,8 +32,7 @@ internal constructor(
 @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
 public class CapturedDocument
 internal constructor(
-    @get:RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
-    public val bytes: ByteArray,
+    @get:RestrictTo(RestrictTo.Scope.LIBRARY_GROUP) public val bytes: ByteArray,
     @get:RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
     public val pendingIntents: IntObjectMap<PendingIntent>,
 )

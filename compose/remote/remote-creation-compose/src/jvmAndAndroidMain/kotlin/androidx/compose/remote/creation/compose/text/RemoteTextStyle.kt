@@ -40,13 +40,13 @@ import androidx.compose.runtime.Stable
  * @property letterSpacing The amount of space to add between each letter in [RemoteTextUnit].
  *   Defaults to `null`.
  * @property background The background color for the text. Defaults to `null`.
- * @property textAlign The [RemoteTextAlign] of the text within the lines of the paragraph. Defaults to
- *   [RemoteTextAlign.Unspecified].
- * @property lineHeight Line height for the text in [RemoteTextUnit] (SP). Defaults
- *   to `null`.
+ * @property textAlign The [RemoteTextAlign] of the text within the lines of the paragraph. Defaults
+ *   to [RemoteTextAlign.Unspecified].
+ * @property lineHeight Line height for the text in [RemoteTextUnit] (SP). Defaults to `null`.
  * @property textDecoration The [RemoteTextDecoration] to paint on the text (e.g.,
  *   [RemoteTextDecoration.Underline]). Defaults to `null`.
- * @property lineBreak The [RemoteLineBreak] configuration. Defaults to [RemoteLineBreak.Unspecified].
+ * @property lineBreak The [RemoteLineBreak] configuration. Defaults to
+ *   [RemoteLineBreak.Unspecified].
  * @property hyphens The [RemoteHyphens] configuration. Defaults to [RemoteHyphens.Unspecified].
  * @property fontFeatureSettings The advanced typography settings provided by font in CSS format
  *   (e.g. "smcp" or "tnum"). Defaults to `null`.
@@ -122,18 +122,18 @@ public class RemoteTextStyle(
      * @param letterSpacing The amount of space to add between each letter in [RemoteTextUnit].
      *   Defaults to `null`.
      * @param background The background color for the text. Defaults to `null`.
-     * @param textAlign The [RemoteTextAlign] of the text within the lines of the paragraph. Defaults to
-     *   [RemoteTextAlign.Unspecified].
-     * @param lineHeight Line height for the text in [RemoteTextUnit] (SP). Defaults
-     *   to `null`.
+     * @param textAlign The [RemoteTextAlign] of the text within the lines of the paragraph.
+     *   Defaults to [RemoteTextAlign.Unspecified].
+     * @param lineHeight Line height for the text in [RemoteTextUnit] (SP). Defaults to `null`.
      * @param textDecoration The [RemoteTextDecoration] to paint on the text (e.g.,
      *   [RemoteTextDecoration.Underline]). Defaults to `null`.
-     * @param lineBreak The [RemoteLineBreak] configuration. Defaults to [RemoteLineBreak.Unspecified].
+     * @param lineBreak The [RemoteLineBreak] configuration. Defaults to
+     *   [RemoteLineBreak.Unspecified].
      * @param hyphens The [RemoteHyphens] configuration. Defaults to [RemoteHyphens.Unspecified].
      * @param fontFeatureSettings The advanced typography settings provided by font in CSS format
      *   (e.g. "smcp" or "tnum"). Defaults to `null`.
-     * @param fontVariationSettings The [RemoteFontVariation.Settings] to apply to the text. Defaults
-     *   to `null`.
+     * @param fontVariationSettings The [RemoteFontVariation.Settings] to apply to the text.
+     *   Defaults to `null`.
      * @return a new [RemoteTextStyle] with the specified attributes merged into this style
      */
     @Stable
@@ -189,18 +189,18 @@ public class RemoteTextStyle(
      * @param letterSpacing The amount of space to add between each letter in [RemoteTextUnit].
      *   Defaults to `this.letterSpacing`.
      * @param background The background color for the text. Defaults to `this.background`.
-     * @param textAlign The [RemoteTextAlign] of the text within the lines of the paragraph. Defaults to
-     *   `this.textAlign`.
-     * @param lineHeight Line height for the text in [RemoteTextUnit] (SP). Defaults
-     *   to `this.lineHeight`.
+     * @param textAlign The [RemoteTextAlign] of the text within the lines of the paragraph.
+     *   Defaults to `this.textAlign`.
+     * @param lineHeight Line height for the text in [RemoteTextUnit] (SP). Defaults to
+     *   `this.lineHeight`.
      * @param textDecoration The [RemoteTextDecoration] to paint on the text (e.g.,
      *   [RemoteTextDecoration.Underline]). Defaults to `this.textDecoration`.
      * @param lineBreak The [RemoteLineBreak] configuration. Defaults to `this.lineBreak`.
      * @param hyphens The [RemoteHyphens] configuration. Defaults to `this.hyphens`.
      * @param fontFeatureSettings The advanced typography settings provided by font in CSS format
      *   (e.g. "smcp" or "tnum"). Defaults to `this.fontFeatureSettings`.
-     * @param fontVariationSettings The [RemoteFontVariation.Settings] to apply to the text. Defaults
-     *   to `this.fontVariationSettings`.
+     * @param fontVariationSettings The [RemoteFontVariation.Settings] to apply to the text.
+     *   Defaults to `this.fontVariationSettings`.
      * @return a new [RemoteTextStyle] with the specified attributes overridden
      */
     @Stable
