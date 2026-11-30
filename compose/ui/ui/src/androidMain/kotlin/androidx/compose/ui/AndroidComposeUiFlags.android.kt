@@ -51,15 +51,6 @@ package androidx.compose.ui
 @ExperimentalComposeUiApi
 public object AndroidComposeUiFlags {
 
-    /**
-     * This flag enables using the View's handler for semantics processing instead of the Main
-     * Looper. This avoids crashes in environments where Compose is used on a non-main thread.
-     */
-    // TODO remove me b/486998514
-    @field:Suppress("MutableBareField")
-    @JvmField
-    public var isViewBasedSemanticsHandlerEnabled: Boolean = true
-
     /** This flag enables the Android Framework implementation of VelocityTracker. */
     // TODO: b/483449576
     @field:Suppress("MutableBareField")

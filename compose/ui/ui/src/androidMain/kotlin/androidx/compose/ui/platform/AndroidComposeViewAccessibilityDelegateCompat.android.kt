@@ -301,23 +301,14 @@ internal class AndroidComposeViewAccessibilityDelegateCompat(val view: AndroidCo
 
     internal var requestFromAccessibilityToolForTesting: Boolean? = null
 
-    // TODO remove with b/486998514
-    private val legacyMainHandler = Handler(Looper.getMainLooper())
-
     /**
      * Handler returns non-null ONLY when [view] is attached.
      *
      * Callers should not cache this value. Null means that we are not attached and don't need to
      * process.
      */
-    @OptIn(ExperimentalComposeUiApi::class)
     private val handler: Handler?
-        get() =
-            if (AndroidComposeUiFlags.isViewBasedSemanticsHandlerEnabled) {
-                view.handler
-            } else {
-                legacyMainHandler
-            }
+        get() = view.handler
 
     private var nodeProvider = ComposeAccessibilityNodeProvider()
 
