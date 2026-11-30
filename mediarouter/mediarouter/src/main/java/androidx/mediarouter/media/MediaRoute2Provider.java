@@ -30,6 +30,7 @@ import android.content.Context;
 import android.content.Intent;
 import android.media.MediaRoute2Info;
 import android.media.MediaRouter2;
+import android.media.RoutingSessionInfo;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.DeadObjectException;
@@ -46,6 +47,7 @@ import android.util.SparseArray;
 
 import androidx.annotation.RequiresApi;
 import androidx.annotation.VisibleForTesting;
+import androidx.core.os.BundleCompat;
 import androidx.mediarouter.R;
 import androidx.mediarouter.media.MediaRouteProvider.DynamicGroupRouteController.DynamicRouteDescriptor;
 import androidx.mediarouter.media.MediaRouter.ControlRequestCallback;
@@ -78,7 +80,8 @@ class MediaRoute2Provider extends MediaRouteProvider
     private final Map<MediaRouter2.RoutingController, GroupRouteController> mControllerMap =
             new ArrayMap<>();
     private final MediaRouter2.RouteCallback mRouteCallback;
-    private final MediaRouter2.TransferCallback mTransferCallback = new TransferCallback();
+    @VisibleForTesting
+    final MediaRouter2.TransferCallback mTransferCallback = new TransferCallback();
     private final MediaRouter2.ControllerCallback mControllerCallback = new ControllerCallback();
     private final Handler mHandler;
     private final Executor mHandlerExecutor;
@@ -215,14 +218,14 @@ class MediaRoute2Provider extends MediaRouteProvider
 
         mRouteIdToOriginalRouteIdMap.clear();
         for (MediaRoute2Info route : mRoutes) {
-            Bundle extras = route.getExtras();
-            if (extras == null
-                    || extras.getString(MediaRouter2Utils.KEY_ORIGINAL_ROUTE_ID) == null) {
-                Log.w(TAG, "Cannot find the original route Id. route=" + route);
+            String originalRouteId = MediaRouter2Utils.getOriginalRouteId(route);
+            if (originalRouteId == null) {
+                if (DEBUG) {
+                    Log.d(TAG, "Cannot find the original route Id. route=" + route);
+                }
                 continue;
             }
-            mRouteIdToOriginalRouteIdMap.put(route.getId(),
-                    extras.getString(MediaRouter2Utils.KEY_ORIGINAL_ROUTE_ID));
+            mRouteIdToOriginalRouteIdMap.put(route.getId(), originalRouteId);
         }
 
         List<MediaRouteDescriptor> routeDescriptors = new ArrayList<>();
@@ -251,15 +254,48 @@ class MediaRoute2Provider extends MediaRouteProvider
         return null;
     }
 
-    static @Nullable Messenger getMessengerFromRoutingController(
+    /**
+     * Calls {@link #refreshRoutes()} if any route in {@code routes} is missing from
+     * {@link #mRoutes}, returning {@code true} if a refresh was triggered.
+     */
+    private boolean refreshRoutesIfMissing(@NonNull List<MediaRoute2Info> routes) {
+        for (MediaRoute2Info route : routes) {
+            if (getRouteById(route.getId()) == null) {
+                refreshRoutes();
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static @Nullable Bundle getControlHintsCopy(
             MediaRouter2.@Nullable RoutingController controller) {
         if (controller == null) {
             return null;
         }
-
         Bundle controlHints = controller.getControlHints();
-        return controlHints == null ? null : controlHints.getParcelable(
-                MediaRouter2Utils.KEY_MESSENGER);
+        // RoutingController#getControlHints() returns the shared mControlHints Bundle in-place
+        // (b/591768130). Copy before reading so unparceling with the boot ClassLoader does not
+        // truncate it on API 30-32 or snapshot the boot ClassLoader into Parcel.LazyValue on
+        // API 33-35 (b/382633789).
+        return controlHints == null ? null : new Bundle(controlHints);
+    }
+
+    static @Nullable Messenger getMessengerFromRoutingController(
+            MediaRouter2.@Nullable RoutingController controller) {
+        Bundle controlHints = getControlHintsCopy(controller);
+        if (controlHints == null) {
+            return null;
+        }
+        try {
+            return BundleCompat.getParcelable(
+                    controlHints, MediaRouter2Utils.KEY_MESSENGER, Messenger.class);
+        } catch (Exception ex) {
+            if (DEBUG) {
+                Log.d(TAG, "Exception while unparceling control hints for messenger.", ex);
+            }
+            return null;
+        }
     }
 
     static @Nullable String getSessionIdForRouteController(@Nullable RouteController controller) {
@@ -291,9 +327,8 @@ class MediaRoute2Provider extends MediaRouteProvider
                 MediaRouter2Utils.toMediaRouteDescriptor(selectedRoutes.get(0));
 
         MediaRouteDescriptor groupDescriptor = null;
-        // TODO: Add RoutingController#getName() and use it in Android S+
-        Bundle controlHints = routingController.getControlHints();
-        String groupRouteName = getContext().getString(R.string.mr_dialog_default_group_name);
+        Bundle controlHints = getControlHintsCopy(routingController);
+        String groupRouteName = null;
         try {
             if (controlHints != null) {
                 String sessionName = controlHints.getString(MediaRouter2Utils.KEY_SESSION_NAME);
@@ -306,18 +341,57 @@ class MediaRoute2Provider extends MediaRouteProvider
                 }
             }
         } catch (Exception ex) {
-            Log.w(TAG, "Exception while unparceling control hints.", ex);
+            if (DEBUG) {
+                Log.d(TAG, "Exception while unparceling control hints.", ex);
+            }
         }
 
         // Create or update the group route descriptor.
         MediaRouteDescriptor.Builder groupDescriptorBuilder;
-        if (groupDescriptor == null) {
-            groupDescriptorBuilder = new MediaRouteDescriptor.Builder(
-                    routingController.getId(), groupRouteName)
-                    .setConnectionState(MediaRouter.RouteInfo.CONNECTION_STATE_CONNECTED)
-                    .setPlaybackType(MediaRouter.RouteInfo.PLAYBACK_TYPE_REMOTE);
-        } else {
+        if (groupDescriptor != null) {
             groupDescriptorBuilder = new MediaRouteDescriptor.Builder(groupDescriptor);
+        } else if (controller.mServiceMessenger == null) {
+            // Non-AndroidX session: derive descriptor from the routing session and selected routes.
+            if (TextUtils.isEmpty(groupRouteName)
+                    && Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                CharSequence sessionName =
+                        Api34Impl.getRoutingSessionInfo(routingController).getName();
+                if (!TextUtils.isEmpty(sessionName)) {
+                    groupRouteName = sessionName.toString();
+                }
+            }
+            boolean isSingleRoute = selectedRoutes.size() == 1;
+            if (TextUtils.isEmpty(groupRouteName)) {
+                groupRouteName =
+                        isSingleRoute
+                                ? initialRouteDescriptor.getName()
+                                : getContext().getString(R.string.mr_dialog_default_group_name);
+            }
+            if (isSingleRoute) {
+                groupDescriptorBuilder =
+                        new MediaRouteDescriptor.Builder(initialRouteDescriptor)
+                                .setId(routingController.getId())
+                                .setName(groupRouteName)
+                                .setConnectionState(
+                                        MediaRouter.RouteInfo.CONNECTION_STATE_CONNECTED);
+            } else {
+                groupDescriptorBuilder =
+                        new MediaRouteDescriptor.Builder(routingController.getId(), groupRouteName)
+                                .setConnectionState(
+                                        MediaRouter.RouteInfo.CONNECTION_STATE_CONNECTED)
+                                .setPlaybackType(MediaRouter.RouteInfo.PLAYBACK_TYPE_REMOTE)
+                                .setDeviceType(MediaRouter.RouteInfo.DEVICE_TYPE_GROUP);
+            }
+        } else {
+            // AndroidX session without KEY_GROUP_ROUTE (e.g., deprecated 1-arg
+            // notifyDynamicRoutesChanged).
+            if (TextUtils.isEmpty(groupRouteName)) {
+                groupRouteName = getContext().getString(R.string.mr_dialog_default_group_name);
+            }
+            groupDescriptorBuilder =
+                    new MediaRouteDescriptor.Builder(routingController.getId(), groupRouteName)
+                            .setConnectionState(MediaRouter.RouteInfo.CONNECTION_STATE_CONNECTED)
+                            .setPlaybackType(MediaRouter.RouteInfo.PLAYBACK_TYPE_REMOTE);
         }
         groupDescriptor =
                 groupDescriptorBuilder
@@ -332,10 +406,16 @@ class MediaRoute2Provider extends MediaRouteProvider
                         .build();
 
         // Create dynamic route descriptors
-        List<String> selectableRouteIds =
-                MediaRouter2Utils.getRouteIds(routingController.getSelectableRoutes());
-        List<String> deselectableRouteIds =
-                MediaRouter2Utils.getRouteIds(routingController.getDeselectableRoutes());
+        List<MediaRoute2Info> selectableRoutes = routingController.getSelectableRoutes();
+        List<MediaRoute2Info> deselectableRoutes = routingController.getDeselectableRoutes();
+        // onControllerUpdated() can arrive before RouteCallback#onRoutesUpdated(), which does not
+        // re-call setDynamicRouteDescriptors(); refresh eagerly so getDescriptor() includes newly
+        // visible session routes.
+        if (!refreshRoutesIfMissing(selectedRoutes) && !refreshRoutesIfMissing(selectableRoutes)) {
+            refreshRoutesIfMissing(deselectableRoutes);
+        }
+        List<String> selectableRouteIds = MediaRouter2Utils.getRouteIds(selectableRoutes);
+        List<String> deselectableRouteIds = MediaRouter2Utils.getRouteIds(deselectableRoutes);
 
         MediaRouteProviderDescriptor providerDescriptor = getDescriptor();
         if (providerDescriptor == null) {
@@ -527,6 +607,10 @@ class MediaRoute2Provider extends MediaRouteProvider
                 }
                 // TODO: Handle the case that the initial member is a group
                 String routeId = selectedRoutes.get(0).getId();
+                // onTransfer() can arrive before RouteCallback#onRoutesUpdated(); refresh before
+                // onSelectRoute() so GlobalMediaRouter's lookup-miss catch-up observes the target
+                // route.
+                refreshRoutesIfMissing(selectedRoutes);
                 GroupRouteController controller = new GroupRouteController(newController, routeId);
                 mControllerMap.put(newController, controller);
                 mCallback.onSelectRoute(routeId, UNSELECT_REASON_ROUTE_CHANGED, selectionSource);
@@ -840,6 +924,11 @@ class MediaRoute2Provider extends MediaRouteProvider
                 @NonNull MediaRouter2 mediaRouter2,
                 android.media.@Nullable RouteListingPreference routeListingPreference) {
             mediaRouter2.setRouteListingPreference(routeListingPreference);
+        }
+
+        static @NonNull RoutingSessionInfo getRoutingSessionInfo(
+                MediaRouter2.@NonNull RoutingController controller) {
+            return controller.getRoutingSessionInfo();
         }
     }
 
