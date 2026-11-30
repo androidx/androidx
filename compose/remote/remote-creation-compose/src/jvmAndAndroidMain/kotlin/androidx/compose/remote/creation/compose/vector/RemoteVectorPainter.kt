@@ -221,7 +221,7 @@ internal fun RemoteGroupComponent.createGroupComponent(
  * @param canvas The [RemoteCanvas] to draw onto.
  */
 internal fun RemoteVectorPainter.draw(canvas: RemoteCanvas) {
-    with(canvas.drawScope) { onDraw() }
+    with(canvas.drawScope) { draw() }
 }
 
 /**

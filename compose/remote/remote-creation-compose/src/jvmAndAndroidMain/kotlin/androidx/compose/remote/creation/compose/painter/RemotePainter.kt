@@ -15,7 +15,6 @@
  */
 package androidx.compose.remote.creation.compose.painter
 
-import androidx.annotation.RestrictTo
 import androidx.compose.remote.creation.compose.layout.RemoteDrawScope
 import androidx.compose.remote.creation.compose.layout.RemoteSize
 import androidx.compose.remote.creation.compose.state.RemoteBlendMode
@@ -23,16 +22,29 @@ import androidx.compose.remote.creation.compose.state.RemoteFloat
 import androidx.compose.remote.creation.compose.state.RemotePaint
 import androidx.compose.remote.creation.compose.state.rf
 
-@get:RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
-public val RemoteDefaultAlpha: RemoteFloat = 1.0f.rf
-
-@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
+/**
+ * A class that holds drawing operations for a remote component. This is analogous to the
+ * [androidx.compose.ui.graphics.painter.Painter] class for remote compose operations. Subclasses of
+ * `RemotePainter` are responsible for implementing the [onDraw] method, which defines the drawing
+ * operations.
+ */
 public abstract class RemotePainter {
 
     private var paint: RemotePaint? = null
+    internal var currentAlpha: RemoteFloat = 1.0f.rf
+    internal var currentBlendMode: RemoteBlendMode = RemoteBlendMode.SrcOver
 
-    public abstract fun RemoteDrawScope.onDraw()
+    /**
+     * Defines the drawing operations for this painter.
+     *
+     * @receiver The [RemoteDrawScope] into which the painter draws.
+     */
+    protected abstract fun RemoteDrawScope.onDraw()
 
+    /**
+     * The intrinsic size of the painter in pixels before any scaling or transformations are
+     * applied, or `null` if the painter has no intrinsic size and fills the destination bounds.
+     */
     public abstract val intrinsicSize: RemoteSize?
 
     /**
@@ -43,21 +55,29 @@ public abstract class RemotePainter {
         return paint ?: RemotePaint().also { paint = it }
     }
 
-    private fun configureBlendMode(blendMode: RemoteBlendMode?) {
-        if (blendMode == null) {
-            return
-        }
+    private fun configureBlendMode(blendMode: RemoteBlendMode) {
+        currentBlendMode = blendMode
         obtainPaint().blendMode = blendMode
     }
 
     /** Update the alpha component of RemoteColor. */
     private fun configureAlpha(alpha: RemoteFloat) {
+        currentAlpha = alpha
         obtainPaint().apply { color = color.copy(alpha = alpha) }
     }
 
+    /**
+     * The main entry point for drawing this painter into the full bounds of [RemoteDrawScope.size].
+     *
+     * @param alpha Alpha opacity applied when drawing the painter, in the range `0.0f` to `1.0f`.
+     *   Defaults to `1.0f.rf`.
+     * @param blendMode The [RemoteBlendMode] applied when drawing the painter. Defaults to
+     *   [RemoteBlendMode.SrcOver].
+     * @receiver The [RemoteDrawScope] into which the painter is drawn.
+     */
     public fun RemoteDrawScope.draw(
-        blendMode: RemoteBlendMode? = null,
-        alpha: RemoteFloat = RemoteDefaultAlpha,
+        alpha: RemoteFloat = 1.0f.rf,
+        blendMode: RemoteBlendMode = RemoteBlendMode.SrcOver,
     ) {
         configureBlendMode(blendMode)
         configureAlpha(alpha)

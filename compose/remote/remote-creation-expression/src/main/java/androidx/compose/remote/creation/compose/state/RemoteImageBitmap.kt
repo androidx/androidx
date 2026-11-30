@@ -357,6 +357,26 @@ public fun MutableRemoteImageBitmap(
     )
 
 /**
+ * Creates a read-only [RemoteImageBitmap] with the given [constantValueOrNull], [cacheKey],
+ * optional [declaredWidth] and [declaredHeight], and [idProvider].
+ */
+@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
+public fun RemoteImageBitmap(
+    constantValueOrNull: Any?,
+    cacheKey: RemoteStateCacheKey,
+    declaredWidth: Int? = null,
+    declaredHeight: Int? = null,
+    idProvider: BitmapIdProvider,
+): RemoteImageBitmap =
+    RemoteImageBitmapImpl(
+        constantValueOrNull = constantValueOrNull,
+        cacheKey = cacheKey,
+        declaredWidth = declaredWidth,
+        declaredHeight = declaredHeight,
+        idProvider = idProvider,
+    )
+
+/**
  * Creates a [RemoteImageBitmap] from a [url].
  *
  * @param url The URL of the image.

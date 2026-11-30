@@ -26,7 +26,7 @@ import androidx.compose.remote.creation.compose.layout.RemoteText
 import androidx.compose.remote.creation.compose.modifier.RemoteModifier
 import androidx.compose.remote.creation.compose.modifier.background
 import androidx.compose.remote.creation.compose.modifier.size
-import androidx.compose.remote.creation.compose.painter.painterRemoteImageBitmap
+import androidx.compose.remote.creation.compose.painter.RemoteImageBitmapPainter
 import androidx.compose.remote.creation.compose.state.RemoteBoolean.Companion.createNamedRemoteBoolean
 import androidx.compose.remote.creation.compose.state.RemoteDp.Companion.createNamedRemoteDp
 import androidx.compose.remote.creation.compose.state.RemoteFloat.Companion.createNamedRemoteFloat
@@ -334,7 +334,7 @@ class NamedVariableDiscardedTest {
                     RemoteBox(
                         modifier =
                             RemoteModifier.size(10.rdp)
-                                .background(painterRemoteImageBitmap(namedBitmap))
+                                .background(RemoteImageBitmapPainter(namedBitmap))
                     )
                 }
             }
@@ -356,7 +356,7 @@ class NamedVariableDiscardedTest {
                     RemoteBox(
                         modifier =
                             RemoteModifier.size(10.rdp)
-                                .background(painterRemoteImageBitmap(namedBitmap))
+                                .background(RemoteImageBitmapPainter(namedBitmap))
                     )
                 }
             }

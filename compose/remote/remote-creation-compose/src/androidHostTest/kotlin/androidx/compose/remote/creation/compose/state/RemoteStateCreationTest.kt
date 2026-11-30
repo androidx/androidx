@@ -30,7 +30,7 @@ import androidx.compose.remote.creation.compose.modifier.RemoteModifier
 import androidx.compose.remote.creation.compose.modifier.background
 import androidx.compose.remote.creation.compose.modifier.padding
 import androidx.compose.remote.creation.compose.modifier.size
-import androidx.compose.remote.creation.compose.painter.painterRemoteImageBitmap
+import androidx.compose.remote.creation.compose.painter.RemoteImageBitmapPainter
 import androidx.compose.remote.creation.compose.state.RemoteBoolean.Companion.createNamedRemoteBoolean
 import androidx.compose.remote.creation.compose.state.RemoteDp.Companion.createNamedRemoteDp
 import androidx.compose.remote.creation.compose.state.RemoteFloat.Companion.createNamedRemoteFloat
@@ -205,7 +205,7 @@ class RemoteStateCreationTest {
                 RemoteBox(
                     modifier =
                         RemoteModifier.size(100.rdp)
-                            .background(painterRemoteImageBitmap(namedBitmap))
+                            .background(RemoteImageBitmapPainter(namedBitmap))
                 )
             }
         val box = coreDoc.rootLayoutComponent!!.list.filterIsInstance<LayoutComponent>().single()
@@ -232,7 +232,7 @@ class RemoteStateCreationTest {
                 RemoteBox(
                     modifier =
                         RemoteModifier.size(100.rdp)
-                            .background(painterRemoteImageBitmap(namedBitmap))
+                            .background(RemoteImageBitmapPainter(namedBitmap))
                 )
             }
         val box = coreDoc.rootLayoutComponent!!.list.filterIsInstance<LayoutComponent>().single()
@@ -258,7 +258,7 @@ class RemoteStateCreationTest {
                 RemoteBox(
                     modifier =
                         RemoteModifier.size(100.rdp)
-                            .background(painterRemoteImageBitmap(namedBitmap))
+                            .background(RemoteImageBitmapPainter(namedBitmap))
                 )
             }
     }
@@ -279,7 +279,7 @@ class RemoteStateCreationTest {
                 RemoteBox(
                     modifier =
                         RemoteModifier.size(100.rdp)
-                            .background(painterRemoteImageBitmap(namedBitmap))
+                            .background(RemoteImageBitmapPainter(namedBitmap))
                 )
             }
         val newDoc =
@@ -293,7 +293,7 @@ class RemoteStateCreationTest {
                 RemoteBox(
                     modifier =
                         RemoteModifier.size(100.rdp)
-                            .background(painterRemoteImageBitmap(namedBitmap))
+                            .background(RemoteImageBitmapPainter(namedBitmap))
                 )
             }
         assertThat(newDoc.getNamedVariables(NamedVariable.IMAGE_TYPE))
@@ -321,7 +321,7 @@ class RemoteStateCreationTest {
                 RemoteBox(
                     modifier =
                         RemoteModifier.size(100.rdp)
-                            .background(painterRemoteImageBitmap(namedBitmap))
+                            .background(RemoteImageBitmapPainter(namedBitmap))
                 )
             }
         val newDoc =
@@ -335,7 +335,7 @@ class RemoteStateCreationTest {
                 RemoteBox(
                     modifier =
                         RemoteModifier.size(100.rdp)
-                            .background(painterRemoteImageBitmap(namedBitmap))
+                            .background(RemoteImageBitmapPainter(namedBitmap))
                 )
             }
         assertThat(newDoc.getNamedVariables(NamedVariable.IMAGE_TYPE))
@@ -399,7 +399,7 @@ class RemoteStateCreationTest {
                 }
                 RemoteBox(
                     modifier =
-                        RemoteModifier.size(100.rdp).background(painterRemoteImageBitmap(bitmap))
+                        RemoteModifier.size(100.rdp).background(RemoteImageBitmapPainter(bitmap))
                 )
             }
     }
@@ -439,7 +439,7 @@ class RemoteStateCreationTest {
                 val bitmap = remember { MutableRemoteImageBitmap(imageBitmap) }
                 RemoteBox(
                     modifier =
-                        RemoteModifier.size(100.rdp).background(painterRemoteImageBitmap(bitmap))
+                        RemoteModifier.size(100.rdp).background(RemoteImageBitmapPainter(bitmap))
                 )
             }
     }

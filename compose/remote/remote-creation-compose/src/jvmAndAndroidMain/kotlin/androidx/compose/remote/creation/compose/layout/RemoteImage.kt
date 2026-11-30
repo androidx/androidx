@@ -17,7 +17,6 @@
 
 package androidx.compose.remote.creation.compose.layout
 
-import androidx.annotation.RestrictTo
 import androidx.compose.remote.creation.compose.capture.RemoteComposeCreationState
 import androidx.compose.remote.creation.compose.modifier.RemoteModifier
 import androidx.compose.remote.creation.compose.modifier.prepareModifiers
@@ -54,7 +53,26 @@ internal class RemoteImageNode : RemoteComposeNode() {
     }
 }
 
-@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
+/**
+ * Creates an image component that lays out and draws a given [RemoteImageBitmap].
+ *
+ * Example of displaying a cropped [RemoteImageBitmap]:
+ *
+ * @sample androidx.compose.remote.creation.compose.samples.RemoteImageSample
+ *
+ * Example of fitting a [RemoteImageBitmap] inside fixed bounds:
+ *
+ * @sample androidx.compose.remote.creation.compose.samples.RemoteImageFitSample
+ * @param bitmap [RemoteImageBitmap] to be drawn
+ * @param contentDescription text used by accessibility services to describe what this image
+ *   represents. Set to `null` only for decorative images that do not convey meaningful information
+ *   to accessibility services.
+ * @param modifier [RemoteModifier] to be applied to this layout node. Defaults to [RemoteModifier].
+ * @param contentScale The [RemoteContentScale] rule to apply to scale the image when its size does
+ *   not match layout size. Defaults to [RemoteContentScale.Fit].
+ * @param alpha Opacity to be applied to [bitmap] when rendered, in the range `0.0f` (fully
+ *   transparent) to `1.0f` (fully opaque). Defaults to `1.0f`.
+ */
 @Composable
 @RemoteComposable
 public fun RemoteImage(

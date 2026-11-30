@@ -574,8 +574,13 @@ internal open class RemoteCanvasDrawScope(override val remoteCanvas: RemoteCanva
         get() = remoteCanvas.remote.component.height
 
     override fun usePaint(paint: RemotePaint, block: () -> Unit) {
+        val previousPaint = remoteCanvas.currentPaint
         remoteCanvas.usePaint(paint)
-        block()
+        try {
+            block()
+        } finally {
+            remoteCanvas.usePaint(previousPaint ?: RemotePaint())
+        }
     }
 
     override fun drawRect(paint: RemotePaint, topLeft: RemoteOffset, size: RemoteSize) {

@@ -16,12 +16,18 @@
 
 package androidx.compose.remote.creation.compose.layout
 
-import androidx.annotation.RestrictTo
 import androidx.compose.remote.core.operations.utilities.ImageScaling
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.Stable
 import kotlin.jvm.JvmInline
 
-@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
+/**
+ * Scaling rule used when drawing content into a destination rectangle, such as in [RemoteImage] or
+ * [androidx.compose.remote.creation.compose.shaders.RemoteBrush.Companion.image].
+ *
+ * When the scaled content dimensions differ from the destination bounds, the scaled content is
+ * centered within the destination rectangle.
+ */
 @Immutable
 @JvmInline
 public value class RemoteContentScale internal constructor(internal val value: Int) {
@@ -38,19 +44,46 @@ public value class RemoteContentScale internal constructor(internal val value: I
         }
 
     public companion object {
-        public val Crop: RemoteContentScale = RemoteContentScale(ImageScaling.SCALE_CROP)
+        /**
+         * Scale the source uniformly (maintaining aspect ratio) so that both dimensions are equal
+         * to or larger than the corresponding dimension of the destination.
+         */
+        @Stable public val Crop: RemoteContentScale = RemoteContentScale(ImageScaling.SCALE_CROP)
 
-        public val Fit: RemoteContentScale = RemoteContentScale(ImageScaling.SCALE_FIT)
+        /**
+         * Scale the source uniformly (maintaining aspect ratio) so that both dimensions are equal
+         * to or less than the corresponding dimension of the destination.
+         */
+        @Stable public val Fit: RemoteContentScale = RemoteContentScale(ImageScaling.SCALE_FIT)
 
+        /**
+         * Scale the source uniformly (maintaining aspect ratio) so that the height matches the
+         * destination height.
+         */
+        @Stable
         public val FillHeight: RemoteContentScale =
             RemoteContentScale(ImageScaling.SCALE_FILL_HEIGHT)
 
+        /**
+         * Scale the source uniformly (maintaining aspect ratio) so that the width matches the
+         * destination width.
+         */
+        @Stable
         public val FillWidth: RemoteContentScale = RemoteContentScale(ImageScaling.SCALE_FILL_WIDTH)
 
+        /**
+         * Scale the source to fit inside the destination bounds if either dimension is larger than
+         * the destination. If the source is smaller than the destination in both dimensions,
+         * drawing occurs without scaling.
+         */
+        @Stable
         public val Inside: RemoteContentScale = RemoteContentScale(ImageScaling.SCALE_INSIDE)
 
-        public val None: RemoteContentScale = RemoteContentScale(ImageScaling.SCALE_NONE)
+        /** Do not apply any scaling to the source. */
+        @Stable public val None: RemoteContentScale = RemoteContentScale(ImageScaling.SCALE_NONE)
 
+        /** Scale the source non-uniformly to match the destination bounds. */
+        @Stable
         public val FillBounds: RemoteContentScale =
             RemoteContentScale(ImageScaling.SCALE_FILL_BOUNDS)
     }

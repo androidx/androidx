@@ -608,7 +608,7 @@ private fun RemoteDrawScope.drawShapedBackground(
     containerPainter: RemotePainter? = null,
     border: RemoteBorderStroke? = null,
 ) {
-    containerPainter?.let { with(it) { onDraw() } }
+    containerPainter?.let { with(it) { draw() } }
         ?: drawSolidColorShape(shape, width, height, color)
 
     // Draw border if specified
@@ -641,9 +641,7 @@ private fun RemoteDrawScope.drawBorder(
         strokeWidth = strokeWidthPx
         style = RemotePaintingStyle.Stroke
     }
-    with(border.brush) {
-        applyTo(paint, RemoteSize(width, height))
-    }
+    border.brush.applyTo(this, paint, RemoteSize(width, height))
     drawOutline(outline, paint)
 }
 

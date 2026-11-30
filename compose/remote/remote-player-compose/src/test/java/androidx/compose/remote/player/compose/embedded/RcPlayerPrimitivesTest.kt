@@ -106,7 +106,6 @@ import androidx.compose.remote.creation.compose.state.animateRemoteFloatAsState
 import androidx.compose.remote.creation.compose.state.deltaFromReferenceInSeconds
 import androidx.compose.remote.creation.compose.state.document
 import androidx.compose.remote.creation.compose.state.lerp
-import androidx.compose.remote.creation.compose.state.rb
 import androidx.compose.remote.creation.compose.state.rc
 import androidx.compose.remote.creation.compose.state.rdp
 import androidx.compose.remote.creation.compose.state.remoteTween
@@ -286,7 +285,7 @@ class RcPlayerPrimitivesTest {
         val bitmap = Bitmap.createBitmap(10, 10, Bitmap.Config.ARGB_8888)
         bitmap.eraseColor(AndroidColor.RED)
         val imageBitmap = bitmap.asImageBitmap()
-        val remoteBitmap = imageBitmap.rb
+        val remoteBitmap = RemoteImageBitmap(imageBitmap)
 
         rule.setRemoteContent(modifier = Modifier.size(100.dp).testTag("canvasParent")) {
             RemoteCanvas(modifier = RemoteModifier.size(100.rdp)) {
@@ -320,7 +319,7 @@ class RcPlayerPrimitivesTest {
     fun testDrawBitmapScaled() {
         val bitmap = Bitmap.createBitmap(10, 10, Bitmap.Config.ARGB_8888)
         bitmap.eraseColor(AndroidColor.RED)
-        val remoteBitmap = bitmap.asImageBitmap().rb
+        val remoteBitmap = RemoteImageBitmap(bitmap.asImageBitmap())
 
         rule.setRemoteContent(modifier = Modifier.size(100.dp).testTag("canvasParent")) {
             RemoteCanvas(modifier = RemoteModifier.size(100.rdp)) {
@@ -630,7 +629,7 @@ class RcPlayerPrimitivesTest {
                 Bitmap.Config.ARGB_8888,
             )
         val imageBitmap = bitmap.asImageBitmap()
-        val remoteBitmap = imageBitmap.rb
+        val remoteBitmap = RemoteImageBitmap(imageBitmap)
 
         rule.setRemoteContent(modifier = Modifier.size(100.dp).testTag("canvasParent")) {
             RemoteCanvas(modifier = RemoteModifier.size(100.rdp)) {
@@ -839,7 +838,7 @@ class RcPlayerPrimitivesTest {
                 Bitmap.Config.ARGB_8888,
             )
         val imageBitmap = bitmap.asImageBitmap()
-        val remoteBitmap = imageBitmap.rb
+        val remoteBitmap = RemoteImageBitmap(imageBitmap)
 
         rule.setRemoteContent(modifier = Modifier.size(100.dp).testTag("canvasParent")) {
             RemoteImage(
@@ -1870,7 +1869,7 @@ class RcPlayerPrimitivesTest {
                         Bitmap.Config.ARGB_8888,
                     )
                     .asImageBitmap()
-            val remoteBitmap = bitmap.rb
+            val remoteBitmap = RemoteImageBitmap(bitmap)
             val brush = RemoteBrush.image(remoteBitmap)
             RemoteBox(modifier = RemoteModifier.size(100.rdp).background(brush)) {
                 RemoteText("Texture Content".rs)

@@ -96,7 +96,7 @@ class RcPlayerAnimatedVectorTest {
             }
         ) {
             val painter = painterRemoteAnimatedVector(context, R.drawable.clock_hand_animated)
-            RemoteCanvas(modifier = RemoteModifier.fillMaxSize()) { with(painter) { onDraw() } }
+            RemoteCanvas(modifier = RemoteModifier.fillMaxSize()) { with(painter) { draw() } }
         }
 
         // 1. Initial state (t = 0ms):
