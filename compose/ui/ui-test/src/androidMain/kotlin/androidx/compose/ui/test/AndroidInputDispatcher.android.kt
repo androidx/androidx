@@ -51,6 +51,7 @@ import androidx.compose.ui.input.indirect.IndirectPointerEventType
 import androidx.compose.ui.input.indirect.IndirectPointerInputChange
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.nativeKeyCode
+import androidx.compose.ui.input.pointer.HistoricalChange
 import androidx.compose.ui.input.pointer.PointerId
 import androidx.compose.ui.node.RootForTest
 import androidx.compose.ui.platform.ViewRootForTest
@@ -125,16 +126,38 @@ private fun createIndirectPointerInputChangesFromMotionEvents(
             previousPressed = false
         }
 
-        IndirectPointerInputChange(
-            id = pointerId,
-            uptimeMillis = uptimeMillis,
-            position = position,
-            pressed = pressed,
-            pressure = motionEvent.getPressure(index),
-            previousUptimeMillis = previousUptimeMillis,
-            previousPosition = previousPosition,
-            previousPressed = previousPressed,
-        )
+        val historical =
+            if (motionEvent.historySize > 0) {
+                buildList(motionEvent.historySize) {
+                    repeat(motionEvent.historySize) { pos ->
+                        val x = motionEvent.getHistoricalX(index, pos)
+                        val y = motionEvent.getHistoricalY(index, pos)
+                        if (x.isFinite() && y.isFinite()) {
+                            add(
+                                HistoricalChange(
+                                    uptimeMillis = motionEvent.getHistoricalEventTime(pos),
+                                    position = Offset(x, y),
+                                )
+                            )
+                        }
+                    }
+                }
+            } else {
+                emptyList()
+            }
+
+        val change =
+            IndirectPointerInputChange(
+                id = pointerId,
+                uptimeMillis = uptimeMillis,
+                position = position,
+                pressed = pressed,
+                pressure = motionEvent.getPressure(index),
+                previousUptimeMillis = previousUptimeMillis,
+                previousPosition = previousPosition,
+                previousPressed = previousPressed,
+            )
+        if (historical.isEmpty()) change else change.copy(historical = historical)
     }
 }
 
