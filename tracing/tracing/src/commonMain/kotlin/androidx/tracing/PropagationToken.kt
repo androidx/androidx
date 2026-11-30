@@ -26,9 +26,9 @@ import kotlin.coroutines.CoroutineContext
  */
 public interface PropagationToken {
     /**
-     * @return a [CoroutineContext.Element] that needs to be installed in the
-     *   [kotlinx.coroutines.currentCoroutineContext] prior to dispatching the suspending block of
-     *   code being traced; if the token is being used in a suspending context.
+     * Returns a [CoroutineContext.Element] that needs to be installed in the
+     * [kotlinx.coroutines.currentCoroutineContext] prior to dispatching the suspending block of
+     * code being traced; if the token is being used in a suspending context.
      */
     @DelicateTracingApi public fun contextElementOrNull(): CoroutineContext.Element?
 }
