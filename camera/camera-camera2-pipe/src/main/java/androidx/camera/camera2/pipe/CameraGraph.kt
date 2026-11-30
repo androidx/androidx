@@ -268,6 +268,20 @@ public interface CameraGraph : CameraGraphBase<Session>, CameraControls3A {
          * - Device(s): CameraX users
          */
         val enableRestartDelays: Boolean = false,
+
+        /**
+         * Extra [FlashMode] values that 3A calls on this CameraGraph should accept, even when the
+         * [CameraMetadata] says that the camera device does not support them.
+         *
+         * By default, 3A calls such as [CameraControls3A.update3A] complete with
+         * [Result3A.Status.SUBMIT_FAILED] when the requested flash mode is not supported (see
+         * `CameraMetadata.isSupported(FlashMode)`). Vendor flash modes are never reported as
+         * supported, and [FlashMode.TORCH] is not supported when the camera device has no flash
+         * unit. Some devices still need these modes, for example a vendor torch mode, or
+         * [FlashMode.TORCH] on a camera without a flash unit to tell the camera device that an
+         * external flash (such as a screen flash) is in use. Add those modes here to allow them.
+         */
+        val additionalSupportedFlashModes: Set<FlashMode> = emptySet(),
     ) {
 
         @JvmInline

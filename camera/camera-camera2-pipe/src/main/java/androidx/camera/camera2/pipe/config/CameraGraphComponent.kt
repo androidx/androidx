@@ -108,6 +108,8 @@ internal class CameraGraphConfigModule(
 ) {
     @Provides fun provideCameraGraphConfig(): CameraGraph.Config = config
 
+    @Provides fun provideCameraGraphFlags(): CameraGraph.Flags = config.flags
+
     @Provides fun provideCameraGraphId(): CameraGraphId = cameraGraphId
 }
 

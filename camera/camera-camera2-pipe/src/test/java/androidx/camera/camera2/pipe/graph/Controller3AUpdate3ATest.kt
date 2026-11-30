@@ -24,6 +24,7 @@ import android.util.Log as AndroidLog
 import androidx.camera.camera2.pipe.AeMode
 import androidx.camera.camera2.pipe.AfMode
 import androidx.camera.camera2.pipe.AwbMode
+import androidx.camera.camera2.pipe.CameraGraph
 import androidx.camera.camera2.pipe.ControlMode
 import androidx.camera.camera2.pipe.FlashMode
 import androidx.camera.camera2.pipe.Lock3ABehavior
@@ -62,6 +63,9 @@ internal class Controller3AUpdate3ATest {
 
     private val fakeMetadata = FakeCameraMetadata.fromTemplate(HighEndDeviceTemplate)
     private val controller3A = Controller3A(graphProcessor, fakeMetadata, graphState3A, listener3A)
+
+    // A vendor-defined flash mode that is not part of the standard Camera2 FLASH_MODE values.
+    private val vendorFlashMode = FlashMode(0x10000)
 
     @After
     fun teardown() {
@@ -610,6 +614,47 @@ internal class Controller3AUpdate3ATest {
         val result = controller.update3A(flashMode = FlashMode.TORCH)
         assertThat(result.await().status).isEqualTo(Result3A.Status.SUBMIT_FAILED)
         assertThat(graphState3A.current.flashMode).isNull()
+    }
+
+    @Test
+    fun testUpdate3AAllowsAdditionalSupportedFlashModeWithoutFlashUnit() {
+        val controller =
+            Controller3A(
+                graphProcessor,
+                FakeCameraMetadata.fromTemplate(
+                    HighEndDeviceTemplate,
+                    characteristicsOverrides =
+                        mapOf(CameraCharacteristics.FLASH_INFO_AVAILABLE to false),
+                ),
+                graphState3A,
+                listener3A,
+                CameraGraph.Flags(additionalSupportedFlashModes = setOf(FlashMode.TORCH)),
+            )
+        val result = controller.update3A(flashMode = FlashMode.TORCH)
+        assertThat(result.isCompleted).isFalse()
+        assertThat(graphState3A.current.flashMode).isEqualTo(FlashMode.TORCH)
+    }
+
+    @Test
+    fun testUpdate3AFailsImmediatelyWithVendorFlashMode() = runTest {
+        val result = controller3A.update3A(flashMode = vendorFlashMode)
+        assertThat(result.await().status).isEqualTo(Result3A.Status.SUBMIT_FAILED)
+        assertThat(graphState3A.current.flashMode).isNull()
+    }
+
+    @Test
+    fun testUpdate3AAllowsAdditionalSupportedVendorFlashMode() {
+        val controller =
+            Controller3A(
+                graphProcessor,
+                fakeMetadata,
+                graphState3A,
+                listener3A,
+                CameraGraph.Flags(additionalSupportedFlashModes = setOf(vendorFlashMode)),
+            )
+        val result = controller.update3A(flashMode = vendorFlashMode)
+        assertThat(result.isCompleted).isFalse()
+        assertThat(graphState3A.current.flashMode).isEqualTo(vendorFlashMode)
     }
 
     @Test
