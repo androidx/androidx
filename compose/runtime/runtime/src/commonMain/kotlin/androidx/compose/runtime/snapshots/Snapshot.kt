@@ -61,6 +61,10 @@ import kotlin.contracts.contract
  * @see androidx.compose.runtime.mutableStateMapOf
  */
 public sealed class Snapshot(
+    /**
+     * The snapshot id of the snapshot. This is a unique number from a monotonically increasing
+     * value for each snapshot taken.
+     */
     snapshotId: SnapshotId,
 
     /** A set of all the snapshots that should be treated as invalid. */
