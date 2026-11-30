@@ -52,7 +52,17 @@ internal fun PlatformDevice.toSdkDevice(): Device? {
         model = model,
         type = type.toSdkDevice(),
         displayName = if (isAtLeastSdkExtension22()) displayName else null,
-        udi = if (isAtLeastSdkExtension23()) udi else null,
+        udi =
+            if (isAtLeastSdkExtension23()) {
+                try {
+                    udi
+                } catch (_: NoSuchMethodError) {
+                    // SDK Extension 23 build with device_udi flag stripped/disabled.
+                    null
+                }
+            } else {
+                null
+            },
     )
 }
 
@@ -88,8 +98,12 @@ internal fun Device.toPlatformDevice(): PlatformDevice {
     if (isAtLeastSdkExtension22()) {
         @Suppress("CheckReturnValue") platformDeviceBuilder.setDisplayName(displayName)
     }
-    if (isAtLeastSdkExtension23()) {
-        @Suppress("CheckReturnValue") platformDeviceBuilder.setUdi(udi)
+    if (isAtLeastSdkExtension23() && udi != null) {
+        try {
+            @Suppress("CheckReturnValue") platformDeviceBuilder.setUdi(udi)
+        } catch (_: NoSuchMethodError) {
+            // SDK Extension 23 build with device_udi flag stripped/disabled.
+        }
     }
 
     return try {
