@@ -17,6 +17,7 @@
 package androidx.compose.remote.creation.compose.modifier
 
 import androidx.compose.remote.creation.compose.capture.RemoteDensityBehavior
+import androidx.compose.remote.creation.compose.layout.RemoteLayoutDirection
 import androidx.compose.remote.creation.compose.state.InternalRemoteStateScope
 import androidx.compose.remote.creation.compose.state.RemoteDp
 import androidx.compose.remote.creation.compose.state.RemoteFloat
@@ -43,12 +44,14 @@ internal data class OffsetModifier(
 
     override fun RemoteStateScope.toRecordingModifierElement(): RecordingModifier.Element =
         with(this as InternalRemoteStateScope) {
-            val resolvedX =
+            val rawX =
                 if (densityBehavior == RemoteDensityBehavior.Dp) {
                     xDp?.value ?: (x!! / density.density)
                 } else {
                     xDp?.toPx(density) ?: x!!
                 }
+            val resolvedX =
+                if (rtlAware && layoutDirection == RemoteLayoutDirection.Rtl) -rawX else rawX
             val resolvedY =
                 if (densityBehavior == RemoteDensityBehavior.Dp) {
                     yDp?.value ?: (y!! / density.density)
