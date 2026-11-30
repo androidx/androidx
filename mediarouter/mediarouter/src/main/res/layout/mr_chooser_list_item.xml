@@ -14,7 +14,8 @@
      limitations under the License.
 -->
 
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<androidx.mediarouter.app.MediaRouteChooserListItemView
+              xmlns:android="http://schemas.android.com/apk/res/android"
               android:layout_width="fill_parent"
               android:layout_height="wrap_content"
               android:minHeight="32dp"
@@ -64,4 +65,4 @@
                   android:textAppearance="@style/TextAppearance.MediaRouter.SecondaryText" />
     </LinearLayout>
 
-</LinearLayout>
+</androidx.mediarouter.app.MediaRouteChooserListItemView>
