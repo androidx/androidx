@@ -83,6 +83,8 @@ internal class TransformingLazyColumnSnapPoints(
     private val unclampedPoints: List<TransformingLazyColumnSnapPoint> = points,
     canScrollBefore: Boolean = false,
     canScrollAfter: Boolean = false,
+    private val restStartBound: Float? = null,
+    private val restEndBound: Float? = null,
 ) {
     private val firstUnclampedIndex: Int =
         if (unclampedPoints === points || points.isEmpty()) {
@@ -259,8 +261,38 @@ internal class TransformingLazyColumnSnapPoints(
     fun distanceTo(key: TransformingLazyColumnSnapPointKey): Float? =
         pointFor(key)?.let { distanceTo(it) }
 
+    /**
+     * Whether the snap point for [key] sits at or beyond the list's scroll bound in [direction] (1
+     * forward, -1 backward), with no remaining segments of the same item or extra content padding
+     * past it.
+     */
+    fun isAtScrollBound(key: TransformingLazyColumnSnapPointKey, direction: Int): Boolean {
+        val index = indexOfKey(unclampedPoints, key)
+        val point = unclampedPoints.getOrNull(index) ?: return false
+        return when {
+            direction > 0 ->
+                restEndBound != null &&
+                    (point.position >= restEndBound - ScrollBoundTolerancePx ||
+                        (unclampedPoints !== points &&
+                            index >= lastUnclampedIndex &&
+                            key.itemIndex < unclampedPoints.last().key.itemIndex &&
+                            unclampedPoints.last().position >=
+                                restEndBound - ScrollBoundTolerancePx))
+            direction < 0 ->
+                restStartBound != null &&
+                    (point.position <= restStartBound + ScrollBoundTolerancePx ||
+                        (unclampedPoints !== points &&
+                            index <= firstUnclampedIndex &&
+                            key.itemIndex > unclampedPoints.first().key.itemIndex &&
+                            unclampedPoints.first().position <=
+                                restStartBound + ScrollBoundTolerancePx))
+            else -> false
+        }
+    }
+
     private companion object {
         const val AheadTolerancePx = 0.5f
+        const val ScrollBoundTolerancePx = 1f
 
         fun indexOfKey(
             points: List<TransformingLazyColumnSnapPoint>,
@@ -442,6 +474,7 @@ internal class TransformingLazyColumnSnapPointsProvider(
             top += item.measuredHeight + layout.itemSpacing
         }
         if (!anchorFound) top = visibleItems.first().offset.toFloat()
+        val firstTop = top
         // Items with a size, for the fallback step size.
         var sizedItems = 0
         for (i in visibleItems.indices) {
@@ -498,6 +531,7 @@ internal class TransformingLazyColumnSnapPointsProvider(
             }
             top += height + layout.itemSpacing
         }
+        val lastBottom = top - layout.itemSpacing
         // Points are in layout order: visible items are in index order.
         val first = visibleItems.first()
         val last = visibleItems.last()
@@ -512,6 +546,16 @@ internal class TransformingLazyColumnSnapPointsProvider(
                 snapLine + last.offset + last.transformedHeight + layout.afterContentPadding -
                     viewportHeight
             } else null
+        // Rest-geometry bounds matching [points] so isAtScrollBound does not treat a temporarily
+        // shrunk edge item or collapsed interior segment as sitting directly at the scroll bound.
+        val restStart =
+            if (first.index == 0) {
+                snapLine + firstTop - layout.beforeContentPadding
+            } else null
+        val restEnd =
+            if (last.index == layout.totalItemsCount - 1) {
+                snapLine + lastBottom + layout.afterContentPadding - viewportHeight
+            } else null
         return TransformingLazyColumnSnapPoints(
             points = clampedToScrollRange(points, start, end),
             snapLine = snapLine,
@@ -525,6 +569,8 @@ internal class TransformingLazyColumnSnapPointsProvider(
                 layout.canScrollBackward && (start == null || start < snapLine - EdgeTolerancePx),
             canScrollAfter =
                 layout.canScrollForward && (end == null || end > snapLine + EdgeTolerancePx),
+            restStartBound = restStart,
+            restEndBound = restEnd,
         )
     }
 

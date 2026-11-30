@@ -19,6 +19,8 @@ package androidx.wear.compose.foundation.lazy
 import android.os.Build
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.FlingBehavior
+import androidx.compose.foundation.gestures.ScrollScope
 import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -54,6 +56,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.LocalPinnableContainer
 import androidx.compose.ui.layout.PinnableContainer
@@ -1212,6 +1215,109 @@ class TransformingLazyColumnTest {
 
     @OptIn(ExperimentalWearFoundationApi::class)
     @Test
+    fun snapFlingBehavior_flingBelowSpringThreshold_landsOnNearestSnapPointAhead() {
+        assumeTrue(WearComposeFoundationFlags.isTransformingLazyColumnSnapSegmentsEnabled)
+        lateinit var state: TransformingLazyColumnState
+        val itemHeight = 50.dp
+        val initialIndex = 10
+        rule.setContent {
+            WithTouchSlop(0f) {
+                state = rememberTransformingLazyColumnState(initialAnchorItemIndex = initialIndex)
+                TransformingLazyColumn(
+                    state = state,
+                    modifier = Modifier.size(200.dp).testTag(TEST_TAG),
+                    flingBehavior = TransformingLazyColumnDefaults.snapFlingBehavior(state),
+                ) {
+                    items(100) { Box(Modifier.fillMaxWidth().height(itemHeight)) }
+                }
+            }
+        }
+        // A fling, faster than the minimum fling velocity (400.dp/s) but slower than the speed
+        // below which the final snap spring takes over (750.dp/s). Its natural decay would carry it
+        // almost 3 items further (velocity / 4.2).
+        val velocity = with(rule.density) { 600.dp.toPx() }
+        rule.onNodeWithTag(TEST_TAG).performTouchInput {
+            swipeWithVelocity(
+                start = center,
+                // Less than half an item, long enough to reach the velocity.
+                end = center.copy(y = center.y - with(rule.density) { 20.dp.toPx() }),
+                endVelocity = velocity,
+            )
+        }
+        rule.waitForIdle()
+
+        // The final snap spring carries on to the nearest snap point ahead rather than to the one
+        // nearest to where the decay would stop, which it would have to speed up to reach.
+        rule.runOnIdle {
+            assertThat(state.anchorItemIndex).isEqualTo(initialIndex + 1)
+            assertThat(state.anchorItemScrollOffset).isEqualTo(0)
+        }
+    }
+
+    @OptIn(ExperimentalWearFoundationApi::class)
+    @Test
+    fun snapFlingBehavior_releaseJustBelowMinFlingVelocity_goesNoFurtherThanAFling() {
+        // Just below MinFlingVelocity: decay would stop ~1.8 items further (velocity / 4.2), past
+        // the center of the second item ahead, yet it stops on the next item just like a fling.
+        val velocity =
+            with(rule.density) { TransformingLazyColumnSnapFlingBehavior.MinFlingVelocity.toPx() } *
+                0.95f
+        assertMidListSnapFling(dragDp = 20.dp, velocityPx = velocity, expectedIndexDelta = 1)
+    }
+
+    @OptIn(ExperimentalWearFoundationApi::class)
+    @Test
+    fun snapFlingBehavior_slowReleaseShortOfMidpoint_snapsBackToNearest() {
+        // 5.dp past item 10 (-5.dp behind, +49.dp ahead with 4.dp spacing; midpoint +22.dp).
+        // At 40.dp/s, spring lookahead (~2.8.dp) is short of the midpoint, so it snaps back to 10.
+        assertMidListSnapFling(
+            dragDp = 5.dp,
+            velocityPx = with(rule.density) { 40.dp.toPx() },
+            expectedIndexDelta = 0,
+        )
+    }
+
+    @OptIn(ExperimentalWearFoundationApi::class)
+    private fun assertMidListSnapFling(dragDp: Dp, velocityPx: Float, expectedIndexDelta: Int) {
+        assumeTrue(WearComposeFoundationFlags.isTransformingLazyColumnSnapSegmentsEnabled)
+        lateinit var state: TransformingLazyColumnState
+        lateinit var flingBehavior: FlingBehavior
+        lateinit var coroutineScope: CoroutineScope
+        val initialIndex = 10
+        rule.setContent {
+            state = rememberTransformingLazyColumnState(initialAnchorItemIndex = initialIndex)
+            flingBehavior = TransformingLazyColumnDefaults.snapFlingBehavior(state)
+            coroutineScope = rememberCoroutineScope()
+            TransformingLazyColumn(
+                state = state,
+                modifier = Modifier.size(200.dp).testTag(TEST_TAG),
+                flingBehavior = flingBehavior,
+            ) {
+                items(100) { Box(Modifier.fillMaxWidth().height(50.dp)) }
+            }
+        }
+        // Driven through performFling directly so velocity is exact without VelocityTracker noise.
+        val dragPx = with(rule.density) { dragDp.toPx() }
+        var remainingVelocity = Float.NaN
+        rule.runOnIdle {
+            coroutineScope.launch {
+                state.scroll {
+                    scrollBy(dragPx)
+                    remainingVelocity = with(flingBehavior) { performFling(velocityPx) }
+                }
+            }
+        }
+        rule.waitForIdle()
+
+        rule.runOnIdle {
+            assertThat(state.anchorItemIndex).isEqualTo(initialIndex + expectedIndexDelta)
+            assertThat(state.anchorItemScrollOffset).isEqualTo(0)
+            assertThat(remainingVelocity).isEqualTo(0f)
+        }
+    }
+
+    @OptIn(ExperimentalWearFoundationApi::class)
+    @Test
     fun snapFlingBehavior_respectsSnapOffset() {
         lateinit var state: TransformingLazyColumnState
         val containerHeight = 200.dp
@@ -2034,6 +2140,349 @@ class TransformingLazyColumnTest {
         rule.runOnIdle {
             assertThat(state.canScrollForward).isFalse()
             assertThat(postFlingAvailableY).isLessThan(0f)
+        }
+    }
+
+    @OptIn(ExperimentalWearFoundationApi::class)
+    @Test
+    fun snapFlingBehavior_snapBackToStartEdge_doesNotReportRemainingVelocity() {
+        assumeTrue(WearComposeFoundationFlags.isTransformingLazyColumnSnapSegmentsEnabled)
+        lateinit var state: TransformingLazyColumnState
+        var hitStartBoundDuringFling = false
+        var postFlingAvailableY = Float.NaN
+        val connection =
+            object : NestedScrollConnection {
+                override fun onPostScroll(
+                    consumed: Offset,
+                    available: Offset,
+                    source: NestedScrollSource,
+                ): Offset {
+                    if (
+                        source == NestedScrollSource.SideEffect &&
+                            consumed.y > 0f &&
+                            !state.canScrollBackward
+                    ) {
+                        hitStartBoundDuringFling = true
+                    }
+                    return Offset.Zero
+                }
+
+                override suspend fun onPostFling(
+                    consumed: Velocity,
+                    available: Velocity,
+                ): Velocity {
+                    postFlingAvailableY = available.y
+                    return Velocity.Zero
+                }
+            }
+        rule.setContent {
+            WithTouchSlop(0f) {
+                state = rememberTransformingLazyColumnState(initialAnchorItemIndex = 0)
+                TransformingLazyColumn(
+                    state = state,
+                    modifier = Modifier.nestedScroll(connection).size(200.dp).testTag(TEST_TAG),
+                    flingBehavior = TransformingLazyColumnDefaults.snapFlingBehavior(state),
+                ) {
+                    // Tall enough that dragging 35.dp off the start edge stays nearer to the start
+                    // edge snap point, so SnapBackSpring rebounds into the top scroll bound.
+                    items(20) { Box(Modifier.fillMaxWidth().height(120.dp)) }
+                }
+            }
+        }
+        val (initialIndex, initialOffset) =
+            rule.runOnIdle { state.anchorItemIndex to state.anchorItemScrollOffset }
+
+        rule.onNodeWithTag(TEST_TAG).performTouchInput {
+            swipeWithVelocity(
+                start = center,
+                end = center.copy(y = center.y - with(rule.density) { 35.dp.toPx() }),
+                endVelocity = 0f,
+            )
+        }
+        rule.waitForIdle()
+
+        rule.runOnIdle {
+            assertThat(hitStartBoundDuringFling).isTrue()
+            assertThat(state.canScrollBackward).isFalse()
+            assertThat(state.anchorItemIndex).isEqualTo(initialIndex)
+            assertThat(state.anchorItemScrollOffset).isEqualTo(initialOffset)
+            assertThat(abs(postFlingAvailableY)).isEqualTo(0f)
+        }
+    }
+
+    @OptIn(ExperimentalWearFoundationApi::class)
+    @Test
+    fun snapFlingBehavior_flingAlignedOnPaddedEndBelowThreshold_consumesVelocity() {
+        assumeTrue(WearComposeFoundationFlags.isTransformingLazyColumnSnapSegmentsEnabled)
+        lateinit var state: TransformingLazyColumnState
+        // Rounded to exact px so initialAnchorItemScrollOffset (-dragPx) and the swipe of dragPx
+        // cancel out to distance == 0f on the last snap point.
+        val dragPx = with(rule.density) { 20.dp.roundToPx() }
+        var postFlingAvailableY = Float.NaN
+        val connection =
+            object : NestedScrollConnection {
+                override suspend fun onPostFling(
+                    consumed: Velocity,
+                    available: Velocity,
+                ): Velocity {
+                    postFlingAvailableY = available.y
+                    return Velocity.Zero
+                }
+            }
+        rule.setContent {
+            WithTouchSlop(0f) {
+                state =
+                    rememberTransformingLazyColumnState(
+                        initialAnchorItemIndex = 19,
+                        initialAnchorItemScrollOffset = -dragPx,
+                    )
+                TransformingLazyColumn(
+                    state = state,
+                    modifier = Modifier.nestedScroll(connection).size(200.dp).testTag(TEST_TAG),
+                    // Trailing padding past the last item's center, so the list is not at a scroll
+                    // bound when aligned on the last snap point.
+                    contentPadding = PaddingValues(bottom = 100.dp),
+                    flingBehavior = TransformingLazyColumnDefaults.snapFlingBehavior(state),
+                ) {
+                    items(20) { Box(Modifier.fillMaxWidth().height(50.dp)) }
+                }
+            }
+        }
+
+        // Swipe forward by dragPx so the finger lifts aligned on the last snap point (zero
+        // distance) with velocity below SpringSnapSpeedThreshold (750.dp/s) while still able to
+        // scroll into the trailing contentPadding.
+        rule.onNodeWithTag(TEST_TAG).performTouchInput {
+            swipeWithVelocity(
+                start = center,
+                end = center.copy(y = center.y - dragPx.toFloat()),
+                endVelocity = with(rule.density) { 600.dp.toPx() },
+            )
+        }
+        rule.waitForIdle()
+
+        rule.runOnIdle {
+            assertThat(state.anchorItemIndex).isEqualTo(19)
+            assertThat(state.anchorItemScrollOffset).isEqualTo(0)
+            assertThat(state.canScrollForward).isTrue()
+            assertThat(abs(postFlingAvailableY)).isEqualTo(0f)
+        }
+    }
+
+    @OptIn(ExperimentalWearFoundationApi::class)
+    @Test
+    fun snapFlingBehavior_springStopsAtUnpaddedEnd_reportsRemainingVelocity() {
+        assumeTrue(WearComposeFoundationFlags.isTransformingLazyColumnSnapSegmentsEnabled)
+        lateinit var state: TransformingLazyColumnState
+        lateinit var snapPoints: TransformingLazyColumnSnapPointsProvider
+        var preFlingVelocityY = Float.NaN
+        var postFlingAvailableY = Float.NaN
+        var scrolledDuringFling = false
+        val connection =
+            object : NestedScrollConnection {
+                override fun onPostScroll(
+                    consumed: Offset,
+                    available: Offset,
+                    source: NestedScrollSource,
+                ): Offset {
+                    if (source == NestedScrollSource.SideEffect && consumed.y < 0f) {
+                        scrolledDuringFling = true
+                    }
+                    return Offset.Zero
+                }
+
+                override suspend fun onPreFling(available: Velocity): Velocity {
+                    preFlingVelocityY = available.y
+                    return Velocity.Zero
+                }
+
+                override suspend fun onPostFling(
+                    consumed: Velocity,
+                    available: Velocity,
+                ): Velocity {
+                    postFlingAvailableY = available.y
+                    return Velocity.Zero
+                }
+            }
+        rule.setContent {
+            WithTouchSlop(0f) {
+                // Item 17 centered sits ~33.dp before the unpadded end of 20 x 50.dp items
+                // (with 4.dp spacing in a 200.dp viewport).
+                state = rememberTransformingLazyColumnState(initialAnchorItemIndex = 17)
+                snapPoints = rememberTransformingLazyColumnSnapPoints(state, snapOffsetPx = 0)
+                TransformingLazyColumn(
+                    state = state,
+                    modifier = Modifier.nestedScroll(connection).size(200.dp).testTag(TEST_TAG),
+                    flingBehavior = TransformingLazyColumnDefaults.snapFlingBehavior(state),
+                ) {
+                    items(20) { Box(Modifier.fillMaxWidth().height(50.dp)) }
+                }
+            }
+        }
+
+        // Drag 29.dp forward (leaving ~4.dp to the unpadded end, reached on the first 16ms frame
+        // when uncapped while MAX_SPRING_SPEED_PER_PX = 30f would cap initial speed to ~20%) and
+        // release below SpringSnapSpeedThreshold so decay is skipped and springFinalSnap drives
+        // uncapped into the unpadded end bound.
+        rule.onNodeWithTag(TEST_TAG).performTouchInput {
+            swipeWithVelocity(
+                start = center,
+                end = center.copy(y = center.y - with(rule.density) { 29.dp.toPx() }),
+                endVelocity = with(rule.density) { 600.dp.toPx() },
+            )
+        }
+        rule.waitForIdle()
+        assertRestsOnSnapPoint(snapPoints)
+
+        rule.runOnIdle {
+            assertThat(scrolledDuringFling).isTrue()
+            assertThat(state.canScrollForward).isFalse()
+            assertThat(preFlingVelocityY).isLessThan(0f)
+            assertThat(postFlingAvailableY).isLessThan(0f)
+            // Uncapped at the scroll bound, most of the handover speed carries into overscroll
+            // (with MAX_SPRING_SPEED_PER_PX = 30f it would be capped well below half).
+            assertThat(abs(postFlingAvailableY)).isGreaterThan(abs(preFlingVelocityY) * 0.5f)
+            assertThat(abs(postFlingAvailableY)).isAtMost(abs(preFlingVelocityY))
+        }
+    }
+
+    @OptIn(ExperimentalWearFoundationApi::class)
+    @Test
+    fun snapFlingBehavior_transformedItems_springFinalSnapReaimsAcrossRetargetDrift() {
+        assumeTrue(WearComposeFoundationFlags.isTransformingLazyColumnSnapSegmentsEnabled)
+        lateinit var state: TransformingLazyColumnState
+        lateinit var snapPoints: TransformingLazyColumnSnapPointsProvider
+        lateinit var flingBehavior: FlingBehavior
+        lateinit var coroutineScope: CoroutineScope
+        val initialIndex = 5
+        rule.setContent {
+            state = rememberTransformingLazyColumnState(initialAnchorItemIndex = initialIndex)
+            snapPoints = rememberTransformingLazyColumnSnapPoints(state, snapOffsetPx = 0)
+            flingBehavior = TransformingLazyColumnDefaults.snapFlingBehavior(state)
+            coroutineScope = rememberCoroutineScope()
+            TransformingLazyColumn(
+                state = state,
+                modifier = Modifier.size(200.dp).testTag(TEST_TAG),
+                flingBehavior = flingBehavior,
+            ) {
+                items(20) {
+                    Box(
+                        Modifier.fillMaxWidth()
+                            .height(120.dp)
+                            .snapSegmentThreshold { _, itemHeight -> itemHeight }
+                            .transformedHeight { itemHeight, progress ->
+                                if (progress.isUnspecified) {
+                                    itemHeight
+                                } else {
+                                    val overflow =
+                                        maxOf(0f, 0.25f - progress.topOffsetFraction) +
+                                            maxOf(0f, progress.bottomOffsetFraction - 0.75f)
+                                    itemHeight -
+                                        (itemHeight * (overflow * 0.4f).coerceAtMost(0.5f)).toInt()
+                                }
+                            }
+                    )
+                }
+            }
+        }
+
+        val targetKey = TransformingLazyColumnSnapPointKey(initialIndex + 1, pointIndex = 0)
+        val initialDistance = rule.runOnIdle { snapPoints.current().distanceTo(targetKey)!! }
+        val velocity = with(rule.density) { 600.dp.toPx() }
+        var totalScrolled = 0f
+        var remainingVelocity = Float.NaN
+        rule.runOnIdle {
+            coroutineScope.launch {
+                state.scroll {
+                    val trackingScope =
+                        object : ScrollScope {
+                            override fun scrollBy(pixels: Float): Float =
+                                this@scroll.scrollBy(pixels).also { totalScrolled += it }
+                        }
+                    remainingVelocity = with(flingBehavior) { trackingScope.performFling(velocity) }
+                }
+            }
+        }
+        rule.waitForIdle()
+        assertRestsOnSnapPoint(snapPoints)
+
+        rule.runOnIdle {
+            assertThat(abs(totalScrolled - initialDistance))
+                .isGreaterThan(TransformingLazyColumnSnapSprings.RetargetDriftPx)
+            assertThat(state.anchorItemIndex).isEqualTo(initialIndex + 1)
+            assertThat(remainingVelocity).isEqualTo(0f)
+        }
+    }
+
+    @OptIn(ExperimentalWearFoundationApi::class)
+    @Test
+    fun snapFlingBehavior_transformedPeripheralItemsAtUnpaddedEnd_doesNotCapSpringVelocity() {
+        assumeTrue(WearComposeFoundationFlags.isTransformingLazyColumnSnapSegmentsEnabled)
+        lateinit var state: TransformingLazyColumnState
+        lateinit var snapPoints: TransformingLazyColumnSnapPointsProvider
+        lateinit var flingBehavior: FlingBehavior
+        lateinit var coroutineScope: CoroutineScope
+        rule.setContent {
+            state = rememberTransformingLazyColumnState(initialAnchorItemIndex = 0)
+            snapPoints = rememberTransformingLazyColumnSnapPoints(state, snapOffsetPx = 0)
+            flingBehavior = TransformingLazyColumnDefaults.snapFlingBehavior(state)
+            coroutineScope = rememberCoroutineScope()
+            TransformingLazyColumn(
+                state = state,
+                modifier = Modifier.size(200.dp).testTag(TEST_TAG),
+                flingBehavior = flingBehavior,
+            ) {
+                items(20) {
+                    Box(
+                        Modifier.fillMaxWidth().height(42.dp).transformedHeight {
+                            itemHeight,
+                            progress ->
+                            if (progress.isUnspecified) {
+                                itemHeight
+                            } else {
+                                val overflow =
+                                    maxOf(0f, 0.25f - progress.topOffsetFraction) +
+                                        maxOf(0f, progress.bottomOffsetFraction - 0.75f)
+                                itemHeight -
+                                    (itemHeight * (overflow * 1.5f).coerceAtMost(0.3f)).toInt()
+                            }
+                        }
+                    )
+                }
+            }
+        }
+
+        // Scroll to the unpadded end, then back off 4.dp (reached in one 16ms frame when uncapped,
+        // whereas MAX_SPRING_SPEED_PER_PX = 30f would cap initial speed to 20%) so peripheral
+        // items remain shrunk and clamped onto the end bound.
+        val backOffPx = with(rule.density) { 4.dp.toPx() }
+        val velocity = with(rule.density) { 600.dp.toPx() }
+        var lastItemShrunkBeforeFling = false
+        var clampedEdgeItemIndex = -1
+        var remainingVelocity = Float.NaN
+        rule.runOnIdle {
+            coroutineScope.launch {
+                state.scroll {
+                    scrollBy(10_000f)
+                    scrollBy(-backOffPx)
+                    val lastItem = state.layoutInfo.visibleItems.last()
+                    lastItemShrunkBeforeFling = lastItem.transformedHeight < lastItem.measuredHeight
+                    clampedEdgeItemIndex = snapPoints.current().points.last().key.itemIndex
+                    remainingVelocity = with(flingBehavior) { performFling(velocity) }
+                }
+            }
+        }
+        rule.waitForIdle()
+        assertRestsOnSnapPoint(snapPoints)
+
+        rule.runOnIdle {
+            assertThat(lastItemShrunkBeforeFling).isTrue()
+            assertThat(clampedEdgeItemIndex).isLessThan(18)
+            assertThat(state.canScrollForward).isFalse()
+            // Uncapped at the unpadded end despite peripheral shrinkage, handover speed carries
+            // over (with MAX_SPRING_SPEED_PER_PX = 30f at 4.dp it would be capped to 20%).
+            assertThat(remainingVelocity).isGreaterThan(velocity * 0.5f)
+            assertThat(remainingVelocity).isAtMost(velocity)
         }
     }
 
