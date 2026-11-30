@@ -179,6 +179,7 @@ public fun WebSurface(content: WebContent, modifier: Modifier = Modifier) {
  * Only a single [WebSurface] can present [content] at a time. A [WebSurface] entering composition
  * takes over [content] in the same frame from the [WebSurface] presenting it.
  *
+ * @sample androidx.web.compose.samples.WebSurfaceSample
  * @param content The [WebContent] hosting the web session to present.
  * @param bridgeFactory The block creating the [WebViewBridge] to be attached to [content]. This
  *   block is called once when the composable enters composition, or if the [content] instance
