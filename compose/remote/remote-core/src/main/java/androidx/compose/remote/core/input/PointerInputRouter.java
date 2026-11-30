@@ -26,6 +26,7 @@ import androidx.compose.remote.core.events.EventManager;
 import androidx.compose.remote.core.events.EventRouter;
 import androidx.compose.remote.core.operations.layout.Component;
 import androidx.compose.remote.core.operations.layout.LayoutComponent;
+import androidx.compose.remote.core.operations.layout.modifiers.ComponentModifiers;
 import androidx.compose.remote.core.operations.layout.modifiers.ModifierOperation;
 
 import org.jspecify.annotations.NonNull;
@@ -79,6 +80,9 @@ public class PointerInputRouter implements EventRouter {
 
     /** Reused to get the location of a component, so that dispatch does not allocate. */
     private final float @NonNull [] mLocationInWindow = new float[2];
+
+    /** Reused to get a modifier's live coordinator origin during compositional dispatch. */
+    private final float @NonNull [] mModifierOrigin = new float[2];
 
     /**
      * Registers an event handler. No-op since handlers are discovered via hit testing.
@@ -292,14 +296,29 @@ public class PointerInputRouter implements EventRouter {
         if (!(component instanceof LayoutComponent)) {
             return status;
         }
-        List<ModifierOperation> modifiers =
-                ((LayoutComponent) component).getComponentModifiers().getModifiersList();
+        ComponentModifiers componentModifiers =
+                ((LayoutComponent) component).getComponentModifiers();
+        if (!componentModifiers.hasInteractiveModifier()) {
+            return status;
+        }
+        List<ModifierOperation> modifiers = componentModifiers.getModifiersList();
+        boolean useFrames = componentModifiers.hasLayoutFrames();
         int size = modifiers.size();
         for (int i = 0; i < size; i++) {
             int index = dispatchMode == DISPATCH_MODE_BUBBLING ? size - 1 - i : i;
             ModifierOperation modifier = modifiers.get(index);
             if (modifier instanceof EventHandler) {
-                status |= dispatchToHandler(context, document, (EventHandler) modifier, event);
+                if (useFrames) {
+                    componentModifiers.getModifierLiveOrigin(context, index, mModifierOrigin);
+                    float savedX = event.getX();
+                    float savedY = event.getY();
+                    event.setPosition(
+                            savedX - mModifierOrigin[0], savedY - mModifierOrigin[1]);
+                    status |= dispatchToHandler(context, document, (EventHandler) modifier, event);
+                    event.setPosition(savedX, savedY);
+                } else {
+                    status |= dispatchToHandler(context, document, (EventHandler) modifier, event);
+                }
             }
         }
         return status;

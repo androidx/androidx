@@ -36,4 +36,21 @@ public interface MeasurePolicy {
             float minHeight,
             float maxHeight,
             @NonNull MeasurePass measure);
+
+    /**
+     * Returns true if the constraint cache may reuse a previous measure when the cached size fits
+     * within wider incoming constraints (legacy pre-v5 behavior). Compositional measure requires
+     * exact constraint equality.
+     */
+    default boolean allowLooseConstraintCache() {
+        return true;
+    }
+
+    /**
+     * Returns true if the constraint cache may skip re-measuring a component that has attached
+     * {@code LayoutComputeOperation} modifiers.
+     */
+    default boolean allowCacheWithComputedLayout() {
+        return true;
+    }
 }

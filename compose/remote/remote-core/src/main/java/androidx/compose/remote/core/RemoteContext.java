@@ -23,6 +23,7 @@ import androidx.compose.remote.core.operations.Theme;
 import androidx.compose.remote.core.operations.Utils;
 import androidx.compose.remote.core.operations.layout.Component;
 import androidx.compose.remote.core.operations.layout.managers.LayoutManager;
+import androidx.compose.remote.core.operations.layout.managers.policies.CompositionalMeasurePolicy;
 import androidx.compose.remote.core.operations.layout.measure.ComponentMeasurePool;
 import androidx.compose.remote.core.operations.layout.utils.DebugLog;
 import androidx.compose.remote.core.operations.utilities.ArrayAccess;
@@ -91,6 +92,8 @@ public abstract class RemoteContext {
     private int mTouchVersion = LayoutManager.DEFAULT_TOUCH_VERSION;
 
     private final ComponentMeasurePool mComponentMeasurePool = new ComponentMeasurePool();
+    private final @NonNull ArrayList<CompositionalMeasurePolicy.ChainState>
+            mCompositionalChainStatePool = new ArrayList<>();
 
     private @Nullable RcResolver mRcResolver;
 
@@ -116,6 +119,26 @@ public abstract class RemoteContext {
 
     public @NonNull ComponentMeasurePool getComponentMeasurePool() {
         return mComponentMeasurePool;
+    }
+
+    /**
+     * Obtains a reusable {@link CompositionalMeasurePolicy.ChainState} from this context's pool so
+     * compositional measure passes allocate at most {@code O(treeDepth)} states across all
+     * documents loaded into the same player.
+     */
+    public CompositionalMeasurePolicy.@NonNull ChainState obtainCompositionalChainState() {
+        int size = mCompositionalChainStatePool.size();
+        if (size > 0) {
+            return mCompositionalChainStatePool.remove(size - 1);
+        }
+        return new CompositionalMeasurePolicy.ChainState();
+    }
+
+    /** Returns a {@link CompositionalMeasurePolicy.ChainState} to this context's pool. */
+    public void recycleCompositionalChainState(
+            CompositionalMeasurePolicy.@NonNull ChainState state) {
+        state.reset();
+        mCompositionalChainStatePool.add(state);
     }
 
     public RemoteContext() {
