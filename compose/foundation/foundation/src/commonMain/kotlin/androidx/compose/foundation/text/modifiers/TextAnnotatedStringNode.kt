@@ -170,8 +170,23 @@ private constructor(
     private var cachesInitialized = false
 
     private var lookaheadConstraints: Constraints = Constraints()
-    private var hasLookaheadConstraints: Boolean = false
-    private var subpixelOffsetX: Float = 0f
+    private var lookaheadState: Byte = LookaheadStateNone
+
+    private inline val subpixelOffsetX: Float
+        get() = lookaheadSubpixelOffsetX(lookaheadState)
+
+    override fun onAttach() {
+        if (lookaheadState == LookaheadStateDetached) {
+            lookaheadState = LookaheadStateNone
+            invalidateMeasurement()
+        }
+    }
+
+    override fun onDetach() {
+        if (isLookaheadActive(lookaheadState)) {
+            lookaheadState = LookaheadStateDetached
+        }
+    }
 
     private var reusableStyleScope: ReusableTextStyleScope? = null
     private var evaluationStyleScope: ReusableTextStyleScope? = null
@@ -734,12 +749,16 @@ private constructor(
         measurable: Measurable,
         constraints: Constraints,
     ): MeasureResult {
-        if (isLookingAhead) {
-            lookaheadConstraints = constraints
-            hasLookaheadConstraints = true
-        }
         val hasLookahead =
-            hasLookaheadConstraints && ComposeFoundationFlags.isTextLookaheadOptimizationEnabled
+            if (ComposeFoundationFlags.isTextLookaheadOptimizationEnabled) {
+                if (isLookingAhead) {
+                    lookaheadConstraints = constraints
+                    lookaheadState = LookaheadStateActive
+                }
+                isLookaheadActive(lookaheadState)
+            } else {
+                false
+            }
         trace("TextAnnotatedStringNode:measure") {
             val layoutCache = getLayoutCacheForMeasure(this)
 
@@ -787,7 +806,14 @@ private constructor(
             // together by integer pixels with zero Rect copies; keep only the +/-0.5f remainder
             // for draw() so odd centered widths stay locked to float-animated parents.
             val offsetInt = localOffsetX.fastRoundToInt()
-            subpixelOffsetX = localOffsetX - offsetInt
+            if (hasLookahead) {
+                lookaheadState =
+                    if (localOffsetX != offsetInt.toFloat()) {
+                        LookaheadStateActiveWithSubpixel
+                    } else {
+                        LookaheadStateActive
+                    }
+            }
             if (!isLookingAhead) {
                 selectionController?.updateInLookaheadTransition(isApproachConstraintsDifferent)
             }

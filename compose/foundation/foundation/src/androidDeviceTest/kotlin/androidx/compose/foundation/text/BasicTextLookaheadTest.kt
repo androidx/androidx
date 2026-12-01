@@ -29,7 +29,10 @@ import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.text.selection.SelectionState
 import androidx.compose.foundation.text.selection.TextSelectionColors
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.ReusableContent
+import androidx.compose.runtime.ReusableContentHost
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.movableContentOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -42,6 +45,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.LookaheadScope
+import androidx.compose.ui.layout.SubcomposeLayout
+import androidx.compose.ui.layout.SubcomposeLayoutState
+import androidx.compose.ui.layout.SubcomposeSlotReusePolicy
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
@@ -1869,5 +1875,389 @@ class BasicTextLookaheadTest {
         } finally {
             ComposeFoundationFlags.isLinkPerformanceOptimizationEnabled = prevLinkFlag
         }
+    }
+
+    @Test
+    fun lookaheadText_annotatedString_movedOutOfLookaheadScope_reWrapsToNewConstraints() {
+        var inLookaheadScope by mutableStateOf(true)
+        var layoutResult: TextLayoutResult? = null
+        val text = buildAnnotatedString { append("aaaa bbbb") }
+
+        rule.setContent {
+            CompositionLocalProvider(LocalDensity provides Density(1f)) {
+                val movableText = remember {
+                    movableContentOf {
+                        BasicText(
+                            text = text,
+                            style = TextStyle(fontSize = 20.sp, fontFamily = TEST_FONT_FAMILY),
+                            onTextLayout = { layoutResult = it },
+                        )
+                    }
+                }
+                if (inLookaheadScope) {
+                    LookaheadScope {
+                        Box(
+                            modifier =
+                                Modifier.layout { measurable, _ ->
+                                    val placeable = measurable.measure(Constraints(maxWidth = 200))
+                                    layout(placeable.width, placeable.height) {
+                                        placeable.place(0, 0)
+                                    }
+                                }
+                        ) {
+                            movableText()
+                        }
+                    }
+                } else {
+                    Box(
+                        modifier =
+                            Modifier.layout { measurable, _ ->
+                                val placeable = measurable.measure(Constraints(maxWidth = 80))
+                                layout(placeable.width, placeable.height) { placeable.place(0, 0) }
+                            }
+                    ) {
+                        movableText()
+                    }
+                }
+            }
+        }
+        rule.waitForIdle()
+
+        val initialResult = checkNotNull(layoutResult)
+        assertThat(initialResult.lineCount).isEqualTo(1)
+        assertThat(initialResult.size.width).isGreaterThan(80)
+
+        inLookaheadScope = false
+        rule.waitForIdle()
+
+        val movedResult = checkNotNull(layoutResult)
+        assertThat(movedResult.lineCount).isGreaterThan(1)
+        assertThat(movedResult.size.width).isAtMost(80)
+    }
+
+    @Test
+    fun lookaheadText_simpleString_movedOutOfLookaheadScope_reWrapsToNewConstraints() {
+        var inLookaheadScope by mutableStateOf(true)
+        var measuredSize = IntSize.Zero
+
+        rule.setContent {
+            CompositionLocalProvider(LocalDensity provides Density(1f)) {
+                val movableText = remember {
+                    movableContentOf {
+                        // Omit onTextLayout so BasicText uses TextStringSimpleNode.
+                        BasicText(
+                            text = "aaaa bbbb",
+                            style = TextStyle(fontSize = 20.sp, fontFamily = TEST_FONT_FAMILY),
+                            modifier =
+                                Modifier.onGloballyPositioned { coordinates ->
+                                    measuredSize = coordinates.size
+                                },
+                        )
+                    }
+                }
+                if (inLookaheadScope) {
+                    LookaheadScope {
+                        Box(
+                            modifier =
+                                Modifier.layout { measurable, _ ->
+                                    val placeable = measurable.measure(Constraints(maxWidth = 200))
+                                    layout(placeable.width, placeable.height) {
+                                        placeable.place(0, 0)
+                                    }
+                                }
+                        ) {
+                            movableText()
+                        }
+                    }
+                } else {
+                    Box(
+                        modifier =
+                            Modifier.layout { measurable, _ ->
+                                val placeable = measurable.measure(Constraints(maxWidth = 80))
+                                layout(placeable.width, placeable.height) { placeable.place(0, 0) }
+                            }
+                    ) {
+                        movableText()
+                    }
+                }
+            }
+        }
+        rule.waitForIdle()
+
+        val singleLineSize = measuredSize
+        assertThat(singleLineSize.width).isGreaterThan(80)
+        assertThat(singleLineSize.height).isGreaterThan(0)
+
+        inLookaheadScope = false
+        rule.waitForIdle()
+
+        assertThat(measuredSize.width).isAtMost(80)
+        assertThat(measuredSize.height).isAtLeast(singleLineSize.height * 2)
+    }
+
+    @Test
+    fun lookaheadText_annotatedString_deactivatedAndReusedWithSameConstraints_retainsLookaheadState() {
+        var active by mutableStateOf(true)
+        var reuseKey by mutableStateOf(0)
+        var approachMaxWidth by mutableStateOf(200)
+        var layoutCount = 0
+        var layoutResult: TextLayoutResult? = null
+        val text = buildAnnotatedString { append("aaaa bbbb") }
+        val style = TextStyle(fontSize = 20.sp, fontFamily = TEST_FONT_FAMILY)
+        val onTextLayout: (TextLayoutResult) -> Unit = {
+            layoutCount++
+            layoutResult = it
+        }
+        val boxModifier = Modifier.layout { measurable, _ ->
+            val maxWidth = if (isLookingAhead) 200 else approachMaxWidth
+            val placeable = measurable.measure(Constraints(maxWidth = maxWidth))
+            layout(placeable.width, placeable.height) { placeable.place(0, 0) }
+        }
+
+        rule.setContent {
+            CompositionLocalProvider(LocalDensity provides Density(1f)) {
+                LookaheadScope {
+                    ReusableContentHost(active = active) {
+                        ReusableContent(reuseKey) {
+                            Box(modifier = boxModifier) {
+                                BasicText(
+                                    text = text,
+                                    style = style,
+                                    onTextLayout = onTextLayout,
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        rule.waitForIdle()
+
+        val initialResult = checkNotNull(layoutResult)
+        assertThat(initialResult.lineCount).isEqualTo(1)
+        assertThat(initialResult.size.width).isGreaterThan(80)
+        assertThat(layoutCount).isEqualTo(1)
+
+        // Deactivate the node (triggers onDetach), then reactivate/reuse with identical
+        // text, style, and constraints.
+        active = false
+        rule.waitForIdle()
+
+        active = true
+        reuseKey = 1
+        rule.waitForIdle()
+
+        // Shrink approach constraints while lookahead constraints stay at 200.
+        // Lookahead state must still be active so text does not re-wrap to approach constraints.
+        approachMaxWidth = 80
+        rule.waitForIdle()
+
+        val approachResult = checkNotNull(layoutResult)
+        assertThat(approachResult.lineCount).isEqualTo(1)
+        assertThat(approachResult.size.width).isGreaterThan(80)
+        assertThat(layoutCount).isEqualTo(1)
+    }
+
+    @Test
+    fun lookaheadText_simpleString_deactivatedAndReusedWithSameConstraints_retainsLookaheadState() {
+        var active by mutableStateOf(true)
+        var reuseKey by mutableStateOf(0)
+        var approachMaxWidth by mutableStateOf(200)
+        var measuredSize = IntSize.Zero
+        val style = TextStyle(fontSize = 20.sp, fontFamily = TEST_FONT_FAMILY)
+        val boxModifier = Modifier.layout { measurable, _ ->
+            val maxWidth = if (isLookingAhead) 200 else approachMaxWidth
+            val placeable = measurable.measure(Constraints(maxWidth = maxWidth))
+            layout(placeable.width, placeable.height) { placeable.place(0, 0) }
+        }
+        val textModifier = Modifier.onGloballyPositioned { coordinates ->
+            measuredSize = coordinates.size
+        }
+
+        rule.setContent {
+            CompositionLocalProvider(LocalDensity provides Density(1f)) {
+                LookaheadScope {
+                    ReusableContentHost(active = active) {
+                        ReusableContent(reuseKey) {
+                            Box(modifier = boxModifier) {
+                                // Omit onTextLayout so BasicText uses TextStringSimpleNode.
+                                BasicText(
+                                    text = "aaaa bbbb",
+                                    style = style,
+                                    modifier = textModifier,
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        rule.waitForIdle()
+
+        val singleLineSize = measuredSize
+        assertThat(singleLineSize.width).isGreaterThan(80)
+        assertThat(singleLineSize.height).isGreaterThan(0)
+
+        active = false
+        rule.waitForIdle()
+
+        active = true
+        reuseKey = 1
+        rule.waitForIdle()
+
+        approachMaxWidth = 80
+        rule.waitForIdle()
+
+        // Approach constraints constrain the box width to 80, while the text layout stays
+        // single-line at lookahead width 200 (height must remain single-line).
+        assertThat(measuredSize.width).isAtMost(80)
+        assertThat(measuredSize.height).isEqualTo(singleLineSize.height)
+    }
+
+    @Test
+    fun lookaheadText_deactivatedAndMovedOutBeforeReuse_reWrapsToNewConstraints() {
+        var inLookaheadScope by mutableStateOf(true)
+        var showSlot by mutableStateOf(true)
+        var slotId by mutableStateOf(0)
+        var layoutResult: TextLayoutResult? = null
+        val text = buildAnnotatedString { append("aaaa bbbb") }
+
+        rule.setContent {
+            CompositionLocalProvider(LocalDensity provides Density(1f)) {
+                val movableSubcompose = remember {
+                    movableContentOf {
+                        val subcomposeState = remember {
+                            SubcomposeLayoutState(SubcomposeSlotReusePolicy(1))
+                        }
+                        SubcomposeLayout(subcomposeState) { constraints ->
+                            val placeables =
+                                if (showSlot) {
+                                    subcompose(slotId) {
+                                            BasicText(
+                                                text = text,
+                                                style =
+                                                    TextStyle(
+                                                        fontSize = 20.sp,
+                                                        fontFamily = TEST_FONT_FAMILY,
+                                                    ),
+                                                onTextLayout = { layoutResult = it },
+                                            )
+                                        }
+                                        .map { it.measure(constraints) }
+                                } else {
+                                    emptyList()
+                                }
+                            val width = placeables.maxOfOrNull { it.width } ?: 0
+                            val height = placeables.maxOfOrNull { it.height } ?: 0
+                            layout(width, height) { placeables.forEach { it.place(0, 0) } }
+                        }
+                    }
+                }
+                if (inLookaheadScope) {
+                    LookaheadScope {
+                        Box(
+                            modifier =
+                                Modifier.layout { measurable, _ ->
+                                    val placeable = measurable.measure(Constraints(maxWidth = 200))
+                                    layout(placeable.width, placeable.height) {
+                                        placeable.place(0, 0)
+                                    }
+                                }
+                        ) {
+                            movableSubcompose()
+                        }
+                    }
+                } else {
+                    Box(
+                        modifier =
+                            Modifier.layout { measurable, _ ->
+                                val placeable = measurable.measure(Constraints(maxWidth = 80))
+                                layout(placeable.width, placeable.height) { placeable.place(0, 0) }
+                            }
+                    ) {
+                        movableSubcompose()
+                    }
+                }
+            }
+        }
+        rule.waitForIdle()
+
+        val initialResult = checkNotNull(layoutResult)
+        assertThat(initialResult.lineCount).isEqualTo(1)
+        assertThat(initialResult.size.width).isGreaterThan(80)
+
+        // Deactivate the slot into SubcomposeLayout's reuse pool inside LookaheadScope.
+        showSlot = false
+        rule.waitForIdle()
+
+        // Move the SubcomposeLayout (with the deactivated text node in its pool) out of
+        // LookaheadScope, then reuse that slot with a new slotId outside LookaheadScope.
+        inLookaheadScope = false
+        rule.waitForIdle()
+
+        slotId = 1
+        showSlot = true
+        rule.waitForIdle()
+
+        val movedResult = checkNotNull(layoutResult)
+        assertThat(movedResult.lineCount).isGreaterThan(1)
+        assertThat(movedResult.size.width).isAtMost(80)
+    }
+
+    @Test
+    fun nonLookaheadText_deactivatedAndReusedWithSameConstraints_doesNotRemeasure() {
+        var active by mutableStateOf(true)
+        var reuseKey by mutableStateOf(0)
+        var annotatedMeasureCount = 0
+        var simpleMeasureCount = 0
+        val text = buildAnnotatedString { append("aaaa bbbb") }
+        val style = TextStyle(fontSize = 20.sp, fontFamily = TEST_FONT_FAMILY)
+        val onTextLayout: (TextLayoutResult) -> Unit = {}
+        val annotatedModifier = Modifier.layout { measurable, constraints ->
+            annotatedMeasureCount++
+            val placeable = measurable.measure(constraints)
+            layout(placeable.width, placeable.height) { placeable.place(0, 0) }
+        }
+        val simpleModifier = Modifier.layout { measurable, constraints ->
+            simpleMeasureCount++
+            val placeable = measurable.measure(constraints)
+            layout(placeable.width, placeable.height) { placeable.place(0, 0) }
+        }
+
+        rule.setContent {
+            CompositionLocalProvider(LocalDensity provides Density(1f)) {
+                ReusableContentHost(active = active) {
+                    ReusableContent(reuseKey) {
+                        Box {
+                            BasicText(
+                                text = text,
+                                style = style,
+                                onTextLayout = onTextLayout,
+                                modifier = annotatedModifier,
+                            )
+                            BasicText(
+                                text = "aaaa bbbb",
+                                style = style,
+                                modifier = simpleModifier,
+                            )
+                        }
+                    }
+                }
+            }
+        }
+        rule.waitForIdle()
+
+        assertThat(annotatedMeasureCount).isEqualTo(1)
+        assertThat(simpleMeasureCount).isEqualTo(1)
+
+        active = false
+        rule.waitForIdle()
+
+        active = true
+        reuseKey = 1
+        rule.waitForIdle()
+
+        assertThat(annotatedMeasureCount).isEqualTo(1)
+        assertThat(simpleMeasureCount).isEqualTo(1)
     }
 }

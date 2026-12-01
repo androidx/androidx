@@ -155,6 +155,9 @@ internal class SelectionController(
         if (wasInTransition != inTransition) {
             params = params.copy(inLookaheadTransition = inTransition)
             if (!wasInTransition && inTransition) {
+                // Clear active selection when a lookahead transition starts: the text already
+                // reflowed to target bounds while animating, so keeping selection alive leaves a
+                // floating toolbar, detached handles, and stale drag targets mid-animation.
                 selectionRegistrar.notifySelectableChange(selectableId)
             } else if (wasInTransition && !inTransition) {
                 selectionRegistrar.notifyPositionChange(selectableId)
