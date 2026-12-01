@@ -994,9 +994,10 @@ class ResourceTrimmerTest {
                     camera = highPipelineMetadata.camera,
                     streams = listOf(streamConfigNoPipelineMargin),
                 )
-            // Capacity holds REPEATING_FRAME_MARGIN_COUNT (3) + 4 buffered frames = 7 frames.
-            // With pipeline memory reservation enabled (depth=7 -> margin=10), the trimmer would
-            // drain the buffer to 0. With it disabled, only the repeating margin (3) is required.
+            // Capacity holds REPEATING_FRAME_MARGIN_COUNT (1) + 4 buffered frames = 5 frames.
+            // With pipeline memory reservation enabled (clamped depth=2 -> margin=3), the trimmer
+            // would evict down to 2 frames. With it disabled, only the repeating margin (1) is
+            // required.
             val capacityFrames = CameraPipeResourceTrimmer.REPEATING_FRAME_MARGIN_COUNT + 4
             estimator = MemoryEstimator.create(largeImageSize * capacityFrames)
             simulator =

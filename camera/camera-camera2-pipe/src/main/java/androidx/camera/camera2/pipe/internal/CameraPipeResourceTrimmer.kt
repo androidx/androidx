@@ -153,7 +153,7 @@ constructor(
          * The number of frames worth of memory to proactively keep free as headroom for active
          * repeating requests.
          */
-        internal const val REPEATING_FRAME_MARGIN_COUNT = 3
+        internal const val REPEATING_FRAME_MARGIN_COUNT = 1
     }
 }
 
