@@ -36,7 +36,6 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.tracing.trace
 import java.io.ByteArrayInputStream
 
-@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
 @Composable
 public fun rememberRemoteDocument(
     creationDisplayInfo: RemoteCreationDisplayInfo = rememberRemoteCreationDisplayInfo(),
