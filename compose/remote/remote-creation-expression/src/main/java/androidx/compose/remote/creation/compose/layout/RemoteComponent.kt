@@ -58,6 +58,8 @@ public class RemoteComponent internal constructor(private val context: RemoteFlo
     }
 
     override fun hashCode(): Int = context.hashCode()
+
+    override fun toString(): String = "RemoteComponent(context=$context)"
 }
 
 /**

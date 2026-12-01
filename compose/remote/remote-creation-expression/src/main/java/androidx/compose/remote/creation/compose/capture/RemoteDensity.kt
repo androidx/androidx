@@ -51,6 +51,20 @@ public class RemoteDensity(
      */
     public fun toPx(textUnit: RemoteTextUnit): RemoteFloat = textUnit.toPx(this)
 
+    override fun equals(other: Any?): Boolean {
+        if (this === other) return true
+        if (other !is RemoteDensity) return false
+        return density == other.density && fontScale == other.fontScale
+    }
+
+    override fun hashCode(): Int {
+        var result = density.hashCode()
+        result = 31 * result + fontScale.hashCode()
+        return result
+    }
+
+    override fun toString(): String = "RemoteDensity(density=$density, fontScale=$fontScale)"
+
     public companion object {
         private const val DEFAULT_FONT_SIZE = 14f
 

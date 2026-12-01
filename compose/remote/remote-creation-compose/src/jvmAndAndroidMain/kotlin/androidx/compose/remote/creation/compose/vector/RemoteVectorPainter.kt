@@ -108,6 +108,9 @@ internal class RemoteVectorPainterImpl(
         result = 31 * result + (sourceBlendMode?.hashCode() ?: 0)
         return result
     }
+
+    override fun toString(): String =
+        "RemoteVectorPainter(name=$name, defaultSize=$defaultSize, viewportSize=$viewportSize, autoMirror=$autoMirror)"
 }
 
 /**

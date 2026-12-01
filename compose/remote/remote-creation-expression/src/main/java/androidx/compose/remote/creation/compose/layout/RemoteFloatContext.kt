@@ -247,4 +247,6 @@ private constructor(
         result = 31 * result + (token?.hashCode() ?: 0)
         return result
     }
+
+    override fun toString(): String = "RemoteFloatContext(scope=$scope, token=$token)"
 }
