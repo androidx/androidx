@@ -135,7 +135,10 @@ private fun Project.getLibraryByName(name: String): MinimalExternalModuleDepende
 fun Variant.packageInspector(libraryProject: Project, inspectorProject: Project) {
     val consumeInspector = libraryProject.createConsumeInspectionConfiguration()
 
-    libraryProject.dependencies.add(consumeInspector.name, inspectorProject)
+    libraryProject.dependencies.add(
+        consumeInspector.name,
+        libraryProject.dependencyFactory.createProjectDependency(inspectorProject.path),
+    )
     val consumeInspectorFiles = consumeInspector.incoming.files
 
     libraryProject.registerGenerateProguardDetectionFileTask(this)

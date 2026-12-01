@@ -51,7 +51,10 @@ internal fun Project.publishInspectionConfiguration(
     configuration: Configuration,
     dirName: String,
 ) {
-    project.dependencies.add(configuration.name, project)
+    project.dependencies.add(
+        configuration.name,
+        dependencyFactory.createProjectDependency(project.path),
+    )
     val sync =
         tasks.register(name, SingleFileCopy::class.java) { task ->
             task.sourceFile.fileProvider(configuration.elements.map { it.single().asFile })
