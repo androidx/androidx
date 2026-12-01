@@ -33,6 +33,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -480,9 +481,9 @@ public fun AlertDialog(
  * should be used when the user will be presented with a single acknowledgement.
  *
  * This [AlertDialog] overload supports one-handed gestures by default, for scrolling down and
- * confirming (if using the [AlertDialogDefaults.EdgeButton] overload with
- * `gestureVisibilityThreshold`) using the primary gesture (e.g. double pinch) or dismissing using
- * the dismiss gesture (e.g. wrist turn).
+ * confirming (if using the [AlertDialogDefaults.EdgeButton] overload with `gestureEnabled = true`)
+ * using the primary gesture (e.g. double pinch) or dismissing using the dismiss gesture (e.g. wrist
+ * turn).
  *
  * Where user input is not required, such as displaying a transient success or failure message, use
  * [ConfirmationDialog], [SuccessConfirmationDialog] or [FailureConfirmationDialog] instead.
@@ -581,9 +582,9 @@ public fun AlertDialog(
  * [TransformationSpec] for advanced control over transformations of scrolling content.
  *
  * This [AlertDialog] overload supports one-handed gestures by default, for scrolling down and
- * confirming (if using the [AlertDialogDefaults.EdgeButton] overload with
- * `gestureVisibilityThreshold`) using the primary gesture (e.g. double pinch) or dismissing using
- * the dismiss gesture (e.g. wrist turn).
+ * confirming (if using the [AlertDialogDefaults.EdgeButton] overload with `gestureEnabled = true`)
+ * using the primary gesture (e.g. double pinch) or dismissing using the dismiss gesture (e.g. wrist
+ * turn).
  *
  * Where user input is not required, such as displaying a transient success or failure message, use
  * [ConfirmationDialog], [SuccessConfirmationDialog] or [FailureConfirmationDialog] instead.
@@ -1131,8 +1132,8 @@ public fun AlertDialogContent(
  * dialog if custom animations are required.
  *
  * This [AlertDialogContent] supports one-handed gestures by default, for scrolling down and
- * confirming (if using the [AlertDialogDefaults.EdgeButton] overload with
- * `gestureVisibilityThreshold`) using the primary gesture (e.g. double pinch).
+ * confirming (if using the [AlertDialogDefaults.EdgeButton] overload with `gestureEnabled = true`)
+ * using the primary gesture (e.g. double pinch).
  *
  * AlertDialogContent now additionally offers an equivalent overload using TransformingLazyColumn,
  * which is recommended to achieve a consistent Material 3 scrolling experience throughout your app
@@ -1217,8 +1218,8 @@ public fun AlertDialogContent(
  * required.
  *
  * This [AlertDialogContent] supports one-handed gestures by default, for scrolling down and
- * confirming (if using the [AlertDialogDefaults.EdgeButton] overload with
- * `gestureVisibilityThreshold`) using the primary gesture (e.g. double pinch).
+ * confirming (if using the [AlertDialogDefaults.EdgeButton] overload with `gestureEnabled = true`)
+ * using the primary gesture (e.g. double pinch).
  *
  * @param edgeButton Slot for an [EdgeButton] indicating positive sentiment. Clicking the button
  *   must remove the dialog from the composition hierarchy. It's recommended to use
@@ -1320,7 +1321,9 @@ public object AlertDialogDefaults {
     /**
      * Default composable for the edge button in an [AlertDialog]. This is a medium sized
      * [EdgeButton]. Should be used with [AlertDialog] overload which contains a single edgeButton
-     * slot.
+     * slot. One-handed gestures are disabled by default; use the [EdgeButton] overload with
+     * `gestureEnabled` to enable primary one-handed gesture ([OneHandedGestureAction.Primary])
+     * support.
      *
      * @param onClick The callback to be invoked when the button is clicked.
      * @param modifier The [Modifier] to be applied to the button.
@@ -1335,22 +1338,21 @@ public object AlertDialogDefaults {
         content: @Composable RowScope.() -> Unit = ConfirmIcon,
     ) {
         EdgeButton(
-            modifier = modifier,
             onClick = onClick,
+            gestureEnabled = false,
+            modifier = modifier,
             colors = colors,
-            buttonSize = EdgeButtonSize.Medium,
             content = content,
         )
     }
 
     /**
-     * Composable for the edge button in an [AlertDialog] that supports the primary one-handed
-     * gesture ([OneHandedGestureAction.Primary]). This is a medium sized [EdgeButton] and should be
-     * used with the [AlertDialog] overload that contains a single `edgeButton` slot when primary
-     * gesture activation is desired.
+     * Composable for the edge button in an [AlertDialog] with configurable primary one-handed
+     * gesture ([OneHandedGestureAction.Primary]) support. This is a medium sized [EdgeButton] and
+     * should be used with the [AlertDialog] overload that contains a single `edgeButton` slot.
      *
-     * Note: Gesture recognition can be disabled across a component hierarchy by providing `false`
-     * to [androidx.wear.compose.material3.onehandedgesture.LocalOneHandedGestureEnabled].
+     * Note: Gesture recognition can also be disabled across a component hierarchy by providing
+     * `false` to [androidx.wear.compose.material3.onehandedgesture.LocalOneHandedGestureEnabled].
      *
      * Example of an [AlertDialog] with a bottom [EdgeButton] supporting the primary one-handed
      * gesture:
@@ -1358,32 +1360,36 @@ public object AlertDialogDefaults {
      * @sample androidx.wear.compose.material3.samples.AlertDialogWithEdgeButtonOneHandedGestureSample
      * @param onClick The callback to be invoked when the button is clicked or triggered via
      *   gesture.
+     * @param gestureEnabled Controls whether the primary one-handed gesture is enabled on this
+     *   button. When `false`, the button remains clickable by touch, while
+     *   [gestureVisibilityThreshold] and [onGestureLabel] are ignored.
+     * @param modifier The [Modifier] to be applied to the button.
      * @param gestureVisibilityThreshold The minimum fraction of the button's height, between `0.0`
      *   and `1.0`, that must be visible before the primary one-handed gesture is active. For values
      *   between `0.0` and `1.0`, the gesture is active once the visible fraction of the button
-     *   exceeds the specified threshold. A value of `1f` requires the button to reach its full
-     *   height, whereas [GestureDisabled] (`0f`) disables the gesture on the button. Because
+     *   exceeds the specified threshold: `0f` activates as soon as any part of the button is
+     *   visible, and `1f` requires the button to reach its full height. Ignored when
+     *   [gestureEnabled] is `false`. Defaults to [EdgeButtonGestureVisibilityThreshold]. Because
      *   [EdgeButton] fades its content out when partially collapsed,
      *   [EdgeButtonGestureVisibilityThreshold] (or a threshold of at least `0.5f`) is recommended
      *   so the button content and gesture indicator are visible when triggered.
-     * @param modifier The [Modifier] to be applied to the button.
      * @param onGestureLabel Semantic label used by accessibility services to describe the purpose
-     *   of the one-handed gesture. Defaults to localized "confirm" text to match [ConfirmIcon], and
-     *   should be customized when [content] represents a different action. This is highly
-     *   recommended for ensuring that users with screen readers understand what action will be
-     *   performed - if `null`, no accessibility announcement is made for the one-handed gesture.
+     *   of the one-handed gesture. Defaults to [confirmGestureLabel] when [gestureEnabled] is
+     *   `true` to match [ConfirmIcon], or `null` otherwise, and should be customized when [content]
+     *   represents a different action. This is highly recommended for ensuring that users with
+     *   screen readers understand what action will be performed - if `null`, no accessibility
+     *   announcement is made for the one-handed gesture. Ignored when [gestureEnabled] is `false`.
      * @param colors The [ButtonColors] to be used for the button.
      * @param content The composable content of the button. Defaults to [ConfirmIcon].
      */
     @Composable
     public fun EdgeButton(
         onClick: () -> Unit,
-        @FloatRange(from = 0.0, to = 1.0) gestureVisibilityThreshold: Float,
+        gestureEnabled: Boolean,
         modifier: Modifier = Modifier,
-        onGestureLabel: String? =
-            stringResource(
-                R.string.one_handed_gesture_alert_dialog_primary_action_confirm_accessibility_text
-            ),
+        @FloatRange(from = 0.0, to = 1.0)
+        gestureVisibilityThreshold: Float = EdgeButtonGestureVisibilityThreshold,
+        onGestureLabel: String? = if (gestureEnabled) confirmGestureLabel else null,
         colors: ButtonColors = ButtonDefaults.buttonColors(),
         content: @Composable RowScope.() -> Unit = ConfirmIcon,
     ) {
@@ -1391,40 +1397,39 @@ public object AlertDialogDefaults {
             "gestureVisibilityThreshold should be between 0.0 and 1.0, was $gestureVisibilityThreshold"
         }
         val buttonSize = EdgeButtonSize.Medium
-        if (gestureVisibilityThreshold <= GestureDisabled) {
-            EdgeButton(
-                modifier = modifier,
-                onClick = onClick,
-                colors = colors,
-                buttonSize = buttonSize,
-                content = content,
-            )
-            return
-        }
+        val interactionSource =
+            if (gestureEnabled) remember { MutableInteractionSource() } else null
 
-        val density = LocalDensity.current
-        val verticalPaddingPx = with(density) { EdgeButtonVerticalPadding.roundToPx() * 2 }
-        val fullButtonHeightPx = with(density) { buttonSize.maximumHeight.roundToPx() }
-        var isButtonVisible by remember { mutableStateOf(false) }
-
-        val interactionSource = remember { MutableInteractionSource() }
         val gestureConfig =
-            rememberOneHandedGestureConfiguration(
-                action = OneHandedGestureAction.Primary,
-                priority = OneHandedGesturePriority.Clickable,
-            )
-        val clickIndicatorState = remember { OneHandedGestureClickIndicatorState() }
-        val coroutineScope = rememberCoroutineScope()
+            if (gestureEnabled) {
+                rememberOneHandedGestureConfiguration(
+                    action = OneHandedGestureAction.Primary,
+                    priority = OneHandedGesturePriority.Clickable,
+                )
+            } else {
+                null
+            }
+        val clickIndicatorState =
+            if (gestureEnabled) {
+                remember { OneHandedGestureClickIndicatorState() }
+            } else {
+                null
+            }
 
-        EdgeButton(
-            modifier =
-                modifier.onSizeChanged { size ->
+        val gestureModifier =
+            if (gestureConfig != null && clickIndicatorState != null) {
+                val density = LocalDensity.current
+                val verticalPaddingPx = with(density) { EdgeButtonVerticalPadding.roundToPx() * 2 }
+                val fullButtonHeightPx = with(density) { buttonSize.maximumHeight.roundToPx() }
+                var isButtonVisible by remember { mutableStateOf(false) }
+                Modifier.onSizeChanged { size ->
                     val visibleButtonHeight = (size.height - verticalPaddingPx).coerceAtLeast(0)
                     isButtonVisible =
                         visibleButtonHeight > fullButtonHeightPx * gestureVisibilityThreshold ||
                             visibleButtonHeight >= fullButtonHeightPx
                 } then
                     if (isButtonVisible) {
+                        val coroutineScope = rememberCoroutineScope()
                         Modifier.oneHandedGesture(
                             gestureConfiguration = gestureConfig,
                             onGestureLabel = onGestureLabel,
@@ -1436,23 +1441,33 @@ public object AlertDialogDefaults {
                         )
                     } else {
                         Modifier
-                    },
+                    }
+            } else {
+                Modifier
+            }
+
+        EdgeButton(
+            modifier = modifier.then(gestureModifier),
             interactionSource = interactionSource,
             onClick = onClick,
             colors = colors,
             buttonSize = buttonSize,
             content = {
-                OneHandedGestureClickIndicator(
-                    gestureConfiguration = gestureConfig,
-                    state = clickIndicatorState,
-                ) {
-                    // Wrap content() in a Row because EdgeButton's content parameter is
-                    // RowScope.() -> Unit.
-                    Row(
-                        horizontalArrangement = Arrangement.Center,
-                        verticalAlignment = Alignment.CenterVertically,
-                        content = content,
-                    )
+                if (gestureConfig != null && clickIndicatorState != null) {
+                    OneHandedGestureClickIndicator(
+                        gestureConfiguration = gestureConfig,
+                        state = clickIndicatorState,
+                    ) {
+                        // Wrap content() in a Row because EdgeButton's content parameter is
+                        // RowScope.() -> Unit.
+                        Row(
+                            horizontalArrangement = Arrangement.Center,
+                            verticalAlignment = Alignment.CenterVertically,
+                            content = content,
+                        )
+                    }
+                } else {
+                    content()
                 }
             },
         )
@@ -1479,53 +1494,55 @@ public object AlertDialogDefaults {
     ) {
         ConfirmButton(
             onClick = onClick,
-            gestureVisibilityThreshold = ConfirmButtonGestureVisibilityThreshold,
+            gestureEnabled = true,
             modifier = modifier,
+            gestureVisibilityThreshold = ConfirmButtonGestureVisibilityThreshold,
             colors = colors,
             content = content,
         )
     }
 
     /**
-     * Composable for the confirm button in an [AlertDialog] with a configurable visibility
-     * threshold for the primary one-handed gesture ([OneHandedGestureAction.Primary]). Should be
-     * used with the [AlertDialog] overload which has 2 button slots to confirm or dismiss the
-     * action.
+     * Composable for the confirm button in an [AlertDialog] with configurable primary one-handed
+     * gesture ([OneHandedGestureAction.Primary]) support. Should be used with the [AlertDialog]
+     * overload which has 2 button slots to confirm or dismiss the action.
      *
      * Note: Gesture recognition can also be disabled across a component hierarchy by providing
      * `false` to [androidx.wear.compose.material3.onehandedgesture.LocalOneHandedGestureEnabled].
      *
      * Example of an [AlertDialog] where the one-handed gesture on [ConfirmButton] is disabled by
-     * setting [gestureVisibilityThreshold] to [GestureDisabled]:
+     * setting [gestureEnabled] to `false`:
      *
      * @sample androidx.wear.compose.material3.samples.AlertDialogWithConfirmAndDismissGestureDisabledSample
      * @param onClick The callback to be invoked when the button is clicked or triggered via
      *   gesture.
+     * @param gestureEnabled Controls whether the primary one-handed gesture is enabled on this
+     *   button. When `false`, the button remains clickable by touch, while
+     *   [gestureVisibilityThreshold] and [onGestureLabel] are ignored.
+     * @param modifier The [Modifier] to be applied to the button.
      * @param gestureVisibilityThreshold The minimum fraction of the button, between `0.0` and
      *   `1.0`, that must be visible in the viewport before the primary one-handed gesture is
      *   active. For values between `0.0` and `1.0`, the gesture is active once the visible fraction
-     *   of the button exceeds the specified threshold. A value of `1f` requires the entire button
-     *   to be visible, whereas [GestureDisabled] (`0f`) disables the gesture on the button.
-     *   [ConfirmButtonGestureVisibilityThreshold] is used by default in the [ConfirmButton]
-     *   overload that does not take a `gestureVisibilityThreshold` parameter.
-     * @param modifier The [Modifier] to be applied to the button.
+     *   of the button exceeds the specified threshold: `0f` activates as soon as any part of the
+     *   button is visible, and `1f` requires the entire button to be visible. Ignored when
+     *   [gestureEnabled] is `false`. Defaults to [ConfirmButtonGestureVisibilityThreshold].
      * @param onGestureLabel Semantic label used by accessibility services to describe the purpose
-     *   of the one-handed gesture. Defaults to localized "confirm" text to match [ConfirmIcon], and
-     *   should be customized when [content] represents a different action. This is highly
-     *   recommended for ensuring that users with screen readers understand what action will be
-     *   performed - if `null`, no accessibility announcement is made for the one-handed gesture.
+     *   of the one-handed gesture. Defaults to [confirmGestureLabel] when [gestureEnabled] is
+     *   `true` to match [ConfirmIcon], or `null` otherwise, and should be customized when [content]
+     *   represents a different action. This is highly recommended for ensuring that users with
+     *   screen readers understand what action will be performed - if `null`, no accessibility
+     *   announcement is made for the one-handed gesture. Ignored when [gestureEnabled] is `false`.
      * @param colors The [IconButtonColors] to be used for the button.
      * @param content The composable content of the button. Defaults to [ConfirmIcon].
      */
     @Composable
     public fun ConfirmButton(
         onClick: () -> Unit,
-        @FloatRange(from = 0.0, to = 1.0) gestureVisibilityThreshold: Float,
+        gestureEnabled: Boolean,
         modifier: Modifier = Modifier,
-        onGestureLabel: String? =
-            stringResource(
-                R.string.one_handed_gesture_alert_dialog_primary_action_confirm_accessibility_text
-            ),
+        @FloatRange(from = 0.0, to = 1.0)
+        gestureVisibilityThreshold: Float = ConfirmButtonGestureVisibilityThreshold,
+        onGestureLabel: String? = if (gestureEnabled) confirmGestureLabel else null,
         colors: IconButtonColors = IconButtonDefaults.filledIconButtonColors(),
         content: @Composable RowScope.() -> Unit = ConfirmIcon,
     ) {
@@ -1535,76 +1552,91 @@ public object AlertDialogDefaults {
         val confirmWidth = 63.dp
         val confirmHeight = 54.dp
         val confirmShape = CircleShape
+        val interactionSource =
+            if (gestureEnabled) remember { MutableInteractionSource() } else null
 
-        if (gestureVisibilityThreshold <= GestureDisabled) {
-            FilledIconButton(
-                onClick = onClick,
-                modifier = modifier.rotate(-45f).size(confirmWidth, confirmHeight),
-                colors = colors,
-                shapes = IconButtonDefaults.shapes(confirmShape),
-            ) {
-                Row(
-                    modifier = Modifier.align(Alignment.Center).graphicsLayer { rotationZ = 45f },
-                    content = content,
-                )
-            }
-            return
-        }
-
-        val interactionSource = remember { MutableInteractionSource() }
-        var buttonVisible by remember { mutableStateOf(false) }
         val gestureConfig =
-            rememberOneHandedGestureConfiguration(
-                action = OneHandedGestureAction.Primary,
-                priority = OneHandedGesturePriority.Clickable,
-            )
-        val clickIndicatorState = remember { OneHandedGestureClickIndicatorState() }
-        val coroutineScope = rememberCoroutineScope()
+            if (gestureEnabled) {
+                rememberOneHandedGestureConfiguration(
+                    action = OneHandedGestureAction.Primary,
+                    priority = OneHandedGesturePriority.Clickable,
+                )
+            } else {
+                null
+            }
+        val clickIndicatorState =
+            if (gestureEnabled) {
+                remember { OneHandedGestureClickIndicatorState() }
+            } else {
+                null
+            }
+
+        val visibilityModifier: Modifier
+        val gestureModifier: Modifier
+        if (gestureConfig != null && clickIndicatorState != null) {
+            var buttonVisible by remember { mutableStateOf(false) }
+            visibilityModifier =
+                Modifier.onVisibilityChanged(minFractionVisible = gestureVisibilityThreshold) {
+                    buttonVisible = it
+                }
+            gestureModifier =
+                if (buttonVisible) {
+                    val coroutineScope = rememberCoroutineScope()
+                    Modifier.oneHandedGesture(
+                        gestureConfiguration = gestureConfig,
+                        onGestureLabel = onGestureLabel,
+                        onGestureAvailable = {
+                            coroutineScope.launch { clickIndicatorState.showIndicator() }
+                        },
+                        interactionSource = interactionSource,
+                        onGesture = onClick,
+                    )
+                } else {
+                    Modifier
+                }
+        } else {
+            visibilityModifier = Modifier
+            gestureModifier = Modifier
+        }
 
         FilledIconButton(
             onClick = onClick,
             interactionSource = interactionSource,
             modifier =
                 modifier
-                    .onVisibilityChanged(minFractionVisible = gestureVisibilityThreshold) {
-                        buttonVisible = it
-                    }
+                    .then(visibilityModifier)
                     .rotate(-45f)
                     .size(confirmWidth, confirmHeight)
-                    .then(
-                        if (buttonVisible) {
-                            Modifier.oneHandedGesture(
-                                gestureConfiguration = gestureConfig,
-                                onGestureLabel = onGestureLabel,
-                                onGestureAvailable = {
-                                    coroutineScope.launch { clickIndicatorState.showIndicator() }
-                                },
-                                interactionSource = interactionSource,
-                                onGesture = onClick,
-                            )
-                        } else {
-                            Modifier
-                        }
-                    ),
+                    .then(gestureModifier),
             colors = colors,
             shapes = IconButtonDefaults.shapes(confirmShape),
         ) {
-            OneHandedGestureClickIndicator(
-                gestureConfiguration = gestureConfig,
-                state = clickIndicatorState,
-                modifier =
-                    Modifier.semantics(mergeDescendants = true) {
-                            semanticOnClick(
-                                action = {
-                                    onClick()
-                                    true
-                                }
-                            )
-                            role = Role.Button
+            val contentSemanticsModifier =
+                Modifier.semantics(mergeDescendants = true) {
+                    semanticOnClick(
+                        action = {
+                            onClick()
+                            true
                         }
-                        .graphicsLayer { rotationZ = 45f },
-            ) {
-                Row(modifier = Modifier.align(Alignment.Center), content = content)
+                    )
+                    role = Role.Button
+                }
+            if (gestureConfig != null && clickIndicatorState != null) {
+                OneHandedGestureClickIndicator(
+                    gestureConfiguration = gestureConfig,
+                    state = clickIndicatorState,
+                    modifier = contentSemanticsModifier.graphicsLayer { rotationZ = 45f },
+                ) {
+                    Row(modifier = Modifier.align(Alignment.Center), content = content)
+                }
+            } else {
+                Row(
+                    modifier =
+                        contentSemanticsModifier.align(Alignment.Center).graphicsLayer {
+                            rotationZ = 45f
+                        },
+                    content = content,
+                )
             }
         }
     }
@@ -1750,6 +1782,18 @@ public object AlertDialogDefaults {
         Spacer(Modifier.height(8.dp))
     }
 
+    /**
+     * Default semantic label used by accessibility services to describe the primary one-handed
+     * gesture on [AlertDialog] confirmation buttons such as [EdgeButton] and [ConfirmButton].
+     */
+    public val confirmGestureLabel: String
+        @Composable
+        @ReadOnlyComposable
+        get() =
+            stringResource(
+                R.string.one_handed_gesture_alert_dialog_primary_action_confirm_accessibility_text
+            )
+
     /** Default vertical arrangement for an [AlertDialog]. */
     public val VerticalArrangement: Arrangement.Vertical =
         Arrangement.spacedBy(space = 4.dp, alignment = Alignment.CenterVertically)
@@ -1773,8 +1817,8 @@ public object AlertDialogDefaults {
     }
 
     /**
-     * Recommended `gestureVisibilityThreshold` for [EdgeButton] when the primary one-handed gesture
-     * is enabled.
+     * Default `gestureVisibilityThreshold` for [EdgeButton], requiring the button to be more than
+     * 90% visible before the primary one-handed gesture is active.
      */
     public const val EdgeButtonGestureVisibilityThreshold: Float = 0.9f
 
@@ -1783,12 +1827,6 @@ public object AlertDialogDefaults {
      * than 90% visible before the primary one-handed gesture is active.
      */
     public const val ConfirmButtonGestureVisibilityThreshold: Float = 0.9f
-
-    /**
-     * Value for `gestureVisibilityThreshold` on [EdgeButton] and [ConfirmButton] that disables the
-     * primary one-handed gesture on the button.
-     */
-    public const val GestureDisabled: Float = 0f
 
     @Composable
     private fun calculateTopPadding(hasIcon: Boolean): Dp {
