@@ -45,6 +45,7 @@ import androidx.xr.scenecore.runtime.GltfEntity
 import androidx.xr.scenecore.runtime.GltfFeature
 import androidx.xr.scenecore.runtime.InputEvent
 import androidx.xr.scenecore.runtime.InputEventListener
+import androidx.xr.scenecore.runtime.MovableComponent
 import androidx.xr.scenecore.runtime.NodeHolder
 import androidx.xr.scenecore.runtime.PanelEntity
 import androidx.xr.scenecore.runtime.PixelDimensions
@@ -2152,6 +2153,142 @@ class SpatialSceneRuntimeTest {
 
         assertThat(nodeRepository.getReformOptions(getNode(testEntity)).enabledReform)
             .isEqualTo(ReformOptions.ALLOW_MOVE)
+    }
+
+    @Test
+    fun setHidden_falseAfterReformComponentsRemoved_keepsReformDisabled() {
+        val testEntity = createPanelEntity()
+        val movableComponent =
+            testRuntime.createMovableComponent(
+                systemMovable = true,
+                scaleInZ = true,
+                userAnchorable = false,
+            )
+        val resizableComponent =
+            testRuntime.createResizableComponent(Dimensions(0f, 0f, 0f), Dimensions(5f, 5f, 5f))
+
+        assertThat(testEntity.addComponent(movableComponent)).isTrue()
+        assertThat(testEntity.addComponent(resizableComponent)).isTrue()
+        assertThat(nodeRepository.getReformOptions(getNode(testEntity)).enabledReform)
+            .isEqualTo(ReformOptions.ALLOW_MOVE or ReformOptions.ALLOW_RESIZE)
+
+        // Removing only one component keeps the remaining reform option across hide/unhide.
+        testEntity.removeComponent(resizableComponent)
+        testEntity.setHidden(true)
+        assertThat(nodeRepository.getReformOptions(getNode(testEntity))).isNull()
+        testEntity.setHidden(false)
+        assertThat(nodeRepository.getReformOptions(getNode(testEntity)).enabledReform)
+            .isEqualTo(ReformOptions.ALLOW_MOVE)
+
+        // Removing the last reform component leaves enabledReform == 0; unhiding must not
+        // re-enable reform on the node.
+        testEntity.removeComponent(movableComponent)
+        assertThat(nodeRepository.getReformOptions(getNode(testEntity))).isNull()
+
+        testEntity.setHidden(true)
+        assertThat(nodeRepository.getReformOptions(getNode(testEntity))).isNull()
+
+        testEntity.setHidden(false)
+        assertThat(nodeRepository.getReformOptions(getNode(testEntity))).isNull()
+    }
+
+    @Test
+    fun addMovableComponent_whileEntityHidden_keepsReformDisabledUntilUnhidden() {
+        val testEntity = createPanelEntity()
+        val movableComponent =
+            testRuntime.createMovableComponent(
+                systemMovable = true,
+                scaleInZ = true,
+                userAnchorable = false,
+            )
+
+        testEntity.setHidden(true)
+        assertThat(testEntity.addComponent(movableComponent)).isTrue()
+        assertThat(nodeRepository.getReformOptions(getNode(testEntity))).isNull()
+
+        testEntity.setHidden(false)
+        assertThat(nodeRepository.getReformOptions(getNode(testEntity)).enabledReform)
+            .isEqualTo(ReformOptions.ALLOW_MOVE)
+    }
+
+    @Test
+    fun addMovableComponent_whenOnlyParentIsHidden_enablesReformOnChild() {
+        val parentEntity = createPanelEntity()
+        val childEntity = createPanelEntity()
+        childEntity.parent = parentEntity
+        val movableComponent =
+            testRuntime.createMovableComponent(
+                systemMovable = true,
+                scaleInZ = true,
+                userAnchorable = false,
+            )
+
+        parentEntity.setHidden(true)
+        assertThat(childEntity.addComponent(movableComponent)).isTrue()
+        assertThat(nodeRepository.getReformOptions(getNode(childEntity)).enabledReform)
+            .isEqualTo(ReformOptions.ALLOW_MOVE)
+    }
+
+    @Test
+    fun removeReformComponents_whileHidden_thenUnhide_keepsExpectedReformState() {
+        val testEntity = createPanelEntity()
+        val movableComponent =
+            testRuntime.createMovableComponent(
+                systemMovable = true,
+                scaleInZ = true,
+                userAnchorable = false,
+            )
+        val resizableComponent =
+            testRuntime.createResizableComponent(Dimensions(0f, 0f, 0f), Dimensions(5f, 5f, 5f))
+
+        assertThat(testEntity.addComponent(movableComponent)).isTrue()
+        assertThat(testEntity.addComponent(resizableComponent)).isTrue()
+
+        // Detach one of two co-attached components while hidden; unhiding should re-enable only
+        // the remaining component.
+        testEntity.setHidden(true)
+        testEntity.removeComponent(resizableComponent)
+        assertThat(nodeRepository.getReformOptions(getNode(testEntity))).isNull()
+
+        testEntity.setHidden(false)
+        assertThat(nodeRepository.getReformOptions(getNode(testEntity)).enabledReform)
+            .isEqualTo(ReformOptions.ALLOW_MOVE)
+
+        // Detach the last remaining component while hidden; unhiding must keep reform disabled.
+        testEntity.setHidden(true)
+        testEntity.removeComponent(movableComponent)
+        assertThat(nodeRepository.getReformOptions(getNode(testEntity))).isNull()
+
+        testEntity.setHidden(false)
+        assertThat(nodeRepository.getReformOptions(getNode(testEntity))).isNull()
+    }
+
+    @Test
+    fun mutateMovableComponentProperties_whileHidden_keepsReformDisabledUntilUnhidden() {
+        val testEntity = createPanelEntity()
+        val movableComponent =
+            testRuntime.createMovableComponent(
+                systemMovable = true,
+                scaleInZ = true,
+                userAnchorable = false,
+            )
+        assertThat(testEntity.addComponent(movableComponent)).isTrue()
+
+        testEntity.setHidden(true)
+        assertThat(nodeRepository.getReformOptions(getNode(testEntity))).isNull()
+
+        movableComponent.size = Dimensions(2f, 3f, 4f)
+        movableComponent.scaleWithDistanceMode = MovableComponent.ScaleWithDistanceMode.DMM
+        assertThat(nodeRepository.getReformOptions(getNode(testEntity))).isNull()
+
+        testEntity.setHidden(false)
+        val options = nodeRepository.getReformOptions(getNode(testEntity))
+        assertThat(options.enabledReform).isEqualTo(ReformOptions.ALLOW_MOVE)
+        assertThat(options.currentSize.x).isEqualTo(2f)
+        assertThat(options.currentSize.y).isEqualTo(3f)
+        assertThat(options.currentSize.z).isEqualTo(4f)
+        assertThat(options.scaleWithDistanceMode)
+            .isEqualTo(ReformOptions.SCALE_WITH_DISTANCE_MODE_DMM)
     }
 
     @Test

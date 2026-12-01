@@ -18,8 +18,8 @@
 
 package androidx.xr.scenecore.spatial.core
 
-import android.annotation.SuppressLint
 import android.content.Context
+import androidx.annotation.GuardedBy
 import androidx.annotation.RestrictTo
 import androidx.annotation.VisibleForTesting
 import androidx.xr.runtime.math.Pose
@@ -73,7 +73,8 @@ public abstract class AndroidXrEntity(
     internal var pointerCaptureExecutor: Optional<Executor> = Optional.empty()
     public val reformEventConsumerMap: MutableMap<Consumer<ReformEvent>, Executor> =
         ConcurrentHashMap()
-    private var reformOptions: ReformOptions? = null
+    private val reformLock = Any()
+    @GuardedBy("reformLock") private var reformOptions: ReformOptions? = null
 
     private val androidXrCleanupAction: AndroidXrEntityCleanupAction
 
@@ -203,21 +204,24 @@ public abstract class AndroidXrEntity(
     }
 
     override fun setHidden(hidden: Boolean) {
-        super.setHidden(hidden)
+        synchronized(reformLock) {
+            super.setHidden(hidden)
 
-        extensions.createNodeTransaction().use { transaction ->
-            if (reformOptions != null) {
-                if (hidden) {
-                    // Since this entity is being hidden, disable reform and the highlights around
-                    // the node.
-                    @Suppress("UNUSED_VARIABLE") val unused = transaction.disableReform(node)
-                } else {
-                    // Enables reform and the highlights around the node.
-                    @Suppress("UNUSED_VARIABLE")
-                    val unused = transaction.enableReform(node, reformOptions)
+            extensions.createNodeTransaction().use { transaction ->
+                val currentReformOptions = reformOptions
+                if (currentReformOptions != null) {
+                    if (hidden || currentReformOptions.enabledReform == 0) {
+                        // Since this entity is being hidden or has no enabled reform options,
+                        // disable reform and the highlights around the node.
+                        @Suppress("UNUSED_VARIABLE") val unused = transaction.disableReform(node)
+                    } else {
+                        // Enables reform and the highlights around the node.
+                        @Suppress("UNUSED_VARIABLE")
+                        val unused = transaction.enableReform(node, currentReformOptions)
+                    }
                 }
+                transaction.setVisibility(node, !hidden).apply()
             }
-            transaction.setVisibility(node, !hidden).apply()
         }
     }
 
@@ -340,12 +344,14 @@ public abstract class AndroidXrEntity(
      * reference to avoid memory leaks.
      */
     private fun handleReformEvent(reformEvent: ReformEvent) {
-        val currentReformOptions = reformOptions
-        if (
-            currentReformOptions != null &&
-                (currentReformOptions.enabledReform and ReformOptions.ALLOW_MOVE) != 0 &&
-                (currentReformOptions.flags and ReformOptions.FLAG_ALLOW_SYSTEM_MOVEMENT) != 0
-        ) {
+        val shouldApplySystemMovement =
+            synchronized(reformLock) {
+                val currentReformOptions = reformOptions
+                currentReformOptions != null &&
+                    (currentReformOptions.enabledReform and ReformOptions.ALLOW_MOVE) != 0 &&
+                    (currentReformOptions.flags and ReformOptions.FLAG_ALLOW_SYSTEM_MOVEMENT) != 0
+            }
+        if (shouldApplySystemMovement) {
             // Update the cached pose of the entity.
             super<BaseEntity>.setPose(
                 Pose(
@@ -382,35 +388,54 @@ public abstract class AndroidXrEntity(
      *
      * @return The reform options for this entity.
      */
-    public fun getReformOptions(): ReformOptions {
-        if (reformOptions == null) {
-            val weakThis = WeakReference(this)
-            val reformEventConsumer = Consumer { reformEvent: ReformEvent ->
-                val entity = weakThis.get()
-                entity?.handleReformEvent(reformEvent)
+    @VisibleForTesting
+    internal fun getReformOptions(): ReformOptions {
+        synchronized(reformLock) {
+            var currentReformOptions = reformOptions
+            if (currentReformOptions == null) {
+                val weakThis = WeakReference(this)
+                val reformEventConsumer = Consumer { reformEvent: ReformEvent ->
+                    val entity = weakThis.get()
+                    entity?.handleReformEvent(reformEvent)
+                }
+                currentReformOptions =
+                    extensions.createReformOptions(scheduledExecutor, reformEventConsumer)
+                reformOptions = currentReformOptions
             }
-            reformOptions = extensions.createReformOptions(scheduledExecutor, reformEventConsumer)
+            return currentReformOptions
         }
-        return reformOptions!!
     }
 
     /**
-     * Updates the reform options for this entity. Uses the same instance of [ReformOptions]
-     * provided by {@link #getReformOptions()}.
+     * Applies the entity's current [ReformOptions] to its underlying node. Does nothing if reform
+     * options have not been initialized yet, and disables reform when no reform options are enabled
+     * or while the entity is hidden.
      */
-    @SuppressLint("BanSynchronizedMethods")
-    @Synchronized
     public fun updateReformOptions() {
-        extensions.createNodeTransaction().use { transaction ->
-            if (reformOptions!!.enabledReform == 0) {
-                // Disables reform and the highlights around the node.
-                @Suppress("UNUSED_VARIABLE") val unused = transaction.disableReform(node)
-            } else {
-                // Enables reform and the highlights around the node.
-                @Suppress("UNUSED_VARIABLE")
-                val unused = transaction.enableReform(node, reformOptions)
+        synchronized(reformLock) {
+            val currentReformOptions = reformOptions ?: return
+            extensions.createNodeTransaction().use { transaction ->
+                if (currentReformOptions.enabledReform == 0 || isHidden(includeParents = false)) {
+                    // Disables reform and the highlights around the node.
+                    @Suppress("UNUSED_VARIABLE") val unused = transaction.disableReform(node)
+                } else {
+                    // Enables reform and the highlights around the node.
+                    @Suppress("UNUSED_VARIABLE")
+                    val unused = transaction.enableReform(node, currentReformOptions)
+                }
+                transaction.apply()
             }
-            transaction.apply()
+        }
+    }
+
+    /**
+     * Mutates the entity's [ReformOptions] and applies the updated options atomically under
+     * [reformLock].
+     */
+    internal fun updateReformOptions(mutate: (ReformOptions) -> Unit) {
+        synchronized(reformLock) {
+            mutate(getReformOptions())
+            updateReformOptions()
         }
     }
 

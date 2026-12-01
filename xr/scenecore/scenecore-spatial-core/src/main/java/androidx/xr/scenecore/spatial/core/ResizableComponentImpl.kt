@@ -139,12 +139,12 @@ internal class ResizableComponentImpl(
             }
 
             if (updateMin) {
-                val reformOptions = (entity as AndroidXrEntity).getReformOptions()
-                reformOptions.minimumSize = dimsToVec3(currentMinSize)
-                if (updateMax) {
-                    reformOptions.maximumSize = dimsToVec3(currentMaxSize)
+                (entity as AndroidXrEntity).updateReformOptions { reformOptions ->
+                    reformOptions.minimumSize = dimsToVec3(currentMinSize)
+                    if (updateMax) {
+                        reformOptions.maximumSize = dimsToVec3(currentMaxSize)
+                    }
                 }
-                (entity as AndroidXrEntity).updateReformOptions()
             }
         }
 
@@ -170,12 +170,12 @@ internal class ResizableComponentImpl(
             }
 
             if (updateMax) {
-                val reformOptions = (entity as AndroidXrEntity).getReformOptions()
-                reformOptions.maximumSize = dimsToVec3(currentMaxSize)
-                if (updateMin) {
-                    reformOptions.minimumSize = dimsToVec3(currentMinSize)
+                (entity as AndroidXrEntity).updateReformOptions { reformOptions ->
+                    reformOptions.maximumSize = dimsToVec3(currentMaxSize)
+                    if (updateMin) {
+                        reformOptions.minimumSize = dimsToVec3(currentMinSize)
+                    }
                 }
-                (entity as AndroidXrEntity).updateReformOptions()
             }
         }
 
@@ -234,12 +234,12 @@ internal class ResizableComponentImpl(
                 return
             }
 
-            val reformOptions = (entity as AndroidXrEntity).getReformOptions()
-            reformOptions.currentSize = dimsToVec3(size)
-            if (fixedAspectRatio != 0f) {
-                reformOptions.fixedAspectRatio = fixedAspectRatio
+            (entity as AndroidXrEntity).updateReformOptions { reformOptions ->
+                reformOptions.currentSize = dimsToVec3(size)
+                if (fixedAspectRatio != 0f) {
+                    reformOptions.fixedAspectRatio = fixedAspectRatio
+                }
             }
-            (entity as AndroidXrEntity).updateReformOptions()
         }
 
     private var fixedAspectRatio = 0.0f
@@ -256,9 +256,9 @@ internal class ResizableComponentImpl(
             if (entity == null) {
                 return
             }
-            val reformOptions = (entity as AndroidXrEntity).getReformOptions()
-            reformOptions.fixedAspectRatio = fixedAspectRatio
-            (entity as AndroidXrEntity).updateReformOptions()
+            (entity as AndroidXrEntity).updateReformOptions { reformOptions ->
+                reformOptions.fixedAspectRatio = fixedAspectRatio
+            }
         }
 
     override var autoHideContent = true
@@ -268,9 +268,9 @@ internal class ResizableComponentImpl(
             if (entity == null || field == value) {
                 return
             }
-            val reformOptions = (entity as AndroidXrEntity).getReformOptions()
-            reformOptions.forceShowResizeOverlay = value
-            (entity as AndroidXrEntity).updateReformOptions()
+            (entity as AndroidXrEntity).updateReformOptions { reformOptions ->
+                reformOptions.forceShowResizeOverlay = value
+            }
             field = value
         }
 
@@ -344,26 +344,30 @@ internal class ResizableComponentImpl(
             entity.addOnSetSizeCompleteListener(executor, onSetSizeCompleteListener)
         }
 
-        val reformOptions = (entity as AndroidXrEntity).getReformOptions()
-        reformOptions.enabledReform = reformOptions.enabledReform or ReformOptions.ALLOW_RESIZE
-        // The compositor rejects reform on a descendant of a head-following node unless the reform
-        // reports parent-relative poses, since task-space poses there would reveal the user's head
-        // pose. Resize start events carry a pose too, so always request parent-relative poses, as
-        // MovableComponentImpl does. The flag is not cleared on detach: nothing this component
-        // reads depends on it, and a co-attached MovableComponent relies on it being set.
-        reformOptions.flags = reformOptions.flags or ReformOptions.FLAG_POSE_RELATIVE_TO_PARENT
-
         if (entitySize != null) {
             updateAndSanitizeCurrentSize(entitySize)
-            reformOptions.currentSize = dimsToVec3(size)
         }
 
-        reformOptions
-            .setMinimumSize(dimsToVec3(minimumSize))
-            .setMaximumSize(dimsToVec3(maximumSize))
-            .setFixedAspectRatio(fixedAspectRatio)
-            .forceShowResizeOverlay = forceShowResizeOverlay
-        entity.updateReformOptions()
+        (entity as AndroidXrEntity).updateReformOptions { reformOptions ->
+            reformOptions.enabledReform = reformOptions.enabledReform or ReformOptions.ALLOW_RESIZE
+            // The compositor rejects reform on a descendant of a head-following node unless the
+            // reform reports parent-relative poses, since task-space poses there would reveal the
+            // user's head pose. Resize start events carry a pose too, so always request
+            // parent-relative poses, as MovableComponentImpl does. The flag is not cleared on
+            // detach: nothing this component reads depends on it, and a co-attached
+            // MovableComponent relies on it being set.
+            reformOptions.flags = reformOptions.flags or ReformOptions.FLAG_POSE_RELATIVE_TO_PARENT
+
+            if (entitySize != null) {
+                reformOptions.currentSize = dimsToVec3(size)
+            }
+
+            reformOptions
+                .setMinimumSize(dimsToVec3(minimumSize))
+                .setMaximumSize(dimsToVec3(maximumSize))
+                .setFixedAspectRatio(fixedAspectRatio)
+                .forceShowResizeOverlay = forceShowResizeOverlay
+        }
         reformEventConsumer?.let { entity.addReformEventConsumer(it, executor) }
 
         this.entity = entity
@@ -390,10 +394,10 @@ internal class ResizableComponentImpl(
             }
         }
 
-        val reformOptions = (entity as AndroidXrEntity).getReformOptions()
-        reformOptions.enabledReform =
-            reformOptions.enabledReform and ReformOptions.ALLOW_RESIZE.inv()
-        entity.updateReformOptions()
+        (entity as AndroidXrEntity).updateReformOptions { reformOptions ->
+            reformOptions.enabledReform =
+                reformOptions.enabledReform and ReformOptions.ALLOW_RESIZE.inv()
+        }
         if (entity is BasePanelEntity) {
             entity.removeOnSetSizeCompleteListener(onSetSizeCompleteListener)
         }
