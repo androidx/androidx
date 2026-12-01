@@ -25,7 +25,7 @@ plugins {
 dependencies {
     implementation(libs.jspecify)
     implementation("androidx.activity:activity-compose:1.12.1")
-    implementation(project(":compose:material:material"))
+    implementation("androidx.compose.material:material:1.13.1")
     implementation(project(":compose:runtime:runtime-retain"))
     implementation(project(":web:web"))
     implementation(project(":web:web-compose"))

@@ -57,7 +57,7 @@ dependencies {
     androidTestImplementation(libs.hiltAndroid)
     androidTestImplementation(libs.hiltAndroidTesting)
     kspAndroidTest(libs.hiltCompiler)
-    androidTestImplementation(project(":compose:material:material"))
+    androidTestImplementation("androidx.compose.material:material:1.13.1")
     androidTestImplementation(project(":compose:test-utils"))
     androidTestImplementation(project(":lifecycle:lifecycle-common"))
     androidTestImplementation(project(":lifecycle:lifecycle-common-java8"))
