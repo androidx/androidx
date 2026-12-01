@@ -75,6 +75,7 @@ package androidx.ink.authoring {
     method @InaccessibleFromKotlin public void setInProgressShapeCounter(androidx.test.espresso.idling.CountingIdlingResource?);
     method @InaccessibleFromKotlin public void setMaskPath(android.graphics.Path?);
     method @InaccessibleFromKotlin public void setMotionEventToViewTransform(android.graphics.Matrix);
+    method @SuppressCompatibility @androidx.ink.brush.ExperimentalInkAnimationApi public void setPaintAnimator(androidx.ink.rendering.android.view.StrokePaintAnimator strokePaintAnimator);
     method public androidx.ink.authoring.InProgressStrokeId startShape(android.view.MotionEvent event, int pointerId, ShapeSpecT shapeSpec);
     method public androidx.ink.authoring.InProgressStrokeId startShape(android.view.MotionEvent event, int pointerId, ShapeSpecT shapeSpec, optional android.graphics.Matrix motionEventToWorldTransform);
     method public androidx.ink.authoring.InProgressStrokeId startShape(android.view.MotionEvent event, int pointerId, ShapeSpecT shapeSpec, optional android.graphics.Matrix motionEventToWorldTransform, optional android.graphics.Matrix shapeToWorldTransform);
@@ -134,6 +135,7 @@ package androidx.ink.authoring {
     method @InaccessibleFromKotlin public void setInProgressStrokeCounter(androidx.test.espresso.idling.CountingIdlingResource?);
     method @InaccessibleFromKotlin public void setMaskPath(android.graphics.Path?);
     method @InaccessibleFromKotlin public void setMotionEventToViewTransform(android.graphics.Matrix);
+    method @SuppressCompatibility @androidx.ink.brush.ExperimentalInkAnimationApi public void setPaintAnimator(androidx.ink.rendering.android.view.StrokePaintAnimator strokePaintAnimator);
     method @InaccessibleFromKotlin public void setTextureBitmapStore(androidx.ink.brush.TextureBitmapStore);
     method public androidx.ink.authoring.InProgressStrokeId startStroke(android.view.MotionEvent event, int pointerId, androidx.ink.brush.Brush brush);
     method public androidx.ink.authoring.InProgressStrokeId startStroke(android.view.MotionEvent event, int pointerId, androidx.ink.brush.Brush brush, optional android.graphics.Matrix motionEventToWorldTransform);

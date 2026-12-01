@@ -16,7 +16,6 @@
 
 package androidx.ink.authoring.compose
 
-import androidx.annotation.RestrictTo
 import androidx.compose.foundation.MutatorMutex
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -34,8 +33,8 @@ import kotlinx.coroutines.withContext
 /**
  * Returns a [State] representing the current state of a stroke paint animation clock. Normally,
  * this clock state will advance each frame, and can be used to drive animated stroke paint
- * textures. A single clock state should be use to drive animations for both wet and dry strokes, to
- * ensure the animation does not stutter during wet-to-dry handoff.
+ * textures. A single clock state should be used to drive animations for both wet and dry strokes,
+ * to ensure the animation does not stutter during wet-to-dry handoff.
  *
  * The returned [State] will [remember] its clock state across recompositions, so that animations
  * can continue uninterrupted.
@@ -48,7 +47,6 @@ import kotlinx.coroutines.withContext
  *   zero pauses the clock.
  */
 @Composable
-@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP) // FutureJetpackApi
 @ExperimentalInkAnimationApi
 public fun strokePaintAnimatorClockStateMillisAsState(
     isPaused: Boolean = false,
