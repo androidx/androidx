@@ -20,7 +20,6 @@
 package androidx.ink.storage
 
 import androidx.ink.brush.BrushFamily
-import androidx.ink.brush.ExperimentalInkBrushCompatibilityApi
 import androidx.ink.brush.Version
 import androidx.ink.nativeloader.InkInternalOnlyApi
 import androidx.ink.nativeloader.NativeLoader
@@ -85,7 +84,6 @@ public fun BrushFamily.Companion.decode(
  *   [TexturePngBytesLookup.getEncodedTextureId]). If null (the default), then no textures will be
  *   encoded, and the texture IDs will be encoded as-is.
  */
-@ExperimentalInkBrushCompatibilityApi
 public fun List<BrushFamily>.encodeMultiple(
     output: OutputStream,
     textureIdToPngBytes: TexturePngBytesLookup? = null,
@@ -111,7 +109,6 @@ public fun List<BrushFamily>.encodeMultiple(
  * @throws [IllegalArgumentException] [input] does not provide a valid `ink.proto.BrushFamily` proto
  *   message, or any of the corresponding [BrushFamily]s are invalid.
  */
-@ExperimentalInkBrushCompatibilityApi
 @Throws(IOException::class)
 public fun BrushFamily.Companion.decodeMultiple(
     input: InputStream,
@@ -240,7 +237,6 @@ public object BrushFamilySerialization {
      *   [TexturePngBytesLookup.getEncodedTextureId]). If null (the default), then no textures will
      *   be encoded, and the texture IDs will be encoded as-is.
      */
-    @ExperimentalInkBrushCompatibilityApi
     @JvmStatic
     @JvmOverloads
     @Throws(IOException::class)
@@ -271,7 +267,6 @@ public object BrushFamilySerialization {
      *   be encoded, and the texture IDs will be encoded as-is.
      * @return The encoded [ByteArray] representing the [List] of [BrushFamily]s.
      */
-    @ExperimentalInkBrushCompatibilityApi
     @JvmStatic
     @JvmOverloads
     @Throws(IOException::class)
@@ -299,7 +294,6 @@ public object BrushFamilySerialization {
      * @throws [IllegalArgumentException] [input] does not provide a valid `ink.proto.BrushFamily`
      *   proto message, or any of the corresponding [BrushFamily]s are invalid.
      */
-    @ExperimentalInkBrushCompatibilityApi
     @JvmStatic
     @JvmOverloads
     @Throws(IOException::class)
@@ -310,7 +304,6 @@ public object BrushFamilySerialization {
     ): List<BrushFamily> = BrushFamily.decodeMultiple(input, maxVersion, onDecodeTexture)
 
     /** See [decodeMultiple] above. This overload uses [Version.MAX_SUPPORTED]. */
-    @ExperimentalInkBrushCompatibilityApi
     @JvmStatic
     @Throws(IOException::class)
     public fun decodeMultiple(
@@ -337,7 +330,6 @@ public object BrushFamilySerialization {
      * @throws [IllegalArgumentException] [input] does not provide a valid `ink.proto.BrushFamily`
      *   proto message, or any of the corresponding [BrushFamily]s are invalid.
      */
-    @ExperimentalInkBrushCompatibilityApi
     @JvmStatic
     @JvmOverloads
     @Throws(IOException::class)
@@ -348,7 +340,6 @@ public object BrushFamilySerialization {
     ): List<BrushFamily> = BrushFamily.decodeMultiple(input, maxVersion, onDecodeTexture)
 
     /** See [decodeMultiple] above. This overload uses [Version.MAX_SUPPORTED]. */
-    @ExperimentalInkBrushCompatibilityApi
     @JvmStatic
     @Throws(IOException::class)
     public fun decodeMultiple(

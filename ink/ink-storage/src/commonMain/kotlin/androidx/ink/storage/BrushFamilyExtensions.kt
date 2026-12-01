@@ -22,7 +22,6 @@ package androidx.ink.storage
 
 import androidx.ink.brush.BrushFamily
 import androidx.ink.brush.BrushPaint
-import androidx.ink.brush.ExperimentalInkBrushCompatibilityApi
 import androidx.ink.brush.ExperimentalInkCustomBrushApi
 import androidx.ink.brush.Version
 import androidx.ink.nativeloader.InkInternalOnlyApi
@@ -121,7 +120,6 @@ internal fun BrushFamily.Companion.decodeUncompressed(
  *   [TexturePngBytesLookup.getEncodedTextureId]). If null (the default), then no textures will be
  *   encoded, and the texture IDs will be encoded as-is.
  */
-@ExperimentalInkBrushCompatibilityApi
 public fun List<BrushFamily>.encodeMultiple(
     textureIdToPngBytes: TexturePngBytesLookup? = null
 ): ByteArray {
@@ -169,7 +167,6 @@ internal fun List<BrushFamily>.encodeMultipleUncompressed(
  *   message, or any of the corresponding [BrushFamily]s are invalid.
  * @throws [IOException] if gzip-format bytes cannot be read from [input].
  */
-@ExperimentalInkBrushCompatibilityApi
 @Throws(IOException::class)
 public fun BrushFamily.Companion.decodeMultiple(
     input: ByteArray,
@@ -235,11 +232,9 @@ public fun interface TexturePngBytesLookup {
      * @param clientTextureId The texture ID used by the [BrushFamily] being encoded.
      * @return The texture ID to write into the serialized [BrushFamily].
      */
-    @ExperimentalInkBrushCompatibilityApi
     public fun getEncodedTextureId(clientTextureId: String): String = clientTextureId
 }
 
-@OptIn(ExperimentalInkBrushCompatibilityApi::class)
 private fun BrushFamily.collectTextures(
     textureMap: MutableMap<String, ByteArray>,
     encodedTextureIds: MutableMap<String, String>,

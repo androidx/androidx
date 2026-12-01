@@ -107,11 +107,8 @@ private constructor(
      * proto. Fallback data is not preserved when modifying a [BrushFamily] with [copy] or
      * [toBuilder].
      */
-    @ExperimentalInkBrushCompatibilityApi
     @get:JvmName("hasFallbacks")
-    // Uses lazy to avoid the opt-in annotation not applying to Java callers (can't be applied to
-    // getters, and just applies to the backing field if there is one).
-    public val hasFallbacks: Boolean by lazy { BrushFamilyNative.hasFallbacks(nativePointer) }
+    public val hasFallbacks: Boolean = BrushFamilyNative.hasFallbacks(nativePointer)
 
     /**
      * Returns the minimum required [Version] for this [BrushFamily].

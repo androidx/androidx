@@ -21,7 +21,6 @@ package androidx.ink.storage
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import androidx.ink.brush.BrushFamily
-import androidx.ink.brush.ExperimentalInkBrushCompatibilityApi
 import androidx.ink.brush.TextureBitmapStore
 import androidx.ink.brush.Version
 import java.io.ByteArrayOutputStream
@@ -85,7 +84,6 @@ public fun BrushFamily.encode(output: OutputStream, textureBitmapStore: TextureB
  *   [TextureBitmapStore.getEncodedTextureId].
  * @receiver The [List] of [BrushFamily] objects to encode.
  */
-@ExperimentalInkBrushCompatibilityApi
 public fun List<BrushFamily>.encodeMultiple(
     output: OutputStream,
     textureBitmapStore: TextureBitmapStore,
@@ -134,7 +132,6 @@ public fun BrushFamily.Companion.decode(
  * @throws [IllegalArgumentException] [input] does not provide a valid `ink.proto.BrushFamily` proto
  *   message, or any of the corresponding [BrushFamily]s are invalid.
  */
-@ExperimentalInkBrushCompatibilityApi
 public fun BrushFamily.Companion.decodeMultiple(
     input: InputStream,
     maxVersion: Version,
@@ -143,7 +140,6 @@ public fun BrushFamily.Companion.decodeMultiple(
     decodeMultiple(input, maxVersion, getClientTextureId.toOnDecodeTexturePngBytes())
 
 /** See [decodeMultiple] above. This overload uses [Version.MAX_SUPPORTED]. */
-@ExperimentalInkBrushCompatibilityApi
 @SuppressWarnings("ExecutorRegistration")
 public fun BrushFamily.Companion.decodeMultiple(
     input: InputStream,
@@ -243,7 +239,6 @@ public object AndroidBrushFamilySerialization {
      *   [TextureBitmapStore] that always returns `null`. Texture IDs are written as returned by
      *   [TextureBitmapStore.getEncodedTextureId].
      */
-    @ExperimentalInkBrushCompatibilityApi
     @JvmStatic
     @Throws(IOException::class)
     public fun encodeMultiple(
@@ -275,7 +270,6 @@ public object AndroidBrushFamilySerialization {
      * @throws [IllegalArgumentException] [input] does not provide a valid `ink.proto.BrushFamily`
      *   proto message, or any of the corresponding [BrushFamily]s are invalid.
      */
-    @ExperimentalInkBrushCompatibilityApi
     @SuppressWarnings("ExecutorRegistration")
     @JvmStatic
     @Throws(IOException::class)
@@ -286,7 +280,6 @@ public object AndroidBrushFamilySerialization {
     ): List<BrushFamily> = BrushFamily.decodeMultiple(input, maxVersion, getClientTextureId)
 
     /** See [decodeMultiple] above. This overload uses [Version.MAX_SUPPORTED]. */
-    @ExperimentalInkBrushCompatibilityApi
     @SuppressWarnings("ExecutorRegistration")
     @JvmStatic
     public fun decodeMultiple(
@@ -295,7 +288,6 @@ public object AndroidBrushFamilySerialization {
     ): List<BrushFamily> = decodeMultiple(input, Version.MAX_SUPPORTED, getClientTextureId)
 }
 
-@OptIn(ExperimentalInkBrushCompatibilityApi::class)
 private fun TextureBitmapStore.toTexturePngBytesLookup(): TexturePngBytesLookup =
     object : TexturePngBytesLookup {
         override fun getTexturePngBytes(clientTextureId: String): ByteArray? =

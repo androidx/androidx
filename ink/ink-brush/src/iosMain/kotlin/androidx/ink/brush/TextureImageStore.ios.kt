@@ -64,6 +64,5 @@ public fun interface TextureImageStore {
      * @param clientTextureId The texture ID used by the `BrushFamily` being encoded.
      * @return The texture ID to write into the serialized `BrushFamily`.
      */
-    @ExperimentalInkBrushCompatibilityApi
     public fun getEncodedTextureId(clientTextureId: String): String = clientTextureId
 }

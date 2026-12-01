@@ -19,7 +19,6 @@
 package androidx.ink.storage
 
 import androidx.ink.brush.BrushFamily
-import androidx.ink.brush.ExperimentalInkBrushCompatibilityApi
 import androidx.ink.brush.ExperimentalInkCrossPlatformRenderingApi
 import androidx.ink.brush.TextureImageStore
 import androidx.ink.brush.Version
@@ -99,7 +98,6 @@ public fun BrushFamily.encode(textureImageStore: TextureImageStore): ByteArray =
  * @throws [IllegalStateException] If a [UIImage] is returned from the [TextureImageStore] but it
  *   cannot be encoded to PNG.
  */
-@ExperimentalInkBrushCompatibilityApi
 @ExperimentalInkCrossPlatformRenderingApi
 public fun List<BrushFamily>.encodeMultiple(textureImageStore: TextureImageStore): ByteArray =
     encodeMultiple(textureImageStore.toTexturePngBytesLookup())
@@ -150,7 +148,6 @@ public fun BrushFamily.Companion.decode(
  *   message, or any of the corresponding [BrushFamily]s are invalid.
  * @throws [IOException] if gzip-format bytes cannot be read from [input].
  */
-@ExperimentalInkBrushCompatibilityApi
 @ExperimentalInkCrossPlatformRenderingApi
 public fun BrushFamily.Companion.decodeMultiple(
     input: ByteArray,
@@ -160,7 +157,6 @@ public fun BrushFamily.Companion.decodeMultiple(
     decodeMultiple(input, maxVersion, onDecodeTexture.toOnDecodeTexturePngBytes())
 
 /** See [decodeMultiple] above. This overload uses [Version.MAX_SUPPORTED]. */
-@ExperimentalInkBrushCompatibilityApi
 @ExperimentalInkCrossPlatformRenderingApi
 public fun BrushFamily.Companion.decodeMultiple(
     input: ByteArray,
@@ -172,7 +168,6 @@ public fun BrushFamily.Companion.decodeMultiple(
         onDecodeTexture.toOnDecodeTexturePngBytes(),
     )
 
-@OptIn(ExperimentalInkBrushCompatibilityApi::class)
 private fun TextureImageStore.toTexturePngBytesLookup(): TexturePngBytesLookup =
     object : TexturePngBytesLookup {
         override fun getTexturePngBytes(clientTextureId: String): ByteArray? =
