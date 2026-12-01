@@ -92,19 +92,22 @@ public fun <T> SemanticsPropertyKey(
 public var SemanticsPropertyReceiver.testTagsAsResourceId: Boolean by
     SemanticsPropertiesAndroid.TestTagsAsResourceId
 
-/*
+/**
  * Semantics that maps directly to the [android.view.accessibility.AccessibilityNodeInfo.className].
  * Accessibility services will use this to describe the element or do customizations.
  *
- * Developers will rarely set it directly. In most cases the [android.view.accessibility.AccessibilityNodeInfo.className] is derived from other semantics automatically. This property can be useful for niche use cases where deriving the classname is
- * not possible or a special customisation is required.
+ * Developers will rarely set it directly. In most cases the
+ * [android.view.accessibility.AccessibilityNodeInfo.className] is derived from other semantics
+ * automatically. This property can be useful for niche use cases where deriving the classname is
+ * not possible or a special customization is required.
  *
- * Note that when you assign this semantics, it will override a AccessibilityNodeInfo's classname
- * that would otherwise be determined automatically through the presence of other semantics properties.
+ * Note that when you assign this semantics, it will override a
+ * [android.view.accessibility.AccessibilityNodeInfo]'s classname that would otherwise be determined
+ * automatically through the presence of other semantics properties.
  *
  * The value of this property is not an arbitrary string. It should correspond to the type or a
  * constant defined on Android platform. For example, to assign a button classname you would use
- * "android.widget.Button".
+ * `"android.widget.Button"`.
  */
 public var SemanticsPropertyReceiver.accessibilityClassName: String by
     SemanticsPropertiesAndroid.AccessibilityClassName

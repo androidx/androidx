@@ -280,7 +280,7 @@ internal constructor(
         return preferencesMap.remove(key) as T
     }
 
-    /* Removes all preferences from this MutablePreferences. */
+    /** Removes all preferences from this MutablePreferences. */
     public fun clear() {
         checkNotFrozen()
         preferencesMap.clear()

@@ -1157,7 +1157,7 @@ public class ConstraintLayout extends ViewGroup {
         requestLayout();
     }
 
-    /*
+    /**
      * The maximum width of this view.
      *
      * @return The maximum width of this view

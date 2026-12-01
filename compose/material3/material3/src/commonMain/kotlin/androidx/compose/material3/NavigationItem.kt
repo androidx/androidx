@@ -84,11 +84,11 @@ import kotlin.math.roundToInt
 @JvmInline
 public value class NavigationItemIconPosition private constructor(private val value: Int) {
     public companion object {
-        /* The icon is positioned on top of the label. */
+        /** The icon is positioned on top of the label. */
         public val Top: NavigationItemIconPosition
             get() = NavigationItemIconPosition(0)
 
-        /* The icon is positioned at the start of the label. */
+        /** The icon is positioned at the start of the label. */
         public val Start: NavigationItemIconPosition
             get() = NavigationItemIconPosition(1)
     }

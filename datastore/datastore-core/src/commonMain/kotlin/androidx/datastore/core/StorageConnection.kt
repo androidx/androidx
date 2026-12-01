@@ -59,10 +59,10 @@ public interface WriteScope<T> : ReadScope<T> {
     public suspend fun writeData(value: T)
 }
 
-/* Convenience method for opening a read scope, doing a single read, and closing the scope. */
+/** Convenience method for opening a read scope, doing a single read, and closing the scope. */
 public suspend fun <T> StorageConnection<T>.readData(): T = readScope { readData() }
 
-/* Convenience method for opening a write scope, doing a single write, and closing the scope. */
+/** Convenience method for opening a write scope, doing a single write, and closing the scope. */
 public suspend fun <T> StorageConnection<T>.writeData(value: T): Unit = writeScope {
     writeData(value)
 }

@@ -117,11 +117,12 @@ public fun containsTag(value: String): LayoutElementMatcher =
         element.tag?.contains(value.toByteArray()) == true
     }
 
-/* Returns a [LayoutElementMatcher] which checks whether the element's text contains the given
+/**
+ * Returns a [LayoutElementMatcher] which checks whether the element's text contains the given
  * value.
  *
  * @param value Value to match with the element's text.
- * @param subString Whether to use subString matching.
+ * @param subString Whether to use `subString` matching.
  * @param ignoreCase Whether case should be ignored.
  */
 @JvmOverloads

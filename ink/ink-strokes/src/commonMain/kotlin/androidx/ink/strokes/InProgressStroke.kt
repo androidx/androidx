@@ -269,7 +269,7 @@ public class InProgressStroke private constructor(nativeAlloc: () -> Long) {
     @IntRange(from = 0)
     public fun getInputCount(): Int = InProgressStrokeNative.getInputCount(nativePointer)
 
-    /* Returns the number of real inputs in the stroke so far, not counting any prediction. */
+    /** Returns the number of real inputs in the stroke so far, not counting any prediction. */
     @IntRange(from = 0)
     public fun getRealInputCount(): Int = InProgressStrokeNative.getRealInputCount(nativePointer)
 

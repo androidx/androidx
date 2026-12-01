@@ -484,7 +484,7 @@ public interface SingleChoiceSegmentedButtonRowScope : RowScope
 /** Scope for the children of a [MultiChoiceSegmentedButtonRow] */
 public interface MultiChoiceSegmentedButtonRowScope : RowScope
 
-/* Contains defaults to be used with [SegmentedButtonRow] and [SegmentedButton] */
+/** Contains defaults to be used with [SegmentedButton] */
 @Stable
 public object SegmentedButtonDefaults {
 

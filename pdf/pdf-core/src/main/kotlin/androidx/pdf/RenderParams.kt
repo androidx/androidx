@@ -23,7 +23,6 @@ import androidx.annotation.IntDef
 import androidx.annotation.RestrictTo
 import java.util.Objects
 
-@SuppressLint("BanParcelableUsage")
 /**
  * The set of parameters that will be used to render the page of a PDF Document. It can be tuned to
  * set the render mode, render flags, render form content mode and the bitmap configuration.
@@ -42,6 +41,7 @@ import java.util.Objects
  * @see RenderFlags
  * @see RenderFormContentMode
  */
+@SuppressLint("BanParcelableUsage")
 public class RenderParams(
     @RenderMode public val renderMode: Int,
     @RenderFlags public val renderFlags: Int = FLAG_RENDER_NONE,

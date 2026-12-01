@@ -70,7 +70,7 @@ public interface AwaitPointerEventScope : Density {
      */
     public val size: IntSize
 
-    /*
+    /**
      * The additional space applied to each side of the layout area. This can be
      * non-[zero][Size.Zero] when `minimumTouchTargetSize` is set in [pointerInput].
      */
@@ -339,8 +339,8 @@ public fun Modifier.pointerInput(
 public fun Modifier.pointerInput(vararg keys: Any?, block: PointerInputEventHandler): Modifier =
     this then SuspendPointerInputElement(keys = keys, pointerInputEventHandler = block)
 
-/*
- * Represents the 'block' lambda passed into [Modifier.pointerInput]. It's used to receive and
+/**
+ * Represents the `block` lambda passed into [Modifier.pointerInput]. It's used to receive and
  * consume pointer input events.
  */
 public fun interface PointerInputEventHandler {
