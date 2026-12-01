@@ -19,9 +19,12 @@ package androidx.compose.material3
 import androidx.compose.animation.core.FiniteAnimationSpec
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -37,8 +40,10 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.requestFocus
+import androidx.compose.ui.test.swipeWithVelocity
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -414,6 +419,79 @@ class ScrollFieldTest {
 
         assertThat(state.selectedOption).isEqualTo(1)
         assertThat(maxSelectionFraction).isGreaterThan(1.0f)
+    }
+
+    @Test
+    fun scrollField_flingBehavior_maxFlingItems() {
+        val itemCount = 100
+        lateinit var state: ScrollFieldState
+
+        rule.setContent {
+            state = rememberScrollFieldState(itemCount = itemCount, index = 0)
+            ScrollField(
+                state = state,
+                contentDescription = null,
+                modifier =
+                    Modifier.size(width = 100.dp, height = ScrollFieldDefaults.ScrollFieldHeight),
+                flingBehavior = ScrollFieldDefaults.flingBehavior(state = state, maxFlingItems = 1),
+            )
+        }
+
+        rule
+            .onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.ProgressBarRangeInfo))
+            .performTouchInput {
+                swipeWithVelocity(
+                    start = Offset(centerX, centerY + 24.dp.toPx()),
+                    end = Offset(centerX, centerY - 24.dp.toPx()),
+                    endVelocity = 1500.dp.toPx(),
+                )
+            }
+        rule.waitForIdle()
+
+        assertThat(state.selectedOption).isEqualTo(1)
+        assertThat(state.pagerState.currentPageOffsetFraction).isEqualTo(0f)
+    }
+
+    @Test
+    fun scrollField_flingBehavior_multiItemFling() {
+        val itemCount = 100
+        lateinit var state: ScrollFieldState
+
+        rule.setContent {
+            state = rememberScrollFieldState(itemCount = itemCount, index = 0)
+            ScrollField(
+                state = state,
+                contentDescription = null,
+                modifier =
+                    Modifier.size(width = 100.dp, height = ScrollFieldDefaults.ScrollFieldHeight),
+                flingBehavior =
+                    ScrollFieldDefaults.flingBehavior(state = state, maxFlingItems = 25),
+            )
+        }
+
+        rule
+            .onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.ProgressBarRangeInfo))
+            .performTouchInput {
+                swipeWithVelocity(
+                    start = Offset(centerX, centerY + 24.dp.toPx()),
+                    end = Offset(centerX, centerY - 24.dp.toPx()),
+                    endVelocity = 1500.dp.toPx(),
+                )
+            }
+        rule.waitForIdle()
+
+        assertThat(state.selectedOption).isGreaterThan(1)
+        assertThat(state.pagerState.currentPageOffsetFraction).isEqualTo(0f)
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun scrollField_flingBehavior_invalidMaxFlingItems() {
+        rule.setContent {
+            ScrollFieldDefaults.flingBehavior(
+                state = rememberScrollFieldState(itemCount = 100),
+                maxFlingItems = 0,
+            )
+        }
     }
 
     private fun assertDistanceBetweenItemCenters(expected: Dp) {
