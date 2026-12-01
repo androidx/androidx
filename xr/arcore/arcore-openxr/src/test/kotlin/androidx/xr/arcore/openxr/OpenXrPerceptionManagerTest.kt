@@ -21,6 +21,7 @@ import androidx.xr.arcore.runtime.Plane
 import androidx.xr.arcore.runtime.SpatialAnnotationId
 import androidx.xr.arcore.runtime.SpatialAnnotationImageFormat
 import androidx.xr.arcore.runtime.SpatialAnnotationQuadAlignment
+import androidx.xr.arcore.runtime.TrackingState
 import androidx.xr.runtime.ExperimentalSpatialAnnotationsApi
 import androidx.xr.runtime.math.IntSize2d
 import androidx.xr.runtime.math.Pose
@@ -43,9 +44,30 @@ import org.robolectric.annotation.Implements
 
 @OptIn(ExperimentalSpatialAnnotationsApi::class, ExperimentalCoroutinesApi::class)
 @RunWith(AndroidJUnit4::class)
-@Config(shadows = [OpenXrPerceptionManagerTest.ShadowOpenXrPerceptionManager::class])
+@Config(
+    shadows =
+        [
+            OpenXrPerceptionManagerTest.ShadowOpenXrPerceptionManager::class,
+            OpenXrPerceptionManagerTest.ShadowOpenXrSpatialAnnotation::class,
+        ]
+)
 // TODO(b/560290369): Failures yield clear assertion messages rather than IllegalStateException.
 class OpenXrPerceptionManagerTest {
+
+    @Implements(OpenXrSpatialAnnotation::class)
+    class ShadowOpenXrSpatialAnnotation {
+        companion object {
+            internal val mockedStates = mutableMapOf<Long, SpatialAnnotationState?>()
+
+            @Implementation
+            @JvmStatic
+            @JvmName("nativeGetSpatialAnnotationState")
+            internal fun nativeGetSpatialAnnotationState(
+                spatialAnnotationId: Long,
+                timestampNs: Long,
+            ): SpatialAnnotationState? = mockedStates[spatialAnnotationId]
+        }
+    }
 
     @Implements(OpenXrPerceptionManager::class)
     class ShadowOpenXrPerceptionManager {
@@ -102,6 +124,7 @@ class OpenXrPerceptionManagerTest {
         ShadowOpenXrPerceptionManager.mockedStartHandles = null
         ShadowOpenXrPerceptionManager.mockedHitData = emptyArray()
         ShadowOpenXrPerceptionManager.stoppedHandleBatches.clear()
+        ShadowOpenXrSpatialAnnotation.mockedStates.clear()
         timeSource = OpenXrTimeSource()
         underTest = OpenXrPerceptionManager(timeSource)
     }
@@ -438,5 +461,86 @@ class OpenXrPerceptionManagerTest {
         assertThat(hitResult.distance).isEqualTo(2f)
         assertThat(hitResult.hitPose).isEqualTo(syncedPose)
         assertThat(hitResult.trackable).isEqualTo(syncedPlane)
+    }
+
+    @Test
+    fun updateSpatialAnnotations_stoppedAnnotation_removesConfigAndStopsNativeHandle() {
+        val id = SpatialAnnotationId.fromString("test_annotation")
+        val handle = 42L
+        underTest.xrResources.addAnnotationHandle(id, handle, SpatialAnnotationQuadAlignment.SCREEN)
+        underTest.updateSpatialAnnotations(1000L)
+        val trackable = underTest.xrResources.trackablesMap[handle] as OpenXrSpatialAnnotation
+
+        ShadowOpenXrSpatialAnnotation.mockedStates[handle] =
+            SpatialAnnotationState(trackingState = TrackingState.STOPPED)
+        trackable.update(1000L)
+
+        underTest.updateSpatialAnnotations(2000L)
+
+        assertThat(underTest.xrResources.annotationConfigs).isEmpty()
+        assertThat(underTest.xrResources.trackablesMap).isEmpty()
+        assertThat(underTest.xrResources.updatables).isEmpty()
+        assertThat(ShadowOpenXrPerceptionManager.stoppedHandleBatches).hasSize(1)
+        assertThat(ShadowOpenXrPerceptionManager.stoppedHandleBatches.single().toList())
+            .containsExactly(handle)
+
+        // Subsequent updates must not recreate a zombie trackable from a stale config entry.
+        underTest.updateSpatialAnnotations(3000L)
+
+        assertThat(underTest.xrResources.trackablesMap).isEmpty()
+        assertThat(underTest.xrResources.updatables).isEmpty()
+    }
+
+    @Test
+    fun updateSpatialAnnotations_nullNativeState_keepsAnnotationPausedAndActive() {
+        val id = SpatialAnnotationId.fromString("test_annotation")
+        val handle = 42L
+        underTest.xrResources.addAnnotationHandle(id, handle, SpatialAnnotationQuadAlignment.SCREEN)
+        underTest.updateSpatialAnnotations(1000L)
+        val trackable = underTest.xrResources.trackablesMap[handle] as OpenXrSpatialAnnotation
+
+        ShadowOpenXrSpatialAnnotation.mockedStates[handle] = null
+        trackable.update(1000L)
+
+        underTest.updateSpatialAnnotations(2000L)
+
+        assertThat(trackable.trackingState).isEqualTo(TrackingState.PAUSED)
+        assertThat(underTest.xrResources.annotationConfigs[id]?.handle).isEqualTo(handle)
+        assertThat(underTest.xrResources.trackablesMap).containsKey(handle)
+        assertThat(ShadowOpenXrPerceptionManager.stoppedHandleBatches).isEmpty()
+    }
+
+    @Test
+    fun updateSpatialAnnotations_stoppedOldHandleAfterRetrack_preservesNewConfig() {
+        val id = SpatialAnnotationId.fromString("test_annotation")
+        val oldHandle = 42L
+        val newHandle = 43L
+        underTest.xrResources.addAnnotationHandle(
+            id,
+            oldHandle,
+            SpatialAnnotationQuadAlignment.SCREEN,
+        )
+        underTest.updateSpatialAnnotations(1000L)
+        val oldTrackable = underTest.xrResources.trackablesMap[oldHandle] as OpenXrSpatialAnnotation
+
+        ShadowOpenXrSpatialAnnotation.mockedStates[oldHandle] =
+            SpatialAnnotationState(trackingState = TrackingState.STOPPED)
+        oldTrackable.update(1000L)
+
+        // Re-track the same ID with a new handle before updateSpatialAnnotations cleans up the old
+        // stopped trackable.
+        underTest.xrResources.addAnnotationHandle(
+            id,
+            newHandle,
+            SpatialAnnotationQuadAlignment.OBJECT,
+        )
+
+        underTest.updateSpatialAnnotations(2000L)
+
+        assertThat(underTest.xrResources.annotationConfigs[id]?.handle).isEqualTo(newHandle)
+        assertThat(underTest.xrResources.trackablesMap).doesNotContainKey(oldHandle)
+        assertThat(underTest.xrResources.trackablesMap).containsKey(newHandle)
+        assertThat(underTest.xrResources.updatables).doesNotContain(oldTrackable as Updatable)
+        assertThat(ShadowOpenXrPerceptionManager.stoppedHandleBatches).isEmpty()
     }
 }

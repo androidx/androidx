@@ -111,6 +111,7 @@ internal class SpatialAnnotationRenderer(
             }
             spatialAnnotationsToRender.add(spatialAnnotation)
         }
+        val hadRunningJobs = runningJobs.isNotEmpty()
         val iterator = runningJobs.entries.iterator()
         while (iterator.hasNext()) {
             val (spatialAnnotation, job) = iterator.next()
@@ -120,6 +121,13 @@ internal class SpatialAnnotationRenderer(
             }
         }
         _renderedSpatialAnnotations.value = spatialAnnotationsToRender
+        // Fallback when the per-annotation collector job is cancelled before observing
+        // TrackingState.STOPPED (e.g. when the annotation is evicted from the subscription on
+        // initialization failure). Normal stops invoke onTrackingStopped once from the STOPPED
+        // branch and again here with null, relying on onTrackingStopped being idempotent.
+        if (hadRunningJobs && runningJobs.isEmpty()) {
+            onTrackingStopped(null)
+        }
     }
 
     // TODO(b/542273731): Break this function into smaller helper functions.
@@ -133,6 +141,7 @@ internal class SpatialAnnotationRenderer(
         var lastPixelH = 0
         var lastTrackingState = TrackingState.STOPPED
         var lastDotPlacement = DotPlacement.NONE
+        var hasNotifiedStopped = false
 
         try {
             spatialAnnotation.state.collect { state ->
@@ -279,8 +288,7 @@ internal class SpatialAnnotationRenderer(
                             dotPlacement,
                         )
                     }
-                    TrackingState.PAUSED,
-                    TrackingState.STOPPED -> {
+                    TrackingState.PAUSED -> {
                         lastTrackingState = state.trackingState
                         lastDotPlacement = DotPlacement.NONE
                         val pixelW =
@@ -301,6 +309,19 @@ internal class SpatialAnnotationRenderer(
                             state.trackingState,
                             DotPlacement.NONE,
                         )
+                    }
+                    TrackingState.STOPPED -> {
+                        lastTrackingState = state.trackingState
+                        lastDotPlacement = DotPlacement.NONE
+                        if (!isActivityDestroyed) {
+                            surfaceEntity?.removeAllComponents()
+                            surfaceEntity?.parent = null
+                        }
+                        surfaceEntity = null
+                        if (!hasNotifiedStopped) {
+                            hasNotifiedStopped = true
+                            onTrackingStopped("Tracking lost. Ready to track new object.")
+                        }
                     }
                 }
             }
