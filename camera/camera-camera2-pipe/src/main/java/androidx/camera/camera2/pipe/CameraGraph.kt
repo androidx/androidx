@@ -425,25 +425,43 @@ public interface CameraGraph : CameraGraphBase<Session>, CameraControls3A {
          * is not supported by the camera device, the returned [Deferred] completes immediately with
          * [Result3A.Status.SUBMIT_FAILED] and the current 3A state is left unchanged.
          *
+         * If convergence is requested ([Lock3ABehavior.AFTER_CURRENT_SCAN] or
+         * [Lock3ABehavior.AFTER_NEW_SCAN]) and reaches [frameLimit] or [convergedTimeLimitNs]:
+         * - When [lockOnConvergeTimeout] is `false` (default), this method returns early with
+         *   [Result3A.Status.FRAME_LIMIT_REACHED] or [Result3A.Status.TIME_LIMIT_REACHED] without
+         *   locking.
+         * - When [lockOnConvergeTimeout] is `true`, this method proceeds to lock the requested 3A
+         *   controls on a best-effort basis; the returned [Deferred] then reflects the outcome of
+         *   the locking step ([Result3A.Status.OK] once locked, or
+         *   [Result3A.Status.FRAME_LIMIT_REACHED] / [Result3A.Status.TIME_LIMIT_REACHED] if locking
+         *   itself reaches its limit).
+         *
+         * Non-timeout errors during convergence (such as [Result3A.Status.SUBMIT_CANCELLED] or
+         * [Result3A.Status.SUBMIT_FAILED]) always return early without locking.
+         *
          * @param afTriggerStartAeMode the AeMode value that should override current AeMode for
          *   AF_TRIGGER_START request, this value should not be retained for following requests
          * @param convergedCondition an optional function can be used to identify if the result
          *   frame with correct 3A converge state is received. Returns true to complete the 3A scan
-         *   and going to lock the 3A state, otherwise it will continue to receive the frame results
-         *   until the [frameLimit] or [convergedTimeLimitNs] is reached.
+         *   and proceed to lock the 3A state; otherwise it continues receiving frame results until
+         *   [frameLimit] or [convergedTimeLimitNs] is reached.
          * @param lockedCondition an optional function can be used to identify if the result frame
          *   with correct 3A lock states are received. Returns true to complete lock 3A task,
          *   otherwise it will continue to receive the frame results until the [frameLimit] or
          *   [lockedTimeLimitNs] is reached.
-         * @param frameLimit the maximum number of frames to wait before we give up waiting for this
-         *   operation to complete.
+         * @param frameLimit the maximum number of frames to wait before we give up waiting for each
+         *   phase (convergence and locking) to complete.
          * @param convergedTimeLimitNs the maximum time limit in ns we wait before we give up
          *   waiting for 3A convergence to complete.
          * @param lockedTimeLimitNs the maximum time limit in ns we wait before we give up waiting
          *   for 3A locking to complete.
+         * @param lockOnConvergeTimeout if `true`, proceeds to lock 3A on a best-effort basis when
+         *   convergence reaches [frameLimit] or [convergedTimeLimitNs]; if `false` (default),
+         *   returns early without locking on convergence timeout.
          * @return [Result3A], which will contain the latest frame number at which the locks were
-         *   applied or the frame number at which the method returned early because either frame
-         *   limit or time limit was reached.
+         *   applied ([Result3A.Status.OK]) or the frame number at which the method returned early
+         *   because either frame limit or time limit was reached, or a non-timeout error status if
+         *   submission failed or was cancelled.
          *
          * TODO(sushilnath@): Add support for specifying the AE, AF and AWB modes as well. The
          *   update of modes require special care if the desired lock behavior is immediate. In that
@@ -467,6 +485,7 @@ public interface CameraGraph : CameraGraphBase<Session>, CameraControls3A {
             frameLimit: Int = DEFAULT_FRAME_LIMIT,
             convergedTimeLimitNs: Long = DEFAULT_TIME_LIMIT_NS,
             lockedTimeLimitNs: Long = DEFAULT_TIME_LIMIT_NS,
+            lockOnConvergeTimeout: Boolean = false,
         ): Deferred<Result3A>
 
         /**
@@ -652,25 +671,42 @@ public interface CameraGraphBase<TSession : Session> : AutoCloseable {
      * not supported by the camera device, the returned [Deferred] completes immediately with
      * [Result3A.Status.SUBMIT_FAILED] and the current 3A state is left unchanged.
      *
+     * If convergence is requested ([Lock3ABehavior.AFTER_CURRENT_SCAN] or
+     * [Lock3ABehavior.AFTER_NEW_SCAN]) and reaches [frameLimit] or [convergedTimeLimitNs]:
+     * - When [lockOnConvergeTimeout] is `false` (default), this method returns early with
+     *   [Result3A.Status.FRAME_LIMIT_REACHED] or [Result3A.Status.TIME_LIMIT_REACHED] without
+     *   locking.
+     * - When [lockOnConvergeTimeout] is `true`, this method proceeds to lock the requested 3A
+     *   controls on a best-effort basis; the returned [Deferred] then reflects the outcome of the
+     *   locking step ([Result3A.Status.OK] once locked, or [Result3A.Status.FRAME_LIMIT_REACHED] /
+     *   [Result3A.Status.TIME_LIMIT_REACHED] if locking itself reaches its limit).
+     *
+     * Non-timeout errors during convergence (such as [Result3A.Status.SUBMIT_CANCELLED] or
+     * [Result3A.Status.SUBMIT_FAILED]) always return early without locking.
+     *
      * @param afTriggerStartAeMode the AeMode value that should override current AeMode for
      *   AF_TRIGGER_START request, this value should not be retained for following requests
      * @param convergedCondition an optional function can be used to identify if the result frame
-     *   with correct 3A converge state is received. Returns true to complete the 3A scan and going
-     *   to lock the 3A state, otherwise it will continue to receive the frame results until the
+     *   with correct 3A converge state is received. Returns true to complete the 3A scan and
+     *   proceed to lock the 3A state; otherwise it continues receiving frame results until
      *   [frameLimit] or [convergedTimeLimitNs] is reached.
      * @param lockedCondition an optional function can be used to identify if the result frame with
      *   correct 3A lock states are received. Returns true to complete lock 3A task, otherwise it
      *   will continue to receive the frame results until the [frameLimit] or [lockedTimeLimitNs] is
      *   reached.
-     * @param frameLimit the maximum number of frames to wait before we give up waiting for this
-     *   operation to complete.
+     * @param frameLimit the maximum number of frames to wait before we give up waiting for each
+     *   phase (convergence and locking) to complete.
      * @param convergedTimeLimitNs the maximum time limit in ns we wait before we give up waiting
      *   for 3A convergence to complete.
      * @param lockedTimeLimitNs the maximum time limit in ns we wait before we give up waiting for
      *   3A locking to complete.
+     * @param lockOnConvergeTimeout if `true`, proceeds to lock 3A on a best-effort basis when
+     *   convergence reaches [frameLimit] or [convergedTimeLimitNs]; if `false` (default), returns
+     *   early without locking on convergence timeout.
      * @return [Result3A], which will contain the latest frame number at which the locks were
-     *   applied or the frame number at which the method returned early because either frame limit
-     *   or time limit was reached.
+     *   applied ([Result3A.Status.OK]) or the frame number at which the method returned early
+     *   because either frame limit or time limit was reached, or a non-timeout error status if
+     *   submission failed or was cancelled.
      *
      * TODO(sushilnath@): Add support for specifying the AE, AF and AWB modes as well. The update of
      *   modes require special care if the desired lock behavior is immediate. In that case we have
@@ -693,6 +729,7 @@ public interface CameraGraphBase<TSession : Session> : AutoCloseable {
         frameLimit: Int = DEFAULT_FRAME_LIMIT,
         convergedTimeLimitNs: Long = DEFAULT_TIME_LIMIT_NS,
         lockedTimeLimitNs: Long = DEFAULT_TIME_LIMIT_NS,
+        lockOnConvergeTimeout: Boolean = false,
     ): Deferred<Result3A>
 
     /**

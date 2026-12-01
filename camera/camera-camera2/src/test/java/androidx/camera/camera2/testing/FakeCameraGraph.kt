@@ -209,6 +209,7 @@ class FakeCameraGraph(
         frameLimit: Int,
         convergedTimeLimitNs: Long,
         lockedTimeLimitNs: Long,
+        lockOnConvergeTimeout: Boolean,
     ): Deferred<Result3A> {
         throw NotImplementedError("Not used in testing")
     }

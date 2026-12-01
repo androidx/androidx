@@ -322,6 +322,7 @@ constructor(
         frameLimit: Int,
         convergedTimeLimitNs: Long,
         lockedTimeLimitNs: Long,
+        lockOnConvergeTimeout: Boolean,
     ): Deferred<Result3A> = withSessionLockAsync {
         controller3A.lock3A(
             aeMode = aeMode,
@@ -339,6 +340,7 @@ constructor(
             frameLimit = frameLimit,
             convergedTimeLimitNs = convergedTimeLimitNs,
             lockedTimeLimitNs = lockedTimeLimitNs,
+            lockOnConvergeTimeout = lockOnConvergeTimeout,
         )
     }
 

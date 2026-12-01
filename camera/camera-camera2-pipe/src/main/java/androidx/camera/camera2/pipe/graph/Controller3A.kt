@@ -443,19 +443,25 @@ constructor(
 
     /**
      * Given the desired metering regions and lock behaviors for ae, af and awb, this method updates
-     * the metering regions and then, (a) unlocks ae, af, awb and wait for them to converge, and
+     * the metering regions and then, (a) unlocks ae, af, awb and waits for them to converge, and
      * then (b) locks them.
      *
      * (a) In this step, as needed, we first send a single request with 'af trigger = cancel' to
-     * unlock af, and then a repeating request to unlock ae and awb. We suspend till we receive a
-     * response from the camera that each of the ae, af awb are converged. (b) In this step, as
-     * needed, we submit a repeating request to lock ae and awb, and then a single request to lock
-     * af by setting 'af trigger = start'. Once these requests are submitted we don't wait further
-     * and immediately return a Deferred<Result3A> which gets completed when the capture result with
-     * correct lock states for ae, af and awb is received.
+     * unlock af, and then a repeating request to unlock ae and awb. We suspend until we receive a
+     * response from the camera that each of ae, af, and awb has converged, or until [frameLimit] or
+     * [convergedTimeLimitNs] is reached. If convergence hits [frameLimit] or [convergedTimeLimitNs]
+     * ([Status.FRAME_LIMIT_REACHED] or [Status.TIME_LIMIT_REACHED]), we return early with that
+     * status without locking by default, or proceed to step (b) to lock 3A on a best-effort basis
+     * when [lockOnConvergeTimeout] is `true`. If step (a) encounters a non-timeout error (such as
+     * [Status.SUBMIT_CANCELLED] or [Status.SUBMIT_FAILED]), we always return early with that status
+     * without proceeding to step (b).
      *
-     * If we received an error when submitting any of the above requests or if waiting for the
-     * desired 3A state times out then we return early with the appropriate status code.
+     * (b) In this step, as needed, we submit a repeating request to lock ae and awb, and then a
+     * single request to lock af by setting 'af trigger = start'. Once these requests are submitted
+     * we don't wait further and immediately return a Deferred<Result3A> which gets completed when
+     * the capture result with correct lock states for ae, af and awb is received (with [Status.OK],
+     * even if step (a) reached its frame or time limit when [lockOnConvergeTimeout] is `true`), or
+     * when step (b) hits [frameLimit] or [lockedTimeLimitNs] or fails/is cancelled.
      *
      * If the operation is not supported by the camera device then this method returns early with
      * Result3A made of 'OK' status and 'null' metadata.
@@ -482,6 +488,7 @@ constructor(
         frameLimit: Int = DEFAULT_FRAME_LIMIT,
         convergedTimeLimitNs: Long? = DEFAULT_TIME_LIMIT_NS,
         lockedTimeLimitNs: Long? = DEFAULT_TIME_LIMIT_NS,
+        lockOnConvergeTimeout: Boolean = false,
     ): Deferred<Result3A> {
         if (
             !areModesSupported(
@@ -585,14 +592,40 @@ constructor(
                 } finally {
                     graphListener3A.removeListener(listener)
                 }
-            debug {
-                "lock3A - converged at frame number=${result.frameMetadata?.frameNumber?.value}, " +
-                    "status=${result.status}"
-            }
-            // Return immediately if we encounter an error when unlocking and waiting for
-            // convergence.
-            if (result.status != Status.OK) {
-                return listener.result
+            // Return immediately if we encounter a non-timeout error (e.g. SUBMIT_CANCELLED or
+            // SUBMIT_FAILED) when unlocking and waiting for convergence, or if convergence hits the
+            // frame or time limit and lockOnConvergeTimeout is false. When lockOnConvergeTimeout is
+            // true, proceed to lock 3A on a best-effort basis on convergence timeout.
+            when (result.status) {
+                Status.OK -> {
+                    debug {
+                        "lock3A - converged at frame number=" +
+                            "${result.frameMetadata?.frameNumber?.value}, status=${result.status}"
+                    }
+                }
+                Status.FRAME_LIMIT_REACHED,
+                Status.TIME_LIMIT_REACHED -> {
+                    if (!lockOnConvergeTimeout) {
+                        debug {
+                            "lock3A - convergence reached limit at frame number=" +
+                                "${result.frameMetadata?.frameNumber?.value}, " +
+                                "status=${result.status}, returning early without locking."
+                        }
+                        return listener.result
+                    }
+                    debug {
+                        "lock3A - convergence reached limit at frame number=" +
+                            "${result.frameMetadata?.frameNumber?.value}, " +
+                            "status=${result.status}, proceeding to lock 3A."
+                    }
+                }
+                else -> {
+                    debug {
+                        "lock3A - convergence failed at frame number=" +
+                            "${result.frameMetadata?.frameNumber?.value}, status=${result.status}"
+                    }
+                    return listener.result
+                }
             }
         }
 

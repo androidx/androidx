@@ -109,6 +109,7 @@ constructor(
         frameLimit: Int,
         convergedTimeLimitNs: Long,
         lockedTimeLimitNs: Long,
+        lockOnConvergeTimeout: Boolean,
     ): Deferred<Result3A> =
         cameraGraph.lock3A(
             aeMode,
@@ -126,6 +127,7 @@ constructor(
             frameLimit,
             convergedTimeLimitNs,
             lockedTimeLimitNs,
+            lockOnConvergeTimeout,
         )
 
     override fun unlock3A(
