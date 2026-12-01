@@ -55,7 +55,6 @@ import androidx.compose.remote.creation.compose.state.min
 import androidx.compose.remote.creation.compose.state.pow
 import androidx.compose.remote.creation.compose.state.rand
 import androidx.compose.remote.creation.compose.state.randRange
-import androidx.compose.remote.creation.compose.state.rb
 import androidx.compose.remote.creation.compose.state.rf
 import androidx.compose.remote.creation.compose.state.ri
 import androidx.compose.remote.creation.compose.state.round
@@ -168,7 +167,7 @@ class RemoteValueIntervalEvaluatorTest {
         assertThat(eval.evalBoolean(nonCanonicalPos)).isEqualTo(TriState.TRUE)
         assertThat(eval.evalInt(nonCanonicalPos.toRemoteInt())).isEqualTo(IntInterval(1, 5))
         assertThat(eval.evalBoolean(!nonCanonicalPos)).isEqualTo(TriState.UNKNOWN)
-        assertThat(eval.evalBoolean(nonCanonicalGt1.isEqualTo(true.rb))).isEqualTo(TriState.FALSE)
+        assertThat(eval.evalBoolean(nonCanonicalGt1.isEqualTo(flag))).isEqualTo(TriState.FALSE)
 
         // First-class RemoteEnum ops
         val namedMode = RemoteEnum.createNamedRemoteEnum("mode", TestMode.OFF)

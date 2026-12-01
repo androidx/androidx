@@ -429,7 +429,8 @@ class RemoteStateAstHelpersTest {
         val selectKey = b.select(10f.rf, 20f.rf).cacheKey as RemoteOperationCacheKey
         val selected = selectKey.reconstructOrNull(listOf(RemoteBoolean(true), 10f.rf, 20f.rf))
         assertThat(selected?.constantValueOrNull).isEqualTo(10f)
-        val andKey = (b and false.rb).cacheKey as RemoteOperationCacheKey
+        val b2 = RemoteBoolean.createNamedRemoteBoolean("b2", false)
+        val andKey = (b and b2).cacheKey as RemoteOperationCacheKey
         assertThat(andKey.reconstructOrNull(listOf(true.rb, true.rb))?.constantValueOrNull)
             .isEqualTo(true)
         val toIntKey = b.toRemoteInt().cacheKey as RemoteOperationCacheKey

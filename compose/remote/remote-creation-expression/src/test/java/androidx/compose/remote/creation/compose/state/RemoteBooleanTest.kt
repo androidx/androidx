@@ -753,10 +753,11 @@ class RemoteBooleanTest {
         assertThat(RemoteBoolean(RemoteInt(0))).isEqualTo(RemoteBoolean(false))
 
         val named = createNamedRemoteBoolean("test", false)
-        val op = constant and named
+        val named2 = createNamedRemoteBoolean("test2", true)
+        val op = named and named2
         val key = op.cacheKey as RemoteOperationCacheKey
         assertThat(key.op.name).isEqualTo("And")
-        assertThat(key.args).isEqualTo(listOf(constant.cacheKey, named.cacheKey))
+        assertThat(key.args).isEqualTo(listOf(named.cacheKey, named2.cacheKey))
 
         // Comparison, string-emptiness, and SelectBoolean inner intValues use a distinct
         // ToRemoteInt cacheKey matching toRemoteInt() rather than colliding with the outer boolean.
@@ -775,7 +776,6 @@ class RemoteBooleanTest {
         assertThat(empty.cacheKey).isNotEqualTo(empty.intValue.cacheKey)
         assertThat(empty.toRemoteInt().cacheKey).isEqualTo(empty.intValue.cacheKey)
 
-        val named2 = createNamedRemoteBoolean("test2", true)
         val selBool = named.select(named2, !named2)
         assertThat(selBool.cacheKey).isNotEqualTo(selBool.intValue.cacheKey)
         assertThat(selBool.toRemoteInt().cacheKey).isEqualTo(selBool.intValue.cacheKey)
@@ -798,7 +798,7 @@ class RemoteBooleanTest {
         assertThat(b.isNotEqualTo(b)).isEqualTo(RemoteBoolean(false))
         assertThat(b.isNotEqualTo(!b)).isEqualTo(RemoteBoolean(true))
 
-        // Non-deterministic boolean expressions must not collapse x op x / x op !x
+        // Non-deterministic boolean expressions must not collapse x op x / x op !x / x ? x : c
         val r = rand().isLessThan(0.5f.rf)
         assertThat((r and r).hasConstantValue).isFalse()
         assertThat((r and r).cacheKey).isNotEqualTo(r.cacheKey)
@@ -808,6 +808,75 @@ class RemoteBooleanTest {
         assertThat((r or !r).hasConstantValue).isFalse()
         assertThat(r.isEqualTo(r).hasConstantValue).isFalse()
         assertThat(r.isNotEqualTo(r).hasConstantValue).isFalse()
+        assertThat(r.select(r, true.rb).hasConstantValue).isFalse()
+        assertThat(r.select(false.rb, r).hasConstantValue).isFalse()
+        assertThat(r.select(r, false.rb).cacheKey).isNotEqualTo(r.cacheKey)
+        assertThat(r.select(true.rb, r).cacheKey).isNotEqualTo(r.cacheKey)
+        // Single-evaluation identities on non-deterministic booleans are safe to fold
+        assertThat(r.select(true.rb, false.rb)).isSameInstanceAs(r)
+        assertThat(r or true.rb).isSameInstanceAs(true.rb)
+        assertThat(true.rb or r).isSameInstanceAs(true.rb)
+        assertThat(r or false.rb).isSameInstanceAs(r)
+        assertThat(false.rb or r).isSameInstanceAs(r)
+        assertThat(r and false.rb).isSameInstanceAs(false.rb)
+        assertThat(false.rb and r).isSameInstanceAs(false.rb)
+        assertThat(r and true.rb).isSameInstanceAs(r)
+        assertThat(true.rb and r).isSameInstanceAs(r)
+        assertThat(r xor false.rb).isSameInstanceAs(r)
+        assertThat(false.rb xor r).isSameInstanceAs(r)
+        assertThat(r xor true.rb).isEqualTo(!r)
+        assertThat(true.rb xor r).isEqualTo(!r)
+        assertThat(r.isEqualTo(true.rb)).isSameInstanceAs(r)
+        assertThat(r.isEqualTo(false.rb)).isEqualTo(!r)
+        assertThat(r.isNotEqualTo(false.rb)).isSameInstanceAs(r)
+        assertThat(r.isNotEqualTo(true.rb)).isEqualTo(!r)
+    }
+
+    @Test
+    fun singleSidedConstantFolding() {
+        val named = createNamedRemoteBoolean("flag", false)
+        val comparison = RemoteFloat.createNamedRemoteFloat("x", 0f).isGreaterThan(0f.rf)
+        val mutable = MutableRemoteBoolean(false)
+        val fromId = RemoteBoolean.createForId(42)
+        val mutableFromId = MutableRemoteBoolean.createMutableForId(43L)
+        val fromInt = RemoteBoolean.fromRemoteInt(RemoteInt.createNamedRemoteInt("raw", 1))
+
+        for (b in listOf(named, comparison, mutable, fromId, mutableFromId, fromInt)) {
+            assertThat(b or true.rb).isSameInstanceAs(true.rb)
+            assertThat(true.rb or b).isSameInstanceAs(true.rb)
+            assertThat(b or false.rb).isSameInstanceAs(b)
+            assertThat(false.rb or b).isSameInstanceAs(b)
+
+            assertThat(b and false.rb).isSameInstanceAs(false.rb)
+            assertThat(false.rb and b).isSameInstanceAs(false.rb)
+            assertThat(b and true.rb).isSameInstanceAs(b)
+            assertThat(true.rb and b).isSameInstanceAs(b)
+
+            assertThat(b xor false.rb).isSameInstanceAs(b)
+            assertThat(false.rb xor b).isSameInstanceAs(b)
+            assertThat(b xor true.rb).isEqualTo(!b)
+            assertThat(true.rb xor b).isEqualTo(!b)
+
+            assertThat(b.isEqualTo(true.rb)).isSameInstanceAs(b)
+            assertThat(true.rb.isEqualTo(b)).isSameInstanceAs(b)
+            assertThat(b.isEqualTo(false.rb)).isEqualTo(!b)
+            assertThat(false.rb.isEqualTo(b)).isEqualTo(!b)
+
+            assertThat(b.isNotEqualTo(false.rb)).isSameInstanceAs(b)
+            assertThat(false.rb.isNotEqualTo(b)).isSameInstanceAs(b)
+            assertThat(b.isNotEqualTo(true.rb)).isEqualTo(!b)
+            assertThat(true.rb.isNotEqualTo(b)).isEqualTo(!b)
+        }
+
+        // Partial substitution via transform folds absorbed connectives immediately
+        val x = RemoteFloat.createNamedRemoteFloat("x", 0f)
+        val orExpr = named or x.isGreaterThan(0f.rf)
+        assertThat(orExpr.transform { if (it == x) 1f.rf else null }).isSameInstanceAs(true.rb)
+        assertThat(orExpr.transform { if (it == x) 0f.rf else null }).isEqualTo(named)
+
+        val andExpr = named and x.isGreaterThan(0f.rf)
+        assertThat(andExpr.transform { if (it == x) 0f.rf else null }).isSameInstanceAs(false.rb)
+        assertThat(andExpr.transform { if (it == x) 1f.rf else null }).isEqualTo(named)
     }
 
     @Test
@@ -843,23 +912,26 @@ class RemoteBooleanTest {
 
     @Test
     fun toString_logicalAnd() {
-        val b = createNamedRemoteBoolean("b", true)
-        val expr = b and RemoteBoolean(false)
-        assertThat(expr.toString()).isEqualTo("user:b and false")
+        val a = createNamedRemoteBoolean("a", true)
+        val b = createNamedRemoteBoolean("b", false)
+        val expr = a and b
+        assertThat(expr.toString()).isEqualTo("user:a and user:b")
     }
 
     @Test
     fun toString_logicalOr() {
-        val b = createNamedRemoteBoolean("b", true)
-        val expr = b or RemoteBoolean(false)
-        assertThat(expr.toString()).isEqualTo("user:b or false")
+        val a = createNamedRemoteBoolean("a", true)
+        val b = createNamedRemoteBoolean("b", false)
+        val expr = a or b
+        assertThat(expr.toString()).isEqualTo("user:a or user:b")
     }
 
     @Test
     fun toString_logicalXor() {
-        val b = createNamedRemoteBoolean("b", true)
-        val expr = b xor RemoteBoolean(false)
-        assertThat(expr.toString()).isEqualTo("user:b xor false")
+        val a = createNamedRemoteBoolean("a", true)
+        val b = createNamedRemoteBoolean("b", false)
+        val expr = a xor b
+        assertThat(expr.toString()).isEqualTo("user:a xor user:b")
     }
 
     @Test

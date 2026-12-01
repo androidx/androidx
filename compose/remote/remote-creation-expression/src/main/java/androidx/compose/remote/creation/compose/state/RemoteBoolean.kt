@@ -430,20 +430,22 @@ private abstract class BaseRemoteBoolean(cacheKey: RemoteStateCacheKey) :
             }
         }
 
-        // Peephole: flag ? flag : ifFalse
-        if (cacheKey == ifTrue.cacheKey) {
-            // flag ? flag : false  =>  flag
-            if (ifFalseConst == false) return this
-            // flag ? flag : true   =>  true
-            if (ifFalseConst == true) return ifFalse
-        }
+        if (cacheKey.isDeterministic()) {
+            // Peephole: flag ? flag : ifFalse
+            if (cacheKey == ifTrue.cacheKey) {
+                // flag ? flag : false  =>  flag
+                if (ifFalseConst == false) return this
+                // flag ? flag : true   =>  true
+                if (ifFalseConst == true) return ifFalse
+            }
 
-        // Peephole: flag ? ifTrue : flag
-        if (cacheKey == ifFalse.cacheKey) {
-            // flag ? true : flag   =>  flag
-            if (ifTrueConst == true) return this
-            // flag ? false : flag  =>  false
-            if (ifTrueConst == false) return ifTrue
+            // Peephole: flag ? ifTrue : flag
+            if (cacheKey == ifFalse.cacheKey) {
+                // flag ? true : flag   =>  flag
+                if (ifTrueConst == true) return this
+                // flag ? false : flag  =>  false
+                if (ifTrueConst == false) return ifTrue
+            }
         }
 
         val boolKey =
@@ -513,9 +515,15 @@ private abstract class BaseRemoteBoolean(cacheKey: RemoteStateCacheKey) :
         if (aConst != null && bConst != null) {
             return RemoteBoolean(aConst == bConst)
         }
+        if (aConst != null) {
+            return if (aConst) other else !other
+        }
+        if (bConst != null) {
+            return if (bConst) this else !this
+        }
         if (cacheKey.isDeterministic()) {
-            if (cacheKey == other.cacheKey) return RemoteBoolean(true)
-            if (isBooleanComplement(this, other)) return RemoteBoolean(false)
+            if (cacheKey == other.cacheKey) return REMOTE_BOOLEAN_TRUE
+            if (isBooleanComplement(this, other)) return REMOTE_BOOLEAN_FALSE
         }
         return RemoteBoolean(
             intValue = intValue.isEqualTo(other.intValue).intValue,
@@ -529,9 +537,15 @@ private abstract class BaseRemoteBoolean(cacheKey: RemoteStateCacheKey) :
         if (aConst != null && bConst != null) {
             return RemoteBoolean(aConst != bConst)
         }
+        if (aConst != null) {
+            return if (aConst) !other else other
+        }
+        if (bConst != null) {
+            return if (bConst) !this else this
+        }
         if (cacheKey.isDeterministic()) {
-            if (cacheKey == other.cacheKey) return RemoteBoolean(false)
-            if (isBooleanComplement(this, other)) return RemoteBoolean(true)
+            if (cacheKey == other.cacheKey) return REMOTE_BOOLEAN_FALSE
+            if (isBooleanComplement(this, other)) return REMOTE_BOOLEAN_TRUE
         }
         return RemoteBoolean(
             intValue = intValue.isNotEqualTo(other.intValue).intValue,
@@ -545,9 +559,12 @@ private abstract class BaseRemoteBoolean(cacheKey: RemoteStateCacheKey) :
         if (aConst != null && bConst != null) {
             return RemoteBoolean(aConst || bConst)
         }
+        if (aConst == true || bConst == true) return REMOTE_BOOLEAN_TRUE
+        if (aConst == false) return other
+        if (bConst == false) return this
         if (cacheKey.isDeterministic()) {
             if (cacheKey == other.cacheKey) return this
-            if (isBooleanComplement(this, other)) return RemoteBoolean(true)
+            if (isBooleanComplement(this, other)) return REMOTE_BOOLEAN_TRUE
         }
         return RemoteBoolean(
             intValue = intValue or other.intValue,
@@ -561,9 +578,12 @@ private abstract class BaseRemoteBoolean(cacheKey: RemoteStateCacheKey) :
         if (aConst != null && bConst != null) {
             return RemoteBoolean(aConst && bConst)
         }
+        if (aConst == false || bConst == false) return REMOTE_BOOLEAN_FALSE
+        if (aConst == true) return other
+        if (bConst == true) return this
         if (cacheKey.isDeterministic()) {
             if (cacheKey == other.cacheKey) return this
-            if (isBooleanComplement(this, other)) return RemoteBoolean(false)
+            if (isBooleanComplement(this, other)) return REMOTE_BOOLEAN_FALSE
         }
         return RemoteBoolean(
             intValue = intValue and other.intValue,
@@ -577,9 +597,13 @@ private abstract class BaseRemoteBoolean(cacheKey: RemoteStateCacheKey) :
         if (aConst != null && bConst != null) {
             return RemoteBoolean(aConst xor bConst)
         }
+        if (aConst == false) return other
+        if (bConst == false) return this
+        if (aConst == true) return !other
+        if (bConst == true) return !this
         if (cacheKey.isDeterministic()) {
-            if (cacheKey == other.cacheKey) return RemoteBoolean(false)
-            if (isBooleanComplement(this, other)) return RemoteBoolean(true)
+            if (cacheKey == other.cacheKey) return REMOTE_BOOLEAN_FALSE
+            if (isBooleanComplement(this, other)) return REMOTE_BOOLEAN_TRUE
         }
         return RemoteBoolean(
             intValue = intValue xor other.intValue,
