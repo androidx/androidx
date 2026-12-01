@@ -33,9 +33,7 @@ public class MutableLiveData<T> extends LiveData<T> {
         super(value);
     }
 
-    /**
-     * Creates a MutableLiveData with no value assigned to it.
-     */
+    /** Creates a MutableLiveData with no value assigned to it. */
     public MutableLiveData() {
         super();
     }

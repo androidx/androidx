@@ -30,29 +30,26 @@ import java.util.Iterator;
 import java.util.Map;
 
 /**
- * LiveData is a data holder class that can be observed within a given lifecycle.
- * This means that an {@link Observer} can be added in a pair with a {@link LifecycleOwner}, and
- * this observer will be notified about modifications of the wrapped data only if the paired
- * LifecycleOwner is in active state. LifecycleOwner is considered as active, if its state is
- * {@link Lifecycle.State#STARTED} or {@link Lifecycle.State#RESUMED}. An observer added via
- * {@link #observeForever(Observer)} is considered as always active and thus will be always notified
- * about modifications. For those observers, you should manually call
- * {@link #removeObserver(Observer)}.
+ * LiveData is a data holder class that can be observed within a given lifecycle. This means that an
+ * {@link Observer} can be added in a pair with a {@link LifecycleOwner}, and this observer will be
+ * notified about modifications of the wrapped data only if the paired LifecycleOwner is in active
+ * state. LifecycleOwner is considered as active, if its state is {@link Lifecycle.State#STARTED} or
+ * {@link Lifecycle.State#RESUMED}. An observer added via {@link #observeForever(Observer)} is
+ * considered as always active and thus will be always notified about modifications. For those
+ * observers, you should manually call {@link #removeObserver(Observer)}.
  *
- * <p> An observer added with a Lifecycle will be automatically removed if the corresponding
+ * <p>An observer added with a Lifecycle will be automatically removed if the corresponding
  * Lifecycle moves to {@link Lifecycle.State#DESTROYED} state. This is especially useful for
- * activities and fragments where they can safely observe LiveData and not worry about leaks:
- * they will be instantly unsubscribed when they are destroyed.
+ * activities and fragments where they can safely observe LiveData and not worry about leaks: they
+ * will be instantly unsubscribed when they are destroyed.
  *
- * <p>
- * In addition, LiveData has {@link LiveData#onActive()} and {@link LiveData#onInactive()} methods
- * to get notified when number of active {@link Observer}s change between 0 and 1.
- * This allows LiveData to release any heavy resources when it does not have any Observers that
- * are actively observing.
- * <p>
- * This class is designed to hold individual data fields of {@link ViewModel},
- * but can also be used for sharing data between different modules in your application
- * in a decoupled fashion.
+ * <p>In addition, LiveData has {@link LiveData#onActive()} and {@link LiveData#onInactive()}
+ * methods to get notified when number of active {@link Observer}s change between 0 and 1. This
+ * allows LiveData to release any heavy resources when it does not have any Observers that are
+ * actively observing.
+ *
+ * <p>This class is designed to hold individual data fields of {@link ViewModel}, but can also be
+ * used for sharing data between different modules in your application in a decoupled fashion.
  *
  * @param <T> The type of data held by this instance
  * @see ViewModel
@@ -60,9 +57,17 @@ import java.util.Map;
 public abstract class LiveData<T> {
     @SuppressWarnings("WeakerAccess") /* synthetic access */
     final Object mDataLock = new Object();
+
     static final int START_VERSION = -1;
+
     @SuppressWarnings("WeakerAccess") /* synthetic access */
-    static final Object NOT_SET = new Object();
+    static final Object NOT_SET =
+            new Object() {
+                @Override
+                public @NonNull String toString() {
+                    return "NOT_SET";
+                }
+            };
 
     private SafeIterableMap<Observer<? super T>, ObserverWrapper> mObservers =
             new SafeIterableMap<>();
@@ -70,30 +75,36 @@ public abstract class LiveData<T> {
     // how many observers are in active state
     @SuppressWarnings("WeakerAccess") /* synthetic access */
     int mActiveCount = 0;
+
     // to handle active/inactive reentry, we guard with this boolean
     private boolean mChangingActiveState;
     private volatile Object mData;
+
     // when setData is called, we set the pending data and actual data swap happens on the main
     // thread
     @SuppressWarnings("WeakerAccess") /* synthetic access */
     volatile Object mPendingData = NOT_SET;
+
     private int mVersion;
 
     private boolean mDispatchingValue;
+
     @SuppressWarnings("FieldCanBeLocal")
     private boolean mDispatchInvalidated;
-    private final Runnable mPostValueRunnable = new Runnable() {
-        @SuppressWarnings("unchecked")
-        @Override
-        public void run() {
-            Object newValue;
-            synchronized (mDataLock) {
-                newValue = mPendingData;
-                mPendingData = NOT_SET;
-            }
-            setValue((T) newValue);
-        }
-    };
+
+    private final Runnable mPostValueRunnable =
+            new Runnable() {
+                @SuppressWarnings("unchecked")
+                @Override
+                public void run() {
+                    Object newValue;
+                    synchronized (mDataLock) {
+                        newValue = mPendingData;
+                        mPendingData = NOT_SET;
+                    }
+                    setValue((T) newValue);
+                }
+            };
 
     /**
      * Creates a LiveData initialized with the given {@code value}.
@@ -105,9 +116,7 @@ public abstract class LiveData<T> {
         mVersion = START_VERSION + 1;
     }
 
-    /**
-     * Creates a LiveData with no value assigned to it.
-     */
+    /** Creates a LiveData with no value assigned to it. */
     public LiveData() {
         mData = NOT_SET;
         mVersion = START_VERSION;
@@ -149,7 +158,8 @@ public abstract class LiveData<T> {
                     initiator = null;
                 } else {
                     for (Iterator<Map.Entry<Observer<? super T>, ObserverWrapper>> iterator =
-                            mObservers.iteratorWithAdditions(); iterator.hasNext(); ) {
+                                    mObservers.iteratorWithAdditions();
+                            iterator.hasNext(); ) {
                         considerNotify(iterator.next().getValue());
                         if (mDispatchInvalidated) {
                             break;
@@ -163,31 +173,31 @@ public abstract class LiveData<T> {
     }
 
     /**
-     * Adds the given observer to the observers list within the lifespan of the given
-     * owner. The events are dispatched on the main thread. If LiveData already has data
-     * set, it will be delivered to the observer.
-     * <p>
-     * The observer will only receive events if the owner is in {@link Lifecycle.State#STARTED}
-     * or {@link Lifecycle.State#RESUMED} state (active).
-     * <p>
-     * If the owner moves to the {@link Lifecycle.State#DESTROYED} state, the observer will
-     * automatically be removed.
-     * <p>
-     * When data changes while the {@code owner} is not active, it will not receive any updates.
-     * If it becomes active again, it will receive the last available data automatically.
-     * <p>
-     * LiveData keeps a strong reference to the observer and the owner as long as the
-     * given LifecycleOwner is not destroyed. When it is destroyed, LiveData removes references to
-     * the observer &amp; the owner.
-     * <p>
-     * If the given owner is already in {@link Lifecycle.State#DESTROYED} state, LiveData
-     * ignores the call.
-     * <p>
-     * If the given owner, observer tuple is already in the list, the call is ignored.
-     * If the observer is already in the list with another owner, LiveData throws an
-     * {@link IllegalArgumentException}.
+     * Adds the given observer to the observers list within the lifespan of the given owner. The
+     * events are dispatched on the main thread. If LiveData already has data set, it will be
+     * delivered to the observer.
      *
-     * @param owner    The LifecycleOwner which controls the observer
+     * <p>The observer will only receive events if the owner is in {@link Lifecycle.State#STARTED}
+     * or {@link Lifecycle.State#RESUMED} state (active).
+     *
+     * <p>If the owner moves to the {@link Lifecycle.State#DESTROYED} state, the observer will
+     * automatically be removed.
+     *
+     * <p>When data changes while the {@code owner} is not active, it will not receive any updates.
+     * If it becomes active again, it will receive the last available data automatically.
+     *
+     * <p>LiveData keeps a strong reference to the observer and the owner as long as the given
+     * LifecycleOwner is not destroyed. When it is destroyed, LiveData removes references to the
+     * observer &amp; the owner.
+     *
+     * <p>If the given owner is already in {@link Lifecycle.State#DESTROYED} state, LiveData ignores
+     * the call.
+     *
+     * <p>If the given owner, observer tuple is already in the list, the call is ignored. If the
+     * observer is already in the list with another owner, LiveData throws an {@link
+     * IllegalArgumentException}.
+     *
+     * @param owner The LifecycleOwner which controls the observer
      * @param observer The observer that will receive the events
      */
     @MainThread
@@ -200,8 +210,8 @@ public abstract class LiveData<T> {
         LifecycleBoundObserver wrapper = new LifecycleBoundObserver(owner, observer);
         ObserverWrapper existing = mObservers.putIfAbsent(observer, wrapper);
         if (existing != null && !existing.isAttachedTo(owner)) {
-            throw new IllegalArgumentException("Cannot add the same observer"
-                    + " with different lifecycles");
+            throw new IllegalArgumentException(
+                    "Cannot add the same observer with different lifecycles");
         }
         if (existing != null) {
             return;
@@ -210,15 +220,13 @@ public abstract class LiveData<T> {
     }
 
     /**
-     * Adds the given observer to the observers list. This call is similar to
-     * {@link LiveData#observe(LifecycleOwner, Observer)} with a LifecycleOwner, which
-     * is always active. This means that the given observer will receive all events and will never
-     * be automatically removed. You should manually call {@link #removeObserver(Observer)} to stop
-     * observing this LiveData.
-     * While LiveData has one of such observers, it will be considered
-     * as active.
-     * <p>
-     * If the observer was already added with an owner to this LiveData, LiveData throws an
+     * Adds the given observer to the observers list. This call is similar to {@link
+     * LiveData#observe(LifecycleOwner, Observer)} with a LifecycleOwner, which is always active.
+     * This means that the given observer will receive all events and will never be automatically
+     * removed. You should manually call {@link #removeObserver(Observer)} to stop observing this
+     * LiveData. While LiveData has one of such observers, it will be considered as active.
+     *
+     * <p>If the observer was already added with an owner to this LiveData, LiveData throws an
      * {@link IllegalArgumentException}.
      *
      * @param observer The observer that will receive the events
@@ -229,8 +237,8 @@ public abstract class LiveData<T> {
         AlwaysActiveObserver wrapper = new AlwaysActiveObserver(observer);
         ObserverWrapper existing = mObservers.putIfAbsent(observer, wrapper);
         if (existing instanceof LiveData.LifecycleBoundObserver) {
-            throw new IllegalArgumentException("Cannot add the same observer"
-                    + " with different lifecycles");
+            throw new IllegalArgumentException(
+                    "Cannot add the same observer with different lifecycles");
         }
         if (existing != null) {
             return;
@@ -273,14 +281,16 @@ public abstract class LiveData<T> {
     /**
      * Posts a task to a main thread to set the given value. So if you have a following code
      * executed in the main thread:
+     *
      * <pre class="prettyprint">
      * liveData.postValue("a");
      * liveData.setValue("b");
      * </pre>
-     * The value "b" would be set at first and later the main thread would override it with
-     * the value "a".
-     * <p>
-     * If you called this method multiple times before a main thread executed a posted task, only
+     *
+     * The value "b" would be set at first and later the main thread would override it with the
+     * value "a".
+     *
+     * <p>If you called this method multiple times before a main thread executed a posted task, only
      * the last value would be dispatched.
      *
      * @param value The new value
@@ -300,8 +310,8 @@ public abstract class LiveData<T> {
 
     /**
      * Sets the value. If there are active observers, the value will be dispatched to them.
-     * <p>
-     * This method must be called from the main thread. If you need set a value from a background
+     *
+     * <p>This method must be called from the main thread. If you need set a value from a background
      * thread, you can use {@link #postValue(Object)}
      *
      * @param value The new value
@@ -316,8 +326,8 @@ public abstract class LiveData<T> {
 
     /**
      * Returns the current value.
-     * <p>
-     * Note that calling this method on a background thread does not guarantee that the latest
+     *
+     * <p>Note that calling this method on a background thread does not guarantee that the latest
      * value set will be received.
      *
      * @return the current value or null if {@link #isInitialized()} is false
@@ -332,12 +342,11 @@ public abstract class LiveData<T> {
     }
 
     /**
-     * Returns whether an explicit value has been set on this LiveData. If this returns
-     * <code>true</code>, then the current value can be retrieved from {@link #getValue()}.
-     * <p>
-     * Note that calling this method on a background thread may still result in this method
-     * returning <code>false</code> even if a call to {@link #postValue(Object)} is being
-     * processed.
+     * Returns whether an explicit value has been set on this LiveData. If this returns <code>true
+     * </code>, then the current value can be retrieved from {@link #getValue()}.
+     *
+     * <p>Note that calling this method on a background thread may still result in this method
+     * returning <code>false</code> even if a call to {@link #postValue(Object)} is being processed.
      *
      * @return whether an explicit value has been set on this LiveData
      */
@@ -352,26 +361,22 @@ public abstract class LiveData<T> {
 
     /**
      * Called when the number of active observers change from 0 to 1.
-     * <p>
-     * This callback can be used to know that this LiveData is being used thus should be kept
-     * up to date.
+     *
+     * <p>This callback can be used to know that this LiveData is being used thus should be kept up
+     * to date.
      */
-    protected void onActive() {
-
-    }
+    protected void onActive() {}
 
     /**
      * Called when the number of active observers change from 1 to 0.
-     * <p>
-     * This does not mean that there are no observers left, there may still be observers but their
-     * lifecycle states aren't {@link Lifecycle.State#STARTED} or {@link Lifecycle.State#RESUMED}
-     * (like an Activity in the back stack).
-     * <p>
-     * You can check if there are observers via {@link #hasObservers()}.
+     *
+     * <p>This does not mean that there are no observers left, there may still be observers but
+     * their lifecycle states aren't {@link Lifecycle.State#STARTED} or {@link
+     * Lifecycle.State#RESUMED} (like an Activity in the back stack).
+     *
+     * <p>You can check if there are observers via {@link #hasObservers()}.
      */
-    protected void onInactive() {
-
-    }
+    protected void onInactive() {}
 
     /**
      * Returns true if this LiveData has observers.
@@ -431,8 +436,7 @@ public abstract class LiveData<T> {
         }
 
         @Override
-        public void onStateChanged(@NonNull LifecycleOwner source,
-                Lifecycle.@NonNull Event event) {
+        public void onStateChanged(@NonNull LifecycleOwner source, Lifecycle.@NonNull Event event) {
             Lifecycle.State currentState = mOwner.getLifecycle().getCurrentState();
             if (currentState == DESTROYED) {
                 removeObserver(mObserver);
@@ -473,8 +477,7 @@ public abstract class LiveData<T> {
             return false;
         }
 
-        void detachObserver() {
-        }
+        void detachObserver() {}
 
         void activeStateChanged(boolean newActive) {
             if (newActive == mActive) {
@@ -502,10 +505,20 @@ public abstract class LiveData<T> {
         }
     }
 
+    @Override
+    public @NonNull String toString() {
+        return getClass().getSimpleName()
+                + "{value="
+                + mData
+                + ", activeObservers="
+                + mActiveCount
+                + "}";
+    }
+
     static void assertMainThread(String methodName) {
         if (!ArchTaskExecutor.getInstance().isMainThread()) {
-            throw new IllegalStateException("Cannot invoke " + methodName + " on a background"
-                    + " thread");
+            throw new IllegalStateException(
+                    "Cannot invoke " + methodName + " on a background thread");
         }
     }
 }
