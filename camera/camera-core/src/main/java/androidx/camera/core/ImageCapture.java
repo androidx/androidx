@@ -1814,7 +1814,6 @@ public final class ImageCapture extends UseCase {
      *
      * @see Builder#setUltraHighResolutionSensorEnabled(boolean)
      */
-    @RestrictTo(Scope.LIBRARY_GROUP)
     public boolean isUltraHighResolutionSensorEnabled() {
         return getCurrentConfig().retrieveOption(
                 OPTION_ULTRA_HIGH_RESOLUTION_SENSOR_ENABLED, false);
@@ -3055,7 +3054,6 @@ public final class ImageCapture extends UseCase {
          * @return the current Builder.
          * @see ImageCaptureCapabilities#isUltraHighResolutionSensorSupported()
          */
-        @RestrictTo(Scope.LIBRARY_GROUP)
         public @NonNull Builder setUltraHighResolutionSensorEnabled(boolean enabled) {
             getMutableConfig().insertOption(
                     OPTION_ULTRA_HIGH_RESOLUTION_SENSOR_ENABLED, enabled);

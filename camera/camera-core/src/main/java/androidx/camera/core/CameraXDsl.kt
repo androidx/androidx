@@ -319,8 +319,6 @@ internal constructor(
      *
      * @see ImageCapture.Builder.setUltraHighResolutionSensorEnabled
      */
-    @get:RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
-    @set:RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
     public var isUltraHighResolutionSensorEnabled: Boolean
         get() = _isUltraHighResolutionSensorEnabled
         set(value) {

@@ -18,9 +18,6 @@ package androidx.camera.core;
 
 import android.hardware.camera2.CameraMetadata;
 
-import androidx.annotation.RestrictTo;
-import androidx.annotation.RestrictTo.Scope;
-
 import org.jspecify.annotations.NonNull;
 
 import java.util.Set;
@@ -83,7 +80,6 @@ public interface ImageCaptureCapabilities {
      * @see ImageCapture.Builder#setUltraHighResolutionSensorEnabled(boolean)
      * @see CameraMetadata#REQUEST_AVAILABLE_CAPABILITIES_ULTRA_HIGH_RESOLUTION_SENSOR
      */
-    @RestrictTo(Scope.LIBRARY_GROUP)
     default boolean isUltraHighResolutionSensorSupported() {
         return false;
     }
