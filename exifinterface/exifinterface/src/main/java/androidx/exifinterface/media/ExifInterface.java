@@ -5112,8 +5112,13 @@ public class ExifInterface {
                 }
             } catch (Exception exception) {
                 shouldKeepTempFile = true;
-                throw new IOException("Failed to save new file. Original file is stored in "
-                        + tempFile.getAbsolutePath(), exception);
+                IOException ioException =
+                        new IOException(
+                                "Failed to save new file. Original file is stored in "
+                                        + tempFile.getAbsolutePath(),
+                                e);
+                ioException.addSuppressed(exception);
+                throw ioException;
             }
             throw new IOException("Failed to save new file", e);
         } finally {

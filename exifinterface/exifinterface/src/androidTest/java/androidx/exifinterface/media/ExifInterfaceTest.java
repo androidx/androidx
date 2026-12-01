@@ -438,16 +438,48 @@ public class ExifInterfaceTest {
         checkState(originalBytes.length < 8192);
         FileDescriptor fd =
                 Os.open(imageFile.getAbsolutePath(), OsConstants.O_RDONLY, OsConstants.S_IRWXU);
+        IOException thrown;
         try {
             ExifInterface exifInterface = new ExifInterface(fd);
             exifInterface.setAttribute(ExifInterface.TAG_MAKE, "abc");
 
-            assertThrows(IOException.class, exifInterface::saveAttributes);
+            thrown = assertThrows(IOException.class, exifInterface::saveAttributes);
         } finally {
             closeQuietly(fd);
         }
 
+        // Verify the primary save failure came from flushing the write (IOException) rather than
+        // Os.ftruncate (ErrnoException), and the restore failure is attached as suppressed.
+        assertThat(thrown).hasCauseThat().isInstanceOf(IOException.class);
+        assertThat(thrown.getSuppressed()).hasLength(1);
+        assertThat(thrown.getSuppressed()[0]).isInstanceOf(IOException.class);
         assertThat(Files.toByteArray(imageFile)).isEqualTo(originalBytes);
+    }
+
+    @Test
+    @SmallTest
+    public void testCorruptJpegViaReadOnlyFileDescriptor_saveAttributesPreservesCauseAndSuppressed()
+            throws Throwable {
+        byte[] corruptJpegBytes = new byte[] {(byte) 0xFF, (byte) 0xD8, (byte) 0xFF, 0x00};
+        File imageFile = tempFolder.newFile("corrupt_jpeg_readonly_fd.jpg");
+        Files.write(corruptJpegBytes, imageFile);
+        FileDescriptor fd =
+                Os.open(imageFile.getAbsolutePath(), OsConstants.O_RDONLY, OsConstants.S_IRWXU);
+        IOException thrown;
+        try {
+            ExifInterface exifInterface = new ExifInterface(fd);
+            exifInterface.setAttribute(ExifInterface.TAG_MAKE, "abc");
+
+            thrown = assertThrows(IOException.class, exifInterface::saveAttributes);
+        } finally {
+            closeQuietly(fd);
+        }
+
+        assertThat(thrown).hasCauseThat().isInstanceOf(EOFException.class);
+        assertThat(thrown.getSuppressed()).hasLength(1);
+        assertThat(thrown.getSuppressed()[0]).isInstanceOf(IOException.class);
+        assertThat(thrown.getSuppressed()[0]).isNotInstanceOf(EOFException.class);
+        assertThat(Files.toByteArray(imageFile)).isEqualTo(corruptJpegBytes);
     }
 
     @Test
