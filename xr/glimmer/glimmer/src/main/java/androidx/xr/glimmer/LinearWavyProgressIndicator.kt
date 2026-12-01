@@ -50,6 +50,8 @@ import androidx.xr.glimmer.internal.progressindicator.linearWavyProgressIndicato
  * progress is close to empty or full. There is no animation between [progress] values; animate the
  * value before passing it in if needed.
  *
+ * See [LinearProgressIndicator] for a non-wavy variant.
+ *
  * @sample androidx.xr.glimmer.samples.LinearWavyProgressIndicatorSample
  * @param progress the progress of this indicator, where 0.0 represents no progress and 1.0
  *   represents full progress. Values outside of this range are coerced into the range. Return a
@@ -111,6 +113,8 @@ public fun LinearWavyProgressIndicator(
  *
  * The progress lines follow a wave that moves by one [wavelength] per second, while the track stays
  * straight. The wave, including its stroke, fills the indicator's height.
+ *
+ * See [LinearProgressIndicator] for a non-wavy variant.
  *
  * @sample androidx.xr.glimmer.samples.IndeterminateLinearWavyProgressIndicatorSample
  * @param modifier the [Modifier] to be applied to this indicator

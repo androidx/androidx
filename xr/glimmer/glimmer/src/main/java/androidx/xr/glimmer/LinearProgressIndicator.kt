@@ -51,6 +51,8 @@ import kotlin.math.min
  * The indicator's height sets the thickness of the progress line and the track. There is no
  * animation between [progress] values; animate the value before passing it in if needed.
  *
+ * See [LinearWavyProgressIndicator] for a wavy variant.
+ *
  * @sample androidx.xr.glimmer.samples.LinearProgressIndicatorSample
  * @param progress the progress of this indicator, where 0.0 represents no progress and 1.0
  *   represents full progress. Values outside of this range are coerced into the range
@@ -113,6 +115,8 @@ public fun LinearProgressIndicator(
  * indicating how far it has advanced.
  *
  * The indicator's height sets the thickness of the progress lines and the track.
+ *
+ * See [LinearWavyProgressIndicator] for a wavy variant.
  *
  * @sample androidx.xr.glimmer.samples.IndeterminateLinearProgressIndicatorSample
  * @param modifier the [Modifier] to be applied to this indicator
