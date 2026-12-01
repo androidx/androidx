@@ -20,6 +20,7 @@ import androidx.annotation.ColorInt
 import androidx.annotation.RestrictTo
 import androidx.compose.remote.core.operations.utilities.IntegerExpressionEvaluator
 import androidx.compose.remote.creation.compose.capture.RemoteComposeCreationState
+import androidx.compose.remote.creation.compose.state.RemoteBoolean.Companion.fromRemoteInt
 import androidx.compose.remote.creation.compose.state.RemoteInt.Companion.createNamedRemoteInt
 import androidx.compose.remote.document.NanEncoding
 import androidx.compose.remote.document.RemoteIntId
@@ -254,7 +255,7 @@ internal val RemoteBoolean.intComparison: SelectIntCondition.IntComparison?
 internal fun RemoteBoolean(
     intValue: RemoteInt,
     cacheKey: RemoteStateCacheKey =
-        intValue.constantValueOrNull?.let { RemoteConstantCacheKey(it != 0) }
+        intValue.constantValueOrNull?.let { RemoteConstantCacheKey(it != 0, retainState = false) }
             ?: RemoteOperationCacheKey.create(BooleanOperationKey.RemoteBoolean, intValue),
     floatComparison: SelectFloatCondition.FloatComparison? = null,
     intComparison: SelectIntCondition.IntComparison? = null,
@@ -662,7 +663,7 @@ internal enum class BooleanOperationKey(override val precedence: Int = 100) : Re
             Equal -> (args[0] as RemoteBoolean).isEqualTo(args[1] as RemoteBoolean)
             NotEqual -> (args[0] as RemoteBoolean).isNotEqualTo(args[1] as RemoteBoolean)
             ToRemoteInt -> (args[0] as RemoteBoolean).toRemoteInt()
-            RemoteBoolean -> RemoteBoolean(args[0] as RemoteInt)
+            RemoteBoolean -> fromRemoteInt(args[0] as RemoteInt)
             SelectString ->
                 (args[0] as RemoteBoolean).select(
                     args[1] as RemoteString,
@@ -741,6 +742,18 @@ private class MutableRemoteBooleanImpl(
         if (candidate is MutableRemoteBoolean) candidate else this
 }
 
+private val REMOTE_BOOLEAN_TRUE: RemoteBoolean =
+    RemoteBooleanImpl(
+        intValue = RemoteInt(1),
+        cacheKey = RemoteConstantCacheKey(true, retainState = false),
+    )
+
+private val REMOTE_BOOLEAN_FALSE: RemoteBoolean =
+    RemoteBooleanImpl(
+        intValue = RemoteInt(0),
+        cacheKey = RemoteConstantCacheKey(false, retainState = false),
+    )
+
 /**
  * Creates a [RemoteBoolean] from a literal constant [Boolean] [value].
  *
@@ -750,15 +763,7 @@ private class MutableRemoteBooleanImpl(
  * @return A [RemoteBoolean] representing the constant boolean.
  */
 public fun RemoteBoolean(value: Boolean): RemoteBoolean =
-    RemoteBoolean(
-        intValue =
-            if (value) {
-                RemoteInt(1)
-            } else {
-                RemoteInt(0)
-            },
-        cacheKey = RemoteConstantCacheKey(value),
-    )
+    if (value) REMOTE_BOOLEAN_TRUE else REMOTE_BOOLEAN_FALSE
 
 /**
  * Creates a [MutableRemoteBoolean] with an initial [Boolean] [initialValue].

@@ -443,11 +443,13 @@ public abstract class BaseRemoteStateCacheKey : RemoteStateCacheKey {
     ): RemoteValue<*>? = null
 
     final override fun hashCode(): Int {
-        if (_hashCode == 0) {
-            _hashCode = hashCodeImpl()
-            if (_hashCode == 0) _hashCode = 1
+        var h = _hashCode
+        if (h == 0) {
+            h = hashCodeImpl()
+            if (h == 0) h = 1
+            _hashCode = h
         }
-        return _hashCode
+        return h
     }
 
     protected abstract fun hashCodeImpl(): Int
@@ -512,12 +514,16 @@ internal class RemoteStateArrayKey(internal val size: Int) : BaseRemoteStateCach
 
 /** A cache key for constant values (primitive types, strings, etc.). */
 @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
-public class RemoteConstantCacheKey(public val value: Any?) : BaseRemoteStateCacheKey() {
+public class RemoteConstantCacheKey
+internal constructor(public val value: Any?, retainState: Boolean) : BaseRemoteStateCacheKey() {
+    public constructor(value: Any?) : this(value, retainState = true)
+
     private var stateRef: WeakReference<RemoteValue<*>>? = null
 
     override fun getState(): RemoteValue<*>? = stateRef?.get()
 
     override fun setState(state: RemoteValue<*>?) {
+        if ((baseExpressionFlags and FLAG_CONSTANT_RETAIN_STATE) == 0) return
         stateRef = if (state != null) WeakReference(state) else null
     }
 
@@ -586,15 +592,18 @@ public class RemoteConstantCacheKey(public val value: Any?) : BaseRemoteStateCac
         FLAG_DETERMINISTIC or
             FLAG_CAN_CONSTANT_FOLD or
             (if (value is Float && !value.isFinite()) FLAG_HAS_NON_FINITE_FLOAT else 0) or
-            (if (value.isConstantWholeNumber()) FLAG_RESULT_WHOLE_NUMBER else 0)
+            (if (value.isConstantWholeNumber()) FLAG_RESULT_WHOLE_NUMBER else 0) or
+            (if (retainState) FLAG_CONSTANT_RETAIN_STATE else 0)
 
     override val expressionFlags: Int
-        get() =
-            if (getState() is MutableRemoteFloat) {
-                baseExpressionFlags and FLAG_RESULT_WHOLE_NUMBER.inv()
+        get() {
+            val flags = baseExpressionFlags and FLAG_CONSTANT_RETAIN_STATE.inv()
+            return if (stateRef?.get() is MutableRemoteFloat) {
+                flags and FLAG_RESULT_WHOLE_NUMBER.inv()
             } else {
-                baseExpressionFlags
+                flags
             }
+        }
 }
 
 /** A cache key for constant color values, identified by their packed ARGB integer value. */
@@ -1100,6 +1109,11 @@ public val RemoteValue<*>.cacheKey: RemoteStateCacheKey
 
 private fun RemoteValue<*>?.isIntegralValueType(): Boolean =
     this is RemoteInt || this is RemoteBoolean || this is RemoteLong
+
+// Private bit in RemoteConstantCacheKey.baseExpressionFlags indicating whether
+// RemoteConstantCacheKey.setState should retain a WeakReference to the associated RemoteValue.
+// Masked out by expressionFlags.
+private const val FLAG_CONSTANT_RETAIN_STATE: Int = 1 shl 31
 
 private fun Any?.isConstantWholeNumber(): Boolean =
     when (this) {

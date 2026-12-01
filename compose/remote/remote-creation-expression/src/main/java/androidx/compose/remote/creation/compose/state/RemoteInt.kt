@@ -928,6 +928,16 @@ private class MutableRemoteIntImpl(
         Utils.idFromLong(idProvider(creationState)).toInt()
 }
 
+private val REMOTE_INT_ZERO: RemoteInt = createConstantRemoteInt(0)
+private val REMOTE_INT_ONE: RemoteInt = createConstantRemoteInt(1)
+
+private fun createConstantRemoteInt(value: Int): RemoteInt =
+    RemoteInt(
+        constantValueOrNull = value,
+        cacheKey = RemoteConstantCacheKey(value, retainState = false),
+        arrayProvider = { longArrayOf(value.toLong()) },
+    )
+
 /**
  * Creates a [RemoteInt] from a literal constant [Int] [value].
  *
@@ -935,11 +945,11 @@ private class MutableRemoteIntImpl(
  * @return A [RemoteInt] representing the constant integer.
  */
 public fun RemoteInt(value: Int): RemoteInt =
-    RemoteInt(
-        constantValueOrNull = value,
-        cacheKey = RemoteConstantCacheKey(value),
-        arrayProvider = { longArrayOf(value.toLong()) },
-    )
+    when (value) {
+        0 -> REMOTE_INT_ZERO
+        1 -> REMOTE_INT_ONE
+        else -> createConstantRemoteInt(value)
+    }
 
 /**
  * Creates a [MutableRemoteInt] initialized with [initialValue].
