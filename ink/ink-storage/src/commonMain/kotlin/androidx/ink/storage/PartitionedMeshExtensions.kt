@@ -22,7 +22,6 @@ package androidx.ink.storage
 
 import androidx.ink.geometry.PartitionedMesh
 import androidx.ink.nativeloader.InkInternalOnlyApi
-import androidx.ink.strokes.ExperimentalInkEraserApi
 import kotlin.jvm.JvmMultifileClass
 import kotlin.jvm.JvmName
 
@@ -30,7 +29,6 @@ import kotlin.jvm.JvmName
  * Write a gzip-compressed `ink.proto.CodedModeledShape` binary proto message representing the
  * [PartitionedMesh] to the returned [ByteArray].
  */
-@ExperimentalInkEraserApi
 public fun PartitionedMesh.encode(): ByteArray = encodeUncompressed().compress()
 
 /**
@@ -45,7 +43,6 @@ public fun PartitionedMesh.encode(): ByteArray = encodeUncompressed().compress()
  * @throws [IllegalArgumentException] [input] does not provide a valid `ink.proto.CodedModeledShape`
  *   proto message, or the corresponding [PartitionedMesh] is invalid.
  */
-@ExperimentalInkEraserApi
 @Throws(IOException::class)
 public fun PartitionedMesh.Companion.decode(input: ByteArray): PartitionedMesh =
     decodeUncompressed(DecompressedBytes(input))

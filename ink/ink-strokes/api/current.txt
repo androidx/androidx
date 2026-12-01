@@ -2,6 +2,9 @@
 // - surface=public
 package androidx.ink.strokes {
 
+  @SuppressCompatibility @kotlin.RequiresOptIn(level=kotlin.RequiresOptIn.Level.ERROR) @kotlin.annotation.MustBeDocumented @kotlin.annotation.Retention(kotlin.annotation.AnnotationRetention.BINARY) @kotlin.annotation.Target(allowedTargets={kotlin.annotation.AnnotationTarget.CLASS, kotlin.annotation.AnnotationTarget.ANNOTATION_CLASS, kotlin.annotation.AnnotationTarget.PROPERTY, kotlin.annotation.AnnotationTarget.FIELD, kotlin.annotation.AnnotationTarget.LOCAL_VARIABLE, kotlin.annotation.AnnotationTarget.VALUE_PARAMETER, kotlin.annotation.AnnotationTarget.CONSTRUCTOR, kotlin.annotation.AnnotationTarget.FUNCTION, kotlin.annotation.AnnotationTarget.PROPERTY_GETTER, kotlin.annotation.AnnotationTarget.PROPERTY_SETTER, kotlin.annotation.AnnotationTarget.TYPEALIAS}) public @interface ExperimentalInkEraserApi {
+  }
+
   public final class ImmutableStrokeInputBatch extends androidx.ink.strokes.StrokeInputBatch {
     method public androidx.ink.strokes.ImmutableStrokeInputBatch toImmutable();
     field public static final androidx.ink.strokes.ImmutableStrokeInputBatch.Companion Companion;
@@ -81,8 +84,8 @@ package androidx.ink.strokes {
     method @InaccessibleFromKotlin public androidx.ink.brush.Brush getBrush();
     method @InaccessibleFromKotlin public androidx.ink.strokes.ImmutableStrokeInputBatch getInputs();
     method @InaccessibleFromKotlin public androidx.ink.geometry.PartitionedMesh getShape();
-    method @SuppressCompatibility @WorkerThread public java.util.Set<androidx.ink.strokes.Stroke> split(androidx.ink.geometry.AffineTransform strokeToWorldTransform, float tolerance);
-    method @SuppressCompatibility @WorkerThread public androidx.ink.strokes.Stroke subtract(androidx.ink.geometry.PartitionedMesh maskShape, androidx.ink.geometry.AffineTransform maskToWorldTransform, androidx.ink.geometry.AffineTransform strokeToWorldTransform);
+    method @SuppressCompatibility @WorkerThread @androidx.ink.strokes.ExperimentalInkEraserApi public java.util.Set<androidx.ink.strokes.Stroke> split(androidx.ink.geometry.AffineTransform strokeToWorldTransform, float tolerance);
+    method @SuppressCompatibility @WorkerThread @androidx.ink.strokes.ExperimentalInkEraserApi public androidx.ink.strokes.Stroke subtract(androidx.ink.geometry.PartitionedMesh maskShape, androidx.ink.geometry.AffineTransform maskToWorldTransform, androidx.ink.geometry.AffineTransform strokeToWorldTransform);
     property public androidx.ink.brush.Brush brush;
     property public androidx.ink.strokes.ImmutableStrokeInputBatch inputs;
     property public androidx.ink.geometry.PartitionedMesh shape;
