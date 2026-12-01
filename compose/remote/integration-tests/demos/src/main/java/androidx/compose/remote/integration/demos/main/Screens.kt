@@ -48,6 +48,7 @@ import androidx.compose.remote.integration.demos.modifier.scroll.VerticalSnapScr
 import androidx.compose.remote.integration.demos.player.BitmapLoaderDemo
 import androidx.compose.remote.integration.demos.player.RemoteAnnotatedStringDemo
 import androidx.compose.remote.integration.demos.settings.SettingsScreen
+import androidx.compose.remote.integration.demos.style.standardvsremote.StandardVsRemoteDemo
 import androidx.compose.runtime.Composable
 
 private object ScreenKeys {
@@ -78,6 +79,7 @@ private object ScreenKeys {
     const val GESTURE_PROPAGATION_VIEW = "GESTURE_PROPAGATION_VIEW"
     const val DRAG_PROPAGATION = "REMOTE_PLAYER_DRAG_PROPAGATION"
     const val HORIZONTAL_DRAG_PROPAGATION = "REMOTE_PLAYER_HORIZONTAL_DRAG_PROPAGATION"
+    const val STANDARD_VS_REMOTE = "STANDARD_VS_REMOTE"
     const val SETTINGS = "SETTINGS"
     const val DOCUMENT = "DOCUMENT"
 }
@@ -119,6 +121,7 @@ internal fun ComposableScreenNavigation(
         ScreenKeys.GESTURE_PROPAGATION_VIEW -> GesturePropagationViewDemo()
         ScreenKeys.DRAG_PROPAGATION -> DragPropagationDemo(onDocument)
         ScreenKeys.HORIZONTAL_DRAG_PROPAGATION -> HorizontalDragPropagationDemo(onDocument)
+        ScreenKeys.STANDARD_VS_REMOTE -> StandardVsRemoteDemo(onDocument)
         ScreenKeys.SETTINGS -> SettingsScreen()
         ScreenKeys.DOCUMENT -> DocumentScreen(documentViewState)
         else -> Text("Unknown screen: $key")
@@ -244,6 +247,17 @@ val Screens =
                                 key = ScreenKeys.HORIZONTAL_DRAG_PROPAGATION,
                                 title = "Horizontal Drag Propagation",
                             ),
+                        ),
+                ),
+                Category(
+                    key = "style_category",
+                    title = "Styles",
+                    screens =
+                        listOf(
+                            ComposableScreen(
+                                key = ScreenKeys.STANDARD_VS_REMOTE,
+                                title = "Standard vs Remote",
+                            )
                         ),
                 ),
             ),
