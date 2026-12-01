@@ -16,6 +16,7 @@
 package androidx.camera.effects.playservices.lowlight
 
 import android.graphics.SurfaceTexture
+import android.hardware.camera2.TotalCaptureResult
 import android.opengl.Matrix
 import android.os.Build
 import android.os.Handler
@@ -33,6 +34,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import org.robolectric.shadow.api.Shadow
 import org.robolectric.shadows.ShadowSystemClock
 
 /** Verifies [LowLightBoostFrameRouter] with a fake session and fake OpenGL renderers. */
@@ -317,6 +319,551 @@ class LowLightBoostFrameRouterTest {
         assertThat(host.resumedCount).isEqualTo(0)
     }
 
+    @Test
+    fun brightBypass_sustainedBrightWithTimestampMatch_usesPassthroughAnd5HzMatchedProbes() {
+        // Arrange: start boosting, confirm timestamp domain match, and establish boosted output.
+        startBoosting()
+        val warmTsNs = nextTimestampNs()
+        router.onCaptureResult(session, newCaptureResult(), warmTsNs)
+        router.onInputFrameAvailable(warmTsNs, IDENTITY)
+        router.onOutputFrameAvailable(warmTsNs, IDENTITY)
+        host.boostStrength = 0.0f
+
+        // First frame after boosted output arms the bright timer (elapsed 0 ms < 1000 ms) -> full.
+        val armTsNs = nextTimestampNs()
+        router.onCaptureResult(session, newCaptureResult(), armTsNs)
+        router.onInputFrameAvailable(armTsNs, IDENTITY)
+        router.onOutputFrameAvailable(armTsNs, IDENTITY)
+
+        // Still before 1000 ms sustained bright threshold -> full rate.
+        shadowOf(getMainLooper()).idleFor(500, TimeUnit.MILLISECONDS)
+        val preBypassTsNs = nextTimestampNs()
+        host.forwardedCaptureResults.clear()
+        router.onCaptureResult(session, newCaptureResult(), preBypassTsNs)
+        router.onInputFrameAvailable(preBypassTsNs, IDENTITY)
+        router.onOutputFrameAvailable(preBypassTsNs, IDENTITY)
+        assertThat(host.forwardedCaptureResults).hasSize(1)
+
+        // Act 1: sustain bright scene past 1000 ms with continuous frames (no stream pause) and
+        // enter bright bypass on the first frame past 1000 ms, then advance 200 ms to the next
+        // probe boundary and test both capture-before-frame and frame-before-capture orders.
+        shadowOf(getMainLooper()).idleFor(600, TimeUnit.MILLISECONDS)
+        val enterTs = nextTimestampNs()
+        router.onCaptureResult(session, newCaptureResult(), enterTs)
+        router.onInputFrameAvailable(enterTs, IDENTITY)
+        router.onOutputFrameAvailable(enterTs, IDENTITY)
+
+        shadowOf(getMainLooper()).idleFor(200, TimeUnit.MILLISECONDS)
+        inputRenderer().renderedSurfaces.clear()
+        outputRenderer().renderedSurfaces.clear()
+        host.forwardedCaptureResults.clear()
+
+        // t=0 of bypass: capture arrives BEFORE frame -> probe fires immediately & forwards match.
+        val ts0 = nextTimestampNs()
+        val cr0 = newCaptureResult()
+        router.onCaptureResult(session, cr0, ts0)
+        assertThat(host.forwardedCaptureResults).isEmpty()
+        router.onInputFrameAvailable(ts0, IDENTITY)
+        assertThat(host.forwardedCaptureResults).containsExactly(cr0)
+        // Output bridge drains silently without rendering bright frames to downstream display.
+        router.onOutputFrameAvailable(ts0, IDENTITY)
+        assertThat(outputRenderer().renderedSurfaces).isEmpty()
+
+        // t=100 ms: non-probe frame -> passthrough only, buffered metadata NOT forwarded.
+        shadowOf(getMainLooper()).idleFor(100, TimeUnit.MILLISECONDS)
+        val ts1 = nextTimestampNs()
+        router.onCaptureResult(session, newCaptureResult(), ts1)
+        router.onInputFrameAvailable(ts1, IDENTITY)
+
+        // t=200 ms: frame arrives BEFORE capture -> probe fires, capture arrives late & matches.
+        shadowOf(getMainLooper()).idleFor(100, TimeUnit.MILLISECONDS)
+        val ts2 = nextTimestampNs()
+        val cr2 = newCaptureResult()
+        router.onInputFrameAvailable(ts2, IDENTITY)
+        assertThat(host.forwardedCaptureResults).containsExactly(cr0)
+        router.onCaptureResult(session, cr2, ts2)
+        assertThat(host.forwardedCaptureResults).containsExactly(cr0, cr2).inOrder()
+
+        // Passthrough rendered all 3 frames, while GMS camSurface received only the 2 probes.
+        val passthroughCount = inputRenderer().renderedSurfaces.count { it === outputSurface }
+        val gmsFeedCount =
+            inputRenderer().renderedSurfaces.count { it === session.cameraSurfaceForTest }
+        assertThat(passthroughCount).isEqualTo(3)
+        assertThat(gmsFeedCount).isEqualTo(2)
+
+        // Act 2: scene becomes dim (>= 0.05f) -> exits bright bypass on next frame, drops the
+        // older in-flight probe output via the catch-up filter, and renders the next dark frame.
+        host.boostStrength = 0.06f
+        inputRenderer().renderedSurfaces.clear()
+        host.forwardedCaptureResults.clear()
+        val darkTs1 = nextTimestampNs()
+        val darkCr1 = newCaptureResult()
+        router.onCaptureResult(session, darkCr1, darkTs1)
+        router.onInputFrameAvailable(darkTs1, IDENTITY)
+        // Older probe output from ts2 arrives while catch-up window is open -> dropped.
+        router.onOutputFrameAvailable(ts2, IDENTITY)
+        assertThat(outputRenderer().renderedSurfaces).isEmpty()
+
+        // Next dark frame's boosted output arrives with timestamp > lastPassthroughTimestampNs.
+        shadowOf(getMainLooper()).idleFor(FRAME_INTERVAL_MS, TimeUnit.MILLISECONDS)
+        val darkTs2 = nextTimestampNs()
+        val darkCr2 = newCaptureResult()
+        router.onCaptureResult(session, darkCr2, darkTs2)
+        router.onInputFrameAvailable(darkTs2, IDENTITY)
+        router.onOutputFrameAvailable(darkTs2, IDENTITY)
+
+        assertThat(host.forwardedCaptureResults).containsExactly(darkCr1, darkCr2).inOrder()
+        assertThat(inputRenderer().renderedSurfaces)
+            .containsExactly(
+                session.cameraSurfaceForTest,
+                outputSurface,
+                session.cameraSurfaceForTest,
+            )
+            .inOrder()
+        assertThat(outputRenderer().renderedSurfaces).containsExactly(outputSurface)
+    }
+
+    @Test
+    fun brightBypass_boostStrengthAboveThreshold_neverEntersBypass() {
+        startBoosting()
+        val warmTsNs = nextTimestampNs()
+        router.onCaptureResult(session, newCaptureResult(), warmTsNs)
+        router.onInputFrameAvailable(warmTsNs, IDENTITY)
+        router.onOutputFrameAvailable(warmTsNs, IDENTITY)
+        host.boostStrength = 0.25f // < 0.5f INACTIVE, but >= 0.05f bypass threshold
+
+        // Feed continuous frames at 100 ms intervals past 1000 ms (no stream pause).
+        repeat(15) {
+            feedCameraFrames(count = 1)
+            router.onOutputFrameAvailable(lastTimestampNs, IDENTITY)
+        }
+        inputRenderer().renderedSurfaces.clear()
+        feedCameraFrames(count = 3)
+
+        // Full-rate feeding continues: all 3 frames sent to camSurface.
+        val gmsFeedCount =
+            inputRenderer().renderedSurfaces.count { it === session.cameraSurfaceForTest }
+        assertThat(gmsFeedCount).isEqualTo(3)
+    }
+
+    @Test
+    fun brightBypass_withoutTimestampDomainMatch_staysFullRate() {
+        startBoosting()
+        // Capture results and frames have mismatched clocks (MONOTONIC vs BOOTTIME).
+        host.boostStrength = 0.0f
+
+        // Feed continuous frames at 100 ms intervals past 1000 ms with mismatched metadata clocks.
+        repeat(15) {
+            val ts = nextTimestampNs()
+            router.onCaptureResult(session, newCaptureResult(), ts + 999_000_000L)
+            shadowOf(getMainLooper()).idleFor(FRAME_INTERVAL_MS, TimeUnit.MILLISECONDS)
+            router.onInputFrameAvailable(ts, IDENTITY)
+            router.onOutputFrameAvailable(ts, IDENTITY)
+        }
+        inputRenderer().renderedSurfaces.clear()
+        feedCameraFrames(count = 3)
+
+        val gmsFeedCount =
+            inputRenderer().renderedSurfaces.count { it === session.cameraSurfaceForTest }
+        assertThat(gmsFeedCount).isEqualTo(3)
+    }
+
+    @Test
+    fun brightBypass_watchdogDetectsDeadSessionWhenProbesGoUnanswered() {
+        enterBrightBypass()
+
+        // Feed 6 frames starting immediately after the entry probe -> exact 3 probes on frames
+        // 2,4,6.
+        inputRenderer().renderedSurfaces.clear()
+        repeat(6) {
+            feedCameraFrames(count = 1)
+            router.onOutputFrameAvailable(lastTimestampNs, IDENTITY)
+        }
+        val bypassedGmsFeeds =
+            inputRenderer().renderedSurfaces.count { it === session.cameraSurfaceForTest }
+        assertThat(bypassedGmsFeeds).isEqualTo(3)
+
+        // Feed frames past 3000 ms timeout without answering: even after bypass suspends back to
+        // full-rate feeding at ~1200 ms, a dead session never produces frames and triggers
+        // recovery.
+        feedCameraFrames(count = 32)
+        assertThat(host.unusableSessions).contains(session)
+    }
+
+    @Test
+    fun brightBypass_unansweredProbesSuspendBypassWithoutKillingHealthySession() {
+        enterBrightBypass()
+
+        // Metadata matches every probe, so only unanswered probes can trigger suspension. Send 6
+        // unanswered probes (+200..+1200 ms) and let Probe 6's 200 ms window close at +1300 ms.
+        inputRenderer().renderedSurfaces.clear()
+        repeat(13) {
+            shadowOf(getMainLooper()).idleFor(FRAME_INTERVAL_MS, TimeUnit.MILLISECONDS)
+            val ts = nextTimestampNs()
+            router.onCaptureResult(session, newCaptureResult(), ts)
+            router.onInputFrameAvailable(ts, IDENTITY)
+        }
+        assertThat(inputRenderer().renderedSurfaces.count { it === session.cameraSurfaceForTest })
+            .isEqualTo(6)
+        assertThat(host.unusableSessions).isEmpty()
+
+        // At +1400 ms (next probe due with 6 unanswered), bypass suspends for this session and
+        // resumes full-rate feeding while headroom remains before the 3000 ms watchdog.
+        inputRenderer().renderedSurfaces.clear()
+        repeat(3) {
+            shadowOf(getMainLooper()).idleFor(FRAME_INTERVAL_MS, TimeUnit.MILLISECONDS)
+            val ts = nextTimestampNs()
+            router.onCaptureResult(session, newCaptureResult(), ts)
+            router.onInputFrameAvailable(ts, IDENTITY)
+        }
+        assertThat(inputRenderer().renderedSurfaces.count { it === session.cameraSurfaceForTest })
+            .isEqualTo(3)
+        assertThat(host.unusableSessions).isEmpty()
+
+        // Healthy session responds at full rate -> recovers cleanly and keeps running full-rate.
+        router.onOutputFrameAvailable(lastTimestampNs, IDENTITY)
+        inputRenderer().renderedSurfaces.clear()
+        repeat(15) {
+            shadowOf(getMainLooper()).idleFor(FRAME_INTERVAL_MS, TimeUnit.MILLISECONDS)
+            val ts = nextTimestampNs()
+            router.onCaptureResult(session, newCaptureResult(), ts)
+            router.onInputFrameAvailable(ts, IDENTITY)
+            router.onOutputFrameAvailable(ts, IDENTITY)
+        }
+        assertThat(inputRenderer().renderedSurfaces.count { it === session.cameraSurfaceForTest })
+            .isEqualTo(15)
+        assertThat(host.unusableSessions).isEmpty()
+    }
+
+    @Test
+    fun brightBypass_metadataDivergenceSuspendsBypassWithoutStarvingSession() {
+        enterBrightBypass()
+
+        // Capture timestamps diverge (e.g. clock drift) while GMS keeps answering probe outputs.
+        // Probes stay in bypass for all 6 unmatched probes (+200..+1200 ms), then suspend at the
+        // +1400 ms probe boundary and resume full-rate frame + metadata forwarding.
+        inputRenderer().renderedSurfaces.clear()
+        repeat(13) {
+            shadowOf(getMainLooper()).idleFor(FRAME_INTERVAL_MS, TimeUnit.MILLISECONDS)
+            val frameTs = nextTimestampNs()
+            router.onCaptureResult(session, newCaptureResult(), frameTs + 999_000_000L)
+            router.onInputFrameAvailable(frameTs, IDENTITY)
+            router.onOutputFrameAvailable(frameTs, IDENTITY)
+        }
+        assertThat(inputRenderer().renderedSurfaces.count { it === session.cameraSurfaceForTest })
+            .isEqualTo(6)
+        assertThat(host.unusableSessions).isEmpty()
+
+        // Frame at +1400 ms triggers suspension on the 7th probe boundary and feeds full-rate.
+        shadowOf(getMainLooper()).idleFor(FRAME_INTERVAL_MS, TimeUnit.MILLISECONDS)
+        val suspendTs = nextTimestampNs()
+        router.onCaptureResult(session, newCaptureResult(), suspendTs + 999_000_000L)
+        router.onInputFrameAvailable(suspendTs, IDENTITY)
+        router.onOutputFrameAvailable(suspendTs, IDENTITY)
+        assertThat(inputRenderer().renderedSurfaces.count { it === session.cameraSurfaceForTest })
+            .isEqualTo(7)
+
+        inputRenderer().renderedSurfaces.clear()
+        host.forwardedCaptureResults.clear()
+        repeat(3) {
+            shadowOf(getMainLooper()).idleFor(FRAME_INTERVAL_MS, TimeUnit.MILLISECONDS)
+            val frameTs = nextTimestampNs()
+            val driftedResult = newCaptureResult()
+            router.onCaptureResult(session, driftedResult, frameTs + 999_000_000L)
+            router.onInputFrameAvailable(frameTs, IDENTITY)
+            router.onOutputFrameAvailable(frameTs, IDENTITY)
+        }
+        assertThat(inputRenderer().renderedSurfaces.count { it === session.cameraSurfaceForTest })
+            .isEqualTo(3)
+        assertThat(host.forwardedCaptureResults).hasSize(3)
+        assertThat(host.unusableSessions).isEmpty()
+    }
+
+    @Test
+    fun brightBypass_resetCameraStreamTimestampsPreservesSuspensionUntilSessionReleased() {
+        enterBrightBypass()
+
+        // Trigger 6-probe fallback to suspend bypass on the current session.
+        repeat(13) { feedCameraFrames(count = 1) }
+        feedCameraFrames(count = 3)
+        router.onOutputFrameAvailable(lastTimestampNs, IDENTITY)
+
+        // Same-session rotation/rebind resets stream timestamps -> must NOT clear suspension.
+        router.resetCameraStreamTimestamps()
+        val warmTs = nextTimestampNs()
+        router.onCaptureResult(session, newCaptureResult(), warmTs)
+        router.onInputFrameAvailable(warmTs, IDENTITY)
+        router.onOutputFrameAvailable(warmTs, IDENTITY)
+        inputRenderer().renderedSurfaces.clear()
+        repeat(15) {
+            shadowOf(getMainLooper()).idleFor(FRAME_INTERVAL_MS, TimeUnit.MILLISECONDS)
+            val ts = nextTimestampNs()
+            router.onCaptureResult(session, newCaptureResult(), ts)
+            router.onInputFrameAvailable(ts, IDENTITY)
+            router.onOutputFrameAvailable(ts, IDENTITY)
+        }
+        assertThat(inputRenderer().renderedSurfaces.count { it === session.cameraSurfaceForTest })
+            .isEqualTo(15)
+
+        // Real session release clears per-session suspension so the next session can bypass again.
+        router.onSessionReleased()
+        enterBrightBypass()
+        inputRenderer().renderedSurfaces.clear()
+        repeat(6) {
+            shadowOf(getMainLooper()).idleFor(FRAME_INTERVAL_MS, TimeUnit.MILLISECONDS)
+            val ts = nextTimestampNs()
+            router.onCaptureResult(session, newCaptureResult(), ts)
+            router.onInputFrameAvailable(ts, IDENTITY)
+            router.onOutputFrameAvailable(ts, IDENTITY)
+        }
+        assertThat(inputRenderer().renderedSurfaces.count { it === session.cameraSurfaceForTest })
+            .isEqualTo(3)
+    }
+
+    @Test
+    fun brightBypass_zeroTimestampsDoNotConfirmMatch() {
+        startBoosting()
+        router.onCaptureResult(session, newCaptureResult(), 0L)
+        router.onInputFrameAvailable(0L, IDENTITY)
+        router.onOutputFrameAvailable(0L, IDENTITY)
+        host.boostStrength = 0.0f
+
+        repeat(15) {
+            feedCameraFrames(count = 1)
+            router.onOutputFrameAvailable(lastTimestampNs, IDENTITY)
+        }
+        inputRenderer().renderedSurfaces.clear()
+        feedCameraFrames(count = 3)
+        assertThat(inputRenderer().renderedSurfaces.count { it === session.cameraSurfaceForTest })
+            .isEqualTo(3)
+    }
+
+    @Test
+    fun brightBypass_probeCameraSurfaceFailure_rendersPassthroughOnlyOnce() {
+        enterBrightBypass()
+
+        // Advance to next 200 ms probe boundary and fail camSurface render.
+        shadowOf(getMainLooper()).idleFor(200, TimeUnit.MILLISECONDS)
+        inputRenderer().renderedSurfaces.clear()
+        inputRenderer().failRenderSurfaces.add(session.cameraSurfaceForTest)
+        router.onInputFrameAvailable(nextTimestampNs(), IDENTITY)
+
+        assertThat(inputRenderer().renderedSurfaces.count { it === outputSurface }).isEqualTo(1)
+        assertThat(host.unusableSessions).containsExactly(session)
+    }
+
+    @Test
+    fun brightBypass_exitsOnDisable() {
+        enterBrightBypass()
+
+        host.isEnabled = false
+        feedCameraFrames(count = 1)
+        host.isEnabled = true
+
+        inputRenderer().renderedSurfaces.clear()
+        feedCameraFrames(count = 3)
+        assertThat(inputRenderer().renderedSurfaces.count { it === session.cameraSurfaceForTest })
+            .isEqualTo(3)
+    }
+
+    @Test
+    fun brightBypass_exitsOnSessionReleased() {
+        enterBrightBypass()
+
+        router.onSessionReleased()
+        inputRenderer().renderedSurfaces.clear()
+        feedCameraFrames(count = 3)
+        assertThat(inputRenderer().renderedSurfaces.count { it === session.cameraSurfaceForTest })
+            .isEqualTo(3)
+    }
+
+    @Test
+    fun brightBypass_exitsOnNonPositiveOrNullCaptureTimestamp() {
+        enterBrightBypass()
+
+        host.forwardedCaptureResults.clear()
+        val untimedCr = newCaptureResult()
+        router.onCaptureResult(session, untimedCr, null)
+        assertThat(host.forwardedCaptureResults).containsExactly(untimedCr)
+
+        inputRenderer().renderedSurfaces.clear()
+        feedCameraFrames(count = 3)
+        assertThat(inputRenderer().renderedSurfaces.count { it === session.cameraSurfaceForTest })
+            .isEqualTo(3)
+
+        // Sustained untimed capture results keep clock matching cleared and never flap bypass.
+        inputRenderer().renderedSurfaces.clear()
+        repeat(15) {
+            shadowOf(getMainLooper()).idleFor(FRAME_INTERVAL_MS, TimeUnit.MILLISECONDS)
+            val frameTs = nextTimestampNs()
+            router.onCaptureResult(session, newCaptureResult(), null)
+            router.onInputFrameAvailable(frameTs, IDENTITY)
+            router.onOutputFrameAvailable(frameTs, IDENTITY)
+        }
+        assertThat(inputRenderer().renderedSurfaces.count { it === session.cameraSurfaceForTest })
+            .isEqualTo(15)
+    }
+
+    @Test
+    fun brightBypass_thresholdBoundaryAt005ExitsAnd00499StaysEligible() {
+        startBoosting()
+        val warmTsNs = nextTimestampNs()
+        router.onCaptureResult(session, newCaptureResult(), warmTsNs)
+        router.onInputFrameAvailable(warmTsNs, IDENTITY)
+        router.onOutputFrameAvailable(warmTsNs, IDENTITY)
+
+        // 0.0499f (< 0.05f) qualifies and enters bright-scene bypass after 1000 ms.
+        host.boostStrength = 0.0499f
+        repeat(11) {
+            shadowOf(getMainLooper()).idleFor(FRAME_INTERVAL_MS, TimeUnit.MILLISECONDS)
+            val ts = nextTimestampNs()
+            router.onCaptureResult(session, newCaptureResult(), ts)
+            router.onInputFrameAvailable(ts, IDENTITY)
+            router.onOutputFrameAvailable(ts, IDENTITY)
+        }
+        inputRenderer().renderedSurfaces.clear()
+        repeat(2) {
+            shadowOf(getMainLooper()).idleFor(FRAME_INTERVAL_MS, TimeUnit.MILLISECONDS)
+            val ts = nextTimestampNs()
+            router.onCaptureResult(session, newCaptureResult(), ts)
+            router.onInputFrameAvailable(ts, IDENTITY)
+            router.onOutputFrameAvailable(ts, IDENTITY)
+        }
+        assertThat(inputRenderer().renderedSurfaces.count { it === session.cameraSurfaceForTest })
+            .isEqualTo(1)
+
+        // Exact 0.05f threshold exits immediately and never re-enters over 1200 ms.
+        host.boostStrength = 0.05f
+        inputRenderer().renderedSurfaces.clear()
+        repeat(12) {
+            shadowOf(getMainLooper()).idleFor(FRAME_INTERVAL_MS, TimeUnit.MILLISECONDS)
+            val ts = nextTimestampNs()
+            router.onCaptureResult(session, newCaptureResult(), ts)
+            router.onInputFrameAvailable(ts, IDENTITY)
+            router.onOutputFrameAvailable(ts, IDENTITY)
+        }
+        assertThat(inputRenderer().renderedSurfaces.count { it === session.cameraSurfaceForTest })
+            .isEqualTo(12)
+    }
+
+    @Test
+    fun brightBypass_prunesStaleBufferedCaptureResults() {
+        enterBrightBypass()
+        host.forwardedCaptureResults.clear()
+
+        // t=100 ms: non-probe capture result buffered for potential future match.
+        shadowOf(getMainLooper()).idleFor(100, TimeUnit.MILLISECONDS)
+        val staleTs = nextTimestampNs()
+        router.onCaptureResult(session, newCaptureResult(), staleTs)
+        router.onInputFrameAvailable(staleTs, IDENTITY)
+        assertThat(host.forwardedCaptureResults).isEmpty()
+
+        // t=200 ms: probe frame arrives with its newer capture result buffered before it -> older
+        // non-probe result is pruned and only the matching probe metadata forwards.
+        shadowOf(getMainLooper()).idleFor(100, TimeUnit.MILLISECONDS)
+        val probeTs = nextTimestampNs()
+        val probeCr = newCaptureResult()
+        router.onCaptureResult(session, probeCr, probeTs)
+        router.onInputFrameAvailable(probeTs, IDENTITY)
+        assertThat(host.forwardedCaptureResults).containsExactly(probeCr)
+    }
+
+    @Test
+    fun brightBypass_reArmsAutomaticallyAfterStreamPauseAndBlocksNaNAndWarmupTimer() {
+        startBoosting()
+        val warmTsNs = nextTimestampNs()
+        router.onCaptureResult(session, newCaptureResult(), warmTsNs)
+        router.onInputFrameAvailable(warmTsNs, IDENTITY)
+        // Warmup before first boosted frame does not arm bright timer even if boostStrength == 0.0.
+        host.boostStrength = 0.0f
+        feedCameraFrames(count = 11)
+        val firstBoostedTs = nextTimestampNs()
+        router.onInputFrameAvailable(firstBoostedTs, IDENTITY)
+        router.onOutputFrameAvailable(firstBoostedTs, IDENTITY)
+        inputRenderer().renderedSurfaces.clear()
+        feedCameraFrames(count = 3)
+        assertThat(inputRenderer().renderedSurfaces.count { it === session.cameraSurfaceForTest })
+            .isEqualTo(3)
+
+        // NaN exits/blocks bypass.
+        host.boostStrength = Float.NaN
+        inputRenderer().renderedSurfaces.clear()
+        repeat(15) {
+            feedCameraFrames(count = 1)
+            router.onOutputFrameAvailable(lastTimestampNs, IDENTITY)
+        }
+        assertThat(inputRenderer().renderedSurfaces.count { it === session.cameraSurfaceForTest })
+            .isEqualTo(15)
+
+        // Enter bypass, then pause stream for 2 s -> must exit bypass immediately on resume.
+        host.boostStrength = 0.0f
+        repeat(11) {
+            shadowOf(getMainLooper()).idleFor(FRAME_INTERVAL_MS, TimeUnit.MILLISECONDS)
+            val ts = nextTimestampNs()
+            router.onCaptureResult(session, newCaptureResult(), ts)
+            router.onInputFrameAvailable(ts, IDENTITY)
+            router.onOutputFrameAvailable(ts, IDENTITY)
+        }
+        inputRenderer().renderedSurfaces.clear()
+        repeat(2) {
+            shadowOf(getMainLooper()).idleFor(FRAME_INTERVAL_MS, TimeUnit.MILLISECONDS)
+            val ts = nextTimestampNs()
+            router.onCaptureResult(session, newCaptureResult(), ts)
+            router.onInputFrameAvailable(ts, IDENTITY)
+            router.onOutputFrameAvailable(ts, IDENTITY)
+        }
+        assertThat(inputRenderer().renderedSurfaces.count { it === session.cameraSurfaceForTest })
+            .isEqualTo(1)
+
+        shadowOf(getMainLooper()).idleFor(2, TimeUnit.SECONDS)
+        lastTimestampNs += TimeUnit.SECONDS.toNanos(2)
+        inputRenderer().renderedSurfaces.clear()
+        feedCameraFrames(count = 3)
+        assertThat(inputRenderer().renderedSurfaces.count { it === session.cameraSurfaceForTest })
+            .isEqualTo(3)
+
+        // First resumed output restores boosted streaming; 11 frames arm and re-enter bypass.
+        router.onOutputFrameAvailable(lastTimestampNs, IDENTITY)
+        repeat(11) {
+            shadowOf(getMainLooper()).idleFor(FRAME_INTERVAL_MS, TimeUnit.MILLISECONDS)
+            val ts = nextTimestampNs()
+            router.onCaptureResult(session, newCaptureResult(), ts)
+            router.onInputFrameAvailable(ts, IDENTITY)
+            router.onOutputFrameAvailable(ts, IDENTITY)
+        }
+        inputRenderer().renderedSurfaces.clear()
+        repeat(6) {
+            shadowOf(getMainLooper()).idleFor(FRAME_INTERVAL_MS, TimeUnit.MILLISECONDS)
+            val ts = nextTimestampNs()
+            router.onCaptureResult(session, newCaptureResult(), ts)
+            router.onInputFrameAvailable(ts, IDENTITY)
+            router.onOutputFrameAvailable(ts, IDENTITY)
+        }
+        assertThat(inputRenderer().renderedSurfaces.count { it === session.cameraSurfaceForTest })
+            .isEqualTo(3)
+    }
+
+    private fun enterBrightBypass() {
+        startBoosting()
+        val warmTsNs = nextTimestampNs()
+        router.onCaptureResult(session, newCaptureResult(), warmTsNs)
+        router.onInputFrameAvailable(warmTsNs, IDENTITY)
+        router.onOutputFrameAvailable(warmTsNs, IDENTITY)
+        host.boostStrength = 0.0f
+        // Frame 1 arms bright timer at t; frames 2..11 advance 10 * 100 ms = 1000 ms to enter and
+        // immediately fire the initial entry probe.
+        repeat(11) {
+            shadowOf(getMainLooper()).idleFor(FRAME_INTERVAL_MS, TimeUnit.MILLISECONDS)
+            val ts = nextTimestampNs()
+            router.onCaptureResult(session, newCaptureResult(), ts)
+            router.onInputFrameAvailable(ts, IDENTITY)
+            router.onOutputFrameAvailable(ts, IDENTITY)
+        }
+    }
+
+    private fun newCaptureResult(): TotalCaptureResult =
+        Shadow.newInstanceOf(TotalCaptureResult::class.java)
+
     /** Makes [session] the active session while Low Light Boost is enabled. */
     private fun startBoosting() {
         host.isEnabled = true
@@ -347,8 +894,11 @@ class LowLightBoostFrameRouterTest {
         var resumedCount = 0
         var sessionNeededCount = 0
         val unusableSessions = mutableListOf<LowLightBoostSession>()
+        val forwardedCaptureResults = mutableListOf<TotalCaptureResult>()
 
         override var activeSession: LowLightBoostSession? = null
+
+        override var boostStrength: Float? = null
 
         override fun isBoostEnabled(): Boolean = isEnabled
 
@@ -362,6 +912,13 @@ class LowLightBoostFrameRouterTest {
 
         override fun onSessionNeeded() {
             sessionNeededCount++
+        }
+
+        override fun forwardCaptureResult(
+            session: LowLightBoostSession,
+            result: TotalCaptureResult,
+        ) {
+            forwardedCaptureResults.add(result)
         }
     }
 

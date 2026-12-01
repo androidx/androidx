@@ -16,6 +16,7 @@
 
 package androidx.camera.effects.playservices.lowlight
 
+import android.graphics.BitmapFactory
 import android.graphics.ImageFormat
 import android.graphics.SurfaceTexture
 import android.opengl.Matrix
@@ -25,7 +26,12 @@ import android.os.Looper
 import android.os.Parcel
 import android.util.Size
 import android.view.Surface
+import androidx.camera.core.CameraEffect
+import androidx.camera.core.impl.utils.MatrixExt
+import androidx.concurrent.futures.CallbackToFutureAdapter
 import com.google.common.truth.Truth.assertThat
+import com.google.common.util.concurrent.ListenableFuture
+import java.util.concurrent.ExecutionException
 import org.junit.After
 import org.junit.Assert.assertThrows
 import org.junit.Test
@@ -45,12 +51,19 @@ class LowLightBoostRenderPipelineTest {
     private val bridgeTextures = mutableListOf<SurfaceTexture>()
     private var bridgeFrameCount = 0
 
+    private val writtenJpegs = mutableListOf<Pair<Surface, ByteArray>>()
+    private var jpegWriteSuccess = true
+
     private val pipeline =
         LowLightBoostRenderPipeline(
             glHandler = handler,
             rendererFactory = { FakeGlRenderer(renderers.size + 1).also { renderers.add(it) } },
             onInputFrameAvailable = { _, _ -> },
             onOutputFrameAvailable = { _, _ -> },
+            jpegWriter = { surface, bytes ->
+                writtenJpegs.add(surface to bytes)
+                jpegWriteSuccess
+            },
         )
 
     @After
@@ -360,31 +373,343 @@ class LowLightBoostRenderPipelineTest {
     }
 
     @Test
-    fun newOutput_replacesPreviousOutput() {
+    fun sameOutputReRegistered_replacesPreviousSurface() {
         // Arrange.
-        val oldSurfaceOutput = FakeSurfaceOutput(createSurface())
-        val oldOutput = registerOutput(oldSurfaceOutput)
+        val sharedOutput = FakeSurfaceOutput(createSurface())
+        registerOutput(sharedOutput)
+        pipeline.renderPassthroughFrameToOutputs(TIMESTAMP_NS, IDENTITY)
+        val replacementSurface = createSurface()
+
+        // Act: re-registering the same SurfaceOutput instance with a new Surface replaces the old
+        // Surface and resets routing so the replacement is registered on the next frame.
+        assertThat(pipeline.registerOutputSurface(sharedOutput, replacementSurface)).isTrue()
         pipeline.renderPassthroughFrameToOutputs(TIMESTAMP_NS, IDENTITY)
 
-        // Act.
-        val newOutput = registerOutput()
-        pipeline.renderPassthroughFrameToOutputs(TIMESTAMP_NS, IDENTITY)
-
-        // Assert: the old output is unregistered, and closing it later doesn't remove the new one.
-        assertThat(inputRenderer().registeredSurfaces).containsExactly(newOutput)
-        assertThat(pipeline.unregisterOutputSurface(oldSurfaceOutput)).isNull()
+        // Assert.
+        assertThat(inputRenderer().registeredSurfaces).containsExactly(replacementSurface)
         assertThat(pipeline.isOutputSurfacesEmpty()).isFalse()
-        assertThat(oldOutput).isNotSameInstanceAs(newOutput)
+        assertThat(pipeline.unregisterOutputSurface(sharedOutput))
+            .isSameInstanceAs(replacementSurface)
+        assertThat(pipeline.isOutputSurfacesEmpty()).isTrue()
     }
 
     @Test
-    fun nonPrivateOutput_isNotRegistered() {
-        // Arrange.
-        val surfaceOutput = FakeSurfaceOutput(createSurface(), format = ImageFormat.YUV_420_888)
+    fun twoPreviewsCoexist_andSharedSurfaceReplacesWithoutRemovingOnOldClose() {
+        // Case A: two Preview outputs under StreamSharing share targets=PREVIEW with distinct
+        // Surfaces; both stay registered and receive frames independently.
+        val firstPreviewSurface = createSurface()
+        val firstPreviewOutput =
+            FakeSurfaceOutput(firstPreviewSurface, targets = CameraEffect.PREVIEW)
+        registerOutput(firstPreviewOutput)
+        val secondPreviewSurface = createSurface()
+        val secondPreviewOutput =
+            FakeSurfaceOutput(secondPreviewSurface, targets = CameraEffect.PREVIEW)
+        assertThat(pipeline.registerOutputSurface(secondPreviewOutput, secondPreviewSurface))
+            .isTrue()
+        pipeline.renderPassthroughFrameToOutputs(TIMESTAMP_NS, IDENTITY)
 
-        // Act & Assert.
-        assertThat(pipeline.registerOutputSurface(surfaceOutput, createSurface())).isFalse()
+        assertThat(inputRenderer().registeredSurfaces)
+            .containsExactly(firstPreviewSurface, secondPreviewSurface)
+        assertThat(inputRenderer().renderedSurfaces)
+            .containsExactly(firstPreviewSurface, secondPreviewSurface)
+            .inOrder()
+        assertThat(pipeline.unregisterOutputSurface(firstPreviewOutput))
+            .isSameInstanceAs(firstPreviewSurface)
+        assertThat(inputRenderer().registeredSurfaces).containsExactly(secondPreviewSurface)
+
+        // Case B: a new output shares the same Surface (e.g. Recorder reusing codec input Surface)
+        // before the old output closes; the Surface stays registered and renders once per frame.
+        val replacementSameSurfaceOutput =
+            FakeSurfaceOutput(secondPreviewSurface, targets = CameraEffect.VIDEO_CAPTURE)
+        assertThat(
+                pipeline.registerOutputSurface(replacementSameSurfaceOutput, secondPreviewSurface)
+            )
+            .isTrue()
+        inputRenderer().renderedSurfaces.clear()
+        pipeline.renderPassthroughFrameToOutputs(TIMESTAMP_NS, IDENTITY)
+
+        assertThat(inputRenderer().registeredSurfaces).containsExactly(secondPreviewSurface)
+        assertThat(inputRenderer().renderedSurfaces).containsExactly(secondPreviewSurface)
+        assertThat(pipeline.unregisterOutputSurface(secondPreviewOutput)).isNull()
+        assertThat(pipeline.unregisterOutputSurface(replacementSameSurfaceOutput))
+            .isSameInstanceAs(secondPreviewSurface)
         assertThat(pipeline.isOutputSurfacesEmpty()).isTrue()
+    }
+
+    @Test
+    fun multiplePrivateOutputs_coexistSwitchBridgesAndIsolateFailures() {
+        // Arrange: Preview + VideoCapture PRIVATE outputs.
+        val previewOutput = FakeSurfaceOutput(createSurface())
+        val previewSurface = registerOutput(previewOutput)
+        val videoOutput = FakeSurfaceOutput(createSurface(), targets = CameraEffect.VIDEO_CAPTURE)
+        val videoSurface = registerOutput(videoOutput)
+        val failingTransformSurface = createSurface()
+        val failingTransformOutput =
+            FakeSurfaceOutput(
+                failingTransformSurface,
+                targets = CameraEffect.PREVIEW or CameraEffect.VIDEO_CAPTURE,
+                onUpdateTransformMatrix = { _, _ ->
+                    throw IllegalStateException("updateTransformMatrix failed")
+                },
+            )
+
+        // Act 1: passthrough frame renders to both outputs.
+        pipeline.renderPassthroughFrameToOutputs(TIMESTAMP_NS, IDENTITY)
+        assertThat(inputRenderer().registeredSurfaces).containsExactly(previewSurface, videoSurface)
+        assertThat(inputRenderer().renderedSurfaces)
+            .containsExactly(previewSurface, videoSurface)
+            .inOrder()
+
+        // Act 2: switch to boosted rendering; both move from inputBridge to outputBridge.
+        pipeline.renderBoostedFrameToOutputs(TIMESTAMP_NS, IDENTITY)
+        assertThat(inputRenderer().registeredSurfaces).isEmpty()
+        assertThat(outputRenderer().registeredSurfaces)
+            .containsExactly(previewSurface, videoSurface)
+        assertThat(outputRenderer().renderedSurfaces)
+            .containsExactly(previewSurface, videoSurface)
+            .inOrder()
+
+        // Act 3: one output fails in render() and another throws in updateTransformMatrix();
+        // remaining outputs still receive frames.
+        outputRenderer().failRenderSurfaces.add(previewSurface)
+        registerOutput(failingTransformOutput)
+        pipeline.renderBoostedFrameToOutputs(TIMESTAMP_NS, IDENTITY)
+        assertThat(outputRenderer().renderedSurfaces)
+            .containsExactly(previewSurface, videoSurface, videoSurface)
+            .inOrder()
+        outputRenderer().failRenderSurfaces.clear()
+        pipeline.unregisterOutputSurface(failingTransformOutput)
+
+        // Act 4: detaching boosted resources moves both outputs back to passthrough.
+        val boostedRenderer = outputRenderer()
+        val detached = pipeline.detachBoostedSessionResources(fallbackCamSurface = null)
+        assertThat(pipeline.outputBridge.glRenderer).isNull()
+        assertThat(boostedRenderer.isReleased).isFalse()
+        assertThat(inputRenderer().registeredSurfaces).containsExactly(previewSurface, videoSurface)
+        detached.release()
+        assertThat(boostedRenderer.isReleased).isTrue()
+
+        // Act 5: unregistering one output leaves the other active.
+        assertThat(pipeline.unregisterOutputSurface(previewOutput)).isSameInstanceAs(previewSurface)
+        assertThat(pipeline.isOutputSurfacesEmpty()).isFalse()
+        assertThat(inputRenderer().registeredSurfaces).containsExactly(videoSurface)
+    }
+
+    @Test
+    fun nonPrivateOutput_unsupportedFormatRejectedAndJpegRetainedOffGlRenderers() {
+        // Arrange.
+        pipeline.ensureInputGlInitialized(Size(1920, 1080))
+        pipeline.ensureBoostedGlInitialized(Size(1920, 1080))
+        val yuvOutput = FakeSurfaceOutput(createSurface(), format = ImageFormat.YUV_420_888)
+        val jpegSurface = createSurface()
+        val jpegOutput = FakeSurfaceOutput(jpegSurface, format = ImageFormat.JPEG)
+
+        // Act & Assert: YUV is rejected, JPEG is accepted without registering on GL renderers.
+        assertThat(pipeline.registerOutputSurface(yuvOutput, createSurface())).isFalse()
+        assertThat(pipeline.isOutputSurfacesEmpty()).isTrue()
+
+        assertThat(pipeline.registerOutputSurface(jpegOutput, jpegSurface)).isTrue()
+        assertThat(pipeline.isOutputSurfacesEmpty()).isFalse()
+        assertThat(inputRenderer().registeredSurfaces).isEmpty()
+        assertThat(outputRenderer().registeredSurfaces).isEmpty()
+
+        assertThat(pipeline.unregisterOutputSurface(jpegOutput)).isSameInstanceAs(jpegSurface)
+        assertThat(pipeline.isOutputSurfacesEmpty()).isTrue()
+    }
+
+    @Test
+    fun enqueueSnapshot_passthroughAndBoosted_rotatesFlipsCachesAndWritesJpeg() {
+        // Arrange: register Preview + JPEG ImageCapture output with a non-identity transform.
+        val previewSurface = registerOutput()
+        val jpegSurface = createSurface()
+        val baseJpegTransform =
+            FloatArray(16).apply {
+                Matrix.setIdentityM(this, 0)
+                Matrix.translateM(this, 0, 0.25f, 0f, 0f)
+            }
+        val jpegOutput =
+            FakeSurfaceOutput(
+                jpegSurface,
+                format = ImageFormat.JPEG,
+                size = Size(1920, 1080),
+                onUpdateTransformMatrix = { output, _ ->
+                    System.arraycopy(baseJpegTransform, 0, output, 0, baseJpegTransform.size)
+                },
+            )
+        assertThat(pipeline.registerOutputSurface(jpegOutput, jpegSurface)).isTrue()
+
+        // Act 1: 90 deg @ q90 (twice, cached bitmap + jpegBytes), 90 deg @ q75 (reuses bitmap,
+        // re-compresses JPEG), and 180 deg @ q80 (captures fresh 1920x1080 bitmap).
+        val passthroughFuture1 = enqueueSnapshotFuture(jpegQuality = 90, rotationDegrees = 90)
+        val passthroughFuture2 = enqueueSnapshotFuture(jpegQuality = 90, rotationDegrees = 90)
+        val passthroughFuture3 = enqueueSnapshotFuture(jpegQuality = 75, rotationDegrees = 90)
+        val passthroughFuture4 = enqueueSnapshotFuture(jpegQuality = 80, rotationDegrees = 180)
+        pipeline.renderPassthroughFrameToOutputs(TIMESTAMP_NS, IDENTITY)
+
+        // Assert 1: 2 GL snapshots captured, 4 JPEGs written, exact 90 and 180 transforms verified.
+        passthroughFuture1.get()
+        passthroughFuture2.get()
+        passthroughFuture3.get()
+        passthroughFuture4.get()
+        assertThat(inputRenderer().renderedSurfaces).containsExactly(previewSurface)
+        assertThat(inputRenderer().snapshotCalls).hasSize(2)
+        assertThat(inputRenderer().snapshotCalls[0].first).isEqualTo(Size(1080, 1920))
+        assertThat(inputRenderer().snapshotCalls[1].first).isEqualTo(Size(1920, 1080))
+        val expected90Transform =
+            baseJpegTransform.clone().apply {
+                MatrixExt.preRotate(this, 90f, 0.5f, 0.5f)
+                MatrixExt.preVerticalFlip(this, 0.5f)
+            }
+        val expected180Transform =
+            baseJpegTransform.clone().apply {
+                MatrixExt.preRotate(this, 180f, 0.5f, 0.5f)
+                MatrixExt.preVerticalFlip(this, 0.5f)
+            }
+        assertThat(inputRenderer().snapshotCalls[0].second).isEqualTo(expected90Transform)
+        assertThat(inputRenderer().snapshotCalls[1].second).isEqualTo(expected180Transform)
+        assertThat(inputRenderer().snapshotBitmaps.all { it.isRecycled }).isTrue()
+        assertThat(writtenJpegs).hasSize(4)
+        assertThat(writtenJpegs[0].first).isSameInstanceAs(jpegSurface)
+        val decoded90 =
+            BitmapFactory.decodeByteArray(writtenJpegs[0].second, 0, writtenJpegs[0].second.size)
+        assertThat(decoded90.width).isEqualTo(1080)
+        assertThat(decoded90.height).isEqualTo(1920)
+        decoded90.recycle()
+
+        // Act 2: snapshot on boosted frame uses outputRenderer.
+        val boostedFuture = enqueueSnapshotFuture(jpegQuality = 95, rotationDegrees = 0)
+        pipeline.renderBoostedFrameToOutputs(TIMESTAMP_NS, IDENTITY)
+        boostedFuture.get()
+        assertThat(outputRenderer().snapshotCalls).hasSize(1)
+        assertThat(outputRenderer().snapshotCalls[0].first).isEqualTo(Size(1920, 1080))
+        assertThat(outputRenderer().snapshotBitmaps.all { it.isRecycled }).isTrue()
+        assertThat(writtenJpegs).hasSize(5)
+    }
+
+    @Test
+    fun enqueueSnapshot_jpegOnlyWithoutPrivateOutputs_completesOnFrame() {
+        // Arrange: JPEG output only.
+        pipeline.ensureInputGlInitialized(Size(1920, 1080))
+        val jpegSurface = createSurface()
+        val jpegOutput = FakeSurfaceOutput(jpegSurface, format = ImageFormat.JPEG)
+        assertThat(pipeline.registerOutputSurface(jpegOutput, jpegSurface)).isTrue()
+
+        // Act.
+        val future = enqueueSnapshotFuture(jpegQuality = 85, rotationDegrees = 270)
+        pipeline.renderPassthroughFrameToOutputs(TIMESTAMP_NS, IDENTITY)
+        future.get()
+
+        // Assert.
+        assertThat(inputRenderer().renderedSurfaces).isEmpty()
+        assertThat(inputRenderer().snapshotCalls).hasSize(1)
+        assertThat(inputRenderer().snapshotCalls[0].first).isEqualTo(Size(1080, 1920))
+        assertThat(writtenJpegs).hasSize(1)
+    }
+
+    @Test
+    fun enqueueSnapshot_failureCases_failFuturesCleanly() {
+        // Case 1: no JPEG Surface registered when frame arrives.
+        registerOutput()
+        val noJpegFuture = enqueueSnapshotFuture(jpegQuality = 90, rotationDegrees = 0)
+        pipeline.renderPassthroughFrameToOutputs(TIMESTAMP_NS, IDENTITY)
+        assertThrows(ExecutionException::class.java) { noJpegFuture.get() }
+
+        // Case 2: JPEG Surface unregistered before frame arrives.
+        val jpegSurface = createSurface()
+        val jpegOutput = FakeSurfaceOutput(jpegSurface, format = ImageFormat.JPEG)
+        assertThat(pipeline.registerOutputSurface(jpegOutput, jpegSurface)).isTrue()
+        val unregisteredJpegFuture = enqueueSnapshotFuture(jpegQuality = 90, rotationDegrees = 0)
+        pipeline.unregisterOutputSurface(jpegOutput)
+        assertThrows(ExecutionException::class.java) { unregisteredJpegFuture.get() }
+
+        // Case 3: renderer snapshot throws.
+        assertThat(pipeline.registerOutputSurface(jpegOutput, jpegSurface)).isTrue()
+        inputRenderer().failSnapshot = true
+        val rendererFailFuture = enqueueSnapshotFuture(jpegQuality = 90, rotationDegrees = 0)
+        pipeline.renderPassthroughFrameToOutputs(TIMESTAMP_NS, IDENTITY)
+        assertThrows(ExecutionException::class.java) { rendererFailFuture.get() }
+        inputRenderer().failSnapshot = false
+
+        // Case 4: jpegWriter returns false, and the captured bitmap is still recycled.
+        jpegWriteSuccess = false
+        val writerFailFuture = enqueueSnapshotFuture(jpegQuality = 90, rotationDegrees = 0)
+        pipeline.renderPassthroughFrameToOutputs(TIMESTAMP_NS, IDENTITY)
+        assertThrows(ExecutionException::class.java) { writerFailFuture.get() }
+        assertThat(inputRenderer().snapshotBitmaps.last().isRecycled).isTrue()
+        jpegWriteSuccess = true
+
+        // Case 5: registering a different JPEG SurfaceOutput fails pending snapshots.
+        val replacedFuture = enqueueSnapshotFuture(jpegQuality = 90, rotationDegrees = 0)
+        val otherJpegSurface = createSurface()
+        val otherJpegOutput = FakeSurfaceOutput(otherJpegSurface, format = ImageFormat.JPEG)
+        assertThat(pipeline.registerOutputSurface(otherJpegOutput, otherJpegSurface)).isTrue()
+        val replacedError = assertThrows(ExecutionException::class.java) { replacedFuture.get() }
+        assertThat(replacedError.cause).hasMessageThat().contains("JPEG Surface replaced")
+
+        // Case 6: releaseBridges fails pending snapshot.
+        val releaseFailFuture = enqueueSnapshotFuture(jpegQuality = 90, rotationDegrees = 0)
+        pipeline.releaseBridges()
+        assertThrows(ExecutionException::class.java) { releaseFailFuture.get() }
+    }
+
+    @Test
+    fun enqueueSnapshot_reentrantCompletionListener_handlesUnregisterAndNewSnapshot() {
+        // Case A: a synchronous completion listener unregisters the JPEG output while a second
+        // snapshot was already in the detached batch; both detached requests complete after
+        // encoding, and any new request queued inside the listener fails without the JPEG surface.
+        registerOutput()
+        val jpegSurface = createSurface()
+        val jpegOutput = FakeSurfaceOutput(jpegSurface, format = ImageFormat.JPEG)
+        assertThat(pipeline.registerOutputSurface(jpegOutput, jpegSurface)).isTrue()
+
+        val first = enqueueSnapshotFuture(jpegQuality = 90, rotationDegrees = 0)
+        val second = enqueueSnapshotFuture(jpegQuality = 90, rotationDegrees = 0)
+        lateinit var followUpAfterUnregister: ListenableFuture<Void>
+        first.addListener(
+            {
+                assertThat(writtenJpegs).hasSize(2)
+                pipeline.unregisterOutputSurface(jpegOutput)
+                followUpAfterUnregister =
+                    enqueueSnapshotFuture(jpegQuality = 90, rotationDegrees = 0)
+            },
+            Runnable::run,
+        )
+
+        pipeline.renderPassthroughFrameToOutputs(TIMESTAMP_NS, IDENTITY)
+        first.get()
+        second.get()
+        pipeline.renderPassthroughFrameToOutputs(TIMESTAMP_NS, IDENTITY)
+        assertThrows(ExecutionException::class.java) { followUpAfterUnregister.get() }
+
+        // Case B: a synchronous completion listener enqueues a new snapshot; it is deferred until
+        // the next rendered frame rather than running in the current frame's loop.
+        assertThat(pipeline.registerOutputSurface(jpegOutput, jpegSurface)).isTrue()
+        val batchFirst = enqueueSnapshotFuture(jpegQuality = 90, rotationDegrees = 0)
+        val batchSecond = enqueueSnapshotFuture(jpegQuality = 90, rotationDegrees = 0)
+        lateinit var deferredThird: ListenableFuture<Void>
+        batchFirst.addListener(
+            { deferredThird = enqueueSnapshotFuture(jpegQuality = 80, rotationDegrees = 0) },
+            Runnable::run,
+        )
+
+        val snapshotsBefore = inputRenderer().snapshotCalls.size
+        pipeline.renderPassthroughFrameToOutputs(TIMESTAMP_NS, IDENTITY)
+        batchFirst.get()
+        batchSecond.get()
+        assertThat(inputRenderer().snapshotCalls.size).isEqualTo(snapshotsBefore + 1)
+        assertThat(deferredThird.isDone).isFalse()
+
+        pipeline.renderPassthroughFrameToOutputs(TIMESTAMP_NS, IDENTITY)
+        deferredThird.get()
+        assertThat(inputRenderer().snapshotCalls.size).isEqualTo(snapshotsBefore + 2)
+    }
+
+    private fun enqueueSnapshotFuture(
+        jpegQuality: Int,
+        rotationDegrees: Int,
+    ): ListenableFuture<Void> = CallbackToFutureAdapter.getFuture { completer ->
+        pipeline.enqueueSnapshot(jpegQuality, rotationDegrees, completer)
+        "test-snapshot"
     }
 
     @Test

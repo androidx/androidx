@@ -116,17 +116,73 @@ class LowLightBoostSessionCreatorTest {
     }
 
     @Test
-    fun boostEnabledSetting_isPassedToCreateSession() {
-        // Act: one creation with Low Light Boost disabled, then one with it enabled.
-        host.boostEnabled = false
-        startCreation(FIRST_CREATION_ID)
+    fun enabledCreation_passesTrueToCreateSessionOptions() {
+        // Act.
         host.boostEnabled = true
-        startCreation(OTHER_CREATION_ID)
+        startCreation(FIRST_CREATION_ID)
 
         // Assert.
-        assertThat(client.createSessionOptions.map { it.enableLowLightBoost })
-            .containsExactly(false, true)
-            .inOrder()
+        assertThat(client.createSessionOptions.map { it.enableLowLightBoost }).containsExactly(true)
+    }
+
+    @Test
+    fun disabledDuringModuleInstallCheck_abortsWithoutCreatingSession() {
+        val moduleInstalledSource = TaskCompletionSource<Boolean>()
+        client.moduleInstalledTask = { moduleInstalledSource.task }
+        host.boostEnabled = true
+        startCreation(FIRST_CREATION_ID)
+
+        host.boostEnabled = false
+        moduleInstalledSource.setResult(true)
+        shadowOf(getMainLooper()).idle()
+
+        assertThat(host.abortedCount).isEqualTo(1)
+        assertThat(client.createSessionCount).isEqualTo(0)
+    }
+
+    @Test
+    fun disabledDuringDeviceSupportCheck_abortsWithoutInstallingOrCreatingSession() {
+        val deviceSupportedSource = TaskCompletionSource<Boolean>()
+        client.deviceSupportedTask = { deviceSupportedSource.task }
+        client.moduleInstalledTask = { Tasks.forResult(false) }
+        host.boostEnabled = true
+        startCreation(FIRST_CREATION_ID)
+
+        host.boostEnabled = false
+        deviceSupportedSource.setResult(true)
+        shadowOf(getMainLooper()).idle()
+
+        assertThat(host.abortedCount).isEqualTo(1)
+        assertThat(client.installCallbacks).isEmpty()
+        assertThat(client.createSessionCount).isEqualTo(0)
+    }
+
+    @Test
+    fun disabledDuringPostReleaseCooldown_abortsWithoutCreatingSession() {
+        creator.onSessionReleased()
+        host.boostEnabled = true
+        startCreation(FIRST_CREATION_ID)
+
+        host.boostEnabled = false
+        shadowOf(getMainLooper()).idleFor(400, TimeUnit.MILLISECONDS)
+
+        assertThat(host.abortedCount).isEqualTo(1)
+        assertThat(client.createSessionCount).isEqualTo(0)
+    }
+
+    @Test
+    fun disabledDuringRetryBackoff_abortsWithoutRetryingSessionCreation() {
+        client.createSessionError = RuntimeException("Transient")
+        host.boostEnabled = true
+        startCreation(FIRST_CREATION_ID)
+        assertThat(client.createSessionCount).isEqualTo(1)
+
+        client.createSessionError = null
+        host.boostEnabled = false
+        shadowOf(getMainLooper()).idleFor(2, TimeUnit.SECONDS)
+
+        assertThat(host.abortedCount).isEqualTo(1)
+        assertThat(client.createSessionCount).isEqualTo(1)
     }
 
     @Test
@@ -329,6 +385,23 @@ class LowLightBoostSessionCreatorTest {
         shadowOf(getMainLooper()).idleFor(1, TimeUnit.SECONDS)
         assertThat(client.createSessionCount).isEqualTo(1)
         assertThat(host.installedCount).isEqualTo(1)
+    }
+
+    @Test
+    fun moduleInstalledWhileDisabled_abortsCreationWithoutCreatingSession() {
+        // Arrange: the module isn't installed yet, then Low Light Boost is disabled mid-install.
+        client.moduleInstalledTask = { Tasks.forResult(false) }
+        startCreation()
+        host.boostEnabled = false
+
+        // Act: installation finishes while disabled.
+        requireNotNull(client.installCallbacks.single()).onInstalled()
+        shadowOf(getMainLooper()).idle()
+
+        // Assert: the install status resets cleanly and no Play Services session is created.
+        assertThat(host.installedCount).isEqualTo(1)
+        assertThat(host.abortedCount).isEqualTo(1)
+        assertThat(client.createSessionCount).isEqualTo(0)
     }
 
     @Test

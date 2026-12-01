@@ -35,6 +35,7 @@ internal class FakeLowLightBoostSession : LowLightBoostSession {
     var releaseCount = 0
     var throwOnCall = false
     var sceneDetectorCallback: SceneDetectorCallback? = null
+    val processedCaptureResults = mutableListOf<TotalCaptureResult>()
     private var isEnabled = false
 
     override fun getCameraSurface(): Surface {
@@ -44,6 +45,7 @@ internal class FakeLowLightBoostSession : LowLightBoostSession {
 
     override fun processCaptureResult(result: TotalCaptureResult) {
         throwIfNeeded()
+        processedCaptureResults.add(result)
     }
 
     override fun enableLowLightBoost(enabled: Boolean) {

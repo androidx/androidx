@@ -19,13 +19,23 @@ package androidx.camera.integration.view
 import android.Manifest
 import android.content.Context
 import android.content.Intent
+import android.graphics.BitmapFactory
+import android.media.MediaMetadataRetriever
 import android.os.Build
 import android.util.Log
 import android.view.Surface
 import androidx.camera.camera2.Camera2Config
 import androidx.camera.compose.CameraXViewfinder
+import androidx.camera.core.CameraEffect
 import androidx.camera.core.CameraSelector
+import androidx.camera.core.DynamicRange
+import androidx.camera.core.ImageCapture
+import androidx.camera.core.ImageCaptureException
+import androidx.camera.core.Preview
+import androidx.camera.core.ResolutionInfo
+import androidx.camera.core.SessionConfig
 import androidx.camera.effects.playservices.lowlight.LowLightBoostEffect
+import androidx.camera.effects.playservices.lowlight.LowLightBoostException
 import androidx.camera.integration.view.LowLightBoostTestUtil.assertLlbStateAfterSwitch
 import androidx.camera.integration.view.LowLightBoostTestUtil.assertNoUnexpectedLlbError
 import androidx.camera.integration.view.LowLightBoostTestUtil.assertPreviewOrientationAndGeometry
@@ -45,7 +55,17 @@ import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.testing.impl.AndroidUtil.isEmulator
 import androidx.camera.testing.impl.CameraUtil
 import androidx.camera.testing.impl.RequireForegroundRule
+import androidx.camera.testing.impl.SurfaceTextureProvider
+import androidx.camera.testing.impl.activity.ForegroundTestActivity
+import androidx.camera.testing.impl.fakes.FakeLifecycleOwner
+import androidx.camera.video.FileOutputOptions
+import androidx.camera.video.Recorder
+import androidx.camera.video.VideoCapture
+import androidx.camera.video.VideoRecordEvent
 import androidx.camera.view.PreviewView
+import androidx.core.content.ContextCompat
+import androidx.exifinterface.media.ExifInterface
+import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.filters.LargeTest
 import androidx.test.filters.SdkSuppress
@@ -56,6 +76,8 @@ import androidx.test.uiautomator.By
 import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.Until
 import com.google.common.truth.Truth.assertWithMessage
+import java.io.File
+import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import org.junit.After
 import org.junit.Assume.assumeFalse
@@ -379,6 +401,369 @@ class LowLightBoostEffectDeviceTest {
         )
         assertViewfinderUpdating(isActivity = true, "LLB re-enabled")
     }
+
+    /**
+     * Verifies binding [LowLightBoostEffect] initially with `isLowLightBoostEnabled = false`,
+     * confirming passthrough streaming stays `LLB: OFF`, then enabling it via UI button transitions
+     * to `LLB: INACTIVE` or `ACTIVE` while keeping the stream active and upright.
+     */
+    @Test
+    fun testBindDisabledThenEnable_StartsLlbAndStreams() {
+        assumeFalse(
+            "Google Play Services Low Light Boost active session requires physical camera hardware",
+            isEmulator(),
+        )
+        val frameCountProvider = { LowLightBoostEffectActivity.captureResultCount }
+        launchLlbHost(
+            isActivity = true,
+            llbEnabled = false,
+            frameCountProvider = frameCountProvider,
+        )
+
+        assertWithMessage("Status should start as LLB: OFF when bound disabled")
+            .that(waitForStatusContains(isActivity = true, "LLB: OFF"))
+            .isTrue()
+        assertWithMessage("Stream state should be STREAMING while bound disabled")
+            .that(waitForStatusContains(isActivity = true, "Stream: STREAMING"))
+            .isTrue()
+        assumeLowLightBoostSupported(isActivity = true)
+        assertWithMessage("Status should remain LLB: OFF until enabled: ${getStatusText(true)}")
+            .that(getStatusText(isActivity = true))
+            .contains("LLB: OFF")
+
+        clickView(isActivity = true, R.id.toggle_llb_button)
+        val enabledStateReached = waitForLlbEnabledState(isActivity = true)
+        assertWithMessage(
+                "Status did not transition to INACTIVE/ACTIVE after enabling: " +
+                    getStatusText(true)
+            )
+            .that(enabledStateReached)
+            .isTrue()
+
+        val framesAfterEnable = frameCountProvider()
+        assertWithMessage("Preview failed to stream after enabling LLB from disabled bind")
+            .that(
+                waitForFrames(
+                    frameCountProvider,
+                    framesAfterEnable,
+                    delta = 10L,
+                    timeoutMs = 15000L,
+                )
+            )
+            .isTrue()
+        assertPreviewOrientationAndGeometry(
+            isActivity = true,
+            expectedRotation = Surface.ROTATION_0,
+            message = "LLB enabled from initial disabled bind",
+        )
+        assertViewfinderUpdating(isActivity = true, "LLB enabled from initial disabled bind")
+    }
+
+    /**
+     * Verifies per-target outputs under [LowLightBoostEffect] (`OUTPUT_OPTION_ONE_FOR_EACH_TARGET`)
+     * for `Preview + ImageCapture` (both LLB enabled and disabled) and `Preview + VideoCapture +
+     * ImageCapture` across Back and Front cameras: captured JPEGs decode with display dimensions
+     * matching `ImageCapture.resolutionInfo` and recorded videos decode cleanly with valid frames.
+     */
+    @Test
+    fun testPerTargetOutputs_ImageCaptureAndVideoRecording_Succeeds() {
+        val cameraProvider = ProcessCameraProvider.getInstance(context)[10, TimeUnit.SECONDS]
+        val selectors = buildList {
+            add("Back" to CameraSelector.DEFAULT_BACK_CAMERA)
+            if (CameraUtil.hasCameraWithLensFacing(CameraSelector.LENS_FACING_FRONT)) {
+                add("Front" to CameraSelector.DEFAULT_FRONT_CAMERA)
+            }
+        }
+        ActivityScenario.launch(ForegroundTestActivity::class.java).use {
+            for ((lensLabel, selector) in selectors) {
+                for (llbEnabled in listOf(true, false)) {
+                    verifyPerTargetCaptureAndRecording(
+                        cameraProvider = cameraProvider,
+                        cameraSelector = selector,
+                        llbEnabled = llbEnabled,
+                        includeVideoCapture = false,
+                        label = "$lensLabel PREVIEW+IMAGE llb=$llbEnabled",
+                    )
+                }
+                val hasSdrVideoQuality =
+                    Recorder.getVideoCapabilities(cameraProvider.getCameraInfo(selector))
+                        .getSupportedQualities(DynamicRange.SDR)
+                        .isNotEmpty()
+                if (hasSdrVideoQuality) {
+                    verifyPerTargetCaptureAndRecording(
+                        cameraProvider = cameraProvider,
+                        cameraSelector = selector,
+                        llbEnabled = true,
+                        includeVideoCapture = true,
+                        label = "$lensLabel ALL llb=true",
+                    )
+                }
+            }
+        }
+    }
+
+    private fun verifyPerTargetCaptureAndRecording(
+        cameraProvider: ProcessCameraProvider,
+        cameraSelector: CameraSelector,
+        llbEnabled: Boolean,
+        includeVideoCapture: Boolean,
+        label: String,
+    ) {
+        val lifecycleOwner = FakeLifecycleOwner().apply { startAndResume() }
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val isLlbSupported =
+            llbEnabled &&
+                runCatching {
+                        LowLightBoostEffect.isSupportedAsync(
+                                context,
+                                cameraProvider.getCameraInfo(cameraSelector),
+                            )
+                            .get(5, TimeUnit.SECONDS)
+                    }
+                    .getOrDefault(false)
+        val targets =
+            CameraEffect.PREVIEW or CameraEffect.VIDEO_CAPTURE or CameraEffect.IMAGE_CAPTURE
+        val effect =
+            LowLightBoostEffect(context, targets).apply { isLowLightBoostEnabled = llbEnabled }
+        val llbSettledLatch = CountDownLatch(1)
+        val llbListener =
+            object : LowLightBoostEffect.Listener {
+                override fun onStatusChanged(@LowLightBoostEffect.Status status: Int) {
+                    if (
+                        status == LowLightBoostEffect.STATUS_INACTIVE ||
+                            status == LowLightBoostEffect.STATUS_ACTIVE
+                    ) {
+                        llbSettledLatch.countDown()
+                    }
+                }
+
+                override fun onErrorChanged(error: LowLightBoostException?) {
+                    if (error != null) {
+                        llbSettledLatch.countDown()
+                    }
+                }
+            }
+        var listenerAdded = false
+        try {
+            val frameLatch = CountDownLatch(5)
+            val preview =
+                Preview.Builder().build().apply {
+                    instrumentation.runOnMainSync {
+                        setSurfaceProvider(
+                            SurfaceTextureProvider.createAutoDrainingSurfaceTextureProvider {
+                                frameLatch.countDown()
+                            }
+                        )
+                    }
+                }
+            val imageCapture = ImageCapture.Builder().build()
+            val videoCapture =
+                if (includeVideoCapture) {
+                    VideoCapture.withOutput(Recorder.Builder().build())
+                } else {
+                    null
+                }
+            val useCases = listOfNotNull(preview, imageCapture, videoCapture)
+            val sessionConfig = SessionConfig.Builder(useCases).addEffect(effect).build()
+            instrumentation.runOnMainSync {
+                effect.addListener(ContextCompat.getMainExecutor(context), llbListener)
+                listenerAdded = true
+                cameraProvider.bindToLifecycle(lifecycleOwner, cameraSelector, sessionConfig)
+            }
+
+            assertWithMessage("Preview frames timed out ($label)")
+                .that(frameLatch.await(10, TimeUnit.SECONDS))
+                .isTrue()
+
+            if (llbEnabled && isLlbSupported) {
+                llbSettledLatch.await(10, TimeUnit.SECONDS)
+                var observedStatus = LowLightBoostEffect.STATUS_OFF
+                var observedError: LowLightBoostException? = null
+                instrumentation.runOnMainSync {
+                    observedStatus = effect.status
+                    observedError = effect.error
+                }
+                if (
+                    observedError == null &&
+                        observedStatus != LowLightBoostEffect.STATUS_PENDING_INSTALLATION
+                ) {
+                    assertWithMessage(
+                            "Expected LLB status INACTIVE or ACTIVE before snapshot ($label)"
+                        )
+                        .that(observedStatus)
+                        .isIn(
+                            listOf(
+                                LowLightBoostEffect.STATUS_INACTIVE,
+                                LowLightBoostEffect.STATUS_ACTIVE,
+                            )
+                        )
+                }
+            }
+
+            instrumentation.runOnMainSync { imageCapture.targetRotation = Surface.ROTATION_0 }
+            val rot0Degrees = verifyImageCaptureSnapshot(imageCapture, "$label rot0")
+            instrumentation.runOnMainSync { imageCapture.targetRotation = Surface.ROTATION_90 }
+            val rot90Degrees = verifyImageCaptureSnapshot(imageCapture, "$label rot90")
+            assertWithMessage("Expected targetRotation=ROTATION_90 to update rotation ($label)")
+                .that(rot90Degrees)
+                .isNotEqualTo(rot0Degrees)
+            assertWithMessage("Expected non-zero snapshot rotation in rot0 or rot90 ($label)")
+                .that(rot0Degrees != 0 || rot90Degrees != 0)
+                .isTrue()
+
+            if (videoCapture != null) {
+                val mp4File = File.createTempFile("llb_video_", ".mp4", context.cacheDir)
+                try {
+                    val progressLatch = CountDownLatch(1)
+                    val finalizeLatch = CountDownLatch(1)
+                    var finalizeEvent: VideoRecordEvent.Finalize? = null
+                    val recording =
+                        videoCapture.output
+                            .prepareRecording(context, FileOutputOptions.Builder(mp4File).build())
+                            .start(ContextCompat.getMainExecutor(context)) { event ->
+                                when (event) {
+                                    is VideoRecordEvent.Status -> {
+                                        if (
+                                            event.recordingStats.recordedDurationNanos >=
+                                                500_000_000L
+                                        ) {
+                                            progressLatch.countDown()
+                                        }
+                                    }
+                                    is VideoRecordEvent.Finalize -> {
+                                        finalizeEvent = event
+                                        finalizeLatch.countDown()
+                                    }
+                                }
+                            }
+                    try {
+                        assertWithMessage("Video recording progress timed out ($label)")
+                            .that(progressLatch.await(15, TimeUnit.SECONDS))
+                            .isTrue()
+                    } finally {
+                        recording.stop()
+                    }
+                    assertWithMessage("Video recording finalize timed out ($label)")
+                        .that(finalizeLatch.await(15, TimeUnit.SECONDS))
+                        .isTrue()
+                    val finalized = requireNotNull(finalizeEvent)
+                    assertWithMessage(
+                            "Video recording failed ($label): error=${finalized.error}, " +
+                                "cause=${finalized.cause}"
+                        )
+                        .that(finalized.hasError())
+                        .isFalse()
+
+                    val retriever = MediaMetadataRetriever()
+                    try {
+                        retriever.setDataSource(mp4File.absolutePath)
+                        val durationMs =
+                            retriever
+                                .extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)
+                                ?.toLongOrNull() ?: 0L
+                        val videoWidth =
+                            retriever
+                                .extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH)
+                                ?.toIntOrNull() ?: 0
+                        val videoHeight =
+                            retriever
+                                .extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT)
+                                ?.toIntOrNull() ?: 0
+                        assertWithMessage("Video duration should be > 0 ($label)")
+                            .that(durationMs)
+                            .isGreaterThan(0L)
+                        assertWithMessage("Video width should be > 0 ($label)")
+                            .that(videoWidth)
+                            .isGreaterThan(0)
+                        assertWithMessage("Video height should be > 0 ($label)")
+                            .that(videoHeight)
+                            .isGreaterThan(0)
+                        val frame = retriever.getFrameAtTime(0)
+                        try {
+                            assertWithMessage("Decoded video frame should not be null ($label)")
+                                .that(frame)
+                                .isNotNull()
+                        } finally {
+                            frame?.recycle()
+                        }
+                    } finally {
+                        retriever.release()
+                    }
+                } finally {
+                    mp4File.delete()
+                }
+            }
+        } finally {
+            instrumentation.runOnMainSync {
+                if (listenerAdded) {
+                    effect.removeListener(llbListener)
+                }
+                cameraProvider.unbindAll()
+            }
+            lifecycleOwner.pauseAndStop()
+            lifecycleOwner.destroy()
+        }
+    }
+
+    private fun verifyImageCaptureSnapshot(imageCapture: ImageCapture, label: String): Int {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val jpegFile = File.createTempFile("llb_capture_", ".jpg", context.cacheDir)
+        try {
+            val saveLatch = CountDownLatch(1)
+            var saveError: ImageCaptureException? = null
+            imageCapture.takePicture(
+                ImageCapture.OutputFileOptions.Builder(jpegFile).build(),
+                ContextCompat.getMainExecutor(context),
+                object : ImageCapture.OnImageSavedCallback {
+                    override fun onImageSaved(outputFileResults: ImageCapture.OutputFileResults) {
+                        saveLatch.countDown()
+                    }
+
+                    override fun onError(exception: ImageCaptureException) {
+                        saveError = exception
+                        saveLatch.countDown()
+                    }
+                },
+            )
+            assertWithMessage("ImageCapture timed out ($label)")
+                .that(saveLatch.await(15, TimeUnit.SECONDS))
+                .isTrue()
+            assertWithMessage("ImageCapture failed ($label): ${saveError?.message}")
+                .that(saveError)
+                .isNull()
+
+            val decodeOptions = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            BitmapFactory.decodeFile(jpegFile.absolutePath, decodeOptions)
+            assertWithMessage("JPEG width should be > 0 ($label)")
+                .that(decodeOptions.outWidth)
+                .isGreaterThan(0)
+            assertWithMessage("JPEG height should be > 0 ($label)")
+                .that(decodeOptions.outHeight)
+                .isGreaterThan(0)
+            val exifRotation = ExifInterface(jpegFile.absolutePath).rotationDegrees
+            val actualOriented =
+                orientedSize(decodeOptions.outWidth, decodeOptions.outHeight, exifRotation)
+            var resInfo: ResolutionInfo? = null
+            instrumentation.runOnMainSync { resInfo = imageCapture.resolutionInfo }
+            val capturedResInfo =
+                requireNotNull(resInfo) { "Missing ImageCapture.resolutionInfo ($label)" }
+            val crop = capturedResInfo.cropRect
+            val expectedOriented =
+                orientedSize(crop.width(), crop.height(), capturedResInfo.rotationDegrees)
+            assertWithMessage(
+                    "JPEG display dimensions mismatch ($label): exifRot=$exifRotation, " +
+                        "resInfo=$capturedResInfo"
+                )
+                .that(actualOriented)
+                .isEqualTo(expectedOriented)
+            return capturedResInfo.rotationDegrees
+        } finally {
+            jpegFile.delete()
+        }
+    }
+
+    private fun orientedSize(width: Int, height: Int, rotationDegrees: Int): Pair<Int, Int> =
+        if (rotationDegrees % 180 == 90) height to width else width to height
 
     /**
      * Verifies switching camera lens facing between Rear (`Facing: Back`) and Front (`Facing:
@@ -795,6 +1180,7 @@ class LowLightBoostEffectDeviceTest {
         mode: String? = null,
         lens: String? = null,
         target: String? = null,
+        llbEnabled: Boolean? = null,
         frameCountProvider: () -> Long,
     ): Intent {
         prepareDeviceForActivityLaunch()
@@ -805,6 +1191,7 @@ class LowLightBoostEffectDeviceTest {
                     mode?.let { putExtra(LowLightBoostEffectActivity.EXTRA_MODE, it) }
                     lens?.let { putExtra(LowLightBoostEffectActivity.EXTRA_LENS, it) }
                     target?.let { putExtra(LowLightBoostEffectActivity.EXTRA_TARGET, it) }
+                    llbEnabled?.let { putExtra(LowLightBoostEffectActivity.EXTRA_LLB_ENABLED, it) }
                     addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
                 }
             } else {
@@ -814,6 +1201,7 @@ class LowLightBoostEffectDeviceTest {
                     mode?.let { putExtra(LowLightBoostEffectActivity.EXTRA_MODE, it) }
                     lens?.let { putExtra(LowLightBoostEffectActivity.EXTRA_LENS, it) }
                     target?.let { putExtra(LowLightBoostEffectActivity.EXTRA_TARGET, it) }
+                    llbEnabled?.let { putExtra(LowLightBoostEffectActivity.EXTRA_LLB_ENABLED, it) }
                     addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
                 }
             }
