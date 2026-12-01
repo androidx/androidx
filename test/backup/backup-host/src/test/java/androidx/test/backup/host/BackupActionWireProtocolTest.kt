@@ -525,7 +525,7 @@ class BackupActionWireProtocolTest {
     }
 
     /**
-     * Verify gets the arguments with the data of populate, whose values win, but not its status.
+     * Verify gets its arguments with the data of populate, whose values win, but not its status.
      */
     @Test
     fun customDataPassesTheDataOfPopulateToVerify() {
@@ -533,11 +533,12 @@ class BackupActionWireProtocolTest {
             StorageDomain.CustomData(
                 populateAction = "com.example.CreateKeyAction",
                 verifyAction = "com.example.VerifyKeyAction",
-                args = mapOf("rp_id" to "example.com", "user" to "sarah", "status" to "new"),
+                populateArgs = mapOf("rp_id" to "example.com"),
+                verifyArgs = mapOf("rp_id" to "example.com", "user" to "sarah", "status" to "new"),
             )
 
         assertEquals(
-            "com.example.CreateKeyAction" to domain.args,
+            "com.example.CreateKeyAction" to mapOf("rp_id" to "example.com"),
             BackupActionWireProtocol.populateCall(domain),
         )
         assertEquals(
@@ -557,6 +558,36 @@ class BackupActionWireProtocolTest {
                     "error" to "",
                 ),
             ),
+        )
+    }
+
+    @Test
+    fun customDataPassesVerifyArgsToTheVerifyAction() {
+        val domain =
+            StorageDomain.CustomData(
+                populateAction = "com.example.SignInAction",
+                verifyAction = "com.example.VerifySessionAction",
+                populateArgs = mapOf("username" to "alice@example.com", "cloudBackup" to "false"),
+                verifyArgs =
+                    mapOf(
+                        "expectedUsername" to "alice@example.com",
+                        "allowForegroundFallback" to "true",
+                    ),
+            )
+
+        assertEquals(
+            "com.example.SignInAction" to
+                mapOf("username" to "alice@example.com", "cloudBackup" to "false"),
+            BackupActionWireProtocol.populateCall(domain),
+        )
+        assertEquals(
+            "com.example.VerifySessionAction" to
+                mapOf(
+                    "expectedUsername" to "alice@example.com",
+                    "allowForegroundFallback" to "true",
+                    "credentialId" to "cred-1",
+                ),
+            BackupActionWireProtocol.verifyCall(domain, mapOf("credentialId" to "cred-1")),
         )
     }
 

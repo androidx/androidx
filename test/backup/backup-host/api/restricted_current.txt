@@ -111,8 +111,8 @@ package androidx.test.backup.host {
     method public void afterEach(org.junit.jupiter.api.extension.ExtensionContext context);
     method public void beforeAll(org.junit.jupiter.api.extension.ExtensionContext context);
     method public void beforeEach(org.junit.jupiter.api.extension.ExtensionContext context);
-    method public Object resolveParameter(org.junit.jupiter.api.extension.ParameterContext? parameterContext, org.junit.jupiter.api.extension.ExtensionContext? extensionContext);
-    method public boolean supportsParameter(org.junit.jupiter.api.extension.ParameterContext? parameterContext, org.junit.jupiter.api.extension.ExtensionContext? extensionContext);
+    method public Object resolveParameter(org.junit.jupiter.api.extension.ParameterContext parameterContext, org.junit.jupiter.api.extension.ExtensionContext extensionContext);
+    method public boolean supportsParameter(org.junit.jupiter.api.extension.ParameterContext parameterContext, org.junit.jupiter.api.extension.ExtensionContext extensionContext);
   }
 
   public final class BackupTransportMode {
@@ -172,14 +172,15 @@ package androidx.test.backup.host {
 
   public static final class StorageDomain.CustomData extends androidx.test.backup.host.StorageDomain {
     ctor public StorageDomain.CustomData(String populateAction, String verifyAction);
-    ctor @BytecodeOnly public StorageDomain.CustomData(String!, String!, java.util.Map!, int, kotlin.jvm.internal.DefaultConstructorMarker!);
-    ctor public StorageDomain.CustomData(String populateAction, String verifyAction, optional java.util.Map<java.lang.String,java.lang.String> args);
-    method @InaccessibleFromKotlin public java.util.Map<java.lang.String,java.lang.String> getArgs();
+    ctor public StorageDomain.CustomData(String populateAction, String verifyAction, java.util.Map<java.lang.String,java.lang.String> populateArgs, java.util.Map<java.lang.String,java.lang.String> verifyArgs);
     method @InaccessibleFromKotlin public String getPopulateAction();
+    method @InaccessibleFromKotlin public java.util.Map<java.lang.String,java.lang.String> getPopulateArgs();
     method @InaccessibleFromKotlin public String getVerifyAction();
-    property public java.util.Map<java.lang.String,java.lang.String> args;
+    method @InaccessibleFromKotlin public java.util.Map<java.lang.String,java.lang.String> getVerifyArgs();
     property public String populateAction;
+    property public java.util.Map<java.lang.String,java.lang.String> populateArgs;
     property public String verifyAction;
+    property public java.util.Map<java.lang.String,java.lang.String> verifyArgs;
   }
 
   public static final class StorageDomain.DataStorePreference extends androidx.test.backup.host.StorageDomain {

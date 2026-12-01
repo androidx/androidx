@@ -294,7 +294,7 @@ public object BackupActionValues {
  * Denotes that the annotated [String] is an action input key — typically one of the constants in
  * [BackupActionInputKeys], or a key defined by a custom [BackupDeviceAction].
  */
-@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX)
+@RestrictTo(RestrictTo.Scope.LIBRARY)
 @Retention(AnnotationRetention.SOURCE)
 @StringDef(
     BackupActionInputKeys.STORAGE_TYPE,
@@ -329,7 +329,7 @@ public annotation class BackupActionInputKey
  * Denotes that the annotated [String] is an action output key — typically one of the constants in
  * [BackupActionOutputKeys], or a key produced by a custom [BackupDeviceAction].
  */
-@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX)
+@RestrictTo(RestrictTo.Scope.LIBRARY)
 @Retention(AnnotationRetention.SOURCE)
 @StringDef(BackupActionOutputKeys.STATUS, BackupActionOutputKeys.ERROR, open = true)
 @Target(
@@ -349,7 +349,7 @@ public annotation class BackupActionOutputKey
  * The set is open because [BackupDeviceActionResult.isSuccess] deliberately tolerates an
  * unrecognized status, so a custom action reporting, say, `"verified"` is not a lint error.
  */
-@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX)
+@RestrictTo(RestrictTo.Scope.LIBRARY)
 @Retention(AnnotationRetention.SOURCE)
 @StringDef(BackupActionValues.STATUS_SUCCESS, BackupActionValues.STATUS_FAILURE, open = true)
 @Target(
