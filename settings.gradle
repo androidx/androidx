@@ -365,7 +365,11 @@ Set<BuildType> requestedFilter
 requestedFilter = createRequestedFilter()
 
 boolean shouldIncludeForFilter(List<BuildType> includeList, String name) {
-    if (includeList.empty || requestedFilter == null) return true
+    if (requestedFilter == null) return true
+    if (requestedFilter.size() == 1 && requestedFilter.contains(BuildType.MAC)) {
+        return includeList.contains(BuildType.MAC) || projectDependencyGraph.isMacProject(name)
+    }
+    if (includeList.empty) return true
     for (BuildType type : includeList) {
         if (requestedFilter.contains(type)) return true
     }
