@@ -351,16 +351,12 @@ internal sealed class Operation(
         }
     }
 
-    object RemoveTailGroupsAndValues : Operation(ints = 2) {
-        inline val FirstTailGroupToRemove
-            get() = 0
-
+    object RemoveTailGroupsAndValues : Operation(ints = 1) {
         inline val TailSlotCount
-            get() = 1
+            get() = 0
 
         override fun intParamName(parameter: IntParameter): String =
             when (parameter) {
-                FirstTailGroupToRemove -> "firstTailGroupToRemove"
                 TailSlotCount -> "tailSlotCount"
                 else -> super.intParamName(parameter)
             }
@@ -372,11 +368,10 @@ internal sealed class Operation(
             errorContext: OperationErrorContext?,
         ) {
             val tailSlotCount = getInt(TailSlotCount)
-            val firstTailGroupToRemove = getInt(FirstTailGroupToRemove)
 
             slots.visitTailSlotsInRememberOrder(
                 inGroup = slots.parentGroup,
-                firstTailGroupToVisit = firstTailGroupToRemove,
+                firstTailGroupToVisit = slots.currentGroup,
                 tailSlots = tailSlotCount,
             ) { _, _, value ->
                 when (value) {
@@ -388,10 +383,6 @@ internal sealed class Operation(
             }
 
             slots.trimSlots(tailSlotCount)
-
-            while (slots.currentGroup != firstTailGroupToRemove) {
-                slots.skipGroup()
-            }
 
             while (slots.currentGroup >= 0) {
                 slots.removeGroup(true)

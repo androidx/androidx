@@ -2240,6 +2240,43 @@ class MovableContentTests {
             }
         }
     }
+
+    @Test // b/591800036
+    fun moveWhileRemovingTailGroups() = compositionTest {
+        var inMain by mutableStateOf(true)
+        var itemCount by mutableIntStateOf(2)
+        val objects = List(itemCount + 1) { RememberedObject() }
+
+        val content = movableContentOf {
+            remember { objects.first() }
+            repeat(itemCount) { index ->
+                remember { objects[index + 1] }
+                Text("Item $index")
+            }
+        }
+
+        compose {
+            if (inMain) {
+                Text("Padding")
+                content()
+            } else {
+                DeferredSubcompose { content() }
+            }
+        }
+        validate {
+            Text("Padding")
+            Text("Item 0")
+            Text("Item 1")
+        }
+        objects.forEach { assertTrue(it.isLive) }
+
+        inMain = false
+        itemCount = 1
+
+        expectChanges()
+        validate { DeferredSubcompose { Text("Item 0") } }
+        objects.forEachIndexed { index, it -> assertEquals(index < 2, it.isLive) }
+    }
 }
 
 @Stable

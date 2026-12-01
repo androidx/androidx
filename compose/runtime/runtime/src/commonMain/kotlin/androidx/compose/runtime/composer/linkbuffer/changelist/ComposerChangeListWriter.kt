@@ -245,13 +245,10 @@ internal class ComposerChangeListWriter(
         changeList.pushAppendValue(value)
     }
 
-    fun removeTailGroupsAndValues(firstTailGroupToRemove: GroupAddress, count: Int) {
-        if (firstTailGroupToRemove >= 0 || count > 0) {
+    fun removeTailGroupsAndValues(tailSlotCount: Int) {
+        if (reader.currentGroup >= 0 || tailSlotCount > 0) {
             pushSlotOperationPreamble()
-            changeList.pushRemoveTailGroupsAndValues(
-                firstTailGroupToRemove = firstTailGroupToRemove,
-                count = count,
-            )
+            changeList.pushRemoveTailGroupsAndValues(tailSlotCount = tailSlotCount)
         }
     }
 

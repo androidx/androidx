@@ -32,7 +32,6 @@ import androidx.compose.runtime.SlotStorage
 import androidx.compose.runtime.composeRuntimeError
 import androidx.compose.runtime.composer.RememberManager
 import androidx.compose.runtime.composer.gapbuffer.changelist.OperationErrorContext
-import androidx.compose.runtime.composer.linkbuffer.GroupAddress
 import androidx.compose.runtime.composer.linkbuffer.GroupHandle
 import androidx.compose.runtime.composer.linkbuffer.LinkAnchor
 import androidx.compose.runtime.composer.linkbuffer.SlotAddress
@@ -160,13 +159,11 @@ internal class ChangeList : Changes() {
         operations.push(AppendValue) { setObject(AppendValue.Value, value) }
     }
 
-    fun pushRemoveTailGroupsAndValues(firstTailGroupToRemove: GroupAddress, count: Int) {
+    fun pushRemoveTailGroupsAndValues(tailSlotCount: Int) {
         operations.push(RemoveTailGroupsAndValues) {
-            setInts(
-                RemoveTailGroupsAndValues.FirstTailGroupToRemove,
-                firstTailGroupToRemove,
+            setInt(
                 RemoveTailGroupsAndValues.TailSlotCount,
-                count,
+                tailSlotCount,
             )
         }
     }
