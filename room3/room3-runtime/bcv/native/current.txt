@@ -476,6 +476,7 @@ final fun androidx.room3.util/bufferStatement(androidx.sqlite/SQLiteStatement): 
 final fun androidx.room3.util/getColumnIndex(androidx.sqlite/SQLiteStatement, kotlin/String): kotlin/Int // androidx.room3.util/getColumnIndex|getColumnIndex(androidx.sqlite.SQLiteStatement;kotlin.String){}[0]
 final fun androidx.room3.util/getColumnIndexOrThrow(androidx.sqlite/SQLiteStatement, kotlin/String): kotlin/Int // androidx.room3.util/getColumnIndexOrThrow|getColumnIndexOrThrow(androidx.sqlite.SQLiteStatement;kotlin.String){}[0]
 final fun androidx.room3.util/joinIntoString(kotlin.collections/List<kotlin/Int>?): kotlin/String? // androidx.room3.util/joinIntoString|joinIntoString(kotlin.collections.List<kotlin.Int>?){}[0]
+final fun androidx.room3.util/lowercaseAscii(kotlin/String): kotlin/String // androidx.room3.util/lowercaseAscii|lowercaseAscii(kotlin.String){}[0]
 final fun androidx.room3.util/splitToIntList(kotlin/String?): kotlin.collections/List<kotlin/Int>? // androidx.room3.util/splitToIntList|splitToIntList(kotlin.String?){}[0]
 final fun androidx.room3.util/stringError(): kotlin/String // androidx.room3.util/stringError|stringError(){}[0]
 final fun androidx.room3.util/wrapMappedColumns(androidx.sqlite/SQLiteStatement, kotlin/Array<kotlin/String>, kotlin/IntArray): androidx.sqlite/SQLiteStatement // androidx.room3.util/wrapMappedColumns|wrapMappedColumns(androidx.sqlite.SQLiteStatement;kotlin.Array<kotlin.String>;kotlin.IntArray){}[0]

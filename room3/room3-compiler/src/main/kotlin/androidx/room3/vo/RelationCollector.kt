@@ -20,6 +20,7 @@ import androidx.room3.BuiltInColumnTypeConverters
 import androidx.room3.compiler.codegen.CodeLanguage
 import androidx.room3.compiler.codegen.XCodeBlock
 import androidx.room3.compiler.codegen.XCodeBlock.Builder.Companion.applyTo
+import androidx.room3.compiler.codegen.XMemberName.Companion.packageMember
 import androidx.room3.compiler.codegen.XTypeName
 import androidx.room3.compiler.processing.XNullability
 import androidx.room3.compiler.processing.XType
@@ -31,8 +32,10 @@ import androidx.room3.ext.KotlinCollectionMemberNames.MUTABLE_LIST_OF
 import androidx.room3.ext.KotlinCollectionMemberNames.MUTABLE_SET_OF
 import androidx.room3.ext.KotlinTypeNames
 import androidx.room3.ext.RoomTypeNames.BYTE_ARRAY_WRAPPER
+import androidx.room3.ext.RoomTypeNames.STRING_UTIL
 import androidx.room3.ext.capitalize
 import androidx.room3.ext.stripNonJava
+import androidx.room3.parser.Collate
 import androidx.room3.parser.ParsedQuery
 import androidx.room3.parser.SQLTypeAffinity
 import androidx.room3.parser.SqlParser
@@ -421,25 +424,31 @@ data class RelationCollector(
             }
             val resultInfo = parsedQuery.resultInfo
 
+            // Columns matched in the relation query's WHERE clause govern key equality in SQLite.
+            val keyColumns = relation.junction?.parentProperties ?: relation.entityProperties
             val parentKeyColumnReaders =
                 relation.parentProperties.mapIndexed { index, prop ->
-                    context.typeAdapterStore.findStatementValueReader(
-                        output =
-                            affinityTypes[index].let {
-                                if (!prop.nonNull) it.makeNullable() else it
-                            },
-                        affinity = affinities[index],
-                    )
+                    context.typeAdapterStore
+                        .findStatementValueReader(
+                            output =
+                                affinityTypes[index].let {
+                                    if (!prop.nonNull) it.makeNullable() else it
+                                },
+                            affinity = affinities[index],
+                        )
+                        ?.withKeyCollation(keyColumns[index], affinityTypeNames[index])
                 }
             val entityKeyColumnReaders =
                 relation.entityProperties.mapIndexed { index, prop ->
-                    context.typeAdapterStore.findStatementValueReader(
-                        output =
-                            affinityTypes[index].let {
-                                if (!prop.nonNull) it.makeNullable() else it
-                            },
-                        affinity = affinities[index],
-                    )
+                    context.typeAdapterStore
+                        .findStatementValueReader(
+                            output =
+                                affinityTypes[index].let {
+                                    if (!prop.nonNull) it.makeNullable() else it
+                                },
+                            affinity = affinities[index],
+                        )
+                        ?.withKeyCollation(keyColumns[index], affinityTypeNames[index])
                 }
             if (
                 parentKeyColumnReaders.any { it == null } ||
@@ -715,6 +724,48 @@ data class RelationCollector(
                     type = keySet,
                     queryParamAdapter = queryParamAdapter,
                 )
+            }
+        }
+
+        private fun StatementValueReader.withKeyCollation(
+            keyColumn: Property,
+            affinityTypeName: XTypeName,
+        ): StatementValueReader =
+            if (keyColumn.collate == Collate.NOCASE && affinityTypeName == CommonTypeNames.STRING) {
+                NoCaseKeyReader(typeMirror())
+            } else {
+                this
+            }
+    }
+}
+
+/** Reads a TEXT relation key folded like SQLite's NOCASE so map lookups match the SQL query. */
+private class NoCaseKeyReader(private val out: XType) : StatementValueReader {
+    override fun affinity(): SQLTypeAffinity = SQLTypeAffinity.TEXT
+
+    override fun typeMirror(): XType = out
+
+    override fun readFromStatement(
+        outVarName: String,
+        stmtVarName: String,
+        indexVarName: String,
+        scope: CodeGenScope,
+    ) {
+        val read =
+            XCodeBlock.of(
+                "%M(%L.getText(%L))",
+                STRING_UTIL.packageMember("lowercaseAscii"),
+                stmtVarName,
+                indexVarName,
+            )
+        scope.builder.apply {
+            if (out.nullability == XNullability.NONNULL) {
+                addStatement("%L = %L", outVarName, read)
+            } else {
+                beginControlFlow("if (%L.isNull(%L))", stmtVarName, indexVarName)
+                    .addStatement("%L = null", outVarName)
+                nextControlFlow("else").addStatement("%L = %L", outVarName, read)
+                endControlFlow()
             }
         }
     }
