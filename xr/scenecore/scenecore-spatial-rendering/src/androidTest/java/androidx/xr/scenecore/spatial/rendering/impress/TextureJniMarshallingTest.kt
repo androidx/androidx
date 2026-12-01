@@ -19,7 +19,9 @@ package androidx.xr.scenecore.spatial.rendering.impress
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.SdkSuppress
 import com.google.common.truth.Truth.assertThat
+import java.io.IOException
 import kotlin.test.assertFailsWith
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.runBlocking
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -31,6 +33,7 @@ class TextureJniMarshallingTest : BaseJniMarshallingTest() {
 
     companion object {
         private const val TEST_TEXTURE_PATH = "assets/texture.png"
+        private const val TEST_TEXTURE_KEY = "texture_key"
         private const val TEST_NATIVE_TOKEN = 12345L
         private const val TEST_IBL_TOKEN = 789L
         private const val TEST_ERROR_MESSAGE = "Test C++ Failure From Marshalling Test"
@@ -55,6 +58,54 @@ class TextureJniMarshallingTest : BaseJniMarshallingTest() {
         val exception = assertFailsWith<Exception> { mImpressApi.loadTexture(TEST_TEXTURE_PATH) }
 
         assertThat(exception).hasMessageThat().contains(TEST_ERROR_MESSAGE)
+    }
+
+    @Test
+    fun loadTexture_withByteArray_marshallsCorrectly() = runBlocking {
+        val testSize = 1024
+        val testData = generateTestPattern(testSize)
+        ImpressApiTestHelper.nativeSetExpectedLoadTextureAssetTestPattern(
+            testSize,
+            TEST_TEXTURE_KEY,
+        )
+        ImpressApiTestHelper.nativeSetLoadTextureAssetSuccess(TEST_NATIVE_TOKEN)
+
+        val texture = mImpressApi.loadTexture(testData, TEST_TEXTURE_KEY)
+
+        assertThat(texture.nativeHandle).isEqualTo(TEST_NATIVE_TOKEN)
+    }
+
+    @Test
+    fun loadTexture_withByteArray_propagatesFailure() = runBlocking {
+        val testSize = 1024
+        val testData = generateTestPattern(testSize)
+        ImpressApiTestHelper.nativeSetExpectedLoadTextureAssetTestPattern(
+            testSize,
+            TEST_TEXTURE_KEY,
+        )
+        ImpressApiTestHelper.nativeSetLoadTextureAssetFailure(TEST_ERROR_MESSAGE)
+
+        val exception =
+            assertFailsWith<IOException> { mImpressApi.loadTexture(testData, TEST_TEXTURE_KEY) }
+
+        assertThat(exception).hasMessageThat().contains(TEST_ERROR_MESSAGE)
+    }
+
+    @Test
+    fun loadTexture_withByteArray_propagatesCancellation(): Unit = runBlocking {
+        val testSize = 1024
+        val testData = generateTestPattern(testSize)
+        ImpressApiTestHelper.nativeSetExpectedLoadTextureAssetTestPattern(
+            testSize,
+            TEST_TEXTURE_KEY,
+        )
+        ImpressApiTestHelper.nativeSetLoadTextureAssetFailure(
+            "Failed to load texture: CANCELLED: $TEST_ERROR_MESSAGE."
+        )
+
+        assertFailsWith<CancellationException> {
+            mImpressApi.loadTexture(testData, TEST_TEXTURE_KEY)
+        }
     }
 
     @Test

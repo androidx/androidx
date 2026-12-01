@@ -27,6 +27,12 @@ internal class FakeTexture : TextureResource {
     /** The [Uri] the texture was loaded from, or `null` if it wasn't loaded from a [Uri]. */
     var uri: Uri? = null
 
+    /**
+     * The encoded image data the texture was loaded from, or an empty array if it wasn't loaded
+     * from a byte array.
+     */
+    var assetData: ByteArray = ByteArray(0)
+
     /** Whether this texture has been destroyed. */
     var isDestroyed: Boolean = false
 }

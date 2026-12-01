@@ -112,6 +112,8 @@ final class ImpressApiTestHelper {
 
     static native void nativeSetLoadTextureAssetFailure(String message);
 
+    static native void nativeSetExpectedLoadTextureAssetTestPattern(int size, String key);
+
     static native void nativeSetExpectedBorrowReflectionTexture();
 
     static native void nativeSetBorrowReflectionTextureSuccessToken(long token);

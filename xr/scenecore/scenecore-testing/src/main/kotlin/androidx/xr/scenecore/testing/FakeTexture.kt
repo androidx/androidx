@@ -51,6 +51,16 @@ public class FakeTexture internal constructor(internal var fakeInternal: Interna
             fakeInternal.uri = value
         }
 
+    /**
+     * The encoded image data the texture was loaded from, or an empty array if it wasn't loaded
+     * from a byte array.
+     */
+    public var assetData: ByteArray
+        get() = fakeInternal.assetData
+        set(value) {
+            fakeInternal.assetData = value
+        }
+
     /** Whether this texture has been destroyed. */
     public var isDestroyed: Boolean
         get() = fakeInternal.isDestroyed

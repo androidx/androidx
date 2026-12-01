@@ -155,6 +155,20 @@ public interface RenderingRuntime : JxrRuntime {
      */
     public suspend fun loadTextureByUri(uri: Uri): TextureResource
 
+    /**
+     * Loads a texture resource from a byte array.
+     *
+     * Each call loads a new, independent resource, even if [assetData] has the same contents as the
+     * data of an earlier call.
+     *
+     * Implementations must copy [assetData] before suspending, so changing the array afterwards
+     * doesn't affect the loaded resource.
+     *
+     * @param assetData The contents of an encoded image file, such as a PNG, JPEG or WebP file.
+     * @return The loaded texture.
+     */
+    public suspend fun loadTextureByByteArray(assetData: ByteArray): TextureResource
+
     /** Borrows the reflection texture from the currently set environment IBL. */
     public fun borrowReflectionTexture(): TextureResource?
 

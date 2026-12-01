@@ -473,6 +473,47 @@ class SpatialRenderingRuntimeTest {
     }
 
     @Test
+    fun loadTextureByByteArray_offMainThread_throwsIllegalStateException() {
+        val assetData = byteArrayOf(1, 2, 3)
+
+        val exception =
+            assertFailsWith<IllegalStateException> {
+                runBlocking(Dispatchers.Default) {
+                    renderingRuntime.loadTextureByByteArray(assetData)
+                }
+            }
+
+        assertThat(exception).hasMessageThat().contains("main thread")
+        assertThat(recordingImpressApi.textureByteArrayLoads).isEmpty()
+    }
+
+    @Test
+    fun loadTextureByByteArray_onMainThread_passesDataAndGeneratedKeyToImpress() {
+        val assetData = byteArrayOf(1, 2, 3)
+
+        val texture = runBlocking { renderingRuntime.loadTextureByByteArray(assetData) }
+
+        val (data, key) = recordingImpressApi.textureByteArrayLoads.single()
+        assertThat(data).isSameInstanceAs(assetData)
+        assertThat(key).startsWith("jxr-bytes:")
+        assertThat(key).doesNotContain("/")
+        assertThat(key).doesNotContain(".")
+        assertThat(fakeImpressApi.getTextureImages().values).containsExactly(texture)
+    }
+
+    @Test
+    fun loadTextureByByteArray_withSameData_passesNewKeyEachCall() {
+        val assetData = byteArrayOf(1, 2, 3)
+
+        runBlocking { renderingRuntime.loadTextureByByteArray(assetData) }
+        runBlocking { renderingRuntime.loadTextureByByteArray(assetData) }
+
+        val loads = recordingImpressApi.textureByteArrayLoads
+        assertThat(loads).hasSize(2)
+        assertThat(loads[1].second).isNotEqualTo(loads[0].second)
+    }
+
+    @Test
     fun destroyTexture_removesTexture() {
         val texture = loadTexture() as Texture
         val initialTextureCount = fakeImpressApi.getTextureImages().size
@@ -713,6 +754,7 @@ private class RecordingImpressApi(private val delegate: ImpressApi) : ImpressApi
     val gltfByteArrayLoads = mutableListOf<Pair<ByteArray, String>>()
     val imageBasedLightingByteArrayLoads = mutableListOf<Pair<ByteArray, String>>()
     val texturePathLoads = mutableListOf<String>()
+    val textureByteArrayLoads = mutableListOf<Pair<ByteArray, String>>()
 
     override suspend fun loadGltfAsset(data: ByteArray, key: String): GltfModel {
         gltfByteArrayLoads += data to key
@@ -727,5 +769,10 @@ private class RecordingImpressApi(private val delegate: ImpressApi) : ImpressApi
     override suspend fun loadTexture(path: String): Texture {
         texturePathLoads += path
         return delegate.loadTexture(path)
+    }
+
+    override suspend fun loadTexture(data: ByteArray, key: String): Texture {
+        textureByteArrayLoads += data to key
+        return delegate.loadTexture(data, key)
     }
 }

@@ -726,6 +726,17 @@ public interface ImpressApi {
     public suspend fun loadTexture(path: String): Texture
 
     /**
+     * Loads a texture from encoded image data in a byte array. Native Impress copies [data]
+     * synchronously before the JNI entry point returns.
+     *
+     * @param data The encoded image data, such as the contents of a PNG file.
+     * @param key The cache key of the decoded image. While an image with the same key is cached,
+     *   Impress reuses it and ignores [data], so pass a new key to get an independent texture.
+     * @return The loaded texture.
+     */
+    public suspend fun loadTexture(data: ByteArray, key: String): Texture
+
+    /**
      * This method borrows the reflection texture from the currently set environment IBL.
      *
      * @return A texture that can be used to reference the texture in other JNI calls.

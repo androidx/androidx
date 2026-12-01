@@ -203,6 +203,14 @@ private constructor(
         return impressApi.loadTexture(uri.normalizeScheme().toString())
     }
 
+    @SuppressWarnings("RestrictTo")
+    override suspend fun loadTextureByByteArray(assetData: ByteArray): TextureResource {
+        check(Looper.getMainLooper().isCurrentThread) {
+            "This method must be called on the main thread."
+        }
+        return impressApi.loadTexture(assetData, newByteArrayAssetKey())
+    }
+
     override fun borrowReflectionTexture(): TextureResource? {
         return impressApi.borrowReflectionTexture()
     }

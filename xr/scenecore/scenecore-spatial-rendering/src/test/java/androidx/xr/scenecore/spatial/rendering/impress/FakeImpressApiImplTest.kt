@@ -610,6 +610,16 @@ class FakeImpressApiImplTest {
     }
 
     @Test
+    fun loadTexture_withByteArrayAndKey_loadsTexture() {
+        runBlocking {
+            val texture = fakeImpressApi.loadTexture(byteArrayOf(1, 2, 3), "FakeKey")
+
+            assertThat(fakeImpressApi.getTextureImages())
+                .containsExactly(texture.nativeHandle, texture)
+        }
+    }
+
+    @Test
     fun borrowReflectionTexture_returnsTexture() {
         val texture = fakeImpressApi.borrowReflectionTexture()
         assertThat(texture).isNotNull()

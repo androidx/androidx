@@ -516,6 +516,18 @@ class FakeRenderingRuntimeTest {
     }
 
     @Test
+    fun loadTextureByByteArray_returnsFakeTextureWithCopiedDataAndEmptyName() = runBlocking {
+        val assetData: ByteArray = byteArrayOf(1, 2, 3)
+
+        val texture = renderingRuntime.loadTextureByByteArray(assetData)
+        assetData.fill(0)
+
+        assertThat(texture).isInstanceOf<FakeTexture>()
+        assertThat((texture as FakeTexture).assetData).isEqualTo(byteArrayOf(1, 2, 3))
+        assertThat(texture.assetName).isEmpty()
+    }
+
+    @Test
     fun destroyTexture_marksTextureAsDestroyed() = runBlocking {
         val texture = renderingRuntime.loadTexture("test.png") as FakeTexture
         renderingRuntime.destroyTexture(texture)

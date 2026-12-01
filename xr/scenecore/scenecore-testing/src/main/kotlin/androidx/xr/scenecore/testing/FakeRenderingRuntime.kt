@@ -147,6 +147,9 @@ public class FakeRenderingRuntime(
     override suspend fun loadTextureByUri(uri: Uri): TextureResource =
         FakeTexture(internalRuntime.loadTextureByUri(uri) as InternalFakeTexture)
 
+    override suspend fun loadTextureByByteArray(assetData: ByteArray): TextureResource =
+        FakeTexture(internalRuntime.loadTextureByByteArray(assetData) as InternalFakeTexture)
+
     /**
      * For test purposes only.
      *
