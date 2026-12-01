@@ -825,6 +825,35 @@ class LiveDataTest {
         assertThat<List<Boolean>>(activeCalls, `is`(mutableListOf(true, false)))
     }
 
+    @Test
+    fun dispatchAfterObserverThrows() {
+        val throwingObserver =
+            Observer<String> { value ->
+                if (value == "boom") {
+                    throw IllegalStateException("boom")
+                }
+            }
+        val received = mutableListOf<String>()
+        liveData.observeForever(throwingObserver)
+        liveData.observeForever { received.add(it) }
+
+        var caught: IllegalStateException? = null
+        try {
+            liveData.value = "boom"
+        } catch (e: IllegalStateException) {
+            caught = e
+        }
+        assertThat(caught?.message, `is`("boom"))
+        assertThat(received, equalTo(emptyList()))
+
+        liveData.value = "after"
+        assertThat(received, equalTo(listOf("after")))
+
+        val lateReceived = mutableListOf<String>()
+        liveData.observeForever { lateReceived.add(it) }
+        assertThat(lateReceived, equalTo(listOf("after")))
+    }
+
     private fun getLiveDataInternalObserver(lifecycle: Lifecycle?): LifecycleEventObserver {
         val captor: KArgumentCaptor<LifecycleEventObserver> = argumentCaptor()
         verify(lifecycle)?.addObserver(captor.capture())
