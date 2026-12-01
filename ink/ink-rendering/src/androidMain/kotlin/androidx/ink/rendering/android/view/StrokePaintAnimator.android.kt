@@ -18,7 +18,6 @@ package androidx.ink.rendering.android.view
 
 import android.view.Choreographer
 import androidx.annotation.AnyThread
-import androidx.annotation.RestrictTo
 import androidx.annotation.UiThread
 import androidx.ink.brush.ExperimentalInkAnimationApi
 import androidx.ink.strokes.StrokePaintAnimationClock
@@ -37,7 +36,6 @@ import kotlin.jvm.JvmName
  * It is recommended to call `pause()` when finished using an animator, which will disable its
  * internal [Choreographer] callback and allow the animator to be garbage collected more quickly.
  */
-@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP) // FutureJetpackApi
 @ExperimentalInkAnimationApi
 public class StrokePaintAnimator public constructor() : StrokePaintAnimationClock {
     private var prevClockStateNanos: Long = 0L
