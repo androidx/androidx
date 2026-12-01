@@ -245,8 +245,10 @@ applicable. Prioritize clarity and conciseness.
             ignored in favor of shadow-loop patches (vs. 1 shared pure builder),
             custom flags/locks/test-only hooks/binary container parsers,
             CameraPipe DI/fake drift (`camera-camera2-pipe/AGENTS.md`), `>=
-            3`-site boilerplate, or missed 4-tree (`integration-tests/*`)
-            caller/SKU updates.
+            3`-site boilerplate, missed 4-tree (`integration-tests/*`)
+            caller/SKU updates, or complex/large-diff CLs / custom format or
+            protocol workarounds skipping wide AndroidX/platform/spec precedent
+            (`camerax-triage-and-quirks` Section 8 Pillar 2).
           - *(e) Hunk-Necessity, Provenance & Public Contracts*: Bucket `(c)`
             non-causal files/hunks (unnecessary legacy/unrelated hunk churn,
             **Self-Inflicted Cascade** triggers + downstream patches, avoidable
@@ -269,7 +271,10 @@ applicable. Prioritize clarity and conciseness.
         - Provide **concrete, copy-pasteable replacement code snippets** for
           each issue, verifying wide codebase context, single responsibility
           ("object job"), preservation of intentional workarounds, AndroidX /
-          Kotlin guidelines, and concurrency/lifecycle safety.
+          Kotlin guidelines, and concurrency/lifecycle safety. Tag any newly
+          reported issue with a `camerax-triage-and-quirks` Section `6.H`
+          Discovery Evidence tag (discarding unconfirmed candidates that fail
+          checks `(a)`–`(c)`).
     *   **Mode 2 — Issue Investigation, Root-Cause Triage & Behavioral
         Questions (Triage & Question Audit):**
         - **Anti-Confirmation-Bias & End-to-End Call-Chain Check**: Verify the
@@ -283,10 +288,13 @@ applicable. Prioritize clarity and conciseness.
           `camera-camera2` -> `camera-camera2-pipe`) to confirm the claimed
           root cause is the *first* causal failure (not a downstream symptom)
           and the behavior explanation is complete and accurate.
-        - **Code & Blame Verification**: Open every cited `file:line` in CameraX
-          and surrounding callers (plus `git --no-lazy-fetch blame` /
-          `git --no-lazy-fetch log` when explaining why code exists) to verify
-          the code actually behaves as claimed.
+        - **Code, Blame & Discovery Evidence Verification**: Open every cited
+          `file:line` in CameraX and surrounding callers (plus
+          `git --no-lazy-fetch blame` / `git --no-lazy-fetch log` when
+          explaining why code exists) to verify the code behaves as claimed,
+          and verify the `camerax-triage-and-quirks` Section `6.H` Discovery
+          Evidence tag (+ `Estimated Hit Likelihood` & 4-point Anti-Illusion
+          Check whenever unconfirmed on hardware).
         - **Rubric Classification & 5-Gate Audit**: Verify whether the diagnosis
           properly maps to Section 6 (Step 1 Internal Contract vs. Step 2
           Platform Spec vs. Step 3 Hardware/HAL Quirk vs. Sub-case 3B Test-Only
@@ -311,7 +319,9 @@ applicable. Prioritize clarity and conciseness.
           divergences in VINTF `Stream.aidl` / Camera2 Javadoc / CTS, share pure
           query/live builders and CameraX/AndroidX primitives, compare `>= 2`
           candidate placements across blast radius (non-target UseCases, quality
-          buckets, `StreamSharing`, `withQuirksForceEnabled(...)`), and score
+          buckets, `StreamSharing`, `withQuirksForceEnabled(...)`), survey wide
+          AndroidX/platform/spec precedent (`camerax-triage-and-quirks` Section
+          8 Pillar 2) on complex designs/workarounds, and score
           **`Elegance (1–10)`** and **`Safe-to-Go (1–10)`** (`>= 9/10` target
           under the Mode 1 rubric and Anti-Ping-Pong Numeric Floor Guard;
           lightweight `0`-edit Q&A exempt).
@@ -485,11 +495,14 @@ applicable. Prioritize clarity and conciseness.
                Pyramid migrations, or Section 1 4-layer package placement are
                in scope.
              - `camerax-triage-and-quirks`: Load when Mode 1 bug-fix / behavior
-               changes (`Section 6.B-6.F`), root-cause triage, HAL behavior,
-               `Quirk` scoping (`Sections 5-6`), Section 8 capability
-               abstractions, test skips/timeouts (`assume*`, `@Ignore`),
-               `DeviceQuirk`, Section 6.A test-skip / public-contract audits, or
-               public API behavior (`Section 6.A/6.E/6.F`) are in scope.
+               changes (`Section 6.B-6.F`), reporting/summarizing issues
+               (`Section 6.H`), root-cause triage, HAL behavior, `Quirk`
+               scoping (`Sections 5-6`), Section 8 capability abstractions or
+               Pillar 2 precedent checks (complex/large-diff CLs, custom
+               format/protocol workarounds, design docs), test skips/timeouts
+               (`assume*`, `@Ignore`), `DeviceQuirk`, Section 6.A test-skip /
+               public-contract audits, or public API behavior
+               (`Section 6.A/6.E/6.F`) are in scope.
              - `camera/camera-camera2-pipe/AGENTS.md`: Load whenever
                `camera/camera-camera2-pipe/` is in scope (Dagger `config/`
                wiring, coroutine/`AtomicFu` concurrency, simulators and fakes).

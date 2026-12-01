@@ -330,6 +330,13 @@ Authoring* bullet below alongside the fail-closed contract in their brief.
       other-author CLs, follow the canonical rule in
       `camerax-guidelines-governance/references/COMMIT_AND_AMEND.md`
       (*Unreviewed-CL Holistic Re-Evaluation vs. Assigned/Active Review Lock*).
+      For complex or large-diff CLs, custom format/protocol workarounds, or
+      major design docs, also verify a proportional **Wide Ecosystem &
+      Standard-Spec Precedent** check (`camerax-triage-and-quirks/SKILL.md`
+      Section 8 Pillar 2). Unconditionally confirm any newly reported issue
+      carries an accurate **Discovery Evidence & Anti-Illusion Confidence Tag**
+      (`camerax-triage-and-quirks/SKILL.md` Section 6.H) and that unconfirmed
+      candidates failing checks (a)–(c) are discarded rather than filed.
     - **Flexible Early Exit for Read-Only Deliverables (`0` Repository Files
       Modified — Mode 1 CL Reviews & Modes 2–5 Non-Code Q&A/Triage/Plans/
       Reports):** Adapt review depth by complexity:

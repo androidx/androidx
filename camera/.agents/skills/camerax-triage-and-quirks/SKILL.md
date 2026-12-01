@@ -513,6 +513,29 @@ Section 6.A User-Impact vs. Test-Only Gate; the orchestrating agent must
 recursively re-verify any subsequent semantic plan or code edit per **Step 6
 Checkpoint 2**.
 
+##### H. Issue Discovery Evidence & Anti-Illusion Confidence Tag
+Whenever filing or summarizing an issue, state how it was found right in the
+summary so reviewers can distinguish confirmed failures from hypotheses:
+1. **`Device Test Repro`**: Empirically reproduced on physical hardware or an
+   emulator (distinguish real end-to-end test vs. synthetic simulator harness,
+   plus `failing / total` device models).
+2. **`Logic Scan + Failure Log`**: Static source-code trace directly
+   corroborated by real failure logs, stack traces, or crash tombstones.
+3. **`Unit Test Only`**: Deterministic host/Robolectric repro with `0` observed
+   device hits yet.
+4. **`Logical Scan Only (Code Audit)`**: Static code inspection with `0`
+   observed runtime failures yet.
+- **Mandatory Likelihood Estimate & 4-Point Anti-Illusion Check (Both
+  `Unit Test Only` and `Logical Scan Only`)**: Whenever `0` empirical device
+  hits are observed yet, verify: (a) live reachable production callers exist
+  (not dead code); (b) no upstream or downstream guard, lock, or framework
+  invariant already blocks the state; (c) required API/HAL/OEM preconditions
+  occur on shipped Android builds; and (d) severity and likelihood are never
+  inflated without evidence. **Discard and do not file** any unconfirmed
+  candidate that fails `(a)`, `(b)`, or `(c)`; only after passing `(a)`–`(d)`,
+  include **`Estimated Hit Likelihood`** (`High ~70-95%`, `Medium ~30-70%`, or
+  `Low <30%`, labeled as an estimate).
+
 > [!NOTE]
 > **Internal Lab Automation & Fleet Query Tooling**:
 > If `$CAMERAX_INTERNAL_TOOLS_DIR/AGENTS_INTERNAL.md` exists—or if
@@ -569,11 +592,17 @@ pathway to engineer robust, architecturally sound solutions:
      §5.12 for video encoders, §5.4.1 for audio capture guarantees, §7.5 for
      camera specifications) and underlying standards (3GPP, RFCs). What does
      the platform strictly guarantee or mandate across all compliant devices?
-   - **Pillar 2: First-Party Ecosystem Precedent**: Inspect how first-party
-     Android libraries handle the same ambiguity (e.g. Media3 Transformer's
-     `EncoderUtil`, CTS verifiers, `frameworks/av` source). Match platform
-     design patterns (e.g. handling `FEATURE_HlgEditing` alongside
-     `FEATURE_HdrEditing`).
+   - **Pillar 2: Wide Ecosystem & Standard-Spec Precedent Gate**: Apply
+     proportionally before finalizing complex or large-diff CLs, custom
+     format/metadata/container/protocol workarounds (e.g. JPEG EXIF/MPF
+     reconciliation, codec/GL surface pipelines), or architectural design docs
+     (skip simple localized fixes): survey sibling AndroidX libraries, Android
+     platform/CTS verifiers/Skia/Media3 (`frameworks/av`, `EncoderUtil`,
+     `ExifInterface`), and official standards to match platform design patterns
+     (e.g. handling `FEATURE_HlgEditing` alongside `FEATURE_HdrEditing`), verify
+     whether an existing library already solves the problem, avoid known
+     production pitfalls, and cite confirming spec and ecosystem precedent in
+     the issue or review rationale.
    - **Pillar 3: Silicon & HAL Reality**: Determine whether a failure is an
      unrecoverable vendor driver defect or an architectural constraint that
      CameraX can safely avoid through proper capability negotiation.
