@@ -65,9 +65,6 @@ androidXMultiplatform {
         }
 
         androidMain.dependencies {
-            implementation("androidx.compose.ui:ui:1.11.0") {
-                because("Ensure we are using the Compose-UI 1.11 or above")
-            }
             // Converting `lifecycle-viewmodel-compose` to KMP and including a transitive
             // dependency on `lifecycle-livedata-core` triggered a Gradle bug. Adding the
             // `livedata` dependency directly works around the issue.
@@ -103,6 +100,12 @@ dependencies.constraints {
     // artifact with dependency to this androidx module.
     commonMainImplementation("org.jetbrains.androidx.lifecycle:lifecycle-viewmodel-compose:2.11.0") {
         because "prevents symbols duplication"
+    }
+
+    // Prevents runtime resolution failures. Ensures Compose UI provides LocalHostDefaultProvider
+    // for LocalViewModelStoreOwner without adding a direct dependency on compose:ui:ui.
+    androidMainImplementation("androidx.compose.ui:ui:1.11.0") {
+        because "Requires Compose 1.11+ to resolve LocalViewModelStoreOwner via LocalHostDefaultProvider"
     }
 }
 
