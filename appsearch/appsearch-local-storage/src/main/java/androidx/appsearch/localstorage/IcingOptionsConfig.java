@@ -338,6 +338,7 @@ public interface IcingOptionsConfig {
                 .setEnableOfflineObservers(Flags.enableOfflineObservers())
                 .setEnableHandleZeroFilledMagicRecovery(
                         Flags.enableHandleZeroFilledMagicRecovery())
+                .setEnablePinyinTransliteration(Flags.enablePinyinTransliteration())
                 .build();
     }
 }
