@@ -13,7 +13,12 @@ This skill enforces strict standards for Kotlin documentation (KDoc) in AndroidX
 
 Never use plain text for APIs, classes, or parameters if a link is possible.
 *   **Always Link**: Use `[ClassName]`, `[methodName]`, or `[parameterName]` for in-scope symbols.
-*   **Fully Qualified Links**: For out-of-scope symbols, use fully qualified paths: `[package.path.ClassName]`. Do not add imports for links.
+*   **Fully Qualified Links**: For out-of-scope symbols, use fully qualified paths: `[package.path.ClassName.methodName]`.
+    Do not add imports for links. Use `.`, not `#`, to separate classes from members in the qualified paths.
+*   **No class names for extension links**: To link to an extension function/property, do not include the receiver class name in the link.
+    Incorrect: `[Modifier.clip]`, correct: `[androidx.compose.ui.draw.clip]`.
+*   **No non-public links**: Do not link to non-public APIs from public APIs (the `@RestrictTo` annotation means an API is non-public).
+    Avoid referencing private APIs in public docs. If a private API must be mentioned, use code formatting (e.g. `InternalClass`).
 *   **No Vague Tasks**: Do not tell the user to configure something without linking to the configuration class/property.
 
 ---
@@ -148,6 +153,9 @@ For complex validation rules (like paragraph arrangement/nesting) or pipeline da
 
 ### 5. Multiplatform & Common Code Cleanliness
 When documenting multiplatform (`commonMain`) code, avoid platform-specific terminology (e.g., referring to "Android resources" in a common `ResourceFont` class) unless the API is explicitly platform-bound. Use platform-agnostic terms (e.g., "application or device resources").
+
+Do not link to platform-specific APIs (e.g. an API only defined in `androidMain` or from a jvm-only dependency) from `commonMain`.
+If a platform-specific API must be mentioned, use code formatting (e.g. `AndroidClass`).
 
 ### 6. Define Jargon for ESL Readers
 Define text-specific jargon (like "collapsed range" or "soft wrap") in plain English. For example, explain that a collapsed range represents a cursor position (start equals end), or describe soft wrap as automatic text wrapping to fit the container.
