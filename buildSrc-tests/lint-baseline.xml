@@ -408,15 +408,6 @@
 
     <issue
         id="GradleProjectIsolation"
-        message="Use isolated.rootProject instead of getRootProject"
-        errorLine1="            playgroundProjectOrArtifact(project.rootProject, name)"
-        errorLine2="                                                ~~~~~~~~~~~">
-        <location
-            file="${:buildSrc-tests*main*MAIN*sourceProvider*0*javaDir*3}/androidx/build/AndroidXExtension.kt"/>
-    </issue>
-
-    <issue
-        id="GradleProjectIsolation"
         message="Avoid using method findProject"
         errorLine1="                    allProjectsExist || findProject(otherGradlePath) != null"
         errorLine2="                                        ~~~~~~~~~~~">
@@ -571,8 +562,17 @@
     <issue
         id="GradleProjectIsolation"
         message="Avoid using method findProject"
-        errorLine1="    val requested = rootProject.findProject(path)"
-        errorLine2="                                ~~~~~~~~~~~">
+        errorLine1="    val requested = project.rootProject.findProject(path)"
+        errorLine2="                                        ~~~~~~~~~~~">
+        <location
+            file="${:buildSrc-tests*main*MAIN*sourceProvider*0*javaDir*3}/androidx/build/ProjectOrArtifact.kt"/>
+    </issue>
+
+    <issue
+        id="GradleProjectIsolation"
+        message="Use isolated.rootProject instead of getRootProject"
+        errorLine1="    val requested = project.rootProject.findProject(path)"
+        errorLine2="                            ~~~~~~~~~~~">
         <location
             file="${:buildSrc-tests*main*MAIN*sourceProvider*0*javaDir*3}/androidx/build/ProjectOrArtifact.kt"/>
     </issue>

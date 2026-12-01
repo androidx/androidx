@@ -367,16 +367,16 @@ abstract class AndroidXExtension(
 
     /**
      * Declare an optional project dependency on a project or its latest snapshot artifact. In AOSP
-     * builds this is a no-op and always returns a project reference
+     * builds this is a no-op and always returns a project dependency
      */
     fun projectOrArtifact(name: String): Any {
         return if (!ProjectLayoutType.isPlayground(project)) {
             // In AndroidX build, this is always enforced to the project
-            project.project(name)
+            project.dependencyFactory.createProjectDependency(name)
         } else {
             // In Playground builds, they are converted to the latest SNAPSHOT artifact if the
             // project is not included in that playground.
-            playgroundProjectOrArtifact(project.rootProject, name)
+            playgroundProjectOrArtifact(project, name)
         }
     }
 }

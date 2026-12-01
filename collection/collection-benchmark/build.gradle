@@ -44,7 +44,7 @@ androidXMultiplatform {
         binaries.framework {
             // The module name must be AndroidXDarwinBenchmarks for the discovery to work.
             baseName = "AndroidXDarwinBenchmarks"
-            export(project.project(":benchmark:benchmark-darwin"))
+            export(project.dependencyFactory.createProjectDependency(":benchmark:benchmark-darwin"))
             xcf.add(it)
         }
     }

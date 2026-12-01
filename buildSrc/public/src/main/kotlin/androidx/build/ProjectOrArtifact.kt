@@ -20,18 +20,20 @@ import org.gradle.api.GradleException
 import org.gradle.api.Project
 
 /**
- * Returns a `project` if exists or the latest artifact coordinates if it doesn't.
+ * Returns a dependency on the project at [path] if it exists or the latest artifact coordinates if
+ * it doesn't.
  *
  * This can be used for optional dependencies in the playground settings.gradle files.
  *
- * @param path The project path
- * @return A Project instance if it exists or coordinates of the artifact if the project is not
- *   included in this build.
+ * @param project The project declaring the dependency
+ * @param path The project path, resolved against the root project
+ * @return A project dependency if the project exists or coordinates of the artifact if the project
+ *   is not included in this build.
  */
-fun playgroundProjectOrArtifact(rootProject: Project, path: String): Any {
-    val requested = rootProject.findProject(path)
+fun playgroundProjectOrArtifact(project: Project, path: String): Any {
+    val requested = project.rootProject.findProject(path)
     if (requested != null) {
-        return requested
+        return project.dependencyFactory.createProjectDependency(requested.path)
     } else {
         val sections = path.split(":")
 
