@@ -79,6 +79,33 @@ class NavigationItemScreenshotTest {
         )
     }
 
+    @Test
+    fun filledNavigationItem_startIcon() {
+        assertFilledNavigationItemMatches(
+            iconPosition = NavigationItemIconPosition.Start,
+            hasLabel = true,
+            goldenIdentifier = "filledNavigationItem_startIcon",
+        )
+    }
+
+    @Test
+    fun filledNavigationItem_topIcon() {
+        assertFilledNavigationItemMatches(
+            iconPosition = NavigationItemIconPosition.Top,
+            hasLabel = true,
+            goldenIdentifier = "filledNavigationItem_topIcon",
+        )
+    }
+
+    @Test
+    fun filledNavigationItem_iconOnly() {
+        assertFilledNavigationItemMatches(
+            iconPosition = NavigationItemIconPosition.Start,
+            hasLabel = false,
+            goldenIdentifier = "filledNavigationItem_iconOnly",
+        )
+    }
+
     private fun assertNavigationItemMatches(
         iconPosition: NavigationItemIconPosition,
         hasLabel: Boolean,
@@ -88,6 +115,25 @@ class NavigationItemScreenshotTest {
             Surface(Modifier.testTag(Tag)) {
                 Box(Modifier.padding(8.dp)) {
                     SampleNavigationItem(iconPosition = iconPosition, hasLabel = hasLabel)
+                }
+            }
+        }
+
+        rule
+            .onNodeWithTag(Tag)
+            .captureToImage()
+            .assertAgainstGolden(screenshotRule, goldenIdentifier)
+    }
+
+    private fun assertFilledNavigationItemMatches(
+        iconPosition: NavigationItemIconPosition,
+        hasLabel: Boolean,
+        goldenIdentifier: String,
+    ) {
+        rule.setMaterialContent(lightColorScheme()) {
+            Surface(Modifier.testTag(Tag)) {
+                Box(Modifier.padding(8.dp)) {
+                    SampleFilledNavigationItem(iconPosition = iconPosition, hasLabel = hasLabel)
                 }
             }
         }
@@ -122,6 +168,44 @@ class NavigationItemScreenshotTest {
             startIconToLabelHorizontalPadding = 8.dp,
             topIconItemPadding = topIconItemPadding,
             startIconItemPadding = PaddingValues(0.dp),
+            textColor = MaterialTheme.colorScheme.onSecondaryContainer,
+            iconColor = MaterialTheme.colorScheme.onSecondaryContainer,
+            indicatorColor = MaterialTheme.colorScheme.secondaryContainer,
+            modifier =
+                Modifier.border(1.dp, MaterialTheme.colorScheme.outlineVariant)
+                    .defaultMinSize(minWidth = ItemMinWidth, minHeight = minHeight),
+            enabled = true,
+            label = if (hasLabel) ({ Text("Home") }) else null,
+            iconPosition = iconPosition,
+            interactionSource = remember { MutableInteractionSource() },
+        )
+    }
+
+    @Composable
+    private fun SampleFilledNavigationItem(
+        iconPosition: NavigationItemIconPosition,
+        hasLabel: Boolean,
+    ) {
+        val minHeight =
+            if (iconPosition == NavigationItemIconPosition.Top && hasLabel) 80.dp else 64.dp
+        val itemPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)
+
+        FilledNavigationItem(
+            selected = true,
+            onClick = {},
+            icon = { Icon(Icons.Filled.Home, contentDescription = null) },
+            labelTextStyle =
+                if (iconPosition == NavigationItemIconPosition.Top) {
+                    NavigationBarVerticalItemTokens.LabelTextFont.value
+                } else {
+                    NavigationBarHorizontalItemTokens.LabelTextFont.value
+                },
+            indicatorShape = CircleShape,
+            indicatorPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp),
+            topIconToLabelVerticalPadding = 4.dp,
+            startIconToLabelHorizontalPadding = 8.dp,
+            topIconItemPadding = itemPadding,
+            startIconItemPadding = itemPadding,
             textColor = MaterialTheme.colorScheme.onSecondaryContainer,
             iconColor = MaterialTheme.colorScheme.onSecondaryContainer,
             indicatorColor = MaterialTheme.colorScheme.secondaryContainer,
