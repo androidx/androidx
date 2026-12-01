@@ -57,10 +57,30 @@ public interface RenderingRuntime : JxrRuntime {
      */
     // TODO(b/397746548): Add InputStream support for loading glTFs.
     // Suppressed to allow CompletableFuture.
+    @Deprecated(
+        message =
+            "Use loadGltfByByteArray(assetData) instead, which always loads a new resource " +
+                "without caching by assetKey.",
+        replaceWith = ReplaceWith("loadGltfByByteArray(assetData)"),
+    )
     public suspend fun loadGltfByByteArray(
         assetData: ByteArray,
         assetKey: String,
     ): GltfModelResource
+
+    /**
+     * Loads a glTF model from a byte array.
+     *
+     * Each call loads a new, independent resource, even if [assetData] has the same contents as the
+     * data of an earlier call.
+     *
+     * Implementations must copy [assetData] before suspending, so changing the array afterwards
+     * doesn't affect the loaded resource.
+     *
+     * @param assetData The contents of a self-contained binary glTF (`.glb`) file.
+     * @return The loaded glTF model.
+     */
+    public suspend fun loadGltfByByteArray(assetData: ByteArray): GltfModelResource
 
     /**
      * Destroys the given glTF model resource.
@@ -84,10 +104,30 @@ public interface RenderingRuntime : JxrRuntime {
      * @param assetKey The name of the asset to load from the cache.
      * @return An ExrImage. Will be null if the asset was not found.
      */
+    @Deprecated(
+        message =
+            "Use loadExrImageByByteArray(assetData) instead, which always loads a new resource " +
+                "without caching by assetKey.",
+        replaceWith = ReplaceWith("loadExrImageByByteArray(assetData)"),
+    )
     public suspend fun loadExrImageByByteArray(
         assetData: ByteArray,
         assetKey: String,
     ): ExrImageResource
+
+    /**
+     * Loads a preprocessed image based lighting asset from a byte array.
+     *
+     * Each call loads a new, independent resource, even if [assetData] has the same contents as the
+     * data of an earlier call.
+     *
+     * Implementations must copy [assetData] before suspending, so changing the array afterwards
+     * doesn't affect the loaded resource.
+     *
+     * @param assetData The contents of a preprocessed image based lighting `.zip` file.
+     * @return The loaded image based lighting asset.
+     */
+    public suspend fun loadExrImageByByteArray(assetData: ByteArray): ExrImageResource
 
     /**
      * Destroys the given EXR image resource.

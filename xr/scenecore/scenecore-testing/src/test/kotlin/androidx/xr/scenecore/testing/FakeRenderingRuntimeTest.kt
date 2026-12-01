@@ -471,6 +471,30 @@ class FakeRenderingRuntimeTest {
     }
 
     @Test
+    fun loadExrImageByByteArray_withoutKey_returnsExrImageWithCopiedDataAndEmptyKey() =
+        runBlocking {
+            val assetData: ByteArray = byteArrayOf(1, 2, 3)
+
+            val exrImage =
+                renderingRuntime.loadExrImageByByteArray(assetData) as FakeExrImageResource
+            assetData.fill(0)
+
+            assertThat(exrImage.assetData).isEqualTo(byteArrayOf(1, 2, 3))
+            assertThat(exrImage.assetKey).isEmpty()
+        }
+
+    @Test
+    fun loadGltfByByteArray_withoutKey_returnsGltfModelWithCopiedDataAndEmptyKey() = runBlocking {
+        val assetData: ByteArray = byteArrayOf(1, 2, 3)
+
+        val gltfModel = renderingRuntime.loadGltfByByteArray(assetData) as FakeGltfModelResource
+        assetData.fill(0)
+
+        assertThat(gltfModel.assetData).isEqualTo(byteArrayOf(1, 2, 3))
+        assertThat(gltfModel.assetKey).isEmpty()
+    }
+
+    @Test
     fun loadTexture_returnsFakeTextureWithCorrectName() = runBlocking {
         val textureName = "test_texture.png"
         val texture = fakeRenderingRuntime.loadTexture(textureName)

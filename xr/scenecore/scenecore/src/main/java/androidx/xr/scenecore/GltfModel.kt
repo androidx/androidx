@@ -63,6 +63,7 @@ internal constructor(
             return createModel(renderingRuntime, renderingRuntime.loadGltfByAssetName(name))
         }
 
+        @Suppress("DEPRECATION")
         private suspend fun create(
             renderingRuntime: RenderingRuntime,
             assetData: ByteArray,

@@ -222,7 +222,8 @@ public interface ImpressApi {
 
     /**
      * This method loads an image based lighting asset from a byte array and returns a token that
-     * can be used to reference the asset in other JNI calls.
+     * can be used to reference the asset in other JNI calls. Native Impress copies [data]
+     * synchronously before the JNI entry point returns.
      */
     public suspend fun loadImageBasedLightingAsset(data: ByteArray, key: String): ExrImage
 
@@ -234,7 +235,8 @@ public interface ImpressApi {
 
     /**
      * This method loads a glTF model from a byte array and returns the model token that can be used
-     * to reference the model in other JNI calls.
+     * to reference the model in other JNI calls. Native Impress copies [data] synchronously before
+     * the JNI entry point returns.
      */
     public suspend fun loadGltfAsset(data: ByteArray, key: String): GltfModel
 

@@ -46,6 +46,8 @@ import com.android.extensions.xr.XrExtensions
 import com.google.androidxr.splitengine.SplitEngineSubspaceManager
 import com.google.ar.imp.view.splitengine.ImpSplitEngineRenderer
 import com.google.common.truth.Truth.assertThat
+import kotlin.test.assertFailsWith
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Before
@@ -79,6 +81,7 @@ class SpatialRenderingRuntimeTest {
 
     private val fakeExecutor = FakeScheduledExecutorService()
     private val fakeImpressApi = FakeImpressApiImpl()
+    private val recordingImpressApi = RecordingImpressApi(fakeImpressApi)
 
     @Mock private lateinit var splitEngineSubspaceManager: SplitEngineSubspaceManager
     @Mock private lateinit var splitEngineRenderer: ImpSplitEngineRenderer
@@ -113,7 +116,7 @@ class SpatialRenderingRuntimeTest {
             SpatialRenderingRuntime.create(
                 sceneRuntime,
                 activity,
-                fakeImpressApi,
+                recordingImpressApi,
                 splitEngineSubspaceManager,
                 splitEngineRenderer,
             )
@@ -206,6 +209,7 @@ class SpatialRenderingRuntimeTest {
     }
 
     @Test
+    @Suppress("DEPRECATION")
     fun loadExrImageByByteArray_returnsModel() {
         runBlocking {
             val image =
@@ -222,6 +226,7 @@ class SpatialRenderingRuntimeTest {
     }
 
     @Test
+    @Suppress("DEPRECATION")
     fun loadGltfByByteArray_returnsModel() {
         val model = runBlocking {
             renderingRuntime.loadGltfByByteArray(byteArrayOf(1, 2, 3), "FakeAsset.glb")
@@ -232,6 +237,106 @@ class SpatialRenderingRuntimeTest {
         assertThat(modelImpl).isNotNull()
         val token = modelImpl.nativeHandle
         assertThat(token).isEqualTo(1)
+    }
+
+    @Test
+    fun loadExrImageByByteArray_withoutKeyOffMainThread_throwsIllegalStateException() {
+        val assetData = byteArrayOf(1, 2, 3)
+
+        val exception =
+            assertFailsWith<IllegalStateException> {
+                runBlocking(Dispatchers.Default) {
+                    renderingRuntime.loadExrImageByByteArray(assetData)
+                }
+            }
+
+        assertThat(exception).hasMessageThat().contains("main thread")
+        assertThat(recordingImpressApi.imageBasedLightingByteArrayLoads).isEmpty()
+    }
+
+    @Test
+    fun loadExrImageByByteArray_withoutKey_passesDataAndGeneratedKeyToImpress() {
+        val assetData = byteArrayOf(1, 2, 3)
+
+        runBlocking { renderingRuntime.loadExrImageByByteArray(assetData) }
+
+        val (data, key) = recordingImpressApi.imageBasedLightingByteArrayLoads.single()
+        assertThat(data).isSameInstanceAs(assetData)
+        assertThat(key).startsWith("jxr-bytes:")
+        assertThat(key).doesNotContain("/")
+        assertThat(key).doesNotContain(".")
+    }
+
+    @Test
+    fun loadExrImageByByteArray_withSameData_passesNewKeyEachCall() {
+        val assetData = byteArrayOf(1, 2, 3)
+
+        runBlocking { renderingRuntime.loadExrImageByByteArray(assetData) }
+        runBlocking { renderingRuntime.loadExrImageByByteArray(assetData) }
+
+        val loads = recordingImpressApi.imageBasedLightingByteArrayLoads
+        assertThat(loads).hasSize(2)
+        assertThat(loads[1].second).isNotEqualTo(loads[0].second)
+    }
+
+    @Test
+    @Suppress("DEPRECATION")
+    fun loadExrImageByByteArray_withReservedKeyPrefix_throwsIllegalArgumentException() {
+        val assetData = byteArrayOf(1, 2, 3)
+
+        assertFailsWith<IllegalArgumentException> {
+            runBlocking { renderingRuntime.loadExrImageByByteArray(assetData, "jxr-bytes:1") }
+        }
+        assertThat(recordingImpressApi.imageBasedLightingByteArrayLoads).isEmpty()
+    }
+
+    @Test
+    fun loadGltfByByteArray_withoutKeyOffMainThread_throwsIllegalStateException() {
+        val assetData = byteArrayOf(1, 2, 3)
+
+        val exception =
+            assertFailsWith<IllegalStateException> {
+                runBlocking(Dispatchers.Default) { renderingRuntime.loadGltfByByteArray(assetData) }
+            }
+
+        assertThat(exception).hasMessageThat().contains("main thread")
+        assertThat(recordingImpressApi.gltfByteArrayLoads).isEmpty()
+    }
+
+    @Test
+    fun loadGltfByByteArray_withoutKey_passesDataAndGeneratedKeyToImpress() {
+        val assetData = byteArrayOf(1, 2, 3)
+
+        runBlocking { renderingRuntime.loadGltfByByteArray(assetData) }
+
+        val (data, key) = recordingImpressApi.gltfByteArrayLoads.single()
+        assertThat(data).isSameInstanceAs(assetData)
+        assertThat(key).startsWith("jxr-bytes:")
+        assertThat(key).doesNotContain("/")
+        assertThat(key).doesNotContain(".")
+    }
+
+    @Test
+    fun loadGltfByByteArray_withSameData_passesNewKeyEachCall() {
+        val assetData = byteArrayOf(1, 2, 3)
+
+        runBlocking { renderingRuntime.loadGltfByByteArray(assetData) }
+        runBlocking { renderingRuntime.loadGltfByByteArray(assetData) }
+
+        val loads = recordingImpressApi.gltfByteArrayLoads
+        assertThat(loads).hasSize(2)
+        assertThat(loads[1].second).isNotEqualTo(loads[0].second)
+    }
+
+    @Test
+    @Suppress("DEPRECATION")
+    fun loadGltfByByteArray_withReservedKeyPrefix_throwsIllegalArgumentException() {
+        val assetData = byteArrayOf(1, 2, 3)
+
+        assertFailsWith<IllegalArgumentException> {
+            runBlocking { renderingRuntime.loadGltfByByteArray(assetData, "jxr-bytes:1") }
+        }
+        assertThat(recordingImpressApi.gltfByteArrayLoads).isEmpty()
     }
 
     @Test
@@ -564,5 +669,21 @@ class SpatialRenderingRuntimeTest {
 
         assertThat(spatialRenderingRuntime.isFrameLoopStarted()).isFalse()
         verify(splitEngineSubspaceManager).destroy()
+    }
+}
+
+// Records byte-array load arguments while delegating every call to the underlying ImpressApi.
+private class RecordingImpressApi(private val delegate: ImpressApi) : ImpressApi by delegate {
+    val gltfByteArrayLoads = mutableListOf<Pair<ByteArray, String>>()
+    val imageBasedLightingByteArrayLoads = mutableListOf<Pair<ByteArray, String>>()
+
+    override suspend fun loadGltfAsset(data: ByteArray, key: String): GltfModel {
+        gltfByteArrayLoads += data to key
+        return delegate.loadGltfAsset(data, key)
+    }
+
+    override suspend fun loadImageBasedLightingAsset(data: ByteArray, key: String): ExrImage {
+        imageBasedLightingByteArrayLoads += data to key
+        return delegate.loadImageBasedLightingAsset(data, key)
     }
 }

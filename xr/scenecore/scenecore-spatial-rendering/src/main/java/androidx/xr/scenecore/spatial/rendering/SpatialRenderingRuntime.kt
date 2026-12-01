@@ -60,6 +60,7 @@ import com.google.androidxr.splitengine.SplitEngineSubspaceManager
 import com.google.ar.imp.view.splitengine.ImpSplitEngine
 import com.google.ar.imp.view.splitengine.ImpSplitEngineRenderer
 import java.nio.ByteBuffer
+import java.util.UUID
 
 /**
  * Implementation of [RenderingRuntime] for devices that support the
@@ -107,13 +108,30 @@ private constructor(
         return impressApi.loadGltfAsset(assetName)
     }
 
+    @Deprecated(
+        message =
+            "Use loadGltfByByteArray(assetData) instead, which always loads a new resource " +
+                "without caching by assetKey.",
+        replaceWith = ReplaceWith("loadGltfByByteArray(assetData)"),
+    )
     @SuppressWarnings("RestrictTo")
     override suspend fun loadGltfByByteArray(
         assetData: ByteArray,
         assetKey: String,
     ): GltfModelResource {
+        require(!assetKey.startsWith(BYTE_ARRAY_ASSET_KEY_PREFIX)) {
+            "assetKey must not start with the reserved prefix '$BYTE_ARRAY_ASSET_KEY_PREFIX'."
+        }
         // TODO(b/458779328): Fix incorrect use of !! on a nullable return value.
         return impressApi.loadGltfAsset(assetData, assetKey)
+    }
+
+    @SuppressWarnings("RestrictTo")
+    override suspend fun loadGltfByByteArray(assetData: ByteArray): GltfModelResource {
+        check(Looper.getMainLooper().isCurrentThread) {
+            "This method must be called on the main thread."
+        }
+        return impressApi.loadGltfAsset(assetData, newByteArrayAssetKey())
     }
 
     @Override
@@ -126,12 +144,29 @@ private constructor(
         return impressApi.loadImageBasedLightingAsset(assetName)
     }
 
+    @Deprecated(
+        message =
+            "Use loadExrImageByByteArray(assetData) instead, which always loads a new resource " +
+                "without caching by assetKey.",
+        replaceWith = ReplaceWith("loadExrImageByByteArray(assetData)"),
+    )
     @SuppressWarnings("RestrictTo")
     override suspend fun loadExrImageByByteArray(
         assetData: ByteArray,
         assetKey: String,
     ): ExrImageResource {
+        require(!assetKey.startsWith(BYTE_ARRAY_ASSET_KEY_PREFIX)) {
+            "assetKey must not start with the reserved prefix '$BYTE_ARRAY_ASSET_KEY_PREFIX'."
+        }
         return impressApi.loadImageBasedLightingAsset(assetData, assetKey)
+    }
+
+    @SuppressWarnings("RestrictTo")
+    override suspend fun loadExrImageByByteArray(assetData: ByteArray): ExrImageResource {
+        check(Looper.getMainLooper().isCurrentThread) {
+            "This method must be called on the main thread."
+        }
+        return impressApi.loadImageBasedLightingAsset(assetData, newByteArrayAssetKey())
     }
 
     @Override
@@ -902,6 +937,22 @@ private constructor(
 
     public companion object {
         private const val SPLIT_ENGINE_LIBRARY_NAME = "impress_api_jni"
+
+        // Impress caches Path and Uri loads under "file:" or "http(s):" URLs, and keyed byte-array
+        // overloads reject this prefix, so keyless loads can't collide with other callers.
+        private const val BYTE_ARRAY_ASSET_KEY_PREFIX = "jxr-bytes:"
+
+        /**
+         * Returns a new unguessable key for a byte-array load, so that Impress never returns a
+         * cached asset. Impress's `AssetManager.ClearUnused()` evicts unreferenced cache entries
+         * each frame after the resource is destroyed.
+         *
+         * The key contains no `/` or `.`, so that Impress doesn't treat any part of it as a
+         * directory (which keeps `GltfAssetLoader` from resolving external references) or a file
+         * extension.
+         */
+        private fun newByteArrayAssetKey(): String =
+            "$BYTE_ARRAY_ASSET_KEY_PREFIX${UUID.randomUUID()}"
 
         @VisibleForTesting
         @JvmStatic

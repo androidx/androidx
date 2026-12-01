@@ -84,6 +84,12 @@ internal class FakeRenderingRuntime(
         return gltfModelResource
     }
 
+    @Deprecated(
+        message =
+            "Use loadGltfByByteArray(assetData) instead, which always loads a new resource " +
+                "without caching by assetKey.",
+        replaceWith = ReplaceWith("loadGltfByByteArray(assetData)"),
+    )
     override suspend fun loadGltfByByteArray(
         assetData: ByteArray,
         assetKey: String,
@@ -94,12 +100,24 @@ internal class FakeRenderingRuntime(
         return gltfModelResource
     }
 
+    override suspend fun loadGltfByByteArray(assetData: ByteArray): FakeGltfModelResource {
+        val gltfModelResource = FakeGltfModelResource(0)
+        gltfModelResource.assetData = assetData.copyOf()
+        return gltfModelResource
+    }
+
     override fun destroyGltfModel(gltfModel: GltfModelResource) {}
 
     override suspend fun loadExrImageByAssetName(assetName: String): ExrImageResource {
         return FakeExrImageResource().apply { this.assetName = assetName }
     }
 
+    @Deprecated(
+        message =
+            "Use loadExrImageByByteArray(assetData) instead, which always loads a new resource " +
+                "without caching by assetKey.",
+        replaceWith = ReplaceWith("loadExrImageByByteArray(assetData)"),
+    )
     override suspend fun loadExrImageByByteArray(
         assetData: ByteArray,
         assetKey: String,
@@ -108,6 +126,10 @@ internal class FakeRenderingRuntime(
             this.assetData = assetData
             this.assetKey = assetKey
         }
+    }
+
+    override suspend fun loadExrImageByByteArray(assetData: ByteArray): ExrImageResource {
+        return FakeExrImageResource().apply { this.assetData = assetData.copyOf() }
     }
 
     override fun destroyExrImage(exrImage: ExrImageResource) {}
