@@ -65,8 +65,14 @@ class LineBreakerKexVerifiedTest {
         }
     }
 
+    // =========================================================================================
+    // Target 1: breakTextIntoLines empty range and paragraph breaks
+    // =========================================================================================
+
+    // Branch: start == end in breakTextIntoLines returns a Result with zero lines, zero metrics,
+    // and a draw that touches no Canvas.
     @Test
-    fun breakTextIntoLines_emptyRange_returnsEmptyResult() {
+    fun kex_breakTextIntoLines_emptyRange_returnsEmptyResult() {
         val result = LineBreaker.breakTextIntoLines("abc", 1, 1, paint, 100f, TextOrientation.Mixed)
 
         assertThat(result.lineCount).isEqualTo(0)
@@ -79,8 +85,10 @@ class LineBreakerKexVerifiedTest {
         assertThat(canvas.drawnRanges).isEmpty()
     }
 
+    // Branch: a '\n' forces a line break; each paragraph becomes its own line and draw emits one
+    // drawText call per line.
     @Test
-    fun breakTextIntoLines_multipleParagraphs_breaksAtNewlineAndDrawsEachLine() {
+    fun kex_breakTextIntoLines_multipleParagraphs_breaksAtNewlineAndDrawsEachLine() {
         val text = "a\nb"
         val result =
             LineBreaker.breakTextIntoLines(
@@ -106,8 +114,14 @@ class LineBreakerKexVerifiedTest {
         assertThat(canvas.drawnRanges).containsExactly(0 to 2, 2 to 3).inOrder()
     }
 
+    // =========================================================================================
+    // Target 2: processRun word and grapheme breaks
+    // =========================================================================================
+
+    // Branch: the first word of a run overflows the current line but fits a new line, so processRun
+    // breaks before the word.
     @Test
-    fun processRun_firstWordOverflowsAfterExistingRun_breaksLineAndFitsWordOnNewLine() {
+    fun kex_processRun_firstWordOverflowsAfterExistingRun_breaksLineAndFitsWordOnNewLine() {
         // "あHello": "あ" is Upright, "Hello" is Rotate (a single word).
         val text = "あHello"
         val uprightHeight = getVerticalAdvance("あ")
@@ -133,8 +147,10 @@ class LineBreakerKexVerifiedTest {
         assertThat(result.getLineEnd(1)).isEqualTo(text.length)
     }
 
+    // Branch: the first word overflows the current line and also exceeds the constraint on its
+    // own, so processRun breaks the line and then breaks the word at grapheme boundaries.
     @Test
-    fun processRun_firstWordOverflowsAfterExistingRunAndExceedsConstraint_desperatelyBreaksGraphemes() {
+    fun kex_processRun_firstWordOverflowsAfterExistingRunAndExceedsConstraint_desperatelyBreaksGraphemes() {
         // "あabcd": "あ" is Upright, "abcd" is Rotate (a single word).
         val text = "あabcd"
         val uprightHeight = getVerticalAdvance("あ")
@@ -162,8 +178,10 @@ class LineBreakerKexVerifiedTest {
         assertThat(result.getLineEnd(2)).isEqualTo(5)
     }
 
+    // Branch: a grapheme break with a zero constraint keeps a surrogate pair in one line instead of
+    // splitting between its two chars.
     @Test
-    fun processRun_surrogatePairGrapheme_neverSplitsInsideSurrogatePair() {
+    fun kex_processRun_surrogatePairGrapheme_neverSplitsInsideSurrogatePair() {
         // "𠮟あ" has a 2-char surrogate pair [0, 2) followed by "あ" [2, 3).
         val text = "𠮟あ"
         val result =
@@ -183,8 +201,14 @@ class LineBreakerKexVerifiedTest {
         assertThat(result.getLineEnd(1)).isEqualTo(3)
     }
 
+    // =========================================================================================
+    // Target 3: processNonBreakableLayout overflow handling
+    // =========================================================================================
+
+    // Branch: a non-breakable run overflows the current line but fits a new line, so the new line
+    // stays open and the next run joins it.
     @Test
-    fun processNonBreakableLayout_overflowsCurrentLineButFitsNewLine_keepsNewLineOpenForNextRun() {
+    fun kex_processNonBreakableLayout_overflowsCurrentLineButFitsNewLine_keepsNewLineOpenForNextRun() {
         // "あい12う": "あい" is Upright [0, 2), "12" is TateChuYoko [2, 4), "う" is Upright [4, 5).
         val text =
             SpannableString("あい12う").apply {
@@ -215,8 +239,10 @@ class LineBreakerKexVerifiedTest {
         assertThat(result.getLineEnd(1)).isEqualTo(5)
     }
 
+    // Branch: a RubyLayoutRun overflows the current line and exceeds the constraint on its own, so
+    // it gets a line of its own and the following run starts a new line.
     @Test
-    fun processNonBreakableLayout_rubyOverflowsCurrentLineAndExceedsConstraint_breaksBeforeAndAfterRuby() {
+    fun kex_processNonBreakableLayout_rubyOverflowsCurrentLineAndExceedsConstraint_breaksBeforeAndAfterRuby() {
         // "あ漢字い" where "漢字" [1, 3) has a RubySpan.
         val rubySpan = RubySpan("かんじ")
         val text =
@@ -248,8 +274,10 @@ class LineBreakerKexVerifiedTest {
         assertThat(result.getLineEnd(2)).isEqualTo(4)
     }
 
+    // Branch: an oversized RubyLayoutRun that ends the text closes its line without a trailing run
+    // and does not throw.
     @Test
-    fun processNonBreakableLayout_oversizedRubyEndsText_returnsLinesWithoutThrowing() {
+    fun kex_processNonBreakableLayout_oversizedRubyEndsText_returnsLinesWithoutThrowing() {
         val text =
             SpannableString("あ漢字").apply {
                 setSpan(RubySpan("かんじ"), 1, 3, Spanned.SPAN_INCLUSIVE_EXCLUSIVE)
@@ -271,8 +299,10 @@ class LineBreakerKexVerifiedTest {
         assertThat(result.getLineEnd(1)).isEqualTo(3)
     }
 
+    // Branch: an oversized RubyLayoutRun that covers the '\n' ends its paragraph with no run after
+    // the forced break and does not throw.
     @Test
-    fun processNonBreakableLayout_oversizedRubyEndsParagraph_returnsLinesWithoutThrowing() {
+    fun kex_processNonBreakableLayout_oversizedRubyEndsParagraph_returnsLinesWithoutThrowing() {
         // The RubySpan covers the '\n', so the paragraph has no run after the forced break.
         val text =
             SpannableString("漢字\nあ").apply {

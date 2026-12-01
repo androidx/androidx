@@ -23,23 +23,25 @@ import android.os.Build
 import android.text.SpannableString
 import android.text.Spanned
 import android.text.TextPaint
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.filters.SmallTest
 import com.google.common.truth.Truth.assertThat
 import org.junit.Assert.assertThrows
 import org.junit.Test
 import org.junit.runner.RunWith
-import org.junit.runners.JUnit4
 
-@RunWith(JUnit4::class)
+@RunWith(AndroidJUnit4::class)
+@SmallTest
 class VerticalTextLayoutTest {
     // The detailed behavior tests are written in LineBreakerTests and underlying LayoutRunTests.
     // In this test case, just check the set in builder and get in instance.
 
-    val PAINT =
+    private val PAINT =
         TextPaint().apply {
             textSize = 10f // make 1em = 10px
         }
 
-    val JP_TEXT = "吾輩は猫である。\n1904年(明治39年)生まれである。\n英名はI Am a Catである。"
+    private val JP_TEXT = "吾輩は猫である。\n1904年(明治39年)生まれである。\n英名はI Am a Catである。"
 
     @Test
     fun constructor() {
