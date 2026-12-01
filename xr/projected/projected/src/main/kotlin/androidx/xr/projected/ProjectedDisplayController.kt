@@ -337,7 +337,7 @@ private constructor(
 
             return ProjectedDisplayController(
                 serviceConnection,
-                projectedService = serviceConnection.connect(),
+                projectedService = serviceConnection.connect().service,
                 EngagementModeClient(activity, Handler.createAsync(Looper.getMainLooper())),
                 coroutineContext,
             )

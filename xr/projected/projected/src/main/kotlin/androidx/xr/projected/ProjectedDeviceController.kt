@@ -261,7 +261,7 @@ private constructor(
             return ProjectedDeviceController(
                 context,
                 serviceConnection,
-                projectedService,
+                projectedService.service,
                 capabilities,
                 coroutineContext,
             )

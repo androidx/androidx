@@ -125,7 +125,7 @@ internal class ProjectedDeviceLifecycle(
         }
 
         try {
-            projectedService = serviceConnection?.connect()
+            projectedService = serviceConnection?.connect()?.service
         } catch (_: IllegalStateException) {
             // TODO(b/467064995) - Implement a proper error handling mechanism.
         }

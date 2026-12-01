@@ -1,2 +1,46 @@
 // Signature format: 5.0
 // - surface=restricted-atomic-group
+package androidx.xr.projected.binding {
+
+  @RestrictTo(androidx.annotation.RestrictTo.Scope.LIBRARY_GROUP_PREFIX) public final class ProjectedDeviceState {
+    field public static final androidx.xr.projected.binding.ProjectedDeviceState ACTIVE;
+    field public static final androidx.xr.projected.binding.ProjectedDeviceState.Companion Companion;
+    field public static final androidx.xr.projected.binding.ProjectedDeviceState DESTROYED;
+    field public static final androidx.xr.projected.binding.ProjectedDeviceState INACTIVE;
+  }
+
+  public static final class ProjectedDeviceState.Companion {
+    property public androidx.xr.projected.binding.ProjectedDeviceState ACTIVE;
+    property public androidx.xr.projected.binding.ProjectedDeviceState DESTROYED;
+    property public androidx.xr.projected.binding.ProjectedDeviceState INACTIVE;
+  }
+
+  @RestrictTo(androidx.annotation.RestrictTo.Scope.LIBRARY_GROUP_PREFIX) public fun interface ProjectedDeviceStateListener {
+    method public void onProjectedDeviceStateChanged(androidx.xr.projected.binding.ProjectedDeviceState deviceState);
+  }
+
+  @RestrictTo(androidx.annotation.RestrictTo.Scope.LIBRARY_GROUP_PREFIX) public final class ProjectedService {
+    method public boolean isDisplayCapable();
+    method public void registerProjectedDeviceStateListener(androidx.xr.projected.binding.ProjectedDeviceStateListener listener);
+    method public void unregisterProjectedDeviceStateListener(androidx.xr.projected.binding.ProjectedDeviceStateListener listener);
+  }
+
+  @RestrictTo(androidx.annotation.RestrictTo.Scope.LIBRARY_GROUP_PREFIX) public final class ProjectedServiceConnection {
+    ctor public ProjectedServiceConnection(android.content.Context context, androidx.xr.projected.binding.ProjectedServiceConnection.ProjectedIntentAction projectedIntentAction);
+    method public suspend Object? connect(kotlin.coroutines.Continuation<? super androidx.xr.projected.binding.ProjectedService>);
+    method public void disconnect();
+    method @InaccessibleFromKotlin public kotlinx.coroutines.flow.StateFlow<java.lang.Boolean> isServiceConnected();
+    property public kotlinx.coroutines.flow.StateFlow<java.lang.Boolean> isServiceConnected;
+  }
+
+  public static final class ProjectedServiceConnection.ProjectedIntentAction {
+    field public static final androidx.xr.projected.binding.ProjectedServiceConnection.ProjectedIntentAction.Companion Companion;
+  }
+
+  public static final class ProjectedServiceConnection.ProjectedIntentAction.Companion {
+    method @InaccessibleFromKotlin public androidx.xr.projected.binding.ProjectedServiceConnection.ProjectedIntentAction getACTION_BIND();
+    property public androidx.xr.projected.binding.ProjectedServiceConnection.ProjectedIntentAction ACTION_BIND;
+  }
+
+}
+

@@ -25,7 +25,6 @@ import android.content.pm.ServiceInfo
 import android.os.DeadObjectException
 import android.os.IBinder
 import androidx.test.core.app.ApplicationProvider
-import androidx.xr.projected.platform.IProjectedService
 import com.google.common.truth.Truth.assertThat
 import kotlin.test.assertFailsWith
 import kotlinx.coroutines.CancellationException
@@ -60,6 +59,7 @@ class ProjectedServiceConnectionTest {
     private lateinit var context: Application
     private lateinit var testScope: TestScope
     private lateinit var projectedServiceConnection: ProjectedServiceConnection
+    private val binder = mock<IBinder>()
 
     @Before
     fun setUp() {
@@ -74,8 +74,7 @@ class ProjectedServiceConnectionTest {
             addIntentFilterForService(COMPONENT_NAME, IntentFilter(ACTION_BIND.intentActionString))
             installPackage(PACKAGE_INFO)
         }
-        shadowOf(context)
-            .setComponentNameAndServiceForBindService(COMPONENT_NAME, mock(IBinder::class.java))
+        shadowOf(context).setComponentNameAndServiceForBindService(COMPONENT_NAME, binder)
     }
 
     @Test
@@ -84,7 +83,7 @@ class ProjectedServiceConnectionTest {
 
         val service = projectedServiceConnection.connect()
 
-        assertThat(service).isInstanceOf(IProjectedService::class.java)
+        assertThat(service.service.asBinder()).isSameInstanceAs(binder)
         assertThat(projectedServiceConnection.isServiceConnected.value).isTrue()
     }
 
@@ -108,17 +107,20 @@ class ProjectedServiceConnectionTest {
         }
 
     @Test
-    fun connect_calledSecondTimeWithDisconnect_returnsInstance() = testScope.runTest {
-        shadowOf(context).setBindServiceCallsOnServiceConnectedDirectly(true)
-        projectedServiceConnection.connect()
-        projectedServiceConnection.disconnect()
-        check(!projectedServiceConnection.isServiceConnected.value)
+    fun connect_calledSecondTimeWithDisconnect_returnsServiceWrappingNewBinder() =
+        testScope.runTest {
+            shadowOf(context).setBindServiceCallsOnServiceConnectedDirectly(true)
+            projectedServiceConnection.connect()
+            projectedServiceConnection.disconnect()
+            check(!projectedServiceConnection.isServiceConnected.value)
+            val newBinder = mock<IBinder>()
+            shadowOf(context).setComponentNameAndServiceForBindService(COMPONENT_NAME, newBinder)
 
-        val service = projectedServiceConnection.connect()
+            val service = projectedServiceConnection.connect()
 
-        assertThat(service).isInstanceOf(IProjectedService::class.java)
-        assertThat(projectedServiceConnection.isServiceConnected.value).isTrue()
-    }
+            assertThat(service.service.asBinder()).isSameInstanceAs(newBinder)
+            assertThat(projectedServiceConnection.isServiceConnected.value).isTrue()
+        }
 
     @Test
     fun connect_linksToDeathBeforeCompleting_disconnectUnlinksRegisteredRecipient() =
@@ -180,12 +182,11 @@ class ProjectedServiceConnectionTest {
         shadowOf(context).setBindServiceCallsOnServiceConnectedDirectly(true)
         runCatching { projectedServiceConnection.connect() }
         check(!projectedServiceConnection.isServiceConnected.value)
-        shadowOf(context)
-            .setComponentNameAndServiceForBindService(COMPONENT_NAME, mock(IBinder::class.java))
+        shadowOf(context).setComponentNameAndServiceForBindService(COMPONENT_NAME, binder)
 
         val service = projectedServiceConnection.connect()
 
-        assertThat(service).isInstanceOf(IProjectedService::class.java)
+        assertThat(service.service.asBinder()).isSameInstanceAs(binder)
         assertThat(projectedServiceConnection.isServiceConnected.value).isTrue()
     }
 
@@ -219,7 +220,7 @@ class ProjectedServiceConnectionTest {
 
         val service = projectedServiceConnection.connect()
 
-        assertThat(service).isInstanceOf(IProjectedService::class.java)
+        assertThat(service.service.asBinder()).isSameInstanceAs(binder)
         assertThat(projectedServiceConnection.isServiceConnected.value).isTrue()
     }
 
@@ -304,7 +305,7 @@ class ProjectedServiceConnectionTest {
 
         val service = projectedServiceConnection.connect()
 
-        assertThat(service).isInstanceOf(IProjectedService::class.java)
+        assertThat(service.service.asBinder()).isSameInstanceAs(binder)
         assertThat(projectedServiceConnection.isServiceConnected.value).isTrue()
     }
 
@@ -381,6 +382,22 @@ class ProjectedServiceConnectionTest {
             assertThat(projectedServiceConnection.isServiceConnected.value).isTrue()
             verify(firstBinder, times(1)).unlinkToDeath(eq(firstDeathRecipient), eq(0))
             verify(secondBinder, times(1)).linkToDeath(any(), eq(0))
+        }
+
+    @Test
+    fun onServiceConnected_afterServiceRestart_previouslyReturnedServiceStillWrapsOldBinder() =
+        testScope.runTest {
+            shadowOf(context).setBindServiceCallsOnServiceConnectedDirectly(true)
+            val service = projectedServiceConnection.connect()
+            val activeConnection = shadowOf(context).boundServiceConnections.single()
+            activeConnection.onServiceDisconnected(COMPONENT_NAME)
+
+            activeConnection.onServiceConnected(COMPONENT_NAME, mock<IBinder>())
+
+            // The service that connect() returned isn't updated when the service restarts. To use
+            // the restarted service, callers have to disconnect() and connect() again.
+            assertThat(projectedServiceConnection.isServiceConnected.value).isTrue()
+            assertThat(service.service.asBinder()).isSameInstanceAs(binder)
         }
 
     @Test
