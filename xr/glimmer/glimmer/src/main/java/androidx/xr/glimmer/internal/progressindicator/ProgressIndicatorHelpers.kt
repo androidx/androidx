@@ -53,9 +53,14 @@ internal val ProgressIndicatorGapSize: Dp = 6.dp
 
 internal object MotionTokens {
     const val DurationLong2 = 500.0
+    const val DurationLong4 = 600.0
+    const val DurationMedium2 = 300.0
 
     inline val EasingEmphasizedAccelerateCubicBezier: CubicBezierEasing
         get() = CubicBezierEasing(0.3f, 0.0f, 0.8f, 0.15f)
+
+    inline val EasingEmphasizedDecelerateCubicBezier: CubicBezierEasing
+        get() = CubicBezierEasing(0.05f, 0.7f, 0.1f, 1.0f)
 
     inline val EasingLinearCubicBezier: CubicBezierEasing
         get() = CubicBezierEasing(0.0f, 0.0f, 1.0f, 1.0f)

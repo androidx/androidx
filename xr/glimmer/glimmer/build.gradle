@@ -33,6 +33,8 @@ dependencies {
     api("androidx.compose.ui:ui:1.13.0")
     api("androidx.compose.runtime:runtime:1.13.0")
     api("androidx.annotation:annotation:1.9.1")
+
+    implementation("androidx.graphics:graphics-shapes:1.1.0")
     // Older versions of lifecycle-runtime lint checks use a deleted lint API
     implementation("androidx.lifecycle:lifecycle-runtime:2.10.0")
 

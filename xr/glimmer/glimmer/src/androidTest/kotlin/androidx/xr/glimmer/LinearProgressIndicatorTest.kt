@@ -18,11 +18,15 @@ package androidx.xr.glimmer
 
 import android.os.Build
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toPixelMap
@@ -39,6 +43,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.MediumTest
 import androidx.test.filters.SdkSuppress
 import androidx.xr.glimmer.testutils.captureToImage
+import androidx.xr.glimmer.testutils.toIntArray
 import com.google.common.truth.Truth.assertThat
 import org.junit.Rule
 import org.junit.Test
@@ -144,22 +149,16 @@ class LinearProgressIndicatorTest {
 
     @Test
     fun indeterminate_progress() {
-        rule.mainClock.autoAdvance = false
         rule.setGlimmerThemeContent {
             LinearProgressIndicator(modifier = Modifier.testTag(IndicatorTag))
         }
-
-        rule.mainClock.advanceTimeByFrame()
 
         rule.onNodeWithTag(IndicatorTag).assertRangeInfoEquals(ProgressBarRangeInfo.Indeterminate)
     }
 
     @Test
     fun indeterminate_defaultSize() {
-        rule.mainClock.autoAdvance = false
         val indicator = setContentInContainer { LinearProgressIndicator() }
-
-        rule.mainClock.advanceTimeByFrame()
 
         indicator
             .assertWidthIsEqualTo(ExpectedDefaultWidth)
@@ -180,7 +179,6 @@ class LinearProgressIndicatorTest {
 
     @Test
     fun wavyDeterminate_progress() {
-        rule.mainClock.autoAdvance = false
         rule.setGlimmerThemeContent {
             LinearWavyProgressIndicator(
                 progress = { 0.3f },
@@ -188,19 +186,74 @@ class LinearProgressIndicatorTest {
             )
         }
 
-        rule.mainClock.advanceTimeByFrame()
-
         rule.onNodeWithTag(IndicatorTag).assertRangeInfoEquals(ProgressBarRangeInfo(0.3f, 0f..1f))
     }
 
     @Test
-    fun wavyDeterminate_defaultSize() {
+    fun wavyDeterminate_progressIsCoercedInBounds() {
+        val progress = mutableFloatStateOf(-1f)
+        rule.setGlimmerThemeContent {
+            LinearWavyProgressIndicator(
+                progress = { progress.floatValue },
+                modifier = Modifier.testTag(IndicatorTag),
+            )
+        }
+
+        rule.onNodeWithTag(IndicatorTag).assertRangeInfoEquals(ProgressBarRangeInfo(0f, 0f..1f))
+
+        rule.runOnIdle { progress.floatValue = 1.5f }
+
+        rule.onNodeWithTag(IndicatorTag).assertRangeInfoEquals(ProgressBarRangeInfo(1f, 0f..1f))
+    }
+
+    @Test
+    fun wavyDeterminate_nanProgress() {
+        val progress = mutableFloatStateOf(Float.NaN)
+        rule.setGlimmerThemeContent {
+            LinearWavyProgressIndicator(
+                progress = { progress.floatValue },
+                modifier = Modifier.testTag(IndicatorTag),
+            )
+        }
+
+        rule.onNodeWithTag(IndicatorTag).assertRangeInfoEquals(ProgressBarRangeInfo.Indeterminate)
+
+        rule.runOnIdle { progress.floatValue = Float.POSITIVE_INFINITY }
+
+        rule.onNodeWithTag(IndicatorTag).assertRangeInfoEquals(ProgressBarRangeInfo.Indeterminate)
+    }
+
+    @Test
+    fun wavyDeterminate_indeterminateToDeterminateHandoff() {
         rule.mainClock.autoAdvance = false
-        val indicator = setContentInContainer {
-            LinearWavyProgressIndicator(progress = { 0f })
+        val progress = mutableFloatStateOf(Float.NaN)
+        val container = setContentInContainer {
+            LinearWavyProgressIndicator(
+                progress = { progress.floatValue },
+                modifier = Modifier.testTag(IndicatorTag),
+                color = Color.Blue,
+                trackColor = Color.Red,
+            )
         }
 
         rule.mainClock.advanceTimeByFrame()
+
+        rule.onNodeWithTag(IndicatorTag).assertRangeInfoEquals(ProgressBarRangeInfo.Indeterminate)
+        container.assertCenterColor(Color.Red)
+
+        rule.mainClock.advanceTimeBy(300)
+        rule.runOnIdle { progress.floatValue = 1f }
+        rule.mainClock.advanceTimeBy(3000)
+
+        rule.onNodeWithTag(IndicatorTag).assertRangeInfoEquals(ProgressBarRangeInfo(1f, 0f..1f))
+        container.assertCenterColor(Color.Blue)
+    }
+
+    @Test
+    fun wavyDeterminate_defaultSize() {
+        val indicator = setContentInContainer {
+            LinearWavyProgressIndicator(progress = { 0f })
+        }
 
         indicator
             .assertWidthIsEqualTo(ExpectedDefaultWidth)
@@ -209,48 +262,103 @@ class LinearProgressIndicatorTest {
 
     @Test
     fun wavyDeterminate_strokeWidthDoesNotChangeHeight() {
-        rule.mainClock.autoAdvance = false
         val indicator = setContentInContainer {
             LinearWavyProgressIndicator(progress = { 0f }, strokeWidth = 10.dp)
         }
-
-        rule.mainClock.advanceTimeByFrame()
 
         indicator.assertHeightIsEqualTo(ExpectedDefaultWavyHeight)
     }
 
     @Test
+    fun wavyDeterminate_color() {
+        setContentInContainer { LinearWavyProgressIndicator(progress = { 1f }, color = Color.Blue) }
+            .assertCenterColor(Color.Blue)
+    }
+
+    @Test
+    fun wavyDeterminate_trackColor() {
+        setContentInContainer {
+                LinearWavyProgressIndicator(progress = { 0f }, trackColor = Color.Red)
+            }
+            .assertCenterColor(Color.Red)
+    }
+
+    @Test
     fun wavyDeterminate_defaultTrackColor_followsContentColor() {
-        rule.mainClock.autoAdvance = false
         val container = setContentInContainer {
             Box(Modifier.contentColorProvider(Color.Black)) {
                 LinearWavyProgressIndicator(progress = { 0f })
             }
         }
 
-        rule.mainClock.advanceTimeByFrame()
-
         container.assertCenterColor(calculateLowEmphasisContentColor(Color.Black))
     }
 
     @Test
-    fun wavyIndeterminate_progress() {
+    fun wavyDeterminate_recomposition_strokeWidth() {
+        var strokeWidth by mutableStateOf(6.dp)
+        val indicator = setContentInContainer {
+            LinearWavyProgressIndicator(progress = { 0f }, strokeWidth = strokeWidth)
+        }
+
+        val initialImage = indicator.captureToImage()
+        indicator
+            .assertWidthIsEqualTo(ExpectedDefaultWidth)
+            .assertHeightIsEqualTo(ExpectedDefaultWavyHeight)
+
+        rule.runOnIdle { strokeWidth = 12.dp }
+
+        val updatedImage = indicator.captureToImage()
+        indicator
+            .assertWidthIsEqualTo(ExpectedDefaultWidth)
+            .assertHeightIsEqualTo(ExpectedDefaultWavyHeight)
+        assertThat(updatedImage.toIntArray()).isNotEqualTo(initialImage.toIntArray())
+    }
+
+    @Test
+    fun wavyDeterminate_recomposition_wavelength() {
         rule.mainClock.autoAdvance = false
+        var wavelength by mutableStateOf(40.dp)
         rule.setGlimmerThemeContent {
-            LinearWavyProgressIndicator(modifier = Modifier.testTag(IndicatorTag))
+            Box(Modifier.wrapContentSize(unbounded = true)) {
+                Column {
+                    Box(Modifier.testTag(ControlContainerTag)) {
+                        LinearWavyProgressIndicator(progress = { 0.5f }, wavelength = 40.dp)
+                    }
+                    Box(Modifier.testTag(ContainerTag)) {
+                        LinearWavyProgressIndicator(progress = { 0.5f }, wavelength = wavelength)
+                    }
+                }
+            }
         }
 
         rule.mainClock.advanceTimeByFrame()
+        assertThat(rule.onNodeWithTag(ContainerTag).captureToImage().toIntArray())
+            .isEqualTo(rule.onNodeWithTag(ControlContainerTag).captureToImage().toIntArray())
+
+        rule.runOnIdle { wavelength = 80.dp }
+        rule.mainClock.advanceTimeByFrame()
+
+        val indicator = rule.onNodeWithTag(ContainerTag)
+        indicator
+            .assertWidthIsEqualTo(ExpectedDefaultWidth)
+            .assertHeightIsEqualTo(ExpectedDefaultWavyHeight)
+        assertThat(indicator.captureToImage().toIntArray())
+            .isNotEqualTo(rule.onNodeWithTag(ControlContainerTag).captureToImage().toIntArray())
+    }
+
+    @Test
+    fun wavyIndeterminate_progress() {
+        rule.setGlimmerThemeContent {
+            LinearWavyProgressIndicator(modifier = Modifier.testTag(IndicatorTag))
+        }
 
         rule.onNodeWithTag(IndicatorTag).assertRangeInfoEquals(ProgressBarRangeInfo.Indeterminate)
     }
 
     @Test
     fun wavyIndeterminate_defaultSize() {
-        rule.mainClock.autoAdvance = false
         val indicator = setContentInContainer { LinearWavyProgressIndicator() }
-
-        rule.mainClock.advanceTimeByFrame()
 
         indicator
             .assertWidthIsEqualTo(ExpectedDefaultWidth)
@@ -293,6 +401,8 @@ class LinearProgressIndicatorTest {
 private const val IndicatorTag = "indicator"
 
 private const val ContainerTag = "container"
+
+private const val ControlContainerTag = "control_container"
 
 private val ExpectedDefaultWidth = 360.dp
 
