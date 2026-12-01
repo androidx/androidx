@@ -135,6 +135,12 @@ package androidx.compose.animation {
     property public static kotlin.jvm.functions.Function1<androidx.compose.ui.graphics.colorspace.ColorSpace,androidx.compose.animation.core.TwoWayConverter<androidx.compose.ui.graphics.Color,androidx.compose.animation.core.AnimationVector4D>> androidx.compose.ui.graphics.Color.Companion.VectorConverter;
   }
 
+  @SuppressCompatibility @androidx.compose.animation.ExperimentalAnimationApi public final class ComposeAnimationFlags {
+    property public boolean isSharedBoundsFadeOnScaleLayerEnabled;
+    field public static final androidx.compose.animation.ComposeAnimationFlags INSTANCE;
+    field public static boolean isSharedBoundsFadeOnScaleLayerEnabled;
+  }
+
   public final class ContentTransform {
     ctor public ContentTransform(androidx.compose.animation.EnterTransition targetContentEnter, androidx.compose.animation.ExitTransition initialContentExit, optional float targetContentZIndex, optional androidx.compose.animation.SizeTransform? sizeTransform);
     ctor @BytecodeOnly public ContentTransform(androidx.compose.animation.EnterTransition!, androidx.compose.animation.ExitTransition!, float, androidx.compose.animation.SizeTransform!, int, kotlin.jvm.internal.DefaultConstructorMarker!);

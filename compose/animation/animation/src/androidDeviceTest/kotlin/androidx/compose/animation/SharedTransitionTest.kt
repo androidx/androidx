@@ -19,6 +19,7 @@
 package androidx.compose.animation
 
 import android.annotation.SuppressLint
+import androidx.annotation.RequiresApi
 import androidx.compose.animation.SharedTransitionScope.PlaceholderSize.Companion.AnimatedSize
 import androidx.compose.animation.SharedTransitionScope.ResizeMode.Companion.RemeasureToBounds
 import androidx.compose.animation.SharedTransitionScope.ResizeMode.Companion.scaleToBounds
@@ -88,6 +89,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Matrix
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.LayoutCoordinates
@@ -1332,6 +1334,193 @@ class SharedTransitionTest {
             }
             rule.waitForIdle()
             rule.mainClock.advanceTimeByFrame()
+        }
+    }
+
+    @SdkSuppress(minSdkVersion = 26)
+    @Test
+    fun testSharedBoundsScaleToBoundsFade_fadeOnScaleLayerEnabled() {
+        assertSharedBoundsScaleToBoundsFade(fadeOnScaleLayer = true)
+    }
+
+    @SdkSuppress(minSdkVersion = 26)
+    @Test
+    fun testSharedBoundsScaleToBoundsFade_fadeOnScaleLayerDisabled() {
+        assertSharedBoundsScaleToBoundsFade(fadeOnScaleLayer = false)
+    }
+
+    /** The incoming blue shared bounds fades in over white. Same pixels with the flag on or off. */
+    @RequiresApi(26)
+    private fun assertSharedBoundsScaleToBoundsFade(fadeOnScaleLayer: Boolean) {
+        val previous = ComposeAnimationFlags.isSharedBoundsFadeOnScaleLayerEnabled
+        ComposeAnimationFlags.isSharedBoundsFadeOnScaleLayerEnabled = fadeOnScaleLayer
+        try {
+            var transitionScope: SharedTransitionScope? = null
+            var visible by mutableStateOf(true)
+            var enter: Transition<*>? = null
+
+            rule.setContent {
+                CompositionLocalProvider(LocalDensity provides Density(1f)) {
+                    SharedTransitionLayout(
+                        Modifier.testTag("scope").requiredSize(100.dp).background(Color.White)
+                    ) {
+                        transitionScope = this
+                        AnimatedVisibility(
+                            visible = visible,
+                            enter = EnterTransition.None,
+                            exit = ExitTransition.None,
+                        ) {
+                            Box(
+                                Modifier.sharedBounds(
+                                        rememberSharedContentState(key = "child"),
+                                        this@AnimatedVisibility,
+                                        enter = EnterTransition.None,
+                                        exit = ExitTransition.None,
+                                        resizeMode = scaleToBounds(),
+                                    )
+                                    .fillMaxSize()
+                            )
+                        }
+                        AnimatedVisibility(
+                            visible = !visible,
+                            enter = EnterTransition.None,
+                            exit = ExitTransition.None,
+                        ) {
+                            enter = transition
+                            Box(
+                                Modifier.sharedBounds(
+                                        rememberSharedContentState(key = "child"),
+                                        this@AnimatedVisibility,
+                                        enter = fadeIn(tween(100, easing = LinearEasing)),
+                                        exit = ExitTransition.None,
+                                        resizeMode = scaleToBounds(),
+                                    )
+                                    .background(Color.Blue)
+                                    .fillMaxSize()
+                            )
+                        }
+                    }
+                }
+            }
+            rule.waitForIdle()
+            assertFalse(transitionScope!!.isTransitionActive)
+            rule.onNodeWithTag("scope").captureToImage().run { assertPixels { Color.White } }
+
+            rule.mainClock.autoAdvance = false
+            visible = false
+
+            while (transitionScope?.isTransitionActive != true) {
+                rule.waitForIdle()
+                rule.mainClock.advanceTimeByFrame()
+            }
+
+            while (transitionScope?.isTransitionActive != false) {
+                val fraction = ((enter!!.playTimeNanos / 1000_000L) / 100f).coerceIn(0f, 1f)
+                rule.onNodeWithTag("scope").captureToImage().run {
+                    assertPixels { Color.Blue.copy(alpha = fraction).compositeOver(Color.White) }
+                }
+                rule.waitForIdle()
+                rule.mainClock.advanceTimeByFrame()
+            }
+        } finally {
+            ComposeAnimationFlags.isSharedBoundsFadeOnScaleLayerEnabled = previous
+        }
+    }
+
+    /**
+     * A veil that doesn't match the parent size draws inside the enter/exit layer. With the flag
+     * on, the fade must stay on that layer so it fades the veil too.
+     *
+     * Blue content exits with a linear fadeOut + veilOut to black over white. At fraction f:
+     * - Veil faded: red = f.
+     * - Veil not faded: red = f * (1 - f), off by 0.25 at f = 0.5.
+     */
+    @SdkSuppress(minSdkVersion = 26)
+    @Test
+    fun testSharedBoundsScaleToBoundsFade_fadeOnScaleLayerEnabled_fadesVeil() {
+        val previous = ComposeAnimationFlags.isSharedBoundsFadeOnScaleLayerEnabled
+        ComposeAnimationFlags.isSharedBoundsFadeOnScaleLayerEnabled = true
+        try {
+            var transitionScope: SharedTransitionScope? = null
+            var visible by mutableStateOf(true)
+            var exit: Transition<*>? = null
+
+            rule.setContent {
+                CompositionLocalProvider(LocalDensity provides Density(1f)) {
+                    SharedTransitionLayout(
+                        Modifier.testTag("scope").requiredSize(100.dp).background(Color.White)
+                    ) {
+                        transitionScope = this
+                        AnimatedVisibility(
+                            visible = visible,
+                            enter = EnterTransition.None,
+                            exit = ExitTransition.None,
+                        ) {
+                            exit = transition
+                            Box(
+                                Modifier.sharedBounds(
+                                        rememberSharedContentState(key = "child"),
+                                        this@AnimatedVisibility,
+                                        enter = EnterTransition.None,
+                                        exit =
+                                            fadeOut(tween(100, easing = LinearEasing)) +
+                                                veilOut(
+                                                    tween(100, easing = LinearEasing),
+                                                    targetColor = Color.Black,
+                                                ),
+                                        resizeMode = scaleToBounds(),
+                                    )
+                                    .background(Color.Blue)
+                                    .fillMaxSize()
+                            )
+                        }
+                        AnimatedVisibility(
+                            visible = !visible,
+                            enter = EnterTransition.None,
+                            exit = ExitTransition.None,
+                        ) {
+                            Box(
+                                Modifier.sharedBounds(
+                                        rememberSharedContentState(key = "child"),
+                                        this@AnimatedVisibility,
+                                        enter = EnterTransition.None,
+                                        exit = ExitTransition.None,
+                                        resizeMode = scaleToBounds(),
+                                    )
+                                    .fillMaxSize()
+                            )
+                        }
+                    }
+                }
+            }
+            rule.waitForIdle()
+            assertFalse(transitionScope!!.isTransitionActive)
+
+            rule.mainClock.autoAdvance = false
+            visible = false
+
+            while (transitionScope?.isTransitionActive != true) {
+                rule.waitForIdle()
+                rule.mainClock.advanceTimeByFrame()
+            }
+
+            var checked = false
+            while (transitionScope?.isTransitionActive != false) {
+                val fraction = ((exit!!.playTimeNanos / 1000_000L) / 100f).coerceIn(0f, 1f)
+                if (fraction in 0.3f..0.7f) {
+                    val pixel = rule.onNodeWithTag("scope").captureToImage().toPixelMap()[50, 50]
+                    assertTrue(
+                        "Expected the veil to fade at $fraction: $pixel",
+                        abs(pixel.red - fraction) < 0.08f,
+                    )
+                    checked = true
+                }
+                rule.waitForIdle()
+                rule.mainClock.advanceTimeByFrame()
+            }
+            assertTrue("No frame sampled mid-fade", checked)
+        } finally {
+            ComposeAnimationFlags.isSharedBoundsFadeOnScaleLayerEnabled = previous
         }
     }
 
