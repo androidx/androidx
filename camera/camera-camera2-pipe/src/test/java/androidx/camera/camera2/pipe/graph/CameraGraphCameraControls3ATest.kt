@@ -186,4 +186,180 @@ class CameraGraphCameraControls3ATest {
         assertThat(lockParams).containsExactly(CaptureRequest.CONTROL_AE_LOCK, true)
         assertThat(unlockParams).containsExactly(CaptureRequest.CONTROL_AE_LOCK, false)
     }
+
+    @Test
+    fun lock3A_returnsFrameLimitReachedWithoutLockingByDefault() = testScope.runTest {
+        val result3ADeferred =
+            cameraGraph.lock3A(
+                aeLockBehavior = Lock3ABehavior.AFTER_NEW_SCAN,
+                afLockBehavior = Lock3ABehavior.AFTER_NEW_SCAN,
+                frameLimit = 2,
+            )
+        advanceUntilIdle()
+
+        // Initial repeating request submitted by lock3A for current 3A state update.
+        cameraGraph.simulateNextFrame()
+
+        // AF_TRIGGER_CANCEL single capture to start a new scan.
+        val cancelFrame = cameraGraph.simulateNextFrame()
+        assertThat(cancelFrame.requestSequence.requiredParameters)
+            .containsEntry(
+                CaptureRequest.CONTROL_AF_TRIGGER,
+                CaptureRequest.CONTROL_AF_TRIGGER_CANCEL,
+            )
+        cancelFrame.simulateTotalCaptureResult(
+            mapOf(
+                CaptureResult.CONTROL_AE_STATE to CaptureResult.CONTROL_AE_STATE_SEARCHING,
+                CaptureResult.CONTROL_AF_STATE to CaptureResult.CONTROL_AF_STATE_PASSIVE_SCAN,
+            )
+        )
+
+        // Drive unconverged repeating frames until frameLimit (2) is exceeded (cancelFrame is
+        // frame 0 for the convergence listener, so 3 more frames give delta = 3 > 2).
+        repeat(3) {
+            val frame = cameraGraph.simulateNextFrame()
+            assertThat(frame.requestSequence.requiredParameters)
+                .containsEntry(CaptureRequest.CONTROL_AE_LOCK, false)
+            frame.simulateTotalCaptureResult(
+                mapOf(
+                    CaptureResult.CONTROL_AE_STATE to CaptureResult.CONTROL_AE_STATE_SEARCHING,
+                    CaptureResult.CONTROL_AF_STATE to CaptureResult.CONTROL_AF_STATE_PASSIVE_SCAN,
+                )
+            )
+        }
+        advanceUntilIdle()
+
+        val result3A = result3ADeferred.await()
+        assertThat(result3A.status).isEqualTo(Result3A.Status.FRAME_LIMIT_REACHED)
+        assertThat(result3A.frameMetadata).isNotNull()
+
+        // Confirm no locking request was submitted after convergence timed out.
+        val postTimeoutFrame = cameraGraph.simulateNextFrame()
+        assertThat(postTimeoutFrame.requestSequence.requiredParameters)
+            .containsEntry(CaptureRequest.CONTROL_AE_LOCK, false)
+        assertThat(postTimeoutFrame.requestSequence.requiredParameters)
+            .doesNotContainKey(CaptureRequest.CONTROL_AF_TRIGGER)
+    }
+
+    @Test
+    fun lock3A_proceedsToLockAfterConvergeFrameLimitReached() = testScope.runTest {
+        val result3ADeferred =
+            cameraGraph.lock3A(
+                aeLockBehavior = Lock3ABehavior.AFTER_NEW_SCAN,
+                afLockBehavior = Lock3ABehavior.AFTER_NEW_SCAN,
+                frameLimit = 2,
+                lockOnConvergeTimeout = true,
+            )
+        advanceUntilIdle()
+
+        // Initial repeating request submitted by lock3A for current 3A state update.
+        cameraGraph.simulateNextFrame()
+
+        // AF_TRIGGER_CANCEL single capture to start a new scan.
+        val cancelFrame = cameraGraph.simulateNextFrame()
+        assertThat(cancelFrame.requestSequence.requiredParameters)
+            .containsEntry(
+                CaptureRequest.CONTROL_AF_TRIGGER,
+                CaptureRequest.CONTROL_AF_TRIGGER_CANCEL,
+            )
+        cancelFrame.simulateTotalCaptureResult(
+            mapOf(
+                CaptureResult.CONTROL_AE_STATE to CaptureResult.CONTROL_AE_STATE_SEARCHING,
+                CaptureResult.CONTROL_AF_STATE to CaptureResult.CONTROL_AF_STATE_PASSIVE_SCAN,
+            )
+        )
+
+        // Drive unconverged repeating frames until frameLimit (2) is exceeded (cancelFrame is
+        // frame 0 for the convergence listener, so 3 more frames give delta = 3 > 2).
+        repeat(3) {
+            val frame = cameraGraph.simulateNextFrame()
+            assertThat(frame.requestSequence.requiredParameters)
+                .containsEntry(CaptureRequest.CONTROL_AE_LOCK, false)
+            frame.simulateTotalCaptureResult(
+                mapOf(
+                    CaptureResult.CONTROL_AE_STATE to CaptureResult.CONTROL_AE_STATE_SEARCHING,
+                    CaptureResult.CONTROL_AF_STATE to CaptureResult.CONTROL_AF_STATE_PASSIVE_SCAN,
+                )
+            )
+        }
+        advanceUntilIdle()
+
+        // Convergence hit FRAME_LIMIT_REACHED, so lock3A should now proceed to lock AE and AF
+        // without completing early.
+        assertThat(result3ADeferred.isCompleted).isFalse()
+
+        // lock3ANow submits a repeating request locking AE, followed by a single capture with
+        // AF_TRIGGER_START.
+        val lockRepeatingFrame = cameraGraph.simulateNextFrame()
+        assertThat(lockRepeatingFrame.requestSequence.requiredParameters)
+            .containsEntry(CaptureRequest.CONTROL_AE_LOCK, true)
+
+        val afTriggerFrame = cameraGraph.simulateNextFrame()
+        assertThat(afTriggerFrame.requestSequence.requiredParameters)
+            .containsEntry(CaptureRequest.CONTROL_AE_LOCK, true)
+        assertThat(afTriggerFrame.requestSequence.requiredParameters)
+            .containsEntry(
+                CaptureRequest.CONTROL_AF_TRIGGER,
+                CaptureRequest.CONTROL_AF_TRIGGER_START,
+            )
+        afTriggerFrame.simulateTotalCaptureResult(
+            mapOf(
+                CaptureResult.CONTROL_AE_STATE to CaptureResult.CONTROL_AE_STATE_LOCKED,
+                CaptureResult.CONTROL_AF_STATE to CaptureResult.CONTROL_AF_STATE_FOCUSED_LOCKED,
+            )
+        )
+        advanceUntilIdle()
+
+        val result3A = result3ADeferred.await()
+        assertThat(result3A.status).isEqualTo(Result3A.Status.OK)
+        assertThat(result3A.frameMetadata).isNotNull()
+
+        // Subsequent repeating frame should retain CONTROL_AE_LOCK = true.
+        val lockedRepeatingFrame = cameraGraph.simulateNextFrame()
+        assertThat(lockedRepeatingFrame.requestSequence.requiredParameters)
+            .containsEntry(CaptureRequest.CONTROL_AE_LOCK, true)
+    }
+
+    @Test
+    fun lock3A_returnsSubmitCancelledWithoutLockingWhenCameraStoppedDuringConvergence() =
+        testScope.runTest {
+            val result3ADeferred =
+                cameraGraph.lock3A(
+                    aeLockBehavior = Lock3ABehavior.AFTER_NEW_SCAN,
+                    afLockBehavior = Lock3ABehavior.AFTER_NEW_SCAN,
+                    frameLimit = 10,
+                    lockOnConvergeTimeout = true,
+                )
+            advanceUntilIdle()
+
+            // Initial repeating request, AF_TRIGGER_CANCEL, and one unconverged convergence frame.
+            cameraGraph.simulateNextFrame()
+            cameraGraph.simulateNextFrame()
+            val convergeFrame = cameraGraph.simulateNextFrame()
+            assertThat(convergeFrame.requestSequence.requiredParameters)
+                .containsEntry(CaptureRequest.CONTROL_AE_LOCK, false)
+            convergeFrame.simulateTotalCaptureResult(
+                mapOf(
+                    CaptureResult.CONTROL_AE_STATE to CaptureResult.CONTROL_AE_STATE_SEARCHING,
+                    CaptureResult.CONTROL_AF_STATE to CaptureResult.CONTROL_AF_STATE_PASSIVE_SCAN,
+                )
+            )
+            assertThat(result3ADeferred.isCompleted).isFalse()
+
+            cameraGraph.simulateCameraStopped()
+            advanceUntilIdle()
+
+            val result3A = result3ADeferred.await()
+            assertThat(result3A.status).isEqualTo(Result3A.Status.SUBMIT_CANCELLED)
+
+            // Restart camera and confirm AE was never locked (still unlocked from convergence
+            // step).
+            cameraGraph.simulateCameraStarted()
+            advanceUntilIdle()
+            val frameAfterRestart = cameraGraph.simulateNextFrame()
+            assertThat(frameAfterRestart.requestSequence.requiredParameters)
+                .containsEntry(CaptureRequest.CONTROL_AE_LOCK, false)
+            assertThat(frameAfterRestart.requestSequence.requiredParameters)
+                .doesNotContainKey(CaptureRequest.CONTROL_AF_TRIGGER)
+        }
 }

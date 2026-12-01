@@ -122,6 +122,7 @@ open class FakeCameraGraphSession : CameraGraph.Session {
         frameLimit: Int,
         convergedTimeLimitNs: Long,
         lockedTimeLimitNs: Long,
+        lockOnConvergeTimeout: Boolean,
     ): Deferred<Result3A> {
         lock3ACallCount++
         callOrder.add("lock3A")

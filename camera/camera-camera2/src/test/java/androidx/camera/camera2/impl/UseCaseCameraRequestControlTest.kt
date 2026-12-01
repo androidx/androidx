@@ -934,6 +934,7 @@ class UseCaseCameraRequestControlTest {
                     frameLimit: Int,
                     convergedTimeLimitNs: Long,
                     lockedTimeLimitNs: Long,
+                    lockOnConvergeTimeout: Boolean,
                 ): Deferred<Result3A> {
                     // Simulate Controller3A.lock3A suspending forever waiting for 3A convergence
                     CompletableDeferred<Result3A>().await()
@@ -1009,6 +1010,7 @@ class UseCaseCameraRequestControlTest {
                     frameLimit: Int,
                     convergedTimeLimitNs: Long,
                     lockedTimeLimitNs: Long,
+                    lockOnConvergeTimeout: Boolean,
                 ): Deferred<Result3A> {
                     // Simulate Controller3A.lock3ANow returning an uncompleted Deferred
                     return CompletableDeferred()

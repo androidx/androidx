@@ -183,6 +183,7 @@ class CapturePipelineTest {
                 frameLimit: Int,
                 convergedTimeLimitNs: Long,
                 lockedTimeLimitNs: Long,
+                lockOnConvergeTimeout: Boolean,
             ): Deferred<Result3A> {
                 lock3ASemaphore.release()
                 return CompletableDeferred(Result3A(Result3A.Status.OK))

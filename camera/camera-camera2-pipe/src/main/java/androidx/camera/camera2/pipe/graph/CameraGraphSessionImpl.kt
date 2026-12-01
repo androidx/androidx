@@ -174,6 +174,7 @@ internal class CameraGraphSessionImpl(
         frameLimit: Int,
         convergedTimeLimitNs: Long,
         lockedTimeLimitNs: Long,
+        lockOnConvergeTimeout: Boolean,
     ): Deferred<Result3A> {
         check(!token.released) { "Cannot call lock3A on $this after close." }
         // TODO(sushilnath): check if the device or the current mode supports lock for each of
@@ -195,6 +196,7 @@ internal class CameraGraphSessionImpl(
             frameLimit = frameLimit,
             convergedTimeLimitNs = convergedTimeLimitNs,
             lockedTimeLimitNs = lockedTimeLimitNs,
+            lockOnConvergeTimeout = lockOnConvergeTimeout,
         )
     }
 
