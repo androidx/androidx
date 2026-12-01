@@ -3530,7 +3530,9 @@ public final class Recorder implements VideoOutput {
      * <p>The returned list contains only those MIME types that are supported by the device's
      * hardware-accelerated encoders and are compatible with Recorder. MIME types that are only
      * supported by software encoders are excluded, since software encoders may not sustain
-     * real-time recording. This list is a subset of the formats accepted
+     * real-time recording. {@link MediaFormat#MIMETYPE_VIDEO_AVC} is the exception: it is also
+     * included when the device only has a software AVC encoder, since AVC is the codec Recorder
+     * uses by default. This list is a subset of the formats accepted
      * by {@link Builder#setVideoMimeType(String)}.
      *
      * <p>This method should be used to discover available formats at runtime. Once a MIME type is
@@ -3547,6 +3549,19 @@ public final class Recorder implements VideoOutput {
     public static @NonNull List<String> getSupportedVideoMimeTypes() {
         List<String> encoderMimes = CodecUtil.getHardwareVideoEncoderMimeTypes();
         List<String> filteredMimes = new ArrayList<>(encoderMimes);
+        // AVC is Recorder's default video codec, and recording without a MIME type already uses
+        // whatever AVC encoder the device has, hardware or software. An explicit AVC request
+        // must not be stricter than the default, so AVC is exempt from the hardware encoder
+        // requirement and is also reported when only a software AVC encoder exists, e.g. on
+        // emulators.
+        //
+        // This matches the Android CDD, which requires an H.264 AVC encoder on handheld devices
+        // (CDD 2.2.2 [5.2/H-0-1]) and an H.264 or VP8 encoder on any device with a camera
+        // (CDD 5.2 [C-1-1]), but does not require that encoder to be hardware-accelerated.
+        if (!filteredMimes.contains(MIMETYPE_VIDEO_AVC)
+                && CodecUtil.getVideoEncoderMimeTypes().contains(MIMETYPE_VIDEO_AVC)) {
+            filteredMimes.add(MIMETYPE_VIDEO_AVC);
+        }
         filteredMimes.retainAll(SUPPORTED_VIDEO_MIME_TYPES);
         return filteredMimes;
     }
@@ -4330,7 +4345,9 @@ public final class Recorder implements VideoOutput {
          * If a MIME type supported by Recorder is provided, but that MIME type is not supported
          * by the device, an {@link IllegalArgumentException} will be thrown when binding the
          * {@link VideoCapture} use case that uses this recorder. A MIME type that is only
-         * supported by software encoders on the device is treated as not supported.
+         * supported by software encoders on the device is treated as not supported, except
+         * {@link MediaFormat#MIMETYPE_VIDEO_AVC}, which is also supported with a software
+         * encoder.
          *
          * <p>If a custom video MIME type is set but an audio MIME type is left as unspecified,
          * CameraX will automatically select a compatible audio codec and container format based
