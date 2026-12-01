@@ -218,6 +218,14 @@ final class ExpectedAttributes {
                     .setMakeOffset(6306)
                     .build();
 
+    /** Expected attributes for {@link R.raw#webp_with_exif_and_xmp}. */
+    public static final ExpectedAttributes WEBP_WITH_EXIF_AND_XMP =
+            WEBP_WITH_EXIF
+                    .buildUpon()
+                    .setXmpResourceId(R.raw.png_xmp)
+                    .setXmpOffsetAndLength(15922, 1409)
+                    .build();
+
     /** Expected attributes for {@link R.raw#invalid_webp_with_jpeg_app1_marker}. */
     public static final ExpectedAttributes INVALID_WEBP_WITH_JPEG_APP1_MARKER =
             new Builder()
