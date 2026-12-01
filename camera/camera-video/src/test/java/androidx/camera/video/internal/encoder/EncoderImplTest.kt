@@ -30,6 +30,7 @@ import androidx.camera.core.impl.Observable
 import androidx.camera.core.impl.Timebase
 import androidx.camera.core.impl.utils.executor.CameraXExecutors
 import androidx.camera.video.internal.BufferProvider
+import androidx.camera.video.internal.compat.quirk.AudioEncoderPrimingDelayQuirk
 import com.google.common.truth.Truth.assertThat
 import com.google.common.truth.Truth.assertWithMessage
 import com.google.common.util.concurrent.ListenableFuture
@@ -59,6 +60,8 @@ import org.robolectric.util.ReflectionHelpers.ClassParameter
 private const val SAMPLE_RATE = 44100
 private const val CHANNEL_COUNT = 1
 private const val BUFFER_SIZE = 1024
+private const val FAKE_CODEC_NAME = "fake.aac.encoder"
+private const val PLATFORM_AAC_CODEC_NAME = "c2.android.aac.encoder"
 
 /**
  * Tests the state machine of [EncoderImpl] with a fake codec.
@@ -71,13 +74,20 @@ private const val BUFFER_SIZE = 1024
 class EncoderImplTest {
 
     private val encoderCallback = FakeEncoderCallback()
+    private val inputTimestampsUs = mutableListOf<Long>()
+    /** Added to the input timestamps, which are the current time by default. */
+    private var inputTimestampOffsetUs = 0L
     private lateinit var encoder: EncoderImpl
 
     @Before
     fun setUp() {
+        encoder = createEncoder(FAKE_CODEC_NAME)
+    }
+
+    private fun createEncoder(codecName: String): EncoderImpl {
         ShadowMediaCodecList.addCodec(
             MediaCodecInfoBuilder.newBuilder()
-                .setName("fake.aac.encoder")
+                .setName(codecName)
                 .setIsEncoder(true)
                 .setCapabilities(
                     MediaCodecInfoBuilder.CodecCapabilitiesBuilder.newBuilder()
@@ -107,8 +117,7 @@ class EncoderImplTest {
                 output.put(input)
             },
         )
-        encoder =
-            EncoderImpl(
+        return EncoderImpl(
                 CameraXExecutors.directExecutor(),
                 AudioEncoderConfig.builder()
                     .setMimeType(MIMETYPE_AUDIO_AAC)
@@ -120,7 +129,18 @@ class EncoderImplTest {
                     .setChannelCount(CHANNEL_COUNT)
                     .build(),
             )
-        encoder.setEncoderCallback(encoderCallback, CameraXExecutors.directExecutor())
+            .apply { setEncoderCallback(encoderCallback, CameraXExecutors.directExecutor()) }
+    }
+
+    /** Releases the current encoder and replaces it with one using a codec named [codecName]. */
+    private fun recreateEncoder(codecName: String) {
+        encoder.release()
+        idle()
+        // Robolectric's MediaCodec#getCodecInfo() for a codec created by type returns the first
+        // codec in ShadowMediaCodecList, so reset the list to make codecName the only codec.
+        ShadowMediaCodec.clearCodecs()
+        ShadowMediaCodecList.reset()
+        encoder = createEncoder(codecName)
     }
 
     @After
@@ -216,6 +236,78 @@ class EncoderImplTest {
         // Assert.
         val timestamps = encoderCallback.encodedDataTimestampsUs
         assertThat(timestamps.size).isAtLeast(5 + 5)
+        assertThat(timestamps).isInStrictOrder()
+    }
+
+    @Test
+    fun encoderWithUnknownDelay_keepsInputTimestamps() {
+        // Act.
+        encoder.start()
+        feedInputUntil { encoderCallback.encodedDataTimestampsUs.size >= 3 }
+
+        // Assert.
+        val timestamps = encoderCallback.encodedDataTimestampsUs
+        assertThat(inputTimestampsUs).containsAtLeastElementsIn(timestamps)
+    }
+
+    @Test
+    fun platformAacEncoder_shiftsTimestampsBackByCodecDelay() {
+        // Arrange.
+        recreateEncoder(PLATFORM_AAC_CODEC_NAME)
+        val codecDelayUs =
+            AudioEncoderPrimingDelayQuirk.FDK_AAC_LC_DELAY_FRAMES * 1_000_000L / SAMPLE_RATE
+        // Stamp the input ahead of the start time, so that the shifted timestamps don't precede
+        // the start time and the buffers aren't dropped.
+        inputTimestampOffsetUs = 2 * codecDelayUs
+
+        // Act.
+        encoder.start()
+        feedInputUntil { encoderCallback.encodedDataTimestampsUs.size >= 3 }
+
+        // Assert: each timestamp is the timestamp of its input minus the codec delay.
+        val timestamps = encoderCallback.encodedDataTimestampsUs
+        assertThat(inputTimestampsUs)
+            .containsAtLeastElementsIn(timestamps.map { it + codecDelayUs })
+    }
+
+    @Test
+    fun platformAacEncoder_stopEncoder_reachStopTime() {
+        // Arrange.
+        recreateEncoder(PLATFORM_AAC_CODEC_NAME)
+        inputTimestampOffsetUs =
+            2 * AudioEncoderPrimingDelayQuirk.FDK_AAC_LC_DELAY_FRAMES * 1_000_000L / SAMPLE_RATE
+        encoder.start()
+        feedInput(5)
+        val stopTimeUs = TimeUnit.NANOSECONDS.toMicros(System.nanoTime())
+
+        // Act.
+        encoder.stop()
+        feedInputUntil { encoderCallback.stopCount > 0 }
+
+        // Assert: the shifted data still stops the encoding instead of the timeout.
+        assertThat(encoder.mLastDataStopTimestamp).isNotNull()
+        assertThat(encoder.mLastDataStopTimestamp).isAtLeast(stopTimeUs)
+    }
+
+    @Test
+    fun platformAacEncoder_pauseResumeEncoder_getChronologicalData() {
+        // Arrange.
+        recreateEncoder(PLATFORM_AAC_CODEC_NAME)
+        inputTimestampOffsetUs =
+            2 * AudioEncoderPrimingDelayQuirk.FDK_AAC_LC_DELAY_FRAMES * 1_000_000L / SAMPLE_RATE
+
+        // Act.
+        encoder.start()
+        feedInput(5)
+        encoder.pause()
+        feedInputUntil { encoderCallback.pauseCount > 0 }
+        encoder.start()
+        feedInput(5)
+
+        // Assert.
+        val timestamps = encoderCallback.encodedDataTimestampsUs
+        assertThat(encoderCallback.pauseCount).isEqualTo(1)
+        assertThat(timestamps).isNotEmpty()
         assertThat(timestamps).isInStrictOrder()
     }
 
@@ -1618,7 +1710,10 @@ class EncoderImplTest {
                     return
                 }
             inputBuffer.byteBuffer.put(ByteArray(BUFFER_SIZE / 2)).flip()
-            inputBuffer.setPresentationTimeUs(TimeUnit.NANOSECONDS.toMicros(System.nanoTime()))
+            val presentationTimeUs =
+                TimeUnit.NANOSECONDS.toMicros(System.nanoTime()) + inputTimestampOffsetUs
+            inputTimestampsUs.add(presentationTimeUs)
+            inputBuffer.setPresentationTimeUs(presentationTimeUs)
             inputBuffer.setEndOfStream(endOfStream)
             inputBuffer.submit()
             idle()

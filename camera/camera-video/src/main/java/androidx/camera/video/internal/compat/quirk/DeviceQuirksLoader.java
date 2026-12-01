@@ -91,6 +91,11 @@ public class DeviceQuirksLoader {
             quirks.add(new AudioTimestampFramePositionIncorrectQuirk());
         }
         if (quirkSettings.shouldEnableQuirk(
+                AudioEncoderPrimingDelayQuirk.class,
+                AudioEncoderPrimingDelayQuirk.load())) {
+            quirks.add(AudioEncoderPrimingDelayQuirk.INSTANCE);
+        }
+        if (quirkSettings.shouldEnableQuirk(
                 ExtraSupportedResolutionQuirk.class,
                 ExtraSupportedResolutionQuirk.load())) {
             quirks.add(new ExtraSupportedResolutionQuirk());
