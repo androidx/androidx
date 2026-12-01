@@ -21,6 +21,7 @@ import androidx.annotation.VisibleForTesting;
 import androidx.appsearch.annotation.CanIgnoreReturnValue;
 import androidx.appsearch.annotation.HideInPlatform;
 import androidx.appsearch.app.AppSearchResult;
+import androidx.appsearch.flags.Flags;
 import androidx.appsearch.stats.BaseStats;
 import androidx.collection.ArraySet;
 
@@ -607,7 +608,9 @@ public class CallStats extends BaseStats {
             case INTERNAL_CALL_TYPE_STRING_HANDLE_EXPIRED_DOCUMENTS_JOB:
                 return INTERNAL_CALL_TYPE_HANDLE_EXPIRED_DOCUMENTS_JOB;
             case CALL_TYPE_STRING_GLOBAL_GET_DOCUMENT_CHANGES:
-                return CALL_TYPE_GLOBAL_GET_DOCUMENT_CHANGES;
+                return Flags.enableOfflineObservers()
+                        ? CALL_TYPE_GLOBAL_GET_DOCUMENT_CHANGES
+                        : CALL_TYPE_UNKNOWN;
             case CALL_TYPE_STRING_COMMIT_ENCRYPTED_BLOB:
                 return CALL_TYPE_COMMIT_ENCRYPTED_BLOB;
             case CALL_TYPE_STRING_GET_WRAPPED_BLOB_ENCRYPTION_KEYS:
@@ -624,7 +627,7 @@ public class CallStats extends BaseStats {
      */
     @VisibleForTesting
     public static @NonNull Set<Integer> getAllApiCallTypes() {
-        return new ArraySet<>(Arrays.asList(
+        Set<Integer> callTypes = new ArraySet<>(Arrays.asList(
                 CALL_TYPE_INITIALIZE,
                 CALL_TYPE_SET_SCHEMA,
                 CALL_TYPE_PUT_DOCUMENTS,
@@ -665,9 +668,12 @@ public class CallStats extends BaseStats {
                 CALL_TYPE_INITIALIZE_TRIVIAL,
                 CALL_TYPE_INITIALIZE_PENDING,
                 INTERNAL_CALL_TYPE_HANDLE_EXPIRED_DOCUMENTS_JOB,
-                CALL_TYPE_GLOBAL_GET_DOCUMENT_CHANGES,
                 CALL_TYPE_COMMIT_ENCRYPTED_BLOB,
                 CALL_TYPE_GET_WRAPPED_BLOB_ENCRYPTION_KEYS,
                 CALL_TYPE_GLOBAL_GET_WRAPPED_BLOB_ENCRYPTION_KEYS));
+        if (Flags.enableOfflineObservers()) {
+            callTypes.add(CALL_TYPE_GLOBAL_GET_DOCUMENT_CHANGES);
+        }
+        return callTypes;
     }
 }

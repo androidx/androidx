@@ -93,10 +93,11 @@ import androidx.appsearch.localstorage.visibilitystore.VisibilityChecker;
 import androidx.appsearch.localstorage.visibilitystore.VisibilityStore;
 import androidx.appsearch.localstorage.visibilitystore.VisibilityUtil;
 import androidx.appsearch.observer.DocumentChangeInfo;
+import androidx.appsearch.observer.DocumentChangeRecord;
 import androidx.appsearch.observer.DocumentChangeResponse;
-import androidx.appsearch.observer.DocumentChangeSet;
 import androidx.appsearch.observer.ObserverCallback;
 import androidx.appsearch.observer.ObserverSpec;
+import androidx.appsearch.observer.OfflineObserverPaginationToken;
 import androidx.appsearch.stats.BaseStats;
 import androidx.appsearch.util.LogUtil;
 import androidx.collection.ArrayMap;
@@ -176,6 +177,7 @@ import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -5783,10 +5785,11 @@ public final class AppSearchImpl implements Closeable {
      * @throws AppSearchException on IcingSearchEngine error.
      */
     @OptIn(markerClass = ExperimentalAppSearchApi.class)
+    @RequiresFlag(Flags.FLAG_ENABLE_OFFLINE_OBSERVERS)
     public @NonNull DocumentChangeResponse getDocumentChanges(
             @NonNull String targetPackageName,
             @NonNull ObserverSpec spec,
-            DocumentChangeResponse.@NonNull PaginationToken paginationToken,
+            @NonNull OfflineObserverPaginationToken paginationToken,
             @NonNull CallerAccess callerAccess) throws AppSearchException {
         Preconditions.checkNotNull(targetPackageName);
         Preconditions.checkNotNull(spec);
@@ -5832,6 +5835,7 @@ public final class AppSearchImpl implements Closeable {
      * {@link ObserverSpec} and that are visible to the caller.
      */
     @GuardedBy("mReadWriteLock")
+    @RequiresFlag(Flags.FLAG_ENABLE_OFFLINE_OBSERVERS)
     private @NonNull Set<String> getVisiblePrefixedSchemaTypesForObserverLocked(
             @NonNull String targetPackageName,
             @NonNull ObserverSpec spec,
@@ -5869,12 +5873,13 @@ public final class AppSearchImpl implements Closeable {
      * {@code allowedPrefixedSchemaTypes}.
      */
     @OptIn(markerClass = ExperimentalAppSearchApi.class)
+    @RequiresFlag(Flags.FLAG_ENABLE_OFFLINE_OBSERVERS)
     private static @NonNull DocumentChangeResponse toDocumentChangeResponse(
             @NonNull DocumentChangeResponseProto responseProto,
             @NonNull Set<String> allowedPrefixedSchemaTypes,
-            DocumentChangeResponse.@NonNull PaginationToken requestPaginationToken)
+            @NonNull OfflineObserverPaginationToken requestPaginationToken)
             throws AppSearchException {
-        List<DocumentChangeSet> documentChangeSets =
+        List<DocumentChangeRecord> documentChangeRecords =
                 new ArrayList<>(responseProto.getDocumentChangeSetsCount());
         for (int i = 0; i < responseProto.getDocumentChangeSetsCount(); i++) {
             DocumentChangeResponseProto.DocumentChangeSetProto changeSetProto =
@@ -5894,32 +5899,40 @@ public final class AppSearchImpl implements Closeable {
             }
             // Icing returns the change tokens in chronological order of their operation
             // timestamps, so preserve that order.
-            List<DocumentChangeSet.ChangeToken> changeTokens =
-                    new ArrayList<>(changeSetProto.getChangeTokensCount());
-            for (int j = 0; j < changeSetProto.getChangeTokensCount(); j++) {
+            int changeTokensCount = changeSetProto.getChangeTokensCount();
+            Map<String, Long> operationTimestampsMillisByDocumentId =
+                    new LinkedHashMap<>(changeTokensCount);
+            // Construct the mapping of document IDs to operation timestamps in the order of the
+            // change tokens.
+            for (int j = 0; j < changeTokensCount; j++) {
                 DocumentChangeResponseProto.DocumentChangeSetProto.ChangeToken tokenProto =
                         changeSetProto.getChangeTokens(j);
-                changeTokens.add(new DocumentChangeSet.ChangeToken(
-                        tokenProto.getUri(), tokenProto.getOperationTimestampMs()));
+                // Icing should return each document at most once, but defensively keep only its
+                // latest change.
+                operationTimestampsMillisByDocumentId.remove(tokenProto.getUri());
+                operationTimestampsMillisByDocumentId.put(
+                        tokenProto.getUri(), tokenProto.getOperationTimestampMs());
             }
-            if (changeTokens.isEmpty()) {
+            if (operationTimestampsMillisByDocumentId.isEmpty()) {
                 continue;
             }
-            documentChangeSets.add(new DocumentChangeSet(
-                    getPackageName(prefix),
-                    getDatabaseName(prefix),
-                    prefixedNamespace.substring(prefix.length()),
-                    prefixedSchemaType.substring(prefix.length()),
-                    changeTokens));
+            documentChangeRecords.add(new DocumentChangeRecord(
+                    new DocumentChangeInfo(
+                            getPackageName(prefix),
+                            getDatabaseName(prefix),
+                            prefixedNamespace.substring(prefix.length()),
+                            prefixedSchemaType.substring(prefix.length()),
+                            operationTimestampsMillisByDocumentId.keySet()),
+                    operationTimestampsMillisByDocumentId));
         }
 
-        DocumentChangeResponse.PaginationToken nextPaginationToken =
+        OfflineObserverPaginationToken nextPaginationToken =
                 responseProto.hasNextPageToken()
-                        ? new DocumentChangeResponse.PaginationToken(
+                        ? new OfflineObserverPaginationToken(
                                 responseProto.getNextPageToken().getLastSyncTimestampMs())
                         : requestPaginationToken;
         return new DocumentChangeResponse(
-                documentChangeSets, responseProto.getHasMoreChanges(), nextPaginationToken);
+                documentChangeRecords, responseProto.getHasMoreChanges(), nextPaginationToken);
     }
 
     /**

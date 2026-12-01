@@ -29,9 +29,11 @@ import androidx.appsearch.app.InternalVisibilityConfig;
 import androidx.appsearch.localstorage.util.PrefixUtil;
 import androidx.appsearch.localstorage.visibilitystore.CallerAccess;
 import androidx.appsearch.localstorage.visibilitystore.VisibilityChecker;
+import androidx.appsearch.observer.DocumentChangeInfo;
+import androidx.appsearch.observer.DocumentChangeRecord;
 import androidx.appsearch.observer.DocumentChangeResponse;
-import androidx.appsearch.observer.DocumentChangeSet;
 import androidx.appsearch.observer.ObserverSpec;
+import androidx.appsearch.observer.OfflineObserverPaginationToken;
 import androidx.appsearch.testutil.AppSearchTestUtils;
 
 import com.google.android.icing.IcingSearchEngine;
@@ -70,8 +72,8 @@ public class AppSearchImplGetDocumentChangesTest {
     private static final String TYPE_1 = "Type1";
     private static final String TYPE_2 = "Type2";
 
-    private static final DocumentChangeResponse.PaginationToken START_TOKEN =
-            new DocumentChangeResponse.PaginationToken(/*lastSyncTimestampMillis=*/ 0);
+    private static final OfflineObserverPaginationToken START_TOKEN =
+            new OfflineObserverPaginationToken(/*lastSyncTimestampMillis=*/ 0);
 
     @Rule
     public final RuleChain mRuleChain = AppSearchTestUtils.createCommonTestRules();
@@ -169,22 +171,15 @@ public class AppSearchImplGetDocumentChangesTest {
                 /*callStatsBuilder=*/ null);
     }
 
-    private static @NonNull List<String> getDocumentIds(@NonNull DocumentChangeSet changeSet) {
-        List<String> ids = new ArrayList<>();
-        for (DocumentChangeSet.ChangeToken token : changeSet.getChangeTokens()) {
-            ids.add(token.getDocumentId());
-        }
-        return ids;
-    }
-
-    private static @Nullable DocumentChangeSet findChangeSet(
+    private static @Nullable DocumentChangeRecord findChangeRecord(
             @NonNull DocumentChangeResponse response, @NonNull String packageName,
             @NonNull String databaseName, @NonNull String schemaType) {
-        for (DocumentChangeSet changeSet : response.getDocumentChangeSets()) {
-            if (changeSet.getPackageName().equals(packageName)
-                    && changeSet.getDatabaseName().equals(databaseName)
-                    && changeSet.getSchemaName().equals(schemaType)) {
-                return changeSet;
+        for (DocumentChangeRecord changeRecord : response.getDocumentChangeRecords()) {
+            DocumentChangeInfo changes = changeRecord.getChanges();
+            if (changes.getPackageName().equals(packageName)
+                    && changes.getDatabaseName().equals(databaseName)
+                    && changes.getSchemaName().equals(schemaType)) {
+                return changeRecord;
             }
         }
         return null;
@@ -202,16 +197,18 @@ public class AppSearchImplGetDocumentChangesTest {
                 new CallerAccess(PACKAGE_1));
 
         assertThat(response.hasMoreChanges()).isFalse();
-        assertThat(response.getDocumentChangeSets()).hasSize(2);
-        DocumentChangeSet type1Changes = findChangeSet(response, PACKAGE_1, DATABASE_1, TYPE_1);
+        assertThat(response.getDocumentChangeRecords()).hasSize(2);
+        DocumentChangeRecord type1Changes =
+                findChangeRecord(response, PACKAGE_1, DATABASE_1, TYPE_1);
         assertThat(type1Changes).isNotNull();
-        assertThat(type1Changes.getNamespace()).isEqualTo(NAMESPACE);
-        assertThat(getDocumentIds(type1Changes)).containsExactly("id1", "id2").inOrder();
-        DocumentChangeSet type2Changes = findChangeSet(response, PACKAGE_1, DATABASE_1, TYPE_2);
+        assertThat(type1Changes.getChanges().getNamespace()).isEqualTo(NAMESPACE);
+        assertThat(type1Changes.getChanges().getChangedDocumentIds())
+                .containsExactly("id1", "id2").inOrder();
+        DocumentChangeRecord type2Changes =
+                findChangeRecord(response, PACKAGE_1, DATABASE_1, TYPE_2);
         assertThat(type2Changes).isNotNull();
-        assertThat(getDocumentIds(type2Changes)).containsExactly("id3");
-        assertThat(response.getNextPaginationToken().getLastSyncTimestampMillis())
-                .isGreaterThan(0);
+        assertThat(type2Changes.getChanges().getChangedDocumentIds()).containsExactly("id3");
+        assertThat(response.getNextPaginationToken()).isNotEqualTo(START_TOKEN);
     }
 
     @Test
@@ -224,10 +221,10 @@ public class AppSearchImplGetDocumentChangesTest {
                 PACKAGE_1, new ObserverSpec.Builder().addFilterSchemas(TYPE_2).build(),
                 START_TOKEN, new CallerAccess(PACKAGE_1));
 
-        assertThat(response.getDocumentChangeSets()).hasSize(1);
-        DocumentChangeSet changeSet = response.getDocumentChangeSets().get(0);
-        assertThat(changeSet.getSchemaName()).isEqualTo(TYPE_2);
-        assertThat(getDocumentIds(changeSet)).containsExactly("id2");
+        assertThat(response.getDocumentChangeRecords()).hasSize(1);
+        DocumentChangeRecord changeRecord = response.getDocumentChangeRecords().get(0);
+        assertThat(changeRecord.getChanges().getSchemaName()).isEqualTo(TYPE_2);
+        assertThat(changeRecord.getChanges().getChangedDocumentIds()).containsExactly("id2");
 
         // Only the matching prefixed schema type is requested from Icing.
         GetDocumentChangesRequestProto request = mIcingSearchEngine.mRequests.get(0);
@@ -248,10 +245,12 @@ public class AppSearchImplGetDocumentChangesTest {
                 PACKAGE_1, new ObserverSpec.Builder().build(), START_TOKEN,
                 new CallerAccess(PACKAGE_1));
 
-        assertThat(response.getDocumentChangeSets()).hasSize(2);
-        assertThat(getDocumentIds(findChangeSet(response, PACKAGE_1, DATABASE_1, TYPE_1)))
+        assertThat(response.getDocumentChangeRecords()).hasSize(2);
+        assertThat(findChangeRecord(response, PACKAGE_1, DATABASE_1, TYPE_1)
+                .getChanges().getChangedDocumentIds())
                 .containsExactly("id1");
-        assertThat(getDocumentIds(findChangeSet(response, PACKAGE_1, DATABASE_2, TYPE_1)))
+        assertThat(findChangeRecord(response, PACKAGE_1, DATABASE_2, TYPE_1)
+                .getChanges().getChangedDocumentIds())
                 .containsExactly("id2");
 
         // The request sent to Icing only contains package1's schema types.
@@ -274,10 +273,10 @@ public class AppSearchImplGetDocumentChangesTest {
                 PACKAGE_1, new ObserverSpec.Builder().build(), START_TOKEN,
                 new CallerAccess(OTHER_PACKAGE));
 
-        assertThat(response.getDocumentChangeSets()).hasSize(1);
-        DocumentChangeSet changeSet = response.getDocumentChangeSets().get(0);
-        assertThat(changeSet.getSchemaName()).isEqualTo(TYPE_1);
-        assertThat(getDocumentIds(changeSet)).containsExactly("id1");
+        assertThat(response.getDocumentChangeRecords()).hasSize(1);
+        DocumentChangeRecord changeRecord = response.getDocumentChangeRecords().get(0);
+        assertThat(changeRecord.getChanges().getSchemaName()).isEqualTo(TYPE_1);
+        assertThat(changeRecord.getChanges().getChangedDocumentIds()).containsExactly("id1");
         assertThat(mIcingSearchEngine.mRequests.get(0).getSchemaFiltersList()).containsExactly(
                 PrefixUtil.createPrefix(PACKAGE_1, DATABASE_1) + TYPE_1);
     }
@@ -287,14 +286,14 @@ public class AppSearchImplGetDocumentChangesTest {
         setSchema(PACKAGE_2, DATABASE_1);
         putDocument(PACKAGE_2, DATABASE_1, "id1", TYPE_1);
 
-        DocumentChangeResponse.PaginationToken token =
-                new DocumentChangeResponse.PaginationToken(/*lastSyncTimestampMillis=*/ 123);
+        OfflineObserverPaginationToken token =
+                new OfflineObserverPaginationToken(/*lastSyncTimestampMillis=*/ 123);
         // OTHER_PACKAGE can't see any of package2's schema types.
         DocumentChangeResponse response = mAppSearchImpl.getDocumentChanges(
                 PACKAGE_2, new ObserverSpec.Builder().build(), token,
                 new CallerAccess(OTHER_PACKAGE));
 
-        assertThat(response.getDocumentChangeSets()).isEmpty();
+        assertThat(response.getDocumentChangeRecords()).isEmpty();
         assertThat(response.hasMoreChanges()).isFalse();
         assertThat(response.getNextPaginationToken()).isEqualTo(token);
         // Icing must not be called, as an empty schema filter would match all schema types.
@@ -310,7 +309,7 @@ public class AppSearchImplGetDocumentChangesTest {
                 "nonExistentPackage", new ObserverSpec.Builder().build(), START_TOKEN,
                 new CallerAccess("nonExistentPackage"));
 
-        assertThat(response.getDocumentChangeSets()).isEmpty();
+        assertThat(response.getDocumentChangeRecords()).isEmpty();
         assertThat(response.hasMoreChanges()).isFalse();
         assertThat(mIcingSearchEngine.mRequests).isEmpty();
     }
@@ -324,7 +323,7 @@ public class AppSearchImplGetDocumentChangesTest {
         DocumentChangeResponse response = mAppSearchImpl.getDocumentChanges(
                 PACKAGE_1, new ObserverSpec.Builder().build(), START_TOKEN,
                 new CallerAccess(PACKAGE_1));
-        assertThat(getDocumentIds(response.getDocumentChangeSets().get(0)))
+        assertThat(response.getDocumentChangeRecords().get(0).getChanges().getChangedDocumentIds())
                 .containsExactly("id1", "id2").inOrder();
 
         mAppSearchImpl.remove(PACKAGE_1, DATABASE_1, NAMESPACE, "id1",
@@ -334,8 +333,8 @@ public class AppSearchImplGetDocumentChangesTest {
         response = mAppSearchImpl.getDocumentChanges(
                 PACKAGE_1, new ObserverSpec.Builder().build(),
                 response.getNextPaginationToken(), new CallerAccess(PACKAGE_1));
-        assertThat(response.getDocumentChangeSets()).hasSize(1);
-        assertThat(getDocumentIds(response.getDocumentChangeSets().get(0)))
+        assertThat(response.getDocumentChangeRecords()).hasSize(1);
+        assertThat(response.getDocumentChangeRecords().get(0).getChanges().getChangedDocumentIds())
                 .containsExactly("id1");
     }
 
@@ -365,11 +364,42 @@ public class AppSearchImplGetDocumentChangesTest {
                 PACKAGE_1, new ObserverSpec.Builder().build(), START_TOKEN,
                 new CallerAccess(PACKAGE_1));
 
-        assertThat(response.getDocumentChangeSets()).hasSize(1);
-        assertThat(response.getDocumentChangeSets().get(0).getChangeTokens()).containsExactly(
-                new DocumentChangeSet.ChangeToken("c", 10),
-                new DocumentChangeSet.ChangeToken("a", 11),
-                new DocumentChangeSet.ChangeToken("b", 12)).inOrder();
+        assertThat(response.getDocumentChangeRecords()).hasSize(1);
+        DocumentChangeRecord changeRecord = response.getDocumentChangeRecords().get(0);
+        assertThat(changeRecord.getChanges().getChangedDocumentIds())
+                .containsExactly("c", "a", "b").inOrder();
+        assertThat(changeRecord.getOperationTimestampsMillis())
+                .containsExactly("c", 10L, "a", 11L, "b", 12L).inOrder();
+    }
+
+    @Test
+    public void testGetDocumentChanges_duplicateDocumentIdFromIcing_keepsLatestChange()
+            throws Exception {
+        setSchema(PACKAGE_1, DATABASE_1);
+        String prefix = PrefixUtil.createPrefix(PACKAGE_1, DATABASE_1);
+        DocumentChangeResponseProto.DocumentChangeSetProto.ChangeToken.Builder tokenBuilder =
+                DocumentChangeResponseProto.DocumentChangeSetProto.ChangeToken.newBuilder();
+        mIcingSearchEngine.mResponseOverride = DocumentChangeResponseProto.newBuilder()
+                .setStatus(StatusProto.newBuilder().setCode(StatusProto.Code.OK))
+                .addDocumentChangeSets(DocumentChangeResponseProto.DocumentChangeSetProto
+                        .newBuilder()
+                        .setNameSpace(prefix + NAMESPACE)
+                        .setSchema(prefix + TYPE_1)
+                        .addChangeTokens(tokenBuilder.setUri("a").setOperationTimestampMs(10))
+                        .addChangeTokens(tokenBuilder.setUri("b").setOperationTimestampMs(11))
+                        .addChangeTokens(tokenBuilder.setUri("a").setOperationTimestampMs(12)))
+                .build();
+
+        DocumentChangeResponse response = mAppSearchImpl.getDocumentChanges(
+                PACKAGE_1, new ObserverSpec.Builder().build(), START_TOKEN,
+                new CallerAccess(PACKAGE_1));
+
+        assertThat(response.getDocumentChangeRecords()).hasSize(1);
+        DocumentChangeRecord changeRecord = response.getDocumentChangeRecords().get(0);
+        assertThat(changeRecord.getChanges().getChangedDocumentIds())
+                .containsExactly("b", "a").inOrder();
+        assertThat(changeRecord.getOperationTimestampsMillis())
+                .containsExactly("b", 11L, "a", 12L).inOrder();
     }
 
     @Test
@@ -402,12 +432,14 @@ public class AppSearchImplGetDocumentChangesTest {
                 PACKAGE_1, new ObserverSpec.Builder().build(), START_TOKEN,
                 new CallerAccess(OTHER_PACKAGE));
 
-        assertThat(response.getDocumentChangeSets()).containsExactly(
-                new DocumentChangeSet(PACKAGE_1, DATABASE_1, NAMESPACE, TYPE_1,
-                        ImmutableList.of(new DocumentChangeSet.ChangeToken("id1", 10))));
+        assertThat(response.getDocumentChangeRecords()).containsExactly(
+                new DocumentChangeRecord(
+                        new DocumentChangeInfo(PACKAGE_1, DATABASE_1, NAMESPACE, TYPE_1,
+                                ImmutableSet.of("id1")),
+                        ImmutableMap.of("id1", 10L)));
         assertThat(response.hasMoreChanges()).isTrue();
         assertThat(response.getNextPaginationToken())
-                .isEqualTo(new DocumentChangeResponse.PaginationToken(13));
+                .isEqualTo(new OfflineObserverPaginationToken(13));
     }
 
     private static DocumentChangeResponseProto.@NonNull DocumentChangeSetProto

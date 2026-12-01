@@ -41,6 +41,7 @@ import androidx.appsearch.localstorage.visibilitystore.CallerAccess;
 import androidx.appsearch.observer.DocumentChangeResponse;
 import androidx.appsearch.observer.ObserverCallback;
 import androidx.appsearch.observer.ObserverSpec;
+import androidx.appsearch.observer.OfflineObserverPaginationToken;
 import androidx.core.util.Preconditions;
 
 import com.google.common.util.concurrent.ListenableFuture;
@@ -220,7 +221,7 @@ class GlobalSearchSessionImpl implements GlobalSearchSession {
     public @NonNull ListenableFuture<DocumentChangeResponse> getDocumentChangesAsync(
             @NonNull String targetPackageName,
             @NonNull ObserverSpec spec,
-            DocumentChangeResponse.@NonNull PaginationToken paginationToken) {
+            @NonNull OfflineObserverPaginationToken paginationToken) {
         Preconditions.checkNotNull(targetPackageName);
         Preconditions.checkNotNull(spec);
         Preconditions.checkNotNull(paginationToken);

@@ -26,6 +26,7 @@ import androidx.appsearch.flags.Flags;
 import androidx.appsearch.observer.DocumentChangeResponse;
 import androidx.appsearch.observer.ObserverCallback;
 import androidx.appsearch.observer.ObserverSpec;
+import androidx.appsearch.observer.OfflineObserverPaginationToken;
 
 import com.google.common.util.concurrent.ListenableFuture;
 
@@ -208,13 +209,13 @@ public interface ReadOnlyGlobalSearchSession {
      * types visible to the caller are returned. Otherwise, only changes to documents whose schema
      * type is in {@link ObserverSpec#getFilterSchemas} are returned.
      *
-     * <p>A {@link androidx.appsearch.observer.DocumentChangeSet} does not convey what kind of change
+     * <p>A {@link androidx.appsearch.observer.DocumentChangeRecord} does not convey what kind of change
      * occurred, nor the old or new values of the document. It is up to the caller to use the
      * returned document IDs to look up what has changed.
      *
-     * <p>Results are paginated. To start retrieving changes, pass a
-     * {@link DocumentChangeResponse.PaginationToken} constructed with the time from which changes
-     * are wanted. If {@link DocumentChangeResponse#hasMoreChanges} is {@code true}, call this
+     * <p>Results are paginated. To start retrieving changes, pass an
+     * {@link OfflineObserverPaginationToken} constructed with the time from which changes are
+     * wanted. If {@link DocumentChangeResponse#hasMoreChanges} is {@code true}, call this
      * method again with {@link DocumentChangeResponse#getNextPaginationToken} to retrieve the next
      * page of changes. Retrieving changes is idempotent, so callers should be prepared to process
      * the same change more than once.
@@ -248,7 +249,7 @@ public interface ReadOnlyGlobalSearchSession {
     default @NonNull ListenableFuture<DocumentChangeResponse> getDocumentChangesAsync(
             @NonNull String targetPackageName,
             @NonNull ObserverSpec spec,
-            DocumentChangeResponse.@NonNull PaginationToken paginationToken) {
+            @NonNull OfflineObserverPaginationToken paginationToken) {
         throw new UnsupportedOperationException(
                 Features.GLOBAL_SEARCH_SESSION_GET_DOCUMENT_CHANGES
                         + " is not available on this AppSearch implementation.");
