@@ -117,6 +117,7 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.progressBarRangeInfo
@@ -1516,6 +1517,9 @@ private fun RangeSliderImpl(
                             onValueChangeFinished,
                         )
                         .focusable(enabled, startThumbInteractionSource)
+                        // Thumb content is decorative; clear it so the content description
+                        // stays on this adjustable node instead of a separate one.
+                        .clearAndSetSemantics {}
             ) {
                 startThumb(state)
             }
@@ -1552,6 +1556,9 @@ private fun RangeSliderImpl(
                             onValueChangeFinished,
                         )
                         .focusable(enabled, endThumbInteractionSource)
+                        // Thumb content is decorative; clear it so the content description
+                        // stays on this adjustable node instead of a separate one.
+                        .clearAndSetSemantics {}
             ) {
                 endThumb(state)
             }

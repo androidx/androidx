@@ -16,6 +16,7 @@
 
 package androidx.compose.material3
 
+import android.view.View
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.Orientation
@@ -59,6 +60,7 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
@@ -79,6 +81,7 @@ import androidx.compose.ui.test.click
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.isFocusable
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onParent
 import androidx.compose.ui.test.performSemanticsAction
@@ -1318,6 +1321,31 @@ class SliderTest {
         rule
             .onAllNodes(isFocusable(), true)[1]
             .assertRangeInfoEquals(ProgressBarRangeInfo(0.8f, 0.6f..1f, 0))
+    }
+
+    @Test
+    fun rangeSlider_thumbs_areSingleAccessibilityNodes() {
+        val state = RangeSliderState(0.25f, 0.75f)
+        lateinit var view: View
+        rule.setMaterialContent(lightColorScheme()) {
+            view = LocalView.current
+            RangeSlider(state = state, onValueChange = {}, modifier = Modifier.testTag(tag))
+        }
+
+        listOf("Range start", "Range end").forEach { description ->
+            val thumb = rule.onNodeWithContentDescription(description, useUnmergedTree = true)
+            thumb
+                .assert(SemanticsMatcher.keyIsDefined(SemanticsActions.SetProgress))
+                .assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.ProgressBarRangeInfo))
+            val thumbId = thumb.fetchSemanticsNode().id
+
+            // Check the node that TalkBack sees. The test tree still lists cleared children.
+            rule.runOnUiThread {
+                val info = view.accessibilityNodeProvider.createAccessibilityNodeInfo(thumbId)!!
+                Truth.assertThat(info.contentDescription?.toString()).isEqualTo(description)
+                Truth.assertThat(info.childCount).isEqualTo(0)
+            }
+        }
     }
 
     @Test
