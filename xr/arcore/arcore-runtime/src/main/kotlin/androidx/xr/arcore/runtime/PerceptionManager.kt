@@ -134,6 +134,53 @@ public interface PerceptionManager {
     }
 
     /**
+     * Starts tracking [SpatialAnnotation]s and returns per-annotation initialization outcomes.
+     *
+     * Suspends until every annotation in [quads] finishes initializing:
+     * - [SpatialAnnotationTrackingSuccess]: every ID in [quads] is tracked.
+     * - [SpatialAnnotationTrackingFailure]: IDs in [SpatialAnnotationTrackingFailure.failedIds]
+     *   failed to start; every other ID in [quads] is tracked.
+     * - [SpatialAnnotationTrackingRuntimeFailure]: nothing from this request is tracked.
+     * - Coroutine cancellation: nothing from this request stays tracked.
+     *
+     * If an ID in [quads] is already tracked from an earlier request, its existing annotation is
+     * replaced only if the new attempt succeeds; if it fails or the request is cancelled, the
+     * previously tracked annotation remains unchanged.
+     *
+     * @param imageBuffer direct [ByteBuffer] containing the reference image data
+     * @param imageSize dimensions of the reference image in pixels
+     * @param rowStride row stride of the reference image in bytes
+     * @param format pixel format of the reference image
+     * @param alignment requested tracking alignment for the annotations
+     * @param quads map of [SpatialAnnotationId]s to bounding [Quad]s
+     * @param timestampNanos reference image timestamp in nanoseconds (from [System.nanoTime])
+     * @return [SpatialAnnotationTrackingResult] describing whether all annotations initialized,
+     *   specific annotations failed, or the runtime rejected or cancelled the request
+     * @throws IllegalStateException if tracking is disabled or the session is destroyed
+     * @throws UnsupportedOperationException if this runtime does not support spatial annotation
+     *   tracking
+     * @throws IllegalArgumentException if the image or [quads] violate runtime constraints
+     */
+    public suspend fun startSpatialAnnotationTrackingWithResult(
+        imageBuffer: ByteBuffer,
+        imageSize: IntSize2d,
+        rowStride: Int,
+        format: SpatialAnnotationImageFormat,
+        alignment: SpatialAnnotationQuadAlignment,
+        quads: Map<SpatialAnnotationId, Quad>,
+        timestampNanos: Long,
+    ): SpatialAnnotationTrackingResult {
+        throw UnsupportedOperationException()
+    }
+
+    /**
+     * Maximum number of [SpatialAnnotation] instances this runtime can track simultaneously, or `0`
+     * if unavailable or unsupported.
+     */
+    public val maxSpatialAnnotationCount: Int
+        get() = 0
+
+    /**
      * Tells the engine to stop tracking specific SpatialAnnotations by ID. If no IDs are provided,
      * all SpatialAnnotations will be stopped.
      *
