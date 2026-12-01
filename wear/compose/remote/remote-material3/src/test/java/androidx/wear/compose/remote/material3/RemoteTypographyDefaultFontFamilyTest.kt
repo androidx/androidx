@@ -32,6 +32,7 @@ import androidx.compose.ui.text.font.DeviceFontFamilyName
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontListFontFamily
+import androidx.wear.compose.foundation.CurvedTextStyle
 import androidx.wear.compose.material3.Typography
 import com.google.common.truth.Truth.assertThat
 import com.google.common.truth.Truth.assertWithMessage
@@ -68,13 +69,19 @@ class RemoteTypographyDefaultFontFamilyTest {
 
     @Test
     fun fromTypography_withoutDefaultFontFamily_keepsConvertibleFontFamily() {
-        val typography = Typography(bodyLarge = TextStyle(fontFamily = FontFamily.Serif))
+        val typography =
+            Typography(
+                arcMedium = CurvedTextStyle(fontFamily = FontFamily.Serif),
+                bodyLarge = TextStyle(fontFamily = FontFamily.Serif),
+            )
 
         val remoteTypography =
             RemoteTypography(typography, defaultFontFamily = RemoteFontFamily.Default)
 
+        assertThat(remoteTypography.arcMedium.fontFamily).isEqualTo(RemoteFontFamily.Serif)
         assertThat(remoteTypography.bodyLarge.fontFamily).isEqualTo(RemoteFontFamily.Serif)
         // Wear Material3 resource fonts can't be converted, so they fall back to Default.
+        assertThat(remoteTypography.arcLarge.fontFamily).isEqualTo(RemoteFontFamily.Default)
         assertThat(remoteTypography.bodyMedium.fontFamily).isEqualTo(RemoteFontFamily.Default)
     }
 
@@ -142,6 +149,9 @@ class RemoteTypographyDefaultFontFamilyTest {
 
     private fun RemoteTypography.styles(): List<Pair<String, RemoteTextStyle>> =
         listOf(
+            "arcLarge" to arcLarge,
+            "arcMedium" to arcMedium,
+            "arcSmall" to arcSmall,
             "displayLarge" to displayLarge,
             "displayMedium" to displayMedium,
             "displaySmall" to displaySmall,
