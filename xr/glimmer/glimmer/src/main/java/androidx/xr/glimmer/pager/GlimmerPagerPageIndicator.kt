@@ -159,7 +159,8 @@ internal class PageIndicatorNode(
         val selectedDot =
             if (isPushingLeft) 1 else (closestPageFromStart - hiddenDotsToTheLeft).coerceAtLeast(0)
 
-        val directionMultiplier = if (layoutDirection == LayoutDirection.Rtl) -1f else 1f
+        val isRtl = layoutDirection == LayoutDirection.Rtl
+        val directionMultiplier = if (isRtl != state.layoutInfo.reverseLayout) -1f else 1f
 
         // Calculate the starting draw position adjusting for direction
         val startPosition = center.x - (indicatorLength * directionMultiplier) / 2
