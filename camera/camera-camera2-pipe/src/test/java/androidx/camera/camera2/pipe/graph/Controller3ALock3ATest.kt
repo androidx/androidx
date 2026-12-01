@@ -50,6 +50,7 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Test
@@ -1288,6 +1289,174 @@ internal class Controller3ALock3ATest {
         assertThat(warnMessages.any { it.contains("afMode:") }).isTrue()
         assertThat(warnMessages.any { it.contains("awbMode:") }).isTrue()
         assertThat(warnMessages.any { it.contains("afTriggerStartAeMode:") }).isTrue()
+    }
+
+    @Test
+    fun testLock3AReturnsEarlyWithoutLockingWhenConvergeReachesFrameLimitByDefault() = runTest {
+        val lock3AAsyncTask = async {
+            controller3A.lock3A(
+                aeLockBehavior = Lock3ABehavior.AFTER_NEW_SCAN,
+                afLockBehavior = Lock3ABehavior.AFTER_NEW_SCAN,
+                awbLockBehavior = Lock3ABehavior.AFTER_NEW_SCAN,
+                frameLimit = 5,
+            )
+        }
+        advanceUntilIdle()
+        assertThat(lock3AAsyncTask.isCompleted).isFalse()
+
+        // Event 0: initial repeating request, Event 1: AF cancel, Event 2: AE/AWB unlock repeating.
+        assertThat(captureSequenceProcessor.nextEvent().isRepeating).isTrue()
+        val cancelEvent = captureSequenceProcessor.nextEvent()
+        assertThat(cancelEvent.isCapture).isTrue()
+        assertThat(cancelEvent.requiredParameters)
+            .containsEntry(
+                CaptureRequest.CONTROL_AF_TRIGGER,
+                CaptureRequest.CONTROL_AF_TRIGGER_CANCEL,
+            )
+        val unlockEvent = captureSequenceProcessor.nextEvent()
+        assertThat(unlockEvent.isRepeating).isTrue()
+        assertThat(unlockEvent.requiredParameters)
+            .containsEntry(CaptureRequest.CONTROL_AE_LOCK, false)
+        assertThat(unlockEvent.requiredParameters)
+            .containsEntry(CaptureRequest.CONTROL_AWB_LOCK, false)
+        val eventCountBeforeTimeout = captureSequenceProcessor.events.size
+
+        // Deliver unconverged frames exceeding frameLimit (106 - 100 = 6 > 5).
+        val unconvergedMetadata =
+            mapOf<CaptureResult.Key<*>, Any?>(
+                CaptureResult.CONTROL_AE_STATE to CaptureResult.CONTROL_AE_STATE_SEARCHING,
+                CaptureResult.CONTROL_AF_STATE to CaptureResult.CONTROL_AF_STATE_PASSIVE_SCAN,
+                CaptureResult.CONTROL_AWB_STATE to CaptureResult.CONTROL_AWB_STATE_SEARCHING,
+            )
+        listener3A.onRequestSequenceCreated(FakeRequestMetadata(requestNumber = RequestNumber(1)))
+        listener3A.onPartialCaptureResult(
+            FakeRequestMetadata(requestNumber = RequestNumber(1)),
+            CameraFrameNumber(100L),
+            FakeFrameMetadata(
+                frameNumber = CameraFrameNumber(100L),
+                resultMetadata = unconvergedMetadata,
+            ),
+        )
+        listener3A.onPartialCaptureResult(
+            FakeRequestMetadata(requestNumber = RequestNumber(1)),
+            CameraFrameNumber(106L),
+            FakeFrameMetadata(
+                frameNumber = CameraFrameNumber(106L),
+                resultMetadata = unconvergedMetadata,
+            ),
+        )
+
+        val result3A = lock3AAsyncTask.await().await()
+        assertThat(result3A.status).isEqualTo(Result3A.Status.FRAME_LIMIT_REACHED)
+        assertThat(result3A.frameMetadata?.frameNumber?.value).isEqualTo(106L)
+        assertThat(captureSequenceProcessor.events).hasSize(eventCountBeforeTimeout)
+        assertThat(graphState3A.current.aeLock).isFalse()
+        assertThat(graphState3A.current.awbLock).isFalse()
+        assertThat(graphState3A.current.afLock).isNull()
+    }
+
+    @Test
+    fun testLock3AReturnsEarlyWithoutLockingWhenConvergeReachesTimeLimitByDefault() = runTest {
+        val lock3AAsyncTask = async {
+            controller3A.lock3A(
+                aeLockBehavior = Lock3ABehavior.AFTER_CURRENT_SCAN,
+                afLockBehavior = Lock3ABehavior.AFTER_CURRENT_SCAN,
+                awbLockBehavior = Lock3ABehavior.AFTER_CURRENT_SCAN,
+                convergedTimeLimitNs = 1_000_000_000L,
+            )
+        }
+        advanceUntilIdle()
+        assertThat(lock3AAsyncTask.isCompleted).isFalse()
+
+        // Event 0: initial repeating request, Event 1: convergence monitoring repeating request.
+        assertThat(captureSequenceProcessor.nextEvent().isRepeating).isTrue()
+        assertThat(captureSequenceProcessor.nextEvent().isRepeating).isTrue()
+        val eventCountBeforeTimeout = captureSequenceProcessor.events.size
+
+        // Deliver unconverged frames exceeding convergedTimeLimitNs (diff > 1s).
+        listener3A.onRequestSequenceCreated(FakeRequestMetadata(requestNumber = RequestNumber(1)))
+        listener3A.onPartialCaptureResult(
+            FakeRequestMetadata(requestNumber = RequestNumber(1)),
+            CameraFrameNumber(100L),
+            FakeFrameMetadata(
+                frameNumber = CameraFrameNumber(100L),
+                resultMetadata =
+                    mapOf(
+                        CaptureResult.SENSOR_TIMESTAMP to 1_000_000_000L,
+                        CaptureResult.CONTROL_AE_STATE to CaptureResult.CONTROL_AE_STATE_SEARCHING,
+                        CaptureResult.CONTROL_AF_STATE to
+                            CaptureResult.CONTROL_AF_STATE_PASSIVE_SCAN,
+                        CaptureResult.CONTROL_AWB_STATE to
+                            CaptureResult.CONTROL_AWB_STATE_SEARCHING,
+                    ),
+            ),
+        )
+        listener3A.onPartialCaptureResult(
+            FakeRequestMetadata(requestNumber = RequestNumber(1)),
+            CameraFrameNumber(101L),
+            FakeFrameMetadata(
+                frameNumber = CameraFrameNumber(101L),
+                resultMetadata =
+                    mapOf(
+                        CaptureResult.SENSOR_TIMESTAMP to 2_000_000_001L,
+                        CaptureResult.CONTROL_AE_STATE to CaptureResult.CONTROL_AE_STATE_SEARCHING,
+                        CaptureResult.CONTROL_AF_STATE to
+                            CaptureResult.CONTROL_AF_STATE_PASSIVE_SCAN,
+                        CaptureResult.CONTROL_AWB_STATE to
+                            CaptureResult.CONTROL_AWB_STATE_SEARCHING,
+                    ),
+            ),
+        )
+
+        val result3A = lock3AAsyncTask.await().await()
+        assertThat(result3A.status).isEqualTo(Result3A.Status.TIME_LIMIT_REACHED)
+        assertThat(result3A.frameMetadata?.frameNumber?.value).isEqualTo(101L)
+        assertThat(captureSequenceProcessor.events).hasSize(eventCountBeforeTimeout)
+        assertThat(graphState3A.current.aeLock).isNull()
+        assertThat(graphState3A.current.awbLock).isNull()
+        assertThat(graphState3A.current.afLock).isNull()
+    }
+
+    @Test
+    fun testLock3ACancelledDuringConvergenceRemovesListenerAndDoesNotLock() = runTest {
+        var convergeConditionInvocations = 0
+        val lock3AAsyncTask = async {
+            controller3A.lock3A(
+                aeLockBehavior = Lock3ABehavior.AFTER_NEW_SCAN,
+                afLockBehavior = Lock3ABehavior.AFTER_NEW_SCAN,
+                convergedCondition = {
+                    convergeConditionInvocations++
+                    false
+                },
+                frameLimit = 10,
+            )
+        }
+        advanceUntilIdle()
+        val eventCountBeforeCancel = captureSequenceProcessor.events.size
+
+        listener3A.onRequestSequenceCreated(FakeRequestMetadata(requestNumber = RequestNumber(1)))
+        listener3A.onPartialCaptureResult(
+            FakeRequestMetadata(requestNumber = RequestNumber(1)),
+            CameraFrameNumber(100L),
+            FakeFrameMetadata(frameNumber = CameraFrameNumber(100L)),
+        )
+        assertThat(convergeConditionInvocations).isEqualTo(1)
+
+        // Cancel the coroutine while awaiting convergence.
+        lock3AAsyncTask.cancel()
+        advanceUntilIdle()
+
+        // Subsequent frames should not invoke the removed convergence listener, and no locks should
+        // have been submitted.
+        listener3A.onPartialCaptureResult(
+            FakeRequestMetadata(requestNumber = RequestNumber(1)),
+            CameraFrameNumber(101L),
+            FakeFrameMetadata(frameNumber = CameraFrameNumber(101L)),
+        )
+        assertThat(convergeConditionInvocations).isEqualTo(1)
+        assertThat(captureSequenceProcessor.events).hasSize(eventCountBeforeCancel)
+        assertThat(graphState3A.current.aeLock).isFalse()
+        assertThat(graphState3A.current.afLock).isNull()
     }
 
     companion object {

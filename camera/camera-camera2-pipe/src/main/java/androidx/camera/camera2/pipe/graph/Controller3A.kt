@@ -558,7 +558,12 @@ constructor(
                     (if (waitForAwbToConverge) " awb" else "") +
                     " to converge before locking them. Custom converge condition isSet=${convergedCondition != null}."
             }
-            val result = listener.result.await()
+            val result =
+                try {
+                    listener.result.await()
+                } finally {
+                    graphListener3A.removeListener(listener)
+                }
             debug {
                 "lock3A - converged at frame number=${result.frameMetadata?.frameNumber?.value}, " +
                     "status=${result.status}"
