@@ -139,6 +139,30 @@ class ProjectedDeviceLifecycleTest {
     }
 
     @Test
+    fun addObserver_whenLifecycleStateSetBeforehand_transitionsToConfiguredState() = runBlocking {
+        projectedTestRule.lifecycleState = Lifecycle.State.STARTED
+        val projectedDeviceLifecycle =
+            ProjectedDeviceLifecycle(lifecycleOwner, context, testDispatcher)
+
+        projectedDeviceLifecycle.addObserver(lifecycleObserver)
+        testScheduler.advanceUntilIdle()
+
+        assertThat(projectedDeviceLifecycle.currentState).isEqualTo(Lifecycle.State.STARTED)
+    }
+
+    @Test
+    fun addObserver_whenLifecycleStateDestroyedSetBeforehand_transitionsToCreated() = runBlocking {
+        projectedTestRule.lifecycleState = Lifecycle.State.DESTROYED
+        val projectedDeviceLifecycle =
+            ProjectedDeviceLifecycle(lifecycleOwner, context, testDispatcher)
+
+        projectedDeviceLifecycle.addObserver(lifecycleObserver)
+        testScheduler.advanceUntilIdle()
+
+        assertThat(projectedDeviceLifecycle.currentState).isEqualTo(Lifecycle.State.CREATED)
+    }
+
+    @Test
     fun onProjectedDeviceStateChanged_onStopEventReceived_stateChangesToCreated() = runBlocking {
         val projectedDeviceLifecycle =
             ProjectedDeviceLifecycle(lifecycleOwner, context, testDispatcher)

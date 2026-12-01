@@ -25,11 +25,13 @@ import androidx.xr.projected.platform.IProjectedDeviceStateListener
 import androidx.xr.projected.platform.IProjectedInputEventListener
 import androidx.xr.projected.platform.IProjectedPermissionRequestCallback
 import androidx.xr.projected.platform.IProjectedService
+import androidx.xr.projected.platform.ProjectedDeviceState
 import androidx.xr.projected.platform.ProjectedInputEvent
 import androidx.xr.projected.platform.ProjectedPermissionRequestData
 import androidx.xr.projected.platform.ProjectedPermissionRequestState
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.atomic.AtomicReference
 
 /** Fake [IProjectedService.Stub] implementation for [ProjectedTestRule]. */
 internal class FakeProjectedService(private val context: Context) : IProjectedService.Stub() {
@@ -41,6 +43,11 @@ internal class FakeProjectedService(private val context: Context) : IProjectedSe
 
     val projectedLayoutParamFlags: Int
         get() = layoutParamFlags.get()
+
+    private val launchPermissionRequestCount = AtomicInteger(0)
+
+    val launchProjectedPermissionRequestCount: Int
+        get() = launchPermissionRequestCount.get()
 
     private val finishPermissionRequestCount = AtomicInteger(0)
 
@@ -54,10 +61,23 @@ internal class FakeProjectedService(private val context: Context) : IProjectedSe
     private val inputEventListeners = CopyOnWriteArrayList<IProjectedInputEventListener>()
     private val deviceStateListeners = CopyOnWriteArrayList<IProjectedDeviceStateListener>()
     private val batteryStateListeners = CopyOnWriteArrayList<IBatteryStateListener>()
+    @Volatile private var lastDeviceState: Int? = null
+    @Volatile private var lastBatteryState: PlatformBatteryState? = null
+    private val nextInputEventRegistrationException = AtomicReference<Throwable?>(null)
+    private val nextRegistrationInputEvent = AtomicReference<ProjectedInputEvent?>(null)
+    private val nextBatteryStateRegistrationException = AtomicReference<Throwable?>(null)
+
+    val registeredInputEventListenerCount: Int
+        get() = inputEventListeners.size
+
+    val registeredBatteryStateListenerCount: Int
+        get() = batteryStateListeners.size
 
     override fun registerProjectedInputEventListener(listener: IProjectedInputEventListener?) {
+        nextInputEventRegistrationException.getAndSet(null)?.let { throw it }
         if (listener != null) {
             inputEventListeners.add(listener)
+            nextRegistrationInputEvent.getAndSet(null)?.let { listener.onProjectedInputEvent(it) }
         }
     }
 
@@ -80,6 +100,12 @@ internal class FakeProjectedService(private val context: Context) : IProjectedSe
     override fun registerProjectedDeviceStateListener(listener: IProjectedDeviceStateListener?) {
         if (listener != null) {
             deviceStateListeners.add(listener)
+            if (lastDeviceState == ProjectedDeviceState.ACTIVE) {
+                listener.onProjectedDeviceStateChanged(
+                    ProjectedDeviceState.ACTIVE,
+                    /* data= */ null,
+                )
+            }
         }
     }
 
@@ -92,8 +118,10 @@ internal class FakeProjectedService(private val context: Context) : IProjectedSe
     override fun getAudioDeviceIds(): IntArray = audioDeviceIdsValue
 
     override fun registerBatteryStateListener(listener: IBatteryStateListener?) {
+        nextBatteryStateRegistrationException.getAndSet(null)?.let { throw it }
         if (listener != null) {
             batteryStateListeners.add(listener)
+            lastBatteryState?.let { listener.onBatteryStateChanged(it) }
         }
     }
 
@@ -107,6 +135,7 @@ internal class FakeProjectedService(private val context: Context) : IProjectedSe
         data: ProjectedPermissionRequestData?,
         callback: IProjectedPermissionRequestCallback?,
     ) {
+        launchPermissionRequestCount.incrementAndGet()
         val state = permissionRequestState
         val pendingIntent =
             if (state == ProjectedPermissionRequestState.ALLOWED) {
@@ -136,10 +165,24 @@ internal class FakeProjectedService(private val context: Context) : IProjectedSe
     }
 
     fun notifyProjectedDeviceStateChanged(state: Int) {
+        lastDeviceState = state
         deviceStateListeners.forEach { it.onProjectedDeviceStateChanged(state, /* data= */ null) }
     }
 
     fun notifyBatteryStateChanged(batteryState: PlatformBatteryState) {
+        lastBatteryState = batteryState
         batteryStateListeners.forEach { it.onBatteryStateChanged(batteryState) }
+    }
+
+    fun throwOnNextInputEventListenerRegistration(exception: Throwable) {
+        nextInputEventRegistrationException.set(exception)
+    }
+
+    fun sendProjectedInputEventOnNextRegistration(event: ProjectedInputEvent) {
+        nextRegistrationInputEvent.set(event)
+    }
+
+    fun throwOnNextBatteryStateListenerRegistration(exception: Throwable) {
+        nextBatteryStateRegistrationException.set(exception)
     }
 }
