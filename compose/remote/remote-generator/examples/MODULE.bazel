@@ -1,0 +1,50 @@
+# Copyright 2026 The Android Open Source Project
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#      http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+"""Standalone multi-language example Bazel workspace for remote-generator."""
+
+module(
+    name = "androidx_remote_compose_generator_examples",
+    version = "0.0.0",
+)
+
+bazel_dep(name = "androidx_remote_compose_generator", version = "0.0.0")
+local_path_override(
+    module_name = "androidx_remote_compose_generator",
+    path = "..",
+)
+
+bazel_dep(name = "aspect_rules_ts", version = "3.6.0")
+bazel_dep(name = "rules_cc", version = "0.1.1")
+bazel_dep(name = "rules_python", version = "1.4.1")
+bazel_dep(name = "rules_rust", version = "0.60.0")
+bazel_dep(name = "rules_swift", version = "2.8.0")
+
+python = use_extension("@rules_python//python/extensions:python.bzl", "python")
+python.toolchain(
+    is_default = True,
+    python_version = "3.11",
+)
+
+rust = use_extension("@rules_rust//rust:extensions.bzl", "rust")
+rust.toolchain(
+    edition = "2021",
+)
+use_repo(rust, "rust_toolchains")
+
+rules_ts_ext = use_extension("@aspect_rules_ts//ts:extensions.bzl", "ext")
+rules_ts_ext.deps(
+    ts_version = "5.8.3",
+)
+use_repo(rules_ts_ext, "npm_typescript")
