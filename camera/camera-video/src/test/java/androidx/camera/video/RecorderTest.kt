@@ -22,14 +22,18 @@ import android.app.Application
 import android.content.Context
 import android.hardware.camera2.CameraCharacteristics
 import android.media.MediaCodec
+import android.media.MediaCodecInfo.CodecCapabilities.COLOR_FormatSurface
 import android.media.MediaFormat
 import android.media.MediaFormat.MIMETYPE_VIDEO_AVC
+import android.media.MediaFormat.MIMETYPE_VIDEO_HEVC
 import android.media.MediaRecorder
 import android.net.Uri
 import android.os.Looper
 import android.os.ParcelFileDescriptor
 import android.util.Range
 import android.util.Size
+import androidx.annotation.OptIn
+import androidx.annotation.RequiresApi
 import androidx.camera.core.DynamicRange
 import androidx.camera.core.SurfaceRequest
 import androidx.camera.core.SurfaceRequest.FRAME_RATE_RANGE_UNSPECIFIED
@@ -93,6 +97,7 @@ import androidx.camera.video.internal.encoder.VideoEncoderConfig
 import androidx.camera.video.internal.encoder.VideoEncoderFactory
 import androidx.camera.video.internal.muxer.MuxerException
 import androidx.camera.video.internal.muxer.MuxerFactory
+import androidx.camera.video.internal.utils.CodecUtil
 import androidx.camera.video.internal.utils.FakeMediaContentProvider
 import androidx.camera.video.internal.utils.FakeMediaContentProvider.Companion.AUTHORITY
 import androidx.camera.video.internal.utils.FakeMediaContentProvider.Companion.COLLECTION_URI
@@ -127,6 +132,8 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.internal.DoNotInstrument
+import org.robolectric.shadows.MediaCodecInfoBuilder
+import org.robolectric.shadows.ShadowMediaCodecList
 
 @RunWith(RobolectricTestRunner::class)
 @DoNotInstrument
@@ -193,6 +200,43 @@ class RecorderTest {
     }
 
     private fun idleMainLooper() = shadowOf(Looper.getMainLooper()).idle()
+
+    /**
+     * Registers fake video encoders, given as MIME type to whether the encoder is hardware
+     * accelerated, runs [block] and then clears the fake encoders and CameraX's codec cache.
+     */
+    @RequiresApi(29)
+    private fun withVideoEncoders(
+        vararg encoders: Pair<String, Boolean>,
+        block: () -> Unit,
+    ) {
+        CodecUtil.reset()
+        ShadowMediaCodecList.reset()
+        try {
+            encoders.forEach { (mimeType, isHardwareAccelerated) ->
+                val vendor = if (isHardwareAccelerated) "vendor" else "android"
+                val capabilities =
+                    MediaCodecInfoBuilder.CodecCapabilitiesBuilder.newBuilder()
+                        .setMediaFormat(MediaFormat.createVideoFormat(mimeType, 1920, 1080))
+                        .setIsEncoder(true)
+                        .setColorFormats(intArrayOf(COLOR_FormatSurface))
+                        .build()
+                ShadowMediaCodecList.addCodec(
+                    MediaCodecInfoBuilder.newBuilder()
+                        .setName("c2.$vendor.${mimeType.substringAfter('/')}.encoder")
+                        .setIsEncoder(true)
+                        .setIsHardwareAccelerated(isHardwareAccelerated)
+                        .setIsSoftwareOnly(!isHardwareAccelerated)
+                        .setCapabilities(capabilities)
+                        .build()
+                )
+            }
+            block()
+        } finally {
+            ShadowMediaCodecList.reset()
+            CodecUtil.reset()
+        }
+    }
 
     @Test
     fun defaultRecorder_hasEmptyAudioProcessors() {
@@ -457,6 +501,33 @@ class RecorderTest {
             Recorder.Builder().setVideoMimeType("unknown")
         }
     }
+
+    @OptIn(ExperimentalMimeTypeApi::class)
+    @Config(minSdk = 29) // ShadowMediaCodecList#addCodec and setIsHardwareAccelerated need API 29.
+    @Test
+    fun getSupportedVideoMimeTypes_hardwareEncoders_includesThem() =
+        withVideoEncoders(MIMETYPE_VIDEO_AVC to true, MIMETYPE_VIDEO_HEVC to true) {
+            assertThat(Recorder.getSupportedVideoMimeTypes())
+                .containsExactly(MIMETYPE_VIDEO_AVC, MIMETYPE_VIDEO_HEVC)
+        }
+
+    @OptIn(ExperimentalMimeTypeApi::class)
+    @Config(minSdk = 29) // ShadowMediaCodecList#addCodec and setIsHardwareAccelerated need API 29.
+    @Test
+    fun getSupportedVideoMimeTypes_softwareOnlyAvc_stillIncludesAvc() =
+        withVideoEncoders(MIMETYPE_VIDEO_AVC to false, MIMETYPE_VIDEO_HEVC to false) {
+            // AVC is Recorder's default codec, so it is reported even when only a software
+            // encoder exists, while other software-only MIME types are still excluded.
+            assertThat(Recorder.getSupportedVideoMimeTypes()).containsExactly(MIMETYPE_VIDEO_AVC)
+        }
+
+    @OptIn(ExperimentalMimeTypeApi::class)
+    @Config(minSdk = 29) // ShadowMediaCodecList#addCodec and setIsHardwareAccelerated need API 29.
+    @Test
+    fun getSupportedVideoMimeTypes_noAvcEncoder_excludesAvc() =
+        withVideoEncoders(MIMETYPE_VIDEO_HEVC to true) {
+            assertThat(Recorder.getSupportedVideoMimeTypes()).containsExactly(MIMETYPE_VIDEO_HEVC)
+        }
 
     @Test
     fun canSetAudioMimeType() {
