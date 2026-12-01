@@ -1210,11 +1210,14 @@ internal class ImageAnalysisTest(
                         captureCompletedSemaphore.tryAcquire(6, 5, TimeUnit.SECONDS)
                     }
                     synchronized(analysisResultLock) { analysisResults.add(ImageProperties(image)) }
-                    image.close()
-                    analysisResultsSemaphore.release()
                 } finally {
+                    // Decrement before image.close() since closing the ImageProxy releases
+                    // STRATEGY_KEEP_ONLY_LATEST to dispatch the next cached frame onto
+                    // userExecutor immediately.
                     inFlightCount.decrementAndGet()
                 }
+                image.close()
+                analysisResultsSemaphore.release()
             }
 
             withBoundImageAnalysis(imageAnalysis, captureCompletedSemaphore) {
