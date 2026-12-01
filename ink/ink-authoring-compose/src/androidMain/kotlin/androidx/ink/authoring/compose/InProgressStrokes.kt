@@ -16,7 +16,6 @@
 
 package androidx.ink.authoring.compose
 
-import androidx.annotation.RestrictTo
 import androidx.annotation.VisibleForTesting
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Matrix
@@ -135,9 +134,38 @@ public fun InProgressStrokes(
     )
 }
 
-/** Experimental overload of [InProgressStrokes] that accepts a [StrokePaintAnimationClock]. */
+/**
+ * Displays in-progress ink strokes from pointer input, supporting animated brush paint textures.
+ *
+ * This experimental overload of [InProgressStrokes] accepts a [StrokePaintAnimationClock] to drive
+ * animated brush paints while strokes are in progress. See the non-experimental [InProgressStrokes]
+ * overload for full details on pointer handling, performance recommendations, and handoff behavior.
+ *
+ * @param defaultBrush [Brush] specification for new strokes, or `null` to draw nothing while
+ *   keeping internal rendering resources warm. Use [nextBrush] to vary the [Brush] per pointer.
+ *   Scale [Brush.epsilon] with the combined [pointerEventToWorldTransform] and
+ *   [strokeToWorldTransform] scaling factor to maintain a consistent screen size.
+ * @param nextBrush callback invoked at the start of each pointer to override [defaultBrush]
+ * @param pointerEventToWorldTransform invertible matrix converting
+ *   [androidx.compose.ui.input.pointer.PointerEvent] coordinates to world coordinates (defaults to
+ *   the identity matrix)
+ * @param strokeToWorldTransform invertible matrix converting stroke coordinates to world
+ *   coordinates (defaults to the identity matrix)
+ * @param maskPath area of this composable where in-progress strokes are not drawn, or `null` to
+ *   draw everywhere
+ * @param textureBitmapStore store that loads texture bitmaps referenced by [defaultBrush] or
+ *   [nextBrush]
+ * @param strokePaintAnimationClock thread-safe [StrokePaintAnimationClock] driving animated brush
+ *   paint textures while strokes are in progress. Defaults to
+ *   [StrokePaintAnimationClock.STOPPED_CLOCK], which leaves animated paint textures paused. Use the
+ *   same clock state for dry-stroke rendering (for example, via
+ *   [strokePaintAnimatorClockStateMillisAsState] and [CanvasStrokeRenderer]) to keep animations
+ *   synchronized across wet-to-dry handoff.
+ * @param onStrokesFinished callback invoked on the UI thread when all simultaneous in-progress
+ *   strokes finish; pass the strokes to a dry-layer composable in the same UI thread run loop to
+ *   avoid flicker
+ */
 @Composable
-@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP) // FutureJetpackApi
 @ExperimentalInkAnimationApi
 public fun InProgressStrokes(
     defaultBrush: Brush?,

@@ -163,8 +163,22 @@ constructor(context: Context, attrs: AttributeSet? = null, @AttrRes defStyleAttr
         inProgressShapesView::awaitAfterStartOfHandoffTestLatch
 
     // TODO(b/512471476): Simplify this function to a `public var` when it's no longer experimental.
+    /**
+     * Sets the [StrokePaintAnimator] that drives paint animations for strokes in this view.
+     *
+     * By default, this view uses [StrokePaintAnimationClock.STOPPED_CLOCK], so animated paint
+     * textures do not advance while this view renders strokes. Pass the same [StrokePaintAnimator]
+     * to your dry-stroke renderer (for example,
+     * [androidx.ink.rendering.android.view.ViewStrokeRenderer] or [CanvasStrokeRenderer]) to keep
+     * animations synchronized across handoff.
+     *
+     * Call this before the first call to [startStroke] or [eagerInit].
+     *
+     * @param strokePaintAnimator animator providing the clock state for animated brush paints
+     * @throws IllegalStateException if this view has already initialized via [startStroke] or
+     *   [eagerInit]
+     */
     @ExperimentalInkAnimationApi
-    @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP) // FutureJetpackApi
     public fun setPaintAnimator(strokePaintAnimator: StrokePaintAnimator) {
         inProgressShapesView.setPaintAnimator(strokePaintAnimator)
     }

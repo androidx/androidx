@@ -201,8 +201,23 @@ constructor(context: Context, attrs: AttributeSet? = null, @AttrRes defStyleAttr
         }
 
     // TODO(b/512471476): Simplify this function to a `public var` when it's no longer experimental.
+    /**
+     * Sets the [StrokePaintAnimator] that drives animations for completed shapes in this view.
+     *
+     * Passes [StrokePaintAnimator.getClockStateMillis] as `animatorClockStateMillis` to
+     * [CompletedShapeRenderer.draw] while this view renders completed shapes before
+     * [removeCompletedShapes]. By default, this view passes `0L`. To keep animations synchronized
+     * across handoff, pass the same [StrokePaintAnimator] to your [ShapeWorkflow] and dry-layer
+     * renderer.
+     *
+     * Call this before the first call to [startShape] or [eagerInit].
+     *
+     * @param strokePaintAnimator animator providing the clock state for
+     *   [CompletedShapeRenderer.draw]
+     * @throws IllegalStateException if this view has already initialized via [startShape] or
+     *   [eagerInit]
+     */
     @ExperimentalInkAnimationApi
-    @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP) // FutureJetpackApi
     public fun setPaintAnimator(strokePaintAnimator: StrokePaintAnimator) {
         this.strokePaintAnimator = strokePaintAnimator
     }
