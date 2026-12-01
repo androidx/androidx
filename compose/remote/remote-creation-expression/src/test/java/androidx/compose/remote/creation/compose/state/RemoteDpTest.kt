@@ -151,6 +151,7 @@ class RemoteDpTest {
 
     @Test
     fun remoteConfiguration_dpVariants_divideByHostDensity() {
+        creationState = testCreationState(remoteDensity = RemoteDensity.Host)
         val (widthDpId, heightDpId, fontSizeDpId) =
             initialise {
                 Triple(
@@ -180,6 +181,39 @@ class RemoteDpTest {
         assertThat(context.getFloat(widthDpId)).isEqualTo(200f)
         assertThat(context.getFloat(heightDpId)).isEqualTo(300f)
         assertThat(context.getFloat(fontSizeDpId)).isEqualTo(14f)
+    }
+
+    @Test
+    fun remoteConfiguration_dpVariants_divideByRemoteDensity() {
+        val (widthDpId, heightDpId, fontSizeDpId) =
+            initialise {
+                Triple(
+                    it.getId(RemoteConfiguration.windowWidth.value),
+                    it.getId(RemoteConfiguration.windowHeight.value),
+                    it.getId(RemoteConfiguration.fontSize.value),
+                )
+            }
+
+        CoreDocument().apply {
+            val buffer = creationState.document.buffer
+            buffer.buffer.index = 0
+            initFromBuffer(buffer)
+            initializeContext(context)
+            context.loadFloat(RemoteContext.ID_DENSITY, 3f)
+            context.overrideFloat(RemoteContext.ID_WINDOW_WIDTH, 600f)
+            context.overrideFloat(RemoteContext.ID_WINDOW_HEIGHT, 900f)
+            context.loadFloat(RemoteContext.ID_FONT_SIZE, 42f)
+            for (op in operations) {
+                if (op is VariableSupport) {
+                    op.updateVariables(context)
+                }
+                op.apply(context)
+            }
+        }
+
+        assertThat(context.getFloat(widthDpId)).isEqualTo(300f)
+        assertThat(context.getFloat(heightDpId)).isEqualTo(450f)
+        assertThat(context.getFloat(fontSizeDpId)).isEqualTo(21f)
     }
 
     @Ignore("Fails because toRemoteDp creates non-constant expression")

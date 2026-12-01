@@ -24,6 +24,7 @@ import androidx.compose.remote.core.operations.FloatExpression
 import androidx.compose.remote.core.operations.Utils.asNan
 import androidx.compose.remote.core.operations.utilities.AnimatedFloatExpression
 import androidx.compose.remote.creation.compose.capture.RemoteComposeCreationState
+import androidx.compose.remote.creation.compose.capture.RemoteDensity
 import androidx.compose.remote.creation.compose.state.RemoteFloat.Companion.createNamedRemoteFloat
 import com.google.common.truth.Truth.assertThat
 import java.time.LocalDateTime
@@ -1972,7 +1973,8 @@ class RemoteFloatTest {
 
     @Test
     fun companionContextVariables() {
-        creationState = testCreationState(width = 40, height = 50)
+        creationState =
+            testCreationState(width = 40, height = 50, remoteDensity = RemoteDensity.Host)
         val animTimeId = creationState.getId((RemoteTimeVariables.animationTime + 1f))
         val animDeltaId = creationState.getId((RemoteTimeVariables.animationDeltaTime + 1f))
         val contSecId = creationState.getId((RemoteTimeVariables.continuousSeconds + 1f))
@@ -1998,6 +2000,68 @@ class RemoteFloatTest {
         assertThat(context.getFloat(winHeightId)).isEqualTo(51f)
         assertThat(context.getFloat(densityId)).isEqualTo(81f)
         assertThat(context.getFloat(fontSizeId)).isEqualTo(91f)
+    }
+
+    @Test
+    fun remoteConfigurationDensity_matchesConstantRemoteDensity() {
+        val customDensity = RemoteDensity(2.5f.rf, 1f.rf)
+        creationState = testCreationState(remoteDensity = customDensity)
+
+        assertThat(creationState.getFloatId(RemoteConfiguration.density))
+            .isEqualTo(creationState.getFloatId(customDensity.density))
+        val configDensityId = creationState.getId(RemoteConfiguration.density)
+        val configDensityPlusOneId = creationState.getId(RemoteConfiguration.density + 1f)
+        val hostDensityId = creationState.getId(RemoteDensity.Host.density)
+
+        makeAndUpdateCoreDocument { context.loadFloat(RemoteContext.ID_DENSITY, 4f) }
+
+        assertThat(context.getFloat(configDensityId)).isEqualTo(2.5f)
+        assertThat(context.getFloat(configDensityPlusOneId)).isEqualTo(3.5f)
+        assertThat(context.getFloat(hostDensityId)).isEqualTo(4f)
+    }
+
+    @Test
+    fun remoteConfigurationDensity_matchesDynamicRemoteDensity() {
+        val dynamicDensity = createNamedRemoteFloat("custom_density", 2f)
+        creationState = testCreationState(remoteDensity = RemoteDensity(dynamicDensity, 1f.rf))
+
+        val configDensityId = creationState.getId(RemoteConfiguration.density)
+        val configDensityPlusOneId = creationState.getId(RemoteConfiguration.density + 1f)
+
+        makeAndUpdateCoreDocument {
+            context.loadFloat(RemoteContext.ID_DENSITY, 4f)
+            context.setNamedFloatOverride("USER:custom_density", 3.5f)
+        }
+
+        assertThat(context.getFloat(configDensityId)).isEqualTo(3.5f)
+        assertThat(context.getFloat(configDensityPlusOneId)).isEqualTo(4.5f)
+    }
+
+    @Test
+    fun remoteConfigurationDensity_matchesHostRemoteDensity() {
+        creationState = testCreationState(remoteDensity = RemoteDensity.Host)
+
+        assertThat(creationState.getFloatId(RemoteConfiguration.density).toRawBits())
+            .isEqualTo(RemoteContext.FLOAT_DENSITY.toRawBits())
+        val configDensityId = creationState.getId(RemoteConfiguration.density)
+
+        makeAndUpdateCoreDocument { context.loadFloat(RemoteContext.ID_DENSITY, 3.25f) }
+
+        assertThat(context.getFloat(configDensityId)).isEqualTo(3.25f)
+    }
+
+    @Test
+    fun remoteConfigurationDensity_selfReferentialRemoteDensity_fallsBackToHostDensity() {
+        creationState =
+            testCreationState(remoteDensity = RemoteDensity(RemoteConfiguration.density, 1f.rf))
+
+        assertThat(creationState.getFloatId(RemoteConfiguration.density).toRawBits())
+            .isEqualTo(RemoteContext.FLOAT_DENSITY.toRawBits())
+        val configDensityId = creationState.getId(RemoteConfiguration.density)
+
+        makeAndUpdateCoreDocument { context.loadFloat(RemoteContext.ID_DENSITY, 2.75f) }
+
+        assertThat(context.getFloat(configDensityId)).isEqualTo(2.75f)
     }
 
     @Test
