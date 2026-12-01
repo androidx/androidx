@@ -30,6 +30,7 @@ import androidx.annotation.GuardedBy
 import androidx.camera.camera2.pipe.AeMode
 import androidx.camera.camera2.pipe.AfMode
 import androidx.camera.camera2.pipe.AwbMode
+import androidx.camera.camera2.pipe.CameraGraph
 import androidx.camera.camera2.pipe.CameraGraph.Constants3A.DEFAULT_FRAME_LIMIT
 import androidx.camera.camera2.pipe.CameraGraph.Constants3A.DEFAULT_TIME_LIMIT_NS
 import androidx.camera.camera2.pipe.CameraMetadata
@@ -60,6 +61,7 @@ constructor(
     private val metadata: CameraMetadata,
     private val graphState3A: GraphState3A,
     private val graphListener3A: Listener3A,
+    private val graphFlags: CameraGraph.Flags = CameraGraph.Flags(),
 ) {
     companion object {
         private val aeConvergedStateList =
@@ -1115,7 +1117,11 @@ constructor(
             warn { "Unsupported awbMode: $awbMode on ${metadata.camera}" }
             result = false
         }
-        if (flashMode != null && !metadata.isSupported(flashMode)) {
+        if (
+            flashMode != null &&
+                !metadata.isSupported(flashMode) &&
+                flashMode !in graphFlags.additionalSupportedFlashModes
+        ) {
             warn { "Unsupported flashMode: $flashMode on ${metadata.camera}" }
             result = false
         }
