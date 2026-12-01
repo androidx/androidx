@@ -385,7 +385,7 @@ public object ComposeFoundationFlags {
     // TODO: Remove this flag once it has soaked (b/588019717)
     @field:Suppress("MutableBareField")
     @JvmField
-    public var isGenericShapeBorderAntiAliasingFixEnabled: Boolean = false
+    public var isGenericShapeBorderAntiAliasingFixEnabled: Boolean = true
 
     /**
      * Controls whether [androidx.compose.foundation.text.BasicTextField] and
