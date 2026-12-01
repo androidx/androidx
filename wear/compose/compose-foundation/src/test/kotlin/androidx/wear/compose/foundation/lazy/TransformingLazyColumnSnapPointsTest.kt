@@ -558,12 +558,232 @@ class TransformingLazyColumnSnapPointsTest {
     }
 
     @Test
+    fun flingTarget_zeroDecayFromAlignedPoint_picksNextPointAhead() {
+        // With decayDistance = 0, the point sitting on the snap line (200) is not "ahead".
+        assertEquals(500f, snapPoints(200f, 500f).flingTarget(0f, direction = 1)?.position)
+        assertEquals(-100f, snapPoints(-100f, 200f).flingTarget(0f, direction = -1)?.position)
+    }
+
+    @Test
+    fun isAtScrollBound_clampedEdgeVsContentPadding_distinguishesBoundFromPadding() {
+        val unclamped = points(50f, 150f, 250f, 350f)
+        // Clamped start at 100f and end at 300f: edge snap points sit beyond the rest bounds.
+        val atBounds =
+            TransformingLazyColumnSnapPoints(
+                points = clampedToScrollRange(unclamped, start = 100f, end = 300f),
+                snapLine = 200f,
+                unclampedPoints = unclamped,
+                restStartBound = 100f,
+                restEndBound = 300f,
+            )
+        assertTrue(atBounds.isAtScrollBound(key(0), direction = -1))
+        assertFalse(atBounds.isAtScrollBound(key(0), direction = 1))
+        assertFalse(atBounds.isAtScrollBound(key(0), direction = 0))
+        assertTrue(atBounds.isAtScrollBound(key(3), direction = 1))
+        assertFalse(atBounds.isAtScrollBound(key(3), direction = -1))
+        assertFalse(atBounds.isAtScrollBound(key(1), direction = -1))
+        assertFalse(atBounds.isAtScrollBound(key(2), direction = 1))
+
+        // Points within the 1px bound tolerance also count as at the bound.
+        val nearBounds =
+            TransformingLazyColumnSnapPoints(
+                points = points(100.5f, 200f, 299.5f),
+                snapLine = 200f,
+                restStartBound = 100f,
+                restEndBound = 300f,
+            )
+        assertTrue(nearBounds.isAtScrollBound(key(0), direction = -1))
+        assertTrue(nearBounds.isAtScrollBound(key(2), direction = 1))
+
+        // Bounds with extra content padding past the first/last snap point.
+        val withPadding =
+            TransformingLazyColumnSnapPoints(
+                points = points(150f, 250f),
+                snapLine = 200f,
+                restStartBound = 100f,
+                restEndBound = 300f,
+            )
+        assertFalse(withPadding.isAtScrollBound(key(0), direction = -1))
+        assertFalse(withPadding.isAtScrollBound(key(1), direction = 1))
+
+        // Tall last item with 3 segments collapsed at a transformed end (300f) with a further rest
+        // bound (400f): interior segments of that item are not at the bound, only the final one.
+        val tallItemSegments =
+            listOf(
+                TransformingLazyColumnSnapPoint(TransformingLazyColumnSnapPointKey(0, 0), 200f),
+                TransformingLazyColumnSnapPoint(TransformingLazyColumnSnapPointKey(1, 0), 320f),
+                TransformingLazyColumnSnapPoint(TransformingLazyColumnSnapPointKey(1, 1), 360f),
+                TransformingLazyColumnSnapPoint(TransformingLazyColumnSnapPointKey(1, 2), 450f),
+            )
+        val collapsedTallItem =
+            TransformingLazyColumnSnapPoints(
+                points = clampedToScrollRange(tallItemSegments, start = null, end = 300f),
+                snapLine = 200f,
+                unclampedPoints = tallItemSegments,
+                canScrollAfter = true,
+                restEndBound = 400f,
+            )
+        assertFalse(collapsedTallItem.isAtScrollBound(TransformingLazyColumnSnapPointKey(1, 0), 1))
+        assertFalse(collapsedTallItem.isAtScrollBound(TransformingLazyColumnSnapPointKey(1, 1), 1))
+        assertTrue(collapsedTallItem.isAtScrollBound(TransformingLazyColumnSnapPointKey(1, 2), 1))
+
+        // Unpadded outer items collapsed onto a transformed end (243f) whose rest bound (340f)
+        // exceeds both the clamped edge key (274f) and an intermediate collapsed key (310f)
+        // because peripheral items stay shrunk at pinToEnd: all collapsed outer items count as at
+        // the bound monotonically, while padded shrunk items do not.
+        val shrunkUnpaddedEnd = points(170f, 274f, 310f, 414f)
+        val collapsedUnpaddedEnd =
+            TransformingLazyColumnSnapPoints(
+                points = clampedToScrollRange(shrunkUnpaddedEnd, start = null, end = 243f),
+                snapLine = 227f,
+                unclampedPoints = shrunkUnpaddedEnd,
+                canScrollAfter = true,
+                restEndBound = 340f,
+            )
+        assertFalse(collapsedUnpaddedEnd.isAtScrollBound(key(0), direction = 1))
+        assertTrue(collapsedUnpaddedEnd.isAtScrollBound(key(1), direction = 1))
+        assertTrue(collapsedUnpaddedEnd.isAtScrollBound(key(2), direction = 1))
+        assertTrue(collapsedUnpaddedEnd.isAtScrollBound(key(3), direction = 1))
+
+        val shrunkUnpaddedStart = points(50f, 154f, 190f, 294f)
+        val collapsedUnpaddedStart =
+            TransformingLazyColumnSnapPoints(
+                points = clampedToScrollRange(shrunkUnpaddedStart, start = 221f, end = null),
+                snapLine = 227f,
+                unclampedPoints = shrunkUnpaddedStart,
+                canScrollBefore = true,
+                restStartBound = 124f,
+            )
+        assertTrue(collapsedUnpaddedStart.isAtScrollBound(key(0), direction = -1))
+        assertTrue(collapsedUnpaddedStart.isAtScrollBound(key(1), direction = -1))
+        assertTrue(collapsedUnpaddedStart.isAtScrollBound(key(2), direction = -1))
+        assertFalse(collapsedUnpaddedStart.isAtScrollBound(key(3), direction = -1))
+
+        val collapsedPadded =
+            TransformingLazyColumnSnapPoints(
+                points = clampedToScrollRange(points(170f, 250f, 320f), start = null, end = 240f),
+                snapLine = 227f,
+                unclampedPoints = points(170f, 250f, 320f),
+                canScrollAfter = true,
+                restEndBound = 360f,
+            )
+        assertFalse(collapsedPadded.isAtScrollBound(key(1), direction = 1))
+
+        // Penultimate (or second) tall multi-segment item collapsed onto an edge together with the
+        // outer item: interior segments are not at the bound, only the outermost segment is.
+        val penultimateTallEnd =
+            listOf(
+                TransformingLazyColumnSnapPoint(TransformingLazyColumnSnapPointKey(0, 0), 170f),
+                TransformingLazyColumnSnapPoint(TransformingLazyColumnSnapPointKey(1, 0), 260f),
+                TransformingLazyColumnSnapPoint(TransformingLazyColumnSnapPointKey(1, 1), 300f),
+                TransformingLazyColumnSnapPoint(TransformingLazyColumnSnapPointKey(1, 2), 340f),
+                TransformingLazyColumnSnapPoint(TransformingLazyColumnSnapPointKey(2, 0), 420f),
+            )
+        val collapsedPenultimateEnd =
+            TransformingLazyColumnSnapPoints(
+                points = clampedToScrollRange(penultimateTallEnd, start = null, end = 243f),
+                snapLine = 227f,
+                unclampedPoints = penultimateTallEnd,
+                canScrollAfter = true,
+                restEndBound = 380f,
+            )
+        assertFalse(
+            collapsedPenultimateEnd.isAtScrollBound(TransformingLazyColumnSnapPointKey(1, 0), 1)
+        )
+        assertFalse(
+            collapsedPenultimateEnd.isAtScrollBound(TransformingLazyColumnSnapPointKey(1, 1), 1)
+        )
+        assertTrue(
+            collapsedPenultimateEnd.isAtScrollBound(TransformingLazyColumnSnapPointKey(1, 2), 1)
+        )
+        assertTrue(
+            collapsedPenultimateEnd.isAtScrollBound(TransformingLazyColumnSnapPointKey(2, 0), 1)
+        )
+
+        val secondTallStart =
+            listOf(
+                TransformingLazyColumnSnapPoint(TransformingLazyColumnSnapPointKey(0, 0), 50f),
+                TransformingLazyColumnSnapPoint(TransformingLazyColumnSnapPointKey(1, 0), 120f),
+                TransformingLazyColumnSnapPoint(TransformingLazyColumnSnapPointKey(1, 1), 160f),
+                TransformingLazyColumnSnapPoint(TransformingLazyColumnSnapPointKey(1, 2), 200f),
+                TransformingLazyColumnSnapPoint(TransformingLazyColumnSnapPointKey(2, 0), 290f),
+            )
+        val collapsedSecondStart =
+            TransformingLazyColumnSnapPoints(
+                points = clampedToScrollRange(secondTallStart, start = 221f, end = null),
+                snapLine = 227f,
+                unclampedPoints = secondTallStart,
+                canScrollBefore = true,
+                restStartBound = 100f,
+            )
+        assertTrue(
+            collapsedSecondStart.isAtScrollBound(TransformingLazyColumnSnapPointKey(0, 0), -1)
+        )
+        assertTrue(
+            collapsedSecondStart.isAtScrollBound(TransformingLazyColumnSnapPointKey(1, 0), -1)
+        )
+        assertFalse(
+            collapsedSecondStart.isAtScrollBound(TransformingLazyColumnSnapPointKey(1, 1), -1)
+        )
+        assertFalse(
+            collapsedSecondStart.isAtScrollBound(TransformingLazyColumnSnapPointKey(1, 2), -1)
+        )
+
+        // Null bounds (edge items not laid out): never treated as a scroll bound.
+        val unbounded = snapPoints(100f, 200f, 300f)
+        assertFalse(unbounded.isAtScrollBound(key(0), direction = -1))
+        assertFalse(unbounded.isAtScrollBound(key(2), direction = 1))
+    }
+
+    @Test
     fun flingTarget_emptyPoints_isNull() {
         val empty = TransformingLazyColumnSnapPoints(emptyList(), snapLine = 200f)
         assertNull(empty.nearest)
         assertEquals(0f, empty.stepSize())
         assertNull(empty.flingTarget(100f, direction = 1))
         assertNull(empty.flingTarget(0f, direction = 0))
+    }
+
+    @Test
+    fun snapRemainingScrollDelta_wholePixelAndSubpixelCases_computesExactDelta() {
+        data class Case(
+            val remaining: Float,
+            val residual: Float,
+            val canForward: Boolean,
+            val canBackward: Boolean,
+            val expected: Float,
+        )
+        val cases =
+            listOf(
+                Case(1f, 0.5f, canForward = true, canBackward = true, expected = 1.5f),
+                Case(1f, -0.5f, canForward = true, canBackward = true, expected = 0.5f),
+                Case(-1f, 0.5f, canForward = true, canBackward = true, expected = -0.5f),
+                Case(-1f, -0.5f, canForward = true, canBackward = true, expected = -1.5f),
+                // Aligned targets return 0f; sub-pixel residuals are cleared directly on state.
+                Case(0f, 0.5f, canForward = true, canBackward = true, expected = 0f),
+                Case(0f, -0.5f, canForward = true, canBackward = true, expected = 0f),
+                Case(0f, 0.25f, canForward = true, canBackward = true, expected = 0f),
+                Case(0f, 0f, canForward = true, canBackward = true, expected = 0f),
+                // Scroll bounds suppress deltas pushing into the bound while allowing inward ones.
+                Case(1f, 0f, canForward = false, canBackward = true, expected = 0f),
+                Case(1f, 0.5f, canForward = false, canBackward = true, expected = 0f),
+                Case(-1f, 0.5f, canForward = false, canBackward = true, expected = -0.5f),
+                Case(-1f, 0f, canForward = true, canBackward = false, expected = 0f),
+                Case(1f, -0.5f, canForward = true, canBackward = false, expected = 0.5f),
+            )
+        for (c in cases) {
+            assertEquals(
+                c.toString(),
+                c.expected,
+                snapRemainingScrollDelta(
+                    remaining = c.remaining,
+                    scrollToBeConsumed = c.residual,
+                    canScrollForward = c.canForward,
+                    canScrollBackward = c.canBackward,
+                ),
+                0f,
+            )
+        }
     }
 
     private fun key(itemIndex: Int) = TransformingLazyColumnSnapPointKey(itemIndex, pointIndex = 0)

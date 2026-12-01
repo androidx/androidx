@@ -69,10 +69,12 @@ import androidx.wear.compose.foundation.lazy.ScalingLazyListState
 import androidx.wear.compose.foundation.lazy.TransformingLazyColumn
 import androidx.wear.compose.foundation.lazy.TransformingLazyColumnSnapPoints
 import androidx.wear.compose.foundation.lazy.TransformingLazyColumnSnapPointsProvider
+import androidx.wear.compose.foundation.lazy.TransformingLazyColumnSnapSprings
 import androidx.wear.compose.foundation.lazy.TransformingLazyColumnSnapTarget
 import androidx.wear.compose.foundation.lazy.TransformingLazyColumnState
 import androidx.wear.compose.foundation.lazy.inverseLerp
 import androidx.wear.compose.foundation.lazy.rememberTransformingLazyColumnSnapPoints
+import androidx.wear.compose.foundation.lazy.snapRemainingScrollDelta
 import androidx.wear.compose.foundation.lazy.visibleItemsAverageHeight
 import androidx.wear.compose.foundation.pager.HorizontalPager
 import androidx.wear.compose.foundation.pager.PagerState
@@ -1281,6 +1283,7 @@ internal class TransformingLazyColumnSnapHandler(
             do {
                 springToTarget(scrollLogic)
                 if (!targetUpdated) {
+                    settleRemainingOffset(scrollLogic)
                     // After the scroll ends we need to call a fling with 0f velocity for proper
                     // overscroll and nested scroll support.
                     with(scrollLogic) { fling(0f, null, state) }
@@ -1325,7 +1328,12 @@ internal class TransformingLazyColumnSnapHandler(
     }
 
     private val snapSpring: SpringSpec<Float>
-        get() = if (snapBack) SnapBackSpring else SnapForwardSpring
+        get() =
+            if (snapBack) {
+                TransformingLazyColumnSnapSprings.SnapBackSpring
+            } else {
+                TransformingLazyColumnSnapSprings.SnapForwardSpring
+            }
 
     /**
      * Springs the list to the target, re-aiming it with its velocity kept when the target moves
@@ -1336,10 +1344,34 @@ internal class TransformingLazyColumnSnapHandler(
      */
     private suspend fun ScrollScope.springToTarget(scrollLogic: RotaryScrollLogic) {
         val anim = AnimationState(0f)
-        repeat(MaxRetargets) { if (!springOnce(anim, scrollLogic, reaim = true)) return }
+        repeat(TransformingLazyColumnSnapSprings.MaxRetargets) {
+            if (!springOnce(anim, scrollLogic, reaim = true)) return
+        }
         // Out of re-aims: settle on the target as it is now, without re-aiming, rather than stop
         // between snap points.
         springOnce(anim, scrollLogic, reaim = false)
+    }
+
+    /**
+     * Continuous remaining scroll to the target, combining [distanceToTarget] with pending
+     * sub-pixel [TransformingLazyColumnState.scrollToBeConsumed].
+     */
+    private fun remainingDistanceToTarget(): Float? =
+        distanceToTarget()?.let { it + state.scrollToBeConsumed }
+
+    private fun ScrollScope.settleRemainingOffset(scrollLogic: RotaryScrollLogic) {
+        val remaining = distanceToTarget()
+        if (
+            remaining != null &&
+                target?.pendingSteps == 0 &&
+                abs(remaining) <= TransformingLazyColumnSnapSprings.RetargetDriftPx
+        ) {
+            val delta = snapRemainingScrollDelta(state, remaining)
+            if (delta != 0f) {
+                with(scrollLogic) { scroll(delta, state) }
+            }
+        }
+        state.clearSubpixelScrollResidual()
     }
 
     /**
@@ -1352,11 +1384,12 @@ internal class TransformingLazyColumnSnapHandler(
         reaim: Boolean,
     ): Boolean {
         targetUpdated = false
-        val distance = distanceToTarget() ?: return false
-        val goal = anim.value + distance
+        val layoutDistance = distanceToTarget() ?: return false
+        if (layoutDistance == 0f && anim.velocity == 0f) return false
+        val goal = anim.value + layoutDistance + state.scrollToBeConsumed
         var previous = anim.value
         var retarget = false
-        anim.animateTo(goal, snapSpring, sequentialAnimation = anim.velocity != 0f) {
+        anim.animateTo(goal, snapSpring, sequentialAnimation = true) {
             val delta = value - previous
             previous = value
             with(scrollLogic) { scroll(delta, state) }
@@ -1367,37 +1400,19 @@ internal class TransformingLazyColumnSnapHandler(
             ) {
                 cancelAnimation()
             } else if (reaim) {
-                val left = distanceToTarget()
-                if (targetUpdated || left == null || abs(left - (goal - value)) > RetargetDriftPx) {
+                val left = remainingDistanceToTarget()
+                if (
+                    targetUpdated ||
+                        left == null ||
+                        abs(left - (goal - value)) >
+                            TransformingLazyColumnSnapSprings.RetargetDriftPx
+                ) {
                     retarget = true
                     cancelAnimation()
                 }
             }
         }
         return retarget || (reaim && targetUpdated)
-    }
-
-    private companion object {
-        /** Re-aimed on every added step and while items are transformed at the edges. */
-        const val MaxRetargets = 100
-        /** Above the 1px rounding of the layout, which alone must not re-aim the spring. */
-        const val RetargetDriftPx = 1.5f
-
-        /** Settles back on the current snap point; stiffer, as the distance is short. */
-        val SnapBackSpring: SpringSpec<Float> =
-            spring(
-                stiffness = 350f,
-                dampingRatio = 0.75f,
-                visibilityThreshold = SnapVisibilityThreshold,
-            )
-
-        /** Advances to the next snap point. */
-        val SnapForwardSpring: SpringSpec<Float> =
-            spring(
-                stiffness = 200f,
-                dampingRatio = 0.8f,
-                visibilityThreshold = SnapVisibilityThreshold,
-            )
     }
 }
 
