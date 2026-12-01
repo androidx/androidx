@@ -26,8 +26,6 @@ import androidx.compose.foundation.text.contextmenu.data.TextContextMenuKeys.Cop
 import androidx.compose.foundation.text.contextmenu.data.TextContextMenuKeys.LookUpKey
 import androidx.compose.foundation.text.contextmenu.data.TextContextMenuKeys.SelectAllKey
 import androidx.compose.foundation.text.contextmenu.data.TextContextMenuSession
-import androidx.compose.foundation.text.contextmenu.test.ContextMenuFlagFlipperRunner
-import androidx.compose.foundation.text.contextmenu.test.ContextMenuFlagSuppress
 import androidx.compose.foundation.text.contextmenu.test.TestTextContextMenuDataInvoker
 import androidx.compose.foundation.text.contextmenu.test.assertItems
 import androidx.compose.foundation.text.contextmenu.test.testTextContextMenuDataReader
@@ -47,6 +45,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performMouseInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.text.TextRange
+import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.MediumTest
 import androidx.test.filters.SdkSuppress
 import com.google.common.truth.Truth.assertThat
@@ -57,8 +56,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 
 @MediumTest
-@RunWith(ContextMenuFlagFlipperRunner::class)
-@ContextMenuFlagSuppress(suppressedFlagValue = false)
+@RunWith(AndroidJUnit4::class)
 class SelectionContainerContextMenuBuilderTest {
     @get:Rule val rule = createComposeRule()
 

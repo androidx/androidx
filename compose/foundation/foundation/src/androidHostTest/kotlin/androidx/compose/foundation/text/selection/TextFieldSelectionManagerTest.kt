@@ -25,9 +25,8 @@ import androidx.compose.foundation.text.LegacyTextFieldState
 import androidx.compose.foundation.text.TEST_LOCALE_LIST
 import androidx.compose.foundation.text.TextDelegate
 import androidx.compose.foundation.text.TextLayoutResultProxy
-import androidx.compose.foundation.text.contextmenu.test.ContextMenuFlagFlipperRunner
-import androidx.compose.foundation.text.contextmenu.test.ContextMenuFlagSuppress
 import androidx.compose.foundation.text.contextmenu.test.FakeToolbarRequester
+import androidx.compose.foundation.text.contextmenu.test.withNewContextMenuDisabled
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
@@ -62,6 +61,7 @@ import kotlinx.coroutines.test.runTest
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.junit.runners.JUnit4
 import org.mockito.Mockito
 import org.mockito.invocation.InvocationOnMock
 import org.mockito.kotlin.any
@@ -74,7 +74,7 @@ import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 import org.mockito.stubbing.Answer
 
-@RunWith(ContextMenuFlagFlipperRunner::class)
+@RunWith(JUnit4::class)
 class TextFieldSelectionManagerTest {
     private val text = "Hello World"
     private val textAnnotatedString = AnnotatedString(text)
@@ -370,9 +370,8 @@ class TextFieldSelectionManagerTest {
         verify(hapticFeedback, times(1)).performHapticFeedback(HapticFeedbackType.TextHandleMove)
     }
 
-    @ContextMenuFlagSuppress(suppressedFlagValue = true)
     @Test
-    fun TextFieldSelectionManager_deselect() {
+    fun TextFieldSelectionManager_deselect() = withNewContextMenuDisabled {
         whenever(textToolbar.status).thenReturn(TextToolbarStatus.Shown)
         manager.value = TextFieldValue(text = text, selection = TextRange(0, "Hello".length))
 
@@ -383,7 +382,6 @@ class TextFieldSelectionManagerTest {
         assertThat(state.handleState).isEqualTo(HandleState.None)
     }
 
-    @ContextMenuFlagSuppress(suppressedFlagValue = false)
     @Test
     fun TextFieldSelectionManager_deselect_newContextMenu() {
         manager.value = TextFieldValue(text = text, selection = TextRange(0, "Hello".length))
@@ -599,125 +597,137 @@ class TextFieldSelectionManagerTest {
         assertThat(state.showFloatingToolbar).isEqualTo(true)
     }
 
-    @ContextMenuFlagSuppress(suppressedFlagValue = true)
     @Test
     fun showSelectionToolbar_trigger_textToolbar_showMenu_noText_inClipboard_not_show_paste() =
+        withNewContextMenuDisabled {
+            runTestWithCoroutineScope {
+                Mockito.mockStatic(ClipboardUtils::class.java).use { mockedClipboardUtils ->
+                    mockedClipboardUtils
+                        .`when`<Boolean> { ClipboardUtils.hasText(clipboard) }
+                        .thenReturn(false)
+
+                    manager.value =
+                        TextFieldValue(
+                            text = text + text,
+                            selection = TextRange("Hello".length, text.length),
+                        )
+
+                    manager.showSelectionToolbar()
+
+                    verify(textToolbar, times(1))
+                        .showMenu(any(), any(), isNull(), any(), anyOrNull(), isNull())
+                }
+            }
+        }
+
+    @Test
+    fun showSelectionToolbar_trigger_textToolbar_showMenu_hasText_inClipboard_show_paste() =
+        withNewContextMenuDisabled {
+            runTestWithCoroutineScope {
+                Mockito.mockStatic(ClipboardUtils::class.java).use { mockedClipboardUtils ->
+                    mockedClipboardUtils
+                        .`when`<Boolean> { ClipboardUtils.hasText(clipboard) }
+                        .thenReturn(true)
+
+                    manager.value =
+                        TextFieldValue(
+                            text = text + text,
+                            selection = TextRange("Hello".length, text.length),
+                        )
+
+                    manager.showSelectionToolbar()
+
+                    verify(textToolbar, times(1))
+                        .showMenu(
+                            anyOrNull(),
+                            anyOrNull(),
+                            any(),
+                            anyOrNull(),
+                            anyOrNull(),
+                            isNull(),
+                        )
+                }
+            }
+        }
+
+    @Test
+    fun showSelectionToolbar_trigger_textToolbar_showMenu_selection_collapse_not_show_copy_cut() =
+        withNewContextMenuDisabled {
+            runTestWithCoroutineScope {
+                Mockito.mockStatic(ClipboardUtils::class.java).use { mockedClipboardUtils ->
+                    val clipEntry = mock<ClipEntry>()
+                    mockedClipboardUtils
+                        .`when`<AnnotatedString?> { ClipboardUtils.readAnnotatedString(clipEntry) }
+                        .thenReturn(AnnotatedString(text))
+                    mockedClipboardUtils
+                        .`when`<Boolean> { ClipboardUtils.hasText(clipboard) }
+                        .thenReturn(true)
+
+                    whenever(clipboard.getClipEntry()).thenReturn(clipEntry)
+                    manager.value = TextFieldValue(text = text + text, selection = TextRange(0, 0))
+
+                    manager.showSelectionToolbar()
+
+                    verify(textToolbar, times(1))
+                        .showMenu(any(), isNull(), any(), isNull(), anyOrNull(), any())
+                }
+            }
+        }
+
+    @Test
+    fun showSelectionToolbar_trigger_textToolbar_showMenu_no_text_show_paste_only() =
+        withNewContextMenuDisabled {
+            runTestWithCoroutineScope {
+                Mockito.mockStatic(ClipboardUtils::class.java).use { mockedClipboardUtils ->
+                    mockedClipboardUtils
+                        .`when`<Boolean> { ClipboardUtils.hasText(clipboard) }
+                        .thenReturn(true)
+                    manager.value = TextFieldValue()
+
+                    manager.showSelectionToolbar()
+
+                    verify(textToolbar, times(1))
+                        .showMenu(any(), isNull(), any(), isNull(), isNull(), any())
+                }
+            }
+        }
+
+    @Test
+    fun showSelectionToolbar_trigger_textToolbar_no_menu() = withNewContextMenuDisabled {
         runTestWithCoroutineScope {
             Mockito.mockStatic(ClipboardUtils::class.java).use { mockedClipboardUtils ->
                 mockedClipboardUtils
                     .`when`<Boolean> { ClipboardUtils.hasText(clipboard) }
                     .thenReturn(false)
-
-                manager.value =
-                    TextFieldValue(
-                        text = text + text,
-                        selection = TextRange("Hello".length, text.length),
-                    )
-
-                manager.showSelectionToolbar()
-
-                verify(textToolbar, times(1))
-                    .showMenu(any(), any(), isNull(), any(), anyOrNull(), isNull())
-            }
-        }
-
-    @ContextMenuFlagSuppress(suppressedFlagValue = true)
-    @Test
-    fun showSelectionToolbar_trigger_textToolbar_showMenu_hasText_inClipboard_show_paste() =
-        runTestWithCoroutineScope {
-            Mockito.mockStatic(ClipboardUtils::class.java).use { mockedClipboardUtils ->
-                mockedClipboardUtils
-                    .`when`<Boolean> { ClipboardUtils.hasText(clipboard) }
-                    .thenReturn(true)
-
-                manager.value =
-                    TextFieldValue(
-                        text = text + text,
-                        selection = TextRange("Hello".length, text.length),
-                    )
-
-                manager.showSelectionToolbar()
-
-                verify(textToolbar, times(1))
-                    .showMenu(anyOrNull(), anyOrNull(), any(), anyOrNull(), anyOrNull(), isNull())
-            }
-        }
-
-    @ContextMenuFlagSuppress(suppressedFlagValue = true)
-    @Test
-    fun showSelectionToolbar_trigger_textToolbar_showMenu_selection_collapse_not_show_copy_cut() =
-        runTestWithCoroutineScope {
-            Mockito.mockStatic(ClipboardUtils::class.java).use { mockedClipboardUtils ->
-                val clipEntry = mock<ClipEntry>()
-                mockedClipboardUtils
-                    .`when`<AnnotatedString?> { ClipboardUtils.readAnnotatedString(clipEntry) }
-                    .thenReturn(AnnotatedString(text))
-                mockedClipboardUtils
-                    .`when`<Boolean> { ClipboardUtils.hasText(clipboard) }
-                    .thenReturn(true)
-
-                whenever(clipboard.getClipEntry()).thenReturn(clipEntry)
-                manager.value = TextFieldValue(text = text + text, selection = TextRange(0, 0))
-
-                manager.showSelectionToolbar()
-
-                verify(textToolbar, times(1))
-                    .showMenu(any(), isNull(), any(), isNull(), anyOrNull(), any())
-            }
-        }
-
-    @ContextMenuFlagSuppress(suppressedFlagValue = true)
-    @Test
-    fun showSelectionToolbar_trigger_textToolbar_showMenu_no_text_show_paste_only() =
-        runTestWithCoroutineScope {
-            Mockito.mockStatic(ClipboardUtils::class.java).use { mockedClipboardUtils ->
-                mockedClipboardUtils
-                    .`when`<Boolean> { ClipboardUtils.hasText(clipboard) }
-                    .thenReturn(true)
                 manager.value = TextFieldValue()
 
                 manager.showSelectionToolbar()
 
                 verify(textToolbar, times(1))
-                    .showMenu(any(), isNull(), any(), isNull(), isNull(), any())
+                    .showMenu(any(), isNull(), isNull(), isNull(), isNull(), any())
             }
         }
+    }
 
-    @ContextMenuFlagSuppress(suppressedFlagValue = true)
     @Test
-    fun showSelectionToolbar_trigger_textToolbar_no_menu() = runTestWithCoroutineScope {
-        Mockito.mockStatic(ClipboardUtils::class.java).use { mockedClipboardUtils ->
-            mockedClipboardUtils
-                .`when`<Boolean> { ClipboardUtils.hasText(clipboard) }
-                .thenReturn(false)
-            manager.value = TextFieldValue()
+    fun showSelectionToolbar_passwordTextField_not_show_copy_cut() = withNewContextMenuDisabled {
+        runTestWithCoroutineScope {
+            Mockito.mockStatic(ClipboardUtils::class.java).use { mockedClipboardUtils ->
+                mockedClipboardUtils
+                    .`when`<Boolean> { ClipboardUtils.hasText(clipboard) }
+                    .thenReturn(true)
 
-            manager.showSelectionToolbar()
+                manager.visualTransformation = PasswordVisualTransformation()
+                manager.value = TextFieldValue(text, TextRange(0, 5))
 
-            verify(textToolbar, times(1))
-                .showMenu(any(), isNull(), isNull(), isNull(), isNull(), any())
+                manager.showSelectionToolbar()
+
+                verify(textToolbar, times(1))
+                    .showMenu(any(), isNull(), any(), isNull(), anyOrNull(), isNull())
+            }
         }
     }
 
-    @ContextMenuFlagSuppress(suppressedFlagValue = true)
-    @Test
-    fun showSelectionToolbar_passwordTextField_not_show_copy_cut() = runTestWithCoroutineScope {
-        Mockito.mockStatic(ClipboardUtils::class.java).use { mockedClipboardUtils ->
-            mockedClipboardUtils
-                .`when`<Boolean> { ClipboardUtils.hasText(clipboard) }
-                .thenReturn(true)
-
-            manager.visualTransformation = PasswordVisualTransformation()
-            manager.value = TextFieldValue(text, TextRange(0, 5))
-
-            manager.showSelectionToolbar()
-
-            verify(textToolbar, times(1))
-                .showMenu(any(), isNull(), any(), isNull(), anyOrNull(), isNull())
-        }
-    }
-
-    @ContextMenuFlagSuppress(suppressedFlagValue = false)
     @Test
     fun showSelectionToolbar_trigger_textToolbar_showMenu_noText_inClipboard_not_show_paste_newContextMenu() =
         runTestWithCoroutineScope {
@@ -733,7 +743,6 @@ class TextFieldSelectionManagerTest {
             assertThat(fakeToolbarRequester.showCount).isEqualTo(1)
         }
 
-    @ContextMenuFlagSuppress(suppressedFlagValue = false)
     @Test
     fun showSelectionToolbar_trigger_textToolbar_showMenu_hasText_inClipboard_show_paste_newContextMenu() =
         runTestWithCoroutineScope {
@@ -755,7 +764,6 @@ class TextFieldSelectionManagerTest {
             }
         }
 
-    @ContextMenuFlagSuppress(suppressedFlagValue = false)
     @Test
     fun showSelectionToolbar_trigger_textToolbar_showMenu_selection_collapse_not_show_copy_cut_newContextMenu() =
         runTestWithCoroutineScope {
@@ -772,7 +780,6 @@ class TextFieldSelectionManagerTest {
             }
         }
 
-    @ContextMenuFlagSuppress(suppressedFlagValue = false)
     @Test
     fun showSelectionToolbar_trigger_textToolbar_showMenu_no_text_show_paste_only_newContextMenu() =
         runTestWithCoroutineScope {
@@ -789,7 +796,6 @@ class TextFieldSelectionManagerTest {
             }
         }
 
-    @ContextMenuFlagSuppress(suppressedFlagValue = false)
     @Test
     fun showSelectionToolbar_trigger_textToolbar_no_menu_newContextMenu() =
         runTestWithCoroutineScope {
@@ -802,7 +808,6 @@ class TextFieldSelectionManagerTest {
             assertThat(fakeToolbarRequester.showCount).isEqualTo(1)
         }
 
-    @ContextMenuFlagSuppress(suppressedFlagValue = false)
     @Test
     fun showSelectionToolbar_passwordTextField_not_show_copy_cut_newContextMenu() =
         runTestWithCoroutineScope {

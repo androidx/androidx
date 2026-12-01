@@ -20,9 +20,8 @@ import androidx.collection.LongObjectMap
 import androidx.collection.emptyLongObjectMap
 import androidx.collection.longObjectMapOf
 import androidx.collection.mutableLongObjectMapOf
-import androidx.compose.foundation.text.contextmenu.test.ContextMenuFlagFlipperRunner
-import androidx.compose.foundation.text.contextmenu.test.ContextMenuFlagSuppress
 import androidx.compose.foundation.text.contextmenu.test.FakeToolbarRequester
+import androidx.compose.foundation.text.contextmenu.test.withNewContextMenuDisabled
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.hapticfeedback.HapticFeedback
@@ -42,6 +41,7 @@ import kotlinx.coroutines.test.runTest
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.junit.runners.JUnit4
 import org.mockito.kotlin.any
 import org.mockito.kotlin.isNull
 import org.mockito.kotlin.mock
@@ -51,7 +51,7 @@ import org.mockito.kotlin.times
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 
-@RunWith(ContextMenuFlagFlipperRunner::class)
+@RunWith(JUnit4::class)
 class SelectionManagerTest {
     private val selectionRegistrar = spy(SelectionRegistrarImpl())
     private val selectable = FakeSelectable()
@@ -875,9 +875,8 @@ class SelectionManagerTest {
         assertThat(actualTextToCopy).isEqualTo(annotatedString.subSequence(endOffset, startOffset))
     }
 
-    @ContextMenuFlagSuppress(suppressedFlagValue = true)
     @Test
-    fun showSelectionToolbar_trigger_textToolbar_showMenu() {
+    fun showSelectionToolbar_trigger_textToolbar_showMenu() = withNewContextMenuDisabled {
         val text = "Text Demo"
         val annotatedString = AnnotatedString(text = text)
         val startOffset = text.indexOf('m')
@@ -909,88 +908,87 @@ class SelectionManagerTest {
         verify(textToolbar, times(1)).showMenu(any(), any(), isNull(), isNull(), any(), isNull())
     }
 
-    @ContextMenuFlagSuppress(suppressedFlagValue = true)
     @Test
-    fun showSelectionToolbar_withoutFocus_notTrigger_textToolbar_showMenu() {
-        val text = "Text Demo"
-        val annotatedString = AnnotatedString(text = text)
-        val startOffset = text.indexOf('m')
-        val endOffset = text.indexOf('x')
-        selectable.textToReturn = annotatedString
-        val selection =
-            Selection(
-                start =
-                    Selection.AnchorInfo(
-                        direction = ResolvedTextDirection.Ltr,
-                        offset = startOffset,
-                        selectableId = selectableId,
-                    ),
-                end =
-                    Selection.AnchorInfo(
-                        direction = ResolvedTextDirection.Ltr,
-                        offset = endOffset,
-                        selectableId = selectableId,
-                    ),
-                handlesCrossed = true,
-            )
-        selectionManager.selection = selection
-        selectionRegistrar.subselections = longObjectMapOf(selectableId, selection)
-        selectionManager.hasFocus = false
+    fun showSelectionToolbar_withoutFocus_notTrigger_textToolbar_showMenu() =
+        withNewContextMenuDisabled {
+            val text = "Text Demo"
+            val annotatedString = AnnotatedString(text = text)
+            val startOffset = text.indexOf('m')
+            val endOffset = text.indexOf('x')
+            selectable.textToReturn = annotatedString
+            val selection =
+                Selection(
+                    start =
+                        Selection.AnchorInfo(
+                            direction = ResolvedTextDirection.Ltr,
+                            offset = startOffset,
+                            selectableId = selectableId,
+                        ),
+                    end =
+                        Selection.AnchorInfo(
+                            direction = ResolvedTextDirection.Ltr,
+                            offset = endOffset,
+                            selectableId = selectableId,
+                        ),
+                    handlesCrossed = true,
+                )
+            selectionManager.selection = selection
+            selectionRegistrar.subselections = longObjectMapOf(selectableId, selection)
+            selectionManager.hasFocus = false
 
-        selectionManager.showSelectionToolbar()
+            selectionManager.showSelectionToolbar()
 
-        verify(textToolbar, never()).showMenu(any(), any(), isNull(), isNull(), isNull(), any())
-    }
+            verify(textToolbar, never()).showMenu(any(), any(), isNull(), isNull(), isNull(), any())
+        }
 
     // region showSelectionToolbar / hideSelectionToolbar repeated call Tests
 
-    @ContextMenuFlagSuppress(suppressedFlagValue = true)
     @Test
-    fun showHideSelectionToolbar_calledRepeatedly_everyTransitionUpdatesToolbar() {
-        val toolbar = setUpToolbarTest()
+    fun showHideSelectionToolbar_calledRepeatedly_everyTransitionUpdatesToolbar() =
+        withNewContextMenuDisabled {
+            val toolbar = setUpToolbarTest()
 
-        repeat(3) {
-            selectionManager.showSelectionToolbar()
-            selectionManager.showSelectionToolbar()
-            selectionManager.hideSelectionToolbar()
-            selectionManager.hideSelectionToolbar()
+            repeat(3) {
+                selectionManager.showSelectionToolbar()
+                selectionManager.showSelectionToolbar()
+                selectionManager.hideSelectionToolbar()
+                selectionManager.hideSelectionToolbar()
+            }
+
+            assertThat(toolbar.showMenuCount).isEqualTo(6)
+            assertThat(toolbar.hideCount).isEqualTo(3)
+            assertThat(toolbar.status).isEqualTo(TextToolbarStatus.Hidden)
         }
 
-        assertThat(toolbar.showMenuCount).isEqualTo(6)
-        assertThat(toolbar.hideCount).isEqualTo(3)
-        assertThat(toolbar.status).isEqualTo(TextToolbarStatus.Hidden)
-    }
-
-    @ContextMenuFlagSuppress(suppressedFlagValue = true)
     @Test
-    fun selectAll_whileToolbarShown_refreshesToolbarWithoutSelectAllItem() {
-        val toolbar = setUpToolbarTest()
-        selectionManager.showSelectionToolbar()
-        assertThat(toolbar.lastOnSelectAllRequested).isNotNull()
+    fun selectAll_whileToolbarShown_refreshesToolbarWithoutSelectAllItem() =
+        withNewContextMenuDisabled {
+            val toolbar = setUpToolbarTest()
+            selectionManager.showSelectionToolbar()
+            assertThat(toolbar.lastOnSelectAllRequested).isNotNull()
 
-        selectionManager.selectAll()
+            selectionManager.selectAll()
 
-        assertThat(selectionManager.isEntireContainerSelected()).isTrue()
-        assertThat(toolbar.showMenuCount).isEqualTo(2)
-        assertThat(toolbar.lastOnSelectAllRequested).isNull()
-    }
+            assertThat(selectionManager.isEntireContainerSelected()).isTrue()
+            assertThat(toolbar.showMenuCount).isEqualTo(2)
+            assertThat(toolbar.lastOnSelectAllRequested).isNull()
+        }
 
-    @ContextMenuFlagSuppress(suppressedFlagValue = true)
     @Test
-    fun showSelectionToolbar_calledAgain_afterToolbarDismissedExternally_showsMenuAgain() {
-        val toolbar = setUpToolbarTest()
-        selectionManager.showSelectionToolbar()
-        toolbar.dismissExternally()
+    fun showSelectionToolbar_calledAgain_afterToolbarDismissedExternally_showsMenuAgain() =
+        withNewContextMenuDisabled {
+            val toolbar = setUpToolbarTest()
+            selectionManager.showSelectionToolbar()
+            toolbar.dismissExternally()
 
-        selectionManager.showSelectionToolbar()
+            selectionManager.showSelectionToolbar()
 
-        assertThat(toolbar.showMenuCount).isEqualTo(2)
-        assertThat(toolbar.status).isEqualTo(TextToolbarStatus.Shown)
-    }
+            assertThat(toolbar.showMenuCount).isEqualTo(2)
+            assertThat(toolbar.status).isEqualTo(TextToolbarStatus.Shown)
+        }
 
-    @ContextMenuFlagSuppress(suppressedFlagValue = true)
     @Test
-    fun showSelectionToolbar_selectionCleared_hidesTextToolbar() {
+    fun showSelectionToolbar_selectionCleared_hidesTextToolbar() = withNewContextMenuDisabled {
         val toolbar = setUpToolbarTest()
         selectionManager.showSelectionToolbar()
         assertThat(toolbar.status).isEqualTo(TextToolbarStatus.Shown)
@@ -1003,7 +1001,6 @@ class SelectionManagerTest {
         assertThat(toolbar.status).isEqualTo(TextToolbarStatus.Hidden)
     }
 
-    @ContextMenuFlagSuppress(suppressedFlagValue = false)
     @Test
     fun showSelectionToolbar_selectionCleared_hidesContextMenu() {
         setUpToolbarTest()

@@ -32,11 +32,10 @@ import androidx.compose.foundation.text.BasicSecureTextField
 import androidx.compose.foundation.text.LocalTextFieldContentObserverRegistrationExecutor
 import androidx.compose.foundation.text.PasswordVisibilitySetting
 import androidx.compose.foundation.text.contextmenu.internal.ProvidePlatformTextContextMenuToolbar
-import androidx.compose.foundation.text.contextmenu.test.ContextMenuFlagFlipperRunner
-import androidx.compose.foundation.text.contextmenu.test.ContextMenuFlagSuppress
 import androidx.compose.foundation.text.contextmenu.test.SpyTextActionModeCallback
 import androidx.compose.foundation.text.contextmenu.test.assertNotNull
 import androidx.compose.foundation.text.contextmenu.test.items
+import androidx.compose.foundation.text.contextmenu.test.withNewContextMenuDisabled
 import androidx.compose.foundation.text.passwordVisibilitySettingFactory
 import androidx.compose.foundation.text.resetPasswordVisibilitySettingFactory
 import androidx.compose.foundation.text.selection.FakeTextToolbar
@@ -79,6 +78,7 @@ import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.unit.dp
+import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.MediumTest
 import com.google.common.truth.Truth.assertThat
 import java.util.concurrent.CopyOnWriteArrayList
@@ -91,7 +91,7 @@ import org.junit.runner.RunWith
 
 @OptIn(ExperimentalTestApi::class)
 @MediumTest
-@RunWith(ContextMenuFlagFlipperRunner::class)
+@RunWith(AndroidJUnit4::class)
 internal class BasicSecureTextFieldTest {
 
     // Keyboard shortcut tests for BasicSecureTextField are in TextFieldKeyEventTest
@@ -558,9 +558,8 @@ internal class BasicSecureTextFieldTest {
         rule.onNodeWithTag(Tag).assert(SemanticsMatcher.keyNotDefined(SemanticsActions.CutText))
     }
 
-    @ContextMenuFlagSuppress(suppressedFlagValue = true)
     @Test
-    fun toolbarDoesNotShowCopyOrCut() {
+    fun toolbarDoesNotShowCopyOrCut() = withNewContextMenuDisabled {
         var copyOptionAvailable = false
         var cutOptionAvailable = false
         var showMenuRequested = false
@@ -593,7 +592,6 @@ internal class BasicSecureTextFieldTest {
         }
     }
 
-    @ContextMenuFlagSuppress(suppressedFlagValue = false)
     @Test
     fun toolbarDoesNotShowCopyOrCut_newContextMenu() {
         rule.mainClock.autoAdvance = true // No time-sensitive work is performed in this test case.

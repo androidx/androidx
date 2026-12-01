@@ -32,8 +32,6 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.FocusedWindowTest
 import androidx.compose.foundation.text.PlatformSelectionBehaviorsRule
 import androidx.compose.foundation.text.contextmenu.ProcessTextApi23Impl
-import androidx.compose.foundation.text.contextmenu.test.ContextMenuFlagFlipperRunner
-import androidx.compose.foundation.text.contextmenu.test.ContextMenuFlagSuppress
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.internal.selection.FakeClipboard
 import androidx.compose.runtime.CompositionLocalProvider
@@ -59,6 +57,7 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.lerp
+import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.MediumTest
 import androidx.test.filters.SdkSuppress
 import com.google.common.truth.Truth.assertThat
@@ -69,7 +68,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 
 @MediumTest
-@RunWith(ContextMenuFlagFlipperRunner::class)
+@RunWith(AndroidJUnit4::class)
 class TextFieldContextMenuTest : FocusedWindowTest {
     @get:Rule val rule = createComposeRule()
 
@@ -200,7 +199,6 @@ class TextFieldContextMenuTest : FocusedWindowTest {
 
     @Ignore // The test is flaky b/472497302
     @Test
-    @ContextMenuFlagSuppress(suppressedFlagValue = false)
     fun btf1_contextMenu_onClickProcessText() {
         var textToProcess: String? = null
         ProcessTextApi23Impl.onClickProcessTextItem = { _, _, editable, text, selection ->
@@ -495,7 +493,6 @@ class TextFieldContextMenuTest : FocusedWindowTest {
 
     @Ignore // The test is flaky b/472497302
     @Test
-    @ContextMenuFlagSuppress(suppressedFlagValue = false)
     fun btf1_contextMenu_processText_itemsMatch() = runTest {
         runBtf1CorrectItemsTest(
             isReadOnly = true,
@@ -668,7 +665,6 @@ class TextFieldContextMenuTest : FocusedWindowTest {
 
     @Ignore // The test is flaky b/472497302
     @Test
-    @ContextMenuFlagSuppress(suppressedFlagValue = false)
     fun btf2_contextMenu_onClickProcessText() {
         var textToProcess: String? = null
         ProcessTextApi23Impl.onClickProcessTextItem = { _, _, editable, text, selection ->
@@ -944,7 +940,6 @@ class TextFieldContextMenuTest : FocusedWindowTest {
 
     @Ignore // The test is flaky b/472497302
     @Test
-    @ContextMenuFlagSuppress(suppressedFlagValue = false)
     fun btf2_contextMenu_processText_itemsMatch() = runBtf2CorrectItemsTest {
         rule.assertContextMenuItem(
             label = ContextMenuItemLabels.PROCESS_TEXT_1,

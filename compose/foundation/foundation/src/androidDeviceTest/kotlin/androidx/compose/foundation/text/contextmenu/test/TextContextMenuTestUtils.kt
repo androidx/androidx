@@ -20,6 +20,8 @@ import android.view.ActionMode
 import android.view.Menu
 import android.view.MenuItem
 import android.view.View
+import androidx.compose.foundation.ComposeFoundationFlags
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.internal.checkPreconditionNotNull
 import androidx.compose.foundation.test.R
 import androidx.compose.foundation.text.contextmenu.data.TextContextMenuData
@@ -226,5 +228,20 @@ internal class FakeTextContextMenuProvider(
 ) : TextContextMenuProvider {
     override suspend fun showTextContextMenu(dataProvider: TextContextMenuDataProvider) {
         onShow(dataProvider)
+    }
+}
+
+/**
+ * Runs [block] with [ComposeFoundationFlags.isNewContextMenuEnabled] set to `false` and restores
+ * its previous value afterwards.
+ */
+@OptIn(ExperimentalFoundationApi::class)
+internal fun withNewContextMenuDisabled(block: () -> Unit) {
+    val previous = ComposeFoundationFlags.isNewContextMenuEnabled
+    ComposeFoundationFlags.isNewContextMenuEnabled = false
+    try {
+        block()
+    } finally {
+        ComposeFoundationFlags.isNewContextMenuEnabled = previous
     }
 }

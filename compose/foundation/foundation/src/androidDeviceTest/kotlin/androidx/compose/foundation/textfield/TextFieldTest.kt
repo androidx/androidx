@@ -49,10 +49,9 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.computeSizeForDefaultText
 import androidx.compose.foundation.text.contextmenu.internal.ProvidePlatformTextContextMenuToolbar
-import androidx.compose.foundation.text.contextmenu.test.ContextMenuFlagFlipperRunner
-import androidx.compose.foundation.text.contextmenu.test.ContextMenuFlagSuppress
 import androidx.compose.foundation.text.contextmenu.test.SpyTextActionModeCallback
 import androidx.compose.foundation.text.contextmenu.test.assertShown
+import androidx.compose.foundation.text.contextmenu.test.withNewContextMenuDisabled
 import androidx.compose.foundation.text.input.InputMethodInterceptor
 import androidx.compose.foundation.text.input.setTextFieldTestContent
 import androidx.compose.foundation.text.selection.fetchTextLayoutResult
@@ -167,6 +166,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
+import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.LargeTest
 import androidx.test.filters.MediumTest
 import androidx.test.filters.SdkSuppress
@@ -185,7 +185,7 @@ import org.junit.runner.RunWith
 import org.mockito.kotlin.mock
 
 @MediumTest
-@RunWith(ContextMenuFlagFlipperRunner::class)
+@RunWith(AndroidJUnit4::class)
 class TextFieldTest : FocusedWindowTest {
     @get:Rule val rule = createComposeRule()
 
@@ -789,10 +789,9 @@ class TextFieldTest : FocusedWindowTest {
         rule.onNodeWithTag(Tag).assertTextEquals("HELLO")
     }
 
-    @ContextMenuFlagSuppress(suppressedFlagValue = true)
     @LargeTest
     @Test
-    fun semantics_longClick() {
+    fun semantics_longClick() = withNewContextMenuDisabled {
         val text = "Hello World"
         var value by mutableStateOf(TextFieldValue(text, TextRange(text.length)))
         var toolbar: TextToolbar? = null
@@ -813,7 +812,6 @@ class TextFieldTest : FocusedWindowTest {
         rule.runOnIdle { assertThat(toolbar?.status).isEqualTo(TextToolbarStatus.Shown) }
     }
 
-    @ContextMenuFlagSuppress(suppressedFlagValue = false)
     @LargeTest
     @Test
     fun semantics_longClick_newContextMenu() {
