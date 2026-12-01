@@ -322,7 +322,9 @@ constructor(context: Context, attrs: AttributeSet? = null, @AttrRes defStyleAttr
      * equivalent to [android.view.View.requestUnbufferedDispatch] for unbuffered [MotionEvent]
      * data, then be sure to request it for optimal performance.
      *
-     * @param input The [StrokeInput] that started a stroke.
+     * @param input The first [StrokeInput] in a stroke. Its [StrokeInput.elapsedTimeMillis] is
+     *   usually `0`, though a non-zero value is allowed when the stroke's elapsed-time zero point
+     *   lies earlier than this input.
      * @param brush Brush specification for the stroke being started. Note that if stroke coordinate
      *   units (the [StrokeInput.x] and [StrokeInput.y] fields of [input]) are scaled to be very
      *   different in size than screen pixels, then it is recommended to update the value of

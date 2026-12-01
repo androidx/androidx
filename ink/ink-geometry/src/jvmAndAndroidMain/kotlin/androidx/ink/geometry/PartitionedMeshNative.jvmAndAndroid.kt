@@ -47,9 +47,6 @@ actual internal object PartitionedMeshNative {
 
     @UsedByNative actual external fun getRenderGroupCount(nativePointer: Long): Int
 
-    @UsedByNative
-    actual external fun newCopyOfRenderGroupFormat(nativePointer: Long, groupIndex: Int): Long
-
     @UsedByNative actual external fun getOutlineCount(nativePointer: Long, groupIndex: Int): Int
 
     @UsedByNative

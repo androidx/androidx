@@ -49,6 +49,27 @@ class PartitionedMeshTest {
     }
 
     @Test
+    fun renderGroupFormat_reusesAllocations() {
+        val partitionedMesh = buildTestShape()
+
+        val format = partitionedMesh.renderGroupFormat(0)
+        assertThat(format).isNotNull()
+        assertThat(partitionedMesh.renderGroupFormat(0)).isSameInstanceAs(format)
+        assertThat(format).isSameInstanceAs(partitionedMesh.renderGroupMeshes(0)[0].format)
+    }
+
+    @Test
+    fun renderGroupFormat_whenEmptyShape_shouldThrow() {
+        val partitionedMesh = PartitionedMesh()
+
+        assertFailsWith<IllegalArgumentException> {
+            @Suppress("Range") partitionedMesh.renderGroupFormat(-1)
+        }
+        assertFailsWith<IllegalArgumentException> { partitionedMesh.renderGroupFormat(0) }
+        assertFailsWith<IllegalArgumentException> { partitionedMesh.renderGroupFormat(1) }
+    }
+
+    @Test
     fun getRenderGroupCount_whenEmptyShape_shouldBeZero() {
         val partitionedMesh = PartitionedMesh()
 
@@ -149,7 +170,7 @@ class PartitionedMeshTest {
         val meshes = partitionedMesh.renderGroupMeshes(0)
         assertThat(meshes).isNotEmpty()
         assertThat(shapeFormat).isNotNull()
-        assertThat(meshes[0].format.isUnpackedEquivalent(shapeFormat)).isTrue()
+        assertThat(meshes[0].format.isUnpackedEquivalent(checkNotNull(shapeFormat))).isTrue()
     }
 
     /**

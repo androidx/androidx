@@ -421,6 +421,20 @@ message BrushPaint {
       BLEND_MODE_XOR = 12 [(ink.proto.enum_value_min_version) = 0];
     }
 
+    // Specifies what should happen when a brush paint animation repeats.
+    enum AnimationRepeatMode {
+      ANIMATION_REPEAT_UNSPECIFIED = 0
+          [(ink.proto.enum_value_min_version) = 2147483647];
+
+      // Return to the start of the animation for the next repetition.
+      ANIMATION_REPEAT_RESTART = 1
+          [(ink.proto.enum_value_min_version) = 2147483647];
+
+      // Reverse animation direction for the next repetition.
+      ANIMATION_REPEAT_REVERSE = 2
+          [(ink.proto.enum_value_min_version) = 2147483647];
+    }
+
     oneof layer {
       TilingTexture tiling_texture = 24
           [(ink.proto.field_min_version) = 2147483647];
@@ -563,7 +577,18 @@ message BrushPaint {
     optional string client_texture_id = 1
         [(ink.proto.field_min_version) = 2147483647];
 
-    reserved 2 to 5;
+    optional int32 animation_frames = 2
+        [default = 1, (ink.proto.field_min_version) = 2147483647];
+    optional int32 animation_rows = 3
+        [default = 1, (ink.proto.field_min_version) = 2147483647];
+    optional int32 animation_columns = 4
+        [default = 1, (ink.proto.field_min_version) = 2147483647];
+    optional int32 animation_duration_ms = 5
+        [default = 1000, (ink.proto.field_min_version) = 2147483647];
+    optional TextureLayer.AnimationRepeatMode animation_repeat_mode = 6 [
+      default = ANIMATION_REPEAT_RESTART,
+      (ink.proto.field_min_version) = 2147483647
+    ];
   }
 
   // Specifies how parts of the stroke that intersect itself should be treated
@@ -1037,7 +1062,14 @@ message BrushBehavior {
         [(ink.proto.enum_value_min_version) = 0];
 
     reserved 16;
-    reserved 17;
+
+    // Adds the target modifier to the initial brush paint animation progress
+    // value of the current particle (which is relevant only for strokes with an
+    // animated `BrushPaint`). The final progress offset is not clamped, but is
+    // effectively normalized (mod 1). If multiple behaviors have this target,
+    // they stack additively.
+    TARGET_PAINT_ANIMATION_PROGRESS_OFFSET = 17
+        [(ink.proto.enum_value_min_version) = 2147483647];
   }
 
 

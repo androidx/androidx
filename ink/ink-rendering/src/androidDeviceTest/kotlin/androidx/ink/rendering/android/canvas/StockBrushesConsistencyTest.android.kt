@@ -59,7 +59,7 @@ class StockBrushesConsistencyTest() {
         private val sizes = listOf(40f, 5f, 1f)
     }
 
-    fun assertStrokesMatchGolden(strokes: List<List<List<Stroke>>>, name: String) =
+    fun assertStrokesMatchGolden(strokes: List<List<List<Stroke>>>, name: String) {
         ImageDiffer.diffBitmapWithGolden(
             screenshotRule,
             errorCollector,
@@ -67,6 +67,7 @@ class StockBrushesConsistencyTest() {
             helper.drawToBitmap(strokes),
             name,
         )
+    }
 
     @Test
     fun stockBrushes_withSameAlpha_appearSimilar() {

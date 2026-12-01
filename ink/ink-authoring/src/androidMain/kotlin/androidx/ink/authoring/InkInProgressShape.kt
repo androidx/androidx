@@ -43,7 +43,6 @@ public constructor(private val strokePaintAnimationClock: StrokePaintAnimationCl
 
     internal val inProgressStroke = InProgressStroke()
 
-    private var brush: Brush? = null
     private var noiseSeed: Int = Int.MIN_VALUE
 
     /**
@@ -78,7 +77,6 @@ public constructor(private val strokePaintAnimationClock: StrokePaintAnimationCl
 
     override fun start(shapeSpec: Brush, systemElapsedTimeMillis: Long) {
         prepareToRecycle()
-        this.brush = shapeSpec
         if (!shouldPreserveNoiseSeed) {
             this.noiseSeed = Random.Default.nextInt()
         }

@@ -120,7 +120,7 @@ class StockBrushesTest(val brushName: String) {
         }
     }
 
-    fun assertStrokesMatchGolden(strokes: List<List<List<Stroke>>>, name: String) =
+    fun assertStrokesMatchGolden(strokes: List<List<List<Stroke>>>, name: String) {
         ImageDiffer.diffBitmapWithGolden(
             screenshotRule,
             errorCollector,
@@ -128,6 +128,7 @@ class StockBrushesTest(val brushName: String) {
             helper.drawToBitmap(strokes),
             name,
         )
+    }
 
     /**
      * Creates a copy of a stroke input batch and overrides the [pressure], [tiltRadians],

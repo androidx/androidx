@@ -20,16 +20,28 @@ import androidx.ink.authoring.ExperimentalInkLatencyDataApi
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.SdkSuppress
 import com.google.common.truth.Truth.assertThat
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.atomic.AtomicReference
 import kotlin.test.assertFailsWith
+import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withContext
 import org.junit.Test
 import org.junit.runner.RunWith
 
@@ -770,6 +782,195 @@ class PercentileLatencyAggregatorTest {
                 // The 58th percentile is 28.8, which rounds to 29.
                 .isEqualTo(listOf<Long>(23, 26, 29, 33))
         }
+
+    @Test
+    fun percentileLatencyAggregator_reportSynchronouslyDoesNotRaceWithSuspendedPeriodicCallback() =
+        testScope.runTest {
+            val firstCallbackStarted = CompletableDeferred<Unit>()
+            val allowFirstCallbackToFinish = CompletableDeferred<Unit>()
+            var firstCallbackList: List<Long>? = null
+            var firstCallbackSnapshotBeforeSuspend: List<Long>? = null
+            var firstCallbackSnapshotAfterResume: List<Long>? = null
+            var firstCallbackSampleCount = -1
+            var secondCallbackList: List<Long>? = null
+            var secondCallbackSnapshot: List<Long>? = null
+            var secondCallbackSampleCount = -1
+            var callCount = 0
+
+            val aggregator =
+                PercentileLatencyAggregator.create(
+                    window = 10.seconds,
+                    percentiles = listOf(50f, 100f),
+                    expectedSamplesPerSecond = 30,
+                    scope = testScope.backgroundScope,
+                ) { latencyPercentileNanos: List<Long>, sampleCount: Int ->
+                    when (++callCount) {
+                        1 -> {
+                            firstCallbackList = latencyPercentileNanos
+                            firstCallbackSnapshotBeforeSuspend = latencyPercentileNanos.toList()
+                            firstCallbackSampleCount = sampleCount
+                            firstCallbackStarted.complete(Unit)
+                            allowFirstCallbackToFinish.await()
+                            firstCallbackSnapshotAfterResume = latencyPercentileNanos.toList()
+                        }
+                        2 -> {
+                            secondCallbackList = latencyPercentileNanos
+                            secondCallbackSnapshot = latencyPercentileNanos.toList()
+                            secondCallbackSampleCount = sampleCount
+                        }
+                    }
+                }
+
+            // First batch: latencies 10, 20, 30 -> median = 20, p100 = 30, sampleCount = 3.
+            aggregator.aggregate(0, 10)
+            aggregator.aggregate(0, 20)
+            aggregator.aggregate(0, 30)
+
+            // Trigger the periodic callback and leave it suspended before recycling its report
+            // list.
+            testScope.advanceTimeBy(11.seconds)
+            assertThat(firstCallbackStarted.isCompleted).isTrue()
+
+            // Second batch while first callback is suspended: latencies 100..500 -> median = 300,
+            // p100 = 500, sampleCount = 5.
+            aggregator.aggregate(0, 100)
+            aggregator.aggregate(0, 200)
+            aggregator.aggregate(0, 300)
+            aggregator.aggregate(0, 400)
+            aggregator.aggregate(0, 500)
+            aggregator.reportSynchronously()
+
+            // Synchronous report completes immediately with a distinct list and leaves the
+            // suspended
+            // callback's list intact.
+            assertThat(secondCallbackSampleCount).isEqualTo(5)
+            assertThat(secondCallbackSnapshot).containsExactly(300L, 500L).inOrder()
+            assertThat(secondCallbackList).isNotSameInstanceAs(firstCallbackList)
+            assertThat(firstCallbackList).containsExactly(20L, 30L).inOrder()
+
+            // Resume the periodic callback and verify its list remained intact through suspension.
+            allowFirstCallbackToFinish.complete(Unit)
+            assertThat(firstCallbackSampleCount).isEqualTo(3)
+            assertThat(firstCallbackSnapshotBeforeSuspend).containsExactly(20L, 30L).inOrder()
+            assertThat(firstCallbackSnapshotAfterResume).containsExactly(20L, 30L).inOrder()
+            assertThat(aggregator.numLatePercentileListAllocations()).isEqualTo(0)
+        }
+
+    @Test
+    fun percentileLatencyAggregator_recyclesPercentileListWhenCallbackThrows() = testScope.runTest {
+        var shouldThrow = true
+        val reportedSnapshots = mutableListOf<List<Long>>()
+
+        val aggregator =
+            PercentileLatencyAggregator.create(
+                window = 10.seconds,
+                percentiles = listOf(50f, 100f),
+                expectedSamplesPerSecond = 30,
+                scope = testScope.backgroundScope,
+            ) { latencyPercentileNanos: List<Long>, _: Int ->
+                if (shouldThrow) {
+                    throw IllegalStateException("Simulated callback failure")
+                }
+                reportedSnapshots.add(latencyPercentileNanos.toList())
+            }
+
+        // Trigger more failures than the initial pool capacity (5) so missing recycling would cause
+        // late allocations.
+        repeat(8) {
+            aggregator.aggregate(0, 10)
+            aggregator.aggregate(0, 20)
+            assertFailsWith<IllegalStateException> { aggregator.reportSynchronously() }
+        }
+
+        shouldThrow = false
+        aggregator.aggregate(0, 40)
+        aggregator.aggregate(0, 60)
+        aggregator.reportSynchronously()
+
+        assertThat(reportedSnapshots).containsExactly(listOf(50L, 60L))
+        assertThat(aggregator.numLatePercentileListAllocations()).isEqualTo(0)
+    }
+
+    @Test
+    fun percentileLatencyAggregator_concurrentPeriodicAndSynchronousReportingIsThreadSafe() {
+        val totalSamples = 2_000
+        val totalReportedSamples = AtomicInteger(0)
+        val totalReports = AtomicInteger(0)
+        val callbackFailure = AtomicReference<Throwable?>(null)
+        val backgroundScope = CoroutineScope(Dispatchers.Default)
+
+        val aggregator =
+            PercentileLatencyAggregator.create(
+                window = 5.milliseconds,
+                percentiles = listOf(0f, 50f, 95f, 100f),
+                expectedSamplesPerSecond = 5_000,
+                scope = backgroundScope,
+            ) { latencyPercentileNanos: List<Long>, sampleCount: Int ->
+                try {
+                    // Record sampleCount before suspending so cancellation during delay() cannot
+                    // lose counts
+                    // already drained from intervalQueue.
+                    totalReportedSamples.addAndGet(sampleCount)
+                    totalReports.incrementAndGet()
+                    check(sampleCount > 0) { "Expected positive sampleCount, got $sampleCount" }
+                    val snapshot = latencyPercentileNanos.toList()
+                    check(snapshot.size == 4) { "Expected 4 percentiles, got ${snapshot.size}" }
+                    for (i in 1 until snapshot.size) {
+                        check(snapshot[i] >= snapshot[i - 1]) {
+                            "Percentiles not monotonic: $snapshot"
+                        }
+                    }
+                    check(snapshot[0] >= 1L && snapshot[3] <= 1_000L) {
+                        "Percentiles out of expected range [1, 1000]: $snapshot"
+                    }
+                    // Hold the list across a suspension point to overlap periodic and synchronous
+                    // reports.
+                    delay(1.milliseconds)
+                    check(latencyPercentileNanos == snapshot) {
+                        "Percentile list mutated during callback: before=$snapshot, " +
+                            "after=$latencyPercentileNanos"
+                    }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (t: Throwable) {
+                    callbackFailure.compareAndSet(null, t)
+                    throw t
+                }
+            }
+
+        runBlocking {
+            try {
+                val producerDone = AtomicBoolean(false)
+                val producer =
+                    launch(Dispatchers.Default) {
+                        repeat(totalSamples) { i ->
+                            val latency = (i % 1_000 + 1).toLong()
+                            aggregator.aggregate(0, latency)
+                            if (i % 50 == 0) {
+                                delay(1.milliseconds)
+                            }
+                        }
+                        producerDone.set(true)
+                    }
+
+                while (!producerDone.get()) {
+                    aggregator.reportSynchronously()
+                }
+                producer.join()
+                aggregator.job().cancelAndJoin()
+                // Flush any remaining samples left in intervalQueue after stopping periodic
+                // reporting.
+                aggregator.reportSynchronously()
+            } finally {
+                withContext(NonCancellable) { aggregator.job().cancelAndJoin() }
+                backgroundScope.cancel()
+            }
+        }
+
+        assertThat(callbackFailure.get()).isNull()
+        assertThat(totalReports.get()).isGreaterThan(0)
+        assertThat(totalReportedSamples.get()).isEqualTo(totalSamples)
+    }
 
     private suspend fun useAggregatorToComputePercentiles(
         latencies: List<Long>,

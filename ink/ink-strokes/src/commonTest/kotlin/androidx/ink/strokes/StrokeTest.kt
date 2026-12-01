@@ -54,6 +54,15 @@ class StrokeTest {
     }
 
     @Test
+    fun shapeRenderGroupFormat_withEmptyInputs_returnsNull() {
+        val stroke = Stroke(buildTestBrush(), ImmutableStrokeInputBatch.EMPTY)
+
+        assertThat(stroke.shape.getRenderGroupCount()).isEqualTo(1)
+        assertThat(stroke.shape.renderGroupMeshes(0)).isEmpty()
+        assertThat(stroke.shape.renderGroupFormat(0)).isNull()
+    }
+
+    @Test
     fun constructor_withBrushInputsAndShape() {
         val brushIn = buildTestBrush()
         val inputsIn = makeTestInputs()
@@ -233,8 +242,8 @@ class StrokeTest {
                 }
                 .toImmutableWithUnusedAttributesPruned()
         val changedToStamping = noStampingStroke.copy(brush = stampingBrush)
-        assertThat(noStampingStroke.shape.renderGroupFormat(0).attributeCount())
-            .isLessThan(changedToStamping.shape.renderGroupFormat(0).attributeCount())
+        assertThat(checkNotNull(noStampingStroke.shape.renderGroupFormat(0)).attributeCount())
+            .isLessThan(checkNotNull(changedToStamping.shape.renderGroupFormat(0)).attributeCount())
         assertThat(changedToStamping.shape).isNotSameInstanceAs(noStampingStroke.shape)
     }
 

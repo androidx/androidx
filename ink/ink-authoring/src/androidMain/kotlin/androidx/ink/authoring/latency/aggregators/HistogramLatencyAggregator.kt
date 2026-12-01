@@ -17,6 +17,7 @@
 package androidx.ink.authoring.latency.aggregators
 
 import android.util.Log
+import androidx.annotation.GuardedBy
 import androidx.annotation.RestrictTo
 import androidx.annotation.UiThread
 import androidx.annotation.VisibleForTesting
@@ -36,8 +37,6 @@ import kotlinx.coroutines.channels.Channel.Factory.UNLIMITED
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.plus
 import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
 
 /**
  * A [LatencyAggregator] that reports counts of latencies that fall into user-configured buckets in
@@ -103,7 +102,7 @@ private constructor(private val implementationHelper: ImplementationHelper) : La
     public override fun job(): Job = implementationHelper.supervisorJob
 
     @VisibleForTesting
-    internal fun numLateHistogramAllocations() = implementationHelper.numLateHistogramAllocations
+    internal fun numLateHistogramAllocations() = implementationHelper.numLateHistogramAllocations()
 
     @ExperimentalInkLatencyDataApi
     public companion object {
@@ -200,40 +199,46 @@ private constructor(private val implementationHelper: ImplementationHelper) : La
         private val latencyNanosChannel = Channel<Long>(Channel.UNLIMITED)
 
         /**
+         * Monitor protecting [currentHistogram], [histogramPool], and
+         * [numLateHistogramAllocations]. Never held while invoking [callback] so slow callbacks do
+         * not block [reportSynchronously] or [continuallyIncrementBucketCounts].
+         */
+        private val histogramLock = Any()
+
+        /**
          * Counts of latencies in the different histogram buckets, in the current reporting window.
          */
-        private var currentHistogram = IntArray(numBuckets)
+        @GuardedBy("histogramLock") private var currentHistogram = IntArray(numBuckets)
 
         /**
-         * A mutex to protect [currentHistogram]. [continuallyIncrementBucketCounts] wants to write
-         * to it constantly, but [reportAndResetHistogram] swaps it out for a new one from time to
-         * time.
-         */
-        private val currentHistogramMutex = Mutex()
-
-        /**
-         * Pool of recycled arrays for storing and reporting latency histograms. After initial
-         * preallocation, this will only be accessed from [scope].
+         * Pool of recycled arrays for storing and reporting latency histograms. Accessed from both
+         * [scope] and [reportSynchronously], synchronized by [histogramLock].
          *
          * Invariant: the length of every IntArray in the pool is `numBuckets`.
          */
+        @GuardedBy("histogramLock")
         private val histogramPool = ArrayDeque<IntArray>(HISTOGRAM_POOL_INITIAL_CAPACITY)
 
-        /** Number of times [obtainHistogram] had to allocate a new [IntArray]. */
-        var numLateHistogramAllocations = 0
+        /** Number of times [swapCurrentHistogram] had to allocate a new [IntArray]. */
+        @GuardedBy("histogramLock") private var numLateHistogramAllocations = 0
 
         /** The overall job for all concurrent work done in this class. */
         val supervisorJob = SupervisorJob(parent = scope.coroutineContext[Job])
 
         init {
             // Preallocate histogram arrays for later use.
-            repeat(HISTOGRAM_POOL_INITIAL_CAPACITY) { histogramPool.add(IntArray(numBuckets)) }
+            synchronized(histogramLock) {
+                repeat(HISTOGRAM_POOL_INITIAL_CAPACITY) { histogramPool.add(IntArray(numBuckets)) }
+            }
             // The pool invariant holds at this point: all arrays in the pool are of the correct
             // length.
 
             (scope + supervisorJob).launch { continuallyIncrementBucketCounts() }
             (scope + supervisorJob).runEvery(window, ::reportAndResetHistogram)
         }
+
+        fun numLateHistogramAllocations(): Int =
+            synchronized(histogramLock) { numLateHistogramAllocations }
 
         @UiThread
         fun aggregate(startNanos: Long, endNanos: Long) {
@@ -258,7 +263,7 @@ private constructor(private val implementationHelper: ImplementationHelper) : La
             // As latencies come in on the channel, increment the appropriate bucket for each one.
             while (true) {
                 val bucketIndex = getBucketIndex(latencyNanosChannel.receive())
-                currentHistogramMutex.withLock { currentHistogram[bucketIndex] += 1 }
+                synchronized(histogramLock) { currentHistogram[bucketIndex] += 1 }
             }
         }
 
@@ -267,45 +272,58 @@ private constructor(private val implementationHelper: ImplementationHelper) : La
          * updated in the upcoming reporting window.
          */
         private suspend fun reportAndResetHistogram() {
-            val histogram = currentHistogram
-            // Swap out the old histogram with a new one, so that `continuallyIncrementBucketCounts`
-            // can
-            // start updating the new one.
-            currentHistogramMutex.withLock { currentHistogram = obtainHistogram() }
-            callback.onLatencyBuckets(histogram)
-            recycleHistogram(histogram)
+            val histogram = swapCurrentHistogram()
+            try {
+                callback.onLatencyBuckets(histogram)
+            } finally {
+                recycleHistogram(histogram)
+            }
         }
 
-        private fun obtainHistogram(): IntArray {
-            // If the pool is non-empty, the pool invariant guarantees that the array we get has
-            // length
-            // `numBuckets`. If it's empty, then the code constructs an array of that length. So
-            // either
-            // way, recycling this array into the pool later will maintain the invariant.
-            return histogramPool.removeFirstOrNull()
-                ?: IntArray(numBuckets).also {
-                    numLateHistogramAllocations += 1
-                    Log.w(
-                        this::class.simpleName,
-                        "Histogram pool is empty; allocating a new array. Report callbacks taking too long.",
-                    )
+        /**
+         * Atomically captures [currentHistogram] and replaces it with a zeroed histogram from
+         * [histogramPool] (or a newly allocated array if the pool is empty).
+         */
+        private fun swapCurrentHistogram(): IntArray {
+            var allocatedLate = false
+            val previousHistogram =
+                synchronized(histogramLock) {
+                    val captured = currentHistogram
+                    // If the pool is non-empty, the pool invariant guarantees that the array we get
+                    // has
+                    // length `numBuckets`. If it's empty, then the code constructs an array of that
+                    // length.
+                    // So either way, recycling this array into the pool later will maintain the
+                    // invariant.
+                    currentHistogram =
+                        histogramPool.removeFirstOrNull()
+                            ?: IntArray(numBuckets).also {
+                                numLateHistogramAllocations += 1
+                                allocatedLate = true
+                            }
+                    captured
                 }
+            if (allocatedLate) {
+                Log.w(
+                    this::class.simpleName,
+                    "Histogram pool is empty; allocating a new array. Report callbacks taking too long.",
+                )
+            }
+            return previousHistogram
         }
 
         private fun recycleHistogram(histogram: IntArray) {
             if (histogram.size == numBuckets) {
-                for (i in histogram.indices) {
-                    histogram[i] = 0
-                }
-                histogramPool.add(histogram)
+                histogram.fill(0)
+                synchronized(histogramLock) { histogramPool.add(histogram) }
             } else {
                 // This should never happen, since we control all calls to this method. The
                 // `histogram`
                 // either came from the pool initially (in which case the invariant guarantees it's
                 // of the
-                // correct size) or it was newly allocated in `obtainHistogram`, which guarantees
-                // its output
-                // is of the correct size.
+                // correct size) or it was newly allocated in `swapCurrentHistogram`, which
+                // guarantees its
+                // output is of the correct size.
                 Log.e(
                     this::class.simpleName,
                     "Tried to recycle a histogram of size ${histogram.size} but expected $numBuckets. " +

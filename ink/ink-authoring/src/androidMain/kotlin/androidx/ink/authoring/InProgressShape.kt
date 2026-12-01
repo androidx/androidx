@@ -115,12 +115,13 @@ public interface InProgressShape<in ShapeSpecT : Any, out CompletedShapeT : Any>
      *   [StrokeInputBatch] objects provided to [enqueueInputs] (which is typically, though not
      *   necessarily, the time of the first input event for this shape). Within a single shape
      *   (between [start] and [prepareToRecycle]), this value is non-negative and monotonically
-     *   non-decreasing. It is derived from a value that is aligned with frame timestamps, similar
-     *   to [android.view.Choreographer.FrameCallback.doFrame], so that time-based effects on shapes
-     *   are updated in sync with animations throughout the entire system. This relative timestamp
-     *   is suitable (and preferred) for most calculations, but if the more absolute system
-     *   timestamp is needed for animation synchronization, add this value to the timestamp passed
-     *   to [start] to get the "current" system frame time.
+     *   non-decreasing. It is derived from a timestamp chosen to align as closely as possible with
+     *   frame animations (similar to [android.view.Choreographer.FrameCallback.doFrame]), though
+     *   exact alignment with system frames is not guaranteed across all implementations due to the
+     *   nature of low-latency rendering. This relative timestamp is suitable (and preferred) for
+     *   most calculations, but if the more absolute system timestamp is needed for animation
+     *   synchronization, add this value to the timestamp passed to [start] to get the current
+     *   system timestamp.
      */
     public fun update(shapeDurationMillis: Long)
 

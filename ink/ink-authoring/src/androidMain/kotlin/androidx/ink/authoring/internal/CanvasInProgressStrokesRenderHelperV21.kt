@@ -51,6 +51,8 @@ internal class CanvasInProgressStrokesRenderHelperV21<
 >(
     private val mainView: ViewGroup,
     private val renderer: InProgressShapeRenderer<InProgressShapeT>,
+    /** Injectable for testing only. */
+    private val getSystemElapsedTimeNanos: () -> Long = System::nanoTime,
 ) : InProgressStrokesRenderHelper<ShapeSpecT, InProgressShapeT, CompletedShapeT>() {
 
     // View hierarchy rendering does not retain its contents between frames, so all contents must be
@@ -78,7 +80,20 @@ internal class CanvasInProgressStrokesRenderHelperV21<
                 val originalSaveCount = canvas.saveCount
                 canvasForCurrentDraw = canvas
                 try {
-                    callback.onDraw()
+                    // Prefer View.getDrawingTime() so shape updates stay aligned with the current
+                    // view-hierarchy frame's Choreographer timestamp. When the view is not attached
+                    // to a
+                    // window (or before its first traversal), getDrawingTime() returns 0, so fall
+                    // back to
+                    // the system clock rather than passing a 0 timestamp.
+                    val drawingTimeMillis = drawingTime
+                    val drawTimeNanos =
+                        if (drawingTimeMillis > 0L) {
+                            drawingTimeMillis * 1_000_000L
+                        } else {
+                            getSystemElapsedTimeNanos()
+                        }
+                    callback.onDraw(drawTimeNanos)
                 } finally {
                     // NOMUTANTS -- Defensive programming.
                     canvasForCurrentDraw = null

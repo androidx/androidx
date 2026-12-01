@@ -37,6 +37,7 @@ import androidx.ink.brush.SelfOverlap
 import androidx.ink.brush.TextureBitmapStore
 import androidx.ink.brush.color.Color as ComposeColor
 import androidx.ink.brush.color.colorspace.ColorSpaces as ComposeColorSpaces
+import androidx.ink.geometry.Box
 import androidx.ink.geometry.BoxAccumulator
 import androidx.ink.geometry.Mesh as InkMesh
 import androidx.ink.geometry.MeshAttributeUnpackingParams
@@ -167,18 +168,21 @@ internal class CanvasMeshRenderer(
     private val scratchFirstInput = StrokeInput()
     private val scratchLastInput = StrokeInput()
 
+    /** Reused by [createAndroidMesh] to avoid allocating a [BoxAccumulator] per mesh partition. */
+    private val scratchBoxAccumulator = BoxAccumulator()
+
     private fun noDrawingNeeded(meshCount: Int, inputCount: Int) = meshCount == 0 || inputCount == 0
 
     private fun canDraw(
         canvas: Canvas,
         meshCount: Int,
         inputCount: Int,
-        meshFormat: MeshFormat,
+        meshFormat: MeshFormat?,
         paint: BrushPaint,
     ): Boolean {
         if (noDrawingNeeded(meshCount = meshCount, inputCount = inputCount)) return true
         if (!meshSupport.canDrawMesh(canvas)) return false
-        if (!paint.isCompatibleWithMeshFormat(meshFormat)) return false
+        if (meshFormat == null || !paint.isCompatibleWithMeshFormat(meshFormat)) return false
         if (!SUPPORTED_SELF_OVERLAP_MODES.contains(paint.selfOverlap)) return false
         return true
     }
@@ -219,6 +223,11 @@ internal class CanvasMeshRenderer(
             )
         stroke.inputs.populate(0, scratchFirstInput)
         stroke.inputs.populate(inputCount - 1, scratchLastInput)
+        fillObjectToCanvasLinearComponent(
+            strokeToScreenTransform,
+            objectToCanvasLinearComponentScratch,
+        )
+        val brushColor = paint.applyColorFunctions(stroke.brush.internalColor)
         val textureMappingValue = paint.getTextureMappingValue()
         val numTextureAnimationFrames = getNumTextureAnimationFrames(paint)
         val numTextureAnimationRows = getNumTextureAnimationRows(paint)
@@ -239,8 +248,7 @@ internal class CanvasMeshRenderer(
             drawFromStroke(
                 canvas,
                 mesh,
-                strokeToScreenTransform,
-                paint.applyColorFunctions(stroke.brush.internalColor),
+                brushColor,
                 textureMappingValue,
                 paintAnimationProgress,
                 numTextureAnimationFrames,
@@ -257,7 +265,6 @@ internal class CanvasMeshRenderer(
     private fun drawFromStroke(
         canvas: Canvas,
         inkMesh: InkMesh,
-        meshToCanvasTransform: Matrix,
         brushColor: ComposeColor,
         textureMappingValue: Int,
         paintAnimationProgress: Float,
@@ -268,10 +275,6 @@ internal class CanvasMeshRenderer(
         blendMode: BlendMode,
         paint: Paint,
     ) {
-        fillObjectToCanvasLinearComponent(
-            meshToCanvasTransform,
-            objectToCanvasLinearComponentScratch,
-        )
         val cachedMeshData = inkMeshToAndroidMesh[inkMesh]
         val uniformBugFixed = Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM
         val androidMesh =
@@ -288,11 +291,12 @@ internal class CanvasMeshRenderer(
                             animationRepeatModeInt,
                         ))
             ) {
-                val newMesh =
-                    inkMesh.createAndroidMesh() ?: return // Nothing to draw if the mesh is empty.
+                val bounds = inkMesh.bounds ?: return // Nothing to draw if the mesh is empty.
+                val shaderMetadata = obtainShaderMetadata(inkMesh.format, isPacked = true)
+                val newMesh = inkMesh.createAndroidMesh(shaderMetadata, bounds)
                 updateAndroidMesh(
                     newMesh,
-                    inkMesh.format,
+                    shaderMetadata,
                     objectToCanvasLinearComponentScratch,
                     brushColor,
                     inkMesh.vertexAttributeUnpackingParams,
@@ -324,7 +328,7 @@ internal class CanvasMeshRenderer(
                     // could have caused the mesh to be recreated above.
                     updateAndroidMesh(
                         cachedMeshData.androidMesh,
-                        inkMesh.format,
+                        obtainShaderMetadata(inkMesh.format, isPacked = true),
                         objectToCanvasLinearComponentScratch,
                         brushColor,
                         inkMesh.vertexAttributeUnpackingParams,
@@ -405,6 +409,8 @@ internal class CanvasMeshRenderer(
             strokeToScreenTransform,
             objectToCanvasLinearComponentScratch,
         )
+        val brushColor = paint.applyColorFunctions(brush.internalColor)
+        val shaderMetadata = obtainShaderMetadata(meshFormat, isPacked = false)
         val textureMappingValue = paint.getTextureMappingValue()
         val numTextureAnimationFrames = getNumTextureAnimationFrames(paint)
         val numTextureAnimationRows = getNumTextureAnimationRows(paint)
@@ -424,9 +430,9 @@ internal class CanvasMeshRenderer(
             val androidMesh = inProgressMeshData.androidMeshes[meshIndex] ?: continue
             updateAndroidMesh(
                 androidMesh,
-                meshFormat,
+                shaderMetadata,
                 objectToCanvasLinearComponentScratch,
-                paint.applyColorFunctions(brush.internalColor),
+                brushColor,
                 attributeUnpackingParams = null,
                 textureMappingValue,
                 paintAnimationProgress,
@@ -440,18 +446,18 @@ internal class CanvasMeshRenderer(
     }
 
     /** Create a new [AndroidMesh] for the given [InkMesh]. */
-    private fun InkMesh.createAndroidMesh(): AndroidMesh? {
-        val bounds = bounds ?: return null // Nothing to render with an empty mesh.
-        val meshSpec = obtainShaderMetadata(format, isPacked = true).meshSpecification
-        return AndroidMesh(
-            meshSpec,
+    private fun InkMesh.createAndroidMesh(
+        shaderMetadata: ShaderMetadata,
+        bounds: Box,
+    ): AndroidMesh =
+        AndroidMesh(
+            shaderMetadata.meshSpecification,
             AndroidMesh.TRIANGLES,
             getRawVertexBuffer(),
             vertexCount,
             getRawTriangleIndexBuffer(),
             RectF(bounds.xMin, bounds.yMin, bounds.xMax, bounds.yMax),
         )
-    }
 
     /**
      * Update [androidMesh] with the information that might have changed since the previous call to
@@ -460,7 +466,7 @@ internal class CanvasMeshRenderer(
      */
     private fun updateAndroidMesh(
         androidMesh: AndroidMesh,
-        meshFormat: MeshFormat,
+        shaderMetadata: ShaderMetadata,
         @Size(min = 4) meshToCanvasLinearComponent: FloatArray,
         brushColor: ComposeColor,
         attributeUnpackingParams: List<MeshAttributeUnpackingParams>?,
@@ -471,71 +477,8 @@ internal class CanvasMeshRenderer(
         numTextureAnimationColumns: Int,
         animationRepeatModeInt: Int,
     ) {
-        val isPacked = attributeUnpackingParams != null
-        var brushColorOklabUniformName = INVALID_NAME
-        var positionUnpackingParamsUniformName = INVALID_NAME
-        var positionAttributeIndex = INVALID_ATTRIBUTE_INDEX
-        var sideDerivativeUnpackingParamsUniformName = INVALID_NAME
-        var sideDerivativeAttributeIndex = INVALID_ATTRIBUTE_INDEX
-        var forwardDerivativeUnpackingParamsUniformName = INVALID_NAME
-        var forwardDerivativeAttributeIndex = INVALID_ATTRIBUTE_INDEX
-        var objectToCanvasLinearComponentUniformName = INVALID_NAME
-        var textureMappingName = INVALID_NAME
-        var textureAnimationProgressName = INVALID_NAME
-        var numTextureAnimationFramesName = INVALID_NAME
-        var numTextureAnimationRowsName = INVALID_NAME
-        var numTextureAnimationColumnsName = INVALID_NAME
-        var animationRepeatModeName = INVALID_NAME
-
-        for (metadata in obtainShaderMetadata(meshFormat, isPacked).uniformMetadata) {
-            when (metadata.id) {
-                UniformId.OBJECT_TO_CANVAS_LINEAR_COMPONENT ->
-                    objectToCanvasLinearComponentUniformName = metadata.name
-                UniformId.BRUSH_COLOR_OKLAB -> brushColorOklabUniformName = metadata.name
-                UniformId.POSITION_UNPACKING_TRANSFORM -> {
-                    check(isPacked) {
-                        "Unpacking transform uniform is only supported for packed meshes."
-                    }
-                    positionUnpackingParamsUniformName = metadata.name
-                    positionAttributeIndex = metadata.unpackingAttributeIndex
-                }
-                UniformId.SIDE_DERIVATIVE_UNPACKING_TRANSFORM -> {
-                    check(isPacked) {
-                        "Unpacking transform uniform is only supported for packed meshes."
-                    }
-                    sideDerivativeUnpackingParamsUniformName = metadata.name
-                    sideDerivativeAttributeIndex = metadata.unpackingAttributeIndex
-                }
-                UniformId.FORWARD_DERIVATIVE_UNPACKING_TRANSFORM -> {
-                    check(isPacked) {
-                        "Unpacking transform uniform is only supported for packed meshes."
-                    }
-                    forwardDerivativeUnpackingParamsUniformName = metadata.name
-                    forwardDerivativeAttributeIndex = metadata.unpackingAttributeIndex
-                }
-                UniformId.TEXTURE_MAPPING -> textureMappingName = metadata.name
-                UniformId.TEXTURE_ANIMATION_PROGRESS -> textureAnimationProgressName = metadata.name
-                UniformId.NUM_TEXTURE_ANIMATION_FRAMES ->
-                    numTextureAnimationFramesName = metadata.name
-                UniformId.NUM_TEXTURE_ANIMATION_ROWS -> numTextureAnimationRowsName = metadata.name
-                UniformId.NUM_TEXTURE_ANIMATION_COLUMNS ->
-                    numTextureAnimationColumnsName = metadata.name
-                UniformId.ANIMATION_REPEAT_MODE -> animationRepeatModeName = metadata.name
-            }
-        }
-        // Color and object-to-canvas uniforms are required for all meshes.
-        check(objectToCanvasLinearComponentUniformName != INVALID_NAME)
-        check(brushColorOklabUniformName != INVALID_NAME)
-        // Unpacking transform uniforms are required for and only for packed meshes.
-        check(
-            !isPacked ||
-                (positionUnpackingParamsUniformName != INVALID_NAME &&
-                    sideDerivativeUnpackingParamsUniformName != INVALID_NAME &&
-                    forwardDerivativeUnpackingParamsUniformName != INVALID_NAME)
-        )
-
         androidMesh.setFloatUniform(
-            objectToCanvasLinearComponentUniformName,
+            shaderMetadata.objectToCanvasLinearComponentUniformName,
             meshToCanvasLinearComponent[0],
             meshToCanvasLinearComponent[1],
             meshToCanvasLinearComponent[2],
@@ -547,43 +490,55 @@ internal class CanvasMeshRenderer(
         // in
         // Oklab space.
         androidMesh.setFloatUniform(
-            brushColorOklabUniformName,
+            shaderMetadata.brushColorOklabUniformName,
             brushColorScratchArray.also {
                 brushColor.convert(ComposeColorSpaces.Oklab).fillFloatArray(brushColorScratchArray)
             },
         )
 
-        androidMesh.setIntUniform(textureMappingName, textureMappingValue)
-        androidMesh.setFloatUniform(textureAnimationProgressName, paintAnimationProgress)
-        androidMesh.setIntUniform(numTextureAnimationFramesName, numTextureAnimationFrames)
-        androidMesh.setIntUniform(numTextureAnimationRowsName, numTextureAnimationRows)
-        androidMesh.setIntUniform(numTextureAnimationColumnsName, numTextureAnimationColumns)
-        androidMesh.setIntUniform(animationRepeatModeName, animationRepeatModeInt)
+        androidMesh.setIntUniform(shaderMetadata.textureMappingName, textureMappingValue)
+        androidMesh.setFloatUniform(
+            shaderMetadata.textureAnimationProgressName,
+            paintAnimationProgress,
+        )
+        androidMesh.setIntUniform(
+            shaderMetadata.numTextureAnimationFramesName,
+            numTextureAnimationFrames,
+        )
+        androidMesh.setIntUniform(
+            shaderMetadata.numTextureAnimationRowsName,
+            numTextureAnimationRows,
+        )
+        androidMesh.setIntUniform(
+            shaderMetadata.numTextureAnimationColumnsName,
+            numTextureAnimationColumns,
+        )
+        androidMesh.setIntUniform(shaderMetadata.animationRepeatModeName, animationRepeatModeInt)
 
-        if (!isPacked) return
+        if (attributeUnpackingParams == null) return
 
         attributeUnpackingParams.let {
-            val positionParams = it[positionAttributeIndex]
+            val positionParams = it[shaderMetadata.positionAttributeIndex]
             androidMesh.setFloatUniform(
-                positionUnpackingParamsUniformName,
+                shaderMetadata.positionUnpackingParamsUniformName,
                 positionParams.xOffset,
                 positionParams.xScale,
                 positionParams.yOffset,
                 positionParams.yScale,
             )
 
-            val sideDerivativeParams = it[sideDerivativeAttributeIndex]
+            val sideDerivativeParams = it[shaderMetadata.sideDerivativeAttributeIndex]
             androidMesh.setFloatUniform(
-                sideDerivativeUnpackingParamsUniformName,
+                shaderMetadata.sideDerivativeUnpackingParamsUniformName,
                 sideDerivativeParams.xOffset,
                 sideDerivativeParams.xScale,
                 sideDerivativeParams.yOffset,
                 sideDerivativeParams.yScale,
             )
 
-            val forwardDerivativeParams = it[forwardDerivativeAttributeIndex]
+            val forwardDerivativeParams = it[shaderMetadata.forwardDerivativeAttributeIndex]
             androidMesh.setFloatUniform(
-                forwardDerivativeUnpackingParamsUniformName,
+                shaderMetadata.forwardDerivativeUnpackingParamsUniformName,
                 forwardDerivativeParams.xOffset,
                 forwardDerivativeParams.xScale,
                 forwardDerivativeParams.yOffset,
@@ -649,8 +604,8 @@ internal class CanvasMeshRenderer(
         coatIndex: Int,
         meshIndex: Int,
     ): AndroidMesh? {
-        val bounds = BoxAccumulator().apply { inProgressStroke.populateMeshBounds(coatIndex, this) }
-        if (bounds.isEmpty()) return null // Empty mesh; nothing to render.
+        inProgressStroke.populateMeshBounds(coatIndex, scratchBoxAccumulator)
+        val bounds = scratchBoxAccumulator.box ?: return null // Empty mesh; nothing to render.
         val vertexCount = inProgressStroke.getVertexCount(coatIndex, meshIndex)
         if (vertexCount < 3) {
             // Fail gracefully when mesh doesn't contain enough vertices for a full triangle. The
@@ -667,7 +622,7 @@ internal class CanvasMeshRenderer(
             inProgressStroke.getRawVertexBuffer(coatIndex, meshIndex),
             vertexCount,
             inProgressStroke.getRawTriangleIndexBuffer(coatIndex, meshIndex),
-            bounds.box?.let { RectF(it.xMin, it.yMin, it.xMax, it.yMax) } ?: return null,
+            RectF(bounds.xMin, bounds.yMin, bounds.xMax, bounds.yMax),
         )
     }
 
@@ -731,13 +686,68 @@ internal class CanvasMeshRenderer(
             val name = varyingNamesOut[varyingIndex]
             varyings.add(MeshSpecification.Varying(type.meshSpecValue, name))
         }
-        val uniforms = mutableListOf<UniformMetadata>()
+        var brushColorOklabUniformName = INVALID_NAME
+        var positionUnpackingParamsUniformName = INVALID_NAME
+        var positionAttributeIndex = INVALID_ATTRIBUTE_INDEX
+        var sideDerivativeUnpackingParamsUniformName = INVALID_NAME
+        var sideDerivativeAttributeIndex = INVALID_ATTRIBUTE_INDEX
+        var forwardDerivativeUnpackingParamsUniformName = INVALID_NAME
+        var forwardDerivativeAttributeIndex = INVALID_ATTRIBUTE_INDEX
+        var objectToCanvasLinearComponentUniformName = INVALID_NAME
+        var textureMappingName = INVALID_NAME
+        var textureAnimationProgressName = INVALID_NAME
+        var numTextureAnimationFramesName = INVALID_NAME
+        var numTextureAnimationRowsName = INVALID_NAME
+        var numTextureAnimationColumnsName = INVALID_NAME
+        var animationRepeatModeName = INVALID_NAME
+
         for (uniformIndex in 0 until MAX_UNIFORMS) {
             val id = UniformId.fromNativeValue(uniformIdsOut[uniformIndex]) ?: break
             val name = uniformNamesOut[uniformIndex]
             val attributeIndex = uniformUnpackingIndicesOut[uniformIndex]
-            uniforms.add(UniformMetadata(id, name, attributeIndex))
+            when (id) {
+                UniformId.OBJECT_TO_CANVAS_LINEAR_COMPONENT ->
+                    objectToCanvasLinearComponentUniformName = name
+                UniformId.BRUSH_COLOR_OKLAB -> brushColorOklabUniformName = name
+                UniformId.POSITION_UNPACKING_TRANSFORM -> {
+                    check(isPacked) {
+                        "Unpacking transform uniform is only supported for packed meshes."
+                    }
+                    positionUnpackingParamsUniformName = name
+                    positionAttributeIndex = attributeIndex
+                }
+                UniformId.SIDE_DERIVATIVE_UNPACKING_TRANSFORM -> {
+                    check(isPacked) {
+                        "Unpacking transform uniform is only supported for packed meshes."
+                    }
+                    sideDerivativeUnpackingParamsUniformName = name
+                    sideDerivativeAttributeIndex = attributeIndex
+                }
+                UniformId.FORWARD_DERIVATIVE_UNPACKING_TRANSFORM -> {
+                    check(isPacked) {
+                        "Unpacking transform uniform is only supported for packed meshes."
+                    }
+                    forwardDerivativeUnpackingParamsUniformName = name
+                    forwardDerivativeAttributeIndex = attributeIndex
+                }
+                UniformId.TEXTURE_MAPPING -> textureMappingName = name
+                UniformId.TEXTURE_ANIMATION_PROGRESS -> textureAnimationProgressName = name
+                UniformId.NUM_TEXTURE_ANIMATION_FRAMES -> numTextureAnimationFramesName = name
+                UniformId.NUM_TEXTURE_ANIMATION_ROWS -> numTextureAnimationRowsName = name
+                UniformId.NUM_TEXTURE_ANIMATION_COLUMNS -> numTextureAnimationColumnsName = name
+                UniformId.ANIMATION_REPEAT_MODE -> animationRepeatModeName = name
+            }
         }
+        // Color and object-to-canvas uniforms are required for all meshes.
+        check(objectToCanvasLinearComponentUniformName != INVALID_NAME)
+        check(brushColorOklabUniformName != INVALID_NAME)
+        // Unpacking transform uniforms are required for and only for packed meshes.
+        check(
+            !isPacked ||
+                (positionUnpackingParamsUniformName != INVALID_NAME &&
+                    sideDerivativeUnpackingParamsUniformName != INVALID_NAME &&
+                    forwardDerivativeUnpackingParamsUniformName != INVALID_NAME)
+        )
 
         return ShaderMetadata(
             meshSpecification =
@@ -751,7 +761,21 @@ internal class CanvasMeshRenderer(
                     AndroidColorSpace.get(AndroidColorSpace.Named.LINEAR_EXTENDED_SRGB),
                     MeshSpecification.ALPHA_TYPE_PREMULTIPLIED,
                 ),
-            uniformMetadata = uniforms,
+            objectToCanvasLinearComponentUniformName = objectToCanvasLinearComponentUniformName,
+            brushColorOklabUniformName = brushColorOklabUniformName,
+            positionUnpackingParamsUniformName = positionUnpackingParamsUniformName,
+            positionAttributeIndex = positionAttributeIndex,
+            sideDerivativeUnpackingParamsUniformName = sideDerivativeUnpackingParamsUniformName,
+            sideDerivativeAttributeIndex = sideDerivativeAttributeIndex,
+            forwardDerivativeUnpackingParamsUniformName =
+                forwardDerivativeUnpackingParamsUniformName,
+            forwardDerivativeAttributeIndex = forwardDerivativeAttributeIndex,
+            textureMappingName = textureMappingName,
+            textureAnimationProgressName = textureAnimationProgressName,
+            numTextureAnimationFramesName = numTextureAnimationFramesName,
+            numTextureAnimationRowsName = numTextureAnimationRowsName,
+            numTextureAnimationColumnsName = numTextureAnimationColumnsName,
+            animationRepeatModeName = animationRepeatModeName,
         )
     }
 
@@ -896,13 +920,20 @@ internal class CanvasMeshRenderer(
         /** All the metadata about values sent to the shader for a given mesh. Used for caching. */
         internal class ShaderMetadata(
             val meshSpecification: MeshSpecification,
-            val uniformMetadata: List<UniformMetadata>,
-        )
-
-        internal class UniformMetadata(
-            val id: UniformId,
-            val name: String,
-            val unpackingAttributeIndex: Int,
+            val objectToCanvasLinearComponentUniformName: String,
+            val brushColorOklabUniformName: String,
+            val positionUnpackingParamsUniformName: String,
+            val positionAttributeIndex: Int,
+            val sideDerivativeUnpackingParamsUniformName: String,
+            val sideDerivativeAttributeIndex: Int,
+            val forwardDerivativeUnpackingParamsUniformName: String,
+            val forwardDerivativeAttributeIndex: Int,
+            val textureMappingName: String,
+            val textureAnimationProgressName: String,
+            val numTextureAnimationFramesName: String,
+            val numTextureAnimationRowsName: String,
+            val numTextureAnimationColumnsName: String,
+            val animationRepeatModeName: String,
         )
 
         internal enum class UniformId(val nativeValue: Int) {

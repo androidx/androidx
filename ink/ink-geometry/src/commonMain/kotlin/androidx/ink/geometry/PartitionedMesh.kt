@@ -103,16 +103,17 @@ public class PartitionedMesh private constructor(nativeAlloc: () -> Long) {
      */
     public fun computeBoundingBox(): Box? = bounds
 
-    /** Returns the [MeshFormat] used for each [Mesh] in the specified render group. */
+    /**
+     * Returns the [MeshFormat] used for each [Mesh] in the specified render group, or `null` if the
+     * render group has no meshes.
+     */
     @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP) // NonPublicApi
     @InkInternalOnlyApi
-    public fun renderGroupFormat(@IntRange(from = 0) groupIndex: Int): MeshFormat {
-        require(groupIndex >= 0 && groupIndex < getRenderGroupCount()) {
-            "groupIndex=$groupIndex must be between 0 and getRenderGroupCount()=${getRenderGroupCount()}"
+    public fun renderGroupFormat(@IntRange(from = 0) groupIndex: Int): MeshFormat? {
+        require(groupIndex >= 0 && groupIndex < meshesByGroup.size) {
+            "groupIndex=$groupIndex must be between 0 and getRenderGroupCount()=${meshesByGroup.size}"
         }
-        return MeshFormat.wrapNative {
-            PartitionedMeshNative.newCopyOfRenderGroupFormat(nativePointer, groupIndex)
-        }
+        return meshesByGroup[groupIndex].firstOrNull()?.format
     }
 
     /**
@@ -536,8 +537,6 @@ expect internal object PartitionedMeshNative {
     fun getRenderGroupMeshPointers(nativePointer: Long, groupIndex: Int): LongArray
 
     fun getRenderGroupCount(nativePointer: Long): Int
-
-    fun newCopyOfRenderGroupFormat(nativePointer: Long, groupIndex: Int): Long
 
     fun getOutlineCount(nativePointer: Long, groupIndex: Int): Int
 

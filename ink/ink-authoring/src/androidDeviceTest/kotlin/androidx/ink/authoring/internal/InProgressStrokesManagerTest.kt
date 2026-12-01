@@ -2798,6 +2798,297 @@ internal class InProgressStrokesManagerTest {
     }
 
     @Test
+    fun onDraw_usesRenderHelperDrawTimeInsteadOfSystemClock() {
+        val clock = FakeClock(102_000_000L) // input arrives at 102ms during frame 100ms
+        val (manager, renderHelper, runUiThreadToEndOfFrame) =
+            makeAsyncManagerAndHelper(LatencyDataRecorder(), clock)
+        val finishedStrokes = mutableListOf<InProgressStrokeId>()
+        manager.addListener { strokes -> strokes.mapTo(finishedStrokes) { it.strokeId } }
+
+        // Stroke starts at 102ms and is drawn with a frame timestamp of 100ms (while wall clock is
+        // 108ms); duration clamps to 0ms rather than going negative or using 108ms.
+        val downEvent = MotionEvent.obtain(102L, 102L, MotionEvent.ACTION_DOWN, 10f, 20f, 0)
+        val strokeId =
+            manager.startStroke(
+                downEvent,
+                downEvent.getPointerId(0),
+                Matrix(),
+                Matrix(),
+                FakeShapeSpec(),
+                0f,
+            )
+        clock.timeNanos = 108_000_000L
+        renderHelper.nextDrawTimeNanos = 100_000_000L
+        renderHelper.runRenderThreadToIdle()
+        assertThat(renderHelper.lastStartSystemElapsedTimeMillis).isEqualTo(102L)
+        assertThat(renderHelper.lastUpdateShapeDurationMillis).isEqualTo(0L)
+
+        // Next input is drawn with frame timestamp 116ms (while wall clock is 123ms).
+        clock.timeNanos = 114_000_000L
+        val moveEvent = MotionEvent.obtain(102L, 114L, MotionEvent.ACTION_MOVE, 20f, 30f, 0)
+        manager.addToStroke(moveEvent, moveEvent.getPointerId(0), strokeId, null)
+        clock.timeNanos = 123_000_000L
+        renderHelper.nextDrawTimeNanos = 116_000_000L
+        renderHelper.runRenderThreadToIdle()
+        assertThat(renderHelper.lastUpdateShapeDurationMillis).isEqualTo(14L)
+        assertThat(renderHelper.lastUpdateSystemElapsedTimeMillis).isEqualTo(116L)
+
+        // Finish input is drawn with frame timestamp 132ms (while wall clock is 139ms).
+        clock.timeNanos = 130_000_000L
+        val upEvent = MotionEvent.obtain(102L, 130L, MotionEvent.ACTION_UP, 30f, 40f, 0)
+        manager.finishStroke(upEvent, upEvent.getPointerId(0), strokeId)
+        clock.timeNanos = 139_000_000L
+        renderHelper.nextDrawTimeNanos = 132_000_000L
+        renderHelper.runRenderThreadToIdle()
+        runUiThreadToEndOfFrame()
+        assertThat(renderHelper.lastUpdateShapeDurationMillis).isEqualTo(30L)
+        assertThat(renderHelper.lastUpdateSystemElapsedTimeMillis).isEqualTo(132L)
+        assertThat(finishedStrokes).containsExactly(strokeId)
+    }
+
+    @Test
+    fun onDraw_withTimeSinceBrushBehavior_driesAccordingToRenderHelperDrawTime() {
+        val clock = FakeClock(100_000_000L) // system clock = 100ms
+        val (manager, renderHelper, runUiThreadToEndOfFrame) =
+            makeAsyncManagerAndHelper(LatencyDataRecorder(), clock)
+        val finishedStrokes = mutableListOf<InProgressStrokeId>()
+        manager.addListener { strokes -> strokes.mapTo(finishedStrokes) { it.strokeId } }
+
+        val downEvent = MotionEvent.obtain(100L, 100L, MotionEvent.ACTION_DOWN, 10f, 20f, 0)
+        val strokeId =
+            manager.startStroke(
+                downEvent,
+                downEvent.getPointerId(0),
+                Matrix(),
+                Matrix(),
+                FakeShapeSpec(completionAfterFinishDurationMillis = 100L),
+                0f,
+            )
+        val upEvent = MotionEvent.obtain(100L, 100L, MotionEvent.ACTION_UP, 20f, 30f, 0)
+        manager.finishStroke(upEvent, upEvent.getPointerId(0), strokeId)
+        renderHelper.nextDrawTimeNanos = 100_000_000L
+        renderHelper.runRenderThreadToIdle()
+        assertThat(finishedStrokes).isEmpty()
+
+        // Draw time is 199ms (99ms after finish < 100ms), even though system clock has advanced to
+        // 220ms. Drying must follow the render helper's draw time and not complete yet.
+        runUiThreadToEndOfFrame()
+        clock.timeNanos = 220_000_000L
+        renderHelper.nextDrawTimeNanos = 199_000_000L
+        renderHelper.runRenderThreadToIdle()
+        assertThat(finishedStrokes).isEmpty()
+
+        // Next draw at 200ms completes the 100ms drying behavior and hands off on the following
+        // frame.
+        runUiThreadToEndOfFrame()
+        clock.timeNanos = 225_000_000L
+        renderHelper.nextDrawTimeNanos = 200_000_000L
+        renderHelper.runRenderThreadToIdle()
+        runUiThreadToEndOfFrame()
+        assertThat(finishedStrokes).containsExactly(strokeId)
+    }
+
+    @Test
+    fun onDraw_whenRenderHelperDrawTimeStepsBackward_keepsShapeDurationMonotonic() {
+        val clock = FakeClock(100_000_000L) // system clock = 100ms
+        val (manager, renderHelper, runUiThreadToEndOfFrame) =
+            makeAsyncManagerAndHelper(LatencyDataRecorder(), clock)
+
+        val downEvent = MotionEvent.obtain(100L, 100L, MotionEvent.ACTION_DOWN, 10f, 20f, 0)
+        val strokeId =
+            manager.startStroke(
+                downEvent,
+                downEvent.getPointerId(0),
+                Matrix(),
+                Matrix(),
+                FakeShapeSpec(updatesAfterCompletion = true),
+                0f,
+            )
+        renderHelper.nextDrawTimeNanos = 100_000_000L
+        renderHelper.runRenderThreadToIdle()
+        assertThat(renderHelper.lastUpdateShapeDurationMillis).isEqualTo(0L)
+
+        // Draw at 120ms advances duration to 20ms.
+        val moveEvent = MotionEvent.obtain(100L, 118L, MotionEvent.ACTION_MOVE, 25f, 35f, 0)
+        manager.addToStroke(moveEvent, moveEvent.getPointerId(0), strokeId, null)
+        renderHelper.nextDrawTimeNanos = 120_000_000L
+        renderHelper.runRenderThreadToIdle()
+        assertThat(renderHelper.lastUpdateShapeDurationMillis).isEqualTo(20L)
+
+        // Subsequent draw with earlier timestamp 116ms stays monotonic at 20ms.
+        runUiThreadToEndOfFrame()
+        renderHelper.nextDrawTimeNanos = 116_000_000L
+        renderHelper.runRenderThreadToIdle()
+        assertThat(renderHelper.lastUpdateShapeDurationMillis).isEqualTo(20L)
+
+        // Following draw at 132ms advances duration to 32ms.
+        runUiThreadToEndOfFrame()
+        renderHelper.nextDrawTimeNanos = 132_000_000L
+        renderHelper.runRenderThreadToIdle()
+        assertThat(renderHelper.lastUpdateShapeDurationMillis).isEqualTo(32L)
+        assertThat(renderHelper.lastUpdateSystemElapsedTimeMillis).isEqualTo(132L)
+    }
+
+    @Test
+    fun startAddAndFinishStroke_acrossSeparateDraws_updatesShapeOncePerDraw() {
+        val clock = FakeClock(500_000_000L)
+        val (manager, renderHelper) = makeSyncManagerAndHelper(LatencyDataRecorder(), clock)
+        val finishedStrokes = mutableListOf<FinishedStroke<ImmutableStrokeInputBatch>>()
+        manager.addListener { strokes -> finishedStrokes.addAll(strokes) }
+
+        val downEvent = MotionEvent.obtain(500L, 500L, MotionEvent.ACTION_DOWN, 10f, 20f, 0)
+        val strokeId =
+            manager.startStroke(
+                downEvent,
+                downEvent.getPointerId(0),
+                Matrix(),
+                Matrix(),
+                FakeShapeSpec(),
+                0f,
+            )
+        assertThat(renderHelper.lastUpdateCount).isEqualTo(1)
+
+        clock.advanceByMillis(10L)
+        val moveEvent = MotionEvent.obtain(500L, 510L, MotionEvent.ACTION_MOVE, 20f, 30f, 0)
+        manager.addToStroke(moveEvent, moveEvent.getPointerId(0), strokeId, null)
+        assertThat(renderHelper.lastUpdateCount).isEqualTo(2)
+
+        clock.advanceByMillis(10L)
+        val upEvent = MotionEvent.obtain(500L, 520L, MotionEvent.ACTION_UP, 30f, 40f, 0)
+        manager.finishStroke(upEvent, upEvent.getPointerId(0), strokeId)
+        assertThat(renderHelper.lastUpdateCount).isEqualTo(3)
+
+        assertThat(finishedStrokes).hasSize(1)
+        assertThat(finishedStrokes[0].stroke.size).isEqualTo(3)
+    }
+
+    @Test
+    fun startAddAndFinishStroke_inSingleDraw_updatesShapeOnce() {
+        val clock = FakeClock(500_000_000L)
+        val (manager, renderHelper, runUiThreadToEndOfFrame) =
+            makeAsyncManagerAndHelper(LatencyDataRecorder(), clock)
+        val finishedStrokes = mutableListOf<FinishedStroke<ImmutableStrokeInputBatch>>()
+        manager.addListener { strokes -> finishedStrokes.addAll(strokes) }
+
+        val downEvent = MotionEvent.obtain(500L, 500L, MotionEvent.ACTION_DOWN, 10f, 20f, 0)
+        val strokeId =
+            manager.startStroke(
+                downEvent,
+                downEvent.getPointerId(0),
+                Matrix(),
+                Matrix(),
+                FakeShapeSpec(),
+                0f,
+            )
+        val moveEvent = MotionEvent.obtain(500L, 510L, MotionEvent.ACTION_MOVE, 20f, 30f, 0)
+        manager.addToStroke(moveEvent, moveEvent.getPointerId(0), strokeId, null)
+        val upEvent = MotionEvent.obtain(500L, 520L, MotionEvent.ACTION_UP, 30f, 40f, 0)
+        manager.finishStroke(upEvent, upEvent.getPointerId(0), strokeId)
+
+        // Drain all three queued actions in a single onDraw call.
+        assertThat(renderHelper.runNextRenderThreadRunnable()).isTrue()
+        assertThat(renderHelper.lastUpdateCount).isEqualTo(1)
+
+        runUiThreadToEndOfFrame()
+        assertThat(finishedStrokes).hasSize(1)
+        assertThat(finishedStrokes[0].stroke.size).isEqualTo(3)
+    }
+
+    @Test
+    fun cancelStroke_inSameDrawAsStart_neverCallsUpdate() {
+        val clock = FakeClock(500_000_000L)
+        val (manager, renderHelper, runUiThreadToEndOfFrame) =
+            makeAsyncManagerAndHelper(LatencyDataRecorder(), clock)
+        val finishedStrokes = mutableListOf<FinishedStroke<ImmutableStrokeInputBatch>>()
+        manager.addListener { strokes -> finishedStrokes.addAll(strokes) }
+
+        val downEvent = MotionEvent.obtain(500L, 500L, MotionEvent.ACTION_DOWN, 10f, 20f, 0)
+        val strokeId =
+            manager.startStroke(
+                downEvent,
+                downEvent.getPointerId(0),
+                Matrix(),
+                Matrix(),
+                FakeShapeSpec(),
+                0f,
+            )
+        val cancelEvent = MotionEvent.obtain(500L, 510L, MotionEvent.ACTION_CANCEL, 10f, 20f, 0)
+        manager.cancelStroke(strokeId, cancelEvent)
+
+        renderHelper.runRenderThreadToIdle()
+        runUiThreadToEndOfFrame()
+        assertThat(renderHelper.drawCount).isEqualTo(0)
+        assertThat(finishedStrokes).isEmpty()
+    }
+
+    @Test
+    fun finishStroke_multiStrokeDryingCohort_preservesPerStrokeTransforms() {
+        val clock = FakeClock(100_000_000L)
+        val (manager, renderHelper, runUiThreadToEndOfFrame) =
+            makeAsyncManagerAndHelper(LatencyDataRecorder(), clock)
+        val finishedStrokes = mutableListOf<FinishedStroke<ImmutableStrokeInputBatch>>()
+        manager.addListener { strokes -> finishedStrokes.addAll(strokes) }
+
+        val transform1 = Matrix().apply { setTranslate(10f, 20f) }
+        val transform2 = Matrix().apply { setScale(2f, 3f) }
+        val downInput1 =
+            StrokeInput.create(
+                x = 1f,
+                y = 2f,
+                toolType = InputToolType.TOUCH,
+                elapsedTimeMillis = 0L,
+            )
+        val downInput2 =
+            StrokeInput.create(
+                x = 3f,
+                y = 4f,
+                toolType = InputToolType.TOUCH,
+                elapsedTimeMillis = 0L,
+            )
+        val strokeId1 =
+            manager.startStroke(
+                downInput1,
+                FakeShapeSpec(completionAfterFinishDurationMillis = 100L),
+                transform1,
+            )
+        val strokeId2 =
+            manager.startStroke(
+                downInput2,
+                FakeShapeSpec(completionAfterFinishDurationMillis = 100L),
+                transform2,
+            )
+        val upInput1 =
+            StrokeInput.create(
+                x = 5f,
+                y = 6f,
+                toolType = InputToolType.TOUCH,
+                elapsedTimeMillis = 10L,
+            )
+        val upInput2 =
+            StrokeInput.create(
+                x = 7f,
+                y = 8f,
+                toolType = InputToolType.TOUCH,
+                elapsedTimeMillis = 10L,
+            )
+        manager.finishStroke(upInput1, strokeId1)
+        manager.finishStroke(upInput2, strokeId2)
+        renderHelper.nextDrawTimeNanos = 100_000_000L
+        renderHelper.runRenderThreadToIdle()
+        assertThat(finishedStrokes).isEmpty()
+
+        runUiThreadToEndOfFrame()
+        renderHelper.nextDrawTimeNanos = 200_000_000L
+        renderHelper.runRenderThreadToIdle()
+        runUiThreadToEndOfFrame()
+        assertThat(finishedStrokes).hasSize(2)
+        assertThat(finishedStrokes[0].strokeId).isEqualTo(strokeId1)
+        assertThat(finishedStrokes[0].strokeToViewTransform).isEqualTo(transform1)
+        assertThat(finishedStrokes[1].strokeId).isEqualTo(strokeId2)
+        assertThat(finishedStrokes[1].strokeToViewTransform).isEqualTo(transform2)
+    }
+
+    @Test
     fun fakeRenderHelper_executeOnRenderThread_executesCallbackOnFakeRenderThread() {
         val clock = FakeClock()
         val renderHelper = FakeRenderHelper(clock)
@@ -2984,11 +3275,16 @@ private class FakeRenderHelper(
     var lastUpdateShapeDurationMillis: Long? = null
         private set
 
+    var lastUpdateCount: Int = 0
+        private set
+
     var lastEnqueuedPredictedInputs: ImmutableStrokeInputBatch = ImmutableStrokeInputBatch.EMPTY
         private set
 
     var startCohortCount = 0
         private set
+
+    var nextDrawTimeNanos: Long? = null
 
     private fun Runnable.runOnFakeRenderThread() {
         val oldOnRenderThread = fakeThreadState.onRenderThread
@@ -3017,13 +3313,19 @@ private class FakeRenderHelper(
     }
 
     private val drawRunnable = Runnable {
-        callback.onDraw()
+        callback.onDraw(nextDrawTimeNanos ?: clock.getNextTime())
         callback.onDrawComplete()
         callback.setCustomLatencyDataField { data: LatencyData, timeNanos: Long ->
             data.canvasFrontBufferStrokesRenderHelperData.finishesDrawCalls = timeNanos
         }
         callback.reportEstimatedPixelPresentationTime(clock.getNextTime())
         callback.handOffAllLatencyData()
+    }
+
+    fun runNextRenderThreadRunnable(): Boolean {
+        val runnable = renderThreadRunnables.poll() ?: return false
+        runnable.runOnFakeRenderThread()
+        return true
     }
 
     fun runRenderThreadToIdle(): Boolean {
@@ -3058,6 +3360,7 @@ private class FakeRenderHelper(
         lastStartSystemElapsedTimeMillis = inProgressShape.startSystemElapsedTimeMillis
         lastUpdateSystemElapsedTimeMillis = inProgressShape.lastUpdateSystemElapsedTimeMillis
         lastUpdateShapeDurationMillis = inProgressShape.lastUpdateShapeDurationMillis
+        lastUpdateCount = inProgressShape.updateCount
         lastEnqueuedPredictedInputs = inProgressShape.lastEnqueuedPredictedInputs
     }
 

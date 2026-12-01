@@ -116,11 +116,16 @@ internal abstract class InProgressStrokesRenderHelper<
 
         /**
          * Called on the render thread to prompt [InProgressStrokesManager] to start making draw
-         * calls coordinate the overall logic for making draw calls to the renderer. An
+         * calls and coordinate the overall logic for making draw calls to the renderer. An
          * implementation of [InProgressStrokesRenderHelper] may save some context state before
          * calling this and reset it afterwards.
+         *
+         * @param drawTimeNanos The timestamp in nanoseconds (in the [System.nanoTime] time base)
+         *   associated with this draw, used to update time-based shape effects. View-hierarchy
+         *   render helpers provide the frame's drawing timestamp, while front-buffered render
+         *   helpers provide the draw's current system timestamp.
          */
-        fun onDraw()
+        fun onDraw(drawTimeNanos: Long)
 
         /**
          * Called on the render thread to allow [InProgressStrokesManager] to perform some cleanup

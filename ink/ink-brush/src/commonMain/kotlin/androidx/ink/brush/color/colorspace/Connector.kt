@@ -20,7 +20,7 @@ package androidx.ink.brush.color.colorspace
 
 import androidx.annotation.RestrictTo
 import androidx.annotation.Size
-import androidx.collection.mutableIntObjectMapOf
+import androidx.collection.intObjectMapOf
 import androidx.ink.brush.color.Color
 import androidx.ink.brush.color.unpackFloat1
 import androidx.ink.brush.color.unpackFloat2
@@ -317,13 +317,15 @@ internal constructor(
 }
 
 internal val Connectors =
-    mutableIntObjectMapOf(
-        connectorKey(ColorSpaces.Srgb.id, ColorSpaces.Srgb.id, RenderIntent.Perceptual),
-        Connector.identity(ColorSpaces.Srgb),
-        connectorKey(ColorSpaces.Srgb.id, ColorSpaces.Oklab.id, RenderIntent.Perceptual),
-        Connector(ColorSpaces.Srgb, ColorSpaces.Oklab, RenderIntent.Perceptual),
-        connectorKey(ColorSpaces.Oklab.id, ColorSpaces.Srgb.id, RenderIntent.Perceptual),
-        Connector(ColorSpaces.Oklab, ColorSpaces.Srgb, RenderIntent.Perceptual),
+    CopyOnWriteIntObjectMap(
+        intObjectMapOf(
+            connectorKey(ColorSpaces.Srgb.id, ColorSpaces.Srgb.id, RenderIntent.Perceptual),
+            Connector.identity(ColorSpaces.Srgb),
+            connectorKey(ColorSpaces.Srgb.id, ColorSpaces.Oklab.id, RenderIntent.Perceptual),
+            Connector(ColorSpaces.Srgb, ColorSpaces.Oklab, RenderIntent.Perceptual),
+            connectorKey(ColorSpaces.Oklab.id, ColorSpaces.Srgb.id, RenderIntent.Perceptual),
+            Connector(ColorSpaces.Oklab, ColorSpaces.Srgb, RenderIntent.Perceptual),
+        )
     )
 
 // See [ColorSpace.MaxId], the id is encoded on 6 bits

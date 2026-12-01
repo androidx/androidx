@@ -34,9 +34,9 @@ import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.screenshot.AndroidXScreenshotTestRule
 import androidx.test.screenshot.assertAgainstGolden
 import java.util.concurrent.TimeUnit
-import org.junit.After
 import org.junit.Before
 import org.junit.Rule
+import org.junit.rules.ErrorCollector
 
 /** Base class for emulator-based tests using [InProgressStrokesView]. */
 @SdkSuppress(minSdkVersion = 35, maxSdkVersion = 35)
@@ -62,7 +62,7 @@ open class InProgressStrokesViewTestBase {
      * Accumulates results for the entire test to minimize how often the tests need to be repeated
      * when updates to the goldens are necessary.
      */
-    private val screenshotFailureMessages = mutableListOf<String>()
+    @get:Rule val errorCollector = ErrorCollector()
 
     @Before
     fun setup() {
@@ -142,42 +142,32 @@ open class InProgressStrokesViewTestBase {
      * irrelevant and may just cause flakes, such as the status bar and toolbar.
      */
     protected fun assertThatTakingScreenshotMatchesGolden(key: String) {
-        // Save just one failure message despite multiple attempts to improve the signal-to-noise
-        // ratio.
-        var lastFailureMessage: String? = null
+        // Save just one failure despite multiple attempts to improve the signal-to-noise ratio.
+        var lastFailure: AssertionError? = null
         for (attempt in 0 until SCREENSHOT_RETRY_COUNT) {
             val bitmap = InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot()
             if (bitmap != null) {
-                lastFailureMessage = compareAgainstGolden(bitmap, key) ?: return
+                lastFailure = compareAgainstGolden(bitmap, key) ?: return
             }
             yieldingSleep(500L * (1 shl attempt))
         }
         // Don't fail right away, but accumulate results for the entire test.
-        screenshotFailureMessages.add(checkNotNull(lastFailureMessage))
+        errorCollector.addError(checkNotNull(lastFailure))
     }
 
     /**
-     * Returns `null` if [bitmap] matches the golden image for [key], or a non-null error message if
-     * they do not match.
+     * Returns `null` if [bitmap] matches the golden image for [key], or a non-null [AssertionError]
+     * if they do not match.
      */
-    protected fun compareAgainstGolden(bitmap: Bitmap, key: String): String? {
-        // The only function available is an assertion, so wrap the thrown exception and treat it as
-        // a single failure in a sequence of retries. Will be rethrown at the end of the test if
-        // appropriate (see `cleanup`).
+    protected fun compareAgainstGolden(bitmap: Bitmap, key: String): AssertionError? {
+        // The only function available is an assertion, so catch the thrown error and treat it as a
+        // single failure in a sequence of retries. Will be rethrown at the end of the test if
+        // appropriate (via `errorCollector`).
         try {
             bitmap.assertAgainstGolden(screenshotRule, "${this::class.simpleName}_$key")
             return null
         } catch (e: AssertionError) {
-            return e.message ?: "Image comparison failure"
-        }
-    }
-
-    @After
-    fun cleanup() {
-        if (screenshotFailureMessages.isNotEmpty()) {
-            throw AssertionError(
-                "At least one screenshot did not match goldens:\n$screenshotFailureMessages"
-            )
+            return e
         }
     }
 

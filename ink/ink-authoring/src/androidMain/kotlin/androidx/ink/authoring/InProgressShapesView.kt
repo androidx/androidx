@@ -533,7 +533,9 @@ constructor(context: Context, attrs: AttributeSet? = null, @AttrRes defStyleAttr
      * equivalent to [View.requestUnbufferedDispatch] for unbuffered [MotionEvent] data, then be
      * sure to request it for optimal performance.
      *
-     * @param input The [StrokeInput] that started a shape.
+     * @param input The first [StrokeInput] in a shape. Its [StrokeInput.elapsedTimeMillis] is
+     *   usually `0`, though a non-zero value is allowed when the shape's elapsed-time zero point
+     *   lies earlier than this input.
      * @param shapeSpec Specification for the shape being started.
      * @param shapeToViewTransform The [Matrix] that converts shape coordinates as provided in
      *   [input] into the coordinate space of this [InProgressShapesView] for rendering.

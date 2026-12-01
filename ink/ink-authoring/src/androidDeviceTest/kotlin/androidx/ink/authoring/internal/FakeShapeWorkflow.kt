@@ -86,7 +86,11 @@ internal class FakeInProgressShape : InProgressShape<FakeShapeSpec, ImmutableStr
 
     internal var lastUpdateSystemElapsedTimeMillis: Long? = null
     internal var lastUpdateShapeDurationMillis: Long? = null
+    internal var updateCount: Int = 0
+        private set
+
     private var forcedCompletion = false
+    private var inputsFinished = false
     private var finishedTimeMillis: Long? = null
     private var updateSinceLastReset = false
     private var canceled = false
@@ -102,7 +106,9 @@ internal class FakeInProgressShape : InProgressShape<FakeShapeSpec, ImmutableStr
         lastEnqueuedPredictedInputs = ImmutableStrokeInputBatch.EMPTY
         lastUpdateSystemElapsedTimeMillis = null
         lastUpdateShapeDurationMillis = null
+        updateCount = 0
         forcedCompletion = false
+        inputsFinished = false
         finishedTimeMillis = null
         updateSinceLastReset = false
         canceled = false
@@ -119,6 +125,7 @@ internal class FakeInProgressShape : InProgressShape<FakeShapeSpec, ImmutableStr
         }
 
     override fun update(shapeDurationMillis: Long) {
+        require(!canceled) { "update must not be called after cancel" }
         require(shapeDurationMillis >= 0L) {
             "shapeDurationMillis must be non-negative, got $shapeDurationMillis"
         }
@@ -132,6 +139,10 @@ internal class FakeInProgressShape : InProgressShape<FakeShapeSpec, ImmutableStr
         pendingRealInputs.clear()
         lastUpdateShapeDurationMillis = shapeDurationMillis
         lastUpdateSystemElapsedTimeMillis = startSystemElapsedTimeMillis + shapeDurationMillis
+        if (inputsFinished && finishedTimeMillis == null) {
+            finishedTimeMillis = lastUpdateSystemElapsedTimeMillis
+        }
+        updateCount++
         updateSinceLastReset = true
     }
 
@@ -141,6 +152,7 @@ internal class FakeInProgressShape : InProgressShape<FakeShapeSpec, ImmutableStr
 
     override fun cancel() {
         canceled = true
+        updateSinceLastReset = true
     }
 
     override fun getUpdatedRegion(): Box? = if (updateSinceLastReset) FAKE_UPDATE_BOX else null
@@ -150,7 +162,7 @@ internal class FakeInProgressShape : InProgressShape<FakeShapeSpec, ImmutableStr
     }
 
     override fun finishInput() {
-        finishedTimeMillis = lastUpdateSystemElapsedTimeMillis ?: 0
+        inputsFinished = true
     }
 
     override fun getCompletedShape(): ImmutableStrokeInputBatch? {

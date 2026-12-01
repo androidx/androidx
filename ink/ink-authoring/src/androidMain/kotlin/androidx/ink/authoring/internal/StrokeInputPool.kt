@@ -115,8 +115,8 @@ internal class StrokeInputPool(preAllocatedInstances: Int = 15) {
      * @param pointerIndex The index (not ID!) of the pointer within [event] to obtain data from.
      * @param motionEventToStrokeTransform A [Matrix] that transforms the `x` and `y` position
      *   coordinates of [event] into the client-defined stroke coordinate system.
-     * @param strokeStartTimeMillis The time at which the stroke started in the
-     *   [android.os.SystemClock.elapsedRealtime] time base.
+     * @param strokeStartTimeMillis The time at which the stroke started, in the same time base as
+     *   [MotionEvent.getEventTime] (typically [android.os.SystemClock.uptimeMillis]).
      * @return A [StrokeInput] instance that is populated with the appropriate input data.
      */
     @UiThread
@@ -158,8 +158,8 @@ internal class StrokeInputPool(preAllocatedInstances: Int = 15) {
      * @param pointerIndex The index (not ID!) of the pointer within [event] to obtain data from.
      * @param motionEventToStrokeTransform A [Matrix] that transforms the `x` and `y` position
      *   coordinates of [event] into the client-defined stroke coordinate system.
-     * @param strokeStartTimeMillis The time at which the stroke started in the
-     *   [android.os.SystemClock.elapsedRealtime] time base.
+     * @param strokeStartTimeMillis The time at which the stroke started, in the same time base as
+     *   [MotionEvent.getEventTime] (typically [android.os.SystemClock.uptimeMillis]).
      * @param strokeUnitLengthCm See [StrokeInput.strokeUnitLengthCm].
      * @param forceHasPressure When null, use the [MotionEvent.getDevice] information to determine
      *   whether the [StrokeInput.pressure] field is populated with data. When false, set that field

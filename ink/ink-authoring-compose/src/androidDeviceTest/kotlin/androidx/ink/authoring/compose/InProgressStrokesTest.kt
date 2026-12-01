@@ -31,6 +31,7 @@ import androidx.ink.brush.Brush
 import androidx.ink.brush.StockBrushes
 import androidx.ink.brush.StockBrushes.MarkerVersion
 import androidx.ink.nativeloader.InkInternalOnlyApi
+import androidx.ink.strokes.Stroke
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.espresso.Espresso.onIdle
 import androidx.test.ext.junit.rules.ActivityScenarioRule
@@ -688,6 +689,213 @@ class InProgressStrokesTest {
 
         activityScenarioRule.scenario.onActivity { activity ->
             assertThat(activity.finishedStrokeCohorts).isEmpty()
+        }
+    }
+
+    @Test
+    fun recompositionUpdatingNextBrush_usesUpdatedBrushForNextStroke() {
+        val firstBrush =
+            Brush.createWithColorIntArgb(
+                StockBrushes.marker(MarkerVersion.V1),
+                AVOCADO_GREEN,
+                25F,
+                0.1F,
+            )
+        val secondBrush =
+            Brush.createWithColorIntArgb(
+                StockBrushes.marker(MarkerVersion.V1),
+                DEEP_PURPLE,
+                15F,
+                0.1F,
+            )
+        activityScenarioRule.scenario.onActivity { activity ->
+            activity.init(nextBrush = { firstBrush })
+        }
+        yieldingSleep()
+
+        val firstBaseTime = SystemClock.uptimeMillis()
+        activityScenarioRule.scenario.onActivity { activity ->
+            dispatchMotionEvent(
+                activity = activity,
+                downTime = firstBaseTime,
+                eventTime = firstBaseTime,
+                action = MotionEvent.ACTION_DOWN,
+                x = 25F,
+                y = 25F,
+            )
+            dispatchMotionEvent(
+                activity = activity,
+                downTime = firstBaseTime,
+                eventTime = firstBaseTime + 10,
+                action = MotionEvent.ACTION_UP,
+                x = 50F,
+                y = 50F,
+            )
+        }
+        yieldingSleep()
+
+        activityScenarioRule.scenario.onActivity { activity ->
+            activity.nextBrushState = { secondBrush }
+        }
+        yieldingSleep(200)
+
+        val secondBaseTime = SystemClock.uptimeMillis()
+        activityScenarioRule.scenario.onActivity { activity ->
+            dispatchMotionEvent(
+                activity = activity,
+                downTime = secondBaseTime,
+                eventTime = secondBaseTime,
+                action = MotionEvent.ACTION_DOWN,
+                x = 25F,
+                y = 25F,
+            )
+            dispatchMotionEvent(
+                activity = activity,
+                downTime = secondBaseTime,
+                eventTime = secondBaseTime + 10,
+                action = MotionEvent.ACTION_UP,
+                x = 50F,
+                y = 50F,
+            )
+        }
+        yieldingSleep()
+
+        activityScenarioRule.scenario.onActivity { activity ->
+            assertThat(activity.finishedStrokeCohorts).hasSize(2)
+            assertThat(activity.finishedStrokeCohorts[0].single().brush).isEqualTo(firstBrush)
+            assertThat(activity.finishedStrokeCohorts[1].single().brush).isEqualTo(secondBrush)
+        }
+    }
+
+    @Test
+    fun recompositionUpdatingTransformDuringStroke_completesStrokeAndAppliesNewTransformToNext() {
+        val brush =
+            Brush.createWithColorIntArgb(
+                StockBrushes.marker(MarkerVersion.V1),
+                AVOCADO_GREEN,
+                25F,
+                0.1F,
+            )
+        activityScenarioRule.scenario.onActivity { activity ->
+            activity.init(nextBrush = { brush })
+        }
+        yieldingSleep()
+
+        val firstBaseTime = SystemClock.uptimeMillis()
+        activityScenarioRule.scenario.onActivity { activity ->
+            dispatchMotionEvent(
+                activity = activity,
+                downTime = firstBaseTime,
+                eventTime = firstBaseTime,
+                action = MotionEvent.ACTION_DOWN,
+                x = 25F,
+                y = 25F,
+            )
+            dispatchMotionEvent(
+                activity = activity,
+                downTime = firstBaseTime,
+                eventTime = firstBaseTime + 10,
+                action = MotionEvent.ACTION_MOVE,
+                x = 50F,
+                y = 50F,
+            )
+        }
+        yieldingSleep(200)
+
+        activityScenarioRule.scenario.onActivity { activity ->
+            activity.nextPointerEventToWorldTransformState = {
+                Matrix().apply { translate(x = 100F, y = 200F) }
+            }
+        }
+        yieldingSleep(200)
+
+        activityScenarioRule.scenario.onActivity { activity ->
+            dispatchMotionEvent(
+                activity = activity,
+                downTime = firstBaseTime,
+                eventTime = firstBaseTime + 20,
+                action = MotionEvent.ACTION_UP,
+                x = 75F,
+                y = 75F,
+            )
+        }
+        yieldingSleep()
+
+        val secondBaseTime = SystemClock.uptimeMillis()
+        activityScenarioRule.scenario.onActivity { activity ->
+            dispatchMotionEvent(
+                activity = activity,
+                downTime = secondBaseTime,
+                eventTime = secondBaseTime,
+                action = MotionEvent.ACTION_DOWN,
+                x = 25F,
+                y = 25F,
+            )
+            dispatchMotionEvent(
+                activity = activity,
+                downTime = secondBaseTime,
+                eventTime = secondBaseTime + 10,
+                action = MotionEvent.ACTION_UP,
+                x = 50F,
+                y = 50F,
+            )
+        }
+        yieldingSleep()
+
+        activityScenarioRule.scenario.onActivity { activity ->
+            assertThat(activity.finishedStrokeCohorts).hasSize(2)
+            val firstStart = activity.finishedStrokeCohorts[0].single().inputs[0]
+            val secondStart = activity.finishedStrokeCohorts[1].single().inputs[0]
+            assertThat(secondStart.x).isWithin(1F).of(firstStart.x + 100F)
+            assertThat(secondStart.y).isWithin(1F).of(firstStart.y + 200F)
+        }
+    }
+
+    @Test
+    fun recompositionUpdatingOnStrokesFinished_invokesUpdatedCallback() {
+        val brush =
+            Brush.createWithColorIntArgb(
+                StockBrushes.marker(MarkerVersion.V1),
+                AVOCADO_GREEN,
+                25F,
+                0.1F,
+            )
+        val updatedCallbackCohorts = mutableListOf<List<Stroke>>()
+        activityScenarioRule.scenario.onActivity { activity ->
+            activity.init(nextBrush = { brush })
+        }
+        yieldingSleep()
+
+        activityScenarioRule.scenario.onActivity { activity ->
+            activity.onStrokesFinishedState = { strokes -> updatedCallbackCohorts.add(strokes) }
+        }
+        yieldingSleep(200)
+
+        val baseTime = SystemClock.uptimeMillis()
+        activityScenarioRule.scenario.onActivity { activity ->
+            dispatchMotionEvent(
+                activity = activity,
+                downTime = baseTime,
+                eventTime = baseTime,
+                action = MotionEvent.ACTION_DOWN,
+                x = 25F,
+                y = 25F,
+            )
+            dispatchMotionEvent(
+                activity = activity,
+                downTime = baseTime,
+                eventTime = baseTime + 10,
+                action = MotionEvent.ACTION_UP,
+                x = 50F,
+                y = 50F,
+            )
+        }
+        yieldingSleep()
+
+        activityScenarioRule.scenario.onActivity { activity ->
+            assertThat(activity.finishedStrokeCohorts).isEmpty()
+            assertThat(updatedCallbackCohorts).hasSize(1)
+            assertThat(updatedCallbackCohorts[0]).hasSize(1)
         }
     }
 

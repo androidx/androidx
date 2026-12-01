@@ -20,11 +20,18 @@ import androidx.ink.authoring.ExperimentalInkLatencyDataApi
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.SdkSuppress
 import com.google.common.truth.Truth.assertThat
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.atomic.AtomicReference
 import kotlin.test.assertFailsWith
+import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
@@ -34,6 +41,7 @@ import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withContext
 import org.junit.Test
 import org.junit.runner.RunWith
 
@@ -722,5 +730,163 @@ class HistogramLatencyAggregatorTest {
 
         assertThat(aggregator.job().isActive).isTrue()
         assertThat(numReports).isGreaterThan(0)
+    }
+
+    @Test
+    fun histogramLatencyAggregator_reportSynchronouslyDoesNotRaceWithSuspendedPeriodicCallback() =
+        testScope.runTest {
+            val firstCallbackStarted = CompletableDeferred<Unit>()
+            val allowFirstCallbackToFinish = CompletableDeferred<Unit>()
+            var firstCallbackArray: IntArray? = null
+            var firstCallbackSnapshotBeforeSuspend: List<Int>? = null
+            var firstCallbackSnapshotAfterResume: List<Int>? = null
+            var secondCallbackArray: IntArray? = null
+            var secondCallbackSnapshot: List<Int>? = null
+            var callCount = 0
+
+            val aggregator =
+                HistogramLatencyAggregator.create(
+                    window = 10.seconds,
+                    inclusiveLowerBoundsNanos = listOf(50L),
+                    scope = testScope.backgroundScope,
+                ) { bucketCounts: IntArray ->
+                    when (++callCount) {
+                        1 -> {
+                            firstCallbackArray = bucketCounts
+                            firstCallbackSnapshotBeforeSuspend = bucketCounts.toList()
+                            firstCallbackStarted.complete(Unit)
+                            allowFirstCallbackToFinish.await()
+                            firstCallbackSnapshotAfterResume = bucketCounts.toList()
+                        }
+                        2 -> {
+                            secondCallbackArray = bucketCounts
+                            secondCallbackSnapshot = bucketCounts.toList()
+                        }
+                    }
+                }
+
+            // First window samples: 2 values below 50, 1 value at or above 50.
+            aggregator.aggregate(0, 10)
+            aggregator.aggregate(0, 20)
+            aggregator.aggregate(0, 60)
+
+            // Trigger the periodic callback and leave it suspended before recycling its array.
+            testScope.advanceTimeBy(11.seconds)
+            assertThat(firstCallbackStarted.isCompleted).isTrue()
+
+            // Feed new samples while the periodic callback is still suspended and flush
+            // synchronously.
+            aggregator.aggregate(0, 70)
+            aggregator.aggregate(0, 80)
+            aggregator.reportSynchronously()
+
+            // Synchronous report completes immediately with a distinct array and leaves the
+            // suspended
+            // callback's array untouched.
+            assertThat(secondCallbackSnapshot).containsExactly(0, 2).inOrder()
+            assertThat(secondCallbackArray).isNotSameInstanceAs(firstCallbackArray)
+            assertThat(firstCallbackArray?.toList()).containsExactly(2, 1).inOrder()
+
+            // Resume the periodic callback and verify its array remained intact through suspension.
+            allowFirstCallbackToFinish.complete(Unit)
+            assertThat(firstCallbackSnapshotBeforeSuspend).containsExactly(2, 1).inOrder()
+            assertThat(firstCallbackSnapshotAfterResume).containsExactly(2, 1).inOrder()
+            assertThat(aggregator.numLateHistogramAllocations()).isEqualTo(0)
+        }
+
+    @Test
+    fun histogramLatencyAggregator_recyclesHistogramWhenCallbackThrows() = testScope.runTest {
+        var shouldThrow = true
+        val reportedSnapshots = mutableListOf<List<Int>>()
+
+        val aggregator =
+            HistogramLatencyAggregator.create(
+                window = 10.seconds,
+                inclusiveLowerBoundsNanos = listOf(50L),
+                scope = testScope.backgroundScope,
+            ) { bucketCounts: IntArray ->
+                if (shouldThrow) {
+                    throw IllegalStateException("Simulated callback failure")
+                }
+                reportedSnapshots.add(bucketCounts.toList())
+            }
+
+        // Trigger more failures than the initial pool capacity (5) so missing recycling would cause
+        // late allocations and missing zeroing would leak counts into later reports.
+        repeat(8) {
+            aggregator.aggregate(0, 10)
+            assertFailsWith<IllegalStateException> { aggregator.reportSynchronously() }
+        }
+
+        shouldThrow = false
+        // With no new samples, the recycled histogram must be zeroed.
+        aggregator.reportSynchronously()
+        aggregator.aggregate(0, 60)
+        aggregator.reportSynchronously()
+
+        assertThat(reportedSnapshots).containsExactly(listOf(0, 0), listOf(0, 1)).inOrder()
+        assertThat(aggregator.numLateHistogramAllocations()).isEqualTo(0)
+    }
+
+    @Test
+    fun histogramLatencyAggregator_concurrentPeriodicAndSynchronousReportingIsThreadSafe() {
+        val callbackFailure = AtomicReference<Throwable?>(null)
+        val totalReports = AtomicInteger(0)
+        val totalCountedSamples = AtomicInteger(0)
+        val backgroundScope = CoroutineScope(Dispatchers.Default)
+
+        val aggregator =
+            HistogramLatencyAggregator.create(
+                window = 5.milliseconds,
+                inclusiveLowerBoundsNanos = listOf(50L),
+                scope = backgroundScope,
+            ) { bucketCounts: IntArray ->
+                try {
+                    val snapshot = bucketCounts.copyOf()
+                    totalReports.incrementAndGet()
+                    totalCountedSamples.addAndGet(snapshot[0] + snapshot[1])
+                    // Hold the array across a suspension point to overlap periodic and synchronous
+                    // reports.
+                    delay(1.milliseconds)
+                    check(bucketCounts.contentEquals(snapshot)) {
+                        "Histogram mutated during callback: before=${snapshot.contentToString()}, " +
+                            "after=${bucketCounts.contentToString()}"
+                    }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (t: Throwable) {
+                    callbackFailure.compareAndSet(null, t)
+                    throw t
+                }
+            }
+
+        runBlocking {
+            try {
+                val producerDone = AtomicBoolean(false)
+                val producer =
+                    launch(Dispatchers.Default) {
+                        repeat(2_000) { i ->
+                            aggregator.aggregate(0, if (i % 2 == 0) 10L else 80L)
+                            if (i % 50 == 0) {
+                                delay(1.milliseconds)
+                            }
+                        }
+                        producerDone.set(true)
+                    }
+
+                while (!producerDone.get()) {
+                    aggregator.reportSynchronously()
+                }
+                producer.join()
+                aggregator.reportSynchronously()
+            } finally {
+                withContext(NonCancellable) { aggregator.job().cancelAndJoin() }
+                backgroundScope.cancel()
+            }
+        }
+
+        assertThat(callbackFailure.get()).isNull()
+        assertThat(totalReports.get()).isGreaterThan(0)
+        assertThat(totalCountedSamples.get()).isGreaterThan(0)
     }
 }
