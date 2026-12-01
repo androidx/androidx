@@ -39,29 +39,30 @@ import androidx.compose.ui.graphics.takeOrElse
  * To create a light set of colors using the baseline values, use [lightColors] To create a dark set
  * of colors using the baseline values, use [darkColors]
  *
- * @property primary The primary color is the color displayed most frequently across your app’s
- *   screens and components.
- * @property primaryVariant The primary variant color is used to distinguish two elements of the app
+ * @param primary The primary color is the color displayed most frequently across your app's screens
+ *   and components.
+ * @param primaryVariant The primary variant color is used to distinguish two elements of the app
  *   using the primary color, such as the top app bar and the system bar.
- * @property secondary The secondary color provides more ways to accent and distinguish your
- *   product. Secondary colors are best for:
+ * @param secondary The secondary color provides more ways to accent and distinguish your product.
+ *
+ *   Secondary colors are best for:
  * - Floating action buttons
  * - Selection controls, like checkboxes and radio buttons
  * - Highlighting selected text
  * - Links and headlines
  *
- * @property secondaryVariant The secondary variant color is used to distinguish two elements of the
+ * @param secondaryVariant The secondary variant color is used to distinguish two elements of the
  *   app using the secondary color.
- * @property background The background color appears behind scrollable content.
- * @property surface The surface color is used on surfaces of components, such as cards, sheets and
+ * @param background The background color appears behind scrollable content.
+ * @param surface The surface color is used on surfaces of components, such as cards, sheets and
  *   menus.
- * @property error The error color is used to indicate error within components, such as text fields.
- * @property onPrimary Color used for text and icons displayed on top of the primary color.
- * @property onSecondary Color used for text and icons displayed on top of the secondary color.
- * @property onBackground Color used for text and icons displayed on top of the background color.
- * @property onSurface Color used for text and icons displayed on top of the surface color.
- * @property onError Color used for text and icons displayed on top of the error color.
- * @property isLight Whether this Colors is considered as a 'light' or 'dark' set of colors. This
+ * @param error The error color is used to indicate error within components, such as text fields.
+ * @param onPrimary Color used for text and icons displayed on top of the primary color.
+ * @param onSecondary Color used for text and icons displayed on top of the secondary color.
+ * @param onBackground Color used for text and icons displayed on top of the background color.
+ * @param onSurface Color used for text and icons displayed on top of the surface color.
+ * @param onError Color used for text and icons displayed on top of the error color.
+ * @param isLight Whether this [Colors] is considered as a 'light' or 'dark' set of colors. This
  *   affects default behavior for some components: for example, in a light theme a [TopAppBar] will
  *   use [primary] by default for its background color, when in a dark theme it will use [surface].
  */
@@ -81,43 +82,77 @@ public class Colors(
     onError: Color,
     isLight: Boolean,
 ) {
+    /**
+     * The primary color is the color displayed most frequently across your app's screens and
+     * components.
+     */
     public var primary: Color by mutableStateOf(primary, structuralEqualityPolicy())
         internal set
 
+    /**
+     * The primary variant color is used to distinguish two elements of the app using the primary
+     * color, such as the top app bar and the system bar.
+     */
     public var primaryVariant: Color by mutableStateOf(primaryVariant, structuralEqualityPolicy())
         internal set
 
+    /**
+     * The secondary color provides more ways to accent and distinguish your product. Secondary
+     * colors are best for:
+     *
+     * - Floating action buttons
+     * - Selection controls, like checkboxes and radio buttons
+     * - Highlighting selected text
+     * - Links and headlines
+     */
     public var secondary: Color by mutableStateOf(secondary, structuralEqualityPolicy())
         internal set
 
+    /**
+     * The secondary variant color is used to distinguish two elements of the app using the
+     * secondary color.
+     */
     public var secondaryVariant: Color by
         mutableStateOf(secondaryVariant, structuralEqualityPolicy())
         internal set
 
+    /** The background color appears behind scrollable content. */
     public var background: Color by mutableStateOf(background, structuralEqualityPolicy())
         internal set
 
+    /** The surface color is used on surfaces of components, such as cards, sheets and menus. */
     public var surface: Color by mutableStateOf(surface, structuralEqualityPolicy())
         internal set
 
+    /** The error color is used to indicate error within components, such as text fields. */
     public var error: Color by mutableStateOf(error, structuralEqualityPolicy())
         internal set
 
+    /** Color used for text and icons displayed on top of the primary color. */
     public var onPrimary: Color by mutableStateOf(onPrimary, structuralEqualityPolicy())
         internal set
 
+    /** Color used for text and icons displayed on top of the secondary color. */
     public var onSecondary: Color by mutableStateOf(onSecondary, structuralEqualityPolicy())
         internal set
 
+    /** Color used for text and icons displayed on top of the background color. */
     public var onBackground: Color by mutableStateOf(onBackground, structuralEqualityPolicy())
         internal set
 
+    /** Color used for text and icons displayed on top of the surface color. */
     public var onSurface: Color by mutableStateOf(onSurface, structuralEqualityPolicy())
         internal set
 
+    /** Color used for text and icons displayed on top of the error color. */
     public var onError: Color by mutableStateOf(onError, structuralEqualityPolicy())
         internal set
 
+    /**
+     * Whether this [Colors] is considered as a 'light' or 'dark' set of colors. This affects
+     * default behavior for some components: for example, in a light theme a [TopAppBar] will use
+     * [primary] by default for its background color, when in a dark theme it will use [surface].
+     */
     public var isLight: Boolean by mutableStateOf(isLight, structuralEqualityPolicy())
         internal set
 
