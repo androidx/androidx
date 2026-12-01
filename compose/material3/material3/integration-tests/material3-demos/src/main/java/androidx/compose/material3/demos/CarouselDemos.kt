@@ -21,16 +21,13 @@ import androidx.annotation.StringRes
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredHeight
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
@@ -42,21 +39,14 @@ import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Image
-import androidx.compose.material3.AssistChipDefaults
-import androidx.compose.material3.ElevatedAssistChip
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
-import androidx.compose.material3.carousel.CarouselParallaxScrollEffectState
+import androidx.compose.material3.carousel.CarouselParallaxScrollEffectLayoutInfoProvider
 import androidx.compose.material3.carousel.carouselParallaxScrollEffect
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -138,7 +128,8 @@ fun CarouselParallaxScrollEffectColumnDemo() {
         )
 
     val state = rememberLazyListState()
-    val effectState = remember(state) { CarouselParallaxScrollEffectState(state) }
+    val layoutInfoProvider =
+        remember(state) { CarouselParallaxScrollEffectLayoutInfoProvider(state) }
     LazyColumn(
         state = state,
         contentPadding = PaddingValues(16.dp),
@@ -154,7 +145,7 @@ fun CarouselParallaxScrollEffectColumnDemo() {
                         .fillMaxWidth()
                         .carouselParallaxScrollEffect(
                             i,
-                            effectState,
+                            layoutInfoProvider,
                             MaterialTheme.shapes.extraLarge,
                         ),
                 contentScale = ContentScale.Crop,
@@ -165,7 +156,7 @@ fun CarouselParallaxScrollEffectColumnDemo() {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun FadingCarouselParallaxScrollEffectRowDemo() {
+fun CarouselParallaxScrollEffectRowWithBordersDemo() {
     data class CarouselItem(
         val id: Int,
         @DrawableRes val imageResId: Int,
@@ -208,7 +199,8 @@ fun FadingCarouselParallaxScrollEffectRowDemo() {
         )
 
     val state = rememberLazyListState()
-    val effectState = remember(state) { CarouselParallaxScrollEffectState(state) }
+    val layoutInfoProvider =
+        remember(state) { CarouselParallaxScrollEffectLayoutInfoProvider(state) }
     LazyRow(
         state = state,
         contentPadding = PaddingValues(16.dp),
@@ -227,7 +219,7 @@ fun FadingCarouselParallaxScrollEffectRowDemo() {
                                 .fillMaxHeight(.5f)
                                 .carouselParallaxScrollEffect(
                                     i,
-                                    effectState,
+                                    layoutInfoProvider,
                                     MaterialTheme.shapes.extraLarge,
                                     BorderStroke(3.dp, Color.Magenta),
                                 ),
@@ -240,7 +232,7 @@ fun FadingCarouselParallaxScrollEffectRowDemo() {
                             Modifier.fillMaxSize()
                                 .carouselParallaxScrollEffect(
                                     i,
-                                    effectState,
+                                    layoutInfoProvider,
                                     RoundedCornerShape(8.dp),
                                 ),
                         painter = painterResource(id = item.imageResId),
@@ -249,40 +241,19 @@ fun FadingCarouselParallaxScrollEffectRowDemo() {
                     )
                 }
             } else {
-                Box(
+                Image(
+                    painter = painterResource(id = item.imageResId),
+                    contentDescription = stringResource(item.contentDescriptionResId),
                     modifier =
-                        Modifier.height(205.dp)
-                            .width(item.mainAxisSize)
+                        Modifier.width(item.mainAxisSize)
+                            .height(205.dp)
                             .carouselParallaxScrollEffect(
                                 i,
-                                effectState,
+                                layoutInfoProvider,
                                 MaterialTheme.shapes.extraLarge,
-                            )
-                ) {
-                    Image(
-                        painter = painterResource(id = item.imageResId),
-                        contentDescription = stringResource(item.contentDescriptionResId),
-                        modifier = Modifier.fillMaxSize(),
-                        contentScale = ContentScale.Crop,
-                    )
-                    ElevatedAssistChip(
-                        modifier =
-                            Modifier.padding(all = 14.dp).graphicsLayer {
-                                val itemInfo = effectState.calculateItemInfo(i)
-                                alpha = (1f - itemInfo.maskProgress * 2f).coerceIn(0f, 1f)
-                                translationX = itemInfo.maskStart
-                            },
-                        onClick = { /* Do nothing */ },
-                        label = { Text("Image $i") },
-                        leadingIcon = {
-                            Icon(
-                                Icons.Filled.Image,
-                                contentDescription = "Localized description",
-                                Modifier.size(AssistChipDefaults.IconSize),
-                            )
-                        },
-                    )
-                }
+                            ),
+                    contentScale = ContentScale.Crop,
+                )
             }
         }
     }
@@ -333,7 +304,8 @@ fun CarouselParallaxScrollEffectHorizontalGridDemo() {
         )
 
     val state = rememberLazyGridState()
-    val effectState = remember(state) { CarouselParallaxScrollEffectState(state) }
+    val layoutInfoProvider =
+        remember(state) { CarouselParallaxScrollEffectLayoutInfoProvider(state) }
     LazyHorizontalGrid(
         rows = GridCells.Fixed(1),
         modifier = Modifier.requiredHeight(221.dp),
@@ -351,7 +323,7 @@ fun CarouselParallaxScrollEffectHorizontalGridDemo() {
                         .height(205.dp)
                         .carouselParallaxScrollEffect(
                             index,
-                            effectState,
+                            layoutInfoProvider,
                             MaterialTheme.shapes.extraLarge,
                         ),
                 contentScale = ContentScale.Crop,
@@ -435,7 +407,8 @@ fun CarouselParallaxScrollEffectVerticalGridDemo() {
         )
 
     val state = rememberLazyGridState()
-    val effectState = remember(state) { CarouselParallaxScrollEffectState(state) }
+    val layoutInfoProvider =
+        remember(state) { CarouselParallaxScrollEffectLayoutInfoProvider(state) }
     LazyVerticalGrid(
         columns = GridCells.Fixed(2),
         state = state,
@@ -451,7 +424,7 @@ fun CarouselParallaxScrollEffectVerticalGridDemo() {
                     Modifier.height(300.dp)
                         .carouselParallaxScrollEffect(
                             index,
-                            effectState,
+                            layoutInfoProvider,
                             MaterialTheme.shapes.extraLarge,
                         ),
                 contentScale = ContentScale.Crop,

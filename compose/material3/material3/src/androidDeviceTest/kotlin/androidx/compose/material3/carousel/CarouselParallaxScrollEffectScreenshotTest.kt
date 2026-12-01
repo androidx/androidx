@@ -1,5 +1,5 @@
 /*
- * Copyright 2025 The Android Open Source Project
+ * Copyright 2026 The Android Open Source Project
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -18,8 +18,10 @@ package androidx.compose.material3.carousel
 
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.requiredHeight
@@ -38,10 +40,13 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.material3.samples.R
 import androidx.compose.material3.setMaterialContent
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.testutils.assertAgainstGolden
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -49,6 +54,7 @@ import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.MediumTest
@@ -62,7 +68,7 @@ import org.junit.runner.RunWith
 @MediumTest
 @RunWith(AndroidJUnit4::class)
 @SdkSuppress(minSdkVersion = 35, maxSdkVersion = 35)
-class CarouselParallaxScrollEffectTest {
+class CarouselParallaxScrollEffectScreenshotTest {
 
     @get:Rule val rule = createComposeRule()
 
@@ -70,44 +76,104 @@ class CarouselParallaxScrollEffectTest {
 
     @Test
     fun lazyRow_default() {
+        setLazyRowContent()
+        assertAgainstGolden("lazyRow_default")
+    }
+
+    @Test
+    fun lazyRow_rtl() {
+        setLazyRowContent(layoutDirection = LayoutDirection.Rtl)
+        assertAgainstGolden("lazyRow_rtl")
+    }
+
+    @Test
+    fun lazyRow_reverseLayout() {
+        setLazyRowContent(reverseLayout = true)
+        assertAgainstGolden("lazyRow_reverseLayout")
+    }
+
+    @Test
+    fun lazyRow_rtl_reverseLayout() {
+        setLazyRowContent(reverseLayout = true, layoutDirection = LayoutDirection.Rtl)
+        assertAgainstGolden("lazyRow_rtl_reverseLayout")
+    }
+
+    @Test
+    fun lazyRow_border() {
+        setLazyRowContent(border = BorderStroke(4.dp, Color.Red))
+        assertAgainstGolden("lazyRow_border")
+    }
+
+    @Test
+    fun lazyRow_wrapContent() {
+        setLazyRowContent(items = wrapContentItems, wrapContent = true)
+        assertAgainstGolden("lazyRow_wrapContent")
+    }
+
+    @Test
+    fun lazyRow_wrapContent_reverseLayout() {
+        setLazyRowContent(reverseLayout = true, items = wrapContentItems, wrapContent = true)
+        assertAgainstGolden("lazyRow_wrapContent_reverseLayout")
+    }
+
+    private fun setLazyRowContent(
+        reverseLayout: Boolean = false,
+        layoutDirection: LayoutDirection = LayoutDirection.Ltr,
+        border: BorderStroke? = null,
+        items: List<CarouselItem> = this.items,
+        wrapContent: Boolean = false,
+    ) {
         rule.setMaterialContent(lightColorScheme()) {
-            val state = rememberLazyListState()
-            val effectState = remember(state) { CarouselParallaxScrollEffectState(state) }
-            LazyRow(
-                state = state,
-                modifier =
-                    Modifier.width(412.dp)
-                        .height(221.dp)
-                        .testTag(CarouselParallaxScrollEffectTestTag),
-                contentPadding = PaddingValues(16.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                itemsIndexed(items) { i, item ->
-                    Image(
-                        painter = painterResource(id = item.imageResId),
-                        contentDescription = stringResource(item.contentDescriptionResId),
+            CompositionLocalProvider(LocalLayoutDirection provides layoutDirection) {
+                val state = rememberLazyListState()
+                val layoutInfoProvider =
+                    remember(state) { CarouselParallaxScrollEffectLayoutInfoProvider(state) }
+                Box(
+                    modifier =
+                        Modifier.width(412.dp)
+                            .height(221.dp)
+                            .testTag(CarouselParallaxScrollEffectTestTag)
+                ) {
+                    LazyRow(
+                        state = state,
+                        reverseLayout = reverseLayout,
                         modifier =
-                            Modifier.width(item.mainAxisSize)
-                                .height(205.dp)
-                                .carouselParallaxScrollEffect(
-                                    i,
-                                    effectState,
-                                    MaterialTheme.shapes.extraLarge,
-                                ),
-                        contentScale = ContentScale.Crop,
-                    )
+                            if (wrapContent) {
+                                Modifier.height(221.dp)
+                            } else {
+                                Modifier.width(412.dp).height(221.dp)
+                            },
+                        contentPadding = PaddingValues(16.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        itemsIndexed(items) { i, item ->
+                            Image(
+                                painter = painterResource(id = item.imageResId),
+                                contentDescription = stringResource(item.contentDescriptionResId),
+                                modifier =
+                                    Modifier.width(item.mainAxisSize)
+                                        .height(205.dp)
+                                        .carouselParallaxScrollEffect(
+                                            i,
+                                            layoutInfoProvider,
+                                            MaterialTheme.shapes.extraLarge,
+                                            border,
+                                        ),
+                                contentScale = ContentScale.Crop,
+                            )
+                        }
+                    }
                 }
             }
         }
-
-        assertAgainstGolden("default")
     }
 
     @Test
     fun horizontalGrid_singleRow() {
         rule.setMaterialContent(lightColorScheme()) {
             val state = rememberLazyGridState()
-            val effectState = remember(state) { CarouselParallaxScrollEffectState(state) }
+            val layoutInfoProvider =
+                remember(state) { CarouselParallaxScrollEffectLayoutInfoProvider(state) }
             LazyHorizontalGrid(
                 rows = GridCells.Fixed(1),
                 modifier =
@@ -126,7 +192,7 @@ class CarouselParallaxScrollEffectTest {
                                 .height(205.dp)
                                 .carouselParallaxScrollEffect(
                                     i,
-                                    effectState,
+                                    layoutInfoProvider,
                                     MaterialTheme.shapes.extraLarge,
                                 ),
                         contentScale = ContentScale.Crop,
@@ -142,7 +208,8 @@ class CarouselParallaxScrollEffectTest {
     fun verticalGrid_twoColumns() {
         rule.setMaterialContent(lightColorScheme()) {
             val state = rememberLazyGridState()
-            val effectState = remember(state) { CarouselParallaxScrollEffectState(state) }
+            val layoutInfoProvider =
+                remember(state) { CarouselParallaxScrollEffectLayoutInfoProvider(state) }
             LazyVerticalGrid(
                 columns = GridCells.Fixed(2),
                 modifier = Modifier.testTag(CarouselParallaxScrollEffectTestTag),
@@ -160,7 +227,7 @@ class CarouselParallaxScrollEffectTest {
                                 .height(300.dp)
                                 .carouselParallaxScrollEffect(
                                     i,
-                                    effectState,
+                                    layoutInfoProvider,
                                     MaterialTheme.shapes.extraLarge,
                                 ),
                         contentScale = ContentScale.Crop,
@@ -181,6 +248,22 @@ class CarouselParallaxScrollEffectTest {
                 "carousel_parallax_scroll_effect_$goldenIdentifier",
             )
     }
+
+    private val wrapContentItems =
+        listOf(
+            CarouselItem(
+                0,
+                R.drawable.carousel_image_1,
+                R.string.carousel_image_1_description,
+                100.dp,
+            ),
+            CarouselItem(
+                1,
+                R.drawable.carousel_image_2,
+                R.string.carousel_image_2_description,
+                100.dp,
+            ),
+        )
 
     private val items =
         listOf(

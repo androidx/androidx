@@ -16,6 +16,7 @@
 [linuxX64]: Removed declaration androidx.compose.material3.carousel/androidx_compose_material3_carousel_CarouselItemScopeImpl$stableprop from androidx.compose.material
 [linuxX64]: Removed declaration androidx.compose.material3.carousel/androidx_compose_material3_carousel_CarouselPageSize$stableprop from androidx.compose.material
 [linuxX64]: Removed declaration androidx.compose.material3.carousel/androidx_compose_material3_carousel_CarouselPagerState$stableprop from androidx.compose.material
+[linuxX64]: Removed declaration androidx.compose.material3.carousel/androidx_compose_material3_carousel_CarouselParallaxScrollEffectItemInfo$stableprop from androidx.compose.material
 [linuxX64]: Removed declaration androidx.compose.material3.carousel/androidx_compose_material3_carousel_Keyline$stableprop from androidx.compose.material
 [linuxX64]: Removed declaration androidx.compose.material3.carousel/androidx_compose_material3_carousel_KeylineList$stableprop from androidx.compose.material
 [linuxX64]: Removed declaration androidx.compose.material3.carousel/androidx_compose_material3_carousel_Strategy$stableprop from androidx.compose.material
@@ -219,6 +220,7 @@
 [linuxX64]: Removed declaration androidx.compose.material3.carousel/androidx_compose_material3_carousel_CarouselItemScopeImpl$stableprop_getter() from androidx.compose.material
 [linuxX64]: Removed declaration androidx.compose.material3.carousel/androidx_compose_material3_carousel_CarouselPageSize$stableprop_getter() from androidx.compose.material
 [linuxX64]: Removed declaration androidx.compose.material3.carousel/androidx_compose_material3_carousel_CarouselPagerState$stableprop_getter() from androidx.compose.material
+[linuxX64]: Removed declaration androidx.compose.material3.carousel/androidx_compose_material3_carousel_CarouselParallaxScrollEffectItemInfo$stableprop_getter() from androidx.compose.material
 [linuxX64]: Removed declaration androidx.compose.material3.carousel/androidx_compose_material3_carousel_Keyline$stableprop_getter() from androidx.compose.material
 [linuxX64]: Removed declaration androidx.compose.material3.carousel/androidx_compose_material3_carousel_KeylineList$stableprop_getter() from androidx.compose.material
 [linuxX64]: Removed declaration androidx.compose.material3.carousel/androidx_compose_material3_carousel_Strategy$stableprop_getter() from androidx.compose.material
