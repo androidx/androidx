@@ -63,22 +63,6 @@ class ProjectedActivityCompatTest {
     private val context: Application = ApplicationProvider.getApplicationContext()
 
     @Test
-    fun create_withContext_returnsProjectedActivityCompatInstance() = runBlocking {
-        val projectedActivityCompat = ProjectedActivityCompat.create(context)
-
-        assertThat(projectedActivityCompat).isNotNull()
-    }
-
-    @Test
-    fun create_withContext_throwsIllegalStateException() {
-        projectedTestRule.shouldThrowIllegalStateExceptionWhenCreatingControllers = true
-
-        assertFailsWith<IllegalStateException> {
-            runBlocking { ProjectedActivityCompat.create(context) }
-        }
-    }
-
-    @Test
     fun create_withProjectedActivity_returnsProjectedActivityCompatInstance() =
         projectedTestRule.launchTestProjectedDeviceActivity { activity ->
             runBlocking {
@@ -108,35 +92,42 @@ class ProjectedActivityCompatTest {
 
     @Test
     fun projectedInputEvents_emitsProjectedInputEvent() =
-        runTest(UnconfinedTestDispatcher()) {
-            val projectedActivityCompat = ProjectedActivityCompat.create(context)
+        projectedTestRule.launchTestProjectedDeviceActivity { activity ->
+            runTest(UnconfinedTestDispatcher()) {
+                ProjectedActivityCompat.create(activity).use { projectedActivityCompat ->
+                    launch {
+                        val receivedInputEvent =
+                            projectedActivityCompat.projectedInputEvents.first()
+                        assertThat(receivedInputEvent.inputAction)
+                            .isEqualTo(ProjectedInputAction.TOGGLE_APP_CAMERA)
+                    }
 
-            launch {
-                val receivedInputEvent = projectedActivityCompat.projectedInputEvents.first()
-                assertThat(receivedInputEvent.inputAction)
-                    .isEqualTo(ProjectedInputAction.TOGGLE_APP_CAMERA)
+                    projectedTestRule.sendProjectedInputEvent(
+                        ProjectedInputAction.TOGGLE_APP_CAMERA
+                    )
+                }
             }
-
-            projectedTestRule.sendProjectedInputEvent(ProjectedInputAction.TOGGLE_APP_CAMERA)
         }
 
     @Test
     fun projectedInputEvents_flowIsClosed_afterCloseCalled() =
-        runTest(UnconfinedTestDispatcher()) {
-            val projectedActivityCompat = ProjectedActivityCompat.create(context)
-            var isFlowClosed = false
-            val job = backgroundScope.launch {
-                try {
-                    projectedActivityCompat.projectedInputEvents.collect { /* Do nothing */ }
-                } finally {
-                    isFlowClosed = true
+        projectedTestRule.launchTestProjectedDeviceActivity { activity ->
+            runTest(UnconfinedTestDispatcher()) {
+                val projectedActivityCompat = ProjectedActivityCompat.create(activity)
+                var isFlowClosed = false
+                val job = backgroundScope.launch {
+                    try {
+                        projectedActivityCompat.projectedInputEvents.collect { /* Do nothing */ }
+                    } finally {
+                        isFlowClosed = true
+                    }
                 }
+
+                projectedActivityCompat.close()
+                job.join()
+
+                assertThat(isFlowClosed).isTrue()
             }
-
-            projectedActivityCompat.close()
-            job.join()
-
-            assertThat(isFlowClosed).isTrue()
         }
 
     @Test
