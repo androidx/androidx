@@ -16,8 +16,10 @@
 package androidx.compose.foundation
 
 import androidx.compose.foundation.OverscrollTest.TestOverscrollEffect
+import androidx.compose.foundation.gestures.FlingBehavior
 import androidx.compose.foundation.gestures.Orientation.Horizontal
 import androidx.compose.foundation.gestures.Orientation.Vertical
+import androidx.compose.foundation.gestures.ScrollScope
 import androidx.compose.foundation.gestures.ScrollableState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -32,10 +34,13 @@ import androidx.compose.testutils.toList
 import androidx.compose.ui.CombinedModifier
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.input.indirect.IndirectPointerEventPrimaryDirectionalMotionAxis
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.layout.Measurable
 import androidx.compose.ui.layout.MeasureResult
@@ -54,6 +59,8 @@ import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.sendIndirectPointerInput
+import androidx.compose.ui.test.swipe
 import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.IntOffset
@@ -285,6 +292,634 @@ class ScrollableAreaTest {
 
         // Now that layout direction changed, we should go back to 0
         rule.runOnIdle { assertThat(scrollAmount).isEqualTo(0f) }
+    }
+
+    @Test
+    fun horizontalIndirectPointer_ltr_forwardSwipe_scrollsForward() {
+        var total = 0f
+        val scrollableState =
+            ScrollableState(
+                consumeScrollDelta = {
+                    total += it
+                    it
+                }
+            )
+        var flingVelocity = 0f
+        val flingBehavior =
+            object : FlingBehavior {
+                override suspend fun ScrollScope.performFling(initialVelocity: Float): Float {
+                    flingVelocity = initialVelocity
+                    return 0f
+                }
+            }
+        val focusRequester = FocusRequester()
+        rule.setContent {
+            CompositionLocalProvider(LocalLayoutDirection provides Ltr) {
+                Box(
+                    Modifier.size(100.dp)
+                        .scrollableArea(
+                            state = scrollableState,
+                            orientation = Horizontal,
+                            reverseScrolling = false,
+                            flingBehavior = flingBehavior,
+                        )
+                ) {
+                    Box(Modifier.size(100.dp).focusRequester(focusRequester).focusable())
+                }
+            }
+        }
+        rule.runOnIdle { assertThat(focusRequester.requestFocus()).isTrue() }
+
+        rule.sendIndirectPointerInput(
+            indirectPointerEventPrimaryDirectionalMotionAxis =
+                IndirectPointerEventPrimaryDirectionalMotionAxis.X,
+            inputDeviceSize = horizontalExternalInputDeviceSize,
+        ) {
+            swipe(start = startOffsetForXAxisMovement, end = endOffsetForXAxisMovement)
+        }
+
+        // Indirect pointer input isn't inverted like touch, so a forward swipe scrolls forward.
+        rule.runOnIdle {
+            assertThat(total).isGreaterThan(0f)
+            assertThat(flingVelocity).isGreaterThan(0f)
+        }
+    }
+
+    @Test
+    fun horizontalIndirectPointer_ltr_backwardSwipe_scrollsBackward() {
+        var total = 0f
+        val scrollableState =
+            ScrollableState(
+                consumeScrollDelta = {
+                    total += it
+                    it
+                }
+            )
+        var flingVelocity = 0f
+        val flingBehavior =
+            object : FlingBehavior {
+                override suspend fun ScrollScope.performFling(initialVelocity: Float): Float {
+                    flingVelocity = initialVelocity
+                    return 0f
+                }
+            }
+        val focusRequester = FocusRequester()
+        rule.setContent {
+            CompositionLocalProvider(LocalLayoutDirection provides Ltr) {
+                Box(
+                    Modifier.size(100.dp)
+                        .scrollableArea(
+                            state = scrollableState,
+                            orientation = Horizontal,
+                            reverseScrolling = false,
+                            flingBehavior = flingBehavior,
+                        )
+                ) {
+                    Box(Modifier.size(100.dp).focusRequester(focusRequester).focusable())
+                }
+            }
+        }
+        rule.runOnIdle { assertThat(focusRequester.requestFocus()).isTrue() }
+
+        rule.sendIndirectPointerInput(
+            indirectPointerEventPrimaryDirectionalMotionAxis =
+                IndirectPointerEventPrimaryDirectionalMotionAxis.X,
+            inputDeviceSize = horizontalExternalInputDeviceSize,
+        ) {
+            swipe(start = endOffsetForXAxisMovement, end = startOffsetForXAxisMovement)
+        }
+
+        // Indirect pointer input isn't inverted like touch, so a backward swipe scrolls backward.
+        rule.runOnIdle {
+            assertThat(total).isLessThan(0f)
+            assertThat(flingVelocity).isLessThan(0f)
+        }
+    }
+
+    @Test
+    fun horizontalIndirectPointer_rtl_forwardSwipe_scrollsForward() {
+        var total = 0f
+        val scrollableState =
+            ScrollableState(
+                consumeScrollDelta = {
+                    total += it
+                    it
+                }
+            )
+        var flingVelocity = 0f
+        val flingBehavior =
+            object : FlingBehavior {
+                override suspend fun ScrollScope.performFling(initialVelocity: Float): Float {
+                    flingVelocity = initialVelocity
+                    return 0f
+                }
+            }
+        val focusRequester = FocusRequester()
+        rule.setContent {
+            CompositionLocalProvider(LocalLayoutDirection provides Rtl) {
+                Box(
+                    Modifier.size(100.dp)
+                        .scrollableArea(
+                            state = scrollableState,
+                            orientation = Horizontal,
+                            reverseScrolling = false,
+                            flingBehavior = flingBehavior,
+                        )
+                ) {
+                    Box(Modifier.size(100.dp).focusRequester(focusRequester).focusable())
+                }
+            }
+        }
+        rule.runOnIdle { assertThat(focusRequester.requestFocus()).isTrue() }
+
+        rule.sendIndirectPointerInput(
+            indirectPointerEventPrimaryDirectionalMotionAxis =
+                IndirectPointerEventPrimaryDirectionalMotionAxis.X,
+            inputDeviceSize = horizontalExternalInputDeviceSize,
+        ) {
+            swipe(start = startOffsetForXAxisMovement, end = endOffsetForXAxisMovement)
+        }
+
+        // Indirect pointer input isn't mirrored in RTL, so a forward swipe still scrolls forward.
+        rule.runOnIdle {
+            assertThat(total).isGreaterThan(0f)
+            assertThat(flingVelocity).isGreaterThan(0f)
+        }
+    }
+
+    @Test
+    fun horizontalIndirectPointer_rtl_backwardSwipe_scrollsBackward() {
+        var total = 0f
+        val scrollableState =
+            ScrollableState(
+                consumeScrollDelta = {
+                    total += it
+                    it
+                }
+            )
+        var flingVelocity = 0f
+        val flingBehavior =
+            object : FlingBehavior {
+                override suspend fun ScrollScope.performFling(initialVelocity: Float): Float {
+                    flingVelocity = initialVelocity
+                    return 0f
+                }
+            }
+        val focusRequester = FocusRequester()
+        rule.setContent {
+            CompositionLocalProvider(LocalLayoutDirection provides Rtl) {
+                Box(
+                    Modifier.size(100.dp)
+                        .scrollableArea(
+                            state = scrollableState,
+                            orientation = Horizontal,
+                            reverseScrolling = false,
+                            flingBehavior = flingBehavior,
+                        )
+                ) {
+                    Box(Modifier.size(100.dp).focusRequester(focusRequester).focusable())
+                }
+            }
+        }
+        rule.runOnIdle { assertThat(focusRequester.requestFocus()).isTrue() }
+
+        rule.sendIndirectPointerInput(
+            indirectPointerEventPrimaryDirectionalMotionAxis =
+                IndirectPointerEventPrimaryDirectionalMotionAxis.X,
+            inputDeviceSize = horizontalExternalInputDeviceSize,
+        ) {
+            swipe(start = endOffsetForXAxisMovement, end = startOffsetForXAxisMovement)
+        }
+
+        // Indirect pointer input isn't mirrored in RTL, so a backward swipe still scrolls backward.
+        rule.runOnIdle {
+            assertThat(total).isLessThan(0f)
+            assertThat(flingVelocity).isLessThan(0f)
+        }
+    }
+
+    @Test
+    fun horizontalIndirectPointer_ltrReverseScrolling_forwardSwipe_scrollsBackward() {
+        var total = 0f
+        val scrollableState =
+            ScrollableState(
+                consumeScrollDelta = {
+                    total += it
+                    it
+                }
+            )
+        var flingVelocity = 0f
+        val flingBehavior =
+            object : FlingBehavior {
+                override suspend fun ScrollScope.performFling(initialVelocity: Float): Float {
+                    flingVelocity = initialVelocity
+                    return 0f
+                }
+            }
+        val focusRequester = FocusRequester()
+        rule.setContent {
+            CompositionLocalProvider(LocalLayoutDirection provides Ltr) {
+                Box(
+                    Modifier.size(100.dp)
+                        .scrollableArea(
+                            state = scrollableState,
+                            orientation = Horizontal,
+                            reverseScrolling = true,
+                            flingBehavior = flingBehavior,
+                        )
+                ) {
+                    Box(Modifier.size(100.dp).focusRequester(focusRequester).focusable())
+                }
+            }
+        }
+        rule.runOnIdle { assertThat(focusRequester.requestFocus()).isTrue() }
+
+        rule.sendIndirectPointerInput(
+            indirectPointerEventPrimaryDirectionalMotionAxis =
+                IndirectPointerEventPrimaryDirectionalMotionAxis.X,
+            inputDeviceSize = horizontalExternalInputDeviceSize,
+        ) {
+            swipe(start = startOffsetForXAxisMovement, end = endOffsetForXAxisMovement)
+        }
+
+        // reverseScrolling reverses indirect pointer input, so a forward swipe scrolls backward.
+        rule.runOnIdle {
+            assertThat(total).isLessThan(0f)
+            assertThat(flingVelocity).isLessThan(0f)
+        }
+    }
+
+    @Test
+    fun horizontalIndirectPointer_ltrReverseScrolling_backwardSwipe_scrollsForward() {
+        var total = 0f
+        val scrollableState =
+            ScrollableState(
+                consumeScrollDelta = {
+                    total += it
+                    it
+                }
+            )
+        var flingVelocity = 0f
+        val flingBehavior =
+            object : FlingBehavior {
+                override suspend fun ScrollScope.performFling(initialVelocity: Float): Float {
+                    flingVelocity = initialVelocity
+                    return 0f
+                }
+            }
+        val focusRequester = FocusRequester()
+        rule.setContent {
+            CompositionLocalProvider(LocalLayoutDirection provides Ltr) {
+                Box(
+                    Modifier.size(100.dp)
+                        .scrollableArea(
+                            state = scrollableState,
+                            orientation = Horizontal,
+                            reverseScrolling = true,
+                            flingBehavior = flingBehavior,
+                        )
+                ) {
+                    Box(Modifier.size(100.dp).focusRequester(focusRequester).focusable())
+                }
+            }
+        }
+        rule.runOnIdle { assertThat(focusRequester.requestFocus()).isTrue() }
+
+        rule.sendIndirectPointerInput(
+            indirectPointerEventPrimaryDirectionalMotionAxis =
+                IndirectPointerEventPrimaryDirectionalMotionAxis.X,
+            inputDeviceSize = horizontalExternalInputDeviceSize,
+        ) {
+            swipe(start = endOffsetForXAxisMovement, end = startOffsetForXAxisMovement)
+        }
+
+        // reverseScrolling reverses indirect pointer input, so a backward swipe scrolls forward.
+        rule.runOnIdle {
+            assertThat(total).isGreaterThan(0f)
+            assertThat(flingVelocity).isGreaterThan(0f)
+        }
+    }
+
+    @Test
+    fun horizontalIndirectPointer_rtlReverseScrolling_forwardSwipe_scrollsBackward() {
+        var total = 0f
+        val scrollableState =
+            ScrollableState(
+                consumeScrollDelta = {
+                    total += it
+                    it
+                }
+            )
+        var flingVelocity = 0f
+        val flingBehavior =
+            object : FlingBehavior {
+                override suspend fun ScrollScope.performFling(initialVelocity: Float): Float {
+                    flingVelocity = initialVelocity
+                    return 0f
+                }
+            }
+        val focusRequester = FocusRequester()
+        rule.setContent {
+            CompositionLocalProvider(LocalLayoutDirection provides Rtl) {
+                Box(
+                    Modifier.size(100.dp)
+                        .scrollableArea(
+                            state = scrollableState,
+                            orientation = Horizontal,
+                            reverseScrolling = true,
+                            flingBehavior = flingBehavior,
+                        )
+                ) {
+                    Box(Modifier.size(100.dp).focusRequester(focusRequester).focusable())
+                }
+            }
+        }
+        rule.runOnIdle { assertThat(focusRequester.requestFocus()).isTrue() }
+
+        rule.sendIndirectPointerInput(
+            indirectPointerEventPrimaryDirectionalMotionAxis =
+                IndirectPointerEventPrimaryDirectionalMotionAxis.X,
+            inputDeviceSize = horizontalExternalInputDeviceSize,
+        ) {
+            swipe(start = startOffsetForXAxisMovement, end = endOffsetForXAxisMovement)
+        }
+
+        // reverseScrolling applies but RTL doesn't, so a forward swipe scrolls backward.
+        rule.runOnIdle {
+            assertThat(total).isLessThan(0f)
+            assertThat(flingVelocity).isLessThan(0f)
+        }
+    }
+
+    @Test
+    fun horizontalIndirectPointer_rtlReverseScrolling_backwardSwipe_scrollsForward() {
+        var total = 0f
+        val scrollableState =
+            ScrollableState(
+                consumeScrollDelta = {
+                    total += it
+                    it
+                }
+            )
+        var flingVelocity = 0f
+        val flingBehavior =
+            object : FlingBehavior {
+                override suspend fun ScrollScope.performFling(initialVelocity: Float): Float {
+                    flingVelocity = initialVelocity
+                    return 0f
+                }
+            }
+        val focusRequester = FocusRequester()
+        rule.setContent {
+            CompositionLocalProvider(LocalLayoutDirection provides Rtl) {
+                Box(
+                    Modifier.size(100.dp)
+                        .scrollableArea(
+                            state = scrollableState,
+                            orientation = Horizontal,
+                            reverseScrolling = true,
+                            flingBehavior = flingBehavior,
+                        )
+                ) {
+                    Box(Modifier.size(100.dp).focusRequester(focusRequester).focusable())
+                }
+            }
+        }
+        rule.runOnIdle { assertThat(focusRequester.requestFocus()).isTrue() }
+
+        rule.sendIndirectPointerInput(
+            indirectPointerEventPrimaryDirectionalMotionAxis =
+                IndirectPointerEventPrimaryDirectionalMotionAxis.X,
+            inputDeviceSize = horizontalExternalInputDeviceSize,
+        ) {
+            swipe(start = endOffsetForXAxisMovement, end = startOffsetForXAxisMovement)
+        }
+
+        // reverseScrolling applies but RTL doesn't, so a backward swipe scrolls forward.
+        rule.runOnIdle {
+            assertThat(total).isGreaterThan(0f)
+            assertThat(flingVelocity).isGreaterThan(0f)
+        }
+    }
+
+    @Test
+    fun verticalIndirectPointer_rtl_forwardSwipe_scrollsForward() {
+        var total = 0f
+        val scrollableState =
+            ScrollableState(
+                consumeScrollDelta = {
+                    total += it
+                    it
+                }
+            )
+        var flingVelocity = 0f
+        val flingBehavior =
+            object : FlingBehavior {
+                override suspend fun ScrollScope.performFling(initialVelocity: Float): Float {
+                    flingVelocity = initialVelocity
+                    return 0f
+                }
+            }
+        val focusRequester = FocusRequester()
+        rule.setContent {
+            CompositionLocalProvider(LocalLayoutDirection provides Rtl) {
+                Box(
+                    Modifier.size(100.dp)
+                        .scrollableArea(
+                            state = scrollableState,
+                            orientation = Vertical,
+                            reverseScrolling = false,
+                            flingBehavior = flingBehavior,
+                        )
+                ) {
+                    Box(Modifier.size(100.dp).focusRequester(focusRequester).focusable())
+                }
+            }
+        }
+        rule.runOnIdle { assertThat(focusRequester.requestFocus()).isTrue() }
+
+        rule.sendIndirectPointerInput(
+            indirectPointerEventPrimaryDirectionalMotionAxis =
+                IndirectPointerEventPrimaryDirectionalMotionAxis.X,
+            inputDeviceSize = horizontalExternalInputDeviceSize,
+        ) {
+            swipe(start = startOffsetForXAxisMovement, end = endOffsetForXAxisMovement)
+        }
+
+        // RTL doesn't affect vertical scrolling, so a forward swipe scrolls forward.
+        rule.runOnIdle {
+            assertThat(total).isGreaterThan(0f)
+            assertThat(flingVelocity).isGreaterThan(0f)
+        }
+    }
+
+    @Test
+    fun verticalIndirectPointer_rtl_backwardSwipe_scrollsBackward() {
+        var total = 0f
+        val scrollableState =
+            ScrollableState(
+                consumeScrollDelta = {
+                    total += it
+                    it
+                }
+            )
+        var flingVelocity = 0f
+        val flingBehavior =
+            object : FlingBehavior {
+                override suspend fun ScrollScope.performFling(initialVelocity: Float): Float {
+                    flingVelocity = initialVelocity
+                    return 0f
+                }
+            }
+        val focusRequester = FocusRequester()
+        rule.setContent {
+            CompositionLocalProvider(LocalLayoutDirection provides Rtl) {
+                Box(
+                    Modifier.size(100.dp)
+                        .scrollableArea(
+                            state = scrollableState,
+                            orientation = Vertical,
+                            reverseScrolling = false,
+                            flingBehavior = flingBehavior,
+                        )
+                ) {
+                    Box(Modifier.size(100.dp).focusRequester(focusRequester).focusable())
+                }
+            }
+        }
+        rule.runOnIdle { assertThat(focusRequester.requestFocus()).isTrue() }
+
+        rule.sendIndirectPointerInput(
+            indirectPointerEventPrimaryDirectionalMotionAxis =
+                IndirectPointerEventPrimaryDirectionalMotionAxis.X,
+            inputDeviceSize = horizontalExternalInputDeviceSize,
+        ) {
+            swipe(start = endOffsetForXAxisMovement, end = startOffsetForXAxisMovement)
+        }
+
+        // RTL doesn't affect vertical scrolling, so a backward swipe scrolls backward.
+        rule.runOnIdle {
+            assertThat(total).isLessThan(0f)
+            assertThat(flingVelocity).isLessThan(0f)
+        }
+    }
+
+    @OptIn(ExperimentalFoundationApi::class)
+    @Test
+    fun horizontalIndirectPointer_rtl_flagDisabled_forwardSwipe_scrollsBackward() {
+        val previousValue = ComposeFoundationFlags.isIndirectPointerRtlScrollDirectionFixEnabled
+        ComposeFoundationFlags.isIndirectPointerRtlScrollDirectionFixEnabled = false
+        try {
+            var total = 0f
+            val scrollableState =
+                ScrollableState(
+                    consumeScrollDelta = {
+                        total += it
+                        it
+                    }
+                )
+            var flingVelocity = 0f
+            val flingBehavior =
+                object : FlingBehavior {
+                    override suspend fun ScrollScope.performFling(initialVelocity: Float): Float {
+                        flingVelocity = initialVelocity
+                        return 0f
+                    }
+                }
+            val focusRequester = FocusRequester()
+            rule.setContent {
+                CompositionLocalProvider(LocalLayoutDirection provides Rtl) {
+                    Box(
+                        Modifier.size(100.dp)
+                            .scrollableArea(
+                                state = scrollableState,
+                                orientation = Horizontal,
+                                reverseScrolling = false,
+                                flingBehavior = flingBehavior,
+                            )
+                    ) {
+                        Box(Modifier.size(100.dp).focusRequester(focusRequester).focusable())
+                    }
+                }
+            }
+            rule.runOnIdle { assertThat(focusRequester.requestFocus()).isTrue() }
+
+            rule.sendIndirectPointerInput(
+                indirectPointerEventPrimaryDirectionalMotionAxis =
+                    IndirectPointerEventPrimaryDirectionalMotionAxis.X,
+                inputDeviceSize = horizontalExternalInputDeviceSize,
+            ) {
+                swipe(start = startOffsetForXAxisMovement, end = endOffsetForXAxisMovement)
+            }
+
+            // With the fix disabled, indirect pointer input is mirrored in RTL, so a forward swipe
+            // scrolls backward.
+            rule.runOnIdle {
+                assertThat(total).isLessThan(0f)
+                assertThat(flingVelocity).isLessThan(0f)
+            }
+        } finally {
+            ComposeFoundationFlags.isIndirectPointerRtlScrollDirectionFixEnabled = previousValue
+        }
+    }
+
+    @OptIn(ExperimentalFoundationApi::class)
+    @Test
+    fun horizontalIndirectPointer_rtl_flagDisabled_backwardSwipe_scrollsForward() {
+        val previousValue = ComposeFoundationFlags.isIndirectPointerRtlScrollDirectionFixEnabled
+        ComposeFoundationFlags.isIndirectPointerRtlScrollDirectionFixEnabled = false
+        try {
+            var total = 0f
+            val scrollableState =
+                ScrollableState(
+                    consumeScrollDelta = {
+                        total += it
+                        it
+                    }
+                )
+            var flingVelocity = 0f
+            val flingBehavior =
+                object : FlingBehavior {
+                    override suspend fun ScrollScope.performFling(initialVelocity: Float): Float {
+                        flingVelocity = initialVelocity
+                        return 0f
+                    }
+                }
+            val focusRequester = FocusRequester()
+            rule.setContent {
+                CompositionLocalProvider(LocalLayoutDirection provides Rtl) {
+                    Box(
+                        Modifier.size(100.dp)
+                            .scrollableArea(
+                                state = scrollableState,
+                                orientation = Horizontal,
+                                reverseScrolling = false,
+                                flingBehavior = flingBehavior,
+                            )
+                    ) {
+                        Box(Modifier.size(100.dp).focusRequester(focusRequester).focusable())
+                    }
+                }
+            }
+            rule.runOnIdle { assertThat(focusRequester.requestFocus()).isTrue() }
+
+            rule.sendIndirectPointerInput(
+                indirectPointerEventPrimaryDirectionalMotionAxis =
+                    IndirectPointerEventPrimaryDirectionalMotionAxis.X,
+                inputDeviceSize = horizontalExternalInputDeviceSize,
+            ) {
+                swipe(start = endOffsetForXAxisMovement, end = startOffsetForXAxisMovement)
+            }
+
+            // With the fix disabled, indirect pointer input is mirrored in RTL, so a backward swipe
+            // scrolls forward.
+            rule.runOnIdle {
+                assertThat(total).isGreaterThan(0f)
+                assertThat(flingVelocity).isGreaterThan(0f)
+            }
+        } finally {
+            ComposeFoundationFlags.isIndirectPointerRtlScrollDirectionFixEnabled = previousValue
+        }
     }
 
     @Test

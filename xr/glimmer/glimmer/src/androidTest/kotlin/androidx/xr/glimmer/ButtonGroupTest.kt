@@ -994,31 +994,24 @@ class ButtonGroupTest(private val layoutDirection: LayoutDirection) {
 
     /**
      * Moves the current indirect pointer gesture by [distance] towards the end of the content (or
-     * towards the start, if negative).
-     *
-     * In RTL, scrollable components invert indirect pointer input along the horizontal axis (see
-     * ScrollableDefaults.reverseDirection), so moving towards negative x scrolls forwards.
+     * towards the start, if negative). Indirect pointer input is not mirrored in RTL.
      */
     private fun indirectScrollForwardBy(distance: Dp) {
-        val physicalDistance = if (isRtl) -distance else distance
         rule.sendGlimmerIndirectPointerInput {
-            moveBy(Offset(with(ButtonGroupTestDensity) { physicalDistance.toPx() }, 0f))
+            moveBy(Offset(with(ButtonGroupTestDensity) { distance.toPx() }, 0f))
         }
     }
 
     /**
      * Performs a complete, fast indirect pointer gesture (down, quick moves, up) of [distance]
      * towards the end of the content (or towards the start, if negative), so that the gesture ends
-     * with a high velocity and triggers a fling.
-     *
-     * See [indirectScrollForwardBy] for how the direction is mirrored in RTL.
+     * with a high velocity and triggers a fling. Indirect pointer input is not mirrored in RTL.
      */
     private fun indirectFlingForwardBy(distance: Dp) {
-        val physicalDistance = if (isRtl) -distance else distance
         rule.sendGlimmerIndirectPointerInput {
             down(inputDeviceCenter)
             evenlyDividedMoveX(
-                distance = with(ButtonGroupTestDensity) { physicalDistance.toPx() },
+                distance = with(ButtonGroupTestDensity) { distance.toPx() },
                 steps = defaultStepCountForMoveToVelocityTrigger,
                 duration = FastFlingDurationMillis,
             )

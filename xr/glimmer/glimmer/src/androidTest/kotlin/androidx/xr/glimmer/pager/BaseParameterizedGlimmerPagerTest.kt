@@ -33,7 +33,8 @@ open class BaseParameterizedGlimmerPagerTest {
         val reverseLayout: Boolean = false,
         val layoutDirection: LayoutDirection = LayoutDirection.Ltr,
     ) {
-        val scrollSign: Int
+        /** Scroll sign for touch drags, which are mirrored in RTL unlike indirect pointer input. */
+        val touchScrollSign: Int
             get() = if (reverseLayout == (layoutDirection == LayoutDirection.Rtl)) 1 else -1
     }
 
