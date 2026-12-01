@@ -868,6 +868,26 @@ class BackupRestoreExtensionTest {
     }
 
     @Test
+    fun testedApksForMatchesOnlyTheSuiteTestedApplication() {
+        val testedApk = tempFolder.newFile("app-debug.apk")
+        val testApk = tempFolder.newFile("app-debug-backupTest.apk")
+        val extension = BackupRestoreExtension()
+        val suiteFile =
+            suitePropertiesFile(
+                TESTED_APPLICATION_ID to PACKAGE,
+                "com.android.agp.test.TEST_APKS" to testApk.path,
+                "com.android.agp.test.TESTED_APKS" to testedApk.path,
+            )
+        val props = extension.suiteProperties(suiteFile.path)
+
+        assertEquals(listOf(testedApk.toPath()), extension.testedApksFor(PACKAGE, props))
+        assertEquals(emptyList(), extension.testedApksFor("com.example.other", props))
+        // The APK files of a suite that doesn't name its tested application may be of any app.
+        props.remove(TESTED_APPLICATION_ID)
+        assertEquals(emptyList(), extension.testedApksFor(PACKAGE, props))
+    }
+
+    @Test
     fun thereAreNoSuitePropertiesOutsideOfATestSuite() {
         val extension = BackupRestoreExtension()
 
@@ -1151,6 +1171,52 @@ class BackupRestoreExtensionTest {
         assertNull(record.steps.single().n)
         assertEquals("Prepare", record.steps.single().name)
         assertEquals("PASSED", record.steps.single().status)
+    }
+
+    /** The controller of the app that the suite tests gets its APK files, to reinstall it with. */
+    @Test
+    fun resolveParameterGivesTheControllerTheApksOfTheTestedApp() = withSuiteSink { sink ->
+        device.stubOnlineDevices(FAKE_SERIAL to 34)
+        device.onShell { command ->
+            if (command.startsWith("pm clear ") || command.startsWith("pm install ")) {
+                shellOutput("Success\n")
+            } else {
+                null
+            }
+        }
+        val suiteFile =
+            suitePropertiesFile(
+                TESTED_APPLICATION_ID to "com.example.outer",
+                "com.android.agp.test.TESTED_APKS" to tempFolder.newFile("app-debug.apk").path,
+            )
+        val extension = BackupRestoreExtension({ device.session }, sink, { suiteFile.path })
+        val testClass = childContext(context, CLASS_ID, suiteSink = sink)
+        val test =
+            childContext(
+                testClass,
+                TEST_ID,
+                suiteSink = sink,
+                testClass = AutomaticallyIsolatedConfiguredClass::class.java,
+            )
+        val method =
+            BackupRestoreExtensionTest::class
+                .java
+                .getDeclaredMethod(
+                    "dummyMethod",
+                    BackupRestoreController::class.java,
+                    String::class.java,
+                )
+        extension.beforeAll(testClass)
+        extension.beforeEach(test)
+
+        val controller =
+            extension.resolveParameter(parameterContext(method, 0), test) as BackupRestoreController
+        val installs = pmInstalls()
+        runBlocking { controller.reinstallApp() }
+
+        assertEquals(installs + 1, pmInstalls())
+        extension.afterEach(test)
+        extension.afterAll(testClass)
     }
 
     @Test

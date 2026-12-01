@@ -60,6 +60,12 @@ public class JavaBackupRestoreTest {
     }
 
     @Test
+    public void testAppResetModeConstants() {
+        assertEquals("CLEAR_DATA", AppResetMode.CLEAR_DATA.toString());
+        assertEquals("REINSTALL", AppResetMode.REINSTALL.toString());
+    }
+
+    @Test
     public void testCustomDataDomain() {
         StorageDomain.CustomData customData =
                 new StorageDomain.CustomData(
@@ -134,6 +140,7 @@ public class JavaBackupRestoreTest {
         BackupRestoreController target = org.mockito.Mockito.mock(BackupRestoreController.class);
         ListenableFuture<BackupRestoreController> future = device.stopAppAsync();
         ListenableFuture<BackupRestoreController> uninstallFuture = device.uninstallAppAsync();
+        ListenableFuture<BackupRestoreController> reinstallFuture = device.reinstallAppAsync();
         ListenableFuture<BackupRestoreController> flowFuture =
                 device.runBackupRestoreFlowAsync(
                         new StorageDomain.Preference("prefs", "key", "val"),
@@ -145,11 +152,29 @@ public class JavaBackupRestoreTest {
                         java.nio.file.Paths.get("/tmp"),
                         BackupTransportMode.DEVICE_TO_DEVICE,
                         target);
+        ListenableFuture<BackupRestoreController> reinstallFlowFuture =
+                device.runBackupRestoreFlowAsync(
+                        new StorageDomain.Preference("prefs", "key", "val"),
+                        java.nio.file.Paths.get("/tmp"),
+                        BackupTransportMode.DEVICE_TO_DEVICE,
+                        target,
+                        AppResetMode.REINSTALL);
+        ListenableFuture<BackupRestoreController> multiReinstallFlowFuture =
+                device.runBackupRestoreFlowAsync(
+                        Collections.singletonList(
+                                new StorageDomain.Preference("prefs", "key", "val")),
+                        java.nio.file.Paths.get("/tmp"),
+                        BackupTransportMode.DEVICE_TO_DEVICE,
+                        target,
+                        AppResetMode.REINSTALL);
         // Simply asserting that async methods compile and exist on the interface for Java
         // consumers.
         org.junit.Assert.assertNull(future);
         org.junit.Assert.assertNull(uninstallFuture);
+        org.junit.Assert.assertNull(reinstallFuture);
         org.junit.Assert.assertNull(flowFuture);
         org.junit.Assert.assertNull(crossDeviceFlowFuture);
+        org.junit.Assert.assertNull(reinstallFlowFuture);
+        org.junit.Assert.assertNull(multiReinstallFlowFuture);
     }
 }

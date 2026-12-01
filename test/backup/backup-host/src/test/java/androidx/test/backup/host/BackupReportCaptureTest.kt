@@ -2186,6 +2186,46 @@ class BackupReportCaptureTest {
             assertTrue(bounded.bytes.size <= HostLogCollector.MAX_HOST_LOG_BYTES)
         }
 
+    @Test
+    fun reinstallAppAndReinstallResetModeRecordClearPhaseSteps() = withSuiteSink { sink ->
+        stubHealthyDevice(sourceDevice)
+        val extension = BackupRestoreExtension({ sourceDevice.session }, sink)
+        val classCtx = childContext(rootContext, CLASS_ID, suiteSink = sink)
+        val testCtx = childContext(classCtx, TEST_ID, suiteSink = sink)
+        extension.beforeAll(classCtx)
+        extension.beforeEach(testCtx)
+        val controller =
+            newController(
+                sourceDevice,
+                apiLevel = 31,
+                testedApks = listOf(tempFolder.newFile("app-debug.apk").toPath()),
+            )
+        extension.track(testCtx, controller)
+
+        runBlocking {
+            controller.performBackup(
+                BackupTransportMode.LOCAL,
+                tempFolder.newFolder("reinstall-call").toPath(),
+            )
+            controller.reinstallApp()
+            controller.runBackupRestoreFlow(
+                StorageDomain.Preference("prefs", "theme", "dark"),
+                tempFolder.newFolder("reinstall-flow").toPath(),
+                BackupTransportMode.DEVICE_TO_DEVICE,
+                resetMode = AppResetMode.REINSTALL,
+            )
+        }
+
+        extension.afterEach(testCtx)
+        extension.afterAll(classCtx)
+
+        // The call between a backup and a restore, then the stage of the flow.
+        assertEquals(
+            listOf("Clear", "Clear"),
+            sink.recordOf(testCtx).steps.filter { it.call == "reinstallApp()" }.map { it.name },
+        )
+    }
+
     @BackupRestoreConfig(applicationId = PACKAGE)
     private class ConstructorInjectedDummyTestClass(val controller: BackupRestoreController)
 
@@ -2196,12 +2236,14 @@ class BackupReportCaptureTest {
         backupService: BackupService = fakeZipBackupService(mapOf("app_backup" to ByteArray(64))),
         telemetrySink: MutableMap<String, String>? = null,
         facts: DeviceFacts? = null,
+        testedApks: List<Path> = emptyList(),
     ): BackupRestoreControllerImpl =
         BackupRestoreControllerImpl(
                 adbSession = adbDevice.session,
                 serialNumber = adbDevice.serialNumber,
                 apiLevel = apiLevel,
                 applicationId = PACKAGE,
+                testedApks = testedApks,
                 telemetryPublisher = telemetrySink?.let { sink -> { k, v -> sink[k] = v } },
                 backupServiceProvider = { backupService },
             )
