@@ -640,6 +640,27 @@ private constructor(
         return composeTest.hasPendingWork()
     }
 
+    /**
+     * Runs [block] every time a [Snapshot][androidx.compose.runtime.snapshots.Snapshot] is applied
+     * to global state, from now until the test finishes or the returned [ObserverHandle] is
+     * disposed.
+     *
+     * Use this to check invariants that must hold after every state change, not only where the test
+     * asserts. [block] runs in a read-only snapshot, on the thread that applied the snapshot, and
+     * can't write to snapshot state, look up nodes or synchronize. Errors that it throws are
+     * rethrown on the test thread at the next synchronization, such as [waitForIdle], or when the
+     * test finishes. See [ComposeTestRule.runOnEachSnapshotApply] for details.
+     *
+     * After the test, whether it passed or failed, this rule checks pending writes to global state,
+     * then stops the blocks that the test hasn't disposed. It does so before [activityRule] closes
+     * the Activity, so state changes made while the Activity closes, e.g. in `onDispose` callbacks,
+     * aren't checked.
+     *
+     * @param block the assertions to run every time a snapshot is applied to global state
+     * @return a handle that stops observing when disposed
+     * @sample androidx.compose.ui.test.junit4.samples.runOnEachSnapshotApplySample
+     * @sample androidx.compose.ui.test.junit4.samples.runOnEachSnapshotApplyScopedSample
+     */
     public override fun runOnEachSnapshotApply(block: () -> Unit): ObserverHandle {
         val handle = composeTest.runOnEachSnapshotApply(block)
         synchronized(snapshotApplyHandles) { snapshotApplyHandles += handle }
