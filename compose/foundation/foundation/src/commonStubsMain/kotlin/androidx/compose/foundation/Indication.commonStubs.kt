@@ -16,8 +16,12 @@
 
 package androidx.compose.foundation
 
-internal actual fun platformIndication(indication: Indication?): Indication? =
-    implementedInJetBrainsFork()
-
 internal actual val isPlatformIndicationRequired: Boolean
     get() = implementedInJetBrainsFork()
+
+internal actual fun platformIndication(indication: Indication): Indication =
+    implementedInJetBrainsFork()
+
+internal actual fun platformIndication(
+    indicationNodeFactory: IndicationNodeFactory
+): IndicationNodeFactory = implementedInJetBrainsFork()

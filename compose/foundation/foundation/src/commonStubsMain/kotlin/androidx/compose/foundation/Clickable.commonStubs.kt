@@ -22,3 +22,6 @@ internal actual fun DelegatableNode.isComposeRootInScrollableContainer(): Boolea
     implementedInJetBrainsFork()
 
 internal actual val TapIndicationDelay: Long = implementedInJetBrainsFork()
+
+internal actual val isRequestFocusOnMouseDown: Boolean
+    get() = implementedInJetBrainsFork()
