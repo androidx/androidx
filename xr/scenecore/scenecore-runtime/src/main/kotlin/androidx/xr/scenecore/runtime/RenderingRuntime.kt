@@ -16,6 +16,7 @@
 
 package androidx.xr.scenecore.runtime
 
+import android.net.Uri
 import androidx.annotation.RestrictTo
 import androidx.xr.runtime.internal.JxrRuntime
 import androidx.xr.runtime.math.BoundingBox
@@ -137,13 +138,22 @@ public interface RenderingRuntime : JxrRuntime {
     public fun destroyExrImage(exrImage: ExrImageResource)
 
     /**
-     * Loads a texture resource for the given asset name or URL. The Coroutine returned by this
-     * method will fire listeners on the UI thread if Runnable::run is supplied.
+     * Loads a texture resource from the application's `assets/` folder.
      *
-     * @param assetName The name of the texture file to load or the URL of the remote texture.
-     * @return A texture.
+     * @param assetName The path of the texture file to load, relative to `assets/`.
+     * @return The loaded texture.
      */
     public suspend fun loadTexture(assetName: String): TextureResource
+
+    /**
+     * Loads a texture resource from a [Uri].
+     *
+     * The URI is handed to the loader as is. Currently, only `http` and `https` URIs are supported.
+     *
+     * @param uri The [Uri] of the image to load.
+     * @return The loaded texture.
+     */
+    public suspend fun loadTextureByUri(uri: Uri): TextureResource
 
     /** Borrows the reflection texture from the currently set environment IBL. */
     public fun borrowReflectionTexture(): TextureResource?

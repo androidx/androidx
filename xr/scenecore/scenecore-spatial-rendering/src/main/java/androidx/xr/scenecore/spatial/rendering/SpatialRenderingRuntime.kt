@@ -17,6 +17,7 @@
 package androidx.xr.scenecore.spatial.rendering
 
 import android.app.Activity
+import android.net.Uri
 import android.os.Looper
 import androidx.annotation.VisibleForTesting
 import androidx.xr.runtime.Config
@@ -190,6 +191,16 @@ private constructor(
         // dispatches its callbacks to the main thread.
         val texture: Texture = impressApi.loadTexture(assetName)
         return texture
+    }
+
+    @SuppressWarnings("RestrictTo")
+    override suspend fun loadTextureByUri(uri: Uri): TextureResource {
+        check(Looper.getMainLooper().isCurrentThread) {
+            "This method must be called on the main thread."
+        }
+        // Impress only treats paths with a lowercase http or https scheme as URLs, and loads any
+        // other path from assets/, so lowercase the scheme.
+        return impressApi.loadTexture(uri.normalizeScheme().toString())
     }
 
     override fun borrowReflectionTexture(): TextureResource? {

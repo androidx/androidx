@@ -19,6 +19,7 @@
 package androidx.xr.scenecore.testing
 
 import android.app.Activity
+import android.net.Uri
 import androidx.kruth.assertThat
 import androidx.xr.runtime.math.FloatSize2d
 import androidx.xr.runtime.math.Matrix3
@@ -501,6 +502,17 @@ class FakeRenderingRuntimeTest {
 
         assertThat(texture).isInstanceOf<FakeTexture>()
         assertThat((texture as FakeTexture).assetName).isEqualTo(textureName)
+    }
+
+    @Test
+    fun loadTextureByUri_returnsFakeTextureWithUriAndEmptyName() = runBlocking {
+        val uri = Uri.parse("https://example.com/texture.png")
+
+        val texture = renderingRuntime.loadTextureByUri(uri)
+
+        assertThat(texture).isInstanceOf<FakeTexture>()
+        assertThat((texture as FakeTexture).uri).isEqualTo(uri)
+        assertThat(texture.assetName).isEmpty()
     }
 
     @Test

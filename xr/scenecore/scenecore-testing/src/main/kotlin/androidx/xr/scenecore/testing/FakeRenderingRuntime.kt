@@ -18,6 +18,7 @@
 
 package androidx.xr.scenecore.testing
 
+import android.net.Uri
 import androidx.annotation.RestrictTo
 import androidx.xr.runtime.Config
 import androidx.xr.runtime.math.BoundingBox
@@ -142,6 +143,9 @@ public class FakeRenderingRuntime(
         FakeTexture(internalRuntime.loadTexture(assetName) as InternalFakeTexture).apply {
             this.assetName = assetName
         }
+
+    override suspend fun loadTextureByUri(uri: Uri): TextureResource =
+        FakeTexture(internalRuntime.loadTextureByUri(uri) as InternalFakeTexture)
 
     /**
      * For test purposes only.

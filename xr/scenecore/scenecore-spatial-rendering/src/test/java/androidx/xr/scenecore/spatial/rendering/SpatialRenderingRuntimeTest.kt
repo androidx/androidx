@@ -19,6 +19,7 @@
 package androidx.xr.scenecore.spatial.rendering
 
 import android.app.Activity
+import android.net.Uri
 import android.widget.FrameLayout
 import androidx.xr.runtime.math.FloatSize2d
 import androidx.xr.runtime.math.Pose
@@ -438,6 +439,40 @@ class SpatialRenderingRuntimeTest {
     }
 
     @Test
+    fun loadTextureByUri_offMainThread_throwsIllegalStateException() {
+        val uri = Uri.parse("https://example.com/texture.png")
+
+        val exception =
+            assertFailsWith<IllegalStateException> {
+                runBlocking(Dispatchers.Default) { renderingRuntime.loadTextureByUri(uri) }
+            }
+
+        assertThat(exception).hasMessageThat().contains("main thread")
+        assertThat(recordingImpressApi.texturePathLoads).isEmpty()
+    }
+
+    @Test
+    fun loadTextureByUri_onMainThread_passesUriStringToImpress() {
+        val uri = Uri.parse("https://example.com/texture.png")
+
+        val texture = runBlocking { renderingRuntime.loadTextureByUri(uri) }
+
+        assertThat(recordingImpressApi.texturePathLoads)
+            .containsExactly("https://example.com/texture.png")
+        assertThat(fakeImpressApi.getTextureImages().values).containsExactly(texture)
+    }
+
+    @Test
+    fun loadTextureByUri_withUppercaseScheme_passesLowercaseSchemeToImpress() {
+        val uri = Uri.parse("HTTPS://example.com/Texture.png")
+
+        runBlocking { renderingRuntime.loadTextureByUri(uri) }
+
+        assertThat(recordingImpressApi.texturePathLoads)
+            .containsExactly("https://example.com/Texture.png")
+    }
+
+    @Test
     fun destroyTexture_removesTexture() {
         val texture = loadTexture() as Texture
         val initialTextureCount = fakeImpressApi.getTextureImages().size
@@ -672,10 +707,12 @@ class SpatialRenderingRuntimeTest {
     }
 }
 
-// Records byte-array load arguments while delegating every call to the underlying ImpressApi.
+// Records byte-array and texture load arguments while delegating every call to the underlying
+// ImpressApi.
 private class RecordingImpressApi(private val delegate: ImpressApi) : ImpressApi by delegate {
     val gltfByteArrayLoads = mutableListOf<Pair<ByteArray, String>>()
     val imageBasedLightingByteArrayLoads = mutableListOf<Pair<ByteArray, String>>()
+    val texturePathLoads = mutableListOf<String>()
 
     override suspend fun loadGltfAsset(data: ByteArray, key: String): GltfModel {
         gltfByteArrayLoads += data to key
@@ -685,5 +722,10 @@ private class RecordingImpressApi(private val delegate: ImpressApi) : ImpressApi
     override suspend fun loadImageBasedLightingAsset(data: ByteArray, key: String): ExrImage {
         imageBasedLightingByteArrayLoads += data to key
         return delegate.loadImageBasedLightingAsset(data, key)
+    }
+
+    override suspend fun loadTexture(path: String): Texture {
+        texturePathLoads += path
+        return delegate.loadTexture(path)
     }
 }
