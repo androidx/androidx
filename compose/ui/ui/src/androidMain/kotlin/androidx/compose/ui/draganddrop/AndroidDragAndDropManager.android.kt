@@ -25,15 +25,22 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.node.ModifierNodeElement
 import androidx.compose.ui.platform.InspectorInfo
+import androidx.compose.ui.unit.Density
 
-/** A Class that provides access [View.OnDragListener] APIs for a [DragAndDropNode]. */
+/**
+ * A Class that provides access [View.OnDragListener] APIs for a [DragAndDropNode].
+ *
+ * Drag start is self-contained: [requestDragAndDropTransfer] calls [View.startDragAndDrop] on
+ * [view]. Event delivery is wired by the owner, which registers this as the [View.OnDragListener]
+ * (or forwards events to [onDrag]).
+ *
+ * @param view the [View] that starts platform drag and drop sessions.
+ * @param density returns the [Density] used to draw the drag decoration. It is read only when a
+ *   transfer starts, so it is safe to pass a lambda reading state that is not yet initialized.
+ */
 internal class AndroidDragAndDropManager(
-    private val startDrag:
-        (
-            transferData: DragAndDropTransferData,
-            decorationSize: Size,
-            drawDragDecoration: DrawScope.() -> Unit,
-        ) -> Boolean
+    private val view: View,
+    private val density: () -> Density,
 ) : View.OnDragListener, DragAndDropManager {
 
     private val rootDragAndDropNode = DragAndDropNode()
@@ -71,7 +78,19 @@ internal class AndroidDragAndDropManager(
                     decorationSize: Size,
                     drawDragDecoration: DrawScope.() -> Unit,
                 ): Boolean {
-                    isTransferStarted = startDrag(transferData, decorationSize, drawDragDecoration)
+                    val shadowBuilder =
+                        ComposeDragShadowBuilder(
+                            density = density(),
+                            decorationSize = decorationSize,
+                            drawDragDecoration = drawDragDecoration,
+                        )
+                    isTransferStarted =
+                        view.startDragAndDrop(
+                            transferData.clipData,
+                            shadowBuilder,
+                            transferData.localState,
+                            transferData.flags,
+                        )
                     return isTransferStarted
                 }
             }
