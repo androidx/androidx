@@ -1615,6 +1615,18 @@ private class MutableRemoteFloatImpl(
         idProvider.provide(creationState).id
 }
 
+private const val FLOAT_ONE_BITS: Int = 0x3f800000
+
+private val REMOTE_FLOAT_ZERO: RemoteFloat = createConstantRemoteFloat(0f)
+private val REMOTE_FLOAT_ONE: RemoteFloat = createConstantRemoteFloat(1f)
+
+private fun createConstantRemoteFloat(value: Float): RemoteFloat =
+    RemoteFloat(
+        constantValueOrNull = value,
+        cacheKey = RemoteConstantCacheKey(value, retainState = false),
+        arrayProvider = { _ -> floatArrayOf(value) },
+    )
+
 /**
  * Creates a [RemoteFloat] from a constant [Float] [value].
  *
@@ -1622,16 +1634,20 @@ private class MutableRemoteFloatImpl(
  * @return A [RemoteFloat] representing the constant float.
  */
 public fun RemoteFloat(value: Float): RemoteFloat =
-    RemoteFloat(
-        constantValueOrNull = if (RemoteFloat.isConstant(value)) value else null,
-        cacheKey =
+    when (value.toRawBits()) {
+        0 -> REMOTE_FLOAT_ZERO
+        FLOAT_ONE_BITS -> REMOTE_FLOAT_ONE
+        else ->
             if (RemoteFloat.isConstant(value)) {
-                RemoteConstantCacheKey(value)
+                createConstantRemoteFloat(value)
             } else {
-                RemoteStateIdKey(Utils.idFromNan(value))
-            },
-        arrayProvider = { _ -> floatArrayOf(value) },
-    )
+                RemoteFloat(
+                    constantValueOrNull = null,
+                    cacheKey = RemoteStateIdKey(Utils.idFromNan(value)),
+                    arrayProvider = { _ -> floatArrayOf(value) },
+                )
+            }
+    }
 
 /**
  * Creates a [RemoteFloat] from a lambda evaluated within [RemoteComposeCreationState].

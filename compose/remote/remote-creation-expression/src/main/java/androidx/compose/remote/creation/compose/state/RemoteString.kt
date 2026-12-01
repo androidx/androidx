@@ -1191,7 +1191,7 @@ private class MutableRemoteStringImpl(
 public fun RemoteString(value: String): RemoteString =
     RemoteString(
         constantValueOrNull = value,
-        cacheKey = RemoteConstantCacheKey(value),
+        cacheKey = RemoteConstantCacheKey(value, retainState = false),
         lazyRemoteString =
             object : LazyRemoteString {
                 override fun reserveTextId(creationState: RemoteComposeCreationState) =

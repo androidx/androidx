@@ -19,6 +19,8 @@ package androidx.compose.remote.creation.compose.state
 import androidx.compose.remote.core.RemoteContext
 import androidx.compose.remote.core.operations.Utils
 import com.google.common.truth.Truth.assertThat
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.atomic.AtomicInteger
 import kotlin.test.assertFails
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -551,5 +553,97 @@ class RemoteStateCacheKeyTest {
                 ) and foldAndIdMask
             )
             .isEqualTo(FLAG_CAN_CONSTANT_FOLD or FLAG_HAS_STATE_ID)
+    }
+
+    @Test
+    fun constantSingletons_reuseInstancesAndPreserveSignedZero() {
+        assertThat(RemoteBoolean(true)).isSameInstanceAs(RemoteBoolean(true))
+        assertThat(RemoteBoolean(false)).isSameInstanceAs(RemoteBoolean(false))
+        assertThat(RemoteBoolean(true)).isNotSameInstanceAs(RemoteBoolean(false))
+
+        assertThat(RemoteFloat(0f)).isSameInstanceAs(RemoteFloat(0f))
+        assertThat(RemoteFloat(1f)).isSameInstanceAs(RemoteFloat(1f))
+        val negZero = RemoteFloat(-0f)
+        assertThat(negZero).isNotSameInstanceAs(RemoteFloat(0f))
+        assertThat(negZero.constantValue.toRawBits()).isEqualTo((-0f).toRawBits())
+
+        assertThat(RemoteInt(0)).isSameInstanceAs(RemoteInt(0))
+        assertThat(RemoteInt(1)).isSameInstanceAs(RemoteInt(1))
+    }
+
+    @Test
+    fun constantCacheKey_skipsWeakRefForSelfReconstructibleConstantsAndRetainsOthers() {
+        val selfReconstructible: List<RemoteValue<*>> =
+            listOf(
+                RemoteFloat(3.5f),
+                RemoteFloat(0f),
+                RemoteFloat(-0f),
+                RemoteInt(42),
+                RemoteInt(1),
+                RemoteBoolean(true),
+                RemoteLong(7L),
+                RemoteString("hello"),
+            )
+
+        for (value in selfReconstructible) {
+            val key = value.cacheKey as RemoteConstantCacheKey
+            assertThat(key.getState()).isNull()
+            assertThat(key.getOrCreateValueOrNull()).isEqualTo(value)
+            assertThat(key.expressionFlags)
+                .isEqualTo(RemoteConstantCacheKey(key.value).expressionFlags)
+        }
+
+        val reconstructedNegZero = RemoteFloat(-0f).cacheKey.getOrCreateValueOrNull() as RemoteFloat
+        assertThat(reconstructedNegZero.constantValue.toRawBits()).isEqualTo((-0f).toRawBits())
+
+        // Reconstructing RemoteBoolean from constant RemoteInt folds to singletons without WeakRef.
+        val reconstructedTrue =
+            BooleanOperationKey.RemoteBoolean.reconstruct(listOf(RemoteInt(1))) as RemoteBoolean
+        val reconstructedFalse =
+            BooleanOperationKey.RemoteBoolean.reconstruct(listOf(RemoteInt(0))) as RemoteBoolean
+        assertThat(reconstructedTrue).isSameInstanceAs(RemoteBoolean(true))
+        assertThat(reconstructedFalse).isSameInstanceAs(RemoteBoolean(false))
+        assertThat((RemoteBoolean(RemoteInt(1)).cacheKey as RemoteConstantCacheKey).getState())
+            .isNull()
+
+        // Non-self-reconstructible constants (e.g. RemoteEnum) retain their state weakly.
+        val enumVal = RemoteEnum(PlainNonRemoteOperationEnum.Alpha)
+        assertThat((enumVal.cacheKey as BaseRemoteStateCacheKey).getState())
+            .isSameInstanceAs(enumVal)
+
+        // Public constructor defaults to retaining state weakly for custom/platform constants.
+        val customKey = RemoteConstantCacheKey("url://image")
+        val customFloat = RemoteFloat(cacheKey = customKey) { 1f.rf }
+        assertThat(customKey.getState()).isSameInstanceAs(customFloat)
+    }
+
+    @Test
+    fun hashCode_zeroHashKeysAreThreadSafe() {
+        val threads = 4
+        val errors = AtomicInteger(0)
+        repeat(200) {
+            val freshZeroKeys =
+                listOf(
+                    RemoteConstantCacheKey(0f, retainState = false),
+                    RemoteConstantCacheKey(0, retainState = false),
+                    RemoteStateIdKey(0),
+                )
+            val startLatch = CountDownLatch(1)
+            val workers =
+                List(threads) {
+                    Thread {
+                        startLatch.await()
+                        for (k in freshZeroKeys) {
+                            if (k.hashCode() != 1) {
+                                errors.incrementAndGet()
+                            }
+                        }
+                    }
+                        .apply { start() }
+                }
+            startLatch.countDown()
+            workers.forEach { it.join() }
+        }
+        assertThat(errors.get()).isEqualTo(0)
     }
 }

@@ -306,7 +306,7 @@ public fun RemoteLong(value: Long): RemoteLong =
     RemoteLongImpl(
         low = RemoteInt(value.toInt()),
         high = RemoteInt((value shr 32).toInt()),
-        cacheKey = RemoteConstantCacheKey(value),
+        cacheKey = RemoteConstantCacheKey(value, retainState = false),
         idProvider = { creationState -> creationState.document.addLongConstant(value).id },
     )
 
