@@ -355,4 +355,10 @@ public class FlagsTest {
                 .isEqualTo("com.android.appsearch.flags."
                         + "enable_handle_zero_filled_magic_recovery");
     }
+
+    @Test
+    public void testFlagValue_enablePinyinTransliteration() {
+        assertThat(Flags.FLAG_ENABLE_PINYIN_TRANSLITERATION)
+                .isEqualTo("com.android.appsearch.flags.enable_pinyin_transliteration");
+    }
 }

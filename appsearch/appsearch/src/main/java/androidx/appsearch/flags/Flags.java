@@ -365,6 +365,13 @@ public final class Flags {
     public static final String FLAG_ENABLE_HANDLE_ZERO_FILLED_MAGIC_RECOVERY =
             FLAG_PREFIX + "enable_handle_zero_filled_magic_recovery";
 
+    /**
+     * Whether to transliterate Hanzi characters to Pinyin during document indexing and
+     * snippeting in Icing.
+     */
+    public static final String FLAG_ENABLE_PINYIN_TRANSLITERATION =
+            FLAG_PREFIX + "enable_pinyin_transliteration";
+
     // Whether the features should be enabled.
     //
     // In Jetpack, those should always return true.
@@ -797,6 +804,15 @@ public final class Flags {
      */
     public static boolean enableHandleZeroFilledMagicRecovery() {
         // TODO(b/518301754): Enable this once the fix is rolled out to Nextfood in platform.
+        return false;
+    }
+
+    /**
+     * Whether to transliterate Hanzi characters to Pinyin during document indexing and
+     * snippeting in Icing.
+     */
+    public static boolean enablePinyinTransliteration() {
+        // TODO(b/475099184): Enable this once the feature is rolled out to Nextfood in platform.
         return false;
     }
 }
