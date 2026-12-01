@@ -839,6 +839,9 @@ constructor(
         frameLimit: Int?,
         timeLimitNs: Long?,
     ): Deferred<Result3A> {
+        if (graphProcessor.repeatingRequest == null) {
+            return deferredResult3ASubmitFailed
+        }
         val finalAeLockValue = if (aeLockBehavior == null) null else true
         val finalAwbLockValue = if (awbLockBehavior == null) null else true
         val locked3AExitConditions =

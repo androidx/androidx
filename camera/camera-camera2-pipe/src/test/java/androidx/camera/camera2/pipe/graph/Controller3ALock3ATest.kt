@@ -1418,6 +1418,45 @@ internal class Controller3ALock3ATest {
     }
 
     @Test
+    fun testLock3AReturnsSubmitFailedWhenRepeatingRequestClearedAfterConverge() = runTest {
+        val lock3AAsyncTask = async {
+            controller3A.lock3A(
+                aeLockBehavior = Lock3ABehavior.AFTER_NEW_SCAN,
+                afLockBehavior = Lock3ABehavior.AFTER_NEW_SCAN,
+                frameLimit = 5,
+            )
+        }
+        advanceUntilIdle()
+        val eventCountBeforeConverge = captureSequenceProcessor.events.size
+
+        // Complete convergence with Status.OK synchronously before lock3A resumes on
+        // StandardTestDispatcher.
+        listener3A.onRequestSequenceCreated(FakeRequestMetadata(requestNumber = RequestNumber(1)))
+        listener3A.onPartialCaptureResult(
+            FakeRequestMetadata(requestNumber = RequestNumber(1)),
+            CameraFrameNumber(100L),
+            FakeFrameMetadata(
+                frameNumber = CameraFrameNumber(100L),
+                resultMetadata =
+                    mapOf(
+                        CaptureResult.CONTROL_AE_STATE to CaptureResult.CONTROL_AE_STATE_CONVERGED,
+                        CaptureResult.CONTROL_AF_STATE to
+                            CaptureResult.CONTROL_AF_STATE_PASSIVE_FOCUSED,
+                    ),
+            ),
+        )
+
+        // Simulate repeating request being cleared concurrently before lock3A resumes.
+        graphProcessor.repeatingRequest = null
+
+        val result3A = lock3AAsyncTask.await().await()
+        assertThat(result3A.status).isEqualTo(Result3A.Status.SUBMIT_FAILED)
+        assertThat(captureSequenceProcessor.events).hasSize(eventCountBeforeConverge)
+        assertThat(graphState3A.current.aeLock).isFalse()
+        assertThat(graphState3A.current.afLock).isNull()
+    }
+
+    @Test
     fun testLock3ACancelledDuringConvergenceRemovesListenerAndDoesNotLock() = runTest {
         var convergeConditionInvocations = 0
         val lock3AAsyncTask = async {
