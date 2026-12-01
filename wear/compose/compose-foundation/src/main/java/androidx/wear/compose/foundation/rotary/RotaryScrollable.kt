@@ -69,7 +69,6 @@ import androidx.wear.compose.foundation.lazy.ScalingLazyListState
 import androidx.wear.compose.foundation.lazy.TransformingLazyColumn
 import androidx.wear.compose.foundation.lazy.TransformingLazyColumnSnapPoints
 import androidx.wear.compose.foundation.lazy.TransformingLazyColumnSnapPointsProvider
-import androidx.wear.compose.foundation.lazy.TransformingLazyColumnSnapSprings
 import androidx.wear.compose.foundation.lazy.TransformingLazyColumnSnapTarget
 import androidx.wear.compose.foundation.lazy.TransformingLazyColumnState
 import androidx.wear.compose.foundation.lazy.inverseLerp
@@ -1167,8 +1166,7 @@ internal class RotarySnapHandler(
                         } else {
                             spring(
                                 stiffness = defaultStiffness,
-                                visibilityThreshold =
-                                    TransformingLazyColumnSnapSprings.SnapVisibilityThreshold,
+                                visibilityThreshold = SnapVisibilityThreshold,
                             )
                         }
 
@@ -1221,8 +1219,7 @@ internal class RotarySnapHandler(
                     animationSpec =
                         SpringSpec(
                             stiffness = defaultStiffness,
-                            visibilityThreshold =
-                                TransformingLazyColumnSnapSprings.SnapVisibilityThreshold,
+                            visibilityThreshold = SnapVisibilityThreshold,
                         ),
                     sequentialAnimation = (anim.velocity != 0f),
                 ) {
@@ -1328,12 +1325,7 @@ internal class TransformingLazyColumnSnapHandler(
     }
 
     private val snapSpring: SpringSpec<Float>
-        get() =
-            if (snapBack) {
-                TransformingLazyColumnSnapSprings.SnapBackSpring
-            } else {
-                TransformingLazyColumnSnapSprings.SnapForwardSpring
-            }
+        get() = if (snapBack) SnapBackSpring else SnapForwardSpring
 
     /**
      * Springs the list to the target, re-aiming it with its velocity kept when the target moves
@@ -1344,9 +1336,7 @@ internal class TransformingLazyColumnSnapHandler(
      */
     private suspend fun ScrollScope.springToTarget(scrollLogic: RotaryScrollLogic) {
         val anim = AnimationState(0f)
-        repeat(TransformingLazyColumnSnapSprings.MaxRetargets) {
-            if (!springOnce(anim, scrollLogic, reaim = true)) return
-        }
+        repeat(MaxRetargets) { if (!springOnce(anim, scrollLogic, reaim = true)) return }
         // Out of re-aims: settle on the target as it is now, without re-aiming, rather than stop
         // between snap points.
         springOnce(anim, scrollLogic, reaim = false)
@@ -1366,7 +1356,7 @@ internal class TransformingLazyColumnSnapHandler(
         val goal = anim.value + distance
         var previous = anim.value
         var retarget = false
-        anim.animateTo(goal, snapSpring, sequentialAnimation = true) {
+        anim.animateTo(goal, snapSpring, sequentialAnimation = anim.velocity != 0f) {
             val delta = value - previous
             previous = value
             with(scrollLogic) { scroll(delta, state) }
@@ -1378,18 +1368,36 @@ internal class TransformingLazyColumnSnapHandler(
                 cancelAnimation()
             } else if (reaim) {
                 val left = distanceToTarget()
-                if (
-                    targetUpdated ||
-                        left == null ||
-                        abs(left - (goal - value)) >
-                            TransformingLazyColumnSnapSprings.RetargetDriftPx
-                ) {
+                if (targetUpdated || left == null || abs(left - (goal - value)) > RetargetDriftPx) {
                     retarget = true
                     cancelAnimation()
                 }
             }
         }
         return retarget || (reaim && targetUpdated)
+    }
+
+    private companion object {
+        /** Re-aimed on every added step and while items are transformed at the edges. */
+        const val MaxRetargets = 100
+        /** Above the 1px rounding of the layout, which alone must not re-aim the spring. */
+        const val RetargetDriftPx = 1.5f
+
+        /** Settles back on the current snap point; stiffer, as the distance is short. */
+        val SnapBackSpring: SpringSpec<Float> =
+            spring(
+                stiffness = 350f,
+                dampingRatio = 0.75f,
+                visibilityThreshold = SnapVisibilityThreshold,
+            )
+
+        /** Advances to the next snap point. */
+        val SnapForwardSpring: SpringSpec<Float> =
+            spring(
+                stiffness = 200f,
+                dampingRatio = 0.8f,
+                visibilityThreshold = SnapVisibilityThreshold,
+            )
     }
 }
 
@@ -2176,6 +2184,7 @@ private const val AxisScroll = MotionEvent.AXIS_SCROLL
 private const val RotaryInputSource = InputDevice.SOURCE_ROTARY_ENCODER
 
 private const val EdgeVisibilityThreshold = 0.3f
+private const val SnapVisibilityThreshold = 0.1f
 
 /**
  * Small reverse delta threshold required to cancel an active forward/backward rotary snap,

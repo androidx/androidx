@@ -498,18 +498,13 @@ public object TransformingLazyColumnDefaults {
         }
         val minFlingVelocityPx =
             with(density) { TransformingLazyColumnSnapFlingBehavior.MinFlingVelocity.toPx() }
-        val springSnapSpeedThresholdPx =
-            with(density) {
-                TransformingLazyColumnSnapFlingBehavior.SpringSnapSpeedThreshold.toPx()
-            }
         val snapPoints = rememberTransformingLazyColumnSnapPoints(state, snapOffsetPx)
-        return remember(state, decay, snapPoints, minFlingVelocityPx, springSnapSpeedThresholdPx) {
+        return remember(state, decay, snapPoints, minFlingVelocityPx) {
             TransformingLazyColumnSnapFlingBehavior(
                 state = state,
                 snapPoints = snapPoints,
                 decay = decay,
                 minFlingVelocity = minFlingVelocityPx,
-                springSnapSpeedThreshold = springSnapSpeedThresholdPx,
             )
         }
     }
