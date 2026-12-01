@@ -1025,7 +1025,16 @@ public class WebViewFeatureInternal {
      */
     public static final ApiFeature.NoFramework ENQUEUE_PRECONNECT =
             new ApiFeature.NoFramework(WebViewFeature.ENQUEUE_PRECONNECT,
-                    Features.ENQUEUE_PRECONNECT);
+                    Features.ENQUEUE_PRECONNECT) {
+                @Override
+                public boolean isSupportedByWebView() {
+                    if (!super.isSupportedByWebView()) {
+                        return false;
+                    }
+                    // Multi-profile is a requirement for this feature.
+                    return WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE);
+                }
+            };
 
 
     /**
