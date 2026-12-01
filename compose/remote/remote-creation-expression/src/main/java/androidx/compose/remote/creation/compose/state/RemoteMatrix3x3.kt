@@ -212,6 +212,8 @@ private class RemoteMatrix3x3Impl(
         creationState.document.matrixExpression(*arrayProvider(creationState)).id
 
     override fun times(other: RemoteMatrix3x3): RemoteMatrix3x3 {
+        if (isIdentity) return other
+        if (other.isIdentity) return this
         val key = RemoteOperationCacheKey.create(MatrixOperationKey.MUL, this, other)
         return RemoteMatrix3x3Impl(
             cacheKey = key,
