@@ -33,7 +33,6 @@ import androidx.glance.wear.core.WearWidgetRawContent
 
 internal object WearWidgetCapture {
     const val PENDING_INTENT_KEY = "pending_intents"
-    const val CREATION_UPTIME_MILLIS_KEY = "creation_uptime_millis"
 
     private const val TAG = "WearWidgetCapture"
 
@@ -82,11 +81,6 @@ internal object WearWidgetCapture {
 
     fun RemoteCapturedDocument.toBundle(): Bundle {
         return Bundle().addPendingIntentsFrom(this)
-    }
-
-    fun Bundle.addCreationUptimeMillis(creationUptimeMillis: Long): Bundle {
-        putLong(CREATION_UPTIME_MILLIS_KEY, creationUptimeMillis)
-        return this
     }
 
     private fun Bundle.addPendingIntentsFrom(capturedDocument: RemoteCapturedDocument): Bundle {

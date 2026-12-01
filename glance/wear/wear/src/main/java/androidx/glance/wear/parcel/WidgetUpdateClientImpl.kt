@@ -19,7 +19,9 @@ package androidx.glance.wear.parcel
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.os.Bundle
 import android.os.RemoteException
+import android.os.SystemClock
 import android.util.Log
 import androidx.glance.wear.core.WearWidgetRawContent
 import androidx.glance.wear.core.WearWidgetUpdateRequest
@@ -106,7 +108,15 @@ internal class WidgetUpdateClientImpl(
         updateRequest: WearWidgetUpdateRequest,
         rawContent: WearWidgetRawContent,
     ) {
-        val pushData = PushUpdateData(updateRequest, rawContent)
+        val extras =
+            Bundle(rawContent.extras).apply {
+                putLong(CREATION_UPTIME_MILLIS_KEY, SystemClock.uptimeMillis())
+            }
+        val pushData =
+            PushUpdateData(
+                updateRequest,
+                WearWidgetRawContent(rawContent.rcDocument, extras, rawContent.widgetTitle),
+            )
         withTimeout(UPDATE_TIMEOUT) {
             val binder =
                 widgetUpdateBinder
@@ -144,6 +154,9 @@ internal class WidgetUpdateClientImpl(
 
         /** Extra containing the ID of the widget instance to update. */
         internal const val EXTRA_WIDGET_ID = "androidx.glance.wear.EXTRA_WIDGET_ID"
+
+        /** Extra key for the system uptime in milliseconds when the push update API is called. */
+        internal const val CREATION_UPTIME_MILLIS_KEY = "creation_uptime_millis"
 
         /** Create a binder that can be used to request updates from the legacy Tile Renderer. */
         fun createLegacyBinder(
