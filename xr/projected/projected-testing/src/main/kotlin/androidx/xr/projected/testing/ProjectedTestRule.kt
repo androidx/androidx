@@ -338,10 +338,19 @@ public class ProjectedTestRule : TestRule {
      * beforehand, the configured battery state is delivered when the client registers its listener.
      */
     public fun setBatteryState(batteryState: BatteryState) {
+        setRawBatteryState(batteryState.isCharging, batteryState.batteryLevel)
+    }
+
+    /**
+     * Like [setBatteryState], but sends [batteryLevel] as is, without [BatteryState]'s 0 to 100
+     * validation, the way the service reports it (e.g. -1 while the level is unknown).
+     */
+    @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
+    public fun setRawBatteryState(isCharging: Boolean, batteryLevel: Int) {
         val aidlState =
             PlatformBatteryState().apply {
-                isCharging = batteryState.isCharging
-                batteryLevel = batteryState.batteryLevel
+                this.isCharging = isCharging
+                this.batteryLevel = batteryLevel
             }
         fakeProjectedService.notifyBatteryStateChanged(aidlState)
     }

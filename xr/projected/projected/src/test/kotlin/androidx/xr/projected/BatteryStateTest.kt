@@ -17,6 +17,7 @@
 package androidx.xr.projected
 
 import com.google.common.truth.Truth.assertThat
+import kotlin.test.assertFailsWith
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.junit.runners.JUnit4
@@ -45,5 +46,33 @@ class BatteryStateTest {
     fun toString_containsValues() {
         assertThat(BatteryState(isCharging = true, batteryLevel = 80).toString())
             .isEqualTo("BatteryState(isCharging=true, batteryLevel=80)")
+    }
+
+    @Test
+    fun constructor_minLevel_isAccepted() {
+        val state = BatteryState(isCharging = false, batteryLevel = 0)
+
+        assertThat(state.batteryLevel).isEqualTo(0)
+    }
+
+    @Test
+    fun constructor_maxLevel_isAccepted() {
+        val state = BatteryState(isCharging = false, batteryLevel = 100)
+
+        assertThat(state.batteryLevel).isEqualTo(100)
+    }
+
+    @Test
+    fun constructor_levelAbove100_throwsIllegalArgumentException() {
+        assertFailsWith<IllegalArgumentException> {
+            BatteryState(isCharging = false, batteryLevel = 101)
+        }
+    }
+
+    @Test
+    fun constructor_negativeLevel_throwsIllegalArgumentException() {
+        assertFailsWith<IllegalArgumentException> {
+            BatteryState(isCharging = false, batteryLevel = -1)
+        }
     }
 }
