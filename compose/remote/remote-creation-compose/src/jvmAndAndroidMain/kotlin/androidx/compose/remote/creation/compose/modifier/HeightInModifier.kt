@@ -27,6 +27,18 @@ import androidx.compose.runtime.Stable
 
 internal data class HeightInModifier(val min: RemoteDp? = null, val max: RemoteDp? = null) :
     RemoteModifier.Element {
+    init {
+        val minConst = min?.constantValueOrNull
+        val maxConst = max?.constantValueOrNull
+        require(minConst == null || minConst >= 0f) { "min height must be non-negative" }
+        if (maxConst != null) {
+            val effectiveMin = minConst ?: 0f
+            require(maxConst >= effectiveMin) {
+                "min height ($effectiveMin) must be <= max height ($maxConst)"
+            }
+        }
+    }
+
     override fun RemoteStateScope.toRecordingModifierElement(): RecordingModifier.Element =
         with(this as InternalRemoteStateScope) {
             val isPixels = densityBehavior == RemoteDensityBehavior.Pixels
