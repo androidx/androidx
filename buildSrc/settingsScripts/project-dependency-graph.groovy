@@ -42,7 +42,7 @@ class ProjectDependencyGraph {
      */
     private Map<String, Set<String>> projectConsumers = new HashMap<String, Set<String>>()
 
-    private Set<String> publishedLibraryProjects = new HashSet<>()
+    private Set<String> atomicGroupPublishedProjects = new HashSet<>()
     private Set<String> macTargetProjects = new HashSet<>()
 
     /**
@@ -164,11 +164,14 @@ class ProjectDependencyGraph {
      */
     private Set<String> findConstraintReferences(String projectPath) {
         Set<String> constraintReferences = new HashSet()
-        if (!constraintsEnabled || !publishedLibraryProjects.contains(projectPath)) return constraintReferences
+        if (!constraintsEnabled || !atomicGroupPublishedProjects.contains(projectPath)) {
+            return constraintReferences
+        }
         def lastColon = projectPath.lastIndexOf(":")
-        if (lastColon == -1) return constraintReferences
-        allProjectPaths().forEach {
-            if (it.startsWith(projectPath.substring(0, lastColon)) && publishedLibraryProjects.contains(it)) {
+        if (lastColon <= 0) return constraintReferences
+        def parentPrefix = projectPath.substring(0, lastColon + 1)
+        atomicGroupPublishedProjects.forEach {
+            if (it.lastIndexOf(":") == lastColon && it.startsWith(parentPrefix)) {
                 constraintReferences.add(it)
             }
         }
@@ -253,6 +256,8 @@ class ProjectDependencyGraph {
             if (macTargetPattern.matcher(contents).find()) {
                 macTargetProjects.add(projectPath)
             }
+            boolean isPublishedLibrary = false
+            boolean specifiesMavenVersion = false
             for (line in contents.lines()) {
                 Matcher m = projectReferencePattern.matcher(line)
                 if (m.find()) {
@@ -280,8 +285,12 @@ class ProjectDependencyGraph {
                 if (composePlugin.matcher(line).find()) {
                     links.add(":compose:lint:internal-lint-checks")
                 }
-                if (publishedLibrary.matcher(line).find()) {
-                    publishedLibraryProjects.add(projectPath)
+                def uncommentedLine = line.replaceFirst("//.*", "")
+                if (publishedLibrary.matcher(uncommentedLine).find()) {
+                    isPublishedLibrary = true
+                }
+                if (mavenVersion.matcher(uncommentedLine).find()) {
+                    specifiesMavenVersion = true
                 }
                 Matcher publishProject = publishProjectReference.matcher(line)
                 if (publishProject.find()) {
@@ -290,6 +299,9 @@ class ProjectDependencyGraph {
 
                 // Validate certain common DSL setters
                 validateAndroidDsl(line, buildFile)
+            }
+            if (isPublishedLibrary && !specifiesMavenVersion) {
+                atomicGroupPublishedProjects.add(projectPath)
             }
         } else if (!projectDir.exists()) {
             // Remove file existence checking when https://github.com/gradle/gradle/issues/25531 is
@@ -370,12 +382,15 @@ class ProjectDependencyGraph {
     private static Pattern multilineProjectReference = Pattern.compile("project\\(\$")
     private static Pattern inspection = Pattern.compile("packageInspector\\(project, \"(.*)\"\\)")
     private static Pattern composePlugin = Pattern.compile("id\\(\"AndroidXComposePlugin\"\\)")
+    // LINT.IfChange
     private static Pattern publishedLibrary = Pattern.compile(
             "(type = SoftwareType\\.(PUBLISHED_LIBRARY|GRADLE_PLUGIN|ANNOTATION_PROCESSOR|ANNOTATION_PROCESSOR_UTILS|OTHER_CODE_PROCESSOR" +
                     "|STANDALONE_PUBLISHED_LINT|PUBLISHED_LIBRARY_ONLY_USED_BY_KOTLIN_CONSUMERS" +
-                    "|PUBLISHED_TEST_LIBRARY|PUBLISHED_PROTO_LIBRARY|PUBLISHED_KOTLIN_ONLY_TEST_LIBRARY|STUBS)|" +
-                    "publish = Publish\\.SNAPSHOT_AND_RELEASE)"
+                    "|PUBLISHED_TEST_LIBRARY|PUBLISHED_PROTO_LIBRARY|PUBLISHED_KOTLIN_ONLY_TEST_LIBRARY)\\b|" +
+                    "publish = Publish\\.SNAPSHOT_AND_RELEASE\\b)"
     )
+    // LINT.ThenChange(buildSrc/public/src/main/kotlin/androidx/build/SoftwareType.kt)
+    private static Pattern mavenVersion = Pattern.compile("\\bmavenVersion\\s*=")
     private static Pattern publishProjectReference = Pattern.compile("\"(.*):publish\"")
     private static Pattern compileSdk = Pattern.compile("compileSdk(\\D*)([0-9]+)\$")
     private static Pattern minSdk = Pattern.compile("minSdk(\\D*)([0-9]+)\$")
