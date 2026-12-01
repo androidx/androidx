@@ -21,7 +21,6 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.pm.ApplicationInfo
 import android.os.Build
-import android.os.SystemClock
 import android.provider.Settings
 import android.util.Log
 import androidx.annotation.MainThread
@@ -37,7 +36,6 @@ import androidx.glance.wear.core.WearWidgetRawContent
 import androidx.glance.wear.core.WearWidgetUpdateRequest
 import androidx.glance.wear.core.WidgetInstanceId
 import androidx.glance.wear.parcel.WearWidgetCapture
-import androidx.glance.wear.parcel.WearWidgetCapture.addCreationUptimeMillis
 import androidx.glance.wear.parcel.WidgetUpdateClient
 import androidx.glance.wear.parcel.WidgetUpdateClientImpl
 import kotlinx.coroutines.Dispatchers
@@ -288,7 +286,6 @@ internal constructor(
      */
     @RequiresApi(37)
     private suspend fun pushUpdate(context: Context, instanceId: WidgetInstanceId) {
-        val creationUptimeMillis = SystemClock.uptimeMillis()
         val cache = widgetCache ?: WearWidgetCache(context)
         val containerType = cache.getContainerTypeForInstance(instanceId)
         val params = cache.getWidgetParams(containerType, instanceId)
@@ -297,7 +294,6 @@ internal constructor(
             withContext(Dispatchers.Main.immediate) {
                 provideWidgetDataAsRawContent(context, params)
             }
-        rawContent.extras.addCreationUptimeMillis(creationUptimeMillis)
 
         updateClient.pushUpdate(context, WearWidgetUpdateRequest(instanceId), rawContent)
     }

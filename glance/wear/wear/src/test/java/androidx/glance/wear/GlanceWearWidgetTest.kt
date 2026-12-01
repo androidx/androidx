@@ -19,7 +19,6 @@ package androidx.glance.wear
 import android.content.ComponentName
 import android.content.Context
 import android.os.Bundle
-import android.os.SystemClock
 import android.provider.Settings
 import androidx.glance.wear.cache.WearWidgetCache
 import androidx.glance.wear.core.ActiveWearWidgetHandle
@@ -27,8 +26,8 @@ import androidx.glance.wear.core.ContainerInfo
 import androidx.glance.wear.core.WearWidgetParams
 import androidx.glance.wear.core.WearWidgetRawContent
 import androidx.glance.wear.core.WidgetInstanceId
-import androidx.glance.wear.parcel.WearWidgetCapture
 import androidx.glance.wear.parcel.WidgetUpdateClient
+import androidx.glance.wear.parcel.WidgetUpdateClientImpl
 import androidx.test.core.app.ApplicationProvider.getApplicationContext
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.google.common.truth.Truth.assertThat
@@ -197,7 +196,6 @@ class GlanceWearWidgetTest {
                 )
             )
             .thenReturn(testWidgetParams(TEST_INSTANCE_ID))
-        SystemClock.setCurrentTimeMillis(12345L)
 
         widget.triggerUpdate(context, TEST_INSTANCE_ID)
 
@@ -206,7 +204,7 @@ class GlanceWearWidgetTest {
                 eq(context),
                 argThat { instanceId == TEST_INSTANCE_ID },
                 argThat {
-                    extras.getLong(WearWidgetCapture.CREATION_UPTIME_MILLIS_KEY) == 12345L
+                    !extras.containsKey(WidgetUpdateClientImpl.CREATION_UPTIME_MILLIS_KEY)
                 },
             )
     }

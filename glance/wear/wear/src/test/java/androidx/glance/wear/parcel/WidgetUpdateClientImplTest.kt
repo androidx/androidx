@@ -24,6 +24,7 @@ import android.content.IntentFilter
 import android.os.Build
 import android.os.Bundle
 import android.os.Looper
+import android.os.SystemClock
 import android.provider.Settings
 import androidx.core.content.IntentCompat
 import androidx.glance.wear.core.WearWidgetRawContent
@@ -313,6 +314,80 @@ class WidgetUpdateClientImplTest {
     }
 
     @Test
+    fun pushUpdate_addsCreationUptimeMillisToExtrasWithoutMutatingOriginal() = runTest {
+        val instanceId = WidgetInstanceId("ns", 1)
+        val request = WearWidgetUpdateRequest(instanceId)
+        val originalExtras = Bundle().apply { putString("existing_key", "existing_value") }
+        val content = WearWidgetRawContent(byteArrayOf(1, 2, 3), originalExtras, "Test title")
+        val updateClient = WidgetUpdateClientImpl(newTestDispatcher())
+        SystemClock.setCurrentTimeMillis(12345L)
+
+        launch { updateClient.pushUpdate(appContext, request, content) }
+        waitAllScopesIdle()
+
+        assertThat(pushSysUiFakeReceiver.receivedContentParcels).hasSize(1)
+        val receivedContent =
+            WearWidgetRawContent.fromParcel(pushSysUiFakeReceiver.receivedContentParcels.single())
+        assertThat(receivedContent.rcDocument).isEqualTo(byteArrayOf(1, 2, 3))
+        assertThat(receivedContent.widgetTitle).isEqualTo("Test title")
+        assertThat(receivedContent.extras.getString("existing_key")).isEqualTo("existing_value")
+        assertThat(
+                receivedContent.extras.getLong(WidgetUpdateClientImpl.CREATION_UPTIME_MILLIS_KEY)
+            )
+            .isEqualTo(12345L)
+        assertThat(originalExtras.containsKey(WidgetUpdateClientImpl.CREATION_UPTIME_MILLIS_KEY))
+            .isFalse()
+    }
+
+    @Test
+    fun pushUpdate_withEmptyExtras_addsCreationUptimeMillisWithoutMutatingBundleEmpty() = runTest {
+        val instanceId = WidgetInstanceId("ns", 1)
+        val request = WearWidgetUpdateRequest(instanceId)
+        val content = WearWidgetRawContent(byteArrayOf(1), Bundle.EMPTY)
+        val updateClient = WidgetUpdateClientImpl(newTestDispatcher())
+        SystemClock.setCurrentTimeMillis(67890L)
+
+        launch { updateClient.pushUpdate(appContext, request, content) }
+        waitAllScopesIdle()
+
+        assertThat(pushSysUiFakeReceiver.receivedContentParcels).hasSize(1)
+        val receivedContent =
+            WearWidgetRawContent.fromParcel(pushSysUiFakeReceiver.receivedContentParcels.single())
+        assertThat(
+                receivedContent.extras.getLong(WidgetUpdateClientImpl.CREATION_UPTIME_MILLIS_KEY)
+            )
+            .isEqualTo(67890L)
+        assertThat(Bundle.EMPTY.isEmpty).isTrue()
+    }
+
+    @Test
+    fun pushUpdate_queuesUpdatesWhileBinding_recordsTimestampAtCallTime() = runTest {
+        val instanceId = WidgetInstanceId("ns", 1)
+        val request = WearWidgetUpdateRequest(instanceId)
+        val content1 = WearWidgetRawContent(byteArrayOf(1), Bundle.EMPTY)
+        val content2 = WearWidgetRawContent(byteArrayOf(2), Bundle.EMPTY)
+        val updateClient = WidgetUpdateClientImpl(newTestDispatcher())
+
+        SystemClock.setCurrentTimeMillis(1000L)
+        launch { updateClient.pushUpdate(appContext, request, content1) }
+        runCurrent()
+
+        SystemClock.setCurrentTimeMillis(2500L)
+        launch { updateClient.pushUpdate(appContext, request, content2) }
+        waitAllScopesIdle()
+
+        assertThat(pushSysUiFakeReceiver.receivedContentParcels).hasSize(2)
+        val received1 =
+            WearWidgetRawContent.fromParcel(pushSysUiFakeReceiver.receivedContentParcels[0])
+        val received2 =
+            WearWidgetRawContent.fromParcel(pushSysUiFakeReceiver.receivedContentParcels[1])
+        assertThat(received1.extras.getLong(WidgetUpdateClientImpl.CREATION_UPTIME_MILLIS_KEY))
+            .isEqualTo(1000L)
+        assertThat(received2.extras.getLong(WidgetUpdateClientImpl.CREATION_UPTIME_MILLIS_KEY))
+            .isEqualTo(2500L)
+    }
+
+    @Test
     fun pushUpdate_queuesUpdatesWhileBinding() = runTest {
         val instanceId = WidgetInstanceId("ns", 1)
         val request = WearWidgetUpdateRequest(instanceId)
@@ -454,6 +529,7 @@ class WidgetUpdateClientImplTest {
     private class BaseTestUpdateRequester(private val runnable: (IExecutionCallback) -> Unit) :
         IWearWidgetUpdateRequester.Stub() {
         var requestCount = 0
+        val receivedContentParcels = mutableListOf<WearWidgetRawContentParcel>()
 
         override fun getApiVersion() = API_VERSION
 
@@ -465,6 +541,7 @@ class WidgetUpdateClientImplTest {
             callback: IExecutionCallback,
         ) {
             requestCount++
+            receivedContentParcels.add(contentParcel)
             runnable.invoke(callback)
         }
     }
