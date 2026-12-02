@@ -1469,6 +1469,7 @@ abstract class AndroidXImplPlugin @Inject constructor() : Plugin<Project> {
      */
     private fun Project.buildContainsAllStandardProjects(): Boolean {
         if (getProjectSubset() != null) return false
+        if (providers.environmentVariable(BuildEnvironment.PROJECT_PREFIX).isPresent) return false
         if (ProjectLayoutType.isPlayground(this)) return false
         return true
     }
