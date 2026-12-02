@@ -198,20 +198,50 @@ class BackupLocalTransportTest {
     }
 
     @Test
-    fun backupKeepsTheLocalTransportWhenItWasAlreadySelected() = runBlocking {
-        onDevice(LOCAL_SELECTED)
+    fun backupKeepsTheLocalTransportOnAnImageWithoutPlayServices() = runBlocking {
+        onDevice(LOCAL_SELECTED) { command ->
+            if (command == "bmgr list transports") shellOutput("  * $LOCAL_TRANSPORT\n") else null
+        }
 
         transport.backup(archive())
 
         assertEquals(
-            listOf("dumpsys package $PACKAGE", "dumpsys backup", "bmgr backupnow @pm@ $PACKAGE"),
+            listOf(
+                "dumpsys package $PACKAGE",
+                "dumpsys backup",
+                "bmgr list transports",
+                "bmgr backupnow @pm@ $PACKAGE",
+            ),
             device.commands,
         )
     }
 
     @Test
-    fun backupEnablesTheBackupManagerWhenItIsDisabled() = runBlocking {
-        onDevice(backupDump(enabled = false, LOCAL_TRANSPORT))
+    fun backupRestoresGmsTransportWhenStartingOnLocalTransportWithGmsAvailable() = runBlocking {
+        onDevice(LOCAL_SELECTED) { command ->
+            if (command == "bmgr list transports") shellOutput(TRANSPORTS_WITH_LOCAL_SELECTED)
+            else null
+        }
+
+        transport.backup(archive())
+
+        assertEquals(
+            listOf(
+                "dumpsys package $PACKAGE",
+                "dumpsys backup",
+                "bmgr list transports",
+                "bmgr backupnow @pm@ $PACKAGE",
+                "bmgr transport '$GMS_TRANSPORT'",
+            ),
+            device.commands,
+        )
+    }
+
+    @Test
+    fun backupEnablesAndRestoresTheBackupManagerWhenItWasDisabled() = runBlocking {
+        onDevice(backupDump(enabled = false, LOCAL_TRANSPORT)) { command ->
+            if (command == "bmgr list transports") shellOutput("  * $LOCAL_TRANSPORT\n") else null
+        }
 
         transport.backup(archive())
 
@@ -220,9 +250,26 @@ class BackupLocalTransportTest {
                 "dumpsys package $PACKAGE",
                 "dumpsys backup",
                 "bmgr enable true",
+                "bmgr list transports",
                 "bmgr backupnow @pm@ $PACKAGE",
+                "bmgr enable false",
             ),
             device.commands,
+        )
+    }
+
+    @Test
+    fun backupDisablesBackupManagerOnFailureWhenLocalTurnedItOn() {
+        onDevice(backupDump(enabled = false, GMS_TRANSPORT)) { command ->
+            if (command == "bmgr backupnow @pm@ $PACKAGE") throw IOException("backup failed")
+            else null
+        }
+
+        assertFailsWith<IOException> { runBlocking { transport.backup(archive()) } }
+
+        assertEquals(
+            listOf("bmgr transport '$GMS_TRANSPORT'", "bmgr enable false"),
+            device.commands.takeLast(2),
         )
     }
 
@@ -251,7 +298,7 @@ class BackupLocalTransportTest {
     }
 
     @Test
-    fun backupKeepsTheLocalTransportThatBmgrMarksSelected() = runBlocking {
+    fun backupRestoresGmsTransportWhenBmgrMarksLocalSelectedWithGmsAvailable() = runBlocking {
         onDevice(backupDump = "") { command ->
             if (command == "bmgr list transports") shellOutput(TRANSPORTS_WITH_LOCAL_SELECTED)
             else null
@@ -266,6 +313,7 @@ class BackupLocalTransportTest {
                 "bmgr enable true",
                 "bmgr list transports",
                 "bmgr backupnow @pm@ $PACKAGE",
+                "bmgr transport '$GMS_TRANSPORT'",
             ),
             device.commands,
         )
@@ -414,6 +462,7 @@ class BackupLocalTransportTest {
                 "bmgr transport '$LOCAL_TRANSPORT'",
                 "bmgr backupnow @pm@ $PACKAGE",
                 "bmgr transport '$GMS_TRANSPORT'",
+                "bmgr enable false",
             ),
             device.commands,
         )
@@ -593,15 +642,40 @@ class BackupLocalTransportTest {
     }
 
     @Test
-    fun restoreKeepsTheLocalTransportWhenItWasAlreadySelected() = runBlocking {
-        onDevice(LOCAL_SELECTED)
+    fun restoreKeepsTheLocalTransportOnAnImageWithoutPlayServices() = runBlocking {
+        onDevice(LOCAL_SELECTED) { command ->
+            if (command == "bmgr list transports") shellOutput("  * $LOCAL_TRANSPORT\n") else null
+        }
 
         transport.restore()
 
-        assertEquals(listOf("dumpsys backup", "bmgr restore 1 $PACKAGE"), device.commands)
+        assertEquals(
+            listOf("dumpsys backup", "bmgr list transports", "bmgr restore 1 $PACKAGE"),
+            device.commands,
+        )
     }
 
-    /** Without a state that reads as expected, `bmgr` tells the selected transport. */
+    @Test
+    fun restoreRestoresGmsTransportWhenStartingOnLocalTransportWithGmsAvailable() = runBlocking {
+        onDevice(LOCAL_SELECTED) { command ->
+            if (command == "bmgr list transports") shellOutput(TRANSPORTS_WITH_LOCAL_SELECTED)
+            else null
+        }
+
+        transport.restore()
+
+        assertEquals(
+            listOf(
+                "dumpsys backup",
+                "bmgr list transports",
+                "bmgr restore 1 $PACKAGE",
+                "bmgr transport '$GMS_TRANSPORT'",
+            ),
+            device.commands,
+        )
+    }
+
+    /** Without a state that reads as expected, `bmgr` enables backup and tells the transport. */
     @Test
     fun restoreAsksBmgrWhenTheStateOfTheBackupManagerDoesNotRead() = runBlocking {
         onDevice(backupDump = "") { command ->
@@ -614,10 +688,78 @@ class BackupLocalTransportTest {
         assertEquals(
             listOf(
                 "dumpsys backup",
+                "bmgr enable true",
                 "bmgr list transports",
                 "bmgr transport '$LOCAL_TRANSPORT'",
                 "bmgr restore 1 $PACKAGE",
                 "bmgr transport '$GMS_TRANSPORT'",
+            ),
+            device.commands,
+        )
+    }
+
+    @Test
+    fun restoreEnablesAndRestoresTheBackupManagerWhenItWasDisabled() = runBlocking {
+        onDevice(backupDump(enabled = false, GMS_TRANSPORT))
+
+        transport.restore()
+
+        assertEquals(
+            listOf(
+                "dumpsys backup",
+                "bmgr enable true",
+                "bmgr transport '$LOCAL_TRANSPORT'",
+                "bmgr restore 1 $PACKAGE",
+                "bmgr transport '$GMS_TRANSPORT'",
+                "bmgr enable false",
+            ),
+            device.commands,
+        )
+    }
+
+    @Test
+    fun backupThenRestoreSucceedsWhenBackupManagerStartsDisabled() = runBlocking {
+        var bmgrEnabled = false
+        device.onShell { command ->
+            when (command) {
+                "dumpsys package $PACKAGE" -> shellOutput(packageDump(PACKAGE, stopped = false))
+                "dumpsys backup" -> shellOutput(backupDump(bmgrEnabled, GMS_TRANSPORT))
+                "bmgr enable true" -> {
+                    bmgrEnabled = true
+                    shellOutput("Backup Manager now enabled\n")
+                }
+                "bmgr enable false" -> {
+                    bmgrEnabled = false
+                    shellOutput("Backup Manager now disabled\n")
+                }
+                "bmgr restore 1 $PACKAGE" ->
+                    if (bmgrEnabled) null else shellOutput("Backup Manager is not enabled\ndone\n")
+                else -> null
+            }
+        }
+        val archive = archive()
+
+        transport.backup(archive)
+        assertFalse(bmgrEnabled)
+
+        val localBackup = BackupLocalTransport.localBackupOf(archive.toPath())!!
+        transport.restore(archive.toPath(), localBackup)
+        assertFalse(bmgrEnabled)
+        assertEquals(
+            listOf(
+                "dumpsys package $PACKAGE",
+                "dumpsys backup",
+                "bmgr enable true",
+                "bmgr transport '$LOCAL_TRANSPORT'",
+                "bmgr backupnow @pm@ $PACKAGE",
+                "bmgr transport '$GMS_TRANSPORT'",
+                "bmgr enable false",
+                "dumpsys backup",
+                "bmgr enable true",
+                "bmgr transport '$LOCAL_TRANSPORT'",
+                "bmgr restore 1 $PACKAGE",
+                "bmgr transport '$GMS_TRANSPORT'",
+                "bmgr enable false",
             ),
             device.commands,
         )

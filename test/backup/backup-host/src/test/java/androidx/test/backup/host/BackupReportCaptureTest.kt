@@ -2295,7 +2295,7 @@ class BackupReportCaptureTest {
                 cmd == "dumpsys backup" -> shellOutput(backupDump(enabled = true, LOCAL_TRANSPORT))
                 cmd == "date +%s" -> shellOutput("1700000100\n")
                 cmd.startsWith("logcat ") -> shellOutput(logcat)
-                else -> bmgrSuccessOutput(cmd) ?: ShellCommandOutput("", "", 0)
+                else -> null
             }
         }
     }
