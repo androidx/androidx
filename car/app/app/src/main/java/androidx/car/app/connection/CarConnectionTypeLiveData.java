@@ -36,6 +36,8 @@ import androidx.annotation.VisibleForTesting;
 import androidx.car.app.connection.CarConnection.ConnectionType;
 import androidx.lifecycle.LiveData;
 
+import org.jspecify.annotations.Nullable;
+
 /**
  * A {@link LiveData} that will query once while being observed and only again if it gets updates
  * via a broadcast.
@@ -44,7 +46,7 @@ final class CarConnectionTypeLiveData extends LiveData<@ConnectionType Integer> 
     @VisibleForTesting
     static final String CAR_CONNECTION_AUTHORITY = "androidx.car.app.connection";
 
-    private static final int QUERY_TOKEN = 42;
+    @VisibleForTesting static final int QUERY_TOKEN = 42;
     private static final Uri PROJECTION_HOST_URI = new Uri.Builder().scheme("content").authority(
             CAR_CONNECTION_AUTHORITY).build();
 
@@ -81,6 +83,7 @@ final class CarConnectionTypeLiveData extends LiveData<@ConnectionType Integer> 
     }
 
     void queryForState() {
+        mQueryHandler.cancelOperation(QUERY_TOKEN);
         mQueryHandler.startQuery(/* token= */ QUERY_TOKEN, /* cookie= */ null,
                 /* uri */ PROJECTION_HOST_URI,
                 /* projection= */ new String[]{CAR_CONNECTION_STATE}, /* selection= */ null,
@@ -93,30 +96,39 @@ final class CarConnectionTypeLiveData extends LiveData<@ConnectionType Integer> 
         }
 
         @Override
-        protected void onQueryComplete(int token, Object cookie, Cursor response) {
+        protected void onQueryComplete(
+                int token, @Nullable Object cookie, @Nullable Cursor response) {
             if (response == null) {
-                Log.w(TAG_CONNECTION_TO_CAR, "Null response from content provider when checking "
-                        + "connection to the car, treating as disconnected");
+                Log.w(
+                        TAG_CONNECTION_TO_CAR,
+                        "Null response from content provider when checking "
+                                + "connection to the car, treating as disconnected");
                 postValue(CarConnection.CONNECTION_TYPE_NOT_CONNECTED);
                 return;
             }
 
-            int carConnectionTypeColumn = response.getColumnIndex(CAR_CONNECTION_STATE);
-            if (carConnectionTypeColumn < 0) {
-                Log.e(TAG_CONNECTION_TO_CAR, "Connection to car response is missing the "
-                        + "connection type, treating as disconnected");
-                postValue(CarConnection.CONNECTION_TYPE_NOT_CONNECTED);
-                return;
+            int carConnectionType = CarConnection.CONNECTION_TYPE_NOT_CONNECTED;
+            try (Cursor cursor = response) {
+                int carConnectionTypeColumn = cursor.getColumnIndex(CAR_CONNECTION_STATE);
+                if (carConnectionTypeColumn < 0) {
+                    Log.e(
+                            TAG_CONNECTION_TO_CAR,
+                            "Connection to car response is missing the "
+                                    + "connection type, treating as disconnected");
+                } else if (!cursor.moveToNext()) {
+                    Log.e(
+                            TAG_CONNECTION_TO_CAR,
+                            "Connection to car response is empty, treating as disconnected");
+                } else {
+                    carConnectionType = cursor.getInt(carConnectionTypeColumn);
+                }
+            } catch (RuntimeException e) {
+                Log.e(
+                        TAG_CONNECTION_TO_CAR,
+                        "Error reading or closing connection to car response",
+                        e);
             }
-
-            if (!response.moveToNext()) {
-                Log.e(TAG_CONNECTION_TO_CAR, "Connection to car response is empty, treating as "
-                        + "disconnected");
-                postValue(CarConnection.CONNECTION_TYPE_NOT_CONNECTED);
-                return;
-            }
-
-            postValue(response.getInt(carConnectionTypeColumn));
+            postValue(carConnectionType);
         }
     }
 
