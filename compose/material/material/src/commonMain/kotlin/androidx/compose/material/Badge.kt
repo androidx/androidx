@@ -56,6 +56,19 @@ import androidx.compose.ui.util.fastFirst
  * @param modifier optional [Modifier] for this item
  * @param content the anchor to which this badge will be positioned
  */
+@Deprecated(
+    message =
+        "Compose Material 2 (androidx.compose.material) is deprecated and no longer recommended; " +
+            "it has been superseded by Material 3. The Material 3 equivalent is " +
+            "androidx.compose.material3.BadgedBox. Migrate BadgedBox, Badge, and child Text " +
+            "together. " +
+            "See https://developer.android.com/develop/ui/compose/designsystems/material2-material3",
+    replaceWith =
+        ReplaceWith(
+            expression = "BadgedBox(badge = badge, modifier = modifier, content = content)",
+            imports = ["androidx.compose.material3.BadgedBox"],
+        ),
+)
 @Composable
 public fun BadgedBox(
     badge: @Composable BoxScope.() -> Unit,
@@ -123,6 +136,20 @@ public fun BadgedBox(
  * @param contentColor the color of label text rendered in the badge
  * @param content optional content to be rendered inside the badge
  */
+@Deprecated(
+    message =
+        "Compose Material 2 (androidx.compose.material) is deprecated and no longer recommended; " +
+            "it has been superseded by Material 3. The Material 3 equivalent is " +
+            "androidx.compose.material3.Badge. Migrate BadgedBox, Badge, and child Text " +
+            "together. " +
+            "See https://developer.android.com/develop/ui/compose/designsystems/material2-material3",
+    replaceWith =
+        ReplaceWith(
+            expression =
+                "Badge(modifier = modifier, containerColor = backgroundColor, contentColor = contentColor, content = content)",
+            imports = ["androidx.compose.material3.Badge"],
+        ),
+)
 @Composable
 public fun Badge(
     modifier: Modifier = Modifier,

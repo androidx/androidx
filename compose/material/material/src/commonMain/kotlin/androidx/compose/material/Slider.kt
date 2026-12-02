@@ -157,6 +157,15 @@ import kotlinx.coroutines.launch
  * @param colors [SliderColors] that will be used to determine the color of the Slider parts in
  *   different state. See [SliderDefaults.colors] to customize.
  */
+@Deprecated(
+    message =
+        "Compose Material 2 (androidx.compose.material) is deprecated and no longer recommended; " +
+            "it has been superseded by Material 3. The Material 3 equivalent is " +
+            "androidx.compose.material3.Slider (use the SliderState overload with " +
+            "rememberSliderState, where valueRange is renamed to trackRange; the Float value " +
+            "overload is deprecated in M3). " +
+            "See https://developer.android.com/develop/ui/compose/designsystems/material2-material3"
+)
 @Composable
 public fun Slider(
     value: Float,
@@ -412,6 +421,15 @@ private fun Modifier.slideOnKeyEvents(
  * @param colors [SliderColors] that will be used to determine the color of the Range Slider parts
  *   in different state. See [SliderDefaults.colors] to customize.
  */
+@Deprecated(
+    message =
+        "Compose Material 2 (androidx.compose.material) is deprecated and no longer recommended; " +
+            "it has been superseded by Material 3. The Material 3 equivalent is " +
+            "androidx.compose.material3.RangeSlider (use the RangeSliderState overload with " +
+            "rememberRangeSliderState, where valueRange is renamed to trackRange; the range " +
+            "value overload is deprecated in M3). " +
+            "See https://developer.android.com/develop/ui/compose/designsystems/material2-material3"
+)
 @Composable
 @ExperimentalMaterialApi
 public fun RangeSlider(
@@ -576,6 +594,13 @@ public fun RangeSlider(
 }
 
 /** Object to hold defaults used by [Slider] */
+@Deprecated(
+    message =
+        "Compose Material 2 (androidx.compose.material) is deprecated and no longer recommended; " +
+            "it has been superseded by Material 3. The Material 3 equivalent is " +
+            "androidx.compose.material3.SliderDefaults. " +
+            "See https://developer.android.com/develop/ui/compose/designsystems/material2-material3"
+)
 public object SliderDefaults {
 
     /**
@@ -658,6 +683,13 @@ public object SliderDefaults {
  *
  * See [SliderDefaults.colors] for the default implementation that follows Material specifications.
  */
+@Deprecated(
+    message =
+        "Compose Material 2 (androidx.compose.material) is deprecated and no longer recommended; " +
+            "it has been superseded by Material 3. The Material 3 equivalent is " +
+            "androidx.compose.material3.SliderColors. " +
+            "See https://developer.android.com/develop/ui/compose/designsystems/material2-material3"
+)
 @Stable
 public interface SliderColors {
 

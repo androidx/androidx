@@ -77,6 +77,17 @@ import kotlin.math.max
  * @param trailing The trailing meta text, icon, switch or checkbox
  * @param text The primary text of the list item
  */
+@Deprecated(
+    message =
+        "Compose Material 2 (androidx.compose.material) is deprecated and no longer recommended; " +
+            "it has been superseded by Material 3. The Material 3 equivalent is " +
+            "androidx.compose.material3.ListItem (use an overload with a trailing content " +
+            "lambda; icon/secondaryText/overlineText/trailing map to " +
+            "leadingContent/supportingContent/overlineContent/trailingContent, and " +
+            "singleLineSecondaryText is removed as multiline supportingContent is detected " +
+            "automatically). " +
+            "See https://developer.android.com/develop/ui/compose/designsystems/material2-material3"
+)
 @Composable
 @ExperimentalMaterialApi
 public fun ListItem(

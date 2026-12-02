@@ -90,6 +90,19 @@ import kotlinx.coroutines.flow.collectLatest
  * @param colors [SwitchColors] that will be used to determine the color of the thumb and track in
  *   different states. See [SwitchDefaults.colors].
  */
+@Deprecated(
+    message =
+        "Compose Material 2 (androidx.compose.material) is deprecated and no longer recommended; " +
+            "it has been superseded by Material 3. The Material 3 equivalent is " +
+            "androidx.compose.material3.Switch. " +
+            "See https://developer.android.com/develop/ui/compose/designsystems/material2-material3",
+    replaceWith =
+        ReplaceWith(
+            expression =
+                "Switch(checked = checked, onCheckedChange = onCheckedChange, modifier = modifier, enabled = enabled, colors = colors, interactionSource = interactionSource)",
+            imports = ["androidx.compose.material3.Switch"],
+        ),
+)
 @Composable
 @OptIn(ExperimentalMaterialApi::class)
 public fun Switch(
@@ -192,6 +205,13 @@ public fun Switch(
  *
  * See [SwitchDefaults.colors] for the default implementation that follows Material specifications.
  */
+@Deprecated(
+    message =
+        "Compose Material 2 (androidx.compose.material) is deprecated and no longer recommended; " +
+            "it has been superseded by Material 3. The Material 3 equivalent is " +
+            "androidx.compose.material3.SwitchColors. " +
+            "See https://developer.android.com/develop/ui/compose/designsystems/material2-material3"
+)
 @Stable
 public interface SwitchColors {
 
@@ -308,6 +328,13 @@ private val ThumbPressedElevation
     get() = 6.dp
 
 /** Contains the default values used by [Switch] */
+@Deprecated(
+    message =
+        "Compose Material 2 (androidx.compose.material) is deprecated and no longer recommended; " +
+            "it has been superseded by Material 3. The Material 3 equivalent is " +
+            "androidx.compose.material3.SwitchDefaults. " +
+            "See https://developer.android.com/develop/ui/compose/designsystems/material2-material3"
+)
 public object SwitchDefaults {
     /**
      * Creates a [SwitchColors] that represents the different colors used in a [Switch] in different

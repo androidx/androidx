@@ -88,6 +88,14 @@ import androidx.compose.ui.unit.dp
  * @param leadingIcon Optional icon at the start of the chip, preceding the content text.
  * @param content the content of this chip
  */
+@Deprecated(
+    message =
+        "Compose Material 2 (androidx.compose.material) is deprecated and no longer recommended; " +
+            "it has been superseded by Material 3. The Material 3 equivalent is " +
+            "androidx.compose.material3.AssistChip (for smart or automated actions) or " +
+            "androidx.compose.material3.SuggestionChip (for dynamically generated suggestions). " +
+            "See https://developer.android.com/develop/ui/compose/designsystems/material2-material3"
+)
 @ExperimentalMaterialApi
 @Composable
 public fun Chip(
@@ -180,6 +188,14 @@ public fun Chip(
  *   chips commonly do not display any trailing icon.
  * @param content the content of this chip
  */
+@Deprecated(
+    message =
+        "Compose Material 2 (androidx.compose.material) is deprecated and no longer recommended; " +
+            "it has been superseded by Material 3. The Material 3 equivalent is " +
+            "androidx.compose.material3.FilterChip (for filtering content) or " +
+            "androidx.compose.material3.InputChip (for discrete user-entered items or tags). " +
+            "See https://developer.android.com/develop/ui/compose/designsystems/material2-material3"
+)
 @ExperimentalMaterialApi
 @Composable
 public fun FilterChip(
@@ -292,6 +308,13 @@ public fun FilterChip(
  * See [ChipDefaults.chipColors] for the default colors used in a filled [Chip]. See
  * [ChipDefaults.outlinedChipColors] for the default colors used in a outlined [Chip],
  */
+@Deprecated(
+    message =
+        "Compose Material 2 (androidx.compose.material) is deprecated and no longer recommended; " +
+            "it has been superseded by Material 3. The Material 3 equivalent is " +
+            "androidx.compose.material3.ChipColors. " +
+            "See https://developer.android.com/develop/ui/compose/designsystems/material2-material3"
+)
 @Stable
 @ExperimentalMaterialApi
 public interface ChipColors {
@@ -325,6 +348,13 @@ public interface ChipColors {
  * [ChipDefaults.filterChipColors] for the default colors used in a filled [FilterChip]. See
  * [ChipDefaults.outlinedFilterChipColors] for the default colors used in a outlined [FilterChip].
  */
+@Deprecated(
+    message =
+        "Compose Material 2 (androidx.compose.material) is deprecated and no longer recommended; " +
+            "it has been superseded by Material 3. The Material 3 equivalent is " +
+            "androidx.compose.material3.SelectableChipColors. " +
+            "See https://developer.android.com/develop/ui/compose/designsystems/material2-material3"
+)
 @ExperimentalMaterialApi
 public interface SelectableChipColors {
     /**
@@ -353,6 +383,15 @@ public interface SelectableChipColors {
 }
 
 /** Contains the baseline values used by chips. */
+@Deprecated(
+    message =
+        "Compose Material 2 (androidx.compose.material) is deprecated and no longer recommended; " +
+            "it has been superseded by Material 3. The Material 3 equivalent is " +
+            "androidx.compose.material3.AssistChipDefaults, FilterChipDefaults, " +
+            "InputChipDefaults, or SuggestionChipDefaults, matching the chosen Material 3 chip " +
+            "component. " +
+            "See https://developer.android.com/develop/ui/compose/designsystems/material2-material3"
+)
 @ExperimentalMaterialApi
 public object ChipDefaults {
     /**
