@@ -1,0 +1,31 @@
+// Baseline format: 1.0
+ChangedSuperclass: androidx.appsearch.builtintypes.Alarm.Builder:
+    Binary breaking change: Class androidx.appsearch.builtintypes.Alarm.Builder superclass changed from androidx.appsearch.builtintypes.Alarm.BuilderBase to java.lang.Object
+ChangedSuperclass: androidx.appsearch.builtintypes.AlarmInstance.Builder:
+    Binary breaking change: Class androidx.appsearch.builtintypes.AlarmInstance.Builder superclass changed from androidx.appsearch.builtintypes.AlarmInstance.BuilderBase to java.lang.Object
+ChangedSuperclass: androidx.appsearch.builtintypes.ContactPoint.Builder:
+    Binary breaking change: Class androidx.appsearch.builtintypes.ContactPoint.Builder superclass changed from androidx.appsearch.builtintypes.ContactPoint.BuilderBase to java.lang.Object
+ChangedSuperclass: androidx.appsearch.builtintypes.Event.Builder:
+    Binary breaking change: Class androidx.appsearch.builtintypes.Event.Builder superclass changed from androidx.appsearch.builtintypes.Event.BuilderBase to java.lang.Object
+ChangedSuperclass: androidx.appsearch.builtintypes.ImageObject.Builder:
+    Binary breaking change: Class androidx.appsearch.builtintypes.ImageObject.Builder superclass changed from androidx.appsearch.builtintypes.ImageObject.BuilderBase to java.lang.Object
+ChangedSuperclass: androidx.appsearch.builtintypes.Organization.Builder:
+    Binary breaking change: Class androidx.appsearch.builtintypes.Organization.Builder superclass changed from androidx.appsearch.builtintypes.Organization.BuilderBase to java.lang.Object
+ChangedSuperclass: androidx.appsearch.builtintypes.Person.Builder:
+    Binary breaking change: Class androidx.appsearch.builtintypes.Person.Builder superclass changed from androidx.appsearch.builtintypes.Person.BuilderBase to java.lang.Object
+ChangedSuperclass: androidx.appsearch.builtintypes.SportsEvent.Builder:
+    Binary breaking change: Class androidx.appsearch.builtintypes.SportsEvent.Builder superclass changed from androidx.appsearch.builtintypes.SportsEvent.BuilderBase to java.lang.Object
+ChangedSuperclass: androidx.appsearch.builtintypes.SportsOrganization.Builder:
+    Binary breaking change: Class androidx.appsearch.builtintypes.SportsOrganization.Builder superclass changed from androidx.appsearch.builtintypes.SportsOrganization.BuilderBase to java.lang.Object
+ChangedSuperclass: androidx.appsearch.builtintypes.SportsTeam.Builder:
+    Binary breaking change: Class androidx.appsearch.builtintypes.SportsTeam.Builder superclass changed from androidx.appsearch.builtintypes.SportsTeam.BuilderBase to java.lang.Object
+ChangedSuperclass: androidx.appsearch.builtintypes.Stopwatch.Builder:
+    Binary breaking change: Class androidx.appsearch.builtintypes.Stopwatch.Builder superclass changed from androidx.appsearch.builtintypes.Stopwatch.BuilderBase to java.lang.Object
+ChangedSuperclass: androidx.appsearch.builtintypes.StopwatchLap.Builder:
+    Binary breaking change: Class androidx.appsearch.builtintypes.StopwatchLap.Builder superclass changed from androidx.appsearch.builtintypes.StopwatchLap.BuilderBase to java.lang.Object
+ChangedSuperclass: androidx.appsearch.builtintypes.Thing.Builder:
+    Binary breaking change: Class androidx.appsearch.builtintypes.Thing.Builder superclass changed from androidx.appsearch.builtintypes.Thing.BuilderBase to java.lang.Object
+ChangedSuperclass: androidx.appsearch.builtintypes.Timer.Builder:
+    Binary breaking change: Class androidx.appsearch.builtintypes.Timer.Builder superclass changed from androidx.appsearch.builtintypes.Timer.BuilderBase to java.lang.Object
+ChangedSuperclass: androidx.appsearch.builtintypes.WebPage.Builder:
+    Binary breaking change: Class androidx.appsearch.builtintypes.WebPage.Builder superclass changed from androidx.appsearch.builtintypes.WebPage.BuilderBase to java.lang.Object

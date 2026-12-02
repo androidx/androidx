@@ -70,18 +70,32 @@ public class ClickAction extends TakenAction {
     private final long mTimeStayOnResultMillis;
 
     /**
-     * Constructs a {@link ClickAction} from a {@link BuilderBase}.
+     * Constructs a {@link ClickAction} from a {@link Builder}.
      *
      * @param builder The builder to construct the {@link ClickAction} from.
      */
-    @ExperimentalAppSearchApi
-    public ClickAction(@NonNull BuilderBase<?> builder) {
-        super(builder);
+    ClickAction(@NonNull Builder builder) {
+        super(builder.mTakenActionBuilder);
         mQuery = builder.mQuery;
         mReferencedQualifiedId = builder.mReferencedQualifiedId;
         mResultRankInBlock = builder.mResultRankInBlock;
         mResultRankGlobal = builder.mResultRankGlobal;
         mTimeStayOnResultMillis = builder.mTimeStayOnResultMillis;
+    }
+
+    /**
+     * Constructs a {@link ClickAction} by copying existing values from the given
+     * {@link ClickAction}.
+     *
+     * @param clickAction An existing {@link ClickAction} object to copy fields from.
+     */
+    public ClickAction(@NonNull ClickAction clickAction) {
+        super(Preconditions.checkNotNull(clickAction));
+        mQuery = clickAction.mQuery;
+        mReferencedQualifiedId = clickAction.mReferencedQualifiedId;
+        mResultRankInBlock = clickAction.mResultRankInBlock;
+        mResultRankGlobal = clickAction.mResultRankGlobal;
+        mTimeStayOnResultMillis = clickAction.mTimeStayOnResultMillis;
     }
 
     /**
@@ -151,9 +165,19 @@ public class ClickAction extends TakenAction {
 
     /** Builder for {@link ClickAction}. */
     @Document.BuilderProducer
-    public static final class Builder extends BuilderBase<Builder> {
+    public static final class Builder {
+        private final TakenAction.Builder mTakenActionBuilder;
+        private String mQuery;
+        private String mReferencedQualifiedId;
+        private int mResultRankInBlock;
+        private int mResultRankGlobal;
+        private long mTimeStayOnResultMillis;
+
         /**
          * Constructor for {@link ClickAction.Builder}.
+         *
+         * <p>The {@link TakenAction.ActionType} for the Document returned from
+         * {@link TakenAction#getActionType()} will be {@link TakenAction#ACTION_TYPE_CLICK}.
          *
          * @param namespace             Namespace for the Document. See {@link Document.Namespace}.
          * @param id                    Unique identifier for the Document. See {@link Document.Id}.
@@ -161,7 +185,7 @@ public class ClickAction extends TakenAction {
          *                              since Unix epoch.
          */
         public Builder(@NonNull String namespace, @NonNull String id, long actionTimestampMillis) {
-            super(namespace, id, actionTimestampMillis);
+            this(namespace, id, actionTimestampMillis, TakenAction.ACTION_TYPE_CLICK);
         }
 
         /**
@@ -171,7 +195,12 @@ public class ClickAction extends TakenAction {
          * @param clickAction an existing {@link ClickAction} object.
          */
         public Builder(@NonNull ClickAction clickAction) {
-            super(clickAction);
+            mTakenActionBuilder = new TakenAction.Builder(Preconditions.checkNotNull(clickAction));
+            mQuery = clickAction.getQuery();
+            mReferencedQualifiedId = clickAction.getReferencedQualifiedId();
+            mResultRankInBlock = clickAction.getResultRankInBlock();
+            mResultRankGlobal = clickAction.getResultRankGlobal();
+            mTimeStayOnResultMillis = clickAction.getTimeStayOnResultMillis();
         }
 
         /**
@@ -188,35 +217,8 @@ public class ClickAction extends TakenAction {
          */
         Builder(@NonNull String namespace, @NonNull String id, long actionTimestampMillis,
                 @TakenAction.ActionType int actionType) {
-            super(namespace, id, actionTimestampMillis, actionType);
-        }
-    }
-
-    /** Builder for {@link ClickAction}. */
-    @SuppressWarnings("unchecked")
-    @ExperimentalAppSearchApi
-    public static class BuilderBase<T extends BuilderBase<T>> extends
-            TakenAction.BuilderBase<T> {
-        private String mQuery;
-        private String mReferencedQualifiedId;
-        private int mResultRankInBlock;
-        private int mResultRankGlobal;
-        private long mTimeStayOnResultMillis;
-
-        /**
-         * Constructs {@link ClickAction.BuilderBase} with given {@code namespace}, {@code id},
-         * {@code actionTimestampMillis} and {@code actionType}.
-         *
-         * @param namespace             Namespace for the Document. See {@link Document.Namespace}.
-         * @param id                    Unique identifier for the Document. See {@link Document.Id}.
-         * @param actionTimestampMillis The timestamp when the user took the action, in milliseconds
-         *                              since Unix epoch.
-         * @param actionType            Action type enum for the Document. See
-         *                              {@link TakenAction.ActionType}.
-         */
-        public BuilderBase(@NonNull String namespace, @NonNull String id,
-                long actionTimestampMillis, @TakenAction.ActionType int actionType) {
-            super(namespace, id, actionTimestampMillis, actionType);
+            mTakenActionBuilder =
+                    new TakenAction.Builder(namespace, id, actionTimestampMillis, actionType);
 
             // Default for unset result rank fields. Since negative number is invalid for ranking,
             // -1 is used as an unset value and AppSearch will ignore it.
@@ -229,36 +231,21 @@ public class ClickAction extends TakenAction {
         }
 
         /**
-         * Constructs {@link ClickAction.BuilderBase} with given {@code namespace}, {@code id}, and
-         * {@code actionTimestampMillis}.
+         * Sets the time-to-live (TTL) of the {@link TakenAction} document as a duration in
+         * milliseconds.
          *
-         * <p>The {@link TakenAction.ActionType} for the Document returned from
-         * {@link TakenAction#getActionType()} will be {@link TakenAction#ACTION_TYPE_CLICK}.
+         * <p>The document will be automatically deleted when the TTL expires (since
+         * {@link TakenAction#getActionTimestampMillis()}).
          *
-         * @param namespace             Namespace for the Document. See {@link Document.Namespace}.
-         * @param id                    Unique identifier for the Document. See {@link Document.Id}.
-         * @param actionTimestampMillis The timestamp when the user took the action, in milliseconds
-         *                              since Unix epoch.
+         * <p>The default TTL for {@link TakenAction} document is 60 days.
+         *
+         * <p>See {@link androidx.appsearch.annotation.Document.TtlMillis} for more information on
+         * TTL.
          */
-        public BuilderBase(@NonNull String namespace, @NonNull String id,
-                long actionTimestampMillis) {
-            this(namespace, id, actionTimestampMillis, TakenAction.ACTION_TYPE_CLICK);
-        }
-
-        /**
-         * Constructs {@link ClickAction.BuilderBase} by copying existing values from the given
-         * {@link ClickAction}.
-         *
-         * @param clickAction an existing {@link ClickAction} object.
-         */
-        public BuilderBase(@NonNull ClickAction clickAction) {
-            super(Preconditions.checkNotNull(clickAction));
-
-            mQuery = clickAction.getQuery();
-            mReferencedQualifiedId = clickAction.getReferencedQualifiedId();
-            mResultRankInBlock = clickAction.getResultRankInBlock();
-            mResultRankGlobal = clickAction.getResultRankGlobal();
-            mTimeStayOnResultMillis = clickAction.getTimeStayOnResultMillis();
+        @CanIgnoreReturnValue
+        public @NonNull Builder setDocumentTtlMillis(long documentTtlMillis) {
+            mTakenActionBuilder.setDocumentTtlMillis(documentTtlMillis);
+            return this;
         }
 
         /**
@@ -266,9 +253,9 @@ public class ClickAction extends TakenAction {
          * the {@link androidx.appsearch.app.SearchResult} on which the user clicked.
          */
         @CanIgnoreReturnValue
-        public @NonNull T setQuery(@Nullable String query) {
+        public @NonNull Builder setQuery(@Nullable String query) {
             mQuery = query;
-            return (T) this;
+            return this;
         }
 
         /**
@@ -280,9 +267,9 @@ public class ClickAction extends TakenAction {
          * String,String,String,String)} for more details.
          */
         @CanIgnoreReturnValue
-        public @NonNull T setReferencedQualifiedId(@Nullable String referencedQualifiedId) {
+        public @NonNull Builder setReferencedQualifiedId(@Nullable String referencedQualifiedId) {
             mReferencedQualifiedId = referencedQualifiedId;
-            return (T) this;
+            return this;
         }
 
         /**
@@ -292,9 +279,9 @@ public class ClickAction extends TakenAction {
          * @see ClickAction#getResultRankInBlock
          */
         @CanIgnoreReturnValue
-        public @NonNull T setResultRankInBlock(int resultRankInBlock) {
+        public @NonNull Builder setResultRankInBlock(int resultRankInBlock) {
             mResultRankInBlock = resultRankInBlock;
-            return (T) this;
+            return this;
         }
 
         /**
@@ -303,9 +290,9 @@ public class ClickAction extends TakenAction {
          * @see ClickAction#getResultRankGlobal
          */
         @CanIgnoreReturnValue
-        public @NonNull T setResultRankGlobal(int resultRankGlobal) {
+        public @NonNull Builder setResultRankGlobal(int resultRankGlobal) {
             mResultRankGlobal = resultRankGlobal;
-            return (T) this;
+            return this;
         }
 
         /**
@@ -313,13 +300,12 @@ public class ClickAction extends TakenAction {
          * {@link androidx.appsearch.app.SearchResult} document after clicking it.
          */
         @CanIgnoreReturnValue
-        public @NonNull T setTimeStayOnResultMillis(long timeStayOnResultMillis) {
+        public @NonNull Builder setTimeStayOnResultMillis(long timeStayOnResultMillis) {
             mTimeStayOnResultMillis = timeStayOnResultMillis;
-            return (T) this;
+            return this;
         }
 
         /** Builds a {@link ClickAction}. */
-        @Override
         public @NonNull ClickAction build() {
             return new ClickAction(this);
         }

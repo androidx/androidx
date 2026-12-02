@@ -77,8 +77,8 @@ public class Thing {
      *
      * @param builder The builder to construct the {@link Thing} from.
      */
-    @ExperimentalAppSearchApi
-    public Thing(@NonNull BuilderBase<?> builder) {
+    @OptIn(markerClass = ExperimentalAppSearchApi.class)
+    Thing(@NonNull Builder builder) {
         mNamespace = Preconditions.checkNotNull(builder.mNamespace);
         mId = Preconditions.checkNotNull(builder.mId);
         mDocumentScore = builder.mDocumentScore;
@@ -102,6 +102,28 @@ public class Thing {
         } else {
             mPotentialActions = Collections.unmodifiableList(builder.mPotentialActions);
         }
+        builder.mBuilt = true;
+    }
+
+    /**
+     * Copy constructor for {@link Thing}.
+     *
+     * @param thing The existing {@link Thing} to copy values from.
+     */
+    @ExperimentalAppSearchApi
+    public Thing(@NonNull Thing thing) {
+        Preconditions.checkNotNull(thing);
+        mNamespace = thing.mNamespace;
+        mId = thing.mId;
+        mDocumentScore = thing.mDocumentScore;
+        mCreationTimestampMillis = thing.mCreationTimestampMillis;
+        mDocumentTtlMillis = thing.mDocumentTtlMillis;
+        mName = thing.mName;
+        mAlternateNames = thing.mAlternateNames;
+        mDescription = thing.mDescription;
+        mImage = thing.mImage;
+        mUrl = thing.mUrl;
+        mPotentialActions = thing.mPotentialActions;
     }
 
     /** Returns the namespace (or logical grouping) for this item. */
@@ -175,22 +197,7 @@ public class Thing {
 
     /** Builder for {@link Thing}. */
     @Document.BuilderProducer
-    @OptIn(markerClass = ExperimentalAppSearchApi.class)
-    public static final class Builder extends BuilderBase<Builder> {
-        /** Constructs {@link Thing.Builder} with given {@code namespace} and {@code id} */
-        public Builder(@NonNull String namespace, @NonNull String id) {
-            super(namespace, id);
-        }
-
-        /** Constructs {@link Thing.Builder} from existing values in given {@link Thing}. */
-        public Builder(@NonNull Thing thing) {
-            super(thing);
-        }
-    }
-
-    @SuppressWarnings("unchecked")
-    @ExperimentalAppSearchApi
-    public static class BuilderBase<T extends BuilderBase<T>> {
+    public static final class Builder {
         private final String mNamespace;
         private final String mId;
         private int mDocumentScore;
@@ -206,13 +213,13 @@ public class Thing {
         private boolean mBuilt = false;
 
         /**
-         * Constructor for {@link Thing.BuilderBase}.
+         * Constructs {@link Thing.Builder} with given {@code namespace} and {@code id}
          *
          * @param namespace Namespace for the Document. See
          *                  {@link Document.Namespace}.
          * @param id        Unique identifier for the Document. See {@link Document.Id}.
          */
-        public BuilderBase(@NonNull String namespace, @NonNull String id) {
+        public Builder(@NonNull String namespace, @NonNull String id) {
             mNamespace = Preconditions.checkNotNull(namespace);
             mId = Preconditions.checkNotNull(id);
 
@@ -222,12 +229,12 @@ public class Thing {
         }
 
         /**
-         * Constructor for {@link Thing.BuilderBase} from existing values in given {@link Thing}.
+         * Constructs {@link Thing.Builder} from existing values in given {@link Thing}.
          *
          * @param thing The existing {@link Thing} to copy values from.
          */
         @OptIn(markerClass = ExperimentalAppSearchApi.class)
-        public BuilderBase(@NonNull Thing thing) {
+        public Builder(@NonNull Thing thing) {
             this(thing.getNamespace(), thing.getId());
             mDocumentScore = thing.getDocumentScore();
             mCreationTimestampMillis = thing.getCreationTimestampMillis();
@@ -248,11 +255,10 @@ public class Thing {
          * <p>See {@link androidx.appsearch.annotation.Document.Score} for more information on
          * score.
          */
-        @SuppressWarnings("unchecked")
-        public @NonNull T setDocumentScore(int documentScore) {
+        public @NonNull Builder setDocumentScore(int documentScore) {
             resetIfBuilt();
             mDocumentScore = documentScore;
-            return (T) this;
+            return this;
         }
 
         /**
@@ -267,11 +273,10 @@ public class Thing {
          * <p>See {@link androidx.appsearch.annotation.Document.CreationTimestampMillis} for more
          * information on creation timestamp.
          */
-        @SuppressWarnings("unchecked")
-        public @NonNull T setCreationTimestampMillis(long creationTimestampMillis) {
+        public @NonNull Builder setCreationTimestampMillis(long creationTimestampMillis) {
             resetIfBuilt();
             mCreationTimestampMillis = creationTimestampMillis;
-            return (T) this;
+            return this;
         }
 
         /**
@@ -285,58 +290,57 @@ public class Thing {
          * <p>See {@link androidx.appsearch.annotation.Document.TtlMillis} for more information on
          * TTL.
          */
-        @SuppressWarnings("unchecked")
-        public @NonNull T setDocumentTtlMillis(long documentTtlMillis) {
+        public @NonNull Builder setDocumentTtlMillis(long documentTtlMillis) {
             resetIfBuilt();
             mDocumentTtlMillis = documentTtlMillis;
-            return (T) this;
+            return this;
         }
 
         /** Sets the name of the item. */
-        public @NonNull T setName(@Nullable String name) {
+        public @NonNull Builder setName(@Nullable String name) {
             resetIfBuilt();
             mName = name;
-            return (T) this;
+            return this;
         }
 
         /** Adds an alias for the item. */
-        public @NonNull T addAlternateName(@NonNull String alternateName) {
+        public @NonNull Builder addAlternateName(@NonNull String alternateName) {
             resetIfBuilt();
             Preconditions.checkNotNull(alternateName);
             mAlternateNames.add(alternateName);
-            return (T) this;
+            return this;
         }
 
         /** Sets a list of aliases for the item. */
-        public @NonNull T setAlternateNames(@Nullable List<String> alternateNames) {
+        public @NonNull Builder setAlternateNames(@Nullable List<String> alternateNames) {
             resetIfBuilt();
             clearAlternateNames();
             if (alternateNames != null) {
                 mAlternateNames.addAll(alternateNames);
             }
-            return (T) this;
+            return this;
         }
 
         /** Clears the aliases, if any, for the item. */
-        public @NonNull T clearAlternateNames() {
+        public @NonNull Builder clearAlternateNames() {
             resetIfBuilt();
             mAlternateNames.clear();
-            return (T) this;
+            return this;
         }
 
         /** Sets the description for the item. */
-        public @NonNull T setDescription(@Nullable String description) {
+        public @NonNull Builder setDescription(@Nullable String description) {
             resetIfBuilt();
             mDescription = description;
-            return (T) this;
+            return this;
         }
 
         /** Sets the URL for an image of the item. */
         @ExperimentalAppSearchApi
-        public @NonNull T setImage(@Nullable String image) {
+        public @NonNull Builder setImage(@Nullable String image) {
             resetIfBuilt();
             mImage = image;
-            return (T) this;
+            return this;
         }
 
         /**
@@ -353,47 +357,49 @@ public class Thing {
          * Activity</a> for more details on how to make activities in your app open for use by other
          * apps by defining intent filters.
          */
-        public @NonNull T setUrl(@Nullable String url) {
+        public @NonNull Builder setUrl(@Nullable String url) {
             resetIfBuilt();
             mUrl = url;
-            return (T) this;
+            return this;
         }
+
         /**
          * Add a new action to the list of potential actions for this document.
          */
         @ExperimentalAppSearchApi
-        public @NonNull T addPotentialAction(@NonNull PotentialAction newPotentialAction) {
+        public @NonNull Builder addPotentialAction(@NonNull PotentialAction newPotentialAction) {
             resetIfBuilt();
             Preconditions.checkNotNull(newPotentialAction);
             mPotentialActions.add(newPotentialAction);
-            return (T) this;
+            return this;
         }
 
         /** Sets a list of potential actions for this document. */
         @ExperimentalAppSearchApi
-        public @NonNull T setPotentialActions(@Nullable List<PotentialAction> newPotentialActions) {
+        public @NonNull Builder setPotentialActions(
+                @Nullable List<PotentialAction> newPotentialActions) {
             resetIfBuilt();
             clearPotentialActions();
             if (newPotentialActions != null) {
                 mPotentialActions.addAll(newPotentialActions);
             }
-            return (T) this;
+            return this;
         }
 
         /**
          * Clear all the potential actions for this document.
          */
         @ExperimentalAppSearchApi
-        public @NonNull T clearPotentialActions() {
+        public @NonNull Builder clearPotentialActions() {
             resetIfBuilt();
             mPotentialActions.clear();
-            return (T) this;
+            return this;
         }
 
         /**
          * If built, make a copy of previous data for every field so that the builder can be reused.
          */
-        protected void resetIfBuilt() {
+        private void resetIfBuilt() {
             if (mBuilt) {
                 mAlternateNames = new ArrayList<>(mAlternateNames);
                 mPotentialActions = new ArrayList<>(mPotentialActions);
@@ -403,7 +409,6 @@ public class Thing {
 
         /** Builds a {@link Thing} object. */
         public @NonNull Thing build() {
-            mBuilt = true;
             return new Thing(this);
         }
     }

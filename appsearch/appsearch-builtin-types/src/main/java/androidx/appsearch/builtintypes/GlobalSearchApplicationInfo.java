@@ -107,7 +107,23 @@ public class GlobalSearchApplicationInfo {
         mNamespace = Preconditions.checkNotNull(namespace);
         mId = Preconditions.checkNotNull(id);
         mApplicationType = applicationType;
-        mSchemaTypes = Collections.unmodifiableList(schemaTypes);
+        mSchemaTypes = Collections.unmodifiableList(new ArrayList<>(schemaTypes));
+    }
+
+    /**
+     * Copy constructor for {@link GlobalSearchApplicationInfo}.
+     *
+     * @param globalSearchApplicationInfo The existing {@link GlobalSearchApplicationInfo} to copy
+     *                                    values from.
+     */
+    @ExperimentalAppSearchApi
+    public GlobalSearchApplicationInfo(
+            @NonNull GlobalSearchApplicationInfo globalSearchApplicationInfo) {
+        Preconditions.checkNotNull(globalSearchApplicationInfo);
+        mNamespace = globalSearchApplicationInfo.mNamespace;
+        mId = globalSearchApplicationInfo.mId;
+        mApplicationType = globalSearchApplicationInfo.mApplicationType;
+        mSchemaTypes = globalSearchApplicationInfo.mSchemaTypes;
     }
 
     /** Returns the namespace (or logical grouping) for this {@link GlobalSearchApplicationInfo}. */
@@ -139,7 +155,12 @@ public class GlobalSearchApplicationInfo {
     }
 
     /** Builder class for {@link GlobalSearchApplicationInfo}. */
-    public static final class Builder extends BuilderImpl<Builder> {
+    public static final class Builder {
+        private final String mNamespace;
+        private final String mId;
+        private final @ApplicationType int mApplicationType;
+        private List<String> mSchemaTypes = Collections.emptyList();
+
         /**
          * Constructs a new {@link Builder}.
          *
@@ -157,21 +178,6 @@ public class GlobalSearchApplicationInfo {
                 @NonNull String namespace,
                 @NonNull String id,
                 @ApplicationType int applicationType) {
-            super(namespace, id, applicationType);
-        }
-    }
-
-    @SuppressWarnings("unchecked")
-    static class BuilderImpl<T extends BuilderImpl<T>> {
-        protected final String mNamespace;
-        protected final String mId;
-        protected final @ApplicationType int mApplicationType;
-        protected List<String> mSchemaTypes = Collections.emptyList();
-
-        BuilderImpl(
-                @NonNull String namespace,
-                @NonNull String id,
-                @ApplicationType int applicationType) {
             mNamespace = Preconditions.checkNotNull(namespace);
             mId = Preconditions.checkNotNull(id);
             mApplicationType = Preconditions.checkArgumentInRange(
@@ -182,6 +188,18 @@ public class GlobalSearchApplicationInfo {
         }
 
         /**
+         * Constructs {@link GlobalSearchApplicationInfo.Builder} from existing values in given
+         * {@link GlobalSearchApplicationInfo}.
+         */
+        public Builder(@NonNull GlobalSearchApplicationInfo globalSearchApplicationInfo) {
+            Preconditions.checkNotNull(globalSearchApplicationInfo);
+            mNamespace = globalSearchApplicationInfo.getNamespace();
+            mId = globalSearchApplicationInfo.getId();
+            mApplicationType = globalSearchApplicationInfo.getApplicationType();
+            mSchemaTypes = new ArrayList<>(globalSearchApplicationInfo.getSchemaTypes());
+        }
+
+        /**
          * Sets the list of schema type names this app is capable of producing (if {@link
          * #getApplicationType()} is {@link #APPLICATION_TYPE_PRODUCER}) or interested in consuming
          * (if {@link #getApplicationType() is #APPLICATION_TYPE_CONSUMER}).
@@ -189,13 +207,13 @@ public class GlobalSearchApplicationInfo {
          * <p>This method is equivalent to {@link #setDocumentClasses} but accepts schema name
          * strings instead of extracting schema information from document classes.
          */
-        public @NonNull T setSchemaTypes(@NonNull List<@NonNull String> schemaTypes) {
+        public @NonNull Builder setSchemaTypes(@NonNull List<@NonNull String> schemaTypes) {
             Preconditions.checkNotNull(schemaTypes);
             for (int i = 0; i < schemaTypes.size(); i++) {
                 Preconditions.checkNotNull(schemaTypes.get(i));
             }
             mSchemaTypes = schemaTypes;
-            return (T) this;
+            return this;
         }
 
         /**
@@ -212,7 +230,7 @@ public class GlobalSearchApplicationInfo {
          *                            classes or extraction of the schema name fails.
          */
         @SuppressWarnings("MissingGetterMatchingBuilder")  // See getSchemaTypes
-        public @NonNull T setDocumentClasses(@NonNull List<@NonNull Class<?>> schemaClasses)
+        public @NonNull Builder setDocumentClasses(@NonNull List<@NonNull Class<?>> schemaClasses)
                 throws AppSearchException {
             Preconditions.checkNotNull(schemaClasses);
             DocumentClassFactoryRegistry documentClassFactoryRegistry =
@@ -225,7 +243,7 @@ public class GlobalSearchApplicationInfo {
                 schemaTypes.add(documentClassFactory.getSchemaName());
             }
             mSchemaTypes = schemaTypes;
-            return (T) this;
+            return this;
         }
 
         /** Constructs a new {@link GlobalSearchApplicationInfo}. */

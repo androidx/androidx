@@ -79,17 +79,30 @@ public class DismissAction extends TakenAction {
     private final int mResultRankGlobal;
 
     /**
-     * Constructs a {@link DismissAction} from a {@link BuilderBase}.
+     * Constructs a {@link DismissAction} from a {@link Builder}.
      *
      * @param builder The builder to construct the {@link DismissAction} from.
      */
-    @ExperimentalAppSearchApi
-    public DismissAction(@NonNull BuilderBase<?> builder) {
-        super(builder);
+    DismissAction(@NonNull Builder builder) {
+        super(builder.mTakenActionBuilder);
         mQuery = builder.mQuery;
         mReferencedQualifiedId = builder.mReferencedQualifiedId;
         mResultRankInBlock = builder.mResultRankInBlock;
         mResultRankGlobal = builder.mResultRankGlobal;
+    }
+
+    /**
+     * Constructs a {@link DismissAction} by copying existing values from the given
+     * {@link DismissAction}.
+     *
+     * @param dismissAction An existing {@link DismissAction} object to copy fields from.
+     */
+    public DismissAction(@NonNull DismissAction dismissAction) {
+        super(Preconditions.checkNotNull(dismissAction));
+        mQuery = dismissAction.mQuery;
+        mReferencedQualifiedId = dismissAction.mReferencedQualifiedId;
+        mResultRankInBlock = dismissAction.mResultRankInBlock;
+        mResultRankGlobal = dismissAction.mResultRankGlobal;
     }
 
     /**
@@ -151,9 +164,18 @@ public class DismissAction extends TakenAction {
 
     /** Builder for {@link DismissAction}. */
     @Document.BuilderProducer
-    public static final class Builder extends BuilderBase<Builder> {
+    public static final class Builder {
+        private final TakenAction.Builder mTakenActionBuilder;
+        private String mQuery;
+        private String mReferencedQualifiedId;
+        private int mResultRankInBlock;
+        private int mResultRankGlobal;
+
         /**
          * Constructor for {@link DismissAction.Builder}.
+         *
+         * <p>The {@link TakenAction.ActionType} for the Document returned from
+         * {@link TakenAction#getActionType()} will be {@link TakenAction#ACTION_TYPE_DISMISS}.
          *
          * @param namespace             Namespace for the Document. See {@link Document.Namespace}.
          * @param id                    Unique identifier for the Document. See {@link Document.Id}.
@@ -161,7 +183,7 @@ public class DismissAction extends TakenAction {
          *                              since Unix epoch.
          */
         public Builder(@NonNull String namespace, @NonNull String id, long actionTimestampMillis) {
-            super(namespace, id, actionTimestampMillis);
+            this(namespace, id, actionTimestampMillis, TakenAction.ACTION_TYPE_DISMISS);
         }
 
         /**
@@ -171,7 +193,12 @@ public class DismissAction extends TakenAction {
          * @param dismissAction an existing {@link DismissAction} object.
          */
         public Builder(@NonNull DismissAction dismissAction) {
-            super(dismissAction);
+            mTakenActionBuilder =
+                    new TakenAction.Builder(Preconditions.checkNotNull(dismissAction));
+            mQuery = dismissAction.getQuery();
+            mReferencedQualifiedId = dismissAction.getReferencedQualifiedId();
+            mResultRankInBlock = dismissAction.getResultRankInBlock();
+            mResultRankGlobal = dismissAction.getResultRankGlobal();
         }
 
         /**
@@ -188,34 +215,8 @@ public class DismissAction extends TakenAction {
          */
         Builder(@NonNull String namespace, @NonNull String id, long actionTimestampMillis,
                 @TakenAction.ActionType int actionType) {
-            super(namespace, id, actionTimestampMillis, actionType);
-        }
-    }
-
-    /** Builder for {@link DismissAction}. */
-    @SuppressWarnings("unchecked")
-    @ExperimentalAppSearchApi
-    public static class BuilderBase<T extends BuilderBase<T>> extends
-            TakenAction.BuilderBase<T> {
-        private String mQuery;
-        private String mReferencedQualifiedId;
-        private int mResultRankInBlock;
-        private int mResultRankGlobal;
-
-        /**
-         * Constructs {@link DismissAction.BuilderBase} with given {@code namespace}, {@code id},
-         * {@code actionTimestampMillis} and {@code actionType}.
-         *
-         * @param namespace             Namespace for the Document. See {@link Document.Namespace}.
-         * @param id                    Unique identifier for the Document. See {@link Document.Id}.
-         * @param actionTimestampMillis The timestamp when the user took the action, in milliseconds
-         *                              since Unix epoch.
-         * @param actionType            Action type enum for the Document. See
-         *                              {@link TakenAction.ActionType}.
-         */
-        public BuilderBase(@NonNull String namespace, @NonNull String id,
-                long actionTimestampMillis, @TakenAction.ActionType int actionType) {
-            super(namespace, id, actionTimestampMillis, actionType);
+            mTakenActionBuilder =
+                    new TakenAction.Builder(namespace, id, actionTimestampMillis, actionType);
 
             // Default for unset result rank fields. Since negative number is invalid for ranking,
             // -1 is used as an unset value and AppSearch will ignore it.
@@ -224,35 +225,21 @@ public class DismissAction extends TakenAction {
         }
 
         /**
-         * Constructs {@link DismissAction.BuilderBase} with given {@code namespace}, {@code id},
-         * and {@code actionTimestampMillis}.
+         * Sets the time-to-live (TTL) of the {@link TakenAction} document as a duration in
+         * milliseconds.
          *
-         * <p>The {@link TakenAction.ActionType} for the Document returned from
-         * {@link TakenAction#getActionType()} will be {@link TakenAction#ACTION_TYPE_DISMISS}.
+         * <p>The document will be automatically deleted when the TTL expires (since
+         * {@link TakenAction#getActionTimestampMillis()}).
          *
-         * @param namespace             Namespace for the Document. See {@link Document.Namespace}.
-         * @param id                    Unique identifier for the Document. See {@link Document.Id}.
-         * @param actionTimestampMillis The timestamp when the user took the action, in milliseconds
-         *                              since Unix epoch.
+         * <p>The default TTL for {@link TakenAction} document is 60 days.
+         *
+         * <p>See {@link androidx.appsearch.annotation.Document.TtlMillis} for more information on
+         * TTL.
          */
-        public BuilderBase(@NonNull String namespace, @NonNull String id,
-                long actionTimestampMillis) {
-            this(namespace, id, actionTimestampMillis, TakenAction.ACTION_TYPE_DISMISS);
-        }
-
-        /**
-         * Constructs {@link DismissAction.BuilderBase} by copying existing values from the given
-         * {@link DismissAction}.
-         *
-         * @param dismissAction an existing {@link DismissAction} object.
-         */
-        public BuilderBase(@NonNull DismissAction dismissAction) {
-            super(Preconditions.checkNotNull(dismissAction));
-
-            mQuery = dismissAction.getQuery();
-            mReferencedQualifiedId = dismissAction.getReferencedQualifiedId();
-            mResultRankInBlock = dismissAction.getResultRankInBlock();
-            mResultRankGlobal = dismissAction.getResultRankGlobal();
+        @CanIgnoreReturnValue
+        public @NonNull Builder setDocumentTtlMillis(long documentTtlMillis) {
+            mTakenActionBuilder.setDocumentTtlMillis(documentTtlMillis);
+            return this;
         }
 
         /**
@@ -260,9 +247,9 @@ public class DismissAction extends TakenAction {
          * the {@link androidx.appsearch.app.SearchResult} which impressed the user.
          */
         @CanIgnoreReturnValue
-        public @NonNull T setQuery(@Nullable String query) {
+        public @NonNull Builder setQuery(@Nullable String query) {
             mQuery = query;
-            return (T) this;
+            return this;
         }
 
         /**
@@ -274,9 +261,9 @@ public class DismissAction extends TakenAction {
          * String,String,String,String)} for more details.
          */
         @CanIgnoreReturnValue
-        public @NonNull T setReferencedQualifiedId(@Nullable String referencedQualifiedId) {
+        public @NonNull Builder setReferencedQualifiedId(@Nullable String referencedQualifiedId) {
             mReferencedQualifiedId = referencedQualifiedId;
-            return (T) this;
+            return this;
         }
 
         /**
@@ -286,9 +273,9 @@ public class DismissAction extends TakenAction {
          * @see DismissAction#getResultRankInBlock
          */
         @CanIgnoreReturnValue
-        public @NonNull T setResultRankInBlock(int resultRankInBlock) {
+        public @NonNull Builder setResultRankInBlock(int resultRankInBlock) {
             mResultRankInBlock = resultRankInBlock;
-            return (T) this;
+            return this;
         }
 
         /**
@@ -297,13 +284,12 @@ public class DismissAction extends TakenAction {
          * @see DismissAction#getResultRankGlobal
          */
         @CanIgnoreReturnValue
-        public @NonNull T setResultRankGlobal(int resultRankGlobal) {
+        public @NonNull Builder setResultRankGlobal(int resultRankGlobal) {
             mResultRankGlobal = resultRankGlobal;
-            return (T) this;
+            return this;
         }
 
         /** Builds an {@link DismissAction}. */
-        @Override
         public @NonNull DismissAction build() {
             return new DismissAction(this);
         }

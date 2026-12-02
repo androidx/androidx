@@ -111,17 +111,31 @@ public abstract class TakenAction {
     private final int mActionType;
 
     /**
-     * Constructs a {@link TakenAction} from a {@link BuilderBase}.
+     * Constructs a {@link TakenAction} from a {@link Builder}.
      *
      * @param builder The builder to construct the {@link TakenAction} from.
      */
-    @ExperimentalAppSearchApi
-    public TakenAction(@NonNull BuilderBase<?> builder) {
+    TakenAction(@NonNull Builder builder) {
         mNamespace = Preconditions.checkNotNull(builder.mNamespace);
         mId = Preconditions.checkNotNull(builder.mId);
         mDocumentTtlMillis = builder.mDocumentTtlMillis;
         mActionTimestampMillis = builder.mActionTimestampMillis;
         mActionType = builder.mActionType;
+    }
+
+    /**
+     * Constructs a {@link TakenAction} by copying existing values from the given
+     * {@link TakenAction}.
+     *
+     * @param takenAction An existing {@link TakenAction} object to copy fields from.
+     */
+    TakenAction(@NonNull TakenAction takenAction) {
+        Preconditions.checkNotNull(takenAction);
+        mNamespace = takenAction.mNamespace;
+        mId = takenAction.mId;
+        mDocumentTtlMillis = takenAction.mDocumentTtlMillis;
+        mActionTimestampMillis = takenAction.mActionTimestampMillis;
+        mActionType = takenAction.mActionType;
     }
 
     /** Returns the namespace of the {@link TakenAction}. */
@@ -169,38 +183,9 @@ public abstract class TakenAction {
         return mActionType;
     }
 
-    // TODO(b/330777270): improve AnnotationProcessor for abstract document class, and remove this
-    //                    builder.
     /** Builder for {@link TakenAction}. */
     @Document.BuilderProducer
-    static final class Builder extends BuilderBase<Builder> {
-        /**
-         * Constructor for {@link TakenAction.Builder}.
-         *
-         * @param namespace             Namespace for the Document. See {@link Document.Namespace}.
-         * @param id                    Unique identifier for the Document. See {@link Document.Id}.
-         * @param actionTimestampMillis The timestamp when the user took the action, in milliseconds
-         *                              since Unix epoch.
-         * @param actionType            Action type enum for the Document. See
-         *                              {@link TakenAction.ActionType}.
-         */
-        Builder(@NonNull String namespace, @NonNull String id, long actionTimestampMillis,
-                @TakenAction.ActionType int actionType) {
-            super(namespace, id, actionTimestampMillis, actionType);
-        }
-
-        /** Constructor for {@link TakenAction.Builder} with all the existing values. */
-        Builder(@NonNull TakenAction takenAction) {
-            super(takenAction);
-        }
-    }
-
-    // Use templated BuilderBase to resolve base class setter return type issue for child class
-    // builder instances.
-    /** Builder for {@link TakenAction}. */
-    @SuppressWarnings("unchecked")
-    @ExperimentalAppSearchApi
-    public static class BuilderBase<T extends BuilderBase<T>> {
+    static final class Builder {
         private final String mNamespace;
         private final String mId;
         private long mDocumentTtlMillis;
@@ -209,16 +194,17 @@ public abstract class TakenAction {
         private int mActionType;
 
         /**
-         * Constructs {@link TakenAction.BuilderBase} with given {@code namespace}, {@code id},
+         * Constructs {@link TakenAction.Builder} with given {@code namespace}, {@code id},
          * {@code actionTimestampMillis} and {@code actionType}.
          *
          * @param namespace             The namespace of the {@link TakenAction} document.
          * @param id                    The id of the {@link TakenAction} document.
          * @param actionTimestampMillis The timestamp when the user took the action, in milliseconds
          *                              since Unix epoch.
-         * @param actionType            The action type enum of the Document.
+         * @param actionType            The action type enum of the Document. See
+         *                              {@link TakenAction.ActionType}.
          */
-        public BuilderBase(@NonNull String namespace, @NonNull String id,
+        Builder(@NonNull String namespace, @NonNull String id,
                 long actionTimestampMillis, @TakenAction.ActionType int actionType) {
             mNamespace = Preconditions.checkNotNull(namespace);
             mId = Preconditions.checkNotNull(id);
@@ -230,12 +216,12 @@ public abstract class TakenAction {
         }
 
         /**
-         * Constructs {@link TakenAction.BuilderBase} by copying existing values from the given
+         * Constructs {@link TakenAction.Builder} by copying existing values from the given
          * {@link TakenAction}.
          *
          * @param takenAction an existing {@link TakenAction} object.
          */
-        public BuilderBase(@NonNull TakenAction takenAction) {
+        Builder(@NonNull TakenAction takenAction) {
             this(takenAction.getNamespace(), takenAction.getId(),
                     takenAction.getActionTimestampMillis(), takenAction.getActionType());
             mDocumentTtlMillis = takenAction.getDocumentTtlMillis();
@@ -254,9 +240,9 @@ public abstract class TakenAction {
          * TTL.
          */
         @CanIgnoreReturnValue
-        public @NonNull T setDocumentTtlMillis(long documentTtlMillis) {
+        public @NonNull Builder setDocumentTtlMillis(long documentTtlMillis) {
             mDocumentTtlMillis = documentTtlMillis;
-            return (T) this;
+            return this;
         }
 
         // TODO(b/330777270): improve AnnotationProcessor for abstract document class builder, and

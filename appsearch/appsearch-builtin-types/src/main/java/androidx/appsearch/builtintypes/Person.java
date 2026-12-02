@@ -157,9 +157,9 @@ public class Person extends Thing {
      *
      * @param builder The builder to construct the {@link Person} from.
      */
-    @ExperimentalAppSearchApi
-    public Person(@NonNull BuilderBase<?> builder) {
-        super(builder);
+    @OptIn(markerClass = ExperimentalAppSearchApi.class)
+    Person(@NonNull Builder builder) {
+        super(builder.mThingBuilder);
         mGivenName = builder.mGivenName;
         mMiddleName = builder.mMiddleName;
         mFamilyName = builder.mFamilyName;
@@ -183,6 +183,30 @@ public class Person extends Thing {
                     mAdditionalNamesList.get(i)));
         }
         mTypedAdditionalNames = Collections.unmodifiableList(names);
+    }
+
+    /**
+     * Copy constructor for {@link Person}.
+     *
+     * @param person The existing {@link Person} to copy values from.
+     */
+    @ExperimentalAppSearchApi
+    public Person(@NonNull Person person) {
+        super(Preconditions.checkNotNull(person));
+        mGivenName = person.mGivenName;
+        mMiddleName = person.mMiddleName;
+        mFamilyName = person.mFamilyName;
+        mExternalUri = person.mExternalUri;
+        mImageUri = person.mImageUri;
+        mIsImportant = person.mIsImportant;
+        mIsBot = person.mIsBot;
+        mNotes = person.mNotes;
+        mAdditionalNameTypes = person.mAdditionalNameTypes;
+        mAdditionalNamesList = person.mAdditionalNamesList;
+        mAffiliations = person.mAffiliations;
+        mRelations = person.mRelations;
+        mContactPoints = person.mContactPoints;
+        mTypedAdditionalNames = person.mTypedAdditionalNames;
     }
 
     /** Returns the given (or first) name for this {@link Person}. */
@@ -299,45 +323,8 @@ public class Person extends Thing {
 
     /** Builder class for {@link Person}. */
     @Document.BuilderProducer
-    @OptIn(markerClass = ExperimentalAppSearchApi.class)
-    public static final class Builder extends BuilderBase<Builder> {
-        /**
-         * Constructor for {@link Person.Builder}.
-         *
-         * @param namespace Namespace for the {@link Person} Document. See
-         *                  {@link Document.Namespace}.
-         * @param id        Unique identifier for the {@link Person} Document. See
-         *                  {@link Document.Id}.
-         * @param name      The searchable full name of this {@link Person}. E.g. "Larry Page", or
-         *                  "Page, Larry".
-         */
-        public Builder(@NonNull String namespace, @NonNull String id, @NonNull String name) {
-            super(namespace, id, name);
-        }
-
-        /**
-         * Constructor for {@link Builder} with all the existing values of an {@link Person}.
-         */
-        public Builder(@NonNull Person person) {
-            super(person);
-        }
-
-        @Override
-        @RestrictTo(RestrictTo.Scope.LIBRARY)
-        public @NonNull Builder setAdditionalNamesList(@NonNull List<String> additionalNamesList) {
-            return super.setAdditionalNamesList(additionalNamesList);
-        }
-
-        @Override
-        @RestrictTo(RestrictTo.Scope.LIBRARY)
-        public @NonNull Builder setAdditionalNameTypes(@NonNull List<Long> additionalNameTypes) {
-            return super.setAdditionalNameTypes(additionalNameTypes);
-        }
-    }
-
-    @SuppressWarnings("unchecked")
-    @ExperimentalAppSearchApi
-    public static class BuilderBase<T extends BuilderBase<T>> extends Thing.BuilderBase<T> {
+    public static final class Builder {
+        private final Thing.Builder mThingBuilder;
         private String mGivenName;
         private String mMiddleName;
         private String mFamilyName;
@@ -355,7 +342,7 @@ public class Person extends Thing {
         private List<ContactPoint> mContactPoints = Collections.emptyList();
 
         /**
-         * Constructor for {@link Person.BuilderBase}.
+         * Constructor for {@link Person.Builder}.
          *
          * @param namespace Namespace for the {@link Person} Document. See
          *                  {@link Document.Namespace}.
@@ -364,19 +351,18 @@ public class Person extends Thing {
          * @param name      The searchable full name of this {@link Person}. E.g. "Larry Page", or
          *                  "Page, Larry".
          */
-        public BuilderBase(@NonNull String namespace, @NonNull String id, @NonNull String name) {
-            super(namespace, id);
-            setName(Preconditions.checkNotNull(name));
+        public Builder(@NonNull String namespace, @NonNull String id, @NonNull String name) {
+            mThingBuilder = new Thing.Builder(namespace, id);
+            mThingBuilder.setName(Preconditions.checkNotNull(name));
         }
 
         /**
-         * Constructor for {@link Person.BuilderBase} with all the existing values of an
-         * {@link Person}.
+         * Constructor for {@link Builder} with all the existing values of an {@link Person}.
          *
          * @param person The existing {@link Person} to copy values from.
          */
-        public BuilderBase(@NonNull Person person) {
-            super(person);
+        public Builder(@NonNull Person person) {
+            mThingBuilder = new Thing.Builder(person);
             mGivenName = person.getGivenName();
             mMiddleName = person.getMiddleName();
             mFamilyName = person.getFamilyName();
@@ -391,10 +377,138 @@ public class Person extends Thing {
             setAdditionalNames(person.getTypedAdditionalNames());
         }
 
+        /**
+         * Sets the user-provided opaque document score of the current AppSearch document, which can
+         * be used for ranking using
+         * {@link androidx.appsearch.app.SearchSpec.RankingStrategy#RANKING_STRATEGY_DOCUMENT_SCORE}.
+         *
+         * <p>See {@link androidx.appsearch.annotation.Document.Score} for more information on
+         * score.
+         */
+        public @NonNull Builder setDocumentScore(int documentScore) {
+            mThingBuilder.setDocumentScore(documentScore);
+            return this;
+        }
+
+        /**
+         * Sets the creation timestamp for the current AppSearch entity, in milliseconds using the
+         * {@link System#currentTimeMillis()} time base.
+         *
+         * <p>This timestamp refers to the creation time of the AppSearch entity, not when the
+         * document is written into AppSearch.
+         *
+         * <p>If not set, then the current timestamp will be used.
+         *
+         * <p>See {@link androidx.appsearch.annotation.Document.CreationTimestampMillis} for more
+         * information on creation timestamp.
+         */
+        public @NonNull Builder setCreationTimestampMillis(long creationTimestampMillis) {
+            mThingBuilder.setCreationTimestampMillis(creationTimestampMillis);
+            return this;
+        }
+
+        /**
+         * Sets the time-to-live (TTL) for the current AppSearch document as a duration in
+         * milliseconds.
+         *
+         * <p>The document will be automatically deleted when the TTL expires.
+         *
+         * <p>If not set, then the document will never expire.
+         *
+         * <p>See {@link androidx.appsearch.annotation.Document.TtlMillis} for more information on
+         * TTL.
+         */
+        public @NonNull Builder setDocumentTtlMillis(long documentTtlMillis) {
+            mThingBuilder.setDocumentTtlMillis(documentTtlMillis);
+            return this;
+        }
+
+        /** Sets the name of the item. */
+        public @NonNull Builder setName(@Nullable String name) {
+            mThingBuilder.setName(name);
+            return this;
+        }
+
+        /** Adds an alias for the item. */
+        public @NonNull Builder addAlternateName(@NonNull String alternateName) {
+            mThingBuilder.addAlternateName(alternateName);
+            return this;
+        }
+
+        /** Sets a list of aliases for the item. */
+        public @NonNull Builder setAlternateNames(@Nullable List<String> alternateNames) {
+            mThingBuilder.setAlternateNames(alternateNames);
+            return this;
+        }
+
+        /** Clears the aliases, if any, for the item. */
+        public @NonNull Builder clearAlternateNames() {
+            mThingBuilder.clearAlternateNames();
+            return this;
+        }
+
+        /** Sets the description for the item. */
+        public @NonNull Builder setDescription(@Nullable String description) {
+            mThingBuilder.setDescription(description);
+            return this;
+        }
+
+        /** Sets the URL for an image of the item. */
+        @ExperimentalAppSearchApi
+        public @NonNull Builder setImage(@Nullable String image) {
+            mThingBuilder.setImage(image);
+            return this;
+        }
+
+        /**
+         * Sets the deeplink URL of the item.
+         *
+         * <p>If this item can be displayed by any system UI surface, or can be read by another
+         * Android package, through one of the
+         * {@link androidx.appsearch.app.SetSchemaRequest.Builder} methods, this {@code url}
+         * should act as a deeplink into the activity that can open it. Callers should be able to
+         * construct an {@link android.content.Intent#ACTION_VIEW} intent with the {@code url} as
+         * the {@link android.content.Intent#setData(Uri)} to view the item inside your application.
+         *
+         * <p>See <a href="//training/basics/intents/filters">Allowing Other Apps to Start Your
+         * Activity</a> for more details on how to make activities in your app open for use by other
+         * apps by defining intent filters.
+         */
+        public @NonNull Builder setUrl(@Nullable String url) {
+            mThingBuilder.setUrl(url);
+            return this;
+        }
+
+        /**
+         * Add a new action to the list of potential actions for this document.
+         */
+        @ExperimentalAppSearchApi
+        public @NonNull Builder addPotentialAction(@NonNull PotentialAction newPotentialAction) {
+            mThingBuilder.addPotentialAction(newPotentialAction);
+            return this;
+        }
+
+        /** Sets a list of potential actions for this document. */
+        @ExperimentalAppSearchApi
+        public @NonNull Builder setPotentialActions(
+                @Nullable List<PotentialAction> newPotentialActions) {
+            mThingBuilder.setPotentialActions(newPotentialActions);
+            return this;
+        }
+
+        /**
+         * Clear all the potential actions for this document.
+         */
+        @ExperimentalAppSearchApi
+        public @NonNull Builder clearPotentialActions() {
+            mThingBuilder.clearPotentialActions();
+            return this;
+        }
+
         /** Sets the given name of this {@link Person}. */
-        public @NonNull T setGivenName(@NonNull String givenName) {
+        public @NonNull Builder setGivenName(@NonNull String givenName) {
             mGivenName = Preconditions.checkNotNull(givenName);
-            return (T) this;
+            return this;
         }
 
         /**
@@ -404,15 +518,15 @@ public class Person extends Thing {
          * single string. Each middle name could be separated by a whitespace like "middleName1
          * middleName2 middleName3".
          */
-        public @NonNull T setMiddleName(@NonNull String middleName) {
+        public @NonNull Builder setMiddleName(@NonNull String middleName) {
             mMiddleName = Preconditions.checkNotNull(middleName);
-            return (T) this;
+            return this;
         }
 
         /** Sets the family name of this {@link Person}. */
-        public @NonNull T setFamilyName(@NonNull String familyName) {
+        public @NonNull Builder setFamilyName(@NonNull String familyName) {
             mFamilyName = Preconditions.checkNotNull(familyName);
-            return (T) this;
+            return this;
         }
 
         /**
@@ -426,9 +540,9 @@ public class Person extends Thing {
          * <p>For mailto: and tel: URI schemes, it is recommended that the path
          * portion refers to a valid contact in the Contacts Provider.
          */
-        public @NonNull T setExternalUri(@NonNull Uri externalUri) {
+        public @NonNull Builder setExternalUri(@NonNull Uri externalUri) {
             mExternalUri = Preconditions.checkNotNull(externalUri);
-            return (T) this;
+            return this;
         }
 
         /**
@@ -443,15 +557,15 @@ public class Person extends Thing {
          * portion refers to a valid contact in the Contacts Provider.
          */
         @ExperimentalAppSearchApi
-        public @NonNull T setExternalUri(@NonNull String externalUri) {
+        public @NonNull Builder setExternalUri(@NonNull String externalUri) {
             mExternalUri = Uri.parse(Preconditions.checkNotNull(externalUri));
-            return (T) this;
+            return this;
         }
 
         /** Sets the {@link Uri} of the profile image for the {@link Person}. */
-        public @NonNull T setImageUri(@NonNull Uri imageUri) {
+        public @NonNull Builder setImageUri(@NonNull Uri imageUri) {
             mImageUri = Preconditions.checkNotNull(imageUri);
-            return (T) this;
+            return this;
         }
 
         /**
@@ -459,41 +573,43 @@ public class Person extends Thing {
          * the {@link Person}.
          */
         @ExperimentalAppSearchApi
-        public @NonNull T setImageUri(@NonNull String imageUri) {
+        public @NonNull Builder setImageUri(@NonNull String imageUri) {
             mImageUri = Uri.parse(Preconditions.checkNotNull(imageUri));
-            return (T) this;
+            return this;
         }
 
         /** Sets whether this {@link Person} is important. */
-        public @NonNull T setImportant(boolean isImportant) {
+        public @NonNull Builder setImportant(boolean isImportant) {
             mIsImportant = isImportant;
-            return (T) this;
+            return this;
         }
 
         /** Sets whether this {@link Person} is important. */
+        @SuppressWarnings("MissingGetterMatchingBuilder")
         @ExperimentalAppSearchApi
-        public @NonNull T setIsImportant(boolean isImportant) {
+        public @NonNull Builder setIsImportant(boolean isImportant) {
             mIsImportant = isImportant;
-            return (T) this;
+            return this;
         }
 
         /** Sets whether this {@link Person} is a bot. */
-        public @NonNull T setBot(boolean isBot) {
+        public @NonNull Builder setBot(boolean isBot) {
             mIsBot = isBot;
-            return (T) this;
+            return this;
         }
 
         /** Sets whether this {@link Person} is a bot. */
+        @SuppressWarnings("MissingGetterMatchingBuilder")
         @ExperimentalAppSearchApi
-        public @NonNull T setIsBot(boolean isBot) {
+        public @NonNull Builder setIsBot(boolean isBot) {
             mIsBot = isBot;
-            return (T) this;
+            return this;
         }
 
         /** Sets the notes about this {@link Person}. */
-        public @NonNull T setNotes(@NonNull List<String> notes) {
+        public @NonNull Builder setNotes(@NonNull List<String> notes) {
             mNotes = Preconditions.checkNotNull(notes);
-            return (T) this;
+            return this;
         }
 
         /**
@@ -501,7 +617,7 @@ public class Person extends Thing {
          *
          * <p>Only types defined in {@link AdditionalName.NameType} are accepted.
          */
-        public @NonNull T setAdditionalNames(@NonNull List<AdditionalName> additionalNames) {
+        public @NonNull Builder setAdditionalNames(@NonNull List<AdditionalName> additionalNames) {
             Preconditions.checkNotNull(additionalNames);
             int size = additionalNames.size();
             mAdditionalNameTypes = new ArrayList<>(size);
@@ -514,7 +630,7 @@ public class Person extends Thing {
                 mAdditionalNameTypes.add(type);
                 mAdditionalNamesList.add(additionalNames.get(i).getValue());
             }
-            return (T) this;
+            return this;
         }
 
         /**
@@ -524,10 +640,10 @@ public class Person extends Thing {
          * through {@link #setAdditionalNames(List)}.
          */
         @RestrictTo(RestrictTo.Scope.LIBRARY)
-        public @NonNull T setAdditionalNamesList(@NonNull List<String> additionalNamesList) {
+        public @NonNull Builder setAdditionalNamesList(@NonNull List<String> additionalNamesList) {
             Preconditions.checkNotNull(additionalNamesList);
             mAdditionalNamesList = new ArrayList<>(additionalNamesList);
-            return (T) this;
+            return this;
         }
 
         /**
@@ -537,7 +653,7 @@ public class Person extends Thing {
          * through {@link #setAdditionalNames(List)}.
          */
         @RestrictTo(RestrictTo.Scope.LIBRARY)
-        public @NonNull T setAdditionalNameTypes(@NonNull List<Long> additionalNameTypes) {
+        public @NonNull Builder setAdditionalNameTypes(@NonNull List<Long> additionalNameTypes) {
             Preconditions.checkNotNull(additionalNameTypes);
             for (int i = 0; i < additionalNameTypes.size(); ++i) {
                 Preconditions.checkArgumentInRange(additionalNameTypes.get(i),
@@ -546,22 +662,22 @@ public class Person extends Thing {
                         "type");
             }
             mAdditionalNameTypes = new ArrayList<>(additionalNameTypes);
-            return (T) this;
+            return this;
         }
 
         /**
          * Sets a list of affiliations for this {@link Person}. Like company, school,
          * etc.
          */
-        public @NonNull T setAffiliations(@NonNull List<String> affiliations) {
+        public @NonNull Builder setAffiliations(@NonNull List<String> affiliations) {
             mAffiliations = Preconditions.checkNotNull(affiliations);
-            return (T) this;
+            return this;
         }
 
         /** Sets a list of relations for this {@link Person}, like "Father" or "Mother". */
-        public @NonNull T setRelations(@NonNull List<String> relations) {
+        public @NonNull Builder setRelations(@NonNull List<String> relations) {
             mRelations = Preconditions.checkNotNull(relations);
-            return (T) this;
+            return this;
         }
 
         /**
@@ -569,13 +685,12 @@ public class Person extends Thing {
          *
          * <p>More information could be found in {@link ContactPoint}.
          */
-        public @NonNull T setContactPoints(@NonNull List<ContactPoint> contactPoints) {
+        public @NonNull Builder setContactPoints(@NonNull List<ContactPoint> contactPoints) {
             mContactPoints = Preconditions.checkNotNull(contactPoints);
-            return (T) this;
+            return this;
         }
 
         /** Builds the {@link Person}. */
-        @Override
         public @NonNull Person build() {
             Preconditions.checkState(mAdditionalNameTypes.size() == mAdditionalNamesList.size());
             return new Person(this);
