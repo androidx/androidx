@@ -5611,6 +5611,273 @@ class SupportedSurfaceCombinationTest {
             .isTrue()
     }
 
+    @Test
+    @Config(minSdk = Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
+    fun getSuggestedStreamSpecifications_stampsSessionColorSpaceOnAllStreamSpecs() {
+        val profiles =
+            android.hardware.camera2.params.ColorSpaceProfiles(
+                longArrayOf(
+                    android.graphics.ColorSpace.Named.DISPLAY_P3.ordinal.toLong(),
+                    PRIVATE.toLong(),
+                    DynamicRangeProfiles.STANDARD,
+                    android.graphics.ColorSpace.Named.DISPLAY_P3.ordinal.toLong(),
+                    JPEG.toLong(),
+                    DynamicRangeProfiles.STANDARD,
+                )
+            )
+        setupCamera(
+            hardwareLevel = CameraCharacteristics.INFO_SUPPORTED_HARDWARE_LEVEL_FULL,
+            capabilities =
+                intArrayOf(CameraMetadata.REQUEST_AVAILABLE_CAPABILITIES_COLOR_SPACE_PROFILES),
+            colorSpaceProfiles = profiles,
+        )
+        val supportedSurfaceCombination =
+            SupportedSurfaceCombination(
+                context,
+                fakeCameraMetadata,
+                mockEncoderProfilesAdapter,
+                NO_OP_FEATURE_COMBINATION_QUERY,
+            )
+
+        val previewConfig =
+            FakeUseCaseConfig.Builder(CaptureType.PREVIEW, PRIVATE)
+                .apply {
+                    mutableConfig.insertOption(
+                        UseCaseConfig.OPTION_COLOR_SPACE,
+                        androidx.camera.core.ColorSpace.DISPLAY_P3,
+                    )
+                }
+                .useCaseConfig
+        val imageCaptureConfig =
+            FakeUseCaseConfig.Builder(CaptureType.IMAGE_CAPTURE, JPEG).useCaseConfig
+
+        val result =
+            supportedSurfaceCombination.getSuggestedStreamSpecifications(
+                CameraMode.DEFAULT,
+                emptyList(),
+                mapOf(
+                    previewConfig to listOf(previewSize),
+                    imageCaptureConfig to listOf(maximumSize),
+                ),
+                isFeatureComboInvocation = false,
+                findSupportedFrameRateRanges = false,
+            )
+
+        assertThat(result.useCaseStreamSpecs[previewConfig]?.colorSpace)
+            .isEqualTo(androidx.camera.core.ColorSpace.DISPLAY_P3)
+        assertThat(result.useCaseStreamSpecs[imageCaptureConfig]?.colorSpace)
+            .isEqualTo(androidx.camera.core.ColorSpace.DISPLAY_P3)
+    }
+
+    @Test
+    @Config(minSdk = Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
+    fun getSuggestedStreamSpecifications_unsupportedColorSpaceProfile_throws() {
+        val profiles =
+            android.hardware.camera2.params.ColorSpaceProfiles(
+                longArrayOf(
+                    android.graphics.ColorSpace.Named.DISPLAY_P3.ordinal.toLong(),
+                    PRIVATE.toLong(),
+                    DynamicRangeProfiles.STANDARD,
+                )
+            )
+        setupCamera(
+            hardwareLevel = CameraCharacteristics.INFO_SUPPORTED_HARDWARE_LEVEL_FULL,
+            capabilities =
+                intArrayOf(CameraMetadata.REQUEST_AVAILABLE_CAPABILITIES_COLOR_SPACE_PROFILES),
+            colorSpaceProfiles = profiles,
+        )
+        val supportedSurfaceCombination =
+            SupportedSurfaceCombination(
+                context,
+                fakeCameraMetadata,
+                mockEncoderProfilesAdapter,
+                NO_OP_FEATURE_COMBINATION_QUERY,
+            )
+
+        val previewConfig =
+            FakeUseCaseConfig.Builder(CaptureType.PREVIEW, PRIVATE)
+                .apply {
+                    mutableConfig.insertOption(
+                        UseCaseConfig.OPTION_COLOR_SPACE,
+                        androidx.camera.core.ColorSpace.DISPLAY_P3,
+                    )
+                }
+                .useCaseConfig
+        val analysisConfig =
+            FakeUseCaseConfig.Builder(CaptureType.IMAGE_ANALYSIS, ImageFormat.YUV_420_888)
+                .useCaseConfig
+
+        assertThrows(IllegalArgumentException::class.java) {
+            supportedSurfaceCombination.getSuggestedStreamSpecifications(
+                CameraMode.DEFAULT,
+                emptyList(),
+                mapOf(previewConfig to listOf(previewSize), analysisConfig to listOf(previewSize)),
+                isFeatureComboInvocation = false,
+                findSupportedFrameRateRanges = false,
+            )
+        }
+    }
+
+    @Test
+    @Config(minSdk = Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
+    fun getSuggestedStreamSpecifications_standaloneJpegDisplayP3_respectsIsRepeatingStreamForced() {
+        val jpegOnlyProfiles =
+            android.hardware.camera2.params.ColorSpaceProfiles(
+                longArrayOf(
+                    android.graphics.ColorSpace.Named.DISPLAY_P3.ordinal.toLong(),
+                    JPEG.toLong(),
+                    DynamicRangeProfiles.STANDARD,
+                )
+            )
+        setupCamera(
+            hardwareLevel = CameraCharacteristics.INFO_SUPPORTED_HARDWARE_LEVEL_FULL,
+            capabilities =
+                intArrayOf(CameraMetadata.REQUEST_AVAILABLE_CAPABILITIES_COLOR_SPACE_PROFILES),
+            colorSpaceProfiles = jpegOnlyProfiles,
+        )
+
+        val imageCaptureConfig =
+            FakeUseCaseConfig.Builder(CaptureType.IMAGE_CAPTURE, JPEG)
+                .apply {
+                    mutableConfig.insertOption(
+                        UseCaseConfig.OPTION_COLOR_SPACE,
+                        androidx.camera.core.ColorSpace.DISPLAY_P3,
+                    )
+                }
+                .useCaseConfig
+
+        val forcedCombination =
+            SupportedSurfaceCombination(
+                context,
+                fakeCameraMetadata,
+                mockEncoderProfilesAdapter,
+                NO_OP_FEATURE_COMBINATION_QUERY,
+                isRepeatingStreamForced = true,
+            )
+        assertThrows(IllegalArgumentException::class.java) {
+            forcedCombination.getSuggestedStreamSpecifications(
+                CameraMode.DEFAULT,
+                emptyList(),
+                mapOf(imageCaptureConfig to listOf(maximumSize)),
+                isFeatureComboInvocation = false,
+                findSupportedFrameRateRanges = false,
+            )
+        }
+
+        val nonForcedCombination =
+            SupportedSurfaceCombination(
+                context,
+                fakeCameraMetadata,
+                mockEncoderProfilesAdapter,
+                NO_OP_FEATURE_COMBINATION_QUERY,
+                isRepeatingStreamForced = false,
+            )
+        val result =
+            nonForcedCombination.getSuggestedStreamSpecifications(
+                CameraMode.DEFAULT,
+                emptyList(),
+                mapOf(imageCaptureConfig to listOf(maximumSize)),
+                isFeatureComboInvocation = false,
+                findSupportedFrameRateRanges = false,
+            )
+        assertThat(result.useCaseStreamSpecs[imageCaptureConfig]?.colorSpace)
+            .isEqualTo(androidx.camera.core.ColorSpace.DISPLAY_P3)
+    }
+
+    @Test
+    @Config(minSdk = Build.VERSION_CODES.VANILLA_ICE_CREAM)
+    fun getSuggestedStreamSpecifications_featureComboQuery_propagatesColorSpaceToSessionConfig() {
+        val colorSpaceProfiles =
+            android.hardware.camera2.params.ColorSpaceProfiles(
+                longArrayOf(
+                    android.graphics.ColorSpace.Named.DISPLAY_P3.ordinal.toLong(),
+                    PRIVATE.toLong(),
+                    DynamicRangeProfiles.STANDARD,
+                    android.graphics.ColorSpace.Named.DISPLAY_P3.ordinal.toLong(),
+                    JPEG.toLong(),
+                    DynamicRangeProfiles.STANDARD,
+                )
+            )
+        setupCamera(
+            capabilities =
+                intArrayOf(CameraMetadata.REQUEST_AVAILABLE_CAPABILITIES_COLOR_SPACE_PROFILES),
+            maxFpsBySizeMap = mapOf(RESOLUTION_1080P to 60, RESOLUTION_1440P_16_9 to 60),
+            sessionConfigQueryVersion = Build.VERSION_CODES.VANILLA_ICE_CREAM,
+            colorSpaceProfiles = colorSpaceProfiles,
+        )
+
+        val previewConfig =
+            FakeUseCaseConfig.Builder(
+                    FakeUseCaseConfigFactory()
+                        .getConfig(CaptureType.PREVIEW, ImageCapture.CAPTURE_MODE_MINIMIZE_LATENCY),
+                    CaptureType.PREVIEW,
+                    PRIVATE,
+                )
+                .apply {
+                    mutableConfig.insertOption(
+                        ImageInputConfig.OPTION_INPUT_DYNAMIC_RANGE,
+                        DynamicRange.UNSPECIFIED,
+                    )
+                    mutableConfig.insertOption(
+                        UseCaseConfig.OPTION_TARGET_FRAME_RATE,
+                        Range(60, 60),
+                    )
+                    mutableConfig.insertOption(
+                        UseCaseConfig.OPTION_COLOR_SPACE,
+                        androidx.camera.core.ColorSpace.DISPLAY_P3,
+                    )
+                }
+                .useCaseConfig
+        val imageCaptureConfig =
+            FakeUseCaseConfig.Builder(
+                    FakeUseCaseConfigFactory()
+                        .getConfig(
+                            CaptureType.IMAGE_CAPTURE,
+                            ImageCapture.CAPTURE_MODE_MINIMIZE_LATENCY,
+                        ),
+                    CaptureType.IMAGE_CAPTURE,
+                    JPEG,
+                )
+                .apply {
+                    mutableConfig.insertOption(
+                        ImageInputConfig.OPTION_INPUT_DYNAMIC_RANGE,
+                        DynamicRange.UNSPECIFIED,
+                    )
+                    mutableConfig.insertOption(
+                        UseCaseConfig.OPTION_COLOR_SPACE,
+                        androidx.camera.core.ColorSpace.DISPLAY_P3,
+                    )
+                }
+                .useCaseConfig
+
+        val recordingQuery = fakeFeatureCombinationQuery.apply { isSupported = true }
+        val supportedSurfaceCombination =
+            SupportedSurfaceCombination(
+                context,
+                fakeCameraMetadata,
+                mockEncoderProfilesAdapter,
+                recordingQuery,
+            )
+
+        supportedSurfaceCombination.getSuggestedStreamSpecifications(
+            CameraMode.DEFAULT,
+            emptyList(),
+            mapOf(
+                previewConfig to listOf(RESOLUTION_1080P),
+                imageCaptureConfig to listOf(RESOLUTION_1440P_16_9),
+            ),
+            videoStabilization = VideoStabilization.PREVIEW,
+            isFeatureComboInvocation = true,
+            findSupportedFrameRateRanges = false,
+        )
+
+        assertThat(recordingQuery.queriedConfigs).isNotEmpty()
+        recordingQuery.queriedConfigs.forEach { sessionConfig ->
+            assertThat(sessionConfig.colorSpace)
+                .isEqualTo(androidx.camera.core.ColorSpace.DISPLAY_P3)
+        }
+    }
+
     private fun createSupportedSurfaceCombinationWithSetup(
         hardwareLevel: Int = CameraCharacteristics.INFO_SUPPORTED_HARDWARE_LEVEL_LEGACY
     ): SupportedSurfaceCombination {
@@ -5660,6 +5927,7 @@ class SupportedSurfaceCombinationTest {
         // VIC used as default as it's the first version supporting FCQ combinations
         sessionConfigQueryVersion: Int = Build.VERSION_CODES.VANILLA_ICE_CREAM,
         availableAeModes: IntArray? = null,
+        colorSpaceProfiles: android.hardware.camera2.params.ColorSpaceProfiles? = null,
     ) {
         cameraFactory = FakeCameraFactory()
         val characteristics = ShadowCameraCharacteristics.newCameraCharacteristics()
@@ -5757,6 +6025,13 @@ class SupportedSurfaceCombinationTest {
                 )
             }
         characteristicsMap[CameraCharacteristics.CONTROL_AVAILABLE_VIDEO_STABILIZATION_MODES] = vs
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            colorSpaceProfiles?.let {
+                characteristicsMap[CameraCharacteristics.REQUEST_AVAILABLE_COLOR_SPACE_PROFILES] =
+                    it
+            }
+        }
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM) {
             characteristicsMap[CameraCharacteristics.INFO_SESSION_CONFIGURATION_QUERY_VERSION] =
@@ -5922,6 +6197,8 @@ class SupportedSurfaceCombinationTest {
         whenever(mockCameraAppComponent.getCameraDevices()).thenReturn(fakeCameraDevices)
         whenever(mockCameraAppComponent.getCameraPipe())
             .thenReturn(CameraPipeSimulator.create(TestScope(), context))
+        whenever(mockCameraAppComponent.getCameraXConfig())
+            .thenReturn(CameraXConfig.Builder().build())
         cameraFactory!!.cameraManager = mockCameraAppComponent
         val cameraXConfig =
             CameraXConfig.Builder.fromConfig(Camera2Config.defaultConfig())

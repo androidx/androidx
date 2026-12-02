@@ -19,6 +19,8 @@ package androidx.camera.camera2.internal
 import android.graphics.ImageFormat
 import android.hardware.camera2.CameraCharacteristics
 import android.hardware.camera2.CameraMetadata.REQUEST_AVAILABLE_CAPABILITIES_COLOR_SPACE_PROFILES
+import android.hardware.camera2.CameraMetadata.REQUEST_AVAILABLE_CAPABILITIES_DYNAMIC_RANGE_TEN_BIT
+import android.hardware.camera2.params.DynamicRangeProfiles
 import android.os.Build
 import android.util.Size
 import androidx.camera.camera2.adapter.RobolectricCameraPipeTestRunner
@@ -30,13 +32,17 @@ import androidx.camera.camera2.pipe.StreamFormat
 import androidx.camera.camera2.pipe.testing.FakeCameraMetadata
 import androidx.camera.core.ColorSpace
 import androidx.camera.core.DynamicRange
+import androidx.camera.core.ImageCapture
+import androidx.camera.core.Preview
 import androidx.camera.core.impl.AttachedSurfaceInfo
 import androidx.camera.core.impl.ImageInputConfig
 import androidx.camera.core.impl.SessionConfig
 import androidx.camera.core.impl.StreamSpec
 import androidx.camera.core.impl.SurfaceConfig
 import androidx.camera.core.impl.UseCaseConfigFactory.CaptureType
+import androidx.camera.testing.fakes.FakeCameraInfoInternal
 import androidx.camera.testing.impl.fakes.FakeUseCaseConfig
+import androidx.camera.testing.impl.fakes.FakeUseCaseConfigFactory
 import com.google.common.truth.Truth.assertThat
 import org.junit.Assert.assertThrows
 import org.junit.Test
@@ -774,6 +780,75 @@ class ColorSpaceResolverTest {
                 mapOf(previewConfig to DynamicRange.SDR),
             )
         }
+    }
+
+    @Test
+    @Config(minSdk = Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
+    fun dynamicRangeResolver_sessionColorSpace_constrainsUnspecifiedAndRejectsIncompatibleSdr() {
+        val dynamicRangeProfiles =
+            DynamicRangeProfiles(
+                longArrayOf(
+                    DynamicRangeProfiles.HLG10,
+                    DynamicRangeProfiles.STANDARD or DynamicRangeProfiles.HLG10,
+                    0L,
+                )
+            )
+        val metadata =
+            FakeCameraMetadata(
+                characteristics =
+                    mapOf(
+                        CameraCharacteristics.REQUEST_AVAILABLE_CAPABILITIES to
+                            intArrayOf(REQUEST_AVAILABLE_CAPABILITIES_DYNAMIC_RANGE_TEN_BIT),
+                        CameraCharacteristics.REQUEST_AVAILABLE_DYNAMIC_RANGE_PROFILES to
+                            dynamicRangeProfiles,
+                    )
+            )
+        val drResolver = DynamicRangeResolver(metadata)
+
+        val preview = Preview.Builder().build()
+        val mergedPreview =
+            preview.mergeConfigs(
+                FakeCameraInfoInternal(),
+                null,
+                preview.getDefaultConfig(true, FakeUseCaseConfigFactory()),
+            )
+        val imageCapture = ImageCapture.Builder().build()
+        val mergedImageCapture =
+            imageCapture.mergeConfigs(
+                FakeCameraInfoInternal(),
+                null,
+                imageCapture.getDefaultConfig(true, FakeUseCaseConfigFactory()),
+            )
+
+        // BT2020_HLG resolves UNSPECIFIED preview to HLG_10_BIT
+        val resolvedHlg =
+            drResolver.resolveAndValidateDynamicRanges(
+                emptyList(),
+                listOf(mergedPreview),
+                listOf(0),
+                ColorSpace.BT2020_HLG,
+            )
+        assertThat(resolvedHlg[mergedPreview]).isEqualTo(DynamicRange.HLG_10_BIT)
+
+        // BT2020_HLG rejects co-bound SDR ImageCapture (no SDR exemption)
+        assertThrows(IllegalArgumentException::class.java) {
+            drResolver.resolveAndValidateDynamicRanges(
+                emptyList(),
+                listOf(mergedPreview, mergedImageCapture),
+                listOf(0, 1),
+                ColorSpace.BT2020_HLG,
+            )
+        }
+
+        // DISPLAY_P3 constrains UNSPECIFIED preview to SDR
+        val resolvedP3 =
+            drResolver.resolveAndValidateDynamicRanges(
+                emptyList(),
+                listOf(mergedPreview),
+                listOf(0),
+                ColorSpace.DISPLAY_P3,
+            )
+        assertThat(resolvedP3[mergedPreview]).isEqualTo(DynamicRange.SDR)
     }
 
     private fun createAttachedSurfaceInfo(

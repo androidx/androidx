@@ -162,6 +162,8 @@ public class CameraSurfaceAdapter(
                             FeatureCombinationQuery.NO_OP_FEATURE_COMBINATION_QUERY
                         },
                         extraSupportedSurfaceCombinationsContainer,
+                        isRepeatingStreamForced =
+                            component.getCameraXConfig().isRepeatingStreamForced,
                     )
             }
         } catch (e: DoNotDisturbException) {

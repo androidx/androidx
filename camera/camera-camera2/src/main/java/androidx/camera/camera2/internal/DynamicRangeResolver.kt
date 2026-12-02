@@ -21,8 +21,10 @@ import androidx.annotation.RequiresApi
 import androidx.camera.camera2.compat.DynamicRangeProfilesCompat
 import androidx.camera.camera2.impl.Camera2Logger
 import androidx.camera.camera2.pipe.CameraMetadata
+import androidx.camera.core.ColorSpace
 import androidx.camera.core.DynamicRange
 import androidx.camera.core.impl.AttachedSurfaceInfo
+import androidx.camera.core.impl.ColorSpaceResolver as CoreColorSpaceResolver
 import androidx.camera.core.impl.UseCaseConfig
 import androidx.core.util.Preconditions
 
@@ -50,10 +52,12 @@ public class DynamicRangeResolver(public val cameraMetadata: CameraMetadata) {
      * If a new use case requests a dynamic range that isn't supported, an IllegalArgumentException
      * will be thrown.
      */
+    @JvmOverloads
     public fun resolveAndValidateDynamicRanges(
         existingSurfaces: List<AttachedSurfaceInfo>,
         newUseCaseConfigs: List<UseCaseConfig<*>>,
         useCasePriorityOrder: List<Int>,
+        sessionColorSpace: ColorSpace = ColorSpace.UNSPECIFIED,
     ): Map<UseCaseConfig<*>, DynamicRange> {
         // Create an ordered set of already-attached surface's dynamic ranges. These are assumed
         // to be valid since they are already attached.
@@ -61,6 +65,10 @@ public class DynamicRangeResolver(public val cameraMetadata: CameraMetadata) {
         for (asi in existingSurfaces) {
             orderedExistingDynamicRanges.add(asi.dynamicRange)
         }
+
+        // The ColorSpace/DynamicRange compatibility matrix itself is validated once in
+        // camera-core (StreamSpecsCalculator). Here it is only used below to steer the resolution
+        // of partially defined dynamic ranges (e.g. BT2020_HLG + UNSPECIFIED -> HLG_10_BIT).
 
         // Get the supported dynamic ranges from the device
         val supportedDynamicRanges = dynamicRangesInfo.supportedDynamicRanges
@@ -109,6 +117,8 @@ public class DynamicRangeResolver(public val cameraMetadata: CameraMetadata) {
         orderedUseCaseConfigs.addAll(orderedFullyDefinedUseCaseConfigs)
         orderedUseCaseConfigs.addAll(orderedPartiallyDefinedUseCaseConfigs)
         orderedUseCaseConfigs.addAll(orderedUndefinedUseCaseConfigs)
+        val colorSpaceAllowedDynamicRanges =
+            CoreColorSpaceResolver.getAllowedFullySpecifiedDynamicRanges(sessionColorSpace)
         for (config in orderedUseCaseConfigs) {
             val resolvedDynamicRange: DynamicRange =
                 resolveDynamicRangeAndUpdateConstraints(
@@ -117,6 +127,7 @@ public class DynamicRangeResolver(public val cameraMetadata: CameraMetadata) {
                     orderedNewDynamicRanges,
                     config,
                     combinedConstraints,
+                    colorSpaceAllowedDynamicRanges,
                 )
             resolvedDynamicRanges[config] = resolvedDynamicRange
             if (!orderedExistingDynamicRanges.contains(resolvedDynamicRange)) {
@@ -132,6 +143,7 @@ public class DynamicRangeResolver(public val cameraMetadata: CameraMetadata) {
         orderedNewDynamicRanges: Set<DynamicRange>,
         config: UseCaseConfig<*>,
         outCombinedConstraints: MutableSet<DynamicRange>,
+        colorSpaceAllowedDynamicRanges: Set<DynamicRange>? = null,
     ): DynamicRange {
         val requestedDynamicRange = config.dynamicRange
         // Only resolve to the dynamic ranges supported by the output of the use case, if set.
@@ -142,10 +154,16 @@ public class DynamicRangeResolver(public val cameraMetadata: CameraMetadata) {
             } else {
                 outCombinedConstraints
             }
+        val effectiveConstraints =
+            if (colorSpaceAllowedDynamicRanges != null) {
+                useCaseConstraints.intersect(colorSpaceAllowedDynamicRanges)
+            } else {
+                useCaseConstraints
+            }
         val resolvedDynamicRange: DynamicRange? =
             resolveDynamicRange(
                 requestedDynamicRange,
-                useCaseConstraints,
+                effectiveConstraints,
                 orderedExistingDynamicRanges,
                 orderedNewDynamicRanges,
                 config.targetName,
@@ -165,7 +183,7 @@ public class DynamicRangeResolver(public val cameraMetadata: CameraMetadata) {
                     "Supported dynamic ranges:\n" +
                     "  $supportedDynamicRanges\n" +
                     "Constrained set of concurrent dynamic ranges:\n" +
-                    "  $outCombinedConstraints" +
+                    "  $effectiveConstraints" +
                     (useCaseSupportedDynamicRanges?.let {
                         "\nDynamic ranges supported by the output of the use case:\n  $it"
                     } ?: "")
