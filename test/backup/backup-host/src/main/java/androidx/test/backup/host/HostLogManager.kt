@@ -88,6 +88,7 @@ internal class HostLogCollector(val maxBytes: Int = MAX_HOST_LOG_BYTES) {
 
     companion object {
         const val MAX_HOST_LOG_BYTES = 256 * 1024
+        const val MAX_FINE_MESSAGE_CHARS = BackupServiceLogger.MAX_DEBUG_MESSAGE_CHARS
 
         private val TIMESTAMP_FORMATTER =
             DateTimeFormatter.ofPattern("HH:mm:ss.SSS").withZone(ZoneOffset.UTC)
@@ -101,7 +102,13 @@ internal class HostLogCollector(val maxBytes: Int = MAX_HOST_LOG_BYTES) {
             val timestamp = TIMESTAMP_FORMATTER.format(Instant.ofEpochMilli(record.millis))
             val loggerSimple =
                 record.loggerName?.substringAfterLast('.')?.ifEmpty { record.loggerName } ?: "host"
-            val message = MESSAGE_FORMATTER.formatMessage(record).orEmpty()
+            val rawMessage = MESSAGE_FORMATTER.formatMessage(record).orEmpty()
+            val message =
+                if (record.level.intValue() < Level.INFO.intValue()) {
+                    BackupServiceLogger.truncateMessage(rawMessage, MAX_FINE_MESSAGE_CHARS)
+                } else {
+                    rawMessage
+                }
             return buildString {
                 append('[')
                 append(timestamp)

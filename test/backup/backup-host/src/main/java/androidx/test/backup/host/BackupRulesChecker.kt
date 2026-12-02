@@ -116,7 +116,9 @@ internal object BackupRulesChecker {
             if (
                 failureMessage != null &&
                     (failureMessage.contains("contains no app data", ignoreCase = true) ||
-                        failureMessage.endsWith("restored no app data", ignoreCase = true) ||
+                        failureMessage
+                            .substringBefore('\n')
+                            .endsWith("restored no app data", ignoreCase = true) ||
                         failureMessage.contains("allowBackup=\"false\"", ignoreCase = true) ||
                         failureMessage.contains("allowBackup property is false", ignoreCase = true))
             ) {
@@ -572,7 +574,13 @@ internal object BackupRulesChecker {
     }
 
     private fun findHintedExclude(excludes: List<XmlRule>, failureMessage: String): XmlRule? {
-        val lowerFailure = failureMessage.lowercase(Locale.ROOT)
+        val relevantText =
+            failureMessage
+                .substringBefore("\nGoogle Play services restore credential logs:")
+                .lineSequence()
+                .filterNot { STACK_FRAME_LINE.containsMatchIn(it) }
+                .joinToString("\n")
+        val lowerFailure = relevantText.lowercase(Locale.ROOT)
         if (EXPLICIT_FAILURE_REASONS.any { it in lowerFailure }) return null
 
         // Pass 1: prefer multi-segment rule paths, domain sandbox paths (such as
@@ -641,6 +649,8 @@ internal object BackupRulesChecker {
     private fun containsPathSuffixToken(text: String, pathToken: String): Boolean =
         Regex("""(?<![a-z0-9_.-])${Regex.escape(pathToken)}(?![a-z0-9_/-]|\.[a-z0-9_/-])""")
             .containsMatchIn(text)
+
+    private val STACK_FRAME_LINE = Regex("""^\s*(?:at\s+|\.\.\.\s+\d+\s+more\s*$)""")
 
     private val EXPLICIT_FAILURE_REASONS =
         listOf(

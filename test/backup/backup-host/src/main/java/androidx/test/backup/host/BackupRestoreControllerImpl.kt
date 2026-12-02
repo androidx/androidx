@@ -130,6 +130,14 @@ internal class BackupRestoreControllerImpl(
     internal var lastExecutionSummary: BackupExecutionSummary? = null
         private set
 
+    @Volatile
+    internal var lastRestoreCredentialLogLines: List<String> = emptyList()
+        private set
+
+    @Volatile
+    internal var lastRestoreHadArchiveCredential: Boolean = false
+        private set
+
     @Volatile internal var explicitRole: String = ""
 
     @Volatile internal var cachedDeviceFacts: DeviceFacts? = null
@@ -332,11 +340,38 @@ internal class BackupRestoreControllerImpl(
                     restoreOn.performRestore(backupFile)
                 }
                 runStage(4) {
-                    runs.zip(verifyCalls).forEach { (domains, calls) ->
-                        domains.forEach {
-                            logger.info("Verifying restored data on device for $it...")
+                    val restoreController = restoreOn as? BackupRestoreControllerImpl
+                    val restoreCredentialLogs =
+                        restoreController?.lastRestoreCredentialLogLines.orEmpty()
+                    val shouldAttachCredentialLogs =
+                        restoreCredentialLogs.isNotEmpty() &&
+                            (restoreController?.lastRestoreHadArchiveCredential == true ||
+                                storages.any {
+                                    it is StorageDomain.CustomData ||
+                                        (it is StorageDomain.ExcludedData &&
+                                            it.domain is StorageDomain.CustomData)
+                                } ||
+                                hasRestoreCredentialFailureLine(restoreCredentialLogs))
+                    try {
+                        runs.zip(verifyCalls).forEach { (domains, calls) ->
+                            domains.forEach {
+                                logger.info("Verifying restored data on device for $it...")
+                            }
+                            restoreOn.runStorageActions(domains, calls)
                         }
-                        restoreOn.runStorageActions(domains, calls)
+                    } catch (e: IOException) {
+                        if (!shouldAttachCredentialLogs) throw e
+                        val enrichedMessage =
+                            appendRestoreCredentialLogs(e.message.orEmpty(), restoreCredentialLogs)
+                        val wrapped =
+                            if (e is BackupRestoreException) {
+                                BackupRestoreException(e.errorCode, enrichedMessage, e.cause)
+                            } else {
+                                IOException(enrichedMessage, e.cause)
+                            }
+                        wrapped.stackTrace = e.stackTrace
+                        e.suppressed.forEach(wrapped::addSuppressed)
+                        throw wrapped
                     }
                 }
             } catch (e: Exception) {
@@ -417,10 +452,12 @@ internal class BackupRestoreControllerImpl(
         domain: StorageDomain,
         actionClassName: String,
         failure: BackupActionResult.Failure,
-    ) =
-        IOException(
-            "${actionClassName.substringAfterLast('.')} failed for $domain: " + failure.errorMessage
-        )
+    ): IOException {
+        val summary =
+            "${actionClassName.substringAfterLast('.')} failed for $domain: ${failure.errorMessage}"
+        val trace = failure.stackTrace?.takeIf { it.isNotBlank() }
+        return IOException(if (trace == null) summary else "$summary\n$trace")
+    }
 
     /** Stores [summary] as the latest one and publishes it; publishing never fails the flow. */
     private fun record(summary: BackupExecutionSummary, capture: TestExecutionCapture? = null) {
@@ -431,6 +468,16 @@ internal class BackupRestoreControllerImpl(
             summary.publishTo(publisher)
         } catch (e: Throwable) {
             logger.warning("Failed to publish telemetry: ${e.message}")
+        }
+    }
+
+    /** Publishes one telemetry entry; publishing never fails backup or restore operations. */
+    private fun publishTelemetry(key: String, value: String) {
+        val publisher = telemetryPublisher ?: return
+        try {
+            publisher(key, value)
+        } catch (e: Throwable) {
+            logger.warning("Failed to publish telemetry ($key): ${e.message}")
         }
     }
 
@@ -739,14 +786,13 @@ internal class BackupRestoreControllerImpl(
             }
         when (result) {
             is BackupResult.Success -> {
-                if (
+                val removedAuthData =
                     mode == BackupTransportMode.CLOUD_UNENCRYPTED && clearAuthBackupData(backupFile)
-                ) {
-                    logger.info(
-                        "Removed authentication data from ${backupFile.name}, which $mode " +
-                            "backups don't include."
-                    )
-                }
+                reportArchiveRestoreCredential(
+                    backupFile,
+                    mode,
+                    strippedForCloudUnencrypted = removedAuthData,
+                )
                 logger.info(
                     "BackupService successfully created production backup archive: " +
                         backupFile.absolutePath
@@ -762,6 +808,11 @@ internal class BackupRestoreControllerImpl(
                         currentCoroutineContext()[RequiresAppDataKey] == null &&
                         hasAuthBackupData(backupFile)
                 ) {
+                    reportArchiveRestoreCredential(
+                        backupFile,
+                        mode,
+                        strippedForCloudUnencrypted = false,
+                    )
                     logger.info(
                         "Backup ($mode) of $applicationId has only authentication data, because " +
                             "the app does not allow backups (android:allowBackup=\"false\")."
@@ -776,6 +827,38 @@ internal class BackupRestoreControllerImpl(
             }
             is BackupResult.Error -> throw serviceFailure(result, BackupErrorCode.BACKUP_FAILED)
         }
+    }
+
+    /**
+     * Logs and publishes the restore credential (`auth_backup`) byte count in [backupFile] for a
+     * Google Play services backup in [mode].
+     */
+    private fun reportArchiveRestoreCredential(
+        backupFile: File,
+        mode: BackupTransportMode,
+        strippedForCloudUnencrypted: Boolean,
+    ) {
+        val authBytes = tryAuthBackupByteSize(backupFile) ?: return
+        when {
+            strippedForCloudUnencrypted ->
+                logger.info(
+                    "Removed restore credential (${Service.AUTH_DATA_FILE}) from " +
+                        "${backupFile.name}, which $mode backups don't include; archive holds " +
+                        "no restore credential."
+                )
+            authBytes > 0L -> {
+                logger.info(
+                    "Archive ${backupFile.name} holds a restore credential " +
+                        "(${Service.AUTH_DATA_FILE}, $authBytes bytes)."
+                )
+                if (mode == BackupTransportMode.CLOUD_ENCRYPTED) {
+                    logger.info(CLOUD_RESTORE_CREDENTIAL_CAVEAT)
+                }
+            }
+            else -> logger.info("Archive ${backupFile.name} holds no restore credential.")
+        }
+        publishTelemetry(BackupReportKeys.RESTORE_CREDENTIAL_BYTES, authBytes.toString())
+        ActiveCaptureContext.current()?.recordRestoreCredentialBytes(authBytes)
     }
 
     private fun recordBackupArchive(
@@ -820,6 +903,8 @@ internal class BackupRestoreControllerImpl(
         }
 
     private suspend fun restore(backupFile: Path) {
+        lastRestoreCredentialLogLines = emptyList()
+        lastRestoreHadArchiveCredential = false
         val localBackup = BackupLocalTransport.localBackupOf(backupFile)
         if (localBackup != null) {
             localTransport.validateRestoreTarget(backupFile, localBackup)
@@ -850,14 +935,12 @@ internal class BackupRestoreControllerImpl(
             return
         }
         val activeCapture = ActiveCaptureContext.current()
+        val detectedMode = detectTransportModeFromArchive(backupFile)
         if (activeCapture != null) {
-            val detectedMode =
-                if (!activeCapture.hasOwnTransportMode) {
-                    detectTransportModeFromArchive(backupFile)
-                } else {
-                    null
-                }
-            activeCapture.markRestoreStarted(serialNumber, detectedMode)
+            activeCapture.markRestoreStarted(
+                serialNumber,
+                if (!activeCapture.hasOwnTransportMode) detectedMode else null,
+            )
         }
         requireGmsRestoreSupport()
         // Moves any foreground activity to the background so the restore agent can bind.
@@ -885,16 +968,46 @@ internal class BackupRestoreControllerImpl(
                 if (apiLevel <= RestoreCredentialWindowTracker.MAX_AFFECTED_API_LEVEL) {
                     restoreWindowTracker.recordRestoreCompleted(serialNumber)
                 }
-                start?.let { checkRestoreNotSkipped(backupFile, it, isLocal = false) }
+                start?.let {
+                    checkRestoreNotSkipped(
+                        backupFile,
+                        it,
+                        isLocal = false,
+                        detectedMode = detectedMode,
+                    )
+                }
                 activeCapture?.markRestoreCompleted()
                 logger.info("BackupService successfully executed production restore.")
             }
             // Only a backup has this result.
-            is BackupResult.WithoutAppData ->
+            is BackupResult.WithoutAppData -> {
+                val credentialLines = start?.let { readRestoreCredentialLogs(it) }.orEmpty()
+                lastRestoreCredentialLogLines = credentialLines
                 throw IOException(
-                    "Restore of $applicationId from ${backupFile.fileName} restored no app data"
+                    appendRestoreCredentialLogs(
+                        "Restore of $applicationId from ${backupFile.fileName} restored no app data",
+                        credentialLines,
+                    )
                 )
-            is BackupResult.Error -> throw serviceFailure(result, BackupErrorCode.RESTORE_FAILED)
+            }
+            is BackupResult.Error -> {
+                val failure = serviceFailure(result, BackupErrorCode.RESTORE_FAILED)
+                if (failure is BackupRestoreException && start != null) {
+                    val credentialLines = readRestoreCredentialLogs(start)
+                    if (credentialLines.isNotEmpty()) {
+                        lastRestoreCredentialLogLines = credentialLines
+                        throw BackupRestoreException(
+                            failure.errorCode,
+                            appendRestoreCredentialLogs(
+                                failure.message.orEmpty(),
+                                credentialLines,
+                            ),
+                            failure.cause,
+                        )
+                    }
+                }
+                throw failure
+            }
         }
     }
 
@@ -967,6 +1080,9 @@ internal class BackupRestoreControllerImpl(
             null
         }
 
+    private suspend fun readRestoreCredentialLogs(start: Duration): List<String> =
+        readLogcatOrNull(start)?.let { restoreCredentialLogLines(it, applicationId) }.orEmpty()
+
     /**
      * Throws if Google Play services on the device is too old to restore cloud and device-to-device
      * backups: on Android 16 QPR2 (API level 36.1) and higher, versions lower than 26.33.30 take
@@ -1006,6 +1122,7 @@ internal class BackupRestoreControllerImpl(
         backupFile: Path,
         start: Duration,
         isLocal: Boolean = false,
+        detectedMode: BackupTransportMode? = null,
     ) {
         val logcat = readLogcatOrNull(start) ?: return
         if (isLocal) {
@@ -1015,14 +1132,34 @@ internal class BackupRestoreControllerImpl(
                     reason
             )
         }
-        val authRestored =
-            restoredAuthData(logcat, applicationId) && hasAuthBackupData(backupFile.toFile())
+        val credentialLines = restoreCredentialLogLines(logcat, applicationId)
+        lastRestoreCredentialLogLines = credentialLines
+        val archiveAuthBytes = tryAuthBackupByteSize(backupFile.toFile())
+        val hasArchiveKey = (archiveAuthBytes ?: 0L) > 0L
+        lastRestoreHadArchiveCredential = hasArchiveKey
+        val authRestored = restoredAuthData(logcat, applicationId) && hasArchiveKey
         if (authRestored) {
             logger.info(
-                "Google Play services restored authentication data (${Service.AUTH_DATA_FILE}) " +
+                "Google Play services restored a restore credential (${Service.AUTH_DATA_FILE}) " +
                     "for $applicationId."
             )
+        } else if (hasArchiveKey) {
+            logger.info(
+                "Google Play services did not restore the restore credential " +
+                    "(${Service.AUTH_DATA_FILE}, $archiveAuthBytes bytes) for $applicationId."
+            )
+        } else {
+            logger.info("No restore credential was restored for $applicationId.")
         }
+        if (
+            hasArchiveKey &&
+                detectedMode == BackupTransportMode.CLOUD_ENCRYPTED &&
+                ActiveCaptureContext.current()?.hasSeenBackup != true
+        ) {
+            logger.info(CLOUD_RESTORE_CREDENTIAL_CAVEAT)
+        }
+        publishTelemetry(BackupReportKeys.RESTORE_CREDENTIAL_RESTORED, authRestored.toString())
+        ActiveCaptureContext.current()?.recordRestoreCredentialRestored(authRestored)
         val reason = restoreSkipReason(logcat, applicationId) ?: return
         val tolerated =
             authRestored &&
@@ -1033,7 +1170,11 @@ internal class BackupRestoreControllerImpl(
             return
         }
         throw IOException(
-            "Restore of $applicationId from ${backupFile.fileName} restored no app data: $reason"
+            appendRestoreCredentialLogs(
+                "Restore of $applicationId from ${backupFile.fileName} restored no app data: " +
+                    reason,
+                credentialLines,
+            )
         )
     }
 
@@ -1501,6 +1642,10 @@ internal class BackupRestoreControllerImpl(
 
         private const val LOCAL_ARCHIVE_SUMMARY = "Stored on the device"
 
+        private const val CLOUD_RESTORE_CREDENTIAL_CAVEAT =
+            "Note: cloud testing flows restore local-only keys too (even when created with " +
+                "isCloudBackupEnabled = false)."
+
         /**
          * Headroom added to the caller timeout passed to `BackupDeviceShell.instrument` so
          * `withinTimeout` enforces the exact deadline (and stops the app) without racing the inner
@@ -1637,11 +1782,30 @@ internal class BackupRestoreControllerImpl(
         internal fun authBackupByteSize(backupFile: File): Long =
             ZipFile(backupFile).use { it.getEntry(Service.AUTH_DATA_FILE)?.size ?: 0L }
 
-        private fun hasAuthBackupData(backupFile: File): Boolean =
+        /**
+         * Returns the size of the authentication data in [backupFile], or null if [backupFile]
+         * cannot be read as a zip archive.
+         */
+        private fun tryAuthBackupByteSize(backupFile: File): Long? =
             try {
-                authBackupByteSize(backupFile) > 0L
+                authBackupByteSize(backupFile)
             } catch (_: IOException) {
-                false
+                null
+            }
+
+        /**
+         * Returns whether the archive [backupFile] has authentication data. An archive that can't
+         * be read has none.
+         */
+        private fun hasAuthBackupData(backupFile: File): Boolean =
+            (tryAuthBackupByteSize(backupFile) ?: 0L) > 0L
+
+        internal fun appendRestoreCredentialLogs(message: String, lines: List<String>): String =
+            if (lines.isEmpty()) {
+                message
+            } else {
+                "$message\nGoogle Play services restore credential logs:\n" +
+                    lines.joinToString("\n") { "  $it" }
             }
 
         /**

@@ -1226,6 +1226,77 @@ class BackupRestoreControllerImplTest {
     }
 
     @Test
+    fun performBackupLogsAndPublishesRestoreCredentialBytesAndCloudCaveat() = runBlocking {
+        val keyBytes = ByteArray(162) { 7 }
+
+        // 1. DEVICE_TO_DEVICE with a restore credential logs byte size without the cloud caveat.
+        onServiceBackup = { path -> writeServiceArchive(path, authBackup = keyBytes) }
+        val d2dLogs = infoLogsOf {
+            runBlocking {
+                controller.performBackup(BackupTransportMode.DEVICE_TO_DEVICE, outputDir())
+            }
+        }
+        assertEquals("162", publishedMetrics[BackupReportKeys.RESTORE_CREDENTIAL_BYTES])
+        assertTrue(
+            d2dLogs.any { it.contains("holds a restore credential (auth_backup, 162 bytes)") },
+            "$d2dLogs",
+        )
+        assertTrue(
+            d2dLogs.none { it.contains("cloud testing flows restore local-only keys too") },
+            "$d2dLogs",
+        )
+
+        // 2. CLOUD_ENCRYPTED with a restore credential logs both byte size and the cloud caveat.
+        val cloudEncLogs = infoLogsOf {
+            runBlocking {
+                controller.performBackup(BackupTransportMode.CLOUD_ENCRYPTED, outputDir())
+            }
+        }
+        assertEquals("162", publishedMetrics[BackupReportKeys.RESTORE_CREDENTIAL_BYTES])
+        assertTrue(
+            cloudEncLogs.any { it.contains("holds a restore credential (auth_backup, 162 bytes)") },
+            "$cloudEncLogs",
+        )
+        assertTrue(
+            cloudEncLogs.any { it.contains("cloud testing flows restore local-only keys too") },
+            "$cloudEncLogs",
+        )
+
+        // 3. CLOUD_UNENCRYPTED strips auth_backup, reports 0 bytes, and logs clearly without
+        // caveat.
+        val cloudUnencLogs = infoLogsOf {
+            runBlocking {
+                controller.performBackup(BackupTransportMode.CLOUD_UNENCRYPTED, outputDir())
+            }
+        }
+        assertEquals("0", publishedMetrics[BackupReportKeys.RESTORE_CREDENTIAL_BYTES])
+        assertTrue(
+            cloudUnencLogs.any {
+                it.contains("Removed restore credential (auth_backup)") &&
+                    it.contains("holds no restore credential")
+            },
+            "$cloudUnencLogs",
+        )
+        assertTrue(
+            cloudUnencLogs.none { it.contains("cloud testing flows restore local-only keys too") },
+            "$cloudUnencLogs",
+        )
+
+        // 4. Archive with no auth_backup reports 0 bytes and logs no restore credential.
+        onServiceBackup = { path -> writeServiceArchive(path, authBackup = null) }
+        val emptyKeyLogs = infoLogsOf {
+            runBlocking {
+                controller.performBackup(BackupTransportMode.DEVICE_TO_DEVICE, outputDir())
+            }
+        }
+        assertEquals("0", publishedMetrics[BackupReportKeys.RESTORE_CREDENTIAL_BYTES])
+        assertTrue(
+            emptyKeyLogs.any { it.contains("holds no restore credential.") },
+            "$emptyKeyLogs",
+        )
+    }
+
+    @Test
     fun performBackupThrowsAFailureOfTheBackupServiceAsAnIOException() {
         val failure = BackupException(ErrorCode.APP_NOT_INSTALLED, "$PACKAGE is not installed")
         backupServiceResult = BackupResult.Error(ErrorCode.APP_NOT_INSTALLED, failure)
@@ -1407,6 +1478,14 @@ class BackupRestoreControllerImplTest {
         val e = assertFailsWith<IOException> { runBlocking { controller.performRestore(archive) } }
 
         assertTrue(e.message.orEmpty().contains("INELIGIBLE_FIRST_PARTY"), e.message)
+        assertTrue(
+            e.message.orEmpty().contains("Restore Credential Key present for package: $PACKAGE"),
+            e.message,
+        )
+        assertTrue(
+            e.message.orEmpty().contains("Written 4 out of 4 bytes to Blockstore."),
+            e.message,
+        )
     }
 
     @Test
@@ -1531,6 +1610,100 @@ class BackupRestoreControllerImplTest {
         assertTrue(e.message.orEmpty().contains("Failed to select backup transport"), e.message)
         assertFalse(e.message.orEmpty().contains("Source version"), e.message)
         assertTrue(device.commands.none { it.startsWith("logcat") }, "${device.commands}")
+    }
+
+    @Test
+    fun performRestoreLogsAndPublishesRestoreCredentialRestoredFlag() = runBlocking {
+        val withKey = tempFolder.newFile().toPath()
+        writeServiceArchive(withKey, authBackup = ByteArray(162) { 1 })
+        val withoutKey = tempFolder.newFile().toPath()
+        writeServiceArchive(withoutKey, authBackup = null)
+
+        // 1. Key in archive and written to Blockstore -> true.
+        device.onShell { command ->
+            when {
+                command == "date +%s" -> shellOutput("1700000000\n")
+                command.startsWith("logcat") -> shellOutput(RESTORED_KEY_LOG)
+                else -> null
+            }
+        }
+        val restoredLogs = infoLogsOf { runBlocking { controller.performRestore(withKey) } }
+        assertEquals("true", publishedMetrics[BackupReportKeys.RESTORE_CREDENTIAL_RESTORED])
+        assertTrue(
+            restoredLogs.any { it.contains("restored a restore credential (auth_backup)") },
+            "$restoredLogs",
+        )
+
+        // 2. Key in archive but Blockstore write failed -> false.
+        device.onShell { command ->
+            when {
+                command == "date +%s" -> shellOutput("1700000000\n")
+                command.startsWith("logcat") ->
+                    shellOutput(
+                        "10-14 07:21:50.666 18335 18694 I Backup  : [TestingFlowsUtils] " +
+                            "Restore Credential Key present for package: $PACKAGE\n" +
+                            "10-14 07:21:50.700 18335 18694 E Backup  : [TestingFlowsUtils] " +
+                            "Failed to set restore credential key in Blockstore.\n"
+                    )
+                else -> null
+            }
+        }
+        val failedKeyLogs = infoLogsOf { runBlocking { controller.performRestore(withKey) } }
+        assertEquals("false", publishedMetrics[BackupReportKeys.RESTORE_CREDENTIAL_RESTORED])
+        assertTrue(
+            failedKeyLogs.any { it.contains("did not restore the restore credential") },
+            "$failedKeyLogs",
+        )
+
+        // 3. Archive has no key -> false.
+        device.onShell { command ->
+            when {
+                command == "date +%s" -> shellOutput("1700000000\n")
+                command.startsWith("logcat") -> shellOutput("")
+                else -> null
+            }
+        }
+        val noKeyLogs = infoLogsOf { runBlocking { controller.performRestore(withoutKey) } }
+        assertEquals("false", publishedMetrics[BackupReportKeys.RESTORE_CREDENTIAL_RESTORED])
+        assertTrue(
+            noKeyLogs.any { it.contains("No restore credential was restored") },
+            "$noKeyLogs",
+        )
+    }
+
+    @Test
+    fun performRestoreIncludesPlayServicesRestoreCredentialLogsWhenRestoreServiceFails() {
+        val failure = BackupException(ErrorCode.UNEXPECTED_ERROR, "Restore failed")
+        restoreServiceResult = BackupResult.Error(ErrorCode.UNEXPECTED_ERROR, failure)
+        device.onShell { command ->
+            when {
+                command == "date +%s" -> shellOutput("1700000000\n")
+                command.startsWith("logcat") ->
+                    shellOutput(
+                        "10-14 07:21:50.666 18335 18694 E Backup  : [TestingFlowsUtils] " +
+                            "Failed to set restore credential key in Blockstore.\n"
+                    )
+                else -> null
+            }
+        }
+        val archive = tempFolder.newFile().toPath()
+        writeServiceArchive(archive, authBackup = byteArrayOf(1, 2, 3))
+
+        val e =
+            assertFailsWith<BackupRestoreException> {
+                runBlocking { controller.performRestore(archive) }
+            }
+
+        assertEquals(BackupErrorCode.RESTORE_FAILED, e.errorCode)
+        assertSame(failure, e.rootCause())
+        assertTrue(
+            e.message.orEmpty().contains("Google Play services restore credential logs:"),
+            e.message,
+        )
+        assertTrue(
+            e.message.orEmpty().contains("Failed to set restore credential key in Blockstore."),
+            e.message,
+        )
     }
 
     /** The log only explains a skip, so a log that cannot be read leaves the restore successful. */
@@ -1823,6 +1996,114 @@ class BackupRestoreControllerImplTest {
         assertEquals(2, backupCalls)
         assertEquals(2, restoreCalls)
     }
+
+    @Test
+    fun performRestorePermissionDenialRetryRefreshesLogcatWindowAndRestoresSettingsOnTimeout() =
+        runBlocking {
+            val archive = tempFolder.newFile().toPath()
+            writeServiceArchive(archive, authBackup = ByteArray(162) { 1 })
+            val denial =
+                BackupException(
+                    ErrorCode.READ_CONTENT_FAILED,
+                    "SecurityException: Permission Denial: opening provider GmsFileProvider",
+                )
+
+            // 1. Retry succeeds: logcat uses refreshed retry clock and publishes telemetry once.
+            var clockCall = 0
+            var restoreAttempts = 0
+            val publishedKeys = mutableListOf<Pair<String, String>>()
+            device.onShell { cmd ->
+                when {
+                    cmd == "date +%s" -> shellOutput("${1700000000 + (++clockCall) * 10}\n")
+                    cmd.startsWith("logcat -d -t ") -> shellOutput(RESTORED_KEY_LOG)
+                    else -> null
+                }
+            }
+            val retrySuccessService =
+                object : BackupService by mock(BackupService::class.java) {
+                    override suspend fun restore(
+                        serialNumber: String,
+                        backupFile: Path,
+                        listener: BackupProgressListener?,
+                    ): BackupResult =
+                        if (++restoreAttempts == 1) {
+                            BackupResult.Error(ErrorCode.READ_CONTENT_FAILED, denial)
+                        } else {
+                            BackupResult.Success
+                        }
+                }
+            val retryController =
+                BackupRestoreControllerImpl(
+                    device.session,
+                    FAKE_SERIAL,
+                    34,
+                    PACKAGE,
+                    telemetryPublisher = { k, v -> publishedKeys += k to v },
+                    backupServiceProvider = { retrySuccessService },
+                )
+
+            retryController.performRestore(archive)
+
+            assertEquals(2, restoreAttempts)
+            assertEquals("logcat -d -t 1700000020.000", device.commands.last())
+            assertEquals(
+                listOf(BackupReportKeys.RESTORE_CREDENTIAL_RESTORED to "true"),
+                publishedKeys,
+            )
+
+            // 2. Retry times out: original pre-attempt-1 settings snapshot is restored.
+            var timeoutAttempts = 0
+            device.onShell { cmd ->
+                when (cmd) {
+                    "bmgr enabled" -> shellOutput("Backup Manager currently enabled\n")
+                    "bmgr list transports" -> shellOutput("  * $GMS_TRANSPORT\n")
+                    "settings get secure backup_enable_testing_flows" -> shellOutput("null\n")
+                    "settings get secure backup_testing_flows_type" -> shellOutput("null\n")
+                    else -> null
+                }
+            }
+            val retryTimeoutService =
+                object : BackupService by mock(BackupService::class.java) {
+                    override suspend fun restore(
+                        serialNumber: String,
+                        backupFile: Path,
+                        listener: BackupProgressListener?,
+                    ): BackupResult =
+                        if (++timeoutAttempts == 1) {
+                            BackupResult.Error(ErrorCode.READ_CONTENT_FAILED, denial)
+                        } else {
+                            delay(60_000)
+                            BackupResult.Success
+                        }
+                }
+            val timeoutController =
+                BackupRestoreControllerImpl(
+                    device.session,
+                    FAKE_SERIAL,
+                    34,
+                    PACKAGE,
+                    backupServiceProvider = { retryTimeoutService },
+                )
+
+            assertFailsWith<BackupRestoreException> {
+                timeoutController.performRestore(archive, Duration.ofMillis(500))
+            }
+
+            assertEquals(2, timeoutAttempts)
+            assertTrue(
+                device.commands.contains("bmgr transport '$GMS_TRANSPORT'"),
+                "${device.commands}",
+            )
+            assertTrue(
+                device.commands.contains("settings delete secure backup_enable_testing_flows"),
+                "${device.commands}",
+            )
+            assertTrue(
+                device.commands.contains("settings delete secure backup_testing_flows_type"),
+                "${device.commands}",
+            )
+            assertTrue(device.commands.contains("bmgr enable true"), "${device.commands}")
+        }
 
     @Test
     fun performBackupRetriesTestingFlowPermissionDenialAtMostOnce() {
@@ -2403,7 +2684,109 @@ class BackupRestoreControllerImplTest {
             }
 
         assertTrue(e.message.orEmpty().contains("android:restoreAnyVersion=\"true\""), e.message)
+        assertTrue(
+            e.message.orEmpty().contains("Written 4 out of 4 bytes to Blockstore."),
+            e.message,
+        )
         assertFailure(BackupExecutionStage.RESTORE, BackupErrorCode.RESTORE_FAILED)
+    }
+
+    @Test
+    fun flowIncludesPlayServicesRestoreCredentialLogsWhenVerificationFails() {
+        onHealthyDevice { command ->
+            when {
+                command == "date +%s" -> shellOutput("1700000000\n")
+                command.startsWith("logcat") ->
+                    shellOutput(
+                        "10-14 07:21:50.666 18335 18694 I Backup  : [TestingFlowsUtils] " +
+                            "Restore Credential Key present for package: $PACKAGE\n" +
+                            "10-14 07:21:50.700 18335 18694 E Backup  : [TestingFlowsUtils] " +
+                            "Failed to set restore credential key in Blockstore.\n"
+                    )
+                command.contains(CUSTOM_VERIFY) ->
+                    shellOutput(runnerStdout("""{"status":"failure","error":"No restore key"}"""))
+                else -> null
+            }
+        }
+        onServiceBackup = { path ->
+            writeServiceArchive(path, authBackup = ByteArray(162) { 1 })
+        }
+
+        val e =
+            assertFailsWith<IOException> {
+                runBlocking {
+                    controller.runBackupRestoreFlow(
+                        CUSTOM_DATA,
+                        outputDir(),
+                        BackupTransportMode.CLOUD_ENCRYPTED,
+                    )
+                }
+            }
+
+        assertTrue(
+            e.message
+                .orEmpty()
+                .startsWith("VerifyKeyAction failed for $CUSTOM_DATA: No restore key"),
+            e.message,
+        )
+        assertTrue(
+            e.message.orEmpty().contains("Google Play services restore credential logs:"),
+            e.message,
+        )
+        assertTrue(
+            e.message.orEmpty().contains("Failed to set restore credential key in Blockstore."),
+            e.message,
+        )
+        assertEquals("162", publishedMetrics[BackupReportKeys.RESTORE_CREDENTIAL_BYTES])
+        assertEquals("false", publishedMetrics[BackupReportKeys.RESTORE_CREDENTIAL_RESTORED])
+        assertFailure(BackupExecutionStage.VERIFICATION, BackupErrorCode.VERIFICATION_FAILED)
+    }
+
+    @Test
+    fun flowOmitsBenignRestoreCredentialAbsenceLogsForNonCredentialPreferenceFailure() {
+        onHealthyDevice { command ->
+            when {
+                command == "date +%s" -> shellOutput("1700000000\n")
+                command.startsWith("logcat") ->
+                    shellOutput(
+                        "10-14 07:21:50.666 18335 18694 I Backup  : [TestingFlowsUtils] " +
+                            "Auth backup file does not exist.\n"
+                    )
+                command.contains(BackupRestoreController.ACTION_ASSERT_STORAGE) ->
+                    shellOutput(
+                        runnerStdout(
+                            """{"status":"failure","error":"Expected 'dark' but found 'light'"}"""
+                        )
+                    )
+                else -> null
+            }
+        }
+        onServiceBackup = { path -> writeServiceArchive(path, authBackup = null) }
+
+        val e =
+            assertFailsWith<IOException> {
+                runBlocking {
+                    controller.runBackupRestoreFlow(
+                        StorageDomain.Preference("prefs", "theme", "dark"),
+                        outputDir(),
+                        BackupTransportMode.CLOUD_ENCRYPTED,
+                    )
+                }
+            }
+
+        assertTrue(
+            e.message.orEmpty().contains("Expected 'dark' but found 'light'"),
+            e.message,
+        )
+        assertFalse(
+            e.message.orEmpty().contains("Google Play services restore credential logs:"),
+            e.message,
+        )
+        assertFalse(
+            e.message.orEmpty().contains("Auth backup file does not exist."),
+            e.message,
+        )
+        assertFailure(BackupExecutionStage.VERIFICATION, BackupErrorCode.VERIFICATION_FAILED)
     }
 
     /** Authentication data doesn't make up for the app data that the storage domains need. */
@@ -2835,6 +3218,83 @@ class BackupRestoreControllerImplTest {
 
         assertEquals("VerifyKeyAction failed for $CUSTOM_DATA: No restore key", e.message)
         assertFailure(BackupExecutionStage.VERIFICATION, BackupErrorCode.VERIFICATION_FAILED)
+    }
+
+    @Test
+    fun flowIncludesDeviceStackTraceWhenCustomActionThrowsAndKeepsReportCalloutTitle() {
+        val stackTrace =
+            "java.lang.IllegalStateException: missing user_session token\n" +
+                "\tat com.example.backup.VerifyKeyAction.execute(VerifyKeyAction.kt:42)\n" +
+                "\tat androidx.test.backup.BackupRestoreTestRunner.onStart(BackupRestoreTestRunner.kt:210)"
+        onHealthyDevice { command ->
+            if (command.contains(CUSTOM_VERIFY)) {
+                shellOutput(
+                    instrumentOutput(
+                        buildJsonObject {
+                            put("isSuccess", false)
+                            put(
+                                "errorMessage",
+                                "Exception executing action: missing user_session token",
+                            )
+                            put("stackTrace", stackTrace)
+                        }
+                            .toString()
+                    )
+                )
+            } else {
+                null
+            }
+        }
+        val capture =
+            TestExecutionCapture(
+                start = Instant.now(),
+                isShared = false,
+                testClassName = null,
+                testMethodName = null,
+            )
+        try {
+            val e =
+                assertFailsWith<IOException> {
+                    runBlocking {
+                        controller.runBackupRestoreFlow(CUSTOM_DATA, outputDir(), LOCAL)
+                    }
+                }
+
+            assertEquals(
+                "VerifyKeyAction failed for $CUSTOM_DATA: " +
+                    "Exception executing action: missing user_session token\n$stackTrace",
+                e.message,
+            )
+            assertFailure(BackupExecutionStage.VERIFICATION, BackupErrorCode.VERIFICATION_FAILED)
+
+            val record =
+                capture
+                    .buildFinalizedReport(
+                        savedLogcatFiles = emptyMap(),
+                        failure = e,
+                        suiteProperties =
+                            suiteBackupProperties(
+                                dataExtractionRulesRef = "@xml/data_extraction_rules",
+                                dataExtractionRulesXml =
+                                    """<data-extraction-rules><cloud-backup>""" +
+                                        """<exclude domain="sharedpref" path="user_session.xml" />""" +
+                                        """</cloud-backup></data-extraction-rules>""",
+                            ),
+                        filePublisher = null,
+                    )
+                    .record
+            val callout = assertNotNull(record.callout)
+            assertEquals(5, callout.failedStep)
+            assertEquals("Assertion failed at Verify", callout.title)
+            assertEquals(e.message, callout.message)
+            assertEquals(
+                "data_extraction_rules.xml excludes domain=\"sharedpref\" " +
+                    "path=\"user_session.xml\" for <cloud-backup>.",
+                callout.likelyCause,
+            )
+        } finally {
+            capture.close()
+        }
     }
 
     /** The verify action can't get a key that the runner reads itself, so the flow stops early. */

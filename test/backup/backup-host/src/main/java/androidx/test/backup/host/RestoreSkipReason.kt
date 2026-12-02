@@ -141,8 +141,55 @@ internal fun restoredAuthData(logcat: String, packageName: String): Boolean {
     return AUTH_DATA_WRITTEN.find(logcat, restoredPackage.range.last + 1) != null
 }
 
+/**
+ * Returns the Google Play services restore credential diagnostic lines from [logcat] for
+ * [packageName], trimmed and in order.
+ */
+internal fun restoreCredentialLogLines(logcat: String, packageName: String): List<String> {
+    val escapedPackage = Regex.escape(packageName)
+    val packageSpecific =
+        Regex(
+            """(?:Restore Credential Key present for package|Can't backup RestoreCreds for non-debuggable package|Oldest signature is null for package): $escapedPackage(?:\s|$)"""
+        )
+    return logcat
+        .lineSequence()
+        .map { it.trim() }
+        .filter { line ->
+            packageSpecific.containsMatchIn(line) ||
+                RESTORE_CREDENTIAL_STATUS_LINE.containsMatchIn(line)
+        }
+        .toList()
+}
+
+/**
+ * Returns whether [lines] contain a Google Play services restore credential failure (or incomplete
+ * Block Store write), as opposed to benign absence lines logged when an archive carries no
+ * credential.
+ */
+internal fun hasRestoreCredentialFailureLine(lines: List<String>): Boolean = lines.any { line ->
+    RESTORE_CREDENTIAL_FAILURE_LINE.containsMatchIn(line) ||
+        WRITTEN_TO_BLOCKSTORE.find(line)?.let { match ->
+            match.groupValues[1] != match.groupValues[2]
+        } == true
+}
+
 /** The eligibility with which Google Play services skips the restore of a Google app. */
 private const val INELIGIBLE_FIRST_PARTY = "INELIGIBLE_FIRST_PARTY"
 
 /** What Google Play services logs when it has written all of the authentication data. */
 private val AUTH_DATA_WRITTEN = Regex("""Written ([1-9]\d*) out of \1 bytes to Blockstore\.""")
+
+/** Block Store write summary line, capturing bytes written and expected total bytes. */
+private val WRITTEN_TO_BLOCKSTORE = Regex("""Written (\d+) out of (\d+) bytes to Blockstore\.""")
+
+/** Google Play services log lines reporting a restore credential error. */
+private val RESTORE_CREDENTIAL_FAILURE_LINE =
+    Regex(
+        """Failed to (?:read restore credential key from file|set restore credential key in Blockstore)\.|Can't backup RestoreCreds for non-debuggable package:|Oldest signature is null for package:"""
+    )
+
+/** Package-independent Google Play services restore credential status lines during restore. */
+private val RESTORE_CREDENTIAL_STATUS_LINE =
+    Regex(
+        """Auth backup file does not exist\.|Restore Credential Key not present in Auth backup file\.|Written \d+ out of \d+ bytes to Blockstore\.|Failed to (?:read restore credential key from file|set restore credential key in Blockstore)\."""
+    )
