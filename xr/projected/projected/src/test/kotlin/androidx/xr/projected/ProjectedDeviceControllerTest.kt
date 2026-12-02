@@ -211,13 +211,17 @@ class ProjectedDeviceControllerTest {
                     stateChanges++
                 }
 
-                projectedTestRule.setBatteryState(BatteryState(true, 50))
+                projectedTestRule.setBatteryState(
+                    BatteryState(isCharging = true, batteryLevel = 50)
+                )
                 testScope.advanceUntilIdle()
                 assertThat(stateChanges).isEqualTo(1)
 
                 controller.close()
 
-                projectedTestRule.setBatteryState(BatteryState(false, 40))
+                projectedTestRule.setBatteryState(
+                    BatteryState(isCharging = false, batteryLevel = 40)
+                )
                 testScope.advanceUntilIdle()
 
                 assertThat(stateChanges).isEqualTo(1)
@@ -310,8 +314,12 @@ class ProjectedDeviceControllerTest {
                         throw IllegalStateException("Listener failed")
                     }
 
-                    projectedTestRule.setBatteryState(BatteryState(true, 90))
-                    projectedTestRule.setBatteryState(BatteryState(false, 70))
+                    projectedTestRule.setBatteryState(
+                        BatteryState(isCharging = true, batteryLevel = 90)
+                    )
+                    projectedTestRule.setBatteryState(
+                        BatteryState(isCharging = false, batteryLevel = 70)
+                    )
 
                     assertThat(callCount).isEqualTo(2)
                     assertThat(exceptions).hasSize(2)
@@ -459,17 +467,108 @@ class ProjectedDeviceControllerTest {
         }
 
     @Test
+    fun addBatteryStateChangedListener_levelsFromService_dropsUnknownAndClampsAbove100() =
+        projectedTestRule.launchTestProjectedDeviceActivity { projectedDeviceActivity ->
+            runBlocking {
+                ProjectedDeviceController.create(projectedDeviceActivity).use { controller ->
+                    val receivedStates = mutableListOf<BatteryState>()
+
+                    controller.addBatteryStateChangedListener { receivedStates.add(it) }
+                    projectedTestRule.setRawBatteryState(isCharging = true, batteryLevel = -1)
+                    projectedTestRule.setRawBatteryState(isCharging = true, batteryLevel = 0)
+                    projectedTestRule.setRawBatteryState(isCharging = false, batteryLevel = 101)
+                    projectedTestRule.setRawBatteryState(isCharging = true, batteryLevel = 100)
+
+                    assertThat(receivedStates)
+                        .containsExactly(
+                            BatteryState(isCharging = true, batteryLevel = 0),
+                            BatteryState(isCharging = false, batteryLevel = 100),
+                            BatteryState(isCharging = true, batteryLevel = 100),
+                        )
+                        .inOrder()
+                }
+            }
+        }
+
+    @Test
+    fun addBatteryStateChangedListener_unknownLevelCurrentStateOnRegistration_isIgnored() =
+        projectedTestRule.launchTestProjectedDeviceActivity { projectedDeviceActivity ->
+            runBlocking {
+                ProjectedDeviceController.create(projectedDeviceActivity).use { controller ->
+                    // Like the real service while the level is unknown, send -1 as the current
+                    // state during registration.
+                    projectedTestRule.setRawBatteryState(isCharging = false, batteryLevel = -1)
+                    val receivedStates = mutableListOf<BatteryState>()
+
+                    controller.addBatteryStateChangedListener { receivedStates.add(it) }
+
+                    assertThat(receivedStates).isEmpty()
+                }
+            }
+        }
+
+    @Test
+    fun addBatteryStateChangedListener_unknownLevelCurrentStateOnRegistration_receivesLaterUpdates() =
+        projectedTestRule.launchTestProjectedDeviceActivity { projectedDeviceActivity ->
+            runBlocking {
+                ProjectedDeviceController.create(projectedDeviceActivity).use { controller ->
+                    projectedTestRule.setRawBatteryState(isCharging = false, batteryLevel = -1)
+                    val receivedStates = mutableListOf<BatteryState>()
+                    controller.addBatteryStateChangedListener { receivedStates.add(it) }
+                    check(receivedStates.isEmpty())
+
+                    projectedTestRule.setRawBatteryState(isCharging = true, batteryLevel = 20)
+
+                    assertThat(receivedStates)
+                        .containsExactly(BatteryState(isCharging = true, batteryLevel = 20))
+                }
+            }
+        }
+
+    @Suppress("DEPRECATION")
+    @Test
+    fun addBatteryStateChangedListenerWithContext_levelsFromService_dropsUnknownAndClampsAbove100() =
+        projectedTestRule.launchTestProjectedDeviceActivity { projectedDeviceActivity ->
+            runBlocking {
+                ProjectedDeviceController.create(projectedDeviceActivity).use { controller ->
+                    val receivedStates = mutableListOf<BatteryState>()
+
+                    controller.addBatteryStateChangedListener(testScope.coroutineContext) {
+                        receivedStates.add(it)
+                    }
+                    projectedTestRule.setRawBatteryState(isCharging = true, batteryLevel = -1)
+                    projectedTestRule.setRawBatteryState(isCharging = true, batteryLevel = 0)
+                    projectedTestRule.setRawBatteryState(isCharging = false, batteryLevel = 101)
+                    projectedTestRule.setRawBatteryState(isCharging = true, batteryLevel = 100)
+                    testScope.advanceUntilIdle()
+
+                    assertThat(receivedStates)
+                        .containsExactly(
+                            BatteryState(isCharging = true, batteryLevel = 0),
+                            BatteryState(isCharging = false, batteryLevel = 100),
+                            BatteryState(isCharging = true, batteryLevel = 100),
+                        )
+                        .inOrder()
+                }
+            }
+        }
+
+    @Test
     fun close_unregistersListenersAddedWithoutContext() =
         projectedTestRule.launchTestProjectedDeviceActivity { projectedDeviceActivity ->
             runBlocking {
                 val controller = ProjectedDeviceController.create(projectedDeviceActivity)
                 var stateChanges = 0
                 controller.addBatteryStateChangedListener { stateChanges++ }
-                projectedTestRule.setBatteryState(BatteryState(true, 50))
+                projectedTestRule.setBatteryState(
+                    BatteryState(isCharging = true, batteryLevel = 50)
+                )
                 check(stateChanges == 1)
 
                 controller.close()
-                projectedTestRule.setBatteryState(BatteryState(false, 40))
+                projectedTestRule.setBatteryState(
+                    BatteryState(isCharging = false, batteryLevel = 40)
+                )
 
                 assertThat(stateChanges).isEqualTo(1)
             }

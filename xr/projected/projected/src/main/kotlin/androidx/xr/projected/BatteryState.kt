@@ -23,11 +23,20 @@ import androidx.annotation.IntRange
  *
  * @property isCharging true if the battery is currently charging, false otherwise
  * @property batteryLevel the current battery level, from 0 to 100 inclusive
+ * @throws IllegalArgumentException if [batteryLevel] is not in the range 0 to 100 inclusive
  */
 public class BatteryState(
-    @get:JvmName("isCharging") public val isCharging: Boolean,
-    @param:IntRange(from = 0, to = 100) public val batteryLevel: Int,
+    public val isCharging: Boolean,
+    @param:IntRange(from = 0, to = 100)
+    @get:IntRange(from = 0, to = 100)
+    public val batteryLevel: Int,
 ) {
+    init {
+        require(batteryLevel in VALID_BATTERY_LEVELS) {
+            "batteryLevel must be between 0 and 100 inclusive, but was $batteryLevel"
+        }
+    }
+
     override fun equals(other: Any?): Boolean {
         if (this === other) return true
         if (other !is BatteryState) return false
@@ -42,4 +51,9 @@ public class BatteryState(
 
     override fun toString(): String =
         "BatteryState(isCharging=$isCharging, batteryLevel=$batteryLevel)"
+
+    internal companion object {
+        /** Battery levels that a [BatteryState] accepts. */
+        val VALID_BATTERY_LEVELS = 0..100
+    }
 }

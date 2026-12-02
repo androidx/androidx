@@ -114,7 +114,8 @@ private constructor(
      *
      * The [listener] lambda will be executed in a new coroutine launched within the provided
      * [context]. The listener will be automatically unregistered when the [context]'s [Job] is
-     * canceled.
+     * canceled. Updates without a battery level are not delivered, so the last [BatteryState]
+     * received may be out of date until a battery level is reported again.
      */
     @Deprecated("Use addBatteryStateChangedListener(listener) and pass the context to create().")
     public fun addBatteryStateChangedListener(
@@ -124,10 +125,9 @@ private constructor(
         val aidlListener =
             object : IBatteryStateListener.Stub() {
                 override fun onBatteryStateChanged(batteryState: AidlBatteryState) {
+                    val state = batteryState.toBatteryStateOrNull() ?: return
                     // Launch in the provided CoroutineContext
-                    CoroutineScope(context).launch {
-                        listener(BatteryState(batteryState.isCharging, batteryState.batteryLevel))
-                    }
+                    CoroutineScope(context).launch { listener(state) }
                 }
 
                 override fun getInterfaceVersion() = VERSION
@@ -143,10 +143,15 @@ private constructor(
     /**
      * Adds a listener for battery state changes of the Projected device.
      *
-     * The [listener] is invoked with the current battery state right after it's added, and then
-     * whenever the battery state changes. It runs on the dispatcher of the `coroutineContext`
-     * passed to [create], or on the thread that delivers the update if that context has no
-     * dispatcher. Adding a listener that is already registered has no effect.
+     * The [listener] is invoked with the current battery state once the Projected device reports a
+     * battery level, and then whenever the battery state changes. Updates without a battery level
+     * aren't delivered, for example while the Projected device doesn't report battery information
+     * or hasn't reported it yet. In that case, the last [BatteryState] the [listener] received may
+     * be out of date until the device reports a battery level again.
+     *
+     * The [listener] runs on the dispatcher of the `coroutineContext` passed to [create], or on the
+     * thread that delivers the update if that context has no dispatcher. Adding a listener that is
+     * already registered has no effect.
      *
      * @param listener listener that receives [BatteryState] updates
      * @throws IllegalStateException if the Projected service is not running
@@ -155,7 +160,7 @@ private constructor(
         val aidlListener =
             object : IBatteryStateListener.Stub() {
                 override fun onBatteryStateChanged(batteryState: AidlBatteryState) {
-                    val state = BatteryState(batteryState.isCharging, batteryState.batteryLevel)
+                    val state = batteryState.toBatteryStateOrNull() ?: return
                     val stub = this
                     coroutineScope.launch(start = listenerStart) {
                         // Skip updates that were still queued when the listener was removed.
@@ -268,3 +273,16 @@ private constructor(
         }
     }
 }
+
+/**
+ * Converts the service's battery state to the public [BatteryState], or returns `null` if the level
+ * is negative.
+ *
+ * The service sends -1 while the level is unknown, together with a placeholder `isCharging`, so
+ * such updates are skipped rather than reported as a fake 0%. Levels above the maximum are reported
+ * as the maximum, so a real `isCharging` change in the same update isn't lost. This never throws on
+ * the binder thread.
+ */
+private fun AidlBatteryState.toBatteryStateOrNull(): BatteryState? =
+    if (batteryLevel < BatteryState.VALID_BATTERY_LEVELS.first) null
+    else BatteryState(isCharging, batteryLevel.coerceAtMost(BatteryState.VALID_BATTERY_LEVELS.last))
