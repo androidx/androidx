@@ -308,6 +308,36 @@ class CameraInfoAdapterTest {
             .containsExactly(HLG_10_BIT)
     }
 
+    @Test
+    fun cameraInfo_getSupportedColorSpaces_returnsSrgbBaselineWithoutProfiles() {
+        val cameraInfo: CameraInfo = createCameraInfoAdapter()
+
+        assertThat(cameraInfo.getSupportedColorSpaces(DynamicRange.SDR))
+            .containsExactly(androidx.camera.core.ColorSpace.SRGB)
+        assertThat(cameraInfo.getSupportedColorSpaces(HLG_10_BIT)).isEmpty()
+    }
+
+    @Config(minSdk = Build.VERSION_CODES.TIRAMISU)
+    @Test
+    fun cameraInfo_getSupportedColorSpaces_hlg10SupportedWithoutColorSpaceProfiles_returnsEmpty() {
+        val cameraInfo: CameraInfo =
+            createCameraInfoAdapter(
+                cameraProperties =
+                    createCameraProperties(
+                        mapOf(
+                            CameraCharacteristics.REQUEST_AVAILABLE_DYNAMIC_RANGE_PROFILES to
+                                HLG10_UNCONSTRAINED
+                        )
+                    )
+            )
+
+        assertThat(cameraInfo.querySupportedDynamicRanges(setOf(HLG_10_BIT)))
+            .containsExactly(HLG_10_BIT)
+        assertThat(cameraInfo.getSupportedColorSpaces(HLG_10_BIT)).isEmpty()
+        assertThat(cameraInfo.getSupportedColorSpaces(DynamicRange.SDR))
+            .containsExactly(androidx.camera.core.ColorSpace.SRGB)
+    }
+
     @Config(minSdk = Build.VERSION_CODES.TIRAMISU)
     @Test
     fun cameraInfo_tenBitHdrDynamicRangeSupported_whenAlsoQuerying8Bit() {

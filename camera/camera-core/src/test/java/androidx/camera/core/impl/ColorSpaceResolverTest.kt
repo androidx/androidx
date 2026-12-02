@@ -99,16 +99,22 @@ class ColorSpaceResolverTest {
             )
         }
 
-        // BT2020_HLG: allowed with HLG_10_BIT or UNSPECIFIED (+ co-bound SDR ImageCapture),
-        // rejected with SDR or HDR10_10_BIT or standalone SDR ImageCapture
+        // BT2020_HLG: allowed with HLG_10_BIT or UNSPECIFIED, rejected with SDR (including
+        // co-bound SDR ImageCapture) or HDR10_10_BIT
         ColorSpaceResolver.validateDynamicRangeCompatibility(
             ColorSpace.BT2020_HLG,
-            listOf(hlgPreview, sdrImageCapture),
+            listOf(hlgPreview),
         )
         ColorSpaceResolver.validateDynamicRangeCompatibility(
             ColorSpace.BT2020_HLG,
             listOf(unspecifiedPreview),
         )
+        assertThrows(IllegalArgumentException::class.java) {
+            ColorSpaceResolver.validateDynamicRangeCompatibility(
+                ColorSpace.BT2020_HLG,
+                listOf(hlgPreview, sdrImageCapture),
+            )
+        }
         assertThrows(IllegalArgumentException::class.java) {
             ColorSpaceResolver.validateDynamicRangeCompatibility(
                 ColorSpace.BT2020_HLG,
@@ -178,12 +184,6 @@ class ColorSpaceResolverTest {
             )
         }
 
-        // HDR color space allows attached SDR ImageCapture + new HLG stream
-        ColorSpaceResolver.validateDynamicRangeCompatibility(
-            ColorSpace.BT2020_HLG,
-            listOf(hlgPreview),
-            listOf(attachedSdrImageCapture),
-        )
         // HDR color space allows attached HLG Preview + no new configs
         ColorSpaceResolver.validateDynamicRangeCompatibility(
             ColorSpace.BT2020_HLG,
@@ -191,8 +191,15 @@ class ColorSpaceResolverTest {
             listOf(attachedHlgPreview),
         )
 
-        // HDR color space rejects incompatible attached HDR10 or SDR Preview even when a new HLG
-        // stream is added
+        // HDR color space rejects incompatible attached SDR ImageCapture, HDR10, or SDR Preview
+        // even when a new HLG stream is added
+        assertThrows(IllegalArgumentException::class.java) {
+            ColorSpaceResolver.validateDynamicRangeCompatibility(
+                ColorSpace.BT2020_HLG,
+                listOf(hlgPreview),
+                listOf(attachedSdrImageCapture),
+            )
+        }
         assertThrows(IllegalArgumentException::class.java) {
             ColorSpaceResolver.validateDynamicRangeCompatibility(
                 ColorSpace.BT2020_HLG,
@@ -207,7 +214,7 @@ class ColorSpaceResolverTest {
                 listOf(attachedSdrPreview),
             )
         }
-        // HDR color space rejects standalone attached SDR ImageCapture without any HDR stream
+        // HDR color space rejects standalone attached SDR ImageCapture
         assertThrows(IllegalArgumentException::class.java) {
             ColorSpaceResolver.validateDynamicRangeCompatibility(
                 ColorSpace.BT2020_HLG,

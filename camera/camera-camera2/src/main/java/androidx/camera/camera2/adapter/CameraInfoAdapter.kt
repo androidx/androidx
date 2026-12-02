@@ -419,6 +419,16 @@ constructor(
         return DynamicRanges.findAllPossibleMatches(candidateDynamicRanges, supportedDynamicRanges)
     }
 
+    override fun getSupportedColorSpaces(
+        dynamicRange: DynamicRange
+    ): Set<androidx.camera.core.ColorSpace> {
+        return androidx.camera.camera2.internal.ColorSpaceResolver.getSupportedColorSpaces(
+            cameraProperties.metadata,
+            supportedDynamicRanges,
+            dynamicRange,
+        )
+    }
+
     override fun isPreviewStabilizationSupported(): Boolean {
         return cameraProperties.metadata.supportsPreviewStabilization
     }
