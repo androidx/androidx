@@ -20,9 +20,24 @@ import androidx.compose.remote.core.RemoteContext
 
 /** Provides access to host display and window context variables evaluated by the host player. */
 public object RemoteConfiguration {
-    /** The logical screen density scaling factor of the host display as a [RemoteFloat]. */
+    private val densityCacheKey: RemoteStateCacheKey =
+        RemoteOperationCacheKey.create(ConfigurationOperationKey.Density)
+
+    /**
+     * The logical screen density scaling factor as a [RemoteFloat], matching the active
+     * [androidx.compose.remote.creation.compose.capture.RemoteDensity.density] when written or
+     * evaluated.
+     */
     public val density: RemoteFloat
-        get() = RemoteFloat(RemoteContext.FLOAT_DENSITY)
+        get() =
+            RemoteFloat(constantValueOrNull = null, cacheKey = densityCacheKey) { creationState ->
+                val remoteDensity = creationState.remoteDensity.density
+                if (remoteDensity.cacheKey == densityCacheKey) {
+                    floatArrayOf(RemoteContext.FLOAT_DENSITY)
+                } else {
+                    remoteDensity.arrayForCreationState(creationState)
+                }
+            }
 
     /** The default system font size of the host in pixels as a [RemoteFloat]. */
     public val fontSizePx: RemoteFloat
@@ -47,4 +62,21 @@ public object RemoteConfiguration {
     /** The height of the host window as a [RemoteDp], using the host [density]. */
     public val windowHeight: RemoteDp
         get() = RemoteDp(windowHeightPx / density)
+}
+
+private enum class ConfigurationOperationKey : RemoteOperation {
+    Density;
+
+    override fun toDebugString(args: List<RemoteStateCacheKey>): String =
+        when (this) {
+            Density -> "context:density"
+        }
+
+    override fun reconstruct(args: List<RemoteValue<*>>): RemoteValue<*> =
+        when (this) {
+            Density -> RemoteConfiguration.density
+        }
+
+    override val resultKind: RemoteValueKind
+        get() = RemoteValueKind.FLOAT
 }
