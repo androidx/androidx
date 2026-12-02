@@ -17,14 +17,17 @@
 package androidx.core.hardware.display
 
 import android.content.Context
+import android.hardware.display.DisplayManager
 import android.os.Build
 import android.view.Display
 import androidx.core.hardware.display.DisplayManagerCompat.DISPLAY_CATEGORY_ALL
 import androidx.core.hardware.display.DisplayManagerCompat.DISPLAY_CATEGORY_BUILT_IN_DISPLAYS
 import androidx.core.hardware.display.DisplayManagerCompat.DISPLAY_TYPE_INTERNAL
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.filters.SdkSuppress
 import androidx.test.filters.SmallTest
 import androidx.test.platform.app.InstrumentationRegistry
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
@@ -97,6 +100,18 @@ class DisplayManagerCompatTest {
                 builtInDisplays.contains(display),
             )
         }
+    }
+
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES_FULL.BAKLAVA_1)
+    @Test
+    fun testBuiltInDisplaysMatchesPlatform() {
+        val platformDisplayManager =
+            context.getSystemService(Context.DISPLAY_SERVICE) as DisplayManager
+        val expectedDisplays =
+            platformDisplayManager.getDisplays(DisplayManager.DISPLAY_CATEGORY_BUILT_IN_DISPLAYS)
+        val actualDisplays = displayManager.getDisplays(DISPLAY_CATEGORY_BUILT_IN_DISPLAYS)
+
+        assertEquals(expectedDisplays.map { it.displayId }, actualDisplays.map { it.displayId })
     }
 
     private fun isDisplayInternal(display: Display): Boolean {
