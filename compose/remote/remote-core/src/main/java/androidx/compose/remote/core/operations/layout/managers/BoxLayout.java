@@ -155,11 +155,30 @@ public class BoxLayout extends LayoutManager {
     }
 
     @Override
+    public void placeChildrenCompositional(
+            @NonNull PaintContext context,
+            @NonNull MeasurePass measure,
+            float innerWidth,
+            float innerHeight) {
+        placeChildren(context, measure, innerWidth, innerHeight);
+    }
+
+    @Override
     public void internalLayoutMeasure(@NonNull PaintContext context, @NonNull MeasurePass measure) {
         ComponentMeasure selfMeasure = measure.get(this);
         float selfWidth = selfMeasure.getW() - mPaddingLeft - mPaddingRight;
         float selfHeight = selfMeasure.getH() - mPaddingTop - mPaddingBottom;
-        for (Component child : mChildrenComponents) {
+        placeChildren(context, measure, selfWidth, selfHeight);
+    }
+
+    private void placeChildren(
+            @NonNull PaintContext context,
+            @NonNull MeasurePass measure,
+            float selfWidth,
+            float selfHeight) {
+        ComponentMeasure selfMeasure = measure.get(this);
+        for (int i = 0; i < mChildrenComponents.size(); i++) {
+            Component child = mChildrenComponents.get(i);
             ComponentMeasure m = measure.get(child);
             float tx = 0f;
             float ty = 0f;

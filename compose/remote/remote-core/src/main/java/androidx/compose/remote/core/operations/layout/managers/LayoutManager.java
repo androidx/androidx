@@ -24,6 +24,7 @@ import androidx.compose.remote.core.VariableSupport;
 import androidx.compose.remote.core.operations.layout.Component;
 import androidx.compose.remote.core.operations.layout.LayoutComponent;
 import androidx.compose.remote.core.operations.layout.managers.policies.BaseModernMeasurePolicy;
+import androidx.compose.remote.core.operations.layout.managers.policies.CompositionalMeasurePolicy;
 import androidx.compose.remote.core.operations.layout.managers.policies.EnforceConstraintsMeasurePolicy;
 import androidx.compose.remote.core.operations.layout.managers.policies.InlineExpressionMeasurePolicy;
 import androidx.compose.remote.core.operations.layout.managers.policies.InsetWrapMeasurePolicy;
@@ -227,13 +228,94 @@ public abstract class LayoutManager extends LayoutComponent implements Measurabl
         context.getContext().mLastComponent = prev;
     }
 
+    /**
+     * Measures the inner content/children of this layout manager under exact post-modifier
+     * constraints for {@link #COMPOSITIONAL_MEASURE}.
+     */
+    public void measureInnerCompositional(
+            @NonNull PaintContext context,
+            float minWidth,
+            float maxWidth,
+            float minHeight,
+            float maxHeight,
+            @NonNull MeasurePass measure,
+            @NonNull Size outSize) {
+        boolean fixedW =
+                (minWidth == maxWidth) && !CompositionalMeasurePolicy.isUnbounded(maxWidth);
+        boolean fixedH =
+                (minHeight == maxHeight) && !CompositionalMeasurePolicy.isUnbounded(maxHeight);
+        if (fixedW && fixedH) {
+            computeSize(context, 0f, maxWidth, 0f, maxHeight, measure);
+            outSize.setWidth(maxWidth);
+            outSize.setHeight(maxHeight);
+        } else {
+            Size wrap =
+                    runComputeWrapSize(
+                            context,
+                            minWidth,
+                            maxWidth,
+                            minHeight,
+                            maxHeight,
+                            !fixedW,
+                            !fixedH,
+                            measure);
+            outSize.setWidth(
+                    CompositionalMeasurePolicy.clampAxis(minWidth, maxWidth, wrap.getWidth()));
+            outSize.setHeight(
+                    CompositionalMeasurePolicy.clampAxis(minHeight, maxHeight, wrap.getHeight()));
+        }
+        int selfVisAfter = measure.get(this).getVisibility();
+        if (Visibility.isGone(selfVisAfter) && Visibility.hasOverride(selfVisAfter)) {
+            measure.get(this).setSelfHidden(true);
+        }
+    }
+
+    /**
+     * Places already-measured children under {@link #COMPOSITIONAL_MEASURE} within the resolved
+     * inner content box {@code (innerWidth, innerHeight)}. Defaults to {@link
+     * #internalLayoutMeasure} for containers whose placement is unchanged across versions.
+     */
+    public void placeChildrenCompositional(
+            @NonNull PaintContext context,
+            @NonNull MeasurePass measure,
+            float innerWidth,
+            float innerHeight) {
+        internalLayoutMeasure(context, measure);
+    }
+
     private static final MeasurePolicy[] POLICIES = new MeasurePolicy[] {
         LegacyMeasurePolicy.INSTANCE,               // Version 0 (v0_4_0)
         BaseModernMeasurePolicy.INSTANCE,           // Version 1 (Base Modern)
         InsetWrapMeasurePolicy.INSTANCE,            // Version 2 (Inset Wrapping)
         InlineExpressionMeasurePolicy.INSTANCE,     // Version 3 (Inline Expressions)
-        EnforceConstraintsMeasurePolicy.INSTANCE    // Version 4 (Constraints Enforcement)
+        EnforceConstraintsMeasurePolicy.INSTANCE,   // Version 4 (Constraints Enforcement)
+        CompositionalMeasurePolicy.INSTANCE         // Version 5 (Compositional / Compose-Aligned)
     };
+
+    /** Returns the {@link MeasurePolicy} for the given measure version. */
+    public static @NonNull MeasurePolicy getMeasurePolicy(int measureVersion) {
+        int clamped = Math.max(0, Math.min(measureVersion, POLICIES.length - 1));
+        return POLICIES[clamped];
+    }
+
+    /** Returns the {@link MeasurePolicy} active for {@code document}. */
+    public static @NonNull MeasurePolicy getMeasurePolicy(@Nullable CoreDocument document) {
+        return document != null
+                ? getMeasurePolicy(document.getMeasureVersion())
+                : EnforceConstraintsMeasurePolicy.INSTANCE;
+    }
+
+    /** Returns the {@link MeasurePolicy} active for {@code context}'s document. */
+    public static @NonNull MeasurePolicy getMeasurePolicy(@Nullable RemoteContext context) {
+        return getMeasurePolicy(context != null ? context.getDocument() : null);
+    }
+
+    /** Returns the {@link MeasurePolicy} active for {@code context}. */
+    public static @NonNull MeasurePolicy getMeasurePolicy(@Nullable PaintContext context) {
+        return context != null
+                ? getMeasurePolicy(context.getMeasureVersion())
+                : EnforceConstraintsMeasurePolicy.INSTANCE;
+    }
 
     /** Base implementation of the measure resolution */
     @Override
@@ -247,20 +329,25 @@ public abstract class LayoutManager extends LayoutComponent implements Measurabl
         ComponentMeasure m = measure.get(this);
         RemoteContext remoteContext = context.getContext();
         CoreDocument doc = remoteContext != null ? remoteContext.getDocument() : null;
-        int rawVersion = context.getMeasureVersion();
-        int version = Math.max(0, Math.min(rawVersion, POLICIES.length - 1));
+        MeasurePolicy policy = getMeasurePolicy(context.getMeasureVersion());
         boolean useConstraintsCache = doc != null && doc.isConstraintsCacheEnabled();
         boolean useMeasureCache = doc != null && doc.isMeasureCacheEnabled();
-        boolean allowLooseConstraintCache = rawVersion < COMPOSITIONAL_MEASURE;
-        if (useConstraintsCache && useMeasureCache && !this.mNeedsMeasure
-                && !hasDynamicComputes() && !hasChildWithComputedLayout()
-                && !(rawVersion >= COMPOSITIONAL_MEASURE && hasComputedLayout())
+        if (useConstraintsCache
+                && useMeasureCache
+                && !this.mNeedsMeasure
+                && !hasDynamicComputes()
+                && !hasChildWithComputedLayout()
+                && (policy.allowCacheWithComputedLayout() || !hasComputedLayout())
                 && m.hasCachedConstraints(
-                        minWidth, maxWidth, minHeight, maxHeight, allowLooseConstraintCache)) {
+                        minWidth,
+                        maxWidth,
+                        minHeight,
+                        maxHeight,
+                        policy.allowLooseConstraintCache())) {
             return;
         }
 
-        POLICIES[version].measure(this, context, minWidth, maxWidth, minHeight, maxHeight, measure);
+        policy.measure(this, context, minWidth, maxWidth, minHeight, maxHeight, measure);
 
         m.setCachedConstraints(minWidth, maxWidth, minHeight, maxHeight);
     }

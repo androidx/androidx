@@ -569,27 +569,53 @@ public class LayoutComponent extends Component {
         return "UNKNOWN LAYOUT_COMPONENT";
     }
 
+    private final float @NonNull [] mContentOriginScratch = new float[2];
+
+    @Override
+    public boolean contains(@NonNull RemoteContext context, float x, float y) {
+        if (!mComponentModifiers.hasLayoutFrames()) {
+            return super.contains(context, x, y);
+        }
+        mLocation[0] = 0f;
+        mLocation[1] = 0f;
+        getLocationInWindow(context, mLocation, true);
+        float localX = x - mLocation[0];
+        float localY = y - mLocation[1];
+        if (localX >= 0f && localX < mWidth && localY >= 0f && localY < mHeight) {
+            return true;
+        }
+        return mComponentModifiers.containsInteractiveFrame(context, localX, localY);
+    }
+
     @Override
     public void getLocationInWindow(
             @NonNull RemoteContext context, float @NonNull [] value, boolean forSelf) {
         if (context.getTouchVersion() == LayoutManager.FIX_TOUCH_EVENT) {
             value[0] += mX;
             value[1] += mY;
-            if (LayoutManager.isCompositionalMeasure(context)
-                    && mComponentModifiers.hasOffsetModifier()) {
-                ArrayList<ModifierOperation> modifiers = mComponentModifiers.getModifiersList();
-                for (int i = 0; i < modifiers.size(); i++) {
-                    ModifierOperation op = modifiers.get(i);
-                    if (op instanceof OffsetModifierOperation) {
-                        OffsetModifierOperation offsetModifier = (OffsetModifierOperation) op;
-                        value[0] += offsetModifier.getResolvedX(context);
-                        value[1] += offsetModifier.getResolvedY(context);
+            if (mComponentModifiers.hasLayoutFrames()) {
+                if (!forSelf) {
+                    mComponentModifiers.getContentLiveOrigin(context, mContentOriginScratch);
+                    value[0] += mContentOriginScratch[0] + getScrollX();
+                    value[1] += mContentOriginScratch[1] + getScrollY();
+                }
+            } else {
+                if (LayoutManager.isCompositionalMeasure(context)
+                        && mComponentModifiers.hasOffsetModifier()) {
+                    ArrayList<ModifierOperation> modifiers = mComponentModifiers.getModifiersList();
+                    for (int i = 0; i < modifiers.size(); i++) {
+                        ModifierOperation op = modifiers.get(i);
+                        if (op instanceof OffsetModifierOperation) {
+                            OffsetModifierOperation offsetModifier = (OffsetModifierOperation) op;
+                            value[0] += offsetModifier.getResolvedX(context);
+                            value[1] += offsetModifier.getResolvedY(context);
+                        }
                     }
                 }
-            }
-            if (!forSelf) {
-                value[0] += mPaddingLeft + getScrollX();
-                value[1] += mPaddingTop + getScrollY();
+                if (!forSelf) {
+                    value[0] += mPaddingLeft + getScrollX();
+                    value[1] += mPaddingTop + getScrollY();
+                }
             }
         } else {
             value[0] += mX + mPaddingLeft;
@@ -700,8 +726,16 @@ public class LayoutComponent extends Component {
         if (!skipModifiers) {
             mComponentModifiers.paint(context);
         }
-        float tx = mPaddingLeft + getScrollX();
-        float ty = mPaddingTop + getScrollY();
+        float tx;
+        float ty;
+        if (mComponentModifiers.hasLayoutFrames()) {
+            mComponentModifiers.getContentLiveOrigin(remoteContext, mContentOriginScratch);
+            tx = mContentOriginScratch[0] + getScrollX();
+            ty = mContentOriginScratch[1] + getScrollY();
+        } else {
+            tx = mPaddingLeft + getScrollX();
+            ty = mPaddingTop + getScrollY();
+        }
         context.translate(tx, ty);
         handleOperations(remoteContext, mList);
         if (mHorizontalScrollDelegate != null) {
@@ -777,6 +811,11 @@ public class LayoutComponent extends Component {
     public void onPaddingUpdated() {
         updatePadding();
         invalidateMeasure();
+    }
+
+    /** Recomputes aggregated padding from current modifier values without invalidating. */
+    public void updatePaddingFromModifiers() {
+        updatePadding();
     }
 
     private void updatePadding() {

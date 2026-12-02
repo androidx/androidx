@@ -43,6 +43,7 @@ public class ComponentMeasure {
     float mW;
     float mH;
     int mVisibility = Component.Visibility.VISIBLE;
+    private boolean mSelfHidden = false;
 
     private boolean mAllowsAnimation = true;
 
@@ -148,6 +149,16 @@ public class ComponentMeasure {
         return mH;
     }
 
+    /** Marks whether a container hid itself during compositional inner measurement. */
+    public void setSelfHidden(boolean selfHidden) {
+        mSelfHidden = selfHidden;
+    }
+
+    /** Returns true when this component hid itself during compositional inner measurement. */
+    public boolean isSelfHidden() {
+        return mSelfHidden;
+    }
+
     public int getVisibility() {
         return mVisibility;
     }
@@ -171,6 +182,7 @@ public class ComponentMeasure {
         this.mW = w;
         this.mH = h;
         this.mVisibility = visibility;
+        this.mSelfHidden = false;
     }
 
     /**
@@ -183,6 +195,7 @@ public class ComponentMeasure {
         this.mW = w;
         this.mH = h;
         this.mVisibility = visibility;
+        this.mSelfHidden = false;
         this.mAllowsAnimation = true;
         this.mHasCache = false;
         this.mGeneration = 0;

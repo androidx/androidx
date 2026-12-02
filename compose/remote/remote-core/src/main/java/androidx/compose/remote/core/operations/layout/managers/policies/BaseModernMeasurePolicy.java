@@ -53,6 +53,7 @@ public class BaseModernMeasurePolicy implements MeasurePolicy {
             float minHeight,
             float maxHeight,
             @NonNull MeasurePass measure) {
+        layout.getComponentModifiers().clearLayoutFrames();
 
         float measuredWidth = Math.min(maxWidth,
                 layout.computeModifierDefinedWidth(context.getContext()));

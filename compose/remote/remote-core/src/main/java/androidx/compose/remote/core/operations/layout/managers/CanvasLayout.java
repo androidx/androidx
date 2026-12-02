@@ -192,21 +192,39 @@ public class CanvasLayout extends BoxLayout {
     }
 
     @Override
+    public void placeChildrenCompositional(
+            @NonNull PaintContext context,
+            @NonNull MeasurePass measure,
+            float innerWidth,
+            float innerHeight) {
+        if (mHasCanvasLayoutContent) {
+            placeCanvasChildren(measure, innerWidth, innerHeight);
+        } else {
+            super.placeChildrenCompositional(context, measure, innerWidth, innerHeight);
+        }
+    }
+
+    @Override
     public void internalLayoutMeasure(@NonNull PaintContext context, @NonNull MeasurePass measure) {
         if (mHasCanvasLayoutContent) {
             // If we have a canvas content, we size it to our component's size.
             ComponentMeasure selfMeasure = measure.get(this);
             float selfWidth = selfMeasure.getW() - mPaddingLeft - mPaddingRight;
             float selfHeight = selfMeasure.getH() - mPaddingTop - mPaddingBottom;
-            for (Component child : mChildrenComponents) {
-                ComponentMeasure m = measure.get(child);
-                m.setX(0f);
-                m.setY(0f);
-                m.setW(selfWidth);
-                m.setH(selfHeight);
-            }
+            placeCanvasChildren(measure, selfWidth, selfHeight);
         } else {
             super.internalLayoutMeasure(context, measure);
+        }
+    }
+
+    private void placeCanvasChildren(
+            @NonNull MeasurePass measure, float selfWidth, float selfHeight) {
+        for (int i = 0; i < mChildrenComponents.size(); i++) {
+            ComponentMeasure m = measure.get(mChildrenComponents.get(i));
+            m.setX(0f);
+            m.setY(0f);
+            m.setW(selfWidth);
+            m.setH(selfHeight);
         }
     }
 

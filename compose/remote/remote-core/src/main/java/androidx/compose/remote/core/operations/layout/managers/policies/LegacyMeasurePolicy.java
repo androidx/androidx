@@ -40,6 +40,7 @@ public class LegacyMeasurePolicy implements MeasurePolicy {
             float minHeight,
             float maxHeight,
             @NonNull MeasurePass measure) {
+        layout.getComponentModifiers().clearLayoutFrames();
         boolean hasWrap = true;
 
         float measuredWidth = Math.min(maxWidth,
