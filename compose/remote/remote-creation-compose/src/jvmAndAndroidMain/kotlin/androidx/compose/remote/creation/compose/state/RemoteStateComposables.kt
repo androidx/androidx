@@ -273,7 +273,7 @@ public fun rememberNamedRemoteImageBitmap(
     url: String,
     domain: RemoteValue.Domain = RemoteValue.Domain.User,
 ): RemoteImageBitmap {
-    return remember(name, domain) {
+    return remember(name, url, domain) {
         RemoteImageBitmap.createNamedRemoteImageBitmap(name, url, domain)
     }
 }

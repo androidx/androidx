@@ -17,9 +17,18 @@
 package androidx.compose.remote.creation.compose.state
 
 import android.graphics.Bitmap
+import androidx.compose.remote.creation.compose.capture.RemoteCreationDisplayInfo
+import androidx.compose.remote.creation.compose.capture.captureRemoteDocument
 import androidx.compose.remote.creation.compose.state.RemoteImageBitmap.Companion.createOffscreenRemoteBitmap
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.test.core.app.ApplicationProvider
 import com.google.common.truth.Truth.assertThat
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.runTest
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -99,5 +108,37 @@ class RemoteImageBitmapTest {
         assertThat(remoteBitmap.declaredWidth).isEqualTo(24)
         assertThat(remoteBitmap.declaredHeight).isEqualTo(16)
         assertThat(remoteBitmap.hasIntrinsicDimensions).isFalse()
+    }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test
+    fun rememberNamedRemoteImageBitmap_recreatesWhenUrlChanges() = runTest {
+        val urlState = mutableStateOf("https://example.com/one.png")
+        val observed = mutableListOf<RemoteImageBitmap>()
+
+        val flow =
+            captureRemoteDocument(
+                creationDisplayInfo = RemoteCreationDisplayInfo(100, 100, 160, 1.0f),
+                context = ApplicationProvider.getApplicationContext(),
+                coroutineContext = coroutineContext,
+                content = {
+                    observed +=
+                        rememberNamedRemoteImageBitmap(name = "avatar", url = urlState.value)
+                },
+            )
+
+        val job = launch { flow.collect() }
+        testScheduler.advanceUntilIdle()
+        assertThat(observed).hasSize(1)
+        assertThat(observed[0].urlOrNull).isEqualTo("https://example.com/one.png")
+
+        Snapshot.withMutableSnapshot { urlState.value = "https://example.com/two.png" }
+        Snapshot.sendApplyNotifications()
+        testScheduler.advanceUntilIdle()
+
+        assertThat(observed).hasSize(2)
+        assertThat(observed[1].urlOrNull).isEqualTo("https://example.com/two.png")
+        assertThat(observed[1]).isNotSameInstanceAs(observed[0])
+        job.cancel()
     }
 }
