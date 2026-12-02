@@ -225,7 +225,10 @@ internal class FrameBufferImpl(
             if (closed || frameQueue.isEmpty()) return emptyList()
 
             if (predicate == null) {
-                return clearQueueAndExtractFrames()
+                val removedFrames = frameQueue.mapNotNull { it.tryAcquireFrameForExternalUse() }
+                frameQueue.clear()
+                _size.value = 0
+                return removedFrames
             }
 
             val removedFrames = buildList {
@@ -234,9 +237,7 @@ internal class FrameBufferImpl(
                     val entry = iterator.next()
                     if (predicate(entry.frameReference)) {
                         iterator.remove()
-                        if (entry is BufferEntry.WithFrame) {
-                            add(entry.frame)
-                        }
+                        entry.tryAcquireFrameForExternalUse()?.let { add(it) }
                     }
                 }
             }

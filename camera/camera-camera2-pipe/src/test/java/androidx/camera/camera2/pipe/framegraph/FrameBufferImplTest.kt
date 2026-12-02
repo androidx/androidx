@@ -507,6 +507,8 @@ class FrameBufferImplTest {
             .inOrder()
         assertThat(frames[0].isClosed()).isFalse()
         assertThat(frames[1].isClosed()).isFalse()
+        assertThat((frames[0] as FrameImpl).isExternal).isTrue()
+        assertThat((frames[1] as FrameImpl).isExternal).isTrue()
         frames.forEach { it.close() }
     }
 
@@ -524,6 +526,7 @@ class FrameBufferImplTest {
 
         assertThat(frameBuffer.size.value).isEqualTo(0)
         assertThat(removed.size).isEqualTo(2)
+        removed.forEach { assertThat((it as FrameImpl).isExternal).isTrue() }
 
         removed.forEach { it.close() }
     }
