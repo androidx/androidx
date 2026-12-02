@@ -300,8 +300,11 @@ constructor(
     }
 
     private fun trimFor(streamId: StreamId): Boolean {
+        // Only evict frames that hold an evictable image for streamId, so in-flight (PENDING)
+        // frames, including a newly arriving frame, and frames whose image the app holds are never
+        // evicted.
         return trimNextRoundRobin(streamTrimCounter) { buffer ->
-            buffer.streams.contains(streamId) && buffer.trimFirst()
+            buffer.streams.contains(streamId) && buffer.trimFirstFor(streamId)
         }
     }
 
@@ -394,6 +397,9 @@ constructor(
     override fun onGraphCreated() {
         synchronized(lock) {
             if (!isGraphClosed) {
+                for ((streamId, imageSource) in imageReaderSources) {
+                    imageSource.onOverCapacity = { trimFor(streamId) }
+                }
                 cameraPipeResourceTrimmer.register(this)
             }
         }
@@ -411,6 +417,9 @@ constructor(
         synchronized(lock) {
             isGraphClosed = true
             _repeatingFrameSizes.value = SizesPerFrame(0L, 0L)
+            for (imageSource in imageReaderSources.values) {
+                imageSource.onOverCapacity = null
+            }
             checkAndUnregister()
         }
         cameraPipeResourceTrimmer.invalidate()

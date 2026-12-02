@@ -239,6 +239,7 @@ public class ImageReaderImageSource(
 
     override var imageListener: ImageListener? by atomic(null)
     override var expectedOutputsListener: ExpectedOutputsListener? by atomic(null)
+    internal var onOverCapacity: (() -> Boolean)? by atomic(null)
 
     init {
         imageReader.onImageListener =
@@ -305,8 +306,20 @@ public class ImageReaderImageSource(
         }
 
         val isInactive = state.value != State.ACTIVE
-        val isOverCapacity = currentImageCount > maxImages
         val isLowMemory = !memoryEstimator.canAllocateNow(image.estimatedBytes)
+        var isOverCapacity = currentImageCount > maxImages
+        if (isOverCapacity && !isInactive && !isLowMemory) {
+            val evict = onOverCapacity
+            while (
+                evict != null &&
+                    _imageCountFlow.value > maxImages &&
+                    _evictableImages.value > 0 &&
+                    evict()
+            ) {
+                // Evicted a buffered frame; re-check count.
+            }
+            isOverCapacity = _imageCountFlow.value > maxImages
+        }
         // If there are too many images that are currently being held or the ImageSource is in
         // a CLOSING or CLOSED state, or we are low on memory budget: close the image, decrement the
         // imageCount, and let the outputListener know that an image was received but that it was
@@ -326,7 +339,7 @@ public class ImageReaderImageSource(
 
                 else ->
                     Log.warn {
-                        "Dropping $image from $streamId, ${currentImageCount - 1} / $maxImages acquired."
+                        "Dropping $image from $streamId, ${_imageCountFlow.value - 1} / $maxImages acquired."
                     }
             }
             val outputTimestamp = image.timestamp

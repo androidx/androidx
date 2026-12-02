@@ -511,7 +511,7 @@ class ResourceTrimmerTest {
     }
 
     @Test
-    fun trimmingDropsNewImageWhenImageReaderSlotsAreFull() = testScope.runTest {
+    fun trimmingEvictsOldestFrameWhenImageReaderSlotsAreFull() = testScope.runTest {
         // Memory is practically unbounded
         val margin = CameraPipeResourceTrimmer.REPEATING_FRAME_MARGIN_COUNT + 2
         setupSimulators(largeImageSize * (margin + 10))
@@ -521,27 +521,30 @@ class ResourceTrimmerTest {
         val frameBuffer = frameGraph.captureWith(setOf(streamId), capacity = 10)
 
         // Fill physical slots completely (5 frames)
-        repeat(5) {
-            val f = frameGraph.simulateNextFrame()
-            f.simulateImage(streamId)
-        }
+        val firstFiveFrames =
+            List(5) {
+                val f = frameGraph.simulateNextFrame()
+                f.simulateImage(streamId)
+                f
+            }
 
         advanceUntilIdle()
         assertThat(frameBuffer.size.value).isEqualTo(5)
 
         // Simulate arrival of a 6th image.
-        // Since maxImages is 5, the new image will be dropped. The frame itself
-        // is still recorded in the buffer.
+        // Since maxImages is 5 and older frames are evictable, the oldest buffered frame is
+        // evicted so the new image is delivered instead of dropped.
         val f6 = frameGraph.simulateNextFrame()
         f6.simulateImage(streamId)
 
         advanceUntilIdle()
-        // Buffer size grows to 6 because the frame metadata is still valid.
-        assertThat(frameBuffer.size.value).isEqualTo(6)
+        assertThat(frameBuffer.size.value).isEqualTo(5)
 
-        // Verify the 6th frame has dropped image status
+        // Verify the oldest frame (f1) was evicted and the 6th frame received its image.
         val frames = frameBuffer.removeAll()
-        assertThat(frames.last().imageStatus(streamId)).isEqualTo(OutputStatus.ERROR_OUTPUT_DROPPED)
+        assertThat(frames.first().frameNumber).isEqualTo(firstFiveFrames[1].frameNumber)
+        assertThat(frames.last().frameNumber).isEqualTo(f6.frameNumber)
+        assertThat(frames.last().imageStatus(streamId)).isEqualTo(OutputStatus.AVAILABLE)
         frames.forEach { it.close() }
         frameBuffer.close()
     }
@@ -1071,6 +1074,160 @@ class ResourceTrimmerTest {
         // the budget and drain the buffer to 0.
         assertThat(frameBuffer.size.value).isEqualTo(2)
 
+        frameBuffer.close()
+    }
+
+    @Test
+    fun trimmingOnFullStream_streamingWorksWhenMaxImagesIsOne() = testScope.runTest {
+        estimator = MemoryEstimator.create(largeImageSize * 100)
+        val streamConfigTiny =
+            CameraStream.Config.create(
+                Size(640, 480),
+                StreamFormat.YUV_420_888,
+                imageSourceConfig = ImageSourceConfig(capacity = 1),
+            )
+        val tinyGraphConfig =
+            CameraGraph.Config(camera = metadata.camera, streams = listOf(streamConfigTiny))
+
+        simulator = CameraPipeSimulator.create(testScope, context, listOf(metadata), estimator)
+        frameGraph = simulator.createFrameGraph(FrameGraph.Config(tinyGraphConfig))
+        frameGraph.start()
+        frameGraph.initializeSurfaces()
+        frameGraph.simulateCameraStarted()
+        advanceUntilIdle()
+
+        val tinyStreamId = frameGraph.streams[streamConfigTiny]!!.id
+        val frameBuffer = frameGraph.captureWith(setOf(tinyStreamId), capacity = 5)
+
+        val f1 = frameGraph.simulateNextFrame()
+        f1.simulateImages()
+        advanceUntilIdle()
+        // f1 must remain buffered and not be prematurely evicted.
+        assertThat(frameBuffer.size.value).isEqualTo(1)
+
+        // Arrival of f2 exceeds maxImages (1), evicting f1 so f2 succeeds.
+        val f2 = frameGraph.simulateNextFrame()
+        f2.simulateImages()
+        advanceUntilIdle()
+        assertThat(frameBuffer.size.value).isEqualTo(1)
+
+        val finalFrames = frameBuffer.removeAll()
+        assertThat(finalFrames.single().frameNumber).isEqualTo(f2.frameNumber)
+        assertThat(finalFrames.single().imageStatus(tinyStreamId)).isEqualTo(OutputStatus.AVAILABLE)
+
+        finalFrames.forEach { it.close() }
+        frameBuffer.close()
+    }
+
+    @Test
+    fun trimmingOnFullStream_skipsPendingFramesAndFallsThroughToOtherBuffer() = testScope.runTest {
+        estimator = MemoryEstimator.create(largeImageSize * 100)
+        val rawStreamConfig =
+            CameraStream.Config.create(
+                Size(1280, 720),
+                StreamFormat.RAW10,
+                imageSourceConfig = ImageSourceConfig(capacity = 5),
+            )
+        val mixedGraphConfig =
+            CameraGraph.Config(
+                camera = metadata.camera,
+                streams = listOf(streamConfigLarge, rawStreamConfig),
+            )
+
+        simulator = CameraPipeSimulator.create(testScope, context, listOf(metadata), estimator)
+        frameGraph = simulator.createFrameGraph(FrameGraph.Config(mixedGraphConfig))
+        frameGraph.start()
+        frameGraph.initializeSurfaces()
+        frameGraph.simulateCameraStarted()
+        advanceUntilIdle()
+
+        val yuvStreamId = frameGraph.streams[streamConfigLarge]!!.id
+        val rawStreamId = frameGraph.streams[rawStreamConfig]!!.id
+
+        val yuvOnlyBuffer = frameGraph.captureWith(setOf(yuvStreamId), capacity = 5)
+        val multiStreamBuffer =
+            frameGraph.captureWith(setOf(yuvStreamId, rawStreamId), capacity = 5)
+
+        // Pin 4 frames externally and keep 1 evictable frame (f5) only in multiStreamBuffer.
+        val pinnedFrames =
+            List(4) {
+                val f = frameGraph.simulateNextFrame()
+                f.simulateImages()
+                advanceUntilIdle()
+                yuvOnlyBuffer.releaseFirst()
+                multiStreamBuffer.removeFirst()!!
+            }
+        val f5 = frameGraph.simulateNextFrame()
+        f5.simulateImages()
+        advanceUntilIdle()
+        // Clear yuvOnlyBuffer so only multiStreamBuffer holds f5 (evictable, AVAILABLE).
+        yuvOnlyBuffer.releaseAll()
+        assertThat(yuvOnlyBuffer.size.value).isEqualTo(0)
+        assertThat(multiStreamBuffer.size.value).isEqualTo(1)
+
+        // Now f6 arrives: yuvOnlyBuffer contains ONLY f6 (PENDING) when onImage fires.
+        // trimFor(yuvStreamId) must NOT evict pending f6 from yuvOnlyBuffer; it must fall through
+        // to multiStreamBuffer and evict f5 (AVAILABLE) instead.
+        val f6 = frameGraph.simulateNextFrame()
+        f6.simulateImages()
+        advanceUntilIdle()
+
+        val remainingYuv = yuvOnlyBuffer.removeAll()
+        val remainingMulti = multiStreamBuffer.removeAll()
+        assertThat(remainingYuv.map { it.frameNumber }).containsExactly(f6.frameNumber)
+        assertThat(remainingYuv.single().imageStatus(yuvStreamId)).isEqualTo(OutputStatus.AVAILABLE)
+        assertThat(remainingMulti.map { it.frameNumber }).containsExactly(f6.frameNumber)
+
+        pinnedFrames.forEach { it.close() }
+        remainingYuv.forEach { it.close() }
+        remainingMulti.forEach { it.close() }
+        yuvOnlyBuffer.close()
+        multiStreamBuffer.close()
+    }
+
+    @Test
+    fun trimmingOnFullStream_doesNotTrimFramesWhoseImagesTheAppHolds() = testScope.runTest {
+        // Memory is practically unbounded
+        val margin = CameraPipeResourceTrimmer.REPEATING_FRAME_MARGIN_COUNT + 2
+        setupSimulators(largeImageSize * (margin + 10))
+        val streamId = frameGraph.streams[streamConfigLarge]!!.id
+
+        // maxImages is exactly 5, and the buffer can hold more frames than that.
+        val frameBuffer = frameGraph.captureWith(setOf(streamId), capacity = 10)
+        val firstFiveFrames =
+            List(5) {
+                val f = frameGraph.simulateNextFrame()
+                f.simulateImage(streamId)
+                f
+            }
+        advanceUntilIdle()
+
+        // The app acquires the 4 oldest frames but leaves them in the buffer. Releasing them from
+        // the buffer would not close their images, so it would not free a slot. Only the 5th frame
+        // is held by the buffer alone.
+        val heldFrames =
+            frameBuffer.peekAllReferences().take(4).map { checkNotNull(it.tryAcquire()) }
+
+        // The 6th image arrives while all slots are full. The buffer must give up the 5th frame,
+        // the only one that frees a slot, and keep the frames that the app holds.
+        val f6 = frameGraph.simulateNextFrame()
+        f6.simulateImage(streamId)
+        advanceUntilIdle()
+
+        val frames = frameBuffer.removeAll()
+        assertThat(frames.map { it.frameNumber })
+            .containsExactly(
+                firstFiveFrames[0].frameNumber,
+                firstFiveFrames[1].frameNumber,
+                firstFiveFrames[2].frameNumber,
+                firstFiveFrames[3].frameNumber,
+                f6.frameNumber,
+            )
+            .inOrder()
+        assertThat(frames.last().imageStatus(streamId)).isEqualTo(OutputStatus.AVAILABLE)
+
+        frames.forEach { it.close() }
+        heldFrames.forEach { it.close() }
         frameBuffer.close()
     }
 

@@ -253,6 +253,15 @@ internal constructor(
             .mapNotNull { it.acquireOrNullForExternalUse() }
     }
 
+    /**
+     * Returns true if this frame holds an image on [streamId] that is not held for external use.
+     * Closing such a frame (when no other buffer holds it) closes the image and frees its slot.
+     */
+    internal fun hasEvictableImage(streamId: StreamId): Boolean {
+        if (closed.value || !imageStreams.contains(streamId)) return false
+        return frameState.imageOutputs.any { it.streamId == streamId && it.isImageEvictable }
+    }
+
     override fun imageStatus(streamId: StreamId): OutputStatus {
         if (closed.value || !imageStreams.contains(streamId)) return OutputStatus.UNAVAILABLE
         val statuses = frameState.imageOutputs.filter { it.streamId == streamId }.map { it.status }

@@ -66,6 +66,10 @@ internal class TrackedOutputImage(
     // Initial state is 0: closed = false, externalUseCount = 0, isEvictable = true.
     private val state = atomic(TrackedOutputImageState(0).value)
 
+    /** True when this image is open and not held for external use by the app. */
+    val isEvictable: Boolean
+        get() = TrackedOutputImageState(state.value).isEvictable
+
     init {
         if (bytesPerImage > 0) {
             // Acquire memory budget for this image.
