@@ -18,7 +18,10 @@ package androidx.compose.ui.text.platform
 
 import android.graphics.Typeface
 import android.text.SpannableStringBuilder
+import android.text.TextPaint
+import android.text.style.CharacterStyle
 import android.text.style.ForegroundColorSpan
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
@@ -36,6 +39,7 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.sp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.SmallTest
+import com.google.common.truth.Truth.assertThat as assertTruthThat
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.mockito.ArgumentMatchers.anyInt
@@ -604,5 +608,34 @@ class SpannableExtensionsTest {
         assertThat(spannable).hasSpan(ForegroundColorSpan::class, 0, text.length) {
             it.foregroundColor == Color.Red.toArgb()
         }
+    }
+
+    @Test
+    fun colorSpan_afterShaderBrushSpan_clearsActiveShader() {
+        val text = "abcde"
+        val brush = Brush.linearGradient(listOf(Color.Red, Color.Blue))
+        val spannable = SpannableStringBuilder(text)
+        spannable.setSpanStyles(
+            contextTextStyle = TextStyle(),
+            annotations =
+                listOf(
+                    AnnotatedString.Range(SpanStyle(brush = brush), 0, text.length),
+                    AnnotatedString.Range(SpanStyle(color = Color.Green), 0, text.length),
+                ),
+            density = Density(1f, 1f),
+            resolveTypeface = { _, _, _, _ -> Typeface.DEFAULT },
+        )
+
+        val paint = TextPaint()
+        val spans = spannable.getSpans(0, text.length, CharacterStyle::class.java)
+        for (span in spans) {
+            if (span is ShaderBrushSpan) {
+                span.size = Size(100f, 100f)
+            }
+            span.updateDrawState(paint)
+        }
+
+        assertTruthThat(paint.shader).isNull()
+        assertTruthThat(paint.color).isEqualTo(Color.Green.toArgb())
     }
 }

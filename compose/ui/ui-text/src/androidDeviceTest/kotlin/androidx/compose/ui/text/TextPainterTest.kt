@@ -753,6 +753,62 @@ class TextPainterTest {
     }
 
     @Test
+    fun drawTextLayout_shaderBrush_doesNotOverrideSpanStyleColor() {
+        val measurer = textMeasurer()
+        val blueGradient = Brush.linearGradient(listOf(Color.Blue, Color.Blue))
+        val textWithRedSpan = buildAnnotatedString {
+            withStyle(SpanStyle(color = Color.Red)) { append("Hello") }
+        }
+        val spannedLayout =
+            measurer.measure(
+                text = textWithRedSpan,
+                style = TextStyle(fontFamily = fontFamilyMeasureFont, fontSize = 24.sp),
+                constraints = Constraints(maxWidth = 300, maxHeight = 100),
+            )
+        val plainLayout =
+            measurer.measure(
+                text = AnnotatedString("Hello"),
+                style = TextStyle(fontFamily = fontFamilyMeasureFont, fontSize = 24.sp),
+                constraints = Constraints(maxWidth = 300, maxHeight = 100),
+            )
+
+        val actual = draw(300f, 100f) { drawText(spannedLayout, brush = blueGradient) }
+        val expectedRed = draw(300f, 100f) { drawText(plainLayout, color = Color.Red) }
+        val expectedBlue = draw(300f, 100f) { drawText(plainLayout, color = Color.Blue) }
+
+        assertThat(actual).isEqualToBitmap(expectedRed)
+        assertThat(actual).isNotEqualToBitmap(expectedBlue)
+    }
+
+    @Test
+    fun drawTextLayout_innerSpanStyleColor_overridesOuterShaderBrushSpan() {
+        val measurer = textMeasurer()
+        val blueGradient = Brush.linearGradient(listOf(Color.Blue, Color.Blue))
+        val nestedText = buildAnnotatedString {
+            withStyle(SpanStyle(brush = blueGradient)) {
+                withStyle(SpanStyle(color = Color.Red)) { append("Hello") }
+            }
+        }
+        val nestedLayout =
+            measurer.measure(
+                text = nestedText,
+                style = TextStyle(fontFamily = fontFamilyMeasureFont, fontSize = 24.sp),
+                constraints = Constraints(maxWidth = 300, maxHeight = 100),
+            )
+        val plainLayout =
+            measurer.measure(
+                text = AnnotatedString("Hello"),
+                style = TextStyle(fontFamily = fontFamilyMeasureFont, fontSize = 24.sp),
+                constraints = Constraints(maxWidth = 300, maxHeight = 100),
+            )
+
+        val actual = draw(300f, 100f) { drawText(nestedLayout) }
+        val expectedRed = draw(300f, 100f) { drawText(plainLayout, color = Color.Red) }
+
+        assertThat(actual).isEqualToBitmap(expectedRed)
+    }
+
+    @Test
     fun textMeasurerDraw_isConstrainedTo_canvasSizeByDefault() {
         val measurer = textMeasurer()
         // coerceIn the width, height is ignored
