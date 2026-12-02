@@ -132,13 +132,22 @@ public class RemoteComposeView extends FrameLayout
         setClock(RemoteClock.SYSTEM);
     }
 
+    @SuppressWarnings("ReferenceEquality") // mClock == RemoteClock.SYSTEM
+    private long computeFrameMillis(long clockNano) {
+        long frameMillis = mClock.millis();
+        if (mClock == RemoteClock.SYSTEM && mFrameTimeNanos > 0) {
+            frameMillis += (mFrameTimeNanos - clockNano) / 1_000_000L;
+        }
+        return frameMillis;
+    }
+
     private Choreographer mChoreographer;
     final Choreographer.FrameCallback mFrameCallback =
             new Choreographer.FrameCallback() {
                 @Override
                 public void doFrame(long frameTimeNanos) {
                     mFrameTimeNanos = frameTimeNanos;
-                    mARContext.currentTime = frameTimeNanos / 1000000;
+                    mARContext.currentTime = computeFrameMillis(mClock.nanoTime());
                     mARContext.setDebug(mDebug);
                     postInvalidateOnAnimation();
                 }
@@ -1246,6 +1255,7 @@ public class RemoteComposeView extends FrameLayout
                 }
 
                 if (mARContext.getPaintContext() != null) {
+                    mARContext.currentTime = computeFrameMillis(mClock.nanoTime());
                     mDocument.getDocument().measure(mARContext, 0, maxWidth, 0, maxHeight);
                 }
 
@@ -1275,6 +1285,7 @@ public class RemoteComposeView extends FrameLayout
             }
             setMeasuredDimension(w, h);
             if (preWidth != w || preHeight != h) {
+                mLimiter.touchBoost();
                 mDocument.getDocument().invalidateMeasure();
             }
         } catch (Throwable t) {
@@ -1348,7 +1359,7 @@ public class RemoteComposeView extends FrameLayout
             mARContext.loadFloat(RemoteContext.ID_ANIMATION_DELTA_TIME, loopTime);
             mLastAnimationTime = animationTime;
             mARContext.setAnimationEnabled(true);
-            mARContext.currentTime = mClock.millis();
+            mARContext.currentTime = computeFrameMillis(clockNano);
             mARContext.setDebug(mDebug);
             mARContext.useCanvas(canvas);
             if (mARContext.getPaintContext() != null && mAndroidCustomContext != null) {
@@ -1421,7 +1432,12 @@ public class RemoteComposeView extends FrameLayout
                                         + mLimiter.getMaxAvgFps()
                                         + ")");
                     }
-                    mChoreographer.postFrameCallbackDelayed(mFrameCallback, mLastFrameDelay);
+                    mChoreographer.removeFrameCallback(mFrameCallback);
+                    if (mLastFrameDelay <= 1) {
+                        mChoreographer.postFrameCallback(mFrameCallback);
+                    } else {
+                        mChoreographer.postFrameCallbackDelayed(mFrameCallback, mLastFrameDelay);
+                    }
                 }
                 if (!mARContext.getUseChoreographer()) {
                     if (mLastFrameDelay > 1) {
@@ -1431,6 +1447,7 @@ public class RemoteComposeView extends FrameLayout
                     }
                 }
             } else {
+                mFrameTimeNanos = 0;
                 if (mChoreographer != null) {
                     mChoreographer.removeFrameCallback(mFrameCallback);
                 }
