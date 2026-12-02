@@ -17,10 +17,12 @@
 package androidx.compose.remote.creation.compose.state
 
 import androidx.compose.remote.core.operations.matrix.MatrixExpression
+import androidx.compose.remote.creation.compose.capture.RemoteDensity
 import androidx.compose.remote.creation.compose.state.RemoteBoolean.Companion.createNamedRemoteBoolean
 import androidx.compose.remote.creation.compose.state.RemoteColor.Companion.createNamedRemoteColor
 import androidx.compose.remote.creation.compose.state.RemoteFloat.Companion.createNamedRemoteFloat
 import androidx.compose.remote.creation.compose.state.RemoteInt.Companion.createNamedRemoteInt
+import androidx.compose.remote.creation.compose.state.RemoteLong.Companion.createNamedRemoteLong
 import androidx.compose.remote.creation.compose.state.RemoteMatrix3x3.Companion.createRotate
 import androidx.compose.remote.creation.compose.state.RemoteMatrix3x3.Companion.createRotationAround
 import androidx.compose.remote.creation.compose.state.RemoteMatrix3x3.Companion.createScaleX
@@ -30,12 +32,19 @@ import androidx.compose.remote.creation.compose.state.RemoteMatrix3x3.Companion.
 import androidx.compose.remote.creation.compose.state.RemoteMatrix3x3.Companion.createTranslateY
 import androidx.compose.remote.creation.compose.state.RemoteString.Companion.createNamedRemoteString
 import com.google.common.truth.Truth.assertThat
+import kotlin.enums.enumEntries
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.junit.runners.JUnit4
 
 @RunWith(JUnit4::class)
 class DomainPeepholesTest {
+
+    private enum class SampleState {
+        First,
+        Second,
+        Third,
+    }
 
     private fun evalBool(
         expr: RemoteBoolean,
@@ -590,4 +599,147 @@ class DomainPeepholesTest {
 
     // endregion
 
+    // region CL 13: Color, Long, Dp, TextUnit, and Enum Peepholes
+
+    @Test
+    fun color_lerpAndCompositeOver_shortCircuitEndpointsAndAlpha() {
+        val c1 = createNamedRemoteColor("c1", 0xFFFF0000.toInt())
+        val c2 = createNamedRemoteColor("c2", 0xFF00FF00.toInt())
+        val dynAlpha = createNamedRemoteFloat("alpha", 0.5f)
+        val dynR = createNamedRemoteFloat("r", 0.75f)
+        val dynBg = RemoteColor(1f.rf, 0f.rf, 0f.rf, dynAlpha)
+
+        assertThat(lerp(c1, c2, 0f.rf)).isSameInstanceAs(c1)
+        assertThat(lerp(c1, c2, 1f.rf)).isSameInstanceAs(c2)
+        val randColor = RemoteColor(rand(), 0f.rf, 0f.rf, 1f.rf)
+        assertThat(lerp(c1, randColor, 0f.rf)).isNotEqualTo(c1)
+
+        val opaqueDynRgbFg = RemoteColor(dynR, 1f.rf, 0f.rf, 1f.rf)
+        val transparentFg = RemoteColor(0f.rf, 1f.rf, 0f.rf, 0f.rf)
+        val halfAlphaBg = RemoteColor(dynR, 0f.rf, 0f.rf, 0.5f.rf)
+        assertThat(opaqueDynRgbFg.compositeOver(dynBg)).isSameInstanceAs(opaqueDynRgbFg)
+        assertThat(transparentFg.compositeOver(halfAlphaBg)).isSameInstanceAs(halfAlphaBg)
+        // Transparent fg over dynamic `background.alpha` MUST NOT short-circuit directly to
+        // `dynBg`, because `dynAlpha == 0f` must zero RGB to `(0f, 0f, 0f, 0f)`.
+        val transparentOverDynBg = transparentFg.compositeOver(dynBg)
+        assertThat(transparentOverDynBg).isNotSameInstanceAs(dynBg)
+        assertThat(opaqueDynRgbFg.compositeOver(randColor)).isNotEqualTo(opaqueDynRgbFg)
+
+        // Themed colors register a ColorTheme op on emission (`CoreDocument.getThemedColors`),
+        // so endpoint/alpha short-circuits MUST NOT drop a themed color or expression using one.
+        val themed =
+            RemoteColor.createThemedRemoteColor(
+                group = "test",
+                lightModeIndex = 1,
+                darkModeIndex = 2,
+                lightFallback = 0xFF112233.toInt(),
+                darkFallback = 0xFF445566.toInt(),
+            )
+        val transparent = RemoteColor(0)
+        assertThat(lerp(themed, transparent, 1f.rf)).isNotEqualTo(transparent)
+        assertThat(lerp(transparent, themed, 0f.rf)).isNotEqualTo(transparent)
+        val blendedThemed = lerp(themed, c1, 0.5f.rf)
+        assertThat(lerp(blendedThemed, transparent, 1f.rf)).isNotEqualTo(transparent)
+        val namedThemed = createNamedRemoteColor("namedThemed", themed)
+        assertThat(lerp(namedThemed, transparent, 1f.rf)).isNotEqualTo(transparent)
+        val namedRand = createNamedRemoteColor("namedRand", randColor)
+        assertThat(lerp(namedRand, transparent, 1f.rf)).isNotEqualTo(transparent)
+        // `compositeOver` MUST preserve unsafe operands (themed / non-finite / rand) even on
+        // `fgA == 1f` and `fgA == 0f` rather than letting fallthrough arithmetic drop them.
+        assertThat(opaqueDynRgbFg.compositeOver(themed)).isNotEqualTo(opaqueDynRgbFg)
+        val transparentThemedFg = themed.copy(alpha = 0f.rf)
+        assertThat(transparentThemedFg.compositeOver(halfAlphaBg)).isNotEqualTo(halfAlphaBg)
+        assertThat(transparentThemedFg.compositeOver(RemoteColor(dynR, 0f.rf, 0f.rf, 0f.rf)))
+            .isNotEqualTo(RemoteColor.rgb(0.rf, 0.rf, 0.rf, 0.rf))
+
+        // Opaque fg over non-finite bg channel (constant or dynamic alpha) MUST NOT drop `bg`;
+        // transparent-over-transparent constant alphas preserve `(0, 0, 0, 0)` behavior.
+        val nonFiniteBg = RemoteColor(dynR / 0f, 0f.rf, 0f.rf, 1f.rf)
+        assertThat(opaqueDynRgbFg.compositeOver(nonFiniteBg)).isNotEqualTo(opaqueDynRgbFg)
+        val nonFiniteDynAlphaBg = RemoteColor(dynR / 0f, 0f.rf, 0f.rf, dynAlpha)
+        assertThat(opaqueDynRgbFg.compositeOver(nonFiniteDynAlphaBg)).isNotEqualTo(opaqueDynRgbFg)
+        val transparentDynRgbBg = RemoteColor(dynR, 0f.rf, 0f.rf, 0f.rf)
+        assertThat(transparentFg.compositeOver(transparentDynRgbBg))
+            .isEqualTo(RemoteColor.rgb(0.rf, 0.rf, 0.rf, 0.rf))
+
+        // Shared diamond DAG must traverse in linear time without exponential blowup.
+        var diamond: RemoteColor = dynBg
+        repeat(40) { i ->
+            diamond = lerp(diamond, diamond.copy(alpha = dynAlpha), ((i + 1) / 50f).rf)
+        }
+        assertThat(lerp(diamond, c1, 1f.rf)).isSameInstanceAs(c1)
+    }
+
+    @Test
+    fun long_constantFoldingIdentitiesAndTransitiveMutableGuard() {
+        val l1 = createNamedRemoteLong("l1", 100L)
+
+        assertThat((RemoteLong(10L) + RemoteLong(20L)).constantValueOrNull).isEqualTo(30L)
+        assertThat((RemoteLong(30L) - RemoteLong(12L)).constantValueOrNull).isEqualTo(18L)
+        assertThat((RemoteLong(6L) * RemoteLong(7L)).constantValueOrNull).isEqualTo(42L)
+        assertThat(l1 + RemoteLong(0L)).isSameInstanceAs(l1)
+        assertThat(RemoteLong(0L) + l1).isSameInstanceAs(l1)
+        assertThat(l1 - RemoteLong(0L)).isSameInstanceAs(l1)
+        assertThat((l1 - l1).constantValueOrNull).isEqualTo(0L)
+        assertThat(l1 * RemoteLong(1L)).isSameInstanceAs(l1)
+        assertThat((l1 * RemoteLong(0L)).constantValueOrNull).isEqualTo(0L)
+
+        val mutableLong = MutableRemoteLong(10L)
+        val step1 = mutableLong + RemoteLong(5L)
+        val step2 = step1 + RemoteLong(3L)
+        assertThat(step1).isNotEqualTo(RemoteLong(15L))
+        assertThat(step2).isNotEqualTo(RemoteLong(18L))
+        assertThat(step2.cacheKey.canConstantFold()).isFalse()
+    }
+
+    @Test
+    fun dpAndTextUnit_zeroConversions_preserveSignedZeroAndGuardNonFiniteDensity() {
+        val dynR = createNamedRemoteFloat("r", 0.75f)
+
+        assertThat(0f.rdp.toPx().constantValueOrNull).isEqualTo(0f)
+        assertThat(0f.rsp.toPx().constantValueOrNull).isEqualTo(0f)
+        assertThat(0f.rsp.toPx(RemoteDensity.Host).constantValueOrNull).isEqualTo(0f)
+        assertThat(
+                0f.rsp.toPx(RemoteDensity(RemoteConfiguration.density, 1f.rf)).constantValueOrNull
+            )
+            .isEqualTo(0f)
+        assertThat((-0f).rdp.toPx().constantValueOrNull).isNull()
+        assertThat((-0f).rsp.toPx().constantValueOrNull).isNull()
+
+        val nonFiniteDensity = RemoteDensity(dynR / 0f, 1f.rf)
+        assertThat(0f.rsp.toPx(nonFiniteDensity).constantValueOrNull).isNull()
+    }
+
+    @Test
+    fun enum_ordinalRoundTripAndUniformStringCollapse() {
+        val ord = createNamedRemoteInt("ord", 1)
+        val flag = createNamedRemoteBoolean("flag", true)
+        val exprOrd = ord + 1
+        val wrappedEnum = RemoteEnum(exprOrd, enumEntries<SampleState>())
+        assertThat(wrappedEnum.ordinal).isSameInstanceAs(exprOrd)
+        // Unbounded `ord + 1` may be out-of-bounds at runtime, so MUST NOT bypass `textLookup`.
+        assertThat(wrappedEnum.toRemoteString { "same".rs }.constantValueOrNull).isNull()
+
+        // Provably in-bounds ordinals (clamped, constant select, or canonical boolean) collapse.
+        val clampedEnum = RemoteEnum(clamp(0.ri, 2.ri, ord), enumEntries<SampleState>())
+        assertThat(clampedEnum.toRemoteString { "same".rs }.constantValueOrNull).isEqualTo("same")
+        val selectedEnum = RemoteEnum(flag.select(0.ri, 2.ri), enumEntries<SampleState>())
+        assertThat(selectedEnum.toRemoteString { "same".rs }.constantValueOrNull).isEqualTo("same")
+        val boolEnum = RemoteEnum(flag.toRemoteInt(), enumEntries<SampleState>())
+        assertThat(boolEnum.toRemoteString { "same".rs }.constantValueOrNull).isEqualTo("same")
+
+        val mutEnum = MutableRemoteEnum(MutableRemoteInt(1), enumEntries<SampleState>())
+        assertThat(mutEnum.ordinal).isNotInstanceOf(MutableRemoteInt::class.java)
+        val randEnum =
+            RemoteEnum(clamp(0.ri, 2.ri, (rand() * 2f).toRemoteInt()), enumEntries<SampleState>())
+        assertThat(randEnum.toRemoteString { "same".rs }.constantValueOrNull).isNull()
+        // Non-deterministic mapped strings and MutableRemoteString must NOT collapse directly.
+        val randStr = rand().toRemoteString()
+        assertThat(clampedEnum.toRemoteString { randStr }).isNotSameInstanceAs(randStr)
+        val mutStr = MutableRemoteString("init")
+        assertThat(clampedEnum.toRemoteString { mutStr })
+            .isNotInstanceOf(MutableRemoteString::class.java)
+    }
+
+    // endregion
 }
