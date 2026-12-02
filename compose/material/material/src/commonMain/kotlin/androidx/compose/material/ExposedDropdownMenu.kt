@@ -15,6 +15,7 @@
  */
 
 @file:JvmName("ExposedDropdownMenu_androidKt")
+@file:Suppress("DEPRECATION")
 
 package androidx.compose.material
 

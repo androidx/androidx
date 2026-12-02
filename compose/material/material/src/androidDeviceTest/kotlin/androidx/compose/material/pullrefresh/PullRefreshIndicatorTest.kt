@@ -14,6 +14,8 @@
  * limitations under the License.
  */
 
+@file:Suppress("DEPRECATION")
+
 package androidx.compose.material.pullrefresh
 
 import androidx.compose.foundation.gestures.awaitEachGesture
