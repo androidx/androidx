@@ -165,9 +165,19 @@ private class RemoteFloatArrayImpl(
 
     override fun get(v: RemoteFloat): RemoteFloat {
         val constArray = constantValueOrNull
-        val constIndex = v.constantValueOrNull
-        if (constArray != null && constIndex != null) {
-            return constArray[constIndex.toInt()]
+        if (constArray != null) {
+            v.constantValueOrNull?.let {
+                return constArray[it.toInt()]
+            }
+            ArrayIndexPeepholes.trySimplifyFloatIndex(
+                    elements = constArray,
+                    index = v,
+                    selectWithBool = { bool, t, f -> bool.select(t, f) },
+                    selectWithCondition = { cond, t, f -> cond.createSelect(t, f) },
+                )
+                ?.let {
+                    return it
+                }
         }
         return RemoteFloat(
             constantValueOrNull = null,
@@ -186,9 +196,18 @@ private class RemoteFloatArrayImpl(
 
     override fun get(v: RemoteInt): RemoteFloat {
         val constArray = constantValueOrNull
-        val constIndex = v.constantValueOrNull
-        if (constArray != null && constIndex != null) {
-            return constArray[constIndex]
+        if (constArray != null) {
+            v.constantValueOrNull?.let {
+                return constArray[it]
+            }
+            ArrayIndexPeepholes.trySimplifyIntIndex(
+                    elements = constArray,
+                    index = v,
+                    selectWithBool = { bool, t, f -> bool.select(t, f) },
+                )
+                ?.let {
+                    return it
+                }
         }
         return RemoteFloat(
             constantValueOrNull = null,

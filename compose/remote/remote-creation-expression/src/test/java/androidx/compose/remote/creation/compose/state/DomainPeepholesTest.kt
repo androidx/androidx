@@ -82,6 +82,19 @@ class DomainPeepholesTest {
         return context.getInteger(id)
     }
 
+    private fun evalString(
+        expr: RemoteString,
+        intOverrides: Map<String, Int> = emptyMap(),
+    ): String? {
+        val creationState = testCreationState()
+        val context = TestRemoteContext()
+        val id = creationState.getId(expr)
+        context.loadDocument(creationState) {
+            for ((name, v) in intOverrides) context.setNamedIntegerOverride("USER:$name", v)
+        }
+        return context.getText(id)
+    }
+
     private fun evalMatrix(matrix: RemoteMatrix3x3): Pair<FloatArray, String> {
         val creationState = testCreationState()
         val context = TestRemoteContext()
@@ -481,6 +494,98 @@ class DomainPeepholesTest {
         val x = createNamedRemoteFloat("x", 10f)
         val (_, nonFiniteExpr) = evalMatrix(createTranslateX(10f.rf) * createTranslateY(x / 0f))
         assertThat(nonFiniteExpr).contains("MUL")
+    }
+
+    // endregion
+
+    // region CL 12: ArrayIndexPeepholes
+
+    @Test
+    fun arrayIndex_liftsCanonicalBooleanIndexToSelect() {
+        val flag = createNamedRemoteBoolean("flag", true)
+        val fx = createNamedRemoteFloat("fx", 3f)
+        val fy = createNamedRemoteFloat("fy", 7f)
+
+        val fArr = RemoteFloatArray(10f, 20f, 30f)
+        val dynFArr = RemoteFloatArray(listOf(fx, fy))
+        val iArr = RemoteIntArray(10, 20, 30)
+        val sArr = RemoteStringArray(listOf("A".rs, "B".rs, "C".rs))
+
+        assertThat(fArr[flag.toRemoteInt()]).isEqualTo(flag.select(20f.rf, 10f.rf))
+        assertThat(dynFArr[flag.toRemoteInt()]).isEqualTo(flag.select(fy, fx))
+        assertThat(iArr[flag.toRemoteInt()]).isEqualTo(flag.select(20.ri, 10.ri))
+        assertThat(sArr[flag.toRemoteInt()]).isEqualTo(flag.select("B".rs, "A".rs))
+    }
+
+    @Test
+    fun arrayIndex_liftsConstantSelectIndicesAcrossArrayTypes() {
+        val flag = createNamedRemoteBoolean("flag", true)
+        val fx = createNamedRemoteFloat("fx", 3f)
+        val ix = createNamedRemoteInt("ix", 3)
+
+        val fArr = RemoteFloatArray(10f, 20f, 30f)
+        val iArr = RemoteIntArray(10, 20, 30)
+        val sArr = RemoteStringArray(listOf("A".rs, "B".rs, "C".rs))
+
+        assertThat(fArr[flag.select(2.ri, 0.ri)]).isEqualTo(flag.select(30f.rf, 10f.rf))
+        assertThat(fArr[flag.select(2f.rf, 0f.rf)]).isEqualTo(flag.select(30f.rf, 10f.rf))
+        assertThat(fArr[flag.select(1.9f.rf, 0.1f.rf)]).isEqualTo(flag.select(20f.rf, 10f.rf))
+        assertThat(iArr[flag.select(2.ri, 0.ri)]).isEqualTo(flag.select(30.ri, 10.ri))
+        assertThat(iArr[flag.select(2f.rf, 0f.rf)]).isEqualTo(flag.select(30.ri, 10.ri))
+        assertThat(sArr[flag.select(2.ri, 0.ri)]).isEqualTo(flag.select("C".rs, "A".rs))
+
+        assertThat(fArr[selectIfLt(fx, 5f.rf, 0f.rf, 2f.rf)])
+            .isEqualTo(selectIfLt(fx, 5f.rf, 10f.rf, 30f.rf))
+        assertThat(iArr[selectIfGt(ix, 5.ri, 1.ri, 2.ri)])
+            .isEqualTo(selectIfGt(ix, 5.ri, 20.ri, 30.ri))
+        assertThat(sArr[selectIfLe(ix, 5.ri, 0.ri, 2.ri)])
+            .isEqualTo(selectIfLe(ix, 5.ri, "A".rs, "C".rs))
+    }
+
+    @Test
+    fun arrayIndex_guardsOutOfBoundsAndNonCanonicalBooleanIndices() {
+        val flag = createNamedRemoteBoolean("flag", true)
+        val fArr = RemoteFloatArray(10f, 20f, 30f)
+        val iArr = RemoteIntArray(10, 20, 30)
+        val sArr = RemoteStringArray(listOf("A".rs, "B".rs, "C".rs))
+
+        // 1-element array & out-of-bounds select indices MUST NOT lift or crash.
+        val singleArr = RemoteFloatArray(42f)
+        assertThat(singleArr[flag.toRemoteInt()]).isNotEqualTo(42f.rf)
+        assertThat(fArr[flag.select(0.ri, 99.ri)]).isNotInstanceOf(RemoteFloatSelect::class.java)
+        assertThat(iArr[flag.select((-1).ri, 1.ri)]).isNotInstanceOf(RemoteIntSelect::class.java)
+
+        // Non-canonical `fromRemoteInt(raw)` and `createForId(id)` booleans can evaluate outside
+        // `{0, 1}` (e.g., `raw = 2` indexes `fArr[2] == 30f`), so MUST NOT lift to 2-way select.
+        val raw = createNamedRemoteInt("raw", 2)
+        val nonCanonBool = RemoteBoolean.fromRemoteInt(raw)
+        val indexedFloat = fArr[nonCanonBool.toRemoteInt()]
+        assertThat(indexedFloat).isNotInstanceOf(RemoteFloatSelect::class.java)
+        assertThat(evalFloat(indexedFloat, intOverrides = mapOf("raw" to 2))).isEqualTo(30f)
+        assertThat(iArr[nonCanonBool.toRemoteInt()]).isNotInstanceOf(RemoteIntSelect::class.java)
+        assertThat(sArr[nonCanonBool.toRemoteInt()])
+            .isNotEqualTo(nonCanonBool.select("B".rs, "A".rs))
+
+        val idBool = RemoteBoolean.createForId(99)
+        assertThat(fArr[idBool.toRemoteInt()]).isNotInstanceOf(RemoteFloatSelect::class.java)
+
+        // Non-canonical `fromRemoteInt(raw)` inside `select(2, 0)` on `RemoteStringArray` MUST NOT
+        // lift to `RemoteBoolean.select(RemoteString, RemoteString)`, which indexes a 2-element
+        // `DataListIds` directly and would throw `ArrayIndexOutOfBoundsException` for `raw = 2/-1`.
+        val nonCanonStringSelect = sArr[nonCanonBool.select(2.ri, 0.ri)]
+        assertThat(nonCanonStringSelect).isNotEqualTo(nonCanonBool.select("C".rs, "A".rs))
+        assertThat(evalString(nonCanonStringSelect, intOverrides = mapOf("raw" to 2)))
+            .isEqualTo("C")
+        assertThat(evalString(nonCanonStringSelect, intOverrides = mapOf("raw" to -1)))
+            .isEqualTo("A")
+
+        // Equal selected array elements with a non-deterministic index condition MUST NOT collapse
+        // and drop `rand()`.
+        val dupArr = RemoteFloatArray(10f, 10f, 30f)
+        val randCond = rand().isLessThan(0.5f.rf)
+        assertThat(dupArr[randCond.toRemoteInt()].constantValueOrNull).isNull()
+        assertThat(dupArr[randCond.select(0.ri, 1.ri)].constantValueOrNull).isNull()
+        assertThat(dupArr[randCond.select(0f.rf, 1f.rf)].constantValueOrNull).isNull()
     }
 
     // endregion
