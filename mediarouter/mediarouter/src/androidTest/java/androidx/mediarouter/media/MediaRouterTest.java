@@ -24,6 +24,7 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 
 import android.content.Context;
@@ -509,6 +510,109 @@ public class MediaRouterTest {
         assertEquals(
                 MediaRouter.UNSELECT_REASON_ROUTE_CHANGED,
                 systemCallback.mSelectionInfo.getUnselectReason());
+    }
+
+    @SmallTest
+    @Test
+    @UiThreadTest
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.R)
+    public void mr2ProviderOnSelectRoute_withPendingDescriptor_catchesUpAndSelectsRoute() {
+        MediaRoute2Provider mr2Provider =
+                MediaRouter.getGlobalRouter().getMediaRoute2ProviderForTesting();
+        assertNotNull(mr2Provider);
+
+        String pendingRouteId = "pending_mr2_route_1";
+        String nextRouteId = "pending_mr2_route_2";
+        MediaRouteDescriptor pendingRouteDescriptor = createTestRouteDescriptor(pendingRouteId);
+        MediaRouteProviderDescriptor pendingProviderDescriptor =
+                new MediaRouteProviderDescriptor.Builder()
+                        .addRoute(pendingRouteDescriptor)
+                        .build();
+
+        // Queue a descriptor update without delivering MSG_DELIVER_DESCRIPTOR_CHANGED yet.
+        mr2Provider.setDescriptor(pendingProviderDescriptor);
+        assertTrue(
+                mr2Provider
+                        .getHandler()
+                        .hasMessages(MediaRouteProvider.MSG_DELIVER_DESCRIPTOR_CHANGED));
+        assertNull(findRouteForProvider(mr2Provider, pendingRouteId));
+
+        mr2Provider.mCallback.onSelectRoute(
+                pendingRouteId,
+                MediaRouter.UNSELECT_REASON_ROUTE_CHANGED,
+                SelectionInfo.SELECTION_SOURCE_SYSTEM);
+
+        RouteInfo selectedRoute = mRouter.getSelectedRoute();
+        assertEquals(mr2Provider, selectedRoute.getProviderInstance());
+        assertEquals(pendingRouteId, selectedRoute.getDescriptorId());
+
+        // Delivering the already-queued descriptor afterwards is a no-op.
+        mr2Provider.deliverDescriptorChanged();
+        assertSame(selectedRoute, mRouter.getSelectedRoute());
+
+        // Newer descriptors published afterwards are still delivered normally.
+        MediaRouteProviderDescriptor updatedProviderDescriptor =
+                new MediaRouteProviderDescriptor.Builder()
+                        .addRoute(pendingRouteDescriptor)
+                        .addRoute(createTestRouteDescriptor(nextRouteId))
+                        .build();
+        mr2Provider.setDescriptor(updatedProviderDescriptor);
+        mr2Provider.deliverDescriptorChanged();
+        assertNotNull(findRouteForProvider(mr2Provider, nextRouteId));
+    }
+
+    @SmallTest
+    @Test
+    @UiThreadTest
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.R)
+    public void mr2ProviderOnSelectRoute_whenRouteAlreadyKnown_doesNotFlushPendingDescriptor() {
+        MediaRoute2Provider mr2Provider =
+                MediaRouter.getGlobalRouter().getMediaRoute2ProviderForTesting();
+        assertNotNull(mr2Provider);
+
+        String knownRouteId = "known_mr2_route";
+        String pendingRouteId = "pending_mr2_route";
+        MediaRouteDescriptor knownRouteDescriptor = createTestRouteDescriptor(knownRouteId);
+        MediaRouteProviderDescriptor initialDescriptor =
+                new MediaRouteProviderDescriptor.Builder().addRoute(knownRouteDescriptor).build();
+        mr2Provider.setDescriptor(initialDescriptor);
+        mr2Provider.deliverDescriptorChanged();
+        assertNotNull(findRouteForProvider(mr2Provider, knownRouteId));
+
+        // Queue a new descriptor containing an additional route without delivering it yet.
+        MediaRouteProviderDescriptor pendingDescriptor =
+                new MediaRouteProviderDescriptor.Builder()
+                        .addRoute(knownRouteDescriptor)
+                        .addRoute(createTestRouteDescriptor(pendingRouteId))
+                        .build();
+        mr2Provider.setDescriptor(pendingDescriptor);
+        assertNull(findRouteForProvider(mr2Provider, pendingRouteId));
+
+        mr2Provider.mCallback.onSelectRoute(
+                knownRouteId,
+                MediaRouter.UNSELECT_REASON_ROUTE_CHANGED,
+                SelectionInfo.SELECTION_SOURCE_SYSTEM);
+
+        assertEquals(knownRouteId, mRouter.getSelectedRoute().getDescriptorId());
+        assertNull(findRouteForProvider(mr2Provider, pendingRouteId));
+    }
+
+    private MediaRouteDescriptor createTestRouteDescriptor(String routeId) {
+        IntentFilter filter = new IntentFilter();
+        filter.addCategory(TEST_CATEGORY);
+        return new MediaRouteDescriptor.Builder(routeId, "test_route_name")
+                .addControlFilter(filter)
+                .build();
+    }
+
+    private RouteInfo findRouteForProvider(MediaRouteProvider provider, String descriptorId) {
+        for (RouteInfo route : mRouter.getRoutes()) {
+            if (route.getProviderInstance() == provider
+                    && descriptorId.equals(route.getDescriptorId())) {
+                return route;
+            }
+        }
+        return null;
     }
 
     /** Selects the route with the given id, and returns the selected {@link RouteInfo}. */

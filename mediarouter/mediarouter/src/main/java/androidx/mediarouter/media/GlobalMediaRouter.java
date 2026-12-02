@@ -1755,15 +1755,16 @@ import java.util.concurrent.Executor;
                 @NonNull String routeDescriptorId,
                 @MediaRouter.UnselectReason int reason,
                 @SelectionInfo.SelectionSource int selectionSource) {
-            MediaRouter.RouteInfo routeToSelect = null;
-            for (MediaRouter.RouteInfo routeInfo : getRoutes()) {
-                if (routeInfo.getProviderInstance() != mMr2Provider) {
-                    continue;
-                }
-                if (TextUtils.equals(routeDescriptorId, routeInfo.getDescriptorId())) {
-                    routeToSelect = routeInfo;
-                    break;
-                }
+            if (mMr2Provider == null) {
+                return;
+            }
+            MediaRouter.RouteInfo routeToSelect = findMr2RouteByDescriptorId(routeDescriptorId);
+            if (routeToSelect == null) {
+                // TODO: Address the scheduling gap where MediaRouteProvider#setDescriptor() posts
+                // descriptor updates asynchronously while onTransfer() invokes onSelectRoute()
+                // synchronously, so this lookup-miss catch-up is not needed.
+                updateProviderDescriptor(mMr2Provider, mMr2Provider.getDescriptor());
+                routeToSelect = findMr2RouteByDescriptorId(routeDescriptorId);
             }
 
             if (routeToSelect == null) {
@@ -1789,6 +1790,19 @@ import java.util.concurrent.Executor;
             // android.media.MediaRouter.selectRoute as a result of this method call.
             selectRouteInternal(
                     routeToSelect, reason, selectionSource, /* syncMediaRoute1Provider */ true);
+        }
+
+        private MediaRouter.@Nullable RouteInfo findMr2RouteByDescriptorId(
+                @NonNull String routeDescriptorId) {
+            for (MediaRouter.RouteInfo routeInfo : getRoutes()) {
+                if (routeInfo.getProviderInstance() != mMr2Provider) {
+                    continue;
+                }
+                if (TextUtils.equals(routeDescriptorId, routeInfo.getDescriptorId())) {
+                    return routeInfo;
+                }
+            }
+            return null;
         }
 
         @Override

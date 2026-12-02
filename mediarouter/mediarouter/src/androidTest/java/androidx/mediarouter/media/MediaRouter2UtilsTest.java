@@ -28,6 +28,7 @@ import static org.junit.Assert.assertNull;
 import android.content.Intent;
 import android.content.IntentFilter;
 import android.media.MediaRoute2Info;
+import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Parcelable;
@@ -52,11 +53,21 @@ public class MediaRouter2UtilsTest {
 
     private static final String FAKE_MEDIA_ROUTE_DESCRIPTOR_ID = "fake_id";
     private static final String FAKE_MEDIA_ROUTE_DESCRIPTOR_NAME = "fake_name";
+    private static final String FAKE_MEDIA_ROUTE_DESCRIPTION = "fake_description";
+    private static final String FAKE_CUSTOM_FEATURE = "androidx.mediarouter.test.CUSTOM_FEATURE";
+    private static final String FAKE_EXTRA_KEY = "custom_extra_key";
+    private static final String FAKE_EXTRA_VALUE = "custom_extra_value";
+    private static final String FAKE_ICON_URI = "https://example.com/icon.png";
+    private static final int FAKE_VOLUME = 5;
+    private static final int FAKE_VOLUME_MAX = 15;
     private static final String FAKE_PERMISSION_ONE = "some.permission.one";
     private static final String FAKE_PERMISSION_TWO = "some.permission.two";
+    private static final String FOREIGN_PARCELABLE_KEY = "foreign_parcelable_key";
+    private static final String FAKE_ORIGINAL_ROUTE_ID = "original_route_id";
+
     /**
-     * Placeholder bundle for {@link MediaRouter2Utils#toMediaRouteDescriptor} to accept passed
-     * {@link MediaRoute2Info} instances as valid.
+     * Placeholder bundle for {@link MediaRouter2Utils#toMediaRouteDescriptor} to treat passed
+     * {@link MediaRoute2Info} instances as AndroidX routes.
      */
     private static final Bundle PLACEHOLDER_EXTRAS_BUNDLE;
 
@@ -242,5 +253,205 @@ public class MediaRouter2UtilsTest {
         List<IntentFilter> controlFilters = descriptor.getControlFilters();
         assertThat(controlFilters).hasSize(1);
         assertEquals("fakeControlAction", controlFilters.get(0).getAction(0));
+    }
+
+    @Test
+    public void toMediaRouteDescriptor_withoutAndroidXExtras_convertsStandardFieldsAndFeatures() {
+        Bundle rawExtras = new Bundle();
+        rawExtras.putString(FAKE_EXTRA_KEY, FAKE_EXTRA_VALUE);
+        MediaRoute2Info routeInfo =
+                new MediaRoute2Info.Builder(
+                                FAKE_MEDIA_ROUTE_DESCRIPTOR_ID, FAKE_MEDIA_ROUTE_DESCRIPTOR_NAME)
+                        .addFeature(MediaRoute2Info.FEATURE_REMOTE_PLAYBACK)
+                        .addFeature(FAKE_CUSTOM_FEATURE)
+                        .addFeature(MediaRouter2Utils.FEATURE_EMPTY)
+                        .setDescription(FAKE_MEDIA_ROUTE_DESCRIPTION)
+                        .setIconUri(Uri.parse(FAKE_ICON_URI))
+                        .setConnectionState(MediaRoute2Info.CONNECTION_STATE_CONNECTED)
+                        .setVolumeHandling(MediaRoute2Info.PLAYBACK_VOLUME_VARIABLE)
+                        .setVolumeMax(FAKE_VOLUME_MAX)
+                        .setVolume(FAKE_VOLUME)
+                        .setExtras(rawExtras)
+                        .build();
+
+        MediaRouteDescriptor descriptor = MediaRouter2Utils.toMediaRouteDescriptor(routeInfo);
+
+        assertThat(descriptor).isNotNull();
+        assertEquals(FAKE_MEDIA_ROUTE_DESCRIPTOR_ID, descriptor.getId());
+        assertEquals(FAKE_MEDIA_ROUTE_DESCRIPTOR_NAME, descriptor.getName());
+        assertEquals(FAKE_MEDIA_ROUTE_DESCRIPTION, descriptor.getDescription());
+        assertEquals(Uri.parse(FAKE_ICON_URI), descriptor.getIconUri());
+        assertEquals(
+                MediaRouter.RouteInfo.CONNECTION_STATE_CONNECTED, descriptor.getConnectionState());
+        assertEquals(
+                MediaRouter.RouteInfo.PLAYBACK_VOLUME_VARIABLE, descriptor.getVolumeHandling());
+        assertEquals(FAKE_VOLUME_MAX, descriptor.getVolumeMax());
+        assertEquals(FAKE_VOLUME, descriptor.getVolume());
+        assertEquals(MediaRouter.RouteInfo.PLAYBACK_TYPE_REMOTE, descriptor.getPlaybackType());
+        assertThat(descriptor.getExtras()).isNotNull();
+        assertEquals(FAKE_EXTRA_VALUE, descriptor.getExtras().getString(FAKE_EXTRA_KEY));
+
+        assertThat(getControlFilterCategories(descriptor))
+                .containsExactly(MediaControlIntent.CATEGORY_REMOTE_PLAYBACK, FAKE_CUSTOM_FEATURE);
+    }
+
+    @Test
+    public void toMediaRouteDescriptor_withNullExtras_returnsDescriptor() {
+        MediaRoute2Info routeInfo =
+                new MediaRoute2Info.Builder(
+                                FAKE_MEDIA_ROUTE_DESCRIPTOR_ID, FAKE_MEDIA_ROUTE_DESCRIPTOR_NAME)
+                        .addFeature(FAKE_CUSTOM_FEATURE)
+                        .build();
+
+        MediaRouteDescriptor descriptor = MediaRouter2Utils.toMediaRouteDescriptor(routeInfo);
+
+        assertThat(descriptor).isNotNull();
+        assertEquals(FAKE_MEDIA_ROUTE_DESCRIPTOR_ID, descriptor.getId());
+        assertEquals(FAKE_MEDIA_ROUTE_DESCRIPTOR_NAME, descriptor.getName());
+        assertThat(descriptor.getExtras()).isNull();
+    }
+
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.UPSIDE_DOWN_CAKE, codeName = "UpsideDownCake")
+    @Test
+    public void toMediaRouteDescriptor_withoutAndroidXExtras_setsDeviceType() {
+        MediaRoute2Info routeInfo =
+                new MediaRoute2Info.Builder(
+                                FAKE_MEDIA_ROUTE_DESCRIPTOR_ID, FAKE_MEDIA_ROUTE_DESCRIPTOR_NAME)
+                        .addFeature(MediaRoute2Info.FEATURE_REMOTE_PLAYBACK)
+                        .setType(MediaRoute2Info.TYPE_REMOTE_SPEAKER)
+                        .build();
+
+        MediaRouteDescriptor descriptor = MediaRouter2Utils.toMediaRouteDescriptor(routeInfo);
+
+        assertThat(descriptor).isNotNull();
+        assertEquals(MediaRouter.RouteInfo.DEVICE_TYPE_REMOTE_SPEAKER, descriptor.getDeviceType());
+    }
+
+    @Test
+    public void toMediaRouteDescriptor_withoutAndroidXExtras_mapsLiveFeaturesToCategories() {
+        MediaRoute2Info routeInfo =
+                new MediaRoute2Info.Builder(
+                                FAKE_MEDIA_ROUTE_DESCRIPTOR_ID, FAKE_MEDIA_ROUTE_DESCRIPTOR_NAME)
+                        .addFeature(MediaRoute2Info.FEATURE_LIVE_AUDIO)
+                        .addFeature(MediaRoute2Info.FEATURE_LIVE_VIDEO)
+                        .build();
+
+        MediaRouteDescriptor descriptor = MediaRouter2Utils.toMediaRouteDescriptor(routeInfo);
+
+        assertThat(descriptor).isNotNull();
+        assertThat(getControlFilterCategories(descriptor))
+                .containsExactly(
+                        MediaControlIntent.CATEGORY_LIVE_AUDIO,
+                        MediaControlIntent.CATEGORY_LIVE_VIDEO);
+    }
+
+    @Test
+    public void toMediaRouteDescriptor_withUnparcelableAndroidXExtras_fallsBackWithNullExtras() {
+        Bundle sourceExtras = new Bundle();
+        sourceExtras.putParcelable(FOREIGN_PARCELABLE_KEY, new TestUtils.TestParcelable());
+        sourceExtras.putBundle(KEY_EXTRAS, new Bundle());
+        sourceExtras.putInt(KEY_DEVICE_TYPE, MediaRouter.RouteInfo.DEVICE_TYPE_TV);
+        ArrayList<Parcelable> unparcelableFilters = new ArrayList<>();
+        unparcelableFilters.add(new TestUtils.TestParcelable());
+        sourceExtras.putParcelableArrayList(KEY_CONTROL_FILTERS, unparcelableFilters);
+
+        MediaRoute2Info routeInfo =
+                new MediaRoute2Info.Builder(
+                                FAKE_MEDIA_ROUTE_DESCRIPTOR_ID, FAKE_MEDIA_ROUTE_DESCRIPTOR_NAME)
+                        .addFeature(MediaRoute2Info.FEATURE_REMOTE_PLAYBACK)
+                        .setExtras(TestUtils.parcelAndReadWithBootClassLoader(sourceExtras))
+                        .build();
+
+        MediaRouteDescriptor descriptor = MediaRouter2Utils.toMediaRouteDescriptor(routeInfo);
+
+        assertThat(descriptor).isNotNull();
+        assertEquals(FAKE_MEDIA_ROUTE_DESCRIPTOR_ID, descriptor.getId());
+        assertEquals(FAKE_MEDIA_ROUTE_DESCRIPTOR_NAME, descriptor.getName());
+        assertThat(descriptor.getExtras()).isNull();
+        assertEquals(MediaRouter.RouteInfo.PLAYBACK_TYPE_REMOTE, descriptor.getPlaybackType());
+        assertThat(getControlFilterCategories(descriptor))
+                .containsExactly(MediaControlIntent.CATEGORY_REMOTE_PLAYBACK);
+    }
+
+    @Test
+    public void toMediaRouteDescriptor_withoutAndroidXExtras_withForeignParcelable_succeeds() {
+        Bundle sourceExtras = new Bundle();
+        sourceExtras.putParcelable(FOREIGN_PARCELABLE_KEY, new TestUtils.TestParcelable());
+
+        MediaRoute2Info routeInfo =
+                new MediaRoute2Info.Builder(
+                                FAKE_MEDIA_ROUTE_DESCRIPTOR_ID, FAKE_MEDIA_ROUTE_DESCRIPTOR_NAME)
+                        .addFeature(FAKE_CUSTOM_FEATURE)
+                        .setExtras(TestUtils.parcelAndReadWithBootClassLoader(sourceExtras))
+                        .build();
+
+        MediaRouteDescriptor descriptor = MediaRouter2Utils.toMediaRouteDescriptor(routeInfo);
+
+        assertThat(descriptor).isNotNull();
+        assertEquals(FAKE_MEDIA_ROUTE_DESCRIPTOR_ID, descriptor.getId());
+        assertEquals(FAKE_MEDIA_ROUTE_DESCRIPTOR_NAME, descriptor.getName());
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
+            assertThat(descriptor.getExtras()).isNull();
+        }
+        assertThat(getControlFilterCategories(descriptor)).containsExactly(FAKE_CUSTOM_FEATURE);
+    }
+
+    @Test
+    public void getOriginalRouteId_withNullOrMissingKey_returnsNull() {
+        MediaRoute2Info routeWithoutExtras =
+                new MediaRoute2Info.Builder(
+                                FAKE_MEDIA_ROUTE_DESCRIPTOR_ID, FAKE_MEDIA_ROUTE_DESCRIPTOR_NAME)
+                        .addFeature(MediaRoute2Info.FEATURE_REMOTE_PLAYBACK)
+                        .build();
+        assertNull(MediaRouter2Utils.getOriginalRouteId(routeWithoutExtras));
+
+        MediaRoute2Info routeWithEmptyExtras =
+                new MediaRoute2Info.Builder(
+                                FAKE_MEDIA_ROUTE_DESCRIPTOR_ID, FAKE_MEDIA_ROUTE_DESCRIPTOR_NAME)
+                        .addFeature(MediaRoute2Info.FEATURE_REMOTE_PLAYBACK)
+                        .setExtras(new Bundle())
+                        .build();
+        assertNull(MediaRouter2Utils.getOriginalRouteId(routeWithEmptyExtras));
+    }
+
+    @Test
+    public void getOriginalRouteId_withValidKey_returnsOriginalRouteId() {
+        Bundle extras = new Bundle();
+        extras.putString(MediaRouter2Utils.KEY_ORIGINAL_ROUTE_ID, FAKE_ORIGINAL_ROUTE_ID);
+        MediaRoute2Info route =
+                new MediaRoute2Info.Builder(
+                                FAKE_MEDIA_ROUTE_DESCRIPTOR_ID, FAKE_MEDIA_ROUTE_DESCRIPTOR_NAME)
+                        .addFeature(MediaRoute2Info.FEATURE_REMOTE_PLAYBACK)
+                        .setExtras(extras)
+                        .build();
+
+        assertEquals(FAKE_ORIGINAL_ROUTE_ID, MediaRouter2Utils.getOriginalRouteId(route));
+    }
+
+    @Test
+    public void getOriginalRouteId_withUnparcelableExtras_returnsNull() {
+        Bundle sourceExtras = new Bundle();
+        sourceExtras.putParcelable(FOREIGN_PARCELABLE_KEY, new TestUtils.TestParcelable());
+        sourceExtras.putParcelable(
+                MediaRouter2Utils.KEY_ORIGINAL_ROUTE_ID, new TestUtils.TestParcelable());
+
+        MediaRoute2Info route =
+                new MediaRoute2Info.Builder(
+                                FAKE_MEDIA_ROUTE_DESCRIPTOR_ID, FAKE_MEDIA_ROUTE_DESCRIPTOR_NAME)
+                        .addFeature(MediaRoute2Info.FEATURE_REMOTE_PLAYBACK)
+                        .setExtras(TestUtils.parcelAndReadWithBootClassLoader(sourceExtras))
+                        .build();
+
+        assertNull(MediaRouter2Utils.getOriginalRouteId(route));
+    }
+
+    private static List<String> getControlFilterCategories(MediaRouteDescriptor descriptor) {
+        List<String> categories = new ArrayList<>();
+        for (IntentFilter filter : descriptor.getControlFilters()) {
+            for (int i = 0; i < filter.countCategories(); i++) {
+                categories.add(filter.getCategory(i));
+            }
+        }
+        return categories;
     }
 }
