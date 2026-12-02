@@ -148,7 +148,7 @@ private fun ShortNavigationBarImpl(
 @JvmInline
 public value class ShortNavigationBarArrangement private constructor(private val value: Int) {
     public companion object {
-        /*
+        /**
          * The items are equally distributed on the Short Navigation Bar.
          *
          * This configuration is recommended for small width screens.
@@ -156,7 +156,7 @@ public value class ShortNavigationBarArrangement private constructor(private val
         public val EqualWeight: ShortNavigationBarArrangement
             get() = ShortNavigationBarArrangement(0)
 
-        /*
+        /**
          * The items are centered on the Short Navigation Bar.
          *
          * This configuration is recommended for medium width screens.

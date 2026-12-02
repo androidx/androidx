@@ -52,10 +52,10 @@ public interface RemoteAuthRequestHandler {
     public fun sendAuthRequest(request: OAuthRequest, packageNameAndRequestId: Pair<String, Int>)
 }
 
-/*
+/**
  * Extend this service class to trigger the handling of the remote auth requests, the
- * RemoteAuthRequestHandler is specified when the service is bound, typically:
- *
+ * [RemoteAuthRequestHandler] is specified when the service is bound, typically:
+ * ```
  *  class AuthenticationService : RemoteAuthService {
  *      override fun onBind(intent: Intent): IBinder {
  *          return onBind(
@@ -69,6 +69,7 @@ public interface RemoteAuthRequestHandler {
  *          })
  *      }
  *  }
+ *  ```
  */
 public abstract class RemoteAuthService : Service() {
 

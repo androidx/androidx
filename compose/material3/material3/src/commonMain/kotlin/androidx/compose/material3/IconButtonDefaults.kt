@@ -1208,21 +1208,15 @@ public object IconButtonDefaults {
     public value class IconButtonWidthOption private constructor(private val value: Int) {
         public companion object {
             // TODO(b/342666275): update this kdoc with spec guidance
-            /*
-             * This configuration is recommended for small screens.
-             */
+            /** This configuration is recommended for small screens. */
             public val Narrow: IconButtonWidthOption
                 get() = IconButtonWidthOption(0)
 
-            /*
-             * This configuration is recommended for medium width screens.
-             */
+            /** This configuration is recommended for medium width screens. */
             public val Uniform: IconButtonWidthOption
                 get() = IconButtonWidthOption(1)
 
-            /*
-             * This configuration is recommended for wide screens.
-             */
+            /** This configuration is recommended for wide screens. */
             public val Wide: IconButtonWidthOption
                 get() = IconButtonWidthOption(2)
         }

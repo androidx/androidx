@@ -20,9 +20,7 @@ import androidx.compose.ui.layout.Measurable
 import androidx.compose.ui.layout.MeasureResult
 import androidx.compose.ui.unit.Constraints
 
-/*
- * Defines the measure and layout behavior of a [LazyLayout].
- */
+/** Defines the measure and layout behavior of a [LazyLayout]. */
 public fun interface LazyLayoutMeasurePolicy {
     /**
      * The function that defines the measurement and layout. For each item in this [LazyLayout] we
