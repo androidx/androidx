@@ -27,6 +27,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 
 /**
  * Aggregates capacity and memory information for streams across the entire StreamGraph. This can be
@@ -49,18 +50,30 @@ internal class StreamGraphCapacity(
     // output for a stream is not yet determined.
     private val defaultOutputBytesPerStream = mutableMapOf<StreamId, Long>()
 
+    // Streams whose outputs have more than one distinct estimated byte size. Only these streams
+    // can change their memory footprint when their primaryOutputIdFlow changes.
+    private val variableSizeStreamIds = mutableSetOf<StreamId>()
+
     init {
         for (cameraStream in cameraStreams) {
+            var firstBytes: Long? = null
+            var hasDistinctSizes = false
             for (output in cameraStream.outputs) {
                 val bytes =
                     StreamFormat.bytesPerImage(output.format, output.size.width, output.size.height)
                 outputBytesMap[output.id] = bytes
+                if (firstBytes == null) {
+                    firstBytes = bytes
+                } else if (bytes != firstBytes) {
+                    hasDistinctSizes = true
+                }
             }
 
             // Use the first output in the stream's list of outputs as the fallback.
-            val firstOutputId = cameraStream.outputs.first().id
-            defaultOutputBytesPerStream[cameraStream.id] =
-                checkNotNull(outputBytesMap[firstOutputId])
+            defaultOutputBytesPerStream[cameraStream.id] = checkNotNull(firstBytes)
+            if (hasDistinctSizes) {
+                variableSizeStreamIds.add(cameraStream.id)
+            }
         }
     }
 
@@ -82,28 +95,39 @@ internal class StreamGraphCapacity(
                 checkNotNull(imageReaderSourceMap[validStreamIds[i]])
             }
 
-        val openImageCountFlows = sources.map { it.openImages }.combineArray()
-        val evictableImageCountFlows = sources.map { it.evictableImageCountFlow }.combineArray()
-        val primaryOutputIdFlows = sources.map { it.primaryOutputIdFlow }.combineArray()
+        val trackMemory =
+            memoryEstimator.maxCapacity != Long.MAX_VALUE &&
+                validStreamIds.any { streamId ->
+                    streamId in variableSizeStreamIds ||
+                        checkNotNull(defaultOutputBytesPerStream[streamId]) > 0L
+                }
 
-        return combine(
-                openImageCountFlows,
-                evictableImageCountFlows,
-                primaryOutputIdFlows,
-                memoryEstimator.capacityFlow,
-                memoryEstimator.evictableMemory,
-            ) { openImageCounts, evictableImageCounts, primaryOutputIds, memCapacity, memEvictable
-                ->
-                estimate(
-                    validStreamIds,
-                    sources,
-                    openImageCounts,
-                    evictableImageCounts,
-                    primaryOutputIds,
-                    availableMemory = memCapacity + memEvictable,
-                )
+        val flows =
+            buildList<Flow<*>> {
+                for (source in sources) {
+                    add(source.nonEvictableImages)
+                }
+                if (trackMemory) {
+                    for (i in validStreamIds.indices) {
+                        if (validStreamIds[i] in variableSizeStreamIds) {
+                            add(sources[i].primaryOutputIdFlow)
+                        }
+                    }
+                    add(memoryEstimator.availableMemoryFlow)
+                }
             }
-            .distinctUntilChanged()
+
+        val capacityFlow =
+            if (flows.size == 1) {
+                flows[0].map { estimate(validStreamIds, sources) }
+            } else {
+                combine(flows) { values ->
+                    val availableMemory =
+                        if (trackMemory) values.last() as Long else memoryEstimator.availableMemory
+                    estimate(validStreamIds, sources, availableMemory)
+                }
+            }
+        return capacityFlow.distinctUntilChanged()
     }
 
     fun estimateAvailableFrames(streamIds: Set<StreamId>): Int {
@@ -123,62 +147,46 @@ internal class StreamGraphCapacity(
                 checkNotNull(imageReaderSourceMap[validStreamIds[i]])
             }
 
-        val size = imageSources.size
-        val openImageCounts = Array(size) { i -> imageSources[i].openImages.value }
-        val evictableImageCounts =
-            Array(size) { i -> imageSources[i].evictableImageCountFlow.value }
-        val primaryOutputIds = Array(size) { i -> imageSources[i].primaryOutputIdFlow.value }
-
-        return estimate(
-            validStreamIds,
-            imageSources,
-            openImageCounts,
-            evictableImageCounts,
-            primaryOutputIds,
-            availableMemory = memoryEstimator.availableMemory,
-        )
+        return estimate(validStreamIds, imageSources)
     }
 
     private fun estimate(
         streamIds: Array<StreamId>,
         imageSources: Array<ImageReaderImageSource>,
-        openImageCounts: Array<Int>,
-        evictableImageCounts: Array<Int>,
-        primaryOutputIds: Array<OutputId?>,
-        availableMemory: Long,
+        availableMemory: Long = memoryEstimator.availableMemory,
     ): Int {
-        var totalBytesRequired = 0L
-
-        for (i in primaryOutputIds.indices) {
-            val outputId = primaryOutputIds[i]
-            if (outputId == null) {
-                // If primary output is null, e.g. if camera has not started producing image(s)
-                // from the given stream, we use the size of the outputId that is first in the list
-                // of outputs for a given camera stream as fallback.
-                val streamId = streamIds[i]
-                totalBytesRequired += checkNotNull(defaultOutputBytesPerStream[streamId])
-            } else {
-                totalBytesRequired += checkNotNull(outputBytesMap[outputId])
-            }
-        }
-
         var minAvailableAtSource = Int.MAX_VALUE
         for (i in imageSources.indices) {
             val source = imageSources[i]
             val availableAtSource =
-                maxOf(0, source.maxImages - openImageCounts[i] + evictableImageCounts[i])
+                (source.maxImages - source.nonEvictableImages.value).coerceIn(0, source.maxImages)
             minAvailableAtSource = minOf(minAvailableAtSource, availableAtSource)
         }
 
-        val availableMemorySlots =
-            if (totalBytesRequired <= 0L) {
-                Int.MAX_VALUE
-            } else {
-                (availableMemory / totalBytesRequired).coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
-            }
-        return minOf(minAvailableAtSource, maxOf(0, availableMemorySlots))
-    }
+        if (memoryEstimator.maxCapacity == Long.MAX_VALUE) {
+            return minAvailableAtSource
+        }
 
-    private inline fun <reified T> List<Flow<T>>.combineArray(): Flow<Array<T>> =
-        if (isEmpty()) flowOf(emptyArray()) else combine(this) { it }
+        var totalBytesRequired = 0L
+        for (i in streamIds.indices) {
+            val outputId = imageSources[i].primaryOutputIdFlow.value
+            totalBytesRequired +=
+                if (outputId == null) {
+                    // If primary output is null, e.g. if camera has not started producing image(s)
+                    // from the given stream, we use the size of the outputId that is first in the
+                    // list of outputs for a given camera stream as fallback.
+                    checkNotNull(defaultOutputBytesPerStream[streamIds[i]])
+                } else {
+                    checkNotNull(outputBytesMap[outputId])
+                }
+        }
+
+        if (totalBytesRequired <= 0L) {
+            return minAvailableAtSource
+        }
+
+        val availableMemorySlots =
+            (availableMemory / totalBytesRequired).coerceIn(0L, Int.MAX_VALUE.toLong()).toInt()
+        return minOf(minAvailableAtSource, availableMemorySlots)
+    }
 }

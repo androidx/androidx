@@ -424,7 +424,7 @@ internal class Camera2CaptureSequenceProcessorTest {
             assertThat(fakeImageWriter.queuedImages).containsExactly(inputImage)
             assertThat(underlyingImage.numberOfTimesClosed).isEqualTo(1)
             assertThat(imageSource.openImages.value).isEqualTo(0)
-            assertThat(imageSource.evictableImageCountFlow.value).isEqualTo(0)
+            assertThat(imageSource.nonEvictableImages.value).isEqualTo(0)
             assertThat(memoryEstimator.memoryUsage.value).isEqualTo(0L)
             assertThat(memoryEstimator.evictableMemory.value).isEqualTo(0L)
         } finally {
