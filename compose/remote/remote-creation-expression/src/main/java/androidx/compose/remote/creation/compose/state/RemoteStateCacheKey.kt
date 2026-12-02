@@ -146,6 +146,9 @@ public interface RemoteStateCacheKey {
      * evaluations within the same frame—for example, expressions calling [rand] or [randRange],
      * stateful animations, or unkeyed `RemoteFloat { ... }` lambdas.
      *
+     * Implementations must ensure that any two equal [RemoteStateCacheKey] instances (`a == b`)
+     * return the same result for [isDeterministic] given the same [requireFiniteFloats] argument.
+     *
      * @param requireFiniteFloats when `true`, also rejects expressions that contain or may produce
      *   non-finite [Float] values (`Infinity` or `NaN`, such as `x / 0f` or `ln(x)`)
      * @return `true` if the expression is deterministic (and finite when requested)

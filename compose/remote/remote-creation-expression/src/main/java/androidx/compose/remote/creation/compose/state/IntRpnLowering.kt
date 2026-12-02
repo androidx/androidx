@@ -145,7 +145,14 @@ internal sealed class SelectIntCondition {
 
         override fun createSelect(ifTrue: RemoteInt, ifFalse: RemoteInt): RemoteInt {
             if (ifTrue.cacheKey == ifFalse.cacheKey) {
-                return ifTrue
+                return if (ifTrue is MutableRemoteValue<*> && ifFalse !is MutableRemoteValue<*>) {
+                    ifFalse
+                } else {
+                    ifTrue
+                }
+            }
+            IntMathPeepholes.trySimplifyComparisonSelect(this, ifTrue, ifFalse)?.let {
+                return it
             }
             val key =
                 when (op) {
@@ -267,7 +274,14 @@ internal sealed class SelectIntCondition {
 
         override fun createSelect(ifTrue: RemoteInt, ifFalse: RemoteInt): RemoteInt {
             if (ifTrue.cacheKey == ifFalse.cacheKey) {
-                return ifTrue
+                return if (ifTrue is MutableRemoteValue<*> && ifFalse !is MutableRemoteValue<*>) {
+                    ifFalse
+                } else {
+                    ifTrue
+                }
+            }
+            IntMathPeepholes.tryCollapseNestedSelect(this, ifTrue, ifFalse)?.let {
+                return it
             }
             return RemoteIntSelect(
                 condition = this,

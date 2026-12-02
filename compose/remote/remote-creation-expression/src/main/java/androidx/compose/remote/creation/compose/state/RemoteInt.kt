@@ -779,6 +779,9 @@ internal fun comparisonOp(
     if (aConst != null && bConst != null) {
         return RemoteBoolean(directEval(aConst, bConst) != 0)
     }
+    IntMathPeepholes.trySimplifySelfComparison(a, b, op)?.let {
+        return it
+    }
 
     val boolKey = RemoteOperationCacheKey.create(op, a, b)
     return RemoteBoolean(
@@ -851,27 +854,14 @@ public fun max(a: RemoteInt, b: RemoteInt): RemoteInt =
  * @return A [RemoteInt] representing the clamped value.
  */
 @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
-public fun clamp(min: RemoteInt, max: RemoteInt, value: RemoteInt): RemoteInt {
-    val minConst = min.constantValueOrNull
-    val maxConst = max.constantValueOrNull
-    val valueConst = value.constantValueOrNull
-    if (minConst != null && maxConst != null && valueConst != null) {
-        return if (valueConst < minConst) {
-            min
-        } else if (valueConst > maxConst) {
-            max
-        } else {
-            value
+public fun clamp(min: RemoteInt, max: RemoteInt, value: RemoteInt): RemoteInt =
+    IntMathPeepholes.trySimplifyClamp(min, max, value)
+        ?: RemoteInt(
+            constantValueOrNull = null,
+            cacheKey = RemoteOperationCacheKey.create(RemoteIntOperationKey.Clamp, min, max, value),
+        ) { creationState ->
+            combineToLongArray(creationState, arrayOf(min, max, value), OP_CLAMP)
         }
-    }
-
-    return RemoteInt(
-        constantValueOrNull = null,
-        cacheKey = RemoteOperationCacheKey.create(RemoteIntOperationKey.Clamp, min, max, value),
-    ) { creationState ->
-        combineToLongArray(creationState, arrayOf(min, max, value), OP_CLAMP)
-    }
-}
 
 /**
  * A mutable implementation of [RemoteInt].

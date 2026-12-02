@@ -450,7 +450,7 @@ class RemoteValueIntervalEvaluatorTest {
         val pos5 = RemoteInt.createNamedRemoteInt("pos5", 1)
         assertThat(emptyIntEval.evalBoolean(es.isEmpty)).isEqualTo(TriState.UNKNOWN)
         assertThat(emptyIntEval.evalInt(ei and pos5)).isEqualTo(IntInterval.EMPTY)
-        assertThat(emptyIntEval.evalBoolean(ei.isEqualTo(ei))).isEqualTo(TriState.UNKNOWN)
+        assertThat(emptyIntEval.evalBoolean(ei.isEqualTo(pos5))).isEqualTo(TriState.UNKNOWN)
         val arr = RemoteFloatArray(listOf(1f.rf, 2f.rf))
         assertThat(emptyIntEval.evalFloat(arr[ei])).isEqualTo(FloatInterval.EMPTY)
     }

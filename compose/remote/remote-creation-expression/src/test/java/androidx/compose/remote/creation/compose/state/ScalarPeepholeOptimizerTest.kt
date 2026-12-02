@@ -786,8 +786,11 @@ class ScalarPeepholeOptimizerTest {
         assertThat(evalInt(minMinusX)).isEqualTo(Int.MIN_VALUE - 8)
 
         val andZero = x and 0.ri
-        assertThat(andZero.constantValueOrNull).isNull()
-        assertThat(andZero.toString()).isEqualTo("user:x and 0")
+        assertThat(andZero.constantValueOrNull).isEqualTo(0)
+
+        val andMask = x and 0xFF.ri
+        assertThat(andMask.constantValueOrNull).isNull()
+        assertThat(andMask.toString()).isEqualTo("user:x and 255")
     }
 
     @Test

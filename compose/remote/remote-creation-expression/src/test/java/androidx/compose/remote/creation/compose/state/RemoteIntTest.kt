@@ -1381,8 +1381,8 @@ class RemoteIntTest {
     @Test
     fun toString_bitwiseAnd() {
         val i = createNamedRemoteInt("i", 10)
-        val expr = i and RemoteInt(0)
-        assertThat(expr.toString()).isEqualTo("user:i and 0")
+        val expr = i and RemoteInt(0xFF)
+        assertThat(expr.toString()).isEqualTo("user:i and 255")
     }
 
     @Test
