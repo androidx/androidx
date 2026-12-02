@@ -20,6 +20,7 @@ import android.content.Context
 import android.widget.RemoteViews
 import androidx.glance.adaptive.appwidget.R
 import androidx.glance.adaptive.appwidget.components.setText
+import androidx.glance.adaptive.appwidget.components.styledText
 import androidx.glance.adaptive.core.slots.TemplateText
 
 /**
@@ -38,7 +39,7 @@ internal fun TemplateText.buildSupportingRemoteViews(context: Context): RemoteVi
         )
     views.setText(
         R.id.glance_adaptive_appwidget_remoteviews_supporting_value,
-        value,
+        styledText(),
         TemplateTextDefaults.SupportingTextSize.value,
     )
     return views

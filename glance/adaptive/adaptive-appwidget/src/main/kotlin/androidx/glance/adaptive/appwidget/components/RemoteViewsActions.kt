@@ -48,7 +48,7 @@ private const val TAG = "RemoteViewsActions"
  *   (b/580007927), so callbacks receive `widgetId = null` until the renderer is given the widget
  *   instance it renders for.
  */
-internal class RemoteViewsActions(val context: Context, private val widgetName: String?) {
+internal class RemoteViewsActions(val context: Context, val widgetName: String?) {
     /**
      * Whether a view with [action] runs it when tapped: [action] is not `null`, and it is not a
      * [GlanceAdaptiveAction.CallbackAction] with no widget name to deliver it to.

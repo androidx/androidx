@@ -1,0 +1,713 @@
+/*
+ * Copyright 2026 The Android Open Source Project
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *      http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+package androidx.glance.adaptive.appwidget.components.list
+
+import android.app.PendingIntent
+import android.content.Context
+import android.content.Intent
+import android.content.res.Configuration
+import android.os.Build
+import android.widget.RemoteViews
+import androidx.annotation.ColorRes
+import androidx.annotation.IdRes
+import androidx.annotation.RequiresApi
+import androidx.compose.ui.unit.dp
+import androidx.glance.adaptive.appwidget.R
+import androidx.glance.adaptive.appwidget.components.RemoteViewsActions
+import androidx.glance.adaptive.appwidget.components.addChild
+import androidx.glance.adaptive.appwidget.components.badge.buildRemoteViews
+import androidx.glance.adaptive.appwidget.components.checkboxItemDescription
+import androidx.glance.adaptive.appwidget.components.density
+import androidx.glance.adaptive.appwidget.components.icon.buildRemoteViews
+import androidx.glance.adaptive.appwidget.components.setCheckboxAccessibility
+import androidx.glance.adaptive.appwidget.components.setDynamicTextColor
+import androidx.glance.adaptive.appwidget.components.setImageTint
+import androidx.glance.adaptive.appwidget.components.setOptionalText
+import androidx.glance.adaptive.appwidget.components.setSlot
+import androidx.glance.adaptive.appwidget.components.setText
+import androidx.glance.adaptive.appwidget.components.styledText
+import androidx.glance.adaptive.appwidget.components.tappableStableId
+import androidx.glance.adaptive.appwidget.components.toPx
+import androidx.glance.adaptive.appwidget.components.visibility
+import androidx.glance.adaptive.core.action.GlanceAdaptiveAction
+import androidx.glance.adaptive.core.selection.HeightTier
+import androidx.glance.adaptive.core.selection.SizeTiers
+import androidx.glance.adaptive.core.selection.WidthTier
+import androidx.glance.adaptive.core.slots.ItemList
+import androidx.glance.adaptive.core.slots.ItemListLayoutMode
+import androidx.glance.adaptive.core.slots.ListItem
+import androidx.glance.adaptive.core.slots.TemplateText
+import androidx.glance.adaptive.core.templates.list.ListItemStyle
+
+private val INLINE_CHECK_ROW_IDS =
+    intArrayOf(
+        R.id.glance_adaptive_appwidget_remoteviews_list_check_row_0,
+        R.id.glance_adaptive_appwidget_remoteviews_list_check_row_1,
+        R.id.glance_adaptive_appwidget_remoteviews_list_check_row_2,
+        R.id.glance_adaptive_appwidget_remoteviews_list_check_row_3,
+    )
+
+private val INLINE_CHECK_ICON_IDS =
+    intArrayOf(
+        R.id.glance_adaptive_appwidget_remoteviews_list_check_icon_0,
+        R.id.glance_adaptive_appwidget_remoteviews_list_check_icon_1,
+        R.id.glance_adaptive_appwidget_remoteviews_list_check_icon_2,
+        R.id.glance_adaptive_appwidget_remoteviews_list_check_icon_3,
+    )
+
+private val INLINE_CHECK_TITLE_IDS =
+    intArrayOf(
+        R.id.glance_adaptive_appwidget_remoteviews_list_check_title_0,
+        R.id.glance_adaptive_appwidget_remoteviews_list_check_title_1,
+        R.id.glance_adaptive_appwidget_remoteviews_list_check_title_2,
+        R.id.glance_adaptive_appwidget_remoteviews_list_check_title_3,
+    )
+
+/**
+ * Binds a scrollable [ItemList] onto `ListView` [listId].
+ *
+ * Uses [RemoteViews.RemoteCollectionItems] on API 32+ (`S_V2`) and [AdaptiveListRemoteViewsService]
+ * on API 24–31. Android's `RemoteViews` forbids direct `fromPendingIntent` click bindings on
+ * collection adapter items across all API levels, so both paths attach per-item fill-in intents and
+ * route `setPendingIntentTemplate` through [AdaptiveListClickActivity] when any item starts an
+ * activity (`LaunchAction` / `DeeplinkAction`) or [AdaptiveListClickReceiver] for callback-only
+ * lists.
+ */
+internal fun RemoteViews.bindScrollableList(
+    @IdRes listId: Int,
+    itemList: ItemList,
+    taps: RemoteViewsActions,
+    tiers: SizeTiers,
+) {
+    val context = taps.context
+    val firstContentIdx = firstContentIndex(itemList.items)
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S_V2) {
+        RemoteViewsListApi32Impl.setRemoteAdapter(
+            container = this,
+            listId = listId,
+            itemList = itemList,
+            firstContentIdx = firstContentIdx,
+            taps = taps,
+            tiers = tiers,
+        )
+    } else {
+        val key = preApi32CacheKey(context, taps.widgetName, itemList, tiers)
+        val itemViews =
+            List(itemList.items.size) { i ->
+                itemList.items[i].toRemoteViews(
+                    taps = taps,
+                    tiers = tiers,
+                    isFirstContent = i == firstContentIdx,
+                    showTertiaryText = itemList.showTertiaryText,
+                    useFillInIntent = true,
+                    scrollable = true,
+                )
+            }
+        AdaptiveListRemoteViewsService.putItems(key, itemViews)
+        @Suppress("DEPRECATION")
+        setRemoteAdapter(listId, AdaptiveListRemoteViewsService.serviceIntent(context, key))
+    }
+    setPendingIntentTemplate(listId, clickTemplateFor(context, itemList))
+}
+
+internal fun clickTemplateFor(context: Context, itemList: ItemList): PendingIntent {
+    val items = itemList.items
+    for (i in items.indices) {
+        val action = items[i].action
+        if (
+            action is GlanceAdaptiveAction.LaunchAction ||
+                action is GlanceAdaptiveAction.DeeplinkAction
+        ) {
+            return AdaptiveListClickActivity.pendingIntentTemplate(context)
+        }
+    }
+    return AdaptiveListClickReceiver.pendingIntentTemplate(context)
+}
+
+/** Draws a non-scrollable [ItemList] as a vertical `LinearLayout` of item cards. */
+internal fun ItemList.buildRemoteViews(taps: RemoteViewsActions, tiers: SizeTiers): RemoteViews {
+    val context = taps.context
+    val listId = R.id.glance_adaptive_appwidget_remoteviews_list
+    val container =
+        RemoteViews(context.packageName, R.layout.glance_adaptive_appwidget_remoteviews_list)
+    container.removeAllViews(listId)
+    val firstContentIdx = firstContentIndex(items)
+    val expandSingle = layoutMode == ItemListLayoutMode.ExpandSingle
+    val uncontainedSingle = layoutMode == ItemListLayoutMode.UncontainedSingle
+    val expandFeatured = layoutMode == ItemListLayoutMode.ExpandFeatured
+    val compactVertical = tiers.height == HeightTier.H1 && !expandSingle && !uncontainedSingle
+
+    for (i in items.indices) {
+        if (i > 0) {
+            container.addChild(
+                listId,
+                RemoteViews(
+                    context.packageName,
+                    R.layout.glance_adaptive_appwidget_remoteviews_list_spacer,
+                ),
+                stableId = 2 * i - 1,
+            )
+        }
+        val item = items[i]
+        val isFirstContent = i == firstContentIdx
+        val itemViews =
+            item.toRemoteViews(
+                taps = taps,
+                tiers = tiers,
+                isFirstContent = isFirstContent,
+                showTertiaryText = showTertiaryText,
+                expand = expandSingle,
+                uncontained = uncontainedSingle,
+                compactVertical = compactVertical,
+                expandFeatured = expandFeatured && isFirstContent,
+            )
+        container.addChild(
+            listId,
+            itemViews,
+            tappableStableId(2 * i, item !is ListItem.Divider && taps.isTappable(item.action)),
+        )
+    }
+    return container
+}
+
+internal fun ListItem.toRemoteViews(
+    taps: RemoteViewsActions,
+    tiers: SizeTiers,
+    isFirstContent: Boolean,
+    showTertiaryText: Boolean,
+    useFillInIntent: Boolean = false,
+    expand: Boolean = false,
+    uncontained: Boolean = false,
+    compactVertical: Boolean = false,
+    expandFeatured: Boolean = false,
+    scrollable: Boolean = false,
+): RemoteViews =
+    when (this) {
+        is ListItem.Divider -> buildDividerRemoteViews(taps)
+        is ListItem.Compact ->
+            buildCompactRemoteViews(
+                taps = taps,
+                tiers = tiers,
+                isFirstContent = isFirstContent,
+                showTertiaryText = showTertiaryText,
+                useFillInIntent = useFillInIntent,
+                expand = expand,
+                uncontained = uncontained,
+                compactVertical = compactVertical,
+                expandFeatured = expandFeatured,
+                scrollable = scrollable,
+            )
+        is ListItem.Checkbox ->
+            buildCheckboxRemoteViews(taps = taps, tiers = tiers, useFillInIntent = useFillInIntent)
+        is ListItem.DetailCard ->
+            buildDetailCardRemoteViews(
+                taps = taps,
+                tiers = tiers,
+                useFillInIntent = useFillInIntent,
+                expand = expand,
+                expandFeatured = expandFeatured,
+            )
+        // ListItem is not sealed, so new item types can be added without breaking callers; this
+        // is only reachable if one is added without being handled here.
+        else -> error("Unsupported ListItem type: ${this::class.java.name}")
+    }
+
+private fun ListItem.Divider.buildDividerRemoteViews(taps: RemoteViewsActions): RemoteViews {
+    val views =
+        RemoteViews(
+            taps.context.packageName,
+            R.layout.glance_adaptive_appwidget_remoteviews_list_divider,
+        )
+    views.setText(
+        R.id.glance_adaptive_appwidget_remoteviews_list_item_title,
+        title.styledText(),
+        ListDefaults.DividerTextSize.value,
+    )
+    return views
+}
+
+private fun ListItem.Compact.buildCompactRemoteViews(
+    taps: RemoteViewsActions,
+    tiers: SizeTiers,
+    isFirstContent: Boolean,
+    showTertiaryText: Boolean,
+    useFillInIntent: Boolean,
+    expand: Boolean,
+    uncontained: Boolean,
+    compactVertical: Boolean,
+    expandFeatured: Boolean,
+    scrollable: Boolean,
+): RemoteViews {
+    val context = taps.context
+    val density = context.density
+    val pendingIntent = taps.pendingIntentFor(action)
+    val tappableFillIn = useFillInIntent && pendingIntent != null
+    val isFocused = style == ListItemStyle.Focused
+    val stackedText = isFocused || uncontained || trailingIcon?.contained == true
+    val stretchHeight = (expand || uncontained || expandFeatured) && !useFillInIntent
+    val layoutRes =
+        when {
+            stackedText && stretchHeight ->
+                R.layout.glance_adaptive_appwidget_remoteviews_list_item_focused_expanded
+            stackedText && tappableFillIn ->
+                R.layout.glance_adaptive_appwidget_remoteviews_list_item_focused_tappable
+            stackedText -> R.layout.glance_adaptive_appwidget_remoteviews_list_item_focused
+            stretchHeight -> R.layout.glance_adaptive_appwidget_remoteviews_list_item_expanded
+            tappableFillIn -> R.layout.glance_adaptive_appwidget_remoteviews_list_item_tappable
+            else -> R.layout.glance_adaptive_appwidget_remoteviews_list_item
+        }
+    // Recycled ListView items (useFillInIntent) reuse convertViews via reapply() on API 24-30, so
+    // they must always overwrite text/tint colors (defaultColorRes = 0) to prevent color leaks.
+    val defaultTextColorRes =
+        when {
+            useFillInIntent -> 0
+            stackedText -> R.color.glance_adaptive_appwidget_remoteviews_on_primary_container
+            else -> R.color.glance_adaptive_appwidget_remoteviews_on_secondary_container
+        }
+    val views = RemoteViews(context.packageName, layoutRes)
+    val (bgRes, textColorRes) = itemBackgroundAndTextColor(style, uncontained)
+    views.setInt(
+        R.id.glance_adaptive_appwidget_remoteviews_list_item,
+        "setBackgroundResource",
+        bgRes,
+    )
+    views.setDynamicTextColor(
+        context,
+        R.id.glance_adaptive_appwidget_remoteviews_list_item_title,
+        textColorRes,
+        defaultTextColorRes,
+    )
+    views.setDynamicTextColor(
+        context,
+        R.id.glance_adaptive_appwidget_remoteviews_list_item_subtitle,
+        textColorRes,
+        defaultTextColorRes,
+    )
+    views.setDynamicTextColor(
+        context,
+        R.id.glance_adaptive_appwidget_remoteviews_list_item_tertiary,
+        textColorRes,
+        defaultTextColorRes,
+    )
+
+    val narrow = tiers.width == WidthTier.W1
+    val horizPadPx =
+        when {
+            uncontained -> 0
+            narrow -> ListDefaults.NarrowHorizontalPadding.toPx(density)
+            else -> ListDefaults.ItemHorizontalPadding.toPx(density)
+        }
+    val vertPadPx =
+        when {
+            uncontained -> 0
+            stackedText -> (if (compactVertical) 6.dp else 8.dp).toPx(density)
+            compactVertical -> 4.dp.toPx(density)
+            else -> 5.dp.toPx(density)
+        }
+    views.setViewPadding(
+        R.id.glance_adaptive_appwidget_remoteviews_list_item,
+        horizPadPx,
+        vertPadPx,
+        horizPadPx,
+        vertPadPx,
+    )
+    // Always set minimumHeight so ListView recycling and API 31+ reapply reset 84dp back to 0.
+    val minHeightPx =
+        if (scrollable && isFirstContent && isFocused && tiers.height >= HeightTier.H3) {
+            ListDefaults.ScrollableFeaturedMinHeight.toPx(density)
+        } else {
+            0
+        }
+    views.setInt(
+        R.id.glance_adaptive_appwidget_remoteviews_list_item,
+        "setMinimumHeight",
+        minHeightPx,
+    )
+
+    val titleSizeSp = ListDefaults.compactTitleTextSize(tiers.width, stackedText, uncontained).value
+    val subtitleSizeSp =
+        ListDefaults.compactSubtitleTextSize(tiers.width, stackedText, uncontained).value
+    views.setText(
+        R.id.glance_adaptive_appwidget_remoteviews_list_item_title,
+        title.styledText(),
+        titleSizeSp,
+    )
+    views.setOptionalText(
+        R.id.glance_adaptive_appwidget_remoteviews_list_item_subtitle,
+        subtitle?.styledText(),
+        subtitleSizeSp,
+    )
+    if (!stackedText && subtitle != null) {
+        views.setInt(
+            R.id.glance_adaptive_appwidget_remoteviews_list_item_subtitle,
+            "setMaxWidth",
+            ListDefaults.compactSubtitleMaxWidth(tiers.width).toPx(density),
+        )
+    }
+
+    val tertiary = if (isFirstContent && showTertiaryText) tertiaryText else null
+    views.setViewVisibility(
+        R.id.glance_adaptive_appwidget_remoteviews_list_item_tertiary_row,
+        visibility(tertiary != null),
+    )
+    if (tertiary != null) {
+        views.setText(
+            R.id.glance_adaptive_appwidget_remoteviews_list_item_tertiary,
+            tertiary.styledText(),
+            ListDefaults.TertiaryTextSize.value,
+        )
+        val icon = tertiaryIcon
+        views.setViewVisibility(
+            R.id.glance_adaptive_appwidget_remoteviews_list_item_tertiary_icon,
+            visibility(icon != null),
+        )
+        if (icon != null) {
+            views.setImageViewResource(
+                R.id.glance_adaptive_appwidget_remoteviews_list_item_tertiary_icon,
+                icon.icon,
+            )
+            views.setImageTint(
+                context,
+                R.id.glance_adaptive_appwidget_remoteviews_list_item_tertiary_icon,
+                textColorRes,
+                defaultTextColorRes,
+            )
+        }
+    }
+
+    views.setInt(
+        R.id.glance_adaptive_appwidget_remoteviews_list_item_title,
+        "setMaxLines",
+        if (expand || uncontained || expandFeatured) 2 else 1,
+    )
+
+    val leadingView =
+        if (narrow) {
+            null
+        } else {
+            leadingIcon?.buildRemoteViews(
+                context,
+                ListDefaults.ItemIconSize,
+                uncontainedTintRes = textColorRes,
+            )
+        }
+    views.setSlot(R.id.glance_adaptive_appwidget_remoteviews_list_item_leading, leadingView)
+
+    val trailingView =
+        if (narrow) {
+            null
+        } else {
+            trailingChip?.buildRemoteViews(context)
+                ?: trailingIcon?.let { icon ->
+                    icon.buildRemoteViews(
+                        context,
+                        if (icon.contained) {
+                            ListDefaults.ContainedItemIconSize
+                        } else {
+                            ListDefaults.ItemIconSize
+                        },
+                        uncontainedTintRes = textColorRes,
+                        containerBackgroundRes =
+                            if (icon.contained) {
+                                R.drawable
+                                    .glance_adaptive_appwidget_remoteviews_list_item_icon_circle
+                            } else {
+                                0
+                            },
+                    )
+                }
+        }
+    views.setSlot(R.id.glance_adaptive_appwidget_remoteviews_list_item_trailing, trailingView)
+    views.bindRowClick(pendingIntent, useFillInIntent)
+    return views
+}
+
+private fun ListItem.Checkbox.buildCheckboxRemoteViews(
+    taps: RemoteViewsActions,
+    tiers: SizeTiers,
+    useFillInIntent: Boolean,
+): RemoteViews {
+    val context = taps.context
+    val pendingIntent = taps.pendingIntentFor(action)
+    val layoutRes =
+        if (useFillInIntent && pendingIntent != null) {
+            R.layout.glance_adaptive_appwidget_remoteviews_list_checkbox_tappable
+        } else {
+            R.layout.glance_adaptive_appwidget_remoteviews_list_checkbox
+        }
+    val views = RemoteViews(context.packageName, layoutRes)
+    views.bindCheckboxRow(
+        context = context,
+        iconId = R.id.glance_adaptive_appwidget_remoteviews_list_checkbox_icon,
+        titleId = R.id.glance_adaptive_appwidget_remoteviews_list_item_title,
+        text = title,
+        isChecked = isChecked,
+        textSizeSp = ListDefaults.checkboxTextSize(tiers.width).value,
+        uncheckedColorRes = R.color.glance_adaptive_appwidget_remoteviews_on_secondary_container,
+        defaultColorRes =
+            if (useFillInIntent) {
+                0
+            } else {
+                R.color.glance_adaptive_appwidget_remoteviews_on_secondary_container
+            },
+    )
+    views.setCheckboxAccessibility(
+        context,
+        R.id.glance_adaptive_appwidget_remoteviews_list_item,
+        title.value,
+        isChecked,
+    )
+    views.bindRowClick(pendingIntent, useFillInIntent)
+    return views
+}
+
+private fun ListItem.DetailCard.buildDetailCardRemoteViews(
+    taps: RemoteViewsActions,
+    tiers: SizeTiers,
+    useFillInIntent: Boolean,
+    expand: Boolean,
+    expandFeatured: Boolean,
+): RemoteViews {
+    val context = taps.context
+    val pendingIntent = taps.pendingIntentFor(action)
+    val tappableFillIn = useFillInIntent && pendingIntent != null
+    val stretchHeight = (expand || expandFeatured) && !useFillInIntent
+    val layoutRes =
+        when {
+            stretchHeight ->
+                R.layout.glance_adaptive_appwidget_remoteviews_list_detail_card_expanded
+            tappableFillIn ->
+                R.layout.glance_adaptive_appwidget_remoteviews_list_detail_card_tappable
+            else -> R.layout.glance_adaptive_appwidget_remoteviews_list_detail_card
+        }
+    val views = RemoteViews(context.packageName, layoutRes)
+    val (bgRes, textColorRes) = itemBackgroundAndTextColor(style, uncontained = false)
+    val defaultTextColorRes =
+        if (useFillInIntent) {
+            0
+        } else {
+            R.color.glance_adaptive_appwidget_remoteviews_on_secondary_container
+        }
+    views.setInt(
+        R.id.glance_adaptive_appwidget_remoteviews_list_item,
+        "setBackgroundResource",
+        bgRes,
+    )
+    views.setDynamicTextColor(
+        context,
+        R.id.glance_adaptive_appwidget_remoteviews_list_item_title,
+        textColorRes,
+        defaultTextColorRes,
+    )
+    views.setDynamicTextColor(
+        context,
+        R.id.glance_adaptive_appwidget_remoteviews_list_detail_card_body,
+        textColorRes,
+        defaultTextColorRes,
+    )
+    views.setText(
+        R.id.glance_adaptive_appwidget_remoteviews_list_item_title,
+        title.styledText(),
+        ListDefaults.detailCardTitleTextSize(tiers.width).value,
+    )
+    views.setInt(
+        R.id.glance_adaptive_appwidget_remoteviews_list_item_title,
+        "setMaxLines",
+        if (expand || expandFeatured) 2 else 1,
+    )
+
+    views.setOptionalText(
+        R.id.glance_adaptive_appwidget_remoteviews_list_detail_card_body,
+        body?.styledText(),
+        ListDefaults.detailCardBodyTextSize(tiers.width).value,
+    )
+    if (body != null) {
+        views.setInt(
+            R.id.glance_adaptive_appwidget_remoteviews_list_detail_card_body,
+            "setMaxLines",
+            if (expandFeatured || expand) 4 else 2,
+        )
+    }
+
+    val hasChecklist = checklistItems.isNotEmpty()
+    views.setViewVisibility(
+        R.id.glance_adaptive_appwidget_remoteviews_list_detail_card_checklist,
+        visibility(hasChecklist),
+    )
+    val count = checklistItems.size.coerceAtMost(ListDefaults.MAX_INLINE_CHECKLIST_ENTRIES)
+    val checkTextSizeSp = ListDefaults.inlineChecklistTextSize(tiers.width).value
+    for (i in INLINE_CHECK_ROW_IDS.indices) {
+        val visible = i < count
+        views.setViewVisibility(INLINE_CHECK_ROW_IDS[i], visibility(visible))
+        if (visible) {
+            val entry = checklistItems[i]
+            views.bindCheckboxRow(
+                context = context,
+                iconId = INLINE_CHECK_ICON_IDS[i],
+                titleId = INLINE_CHECK_TITLE_IDS[i],
+                text = entry.text,
+                isChecked = entry.isChecked,
+                textSizeSp = checkTextSizeSp,
+                uncheckedColorRes = textColorRes,
+                defaultColorRes = defaultTextColorRes,
+            )
+            // Inline checklist entries are read-only previews inside a DetailCard that is often
+            // clickable as a single TalkBack node. Setting contentDescription on the entry
+            // TextView preserves per-entry checked state during clickable-parent aggregation and
+            // avoids claiming an interactive Checkbox role across all API levels.
+            views.setContentDescription(
+                INLINE_CHECK_TITLE_IDS[i],
+                checkboxItemDescription(context, entry.text.value, entry.isChecked),
+            )
+        }
+    }
+
+    views.bindRowClick(pendingIntent, useFillInIntent)
+    return views
+}
+
+private fun RemoteViews.bindCheckboxRow(
+    context: Context,
+    @IdRes iconId: Int,
+    @IdRes titleId: Int,
+    text: TemplateText,
+    isChecked: Boolean,
+    textSizeSp: Float,
+    @ColorRes uncheckedColorRes: Int,
+    @ColorRes defaultColorRes: Int,
+) {
+    val iconRes =
+        if (isChecked) {
+            R.drawable.glance_adaptive_appwidget_ic_checkbox_checked
+        } else {
+            R.drawable.glance_adaptive_appwidget_ic_checkbox_unchecked
+        }
+    val iconTintRes =
+        if (isChecked) {
+            R.color.glance_adaptive_appwidget_remoteviews_primary
+        } else {
+            uncheckedColorRes
+        }
+    val textColorRes =
+        if (isChecked) {
+            R.color.glance_adaptive_appwidget_remoteviews_on_surface_variant
+        } else {
+            uncheckedColorRes
+        }
+    setImageViewResource(iconId, iconRes)
+    setImageTint(context, iconId, iconTintRes, defaultColorRes)
+    setDynamicTextColor(context, titleId, textColorRes, defaultColorRes)
+    setText(titleId, text.styledText(), textSizeSp)
+}
+
+private fun RemoteViews.bindRowClick(
+    pendingIntent: PendingIntent?,
+    useFillInIntent: Boolean,
+) {
+    if (pendingIntent == null) return
+    if (useFillInIntent) {
+        val fillIn = Intent().putExtra(EXTRA_LIST_PENDING_INTENT, pendingIntent)
+        setOnClickFillInIntent(R.id.glance_adaptive_appwidget_remoteviews_list_item, fillIn)
+    } else {
+        setOnClickPendingIntent(
+            R.id.glance_adaptive_appwidget_remoteviews_list_item,
+            pendingIntent,
+        )
+    }
+}
+
+private fun firstContentIndex(items: List<ListItem>): Int {
+    for (i in items.indices) {
+        if (items[i] !is ListItem.Divider) return i
+    }
+    return 0
+}
+
+// TODO(b/580007927): Once renderers receive appWidgetId, replace this URI-keyed in-memory cache
+//  with disk-backed storage + AppWidgetManager.notifyAppWidgetViewDataChanged so pre-API 32
+//  scrollable lists survive process death, preserve scroll position across data updates, and avoid
+//  32-bit hashCode() collisions.
+internal fun preApi32CacheKey(
+    context: Context,
+    widgetName: String?,
+    itemList: ItemList,
+    tiers: SizeTiers,
+): String {
+    val config = context.resources.configuration
+    val nightMask = config.uiMode and Configuration.UI_MODE_NIGHT_MASK
+    val locales = config.locales.toLanguageTags()
+    return "${widgetName.orEmpty()}_${itemList.hashCode()}_${tiers.width}_" +
+        "${tiers.height}_${nightMask}_${config.densityDpi}_${config.fontScale}_${locales}"
+}
+
+private fun itemBackgroundAndTextColor(style: ListItemStyle, uncontained: Boolean): Pair<Int, Int> =
+    when {
+        uncontained -> 0 to R.color.glance_adaptive_appwidget_remoteviews_on_primary_container
+        style == ListItemStyle.Focused ->
+            R.drawable.glance_adaptive_appwidget_remoteviews_list_item_focused_background to
+                R.color.glance_adaptive_appwidget_remoteviews_on_primary_container
+        style == ListItemStyle.Neutral ->
+            R.drawable.glance_adaptive_appwidget_remoteviews_list_item_muted_background to
+                R.color.glance_adaptive_appwidget_remoteviews_on_surface_variant
+        style == ListItemStyle.Outlined ->
+            R.drawable.glance_adaptive_appwidget_remoteviews_list_item_outlined_background to
+                R.color.glance_adaptive_appwidget_remoteviews_on_secondary_container
+        else ->
+            R.drawable.glance_adaptive_appwidget_remoteviews_list_item_background to
+                R.color.glance_adaptive_appwidget_remoteviews_on_secondary_container
+    }
+
+@RequiresApi(Build.VERSION_CODES.S_V2)
+internal object RemoteViewsListApi32Impl {
+    fun buildCollectionItems(
+        itemList: ItemList,
+        firstContentIdx: Int,
+        taps: RemoteViewsActions,
+        tiers: SizeTiers,
+    ): RemoteViews.RemoteCollectionItems {
+        val builder = RemoteViews.RemoteCollectionItems.Builder()
+        for (i in itemList.items.indices) {
+            val item = itemList.items[i]
+            val itemViews =
+                item.toRemoteViews(
+                    taps = taps,
+                    tiers = tiers,
+                    isFirstContent = i == firstContentIdx,
+                    showTertiaryText = itemList.showTertiaryText,
+                    useFillInIntent = true,
+                    scrollable = true,
+                )
+            builder.addItem(i.toLong(), itemViews)
+        }
+        // Positional indices are not stable across insertions or removals above existing rows.
+        return builder.setHasStableIds(false).setViewTypeCount(LIST_VIEW_TYPE_COUNT).build()
+    }
+
+    fun setRemoteAdapter(
+        container: RemoteViews,
+        @IdRes listId: Int,
+        itemList: ItemList,
+        firstContentIdx: Int,
+        taps: RemoteViewsActions,
+        tiers: SizeTiers,
+    ) {
+        container.setRemoteAdapter(
+            listId,
+            buildCollectionItems(itemList, firstContentIdx, taps, tiers),
+        )
+    }
+}
