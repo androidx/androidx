@@ -317,6 +317,15 @@ internal class FrameBufferImpl(
 
     fun trimFirst(): Boolean = releaseFirst { true }
 
+    /**
+     * Releases the oldest frame that holds an evictable image on [streamId]. Frames whose image has
+     * not arrived yet, or whose image the app holds for external use, are skipped, since releasing
+     * them would not free an image slot.
+     */
+    fun trimFirstFor(streamId: StreamId): Boolean = releaseFirst {
+        (it as? FrameImpl)?.hasEvictableImage(streamId) == true
+    }
+
     fun trimAll() {
         val framesToClose =
             synchronized(lock) {

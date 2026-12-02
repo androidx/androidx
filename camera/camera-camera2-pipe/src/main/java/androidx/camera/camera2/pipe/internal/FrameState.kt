@@ -275,6 +275,10 @@ internal class FrameState(
         private val pendingExternalUseCount = atomic(0)
         private val trackedImage = atomic<TrackedOutputImage?>(null)
 
+        /** True when this output's image has arrived and is not held for external use. */
+        val isImageEvictable: Boolean
+            get() = trackedImage.value?.isEvictable == true
+
         fun incrementExternalUseCount() {
             val count =
                 pendingExternalUseCount.updateAndGet() { count ->

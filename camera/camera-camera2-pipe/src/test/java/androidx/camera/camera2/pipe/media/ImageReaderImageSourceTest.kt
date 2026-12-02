@@ -338,6 +338,91 @@ class ImageSourceTest {
         }
     }
 
+    @Test
+    fun onOverCapacity_evictsOldImageAndDeliversNewImage() {
+        val testListener = TestImageListener()
+        imageSource.imageListener = testListener
+
+        val openImages = ArrayDeque<ImageWrapper>()
+        imageSource.onOverCapacity = {
+            val evicted = openImages.removeFirstOrNull()
+            evicted?.close()
+            evicted != null
+        }
+
+        // Fill to maxImages (capacity 10 - margin 2 = 8).
+        repeat(imageSource.maxImages) { i ->
+            fakeImageReader.simulateImage(1000L + i)
+            val delivered = testListener.onImageEvents.last().image
+            assertThat(delivered).isNotNull()
+            openImages.addLast(delivered!!)
+        }
+        assertThat(imageSource.openImages.value).isEqualTo(imageSource.maxImages)
+
+        // Next image exceeds maxImages; onOverCapacity closes the oldest image so the new one is
+        // delivered instead of dropped.
+        fakeImageReader.simulateImage(9999L)
+        val newImage = testListener.onImageEvents.last().image
+        assertThat(newImage).isNotNull()
+        assertThat(newImage!!.timestamp).isEqualTo(9999L)
+        assertThat(imageSource.openImages.value).isEqualTo(imageSource.maxImages)
+
+        newImage.close()
+        openImages.forEach { it.close() }
+    }
+
+    @Test
+    fun onOverCapacity_skipsEvictionWhenNoEvictableImages() {
+        val testListener = TestImageListener()
+        imageSource.imageListener = testListener
+
+        var evictCalls = 0
+        imageSource.onOverCapacity = {
+            evictCalls++
+            true
+        }
+
+        val heldImages = mutableListOf<ImageWrapper>()
+        repeat(imageSource.maxImages) { i ->
+            fakeImageReader.simulateImage(1000L + i)
+            val delivered = testListener.onImageEvents.last().image!!
+            // Mark every image as externally held so evictable count drops to 0.
+            delivered.unwrapAs(TrackedOutputImage::class.java)!!.incrementExternalUse()
+            heldImages.add(delivered)
+        }
+        assertThat(imageSource.evictableImageCountFlow.value).isEqualTo(0)
+
+        fakeImageReader.simulateImage(9999L)
+        assertThat(evictCalls).isEqualTo(0)
+        assertThat(testListener.onImageEvents.last().image).isNull()
+
+        heldImages.forEach { it.close() }
+    }
+
+    @Test
+    fun onOverCapacity_dropsNewImageWhenEvictionReturnsFalse() {
+        val testListener = TestImageListener()
+        imageSource.imageListener = testListener
+
+        var evictCalls = 0
+        imageSource.onOverCapacity = {
+            evictCalls++
+            false
+        }
+
+        val heldImages = mutableListOf<ImageWrapper>()
+        repeat(imageSource.maxImages) { i ->
+            fakeImageReader.simulateImage(1000L + i)
+            heldImages.add(testListener.onImageEvents.last().image!!)
+        }
+
+        fakeImageReader.simulateImage(9999L)
+        assertThat(evictCalls).isEqualTo(1)
+        assertThat(testListener.onImageEvents.last().image).isNull()
+
+        heldImages.forEach { it.close() }
+    }
+
     private class TestImageListener : ImageListener {
         val onImageEvents = mutableListOf<OnImage>()
 
