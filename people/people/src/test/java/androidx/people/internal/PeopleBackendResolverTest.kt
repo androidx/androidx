@@ -160,6 +160,28 @@ class PeopleBackendResolverTest {
     }
 
     @Test
+    fun setPlayServicesFactoryForTesting_replacesTheCachedBackendUntilCleared() = runTest {
+        val playServices = AvailableBackend()
+        // Caches the backend without the override first, so that the override must reset it.
+        assertThat(PeopleBackendResolver.resolve(context))
+            .isSameInstanceAs(UnavailablePeopleBackend)
+
+        try {
+            PeopleBackendResolver.setPlayServicesFactoryForTesting(
+                object : PeopleBackendFactory {
+                    override suspend fun create(context: Context): PeopleBackend = playServices
+                }
+            )
+
+            assertThat(PeopleBackendResolver.resolve(context)).isSameInstanceAs(playServices)
+        } finally {
+            PeopleBackendResolver.setPlayServicesFactoryForTesting(null)
+        }
+        assertThat(PeopleBackendResolver.resolve(context))
+            .isSameInstanceAs(UnavailablePeopleBackend)
+    }
+
+    @Test
     fun loadPeopleBackendFactory_withAFactory_returnsANewInstance() {
         val factory = loadPeopleBackendFactory(TestFactory::class.java.name)
 

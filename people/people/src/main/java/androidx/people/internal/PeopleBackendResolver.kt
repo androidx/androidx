@@ -19,6 +19,7 @@ package androidx.people.internal
 import android.content.Context
 import android.util.Log
 import androidx.annotation.RestrictTo
+import androidx.annotation.VisibleForTesting
 import androidx.people.internal.platform.PlatformPeopleBackend
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.sync.Mutex
@@ -41,11 +42,14 @@ public object PeopleBackendResolver {
     private const val PLAY_SERVICES_FACTORY =
         "androidx.people.playservices.PlayServicesPeopleBackendFactory"
 
+    @Volatile private var playServicesFactoryForTesting: PeopleBackendFactory? = null
+
     private val resolver =
         BackendResolver(
             platform = { context -> PlatformPeopleBackend.createIfSupported(context) },
             playServices = { context ->
-                loadPeopleBackendFactory(PLAY_SERVICES_FACTORY)?.create(context)
+                (playServicesFactoryForTesting ?: loadPeopleBackendFactory(PLAY_SERVICES_FACTORY))
+                    ?.create(context)
             },
         )
 
@@ -59,6 +63,16 @@ public object PeopleBackendResolver {
      */
     public suspend fun resolve(context: Context): PeopleBackend =
         resolver.resolve(context.applicationContext)
+
+    /**
+     * Replaces the `androidx.people:people-play-services` factory with [factory], or restores it
+     * when `null`, and clears the cached backend so that the next [resolve] probes again.
+     */
+    @VisibleForTesting
+    public fun setPlayServicesFactoryForTesting(factory: PeopleBackendFactory?) {
+        playServicesFactoryForTesting = factory
+        resolver.reset()
+    }
 }
 
 /**
@@ -89,6 +103,12 @@ internal class BackendResolver(
     private val mutex = Mutex()
 
     @Volatile private var resolved: PeopleBackend? = null
+
+    /** Clears the cached backend, so that the next [resolve] probes again. */
+    @VisibleForTesting
+    fun reset() {
+        resolved = null
+    }
 
     /** Returns the cached backend, probing for one on the first call. */
     suspend fun resolve(context: Context): PeopleBackend =

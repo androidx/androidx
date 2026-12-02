@@ -27,21 +27,31 @@ import com.google.android.gms.people.peopleprovider.RequestDirectoryRefreshReque
 import com.google.android.gms.people.peopleprovider.RequestDirectoryRefreshResponse
 import com.google.android.gms.tasks.Task
 import com.google.android.gms.tasks.Tasks
+import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.atomic.AtomicInteger
 
 /**
  * [PeopleDirectoryCompatClient] that records its calls and returns the results it was given,
  * standing in for Google Play services.
  */
-internal class FakePeopleDirectoryCompatClient(
+internal class FakeGmsPeopleDirectoryCompatClient(
     private val notifyAccepted: Boolean = true,
     private val refreshAccepted: Boolean = true,
-    /** When set, every call fails with it. */
-    private val failure: Exception? = null,
+    /**
+     * When set, every call fails with it, as Google Play services does for a People Directory
+     * application that it rejects.
+     */
+    @Volatile var failure: Exception? = null,
 ) : PeopleDirectoryCompatClient {
 
-    val notifyRequests = mutableListOf<NotifyDirectoryChangeRequest>()
-    var refreshRequestCount: Int = 0
-        private set
+    /** The change notifications received, in order. */
+    val notifyRequests = CopyOnWriteArrayList<NotifyDirectoryChangeRequest>()
+
+    private val refreshRequests = AtomicInteger()
+
+    /** The number of refresh requests received. */
+    val refreshRequestCount: Int
+        get() = refreshRequests.get()
 
     override fun notifyDirectoryChange(
         request: NotifyDirectoryChangeRequest
@@ -53,7 +63,7 @@ internal class FakePeopleDirectoryCompatClient(
     override fun requestDirectoryRefresh(
         request: RequestDirectoryRefreshRequest
     ): Task<RequestDirectoryRefreshResponse> = result {
-        refreshRequestCount++
+        refreshRequests.incrementAndGet()
         RequestDirectoryRefreshResponse(refreshAccepted)
     }
 
