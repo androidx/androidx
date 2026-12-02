@@ -106,8 +106,25 @@ internal data class RemoteImageBrush(
                 finalScaleY = scale
             }
             RemoteContentScale.None -> {
-                finalScaleX = 1.rf
-                finalScaleY = 1.rf
+                val knownWidth =
+                    intrinsicWidth.constantValueOrNull ?: bitmap.declaredWidth?.toFloat()
+                val knownHeight =
+                    intrinsicHeight.constantValueOrNull ?: bitmap.declaredHeight?.toFloat()
+                if (
+                    knownWidth != null &&
+                        knownHeight != null &&
+                        size.width.constantValueOrNull == knownWidth &&
+                        size.height.constantValueOrNull == knownHeight
+                ) {
+                    return createIdentity()
+                }
+                val dx = (size.width - intrinsicWidth) / 2f
+                val dy = (size.height - intrinsicHeight) / 2f
+                return if (dx.constantValueOrNull == 0f && dy.constantValueOrNull == 0f) {
+                    createIdentity()
+                } else {
+                    createTranslateXy(dx, dy)
+                }
             }
             else -> return createIdentity()
         }

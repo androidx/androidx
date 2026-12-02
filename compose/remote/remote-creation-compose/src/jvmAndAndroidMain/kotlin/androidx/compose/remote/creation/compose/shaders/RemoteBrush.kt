@@ -22,6 +22,7 @@ import androidx.compose.remote.creation.compose.state.RemoteColor
 import androidx.compose.remote.creation.compose.state.RemoteFloat
 import androidx.compose.remote.creation.compose.state.RemoteMatrix3x3
 import androidx.compose.remote.creation.compose.state.RemotePaint
+import androidx.compose.remote.creation.compose.state.isIdentity
 import androidx.compose.runtime.Immutable
 
 /**
@@ -83,11 +84,19 @@ public abstract class RemoteShaderBrush internal constructor() : RemoteBrush() {
      * @sample androidx.compose.remote.creation.compose.samples.RemoteCanvasShaderMatrixSample
      * @param paint The [RemotePaint] to apply the shader to.
      * @param size The [RemoteSize] of the drawing area in pixels.
-     * @param matrix3x3 The 3x3 matrix to apply to the shader.
+     * @param matrix3x3 The 3x3 matrix to apply to the shader. If the shader already has a
+     *   [RemoteShader.remoteMatrix3x3] (for example from content scaling), [matrix3x3] is composed
+     *   with it.
      */
     public fun applyTo(paint: RemotePaint, size: RemoteSize, matrix3x3: RemoteMatrix3x3) {
         val shader = createShader(size)
-        shader.remoteMatrix3x3 = matrix3x3
+        val existingMatrix = shader.remoteMatrix3x3
+        shader.remoteMatrix3x3 =
+            when {
+                existingMatrix.isIdentity -> matrix3x3
+                matrix3x3.isIdentity -> existingMatrix
+                else -> matrix3x3 * existingMatrix
+            }
         paint.shader = shader
         paint.color = RemoteColor.Black
     }
