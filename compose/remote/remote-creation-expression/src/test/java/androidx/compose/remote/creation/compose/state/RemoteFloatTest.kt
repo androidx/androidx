@@ -2067,15 +2067,17 @@ class RemoteFloatTest {
     @Test
     fun toString_function_abs() {
         val x = createNamedRemoteFloat("x", 10f)
-        assertThat(abs(-x).toString()).isEqualTo("abs(-user:x)")
+        assertThat(abs(x).toString()).isEqualTo("abs(user:x)")
+        assertThat(abs(-x).toString()).isEqualTo("abs(user:x)")
     }
 
     @Test
     fun toString_arithmetic_compound() {
         val x = createNamedRemoteFloat("x", 10f)
         val c = RemoteFloat(45.5f)
-        val expr = (x + c) * abs(-x)
-        assertThat(expr.toString()).isEqualTo("(user:x + 45.5) * abs(-user:x)")
+        val expr = (x + c) * abs(x)
+        assertThat(expr.toString()).isEqualTo("(user:x + 45.5) * abs(user:x)")
+        assertThat(sin(-x).toString()).isEqualTo("sin(-user:x)")
     }
 
     @Test

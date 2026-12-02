@@ -114,6 +114,7 @@ class ScalarPeepholeOptimizerTest {
     private class FakeIntAlgebra(
         var rejectConstantEvalOn999: Boolean = false,
         var rejectSelectBranchOn999: Boolean = false,
+        var enableDomainHooks: Boolean = false,
     ) : ScalarAlgebra<Int, FakeNode, FakeOp, Pair<String, Boolean>> {
         override val zero: Int = 0
         override val one: Int = 1
@@ -323,6 +324,15 @@ class ScalarPeepholeOptimizerTest {
         override fun buildRawBinaryOp(op: FakeOp, left: FakeNode, right: FakeNode): FakeNode =
             FakeNode.Binary(op, left, right)
 
+        override fun trySimplifyDomainUnary(op: FakeOp, operand: FakeNode): FakeNode? =
+            if (enableDomainHooks && op == FakeOp.CustomUnary) operand else null
+
+        override fun trySimplifyDomainBinary(
+            op: FakeOp,
+            left: FakeNode,
+            right: FakeNode,
+        ): FakeNode? = if (enableDomainHooks && op == FakeOp.CustomBinary) left else null
+
         val optimizer = ScalarPeepholeOptimizer(this)
     }
 
@@ -427,6 +437,22 @@ class ScalarPeepholeOptimizerTest {
                 opt.simplifyBinaryOp(FakeOp.CustomBinary, x, FakeNode.Const(0)) { a, b -> a + b }
             )
             .isEqualTo(FakeNode.Binary(FakeOp.CustomBinary, x, FakeNode.Const(0)))
+
+        // Commutative Idempotent / SelfZero canonicalize constants to the RHS.
+        assertThat(opt.simplifyBinaryOp(FakeOp.Idem, FakeNode.Const(7), x) { a, _ -> a })
+            .isEqualTo(FakeNode.Binary(FakeOp.Idem, x, FakeNode.Const(7)))
+        assertThat(opt.simplifyBinaryOp(FakeOp.SelfZero, FakeNode.Const(7), x) { _, _ -> 0 })
+            .isEqualTo(FakeNode.Binary(FakeOp.SelfZero, x, FakeNode.Const(7)))
+
+        // Domain hook delegation for unary and binary ops.
+        val domainOpt = FakeIntAlgebra(enableDomainHooks = true).optimizer
+        assertThat(domainOpt.simplifyUnaryOp(FakeOp.CustomUnary, x) { it }).isSameInstanceAs(x)
+        assertThat(
+                domainOpt.simplifyBinaryOp(FakeOp.CustomBinary, x, FakeNode.Var("y")) { a, _ ->
+                    a
+                }
+            )
+            .isSameInstanceAs(x)
     }
 
     @Test
@@ -662,9 +688,23 @@ class ScalarPeepholeOptimizerTest {
 
         val cs3 = testCreationState()
         val xArr = x.arrayForCreationState(cs3)
-        assertThat(lowerFloatNegation(cs3, x * (-1f)).map { it.toRawBits() })
+        assertThat(
+                lowerFloatNegation(
+                        cs3,
+                        BinaryRemoteFloatOp(RemoteFloatOperationKey.Times, x, (-1f).rf),
+                    )
+                    .map { it.toRawBits() }
+            )
             .isEqualTo(xArr.map { it.toRawBits() })
-        assertThat(lowerFloatNegation(cs3, x / (-1f)).map { it.toRawBits() })
+        assertThat(
+                lowerFloatNegation(
+                        cs3,
+                        BinaryRemoteFloatOp(RemoteFloatOperationKey.Div, x, (-1f).rf),
+                    )
+                    .map { it.toRawBits() }
+            )
+            .isEqualTo(xArr.map { it.toRawBits() })
+        assertThat(lowerFloatNegation(cs3, -x).map { it.toRawBits() })
             .isEqualTo(xArr.map { it.toRawBits() })
 
         val shared = x * 3f
@@ -936,6 +976,281 @@ class ScalarPeepholeOptimizerTest {
             )
         assertThat((x + winWidthNan).toString()).isEqualTo("user:x + context:window_width")
         assertThat(max(winWidthNan, x).toString()).isEqualTo("max(context:window_width, user:x)")
+    }
+
+    @Test
+    fun floatNegation_canonicalizesNestedDifferencesAndAdditions() {
+        val x = createNamedRemoteFloat("x", 6f)
+        val y = createNamedRemoteFloat("y", 4f)
+
+        assertThat(-(x - y)).isEqualTo(y - x)
+        assertThat(-(x + 5f)).isEqualTo((-x) - 5f)
+        assertThat(10f.rf - (10f.rf - x)).isSameInstanceAs(x)
+        assertThat(10f.rf - (x + 3f)).isEqualTo((-x) + 7f)
+        assertThat(10f.rf - (x - 3f)).isEqualTo((-x) + 13f)
+        assertThat(evalFloat(10f.rf - (x + 3f))).isEqualTo(1f)
+        assertThat(evalFloat(10f.rf - (x - 3f))).isEqualTo(7f)
+
+        // Deep overflowing trailing-constant chains negate iteratively without StackOverflowError.
+        var deepAdd: RemoteFloat = x
+        var deepSub: RemoteFloat = x
+        repeat(5_000) {
+            deepAdd += Float.MAX_VALUE
+            deepSub -= Float.MAX_VALUE
+        }
+        assertThat((-deepAdd).constantValueOrNull).isNull()
+        assertThat((-deepSub).constantValueOrNull).isNull()
+    }
+
+    @Test
+    fun floatNegation_absorbsSignsAcrossArithmeticAndGuardsDivByZero() {
+        val x = createNamedRemoteFloat("x", 6f)
+        val y = createNamedRemoteFloat("y", 4f)
+
+        assertThat(x + (-5f)).isEqualTo(x - 5f)
+        assertThat(x - (-5f)).isEqualTo(x + 5f)
+        assertThat(x + (-y)).isEqualTo(x - y)
+        assertThat((-x) + y).isEqualTo(y - x)
+        assertThat(x - (-y)).isEqualTo(x + y)
+        assertThat(x * (-1f)).isEqualTo(-x)
+        assertThat((-1f).rf * x).isEqualTo(-x)
+        assertThat(x / (-1f)).isEqualTo(-x)
+        assertThat((-x) * (-y)).isEqualTo(x * y)
+        assertThat((-x) * 3f).isEqualTo(x * (-3f))
+        assertThat((-x) / (-y)).isEqualTo(x / y)
+        assertThat((-x) / 2f).isEqualTo(x / (-2f))
+        assertThat(12f.rf / (-x)).isEqualTo((-12f).rf / x)
+        assertThat((-(x * 3f)) * 2f).isEqualTo(x * (-6f))
+        assertThat((-(x * 3f)) / (-3f)).isSameInstanceAs(x)
+        assertThat((x * (-2f)) * (-1f)).isEqualTo(x * 2f)
+        assertThat((-1f).rf * (x * (-2f))).isEqualTo(x * 2f)
+        assertThat((x * (-2f)) / (-1f)).isEqualTo(x * 2f)
+        assertThat((x / 2f) * (-1f)).isEqualTo(x / (-2f))
+        assertThat((x / (-2f)) / (-1f)).isEqualTo(x / 2f)
+
+        // Division by 0f MUST NOT absorb negation into `-0.0f`.
+        val negDivZero = (-x) / 0f
+        assertThat(negDivZero).isInstanceOf(BinaryRemoteFloatOp::class.java)
+        assertThat((negDivZero as BinaryRemoteFloatOp).right.constantValueOrNull?.toRawBits())
+            .isEqualTo(0)
+        assertThat(evalFloat(negDivZero, overrides = mapOf("x" to 6f)))
+            .isEqualTo(Float.NEGATIVE_INFINITY)
+    }
+
+    @Test
+    fun intNegation_canonicalizesAndAbsorbsAddSubMulSigns() {
+        val x = createNamedRemoteInt("x", 12)
+        val y = createNamedRemoteInt("y", 5)
+
+        assertThat(-(x - y)).isEqualTo(y - x)
+        assertThat(-(x + 5)).isEqualTo((-x) - 5)
+        assertThat(10.ri - (10.ri - x)).isSameInstanceAs(x)
+        assertThat(10.ri - (x + 3)).isEqualTo((-x) + 7)
+        assertThat(x + (-5)).isEqualTo(x - 5)
+        assertThat(x - (-5)).isEqualTo(x + 5)
+        assertThat(x + (-y)).isEqualTo(x - y)
+        assertThat((-x) + y).isEqualTo(y - x)
+        assertThat(x - (-y)).isEqualTo(x + y)
+        assertThat(x * -1).isEqualTo(-x)
+        assertThat((-1).ri * x).isEqualTo(-x)
+        assertThat(x / -1).isEqualTo(-x)
+        assertThat((-x) * (-y)).isEqualTo(x * y)
+        assertThat((-x) * 3).isEqualTo(x * -3)
+        assertThat((-(x * 3)) * 2).isEqualTo(x * -6)
+        assertThat((x * -2) * -1).isEqualTo(x * 2)
+        assertThat((-1).ri * (x * -2)).isEqualTo(x * 2)
+        assertThat((x * -2) / -1).isEqualTo(x * 2)
+        assertThat((x / -2) / -1).isEqualTo(x / 2)
+        assertThat((x * 3) * -1).isEqualTo(x * -3)
+        assertThat(((x * 3) * -1) / 3).isEqualTo(-x)
+    }
+
+    @Test
+    fun intNegation_preservesDivisionToRespectIntMinValue() {
+        val x = createNamedRemoteInt("x", 12)
+        val y = createNamedRemoteInt("y", 5)
+
+        // Int division MUST NOT absorb negation because `-Int.MIN_VALUE == Int.MIN_VALUE`:
+        // 1) `(-x) / 2` vs `x / -2` at `x = Int.MIN_VALUE`
+        val negDivPos = (-x) / 2
+        assertThat(negDivPos).isNotEqualTo(x / -2)
+        assertThat(evalInt(negDivPos, overrides = mapOf("x" to Int.MIN_VALUE)))
+            .isEqualTo(-1_073_741_824)
+        assertThat(evalInt(x / -2, overrides = mapOf("x" to Int.MIN_VALUE)))
+            .isEqualTo(1_073_741_824)
+
+        // 2) `(-x) / (-y)` vs `x / y` at `x = Int.MIN_VALUE, y = 2`
+        val negDivNeg = (-x) / (-y)
+        assertThat(negDivNeg).isNotEqualTo(x / y)
+        assertThat(evalInt(negDivNeg, overrides = mapOf("x" to Int.MIN_VALUE, "y" to 2)))
+            .isEqualTo(1_073_741_824)
+        assertThat(evalInt(x / y, overrides = mapOf("x" to Int.MIN_VALUE, "y" to 2)))
+            .isEqualTo(-1_073_741_824)
+
+        // 3) `(-(x * 2)) / 2` MUST NOT fold to `-x` because at `x = -2^30`, `x * 2 ==
+        // Int.MIN_VALUE`, `-(x * 2) == Int.MIN_VALUE`, and `Int.MIN_VALUE / 2 == -2^30 != +2^30`.
+        val rawNegMul = UnaryRemoteIntOp(RemoteIntOperationKey.Neg, x * 2)
+        val negMulDiv = rawNegMul / 2
+        assertThat(negMulDiv).isNotEqualTo(-x)
+        assertThat(evalInt(negMulDiv, overrides = mapOf("x" to -1_073_741_824)))
+            .isEqualTo(-1_073_741_824)
+    }
+
+    @Test
+    fun multiTermAdditive_cancelsOppositeTermsAndMergesScatteredConstants() {
+        val x = createNamedRemoteFloat("x", 6f)
+        val y = createNamedRemoteFloat("y", 4f)
+        val z = createNamedRemoteFloat("z", 2f)
+        val ix = createNamedRemoteInt("ix", 12)
+        val iy = createNamedRemoteInt("iy", 5)
+        val iz = createNamedRemoteInt("iz", 3)
+
+        assertThat(((x + y) + z) - x).isEqualTo(y + z)
+        assertThat((x + 1f) + (y + 2f)).isEqualTo((x + y) + 3f)
+        assertThat(((x + 1f) + y) + 2f).isEqualTo((x + y) + 3f)
+        assertThat(evalFloat(((x + 1f) + y) + 2f)).isEqualTo(13f)
+
+        assertThat(((ix + iy) + iz) - ix).isEqualTo(iy + iz)
+        assertThat((ix + 1) + (iy + 2)).isEqualTo((ix + iy) + 3)
+    }
+
+    @Test
+    fun multiTermAdditive_abortsCleanlyAboveMaxAdditiveTermsCap() {
+        val vars = (1..9).map { createNamedRemoteFloat("v$it", it.toFloat()) }
+        val nineSum = vars.reduce { acc, v -> acc + v }
+        val tenTerms = nineSum - vars[0]
+        assertThat(tenTerms).isInstanceOf(BinaryRemoteFloatOp::class.java)
+        val bin = tenTerms as BinaryRemoteFloatOp
+        assertThat(bin.op).isEqualTo(RemoteFloatOperationKey.Minus)
+        assertThat(bin.left).isSameInstanceAs(nineSum)
+        assertThat(bin.right).isSameInstanceAs(vars[0])
+        assertThat(evalFloat(tenTerms)).isEqualTo(44f)
+    }
+
+    @Test
+    fun likeTerms_combinesLinearCoefficientsAndGuardsNonDetAndNonFinite() {
+        val x = createNamedRemoteFloat("x", 6f)
+        val ix = createNamedRemoteInt("ix", 12)
+
+        assertThat(x + x).isEqualTo(x * 2f)
+        assertThat((x * 3f) + (x * 5f)).isEqualTo(x * 8f)
+        assertThat((x * 2f) - x).isSameInstanceAs(x)
+        assertThat(x - (x * 2f)).isEqualTo(-x)
+        assertThat((-x) - x).isEqualTo(x * (-2f))
+        assertThat(((x * 3f) + (x * (-3f))).constantValueOrNull).isEqualTo(0f)
+        assertThat((rand() + rand()) is BinaryRemoteFloatOp).isTrue()
+        assertThat(((rand() + rand()) as BinaryRemoteFloatOp).op)
+            .isEqualTo(RemoteFloatOperationKey.Plus)
+        val infExpr = x + Float.POSITIVE_INFINITY
+        assertThat(((infExpr * 2f) - infExpr).constantValueOrNull).isNull()
+        assertThat(evalFloat((infExpr * 2f) - infExpr)).isNaN()
+
+        assertThat(ix + ix).isEqualTo(ix * 2)
+        assertThat((ix * 3) + (ix * 5)).isEqualTo(ix * 8)
+        assertThat((ix * 2) - ix).isSameInstanceAs(ix)
+        assertThat((-ix) - ix).isEqualTo(ix * -2)
+        assertThat(((ix * 4) - (ix * 4)).constantValueOrNull).isEqualTo(0)
+    }
+
+    @Test
+    fun roundConstantFolding_matchesPlayerDoubleHalfUpSemantics() {
+        // `round` constant folding must match player `(float) Math.round(x)` (double-precision
+        // +0.5) on `0.49999997f` and odd integers in `[2^23, 2^24]`.
+        assertThat(round(0.49999997f.rf).constantValueOrNull).isEqualTo(0f)
+        assertThat(round(8_388_609f.rf).constantValueOrNull).isEqualTo(8_388_609f)
+    }
+
+    @Test
+    fun unaryFloatSelectLifting_liftsSafeOpsAndGuardsOutOfDomainBranches() {
+        val flag = RemoteBoolean.createNamedRemoteBoolean("flag", true)
+
+        assertThat(sin(flag.select(0f.rf, 1f.rf)))
+            .isEqualTo(flag.select(0f.rf, kotlin.math.sin(1f).rf))
+        assertThat(cos(flag.select((-1f).rf, 1f.rf)).constantValueOrNull)
+            .isEqualTo(kotlin.math.cos(1f))
+        assertThat(tan(flag.select(0f.rf, 1f.rf)))
+            .isEqualTo(flag.select(0f.rf, kotlin.math.tan(1f).rf))
+        assertThat(asin(flag.select(0f.rf, 0.5f.rf)))
+            .isEqualTo(flag.select(0f.rf, kotlin.math.asin(0.5f).rf))
+        assertThat(acos(flag.select(0f.rf, 1f.rf)))
+            .isEqualTo(flag.select(kotlin.math.acos(0f).rf, 0f.rf))
+        assertThat(atan(flag.select(0f.rf, 1f.rf)))
+            .isEqualTo(flag.select(0f.rf, kotlin.math.atan(1f).rf))
+        assertThat(exp(flag.select(0f.rf, 1f.rf)))
+            .isEqualTo(flag.select(1f.rf, kotlin.math.exp(1f).rf))
+        assertThat(ln(flag.select(1f.rf, 2f.rf)))
+            .isEqualTo(flag.select(0f.rf, kotlin.math.ln(2f).rf))
+        assertThat(log(flag.select(1f.rf, 10f.rf))).isEqualTo(flag.select(0f.rf, 1f.rf))
+        assertThat(floor(flag.select(1.7f.rf, (-1.2f).rf))).isEqualTo(flag.select(1f.rf, (-2f).rf))
+        assertThat(ceil(flag.select(1.2f.rf, (-1.7f).rf))).isEqualTo(flag.select(2f.rf, (-1f).rf))
+        assertThat(round(flag.select(0.49999997f.rf, 2.6f.rf))).isEqualTo(flag.select(0f.rf, 3f.rf))
+        assertThat(sign(flag.select((-3f).rf, 5f.rf))).isEqualTo(flag.select((-1f).rf, 1f.rf))
+        assertThat(sqrt(flag.select(4f.rf, 9f.rf))).isEqualTo(flag.select(2f.rf, 3f.rf))
+        assertThat(cbrt(flag.select(8f.rf, 27f.rf))).isEqualTo(flag.select(2f.rf, 3f.rf))
+
+        // Out-of-domain / player-diverging branches must NOT lift.
+        assertThat(sqrt(flag.select((-1f).rf, 4f.rf))).isInstanceOf(UnaryRemoteFloatOp::class.java)
+        assertThat(ln(flag.select((-1f).rf, 2f.rf))).isInstanceOf(UnaryRemoteFloatOp::class.java)
+        assertThat(acos(flag.select(2f.rf, 0f.rf))).isInstanceOf(UnaryRemoteFloatOp::class.java)
+        assertThat(cbrt(flag.select((-8f).rf, 8f.rf))).isInstanceOf(UnaryRemoteFloatOp::class.java)
+        assertThat(
+                evalFloat(cbrt(flag.select((-8f).rf, 8f.rf)), boolOverrides = mapOf("flag" to true))
+            )
+            .isNaN()
+        assertThat(cbrt(flag.select((-0.0f).rf, 8f.rf)))
+            .isInstanceOf(UnaryRemoteFloatOp::class.java)
+        assertThat(
+                evalFloat(
+                        cbrt(flag.select((-0.0f).rf, 8f.rf)),
+                        boolOverrides = mapOf("flag" to true),
+                    )
+                    .toRawBits()
+            )
+            .isEqualTo(0)
+        assertThat(round(flag.select(1e20f.rf, 2.6f.rf)))
+            .isInstanceOf(UnaryRemoteFloatOp::class.java)
+        // Constant `cbrt` on negative / `-0.0f` inputs must NOT fold via `kotlin.math.cbrt`,
+        // matching player `OP_CBRT` (`Math.pow(x, 1/3)`).
+        assertThat(cbrt((-8f).rf)).isInstanceOf(UnaryRemoteFloatOp::class.java)
+        assertThat(evalFloat(cbrt((-8f).rf))).isNaN()
+        assertThat(cbrt((-0.0f).rf)).isInstanceOf(UnaryRemoteFloatOp::class.java)
+        assertThat(evalFloat(cbrt((-0.0f).rf)).toRawBits()).isEqualTo(0)
+        // Constant `round` saturates outside 32-bit Int range, matching player `OP_ROUND`.
+        assertThat(round(1e20f.rf).constantValueOrNull).isEqualTo(Int.MAX_VALUE.toFloat())
+        assertThat(round(Float.POSITIVE_INFINITY.rf).constantValueOrNull)
+            .isEqualTo(Int.MAX_VALUE.toFloat())
+        assertThat(round((-1e20f).rf).constantValueOrNull).isEqualTo(Int.MIN_VALUE.toFloat())
+        assertThat(round(Float.NEGATIVE_INFINITY.rf).constantValueOrNull)
+            .isEqualTo(Int.MIN_VALUE.toFloat())
+        // Equal lifted select branches must NOT drop a non-deterministic condition.
+        val randCond = rand().isLessThan(0.5f.rf)
+        assertThat(abs(randCond.select((-1f).rf, 1f.rf)).constantValueOrNull).isNull()
+        assertThat(min(randCond.select(1f.rf, 2f.rf), 0f.rf).constantValueOrNull).isNull()
+    }
+
+    @Test
+    fun flattenAdditive_abortsEarlyOnDeepLeftAssociativeChain() {
+        var acc: RemoteFloat = createNamedRemoteFloat("v0", 1f)
+        for (i in 1..2_000) {
+            acc = acc + createNamedRemoteFloat("v$i", 1f)
+        }
+        assertThat(acc).isInstanceOf(BinaryRemoteFloatOp::class.java)
+    }
+
+    @Test
+    fun mutableReadOnlyAlias_doesNotDropMutabilityOnCombining() {
+        val mut = MutableRemoteFloat(3f)
+        val roAlias =
+            RemoteFloat(constantValueOrNull = null, cacheKey = mut.cacheKey) { cs ->
+                mut.arrayForCreationState(cs)
+            }
+        val directSum = roAlias + mut
+        assertThat(directSum).isInstanceOf(BinaryRemoteFloatOp::class.java)
+        assertThat((directSum as BinaryRemoteFloatOp).op).isEqualTo(RemoteFloatOperationKey.Plus)
+
+        val diffFromDouble = (roAlias * 2f) - mut
+        assertThat(diffFromDouble).isInstanceOf(BinaryRemoteFloatOp::class.java)
+        assertThat(diffFromDouble).isNotEqualTo(roAlias)
     }
 
     // endregion

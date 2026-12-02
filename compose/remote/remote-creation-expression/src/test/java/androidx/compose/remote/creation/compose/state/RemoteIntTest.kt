@@ -1355,8 +1355,9 @@ class RemoteIntTest {
     @Test
     fun toString_arithmetic() {
         val x = createNamedRemoteInt("x", 0)
-        val expr = -x * 3 + 2
-        assertThat(expr.toString()).isEqualTo("-user:x * 3 + 2")
+        val y = createNamedRemoteInt("y", 0)
+        val expr = -x * y + 2
+        assertThat(expr.toString()).isEqualTo("-user:x * user:y + 2")
     }
 
     @Test
