@@ -17,7 +17,10 @@
 package androidx.camera.camera2.pipe
 
 import com.google.common.truth.Truth.assertThat
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -101,5 +104,54 @@ internal class MemoryEstimatorTest {
 
         assertThat(estimator.canAllocateNow(400L)).isTrue()
         assertThat(estimator.canAllocateNow(401L)).isFalse()
+    }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test
+    fun impl_evictableUsageTransitions_doNotEmitOnAvailableMemoryFlow() = runTest {
+        val estimator = MemoryEstimator.create(initialCapacity = 1000L)
+        val observedAvailableMemory = mutableListOf<Long>()
+        val collectJob =
+            backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+                estimator.availableMemoryFlow.collect { observedAvailableMemory.add(it) }
+            }
+
+        estimator.incrementEvictableUsage(400L)
+        assertThat(estimator.memoryUsage.value).isEqualTo(400L)
+        assertThat(estimator.evictableMemory.value).isEqualTo(400L)
+        assertThat(estimator.availableMemory).isEqualTo(1000L)
+
+        estimator.decrementEvictableUsage(400L)
+        assertThat(estimator.memoryUsage.value).isEqualTo(0L)
+        assertThat(estimator.evictableMemory.value).isEqualTo(0L)
+        assertThat(observedAvailableMemory).containsExactly(1000L)
+
+        estimator.incrementUsage(300L)
+        assertThat(estimator.availableMemory).isEqualTo(700L)
+        estimator.incrementEvictableBytes(100L)
+        assertThat(estimator.availableMemory).isEqualTo(800L)
+        estimator.decrementEvictableBytes(100L)
+        assertThat(estimator.availableMemory).isEqualTo(700L)
+        estimator.decrementUsage(300L)
+        assertThat(estimator.availableMemory).isEqualTo(1000L)
+
+        assertThat(observedAvailableMemory)
+            .containsExactly(1000L, 700L, 800L, 700L, 1000L)
+            .inOrder()
+
+        collectJob.cancel()
+    }
+
+    @Test
+    fun impl_availableMemory_clampsAtMaxCapacityWhenEvictableExceedsUsage() = runTest {
+        val boundedEstimator = MemoryEstimator.create(initialCapacity = 1000L)
+        boundedEstimator.incrementEvictableBytes(200L)
+        assertThat(boundedEstimator.availableMemory).isEqualTo(1000L)
+        assertThat(boundedEstimator.availableMemoryFlow.first()).isEqualTo(1000L)
+
+        val unboundedEstimator = MemoryEstimator.create()
+        unboundedEstimator.incrementEvictableBytes(200L)
+        assertThat(unboundedEstimator.availableMemory).isEqualTo(Long.MAX_VALUE)
+        assertThat(unboundedEstimator.availableMemoryFlow.first()).isEqualTo(Long.MAX_VALUE)
     }
 }
