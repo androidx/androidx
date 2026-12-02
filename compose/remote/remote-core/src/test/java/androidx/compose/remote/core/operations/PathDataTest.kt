@@ -18,9 +18,16 @@ package androidx.compose.remote.core.operations
 
 import androidx.compose.remote.core.CoreDocument
 import androidx.compose.remote.core.Operations
+import androidx.compose.remote.core.RcPlatformServices
+import androidx.compose.remote.core.RcProfiles
+import androidx.compose.remote.core.RemoteComposeBuffer
 import androidx.compose.remote.core.operations.layout.RootLayoutComponent
 import androidx.compose.remote.core.testing.HeadlessRemoteContext
+import androidx.compose.remote.core.testing.SoftwareRasterPaintContext
+import androidx.compose.remote.creation.RemoteComposeWriter
+import androidx.compose.remote.creation.modifiers.RecordingModifier
 import com.google.common.truth.Truth.assertThat
+import java.io.ByteArrayInputStream
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.junit.runners.JUnit4
@@ -100,6 +107,78 @@ class PathDataTest {
 
         assertThat(loadCount).isEqualTo(EXPECTED_SINGLE_LOAD_COUNT)
         assertThat(PathData.id()).isEqualTo(Operations.DATA_PATH)
+    }
+
+    @Test
+    fun pathData_insideLayoutComponent_isRetainedAndUpdatedOnPaint() {
+        var pathId = -1
+        var dynamicX = 0f
+        val writer =
+            RemoteComposeWriter(
+                RcPlatformServices.None,
+                RemoteComposeWriter.hTag(Header.DOC_WIDTH, 200),
+                RemoteComposeWriter.hTag(Header.DOC_HEIGHT, 200),
+                RemoteComposeWriter.hTag(Header.DOC_PROFILES, RcProfiles.PROFILE_ANDROIDX),
+            )
+        dynamicX = writer.addFloatConstant(10f)
+        writer.root {
+            writer.startColumn(RecordingModifier().size(200, 200), 0, 0)
+            pathId =
+                writer.addPathData(
+                    floatArrayOf(
+                        PathData.MOVE_NAN,
+                        0f,
+                        0f,
+                        PathData.LINE_NAN,
+                        0f,
+                        0f,
+                        dynamicX,
+                        50f,
+                        PathData.CLOSE_NAN,
+                    )
+                )
+            writer.startBox(RecordingModifier().size(100, 100))
+            writer.endBox()
+            writer.endColumn()
+        }
+
+        val doc =
+            CoreDocument().apply {
+                initFromBuffer(
+                    RemoteComposeBuffer.fromInputStream(
+                        ByteArrayInputStream(writer.encodeToByteArray())
+                    )
+                )
+            }
+        var loadCount = 0
+        val context =
+            object : HeadlessRemoteContext() {
+                override fun loadPathData(instanceId: Int, winding: Int, floatPath: FloatArray) {
+                    if (instanceId == pathId) loadCount++
+                    mRemoteComposeState.putPathData(instanceId, floatPath)
+                    mRemoteComposeState.putPathWinding(instanceId, winding)
+                }
+
+                override fun getPathData(instanceId: Int): FloatArray? {
+                    return mRemoteComposeState.getPathData(instanceId)
+                }
+            }
+        context.setDocument(doc)
+        context.paintContext = SoftwareRasterPaintContext(context, 200, 200)
+        context.mWidth = 200f
+        context.mHeight = 200f
+        doc.initializeContext(context)
+        doc.paint(context, Theme.UNSPECIFIED)
+
+        assertThat(context.getPathData(pathId)).isNotNull()
+        assertThat(context.getPathData(pathId)!![6]).isEqualTo(10f)
+
+        val loadsBeforeUpdate = loadCount
+        context.loadFloat(Utils.idFromNan(dynamicX), 75f)
+        doc.paint(context, Theme.UNSPECIFIED)
+
+        assertThat(loadCount).isGreaterThan(loadsBeforeUpdate)
+        assertThat(context.getPathData(pathId)!![6]).isEqualTo(75f)
     }
 
     companion object {

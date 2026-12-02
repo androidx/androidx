@@ -38,7 +38,8 @@ import java.util.Arrays;
 import java.util.List;
 
 @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
-public class PathData extends Operation implements VariableSupport, Serializable, VariableProvider {
+public class PathData extends Operation
+        implements ComponentData, VariableSupport, Serializable, VariableProvider {
     private static final int OP_CODE = Operations.DATA_PATH;
     private static final String CLASS_NAME = "PathData";
     private static final int MAX_PATH_LENGTH = 20000;
