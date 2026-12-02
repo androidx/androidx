@@ -117,7 +117,7 @@ private fun TestCompilationArguments.toInternal(workingDir: File): CompilationSt
     val (kotlinRoot, javaRoot) =
         workingDir.resolve("src").let { it.resolve("kotlin") to it.resolve("java") }
     // copy sources based on type.
-    sources.map { it.copyTo(kotlinRootDir = kotlinRoot, javaRootDir = javaRoot) }
+    sources.forEach { it.copyTo(kotlinRootDir = kotlinRoot, javaRootDir = javaRoot) }
     return CompilationStepArguments(
         sourceSets = listOfNotNull(javaRoot.toSourceSet(), kotlinRoot.toSourceSet()),
         additionalClasspaths = classpath,

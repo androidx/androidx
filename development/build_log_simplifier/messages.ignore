@@ -253,7 +253,7 @@ w: .*\/compose\/remote\/.*.kt:[0-9]+:[0-9]+ Variable is never read\.
 w: file://\$SUPPORT/wear/watchface/watchface\-complications\-data/src/main/java/androidx/wear/watchface/complications/data/ComplicationDataEvaluator\.kt:[0-9]+:[0-9]+ Suppression of error 'MISSING_DEPENDENCY_CLASS' might compile and work, but the compiler behavior is UNSPECIFIED and WILL NOT BE PRESERVED\. Please report your use case to the Kotlin issue tracker instead: https://kotl\.in/issue
 w: file://\$SUPPORT/wear/watchface/watchface\-complications\-data/src/test/java/androidx/wear/watchface/complications/data/ComplicationDataEvaluatorTest\.kt:[0-9]+:[0-9]+ Suppression of error 'MISSING_DEPENDENCY_CLASS' might compile and work, but the compiler behavior is UNSPECIFIED and WILL NOT BE PRESERVED\. Please report your use case to the Kotlin issue tracker instead: https://kotl\.in/issue
 # > Task :graphics:graphics-shapes:linkDebugTestLinuxX64
-w: The argument '\-Xannotation\-default\-target=param\-property' is redundant for the current language version 2\.4\.
+w: The argument '\-Xannotation\-default\-target=param\-property' is redundant for the current language version .*
 # > Task :kotlinNpmInstall
 \(node:[0-9]+\) \[DEP[0-9]+\] DeprecationWarning: `url\.parse\(\)` behavior is not standardized and prone to errors that have security implications\. Use the WHATWG URL API instead\. CVEs are not issued for `url\.parse\(\)` vulnerabilities\.
 # b/553121473
@@ -292,3 +292,9 @@ WARNING: sun\.misc\.Unsafe::staticFieldBase will be removed in a future release
 WARNING: java\.lang\.System::load has been called by org\.conscrypt\.NativeLibraryUtil in an unnamed module.*
 WARNING: sun\.misc\.Unsafe::objectFieldOffset has been called by org\.jetbrains\.kotlin\.com\.intellij\.util\.containers\.Unsafe.*
 WARNING: Please consider reporting this to the maintainers of class org\.jetbrains\.kotlin\.com\.intellij\.util\.containers\.Unsafe
+# > Task :benchmark:benchmark-traceprocessor:compileKotlinJvm
+w: file://\$OUT_DIR/androidx/.*/build/generated/source/wire/.* Unnecessary non\-null assertion \(!!\) on a non-null receiver of type.*
+w: file://\$OUT_DIR/androidx/.*/build/generated/source/wire/.* This 'var' property is never written to, it can be declared as 'val'\.
+# Targeting Kotlin 2.2
+w: Language version 2\.2 is deprecated and its support will be removed in a future version of Kotlin\. Update the version to 2\.3\.
+w: There are libraries in \-friend-modules CLI argument that are not included in \-library CLI argument.*

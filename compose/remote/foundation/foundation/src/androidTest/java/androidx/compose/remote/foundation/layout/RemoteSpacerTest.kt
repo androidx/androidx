@@ -43,6 +43,7 @@ class RemoteSpacerTest {
             context = ApplicationProvider.getApplicationContext(),
         )
 
+    @Suppress("MISSING_DEPENDENCY_CLASS_IN_PARAMETER_WITH_DEFAULT_VALUE")
     @Test
     fun spacerWithBackground() = composeTestRule.runScreenshotTest {
         RemoteSpacer(modifier = RemoteModifier.size(100.rdp).background(Color.Red.rc))

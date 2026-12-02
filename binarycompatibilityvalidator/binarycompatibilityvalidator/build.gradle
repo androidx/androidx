@@ -33,10 +33,11 @@ androidXMultiplatform {
     jvm()
     sourceSets {
         jvmMain.dependencies {
-            implementation(libs.kotlinAbiTools)
+            compileOnly(libs.kotlinAbiTools)
             compileOnly(libs.kotlinCompiler)
         }
         jvmTest.dependencies {
+            implementation(libs.kotlinAbiTools)
             implementation(libs.truth)
             implementation(libs.junit)
             implementation(libs.kotlinTest)

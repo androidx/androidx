@@ -22,7 +22,6 @@ import com.google.common.truth.Truth.assertWithMessage
 import java.io.File
 import org.gradle.api.GradleException
 import org.gradle.api.file.DirectoryProperty
-import org.jetbrains.kotlin.konan.file.use
 import org.jetbrains.kotlin.konan.target.LinkerOutputKind
 import org.junit.Before
 import org.junit.Test

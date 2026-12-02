@@ -34,7 +34,7 @@ androidXMultiplatform {
         commonMain {
             dependencies {
                 implementation(project(":sqlite:sqlite-web"))
-                implementation(npm("@androidx/sqlite-web-worker", "$projectDir/web-worker"))
+                npm("@androidx/sqlite-web-worker", "$projectDir/web-worker")
             }
         }
         wasmJsMain {

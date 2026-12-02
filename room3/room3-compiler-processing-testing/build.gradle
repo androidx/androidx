@@ -65,5 +65,5 @@ androidx {
     type = SoftwareType.ANNOTATION_PROCESSOR_UTILS
     inceptionYear = "2020"
     description = "Testing helpers for Room XProcessing APIs"
-    kotlinTarget = KotlinTarget.KOTLIN_2_4
+    kotlinTarget = KotlinTarget.KOTLIN_2_5
 }
