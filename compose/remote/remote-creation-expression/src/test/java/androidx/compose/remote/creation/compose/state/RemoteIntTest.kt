@@ -679,16 +679,28 @@ class RemoteIntTest {
     }
 
     @Test
-    fun peepholeOptimization_negative() {
-        val expr = (time * 10) + 2
-        creationState.getId(expr)
+    fun peepholeOptimization_madLoweringAndNonFoldable() {
+        val madExpr = (time * 10) + 2
+        creationState.getId(madExpr)
 
-        val ops = getOperationsStrings()
-        assertThat(ops)
+        val madOps = getOperationsStrings()
+        assertThat(madOps)
             .containsExactly(
                 "VariableName[43] = \"USER:time\" type=4",
                 "IntegerConstant[43] = 100",
-                "IntegerExpression[44] = ([43] 10 * 2 +)",
+                "IntegerExpression[44] = ([43] 10 2 mad)",
+            )
+            .inOrder()
+
+        creationState = testCreationState()
+        val nonFoldable = (time + 10) * 2
+        creationState.getId(nonFoldable)
+        val nonFoldableOps = getOperationsStrings()
+        assertThat(nonFoldableOps)
+            .containsExactly(
+                "VariableName[43] = \"USER:time\" type=4",
+                "IntegerConstant[43] = 100",
+                "IntegerExpression[44] = ([43] 10 + 2 *)",
             )
             .inOrder()
     }
@@ -1314,11 +1326,12 @@ class RemoteIntTest {
         val a = (time + 123) * 456
         val b = a + 789
 
-        // 'b' should inline 'a' instead
+        // 'b' should inline 'a' and fuse `(a) + 789` into MAD instead of referencing 'a'
         val bArray = b.arrayForCreationState(creationState)
 
-        // Expected bArray: [TIME, 123, ADD, 456, MUL, 789, ADD] -> size 7
-        assertThat(bArray.size).isEqualTo(7)
+        // Expected bArray: [TIME, 123, ADD, 456, 789, MAD] -> size 6
+        assertThat(bArray.size).isEqualTo(6)
+        assertThat(bArray[5]).isEqualTo(OP_MAD)
     }
 
     @Test

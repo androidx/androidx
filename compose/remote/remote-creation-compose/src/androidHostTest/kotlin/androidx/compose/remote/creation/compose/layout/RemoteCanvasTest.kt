@@ -1397,7 +1397,7 @@ class RemoteCanvasTest {
                 "setNamedVariable(42, \"USER:x\", 1)",
                 "setNamedVariable(43, \"USER:y\", 1)",
                 "setNamedVariable(44, \"USER:z\", 1)",
-                "addAnimatedFloat(45) = ([42] [43] * [43] [44] * + [42] [44] * - )",
+                "addAnimatedFloat(45) = ([42] [43] [43] [44] * mad [42] [44] * - )",
                 "setNamedVariable(46, \"USER:cond1\", 4)",
                 "addConditionalOperations(1, ID(46), 0.0)",
                 "addPaint",

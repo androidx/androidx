@@ -26,8 +26,11 @@ internal const val OP_AND = NanEncoding.LONG_ID_OFFSET + IntegerExpressionEvalua
 internal const val OP_CLAMP = NanEncoding.LONG_ID_OFFSET + IntegerExpressionEvaluator.I_CLAMP
 internal const val OP_COPY_SIGN =
     NanEncoding.LONG_ID_OFFSET + IntegerExpressionEvaluator.I_COPY_SIGN
+internal const val OP_DECR = NanEncoding.LONG_ID_OFFSET + IntegerExpressionEvaluator.I_DECR
 internal const val OP_DIV = NanEncoding.LONG_ID_OFFSET + IntegerExpressionEvaluator.I_DIV
 internal const val OP_IFELSE = NanEncoding.LONG_ID_OFFSET + IntegerExpressionEvaluator.I_IFELSE
+internal const val OP_INCR = NanEncoding.LONG_ID_OFFSET + IntegerExpressionEvaluator.I_INCR
+internal const val OP_MAD = NanEncoding.LONG_ID_OFFSET + IntegerExpressionEvaluator.I_MAD
 internal const val OP_MAX = NanEncoding.LONG_ID_OFFSET + IntegerExpressionEvaluator.I_MAX
 internal const val OP_MIN = NanEncoding.LONG_ID_OFFSET + IntegerExpressionEvaluator.I_MIN
 internal const val OP_MOD = NanEncoding.LONG_ID_OFFSET + IntegerExpressionEvaluator.I_MOD
@@ -61,6 +64,97 @@ internal class UnaryRemoteIntOp(
 }
 
 /**
+ * Lowers a binary [RemoteInt] AST node to compact API-6 RPN [LongArray] bytecode.
+ *
+ * Performs instruction selection without changing AST structure or invalidating CSE of already
+ * written subexpressions ([hasBeenWrittenToDoc]):
+ * - `(-x) + c -> [c, x, OP_SUB]` (3 tokens instead of 4)
+ * - `(a * b) + c` / `c + (a * b)` / `(a * b) - constC -> [a, b, c, OP_MAD]` (4 tokens instead of 5)
+ * - `x + 1 -> [x, OP_INCR]` and `x - 1 -> [x, OP_DECR]` (2 tokens instead of 3)
+ */
+internal fun lowerBinaryIntOp(
+    creationState: RemoteComposeCreationState,
+    op: RemoteIntOperationKey,
+    left: RemoteInt,
+    right: RemoteInt,
+    opCode: Long,
+): LongArray {
+    when (op) {
+        RemoteIntOperationKey.Add -> {
+            val rConst = right.constantValueOrNull
+            // `(-x) + c -> [c, x, OP_SUB]` when `-x` is unshared (canonical form of `c - x`).
+            if (
+                rConst != null &&
+                    left is UnaryRemoteIntOp &&
+                    left.op == RemoteIntOperationKey.Neg &&
+                    !left.hasBeenWrittenToDoc(creationState)
+            ) {
+                return combineToLongArray(creationState, arrayOf(right, left.operand), OP_SUB)
+            }
+
+            // `(a * b) + c` / `c + (a * b)` -> `[a, b, c, OP_MAD]`
+            if (
+                left is BinaryRemoteIntOp &&
+                    left.op == RemoteIntOperationKey.Mul &&
+                    !left.hasBeenWrittenToDoc(creationState)
+            ) {
+                return combineToLongArray(
+                    creationState,
+                    arrayOf(left.left, left.right, right),
+                    OP_MAD,
+                )
+            }
+            if (
+                right is BinaryRemoteIntOp &&
+                    right.op == RemoteIntOperationKey.Mul &&
+                    !right.hasBeenWrittenToDoc(creationState)
+            ) {
+                return combineToLongArray(
+                    creationState,
+                    arrayOf(right.left, right.right, left),
+                    OP_MAD,
+                )
+            }
+
+            // `x + 1 -> [x, OP_INCR]`
+            if (rConst == 1) {
+                return combineToLongArray(creationState, arrayOf(left), OP_INCR)
+            }
+        }
+        RemoteIntOperationKey.Sub -> {
+            val rConst = right.constantValueOrNull
+            // `(a * b) - constC -> [a, b, -constC, OP_MAD]` (exact for all 32-bit Ints)
+            if (
+                rConst != null &&
+                    left is BinaryRemoteIntOp &&
+                    left.op == RemoteIntOperationKey.Mul &&
+                    !left.hasBeenWrittenToDoc(creationState)
+            ) {
+                return combineToLongArray(
+                    creationState,
+                    arrayOf(left.left, left.right),
+                    (-rConst).toLong(),
+                    OP_MAD,
+                )
+            }
+
+            // `x - 1 -> [x, OP_DECR]`
+            if (rConst == 1) {
+                return combineToLongArray(creationState, arrayOf(left), OP_DECR)
+            }
+        }
+        else -> {}
+    }
+
+    val rConst = right.constantValueOrNull
+    return if (rConst != null) {
+        combineToLongArray(creationState, arrayOf(left), rConst.toLong(), opCode)
+    } else {
+        combineToLongArray(creationState, arrayOf(left, right), opCode)
+    }
+}
+
+/**
  * Binary [RemoteInt] AST operation node retaining typed [left] and [right] operands for
  * optimization and RPN lowering.
  */
@@ -75,12 +169,7 @@ internal class BinaryRemoteIntOp(
 
     override val arrayProvider: (creationState: RemoteComposeCreationState) -> LongArray =
         { creationState ->
-            val rConst = right.constantValueOrNull
-            if (rConst != null) {
-                combineToLongArray(creationState, arrayOf(left), rConst.toLong(), opCode)
-            } else {
-                combineToLongArray(creationState, arrayOf(left, right), opCode)
-            }
+            lowerBinaryIntOp(creationState, op, left, right, opCode)
         }
 }
 
@@ -218,49 +307,17 @@ internal sealed class SelectIntCondition {
         ): LongArray =
             when (op) {
                 IntComparisonOp.LT ->
-                    combineToLongArray(
-                        creationState,
-                        arrayOf(ifFalse, ifTrue, b, a),
-                        OP_SUB,
-                        OP_IFELSE,
-                    )
+                    lowerIntDiffSelect(creationState, ifFalse, ifTrue, lhs = b, rhs = a)
                 IntComparisonOp.GT ->
-                    combineToLongArray(
-                        creationState,
-                        arrayOf(ifFalse, ifTrue, a, b),
-                        OP_SUB,
-                        OP_IFELSE,
-                    )
+                    lowerIntDiffSelect(creationState, ifFalse, ifTrue, lhs = a, rhs = b)
                 IntComparisonOp.LE ->
-                    combineToLongArray(
-                        creationState,
-                        arrayOf(ifTrue, ifFalse, a, b),
-                        OP_SUB,
-                        OP_IFELSE,
-                    )
+                    lowerIntDiffSelect(creationState, ifTrue, ifFalse, lhs = a, rhs = b)
                 IntComparisonOp.GE ->
-                    combineToLongArray(
-                        creationState,
-                        arrayOf(ifTrue, ifFalse, b, a),
-                        OP_SUB,
-                        OP_IFELSE,
-                    )
+                    lowerIntDiffSelect(creationState, ifTrue, ifFalse, lhs = b, rhs = a)
                 IntComparisonOp.EQ ->
-                    combineToLongArray(
-                        creationState,
-                        arrayOf(ifTrue, ifFalse, b, a),
-                        OP_SUB,
-                        OP_ABS,
-                        OP_IFELSE,
-                    )
+                    lowerIntAbsDiffSelect(creationState, ifTrue, ifFalse, lhs = b, rhs = a)
                 IntComparisonOp.NE ->
-                    combineToLongArray(
-                        creationState,
-                        arrayOf(ifFalse, ifTrue, b, a),
-                        OP_SUB,
-                        OP_ABS,
-                        OP_IFELSE,
-                    )
+                    lowerIntAbsDiffSelect(creationState, ifFalse, ifTrue, lhs = b, rhs = a)
             }
     }
 
@@ -307,6 +364,62 @@ internal sealed class SelectIntCondition {
 }
 
 internal typealias SealedIntCondition = SelectIntCondition
+
+/** Emits `(lhs - rhs > 0) ? whenPositive : whenNotPositive`, eliding `- 0`. */
+private fun lowerIntDiffSelect(
+    creationState: RemoteComposeCreationState,
+    whenNotPositive: RemoteInt,
+    whenPositive: RemoteInt,
+    lhs: RemoteInt,
+    rhs: RemoteInt,
+): LongArray =
+    if (rhs.constantValueOrNull == 0) {
+        combineToLongArray(
+            creationState,
+            arrayOf(whenNotPositive, whenPositive, lhs),
+            OP_IFELSE,
+        )
+    } else {
+        combineToLongArray(
+            creationState,
+            arrayOf(whenNotPositive, whenPositive, lhs, rhs),
+            OP_SUB,
+            OP_IFELSE,
+        )
+    }
+
+/** Emits `(abs(lhs - rhs) > 0) ? whenNonZero : whenZero`, eliding `0 - x` and `x - 0`. */
+private fun lowerIntAbsDiffSelect(
+    creationState: RemoteComposeCreationState,
+    whenZero: RemoteInt,
+    whenNonZero: RemoteInt,
+    lhs: RemoteInt,
+    rhs: RemoteInt,
+): LongArray =
+    when {
+        rhs.constantValueOrNull == 0 ->
+            combineToLongArray(
+                creationState,
+                arrayOf(whenZero, whenNonZero, lhs),
+                OP_ABS,
+                OP_IFELSE,
+            )
+        lhs.constantValueOrNull == 0 ->
+            combineToLongArray(
+                creationState,
+                arrayOf(whenZero, whenNonZero, rhs),
+                OP_ABS,
+                OP_IFELSE,
+            )
+        else ->
+            combineToLongArray(
+                creationState,
+                arrayOf(whenZero, whenNonZero, lhs, rhs),
+                OP_SUB,
+                OP_ABS,
+                OP_IFELSE,
+            )
+    }
 
 /**
  * Select expression choosing between [ifTrue] and [ifFalse] based on [condition].

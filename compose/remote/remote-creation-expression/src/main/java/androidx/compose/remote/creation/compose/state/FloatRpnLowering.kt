@@ -108,6 +108,190 @@ internal fun lowerFloatNegation(
 }
 
 /**
+ * Lowers a binary [RemoteFloat] AST node to compact API-6 RPN [FloatArray] bytecode.
+ *
+ * Performs instruction selection without changing AST structure or invalidating CSE of already
+ * written subexpressions ([hasBeenWrittenToDoc]):
+ * - `(-x) + c -> [c, x, SUB]` (3 tokens instead of 5)
+ * - `(a * a) + (b * b) -> [a, b, SQUARE_SUM]` (3 tokens instead of 7)
+ * - `(a * b) + c` / `c + (a * b)` / `(a * b) - constC -> [a, b, c, MAD]` (4 tokens instead of 5)
+ * - `(a / 2^k) +/- constC -> [a, 2^-k, +/-c, MAD]` (exact power-of-2 reciprocal fused into MAD)
+ * - `x * x -> [x, SQUARE]` (2 tokens instead of 3+, evaluating `x` once)
+ */
+internal fun lowerBinaryFloatOp(
+    creationState: RemoteComposeCreationState,
+    op: RemoteFloatOperationKey,
+    left: RemoteFloat,
+    right: RemoteFloat,
+    opCode: Float,
+): FloatArray {
+    when (op) {
+        RemoteFloatOperationKey.Plus -> {
+            val rConst = right.constantValueOrNull
+            // `(-x) + c -> [c, x, SUB]` when `-x` is unshared (canonical form of `c - x`).
+            if (
+                rConst != null &&
+                    left is UnaryRemoteFloatOp &&
+                    left.op == RemoteFloatOperationKey.UnaryMinus &&
+                    !left.hasBeenWrittenToDoc(creationState)
+            ) {
+                return combineToFloatArray(
+                    creationState,
+                    arrayOf(right, left.operand),
+                    AnimatedFloatExpression.SUB,
+                )
+            }
+
+            // `(a * a) + (b * b) -> [a, b, SQUARE_SUM]` for unshared deterministic squares.
+            val leftSq = matchUnsharedSquareBase(left, creationState)
+            val rightSq = matchUnsharedSquareBase(right, creationState)
+            if (leftSq != null && rightSq != null) {
+                return combineToFloatArray(
+                    creationState,
+                    arrayOf(leftSq, rightSq),
+                    AnimatedFloatExpression.SQUARE_SUM,
+                )
+            }
+
+            // `(a * b) + c` or `(a / 2^k) + c` -> `[a, b, c, MAD]`
+            tryLowerFloatMad(creationState, product = left, addend = right)?.let {
+                return it
+            }
+            tryLowerFloatMad(creationState, product = right, addend = left)?.let {
+                return it
+            }
+        }
+        RemoteFloatOperationKey.Minus -> {
+            val rConst = right.constantValueOrNull
+            if (rConst != null && rConst.isFinite()) {
+                tryLowerFloatMadConstAddend(creationState, product = left, addendConst = -rConst)
+                    ?.let {
+                        return it
+                    }
+            }
+        }
+        RemoteFloatOperationKey.Times -> {
+            if (left.cacheKey == right.cacheKey && left.cacheKey.isDeterministic()) {
+                return combineToFloatArray(
+                    creationState,
+                    arrayOf(left),
+                    AnimatedFloatExpression.SQUARE,
+                )
+            }
+        }
+        RemoteFloatOperationKey.Pow -> {
+            if (right.constantValueOrNull == 2f) {
+                return combineToFloatArray(
+                    creationState,
+                    arrayOf(left),
+                    AnimatedFloatExpression.SQUARE,
+                )
+            }
+        }
+        else -> {}
+    }
+
+    val rConst = right.constantValueOrNull
+    return if (rConst != null) {
+        combineToFloatArray(creationState, arrayOf(left), rConst, opCode)
+    } else {
+        combineToFloatArray(creationState, arrayOf(left, right), opCode)
+    }
+}
+
+private fun matchUnsharedSquareBase(
+    expr: RemoteFloat,
+    creationState: RemoteComposeCreationState,
+): RemoteFloat? {
+    if (expr !is BinaryRemoteFloatOp || expr.hasBeenWrittenToDoc(creationState)) return null
+    return when (expr.op) {
+        RemoteFloatOperationKey.Times ->
+            if (expr.left.cacheKey == expr.right.cacheKey && expr.left.cacheKey.isDeterministic()) {
+                expr.left
+            } else {
+                null
+            }
+        RemoteFloatOperationKey.Pow -> if (expr.right.constantValueOrNull == 2f) expr.left else null
+        else -> null
+    }
+}
+
+private fun tryLowerFloatMad(
+    creationState: RemoteComposeCreationState,
+    product: RemoteFloat,
+    addend: RemoteFloat,
+): FloatArray? {
+    if (product !is BinaryRemoteFloatOp || product.hasBeenWrittenToDoc(creationState)) return null
+    if (product.op == RemoteFloatOperationKey.Times) {
+        if (
+            product.left.cacheKey == product.right.cacheKey &&
+                product.left.cacheKey.isDeterministic()
+        ) {
+            return null
+        }
+        return combineToFloatArray(
+            creationState,
+            arrayOf(product.left, product.right, addend),
+            AnimatedFloatExpression.MAD,
+        )
+    }
+    val reciprocal = extractExactPowerOfTwoReciprocal(product) ?: return null
+    return combineToFloatArray(
+        creationState,
+        arrayOf(product.left, RemoteFloat(reciprocal), addend),
+        AnimatedFloatExpression.MAD,
+    )
+}
+
+private fun tryLowerFloatMadConstAddend(
+    creationState: RemoteComposeCreationState,
+    product: RemoteFloat,
+    addendConst: Float,
+): FloatArray? {
+    if (product !is BinaryRemoteFloatOp || product.hasBeenWrittenToDoc(creationState)) return null
+    if (product.op == RemoteFloatOperationKey.Times) {
+        if (
+            product.left.cacheKey == product.right.cacheKey &&
+                product.left.cacheKey.isDeterministic()
+        ) {
+            return null
+        }
+        return combineToFloatArray(
+            creationState,
+            arrayOf(product.left, product.right),
+            addendConst,
+            AnimatedFloatExpression.MAD,
+        )
+    }
+    val reciprocal = extractExactPowerOfTwoReciprocal(product) ?: return null
+    return combineToFloatArray(
+        creationState,
+        arrayOf(product.left),
+        reciprocal,
+        addendConst,
+        AnimatedFloatExpression.MAD,
+    )
+}
+
+/**
+ * Returns `1f / d` if [expr] is `x / d` where `d` is a finite non-zero exact power of two (other
+ * than `1f`, which collapses `x / 1f` to `x`) whose reciprocal is a normal float (so `x / d` and
+ * `x * (1f / d)` are bit-exact in IEEE-754).
+ */
+private fun extractExactPowerOfTwoReciprocal(expr: BinaryRemoteFloatOp): Float? {
+    if (expr.op != RemoteFloatOperationKey.Div) return null
+    val d = expr.right.constantValueOrNull ?: return null
+    if (!d.isFinite() || d == 0f || d == 1f) return null
+    if ((d.toRawBits() and 0x007FFFFF) != 0) return null
+    val reciprocal = 1f / d
+    return if (reciprocal.isFinite() && kotlin.math.abs(reciprocal) >= java.lang.Float.MIN_NORMAL) {
+        reciprocal
+    } else {
+        null
+    }
+}
+
+/**
  * Binary [RemoteFloat] AST operation node retaining typed [left] and [right] operands for
  * optimization and RPN lowering.
  */
@@ -122,12 +306,7 @@ internal class BinaryRemoteFloatOp(
 
     override val arrayProvider: (creationState: RemoteComposeCreationState) -> FloatArray =
         { creationState ->
-            val rConst = right.constantValueOrNull
-            if (rConst != null) {
-                combineToFloatArray(creationState, arrayOf(left), rConst, opCode)
-            } else {
-                combineToFloatArray(creationState, arrayOf(left, right), opCode)
-            }
+            lowerBinaryFloatOp(creationState, op, left, right, opCode)
         }
 }
 
@@ -262,53 +441,42 @@ internal sealed class SelectFloatCondition {
             creationState: RemoteComposeCreationState,
             ifFalse: RemoteFloat,
             ifTrue: RemoteFloat,
-        ): FloatArray =
-            when (op) {
-                FloatComparisonOp.LT ->
-                    combineToFloatArray(
-                        creationState,
-                        arrayOf(ifFalse, ifTrue, b, a),
-                        AnimatedFloatExpression.SUB,
-                        AnimatedFloatExpression.IFELSE,
-                    )
-                FloatComparisonOp.GT ->
-                    combineToFloatArray(
-                        creationState,
-                        arrayOf(ifFalse, ifTrue, a, b),
-                        AnimatedFloatExpression.SUB,
-                        AnimatedFloatExpression.IFELSE,
-                    )
-                FloatComparisonOp.LE ->
-                    combineToFloatArray(
-                        creationState,
-                        arrayOf(ifTrue, ifFalse, a, b),
-                        AnimatedFloatExpression.SUB,
-                        AnimatedFloatExpression.IFELSE,
-                    )
-                FloatComparisonOp.GE ->
-                    combineToFloatArray(
-                        creationState,
-                        arrayOf(ifTrue, ifFalse, b, a),
-                        AnimatedFloatExpression.SUB,
-                        AnimatedFloatExpression.IFELSE,
-                    )
-                FloatComparisonOp.EQ ->
-                    combineToFloatArray(
-                        creationState,
-                        arrayOf(ifTrue, ifFalse, b, a),
-                        AnimatedFloatExpression.SUB,
-                        AnimatedFloatExpression.ABS,
-                        AnimatedFloatExpression.IFELSE,
-                    )
-                FloatComparisonOp.NE ->
-                    combineToFloatArray(
-                        creationState,
-                        arrayOf(ifFalse, ifTrue, b, a),
-                        AnimatedFloatExpression.SUB,
-                        AnimatedFloatExpression.ABS,
-                        AnimatedFloatExpression.IFELSE,
-                    )
+        ): FloatArray {
+            // API-6 `STEP` computes `(stack[sp-1] > stack[sp]) ? 1f : 0f`, matching `IFELSE`
+            // semantics (including `NaN -> 0f`) in 3 tokens instead of 6. Require positive zero
+            // (`toRawBits() == 0`) so `-0.0f` is not silently converted to `+0.0f`.
+            if (ifFalse.constantValueOrNull?.toRawBits() == 0 && ifTrue.constantValueOrNull == 1f) {
+                when (op) {
+                    FloatComparisonOp.GT ->
+                        return combineToFloatArray(
+                            creationState,
+                            arrayOf(a, b),
+                            AnimatedFloatExpression.STEP,
+                        )
+                    FloatComparisonOp.LT ->
+                        return combineToFloatArray(
+                            creationState,
+                            arrayOf(b, a),
+                            AnimatedFloatExpression.STEP,
+                        )
+                    else -> {}
+                }
             }
+            return when (op) {
+                FloatComparisonOp.LT ->
+                    lowerFloatDiffSelect(creationState, ifFalse, ifTrue, lhs = b, rhs = a)
+                FloatComparisonOp.GT ->
+                    lowerFloatDiffSelect(creationState, ifFalse, ifTrue, lhs = a, rhs = b)
+                FloatComparisonOp.LE ->
+                    lowerFloatDiffSelect(creationState, ifTrue, ifFalse, lhs = a, rhs = b)
+                FloatComparisonOp.GE ->
+                    lowerFloatDiffSelect(creationState, ifTrue, ifFalse, lhs = b, rhs = a)
+                FloatComparisonOp.EQ ->
+                    lowerFloatAbsDiffSelect(creationState, ifTrue, ifFalse, lhs = b, rhs = a)
+                FloatComparisonOp.NE ->
+                    lowerFloatAbsDiffSelect(creationState, ifFalse, ifTrue, lhs = b, rhs = a)
+            }
+        }
     }
 
     /**
@@ -359,6 +527,62 @@ internal sealed class SelectFloatCondition {
 
 internal typealias SealedFloatCondition = SelectFloatCondition
 
+/** Emits `(lhs - rhs > 0) ? whenPositive : whenNotPositive`, eliding `- 0f`. */
+private fun lowerFloatDiffSelect(
+    creationState: RemoteComposeCreationState,
+    whenNotPositive: RemoteFloat,
+    whenPositive: RemoteFloat,
+    lhs: RemoteFloat,
+    rhs: RemoteFloat,
+): FloatArray =
+    if (rhs.constantValueOrNull == 0f) {
+        combineToFloatArray(
+            creationState,
+            arrayOf(whenNotPositive, whenPositive, lhs),
+            AnimatedFloatExpression.IFELSE,
+        )
+    } else {
+        combineToFloatArray(
+            creationState,
+            arrayOf(whenNotPositive, whenPositive, lhs, rhs),
+            AnimatedFloatExpression.SUB,
+            AnimatedFloatExpression.IFELSE,
+        )
+    }
+
+/** Emits `(abs(lhs - rhs) > 0) ? whenNonZero : whenZero`, eliding `0f - x` and `x - 0f`. */
+private fun lowerFloatAbsDiffSelect(
+    creationState: RemoteComposeCreationState,
+    whenZero: RemoteFloat,
+    whenNonZero: RemoteFloat,
+    lhs: RemoteFloat,
+    rhs: RemoteFloat,
+): FloatArray =
+    when {
+        rhs.constantValueOrNull == 0f ->
+            combineToFloatArray(
+                creationState,
+                arrayOf(whenZero, whenNonZero, lhs),
+                AnimatedFloatExpression.ABS,
+                AnimatedFloatExpression.IFELSE,
+            )
+        lhs.constantValueOrNull == 0f ->
+            combineToFloatArray(
+                creationState,
+                arrayOf(whenZero, whenNonZero, rhs),
+                AnimatedFloatExpression.ABS,
+                AnimatedFloatExpression.IFELSE,
+            )
+        else ->
+            combineToFloatArray(
+                creationState,
+                arrayOf(whenZero, whenNonZero, lhs, rhs),
+                AnimatedFloatExpression.SUB,
+                AnimatedFloatExpression.ABS,
+                AnimatedFloatExpression.IFELSE,
+            )
+    }
+
 /**
  * Select expression choosing between [ifTrue] and [ifFalse] based on [condition].
  *
@@ -402,6 +626,9 @@ internal fun RemoteFloat.writeFloatToDocument(creationState: RemoteComposeCreati
         return NanEncoding.idFromNan(array[0])
     }
 
+    if (!cacheKey.isDeterministic()) {
+        return creationState.document.addFloatExpression(*array).id
+    }
     return creationState.getOrPutFloatExpressionId(array, animation = null) {
         creationState.document.addFloatExpression(*array)
     }
