@@ -27,8 +27,6 @@ import androidx.compose.foundation.contextmenu.contextMenuItemInteraction
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.PlatformSelectionBehaviorsRule
 import androidx.compose.foundation.text.contextmenu.ProcessTextApi23Impl
-import androidx.compose.foundation.text.contextmenu.test.ContextMenuFlagFlipperRunner
-import androidx.compose.foundation.text.contextmenu.test.ContextMenuFlagSuppress
 import androidx.compose.foundation.text.input.internal.selection.FakeClipboard
 import androidx.compose.foundation.text.selection.gestures.util.longPress
 import androidx.compose.runtime.CompositionLocalProvider
@@ -53,6 +51,7 @@ import androidx.compose.ui.test.performTrackpadInput
 import androidx.compose.ui.test.rightClick
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.unit.lerp
+import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.MediumTest
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.test.runTest
@@ -62,7 +61,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 
 @MediumTest
-@RunWith(ContextMenuFlagFlipperRunner::class)
+@RunWith(AndroidJUnit4::class)
 open class SelectionContainerContextMenuTest {
 
     @get:Rule val rule = createComposeRule()
@@ -279,7 +278,6 @@ open class SelectionContainerContextMenuTest {
 
     @Ignore("b/534893012")
     @Test
-    @ContextMenuFlagSuppress(suppressedFlagValue = false)
     fun contextMenu_onClickProcessText() {
         val text = "abc def ghi"
 
@@ -302,7 +300,6 @@ open class SelectionContainerContextMenuTest {
 
     @Ignore("b/534893012")
     @Test
-    @ContextMenuFlagSuppress(suppressedFlagValue = false)
     fun contextMenu_processText_itemsMatch() = runCorrectItemsTest { _ ->
         rule.assertContextMenuItem(
             label = ContextMenuItemLabels.PROCESS_TEXT_1,

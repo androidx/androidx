@@ -16,6 +16,8 @@
 
 package androidx.compose.foundation.text.contextmenu.test
 
+import androidx.compose.foundation.ComposeFoundationFlags
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.text.contextmenu.modifier.ToolbarRequester
 
 internal class FakeToolbarRequester : ToolbarRequester() {
@@ -31,5 +33,20 @@ internal class FakeToolbarRequester : ToolbarRequester() {
     override fun hide() {
         hideCount++
         shown = false
+    }
+}
+
+/**
+ * Runs [block] with [ComposeFoundationFlags.isNewContextMenuEnabled] set to `false` and restores
+ * its previous value afterwards.
+ */
+@OptIn(ExperimentalFoundationApi::class)
+internal fun withNewContextMenuDisabled(block: () -> Unit) {
+    val previous = ComposeFoundationFlags.isNewContextMenuEnabled
+    ComposeFoundationFlags.isNewContextMenuEnabled = false
+    try {
+        block()
+    } finally {
+        ComposeFoundationFlags.isNewContextMenuEnabled = previous
     }
 }

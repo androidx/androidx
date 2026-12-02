@@ -32,8 +32,6 @@ import androidx.compose.foundation.text.contextmenu.data.TextContextMenuKeys.Loo
 import androidx.compose.foundation.text.contextmenu.data.TextContextMenuKeys.PasteKey
 import androidx.compose.foundation.text.contextmenu.data.TextContextMenuKeys.SelectAllKey
 import androidx.compose.foundation.text.contextmenu.provider.LocalTextContextMenuDropdownProvider
-import androidx.compose.foundation.text.contextmenu.test.ContextMenuFlagFlipperRunner
-import androidx.compose.foundation.text.contextmenu.test.ContextMenuFlagSuppress
 import androidx.compose.foundation.text.contextmenu.test.FakeTextContextMenuProvider
 import androidx.compose.foundation.text.contextmenu.test.assertItems
 import androidx.compose.foundation.text.input.TextFieldState
@@ -56,6 +54,7 @@ import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.input.VisualTransformation
+import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.MediumTest
 import androidx.test.filters.SdkSuppress
 import kotlinx.coroutines.CoroutineScope
@@ -66,8 +65,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 
 @MediumTest
-@RunWith(ContextMenuFlagFlipperRunner::class)
-@ContextMenuFlagSuppress(suppressedFlagValue = false)
+@RunWith(AndroidJUnit4::class)
 class TextFieldTextContextMenuBuilderTest : FocusedWindowTest {
     @get:Rule val rule = createComposeRule()
 

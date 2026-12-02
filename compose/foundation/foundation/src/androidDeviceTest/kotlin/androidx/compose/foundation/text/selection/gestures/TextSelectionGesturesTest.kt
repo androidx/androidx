@@ -16,7 +16,6 @@
 
 package androidx.compose.foundation.text.selection.gestures
 
-import androidx.compose.foundation.text.contextmenu.test.ContextMenuFlagSuppress
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.text.selection.SelectionState
 import androidx.compose.foundation.text.selection.gestures.AbstractSelectionGesturesTest.HorizontalDirection.START
@@ -1122,19 +1121,16 @@ internal abstract class TextSelectionGesturesTest : AbstractSelectionGesturesTes
         asserter.assert()
     }
 
-    @ContextMenuFlagSuppress(false)
     @Test
     fun whenTrackpad_thenSingleClickAndDragUpToEndPadding_selectsCharacters() {
         trackpadClickThenDragUpToPaddingTest(numClicks = 1, endSelection = 13 to 5)
     }
 
-    @ContextMenuFlagSuppress(false)
     @Test
     fun whenTrackpad_thenDoubleClickAndDragUpToEndPadding_selectsWords() {
         trackpadClickThenDragUpToPaddingTest(numClicks = 2, endSelection = 17 to 0)
     }
 
-    @ContextMenuFlagSuppress(false)
     @Test
     fun whenTrackpad_thenTripleClickAndDragUpToEndPadding_selectsParagraph() {
         trackpadClickThenDragUpToPaddingTest(numClicks = 3, endSelection = 23 to 0)
