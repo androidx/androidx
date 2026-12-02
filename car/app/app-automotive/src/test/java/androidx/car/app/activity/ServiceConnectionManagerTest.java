@@ -34,9 +34,13 @@ import static org.robolectric.Shadows.shadowOf;
 
 import android.app.Application;
 import android.content.ComponentName;
+import android.content.Context;
+import android.content.ContextWrapper;
 import android.content.Intent;
 import android.content.IntentFilter;
+import android.content.ServiceConnection;
 import android.content.pm.PackageManager;
+import android.os.Build;
 import android.os.RemoteException;
 import android.util.Log;
 
@@ -152,6 +156,51 @@ public class ServiceConnectionManagerTest {
 
         assertThat(SessionInfoIntentEncoder.decode(intentArgumentCaptor.getValue())).isEqualTo(
                 DEFAULT_SESSION_INFO);
+    }
+
+    @Test
+    @Config(sdk = {Build.VERSION_CODES.UPSIDE_DOWN_CAKE, Config.TARGET_SDK})
+    public void testBind_api34AndAbove_includesAllowActivityStartsFlag() {
+        int capturedFlags = bindAndCaptureFlags();
+
+        assertThat(capturedFlags)
+                .isEqualTo(
+                        Context.BIND_AUTO_CREATE
+                                | Context.BIND_INCLUDE_CAPABILITIES
+                                | Context.BIND_ALLOW_ACTIVITY_STARTS);
+    }
+
+    @Test
+    @Config(sdk = {Build.VERSION_CODES.TIRAMISU})
+    public void testBind_belowApi34_omitsAllowActivityStartsFlag() {
+        int capturedFlags = bindAndCaptureFlags();
+
+        assertThat(capturedFlags)
+                .isEqualTo(Context.BIND_AUTO_CREATE | Context.BIND_INCLUDE_CAPABILITIES);
+    }
+
+    private int bindAndCaptureFlags() {
+        setupCarAppActivityForTesting();
+        int[] capturedFlags = new int[1];
+        Context context =
+                new ContextWrapper(ApplicationProvider.getApplicationContext()) {
+                    @Override
+                    public boolean bindService(Intent service, ServiceConnection conn, int flags) {
+                        capturedFlags[0] = flags;
+                        return super.bindService(service, conn, flags);
+                    }
+                };
+        ServiceConnectionManager manager =
+                new ServiceConnectionManager(
+                        context,
+                        mFakeCarAppServiceComponent,
+                        DEFAULT_SESSION_INFO,
+                        mock(ServiceConnectionManager.ServiceConnectionListener.class));
+
+        manager.bind(TEST_INTENT, mock(ICarAppActivity.class), TEST_DISPLAY_ID);
+        mMainLooper.idle();
+        assertThat(manager.isBound()).isTrue();
+        return capturedFlags[0];
     }
 
     @Test
