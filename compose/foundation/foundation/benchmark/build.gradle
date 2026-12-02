@@ -57,7 +57,7 @@ dependencies {
     androidTestImplementation(project(":compose:ui:ui-text:ui-text-benchmark"))
     androidTestImplementation(project(":compose:foundation:foundation-layout"))
     androidTestImplementation(project(":compose:foundation:foundation"))
-    androidTestImplementation(project(":compose:material:material"))
+    androidTestImplementation("androidx.compose.material:material:1.13.1")
     androidTestImplementation(project(":compose:benchmark-utils"))
     androidTestImplementation(libs.testRules)
     androidTestImplementation(libs.junit)

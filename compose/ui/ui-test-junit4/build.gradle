@@ -69,7 +69,7 @@ androidXMultiplatform {
         androidDeviceTest.dependencies {
             implementation(project(":compose:animation:animation"))
             implementation(project(":compose:test-utils"))
-            implementation(project(":compose:material:material"))
+            implementation("androidx.compose.material:material:1.13.1")
             implementation("androidx.fragment:fragment-testing:1.4.1")
             implementation(libs.testRules)
             implementation(libs.testRunner)

@@ -46,7 +46,7 @@ dependencies {
     androidTestImplementation("androidx.activity:activity:1.7.2")
     androidTestImplementation("androidx.fragment:fragment-ktx:1.6.2")
     androidTestImplementation("androidx.lifecycle:lifecycle-viewmodel:2.8.2")
-    androidTestImplementation(project(":compose:material:material"))
+    androidTestImplementation("androidx.compose.material:material:1.13.1")
     androidTestImplementation(project(":compose:runtime:runtime"))
     androidTestImplementation(project(":compose:ui:ui"))
     androidTestImplementation(project(":compose:ui:ui-test"))

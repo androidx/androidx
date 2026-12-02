@@ -45,7 +45,7 @@ dependencies {
     androidTestImplementation("androidx.annotation:annotation:1.8.1")
     androidTestImplementation("androidx.compose.foundation:foundation-layout:1.6.0")
     androidTestImplementation(project(":compose:ui:ui-test-junit4"))
-    androidTestImplementation(project(":compose:material:material"))
+    androidTestImplementation("androidx.compose.material:material:1.13.1")
     androidTestRuntimeOnly(project(":compose:test-utils"))
     androidTestImplementation(project(":compose:foundation:foundation"))
     androidTestImplementation(project(":compose:runtime:runtime"))

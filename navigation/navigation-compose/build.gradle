@@ -95,7 +95,7 @@ androidXMultiplatform {
             implementation(project(":compose:ui:ui-text"))
             implementation(project(":compose:ui:ui-tooling-preview"))
             implementation(project(":compose:ui:ui-unit"))
-            implementation(project(":compose:material:material"))
+            implementation("androidx.compose.material:material:1.13.1")
             implementation(project(":compose:test-utils"))
             implementation(project(":compose:ui:ui-test-junit4"))
             implementation(project(":compose:ui:ui-tooling"))
