@@ -936,6 +936,20 @@ class BackupRestoreControllerImplTest {
         assertEquals(controller, controller.uninstallAppAsync().get())
     }
 
+    @Test
+    fun asyncMethodsPropagateRepeatedFailuresOnTheSameDevice() {
+        device.onShell { command ->
+            if (command.startsWith("pm clear")) shellOutput(stderr = "Failed\n", exitCode = 1)
+            else null
+        }
+
+        val first = assertFailsWith<ExecutionException> { controller.clearAppDataAsync().get() }
+        val second = assertFailsWith<ExecutionException> { controller.clearAppDataAsync().get() }
+
+        assertIs<IOException>(first.cause)
+        assertIs<IOException>(second.cause)
+    }
+
     /** Other controllers can run on the same session, so closing one must leave it open. */
     @Test
     fun closeLeavesTheAdbSessionOpen() {
@@ -950,8 +964,49 @@ class BackupRestoreControllerImplTest {
 
         val archive = controller.performBackup(BackupTransportMode.LOCAL, tempFolder.root.toPath())
 
-        assertEquals(tempFolder.root.toPath().resolve("backup_local_device.zip"), archive)
+        assertEquals(tempFolder.root.toPath(), archive.parent)
+        assertTrue(
+            Regex("""backup_local_[0-9a-f-]+\.zip""").matches(archive.fileName.toString()),
+            archive.fileName.toString(),
+        )
         assertTrue(archive.toFile().isFile)
+    }
+
+    @Test
+    fun performBackupGivesUniqueNamesToRepeatedBackupsInTheSameDirectory() = runBlocking {
+        onHealthyDevice()
+        var backupIndex = 0
+        onServiceBackup = { path ->
+            writeServiceArchive(path, appBackup = "payload-${++backupIndex}".toByteArray())
+        }
+        val dir = outputDir()
+
+        val localFirst = controller.performBackup(LOCAL, dir)
+        val localSecond = controller.performBackup(LOCAL, dir)
+        val cloudFirst = controller.performBackup(CLOUD, dir)
+        val cloudSecond = controller.performBackup(CLOUD, dir)
+
+        assertEquals(4, setOf(localFirst, localSecond, cloudFirst, cloudSecond).size)
+        assertTrue(localFirst.toFile().isFile)
+        assertTrue(localSecond.toFile().isFile)
+        assertTrue(cloudFirst.toFile().isFile)
+        assertTrue(cloudSecond.toFile().isFile)
+        ZipFile(cloudFirst.toFile()).use { zip ->
+            assertEquals(
+                "payload-1",
+                zip.getInputStream(zip.getEntry(BackupService.APP_DATA_FILE))
+                    .readBytes()
+                    .decodeToString(),
+            )
+        }
+        ZipFile(cloudSecond.toFile()).use { zip ->
+            assertEquals(
+                "payload-2",
+                zip.getInputStream(zip.getEntry(BackupService.APP_DATA_FILE))
+                    .readBytes()
+                    .decodeToString(),
+            )
+        }
     }
 
     @Test
@@ -961,7 +1016,7 @@ class BackupRestoreControllerImplTest {
         controller.performRestore(localArchive())
 
         assertEquals(
-            listOf("dumpsys backup", "bmgr list transports", "bmgr restore 1 $PACKAGE"),
+            listOf("date +%s", "dumpsys backup", "bmgr list transports", "bmgr restore 1 $PACKAGE"),
             device.commands,
         )
     }
@@ -1024,7 +1079,12 @@ class BackupRestoreControllerImplTest {
     fun performBackupReturnsTheArchiveOfACloudBackup() = runBlocking {
         val archive = controller.performBackup(BackupTransportMode.CLOUD_ENCRYPTED, outputDir())
 
-        assertEquals(outputDir().resolve("backup_cloud_encrypted_device.zip"), archive)
+        assertEquals(outputDir(), archive.parent)
+        assertTrue(
+            Regex("""backup_cloud_encrypted_[0-9a-f-]+\.zip""")
+                .matches(archive.fileName.toString()),
+            archive.fileName.toString(),
+        )
         assertTrue(archive.toFile().isFile)
     }
 
@@ -1064,7 +1124,7 @@ class BackupRestoreControllerImplTest {
                 "allow backups (android:allowBackup=\"false\")",
             e.message,
         )
-        assertFalse(outputDir().resolve("backup_cloud_encrypted_device.zip").toFile().exists())
+        assertTrue(outputDir().toFile().list().isNullOrEmpty())
     }
 
     @Test
@@ -1089,7 +1149,7 @@ class BackupRestoreControllerImplTest {
             }
         }
 
-        assertFalse(outputDir().resolve("backup_device_to_device_device.zip").toFile().exists())
+        assertTrue(outputDir().toFile().list().isNullOrEmpty())
     }
 
     @Test
@@ -1155,11 +1215,14 @@ class BackupRestoreControllerImplTest {
                 }
             }
 
-        assertEquals(
-            "Failed to remove authentication data from backup_cloud_unencrypted_device.zip",
+        assertTrue(
+            Regex(
+                    """Failed to remove authentication data from backup_cloud_unencrypted_[0-9a-f-]+\.zip"""
+                )
+                .matches(e.message.orEmpty()),
             e.message,
         )
-        assertFalse(outputDir().resolve("backup_cloud_unencrypted_device.zip").toFile().exists())
+        assertTrue(outputDir().toFile().list().isNullOrEmpty())
     }
 
     @Test
@@ -1344,6 +1407,130 @@ class BackupRestoreControllerImplTest {
         val e = assertFailsWith<IOException> { runBlocking { controller.performRestore(archive) } }
 
         assertTrue(e.message.orEmpty().contains("INELIGIBLE_FIRST_PARTY"), e.message)
+    }
+
+    @Test
+    fun performRestoreThrowsWhenAndroidSkipsALocalRestoreForVersionDowngrade() {
+        onHealthyDevice { command ->
+            when {
+                command == "date +%s" -> shellOutput("1700000000\n")
+                command.startsWith("logcat") ->
+                    shellOutput(
+                        "10-14 07:21:50.666   686  1708 I BackupManagerService: " +
+                            "Package $PACKAGE: Source version 14 > installed version 13\n"
+                    )
+                else -> null
+            }
+        }
+
+        val e =
+            assertFailsWith<IOException> {
+                runBlocking { controller.performRestore(localArchive()) }
+            }
+
+        assertTrue(
+            e.message.orEmpty().contains("source version 14 > installed version 13"),
+            e.message,
+        )
+        assertTrue(
+            e.message.orEmpty().contains("android:restoreAnyVersion=\"true\""),
+            e.message,
+        )
+        assertEquals("logcat -d -t 1700000000.000", device.commands.last())
+    }
+
+    @Test
+    fun performRestoreThrowsWhenAndroidSkipsRestoreForSignatureMismatchOrMissingMetadata() {
+        val cases =
+            listOf(
+                "Signature mismatch restoring $PACKAGE" to "signing certificate",
+                "No metadata for $PACKAGE" to "package metadata (@pm@) is missing",
+            )
+        for ((logLine, expectedPhrase) in cases) {
+            onHealthyDevice { command ->
+                when {
+                    command == "date +%s" -> shellOutput("1700000000\n")
+                    command.startsWith("logcat") ->
+                        shellOutput(
+                            "10-14 07:21:50.666   686  1708 W BackupManagerService: $logLine\n"
+                        )
+                    else -> null
+                }
+            }
+
+            val localError =
+                assertFailsWith<IOException> {
+                    runBlocking { controller.performRestore(localArchive()) }
+                }
+            assertTrue(localError.message.orEmpty().contains(expectedPhrase), localError.message)
+
+            val cloudArchive = tempFolder.newFile().toPath()
+            writeServiceArchive(cloudArchive, appBackup = byteArrayOf(1, 2))
+            val cloudError =
+                assertFailsWith<IOException> {
+                    runBlocking { controller.performRestore(cloudArchive) }
+                }
+            assertTrue(cloudError.message.orEmpty().contains(expectedPhrase), cloudError.message)
+        }
+    }
+
+    @Test
+    fun performRestoreReportsMissingPmMetadataEvenWhenLocalBmgrFailsWithTransportError() {
+        onHealthyDevice { command ->
+            when {
+                command == "date +%s" -> shellOutput("1700000000\n")
+                command == "bmgr restore 1 $PACKAGE" ->
+                    shellOutput(
+                        "Scheduling restore: Local disk image\n" +
+                            "restoreStarting: 1 packages\n" +
+                            "restoreFinished: -1000\n" +
+                            "done\n"
+                    )
+                command.startsWith("logcat") ->
+                    shellOutput(
+                        "10-14 07:21:50.666   686  1708 E BackupManagerService: " +
+                            "PM agent has no metadata, so not restoring\n"
+                    )
+                else -> null
+            }
+        }
+
+        val e =
+            assertFailsWith<BackupRestoreException> {
+                runBlocking { controller.performRestore(localArchive()) }
+            }
+
+        assertEquals(BackupErrorCode.RESTORE_FAILED, e.errorCode)
+        assertTrue(e.message.orEmpty().contains("package metadata (@pm@) is missing"), e.message)
+    }
+
+    @Test
+    fun performRestorePreservesBmgrInitFailedWithoutMaskingFromStaleLogcat() {
+        onHealthyDevice { command ->
+            when {
+                command == "date +%s" -> shellOutput("1700000000\n")
+                command == "dumpsys backup" ->
+                    shellOutput(backupDump(enabled = true, GMS_TRANSPORT))
+                command == "bmgr transport '$LOCAL_TRANSPORT'" ->
+                    shellOutput("Error: transport not found\n", exitCode = 1)
+                command.startsWith("logcat") ->
+                    shellOutput(
+                        "10-14 07:21:50.666   686  1708 W BackupManagerService: " +
+                            "Package $PACKAGE: Source version 20 > installed version 10\n"
+                    )
+                else -> null
+            }
+        }
+
+        val e =
+            assertFailsWith<BackupRestoreException> {
+                runBlocking { controller.performRestore(localArchive()) }
+            }
+
+        assertEquals(BackupErrorCode.BMGR_INIT_FAILED, e.errorCode)
+        assertTrue(e.message.orEmpty().contains("Failed to select backup transport"), e.message)
+        assertFalse(e.message.orEmpty().contains("Source version"), e.message)
+        assertTrue(device.commands.none { it.startsWith("logcat") }, "${device.commands}")
     }
 
     /** The log only explains a skip, so a log that cannot be read leaves the restore successful. */
@@ -2186,6 +2373,39 @@ class BackupRestoreControllerImplTest {
         assertTrue(summary.isSuccess)
     }
 
+    @Test
+    fun flowWithoutAppDataDomainsStillFailsWhenAndroidSkipsRestoreEvenIfAuthDataWasRestored() {
+        onHealthyDevice { command ->
+            when {
+                command == "date +%s" -> shellOutput("1700000000\n")
+                command.startsWith("logcat") ->
+                    shellOutput(
+                        RESTORED_KEY_LOG +
+                            "10-14 07:21:50.800   686  1708 I BackupManagerService: " +
+                            "Package $PACKAGE: Source version 14 > installed version 13\n"
+                    )
+                else -> null
+            }
+        }
+        onServiceBackup = { path ->
+            writeServiceArchive(path, authBackup = byteArrayOf(1, 2, 3, 4))
+        }
+
+        val e =
+            assertFailsWith<IOException> {
+                runBlocking {
+                    controller.runBackupRestoreFlow(
+                        listOf(CUSTOM_DATA),
+                        outputDir(),
+                        BackupTransportMode.DEVICE_TO_DEVICE,
+                    )
+                }
+            }
+
+        assertTrue(e.message.orEmpty().contains("android:restoreAnyVersion=\"true\""), e.message)
+        assertFailure(BackupExecutionStage.RESTORE, BackupErrorCode.RESTORE_FAILED)
+    }
+
     /** Authentication data doesn't make up for the app data that the storage domains need. */
     @Test
     fun flowWithAppDataDomainsFailsAtARestoreThatRestoresOnlyAuthData() {
@@ -2464,9 +2684,52 @@ class BackupRestoreControllerImplTest {
         }
 
         assertFailure(
-            BackupExecutionStage.RESTORE,
+            BackupExecutionStage.PRECONDITION,
             BackupErrorCode.GMSCORE_OUTDATED_OR_MISSING,
             controller,
+        )
+        assertEquals(
+            listOf("pm list packages --show-versioncode com.google.android.gms"),
+            device.commands,
+        )
+    }
+
+    @Test
+    fun flowFailsFastBeforeSeedingWhenRestoreTargetHasOutdatedGooglePlayServices() {
+        onHealthyDevice()
+        val targetDevice = FakeAdbDevice("target-api37")
+        targetDevice.onShell(gmsAnswers(gmsVersionCode = 263238038))
+        val targetController =
+            BackupRestoreControllerImpl(
+                targetDevice.session,
+                "target-api37",
+                37,
+                PACKAGE,
+                backupServiceProvider = { fakeBackupService() },
+            )
+
+        assertFailsWith<BackupRestoreException> {
+            runBlocking {
+                controller.runBackupRestoreFlow(
+                    PREFERENCE,
+                    outputDir(),
+                    BackupTransportMode.DEVICE_TO_DEVICE,
+                    restoreOn = targetController,
+                )
+            }
+        }
+
+        assertFailure(
+            BackupExecutionStage.PRECONDITION,
+            BackupErrorCode.GMSCORE_OUTDATED_OR_MISSING,
+        )
+        assertTrue(
+            device.commands.isEmpty(),
+            "Source must not seed before GMS check: ${device.commands}",
+        )
+        assertEquals(
+            listOf("pm list packages --show-versioncode com.google.android.gms"),
+            targetDevice.commands,
         )
     }
 

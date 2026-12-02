@@ -148,12 +148,121 @@ class RestoreSkipReasonTest {
         assertFalse(restoredAuthData(logcat("$key.other", fullWrite), PACKAGE))
     }
 
+    @Test
+    fun reportsAndroidVersionDowngradeSkipWithActionableHint() {
+        val logcat = androidLogcat("Package $PACKAGE: Source version 14 > installed version 13")
+
+        assertEquals(
+            "Android skipped the restore of $PACKAGE because the backup is from a newer version " +
+                "(source version 14 > installed version 13). Set android:restoreAnyVersion=\"true\" " +
+                "in the app manifest, or restore onto the same or a newer version",
+            restoreSkipReason(logcat, PACKAGE),
+        )
+        // Android skips must never be swallowed even when a restore credential was written.
+        assertEquals(
+            "Android skipped the restore of $PACKAGE because the backup is from a newer version " +
+                "(source version 14 > installed version 13). Set android:restoreAnyVersion=\"true\" " +
+                "in the app manifest, or restore onto the same or a newer version",
+            restoreSkipReason(logcat, PACKAGE, authDataRestored = true),
+        )
+    }
+
+    @Test
+    fun allowsVersionDowngradeWhenRestoreAnyVersionIsEnabled() {
+        val logcat =
+            androidLogcat(
+                "Package $PACKAGE: Source version 14 > installed version 13 but restoreAnyVersion"
+            )
+
+        assertNull(restoreSkipReason(logcat, PACKAGE))
+    }
+
+    @Test
+    fun reportsAndroidSignatureMismatchAndMissingSignature() {
+        val kvMismatch = androidLogcat("Signature mismatch restoring $PACKAGE")
+        val fullMismatch =
+            androidLogcat(
+                "Restore manifest signatures do not match installed application for $PACKAGE"
+            )
+        val missingSignature = androidLogcat("Missing signature on backed-up package $PACKAGE")
+
+        for (log in listOf(kvMismatch, fullMismatch)) {
+            assertEquals(
+                "Android skipped the restore of $PACKAGE because the signing certificate of the " +
+                    "installed app doesn't match the backup",
+                restoreSkipReason(log, PACKAGE),
+            )
+            assertEquals(
+                "Android skipped the restore of $PACKAGE because the signing certificate of the " +
+                    "installed app doesn't match the backup",
+                restoreSkipReason(log, PACKAGE, authDataRestored = true),
+            )
+        }
+        assertEquals(
+            "Android skipped the restore of $PACKAGE because the backup manifest is missing a " +
+                "signing certificate",
+            restoreSkipReason(missingSignature, PACKAGE, authDataRestored = true),
+        )
+    }
+
+    @Test
+    fun reportsMissingPackageMetadataAcrossAllAndroidMessages() {
+        val expected =
+            "Android skipped the restore of $PACKAGE because package metadata (@pm@) is missing " +
+                "from the backup"
+        for (line in
+            listOf(
+                "No metadata for $PACKAGE",
+                "No restore metadata available; halting",
+                "PM agent has no metadata, so not restoring",
+                "Required package metadata but got $PACKAGE",
+            )) {
+            assertEquals(
+                expected,
+                restoreSkipReason(androidLogcat(line), PACKAGE, authDataRestored = true),
+                line,
+            )
+        }
+    }
+
+    @Test
+    fun reportsFullRestoreAllowBackupFalseEvenWhenAuthDataWasRestored() {
+        val logcat = androidLogcat("Restore manifest from $PACKAGE but allowBackup=false")
+
+        assertEquals(
+            "Android skipped the restore of $PACKAGE because it doesn't allow backups " +
+                "(android:allowBackup=\"false\")",
+            restoreSkipReason(logcat, PACKAGE, authDataRestored = true),
+        )
+    }
+
+    @Test
+    fun ignoresAndroidSkipOfAnotherApp() {
+        val logcat =
+            androidLogcat(
+                "Package $PACKAGE.other: Source version 14 > installed version 13",
+                "Signature mismatch restoring $PACKAGE.other",
+                "Restore manifest signatures do not match installed application for $PACKAGE.other",
+                "Missing signature on backed-up package $PACKAGE.other",
+                "No metadata for $PACKAGE.other",
+                "Restore manifest from $PACKAGE.other but allowBackup=false",
+            )
+
+        assertNull(restoreSkipReason(logcat, PACKAGE))
+    }
+
     private companion object {
         const val PACKAGE = "com.example.app"
 
         /** Returns [messages] as logcat entries of Google Play services, one per line. */
         fun logcat(vararg messages: String): String =
             messages.joinToString("") { "10-14 07:21:50.666 18335 18694 I Backup  : $it\n" }
+
+        /** Returns [messages] as logcat entries of Android's BackupManagerService, one per line. */
+        fun androidLogcat(vararg messages: String): String =
+            messages.joinToString("") {
+                "10-14 07:21:50.666   686  1708 W BackupManagerService: $it\n"
+            }
 
         fun notEligible(packageName: String, eligibility: String): String =
             "[CacheRestoreHelper] Package $packageName is not eligible for D2D restore: " +

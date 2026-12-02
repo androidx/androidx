@@ -31,6 +31,7 @@ import java.nio.file.Path
 import java.nio.file.StandardCopyOption
 import java.time.Duration
 import java.util.Locale
+import java.util.UUID
 import java.util.logging.Logger
 import java.util.zip.ZipEntry
 import java.util.zip.ZipFile
@@ -220,6 +221,9 @@ internal class BackupRestoreControllerImpl(
                     if (restoreOn is BackupRestoreControllerImpl) {
                         capture.addParticipant(restoreOn)
                     }
+                }
+                if (mode != BackupTransportMode.LOCAL) {
+                    (restoreOn as? BackupRestoreControllerImpl)?.requireGmsRestoreSupport()
                 }
 
                 val clearCallLabel =
@@ -818,9 +822,30 @@ internal class BackupRestoreControllerImpl(
     private suspend fun restore(backupFile: Path) {
         val localBackup = BackupLocalTransport.localBackupOf(backupFile)
         if (localBackup != null) {
+            localTransport.validateRestoreTarget(backupFile, localBackup)
             val activeCapture = ActiveCaptureContext.current()
             activeCapture?.markRestoreStarted(serialNumber, BackupTransportMode.LOCAL)
-            localTransport.restore(backupFile, localBackup)
+            val restoreStart = deviceTimeOrNull()
+            try {
+                localTransport.restore(backupFile, localBackup)
+            } catch (e: BackupRestoreException) {
+                if (e.errorCode == BackupErrorCode.RESTORE_FAILED) {
+                    val skipReason =
+                        restoreStart
+                            ?.let { readLogcatOrNull(it) }
+                            ?.let { restoreSkipReason(it, applicationId) }
+                    if (skipReason != null) {
+                        throw BackupRestoreException(
+                            e.errorCode,
+                            "Restore of $applicationId from ${backupFile.fileName} restored no app " +
+                                "data: $skipReason",
+                            e,
+                        )
+                    }
+                }
+                throw e
+            }
+            restoreStart?.let { checkRestoreNotSkipped(backupFile, it, isLocal = true) }
             activeCapture?.markRestoreCompleted()
             return
         }
@@ -854,12 +879,13 @@ internal class BackupRestoreControllerImpl(
                     listener = progressListener("Restore"),
                 )
             }
+        val start = restoreStart
         when (result) {
             is BackupResult.Success -> {
                 if (apiLevel <= RestoreCredentialWindowTracker.MAX_AFFECTED_API_LEVEL) {
                     restoreWindowTracker.recordRestoreCompleted(serialNumber)
                 }
-                restoreStart?.let { checkRestoreNotSkipped(backupFile, it) }
+                start?.let { checkRestoreNotSkipped(backupFile, it, isLocal = false) }
                 activeCapture?.markRestoreCompleted()
                 logger.info("BackupService successfully executed production restore.")
             }
@@ -932,6 +958,15 @@ internal class BackupRestoreControllerImpl(
             null
         }
 
+    /** Returns logcat entries since [start], or null if logcat cannot be read. */
+    private suspend fun readLogcatOrNull(start: Duration): String? =
+        try {
+            shell.dumpLogcatSince(start)
+        } catch (e: IOException) {
+            logger.warning("Failed to read logcat to check the restore: ${e.message}")
+            null
+        }
+
     /**
      * Throws if Google Play services on the device is too old to restore cloud and device-to-device
      * backups: on Android 16 QPR2 (API level 36.1) and higher, versions lower than 26.33.30 take
@@ -959,21 +994,27 @@ internal class BackupRestoreControllerImpl(
     }
 
     /**
-     * Throws if Google Play services logged since [start] that it skipped the restore of the app.
+     * Throws if Android or Google Play services logged since [start] that it skipped the restore of
+     * the app.
      *
-     * It reports a restore that skipped the app as successful, so only its log tells. When logcat
-     * cannot be read, the restore is taken as successful.
+     * Both `bmgr` and Google Play services report a restore that skipped the app as successful, so
+     * only logcat tells. When logcat cannot be read, the restore is taken as successful.
      *
      * @throws IOException that tells why the app was skipped
      */
-    private suspend fun checkRestoreNotSkipped(backupFile: Path, start: Duration) {
-        val logcat =
-            try {
-                shell.dumpLogcatSince(start)
-            } catch (e: IOException) {
-                logger.warning("Failed to read logcat to check the restore: ${e.message}")
-                return
-            }
+    private suspend fun checkRestoreNotSkipped(
+        backupFile: Path,
+        start: Duration,
+        isLocal: Boolean = false,
+    ) {
+        val logcat = readLogcatOrNull(start) ?: return
+        if (isLocal) {
+            val reason = restoreSkipReason(logcat, applicationId) ?: return
+            throw IOException(
+                "Restore of $applicationId from ${backupFile.fileName} restored no app data: " +
+                    reason
+            )
+        }
         val authRestored =
             restoredAuthData(logcat, applicationId) && hasAuthBackupData(backupFile.toFile())
         if (authRestored) {
@@ -1526,15 +1567,16 @@ internal class BackupRestoreControllerImpl(
             }
 
         fun backupFileName(mode: BackupTransportMode): String =
-            "backup_${mode.toString().lowercase(Locale.ROOT)}_device.zip"
+            "backup_${mode.toString().lowercase(Locale.ROOT)}_${UUID.randomUUID()}.zip"
 
-        /** Returns a fresh location in [outputDir] for the backup archive of [mode]. */
+        /** Returns a fresh unique location in [outputDir] for the backup archive of [mode]. */
         fun prepareBackupFile(outputDir: Path, mode: BackupTransportMode): File {
-            val file = File(outputDir.toFile(), backupFileName(mode))
-            if (file.exists()) {
-                file.delete()
-            }
-            file.parentFile?.mkdirs()
+            val dir = outputDir.toFile()
+            dir.mkdirs()
+            var file: File
+            do {
+                file = File(dir, backupFileName(mode))
+            } while (file.exists())
             return file
         }
 
@@ -1595,10 +1637,6 @@ internal class BackupRestoreControllerImpl(
         internal fun authBackupByteSize(backupFile: File): Long =
             ZipFile(backupFile).use { it.getEntry(Service.AUTH_DATA_FILE)?.size ?: 0L }
 
-        /**
-         * Returns whether the archive [backupFile] has authentication data. An archive that can't
-         * be read has none.
-         */
         private fun hasAuthBackupData(backupFile: File): Boolean =
             try {
                 authBackupByteSize(backupFile) > 0L
