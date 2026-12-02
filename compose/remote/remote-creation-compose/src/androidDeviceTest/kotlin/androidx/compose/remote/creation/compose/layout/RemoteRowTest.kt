@@ -298,6 +298,76 @@ class RemoteRowTest {
         .toList()
 
     @Test
+    fun weight() = composeTestRule.runScreenshotTest {
+        gridScreenshotUI.GridContent(getWeightUIs())
+    }
+
+    @Test
+    fun weightRtl() = composeTestRule.runScreenshotTest {
+        gridScreenshotUI.GridContent(getWeightUIs(), layoutDirection = LayoutDirection.Rtl)
+    }
+
+    private fun getWeightUIs(): List<Pair<String, @RemoteComposable @Composable () -> Unit>> =
+        listOf(
+            "1:1" to { TestRowWeight(listOf(1f.rf, 1f.rf)) },
+            "1:2:1" to { TestRowWeight(listOf(1f.rf, 2f.rf, 1f.rf)) },
+            "1:3" to { TestRowWeight(listOf(1f.rf, 3f.rf)) },
+            "fixed+1:2" to { TestRowWeightWithFixed() },
+            "expr 1:(1+2)" to { TestRowWeight(listOf(1f.rf, 1f.rf + 2f.rf)) },
+            "spaced 1:2" to { TestRowWeightSpaced() },
+        )
+
+    @RemoteComposable
+    @Composable
+    private fun TestRowWeight(
+        weights: List<androidx.compose.remote.creation.compose.state.RemoteFloat>
+    ) {
+        val colors = listOf(0xFF6200EE.rc, 0xFF03DAC6.rc, 0xFFBB86FC.rc)
+        RemoteRow(modifier = RemoteModifier.fillMaxSize()) {
+            weights.forEachIndexed { index, w ->
+                RemoteBox(
+                    modifier =
+                        RemoteModifier.weight(w)
+                            .fillMaxHeight()
+                            .background(colors[index % colors.size])
+                )
+            }
+        }
+    }
+
+    @RemoteComposable
+    @Composable
+    private fun TestRowWeightWithFixed() {
+        RemoteRow(modifier = RemoteModifier.fillMaxSize()) {
+            RemoteBox(
+                modifier = RemoteModifier.width(20.rdp).fillMaxHeight().background(0xFF6200EE.rc)
+            )
+            RemoteBox(
+                modifier = RemoteModifier.weight(1f.rf).fillMaxHeight().background(0xFF03DAC6.rc)
+            )
+            RemoteBox(
+                modifier = RemoteModifier.weight(2f.rf).fillMaxHeight().background(0xFFBB86FC.rc)
+            )
+        }
+    }
+
+    @RemoteComposable
+    @Composable
+    private fun TestRowWeightSpaced() {
+        RemoteRow(
+            modifier = RemoteModifier.fillMaxSize(),
+            horizontalArrangement = spacedBy(4.rdp),
+        ) {
+            RemoteBox(
+                modifier = RemoteModifier.weight(1f.rf).fillMaxHeight().background(0xFF6200EE.rc)
+            )
+            RemoteBox(
+                modifier = RemoteModifier.weight(2f.rf).fillMaxHeight().background(0xFF03DAC6.rc)
+            )
+        }
+    }
+
+    @Test
     fun alignByBaseline() {
         composeTestRule.runScreenshotTest(profile = TestProfiles.androidXExperimental) {
             RemoteColumn(modifier = RemoteModifier.fillMaxSize()) {

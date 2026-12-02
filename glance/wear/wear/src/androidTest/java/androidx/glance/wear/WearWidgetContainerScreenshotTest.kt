@@ -19,13 +19,23 @@ package androidx.glance.wear
 import android.content.Context
 import androidx.compose.remote.creation.compose.capture.RemoteCreationDisplayInfo
 import androidx.compose.remote.creation.compose.capture.toCoreProfile
+import androidx.compose.remote.creation.compose.layout.RemoteAlignment
 import androidx.compose.remote.creation.compose.layout.RemoteBox
 import androidx.compose.remote.creation.compose.layout.RemoteComposable
+import androidx.compose.remote.creation.compose.layout.RemoteOffset
+import androidx.compose.remote.creation.compose.layout.RemoteText
 import androidx.compose.remote.creation.compose.modifier.RemoteModifier
 import androidx.compose.remote.creation.compose.modifier.background
 import androidx.compose.remote.creation.compose.modifier.fillMaxSize
+import androidx.compose.remote.creation.compose.shaders.RemoteBrush
+import androidx.compose.remote.creation.compose.shaders.linearGradient
+import androidx.compose.remote.creation.compose.shaders.radialGradient
+import androidx.compose.remote.creation.compose.state.RemoteColor
 import androidx.compose.remote.creation.compose.state.rc
 import androidx.compose.remote.creation.compose.state.rdp
+import androidx.compose.remote.creation.compose.state.rf
+import androidx.compose.remote.creation.compose.state.rs
+import androidx.compose.remote.creation.compose.state.rsp
 import androidx.compose.remote.player.compose.test.utils.ComposableWrappers
 import androidx.compose.remote.player.compose.test.utils.RemoteScreenshotTestRule
 import androidx.compose.runtime.Composable
@@ -90,6 +100,86 @@ class WearWidgetContainerScreenshotTest {
             profile = GlanceWearProfiles.wearWidgets.toCoreProfile(),
         ) {
             TestWearWidget(edgeToEdge = true)
+        }
+    }
+
+    @Test
+    fun containerSmall_linearGradientBrushBackground_appliesCornerAndPadding() {
+        remoteComposeTestRule.runScreenshotTest(
+            remoteCreationDisplayInfo = getCreationDisplayInfo(SMALL_WIDGET_HEIGHT),
+            playComposableWrapper = ComposableWrappers.blackBackground,
+            profile = GlanceWearProfiles.wearWidgets.toCoreProfile(),
+        ) {
+            WearWidgetContainer(
+                horizontalPadding = 8.rdp,
+                verticalPadding = 8.rdp,
+                cornerRadius = 26.rdp,
+                edgeToEdge = false,
+                background = {
+                    RemoteBox(
+                        modifier =
+                            RemoteModifier.fillMaxSize()
+                                .background(
+                                    RemoteBrush.linearGradient(
+                                        colors = listOf(Color(0xFF1A237E).rc, Color(0xFF00838F).rc),
+                                        start = RemoteOffset.Zero,
+                                        end = RemoteOffset.Infinite,
+                                    )
+                                )
+                    )
+                },
+            ) {
+                RemoteBox(
+                    modifier = RemoteModifier.fillMaxSize(),
+                    contentAlignment = RemoteAlignment.Center,
+                ) {
+                    RemoteText(
+                        text = "Gradient Widget".rs,
+                        color = RemoteColor.White,
+                        fontSize = 16.rsp,
+                    )
+                }
+            }
+        }
+    }
+
+    @Test
+    fun containerLarge_radialGradientBrushBackground_edgeToEdge() {
+        remoteComposeTestRule.runScreenshotTest(
+            remoteCreationDisplayInfo = getCreationDisplayInfo(LARGE_WIDGET_HEIGHT),
+            playComposableWrapper = ComposableWrappers.blackBackground,
+            profile = GlanceWearProfiles.wearWidgets.toCoreProfile(),
+        ) {
+            WearWidgetContainer(
+                horizontalPadding = 8.rdp,
+                verticalPadding = 8.rdp,
+                cornerRadius = 26.rdp,
+                edgeToEdge = true,
+                background = {
+                    RemoteBox(
+                        modifier =
+                            RemoteModifier.fillMaxSize()
+                                .background(
+                                    RemoteBrush.radialGradient(
+                                        colors = listOf(Color(0xFF4A148C).rc, Color(0xFF1565C0).rc),
+                                        center = RemoteOffset(100f.rf, 60f.rf),
+                                        radius = 180f.rf,
+                                    )
+                                )
+                    )
+                },
+            ) {
+                RemoteBox(
+                    modifier = RemoteModifier.fillMaxSize(),
+                    contentAlignment = RemoteAlignment.Center,
+                ) {
+                    RemoteText(
+                        text = "Radial EdgeToEdge".rs,
+                        color = RemoteColor.White,
+                        fontSize = 16.rsp,
+                    )
+                }
+            }
         }
     }
 

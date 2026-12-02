@@ -21,6 +21,9 @@ import android.content.res.Configuration
 import androidx.compose.remote.creation.compose.SCREENSHOT_GOLDEN_DIRECTORY
 import androidx.compose.remote.creation.compose.capture.RemoteCreationDisplayInfo
 import androidx.compose.remote.creation.compose.modifier.RemoteModifier
+import androidx.compose.remote.creation.compose.modifier.fillMaxSize
+import androidx.compose.remote.creation.compose.modifier.fillMaxWidth
+import androidx.compose.remote.creation.compose.modifier.padding
 import androidx.compose.remote.creation.compose.modifier.size
 import androidx.compose.remote.creation.compose.state.RemoteColor
 import androidx.compose.remote.creation.compose.state.rdp
@@ -103,6 +106,82 @@ class RemoteTextTest {
                     color = RemoteColor.White,
                     fontSize = 14.rsp,
                     textAlign = RemoteTextAlign.End,
+                )
+            }
+        }
+    }
+
+    @Test
+    fun remoteText_defaultTextAlign_ltr() {
+        runDefaultTextAlignTest(isRtl = false)
+    }
+
+    @Test
+    fun remoteText_defaultTextAlign_rtl() {
+        runDefaultTextAlignTest(isRtl = true)
+    }
+
+    private fun runDefaultTextAlignTest(isRtl: Boolean) {
+        val width = 480
+        val height = 520
+        val directionWrapper = if (isRtl) ComposableWrappers.rtl else ComposableWrappers.noop
+
+        remoteComposeTestRule.runScreenshotTest(
+            remoteCreationDisplayInfo =
+                RemoteCreationDisplayInfo(
+                    width,
+                    height,
+                    context.resources.displayMetrics.densityDpi,
+                    context.resources.configuration.fontScale,
+                ),
+            creationComposableWrapper = directionWrapper,
+            playComposableWrapper = ComposableWrappers.blackBackground + directionWrapper,
+        ) {
+            RemoteColumn(
+                modifier = RemoteModifier.fillMaxSize().padding(8.rdp),
+                verticalArrangement = RemoteArrangement.spacedBy(4.rdp),
+            ) {
+                // Default textAlign (RemoteTextAlign.Unspecified) should resolve to Start
+                RemoteText(
+                    text = "Default (Unspecified)".rs,
+                    modifier = RemoteModifier.fillMaxWidth(),
+                    color = RemoteColor.Yellow,
+                    fontSize = 14.rsp,
+                )
+                RemoteText(
+                    text = "Start".rs,
+                    modifier = RemoteModifier.fillMaxWidth(),
+                    color = RemoteColor.White,
+                    fontSize = 14.rsp,
+                    textAlign = RemoteTextAlign.Start,
+                )
+                RemoteText(
+                    text = "End".rs,
+                    modifier = RemoteModifier.fillMaxWidth(),
+                    color = RemoteColor.White,
+                    fontSize = 14.rsp,
+                    textAlign = RemoteTextAlign.End,
+                )
+                RemoteText(
+                    text = "Left".rs,
+                    modifier = RemoteModifier.fillMaxWidth(),
+                    color = RemoteColor.Cyan,
+                    fontSize = 14.rsp,
+                    textAlign = RemoteTextAlign.Left,
+                )
+                RemoteText(
+                    text = "Center".rs,
+                    modifier = RemoteModifier.fillMaxWidth(),
+                    color = RemoteColor.Cyan,
+                    fontSize = 14.rsp,
+                    textAlign = RemoteTextAlign.Center,
+                )
+                RemoteText(
+                    text = "Right".rs,
+                    modifier = RemoteModifier.fillMaxWidth(),
+                    color = RemoteColor.Cyan,
+                    fontSize = 14.rsp,
+                    textAlign = RemoteTextAlign.Right,
                 )
             }
         }

@@ -305,4 +305,68 @@ class RemoteColumnTest {
             )
         }
     }
+
+    @Test
+    fun weight() = composeTestRule.runScreenshotTest {
+        gridScreenshotUI.GridContent(
+            listOf(
+                "1:1" to { TestColumnWeight(listOf(1f.rf, 1f.rf)) },
+                "1:2:1" to { TestColumnWeight(listOf(1f.rf, 2f.rf, 1f.rf)) },
+                "1:3" to { TestColumnWeight(listOf(1f.rf, 3f.rf)) },
+                "fixed+1:2" to { TestColumnWeightWithFixed() },
+                "expr 1:(1+2)" to { TestColumnWeight(listOf(1f.rf, 1f.rf + 2f.rf)) },
+                "spaced 1:2" to { TestColumnWeightSpaced() },
+            )
+        )
+    }
+
+    @RemoteComposable
+    @Composable
+    private fun TestColumnWeight(
+        weights: List<androidx.compose.remote.creation.compose.state.RemoteFloat>
+    ) {
+        val colors = listOf(0xFF6200EE.rc, 0xFF03DAC6.rc, 0xFFBB86FC.rc)
+        RemoteColumn(modifier = RemoteModifier.fillMaxSize()) {
+            weights.forEachIndexed { index, w ->
+                RemoteBox(
+                    modifier =
+                        RemoteModifier.weight(w)
+                            .fillMaxWidth()
+                            .background(colors[index % colors.size])
+                )
+            }
+        }
+    }
+
+    @RemoteComposable
+    @Composable
+    private fun TestColumnWeightWithFixed() {
+        RemoteColumn(modifier = RemoteModifier.fillMaxSize()) {
+            RemoteBox(
+                modifier = RemoteModifier.height(20.rdp).fillMaxWidth().background(0xFF6200EE.rc)
+            )
+            RemoteBox(
+                modifier = RemoteModifier.weight(1f.rf).fillMaxWidth().background(0xFF03DAC6.rc)
+            )
+            RemoteBox(
+                modifier = RemoteModifier.weight(2f.rf).fillMaxWidth().background(0xFFBB86FC.rc)
+            )
+        }
+    }
+
+    @RemoteComposable
+    @Composable
+    private fun TestColumnWeightSpaced() {
+        RemoteColumn(
+            modifier = RemoteModifier.fillMaxSize(),
+            verticalArrangement = spacedBy(4.rdp),
+        ) {
+            RemoteBox(
+                modifier = RemoteModifier.weight(1f.rf).fillMaxWidth().background(0xFF6200EE.rc)
+            )
+            RemoteBox(
+                modifier = RemoteModifier.weight(2f.rf).fillMaxWidth().background(0xFF03DAC6.rc)
+            )
+        }
+    }
 }
