@@ -569,6 +569,20 @@ internal class SavedStateCodecTest : RobolectricTest() {
             },
         )
     }
+
+    @Test
+    fun emptySerialNameProperty_doesNotCollideWithRoot() {
+        @Serializable data class Nested(val x: Int)
+        @Serializable data class Empty(@kotlinx.serialization.SerialName("") val nested: Nested)
+
+        Empty(Nested(42)).encodeDecode {
+            assertThat(size()).isEqualTo(1)
+            getSavedState("").read {
+                assertThat(size()).isEqualTo(1)
+                assertThat(getInt("x")).isEqualTo(42)
+            }
+        }
+    }
 }
 
 private fun keyOrValueNotFoundErrorMessage(key: String): String {
