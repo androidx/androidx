@@ -26,7 +26,6 @@ import androidx.appsearch.flags.Flags;
 import androidx.appsearch.safeparcel.AbstractSafeParcelable;
 import androidx.appsearch.safeparcel.SafeParcelable;
 import androidx.appsearch.safeparcel.stub.StubCreators.DocumentChangeResponseCreator;
-import androidx.appsearch.safeparcel.stub.StubCreators.PaginationTokenCreator;
 import androidx.core.util.ObjectsCompat;
 import androidx.core.util.Preconditions;
 
@@ -63,122 +62,43 @@ public final class DocumentChangeResponse implements SafeParcelable {
     public static final Parcelable.@NonNull Creator<DocumentChangeResponse> CREATOR =
             new DocumentChangeResponseCreator();
 
-    /**
-     * An opaque token used to retrieve a page of document changes from
-     * {@link androidx.appsearch.app.ReadOnlyGlobalSearchSession#getDocumentChangesAsync}.
-     *
-     * <p>To start retrieving changes, construct a {@link PaginationToken} with the time from which
-     * changes are wanted. To continue retrieving changes, pass the
-     * {@link DocumentChangeResponse#getNextPaginationToken} of the previous response.
-     */
-    @FlaggedApi(Flags.FLAG_ENABLE_OFFLINE_OBSERVERS)
-    @ExperimentalAppSearchApi
-    @SafeParcelable.Class(creator = "PaginationTokenCreator")
-    @SuppressWarnings("HiddenSuperclass")
-    public static final class PaginationToken implements SafeParcelable {
-        /** Creator class for {@link PaginationToken}. */
-        @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
-        public static final Parcelable.@NonNull Creator<PaginationToken> CREATOR =
-                new PaginationTokenCreator();
-
-        @AbstractSafeParcelable.Field(id = 1, getter = "getLastSyncTimestampMillis")
-        private final long mLastSyncTimestampMillis;
-
-        /**
-         * Constructs a new {@link PaginationToken}.
-         *
-         * @param lastSyncTimestampMillis Changes that occurred after this time, in milliseconds
-         *                                since epoch, will be returned.
-         */
-        @AbstractSafeParcelable.Constructor
-        public PaginationToken(@AbstractSafeParcelable.Param(id = 1) long lastSyncTimestampMillis) {
-            mLastSyncTimestampMillis = lastSyncTimestampMillis;
-        }
-
-        /**
-         * Returns the time, in milliseconds since epoch, after which changes will be returned.
-         */
-        public long getLastSyncTimestampMillis() {
-            return mLastSyncTimestampMillis;
-        }
-
-        @Override
-        public boolean equals(@Nullable Object o) {
-            if (this == o) {
-                return true;
-            }
-            if (!(o instanceof PaginationToken)) {
-                return false;
-            }
-            PaginationToken that = (PaginationToken) o;
-            return mLastSyncTimestampMillis == that.mLastSyncTimestampMillis;
-        }
-
-        @Override
-        public int hashCode() {
-            return ObjectsCompat.hash(mLastSyncTimestampMillis);
-        }
-
-        @Override
-        public @NonNull String toString() {
-            return "PaginationToken{lastSyncTimestampMillis=" + mLastSyncTimestampMillis + '}';
-        }
-
-        /**
-         * Always returns 0 because this class does not contain file descriptors.
-         *
-         * <p>Defined here instead of inheriting it from {@code AbstractSafeParcelable}, whose final
-         * {@code describeContents()} carries an unrelated, already finalized API flag.
-         */
-        @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
-        @Override
-        public int describeContents() {
-            return 0;
-        }
-
-        /** Writes this object to the given {@link Parcel}. */
-        @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
-        public void writeToParcel(@NonNull Parcel dest, int flags) {
-            PaginationTokenCreator.writeToParcel(this, dest, flags);
-        }
-    }
-
-    @AbstractSafeParcelable.Field(id = 1, getter = "getDocumentChangeSets")
-    private final List<DocumentChangeSet> mDocumentChangeSets;
+    @AbstractSafeParcelable.Field(id = 1, getter = "getDocumentChangeRecords")
+    private final List<DocumentChangeRecord> mDocumentChangeRecords;
     @AbstractSafeParcelable.Field(id = 2, getter = "hasMoreChanges")
     private final boolean mHasMoreChanges;
     @AbstractSafeParcelable.Field(id = 3, getter = "getNextPaginationToken")
-    private final PaginationToken mNextPaginationToken;
+    private final OfflineObserverPaginationToken mNextPaginationToken;
 
     /**
      * Constructs a new {@link DocumentChangeResponse}.
      *
-     * @param documentChangeSets  The sets of changed documents, grouped by package, database,
-     *                            namespace and schema type.
-     * @param hasMoreChanges      Whether there are more changes available to retrieve.
-     * @param nextPaginationToken The token to pass to the next call to retrieve the next page of
-     *                            changes.
+     * @param documentChangeRecords The records of changed documents, grouped by package,
+     *                              database, namespace and schema type.
+     * @param hasMoreChanges        Whether there are more changes available to retrieve.
+     * @param nextPaginationToken   The token to pass to the next call to retrieve the next page
+     *                              of changes.
      */
     @AbstractSafeParcelable.Constructor
     public DocumentChangeResponse(
             @AbstractSafeParcelable.Param(id = 1)
-                    @NonNull List<DocumentChangeSet> documentChangeSets,
+                    @NonNull List<DocumentChangeRecord> documentChangeRecords,
             @AbstractSafeParcelable.Param(id = 2) boolean hasMoreChanges,
-            @AbstractSafeParcelable.Param(id = 3) @NonNull PaginationToken nextPaginationToken) {
-        mDocumentChangeSets = Collections.unmodifiableList(
-                Preconditions.checkNotNull(documentChangeSets));
+            @AbstractSafeParcelable.Param(id = 3)
+                    @NonNull OfflineObserverPaginationToken nextPaginationToken) {
+        mDocumentChangeRecords = Collections.unmodifiableList(
+                Preconditions.checkNotNull(documentChangeRecords));
         mHasMoreChanges = hasMoreChanges;
         mNextPaginationToken = Preconditions.checkNotNull(nextPaginationToken);
     }
 
     /**
-     * Returns the sets of changed documents, grouped by package, database, namespace and schema
-     * type.
+     * Returns the records of changed documents, grouped by package, database, namespace and
+     * schema type.
      *
      * <p>This may be empty if there are no changes.
      */
-    public @NonNull List<DocumentChangeSet> getDocumentChangeSets() {
-        return mDocumentChangeSets;
+    public @NonNull List<DocumentChangeRecord> getDocumentChangeRecords() {
+        return mDocumentChangeRecords;
     }
 
     /**
@@ -196,7 +116,7 @@ public final class DocumentChangeResponse implements SafeParcelable {
      * {@link androidx.appsearch.app.ReadOnlyGlobalSearchSession#getDocumentChangesAsync} to
      * retrieve the next page of changes, or changes that happen after this call.
      */
-    public @NonNull PaginationToken getNextPaginationToken() {
+    public @NonNull OfflineObserverPaginationToken getNextPaginationToken() {
         return mNextPaginationToken;
     }
 
@@ -210,19 +130,19 @@ public final class DocumentChangeResponse implements SafeParcelable {
         }
         DocumentChangeResponse that = (DocumentChangeResponse) o;
         return mHasMoreChanges == that.mHasMoreChanges
-                && mDocumentChangeSets.equals(that.mDocumentChangeSets)
+                && mDocumentChangeRecords.equals(that.mDocumentChangeRecords)
                 && mNextPaginationToken.equals(that.mNextPaginationToken);
     }
 
     @Override
     public int hashCode() {
-        return ObjectsCompat.hash(mDocumentChangeSets, mHasMoreChanges, mNextPaginationToken);
+        return ObjectsCompat.hash(mDocumentChangeRecords, mHasMoreChanges, mNextPaginationToken);
     }
 
     @Override
     public @NonNull String toString() {
         return "DocumentChangeResponse{"
-                + "documentChangeSets=" + mDocumentChangeSets
+                + "documentChangeRecords=" + mDocumentChangeRecords
                 + ", hasMoreChanges=" + mHasMoreChanges
                 + ", nextPaginationToken=" + mNextPaginationToken
                 + '}';

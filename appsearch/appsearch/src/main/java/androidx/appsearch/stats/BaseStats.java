@@ -180,6 +180,7 @@ public class BaseStats {
     // Represents internal background task to handle expired documents.
     public static final int INTERNAL_CALL_TYPE_HANDLE_EXPIRED_DOCUMENTS_JOB = 55;
     // Represents the offline observers getDocumentChanges API of GlobalSearchSession.
+    @RequiresFlag(Flags.FLAG_ENABLE_OFFLINE_OBSERVERS)
     public static final int CALL_TYPE_GLOBAL_GET_DOCUMENT_CHANGES = 56;
 
     @RequiresFlag(Flags.FLAG_ENABLE_COMMIT_ENCRYPTED_BLOB)
@@ -248,6 +249,7 @@ public class BaseStats {
     public static final String CALL_TYPE_STRING_INITIALIZE_PENDING = "initializePending";
     public static final String INTERNAL_CALL_TYPE_STRING_HANDLE_EXPIRED_DOCUMENTS_JOB =
             "handleExpiredDocumentsJob";
+    @RequiresFlag(Flags.FLAG_ENABLE_OFFLINE_OBSERVERS)
     public static final String CALL_TYPE_STRING_GLOBAL_GET_DOCUMENT_CHANGES =
             "globalGetDocumentChanges";
 

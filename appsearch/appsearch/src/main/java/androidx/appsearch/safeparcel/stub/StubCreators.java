@@ -50,8 +50,9 @@ import androidx.appsearch.app.SetSchemaResponse.MigrationFailure;
 import androidx.appsearch.app.StorageInfo;
 import androidx.appsearch.app.VisibilityPermissionConfig;
 import androidx.appsearch.app.WrappedBlobEncryptionKey;
+import androidx.appsearch.observer.DocumentChangeRecord;
 import androidx.appsearch.observer.DocumentChangeResponse;
-import androidx.appsearch.observer.DocumentChangeSet;
+import androidx.appsearch.observer.OfflineObserverPaginationToken;
 import androidx.appsearch.observer.ObserverSpec;
 import androidx.appsearch.safeparcel.PackageIdentifierWithTagsParcel;
 import androidx.appsearch.safeparcel.PropertyConfigParcel;
@@ -286,20 +287,14 @@ public class StubCreators {
             AbstractCreator<DocumentChangeResponse> {
     }
 
-    /** Stub creator for {@link DocumentChangeResponse.PaginationToken}. */
+    /** Stub creator for {@link OfflineObserverPaginationToken}. */
     @OptIn(markerClass = ExperimentalAppSearchApi.class)
-    public static class PaginationTokenCreator extends
-            AbstractCreator<DocumentChangeResponse.PaginationToken> {
+    public static class OfflineObserverPaginationTokenCreator extends
+            AbstractCreator<OfflineObserverPaginationToken> {
     }
 
-    /** Stub creator for {@link DocumentChangeSet}. */
+    /** Stub creator for {@link DocumentChangeRecord}. */
     @OptIn(markerClass = ExperimentalAppSearchApi.class)
-    public static class DocumentChangeSetCreator extends AbstractCreator<DocumentChangeSet> {
-    }
-
-    /** Stub creator for {@link DocumentChangeSet.ChangeToken}. */
-    @OptIn(markerClass = ExperimentalAppSearchApi.class)
-    public static class ChangeTokenCreator extends
-            AbstractCreator<DocumentChangeSet.ChangeToken> {
+    public static class DocumentChangeRecordCreator extends AbstractCreator<DocumentChangeRecord> {
     }
 }
