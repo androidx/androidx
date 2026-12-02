@@ -101,6 +101,9 @@ internal class FakeGraphProcessor(
     }
 
     override fun abort() {
+        _repeatingRequest = null
+        graphListener3A.onStopRepeating()
+
         val requests = _requestQueue.toList()
         _requestQueue.clear()
 

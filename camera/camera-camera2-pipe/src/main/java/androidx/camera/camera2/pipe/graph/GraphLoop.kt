@@ -170,15 +170,22 @@ internal class GraphLoop(
         return true
     }
 
-    fun trigger(parameters: Map<*, Any?>): Boolean {
-        check(repeatingRequest != null) {
-            "Cannot submit parameters without an active repeating request!"
+    fun trigger(parameters: Map<*, Any?>): Boolean =
+        synchronized(lock) {
+            check(_repeatingRequest != null) {
+                "Cannot submit parameters without an active repeating request!"
+            }
+            processingQueue.tryEmit(GraphCommand.Trigger(parameters))
         }
-        return processingQueue.tryEmit(GraphCommand.Trigger(parameters))
-    }
 
     fun abort() {
-        processingQueue.tryEmit(GraphCommand.Abort)
+        synchronized(lock) {
+            _repeatingRequest = null
+            processingQueue.tryEmit(GraphCommand.Abort)
+        }
+        for (i in listeners.indices) {
+            listeners[i].onStopRepeating()
+        }
     }
 
     fun invalidate() {

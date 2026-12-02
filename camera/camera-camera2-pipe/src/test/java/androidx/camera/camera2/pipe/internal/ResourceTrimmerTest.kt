@@ -973,6 +973,58 @@ class ResourceTrimmerTest {
     }
 
     @Test
+    fun sessionAbortClearsRepeatingMarginUntilSessionCloses() = testScope.runTest {
+        val margin = CameraPipeResourceTrimmer.REPEATING_FRAME_MARGIN_COUNT + 2
+
+        // Capacity: Exactly enough for the margin + 2 extra frames
+        setupSimulators(largeImageSize * (margin + 2))
+        val streamId = frameGraph.streams[streamConfigLarge]!!.id
+
+        val frameBuffer = frameGraph.captureWith(setOf(streamId), capacity = 5)
+
+        // 1. Fill the buffer with 2 frames and acquire them so they cannot be evicted
+        repeat(2) {
+            val f = frameGraph.simulateNextFrame()
+            f.simulateImage(streamId)
+        }
+        advanceUntilIdle()
+
+        val acquired1 = frameBuffer.removeFirst()
+        val acquired2 = frameBuffer.removeFirst()
+        assertThat(acquired1).isNotNull()
+        assertThat(acquired2).isNotNull()
+
+        // 2. Abort inside a session, which clears the repeating request and drops the repeating
+        //    margin to 0 until the session closes and restores the FrameBuffer repeating request.
+        val session = frameGraph.acquireSession()
+        session.abort()
+
+        // 3. Submit a 3-frame burst that only fits once the repeating margin is cleared.
+        val burstCaptures = List(3) { session.capture(Request(streams = listOf(streamId))) }
+        val burstFrames = mutableListOf<androidx.camera.camera2.pipe.Frame>()
+        for (capture in burstCaptures) {
+            val f = frameGraph.simulateNextFrame()
+            f.simulateImage(streamId)
+            advanceUntilIdle()
+
+            val captured = capture.awaitFrame()
+            assertThat(captured).isNotNull()
+            val capturedImage = captured!!.getImage(streamId)
+            assertThat(capturedImage).isNotNull()
+            capturedImage!!.close()
+            burstFrames.add(captured)
+        }
+
+        // Clean up
+        session.close()
+        burstFrames.forEach { it.close() }
+        burstCaptures.forEach { it.close() }
+        acquired1?.close()
+        acquired2?.close()
+        frameBuffer.close()
+    }
+
+    @Test
     fun pipelineMemoryReservationDisabled_omitsPipelineMarginAndRetainsBufferedFrames() =
         testScope.runTest {
             val highPipelineMetadata =

@@ -1069,20 +1069,30 @@ constructor(
         graphProcessor.update3AParameters(graphState3A.toCaptureRequestParametersMap())
 
         if (initialState3A.wasAfLocked(currentState3A)) {
-            unlock3A(af = true)
-        }
-
-        // For autofocus, we need to choose one of the behaviors like starting a new scan, or
-        // waiting for a previous scan, or sending the trigger for locking it right away. We are
-        // preferring to send the trigger right away, assuming that the autofocus was canceled
-        // previously so new scan may have likely followed. This can also save some latency given
-        // we are resetting the 3a state here, likely on a session close, and high latency
-        // operations may interfere with camera usage.
-        if (initialState3A.wasAfUnlocked(currentState3A)) {
-            // It's a simple step to lock AF right away. We can use the lock3A or lock3ANow methods,
-            // but we prefer to just inline the code to send the trigger to lock AF, to reduce any
-            // possible overhead.
-            graphProcessor.trigger(parameterForAfTriggerStart)
+            if (graphProcessor.repeatingRequest != null) {
+                unlock3A(af = true)
+            } else {
+                warn {
+                    "reset3A - skipping AF unlock trigger because there is no active repeating request."
+                }
+            }
+        } else if (initialState3A.wasAfUnlocked(currentState3A)) {
+            // For autofocus, we need to choose one of the behaviors like starting a new scan, or
+            // waiting for a previous scan, or sending the trigger for locking it right away. We are
+            // preferring to send the trigger right away, assuming that the autofocus was canceled
+            // previously so new scan may have likely followed. This can also save some latency
+            // given we are resetting the 3a state here, likely on a session close, and high latency
+            // operations may interfere with camera usage.
+            if (graphProcessor.repeatingRequest != null && metadata.supportsAutoFocusTrigger) {
+                // It's a simple step to lock AF right away. We can use the lock3A or lock3ANow
+                // methods, but we prefer to just inline the code to send the trigger to lock AF, to
+                // reduce any possible overhead.
+                graphProcessor.trigger(parameterForAfTriggerStart)
+            } else if (graphProcessor.repeatingRequest == null) {
+                warn {
+                    "reset3A - skipping AF lock trigger because there is no active repeating request."
+                }
+            }
         }
     }
 

@@ -366,6 +366,50 @@ class Controller3AReset3ATest {
         assertThat(resetParams[CaptureRequest.CONTROL_AWB_LOCK]).isEqualTo(true)
     }
 
+    @Test
+    fun reset3A_afterUnlockAfWithNoRepeatingRequest_restoresStateWithoutThrowing() =
+        testScope.runTest {
+            controller3A.lock3A(
+                aeLockBehavior = Lock3ABehavior.IMMEDIATE,
+                afLockBehavior = Lock3ABehavior.IMMEDIATE,
+            )
+            advanceUntilIdle()
+
+            val snapshot = controller3A.state3ASnapshot()
+            assertThat(snapshot.afLock).isTrue()
+
+            controller3A.unlock3A(ae = true, af = true)
+            advanceUntilIdle()
+            graphProcessor.repeatingRequest = null
+            captureSequenceProcessor.clearEvents()
+
+            controller3A.reset3A(snapshot)
+            advanceUntilIdle()
+
+            assertThat(graphState3A.current).isEqualTo(snapshot)
+            assertThat(captureSequenceProcessor.events).isEmpty()
+        }
+
+    @Test
+    fun reset3A_afterLockAfWithNoRepeatingRequest_restoresStateWithoutThrowing() =
+        testScope.runTest {
+            val snapshot = controller3A.state3ASnapshot()
+
+            controller3A.lock3A(
+                aeLockBehavior = Lock3ABehavior.IMMEDIATE,
+                afLockBehavior = Lock3ABehavior.IMMEDIATE,
+            )
+            advanceUntilIdle()
+            graphProcessor.repeatingRequest = null
+            captureSequenceProcessor.clearEvents()
+
+            controller3A.reset3A(snapshot)
+            advanceUntilIdle()
+
+            assertThat(graphState3A.current).isEqualTo(snapshot)
+            assertThat(captureSequenceProcessor.events).isEmpty()
+        }
+
     @After
     fun tearDown() {
         graphTestContext.close()
