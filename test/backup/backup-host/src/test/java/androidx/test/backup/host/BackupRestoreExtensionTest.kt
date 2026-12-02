@@ -1174,6 +1174,69 @@ class BackupRestoreExtensionTest {
         assertEquals("PASSED", record.steps.single().status)
     }
 
+    @Test
+    fun resolveParameterWaitsForBootCompletedAndRegrantsPermissionsOnAutomaticIsolation() =
+        withSuiteSink { sink ->
+            var bootPolls = 0
+            device.stubOnlineDevices(FAKE_SERIAL to 34)
+            device.onShell { cmd ->
+                when (cmd) {
+                    "getprop sys.boot_completed" ->
+                        if (++bootPolls == 1) shellOutput("0\n") else shellOutput("1\n")
+                    "dumpsys package com.example.outer" ->
+                        shellOutput(
+                            packageDump(
+                                "com.example.outer",
+                                stopped = false,
+                                runtimePermissions =
+                                    listOf(
+                                        "android.permission.POST_NOTIFICATIONS: granted=true, " +
+                                            "flags=[ USER_SET ]"
+                                    ),
+                            )
+                        )
+                    "pm clear com.example.outer" -> shellOutput("Success\n")
+                    else -> null
+                }
+            }
+            val extension = BackupRestoreExtension({ device.session }, sink)
+            val testClass = childContext(context, CLASS_ID, suiteSink = sink)
+            val test =
+                childContext(
+                    testClass,
+                    TEST_ID,
+                    suiteSink = sink,
+                    testClass = AutomaticallyIsolatedConfiguredClass::class.java,
+                )
+            val method =
+                BackupRestoreExtensionTest::class
+                    .java
+                    .getDeclaredMethod(
+                        "dummyMethod",
+                        BackupRestoreController::class.java,
+                        String::class.java,
+                    )
+            extension.beforeAll(testClass)
+            extension.beforeEach(test)
+
+            extension.resolveParameter(parameterContext(method, 0), test)
+
+            assertEquals(2, bootPolls)
+            val clearIndex = device.commands.indexOf("pm clear com.example.outer")
+            val grantIndex =
+                device.commands.indexOf(
+                    "pm grant com.example.outer android.permission.POST_NOTIFICATIONS"
+                )
+            assertTrue(clearIndex > 0 && grantIndex > clearIndex, "${device.commands}")
+            assertSame(
+                extension.restoreWindowTrackerFor(test),
+                extension.restoreWindowTrackerFor(testClass),
+            )
+
+            extension.afterEach(test)
+            extension.afterAll(testClass)
+        }
+
     /** The controller of the app that the suite tests gets its APK files, to reinstall it with. */
     @Test
     fun resolveParameterGivesTheControllerTheApksOfTheTestedApp() = withSuiteSink { sink ->

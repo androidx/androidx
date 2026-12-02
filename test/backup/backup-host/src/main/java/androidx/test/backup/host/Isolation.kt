@@ -25,8 +25,10 @@ public enum class IsolationPolicy {
     /**
      * Automatic isolation policy.
      *
-     * This is the default framework behavior which invokes a pm clear between test methods to
-     * ensure a clean state.
+     * Clears app data with `pm clear` between test methods to ensure a clean state, preserving
+     * previously granted runtime permissions. On API levels 31 to 34, waits out Google Play
+     * services' 10-second post-restore window before clearing so restore credentials from a
+     * previous test are also removed.
      */
     AUTOMATIC,
 

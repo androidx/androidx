@@ -811,6 +811,85 @@ class BackupDeviceShellTest {
     }
 
     @Test
+    fun grantedRuntimePermissionsReadsOnlyUser0NonOneTimeGrantedPermissions() = runBlocking {
+        val dump =
+            packageDump(
+                PACKAGE,
+                stopped = false,
+                runtimePermissions =
+                    listOf(
+                        "android.permission.POST_NOTIFICATIONS: granted=true, flags=[ USER_SET ]",
+                        "android.permission.CAMERA: granted=false, flags=[ USER_SENSITIVE ]",
+                        "android.permission.ACCESS_FINE_LOCATION: granted=true, flags=[ ONE_TIME ]",
+                        "android.permission.READ_CONTACTS: granted=true, flags=[ GRANTED_BY_DEFAULT ]",
+                    ),
+            ) +
+                "\n    User 10: installed=true\n" +
+                "      runtime permissions:\n" +
+                "        android.permission.RECORD_AUDIO: granted=true, flags=[ USER_SET ]\n"
+        device.onShell { shellOutput(dump) }
+
+        val granted = shell.grantedRuntimePermissions(PACKAGE)
+
+        assertEquals(
+            listOf(
+                "android.permission.POST_NOTIFICATIONS",
+                "android.permission.READ_CONTACTS",
+            ),
+            granted,
+        )
+        assertEquals(listOf("dumpsys package $PACKAGE"), device.commands)
+    }
+
+    @Test
+    fun grantedRuntimePermissionsReturnsEmptyWhenPackageHasNoneOrIsMissing() = runBlocking {
+        device.onShell { shellOutput(packageDump(PACKAGE, stopped = false)) }
+        assertEquals(emptyList(), shell.grantedRuntimePermissions(PACKAGE))
+
+        device.onShell { shellOutput("Unable to find package: $PACKAGE\n") }
+        assertEquals(emptyList(), shell.grantedRuntimePermissions(PACKAGE))
+    }
+
+    @Test
+    fun grantRuntimePermissionsIsBestEffortPerPermission() = runBlocking {
+        device.onShell { command ->
+            when (command) {
+                "pm grant $PACKAGE android.permission.NON_GRANTABLE" ->
+                    shellOutput(
+                        stderr = "Operation not allowed: java.lang.SecurityException\n",
+                        exitCode = 1,
+                    )
+                "pm grant $PACKAGE android.permission.THROWING" -> throw IOException("transient")
+                else -> shellOutput()
+            }
+        }
+
+        val (_, warnings) =
+            warningsOf {
+                shell.grantRuntimePermissions(
+                    PACKAGE,
+                    listOf(
+                        "android.permission.POST_NOTIFICATIONS",
+                        "android.permission.NON_GRANTABLE",
+                        "android.permission.THROWING",
+                        "android.permission.READ_CONTACTS",
+                    ),
+                )
+            }
+
+        assertEquals(
+            listOf(
+                "pm grant $PACKAGE android.permission.POST_NOTIFICATIONS",
+                "pm grant $PACKAGE android.permission.NON_GRANTABLE",
+                "pm grant $PACKAGE android.permission.THROWING",
+                "pm grant $PACKAGE android.permission.READ_CONTACTS",
+            ),
+            device.commands,
+        )
+        assertEquals(2, warnings.size)
+    }
+
+    @Test
     fun readAndRestoreTestingFlowSettingsRoundTripsSetAndUnsetValues() = runBlocking {
         device.onShell { command ->
             when (command) {

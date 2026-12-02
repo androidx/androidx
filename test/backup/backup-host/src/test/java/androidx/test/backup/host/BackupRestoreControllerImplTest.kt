@@ -1700,6 +1700,123 @@ class BackupRestoreControllerImplTest {
     }
 
     @Test
+    fun clearAppDataForIsolationRegrantsRuntimePermissionsWhileExplicitClearAppDataDoesNot() =
+        runBlocking {
+            device.onShell { command ->
+                when (command) {
+                    "dumpsys package $PACKAGE" ->
+                        shellOutput(
+                            packageDump(
+                                PACKAGE,
+                                stopped = false,
+                                runtimePermissions =
+                                    listOf(
+                                        "android.permission.POST_NOTIFICATIONS: granted=true, " +
+                                            "flags=[ USER_SET ]",
+                                        "android.permission.CAMERA: granted=false",
+                                    ),
+                            )
+                        )
+                    "pm clear $PACKAGE" -> shellOutput("Success\n")
+                    else -> null
+                }
+            }
+
+            controller.clearAppData()
+            assertTrue(device.commands.none { it.startsWith("pm grant ") }, "${device.commands}")
+
+            controller.clearAppDataForIsolation()
+            assertEquals(
+                listOf("pm grant $PACKAGE android.permission.POST_NOTIFICATIONS"),
+                device.commands.filter { it.startsWith("pm grant ") },
+            )
+        }
+
+    @Test
+    fun clearAppDataForIsolationWaitsRemainingWindowAfterGmsRestoreOnlyOnApi31To34() = runBlocking {
+        device.onShell { command ->
+            when (command) {
+                "pm clear $PACKAGE" -> shellOutput("Success\n")
+                else -> null
+            }
+        }
+        val tracker = RestoreCredentialWindowTracker(window = 250.milliseconds)
+        val api34Controller =
+            BackupRestoreControllerImpl(
+                device.session,
+                FAKE_SERIAL,
+                34,
+                PACKAGE,
+                backupServiceProvider = { fakeBackupService() },
+                restoreWindowTracker = tracker,
+            )
+        val api35Controller =
+            BackupRestoreControllerImpl(
+                device.session,
+                FAKE_SERIAL,
+                35,
+                PACKAGE,
+                backupServiceProvider = { fakeBackupService() },
+                restoreWindowTracker = tracker,
+            )
+        val archive = tempFolder.newFile("backup_d2d.zip").toPath()
+
+        // No restore has run yet -> 0 ms wait on API 34.
+        val beforeRestore = measureTime { api34Controller.clearAppDataForIsolation() }
+        assertTrue(beforeRestore < 150.milliseconds, "Unexpected wait: $beforeRestore")
+
+        // After a GMS restore on API 34, automatic isolation waits out the remaining window.
+        api34Controller.performRestore(archive)
+        val afterRestore = measureTime { api34Controller.clearAppDataForIsolation() }
+        assertTrue(afterRestore >= 200.milliseconds, "Did not wait out window: $afterRestore")
+
+        // On API 35, no wait is needed even immediately after a recorded restore.
+        tracker.recordRestoreCompleted(FAKE_SERIAL)
+        val onApi35 = measureTime { api35Controller.clearAppDataForIsolation() }
+        assertTrue(onApi35 < 150.milliseconds, "Unexpected wait on API 35: $onApi35")
+    }
+
+    @Test
+    fun uninstallAppAndReinstallAppClearRestoreCredentialWindowTracker() = runBlocking {
+        val apk = tempFolder.newFile("app-debug.apk").toPath()
+        device.onShell { command ->
+            when {
+                command == "pm clear $PACKAGE" -> shellOutput("Success\n")
+                command == "pm path $PACKAGE" -> shellOutput("package:/data/app/a/base.apk\n")
+                command == "pm uninstall $PACKAGE" -> shellOutput("Success\n")
+                command.startsWith("pm install ") -> shellOutput("Success\n")
+                else -> null
+            }
+        }
+        val tracker = RestoreCredentialWindowTracker(window = 2.seconds)
+        val api34Controller =
+            BackupRestoreControllerImpl(
+                device.session,
+                FAKE_SERIAL,
+                34,
+                PACKAGE,
+                testedApks = listOf(apk),
+                backupServiceProvider = { fakeBackupService() },
+                restoreWindowTracker = tracker,
+            )
+        val archive = tempFolder.newFile("backup_d2d.zip").toPath()
+
+        api34Controller.performRestore(archive)
+        assertTrue(tracker.remainingWindow(FAKE_SERIAL) > kotlin.time.Duration.ZERO)
+        api34Controller.uninstallApp()
+        assertEquals(kotlin.time.Duration.ZERO, tracker.remainingWindow(FAKE_SERIAL))
+        val afterUninstall = measureTime { api34Controller.clearAppDataForIsolation() }
+        assertTrue(afterUninstall < 500.milliseconds, "Unexpected wait: $afterUninstall")
+
+        api34Controller.performRestore(archive)
+        assertTrue(tracker.remainingWindow(FAKE_SERIAL) > kotlin.time.Duration.ZERO)
+        api34Controller.reinstallApp()
+        assertEquals(kotlin.time.Duration.ZERO, tracker.remainingWindow(FAKE_SERIAL))
+        val afterReinstall = measureTime { api34Controller.clearAppDataForIsolation() }
+        assertTrue(afterReinstall < 500.milliseconds, "Unexpected wait: $afterReinstall")
+    }
+
+    @Test
     fun runOnDeviceReturnsAFailureAndStopsTheAppWhenTheActionTimesOut() = runBlocking {
         device.hangOn { it.startsWith("am instrument") }
 
