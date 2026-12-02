@@ -27,6 +27,7 @@ import android.view.ViewGroup
 import androidx.camera.core.CameraSelector
 import androidx.camera.core.CameraSelector.LENS_FACING_BACK
 import androidx.camera.core.CameraSelector.LENS_FACING_FRONT
+import androidx.camera.core.CameraState
 import androidx.camera.core.CameraXConfig
 import androidx.camera.core.ImageAnalysis
 import androidx.camera.core.ImageCapture
@@ -70,6 +71,7 @@ import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicReference
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
+import org.junit.After
 import org.junit.Assume.assumeTrue
 import org.junit.Before
 import org.junit.Rule
@@ -117,7 +119,6 @@ class CameraControllerDeviceTest(
         defaultCameraSelector = CameraUtil.assumeFirstAvailableCameraSelector()
         cameraProvider = ProcessCameraProvider.getInstance(context)[10, TimeUnit.SECONDS]
         requireForegroundRule.deferCleanup {
-            instrumentation.runOnMainSync { controller?.unbind() }
             activityScenario?.close()
             activityScenario = null
             cameraProvider?.shutdownAsync()?.get(10, TimeUnit.SECONDS)
@@ -127,6 +128,35 @@ class CameraControllerDeviceTest(
         controller = LifecycleCameraController(context)
         instrumentation.runOnMainSync { controller!!.cameraSelector = defaultCameraSelector }
         controller!!.initializationFuture.get()
+    }
+
+    @After
+    fun tearDown() {
+        // Unbind and wait for the camera to close while the Activity is still in the foreground.
+        // RequireForegroundRule runs deferred cleanup only after the Activity has stopped; by then
+        // a hidden TextureView no longer consumes preview frames, which can stall the camera close
+        // in some Camera2 extension implementations.
+        val closedLatch = CountDownLatch(1)
+        instrumentation.runOnMainSync {
+            val cameraState = controller?.cameraInfo?.cameraState
+            controller?.unbind()
+            if (cameraState == null) {
+                closedLatch.countDown()
+                return@runOnMainSync
+            }
+            cameraState.observeForever(
+                object : Observer<CameraState> {
+                    override fun onChanged(value: CameraState) {
+                        if (value.type == CameraState.Type.CLOSED) {
+                            cameraState.removeObserver(this)
+                            closedLatch.countDown()
+                        }
+                    }
+                }
+            )
+        }
+        closedLatch.await(TIMEOUT_SECONDS, TimeUnit.SECONDS)
+        controller = null
     }
 
     @Test(expected = IllegalArgumentException::class)
