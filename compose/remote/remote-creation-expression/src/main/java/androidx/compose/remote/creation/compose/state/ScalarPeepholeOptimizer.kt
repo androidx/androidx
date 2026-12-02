@@ -73,6 +73,10 @@ internal data class SelectMatch<T : Any, Cond>(
 /**
  * Domain policy isolating numeric differences (IEEE-754 [Float] vs wrapping 32-bit [Int]) from the
  * shared algebraic rewrite rules in [ScalarPeepholeOptimizer].
+ *
+ * Domain-specific peephole modules plug into this policy through [trySimplifyDomainUnary],
+ * [trySimplifyDomainBinary], and [tryFoldDomainTrailingConstant] so the core engine remains purely
+ * algebraic and domain-agnostic.
  */
 internal interface ScalarAlgebra<T : Any, E, Op : RemoteOperation, Cond> {
     val zero: T
@@ -191,6 +195,28 @@ internal interface ScalarAlgebra<T : Any, E, Op : RemoteOperation, Cond> {
         next: T,
     ): MulDivConstFold<T>?
 
+    /**
+     * Combines linear like-term coefficients `(base * c1) +/- (base * c2)` into a single
+     * multiplicative fold result, or `null` if combining is unsafe for [base].
+     */
+    fun tryCombineLinearCoefficients(
+        c1: T,
+        c2: T,
+        isSub: Boolean,
+        base: E,
+    ): MulDivConstFold<T>? = null
+
+    /** Optional domain-specific unary rewrite (for example, `abs(abs(x)) -> abs(x)`). */
+    fun trySimplifyDomainUnary(op: Op, operand: E): E? = null
+
+    /**
+     * Optional domain-specific binary rewrite (for example, bitwise, `pow`, `rem`, `min`/`max`).
+     */
+    fun trySimplifyDomainBinary(op: Op, left: E, right: E): E? = null
+
+    /** Optional domain-specific trailing constant rewrite (`min`/`max`, bitwise/shift chains). */
+    fun tryFoldDomainTrailingConstant(op: Op, left: E, rConst: T): E? = null
+
     fun add(a: E, b: E): E
 
     fun sub(a: E, b: E): E
@@ -224,14 +250,18 @@ internal interface ScalarAlgebra<T : Any, E, Op : RemoteOperation, Cond> {
  *
  * Implements smart-constructor rewrites over typed AST nodes:
  * - Constant folding
- * - Algebraic identities (`x + 0`, `x - 0`, `0 - x`, `x * 0`, `x * 1`, `0 / x`, `x / 1`) and
- *   constant-to-RHS canonicalization (`c + x -> x + c`, `c * x -> x * c`, `c - x -> (-x) + c`)
- * - Double-negation elimination (`-(-x) -> x`)
+ * - Algebraic identities (`x + 0`, `x - 0`, `0 - x`, `x * 0`, `x * 1`, `x * -1`, `0 / x`, `x / 1`,
+ *   `x / -1`) and canonical constant placement (constants on RHS, positive additive RHS constants)
+ * - Negation canonicalization (`-(-x) -> x`, `-(a - b) -> b - a`, `-(x + c) -> (-x) - c`, `a + (-b)
+ *   -> a - b`, `a - (-b) -> a + b`, `(-a) * (-b) -> a * b`, `(-x) * c -> x * (-c)`)
  * - Creation-time trailing constant reassociation (`(x +/- c1) +/- c2`, `(x *|/ c1) *|/ c2`)
- * - Opposite-sign additive cancellation (`y + (c - y) -> c`, `(a + b) - a -> b`, etc.)
+ * - Opposite-sign additive cancellation (`y + (c - y) -> c`, `(a + b) - a -> b`, bounded multi-term
+ *   flattening for `(a + b + c) - a` and `(a + c1) + (b + c2)`) and like-term linear combining
+ *   (`x + x -> x * 2`, `(x * c1) +/- (x * c2)`)
  * - Idempotent / self-cancelling collapse (`min`, `max`, `and`, `or`, `xor`)
  * - Conditional `Select` lifting (`op(select)`, `c op select`, `select op c`, `select op select`)
  *   with constant-branch collapse when both branches evaluate to the exact same value
+ * - Delegation to domain-specific peephole hooks on [ScalarAlgebra]
  */
 internal class ScalarPeepholeOptimizer<T : Any, E, Op : RemoteOperation, Cond>(
     internal val algebra: ScalarAlgebra<T, E, Op, Cond>
@@ -254,15 +284,23 @@ internal class ScalarPeepholeOptimizer<T : Any, E, Op : RemoteOperation, Cond>(
             }
         }
 
-        // 2. Lift unary op into constant-branch Select (op(cond.select(t, f)) -> cond.select(...)).
+        // 2. Domain-specific unary peepholes (idempotence, parity, bitwise identities, etc.).
+        algebra.trySimplifyDomainUnary(op, operand)?.let {
+            return it
+        }
+
+        // 3. Lift unary op into constant-branch Select (`op(cond.select(t, f))`).
         algebra.tryMatchConstantSelect(operand)?.let { sel ->
             val newTrue = algebra.tryEvalUnaryOnSelectBranch(op, sel.ifTrue, directEval)
             val newFalse = algebra.tryEvalUnaryOnSelectBranch(op, sel.ifFalse, directEval)
             if (newTrue != null && newFalse != null) {
                 if (algebra.constantsEqualExact(newTrue, newFalse)) {
-                    return algebra.wrapConstant(newTrue)
+                    if (algebra.isDeterministicCondition(sel.condition)) {
+                        return algebra.wrapConstant(newTrue)
+                    }
+                } else {
+                    return algebra.buildSelect(sel.condition, newTrue, newFalse)
                 }
-                return algebra.buildSelect(sel.condition, newTrue, newFalse)
             }
         }
 
@@ -410,6 +448,9 @@ internal class ScalarPeepholeOptimizer<T : Any, E, Op : RemoteOperation, Cond>(
             tryFoldTrailingConstant(kind, left!!, rConst)?.let {
                 return it
             }
+            algebra.tryFoldDomainTrailingConstant(op, left, rConst)?.let {
+                return it
+            }
         }
 
         // 5. Lift binary op across constant-branch Select nodes before materializing constant
@@ -428,8 +469,14 @@ internal class ScalarPeepholeOptimizer<T : Any, E, Op : RemoteOperation, Cond>(
             }
         }
 
-        // 7. Generic DAG simplifications (additive cancellation, idempotent, self-zero).
+        // 7. Generic DAG simplifications (additive cancellation, like terms, idempotent,
+        // self-zero).
         trySimplifyAlgebraicDag(kind, leftExpr, rightExpr)?.let {
+            return it
+        }
+
+        // 8. Domain-specific binary peepholes (`min`/`max` bounds, bitwise, `pow`, `rem`, etc.).
+        algebra.trySimplifyDomainBinary(op, leftExpr, rightExpr)?.let {
             return it
         }
 
@@ -621,8 +668,12 @@ internal class ScalarPeepholeOptimizer<T : Any, E, Op : RemoteOperation, Cond>(
         when (kind) {
             AlgebraicOpKind.Add ->
                 trySimplifyMatchingOppositeSignTerms(leftExpr, rightExpr, subtractRight = false)
+                    ?: tryCombineLikeAdditiveTerms(leftExpr, rightExpr, subtractRight = false)
+                    ?: trySimplifyMultiTermAdditive(leftExpr, rightExpr, subtractRight = false)
             AlgebraicOpKind.Sub ->
                 trySimplifyMatchingOppositeSignTerms(leftExpr, rightExpr, subtractRight = true)
+                    ?: tryCombineLikeAdditiveTerms(leftExpr, rightExpr, subtractRight = true)
+                    ?: trySimplifyMultiTermAdditive(leftExpr, rightExpr, subtractRight = true)
             AlgebraicOpKind.Idempotent ->
                 if (
                     algebra.getCacheKey(leftExpr) == algebra.getCacheKey(rightExpr) &&
@@ -713,8 +764,9 @@ internal class ScalarPeepholeOptimizer<T : Any, E, Op : RemoteOperation, Cond>(
     /**
      * Splits an additive [SignedTerm] into its signed left and right child terms, or `null`.
      *
-     * Propagates [SignedTerm.sign] across `+` and `-`: `-(a - b)` unpacks to `(-a, +b)`, while
-     * `+(a - b)` unpacks to `(+a, -b)`.
+     * Absorbs outer unary negation first and propagates [SignedTerm.sign] across `+` and `-`:
+     * `-(a - b)` unpacks to `(-a, +b)`, `-(a + b)` unpacks to `(-a, -b)`, and `+(a - b)` unpacks to
+     * `(+a, -b)`.
      */
     private fun unpackAdditive(t: SignedTerm<E>): Pair<SignedTerm<E>, SignedTerm<E>>? {
         val norm = normalizeSign(t)
@@ -809,6 +861,157 @@ internal class ScalarPeepholeOptimizer<T : Any, E, Op : RemoteOperation, Cond>(
         return null
     }
 
+    /**
+     * Combines linear like terms `x + x -> x * 2`, `(x * c1) +/- (x * c2) -> x * (c1 +/- c2)`,
+     * `(x * c) +/- x`, and `(-x) - x -> x * (-2)`.
+     */
+    private fun tryCombineLikeAdditiveTerms(left: E, right: E, subtractRight: Boolean): E? {
+        val (leftBase, leftCoeff) = extractLinearTerm(left) ?: return null
+        val (rightBase, rightCoeff) = extractLinearTerm(right) ?: return null
+        val leftKey = algebra.getCacheKey(leftBase)
+        val rightKey = algebra.getCacheKey(rightBase)
+        if (leftKey != rightKey) return null
+        // Do not collapse mixed mutable and read-only aliases (or expressions wrapping them)
+        // sharing a raw state ID: their `isResultWholeNumber` semantics differ.
+        if (
+            (leftBase is MutableRemoteValue<*>) != (rightBase is MutableRemoteValue<*>) ||
+                leftKey.isResultWholeNumber != rightKey.isResultWholeNumber
+        ) {
+            return null
+        }
+
+        val folded =
+            algebra.tryCombineLinearCoefficients(
+                c1 = leftCoeff,
+                c2 = rightCoeff,
+                isSub = subtractRight,
+                base = leftBase,
+            ) ?: return null
+        return applyMulDivFold(leftBase, folded)
+    }
+
+    private fun extractLinearTerm(expr: E): Pair<E, T>? {
+        if (algebra.getConstantFrom(expr) != null) return null
+        val bin = algebra.tryMatchBinary(expr)
+        if (bin != null && bin.kind == AlgebraicOpKind.Mul) {
+            val coeff = algebra.getConstantFrom(bin.right)
+            if (coeff != null) return bin.left to coeff
+        }
+        val neg = algebra.tryMatchUnaryNeg(expr)
+        if (neg != null) {
+            val negOne = algebra.tryNegateConstant(algebra.one)
+            if (negOne != null) return neg to negOne
+        }
+        return expr to algebra.one
+    }
+
+    /**
+     * Bounded multi-level additive simplification for depth >= 2 trees (up to [MAX_ADDITIVE_TERMS]
+     * flattened terms):
+     * - Cancels opposite-sign pairs such as `((a + b) + c) - a -> b + c`
+     * - Merges scattered constants such as `(a + 1) + (b + 2) -> (a + b) + 3` and `((a + 1) + b) +
+     *   2 -> (a + b) + 3`
+     */
+    private fun trySimplifyMultiTermAdditive(left: E, right: E, subtractRight: Boolean): E? {
+        val terms = ArrayList<SignedTerm<E>>(MAX_ADDITIVE_TERMS)
+        if (!flattenAdditive(SignedTerm(left, TermSign.Positive), terms)) return null
+        if (
+            !flattenAdditive(
+                SignedTerm(right, if (subtractRight) TermSign.Negative else TermSign.Positive),
+                terms,
+            )
+        ) {
+            return null
+        }
+        if (terms.size < 3) return null
+
+        // 1. Cancel any matching opposite-sign pair across deeper nesting levels.
+        for (i in terms.indices) {
+            for (j in i + 1 until terms.size) {
+                if (sumsToZero(terms[i], terms[j])) {
+                    terms.removeAt(j)
+                    terms.removeAt(i)
+                    return rebuildSignedTerms(terms)
+                }
+            }
+        }
+
+        // 2. Fold two or more additive constants into a single trailing constant.
+        var firstConstIdx = -1
+        var secondConstIdx = -1
+        for (i in terms.indices) {
+            if (algebra.getConstantFrom(terms[i].term) != null) {
+                if (firstConstIdx < 0) {
+                    firstConstIdx = i
+                } else {
+                    secondConstIdx = i
+                    break
+                }
+            }
+        }
+        if (secondConstIdx >= 0) {
+            val c1 = algebra.getConstantFrom(terms[firstConstIdx].term)!!
+            val c2 = algebra.getConstantFrom(terms[secondConstIdx].term)!!
+            val folded =
+                algebra.tryCombineAdditiveConstants(
+                    prev = c1,
+                    prevIsSub = terms[firstConstIdx].sign == TermSign.Negative,
+                    next = c2,
+                    nextIsSub = terms[secondConstIdx].sign == TermSign.Negative,
+                )
+            if (folded != null) {
+                terms.removeAt(secondConstIdx)
+                terms.removeAt(firstConstIdx)
+                val base = rebuildSignedTerms(terms)
+                return when (folded) {
+                    AdditiveConstFold.Zero -> base
+                    is AdditiveConstFold.Add -> algebra.addConst(base, folded.constant)
+                    is AdditiveConstFold.Sub -> algebra.subConst(base, folded.constant)
+                }
+            }
+        }
+
+        return null
+    }
+
+    private fun flattenAdditive(term: SignedTerm<E>, out: MutableList<SignedTerm<E>>): Boolean {
+        val pending = ArrayList<SignedTerm<E>>(MAX_ADDITIVE_TERMS)
+        pending.add(term)
+        while (pending.isNotEmpty()) {
+            if (out.size + pending.size > MAX_ADDITIVE_TERMS) return false
+            val norm = normalizeSign(pending.removeAt(pending.lastIndex))
+            val parts = unpackAdditive(norm)
+            if (parts == null) {
+                out.add(norm)
+            } else {
+                // Push right first so left is popped first, preserving left-to-right term order.
+                pending.add(parts.second)
+                pending.add(parts.first)
+            }
+        }
+        return true
+    }
+
+    private fun rebuildSignedTerms(terms: List<SignedTerm<E>>): E {
+        if (terms.isEmpty()) return algebra.wrapConstant(algebra.zero)
+        if (terms.size == 1) return toExpr(terms[0])
+
+        val firstPositiveIdx = terms.indexOfFirst { it.sign == TermSign.Positive }
+        val startIdx = if (firstPositiveIdx >= 0) firstPositiveIdx else 0
+        var acc = toExpr(terms[startIdx])
+        for (i in terms.indices) {
+            if (i == startIdx) continue
+            val term = terms[i]
+            acc =
+                if (term.sign == TermSign.Positive) {
+                    algebra.add(acc, term.term)
+                } else {
+                    algebra.sub(acc, term.term)
+                }
+        }
+        return acc
+    }
+
     private fun preferNonMutable(a: E, b: E): E =
         if (a is MutableRemoteValue<*> && b !is MutableRemoteValue<*>) b else a
 
@@ -836,7 +1039,11 @@ internal class ScalarPeepholeOptimizer<T : Any, E, Op : RemoteOperation, Cond>(
                 algebra.tryEvalBinaryOnSelectBranch(op, sel.ifFalse, constant, directEval)
             } ?: return null
         if (algebra.constantsEqualExact(newTrue, newFalse)) {
-            return algebra.wrapConstant(newTrue)
+            return if (algebra.isDeterministicCondition(sel.condition)) {
+                algebra.wrapConstant(newTrue)
+            } else {
+                null
+            }
         }
         return algebra.buildSelect(sel.condition, newTrue, newFalse)
     }
@@ -861,5 +1068,16 @@ internal class ScalarPeepholeOptimizer<T : Any, E, Op : RemoteOperation, Cond>(
             return algebra.wrapConstant(newTrue)
         }
         return algebra.buildSelect(leftSel.condition, newTrue, newFalse)
+    }
+
+    private companion object {
+        /**
+         * Maximum number of flattened additive terms scanned by [trySimplifyMultiTermAdditive].
+         *
+         * Pairwise cancellation inspects `O(n^2)` term pairs per `+` / `-` operation. Capping at 8
+         * bounds each step to at most 28 pair checks while comfortably covering typical layout/math
+         * sums (and staying well within the 30-token RPN inline limit).
+         */
+        private const val MAX_ADDITIVE_TERMS = 8
     }
 }

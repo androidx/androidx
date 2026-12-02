@@ -217,6 +217,20 @@ internal object IntAlgebra :
             else -> null
         }
 
+    override fun tryCombineLinearCoefficients(
+        c1: Int,
+        c2: Int,
+        isSub: Boolean,
+        base: RemoteInt,
+    ): MulDivConstFold<Int>? {
+        if (!isDeterministic(base)) return null
+        return when (val combined = if (isSub) c1 - c2 else c1 + c2) {
+            0 -> MulDivConstFold.Zero
+            1 -> MulDivConstFold.Identity
+            else -> MulDivConstFold.Mul(combined)
+        }
+    }
+
     override fun add(a: RemoteInt, b: RemoteInt): RemoteInt = a + b
 
     override fun sub(a: RemoteInt, b: RemoteInt): RemoteInt = a - b

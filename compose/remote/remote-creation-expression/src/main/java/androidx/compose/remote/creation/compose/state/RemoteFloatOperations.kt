@@ -261,11 +261,18 @@ public fun ln(a: RemoteFloat): RemoteFloat = unaryOp(a, RemoteFloatOperationKey.
  * @return A [RemoteFloat] representing [a] rounded to the nearest integer.
  */
 public fun round(a: RemoteFloat): RemoteFloat =
-    // Uses floor(a + 0.5f) to match AnimatedFloatExpression OP_ROUND (Java Math.round /
-    // round-half-up)
-    // rather than kotlin.math.round (round-half-to-even), keeping constant folding in sync with
-    // wire evaluation while remaining platform-agnostic for KMP.
-    unaryOp(a, RemoteFloatOperationKey.Round) { a -> floor(a + 0.5f) }
+    // Matches AnimatedFloatExpression OP_ROUND (`(float) Math.round(x)`): maps NaN -> 0f,
+    // saturates outside 32-bit Int range, and uses Double arithmetic for `floor(x + 0.5)` to
+    // avoid float32 rounding drift at `nextDown(0.5f)` and odd integers in `[2^23, 2^24]`,
+    // while remaining platform-agnostic for KMP.
+    unaryOp(a, RemoteFloatOperationKey.Round) { v ->
+        when {
+            v.isNaN() -> 0f
+            v >= Int.MAX_VALUE.toFloat() -> Int.MAX_VALUE.toFloat()
+            v <= Int.MIN_VALUE.toFloat() -> Int.MIN_VALUE.toFloat()
+            else -> floor(v.toDouble() + 0.5).toFloat()
+        }
+    }
 
 /**
  * Returns a [RemoteFloat] that evaluates to the sine of [a].

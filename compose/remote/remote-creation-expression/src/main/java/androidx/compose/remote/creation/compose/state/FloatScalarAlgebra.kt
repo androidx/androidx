@@ -111,6 +111,11 @@ internal object FloatAlgebra :
         value: Float,
         directEval: (Float) -> Float,
     ): Float? {
+        // Player OP_CBRT evaluates `Math.pow(x, 1/3)` which returns NaN for negative inputs,
+        // `+0.0f` for `-0.0f`, and `+Infinity` for `-Infinity` (unlike `kotlin.math.cbrt`).
+        if (op == RemoteFloatOperationKey.Cbrt && value.hasNegativeSignBit()) {
+            return null
+        }
         // Host arithmetic produces IEEE-754 quiet NaN (0x7FC00000), which NanEncoding.isNan
         // intentionally excludes because NanEncoding only matches non-zero variable/op IDs.
         val result = directEval(value)
@@ -132,7 +137,19 @@ internal object FloatAlgebra :
         value: Float,
         directEval: (Float) -> Float,
     ): Float? {
-        if (op != RemoteFloatOperationKey.UnaryMinus && op != RemoteFloatOperationKey.Abs) {
+        // Player OP_CBRT evaluates `Math.pow(x, 1/3)` which returns NaN for negative inputs and
+        // `+0.0f` for `-0.0f` (whereas `kotlin.math.cbrt(-0.0f)` returns `-0.0f`).
+        if (op == RemoteFloatOperationKey.Cbrt && value.hasNegativeSignBit()) {
+            return null
+        }
+        // Player OP_ROUND evaluates `(float) Math.round(x)`, which saturates outside Int range;
+        // only lift within the exact non-saturating finite range.
+        if (
+            op == RemoteFloatOperationKey.Round &&
+                (!value.isFinite() ||
+                    value <= Int.MIN_VALUE.toFloat() ||
+                    value >= Int.MAX_VALUE.toFloat())
+        ) {
             return null
         }
         val result = directEval(value)
@@ -208,6 +225,27 @@ internal object FloatAlgebra :
         }
     }
 
+    override fun tryCombineLinearCoefficients(
+        c1: Float,
+        c2: Float,
+        isSub: Boolean,
+        base: RemoteFloat,
+    ): MulDivConstFold<Float>? {
+        if (!c1.isFinite() || !c2.isFinite() || c1 == 0f || c2 == 0f) return null
+        val signedC2 = if (isSub) -c2 else c2
+        val opposingSigns = (c1 > 0f && signedC2 < 0f) || (c1 < 0f && signedC2 > 0f)
+        if (opposingSigns) {
+            if (!isSafeToCancel(base)) return null
+        } else {
+            if (!isDeterministic(base)) return null
+        }
+        val combined = c1 + signedC2
+        if (!combined.isFinite()) return null
+        if (combined == 0f) return MulDivConstFold.Zero
+        if (kotlin.math.abs(combined) < java.lang.Float.MIN_NORMAL) return null
+        return if (combined == 1f) MulDivConstFold.Identity else MulDivConstFold.Mul(combined)
+    }
+
     override fun add(a: RemoteFloat, b: RemoteFloat): RemoteFloat = a + b
 
     override fun sub(a: RemoteFloat, b: RemoteFloat): RemoteFloat = a - b
@@ -246,3 +284,5 @@ internal object FloatAlgebra :
 
 /** Shared peephole optimizer instance for [RemoteFloat] expressions. */
 internal val FloatPeepholeOptimizer = ScalarPeepholeOptimizer(FloatAlgebra)
+
+private fun Float.hasNegativeSignBit(): Boolean = toRawBits() < 0
