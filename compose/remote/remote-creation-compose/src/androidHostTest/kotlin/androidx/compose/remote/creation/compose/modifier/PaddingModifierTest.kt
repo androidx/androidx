@@ -138,44 +138,44 @@ class PaddingModifierTest {
     }
 
     /** Tests that negative start padding is not allowed. */
-    @Test
-    fun negativeStartPaddingRemoteDp_doesNotThrow() {
+    @Test(expected = IllegalArgumentException::class)
+    fun negativeStartPaddingRemoteDp_throws() {
         RemoteModifier.padding(start = (-1).rdp)
     }
 
     /** Tests that negative top padding is not allowed. */
-    @Test
-    fun negativeTopPaddingRemoteDp_doesNotThrow() {
+    @Test(expected = IllegalArgumentException::class)
+    fun negativeTopPaddingRemoteDp_throws() {
         RemoteModifier.padding(top = (-1).rdp)
     }
 
     /** Tests that negative end padding is not allowed. */
-    @Test
-    fun negativeEndPaddingRemoteDp_doesNotThrow() {
+    @Test(expected = IllegalArgumentException::class)
+    fun negativeEndPaddingRemoteDp_throws() {
         RemoteModifier.padding(end = (-1).rdp)
     }
 
     /** Tests that negative bottom padding is not allowed. */
-    @Test
-    fun negativeBottomPaddingRemoteDp_doesNotThrow() {
+    @Test(expected = IllegalArgumentException::class)
+    fun negativeBottomPaddingRemoteDp_throws() {
         RemoteModifier.padding(bottom = (-1).rdp)
     }
 
     /** Tests that negative all padding is not allowed. */
-    @Test
-    fun negativeAllPaddingRemoteDp_doesNotThrow() {
+    @Test(expected = IllegalArgumentException::class)
+    fun negativeAllPaddingRemoteDp_throws() {
         RemoteModifier.padding(all = (-1).rdp)
     }
 
     /** Tests that negative horizontal padding is not allowed. */
-    @Test
-    fun negativeHorizontalPaddingRemoteDp_doesNotThrow() {
+    @Test(expected = IllegalArgumentException::class)
+    fun negativeHorizontalPaddingRemoteDp_throws() {
         RemoteModifier.padding(horizontal = (-1).rdp)
     }
 
     /** Tests that negative vertical padding is not allowed. */
-    @Test
-    fun negativeVerticalPaddingRemoteDp_doesNotThrow() {
+    @Test(expected = IllegalArgumentException::class)
+    fun negativeVerticalPaddingRemoteDp_throws() {
         RemoteModifier.padding(vertical = (-1).rdp)
     }
 
