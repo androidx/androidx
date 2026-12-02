@@ -49,6 +49,7 @@ import java.time.Duration
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asFlow
@@ -400,7 +401,7 @@ internal class FakeAdbDevice(
         `when`(session.deviceServices).thenReturn(deviceServices)
         `when`(deviceServices.session).thenReturn(session)
         `when`(session.channelFactory).thenReturn(channelFactory)
-        `when`(session.scope).thenReturn(CoroutineScope(scopeDispatcher))
+        `when`(session.scope).thenReturn(CoroutineScope(SupervisorJob() + scopeDispatcher))
         `when`(session.cache).thenReturn(mock(CoroutineScopeCache::class.java))
         `when`(session.deviceCacheProvider).thenReturn(mock(DeviceCacheProvider::class.java))
         stubHost()
