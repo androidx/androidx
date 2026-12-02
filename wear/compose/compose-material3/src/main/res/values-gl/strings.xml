@@ -21,17 +21,17 @@
     <string name="wear_m3c_time_picker_minute" msgid="2847700380677127030">"Minuto"</string>
     <string name="wear_m3c_time_picker_second" msgid="5551916170669814925">"Segundo"</string>
     <plurals name="wear_m3c_time_picker_hours_content_description" formatted="false" msgid="7688673698789346225">
-      <item quantity="many">%d Hours</item>
+      <item quantity="many">%d horas</item>
       <item quantity="other">%d horas</item>
       <item quantity="one">%d hora</item>
     </plurals>
     <plurals name="wear_m3c_time_picker_minutes_content_description" formatted="false" msgid="8268405448590438607">
-      <item quantity="many">%d Minutes</item>
+      <item quantity="many">%d minutos</item>
       <item quantity="other">%d minutos</item>
       <item quantity="one">%d minuto</item>
     </plurals>
     <plurals name="wear_m3c_time_picker_seconds_content_description" formatted="false" msgid="1073969431850983434">
-      <item quantity="many">%d Seconds</item>
+      <item quantity="many">%d segundos</item>
       <item quantity="other">%d segundos</item>
       <item quantity="one">%d segundo</item>
     </plurals>
@@ -41,17 +41,17 @@
     <string name="wear_m3c_duration_picker_minutes" msgid="6759764208576885024">"Minutos"</string>
     <string name="wear_m3c_duration_picker_seconds" msgid="5624751791165971941">"Segundos"</string>
     <plurals name="wear_m3c_duration_picker_hours_content_description" formatted="false" msgid="2486089619879985882">
-      <item quantity="many">%d Hours</item>
+      <item quantity="many">%d horas</item>
       <item quantity="other">%d horas</item>
       <item quantity="one">%d hora</item>
     </plurals>
     <plurals name="wear_m3c_duration_picker_minutes_content_description" formatted="false" msgid="2507197697775462986">
-      <item quantity="many">%d Minutes</item>
+      <item quantity="many">%d minutos</item>
       <item quantity="other">%d minutos</item>
       <item quantity="one">%d minuto</item>
     </plurals>
     <plurals name="wear_m3c_duration_picker_seconds_content_description" formatted="false" msgid="6578662344009900525">
-      <item quantity="many">%d Seconds</item>
+      <item quantity="many">%d segundos</item>
       <item quantity="other">%d segundos</item>
       <item quantity="one">%d segundo</item>
     </plurals>
@@ -78,6 +78,7 @@
     <string name="wear_m3c_not_checked_state_description" msgid="1264979459616838816">"non marcado"</string>
     <string name="one_handed_gesture_primary_action_accessibility_text" msgid="2122419773237007989">"Xesto de dobre belisco para %s"</string>
     <string name="one_handed_gesture_dismiss_action_accessibility_text" msgid="8288713291513299429">"Xesto de xiro do pulso para %s"</string>
+    <string name="one_handed_gesture_accessibility_text" msgid="7256898346546654150">"%1$s para %2$s"</string>
     <string name="one_handed_gesture_alert_dialog_dismiss_action_accessibility_text" msgid="7126315562625092176">"pechar"</string>
     <string name="one_handed_gesture_alert_dialog_primary_action_confirm_accessibility_text" msgid="8406889962733668861">"confirmar"</string>
     <string name="one_handed_gesture_alert_dialog_primary_action_scroll_accessibility_text" msgid="372111398123161696">"desprazarse cara abaixo"</string>
