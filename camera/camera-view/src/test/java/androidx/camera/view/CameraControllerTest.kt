@@ -24,10 +24,12 @@ import android.util.Range
 import android.util.Rational
 import android.util.Size
 import android.view.Surface
+import androidx.annotation.OptIn
 import androidx.camera.core.AspectRatio.RATIO_16_9
 import androidx.camera.core.AspectRatio.RATIO_4_3
 import androidx.camera.core.CameraSelector
 import androidx.camera.core.DynamicRange
+import androidx.camera.core.ExperimentalLensFacing
 import androidx.camera.core.FocusMeteringAction
 import androidx.camera.core.FocusMeteringResult
 import androidx.camera.core.ImageAnalysis
@@ -45,17 +47,20 @@ import androidx.camera.core.SurfaceOrientedMeteringPointFactory
 import androidx.camera.core.SurfaceRequest
 import androidx.camera.core.TorchState
 import androidx.camera.core.ViewPort
+import androidx.camera.core.impl.ForwardingCameraInfo
 import androidx.camera.core.impl.ImageAnalysisConfig
 import androidx.camera.core.impl.ImageCaptureConfig
 import androidx.camera.core.impl.ImageOutputConfig
 import androidx.camera.core.impl.utils.executor.CameraXExecutors
 import androidx.camera.core.impl.utils.executor.CameraXExecutors.directExecutor
 import androidx.camera.core.impl.utils.executor.CameraXExecutors.mainThreadExecutor
+import androidx.camera.core.impl.utils.futures.Futures
 import androidx.camera.core.internal.utils.SizeUtil
 import androidx.camera.core.resolutionselector.AspectRatioStrategy
 import androidx.camera.core.resolutionselector.ResolutionSelector
 import androidx.camera.testing.fakes.FakeCamera
 import androidx.camera.testing.fakes.FakeCameraControl
+import androidx.camera.testing.fakes.FakeCameraInfoInternal
 import androidx.camera.testing.impl.fakes.FakeLifecycleOwner
 import androidx.camera.testing.impl.fakes.FakeSurfaceEffect
 import androidx.camera.testing.impl.fakes.FakeSurfaceProcessor
@@ -1404,5 +1409,331 @@ class CameraControllerTest {
             )
         controller.setSessionConfig(sessionConfig, CameraSelector.DEFAULT_BACK_CAMERA)
         assertThrows(IllegalStateException::class.java) { function.invoke() }
+    }
+
+    @Test
+    fun defaultCamera_staysBackCamera_whenBackAndFrontCamerasAvailable() {
+        // Arrange: Both back and front cameras are available.
+        val backCameraInfo = FakeCameraInfoInternal("0", 0, CameraSelector.LENS_FACING_BACK)
+        val frontCameraInfo = FakeCameraInfoInternal("1", 0, CameraSelector.LENS_FACING_FRONT)
+        processCameraProviderWrapper.setAvailableCameraInfos(
+            listOf(backCameraInfo, frontCameraInfo)
+        )
+
+        // Act.
+        completeCameraInitialization()
+
+        // Assert.
+        assertThat(controller.cameraSelector).isEqualTo(CameraSelector.DEFAULT_BACK_CAMERA)
+        assertThat(processCameraProviderWrapper.getBoundCameraSelector())
+            .isEqualTo(CameraSelector.DEFAULT_BACK_CAMERA)
+    }
+
+    @Test
+    fun defaultCamera_fallsBackToFrontCamera_whenBackCameraUnavailable() {
+        // Arrange: Only front camera is available.
+        val frontCameraInfo = FakeCameraInfoInternal("1", 0, CameraSelector.LENS_FACING_FRONT)
+        processCameraProviderWrapper.setAvailableCameraInfos(listOf(frontCameraInfo))
+
+        // Act.
+        completeCameraInitialization()
+
+        // Assert: Falls back to front camera and binds it.
+        assertThat(controller.cameraSelector).isEqualTo(CameraSelector.DEFAULT_FRONT_CAMERA)
+        assertThat(processCameraProviderWrapper.getBoundCameraSelector())
+            .isEqualTo(CameraSelector.DEFAULT_FRONT_CAMERA)
+        assertThat(controller.mCamera).isNotNull()
+    }
+
+    @OptIn(markerClass = [ExperimentalLensFacing::class])
+    @Test
+    fun defaultCamera_fallsBackToOtherCamera_whenBackAndFrontCamerasUnavailable() {
+        // Arrange: Only an external camera is available.
+        val externalCameraInfo = FakeCameraInfoInternal("2", 0, CameraSelector.LENS_FACING_EXTERNAL)
+        processCameraProviderWrapper.setAvailableCameraInfos(listOf(externalCameraInfo))
+
+        // Act.
+        completeCameraInitialization()
+
+        // Assert: Falls back to the external camera and binds it.
+        assertThat(controller.cameraSelector.lensFacing)
+            .isEqualTo(CameraSelector.LENS_FACING_EXTERNAL)
+        assertThat(processCameraProviderWrapper.getBoundCameraSelector()?.lensFacing)
+            .isEqualTo(CameraSelector.LENS_FACING_EXTERNAL)
+        assertThat(controller.mCamera).isNotNull()
+    }
+
+    @Test
+    fun bindToLifecycle_afterInitialization_usesFallbackFrontCamera_whenBackCameraUnavailable() {
+        // Arrange: Create a controller that is initialized before bindToLifecycle() is called.
+        val frontCameraInfo = FakeCameraInfoInternal("1", 0, CameraSelector.LENS_FACING_FRONT)
+        val providerWrapper =
+            FakeProcessCameraProviderWrapper(fakeCamera).apply {
+                setAvailableCameraInfos(listOf(frontCameraInfo))
+            }
+        val localController =
+            LifecycleCameraController(context, Futures.immediateFuture(providerWrapper))
+        localController.attachPreviewSurface({}, fakeViewPort)
+        shadowOf(getMainLooper()).idle()
+
+        // Act: Invoke bindToLifecycle() after ProcessCameraProvider is initialized.
+        localController.bindToLifecycle(FakeLifecycleOwner())
+
+        // Assert: Falls back to front camera without crashing.
+        assertThat(localController.cameraSelector).isEqualTo(CameraSelector.DEFAULT_FRONT_CAMERA)
+        assertThat(providerWrapper.getBoundCameraSelector())
+            .isEqualTo(CameraSelector.DEFAULT_FRONT_CAMERA)
+        assertThat(localController.mCamera).isNotNull()
+    }
+
+    @Test
+    fun initialization_doesNotCrash_whenNoCameraAvailable() {
+        // Arrange: No cameras available on the device.
+        processCameraProviderWrapper.setAvailableCameraInfos(emptyList())
+
+        // Act: Complete initialization while lifecycle and preview surface are attached.
+        completeCameraInitialization()
+
+        // Assert: Initialization completes without crashing, and no camera is attached.
+        assertThat(controller.initializationFuture.isDone).isTrue()
+        controller.initializationFuture.get()
+        assertThat(controller.mCamera).isNull()
+    }
+
+    @Test
+    fun bindToLifecycle_doesNotCrash_whenCameraProviderInitializedAndNoCameraAvailable() {
+        // Arrange: Create a controller that is initialized before bindToLifecycle() is called,
+        // with no cameras available.
+        val providerWrapper =
+            FakeProcessCameraProviderWrapper(fakeCamera).apply {
+                setAvailableCameraInfos(emptyList())
+            }
+        val localController =
+            LifecycleCameraController(context, Futures.immediateFuture(providerWrapper))
+        localController.attachPreviewSurface({}, fakeViewPort)
+        shadowOf(getMainLooper()).idle()
+
+        // Act: Invoke bindToLifecycle() after ProcessCameraProvider is initialized.
+        localController.bindToLifecycle(FakeLifecycleOwner())
+
+        // Assert: Does not crash and no camera is attached.
+        assertThat(localController.mCamera).isNull()
+    }
+
+    @Test
+    fun explicitBackCameraSelector_fallsBackToFrontCamera_whenBackCameraUnavailable() {
+        // Arrange: Only front camera is available, and caller explicitly sets back camera before
+        // bindToLifecycle().
+        val frontCameraInfo = FakeCameraInfoInternal("1", 0, CameraSelector.LENS_FACING_FRONT)
+        val providerWrapper =
+            FakeProcessCameraProviderWrapper(fakeCamera).apply {
+                setAvailableCameraInfos(listOf(frontCameraInfo))
+            }
+        val localController =
+            LifecycleCameraController(context, Futures.immediateFuture(providerWrapper))
+        localController.attachPreviewSurface({}, fakeViewPort)
+        shadowOf(getMainLooper()).idle()
+
+        // Act: Explicitly set back camera after ProcessCameraProvider is initialized, then bind.
+        localController.cameraSelector = CameraSelector.DEFAULT_BACK_CAMERA
+        localController.bindToLifecycle(FakeLifecycleOwner())
+
+        // Assert: Falls back to front camera and binds without crashing.
+        assertThat(localController.cameraSelector).isEqualTo(CameraSelector.DEFAULT_FRONT_CAMERA)
+        assertThat(providerWrapper.getBoundCameraSelector())
+            .isEqualTo(CameraSelector.DEFAULT_FRONT_CAMERA)
+        assertThat(localController.mCamera).isNotNull()
+    }
+
+    @Test
+    fun explicitFrontCameraSelector_isKept_whenBothBackAndFrontCamerasAvailable() {
+        // Arrange: Both back and front cameras are available, caller explicitly selects front.
+        val backCameraInfo = FakeCameraInfoInternal("0", 0, CameraSelector.LENS_FACING_BACK)
+        val frontCameraInfo = FakeCameraInfoInternal("1", 0, CameraSelector.LENS_FACING_FRONT)
+        processCameraProviderWrapper.setAvailableCameraInfos(
+            listOf(backCameraInfo, frontCameraInfo)
+        )
+        controller.cameraSelector = CameraSelector.DEFAULT_FRONT_CAMERA
+
+        // Act.
+        completeCameraInitialization()
+
+        // Assert: Explicit available selector is preserved.
+        assertThat(controller.cameraSelector).isEqualTo(CameraSelector.DEFAULT_FRONT_CAMERA)
+        assertThat(processCameraProviderWrapper.getBoundCameraSelector())
+            .isEqualTo(CameraSelector.DEFAULT_FRONT_CAMERA)
+    }
+
+    @Test
+    fun getCameraSelector_afterInitBeforeBind_returnsFallbackCamera() {
+        // Arrange: Front-only device, controller is neither bound nor attached to PreviewView.
+        val frontCameraInfo = FakeCameraInfoInternal("1", 0, CameraSelector.LENS_FACING_FRONT)
+        val providerWrapper =
+            FakeProcessCameraProviderWrapper(fakeCamera).apply {
+                setAvailableCameraInfos(listOf(frontCameraInfo))
+            }
+        val localController =
+            LifecycleCameraController(context, Futures.immediateFuture(providerWrapper))
+
+        // Act: Complete initialization without calling bindToLifecycle or attachPreviewSurface.
+        shadowOf(getMainLooper()).idle()
+        localController.initializationFuture.get()
+
+        // Assert: getCameraSelector() already reflects the fallback front camera.
+        assertThat(localController.cameraSelector).isEqualTo(CameraSelector.DEFAULT_FRONT_CAMERA)
+    }
+
+    @Test
+    fun attachPreviewSurface_asLastStep_doesNotCrash_whenNoCameraAvailable() {
+        // Arrange: 0-camera device; init and bindToLifecycle complete before attachPreviewSurface.
+        val providerWrapper =
+            FakeProcessCameraProviderWrapper(fakeCamera).apply {
+                setAvailableCameraInfos(emptyList())
+            }
+        val localController =
+            LifecycleCameraController(context, Futures.immediateFuture(providerWrapper))
+        shadowOf(getMainLooper()).idle()
+        localController.bindToLifecycle(FakeLifecycleOwner())
+
+        // Act: Attach preview surface as the last step (mirrors PreviewView.setController).
+        localController.attachPreviewSurface({}, fakeViewPort)
+
+        // Assert: Does not crash and no camera is attached.
+        assertThat(localController.mCamera).isNull()
+    }
+
+    @Test
+    fun bindToLifecycle_throwsIllegalStateException_whenUseCaseCombinationUnsupported() {
+        // Arrange: Camera exists, but bindToLifecycle throws IllegalArgumentException for
+        // unsupported use cases.
+        val providerWrapper =
+            FakeProcessCameraProviderWrapper(
+                fakeCamera,
+                IllegalArgumentException("Unsupported use case combination"),
+            )
+        val localController =
+            LifecycleCameraController(context, Futures.immediateFuture(providerWrapper))
+        localController.attachPreviewSurface({}, fakeViewPort)
+        shadowOf(getMainLooper()).idle()
+
+        // Act & Assert: bindToLifecycle still throws IllegalStateException for unsupported combos.
+        assertThrows(IllegalStateException::class.java) {
+            localController.bindToLifecycle(FakeLifecycleOwner())
+        }
+    }
+
+    @Test
+    fun fallbackToBackCamera_resetsFlashModeScreen_whenFrontCameraUnavailable() {
+        // Arrange: Back-only device; caller selects front camera + FLASH_MODE_SCREEN before init.
+        val backCameraInfo = FakeCameraInfoInternal("0", 0, CameraSelector.LENS_FACING_BACK)
+        processCameraProviderWrapper.setAvailableCameraInfos(listOf(backCameraInfo))
+        controller.cameraSelector = CameraSelector.DEFAULT_FRONT_CAMERA
+        controller.imageCaptureFlashMode = ImageCapture.FLASH_MODE_SCREEN
+
+        // Act.
+        completeCameraInitialization()
+
+        // Assert: Falls back to back camera and resets FLASH_MODE_SCREEN to FLASH_MODE_OFF.
+        assertThat(controller.cameraSelector).isEqualTo(CameraSelector.DEFAULT_BACK_CAMERA)
+        assertThat(controller.imageCaptureFlashMode).isEqualTo(ImageCapture.FLASH_MODE_OFF)
+    }
+
+    @Test
+    fun fallbackToFrontCamera_usesFrontCameraRotationForViewportAspectRatio() {
+        // Arrange: Front-only camera with 270-degree sensor rotation and portrait 9:16 viewport.
+        // With 270-degree relative rotation, 9:16 viewport maps to 16:9 sensor aspect ratio.
+        val frontCameraInfo = FakeCameraInfoInternal("1", 270, CameraSelector.LENS_FACING_FRONT)
+        processCameraProviderWrapper.setAvailableCameraInfos(listOf(frontCameraInfo))
+        controller.attachPreviewSurface(
+            {},
+            ViewPort.Builder(Rational(9, 16), Surface.ROTATION_0).build(),
+        )
+        ShadowLog.clear()
+
+        // Act.
+        completeCameraInitialization()
+
+        // Assert: Fallback happens before unbindAllAndRecreate, so aspect ratio is 16:9 and no
+        // getCameraInfo IllegalArgumentException warning is logged.
+        val previewConfig = controller.mPreview.currentConfig as ImageOutputConfig
+        assertThat(previewConfig.resolutionSelector.aspectRatioStrategy.preferredAspectRatio)
+            .isEqualTo(RATIO_16_9)
+        val errorLogs =
+            ShadowLog.getLogsForTag("CameraController").filter {
+                it.throwable is IllegalArgumentException
+            }
+        assertThat(errorLogs).isEmpty()
+    }
+
+    @Test
+    fun setSessionConfigBeforeInit_doesNotFallbackAndDoesNotCrash_whenCameraUnavailable() {
+        // Arrange: Front camera is available and supports SessionConfig, but caller selects back.
+        val frontCameraInfo = FakeCameraInfoInternal("1", 0, CameraSelector.LENS_FACING_FRONT)
+        processCameraProviderWrapper.setAvailableCameraInfos(listOf(frontCameraInfo))
+        val sessionConfig =
+            SessionConfig(
+                Preview.Builder().build().apply {
+                    surfaceProvider = PreviewView(context).surfaceProvider
+                }
+            )
+        controller.setSessionConfig(sessionConfig, CameraSelector.DEFAULT_BACK_CAMERA)
+
+        // Act.
+        completeCameraInitialization()
+
+        // Assert: Does NOT fall back to front camera, does not crash, and leaves mCamera null.
+        assertThat(controller.initializationFuture.isDone).isTrue()
+        controller.initializationFuture.get()
+        assertThat(controller.cameraSelector).isEqualTo(CameraSelector.DEFAULT_BACK_CAMERA)
+        assertThat(controller.mCamera).isNull()
+    }
+
+    @Test
+    fun setSessionConfigAfterInit_doesNotFallbackAndDoesNotCrash_whenCameraUnavailable() {
+        // Arrange: Front camera is available and bound initially via default fallback.
+        val frontCameraInfo = FakeCameraInfoInternal("1", 0, CameraSelector.LENS_FACING_FRONT)
+        processCameraProviderWrapper.setAvailableCameraInfos(listOf(frontCameraInfo))
+        completeCameraInitialization()
+        assertThat(controller.mCamera).isNotNull()
+
+        val sessionConfig =
+            SessionConfig(
+                Preview.Builder().build().apply {
+                    surfaceProvider = PreviewView(context).surfaceProvider
+                }
+            )
+
+        // Act: Call setSessionConfig after initialization with unavailable back camera.
+        controller.setSessionConfig(sessionConfig, CameraSelector.DEFAULT_BACK_CAMERA)
+
+        // Assert: Does NOT fall back to front camera, does not crash, and clears mCamera.
+        assertThat(controller.cameraSelector).isEqualTo(CameraSelector.DEFAULT_BACK_CAMERA)
+        assertThat(controller.mCamera).isNull()
+    }
+
+    @Test
+    fun setSessionConfigAfterInit_throwsIllegalArgumentException_whenSelectedCameraUnsupported() {
+        // Arrange: Back camera exists, but does not support the SessionConfig.
+        val unsupportedBackCamera =
+            object :
+                ForwardingCameraInfo(
+                    FakeCameraInfoInternal("0", 0, CameraSelector.LENS_FACING_BACK)
+                ) {
+                override fun isSessionConfigSupported(sessionConfig: SessionConfig) = false
+            }
+        processCameraProviderWrapper.setAvailableCameraInfos(listOf(unsupportedBackCamera))
+        completeCameraInitialization()
+
+        val sessionConfig =
+            SessionConfig(
+                Preview.Builder().build().apply {
+                    surfaceProvider = PreviewView(context).surfaceProvider
+                }
+            )
+
+        // Act & Assert: Existing selected camera that cannot support the config still throws.
+        assertThrows(IllegalArgumentException::class.java) {
+            controller.setSessionConfig(sessionConfig, CameraSelector.DEFAULT_BACK_CAMERA)
+        }
     }
 }

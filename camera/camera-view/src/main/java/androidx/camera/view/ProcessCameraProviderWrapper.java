@@ -32,6 +32,8 @@ import com.google.common.util.concurrent.ListenableFuture;
 
 import org.jspecify.annotations.NonNull;
 
+import java.util.List;
+
 /**
  * A wrapper interface for {@link ProcessCameraProvider}.
  *
@@ -89,4 +91,9 @@ interface ProcessCameraProviderWrapper {
      * Wrapper method for {@link ProcessCameraProvider#getCameraInfo(CameraSelector)}.
      */
     @NonNull CameraInfo getCameraInfo(CameraSelector cameraSelector);
+
+    /**
+     * Wrapper method for {@link ProcessCameraProvider#getAvailableCameraInfos()}.
+     */
+    @NonNull List<@NonNull CameraInfo> getAvailableCameraInfos();
 }

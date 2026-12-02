@@ -41,6 +41,8 @@ class FakeProcessCameraProviderWrapper(
     private var unbindInvokedUseCases: List<UseCase> = emptyList()
     private var shouldThrowOnGetCameraInfo = false
     private var boundUseCases: List<UseCase> = emptyList()
+    private var availableCameraInfos: List<CameraInfo>? = null
+    private var boundCameraSelector: CameraSelector? = null
 
     /** Obtains the UseCases that were unbind()'d. */
     fun getUnbindInvokedUseCases() = unbindInvokedUseCases
@@ -53,8 +55,17 @@ class FakeProcessCameraProviderWrapper(
     /** Obtains the UseCases that were bound. */
     fun getBoundUseCases() = boundUseCases
 
+    /** Obtains the CameraSelector that was last bound. */
+    fun getBoundCameraSelector() = boundCameraSelector
+
+    /** Sets the available cameras for [hasCamera], [getAvailableCameraInfos], and binding. */
+    fun setAvailableCameraInfos(cameraInfos: List<CameraInfo>) {
+        availableCameraInfos = cameraInfos
+    }
+
     override fun hasCamera(cameraSelector: CameraSelector): Boolean {
-        return true
+        val infos = availableCameraInfos ?: return true
+        return filterCamerasOrEmpty(cameraSelector, infos).isNotEmpty()
     }
 
     override fun unbind(vararg useCases: UseCase?) {
@@ -77,6 +88,8 @@ class FakeProcessCameraProviderWrapper(
         if (bindToLifecycleException != null) {
             throw bindToLifecycleException
         }
+        verifyCameraAvailable(cameraSelector)
+        boundCameraSelector = cameraSelector
         boundUseCases = useCaseGroup.useCases
         return camera
     }
@@ -89,6 +102,8 @@ class FakeProcessCameraProviderWrapper(
         if (bindToLifecycleException != null) {
             throw bindToLifecycleException
         }
+        verifyCameraAvailable(cameraSelector)
+        boundCameraSelector = cameraSelector
         boundUseCases = sessionConfig.useCases
         return camera
     }
@@ -101,10 +116,37 @@ class FakeProcessCameraProviderWrapper(
         if (shouldThrowOnGetCameraInfo) {
             throw IllegalArgumentException("Fake error: No camera available for selector")
         }
+        val infos = availableCameraInfos
+        if (infos != null && cameraSelector != null) {
+            return filterCamerasOrEmpty(cameraSelector, infos).firstOrNull()
+                ?: throw IllegalArgumentException("No camera available for selector")
+        }
         return camera.cameraInfo
+    }
+
+    override fun getAvailableCameraInfos(): List<CameraInfo> {
+        return availableCameraInfos ?: listOf(camera.cameraInfo)
     }
 
     fun setShouldThrowOnGetCameraInfo(shouldThrow: Boolean) {
         shouldThrowOnGetCameraInfo = shouldThrow
+    }
+
+    private fun verifyCameraAvailable(cameraSelector: CameraSelector) {
+        val infos = availableCameraInfos ?: return
+        if (filterCamerasOrEmpty(cameraSelector, infos).isEmpty()) {
+            throw IllegalArgumentException("No camera available for selector")
+        }
+    }
+
+    private fun filterCamerasOrEmpty(
+        cameraSelector: CameraSelector,
+        infos: List<CameraInfo>,
+    ): List<CameraInfo> {
+        return try {
+            cameraSelector.filter(infos)
+        } catch (_: RuntimeException) {
+            emptyList()
+        }
     }
 }

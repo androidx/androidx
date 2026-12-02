@@ -167,20 +167,24 @@ import java.util.concurrent.TimeUnit;
  *     </li>
  * </ol>
  *
- * <p><b>Note on default camera selection:</b> By default, {@link CameraController} uses
- * {@link CameraSelector#DEFAULT_BACK_CAMERA}. If the device does not have a back camera (for
- * example, on certain tablets or kiosks), binding the controller to the lifecycle will fail
- * with an {@link IllegalStateException} once camera initialization, lifecycle binding, and
- * {@link PreviewView} attachment and layout are complete. Depending on which step completes
- * last, the exception is thrown by the call that triggers binding (e.g. binding to the
- * lifecycle or {@link PreviewView#setController(CameraController)}), causes
- * {@link #getInitializationFuture()} to fail if already bound to the lifecycle and attached to
- * a laid-out {@link PreviewView} before initialization completes, or is caught and logged by
- * {@link PreviewView} when binding is deferred until view attachment or layout. To ensure
- * predictable behavior across devices, it is strongly recommended to proactively check for
- * camera availability using {@link #hasCamera(CameraSelector)} (after
- * {@link #getInitializationFuture()} completes) before binding. Refer to the sample code in
- * {@code hasCamera(CameraSelector)} for implementing fallback logic.
+ * <p><b>Note on default camera selection and fallback:</b> By default, {@link CameraController}
+ * prefers {@link CameraSelector#DEFAULT_BACK_CAMERA}. When using the default selector or
+ * {@link #setCameraSelector(CameraSelector)}, if the selected camera is not available on the
+ * device (for example, on certain tablets, Chromebooks, or kiosks without a back camera),
+ * {@link CameraController} will automatically fall back in order:
+ * {@link CameraSelector#DEFAULT_BACK_CAMERA}, {@link CameraSelector#DEFAULT_FRONT_CAMERA}, and
+ * finally the first available camera once initialization completes. If no camera is available on
+ * the device, binding is skipped without crashing (resulting in a blank preview).
+ *
+ * <p>Apps that must lock to a specific camera and opt out of automatic fallback should either:
+ * <ul>
+ *     <li>Wait for {@link #getInitializationFuture()} and check {@link #hasCamera(CameraSelector)}
+ *     before binding to a lifecycle or attaching a {@link PreviewView} (see the sample in
+ *     {@link #hasCamera(CameraSelector)}), since no camera is opened until both lifecycle binding
+ *     and {@link PreviewView} attachment occur; or
+ *     <li>Use {@link #setSessionConfig(SessionConfig, CameraSelector)}, which does not perform
+ *     automatic camera fallback.
+ * </ul>
  */
 public abstract class CameraController {
 
@@ -413,12 +417,64 @@ public abstract class CameraController {
                 cameraProviderFuture,
                 provider -> {
                     mCameraProvider = provider;
+                    resolveCameraSelector();
                     if (mSessionConfig == null) {
                         unbindAllAndRecreate();
                     }
                     startCameraAndTrackStates();
                     return null;
                 }, mainThreadExecutor());
+    }
+
+    /**
+     * Resolves an available {@link CameraSelector} if the current {@link #mCameraSelector} is not
+     * available on the device and no {@link SessionConfig} is set.
+     *
+     * <p>Falls back in the order: {@link CameraSelector#DEFAULT_BACK_CAMERA},
+     * {@link CameraSelector#DEFAULT_FRONT_CAMERA}, and then the first available camera.
+     */
+    @MainThread
+    private void resolveCameraSelector() {
+        if (mCameraProvider == null || mSessionConfig != null || hasCamera(mCameraSelector)) {
+            return;
+        }
+        CameraSelector fallbackSelector = findFallbackCameraSelector();
+        if (fallbackSelector == null) {
+            Logger.w(TAG, "No available cameras found on this device.");
+            return;
+        }
+        Logger.w(TAG, "Selected camera is not available. Falling back to "
+                + getReadableSelectorString(fallbackSelector));
+        mCameraSelector = fallbackSelector;
+        resetScreenFlashIfNotFrontCamera(mImageCapture, mCameraSelector);
+    }
+
+    private void resetScreenFlashIfNotFrontCamera(@NonNull ImageCapture imageCapture,
+            @NonNull CameraSelector cameraSelector) {
+        // Reset FLASH_MODE_SCREEN if falling back to a non-front camera to preserve the
+        // front-camera screen flash invariant.
+        Integer lensFacing = cameraSelector.getLensFacing();
+        if (imageCapture.getFlashMode() == ImageCapture.FLASH_MODE_SCREEN
+                && (lensFacing == null || lensFacing != CameraSelector.LENS_FACING_FRONT)) {
+            Logger.w(TAG, "Resetting FLASH_MODE_SCREEN to FLASH_MODE_OFF because fallback camera "
+                    + "is not front-facing.");
+            imageCapture.setFlashMode(ImageCapture.FLASH_MODE_OFF);
+        }
+    }
+
+    @MainThread
+    private @Nullable CameraSelector findFallbackCameraSelector() {
+        if (hasCamera(CameraSelector.DEFAULT_BACK_CAMERA)) {
+            return CameraSelector.DEFAULT_BACK_CAMERA;
+        }
+        if (hasCamera(CameraSelector.DEFAULT_FRONT_CAMERA)) {
+            return CameraSelector.DEFAULT_FRONT_CAMERA;
+        }
+        List<CameraInfo> availableCameraInfos = mCameraProvider.getAvailableCameraInfos();
+        if (!availableCameraInfos.isEmpty()) {
+            return availableCameraInfos.get(0).getCameraSelector();
+        }
+        return null;
     }
 
     /**
@@ -433,12 +489,12 @@ public abstract class CameraController {
      * failure or the camera being held by another process. If the failure is temporary, killing
      * and restarting the app might fix the issue.
      *
-     * <p>The initialization also try to bind use cases before completing the
+     * <p>The initialization also tries to bind use cases before completing the
      * {@link ListenableFuture}. The {@link ListenableFuture} will complete successfully
      * regardless of whether the use cases are ready to be bound, e.g. it will complete
-     * successfully even if the controller is not set on a {@link PreviewView}. However the
-     * {@link ListenableFuture} will fail if the enabled use cases are not supported by the
-     * current camera.
+     * successfully even if the controller is not set on a {@link PreviewView} or if no cameras are
+     * available on the device. However, the {@link ListenableFuture} will fail if the enabled use
+     * cases are not supported by the resolved camera.
      *
      * @see ProcessCameraProvider#getInstance
      */
@@ -638,6 +694,14 @@ public abstract class CameraController {
      * SessionConfig to match its current state. See {@link #setAutoRotationEnabled(boolean)} for
      * more information.
      *
+     * <p>Unlike {@link #setCameraSelector(CameraSelector)}, this method does <b>not</b> fall back
+     * to another camera if the provided {@code cameraSelector} is unavailable on the device. If
+     * {@code cameraSelector} cannot resolve an available camera, binding is skipped without
+     * throwing an exception (resulting in a blank preview). If {@code cameraSelector} resolves to
+     * an available camera that does not support {@code sessionConfig}, an
+     * {@link IllegalArgumentException} will be thrown. To check camera availability beforehand,
+     * use {@link #hasCamera(CameraSelector)} after {@link #getInitializationFuture()} completes.
+     *
      * @param sessionConfig  The {@link SessionConfig} to be used. This can be a standard
      *                       {@link SessionConfig} or an
      *                       {@link androidx.camera.extensions.ExtensionSessionConfig}.
@@ -673,7 +737,10 @@ public abstract class CameraController {
         unbindSessionConfig();
 
         if (isCameraInitialized()) {
-            if (!isConfigurationSupported(cameraSelector, sessionConfig)) {
+            if (!hasCamera(cameraSelector)) {
+                Logger.w(TAG, "Selected camera is not available for SessionConfig: "
+                        + getReadableSelectorString(cameraSelector));
+            } else if (!isConfigurationSupported(cameraSelector, sessionConfig)) {
                 throw new IllegalArgumentException(
                         "The camera resolved by the camera selector can not support the session "
                                 + "config.");
@@ -2444,11 +2511,15 @@ public abstract class CameraController {
      * otherwise, the new {@link CameraSelector} will be used when the camera becomes ready.
      *
      * <p>If this method is not called, the default value is
-     * {@link CameraSelector#DEFAULT_BACK_CAMERA}. Because a given camera is not guaranteed to
-     * be present on all devices, developers should use {@link #hasCamera(CameraSelector)}
-     * (after {@link #getInitializationFuture()} completes) to verify that the requested camera
-     * is available on the device before calling this method or binding to the lifecycle to
-     * avoid exceptions.
+     * {@link CameraSelector#DEFAULT_BACK_CAMERA}. When no {@link SessionConfig} is set, if the
+     * selected camera (whether the default or explicitly set via this method) is not available on
+     * the device once camera initialization completes, the controller will automatically fall back
+     * in order: {@link CameraSelector#DEFAULT_BACK_CAMERA},
+     * {@link CameraSelector#DEFAULT_FRONT_CAMERA}, and finally the first available camera. To opt
+     * out of fallback and lock to a specific camera, wait for {@link #getInitializationFuture()}
+     * and check {@link #hasCamera(CameraSelector)} before binding or attaching a
+     * {@link PreviewView}. When a {@link SessionConfig} is set, fallback is not performed; if the
+     * selected camera is unavailable, binding is skipped without throwing an exception.
      *
      * <p>If a {@link SessionConfig} with advanced settings is set, it might only be supported on
      * specific camera devices, it is recommended to check whether it can be supported via
@@ -2458,8 +2529,7 @@ public abstract class CameraController {
      * SessionConfig in one function call, in case the camera resolved by the new CameraSelector
      * can't support current SessionConfig and then make the camera switching operation failed.
      *
-     * @throws IllegalStateException If the provided camera selector is unable to resolve a camera
-     * to be used for the enabled use cases.
+     * @throws IllegalStateException If the resolved camera does not support the enabled use cases.
      * @see CameraSelector
      * @see #hasCamera(CameraSelector)
      */
@@ -2473,10 +2543,20 @@ public abstract class CameraController {
         validateFlashModeScreenConditions(mImageCapture, cameraSelector);
 
         CameraSelector oldCameraSelector = mCameraSelector;
+        int oldFlashMode = mImageCapture.getFlashMode();
         mCameraSelector = cameraSelector;
+        resolveCameraSelector();
+        if (mCameraSelector == oldCameraSelector) {
+            return;
+        }
 
         unbindSessionConfig();
-        startCameraAndTrackStates(() -> mCameraSelector = oldCameraSelector);
+        startCameraAndTrackStates(() -> {
+            mCameraSelector = oldCameraSelector;
+            if (mImageCapture.getFlashMode() != oldFlashMode) {
+                mImageCapture.setFlashMode(oldFlashMode);
+            }
+        });
     }
 
     private void validateFlashModeScreenConditions(@NonNull ImageCapture imageCapture,
@@ -2503,17 +2583,19 @@ public abstract class CameraController {
      *
      * <p>Only call this method after camera is initialized. e.g. after the {@link ListenableFuture}
      * from {@link #getInitializationFuture()} is finished. Calling it prematurely throws
-     * {@link IllegalStateException}. Example:
+     * {@link IllegalStateException}. To lock to a specific camera and prevent automatic fallback
+     * from opening another camera, check {@code hasCamera(CameraSelector)} before binding to a
+     * lifecycle and attaching {@link PreviewView}. Example:
      *
      * <pre><code>
      * controller.getInitializationFuture().addListener(() -> {
      *     if (controller.hasCamera(cameraSelector)) {
      *         controller.setCameraSelector(cameraSelector);
+     *         controller.bindToLifecycle(lifecycleOwner);
+     *         previewView.setController(controller);
      *     } else {
-     *         // Update UI if the camera is not available.
+     *         // Update UI if the required camera is not available.
      *     }
-     *     // Attach PreviewView after we know the camera is available.
-     *     previewView.setController(controller);
      * }, ContextCompat.getMainExecutor(requireContext()));
      * </code></pre>
      *
@@ -2541,7 +2623,11 @@ public abstract class CameraController {
     /**
      * Gets the {@link CameraSelector}.
      *
-     * <p>The default value is{@link CameraSelector#DEFAULT_BACK_CAMERA}.
+     * <p>The default value is {@link CameraSelector#DEFAULT_BACK_CAMERA}, which may fall back to
+     * {@link CameraSelector#DEFAULT_FRONT_CAMERA} or the first available camera after
+     * initialization if the selected camera is not available (unless a {@link SessionConfig} is
+     * set). Callers can inspect this value after {@link #getInitializationFuture()} completes or
+     * after calling {@link #setCameraSelector(CameraSelector)} to check whether fallback occurred.
      *
      * @see CameraSelector
      */

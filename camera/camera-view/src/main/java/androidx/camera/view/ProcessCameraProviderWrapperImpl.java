@@ -31,6 +31,8 @@ import com.google.common.util.concurrent.ListenableFuture;
 
 import org.jspecify.annotations.NonNull;
 
+import java.util.List;
+
 /**
  * Implementation of {@link ProcessCameraProviderWrapper} that wraps a round a real
  * {@link ProcessCameraProvider} object.
@@ -86,5 +88,10 @@ class ProcessCameraProviderWrapperImpl implements ProcessCameraProviderWrapper {
     @Override
     public @NonNull CameraInfo getCameraInfo(CameraSelector cameraSelector) {
         return mProcessCameraProvider.getCameraInfo(cameraSelector);
+    }
+
+    @Override
+    public @NonNull List<@NonNull CameraInfo> getAvailableCameraInfos() {
+        return mProcessCameraProvider.getAvailableCameraInfos();
     }
 }
