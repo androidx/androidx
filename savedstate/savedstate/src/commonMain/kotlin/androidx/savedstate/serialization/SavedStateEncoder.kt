@@ -154,6 +154,7 @@ public fun <T> encodeToSavedState(
 internal class SavedStateEncoder(
     internal val savedState: SavedState,
     private val configuration: SavedStateConfiguration,
+    internal var isRoot: Boolean = true,
 ) : AbstractEncoder() {
 
     internal var key: String = ""
@@ -171,14 +172,15 @@ internal class SavedStateEncoder(
         // `Pair(3, 5)` would become `{"first" = 3, "second" = 5}` instead of
         // `{{"first" = 3, "second" = 5}}`, which is more consistent but less
         // efficient.
-        return if (key == "") {
+        return if (isRoot) {
+            isRoot = false
             putClassDiscriminatorIfRequired(configuration, descriptor, savedState)
             this
         } else {
             val childState = savedState()
             savedState.write { putSavedState(key, childState) } // Link child to parent.
             putClassDiscriminatorIfRequired(configuration, descriptor, childState)
-            SavedStateEncoder(childState, configuration)
+            SavedStateEncoder(childState, configuration, isRoot = false)
         }
     }
 

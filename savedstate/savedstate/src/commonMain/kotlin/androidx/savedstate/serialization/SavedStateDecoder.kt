@@ -149,6 +149,7 @@ public fun <T> decodeFromSavedState(
 internal class SavedStateDecoder(
     internal val savedState: SavedState,
     private val configuration: SavedStateConfiguration,
+    internal var isRoot: Boolean = true,
 ) : AbstractDecoder() {
 
     internal var key: String = ""
@@ -165,12 +166,14 @@ internal class SavedStateDecoder(
         // `Pair(3, 5)` would become `{"first" = 3, "second" = 5}` instead of
         // `{{"first" = 3, "second" = 5}}`, which is more consistent but less
         // efficient.
-        return if (key == "") {
+        return if (isRoot) {
+            isRoot = false
             this
         } else {
             SavedStateDecoder(
                 savedState = savedState.read { getSavedState(key) },
                 configuration = configuration,
+                isRoot = false,
             )
         }
     }
