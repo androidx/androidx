@@ -29,10 +29,10 @@ import androidx.compose.remote.core.documentation.DocumentationBuilder;
 import androidx.compose.remote.core.operations.Header;
 import androidx.compose.remote.core.operations.layout.Component;
 import androidx.compose.remote.core.operations.layout.LayoutComponent;
+import androidx.compose.remote.core.operations.layout.managers.policies.CompositionalLinearMeasure;
 import androidx.compose.remote.core.operations.layout.measure.ComponentMeasure;
 import androidx.compose.remote.core.operations.layout.measure.MeasurePass;
 import androidx.compose.remote.core.operations.layout.measure.Size;
-import androidx.compose.remote.core.operations.layout.modifiers.CollapsiblePriorityModifierOperation;
 
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
@@ -150,7 +150,7 @@ public class CollapsibleColumnLayout extends ColumnLayout {
         int animationId = buffer.declareId();
         int horizontalPositioning = buffer.readInt();
         int verticalPositioning = buffer.readInt();
-        float spacedBy = buffer.readFloat();
+        float spacedBy = buffer.readNanId();
         operations.add(
                 new CollapsibleColumnLayout(
                         null,
@@ -236,6 +236,36 @@ public class CollapsibleColumnLayout extends ColumnLayout {
     }
 
     @Override
+    public void inflate() {
+        super.inflate();
+        cachePriorityOrderedChildren(CollapsiblePriority.VERTICAL);
+    }
+
+    @Override
+    public void measureInnerCompositional(
+            @NonNull PaintContext context,
+            float minWidth,
+            float maxWidth,
+            float minHeight,
+            float maxHeight,
+            @NonNull MeasurePass measure,
+            @NonNull Size outSize) {
+        CompositionalLinearMeasure.measureCollapsible(
+                this,
+                /* horizontal= */ false,
+                mVerticalPositioning,
+                mOutSpacedBy,
+                mChildrenComponents,
+                context,
+                minWidth,
+                maxWidth,
+                minHeight,
+                maxHeight,
+                measure,
+                outSize);
+    }
+
+    @Override
     public void internalLayoutMeasure(@NonNull PaintContext context, @NonNull MeasurePass measure) {
         ComponentMeasure m = measure.get(this);
         computeVisibleChildren(context, m.getW(), m.getH(), false, measure, null);
@@ -253,8 +283,8 @@ public class CollapsibleColumnLayout extends ColumnLayout {
         ComponentMeasure self = measure.get(this);
         self.addVisibilityOverride(Visibility.OVERRIDE_VISIBLE);
         float currentMaxHeight = maxHeight;
-        boolean hasPriorities = false;
-        for (Component c : mChildrenComponents) {
+        for (int i = 0; i < mChildrenComponents.size(); i++) {
+            Component c = mChildrenComponents.get(i);
             if (c.mNeedsMeasure || !measure.contains(c.getComponentId())) {
                 // No need to remeasure here if already done
                 if (c instanceof CollapsibleColumnLayout) {
@@ -276,17 +306,9 @@ public class CollapsibleColumnLayout extends ColumnLayout {
                 visibleChildren++;
                 currentMaxHeight -= m.getH();
             }
-            if (c instanceof LayoutComponent) {
-                LayoutComponent lc = (LayoutComponent) c;
-                CollapsiblePriorityModifierOperation priority =
-                        lc.selfOrModifier(CollapsiblePriorityModifierOperation.class);
-                if (priority != null) {
-                    hasPriorities = true;
-                }
-            }
         }
         if (!mChildrenComponents.isEmpty() && size != null) {
-            float spacedBy = mSpacedBy;
+            float spacedBy = mOutSpacedBy;
             if (context.getDensityBehavior() == CoreDocument.DENSITY_BEHAVIOR_DP) {
                 spacedBy *= context.getDensity();
             }
@@ -297,14 +319,10 @@ public class CollapsibleColumnLayout extends ColumnLayout {
         float childrenHeight = 0f;
 
         boolean overflow = false;
-        ArrayList<Component> children = mChildrenComponents;
-        if (hasPriorities) {
-            // TODO: We need to cache this.
-            children =
-                    CollapsiblePriority.sortWithPriorities(
-                            mChildrenComponents, CollapsiblePriority.VERTICAL);
-        }
-        for (Component child : children) {
+        ArrayList<Component> children =
+                getPriorityOrderedChildren(CollapsiblePriority.VERTICAL, false);
+        for (int i = 0; i < children.size(); i++) {
+            Component child = children.get(i);
             ComponentMeasure childMeasure = measure.get(child);
             if (overflow || childMeasure.isGone()) {
                 childMeasure.addVisibilityOverride(Visibility.OVERRIDE_GONE);

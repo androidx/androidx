@@ -26,9 +26,12 @@ import androidx.compose.remote.core.documentation.DocumentationBuilder;
 import androidx.compose.remote.core.operations.Header;
 import androidx.compose.remote.core.operations.layout.Component;
 import androidx.compose.remote.core.operations.layout.LayoutComponent;
+import androidx.compose.remote.core.operations.layout.managers.policies.CompositionalLinearMeasure;
+import androidx.compose.remote.core.operations.layout.managers.policies.CompositionalMeasurePolicy;
 import androidx.compose.remote.core.operations.layout.measure.ComponentMeasure;
 import androidx.compose.remote.core.operations.layout.measure.MeasurePass;
 import androidx.compose.remote.core.operations.layout.measure.Size;
+import androidx.compose.remote.core.operations.layout.modifiers.ComponentModifiers;
 import androidx.compose.remote.core.operations.layout.modifiers.DimensionInModifierOperation;
 import androidx.compose.remote.core.operations.layout.modifiers.HeightModifierOperation;
 import androidx.compose.remote.core.operations.layout.modifiers.WidthModifierOperation;
@@ -352,6 +355,136 @@ public class FitBoxLayout extends LayoutManager {
             self.addVisibilityOverride(Visibility.OVERRIDE_GONE);
         } else {
             self.addVisibilityOverride(Visibility.OVERRIDE_VISIBLE);
+        }
+    }
+
+    @Override
+    public void measureInnerCompositional(
+            @NonNull PaintContext context,
+            float minWidth,
+            float maxWidth,
+            float minHeight,
+            float maxHeight,
+            @NonNull MeasurePass measure,
+            @NonNull Size outSize) {
+        boolean found = false;
+        ComponentMeasure self = measure.get(this);
+        self.clearVisibilityOverride();
+        self.setSelfHidden(false);
+        boolean unboundedW = CompositionalMeasurePolicy.isUnbounded(maxWidth);
+        boolean unboundedH = CompositionalMeasurePolicy.isUnbounded(maxHeight);
+
+        for (int i = 0; i < mChildrenComponents.size(); i++) {
+            Component c = mChildrenComponents.get(i);
+            ComponentMeasure m = measure.get(c);
+            m.clearVisibilityOverride();
+            int baseVis = c.getMeasureVisibility(context.getContext());
+            m.setVisibility(baseVis);
+            if (Visibility.isGone(baseVis)) {
+                continue;
+            }
+            if (!found) {
+                float childMinW = Math.max(0f, c.minIntrinsicWidth(context.getContext()));
+                float childMinH = Math.max(0f, c.minIntrinsicHeight(context.getContext()));
+                if (c instanceof LayoutComponent) {
+                    LayoutComponent lc = (LayoutComponent) c;
+                    childMinW =
+                            Math.max(
+                                    childMinW,
+                                    CompositionalLinearMeasure.computeExplicitMinCost(
+                                            lc, true, context));
+                    childMinH =
+                            Math.max(
+                                    childMinH,
+                                    CompositionalLinearMeasure.computeExplicitMinCost(
+                                            lc, false, context));
+                }
+                boolean minFits =
+                        (unboundedW || childMinW <= maxWidth)
+                                && (unboundedH || childMinH <= maxHeight);
+                if (minFits) {
+                    c.measure(context, childMinW, maxWidth, childMinH, maxHeight, measure);
+                    ComponentModifiers childModifiers =
+                            c instanceof LayoutComponent
+                                    ? ((LayoutComponent) c).getComponentModifiers()
+                                    : null;
+                    boolean hasContentFrame =
+                            childModifiers != null && childModifiers.hasLayoutFrames();
+                    boolean contentFitsW =
+                            unboundedW
+                                    || !hasContentFrame
+                                    || c.hasHorizontalScroll()
+                                    || childModifiers.getLayoutContentWidth() <= maxWidth;
+                    boolean contentFitsH =
+                            unboundedH
+                                    || !hasContentFrame
+                                    || c.hasVerticalScroll()
+                                    || childModifiers.getLayoutContentHeight() <= maxHeight;
+                    boolean fits =
+                            (unboundedW || m.getW() <= maxWidth)
+                                    && (unboundedH || m.getH() <= maxHeight)
+                                    && contentFitsW
+                                    && contentFitsH;
+                    if (fits) {
+                        found = true;
+                        // Preserve base visibility (VISIBLE or INVISIBLE) without clobbering.
+                        outSize.setWidth(
+                                CompositionalMeasurePolicy.clampAxis(minWidth, maxWidth, m.getW()));
+                        outSize.setHeight(
+                                CompositionalMeasurePolicy.clampAxis(
+                                        minHeight, maxHeight, m.getH()));
+                        continue;
+                    }
+                }
+            }
+            m.addVisibilityOverride(Visibility.OVERRIDE_GONE);
+        }
+
+        if (!found) {
+            self.setSelfHidden(true);
+            outSize.setWidth(0f);
+            outSize.setHeight(0f);
+        }
+    }
+
+    @Override
+    public void placeChildrenCompositional(
+            @NonNull PaintContext context,
+            @NonNull MeasurePass measure,
+            float innerWidth,
+            float innerHeight) {
+        for (int i = 0; i < mChildrenComponents.size(); i++) {
+            Component child = mChildrenComponents.get(i);
+            ComponentMeasure m = measure.get(child);
+            if (m.isGone()) {
+                continue;
+            }
+            float tx = 0f;
+            float ty = 0f;
+            switch (mVerticalPositioning) {
+                case TOP:
+                    ty = 0f;
+                    break;
+                case CENTER:
+                    ty = (innerHeight - m.getH()) * 0.5f;
+                    break;
+                case BOTTOM:
+                    ty = innerHeight - m.getH();
+                    break;
+            }
+            switch (mHorizontalPositioning) {
+                case START:
+                    tx = 0f;
+                    break;
+                case CENTER:
+                    tx = (innerWidth - m.getW()) * 0.5f;
+                    break;
+                case END:
+                    tx = innerWidth - m.getW();
+                    break;
+            }
+            m.setX(tx);
+            m.setY(ty);
         }
     }
 

@@ -62,6 +62,9 @@ public class ComponentModifiers extends PaintOperation
     private boolean mHasVariableModifier = false;
     private boolean mHasWidthModifier = false;
     private boolean mHasHeightModifier = false;
+    private boolean mHasHorizontalFillModifier = false;
+    private boolean mHasVerticalFillModifier = false;
+    private boolean mHasFillParentMaxModifier = false;
     private boolean mHasWidthInModifier = false;
     private boolean mHasHeightInModifier = false;
     private boolean mHasPaddingOrConstraintModifier = false;
@@ -79,6 +82,9 @@ public class ComponentModifiers extends PaintOperation
         mHasVariableModifier = false;
         mHasWidthModifier = false;
         mHasHeightModifier = false;
+        mHasHorizontalFillModifier = false;
+        mHasVerticalFillModifier = false;
+        mHasFillParentMaxModifier = false;
         mHasWidthInModifier = false;
         mHasHeightInModifier = false;
         mHasPaddingOrConstraintModifier = false;
@@ -115,8 +121,26 @@ public class ComponentModifiers extends PaintOperation
             mHasPaddingOrConstraintModifier = true;
         } else if (operation instanceof WidthModifierOperation) {
             mHasWidthModifier = true;
+            DimensionModifierOperation.Type type = ((WidthModifierOperation) operation).getType();
+            if (type == DimensionModifierOperation.Type.FILL
+                    || type == DimensionModifierOperation.Type.FILL_PARENT_MAX_WIDTH
+                    || type == DimensionModifierOperation.Type.WEIGHT) {
+                mHasHorizontalFillModifier = true;
+            }
+            if (type == DimensionModifierOperation.Type.FILL_PARENT_MAX_WIDTH) {
+                mHasFillParentMaxModifier = true;
+            }
         } else if (operation instanceof HeightModifierOperation) {
             mHasHeightModifier = true;
+            DimensionModifierOperation.Type type = ((HeightModifierOperation) operation).getType();
+            if (type == DimensionModifierOperation.Type.FILL
+                    || type == DimensionModifierOperation.Type.FILL_PARENT_MAX_HEIGHT
+                    || type == DimensionModifierOperation.Type.WEIGHT) {
+                mHasVerticalFillModifier = true;
+            }
+            if (type == DimensionModifierOperation.Type.FILL_PARENT_MAX_HEIGHT) {
+                mHasFillParentMaxModifier = true;
+            }
         } else if (operation instanceof WidthInModifierOperation) {
             mHasWidthInModifier = true;
             mHasPaddingOrConstraintModifier = true;
@@ -175,6 +199,21 @@ public class ComponentModifiers extends PaintOperation
     /** Returns true if this list contains a {@link HeightModifierOperation}. */
     public boolean hasHeightModifier() {
         return mHasHeightModifier;
+    }
+
+    /** Returns true if this list contains a horizontal FILL, WEIGHT, or FILL_PARENT_MAX_WIDTH. */
+    public boolean hasHorizontalFillModifier() {
+        return mHasHorizontalFillModifier;
+    }
+
+    /** Returns true if this list contains a vertical FILL, WEIGHT, or FILL_PARENT_MAX_HEIGHT. */
+    public boolean hasVerticalFillModifier() {
+        return mHasVerticalFillModifier;
+    }
+
+    /** Returns true if this list contains a FILL_PARENT_MAX_WIDTH or FILL_PARENT_MAX_HEIGHT. */
+    public boolean hasFillParentMaxModifier() {
+        return mHasFillParentMaxModifier;
     }
 
     /** Returns true if this list contains a horizontal min/max constraint modifier. */

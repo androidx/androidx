@@ -24,10 +24,13 @@ import androidx.compose.remote.core.Operation;
 import androidx.compose.remote.core.Operations;
 import androidx.compose.remote.core.PaintContext;
 import androidx.compose.remote.core.RemoteContext;
+import androidx.compose.remote.core.VariableSupport;
 import androidx.compose.remote.core.WireBuffer;
 import androidx.compose.remote.core.documentation.DocumentationBuilder;
 import androidx.compose.remote.core.operations.layout.Component;
 import androidx.compose.remote.core.operations.layout.LayoutComponent;
+import androidx.compose.remote.core.operations.layout.managers.policies.CompositionalLinearMeasure;
+import androidx.compose.remote.core.operations.layout.managers.policies.CompositionalMeasurePolicy;
 import androidx.compose.remote.core.operations.layout.measure.ComponentMeasure;
 import androidx.compose.remote.core.operations.layout.measure.MeasurePass;
 import androidx.compose.remote.core.operations.layout.measure.Size;
@@ -46,7 +49,7 @@ import java.util.List;
 
 /** Simple Row layout implementation - also supports weight and horizontal/vertical positioning */
 @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
-public class RowLayout extends LayoutManager {
+public class RowLayout extends LayoutManager implements VariableSupport {
     public static final int START = 1;
     public static final int CENTER = 2;
     public static final int END = 3;
@@ -59,6 +62,8 @@ public class RowLayout extends LayoutManager {
     int mHorizontalPositioning;
     int mVerticalPositioning;
     float mSpacedBy = 0f;
+    float mOutSpacedBy = 0f;
+    private float mLastSpacedByDensity = -1f;
 
     public RowLayout(
             @Nullable Component parent,
@@ -75,6 +80,7 @@ public class RowLayout extends LayoutManager {
         mHorizontalPositioning = horizontalPositioning;
         mVerticalPositioning = verticalPositioning;
         mSpacedBy = spacedBy;
+        mOutSpacedBy = CompositionalMeasurePolicy.sanitizeNonNegative(spacedBy);
     }
 
     public RowLayout(
@@ -231,7 +237,7 @@ public class RowLayout extends LayoutManager {
         }
 
         if (!components.isEmpty()) {
-            float spacedBy = mSpacedBy;
+            float spacedBy = mOutSpacedBy;
             if (context.getDensityBehavior() == CoreDocument.DENSITY_BEHAVIOR_DP) {
                 spacedBy *= context.getDensity();
             }
@@ -283,6 +289,11 @@ public class RowLayout extends LayoutManager {
             @NonNull ArrayList<Component> components,
             boolean isMin) {
         float width = computeModifierDefinedWidth(context, isMin);
+        if (LayoutManager.isCompositionalMeasure(context)
+                && mWidthModifier != null
+                && mWidthModifier.isExact()) {
+            return width;
+        }
         float componentWidths = 0f;
         for (Component c : components) {
             componentWidths += c.minIntrinsicWidth(context);
@@ -300,6 +311,11 @@ public class RowLayout extends LayoutManager {
             @NonNull ArrayList<Component> components,
             boolean isMin) {
         float height = computeModifierDefinedHeight(context, isMin);
+        if (LayoutManager.isCompositionalMeasure(context)
+                && mHeightModifier != null
+                && mHeightModifier.isExact()) {
+            return height;
+        }
         float componentHeights = 0f;
         for (Component c : components) {
             componentHeights = Math.max(componentHeights, c.minIntrinsicHeight(context));
@@ -315,6 +331,80 @@ public class RowLayout extends LayoutManager {
             childrenWidth += c.maxIntrinsicWidth(context);
         }
         return Math.max(width, childrenWidth);
+    }
+
+    @Override
+    public boolean hasDirectVariableReference() {
+        return CompositionalLinearMeasure.hasSpacedByVariable(mSpacedBy);
+    }
+
+    @Override
+    public void registerListening(@NonNull RemoteContext context) {
+        CompositionalLinearMeasure.registerSpacedByListening(context, this, mSpacedBy);
+    }
+
+    @Override
+    public void updateVariables(@NonNull RemoteContext context) {
+        super.updateVariables(context);
+        float prev = mOutSpacedBy;
+        mOutSpacedBy = CompositionalLinearMeasure.resolveSpacedBy(context, mSpacedBy);
+        boolean densityChanged = false;
+        if (context.getDensityBehavior() == CoreDocument.DENSITY_BEHAVIOR_DP) {
+            float density = context.getDensity();
+            if (Float.compare(mLastSpacedByDensity, density) != 0) {
+                densityChanged = mLastSpacedByDensity > 0f && mOutSpacedBy != 0f;
+                mLastSpacedByDensity = density;
+            }
+        }
+        if (Float.compare(prev, mOutSpacedBy) != 0 || densityChanged) {
+            invalidateMeasure();
+        }
+    }
+
+    @Override
+    public void measureInnerCompositional(
+            @NonNull PaintContext context,
+            float minWidth,
+            float maxWidth,
+            float minHeight,
+            float maxHeight,
+            @NonNull MeasurePass measure,
+            @NonNull Size outSize) {
+        CompositionalLinearMeasure.measureLinear(
+                this,
+                /* horizontal= */ true,
+                mHorizontalPositioning,
+                mOutSpacedBy,
+                mChildrenComponents,
+                context,
+                minWidth,
+                maxWidth,
+                minHeight,
+                maxHeight,
+                measure,
+                outSize,
+                /* honorExistingOverride= */ false);
+    }
+
+    @Override
+    public void placeChildrenCompositional(
+            @NonNull PaintContext context,
+            @NonNull MeasurePass measure,
+            float innerWidth,
+            float innerHeight) {
+        CompositionalLinearMeasure.placeLinear(
+                this,
+                /* horizontal= */ true,
+                mHorizontalPositioning,
+                mVerticalPositioning,
+                mOutSpacedBy,
+                mChildrenComponents,
+                context,
+                innerWidth,
+                innerHeight,
+                0f,
+                0f,
+                measure);
     }
 
     @Override
@@ -451,7 +541,7 @@ public class RowLayout extends LayoutManager {
             }
         }
 
-        float spacedBy = mSpacedBy;
+        float spacedBy = mOutSpacedBy;
         if (context.getDensityBehavior() == CoreDocument.DENSITY_BEHAVIOR_DP) {
             spacedBy *= context.getDensity();
         }
@@ -638,7 +728,7 @@ public class RowLayout extends LayoutManager {
         int animationId = buffer.declareId();
         int horizontalPositioning = buffer.readInt();
         int verticalPositioning = buffer.readInt();
-        float spacedBy = buffer.readFloat();
+        float spacedBy = buffer.readNanId();
         operations.add(
                 new RowLayout(
                         null,
@@ -700,7 +790,11 @@ public class RowLayout extends LayoutManager {
         super.serialize(serializer);
         serializer.add("verticalPositioning", getPositioningString(mVerticalPositioning));
         serializer.add("horizontalPositioning", getPositioningString(mHorizontalPositioning));
-        serializer.add("spacedBy", mSpacedBy);
+        if (CompositionalLinearMeasure.hasSpacedByVariable(mSpacedBy)) {
+            serializer.add("spacedBy", mSpacedBy, mOutSpacedBy);
+        } else {
+            serializer.add("spacedBy", mSpacedBy);
+        }
     }
 
     private String getPositioningString(int pos) {
@@ -726,9 +820,14 @@ public class RowLayout extends LayoutManager {
         }
     }
 
-    /** Returns {@code mSpacedBy}. */
+    /** Returns {@code mSpacedBy} (raw value, preserving any NaN-encoded variable ID). */
     public float getSpacedBy() {
         return mSpacedBy;
+    }
+
+    /** Returns the resolved {@code spacedBy} value (before DP density scaling). */
+    public float getSpacedByValue() {
+        return mOutSpacedBy;
     }
 
     /** Returns {@code mHorizontalPositioning}. */

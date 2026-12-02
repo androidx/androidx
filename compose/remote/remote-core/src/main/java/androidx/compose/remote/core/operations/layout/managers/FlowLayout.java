@@ -24,11 +24,14 @@ import androidx.compose.remote.core.CoreDocument;
 import androidx.compose.remote.core.Operation;
 import androidx.compose.remote.core.Operations;
 import androidx.compose.remote.core.PaintContext;
+import androidx.compose.remote.core.RemoteContext;
 import androidx.compose.remote.core.WireBuffer;
 import androidx.compose.remote.core.documentation.DocumentationBuilder;
 import androidx.compose.remote.core.documentation.DocumentedOperation;
 import androidx.compose.remote.core.operations.layout.Component;
 import androidx.compose.remote.core.operations.layout.LayoutComponent;
+import androidx.compose.remote.core.operations.layout.managers.policies.CompositionalLinearMeasure;
+import androidx.compose.remote.core.operations.layout.managers.policies.CompositionalMeasurePolicy;
 import androidx.compose.remote.core.operations.layout.measure.ComponentMeasure;
 import androidx.compose.remote.core.operations.layout.measure.MeasurePass;
 import androidx.compose.remote.core.operations.layout.measure.Size;
@@ -165,7 +168,7 @@ public class FlowLayout extends RowLayout {
         int animationId = buffer.declareId();
         int horizontalPositioning = buffer.readInt();
         int verticalPositioning = buffer.readInt();
-        float spacedBy = buffer.readFloat();
+        float spacedBy = buffer.readNanId();
         int maxItemsInEachRow = buffer.readInt();
         int maxLines = buffer.readInt();
         operations.add(
@@ -268,7 +271,7 @@ public class FlowLayout extends RowLayout {
                 currentRowMaxHeight = 0;
             }
             currentRow.add(c);
-            float spacedBy = mSpacedBy;
+            float spacedBy = mOutSpacedBy;
             if (context.getDensityBehavior() == CoreDocument.DENSITY_BEHAVIOR_DP) {
                 spacedBy *= context.getDensity();
             }
@@ -350,6 +353,249 @@ public class FlowLayout extends RowLayout {
                     //                    mw -= m.getW();
                 }
             }
+        }
+    }
+
+    private final @NonNull ArrayList<ArrayList<Component>> mCompositionalRowPool =
+            new ArrayList<>();
+    private final @NonNull Size mCompositionalRowSize = new Size(0f, 0f);
+    private float @Nullable [] mCompositionalRowHeights = null;
+    private int mCompositionalRowCount = 0;
+    private float mCachedCompositionalWidth = -1f;
+    private float mCachedCompositionalHeight = -1f;
+
+    private @NonNull ArrayList<Component> obtainCompositionalRow(int rowIndex) {
+        if (rowIndex < mCompositionalRowPool.size()) {
+            ArrayList<Component> row = mCompositionalRowPool.get(rowIndex);
+            row.clear();
+            return row;
+        }
+        ArrayList<Component> row = new ArrayList<>();
+        mCompositionalRowPool.add(row);
+        return row;
+    }
+
+    private int segmentComponentsCompositional(
+            @NonNull PaintContext context,
+            float maxWidth,
+            float maxHeight,
+            @NonNull MeasurePass measure) {
+        float gap =
+                CompositionalLinearMeasure.effectiveMeasureSpacing(
+                        mHorizontalPositioning, mOutSpacedBy, context);
+        boolean unboundedW = CompositionalMeasurePolicy.isUnbounded(maxWidth);
+        boolean unboundedH = CompositionalMeasurePolicy.isUnbounded(maxHeight);
+        int rowCount = 1;
+        ArrayList<Component> currentRow = obtainCompositionalRow(0);
+        float currentWidth = 0f;
+        float currentRowMaxHeight = 0f;
+        float currentTotalHeight = 0f;
+        boolean overflow = false;
+
+        for (int i = 0; i < mChildrenComponents.size(); i++) {
+            Component c = mChildrenComponents.get(i);
+            ComponentMeasure cm = measure.get(c);
+            cm.clearVisibilityOverride();
+            int baseVis = c.getMeasureVisibility(context.getContext());
+            cm.setVisibility(baseVis);
+            if (Visibility.isGone(baseVis)) {
+                continue;
+            }
+            if (overflow) {
+                cm.addVisibilityOverride(Visibility.OVERRIDE_GONE);
+                continue;
+            }
+            float componentWidth;
+            float componentHeight;
+            if (hasWeight(c)) {
+                RemoteContext rc = context.getContext();
+                DimensionInModifierOperation widthIn =
+                        ((LayoutComponent) c).getWidthModifier().getWidthIn();
+                if (widthIn != null && rc != null && widthIn.isDirty()) {
+                    widthIn.updateVariables(rc);
+                    widthIn.markNotDirty();
+                }
+                float minW =
+                        widthIn != null
+                                ? CompositionalMeasurePolicy.sanitizeNonNegative(widthIn.getMin())
+                                : 0f;
+                float intrW =
+                        CompositionalMeasurePolicy.sanitizeNonNegative(c.minIntrinsicWidth(rc));
+                componentWidth = Math.max(minW, intrW);
+                componentHeight =
+                        CompositionalMeasurePolicy.sanitizeNonNegative(c.minIntrinsicHeight(rc));
+            } else {
+                c.measure(context, 0f, maxWidth, 0f, maxHeight, measure);
+                if (cm.isGone()) {
+                    continue;
+                }
+                componentWidth = cm.getW();
+                componentHeight = cm.getH();
+            }
+
+            float candidateWidth =
+                    currentRow.isEmpty() ? componentWidth : currentWidth + gap + componentWidth;
+            boolean needsWrap =
+                    !currentRow.isEmpty()
+                            && ((!unboundedW && candidateWidth > maxWidth)
+                                    || currentRow.size() >= mMaxItemsInEachRow);
+            if (needsWrap) {
+                boolean exceedsVertical =
+                        !unboundedH
+                                && (currentTotalHeight + currentRowMaxHeight + componentHeight
+                                        > maxHeight);
+                if (rowCount >= mMaxLines || exceedsVertical) {
+                    overflow = true;
+                    cm.addVisibilityOverride(Visibility.OVERRIDE_GONE);
+                    continue;
+                }
+                currentTotalHeight += currentRowMaxHeight;
+                currentRow = obtainCompositionalRow(rowCount);
+                rowCount++;
+                currentWidth = 0f;
+                currentRowMaxHeight = 0f;
+            } else if (currentRow.isEmpty()
+                    && (mMaxLines <= 0
+                            || mMaxItemsInEachRow <= 0
+                            || (!unboundedH && currentTotalHeight + componentHeight > maxHeight))) {
+                overflow = true;
+                cm.addVisibilityOverride(Visibility.OVERRIDE_GONE);
+                continue;
+            }
+            currentWidth =
+                    currentRow.isEmpty() ? componentWidth : currentWidth + gap + componentWidth;
+            currentRow.add(c);
+            currentRowMaxHeight = Math.max(currentRowMaxHeight, componentHeight);
+        }
+        return rowCount;
+    }
+
+    private int measureSegmentedRows(
+            @NonNull PaintContext context,
+            float minRowWidth,
+            float maxRowWidth,
+            float maxRowHeight,
+            @NonNull MeasurePass measure,
+            @Nullable Size outTotal) {
+        int rowCount = segmentComponentsCompositional(context, maxRowWidth, maxRowHeight, measure);
+        float totalW = 0f;
+        float totalH = 0f;
+        for (int i = 0; i < rowCount; i++) {
+            ArrayList<Component> row = mCompositionalRowPool.get(i);
+            if (row.isEmpty()) {
+                continue;
+            }
+            mCompositionalRowSize.clear();
+            CompositionalLinearMeasure.measureLinear(
+                    this,
+                    /* horizontal= */ true,
+                    mHorizontalPositioning,
+                    mOutSpacedBy,
+                    row,
+                    context,
+                    minRowWidth,
+                    maxRowWidth,
+                    0f,
+                    maxRowHeight,
+                    measure,
+                    mCompositionalRowSize,
+                    /* honorExistingOverride= */ true);
+            totalW = Math.max(totalW, mCompositionalRowSize.getWidth());
+            totalH += mCompositionalRowSize.getHeight();
+        }
+        if (outTotal != null) {
+            outTotal.setWidth(totalW);
+            outTotal.setHeight(totalH);
+        }
+        return rowCount;
+    }
+
+    @Override
+    public void measureInnerCompositional(
+            @NonNull PaintContext context,
+            float minWidth,
+            float maxWidth,
+            float minHeight,
+            float maxHeight,
+            @NonNull MeasurePass measure,
+            @NonNull Size outSize) {
+        int rowCount = measureSegmentedRows(context, 0f, maxWidth, maxHeight, measure, outSize);
+        float finalW = CompositionalMeasurePolicy.clampAxis(minWidth, maxWidth, outSize.getWidth());
+        float finalH =
+                CompositionalMeasurePolicy.clampAxis(minHeight, maxHeight, outSize.getHeight());
+        mCompositionalRowCount = rowCount;
+        mCachedCompositionalWidth = finalW;
+        mCachedCompositionalHeight = finalH;
+        outSize.setWidth(finalW);
+        outSize.setHeight(finalH);
+    }
+
+    private static float computeMeasuredRowHeight(
+            @NonNull ArrayList<Component> row, @NonNull MeasurePass measure) {
+        float h = 0f;
+        for (int i = 0; i < row.size(); i++) {
+            ComponentMeasure cm = measure.get(row.get(i));
+            if (!cm.isGone()) {
+                h = Math.max(h, cm.getH());
+            }
+        }
+        return h;
+    }
+
+    @Override
+    public void placeChildrenCompositional(
+            @NonNull PaintContext context,
+            @NonNull MeasurePass measure,
+            float innerWidth,
+            float innerHeight) {
+        if (mChildrenComponents.isEmpty()) {
+            return;
+        }
+        int rowCount;
+        if (mCompositionalRowCount > 0
+                && mCachedCompositionalWidth == innerWidth
+                && mCachedCompositionalHeight == innerHeight) {
+            rowCount = mCompositionalRowCount;
+        } else {
+            rowCount =
+                    measureSegmentedRows(
+                            context, innerWidth, innerWidth, innerHeight, measure, null);
+        }
+        float rowsHeight = 0f;
+        if (mCompositionalRowHeights == null || mCompositionalRowHeights.length < rowCount) {
+            mCompositionalRowHeights = new float[rowCount];
+        }
+        for (int i = 0; i < rowCount; i++) {
+            float rowHeight = computeMeasuredRowHeight(mCompositionalRowPool.get(i), measure);
+            mCompositionalRowHeights[i] = rowHeight;
+            rowsHeight += rowHeight;
+        }
+        float posY = 0f;
+        if (mVerticalPositioning == RowLayout.CENTER) {
+            posY = (innerHeight - rowsHeight) * 0.5f;
+        } else if (mVerticalPositioning == RowLayout.BOTTOM) {
+            posY = innerHeight - rowsHeight;
+        }
+        for (int i = 0; i < rowCount; i++) {
+            ArrayList<Component> row = mCompositionalRowPool.get(i);
+            if (row.isEmpty()) {
+                continue;
+            }
+            float rowHeight = mCompositionalRowHeights[i];
+            CompositionalLinearMeasure.placeLinear(
+                    this,
+                    /* horizontal= */ true,
+                    mHorizontalPositioning,
+                    mVerticalPositioning,
+                    mOutSpacedBy,
+                    row,
+                    context,
+                    innerWidth,
+                    rowHeight,
+                    0f,
+                    posY,
+                    measure);
+            posY += rowHeight;
         }
     }
 
