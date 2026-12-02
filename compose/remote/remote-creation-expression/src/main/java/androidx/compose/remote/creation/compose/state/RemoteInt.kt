@@ -560,6 +560,9 @@ internal abstract class BaseRemoteInt(cacheKey: RemoteStateCacheKey) :
         constantValueOrNull?.let {
             return RemoteFloat(it.toFloat())
         }
+        FloatMathPeepholes.trySimplifyIntToRemoteFloat(this)?.let {
+            return it
+        }
         return RemoteFloat(
             constantValueOrNull = null,
             cacheKey = RemoteOperationCacheKey.create(RemoteIntOperationKey.ToFloat, this),

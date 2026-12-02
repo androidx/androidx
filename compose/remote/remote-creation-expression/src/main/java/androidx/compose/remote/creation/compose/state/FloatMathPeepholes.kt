@@ -21,10 +21,12 @@ import kotlin.math.max as mathMax
 import kotlin.math.min as mathMin
 
 /**
- * Domain-specific creation-time peephole rewrites for unary and binary [RemoteFloat] math.
+ * Domain-specific creation-time peephole rewrites for [RemoteFloat] math, ternary composites
+ * ([lerp], [mad], [clamp]), comparisons, selects, and float-to-int conversions.
  *
- * Every rewrite preserves IEEE-754 `NaN`, `±Infinity`, `-0.0f`, `OP_ROUND` int saturation, and
- * `OP_CBRT` negative-input `NaN` semantics.
+ * Every rewrite preserves IEEE-754 `NaN`, `±Infinity`, `OP_ROUND` int saturation, and `OP_CBRT`
+ * negative-input `NaN` semantics (and preserves `-0.0f` except where algebraic identities such as
+ * `lerp(0f, ...)`, `mad(..., 0f)`, or `OP_IFELSE -> min/max/abs` canonicalize `±0.0f`).
  */
 internal object FloatMathPeepholes {
 
@@ -407,6 +409,420 @@ internal object FloatMathPeepholes {
 
     private fun isSafeNormalFloat(value: Float): Boolean =
         value.isFinite() && mathAbs(value) >= java.lang.Float.MIN_NORMAL
+
+    // endregion
+
+    // region Ternary & Composite Peepholes (lerp, mad, clamp, cubicEasing, interpolate)
+
+    fun trySimplifyLerp(from: RemoteFloat, to: RemoteFloat, tween: RemoteFloat): RemoteFloat? {
+        val cFrom = from.constantValueOrNull
+        val cTo = to.constantValueOrNull
+        val cTween = tween.constantValueOrNull
+        if (cFrom != null && cTo != null && cTween != null) {
+            val folded = cFrom + (cTo - cFrom) * cTween
+            // Never fall through on `NaN` (e.g., `lerp(-3e38f, 3e38f, 0f)` overflows `to - from`
+            // to `+Infinity`, yielding `NaN`, not `from`).
+            return if (!folded.isNaN()) RemoteFloat(folded) else null
+        }
+
+        // Note: `lerp(from, to, 0f)` is intentionally NOT folded to `from` when `from` or `to` is
+        // dynamic because `to - from` can overflow to `±Infinity` (`±Inf * 0f == NaN`).
+        // `lerp(from, to, 1f)` is also NOT folded to `to` because IEEE-754 float32
+        // `from + (to - from) * 1f` can differ from `to` due to cancellation when `|from| >> |to|`.
+        // Also guard `-0.0f` because runtime `(-0.0f) + (-0.0f - (-0.0f)) * t == +0.0f`.
+        if (
+            cFrom != null &&
+                cTo != null &&
+                FloatAlgebra.constantsEqualExact(cFrom, cTo) &&
+                cFrom.isFinite() &&
+                cFrom.toRawBits() != (-0.0f).toRawBits() &&
+                FloatAlgebra.isSafeToCancel(tween)
+        ) {
+            return RemoteFloat(cFrom)
+        }
+        if (cFrom == 0f) {
+            if (cTo == 1f) return tween
+            // Skip `cTo == 0f` so `0f * tween` cannot bypass the `isSafeToCancel(tween)` guard.
+            if (cTo != 0f && FloatAlgebra.isSafeToCancel(to)) return to * tween
+        }
+
+        // Lift `lerp(cFrom, cTo, constSelect)` into the select branches.
+        if (
+            cFrom != null && cTo != null && tween is RemoteFloatSelect && tween.hasConstantBranches
+        ) {
+            val tVal = cFrom + (cTo - cFrom) * tween.ifTrue.constantValueOrNull!!
+            val fVal = cFrom + (cTo - cFrom) * tween.ifFalse.constantValueOrNull!!
+            if (!tVal.isNaN() && !fVal.isNaN()) {
+                return when {
+                    !FloatAlgebra.constantsEqualExact(tVal, fVal) ->
+                        tween.condition.createSelect(RemoteFloat(tVal), RemoteFloat(fVal))
+                    tween.condition.isDeterministic() -> RemoteFloat(tVal)
+                    else -> null
+                }
+            }
+        }
+
+        return null
+    }
+
+    fun trySimplifyMad(a: RemoteFloat, b: RemoteFloat, c: RemoteFloat): RemoteFloat? {
+        val cA = a.constantValueOrNull
+        val cB = b.constantValueOrNull
+        val cC = c.constantValueOrNull
+        if (cA != null && cB != null && cC != null) {
+            val folded = cA * cB + cC
+            return if (!folded.isNaN()) RemoteFloat(folded) else null
+        }
+
+        if (cA == 0f && FloatAlgebra.isSafeToCancel(b)) return c
+        if (cB == 0f && FloatAlgebra.isSafeToCancel(a)) return c
+        if (cA == 1f) return b + c
+        if (cB == 1f) return a + c
+        if (cA == -1f) return c - b
+        if (cB == -1f) return c - a
+        if (cC == 0f && cA != 0f && cB != 0f) return a * b
+        if (cA != null && cB != null) {
+            val prod = cA * cB
+            if (!prod.isNaN()) return c + prod
+        }
+        val negA = unwrapNeg(a)
+        val negB = unwrapNeg(b)
+        if (negA != null && negB != null) {
+            return mad(negA, negB, c)
+        }
+
+        return null
+    }
+
+    fun trySimplifyClamp(value: RemoteFloat, min: RemoteFloat, max: RemoteFloat): RemoteFloat? {
+        val cMin = min.constantValueOrNull
+        val cMax = max.constantValueOrNull
+        val cVal = value.constantValueOrNull
+
+        // Match player `OP_CLAMP`: `Math.min(Math.max(min, value), max)` (including `min > max`).
+        if (cMin != null && cMax != null && cVal != null) {
+            val folded = mathMin(mathMax(cMin, cVal), cMax)
+            return if (!folded.isNaN()) RemoteFloat(folded) else null
+        }
+
+        // Note: `clamp(value, c, c)` is intentionally NOT folded to `c` for arbitrary dynamic
+        // `value` because `value` may be `NaN` at runtime (handled by `IntervalOptimizer` when
+        // `value` is proven finite).
+        if (cMin == Float.NEGATIVE_INFINITY && cMax == Float.POSITIVE_INFINITY) return value
+        if (cMin == Float.NEGATIVE_INFINITY) return min(value, max)
+        if (cMax == Float.POSITIVE_INFINITY) return max(value, min)
+
+        // Degenerate bounds where `value` is also one of the bounds.
+        // Player `OP_CLAMP` computes `min(max(min, value), max)`:
+        // - `min(max(x, x), max) = min(x, max)`
+        // - `min(max(min, x), x) = x` whenever `min` is finite and deterministic (even if `min >
+        // x`)
+        if (value.cacheKey.isDeterministic()) {
+            if (value.cacheKey == min.cacheKey) {
+                return min(preferNonMutable(value, min), max)
+            }
+            if (value.cacheKey == max.cacheKey && FloatAlgebra.isSafeToCancel(min)) {
+                return preferNonMutable(value, max)
+            }
+        }
+
+        // Constant-bound simplifications (`lo <= hi` under Java's total order matching
+        // `Math.min`/`max`).
+        if (
+            cMin != null &&
+                cMax != null &&
+                !cMin.isNaN() &&
+                !cMax.isNaN() &&
+                java.lang.Float.compare(cMin, cMax) <= 0
+        ) {
+            // Nested `clamp(clamp(x, lo1, hi1), lo2, hi2)` -> single `clamp` when ranges overlap.
+            val innerClamp = tryMatchConstantClamp(value)
+            if (innerClamp != null) {
+                val (innerVal, lo1, hi1) = innerClamp
+                if (java.lang.Float.compare(lo1, hi1) <= 0) {
+                    val newLo = mathMax(lo1, cMin)
+                    val newHi = mathMin(hi1, cMax)
+                    if (java.lang.Float.compare(newLo, newHi) <= 0) {
+                        return clamp(value = innerVal, min = newLo.rf, max = newHi.rf)
+                    }
+                }
+            }
+
+            // Redundant bounds on inherently bounded expressions.
+            trySimplifyBoundedClamp(value, cMin, cMax, max)?.let {
+                return it
+            }
+
+            // Lift constant-bound clamp into constant-branch Select.
+            if (value is RemoteFloatSelect && value.hasConstantBranches) {
+                val tVal = mathMin(mathMax(cMin, value.ifTrue.constantValueOrNull!!), cMax)
+                val fVal = mathMin(mathMax(cMin, value.ifFalse.constantValueOrNull!!), cMax)
+                if (!tVal.isNaN() && !fVal.isNaN()) {
+                    return when {
+                        !FloatAlgebra.constantsEqualExact(tVal, fVal) ->
+                            value.condition.createSelect(RemoteFloat(tVal), RemoteFloat(fVal))
+                        value.condition.isDeterministic() -> RemoteFloat(tVal)
+                        else -> null
+                    }
+                }
+            }
+        }
+
+        return null
+    }
+
+    private fun tryMatchConstantClamp(expr: RemoteFloat): Triple<RemoteFloat, Float, Float>? {
+        val key = expr.cacheKey
+        if (key !is RemoteOperationCacheKey || key.op != RemoteFloatOperationKey.Clamp) return null
+        if (key.args.size != 3) return null
+        val lo = (key.args[0] as? RemoteConstantCacheKey)?.value as? Float ?: return null
+        val hi = (key.args[1] as? RemoteConstantCacheKey)?.value as? Float ?: return null
+        val innerVal = key.args[2].getOrCreateValueOrNull() as? RemoteFloat ?: return null
+        return Triple(innerVal, lo, hi)
+    }
+
+    private fun trySimplifyBoundedClamp(
+        value: RemoteFloat,
+        lo: Float,
+        hi: Float,
+        maxExpr: RemoteFloat,
+    ): RemoteFloat? {
+        if (value is UnaryRemoteFloatOp) {
+            return when (value.op) {
+                RemoteFloatOperationKey.Abs -> if (lo <= 0f) min(value, maxExpr) else null
+                RemoteFloatOperationKey.Sin,
+                RemoteFloatOperationKey.Cos,
+                RemoteFloatOperationKey.Sign -> if (lo <= -1f && hi >= 1f) value else null
+                else -> null
+            }
+        }
+        val key = value.cacheKey
+        if (key is RemoteOperationCacheKey && key.op == RemoteFloatOperationKey.Rand) {
+            if (lo <= 0f && hi >= 1f) return value
+        }
+        return null
+    }
+
+    // endregion
+
+    // region Comparisons, Selects & Conversions
+
+    /** Simplifies self-comparisons `x op x` when `x` is finite and deterministic. */
+    fun trySimplifySelfComparison(
+        a: RemoteFloat,
+        b: RemoteFloat,
+        op: RemoteFloatOperationKey,
+    ): RemoteBoolean? {
+        if (a.cacheKey != b.cacheKey || !FloatAlgebra.isSafeToCancel(a)) return null
+        return when (op) {
+            RemoteFloatOperationKey.CompareEQ,
+            RemoteFloatOperationKey.CompareLE,
+            RemoteFloatOperationKey.CompareGE -> RemoteBoolean(true)
+            RemoteFloatOperationKey.CompareNE,
+            RemoteFloatOperationKey.CompareLT,
+            RemoteFloatOperationKey.CompareGT -> RemoteBoolean(false)
+            else -> null
+        }
+    }
+
+    /**
+     * Simplifies comparison-driven [RemoteFloatSelect] creation:
+     * - Self-comparison folding
+     * - `selectIfLt/Le(a, b, a, b) -> min(a, b)` and `selectIfGt/Ge(a, b, a, b) -> max(a, b)`
+     * - `selectIfLt/Le(x, 0, -x, x)` and `selectIfGt/Ge(x, 0, x, -x)` -> `abs(x)`
+     * - Nested same-condition select collapse (`c ? (c ? a : b) : d -> c ? a : d`)
+     */
+    fun trySimplifyComparisonSelect(
+        condition: SelectFloatCondition.FloatComparison,
+        ifTrue: RemoteFloat,
+        ifFalse: RemoteFloat,
+    ): RemoteFloat? {
+        val a = condition.a
+        val b = condition.b
+        val op = condition.op
+
+        // 1. Self-comparison (`x < x`, `x <= x`, etc.) on finite deterministic `x`.
+        if (a.cacheKey == b.cacheKey && FloatAlgebra.isSafeToCancel(a)) {
+            val result =
+                when (op) {
+                    FloatComparisonOp.EQ,
+                    FloatComparisonOp.LE,
+                    FloatComparisonOp.GE -> true
+                    FloatComparisonOp.NE,
+                    FloatComparisonOp.LT,
+                    FloatComparisonOp.GT -> false
+                }
+            return if (result) ifTrue else ifFalse
+        }
+
+        // 2. Min / Max / Abs recognition (guarded by `isSafeToCancel` for NaN fidelity).
+        if (FloatAlgebra.isSafeToCancel(a) && FloatAlgebra.isSafeToCancel(b)) {
+            when (op) {
+                FloatComparisonOp.LT,
+                FloatComparisonOp.LE -> {
+                    if (ifTrue.cacheKey == a.cacheKey && ifFalse.cacheKey == b.cacheKey) {
+                        return min(a, b)
+                    }
+                    if (ifTrue.cacheKey == b.cacheKey && ifFalse.cacheKey == a.cacheKey) {
+                        return max(a, b)
+                    }
+                    if (
+                        b.constantValueOrNull == 0f &&
+                            unwrapNeg(ifTrue)?.cacheKey == a.cacheKey &&
+                            ifFalse.cacheKey == a.cacheKey
+                    ) {
+                        return abs(a)
+                    }
+                }
+                FloatComparisonOp.GT,
+                FloatComparisonOp.GE -> {
+                    if (ifTrue.cacheKey == a.cacheKey && ifFalse.cacheKey == b.cacheKey) {
+                        return max(a, b)
+                    }
+                    if (ifTrue.cacheKey == b.cacheKey && ifFalse.cacheKey == a.cacheKey) {
+                        return min(a, b)
+                    }
+                    if (
+                        b.constantValueOrNull == 0f &&
+                            ifTrue.cacheKey == a.cacheKey &&
+                            unwrapNeg(ifFalse)?.cacheKey == a.cacheKey
+                    ) {
+                        return abs(a)
+                    }
+                }
+                else -> {}
+            }
+        }
+
+        return tryCollapseNestedSelect(condition, ifTrue, ifFalse)
+    }
+
+    /** Collapses nested selects sharing a deterministic [condition]. */
+    fun tryCollapseNestedSelect(
+        condition: SelectFloatCondition,
+        ifTrue: RemoteFloat,
+        ifFalse: RemoteFloat,
+    ): RemoteFloat? {
+        if (!condition.isDeterministic()) return null
+        val collapsedTrue =
+            if (
+                ifTrue is RemoteFloatSelect &&
+                    ifTrue.condition == condition &&
+                    ifTrue.ifFalse.cacheKey.isDeterministic()
+            ) {
+                ifTrue.ifTrue
+            } else {
+                ifTrue
+            }
+        val collapsedFalse =
+            if (
+                ifFalse is RemoteFloatSelect &&
+                    ifFalse.condition == condition &&
+                    ifFalse.ifTrue.cacheKey.isDeterministic()
+            ) {
+                ifFalse.ifFalse
+            } else {
+                ifFalse
+            }
+        if (collapsedTrue !== ifTrue || collapsedFalse !== ifFalse) {
+            return condition.createSelect(collapsedTrue, collapsedFalse)
+        }
+        return null
+    }
+
+    /**
+     * Simplifies `value.toRemoteInt()` for round-trips that are exact across all 32-bit floats and
+     * constant-branch boolean selects.
+     *
+     * Note: arbitrary `n.toRemoteFloat().toRemoteInt()` is intentionally NOT folded because 32-bit
+     * `Int` values with magnitude > 2^24 lose precision when converted to IEEE-754 `Float`.
+     */
+    fun trySimplifyToRemoteInt(value: RemoteFloat): RemoteInt? {
+        // `(f.toRemoteInt()).toRemoteFloat().toRemoteInt() -> f.toRemoteInt()` and
+        // `(bool.toRemoteInt()).toRemoteFloat().toRemoteInt() -> bool.toRemoteInt()` are bit-exact
+        // because every finite int produced by `Float.toInt()` (and every 0/1 boolean) round-trips
+        // through Float without loss.
+        val key = value.cacheKey
+        if (key is RemoteOperationCacheKey && key.op == RemoteIntOperationKey.ToFloat) {
+            val innerIntKey = key.args.singleOrNull() as? RemoteOperationCacheKey
+            if (innerIntKey != null) {
+                val isExact =
+                    when (innerIntKey.op) {
+                        RemoteFloatOperationKey.ToInt -> true
+                        BooleanOperationKey.ToRemoteInt -> {
+                            val bool =
+                                (innerIntKey.args.singleOrNull() as? BaseRemoteStateCacheKey)
+                                    ?.getState() as? RemoteBoolean
+                            bool != null &&
+                                (bool.constantValueOrNull != null ||
+                                    bool.floatComparison != null ||
+                                    bool.intComparison != null ||
+                                    bool.cacheKey is RemoteNamedCacheKey)
+                        }
+                        else -> false
+                    }
+                if (isExact) {
+                    (innerIntKey.getState() as? RemoteInt)?.let {
+                        return it
+                    }
+                }
+            }
+        }
+
+        // Lift `.toRemoteInt()` into constant-branch boolean `RemoteFloatSelect`.
+        if (
+            value is RemoteFloatSelect &&
+                value.hasConstantBranches &&
+                value.condition is SelectFloatCondition.BooleanCondition
+        ) {
+            val tInt = value.ifTrue.constantValueOrNull!!.toInt()
+            val fInt = value.ifFalse.constantValueOrNull!!.toInt()
+            return when {
+                tInt != fInt -> value.condition.bool.select(RemoteInt(tInt), RemoteInt(fInt))
+                value.condition.isDeterministic() -> RemoteInt(tInt)
+                else -> null
+            }
+        }
+
+        return null
+    }
+
+    /**
+     * Simplifies `value.toRemoteFloat()` for exact round-trips and constant-branch boolean selects:
+     * - `round(x).toRemoteInt().toRemoteFloat() -> round(x)` (bit-exact across all float32 inputs
+     *   because player `OP_ROUND` produces a whole float in `[-2^31, 2^31]` and maps `NaN -> 0f`)
+     * - `flag.select(c1, c2).toRemoteFloat() -> flag.select(c1.toFloat().rf, c2.toFloat().rf)`
+     */
+    fun trySimplifyIntToRemoteFloat(value: RemoteInt): RemoteFloat? {
+        val key = value.cacheKey
+        if (
+            key is RemoteOperationCacheKey &&
+                key.op == RemoteFloatOperationKey.ToInt &&
+                key.args.size == 1
+        ) {
+            val innerFloat = (key.args[0] as? BaseRemoteStateCacheKey)?.getState() as? RemoteFloat
+            if (
+                innerFloat is UnaryRemoteFloatOp && innerFloat.op == RemoteFloatOperationKey.Round
+            ) {
+                return innerFloat
+            }
+        }
+        if (
+            value is RemoteIntSelect &&
+                value.hasConstantBranches &&
+                value.condition is SelectIntCondition.BooleanCondition
+        ) {
+            val tFloat = value.ifTrue.constantValueOrNull!!.toFloat()
+            val fFloat = value.ifFalse.constantValueOrNull!!.toFloat()
+            return when {
+                !FloatAlgebra.constantsEqualExact(tFloat, fFloat) ->
+                    value.condition.bool.select(RemoteFloat(tFloat), RemoteFloat(fFloat))
+                value.condition.isDeterministic() -> RemoteFloat(tFloat)
+                else -> null
+            }
+        }
+        return null
+    }
 
     // endregion
 

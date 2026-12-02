@@ -379,7 +379,11 @@ private abstract class BaseRemoteBoolean(cacheKey: RemoteStateCacheKey) :
         }
 
         if (ifTrue.cacheKey == ifFalse.cacheKey) {
-            return ifTrue
+            return if (ifTrue is MutableRemoteValue<*> && ifFalse !is MutableRemoteValue<*>) {
+                ifFalse
+            } else {
+                ifTrue
+            }
         }
 
         val condition = floatComparison ?: SelectFloatCondition.BooleanCondition(this)
@@ -396,7 +400,11 @@ private abstract class BaseRemoteBoolean(cacheKey: RemoteStateCacheKey) :
         }
 
         if (ifTrue.cacheKey == ifFalse.cacheKey) {
-            return ifTrue
+            return if (ifTrue is MutableRemoteValue<*> && ifFalse !is MutableRemoteValue<*>) {
+                ifFalse
+            } else {
+                ifTrue
+            }
         }
 
         val condition = intComparison ?: SelectIntCondition.BooleanCondition(this)

@@ -280,8 +280,37 @@ public fun animateRemoteFloatAsState(
     animationSpec: RemoteAnimationSpec = remoteTween(),
     initialValue: Float = Float.NaN,
     wrap: Float = Float.NaN,
-): RemoteFloat =
-    animationSpec.animate(targetValue = targetValue, initialValue = initialValue, wrap = wrap)
+): RemoteFloat {
+    val constTarget = targetValue.constantValueOrNull
+    val specSafe =
+        when (animationSpec) {
+            is RemoteTweenSpec ->
+                animationSpec.durationMillis > 0 &&
+                    animationSpec.easing.type != CUBIC_CUSTOM &&
+                    animationSpec.easing.type != SPLINE_CUSTOM
+            is RemoteSpringSpec ->
+                initialValue.isNaN() &&
+                    animationSpec.boundaryMode == 0 &&
+                    animationSpec.stiffness.isFinite() &&
+                    animationSpec.dampingRatio.isFinite() &&
+                    animationSpec.stopThreshold.isFinite() &&
+                    (2f * animationSpec.dampingRatio * sqrt(animationSpec.stiffness)).isFinite()
+        }
+    if (
+        constTarget != null &&
+            constTarget.isFinite() &&
+            specSafe &&
+            wrap.isNaN() &&
+            (initialValue.isNaN() || initialValue.toRawBits() == constTarget.toRawBits())
+    ) {
+        return targetValue
+    }
+    return animationSpec.animate(
+        targetValue = targetValue,
+        initialValue = initialValue,
+        wrap = wrap,
+    )
+}
 
 /**
  * Returns a [RemoteDp] that animates towards [targetValue] whenever it changes.

@@ -192,7 +192,14 @@ internal sealed class SelectFloatCondition {
 
         override fun createSelect(ifTrue: RemoteFloat, ifFalse: RemoteFloat): RemoteFloat {
             if (ifTrue.cacheKey == ifFalse.cacheKey) {
-                return ifTrue
+                return if (ifTrue is MutableRemoteValue<*> && ifFalse !is MutableRemoteValue<*>) {
+                    ifFalse
+                } else {
+                    ifTrue
+                }
+            }
+            FloatMathPeepholes.trySimplifyComparisonSelect(this, ifTrue, ifFalse)?.let {
+                return it
             }
             val key =
                 when (op) {
@@ -314,7 +321,14 @@ internal sealed class SelectFloatCondition {
 
         override fun createSelect(ifTrue: RemoteFloat, ifFalse: RemoteFloat): RemoteFloat {
             if (ifTrue.cacheKey == ifFalse.cacheKey) {
-                return ifTrue
+                return if (ifTrue is MutableRemoteValue<*> && ifFalse !is MutableRemoteValue<*>) {
+                    ifFalse
+                } else {
+                    ifTrue
+                }
+            }
+            FloatMathPeepholes.tryCollapseNestedSelect(this, ifTrue, ifFalse)?.let {
+                return it
             }
             return RemoteFloatSelect(
                 condition = this,
