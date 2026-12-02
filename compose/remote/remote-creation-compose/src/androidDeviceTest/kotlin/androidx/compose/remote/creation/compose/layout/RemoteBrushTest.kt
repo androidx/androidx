@@ -230,7 +230,7 @@ class RemoteBrushTest {
                                     override fun RemoteDrawScope.onDraw() {
                                         val paint = RemotePaint {
                                             RemoteBrush.image(image)
-                                                .applyTo(this@RemotePaint, size, matrix33)
+                                                .applyTo(this@RemotePaint, imageSize, matrix33)
                                         }
                                         drawRoundRect(
                                             paint,
