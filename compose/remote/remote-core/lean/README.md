@@ -17,14 +17,34 @@ relayout boundaries).
   3. Declaration-order compositional modifier chain (`padding`, `width`/`height`, `widthIn`/
      `heightIn`, `requiredWidthIn`/`requiredHeightIn` coercion with `apparentToRealOffset`
      centering, `fillMax*`, single-pass `scroll`, and order-sensitive `offset`/`clickable`).
-  4. Unified axis-polymorphic containers (`Box`, `Linear`, `Collapsible`, `Flow`, `FitBox`)
-     with proven `Row <-> Column` transpose duality, `GONE` transparency, and `alignBy`.
+  4. Unified axis-polymorphic containers (`Box`, `Row`/`Column` Linear, `Collapsible`, `Flow`,
+     `FitBox`, `State`) with proven `Row <-> Column` transpose duality, `GONE` transparency,
+     `maxLines` bounds, `StateLayout` index safety, `alignBy`, and arbitrary-depth recursive
+     same-axis `Collapsible` priority-budgeted partial collapse (`collapsibleSelectTree`, proven
+     overflow-free for any nesting depth).
   5. Dual-box layout-vs-render animation separation (`LayoutSnapshot` immutable during
-     animation), elapsed-time geometry `Track`, `C^0`-continuous `PresenceTrack`, and
-     top-down `ComponentValue` (`POS_ROOT_X/Y`) propagation.
+     animation), elapsed-time geometry `Track`, `C^0`-continuous `PresenceTrack` (with proven
+     frozen-delay `AFTER` sequencing, linear midpoint, and completion snap laws), cross-state
+     transition origin handoff (`IdealComponent.seedTransitionOrigin`, zero `(0, 0)` first-
+     transition regression and mid-flight `C^0` continuity), tree-recursive multi-frame layout
+     (`applyLayoutTree`, unmeasured `GONE` subtree preservation, arbitrary-depth first-mount &
+     ancestor `GONE -> VISIBLE` descendant snap, arbitrary-subtree exit-fade paint lifecycle),
+     mid-animation relayout stability, and top-down `ComponentValue` (`POS_ROOT_X/Y`) propagation.
   6. Compose-style dynamic relayout boundary soundness.
-- `LeanCompositionalTestGen.lean`: Deterministic generator producing 210 exact rational
-  oracle vectors consumed by `CompositionalMeasureLeanOracleTest.kt`.
+- `LeanCompositionalTestGen.lean`: Deterministic generator producing 2,000 exact rational
+  oracle vectors (`../src/test/resources/lean_compositional_oracles.txt`) consumed by
+  `CompositionalMeasureLeanOracleTest.kt` and `CompositionalMeasureWireAndBoundaryTest.kt`
+  across 17 categories: modifier chains, linear containers, collapsible/fit-box containers,
+  dual-box animations, hit-testing/z-order, DP density scaling, two-level nested containers,
+  `BoxLayout`, `FlowLayout`, paint-phase decorator frames, single-pass scroll, `StateLayout`
+  cross-state transitions, nested same-axis `Collapsible` & shrink-to-zero recovery,
+  multi-frame tree layout & live animated decorator tracking (via `evalModChain` at
+  `presentedBox`), custom visibility paint dispatch & sequencing (via `PresenceTrack`),
+  visibility edge cases / 3-level parent–child visibility composition & depth-3 2D
+  multi-ancestor `tickTree` / re-entry snap (`chainEffectiveVis`, `PresenceTrack`,
+  `applyLayoutTree`, `tickTree`), and depth-3 nested same-axis `Collapsible` with weighted
+  outer leaf + `CUBIC_OVERSHOOT`/`EASE_OUT_BOUNCE` non-linear easing timelines
+  (`collapsibleSelectTree`, `Track`).
 
 ## Building & Running
 
@@ -35,5 +55,5 @@ offline:
 ```bash
 cd compose/remote/remote-core/lean
 lake build
-lake exe lean-compositional-test-gen
+lake exe lean-compositional-test-gen > ../src/test/resources/lean_compositional_oracles.txt
 ```

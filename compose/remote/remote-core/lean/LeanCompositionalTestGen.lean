@@ -18,9 +18,13 @@
   Deterministic Lean 4.36.0 test-vector generator for RemoteCompose COMPOSITIONAL_MEASURE
   (`LayoutManager.COMPOSITIONAL_MEASURE`).
   Directly evaluates `RemoteLayout.IdealSpec` (`evalModChain`, `measureLinear`,
-  `collapsibleSelect`, `fitBoxSelect`, `Track`, `PresenceTrack`, `IdealComponent`, `tickTree`)
-  using exact rational (`Rat`) arithmetic and emits Kotlin golden vectors for
-  `CompositionalMeasureLeanOracleTest.kt`.
+  `measureBox`, `measureFlow`, `collapsibleSelect`, `collapsibleSelectTree`,
+  `fitBoxSelect`, `zOrderHitTest`, `Length.toPx`, `chainEffectiveVis`, `Track`,
+  `PresenceTrack`, `IdealComponent`, `applyLayoutTree`, `paintVisibleIds`,
+  `tickTree`) using exact rational (`Rat`) arithmetic and emits 2,000 cross-player
+  oracle vectors to stdout
+  (redirected into `src/test/resources/lean_compositional_oracles.txt` for JVM and
+  cross-player verification).
 -/
 import RemoteLayout.IdealSpec
 
@@ -115,7 +119,32 @@ private def fmtMod : IdealMod → String
   | .clickable tag => s!"K:{tag}"
   | .scroll ax => s!"SC:{fmtAxis ax}"
 
-/-- 1. Compositional Modifier Chain Vectors (60 vectors: targeted Compose laws + seeded chains). -/
+private def scaleModDp (density : Rat) : IdealMod → IdealMod
+  | .padding l t r b =>
+    .padding
+      ((Length.dp l).toPx density 1)
+      ((Length.dp t).toPx density 1)
+      ((Length.dp r).toPx density 1)
+      ((Length.dp b).toPx density 1)
+  | .sizeIn ax mn mx req =>
+    .sizeIn ax
+      (mn.map fun v => (Length.dp v).toPx density 1)
+      (mx.map fun v => (Length.dp v).toPx density 1)
+      req
+  | .fill ax f => .fill ax f
+  | .offset dx dy =>
+    .offset ((Length.dp dx).toPx density 1) ((Length.dp dy).toPx density 1)
+  | .draw tag => .draw tag
+  | .clickable tag => .clickable tag
+  | .scroll ax => .scroll ax
+
+private def scaleArrangeDp (density : Rat) : Arrange → Arrange
+  | .aligned a sp => .aligned a ((Length.dp sp).toPx density 1)
+  | .spaceBetween => .spaceBetween
+  | .spaceEvenly => .spaceEvenly
+  | .spaceAround => .spaceAround
+
+/-- 1. Compositional Modifier Chain Vectors (250 vectors: 15 targeted Compose laws + 235 seeded chains). -/
 private def genModChainVectors : Gen (List (String × String × String)) := do
   let targeted : List (String × Rat × Rat × Rat × Rat × Rat × Rat × List IdealMod) := [
     ("pad_before_fill_half", 0, 200, 0, 100, 0, 40,
@@ -174,23 +203,23 @@ private def genModChainVectors : Gen (List (String × String × String)) := do
     let exp := s!"{fmtDec res.w},{fmtDec res.h},{fmtDec res.contentW},{fmtDec res.contentH},{fmtDec res.contentOrigin.x},{fmtDec res.contentOrigin.y}"
     out := out ++ [(name, spec, exp)]
 
-  -- 45 seeded random modifier chains
-  let pads : Array Rat := #[0, 4, 8, 12, 20]
-  let dims : Array Rat := #[20, 40, 60, 80, 120, 180, 260]
+  -- 235 seeded random modifier chains
+  let pads : Array Rat := #[0, 4, 8, 12, 20, 32]
+  let dims : Array Rat := #[20, 40, 60, 80, 120, 180, 260, 340]
   let fracs : Array Rat := #[1/4, 1/2, 3/4, 1]
-  for idx in List.range 45 do
-    let maxW ← gPick #[100, 160, 200, 300, 400]
-    let minW ← gPick #[0, 0, 40, 80]
+  for idx in List.range 235 do
+    let maxW ← gPick #[80, 100, 160, 200, 300, 400, 500]
+    let minW ← gPick #[0, 0, 0, 40, 80, 120]
     let minW := min minW maxW
-    let maxH ← gPick #[80, 120, 200, 300]
-    let minH ← gPick #[0, 0, 30, 60]
+    let maxH ← gPick #[60, 80, 120, 200, 300, 400]
+    let minH ← gPick #[0, 0, 0, 30, 60, 100]
     let minH := min minH maxH
-    let childW ← gPick #[0, 30, 70, 140, 220]
-    let childH ← gPick #[0, 20, 50, 110]
-    let nMods := 2 + (← gNat 4)
+    let childW ← gPick #[0, 30, 70, 140, 220, 360]
+    let childH ← gPick #[0, 20, 50, 110, 240]
+    let nMods := 2 + (← gNat 5)
     let mut mods : List IdealMod := []
     for _ in List.range nMods do
-      let kind ← gNat 5
+      let kind ← gNat 6
       if kind == 0 then
         let pl ← gPick pads; let pt ← gPick pads; let pr ← gPick pads; let pb ← gPick pads
         mods := mods ++ [.padding pl pt pr pb]
@@ -200,7 +229,7 @@ private def genModChainVectors : Gen (List (String × String × String)) := do
         mods := mods ++ [.sizeIn ax (some v) (some v) false]
       else if kind == 2 then
         let ax ← gPick #[Axis.horizontal, Axis.vertical]
-        let lo ← gPick #[0, 30, 60, 100]
+        let lo ← gPick #[0, 30, 60, 100, 160]
         let hi ← gPick #[80, 140, 220, 320]
         let hi := max lo hi
         let req ← gPick #[false, false, true]
@@ -209,9 +238,12 @@ private def genModChainVectors : Gen (List (String × String × String)) := do
         let ax ← gPick #[Axis.horizontal, Axis.vertical]
         let f ← gPick fracs
         mods := mods ++ [.fill ax f]
-      else
+      else if kind == 4 then
         let ax ← gPick #[Axis.horizontal, Axis.vertical]
         mods := mods ++ [.sizeIn ax (some (← gPick dims)) none (← gPick #[false, true])]
+      else
+        let ax ← gPick #[Axis.horizontal, Axis.vertical]
+        mods := mods ++ [.sizeIn ax none (some (← gPick dims)) (← gPick #[false, true])]
     let inner : IdealConstraints → PlaceResult := fun c =>
       let w := c.horiz.clampVal childW
       let h := c.vert.clampVal childH
@@ -224,48 +256,48 @@ private def genModChainVectors : Gen (List (String × String × String)) := do
     out := out ++ [(s!"chain_{idx}", spec, exp)]
   pure out
 
-/-- 2. Unified Axis-Polymorphic Linear Layout Vectors (80 vectors: 40 Row + 40 Column,
+/-- 2. Unified Axis-Polymorphic Linear Layout Vectors (250 vectors: 125 Row + 125 Column,
        covering all arrangements, SpaceBetween(n=1), weights, unbounded scroll, alignBy, GONE/INVISIBLE). -/
 private def genLinearVectors : Gen (List (String × String × String)) := do
   let mut out : List (String × String × String) := []
   let arrs : Array Arrange := #[
-    .aligned .start 0, .aligned .center 8, .aligned .end_ 12,
+    .aligned .start 0, .aligned .start 6, .aligned .center 8, .aligned .end_ 12,
     .spaceBetween, .spaceEvenly, .spaceAround
   ]
   let aligns : Array Align := #[.start, .center, .end_]
   let visPool : Array Visibility := #[.visible, .visible, .visible, .invisible, .gone]
 
-  for idx in List.range 80 do
-    let ax : Axis := if idx < 40 then .horizontal else .vertical
+  for idx in List.range 250 do
+    let ax : Axis := if idx < 125 then .horizontal else .vertical
     let unboundedMain := idx % 10 == 9
     let maxW : Option Rat ←
       if ax == .horizontal && unboundedMain then pure none
-      else pure (some (← gPick #[120, 200, 300, 400]))
+      else pure (some (← gPick #[80, 120, 200, 300, 400, 520]))
     let minW0 : Rat ←
       if ax == .horizontal && unboundedMain then pure 0
-      else gPick #[0, 0, 200]
+      else gPick #[0, 0, 100, 200]
     let minW := match maxW with | none => minW0 | some mx => min minW0 mx
     let maxH : Option Rat ←
       if ax == .vertical && unboundedMain then pure none
-      else pure (some (← gPick #[100, 180, 260, 360]))
+      else pure (some (← gPick #[80, 100, 180, 260, 360, 480]))
     let minH0 : Rat ←
       if ax == .vertical && unboundedMain then pure 0
-      else gPick #[0, 0, 160]
+      else gPick #[0, 0, 80, 160]
     let minH := match maxH with | none => minH0 | some mx => min minH0 mx
     let arr ← if idx % 10 == 0 then pure Arrange.spaceBetween else gPick arrs
     let crossAlign ← gPick aligns
-    let nItems ← if idx % 10 == 0 then pure 1 else do pure (1 + (← gNat 4))
+    let nItems ← if idx % 10 == 0 then pure 1 else do pure (1 + (← gNat 5))
     let mut items : List IdealItem := []
     for k in List.range nItems do
-      let iw ← gPick #[20, 40, 60, 90, 130]
-      let ih ← gPick #[15, 30, 50, 80]
+      let iw ← gPick #[20, 40, 60, 90, 130, 170]
+      let ih ← gPick #[15, 30, 50, 80, 120]
       let useWt := (← gNat 4) == 0
       let wt : Option (Rat × Bool) ←
-        if useWt then do pure (some (← gPick #[1, 2, 3], true))
+        if useWt then do pure (some (← gPick #[1, 2, 3, 5], true))
         else pure none
       let useAlign := (← gNat 3) == 0 && !useWt
       let ab : Option Rat ←
-        if useAlign then do pure (some (← gPick #[5, 12, 20, 35]))
+        if useAlign then do pure (some (← gPick #[5, 12, 20, 35, 50]))
         else pure none
       let v ← if nItems == 1 then pure Visibility.visible else gPick visPool
       items := items ++ [{ id := k + 2, size := ⟨iw, ih⟩, weight := wt, alignBy := ab, vis := v }]
@@ -282,42 +314,60 @@ private def genLinearVectors : Gen (List (String × String × String)) := do
     out := out ++ [(s!"lin_{fmtAxis ax}_{idx}", spec, exp)]
   pure out
 
-/-- 3. Collapsible & FitBox Vectors (50 vectors: 30 Collapsible + 20 FitBox, testing priority
-       selection, INVISIBLE preservation, spacing, and explicit `selfHidden`). -/
+/-- 3. Collapsible & FitBox Vectors (150 vectors: 80 Collapsible incl. weighted items + 70 FitBox,
+       testing priority selection, weighted explicit min-cost, INVISIBLE preservation, spacing,
+       and explicit `selfHidden`). -/
 private def genCollapsibleAndFitBoxVectors : Gen (List (String × String × String)) := do
   let mut out : List (String × String × String) := []
   let visPool : Array Visibility := #[.visible, .visible, .invisible, .gone]
 
-  for idx in List.range 30 do
-    let ax : Axis := if idx < 15 then .horizontal else .vertical
-    let limit ← gPick #[40, 100, 160, 240, 320]
-    let sp ← gPick #[0, 0, 8, 15]
-    let nItems := 1 + (← gNat 4)
+  for idx in List.range 80 do
+    let ax : Axis := if idx < 40 then .horizontal else .vertical
+    let limit ← gPick #[40, 80, 120, 180, 240, 320, 420]
+    let sp ← gPick #[0, 0, 8, 15, 20]
+    let nItems := 1 + (← gNat 5)
     let mut items : List IdealItem := []
     for k in List.range nItems do
       let iw ← gPick #[30, 50, 80, 120, 160]
       let ih ← gPick #[20, 40, 70, 110]
       let pr : Option Rat ←
         if (← gNat 4) == 0 then pure none
-        else do pure (some (← gPick #[-5, 1, 5, 10, 50, 100]))
+        else do pure (some (← gPick #[-5, 1, 5, 10, 25, 50, 100]))
+      let useWt := (← gNat 4) == 0
+      let wt : Option (Rat × Bool) ←
+        if useWt then do pure (some (← gPick #[1, 2, 3], true))
+        else pure none
+      let minMain : Rat ←
+        if useWt then gPick #[0, 0, 30, 60, 100]
+        else pure 0
+      let minSz : Vec2 := if ax == .horizontal then ⟨minMain, 0⟩ else ⟨0, minMain⟩
       let v ← gPick visPool
-      items := items ++ [{ id := k + 2, size := ⟨iw, ih⟩, priority := pr, vis := v }]
+      items := items ++ [{
+        id := k + 2, size := ⟨iw, ih⟩, minSize := minSz,
+        weight := wt, priority := pr, vis := v
+      }]
     let r := collapsibleSelect ax limit sp items
     let itemStrs := items.map fun it =>
-      s!"{it.id},{fmtDec it.size.x},{fmtDec it.size.y},{fmtOptDec it.priority},{fmtVis it.vis}"
+      let ws := match it.weight with | none => "-" | some (w, _) => fmtDec w
+      let ms := match it.weight with
+        | none => "-"
+        | some _ =>
+          let mv := it.minSize.main ax
+          if mv == 0 then "-" else fmtDec mv
+      s!"{it.id},{fmtDec it.size.x},{fmtDec it.size.y},{fmtOptDec it.priority},{fmtVis it.vis},{ws},{ms}"
     let spec := s!"C|{fmtAxis ax}|{fmtDec limit}|{fmtDec sp}|{String.intercalate ";" itemStrs}"
     let expVis := String.intercalate ";" (r.items.map fun it => s!"{it.id}:{fmtVis it.vis}")
     let sh := if r.selfHidden then "1" else "0"
     out := out ++ [(s!"col_{fmtAxis ax}_{idx}", spec, s!"{sh}|{expVis}")]
 
-  for idx in List.range 20 do
-    let maxW ← gPick #[40, 120, 220, 350]
-    let maxH ← gPick #[40, 100, 200]
-    let nItems := 1 + (← gNat 4)
+  for idx in List.range 70 do
+    let maxW ← gPick #[40, 90, 140, 220, 350]
+    let maxH ← gPick #[30, 80, 140, 220]
+    let nItems := 1 + (← gNat 5)
     let mut items : List IdealItem := []
     for k in List.range nItems do
-      let iw ← gPick #[50, 100, 180, 300]
-      let ih ← gPick #[30, 80, 160]
+      let iw ← gPick #[35, 60, 100, 180, 300]
+      let ih ← gPick #[25, 50, 90, 160, 240]
       let v ← gPick visPool
       items := items ++ [{ id := k + 2, size := ⟨iw, ih⟩, vis := v }]
     let r := fitBoxSelect maxW maxH items
@@ -329,18 +379,19 @@ private def genCollapsibleAndFitBoxVectors : Gen (List (String × String × Stri
     out := out ++ [(s!"fit_{idx}", spec, s!"{sh}|{sel}")]
   pure out
 
-/-- 4. Dual-Box Animation & Top-Down Tick Vectors (20 deterministic multi-step timelines). -/
+/-- 4. Dual-Box Animation & Top-Down Tick Vectors (100 deterministic multi-step timelines). -/
 private def genAnimVectors : Gen (List (String × String × String)) := do
   let mut out : List (String × String × String) := []
-  -- Scenario A: 10 linear geometry retargeting & ancestor-descendant POS_ROOT timelines
-  for idx in List.range 10 do
-    let x0 : Rat := (← gPick #[0, 20, 50])
-    let x1 : Rat := (← gPick #[100, 160, 240])
-    let x2 : Rat := (← gPick #[40, 180, 300])
-    let childX : Rat := (← gPick #[5, 10, 25])
-    let dur : Rat := 100
-    let tMid : Rat := (← gPick #[20, 40, 50, 75])
-    let tAfter : Rat := tMid + 50
+  -- Scenario A: 50 linear geometry retargeting & ancestor-descendant POS_ROOT timelines
+  for idx in List.range 50 do
+    let x0 : Rat := (← gPick #[0, 10, 20, 50, 80])
+    let x1 : Rat := (← gPick #[60, 100, 160, 240, 320])
+    let x2 : Rat := (← gPick #[0, 40, 120, 180, 300, 400])
+    let childX : Rat := (← gPick #[0, 5, 10, 25, 40])
+    let dur : Rat := (← gPick #[100, 200, 400])
+    let tMidFrac : Rat := (← gPick #[1/5, 1/4, 2/5, 1/2, 3/4])
+    let tMid : Rat := dur * tMidFrac
+    let tAfter : Rat := tMid + dur / 2
     let tDone : Rat := tMid + dur
     let p0 : IdealComponent := { layout := ⟨some ⟨x0, 0, 100, 50⟩, .visible⟩ }
     let p1 := p0.applyLayout ⟨some ⟨x1, 0, 100, 50⟩, .visible⟩ true dur dur linearEasing 0
@@ -357,11 +408,12 @@ private def genAnimVectors : Gen (List (String × String × String)) := do
     let exp := s!"{fmtPub pubMid};{fmtPub pubAfter};{fmtPub pubDone}|{fmtDec p2.layout.box?.get!.x}"
     out := out ++ [(s!"anim_geom_{idx}", spec, exp)]
 
-  -- Scenario B: 10 C0 opacity reversal timelines (VISIBLE -> GONE -> VISIBLE at tRev)
-  for idx in List.range 10 do
-    let dur : Rat := 100
-    let tRev : Rat := (← gPick #[10, 20, 30, 50, 70, 80])
-    let tHalf : Rat := tRev + 50
+  -- Scenario B: 50 C0 opacity reversal timelines (VISIBLE -> GONE -> VISIBLE at tRev)
+  for idx in List.range 50 do
+    let dur : Rat := (← gPick #[100, 200, 400])
+    let tRevFrac : Rat := (← gPick #[1/10, 1/5, 1/4, 3/10, 1/2, 7/10, 4/5])
+    let tRev : Rat := dur * tRevFrac
+    let tHalf : Rat := tRev + dur / 2
     let tDone : Rat := tRev + dur
     let pt0 := PresenceTrack.steady .visible
     let pt1 := pt0.retarget .gone 0 dur linearEasing 0
@@ -371,16 +423,1400 @@ private def genAnimVectors : Gen (List (String × String × String)) := do
     out := out ++ [(s!"anim_pres_{idx}", spec, exp)]
   pure out
 
+/-- 5. Hit-Testing Vectors (100 vectors: 50 modifier-chain coordinator-frame probes +
+       50 zOrderHitTest overlapping-sibling probes). -/
+private def genHitTestVectors : Gen (List (String × String × String)) := do
+  let mut out : List (String × String × String) := []
+  let pads : Array Rat := #[0, 10, 16, 24]
+  let offs : Array Rat := #[-20, -10, 0, 15, 25, 40]
+  let dims : Array Rat := #[40, 60, 80, 120, 180]
+
+  -- Part A: 50 modifier-chain interactive hit-test vectors (4 probe points each = 200 probes)
+  for idx in List.range 50 do
+    let maxW ← gPick #[100, 160, 240]
+    let maxH ← gPick #[80, 120, 200]
+    let pl ← gPick pads; let pt ← gPick pads
+    let dx ← gPick offs; let dy ← gPick offs
+    let w ← gPick dims; let h ← gPick #[40, 60, 80, 120]
+    let req ← gPick #[false, false, true]
+    let pattern ← gNat 4
+    let mods : List IdealMod :=
+      if pattern == 0 then
+        -- offset before clickable
+        [.padding pl pt pl pt, .offset dx dy, .clickable 1,
+         .sizeIn .horizontal (some w) (some w) req,
+         .sizeIn .vertical (some h) (some h) false]
+      else if pattern == 1 then
+        -- clickable before offset
+        [.padding pl pt pl pt, .clickable 1, .offset dx dy,
+         .sizeIn .horizontal (some w) (some w) req,
+         .sizeIn .vertical (some h) (some h) false]
+      else if pattern == 2 then
+        -- clickable before padding
+        [.clickable 1, .padding pl pt pl pt,
+         .sizeIn .horizontal (some w) (some w) false,
+         .sizeIn .vertical (some h) (some h) false]
+      else
+        -- required* overflow with clickable inside
+        [.sizeIn .horizontal (some 80) (some 80) false,
+         .sizeIn .horizontal (some 160) (some 160) true,
+         .offset dx dy, .clickable 1,
+         .sizeIn .vertical (some 60) (some 60) false]
+    let inner : IdealConstraints → PlaceResult := fun c =>
+      let iw := c.horiz.clampVal 0
+      let ih := c.vert.clampVal 0
+      { w := iw, h := ih, contentW := iw, contentH := ih }
+    let c : IdealConstraints := ⟨⟨0, some maxW⟩, ⟨0, some maxH⟩, (none, none)⟩
+    let res := evalModChain inner mods c
+    let probes : List (Rat × Rat) :=
+      match res.hitRects with
+      | (_, r) :: _ =>
+        [ (r.x + r.w / 2, r.y + r.h / 2),      -- strictly inside hit rect
+          (r.x - 5, r.y + r.h / 2),            -- just outside left
+          (r.x + r.w + 5, r.y + r.h / 2),      -- just outside right
+          (5, 5) ]                              -- near outer component origin (tests padding/offset)
+      | [] => [(5, 5), (20, 20), (50, 50), (100, 100)]
+    let hits := probes.map fun (px, py) =>
+      if res.hitRects.any (fun (_, r) => r.contains px py) then "1" else "0"
+    let modStr := String.intercalate ";" (mods.map fmtMod)
+    let probeStr := String.intercalate ";" (probes.map fun (px, py) => s!"{fmtDec px},{fmtDec py}")
+    let spec := s!"M|{fmtDec maxW},{fmtDec maxH}|{modStr}|{probeStr}"
+    let exp := String.intercalate ";" hits
+    out := out ++ [(s!"hit_mod_{idx}", spec, exp)]
+
+  -- Part B: 50 z-order hit-test vectors (overlapping siblings with zIndex, vis, interactive)
+  let zVals : Array Rat := #[-2, -1/2, 0, 0, 1/4, 1/2, 1, 2, 5]
+  let visPool : Array Visibility := #[.visible, .visible, .visible, .invisible, .gone]
+  for idx in List.range 50 do
+    let nItems := 2 + (← gNat 4)
+    let mut placed : List PlacedChild := []
+    for k in List.range nItems do
+      let x ← gPick #[0, 10, 20, 40]
+      let y ← gPick #[0, 10, 20, 30]
+      let w ← gPick #[40, 60, 80, 100]
+      let h ← gPick #[40, 60, 80]
+      let z ← gPick zVals
+      let v ← gPick visPool
+      let inter ← gPick #[true, true, false]
+      placed := placed ++ [{
+        id := k + 2, rect := ⟨x, y, w, h⟩, vis := v, zIndex := z, interactive := inter
+      }]
+    let px ← gPick #[15, 25, 35, 55, 75]
+    let py ← gPick #[15, 25, 35, 55]
+    let hitId := zOrderHitTest placed px py
+    let itemStrs := placed.map fun ch =>
+      let is := if ch.interactive then "1" else "0"
+      s!"{ch.id},{fmtDec ch.rect.x},{fmtDec ch.rect.y},{fmtDec ch.rect.w},{fmtDec ch.rect.h},{fmtDec ch.zIndex},{fmtVis ch.vis},{is}"
+    let spec := s!"Z|{fmtDec px},{fmtDec py}|{String.intercalate ";" itemStrs}"
+    let exp := match hitId with | none => "-" | some id => s!"{id}"
+    out := out ++ [(s!"hit_z_{idx}", spec, exp)]
+  pure out
+
+/-- 6. DP Density Scaling Vectors (80 vectors: 40 DP modifier chains + 40 DP linear containers
+       evaluated via `Length.toPx` at density ∈ {1.5, 2.0, 2.5, 3.0}). -/
+private def genDensityVectors : Gen (List (String × String × String)) := do
+  let mut out : List (String × String × String) := []
+  let densities : Array Rat := #[3/2, 2, 5/2, 3]
+  let pads : Array Rat := #[0, 4, 8, 12, 16]
+  let dims : Array Rat := #[20, 40, 60, 80, 100]
+
+  -- Part A: 40 DP modifier chains
+  for idx in List.range 40 do
+    let dens ← gPick densities
+    let maxW ← gPick #[300, 400, 600]
+    let maxH ← gPick #[240, 360, 500]
+    let pl ← gPick pads; let pt ← gPick pads; let pr ← gPick pads; let pb ← gPick pads
+    let w ← gPick dims; let h ← gPick dims
+    let useIn := (← gNat 2) == 0
+    let modsDp : List IdealMod ←
+      if useIn then do
+        let lo ← gPick #[20, 40, 60]
+        let hi ← gPick #[80, 120, 160]
+        let req ← gPick #[false, true]
+        pure [.padding pl pt pr pb, .sizeIn .horizontal (some lo) (some hi) req,
+              .sizeIn .vertical (some h) (some h) false]
+      else do
+        let frac ← gPick #[1/2, 3/4, 1]
+        if (← gNat 2) == 0 then
+          pure [.padding pl pt pr pb, .sizeIn .horizontal (some w) (some w) false,
+                .sizeIn .vertical (some h) (some h) false]
+        else
+          pure [.padding pl pt pr pb, .fill .horizontal frac,
+                .sizeIn .vertical (some h) (some h) false]
+    let modsPx := modsDp.map (scaleModDp dens)
+    let inner : IdealConstraints → PlaceResult := fun c =>
+      let iw := c.horiz.clampVal 0
+      let ih := c.vert.clampVal 0
+      { w := iw, h := ih, contentW := iw, contentH := ih }
+    let c : IdealConstraints := ⟨⟨0, some maxW⟩, ⟨0, some maxH⟩, (none, none)⟩
+    let res := evalModChain inner modsPx c
+    let modStr := String.intercalate ";" (modsDp.map fmtMod)
+    let spec := s!"DM|{fmtDec dens}|{fmtDec maxW},{fmtDec maxH}|{modStr}"
+    let exp := s!"{fmtDec res.w},{fmtDec res.h},{fmtDec res.contentW},{fmtDec res.contentH},{fmtDec res.contentOrigin.x},{fmtDec res.contentOrigin.y}"
+    out := out ++ [(s!"dp_mod_{idx}", spec, exp)]
+
+  -- Part B: 40 DP linear containers (Row & Column with DP children and DP spacedBy)
+  let arrs : Array Arrange := #[.aligned .start 8, .aligned .center 10, .aligned .end_ 6, .spaceBetween]
+  let aligns : Array Align := #[.start, .center, .end_]
+  let visPool : Array Visibility := #[.visible, .visible, .invisible, .gone]
+  for idx in List.range 40 do
+    let dens ← gPick densities
+    let ax : Axis := if idx < 20 then .horizontal else .vertical
+    let maxW ← gPick #[360, 480, 600]
+    let maxH ← gPick #[300, 420, 540]
+    let arrDp ← gPick arrs
+    let arrPx := scaleArrangeDp dens arrDp
+    let crossAlign ← gPick aligns
+    let nItems := 2 + (← gNat 3)
+    let mut itemsDp : List IdealItem := []
+    let mut itemsPx : List IdealItem := []
+    for k in List.range nItems do
+      let iw ← gPick #[20, 30, 40, 60]
+      let ih ← gPick #[16, 24, 36, 48]
+      let useWt := (← gNat 4) == 0
+      let wt : Option (Rat × Bool) ←
+        if useWt then do pure (some (← gPick #[1, 2], true))
+        else pure none
+      let v ← gPick visPool
+      itemsDp := itemsDp ++ [{ id := k + 2, size := ⟨iw, ih⟩, weight := wt, vis := v }]
+      itemsPx := itemsPx ++ [{
+        id := k + 2,
+        size := ⟨(Length.dp iw).toPx dens 1, (Length.dp ih).toPx dens 1⟩,
+        weight := wt, vis := v
+      }]
+    let c : IdealConstraints := ⟨⟨0, some maxW⟩, ⟨0, some maxH⟩, (none, none)⟩
+    let res := measureLinear ax arrPx crossAlign itemsPx c
+    let itemStrs := itemsDp.map fun it =>
+      let ws := match it.weight with | none => "-" | some (w, _) => fmtDec w
+      s!"{it.id},{fmtDec it.size.x},{fmtDec it.size.y},{ws},{fmtVis it.vis}"
+    let spec := s!"DL|{fmtDec dens}|{fmtAxis ax}|{fmtDec maxW},{fmtDec maxH}|{fmtArrange arrDp}|{fmtAlign crossAlign}|{String.intercalate ";" itemStrs}"
+    let chStrs := res.children.map fun ch =>
+      s!"{ch.id}:{fmtDec ch.rect.x},{fmtDec ch.rect.y},{fmtDec ch.rect.w},{fmtDec ch.rect.h},{fmtVis ch.vis}"
+    let exp := s!"{fmtDec res.w},{fmtDec res.h}|{String.intercalate ";" chStrs}"
+    out := out ++ [(s!"dp_lin_{fmtAxis ax}_{idx}", spec, exp)]
+  pure out
+
+/-- 7. Nested Two-Level Container Vectors (70 vectors: 35 Column-of-Rows + 35 Row-of-Columns
+       with outer/mid padding, weights, spacedBy, GONE/INVISIBLE, composed via `evalModChain` +
+       `measureLinear`). -/
+private def genNestedVectors : Gen (List (String × String × String)) := do
+  let mut out : List (String × String × String) := []
+  let arrs : Array Arrange := #[.aligned .start 0, .aligned .center 6, .aligned .end_ 8, .spaceBetween]
+  let aligns : Array Align := #[.start, .center, .end_]
+  let visPool : Array Visibility := #[.visible, .visible, .visible, .invisible, .gone]
+
+  for idx in List.range 70 do
+    let outerAx : Axis := if idx < 35 then .vertical else .horizontal
+    let innerAx : Axis := outerAx.other
+    let outerMaxW ← gPick #[240, 320, 420]
+    let outerMaxH ← gPick #[240, 320, 420]
+    let outerPad ← gPick #[0, 8, 12]
+    let outerArr ← gPick arrs
+    let outerCross ← gPick aligns
+    let nMid := 2 + (← gNat 2) -- 2 or 3 inner containers
+
+    let innerMaxW := max 0 (outerMaxW - 2 * outerPad)
+    let innerMaxH := max 0 (outerMaxH - 2 * outerPad)
+
+    -- Generate each mid container (with fixed cross/main or wrap, padding, and 2-3 leaf children)
+    let mut midSpecs : List String := []
+    let mut midItems : List IdealItem := []
+    let mut midChildSpecs : List (Nat × Rat × PlaceResult) := []
+    let mut nextId : Nat := 2
+
+    for _ in List.range nMid do
+      let midId := nextId
+      nextId := nextId + 1
+      let midPad ← gPick #[0, 4, 8]
+      let midArr ← gPick arrs
+      let midCross ← gPick aligns
+      let midVis ← gPick #[Visibility.visible, Visibility.visible, Visibility.visible, Visibility.gone]
+      let nLeaves := 2 + (← gNat 2)
+      let mut leaves : List IdealItem := []
+      for _ in List.range nLeaves do
+        let lid := nextId
+        nextId := nextId + 1
+        let lw ← gPick #[20, 40, 60, 80]
+        let lh ← gPick #[16, 28, 44, 60]
+        let lv ← gPick visPool
+        leaves := leaves ++ [{ id := lid, size := ⟨lw, lh⟩, vis := lv }]
+      -- Each mid container is measured with loose bounds matching outer's Pass-1 cross bound
+      -- (and explicit main size from its padded inner linear measurement; no outer weights so
+      -- each mid container's single-pass measurement is exact under outer's remaining budget
+      -- whenever sum <= available — we pick modest leaf sizes or clamp against remaining).
+      let midMods : List IdealMod := if midPad > 0 then [.padding midPad midPad midPad midPad] else []
+      let leafStrs := leaves.map fun lf =>
+        s!"{lf.id},{fmtDec lf.size.x},{fmtDec lf.size.y},{fmtVis lf.vis}"
+      midSpecs := midSpecs ++ [s!"{midId},{fmtDec midPad},{fmtArrange midArr},{fmtAlign midCross},{fmtVis midVis}@{String.intercalate "/" leafStrs}"]
+      -- Measure mid container under (0..innerMaxW, 0..innerMaxH)
+      let midRes := evalModChain (measureLinear innerAx midArr midCross leaves) midMods
+        ⟨⟨0, some innerMaxW⟩, ⟨0, some innerMaxH⟩, (none, none)⟩
+      midItems := midItems ++ [{ id := midId, size := ⟨midRes.w, midRes.h⟩, vis := midVis }]
+      midChildSpecs := midChildSpecs ++ [(midId, midPad, midRes)]
+
+    -- Guard against sequential Pass-1 remaining-main clamping differing from pre-measured midRes:
+    -- ensure sum of non-gone mid main sizes + gaps fits inside outer's inner main limit.
+    let activeMids := midItems.filter fun it => !it.vis.isGone
+    let sumMidMain := activeMids.foldl (fun acc it => acc + it.size.main outerAx) (0 : Rat)
+    let outerGaps := if activeMids.length ≤ 1 then 0 else ((activeMids.length - 1 : Nat) : Rat) * outerArr.measureSpacing
+    let neededMain := sumMidMain + outerGaps + 2 * outerPad
+    let effMaxW := if outerAx == .horizontal then max outerMaxW neededMain else outerMaxW
+    let effMaxH := if outerAx == .vertical then max outerMaxH neededMain else outerMaxH
+    let outerMods : List IdealMod := if outerPad > 0 then [.padding outerPad outerPad outerPad outerPad] else []
+    let outerRes := evalModChain (measureLinear outerAx outerArr outerCross midItems) outerMods
+      ⟨⟨0, some effMaxW⟩, ⟨0, some effMaxH⟩, (none, none)⟩
+
+    -- Notice: outerRes.children are shifted by `outerPad` in IdealSpec, whereas Java's ComponentMeasure
+    -- stores child coordinates relative to the parent's inner content origin (`outerPad` is on contentOrigin).
+    let outerChStrs := outerRes.children.map fun ch =>
+      let lx := ch.rect.x - outerPad
+      let ly := ch.rect.y - outerPad
+      s!"{ch.id}:{fmtDec lx},{fmtDec ly},{fmtDec ch.rect.w},{fmtDec ch.rect.h},{fmtVis ch.vis}"
+    let mut leafExpStrs : List String := []
+    for (midId, midPad, midRes) in midChildSpecs do
+      let midIsActive := outerRes.children.any fun ch => ch.id == midId
+      if midIsActive then
+        for lch in midRes.children do
+          let lx := lch.rect.x - midPad
+          let ly := lch.rect.y - midPad
+          leafExpStrs := leafExpStrs ++ [s!"{lch.id}:{fmtDec lx},{fmtDec ly},{fmtDec lch.rect.w},{fmtDec lch.rect.h},{fmtVis lch.vis}"]
+
+    let spec := s!"{fmtAxis outerAx}|{fmtDec effMaxW},{fmtDec effMaxH}|{fmtDec outerPad}|{fmtArrange outerArr}|{fmtAlign outerCross}|{String.intercalate ";" midSpecs}"
+    let exp := s!"{fmtDec outerRes.w},{fmtDec outerRes.h}|{String.intercalate ";" outerChStrs}|{String.intercalate ";" leafExpStrs}"
+    out := out ++ [(s!"nest_{fmtAxis outerAx}_{idx}", spec, exp)]
+  pure out
+
+/-- 8. BoxLayout Vectors (100 vectors: all 9 alignment pairs, fixed/wrap container bounds,
+       fractional `fillMaxWidth`/`fillMaxHeight`, `VISIBLE`/`INVISIBLE`/`GONE` children). -/
+private def genBoxVectors : Gen (List (String × String × String)) := do
+  let mut out : List (String × String × String) := []
+  let aligns : Array Align := #[.start, .center, .end_]
+  let visPool : Array Visibility := #[.visible, .visible, .visible, .invisible, .gone]
+  let fracs : Array (Option Rat) := #[none, none, none, some (1/2), some (3/4), some 1]
+  for idx in List.range 100 do
+    let hAlign := aligns[idx % 3]!
+    let vAlign := aligns[(idx / 3) % 3]!
+    let minW ← gPick #[0, 0, 80, 140]
+    let maxW ← gPick #[180, 240, 320]
+    let minH ← gPick #[0, 0, 60, 120]
+    let maxH ← gPick #[160, 220, 300]
+    let effMinW := min minW maxW
+    let effMinH := min minH maxH
+    let nItems := 1 + (← gNat 4)
+    let mut items : List BoxItem := []
+    for k in List.range nItems do
+      let iw ← gPick #[20, 40, 80, 120, 220]
+      let ih ← gPick #[20, 40, 70, 110, 200]
+      let fw ← gPick fracs
+      let fh ← gPick fracs
+      let v ← gPick visPool
+      items := items ++ [{ id := k + 2, size := ⟨iw, ih⟩, fillW := fw, fillH := fh, vis := v }]
+    let c : IdealConstraints := ⟨⟨effMinW, some maxW⟩, ⟨effMinH, some maxH⟩, (none, none)⟩
+    let res := measureBox hAlign vAlign items c
+    let itemStrs := items.map fun it =>
+      s!"{it.id},{fmtDec it.size.x},{fmtDec it.size.y},{fmtOptDec it.fillW},{fmtOptDec it.fillH},{fmtVis it.vis}"
+    let chStrs := res.children.map fun ch =>
+      s!"{ch.id}:{fmtDec ch.rect.x},{fmtDec ch.rect.y},{fmtDec ch.rect.w},{fmtDec ch.rect.h},{fmtVis ch.vis}"
+    let spec := s!"{fmtDec effMinW},{fmtDec maxW},{fmtDec effMinH},{fmtDec maxH}|{fmtAlign hAlign},{fmtAlign vAlign}|{String.intercalate ";" itemStrs}"
+    let exp := s!"{fmtDec res.w},{fmtDec res.h}|{String.intercalate ";" chStrs}"
+    out := out ++ [(s!"box_{idx}", spec, exp)]
+  pure out
+
+/-- 9. FlowLayout Vectors (150 vectors: multi-row wrapping, `maxItemsInEachRow`, `maxLines`,
+       `spacedBy`, weighted rows with optional minW, `SPACE_*`, vertical alignment, `GONE`/`INVISIBLE`). -/
+private def genFlowVectors : Gen (List (String × String × String)) := do
+  let mut out : List (String × String × String) := []
+  let arrs : Array Arrange := #[
+    .aligned .start 0, .aligned .start 8, .aligned .center 6,
+    .aligned .end_ 10, .spaceBetween, .spaceEvenly, .spaceAround
+  ]
+  let aligns : Array Align := #[.start, .center, .end_]
+  let visPool : Array Visibility := #[.visible, .visible, .visible, .invisible, .gone]
+  for idx in List.range 150 do
+    let maxW ← gPick #[120, 180, 240, 320]
+    let maxH ← gPick #[60, 100, 160, 260]
+    let minW ← gPick #[0, 0, 100]
+    let minH ← gPick #[0, 0, 80]
+    let effMinW := min minW maxW
+    let effMinH := min minH maxH
+    let hArr ← gPick arrs
+    let vAlign ← gPick aligns
+    let maxItems ← gPick #[1, 2, 3, 4, 99]
+    let maxLines ← gPick #[1, 2, 3, 99]
+    let nItems := 2 + (← gNat 6)
+    let mut items : List IdealItem := []
+    for k in List.range nItems do
+      let iw ← gPick #[30, 50, 70, 100, 140]
+      let ih ← gPick #[20, 30, 45, 60]
+      let useWt := (← gNat 5) == 0
+      let wt : Option (Rat × Bool) ←
+        if useWt then do pure (some (← gPick #[1, 2, 3], true)) else pure none
+      let minMainW : Rat ←
+        if useWt then gPick #[0, 20, 40, 60] else pure 0
+      let v ← gPick visPool
+      items := items ++ [{
+        id := k + 2, size := ⟨iw, ih⟩, minSize := ⟨minMainW, ih⟩, weight := wt, vis := v
+      }]
+    let c : IdealConstraints := ⟨⟨effMinW, some maxW⟩, ⟨effMinH, some maxH⟩, (none, none)⟩
+    let res := measureFlow hArr vAlign maxItems maxLines items c
+    let itemStrs := items.map fun it =>
+      let ws := match it.weight with | none => "-" | some (w, _) => fmtDec w
+      let mws := match it.weight with | none => "-" | some _ => if it.minSize.x > 0 then fmtDec it.minSize.x else "-"
+      s!"{it.id},{fmtDec it.size.x},{fmtDec it.size.y},{ws},{mws},{fmtVis it.vis}"
+    let chStrs := res.children.map fun ch =>
+      s!"{ch.id}:{fmtDec ch.rect.x},{fmtDec ch.rect.y},{fmtDec ch.rect.w},{fmtDec ch.rect.h},{fmtVis ch.vis}"
+    let spec := s!"{fmtDec effMinW},{fmtDec maxW},{fmtDec effMinH},{fmtDec maxH}|{fmtArrange hArr}|{fmtAlign vAlign}|{maxItems},{maxLines}|{String.intercalate ";" itemStrs}"
+    let exp := s!"{fmtDec res.w},{fmtDec res.h}|{String.intercalate ";" chStrs}"
+    out := out ++ [(s!"flow_{idx}", spec, exp)]
+  pure out
+
+/-- 10. Paint-Phase Draw Frame Vectors (100 vectors from `evalModChain.drawRects`: interleaved
+        `padding`, `offset`, `sizeIn`, `required*` overflow centering, `fill`, and 2–3 `.draw tag`
+        decorators verified directly against `ComponentModifiers.paintCompositional`). -/
+private def genDrawFrameVectors : Gen (List (String × String × String)) := do
+  let mut out : List (String × String × String) := []
+  let pads : Array Rat := #[0, 6, 10, 16, 20]
+  let offs : Array Rat := #[-15, -5, 0, 8, 18]
+  let dims : Array Rat := #[30, 60, 100, 150, 200]
+  for idx in List.range 100 do
+    let maxW ← gPick #[120, 180, 240]
+    let maxH ← gPick #[100, 160, 220]
+    let childW ← gPick #[0, 40, 80]
+    let childH ← gPick #[0, 30, 60]
+    let p1l ← gPick pads; let p1t ← gPick pads; let p1r ← gPick pads; let p1b ← gPick pads
+    let p2 ← gPick pads
+    let dx ← gPick offs; let dy ← gPick offs
+    let reqW ← gPick dims; let reqH ← gPick dims
+    let isReq ← gPick #[false, true]
+    let shape ← gNat 4
+    let mods : List IdealMod :=
+      match shape with
+      | 0 =>
+        [.draw 1, .padding p1l p1t p1r p1b, .draw 2, .padding p2 p2 p2 p2, .draw 3,
+         .sizeIn .horizontal (some reqW) (some reqW) isReq,
+         .sizeIn .vertical (some reqH) (some reqH) false]
+      | 1 =>
+        [.padding p1l p1t p1r p1b, .draw 1, .offset dx dy, .draw 2,
+         .sizeIn .horizontal (some reqW) (some reqW) isReq,
+         .sizeIn .vertical (some reqH) (some reqH) isReq, .draw 3]
+      | 2 =>
+        [.offset dx dy, .draw 1, .padding p1l p1t p1r p1b,
+         .sizeIn .horizontal (some reqW) (some reqW) true, .draw 2,
+         .sizeIn .vertical (some reqH) (some reqH) false]
+      | _ =>
+        [.draw 1, .fill .horizontal (1/2), .padding p1l p1t p1r p1b, .draw 2,
+         .offset dx dy, .sizeIn .vertical (some reqH) (some reqH) isReq, .draw 3]
+    let inner : IdealConstraints → PlaceResult := fun c =>
+      let iw := c.horiz.clampVal childW
+      let ih := c.vert.clampVal childH
+      { w := iw, h := ih, contentW := iw, contentH := ih }
+    let c : IdealConstraints := ⟨⟨0, some maxW⟩, ⟨0, some maxH⟩, (none, none)⟩
+    let res := evalModChain inner mods c
+    let modStr := String.intercalate ";" (mods.map fmtMod)
+    let drStrs := res.drawRects.map fun (t, r) =>
+      s!"{t}:{fmtDec r.x},{fmtDec r.y},{fmtDec r.w},{fmtDec r.h}"
+    let spec := s!"{fmtDec maxW},{fmtDec maxH}|{fmtDec childW},{fmtDec childH}|{modStr}"
+    let exp := s!"{fmtDec res.w},{fmtDec res.h}|{String.intercalate ";" drStrs}"
+    out := out ++ [(s!"draw_{idx}", spec, exp)]
+  pure out
+
+/-- 11. Scroll Vectors (50 vectors from `evalModChain.scrollMax`: H & V scroll containers with
+        outer padding, constrained viewport bounds, overflowing & underflowing inner content). -/
+private def genScrollVectors : Gen (List (String × String × String)) := do
+  let mut out : List (String × String × String) := []
+  let pads : Array Rat := #[0, 8, 16]
+  let contentDims : Array Rat := #[40, 80, 120, 200, 320, 480]
+  for idx in List.range 50 do
+    let ax : Axis := if idx < 25 then .horizontal else .vertical
+    let maxW ← gPick #[120, 180, 240]
+    let maxH ← gPick #[100, 160, 220]
+    let pad ← gPick pads
+    let cw ← gPick contentDims
+    let ch ← gPick contentDims
+    let innerPad ← gPick #[0, 10]
+    let mods : List IdealMod :=
+      (if pad > 0 then [.padding pad pad pad pad] else []) ++
+      [.scroll ax] ++
+      (if innerPad > 0 then [.padding innerPad innerPad innerPad innerPad] else [])
+    let inner : IdealConstraints → PlaceResult := fun c =>
+      let iw := c.horiz.clampVal cw
+      let ih := c.vert.clampVal ch
+      { w := iw, h := ih, contentW := iw, contentH := ih }
+    let c : IdealConstraints := ⟨⟨0, some maxW⟩, ⟨0, some maxH⟩, (none, none)⟩
+    let res := evalModChain inner mods c
+    let modStr := String.intercalate ";" (mods.map fmtMod)
+    let sMax := if ax == .horizontal then res.scrollMax.x else res.scrollMax.y
+    let contentDim := if ax == .horizontal then res.contentW + 2 * innerPad else res.contentH + 2 * innerPad
+    let spec := s!"{fmtAxis ax}|{fmtDec maxW},{fmtDec maxH}|{fmtDec cw},{fmtDec ch}|{modStr}"
+    let exp := s!"{fmtDec res.w},{fmtDec res.h},{fmtDec sMax},{fmtDec contentDim}"
+    out := out ++ [(s!"scroll_{fmtAxis ax}_{idx}", spec, exp)]
+  pure out
+
+/-- Test-driver helper sequencing `selectStateIndex`, `IdealComponent.seedTransitionOrigin`, and
+    `IdealComponent.applyLayout` across multi-state oracle timelines. -/
+private structure StateLayoutDriver where
+  currentIdx : Nat := 0
+  previousIdx : Nat := 0
+  measuredIdx : Nat := 0
+  slots : List IdealComponent
+
+private def StateLayoutDriver.init (numStates : Nat) : StateLayoutDriver :=
+  { slots := List.replicate numStates IdealComponent.uninitialized }
+
+private def StateLayoutDriver.switchState (st : StateLayoutDriver) (rawIdx : Int) : StateLayoutDriver :=
+  match selectStateIndex st.slots.length rawIdx with
+  | none => st
+  | some next =>
+    if next == st.currentIdx then st
+    else { st with previousIdx := st.currentIdx, currentIdx := next }
+
+private def StateLayoutDriver.measureAndLayout (st : StateLayoutDriver)
+    (measuredTarget : LayoutSnapshot) (animEnabled : Bool)
+    (dur visDur : Rat) (eas : EasingFn) (now : Rat) : StateLayoutDriver :=
+  match st.slots[st.currentIdx]? with
+  | none => st
+  | some cur =>
+    let seeded : IdealComponent :=
+      if st.currentIdx != st.previousIdx && st.measuredIdx != st.currentIdx then
+        match st.slots[st.previousIdx]? with
+        | some prev => cur.seedTransitionOrigin prev now
+        | none => cur
+      else cur
+    let updated := seeded.applyLayout measuredTarget animEnabled dur visDur eas now
+    { st with measuredIdx := st.currentIdx, slots := st.slots.set st.currentIdx updated }
+
+private def StateLayoutDriver.activePresentedBox (st : StateLayoutDriver) (now : Rat) : Option Rect :=
+  match st.slots[st.measuredIdx]? with
+  | some c => c.presentedBox now
+  | none => none
+
+/-- 12. `StateLayout` Cross-State Handoff & Multi-State Transition Vectors (100 vectors:
+        50 two-state first-transition + mid-transition relayout timelines +
+        50 three-state mid-flight handoff C0-continuity timelines). -/
+private def genStateTransitionVectors : Gen (List (String × String × String)) := do
+  let mut out : List (String × String × String) := []
+  let aligns : Array Align := #[.start, .center, .end_]
+  let fmtRectOpt : Option Rect → String
+    | some r => s!"{fmtDec r.x},{fmtDec r.y},{fmtDec r.w},{fmtDec r.h}"
+    | none => "NONE"
+  let boxRect (cw ch : Rat) (ha va : Align) (bw bh : Rat) : Rect :=
+    ⟨ha.offset cw bw, va.offset ch bh, bw, bh⟩
+
+  -- Part A: 50 two-state first-transition + unrelated mid-transition relayout timelines
+  for idx in List.range 50 do
+    let cw ← gPick #[240, 300, 360]
+    let ch ← gPick #[180, 240, 300]
+    let ha0 ← gPick aligns; let va0 ← gPick aligns
+    let bw0 ← gPick #[40, 60, 80, 120]
+    let bh0 ← gPick #[40, 60, 80]
+    let ha1 ← gPick aligns; let va1 ← gPick aligns
+    let bw1 ← gPick #[50, 70, 100, 140]
+    let bh1 ← gPick #[50, 80, 110]
+    let dur : Rat := (← gPick #[100, 200, 400])
+    let frac : Rat := (← gPick #[1/5, 1/4, 2/5, 1/2, 3/4])
+    let tSwitch : Rat := 100
+    let tMid : Rat := tSwitch + dur * frac
+    let tDone : Rat := tSwitch + dur
+    let b0 := boxRect cw ch ha0 va0 bw0 bh0
+    let b1 := boxRect cw ch ha1 va1 bw1 bh1
+    let s0 := (StateLayoutDriver.init 2).measureAndLayout ⟨some b0, .visible⟩ true dur dur linearEasing 0
+    let s1 := (s0.switchState 1).measureAndLayout ⟨some b1, .visible⟩ true dur dur linearEasing tSwitch
+    let pStart := s1.activePresentedBox tSwitch
+    let pMid := s1.activePresentedBox tMid
+    let sRel := s1.measureAndLayout ⟨some b1, .visible⟩ true dur dur linearEasing tMid
+    let pAfterRel := sRel.activePresentedBox tMid
+    let pDone := sRel.activePresentedBox tDone
+    let spec :=
+      s!"F|{fmtDec cw},{fmtDec ch}|{fmtAlign ha0},{fmtAlign va0},{fmtDec bw0},{fmtDec bh0}|" ++
+      s!"{fmtAlign ha1},{fmtAlign va1},{fmtDec bw1},{fmtDec bh1}|" ++
+      s!"{fmtDec dur},{fmtDec tSwitch},{fmtDec tMid},{fmtDec tDone}"
+    let exp :=
+      s!"{fmtRectOpt pStart};{fmtRectOpt pMid};{fmtRectOpt pAfterRel};{fmtRectOpt pDone}"
+    out := out ++ [(s!"state_first_{idx}", spec, exp)]
+
+  -- Part B: 50 three-state mid-flight handoff timelines (0 -> 1 interrupted at tCut into 1 -> 2)
+  for idx in List.range 50 do
+    let cw ← gPick #[240, 300, 360]
+    let ch ← gPick #[180, 240, 300]
+    let ha0 ← gPick aligns; let va0 ← gPick aligns
+    let bw0 ← gPick #[40, 60, 80]
+    let bh0 ← gPick #[40, 60]
+    let ha1 ← gPick aligns; let va1 ← gPick aligns
+    let bw1 ← gPick #[60, 90, 120]
+    let bh1 ← gPick #[50, 80]
+    let ha2 ← gPick aligns; let va2 ← gPick aligns
+    let bw2 ← gPick #[40, 70, 100]
+    let bh2 ← gPick #[40, 70, 100]
+    let dur : Rat := (← gPick #[100, 200, 400])
+    let frac : Rat := (← gPick #[1/5, 1/4, 2/5, 1/2, 3/4])
+    let t1 : Rat := 100
+    let tCut : Rat := t1 + dur * frac
+    let tMid2 : Rat := tCut + dur / 2
+    let tDone2 : Rat := tCut + dur
+    let b0 := boxRect cw ch ha0 va0 bw0 bh0
+    let b1 := boxRect cw ch ha1 va1 bw1 bh1
+    let b2 := boxRect cw ch ha2 va2 bw2 bh2
+    let s0 := (StateLayoutDriver.init 3).measureAndLayout ⟨some b0, .visible⟩ true dur dur linearEasing 0
+    let s1 := (s0.switchState 1).measureAndLayout ⟨some b1, .visible⟩ true dur dur linearEasing t1
+    let pBeforeCut := s1.activePresentedBox tCut
+    let s2 := (s1.switchState 2).measureAndLayout ⟨some b2, .visible⟩ true dur dur linearEasing tCut
+    let pAtCut := s2.activePresentedBox tCut
+    let pMid2 := s2.activePresentedBox tMid2
+    let pDone2 := s2.activePresentedBox tDone2
+    let spec :=
+      s!"M|{fmtDec cw},{fmtDec ch}|{fmtAlign ha0},{fmtAlign va0},{fmtDec bw0},{fmtDec bh0}|" ++
+      s!"{fmtAlign ha1},{fmtAlign va1},{fmtDec bw1},{fmtDec bh1}|" ++
+      s!"{fmtAlign ha2},{fmtAlign va2},{fmtDec bw2},{fmtDec bh2}|" ++
+      s!"{fmtDec dur},{fmtDec t1},{fmtDec tCut},{fmtDec tMid2},{fmtDec tDone2}"
+    let exp :=
+      s!"{fmtRectOpt pBeforeCut};{fmtRectOpt pAtCut};{fmtRectOpt pMid2};{fmtRectOpt pDone2}"
+    out := out ++ [(s!"state_multi_{idx}", spec, exp)]
+  pure out
+
+/-- 13. Nested Same-Axis Collapsible & Multi-Frame Shrink-to-Zero Recovery Vectors (100 vectors:
+        60 four-frame `(high → partial → zero → high)` nested `CollapsibleColumn`/`CollapsibleRow`
+        sequences with padding, spacing, and priority reordering +
+        40 four-frame `(wide → mid → tiny-self-hide → wide)` `StatefulFitBox` recovery sequences). -/
+private def genNestedCollapsibleVectors : Gen (List (String × String × String)) := do
+  let mut out : List (String × String × String) := []
+
+  -- Part A: 60 four-frame nested same-axis Collapsible sequences (`NC`)
+  for idx in List.range 60 do
+    let ax : Axis := if idx < 35 then .vertical else .horizontal
+    let outerSp ← gPick #[0, 4, 8]
+    let padSide ← gPick #[0, 8, 12, 24]
+    let padMain : Rat := 2 * padSide
+    let innerSp ← gPick #[0, 4, 6]
+    let usePrio := (idx % 3) != 0
+    let nestedFirst := (idx % 2) == 1 && usePrio
+
+    let hdrMain ← gPick #[40, 60, 90]
+    let subMain ← gPick #[30, 50, 80]
+    let hasSecondLeaf := (← gNat 2) == 0
+    let nInner := 4 + (← gNat 5) -- 4..8 inner items
+    let itemMain ← gPick #[20, 24, 32, 40]
+    let crossDim : Rat := 120
+
+    let makeSize (m : Rat) : Vec2 :=
+      match ax with
+      | .vertical => ⟨crossDim, m⟩
+      | .horizontal => ⟨m, crossDim⟩
+
+    let mut innerNodes : List CollapsibleNode := []
+    let mut innerItems : List IdealItem := []
+    for k in List.range nInner do
+      let it : IdealItem := { id := 40 + k, size := makeSize itemMain }
+      innerItems := innerItems ++ [it]
+      innerNodes := innerNodes ++ [.leaf it]
+
+    let leaf1Prio : Option Rat := if usePrio then some 10 else none
+    let leaf2Prio : Option Rat := if usePrio then some 8 else none
+    let nestedPrio : Option Rat := if usePrio then some 2 else none
+
+    let leaf1 : CollapsibleNode :=
+      .leaf { id := 10, size := makeSize hdrMain, priority := leaf1Prio }
+    let leaf2 : CollapsibleNode :=
+      .leaf { id := 11, size := makeSize subMain, priority := leaf2Prio }
+    let nestedCh : CollapsibleNode :=
+      .group 20 padMain innerSp nestedPrio .visible innerNodes
+
+    let outerChildren : List CollapsibleNode :=
+      if nestedFirst then
+        if hasSecondLeaf then [nestedCh, leaf1, leaf2] else [nestedCh, leaf1]
+      else
+        if hasSecondLeaf then [leaf1, leaf2, nestedCh] else [leaf1, nestedCh]
+
+    let fixedLeavesMain : Rat :=
+      if hasSecondLeaf then hdrMain + outerSp + subMain else hdrMain
+    let allInnerSpan : Rat :=
+      (nInner : Rat) * itemMain + ((nInner - 1 : Nat) : Rat) * innerSp
+    let fullNeed : Rat := fixedLeavesMain + outerSp + padMain + allInnerSpan
+    let partialK : Nat := max 1 (nInner / 2)
+    let partialInnerSpan : Rat :=
+      (partialK : Rat) * itemMain + ((partialK - 1 : Nat) : Rat) * innerSp
+    let limHigh : Rat := fullNeed + 40
+    let limPartial : Rat := fixedLeavesMain + outerSp + padMain + partialInnerSpan + (itemMain / 2)
+    let limZero : Rat :=
+      if (idx % 4) == 0 then 10 -- hides ENTIRE outer container too!
+      else fixedLeavesMain + padMain -- keeps fixed leaves, self-hides nested container!
+    let limits : List Rat := [limHigh, limPartial, limZero, limHigh]
+
+    let evalFrame (lim : Rat) : String :=
+      let r := collapsibleSelectTree ax lim outerSp outerChildren
+      let nestedSel := (r.selections.find? fun s => s.id == 20).getD default
+      let keptIds := (nestedSel.children.filter (·.kept)).map (·.id)
+      let keptCount := if nestedSel.kept then keptIds.length else 0
+      let sh := if r.selfHidden then "1" else "0"
+      let nk := if nestedSel.kept then "1" else "0"
+      let idStr :=
+        if nestedSel.kept then String.intercalate "," (keptIds.map toString) else "-"
+      s!"{fmtDec r.usedMain},{sh},{nk},{keptCount},{idStr}"
+
+    let fmtChild : CollapsibleNode → String
+      | .leaf it =>
+        s!"L:{it.id},{fmtDec it.size.x},{fmtDec it.size.y},{fmtOptDec it.priority}"
+      | .group nid _ _ pr _ _ =>
+        let inStr := String.intercalate "/" (innerItems.map fun it => s!"{it.id},{fmtDec it.size.x},{fmtDec it.size.y}")
+        s!"N:{nid},{fmtOptDec pr}@{inStr}"
+
+    let limStr := String.intercalate "," (limits.map fmtDec)
+    let chStr := String.intercalate ";" (outerChildren.map fmtChild)
+    let spec := s!"NC|{fmtAxis ax}|{fmtDec outerSp}|{fmtDec padSide},{fmtDec innerSp}|{limStr}|{chStr}"
+    let exp := String.intercalate ";" (limits.map evalFrame)
+    out := out ++ [(s!"nested_coll_{fmtAxis ax}_{idx}", spec, exp)]
+
+  -- Part B: 40 four-frame `fitBoxSelect` shrink-to-zero recovery sequences (`FR`)
+  for idx in List.range 40 do
+    let nCand := 2 + (← gNat 3) -- 2..4 candidates descending in width
+    let mut cands : List IdealItem := []
+    let baseW ← gPick #[240, 280, 320]
+    let stepW ← gPick #[60, 80]
+    for k in List.range nCand do
+      let cw : Rat := max 40 (baseW - (k : Rat) * stepW)
+      let ch ← gPick #[40, 60, 80]
+      cands := cands ++ [{ id := 10 + k, size := ⟨cw, ch⟩ }]
+    let w0 : Rat := baseW + 20
+    let w1 : Rat := max 40 (baseW - stepW)
+    let wTiny : Rat := 20 -- smaller than EVERY candidate -> selfHidden = true!
+    let frames : List (Rat × Rat) := [(w0, 120), (w1, 120), (wTiny, 120), (w0, 120)]
+    let mut exps : List String := []
+    for (fw, fh) in frames do
+      let res := fitBoxSelect fw fh cands
+      let selStr := match res.selectedId with | none => "-" | some id => s!"{id}"
+      let hidStr := if res.selfHidden then "1" else "0"
+      exps := exps ++ [s!"{selStr},{hidStr}"]
+    let frameStr := String.intercalate ";" (frames.map fun (fw, fh) => s!"{fmtDec fw},{fmtDec fh}")
+    let candStr := String.intercalate ";" (cands.map fun it => s!"{it.id},{fmtDec it.size.x},{fmtDec it.size.y}")
+    let spec := s!"FR|{frameStr}|{candStr}"
+    let exp := String.intercalate ";" exps
+    out := out ++ [(s!"fitbox_rec_{idx}", spec, exp)]
+  pure out
+
+/-- 14. Multi-Frame Tree Layout, Ancestor Re-Entry Snap, Exit-Fade Painting & Live Animated
+        Decorator Vectors (100 vectors:
+        50 `FS` three-frame `FitBox` swap + exit-fade visibility + re-entry snap timelines via
+        `applyLayoutTree` / `paintVisibleIds` +
+        50 `AD` live animated decorator bounds via `evalModChain` at `IdealComponent.presentedBox`
+        + mid-flight relayout stability). -/
+private def genMultiFrameTreeVectors : Gen (List (String × String × String)) := do
+  let mut out : List (String × String × String) := []
+  let fmtRectOpt : Option Rect → String
+    | some r => s!"{fmtDec r.x},{fmtDec r.y},{fmtDec r.w},{fmtDec r.h}"
+    | none => "NONE"
+
+  -- Part A: 50 `FitBox` swap + exit-fade + ancestor re-entry snap timelines (`FS`)
+  for idx in List.range 50 do
+    let minWide ← gPick #[200, 240, 280]
+    let w0 : Rat := minWide + (← gPick #[20, 60, 100])
+    let w1 : Rat := minWide - (← gPick #[40, 60, 80])
+    let w2 : Rat := minWide + (← gPick #[120, 160]) -- guaranteed distinct from w0!
+    let hWide ← gPick #[60, 80, 100]
+    let hNarrow ← gPick #[50, 70, 90]
+    let cwWide ← gPick #[60, 80, 100]
+    let chWide ← gPick #[20, 30, 40]
+    let cwNarrow ← gPick #[40, 60, 80]
+    let chNarrow ← gPick #[20, 30]
+    let dur ← gPick #[100, 200]
+    let visDur ← gPick #[100, 200, 400]
+    let t0 : Rat := 0
+    let t1 : Rat := 100
+    let tMid : Rat := t1 + visDur / 2
+    let tDone : Rat := t1 + visDur
+    let t2 : Rat := tDone + 100
+
+    let bFit0 : Rect := ⟨0, 0, w0, hWide⟩
+    let bWide0 : Rect := ⟨0, 0, w0, hWide⟩
+    let cWide0 : Rect := ⟨w0 - cwWide, (hWide - chWide) / 2, cwWide, chWide⟩
+    let bFit1 : Rect := ⟨0, 0, w1, hNarrow⟩
+    let bNarrow1 : Rect := ⟨0, 0, w1, hNarrow⟩
+    let cNarrow1 : Rect := ⟨(w1 - cwNarrow) / 2, (hNarrow - chNarrow) / 2, cwNarrow, chNarrow⟩
+    let bFit2 : Rect := ⟨0, 0, w2, hWide⟩
+    let bWide2 : Rect := ⟨0, 0, w2, hWide⟩
+    let cWide2 : Rect := ⟨w2 - cwWide, (hWide - chWide) / 2, cwWide, chWide⟩
+
+    let initTree : IdealTree :=
+      .node 1 IdealComponent.uninitialized [
+        .node 2 IdealComponent.uninitialized [.node 20 IdealComponent.uninitialized []],
+        .node 3 IdealComponent.uninitialized [.node 30 IdealComponent.uninitialized []]
+      ]
+    let mp0 : MeasureMap := fun id =>
+      match id with
+      | 1 => some ⟨some bFit0, .visible⟩
+      | 2 => some ⟨some bWide0, .visible⟩
+      | 20 => some ⟨some cWide0, .visible⟩
+      | 3 => some ⟨none, .gone⟩
+      | _ => none
+    let mp1 : MeasureMap := fun id =>
+      match id with
+      | 1 => some ⟨some bFit1, .visible⟩
+      | 2 => some ⟨none, .gone⟩
+      | 3 => some ⟨some bNarrow1, .visible⟩
+      | 30 => some ⟨some cNarrow1, .visible⟩
+      | _ => none
+    let mp2 : MeasureMap := fun id =>
+      match id with
+      | 1 => some ⟨some bFit2, .visible⟩
+      | 2 => some ⟨some bWide2, .visible⟩
+      | 20 => some ⟨some cWide2, .visible⟩
+      | 3 => some ⟨none, .gone⟩
+      | _ => none
+
+    let tree0 := applyLayoutTree mp0 true dur visDur linearEasing t0 initTree
+    let tree1 := applyLayoutTree mp1 true dur visDur linearEasing t1 tree0
+    let tree2 := applyLayoutTree mp2 true dur visDur linearEasing t2 tree1
+
+    let (narrowChildBox1, wideChildBox1, midVis, doneVis, wideExitAlphaMid, narrowEnterAlphaMid) :=
+      match tree1 with
+      | .node 1 _ [.node 2 wideC [.node 20 wideChildC []], .node 3 narrowC [.node 30 narrowChildC []]] =>
+        (narrowChildC.presentedBox t1, wideChildC.presentedBox t1,
+         paintVisibleIds tMid tree1, paintVisibleIds tDone tree1,
+         wideC.presence.alpha tMid, narrowC.presence.alpha tMid)
+      | _ => (none, none, [], [], 0, 0)
+    let (wideChildBox2, wideChildAnim2) :=
+      match tree2 with
+      | .node 1 _ [.node 2 _ [.node 20 wideChildC []], _] =>
+        (wideChildC.presentedBox t2, wideChildC.geomAnim.isSome)
+      | _ => (none, true)
+
+    let fmtIds (ids : List Nat) : String := String.intercalate "," (ids.map toString)
+    let spec :=
+      s!"FS|{fmtDec minWide},{fmtDec w0},{fmtDec w1},{fmtDec w2}|" ++
+      s!"{fmtDec hWide},{fmtDec cwWide},{fmtDec chWide}|" ++
+      s!"{fmtDec hNarrow},{fmtDec cwNarrow},{fmtDec chNarrow}|" ++
+      s!"{fmtDec dur},{fmtDec visDur},{fmtDec t1},{fmtDec tMid},{fmtDec tDone},{fmtDec t2}"
+    let exp :=
+      s!"{fmtRectOpt narrowChildBox1};{fmtRectOpt wideChildBox1};" ++
+      s!"{fmtIds midVis};{fmtIds doneVis};" ++
+      s!"{fmtDec wideExitAlphaMid},{fmtDec narrowEnterAlphaMid};" ++
+      s!"{fmtRectOpt wideChildBox2},{if wideChildAnim2 then 1 else 0}"
+    out := out ++ [(s!"fitbox_swap_{idx}", spec, exp)]
+
+  -- Part B: 50 live animated decorator bounds + mid-flight relayout stability (`AD`)
+  for idx in List.range 50 do
+    let pl ← gPick #[4, 8, 12, 16]
+    let pt ← gPick #[4, 8, 12, 16]
+    let pr ← gPick #[4, 8, 12, 16]
+    let pb ← gPick #[4, 8, 12, 16]
+    let w0 ← gPick #[120, 160, 200, 280]
+    let h0 ← gPick #[80, 100, 140, 180]
+    let w1 ← gPick #[100, 180, 240, 320]
+    let h1 ← gPick #[60, 120, 160, 220]
+    let dur ← gPick #[100, 200, 400]
+    let frac ← gPick #[1/4, 1/2, 3/4]
+    let t0 : Rat := 0
+    let t1 : Rat := 100
+    let tMid : Rat := t1 + dur * frac
+    let tDone : Rat := t1 + dur
+
+    let b0 : Rect := ⟨0, 0, w0, h0⟩
+    let b1 : Rect := ⟨0, 0, w1, h1⟩
+    let c0 := IdealComponent.uninitialized.applyLayout ⟨some b0, .visible⟩ true dur dur linearEasing t0
+    let c1 := c0.applyLayout ⟨some b1, .visible⟩ true dur dur linearEasing t1
+    let cRel := c1.applyLayout ⟨some b1, .visible⟩ true dur dur linearEasing tMid
+
+    let mods : List IdealMod := [.padding pl pt pr pb, .draw 1]
+    let inner : IdealConstraints → PlaceResult := fun c =>
+      let iw := c.horiz.clampVal 0
+      let ih := c.vert.clampVal 0
+      { w := iw, h := ih, contentW := iw, contentH := ih }
+    let evalDec (c : IdealComponent) (t : Rat) : Rect :=
+      match c.presentedBox t with
+      | some pbRect =>
+        let res := evalModChain inner mods
+          ⟨⟨pbRect.w, some pbRect.w⟩, ⟨pbRect.h, some pbRect.h⟩, (none, none)⟩
+        match res.drawRects with
+        | (_, r) :: _ => r
+        | [] => ⟨0, 0, 0, 0⟩
+      | none => ⟨0, 0, 0, 0⟩
+
+    let dMid := evalDec c1 tMid
+    let dAfterRel := evalDec cRel tMid
+    let dDone := evalDec cRel tDone
+    let fmtR (r : Rect) : String := s!"{fmtDec r.x},{fmtDec r.y},{fmtDec r.w},{fmtDec r.h}"
+    let spec :=
+      s!"AD|{fmtDec pl},{fmtDec pt},{fmtDec pr},{fmtDec pb}|" ++
+      s!"{fmtDec w0},{fmtDec h0}|{fmtDec w1},{fmtDec h1}|" ++
+      s!"{fmtDec dur},{fmtDec t1},{fmtDec tMid},{fmtDec tDone}"
+    let exp := s!"{fmtR dMid};{fmtR dAfterRel};{fmtR dDone}"
+    out := out ++ [(s!"anim_dec_{idx}", spec, exp)]
+  pure out
+
+/-- 15. Custom Visibility Paint Dispatch & Sequencing Vectors (100 vectors evaluated directly via
+        core `PresenceTrack` (`retarget`, `inFrozenDelay`, `progress`, `isDone`):
+        60 `CE` full `VISIBLE → GONE → VISIBLE` round-trips across all 4 `(exitSeq, enterSeq)`
+        pairs `{CONCURRENT, BEFORE} × {CONCURRENT, AFTER}` verifying sibling layout hold/collapse,
+        `AFTER` frozen delay, exact `@progress`, and `DrawContent` `saveLayer`/`drawRect` painting +
+        40 `CR` mid-flight custom exit interrupted back to `VISIBLE` verifying `DrawContent`
+        continuity and reversal progress). -/
+private def genCustomVisibilityVectors : Gen (List (String × String × String)) := do
+  let mut out : List (String × String × String) := []
+  let evalPaint (pt : PresenceTrack) (targetVis : Visibility) (isEnter : Bool) (t : Rat) : String :=
+    if pt.isDone t then
+      if targetVis == .visible then "D" else "N"
+    else if pt.inFrozenDelay t then
+      if isEnter then "N" else "D"
+    else
+      s!"C:{fmtDec (pt.progress t)}:1"
+
+  -- Part A: 60 full exit + enter round-trips (`CE`)
+  let exitSeqs : Array String := #["C", "B"]
+  let enterSeqs : Array String := #["C", "A"]
+  for idx in List.range 60 do
+    let exitSeq := exitSeqs[idx % 2]!
+    let enterSeq := enterSeqs[(idx / 2) % 2]!
+    let cardW ← gPick #[200, 260, 300]
+    let cardH ← gPick #[40, 64, 80]
+    let motDur ← gPick #[200, 400, 600]
+    let visDur ← gPick #[400, 600, 1000]
+    let exitFrac ← gPick #[1/4, 1/2, 3/4]
+    let enterFrac ← gPick #[1/4, 1/2, 3/4]
+
+    let tExit0 : Rat := 1000
+    let tExitMid : Rat := tExit0 + visDur * exitFrac
+    let tExitDone : Rat := tExit0 + visDur
+    let tEnter0 : Rat := tExitDone + 400
+    let enterDelay : Rat := if enterSeq == "A" then motDur else 0
+    let tEnterEarly : Rat :=
+      if enterSeq == "A" then tEnter0 + motDur / 2 else tEnter0 + visDur / 4
+    let tEnterMid : Rat := tEnter0 + enterDelay + visDur * enterFrac
+    let tEnterDone : Rat := tEnter0 + enterDelay + visDur
+
+    let ptExit := (PresenceTrack.steady .visible).retarget .gone 0 visDur linearEasing tExit0
+    let sibYExitMid : Rat := if exitSeq == "B" && !ptExit.isDone tExitMid then cardH else 0
+    let actExitMid := evalPaint ptExit .gone false tExitMid
+    let sibYExitDone : Rat := if exitSeq == "B" && !ptExit.isDone tExitDone then cardH else 0
+    let actExitDone := evalPaint ptExit .gone false tExitDone
+
+    let ptEnter := (PresenceTrack.steady .gone).retarget .visible enterDelay visDur linearEasing tEnter0
+    let actEnterEarly := evalPaint ptEnter .visible true tEnterEarly
+    let actEnterMid := evalPaint ptEnter .visible true tEnterMid
+    let actEnterDone := evalPaint ptEnter .visible true tEnterDone
+
+    let spec :=
+      s!"CE|{exitSeq},{enterSeq}|{fmtDec cardW},{fmtDec cardH}|" ++
+      s!"{fmtDec motDur},{fmtDec visDur}|" ++
+      s!"{fmtDec tExit0},{fmtDec tExitMid},{fmtDec tExitDone},{fmtDec tEnter0},{fmtDec tEnterEarly},{fmtDec tEnterMid},{fmtDec tEnterDone}"
+    let exp :=
+      s!"{fmtDec sibYExitMid},{actExitMid};" ++
+      s!"{fmtDec sibYExitDone},{actExitDone};" ++
+      s!"{actEnterEarly};{actEnterMid};{actEnterDone}"
+    out := out ++ [(s!"custom_vis_{idx}", spec, exp)]
+
+  -- Part B: 40 mid-flight custom exit reversed back to VISIBLE (`CR`)
+  for idx in List.range 40 do
+    let enterSeq := enterSeqs[idx % 2]!
+    let cardW ← gPick #[200, 260, 300]
+    let cardH ← gPick #[40, 64, 80]
+    let motDur ← gPick #[200, 400]
+    let visDur ← gPick #[400, 800]
+    let revFrac ← gPick #[1/4, 1/2, 3/4]
+
+    let tExit0 : Rat := 1000
+    let tRev : Rat := tExit0 + visDur * revFrac
+    let enterDelay : Rat := if enterSeq == "A" then motDur else 0
+    let tRevMid : Rat := tRev + enterDelay + visDur / 2
+    let tRevDone : Rat := tRev + enterDelay + visDur
+
+    let ptExit := (PresenceTrack.steady .visible).retarget .gone 0 visDur linearEasing tExit0
+    let actBeforeRev := evalPaint ptExit .gone false tRev
+
+    let ptRev := ptExit.retarget .visible enterDelay visDur linearEasing tRev
+    let actRevMid := evalPaint ptRev .visible true tRevMid
+    let actRevDone := evalPaint ptRev .visible true tRevDone
+
+    let spec :=
+      s!"CR|{enterSeq}|{fmtDec cardW},{fmtDec cardH}|" ++
+      s!"{fmtDec motDur},{fmtDec visDur}|" ++
+      s!"{fmtDec tExit0},{fmtDec tRev},{fmtDec tRevMid},{fmtDec tRevDone}"
+    let exp := s!"{actBeforeRev};{actRevMid};{actRevDone}"
+    out := out ++ [(s!"custom_rev_{idx}", spec, exp)]
+  pure out
+
+/-- Exact rational `EasingFn` matching Java `BounceCurve` (`GeneralEasing.EASE_OUT_BOUNCE`). -/
+private def bounceEval (x : Rat) : Rat :=
+  let n1 : Rat := 121 / 16
+  let d1 : Rat := 11 / 4
+  if x ≤ 0 then 0
+  else if x < 1 / d1 then (1 / (1 + 1 / d1)) * (n1 * x * x + x)
+  else if x < 2 / d1 then
+    let t := x - (3 / 2) / d1
+    n1 * t * t + 3 / 4
+  else if x < (5 / 2) / d1 then
+    let t := x - (9 / 4) / d1
+    n1 * t * t + 15 / 16
+  else if x < 1 then
+    let t := x - (21 / 8) / d1
+    n1 * t * t + 63 / 64
+  else 1
+
+private def bounceEasing : EasingFn :=
+  { eval := bounceEval,
+    atZero := by unfold bounceEval; simp,
+    atOne := by unfold bounceEval; simp; decide +kernel }
+
+/-- Exact rational `EasingFn` matching Java `CubicEasing(CUBIC_OVERSHOOT)` (`{0.34, 1.56, 0.64, 1}`). -/
+private def overshootEval (x : Rat) : Rat :=
+  if x ≤ 0 then 0
+  else if x ≥ 1 then 1
+  else
+    let mx1 : Rat := 17 / 50
+    let my1 : Rat := 39 / 25
+    let mx2 : Rat := 16 / 25
+    let my2 : Rat := 1
+    let getX (t : Rat) : Rat :=
+      let t1 := 1 - t
+      mx1 * (3 * t1 * t1 * t) + mx2 * (3 * t1 * t * t) + t * t * t
+    let getY (t : Rat) : Rat :=
+      let t1 := 1 - t
+      my1 * (3 * t1 * t1 * t) + my2 * (3 * t1 * t * t) + t * t * t
+    let rec bsearch (steps : Nat) (t range : Rat) : Rat × Rat :=
+      match steps with
+      | 0 => (t, range)
+      | n + 1 =>
+        let r' := range / 2
+        let t' := if getX t < x then t + r' else t - r'
+        bsearch n t' r'
+    -- `range` starts at 1/2 and halves 6 times until 1/128 ≤ 0.01 (matching CubicEasing.ERROR).
+    let (t, range) := bsearch 6 (1 / 2) (1 / 2)
+    let x1 := getX (t - range)
+    let x2 := getX (t + range)
+    let y1 := getY (t - range)
+    let y2 := getY (t + range)
+    (y2 - y1) * (x - x1) / (x2 - x1) + y1
+
+private def overshootEasing : EasingFn :=
+  { eval := overshootEval, atZero := by decide, atOne := by decide }
+
+/-- 16. Visibility Edge Cases, 3-Level Parent-Child Visibility Composition & Depth-3 Multi-Ancestor
+        Tree Propagation Vectors (100 vectors):
+        - Part A1 (`HG`, 15 vectors): `GONE ↔ INVISIBLE` hidden-to-hidden silence across `FADE` and
+          `CUSTOM` presets and `{CONCURRENT, BEFORE, AFTER}` sequencing (`PresenceTrack.retarget`).
+        - Part A2 (`VI`, 15 vectors): `VISIBLE ↔ INVISIBLE` round-trip (`FADE` & `CUSTOM`,
+          `exitSeq, enterSeq ∈ {CONCURRENT, BEFORE}`) with child component verifying preserved
+          sibling space and subtree paint inside active fade/custom layers.
+        - Part B (`CV`, 40 vectors): 3-level parent-child visibility composition
+          (`chainEffectiveVis`) across all 27 `{V, I, G}³` combinations + overlapping background
+          sibling hit-testing + dynamic recovery to `[V, V, V]`.
+        - Part C (`DT`, 30 vectors): Depth-3 `applyLayoutTree` + 2D `(x, y, w, h)` multi-ancestor
+          `tickTree` propagation (`POS_X`, `POS_Y`, `POS_ROOT_X`, `POS_ROOT_Y`, `WIDTH`, `HEIGHT`)
+          and ancestor `GONE → VISIBLE` depth-3 descendant snap. -/
+private def genVisibilityAndHierarchyVectors : Gen (List (String × String × String)) := do
+  let mut out : List (String × String × String) := []
+  let fmtR (r : Rect) : String := s!"{fmtDec r.x},{fmtDec r.y},{fmtDec r.w},{fmtDec r.h}"
+  let fmtROpt : Option Rect → String
+    | some r => fmtR r
+    | none => "NONE"
+
+  -- Part A1 (`HG`, 15 vectors): GONE <-> INVISIBLE silence
+  let seqs3 : Array String := #["C", "B", "A"]
+  for idx in List.range 15 do
+    let initVis : Visibility := if idx % 2 == 0 then .gone else .invisible
+    let midVis : Visibility := if idx % 2 == 0 then .invisible else .gone
+    let preset : String := if (idx / 2) % 2 == 0 then "F" else "C"
+    let exitSeq := seqs3[idx % 3]!
+    let enterSeq := seqs3[(idx / 3) % 3]!
+    let cardW ← gPick #[200, 260, 300]
+    let cardH ← gPick #[40, 64, 80]
+    let motDur ← gPick #[200, 400]
+    let visDur ← gPick #[400, 600]
+    let t1 : Rat := 1000
+    let tMid1 : Rat := t1 + visDur / 2
+    let t2 : Rat := t1 + visDur + 200
+    let tMid2 : Rat := t2 + visDur / 2
+
+    let delay1 : Rat := if enterSeq == "A" then motDur else 0
+    let delay2 : Rat := if exitSeq == "A" then motDur else 0
+    let pt1 := (PresenceTrack.steady initVis).retarget midVis delay1 visDur linearEasing t1
+    let isSteady1 := match pt1 with | .steady _ => "1" | .fading .. => "0"
+    let alpha1 := pt1.alpha tMid1
+    let sibY1 : Rat := if midVis == .gone then 0 else cardH
+
+    let pt2 := pt1.retarget initVis delay2 visDur linearEasing t2
+    let isSteady2 := match pt2 with | .steady _ => "1" | .fading .. => "0"
+    let alpha2 := pt2.alpha tMid2
+    let sibY2 : Rat := if initVis == .gone then 0 else cardH
+
+    let spec :=
+      s!"HG|{fmtVis initVis},{fmtVis midVis}|{preset}|{exitSeq},{enterSeq}|" ++
+      s!"{fmtDec cardW},{fmtDec cardH}|{fmtDec motDur},{fmtDec visDur}|" ++
+      s!"{fmtDec t1},{fmtDec tMid1},{fmtDec t2},{fmtDec tMid2}"
+    let exp :=
+      s!"{isSteady1},{fmtDec alpha1},{fmtDec sibY1};{isSteady2},{fmtDec alpha2},{fmtDec sibY2}"
+    out := out ++ [(s!"vis_hidden_silent_{idx}", spec, exp)]
+
+  -- Part A2 (`VI`, 15 vectors): VISIBLE <-> INVISIBLE round-trip (FADE & CUSTOM, CONCURRENT & BEFORE)
+  let seqsCB : Array String := #["C", "B"]
+  for idx in List.range 15 do
+    let preset : String := if idx < 8 then "F" else "C"
+    let exitSeq := seqsCB[idx % 2]!
+    let enterSeq := seqsCB[(idx / 2) % 2]!
+    let cardW ← gPick #[200, 260, 300]
+    let cardH ← gPick #[40, 64, 80]
+    let visDur ← gPick #[400, 600, 800]
+    let exitFrac ← gPick #[1/4, 1/2, 3/4]
+    let enterFrac ← gPick #[1/4, 1/2, 3/4]
+    let tExit0 : Rat := 1000
+    let tExitMid : Rat := tExit0 + visDur * exitFrac
+    let tExitDone : Rat := tExit0 + visDur
+    let tEnter0 : Rat := tExitDone + 400
+    let tEnterMid : Rat := tEnter0 + visDur * enterFrac
+    let tEnterDone : Rat := tEnter0 + visDur
+
+    let ptExit := (PresenceTrack.steady .visible).retarget .invisible 0 visDur linearEasing tExit0
+    let exitMidVal := if preset == "F" then ptExit.alpha tExitMid else ptExit.progress tExitMid
+    let exitDoneEff := chainEffectiveVis [⟨.invisible, none⟩, ⟨.visible, none⟩]
+
+    let ptEnter := (PresenceTrack.steady .invisible).retarget .visible 0 visDur linearEasing tEnter0
+    let enterMidVal := if preset == "F" then ptEnter.alpha tEnterMid else ptEnter.progress tEnterMid
+    let enterDoneEff := chainEffectiveVis [⟨.visible, none⟩, ⟨.visible, none⟩]
+
+    let spec :=
+      s!"VI|{preset}|{exitSeq},{enterSeq}|{fmtDec cardW},{fmtDec cardH}|{fmtDec visDur}|" ++
+      s!"{fmtDec tExit0},{fmtDec tExitMid},{fmtDec tExitDone},{fmtDec tEnter0},{fmtDec tEnterMid},{fmtDec tEnterDone}"
+    let exp :=
+      s!"{fmtDec cardH},{fmtDec exitMidVal};{fmtDec cardH},{fmtVis exitDoneEff};" ++
+      s!"{fmtDec cardH},{fmtDec enterMidVal};{fmtDec cardH},{fmtVis enterDoneEff}"
+    out := out ++ [(s!"vis_invis_anim_{idx}", spec, exp)]
+
+  -- Part B (`CV`, 40 vectors): 3-level parent-child visibility composition + hit-testing + recovery
+  let allVis : Array Visibility := #[.visible, .invisible, .gone]
+  let extraTriples : Array (Visibility × Visibility × Visibility) := #[
+    (.visible, .visible, .visible),
+    (.invisible, .visible, .visible),
+    (.gone, .visible, .visible),
+    (.visible, .invisible, .visible),
+    (.visible, .gone, .visible),
+    (.visible, .visible, .invisible),
+    (.visible, .visible, .gone),
+    (.invisible, .gone, .visible),
+    (.gone, .invisible, .visible),
+    (.invisible, .invisible, .invisible),
+    (.gone, .gone, .gone),
+    (.visible, .invisible, .gone),
+    (.invisible, .visible, .gone)
+  ]
+  for idx in List.range 40 do
+    let (vGp, vP, vCh, hasBg) : Visibility × Visibility × Visibility × Bool :=
+      if idx < 27 then
+        let g := allVis[idx / 9]!
+        let p := allVis[(idx / 3) % 3]!
+        let c := allVis[idx % 3]!
+        (g, p, c, (idx % 2) == 1)
+      else
+        let (g, p, c) := extraTriples[idx - 27]!
+        let origIdx :=
+          (match g with | .visible => 0 | .invisible => 1 | .gone => 2) * 9 +
+          (match p with | .visible => 0 | .invisible => 1 | .gone => 2) * 3 +
+          (match c with | .visible => 0 | .invisible => 1 | .gone => 2)
+        (g, p, c, (origIdx % 2) == 0)
+    let eff := chainEffectiveVis [⟨vGp, none⟩, ⟨vP, none⟩, ⟨vCh, none⟩]
+    let isVis := if eff == .visible then "1" else "0"
+    let hitId := if eff == .visible then "30" else if hasBg then "99" else "-"
+    let recEff := chainEffectiveVis [⟨.visible, none⟩, ⟨.visible, none⟩, ⟨.visible, none⟩]
+    let recIsVis := if recEff == .visible then "1" else "0"
+    let recHitId := if recEff == .visible then "30" else "-"
+    let spec := s!"CV|{fmtVis vGp},{fmtVis vP},{fmtVis vCh}|{if hasBg then 1 else 0}"
+    let exp := s!"{fmtVis eff},{isVis},{hitId}|{fmtVis recEff},{recIsVis},{recHitId}"
+    out := out ++ [(s!"vis_chain_{idx}", spec, exp)]
+
+  -- Part C (`DT`, 30 vectors): Depth-3 applyLayoutTree + 2D multi-ancestor tickTree + re-entry snap
+  for idx in List.range 30 do
+    let gpX0 ← gPick #[0, 10, 20, 40]
+    let gpY0 ← gPick #[0, 12, 24]
+    let gpW0 ← gPick #[240, 280, 320]
+    let gpH0 ← gPick #[200, 240, 280]
+    let pX0 ← gPick #[8, 16, 24]
+    let pY0 ← gPick #[10, 20, 30]
+    let pW0 ← gPick #[120, 160]
+    let pH0 ← gPick #[90, 120]
+    let cX0 ← gPick #[4, 12, 20]
+    let cY0 ← gPick #[6, 14, 22]
+    let cW0 ← gPick #[40, 60]
+    let cH0 ← gPick #[24, 36]
+
+    let gpX1 : Rat := gpX0 + (← gPick #[40, 60, 80])
+    let gpY1 : Rat := gpY0 + (← gPick #[20, 40, 60])
+    let gpW1 : Rat := gpW0 + (← gPick #[40, 80])
+    let gpH1 : Rat := gpH0 + (← gPick #[20, 40])
+    let pX1 : Rat := pX0 + (← gPick #[20, 40])
+    let pY1 : Rat := pY0 + (← gPick #[16, 32])
+    let pW1 : Rat := pW0 + (← gPick #[20, 40])
+    let pH1 : Rat := pH0 + (← gPick #[20, 30])
+    -- Even idx: c is static locally under two animating ancestors; odd idx: c also moves/resizes.
+    let cX1 : Rat := if idx % 2 == 0 then cX0 else cX0 + 16
+    let cY1 : Rat := if idx % 2 == 0 then cY0 else cY0 + 12
+    let cW1 : Rat := if idx % 2 == 0 then cW0 else cW0 + 20
+    let cH1 : Rat := if idx % 2 == 0 then cH0 else cH0 + 12
+
+    -- Frame 3 re-entry bounds (strictly distinct from Frame 1 for all 3 levels!)
+    let gpX3 : Rat := gpX1 + 30
+    let gpY3 : Rat := gpY1 + 25
+    let gpW3 : Rat := gpW1 - 20
+    let gpH3 : Rat := gpH1 + 30
+    let pX3 : Rat := pX1 + 15
+    let pY3 : Rat := pY1 + 10
+    let pW3 : Rat := pW1 + 10
+    let pH3 : Rat := pH1 - 10
+    let cX3 : Rat := cX1 + 18
+    let cY3 : Rat := cY1 + 14
+    let cW3 : Rat := cW1 + 12
+    let cH3 : Rat := cH1 + 8
+
+    let dur ← gPick #[200, 400]
+    let visDur ← gPick #[200, 400]
+    let frac ← gPick #[1/4, 1/2, 3/4]
+    let t0 : Rat := 0
+    let t1 : Rat := 100
+    let tMid : Rat := t1 + dur * frac
+    let tDone : Rat := t1 + dur
+    let t2 : Rat := tDone + 100
+    let t2Done : Rat := t2 + visDur
+    let t3 : Rat := t2Done + 100
+
+    let gp0 : Rect := ⟨gpX0, gpY0, gpW0, gpH0⟩
+    let p0 : Rect := ⟨pX0, pY0, pW0, pH0⟩
+    let c0 : Rect := ⟨cX0, cY0, cW0, cH0⟩
+    let gp1 : Rect := ⟨gpX1, gpY1, gpW1, gpH1⟩
+    let p1 : Rect := ⟨pX1, pY1, pW1, pH1⟩
+    let c1 : Rect := ⟨cX1, cY1, cW1, cH1⟩
+    let gp3 : Rect := ⟨gpX3, gpY3, gpW3, gpH3⟩
+    let p3 : Rect := ⟨pX3, pY3, pW3, pH3⟩
+    let c3 : Rect := ⟨cX3, cY3, cW3, cH3⟩
+
+    let initTree : IdealTree :=
+      .node 1 IdealComponent.uninitialized [
+        .node 2 IdealComponent.uninitialized [
+          .node 3 IdealComponent.uninitialized []
+        ]
+      ]
+    let mp0 : MeasureMap := fun id =>
+      match id with
+      | 1 => some ⟨some gp0, .visible⟩
+      | 2 => some ⟨some p0, .visible⟩
+      | 3 => some ⟨some c0, .visible⟩
+      | _ => none
+    let mp1 : MeasureMap := fun id =>
+      match id with
+      | 1 => some ⟨some gp1, .visible⟩
+      | 2 => some ⟨some p1, .visible⟩
+      | 3 => some ⟨some c1, .visible⟩
+      | _ => none
+    let mp2 : MeasureMap := fun id =>
+      match id with
+      | 1 => some ⟨none, .gone⟩
+      | _ => none
+    let mp3 : MeasureMap := fun id =>
+      match id with
+      | 1 => some ⟨some gp3, .visible⟩
+      | 2 => some ⟨some p3, .visible⟩
+      | 3 => some ⟨some c3, .visible⟩
+      | _ => none
+
+    let tree0 := applyLayoutTree mp0 true dur visDur linearEasing t0 initTree
+    let tree1 := applyLayoutTree mp1 true dur visDur linearEasing t1 tree0
+    let tree2 := applyLayoutTree mp2 true dur visDur linearEasing t2 tree1
+    let tree3 := applyLayoutTree mp3 true dur visDur linearEasing t3 tree2
+
+    let lookupPub (pubs : List (Nat × PublishedValues)) (nid : Nat) : PublishedValues :=
+      ((pubs.find? fun (i, _) => i == nid).map Prod.snd).getD default
+    let fmtPub6 (pv : PublishedValues) : String :=
+      s!"{fmtDec pv.posX},{fmtDec pv.posY},{fmtDec pv.posRootX},{fmtDec pv.posRootY},{fmtDec pv.width},{fmtDec pv.height}"
+
+    let pubsMid := tickTree 0 0 tMid tree1
+    let pMidPub := lookupPub pubsMid 2
+    let cMidPub := lookupPub pubsMid 3
+    let pubsDone := tickTree 0 0 tDone tree1
+    let cDonePub := lookupPub pubsDone 3
+    let pubs3 := tickTree 0 0 t3 tree3
+    let c3Pub := lookupPub pubs3 3
+
+    let (p3Box, p3Anim, c3Box, c3Anim) :=
+      match tree3 with
+      | .node 1 _ [.node 2 pComp [.node 3 cComp []]] =>
+        (pComp.presentedBox t3, pComp.geomAnim.isSome, cComp.presentedBox t3, cComp.geomAnim.isSome)
+      | _ => (none, true, none, true)
+
+    let spec :=
+      s!"DT|{fmtR gp0}|{fmtR p0}|{fmtR c0}|{fmtR gp1}|{fmtR p1}|{fmtR c1}|" ++
+      s!"{fmtR gp3}|{fmtR p3}|{fmtR c3}|" ++
+      s!"{fmtDec dur},{fmtDec visDur},{fmtDec t1},{fmtDec tMid},{fmtDec tDone},{fmtDec t2},{fmtDec t2Done},{fmtDec t3}"
+    let exp :=
+      s!"{fmtDec pMidPub.posRootX},{fmtDec pMidPub.posRootY}|{fmtPub6 cMidPub}|{fmtPub6 cDonePub}|" ++
+      s!"{fmtROpt p3Box},{if p3Anim then 1 else 0}|{fmtROpt c3Box},{if c3Anim then 1 else 0}|" ++
+      s!"{fmtDec c3Pub.posRootX},{fmtDec c3Pub.posRootY}"
+    out := out ++ [(s!"depth3_tree_{idx}", spec, exp)]
+  pure out
+
+/-- 17. Depth-3 Nested Same-Axis `Collapsible` & Non-Linear Overshoot/Bounce Easing Vectors
+        (100 vectors):
+        - Part A (`D3`, 60 vectors): Depth-3 nested same-axis `Collapsible` (`outer → [leaf1
+          (fixed or weighted w/ explicit minSize, prio=10), mid(prio=5) → [midLeaf(prio=10),
+          inner(prio=2) → 4..6 leaves]]`), 30 vertical + 30 horizontal, 4-frame resize sequences
+          evaluated directly via arbitrary-depth `collapsibleSelectTree`.
+        - Part B (`OE`, 40 vectors): 20 `CUBIC_OVERSHOOT` + 20 `EASE_OUT_BOUNCE` 2D geometry
+          timelines evaluated via `Track.isDone` and `Track.eval rectLerp` verifying overshoot
+          (`p > 1`), bounce ripples, non-premature completion at 95%, and exact snap at 100%. -/
+private def genDeepCollapsibleAndEasingVectors : Gen (List (String × String × String)) := do
+  let mut out : List (String × String × String) := []
+
+  -- Part A (`D3`, 60 vectors): Depth-3 nested same-axis Collapsible + optional weighted outer leaf
+  for idx in List.range 60 do
+    let ax : Axis := if idx < 30 then .vertical else .horizontal
+    let isWeighted := (idx % 2) == 1
+    let outerSp ← gPick #[0, 4, 8]
+    let leaf1Dim ← gPick #[40, 60, 80]
+    let midPadSide ← gPick #[0, 6, 12]
+    let midPadMain : Rat := 2 * midPadSide
+    let midSp ← gPick #[0, 4, 6]
+    let midLeafMain ← gPick #[30, 40, 50]
+    let innerPadSide ← gPick #[0, 4, 8]
+    let innerPadMain : Rat := 2 * innerPadSide
+    let innerSp ← gPick #[0, 4]
+    let nInner := 4 + (← gNat 3) -- 4..6 inner leaves
+    let itemMain ← gPick #[20, 24, 30]
+    let useInnerPrio := (idx % 3) == 0
+    let crossDim : Rat := 120
+
+    let makeSize (m : Rat) : Vec2 :=
+      match ax with
+      | .vertical => ⟨crossDim, m⟩
+      | .horizontal => ⟨m, crossDim⟩
+
+    let mut innerNodes : List CollapsibleNode := []
+    let mut innerSpecs : List String := []
+    for k in List.range nInner do
+      let pr : Option Rat :=
+        if useInnerPrio then
+          some (if k % 2 == 1 then ((20 - k : Nat) : Rat) else ((10 - k : Nat) : Rat))
+        else none
+      let it : IdealItem := { id := 40 + k, size := makeSize itemMain, priority := pr }
+      innerNodes := innerNodes ++ [.leaf it]
+      innerSpecs := innerSpecs ++ [s!"{it.id},{fmtDec itemMain},{fmtOptDec pr}"]
+
+    let leaf1Item : IdealItem :=
+      if isWeighted then
+        { id := 10, size := makeSize leaf1Dim, weight := some (1, true), minSize := makeSize leaf1Dim,
+          priority := some 10 }
+      else
+        { id := 10, size := makeSize leaf1Dim, priority := some 10 }
+    let midLeafNode : CollapsibleNode :=
+      .leaf { id := 21, size := makeSize midLeafMain, priority := some 10 }
+    let innerGroup : CollapsibleNode :=
+      .group 30 innerPadMain innerSp (some 2) .visible innerNodes
+    let midGroup : CollapsibleNode :=
+      .group 20 midPadMain midSp (some 5) .visible [midLeafNode, innerGroup]
+    let outerChildren : List CollapsibleNode := [.leaf leaf1Item, midGroup]
+
+    let allInnerSpan : Rat :=
+      (nInner : Rat) * itemMain + ((nInner - 1 : Nat) : Rat) * innerSp
+    let fullNeed : Rat :=
+      leaf1Dim + outerSp + midPadMain + midLeafMain + midSp + innerPadMain + allInnerSpan
+    let partialK : Nat := max 1 (nInner / 2)
+    let partialInnerSpan : Rat :=
+      (partialK : Rat) * itemMain + ((partialK - 1 : Nat) : Rat) * innerSp
+    let limFull : Rat := fullNeed + 40
+    let limPartial : Rat :=
+      leaf1Dim + outerSp + midPadMain + midLeafMain + midSp + innerPadMain + partialInnerSpan + (itemMain / 2)
+    let limTight : Rat :=
+      match idx % 3 with
+      | 0 => leaf1Dim + outerSp + midPadMain + midLeafMain + innerPadMain -- inner self-hides, mid keeps midLeaf!
+      | 1 => leaf1Dim + outerSp + midPadMain -- mid & inner both self-hide, outer keeps leaf1!
+      | _ => 10 -- entire outer self-hides!
+    let limits : List Rat := [limFull, limPartial, limTight, limFull]
+
+    let evalFrame (lim : Rat) : String :=
+      let r := collapsibleSelectTree ax lim outerSp outerChildren
+      let outerMain : Rat :=
+        if r.selfHidden then 0
+        else if isWeighted then lim
+        else r.usedMain
+      let midSel := (r.selections.find? fun s => s.id == 20).getD default
+      let midLeafSel := (midSel.children.find? fun s => s.id == 21).getD default
+      let innerSel := (midSel.children.find? fun s => s.id == 30).getD default
+      let midKept := !r.selfHidden && midSel.kept
+      let midMain : Rat := if midKept then midSel.usedMain else 0
+      let midLeafKept := midKept && midLeafSel.kept
+      let innerKept := midKept && innerSel.kept
+      let keptInnerIds := (innerSel.children.filter (·.kept)).map (·.id)
+      let idStr :=
+        if innerKept then String.intercalate "," (keptInnerIds.map toString) else "-"
+      s!"{if r.selfHidden then 1 else 0},{fmtDec outerMain}," ++
+      s!"{if midKept then 1 else 0},{fmtDec midMain}," ++
+      s!"{if midLeafKept then 1 else 0},{if innerKept then 1 else 0},{idStr}"
+
+    let limStr := String.intercalate "," (limits.map fmtDec)
+    let inStr := String.intercalate ";" innerSpecs
+    let lKind := if isWeighted then "W" else "F"
+    let spec :=
+      s!"D3|{fmtAxis ax}|{fmtDec outerSp}|{lKind},{fmtDec leaf1Dim}|" ++
+      s!"{fmtDec midPadSide},{fmtDec midSp},{fmtDec midLeafMain}|" ++
+      s!"{fmtDec innerPadSide},{fmtDec innerSp}|{limStr}|{inStr}"
+    let exp := String.intercalate ";" (limits.map evalFrame)
+    out := out ++ [(s!"depth3_coll_{fmtAxis ax}_{idx}", spec, exp)]
+
+  -- Part B (`OE`, 40 vectors): 20 CUBIC_OVERSHOOT + 20 EASE_OUT_BOUNCE timelines
+  let fmtR (r : Rect) : String := s!"{fmtDec r.x},{fmtDec r.y},{fmtDec r.w},{fmtDec r.h}"
+  for idx in List.range 40 do
+    let isOvershoot := idx < 20
+    let curveTag := if isOvershoot then "OV" else "BN"
+    let eas : EasingFn := if isOvershoot then overshootEasing else bounceEasing
+    let x0 ← gPick #[0, 20, 40, 80]
+    let y0 ← gPick #[0, 10, 30, 60]
+    let w0 ← gPick #[60, 80, 120]
+    let h0 ← gPick #[40, 60, 80]
+    let dx ← gPick #[80, 120, 160, 200]
+    let dy ← gPick #[40, 80, 120]
+    let dw ← gPick #[40, 80, 100]
+    let dh ← gPick #[20, 60, 80]
+    let signX : Rat := if idx % 3 == 0 then -1 else 1
+    let x1 : Rat := if signX < 0 then x0 + 200 else x0 + dx
+    let xStart : Rat := if signX < 0 then x0 + 200 + dx else x0
+    let b0 : Rect := ⟨xStart, y0, w0, h0⟩
+    let b1 : Rect := ⟨x1, y0 + dy, w0 + dw, h0 + dh⟩
+    let dur ← gPick #[200, 400, 800, 1000]
+    let tStart : Rat := 100
+    let fracs : List Rat :=
+      if isOvershoot then [1/4, 1/2, 3/4, 19/20, 1]
+      else [1/4, 2/5, 3/4, 19/20, 1]
+    let ts := fracs.map fun f => tStart + dur * f
+    let tr : Track Rect := ⟨b0, b1, tStart, dur, eas⟩
+    let evalSample (t : Rat) : String :=
+      let doneFlag := if tr.isDone t then "1" else "0"
+      let box := tr.eval rectLerp t
+      s!"{doneFlag},{fmtR box}"
+    let tStr := String.intercalate "," (ts.map fmtDec)
+    let spec := s!"OE|{curveTag}|{fmtR b0}|{fmtR b1}|{fmtDec dur}|{tStr}"
+    let exp := String.intercalate ";" (ts.map evalSample)
+    out := out ++ [(s!"easing_{curveTag}_{idx}", spec, exp)]
+  pure out
+
 def main : IO Unit := do
   let seed : Rng := ⟨20260606⟩
-  let ((mods, lins, cfbs, anims), _) :=
+  let ((mods, lins, cfbs, anims, hits, dens, nests, boxes, flows, draws, scrolls, states, nColls, mfTrees, cVis, visHier, deepColl), _) :=
     (do
       let m ← genModChainVectors
       let l ← genLinearVectors
       let c ← genCollapsibleAndFitBoxVectors
       let a ← genAnimVectors
-      pure (m, l, c, a)).run seed
-  IO.println s!"// GENERATED BY LeanCompositionalTestGen.lean ({mods.length + lins.length + cfbs.length + anims.length} IdealSpec vectors)"
+      let h ← genHitTestVectors
+      let d ← genDensityVectors
+      let n ← genNestedVectors
+      let b ← genBoxVectors
+      let f ← genFlowVectors
+      let dr ← genDrawFrameVectors
+      let sc ← genScrollVectors
+      let st ← genStateTransitionVectors
+      let nc ← genNestedCollapsibleVectors
+      let mf ← genMultiFrameTreeVectors
+      let cv ← genCustomVisibilityVectors
+      let vh ← genVisibilityAndHierarchyVectors
+      let dc ← genDeepCollapsibleAndEasingVectors
+      pure (m, l, c, a, h, d, n, b, f, dr, sc, st, nc, mf, cv, vh, dc)).run seed
+  let total :=
+    mods.length + lins.length + cfbs.length + anims.length + hits.length + dens.length +
+    nests.length + boxes.length + flows.length + draws.length + scrolls.length + states.length +
+    nColls.length + mfTrees.length + cVis.length + visHier.length + deepColl.length
+  IO.println s!"// GENERATED BY LeanCompositionalTestGen.lean ({total} IdealSpec vectors)"
   let emit (tag : String) (vs : List (String × String × String)) : IO Unit := do
     IO.println s!"BEGIN {tag} {vs.length}"
     for (n, s, e) in vs do
@@ -390,3 +1826,16 @@ def main : IO Unit := do
   emit "LINEAR" lins
   emit "COLLAPSIBLE_FITBOX" cfbs
   emit "ANIMATION" anims
+  emit "HIT_TEST" hits
+  emit "DENSITY" dens
+  emit "NESTED" nests
+  emit "BOX" boxes
+  emit "FLOW" flows
+  emit "DRAW_FRAMES" draws
+  emit "SCROLL" scrolls
+  emit "STATE_TRANSITION" states
+  emit "NESTED_COLLAPSIBLE" nColls
+  emit "MULTI_FRAME_TREE" mfTrees
+  emit "CUSTOM_VISIBILITY" cVis
+  emit "VISIBILITY_AND_HIERARCHY" visHier
+  emit "DEEP_COLLAPSIBLE_AND_EASING" deepColl
