@@ -31,7 +31,6 @@ import androidx.ink.nativeloader.cinterop.PartitionedMeshNative_getRenderGroupMe
 import androidx.ink.nativeloader.cinterop.PartitionedMeshNative_initializeSpatialIndex
 import androidx.ink.nativeloader.cinterop.PartitionedMeshNative_isEmpty
 import androidx.ink.nativeloader.cinterop.PartitionedMeshNative_isSpatialIndexInitialized
-import androidx.ink.nativeloader.cinterop.PartitionedMeshNative_newCopyOfRenderGroupFormat
 import androidx.ink.nativeloader.cinterop.PartitionedMeshNative_parallelogramCoverage
 import androidx.ink.nativeloader.cinterop.PartitionedMeshNative_parallelogramCoverageIsGreaterThan
 import androidx.ink.nativeloader.cinterop.PartitionedMeshNative_partitionedMeshCoverage
@@ -88,9 +87,6 @@ actual internal object PartitionedMeshNative {
 
     actual fun getRenderGroupCount(nativePointer: Long): Int =
         PartitionedMeshNative_getRenderGroupCount(nativePointer)
-
-    actual fun newCopyOfRenderGroupFormat(nativePointer: Long, groupIndex: Int): Long =
-        PartitionedMeshNative_newCopyOfRenderGroupFormat(nativePointer, groupIndex)
 
     actual fun getOutlineCount(nativePointer: Long, groupIndex: Int): Int =
         PartitionedMeshNative_getOutlineCount(nativePointer, groupIndex)

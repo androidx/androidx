@@ -43,7 +43,6 @@ import org.junit.rules.ErrorCollector
 class CanvasStrokeRendererGoldenTest : AbstractStrokeRendererTest() {
 
     @get:Rule val screenshotRule = AndroidXScreenshotTestRule(SCREENSHOT_GOLDEN_DIRECTORY)
-
     @get:Rule val errorCollector = ErrorCollector()
 
     override fun loadCursiveHelloInputs(): ImmutableStrokeInputBatch {

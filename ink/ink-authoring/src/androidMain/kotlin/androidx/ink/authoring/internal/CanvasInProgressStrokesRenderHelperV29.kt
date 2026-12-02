@@ -58,6 +58,7 @@ import kotlin.math.floor
  * @param renderer Draws individual stroke objects using [Canvas].
  * @param canvasFrontBufferedRendererAdapter Override the default only for testing.
  * @param frontBufferToHwuiHandoffFactory Override the default only for testing.
+ * @param getSystemElapsedTimeNanos Override the default only for testing.
  */
 @Suppress("ObsoleteSdkInt") // TODO(b/262911421): Should not need to suppress.
 @RequiresApi(Build.VERSION_CODES.Q)
@@ -73,6 +74,7 @@ internal class CanvasInProgressStrokesRenderHelperV29<
         CanvasFrontBufferedRendererWrapper(),
     frontBufferToHwuiHandoffFactory: ((SurfaceView) -> FrontBufferToHwuiHandoff<CompletedShapeT>)? =
         null,
+    private val getSystemElapsedTimeNanos: () -> Long = System::nanoTime,
 ) : InProgressStrokesRenderHelper<ShapeSpecT, InProgressShapeT, CompletedShapeT>() {
 
     // The front buffer is updated each time rather than cleared and completely redrawn every time
@@ -147,7 +149,7 @@ internal class CanvasInProgressStrokesRenderHelperV29<
                 onDrawState.frontBufferCanvas = canvas
 
                 onDrawState.duringDraw = true
-                callback.onDraw()
+                callback.onDraw(getSystemElapsedTimeNanos())
                 onDrawState.duringDraw = false
 
                 // NOMUTANTS -- Defensive programming to avoid bad state being used later.

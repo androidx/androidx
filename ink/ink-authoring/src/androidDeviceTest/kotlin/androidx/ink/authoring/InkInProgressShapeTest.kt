@@ -20,6 +20,8 @@ import androidx.ink.brush.BrushFamily
 import androidx.ink.brush.BrushPaint
 import androidx.ink.brush.ExperimentalInkAnimationApi
 import androidx.ink.brush.InputToolType
+import androidx.ink.nativeloader.InkInternalOnlyApi
+import androidx.ink.nativeloader.testing.awaitNativePointerCleanupAfter
 import androidx.ink.strokes.ImmutableStrokeInputBatch
 import androidx.ink.strokes.MutableStrokeInputBatch
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -95,5 +97,27 @@ class InkInProgressShapeTest {
         // progress
         // update on the second add. Since the animation is still on the same progress, the modified
         // region should cover just the new part.
+    }
+
+    @OptIn(InkInternalOnlyApi::class)
+    @Test
+    fun prepareToRecycle_doesNotRetainBrush() {
+        val shape = InkInProgressShape()
+        // Warm up static companion state before tracking native allocations.
+        shape.start(
+            Brush(family = BrushFamily(), size = 10f, epsilon = 0.1f),
+            systemElapsedTimeMillis = 0,
+        )
+        shape.prepareToRecycle()
+
+        awaitNativePointerCleanupAfter {
+            shape.start(
+                Brush(family = BrushFamily(), size = 10f, epsilon = 0.1f),
+                systemElapsedTimeMillis = 0,
+            )
+            shape.prepareToRecycle()
+        }
+
+        assertThat(shape.isCanceled()).isFalse()
     }
 }

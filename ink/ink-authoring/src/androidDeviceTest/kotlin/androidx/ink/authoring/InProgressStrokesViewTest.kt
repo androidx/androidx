@@ -17,9 +17,11 @@
 package androidx.ink.authoring
 
 import android.graphics.Matrix
+import android.os.Build
 import android.view.MotionEvent
 import android.view.MotionEvent.PointerCoords
 import android.view.MotionEvent.PointerProperties
+import android.view.ViewGroup
 import androidx.ink.authoring.testing.InputStreamCreator
 import androidx.ink.authoring.testing.MultiTouchInputCreator
 import androidx.ink.brush.Brush
@@ -1329,6 +1331,83 @@ class InProgressStrokesViewTest : InProgressStrokesViewTestBase() {
                 .isTrue()
             assertThat(finishedStrokeCohorts.flatMap { it.keys })
                 .containsExactly(inProgressStrokeId1, inProgressStrokeId2)
+        }
+    }
+
+    @Test
+    fun flush_afterViewDetachedWithDebouncedFinishedStroke_returnsTrueAndDeliversStroke() {
+        activityScenarioRule.scenario.onActivity { activity ->
+            if (!activity.inProgressStrokesView.canSynchronouslyWaitForFlush()) {
+                return@onActivity
+            }
+            activity.inProgressStrokesView.handoffDebounceTimeMs = 100_000
+            val downEvent = MotionEvent.obtain(321, 321, MotionEvent.ACTION_DOWN, 10f, 20f, 0)
+            val strokeId = activity.inProgressStrokesView.startStroke(downEvent, 0, testBrush)
+            val upEvent = MotionEvent.obtain(321, 333, MotionEvent.ACTION_UP, 12f, 22f, 0)
+            activity.inProgressStrokesView.finishStroke(upEvent, 0, strokeId)
+            activity.inProgressStrokesView.sync(5, TimeUnit.SECONDS)
+
+            (activity.inProgressStrokesView.parent as ViewGroup).removeView(
+                activity.inProgressStrokesView
+            )
+
+            assertThat(
+                    activity.inProgressStrokesView.flush(
+                        1000,
+                        TimeUnit.MILLISECONDS,
+                        cancelAllInProgress = false,
+                    )
+                )
+                .isTrue()
+            assertThat(finishedStrokeCohorts.flatMap { it.keys }).containsExactly(strokeId)
+        }
+    }
+
+    @Test
+    fun flush_afterViewDetachedDuringPausedHandoff_returnsTrueAndDeliversStrokes() {
+        activityScenarioRule.scenario.onActivity { activity ->
+            if (
+                !activity.inProgressStrokesView.canSynchronouslyWaitForFlush() ||
+                    Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU
+            ) {
+                return@onActivity
+            }
+            val downEvent1 = MotionEvent.obtain(321, 321, MotionEvent.ACTION_DOWN, 10f, 20f, 0)
+            val strokeId1 = activity.inProgressStrokesView.startStroke(downEvent1, 0, testBrush)
+            val upEvent1 = MotionEvent.obtain(321, 333, MotionEvent.ACTION_UP, 12f, 22f, 0)
+            activity.inProgressStrokesView.finishStroke(upEvent1, 0, strokeId1)
+            // Synchronously hands off stroke 1 and pauses handoffs on V33 while the hide
+            // transaction is
+            // still pending on draw.
+            assertThat(
+                    activity.inProgressStrokesView.flush(
+                        5,
+                        TimeUnit.SECONDS,
+                        cancelAllInProgress = false,
+                    )
+                )
+                .isTrue()
+
+            val downEvent2 = MotionEvent.obtain(400, 400, MotionEvent.ACTION_DOWN, 30f, 40f, 0)
+            val strokeId2 = activity.inProgressStrokesView.startStroke(downEvent2, 0, testBrush)
+            val upEvent2 = MotionEvent.obtain(400, 412, MotionEvent.ACTION_UP, 32f, 42f, 0)
+            activity.inProgressStrokesView.finishStroke(upEvent2, 0, strokeId2)
+            activity.inProgressStrokesView.sync(5, TimeUnit.SECONDS)
+
+            (activity.inProgressStrokesView.parent as ViewGroup).removeView(
+                activity.inProgressStrokesView
+            )
+
+            assertThat(
+                    activity.inProgressStrokesView.flush(
+                        1000,
+                        TimeUnit.MILLISECONDS,
+                        cancelAllInProgress = false,
+                    )
+                )
+                .isTrue()
+            assertThat(finishedStrokeCohorts.flatMap { it.keys })
+                .containsExactly(strokeId1, strokeId2)
         }
     }
 

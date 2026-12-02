@@ -248,9 +248,8 @@ public class MutableStrokeInputBatch : StrokeInputBatch(StrokeInputBatchNative::
      * @param type The [InputToolType] to use for the input.
      * @param x The x-coordinate of the input position in stroke space.
      * @param y The y-coordinate of the input position in stroke space.
-     * @param elapsedTimeMillis Marks the number of milliseconds since the stroke started. On
-     *   Android, this should be a non-negative timestamp in the
-     *   `android.os.SystemClock.elapsedRealtime` time base.
+     * @param elapsedTimeMillis Non-negative number of milliseconds elapsed since the start of the
+     *   stroke (usually `0` for the first input).
      * @param strokeUnitLengthCm The physical distance in centimeters that the pointer must travel
      *   in order to produce an input motion of one stroke unit. For stylus/touch, this is the
      *   real-world distance that the stylus/fingertip must move in physical space; for mouse, this
@@ -306,9 +305,8 @@ public class MutableStrokeInputBatch : StrokeInputBatch(StrokeInputBatchNative::
      * @param type The [InputToolType] to use for the input.
      * @param x The x-coordinate of the input position in stroke space.
      * @param y The y-coordinate of the input position in stroke space.
-     * @param elapsedTimeMillis Marks the number of milliseconds since the stroke started. On
-     *   Android, this should be a non-negative timestamp in the
-     *   `android.os.SystemClock.elapsedRealtime` time base.
+     * @param elapsedTimeMillis Non-negative number of milliseconds elapsed since the start of the
+     *   stroke (usually `0` for the first input).
      * @param strokeUnitLengthCm The physical distance in centimeters that the pointer must travel
      *   in order to produce an input motion of one stroke unit. For stylus/touch, this is the
      *   real-world distance that the stylus/fingertip must move in physical space; for mouse, this

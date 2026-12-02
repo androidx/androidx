@@ -18,6 +18,7 @@ package androidx.ink.authoring.compose
 
 import androidx.annotation.VisibleForTesting
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Matrix
 import androidx.compose.ui.graphics.Path
 import androidx.ink.authoring.ExperimentalInkCustomShapeWorkflowApi
@@ -203,11 +204,15 @@ internal fun InProgressStrokesImpl(
     onStrokesFinished: (List<Stroke>) -> Unit,
 ) {
     @OptIn(ExperimentalInkCustomShapeWorkflowApi::class)
-    InProgressShapesImpl(
-        customShapeWorkflow =
+    val workflow =
+        remember(strokePaintAnimationClock, textureBitmapStore) {
             InkShapeWorkflow(strokePaintAnimationClock) {
                 CanvasStrokeRenderer.create(textureBitmapStore)
-            },
+            }
+        }
+    @OptIn(ExperimentalInkCustomShapeWorkflowApi::class)
+    InProgressShapesImpl(
+        customShapeWorkflow = workflow,
         nextShapeSpec = nextBrush,
         nextPointerEventToWorldTransform = nextPointerEventToWorldTransform,
         nextShapeToWorldTransform = nextStrokeToWorldTransform,
@@ -215,11 +220,6 @@ internal fun InProgressStrokesImpl(
         onSyncAvailable = onSyncAvailable,
         onShapesCompleted = onStrokesFinished,
     )
-}
-
-@OptIn(ExperimentalInkAnimationApi::class)
-private class AnimationClockImpl(internal var clockStateMillis: Long) : StrokePaintAnimationClock {
-    override fun getClockStateMillis(): Long = clockStateMillis
 }
 
 private val IDENTITY_MATRIX = Matrix()

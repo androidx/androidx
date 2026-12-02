@@ -47,7 +47,9 @@ public class StrokeInput {
     public var y: Float = 0F
         private set
 
-    /** Time elapsed since the start of the stroke. */
+    /**
+     * Time elapsed in milliseconds since the start of the stroke (usually `0` for the first input).
+     */
     public var elapsedTimeMillis: Long = 0L
         private set
 
@@ -151,9 +153,8 @@ public class StrokeInput {
      *
      * @param x The `x` position coordinate of the input in the stroke's coordinate space.
      * @param y The `y` position coordinate of the input in the stroke's coordinate space.
-     * @param elapsedTimeMillis Marks the number of milliseconds since the stroke started. On
-     *   Android, this should be a non-negative timestamp in the
-     *   `android.os.SystemClock.elapsedRealtime` time base.
+     * @param elapsedTimeMillis Non-negative number of milliseconds elapsed since the start of the
+     *   stroke (usually `0` for the first input).
      * @param toolType The type of tool used to create this input data.
      * @param strokeUnitLengthCm The physical distance in centimeters that the pointer must travel
      *   in order to produce an input motion of one stroke unit. For stylus/touch, this is the
@@ -203,9 +204,8 @@ public class StrokeInput {
      *
      * @param x The `x` position coordinate of the input in the stroke's coordinate space.
      * @param y The `y` position coordinate of the input in the stroke's coordinate space.
-     * @param elapsedTimeMillis Marks the number of milliseconds since the stroke started. On
-     *   Android, this should be a non-negative timestamp in the
-     *   `android.os.SystemClock.elapsedRealtime` time base.
+     * @param elapsedTimeMillis Non-negative number of milliseconds elapsed since the start of the
+     *   stroke (usually `0` for the first input).
      * @param toolType The type of tool used to create this input data.
      * @param strokeUnitLengthCm The physical distance in centimeters that the pointer must travel
      *   in order to produce an input motion of one stroke unit. For stylus/touch, this is the

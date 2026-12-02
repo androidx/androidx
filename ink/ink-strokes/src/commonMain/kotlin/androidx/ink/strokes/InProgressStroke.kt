@@ -70,6 +70,12 @@ public class InProgressStroke private constructor(nativeAlloc: () -> Long) {
     internal var version: Long = 0L
 
     /**
+     * Cached per-coat [MeshFormat] instances for the current started stroke. Always has size equal
+     * to [getBrushCoatCount].
+     */
+    private val cachedMeshFormats: MutableList<MeshFormat?> = mutableListOf()
+
+    /**
      * Returns the current version of the in progress stroke.
      *
      * This internal API is used for cache invalidation in the renderer.
@@ -86,6 +92,7 @@ public class InProgressStroke private constructor(nativeAlloc: () -> Long) {
     public fun clear() {
         InProgressStrokeNative.clear(nativePointer)
         this.brush = null
+        cachedMeshFormats.clear()
         version++
     }
 
@@ -124,6 +131,8 @@ public class InProgressStroke private constructor(nativeAlloc: () -> Long) {
             basePaintAnimationPhase,
         )
         this.brush = brush
+        cachedMeshFormats.clear()
+        repeat(brush.family.coats.size) { cachedMeshFormats.add(null) }
         version++
     }
 
@@ -176,21 +185,22 @@ public class InProgressStroke private constructor(nativeAlloc: () -> Long) {
     }
 
     /**
-     * Updates the stroke geometry up to the given duration since the start of the stroke. This will
-     * consume any inputs queued up by calls to [enqueueInputs], and cause brush shape animations
-     * (if any) to progress up to the specified time. Any stroke geometry resulting from
+     * Updates the stroke geometry up to the given elapsed time since the start of the stroke. This
+     * will consume any inputs queued up by calls to [enqueueInputs], and cause brush shape
+     * animations (if any) to progress up to the specified time. Any stroke geometry resulting from
      * previously-predicted input from before the previous call to this method will be cleared.
      *
      * This method requires that:
      * * [start] has been previously called to set the current [brush].
      * * If passed, the value of [currentElapsedTimeMillis] passed into this method over the course
      *   of a single stroke must be non-decreasing and non-negative. To have shape animations
-     *   progress at their intended rate, pass in values for this field that are in the same time
-     *   base as the [StrokeInput.elapsedTimeMillis] values being passed to [enqueueInputs],
-     *   repeatedly until [isInputFinished] returns `true`.
+     *   progress at their intended rate, pass in values for this field that are relative to the
+     *   same zero point as the [StrokeInput.elapsedTimeMillis] values being passed to
+     *   [enqueueInputs] (which is typically, though not necessarily, the time of the first input),
+     *   repeatedly until [isInputFinished] returns `true` and [changesWithTime] returns `false`.
      *
      * Clients that do not use brushes with shape animation behaviors can omit
-     * [currentElapsedTimeMillis]. Doing so when using brushes with shape animation beaviors will
+     * [currentElapsedTimeMillis]. Doing so when using brushes with shape animation behaviors will
      * cause the animation to be completed immediately.
      *
      * @throws [IllegalStateException] If [start] has not been called.
@@ -269,7 +279,7 @@ public class InProgressStroke private constructor(nativeAlloc: () -> Long) {
     @IntRange(from = 0)
     public fun getInputCount(): Int = InProgressStrokeNative.getInputCount(nativePointer)
 
-    /** Returns the number of real inputs in the stroke so far, not counting any prediction. */
+    /* Returns the number of real inputs in the stroke so far, not counting any prediction. */
     @IntRange(from = 0)
     public fun getRealInputCount(): Int = InProgressStrokeNative.getRealInputCount(nativePointer)
 
@@ -523,12 +533,14 @@ public class InProgressStroke private constructor(nativeAlloc: () -> Long) {
     @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP) // NonPublicApi
     @InkInternalOnlyApi
     public fun getMeshFormat(@IntRange(from = 0) coatIndex: Int): MeshFormat {
-        require(coatIndex >= 0 && coatIndex < getBrushCoatCount()) {
-            "Cannot get mesh format at coatIndex $coatIndex out of range [0, ${getBrushCoatCount()})."
+        require(coatIndex >= 0 && coatIndex < cachedMeshFormats.size) {
+            "Cannot get mesh format at coatIndex $coatIndex out of range [0, ${cachedMeshFormats.size})."
         }
-        return MeshFormat.wrapNative {
-            InProgressStrokeNative.newCopyOfMeshFormat(nativePointer, coatIndex)
-        }
+        return cachedMeshFormats[coatIndex]
+            ?: MeshFormat.wrapNative {
+                    InProgressStrokeNative.newCopyOfMeshFormat(nativePointer, coatIndex)
+                }
+                .also { cachedMeshFormats[coatIndex] = it }
     }
 
     // Declared as a target for extension functions.

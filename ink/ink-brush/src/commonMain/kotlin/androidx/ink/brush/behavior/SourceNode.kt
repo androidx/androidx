@@ -223,8 +223,10 @@ public class SourceNode private constructor(nativeAlloc: () -> Long) :
             public val DISTANCE_TRAVELED_IN_MULTIPLES_OF_BRUSH_SIZE: Source =
                 Source(15, "DISTANCE_TRAVELED_IN_MULTIPLES_OF_BRUSH_SIZE")
             /**
-             * Time elapsed in seconds from between the start of the stroke and the current modeled
-             * stroke input. The value remains fixed for any given part of the stroke once drawn.
+             * Time elapsed in seconds from the start of the stroke (the zero point of
+             * `StrokeInput.elapsedTimeMillis`, usually `0` at the first input) to the current
+             * modeled stroke input. The value remains fixed for any given part of the stroke once
+             * drawn.
              */
             @JvmField
             public val TIME_OF_INPUT_IN_SECONDS: Source = Source(16, "TIME_OF_INPUT_IN_SECONDS")

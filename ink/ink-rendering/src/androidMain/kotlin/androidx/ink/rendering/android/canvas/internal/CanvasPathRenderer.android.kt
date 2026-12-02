@@ -298,35 +298,27 @@ internal class CanvasPathRenderer(textureStore: TextureBitmapStore = TextureBitm
                 ?: MutableIntObjectMap<InProgressPathData>().also {
                     inProgressStrokePathCache[inProgressStroke] = it
                 }
-        val cachedPathData = coatIndexToCachedPathData[coatIndex]
-        if (
-            cachedPathData != null &&
-                cachedPathData.version == inProgressStroke.getVersion() &&
-                (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P ||
-                    cachedPathData.strokeToScreenTransform == strokeToScreenTransform)
-        ) {
-            return cachedPathData.path
-        }
-        val inProgressPathData =
-            computeInProgressPathData(inProgressStroke, coatIndex, strokeToScreenTransform)
-        coatIndexToCachedPathData[coatIndex] = inProgressPathData
-        return inProgressPathData.path
+        val strokeVersion = inProgressStroke.getVersion()
+        return coatIndexToCachedPathData
+            .getOrPut(coatIndex) { InProgressPathData() }
+            .apply {
+                if (
+                    version != strokeVersion ||
+                        (Build.VERSION.SDK_INT < Build.VERSION_CODES.P &&
+                            pathTransform != strokeToScreenTransform)
+                ) {
+                    path.fillFrom(inProgressStroke, coatIndex)
+                    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P) {
+                        path.transform(strokeToScreenTransform)
+                        pathTransform.set(strokeToScreenTransform)
+                    }
+                    version = strokeVersion
+                }
+            }
+            .path
     }
 
-    private fun computeInProgressPathData(
-        inProgressStroke: InProgressStroke,
-        coatIndex: Int,
-        strokeToScreenTransform: Matrix,
-    ): InProgressPathData {
-        val path = Path()
-        path.fillFrom(inProgressStroke, coatIndex)
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P) {
-            path.transform(strokeToScreenTransform)
-        }
-        return InProgressPathData(inProgressStroke.getVersion(), strokeToScreenTransform, path)
-    }
-
-    /** Create a new [Path] for the given [InProgressStroke]. */
+    /** Populate this [Path] with the outlines of [inProgressStroke] for [coatIndex]. */
     private fun Path.fillFrom(inProgressStroke: InProgressStroke, coatIndex: Int) {
         rewind()
         for (outlineIndex in 0 until inProgressStroke.getOutlineCount(coatIndex)) {
@@ -356,14 +348,16 @@ internal class CanvasPathRenderer(textureStore: TextureBitmapStore = TextureBitm
     }
 
     /**
-     * A snapshot of the outline(s) of [InProgressStroke] at a particular
-     * [InProgressStroke.version], with one [Path] object for each brush coat.
+     * Cached outline [Path] for one brush coat of an [InProgressStroke] at [version]. Reused in
+     * place across stroke updates (and transform updates on API < 28) to avoid allocating a new
+     * [Path] per frame.
      */
-    private class InProgressPathData(
-        val version: Long,
-        val strokeToScreenTransform: Matrix,
-        val path: Path,
-    )
+    private class InProgressPathData {
+        // Sentinel that will not match any InProgressStroke.getVersion() (which starts at 0L).
+        var version: Long = -1L
+        val pathTransform = Matrix()
+        val path = Path()
+    }
 
     /**
      * On Android API<28, [path] has been transformed into screen coordinates by

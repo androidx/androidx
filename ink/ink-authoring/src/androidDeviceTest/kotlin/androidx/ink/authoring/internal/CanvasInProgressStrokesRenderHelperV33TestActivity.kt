@@ -65,16 +65,18 @@ class CanvasInProgressStrokesRenderHelperV33TestActivity : Activity() {
 
         renderHelper =
             CanvasInProgressStrokesRenderHelperV33(
-                mainView,
-                InkInProgressShapeRenderer(
-                    StrokePaintAnimationClock.STOPPED_CLOCK,
-                    canvasStrokeRenderer = mockRenderer,
-                ),
-                fakeThreads.uiThreadExecutor,
-                {
+                mainView = mainView,
+                renderer =
+                    InkInProgressShapeRenderer(
+                        strokePaintAnimationClock = StrokePaintAnimationClock.STOPPED_CLOCK,
+                        canvasStrokeRenderer = mockRenderer,
+                    ),
+                uiThreadExecutor = fakeThreads.uiThreadExecutor,
+                renderThreadExecutorFactory = {
                     fakeThreads.renderThreadExecutorFactoryCallCount++
                     fakeThreads.renderThreadExecutor.apply { isShutdown = false }
                 },
+                getSystemElapsedTimeNanos = { fakeThreads.clock.currentTimeMillis * 1_000_000L },
             )
         renderHelper.callback = mockCallback
     }

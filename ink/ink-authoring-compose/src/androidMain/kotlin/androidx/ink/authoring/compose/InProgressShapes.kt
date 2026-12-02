@@ -26,6 +26,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Matrix
@@ -187,246 +188,265 @@ internal fun <
     @Suppress("PrimitiveInCollection") // Need Snapshot-compatible collection for correctness
     val inProgressPointers = remember { mutableStateMapOf<PointerId, InProgressPointer>() }
 
+    // Keep latest callbacks accessible without restarting pointerInput (which would cancel
+    // in-flight
+    // gestures) or re-registering AndroidView listeners on every recomposition.
+    val currentNextShapeSpec by rememberUpdatedState(nextShapeSpec)
+    val currentNextPointerEventToWorldTransform by
+        rememberUpdatedState(nextPointerEventToWorldTransform)
+    val currentNextShapeToWorldTransform by rememberUpdatedState(nextShapeToWorldTransform)
+    val currentOnShapesCompleted by rememberUpdatedState(onShapesCompleted)
+
     Box(
         modifier =
             Modifier.fillMaxSize()
-                .pointerInput(nextPointerEventToWorldTransform, nextShapeToWorldTransform) {
+                .pointerInput(Unit) {
                     awaitEachGesture {
                         var activeDeviceId: Int? = null
-                        do {
-                            val ipsv =
-                                checkNotNull(inProgressShapesView) {
-                                    "InProgressShapesView should have been initialized in AndroidView.factory"
-                                }
-                            val predictor =
-                                checkNotNull(motionEventPredictor) {
-                                    "MotionEventPredictor should have been initialized in AndroidView.factory"
-                                }
-
-                            val event = awaitPointerEvent()
-
-                            event.motionEvent?.deviceId?.let {
-                                if (activeDeviceId != null && activeDeviceId != it) {
-                                    cancelAllPointers(
-                                        inProgressShapesView,
-                                        inProgressPointers,
-                                        changeIdsToMotionEventPointerIds,
-                                    )
-                                    activeDeviceId = null
-                                }
-                            }
-
-                            // Ignore hover events, but don't prevent up events from being
-                            // processed.
-                            if (
-                                changeIdsToMotionEventPointerIds.isEmpty() &&
-                                    inProgressPointers.isEmpty() &&
-                                    !event.changes.fastAny { it.pressed }
-                            ) {
-                                return@awaitEachGesture
-                            }
-
-                            if (event.type == PointerEventType.Press) {
-                                // Do not use the position (x, y) data of a non-local MotionEvent.
-                                val nonLocalCoordinatesMotionEvent =
-                                    checkNotNull(event.motionEvent) {
-                                        "Only PointerEvents that come from Android MotionEvents are supported - " +
-                                            "synthetic PointerEvents are not supported."
+                        try {
+                            do {
+                                val ipsv =
+                                    checkNotNull(inProgressShapesView) {
+                                        "InProgressShapesView should have been initialized in AndroidView.factory"
+                                    }
+                                val predictor =
+                                    checkNotNull(motionEventPredictor) {
+                                        "MotionEventPredictor should have been initialized in AndroidView.factory"
                                     }
 
-                                // Compose doesn't expose its mapping from PointerInputChange.id to
-                                // MotionEvent
-                                // pointerId, so keep track of it ourselves. This relies on the fact
-                                // that in a
-                                // MotionEvent (and therefore a PointerEvent on Android), only one
-                                // pointer can go
-                                // down per event. If multiple changes transition to down in the
-                                // same event (e.g.
-                                // after a synthetic cancel while another pointer remained held
-                                // down), do not map
-                                // them as their pointer IDs are ambiguous.
-                                var singleDownChange: PointerInputChange? = null
-                                // Use `run` so `return@run` breaks out of the loop
-                                // (`return@fastForEach` only
-                                // continues to the next element, which would re-assign
-                                // `singleDownChange` on a 3rd
-                                // down change).
-                                run {
-                                    event.changes.fastForEach { change ->
-                                        if (change.changedToDownIgnoreConsumed()) {
-                                            if (singleDownChange == null) {
-                                                singleDownChange = change
-                                            } else {
-                                                singleDownChange = null
-                                                return@run
-                                            }
-                                        }
-                                    }
-                                }
-                                singleDownChange?.let {
-                                    activeDeviceId = nonLocalCoordinatesMotionEvent.deviceId
-                                    val motionEventPointerId =
-                                        nonLocalCoordinatesMotionEvent.getPointerId(
-                                            nonLocalCoordinatesMotionEvent.actionIndex
+                                val event = awaitPointerEvent()
+
+                                event.motionEvent?.deviceId?.let {
+                                    if (activeDeviceId != null && activeDeviceId != it) {
+                                        cancelAllPointers(
+                                            inProgressShapesView,
+                                            inProgressPointers,
+                                            changeIdsToMotionEventPointerIds,
                                         )
-                                    changeIdsToMotionEventPointerIds[it.id] = motionEventPointerId
+                                        activeDeviceId = null
+                                    }
                                 }
-                            }
 
-                            val localCoordinatesMotionEvent =
-                                event.obtainLocalMotionEvent(changeIdsToMotionEventPointerIds)
-
-                            // Remove any entries no longer present or no longer pressed. This will
-                            // include a
-                            // pointer currently going up, which is why this is done after
-                            // `obtainLocalMotionEvent`, but the below logic has the MotionEvent
-                            // pointer ID for
-                            // that pointer in the InProgressPointer object.
-                            val changeIdToMotionEventPointerIdIter =
-                                changeIdsToMotionEventPointerIds.iterator()
-                            for (entry in changeIdToMotionEventPointerIdIter) {
+                                // Ignore hover events, but don't prevent up events from being
+                                // processed.
                                 if (
-                                    !event.changes.fastAny { change ->
-                                        change.id == entry.key && change.pressed
-                                    }
+                                    changeIdsToMotionEventPointerIds.isEmpty() &&
+                                        inProgressPointers.isEmpty() &&
+                                        !event.changes.fastAny { it.pressed }
                                 ) {
-                                    changeIdToMotionEventPointerIdIter.remove()
+                                    return@awaitEachGesture
                                 }
-                            }
 
-                            if (localCoordinatesMotionEvent != null) {
-                                predictor.record(localCoordinatesMotionEvent)
-                            }
-                            val predictedMotionEvent =
-                                if (event.type == PointerEventType.Move) {
-                                    predictor.predict()
-                                } else {
-                                    null
-                                }
-                            try {
-                                event.changes.fastForEach { change ->
-                                    val currentPointer = inProgressPointers[change.id]
-                                    when {
-                                        currentPointer != null && change.isConsumed -> {
-                                            // Cancel an in-progress shape if its pointer input was
-                                            // consumed upstream.
-                                            ipsv.cancelShape(currentPointer.shapeId)
-                                            inProgressPointers.remove(change.id)
+                                if (event.type == PointerEventType.Press) {
+                                    // Do not use the position (x, y) data of a non-local
+                                    // MotionEvent.
+                                    val nonLocalCoordinatesMotionEvent =
+                                        checkNotNull(event.motionEvent) {
+                                            "Only PointerEvents that come from Android MotionEvents are supported - " +
+                                                "synthetic PointerEvents are not supported."
                                         }
-                                        currentPointer == null &&
-                                            change.changedToDown() &&
-                                            localCoordinatesMotionEvent != null -> {
-                                            // Start a new shape when a mapped pointer goes down.
-                                            val motionEventPointerId =
-                                                changeIdsToMotionEventPointerIds[change.id]
-                                            if (
-                                                motionEventPointerId == null ||
-                                                    !localCoordinatesMotionEvent.hasPointerId(
-                                                        motionEventPointerId
-                                                    )
-                                            ) {
-                                                return@fastForEach
-                                            }
-                                            val shapeSpec = nextShapeSpec()
-                                            if (shapeSpec != null) {
-                                                val shapeId =
-                                                    ipsv.startShape(
-                                                        event = localCoordinatesMotionEvent,
-                                                        pointerId = motionEventPointerId,
-                                                        shapeSpec = shapeSpec,
-                                                        motionEventToWorldTransform =
-                                                            android.graphics.Matrix().apply {
-                                                                setFrom(
-                                                                    nextPointerEventToWorldTransform()
-                                                                )
-                                                            },
-                                                        shapeToWorldTransform =
-                                                            android.graphics.Matrix().apply {
-                                                                setFrom(nextShapeToWorldTransform())
-                                                            },
-                                                    )
-                                                inProgressPointers[change.id] =
-                                                    InProgressPointer(
-                                                        shapeId = shapeId,
-                                                        motionEventPointerId = motionEventPointerId,
-                                                    )
-                                                change.consume()
-                                            }
-                                        }
-                                        currentPointer != null &&
-                                            change.changedToUp() &&
-                                            localCoordinatesMotionEvent != null -> {
-                                            // Finish an in-progress shape when its pointer goes up
-                                            // (or cancel if its
-                                            // pointer ID is missing from the MotionEvent).
-                                            inProgressPointers.remove(change.id)
-                                            if (
-                                                localCoordinatesMotionEvent.hasPointerId(
-                                                    currentPointer.motionEventPointerId
-                                                )
-                                            ) {
-                                                ipsv.finishShape(
-                                                    localCoordinatesMotionEvent,
-                                                    currentPointer.motionEventPointerId,
-                                                    currentPointer.shapeId,
-                                                )
-                                                change.consume()
-                                            } else {
-                                                ipsv.cancelShape(currentPointer.shapeId)
-                                            }
-                                        }
-                                        currentPointer != null &&
-                                            change.positionChanged() &&
-                                            localCoordinatesMotionEvent != null -> {
-                                            // Update an in-progress shape when its pointer moves
-                                            // (or cancel if its
-                                            // pointer ID is missing from the MotionEvent).
-                                            if (
-                                                localCoordinatesMotionEvent.hasPointerId(
-                                                    currentPointer.motionEventPointerId
-                                                )
-                                            ) {
-                                                ipsv.addToShape(
-                                                    localCoordinatesMotionEvent,
-                                                    currentPointer.motionEventPointerId,
-                                                    currentPointer.shapeId,
-                                                    predictedMotionEvent,
-                                                )
-                                                change.consume()
-                                            } else {
-                                                inProgressPointers.remove(change.id)
-                                                ipsv.cancelShape(currentPointer.shapeId)
+
+                                    // Compose doesn't expose its mapping from PointerInputChange.id
+                                    // to MotionEvent
+                                    // pointerId, so keep track of it ourselves. This relies on the
+                                    // fact that in a
+                                    // MotionEvent (and therefore a PointerEvent on Android), only
+                                    // one pointer can go
+                                    // down per event. If multiple changes transition to down in the
+                                    // same event (e.g.
+                                    // after a synthetic cancel while another pointer remained held
+                                    // down), do not map
+                                    // them as their pointer IDs are ambiguous.
+                                    var singleDownChange: PointerInputChange? = null
+                                    // Use `run` so `return@run` breaks out of the loop
+                                    // (`return@fastForEach` only
+                                    // continues to the next element, which would re-assign
+                                    // `singleDownChange` on a
+                                    // 3rd
+                                    // down change).
+                                    run {
+                                        event.changes.fastForEach { change ->
+                                            if (change.changedToDownIgnoreConsumed()) {
+                                                if (singleDownChange == null) {
+                                                    singleDownChange = change
+                                                } else {
+                                                    singleDownChange = null
+                                                    return@run
+                                                }
                                             }
                                         }
                                     }
+                                    singleDownChange?.let {
+                                        activeDeviceId = nonLocalCoordinatesMotionEvent.deviceId
+                                        val motionEventPointerId =
+                                            nonLocalCoordinatesMotionEvent.getPointerId(
+                                                nonLocalCoordinatesMotionEvent.actionIndex
+                                            )
+                                        changeIdsToMotionEventPointerIds[it.id] =
+                                            motionEventPointerId
+                                    }
                                 }
-                                val inProgressPointersIter = inProgressPointers.iterator()
-                                for (entry in inProgressPointersIter) {
+
+                                val localCoordinatesMotionEvent =
+                                    event.obtainLocalMotionEvent(changeIdsToMotionEventPointerIds)
+
+                                // Remove any entries no longer present or no longer pressed. This
+                                // will include a
+                                // pointer currently going up, which is why this is done after
+                                // `obtainLocalMotionEvent`, but the below logic has the MotionEvent
+                                // pointer ID for
+                                // that pointer in the InProgressPointer object.
+                                val changeIdToMotionEventPointerIdIter =
+                                    changeIdsToMotionEventPointerIds.iterator()
+                                for (entry in changeIdToMotionEventPointerIdIter) {
                                     if (
                                         !event.changes.fastAny { change ->
                                             change.id == entry.key && change.pressed
                                         }
                                     ) {
-                                        inProgressPointersIter.remove()
-                                        ipsv.cancelShape(entry.value.shapeId)
+                                        changeIdToMotionEventPointerIdIter.remove()
                                     }
                                 }
-                                if (
-                                    inProgressPointers.isEmpty() &&
-                                        changeIdsToMotionEventPointerIds.isEmpty()
-                                ) {
-                                    activeDeviceId = null
+
+                                if (localCoordinatesMotionEvent != null) {
+                                    predictor.record(localCoordinatesMotionEvent)
                                 }
-                            } finally {
-                                localCoordinatesMotionEvent?.recycle()
-                                predictedMotionEvent?.recycle()
-                            }
-                        } while (event.changes.fastAny { it.pressed })
-                        cancelAllPointers(
-                            inProgressShapesView,
-                            inProgressPointers,
-                            changeIdsToMotionEventPointerIds,
-                        )
+                                val predictedMotionEvent =
+                                    if (event.type == PointerEventType.Move) {
+                                        predictor.predict()
+                                    } else {
+                                        null
+                                    }
+                                try {
+                                    event.changes.fastForEach { change ->
+                                        val currentPointer = inProgressPointers[change.id]
+                                        when {
+                                            currentPointer != null && change.isConsumed -> {
+                                                // Cancel an in-progress shape if its pointer input
+                                                // was consumed upstream.
+                                                ipsv.cancelShape(currentPointer.shapeId)
+                                                inProgressPointers.remove(change.id)
+                                            }
+                                            currentPointer == null &&
+                                                change.changedToDown() &&
+                                                localCoordinatesMotionEvent != null -> {
+                                                // Start a new shape when a mapped pointer goes
+                                                // down.
+                                                val motionEventPointerId =
+                                                    changeIdsToMotionEventPointerIds[change.id]
+                                                if (
+                                                    motionEventPointerId == null ||
+                                                        !localCoordinatesMotionEvent.hasPointerId(
+                                                            motionEventPointerId
+                                                        )
+                                                ) {
+                                                    return@fastForEach
+                                                }
+                                                val shapeSpec = currentNextShapeSpec()
+                                                if (shapeSpec != null) {
+                                                    val shapeId =
+                                                        ipsv.startShape(
+                                                            event = localCoordinatesMotionEvent,
+                                                            pointerId = motionEventPointerId,
+                                                            shapeSpec = shapeSpec,
+                                                            motionEventToWorldTransform =
+                                                                android.graphics.Matrix().apply {
+                                                                    setFrom(
+                                                                        currentNextPointerEventToWorldTransform()
+                                                                    )
+                                                                },
+                                                            shapeToWorldTransform =
+                                                                android.graphics.Matrix().apply {
+                                                                    setFrom(
+                                                                        currentNextShapeToWorldTransform()
+                                                                    )
+                                                                },
+                                                        )
+                                                    inProgressPointers[change.id] =
+                                                        InProgressPointer(
+                                                            shapeId = shapeId,
+                                                            motionEventPointerId =
+                                                                motionEventPointerId,
+                                                        )
+                                                    change.consume()
+                                                }
+                                            }
+                                            currentPointer != null &&
+                                                change.changedToUp() &&
+                                                localCoordinatesMotionEvent != null -> {
+                                                // Finish an in-progress shape when its pointer goes
+                                                // up (or cancel if its
+                                                // pointer ID is missing from the MotionEvent).
+                                                inProgressPointers.remove(change.id)
+                                                if (
+                                                    localCoordinatesMotionEvent.hasPointerId(
+                                                        currentPointer.motionEventPointerId
+                                                    )
+                                                ) {
+                                                    ipsv.finishShape(
+                                                        localCoordinatesMotionEvent,
+                                                        currentPointer.motionEventPointerId,
+                                                        currentPointer.shapeId,
+                                                    )
+                                                    change.consume()
+                                                } else {
+                                                    ipsv.cancelShape(currentPointer.shapeId)
+                                                }
+                                            }
+                                            currentPointer != null &&
+                                                change.positionChanged() &&
+                                                localCoordinatesMotionEvent != null -> {
+                                                // Update an in-progress shape when its pointer
+                                                // moves (or cancel if its
+                                                // pointer ID is missing from the MotionEvent).
+                                                if (
+                                                    localCoordinatesMotionEvent.hasPointerId(
+                                                        currentPointer.motionEventPointerId
+                                                    )
+                                                ) {
+                                                    ipsv.addToShape(
+                                                        localCoordinatesMotionEvent,
+                                                        currentPointer.motionEventPointerId,
+                                                        currentPointer.shapeId,
+                                                        predictedMotionEvent,
+                                                    )
+                                                    change.consume()
+                                                } else {
+                                                    inProgressPointers.remove(change.id)
+                                                    ipsv.cancelShape(currentPointer.shapeId)
+                                                }
+                                            }
+                                        }
+                                    }
+                                    val inProgressPointersIter = inProgressPointers.iterator()
+                                    for (entry in inProgressPointersIter) {
+                                        if (
+                                            !event.changes.fastAny { change ->
+                                                change.id == entry.key && change.pressed
+                                            }
+                                        ) {
+                                            inProgressPointersIter.remove()
+                                            ipsv.cancelShape(entry.value.shapeId)
+                                        }
+                                    }
+                                    if (
+                                        inProgressPointers.isEmpty() &&
+                                            changeIdsToMotionEventPointerIds.isEmpty()
+                                    ) {
+                                        activeDeviceId = null
+                                    }
+                                } finally {
+                                    localCoordinatesMotionEvent?.recycle()
+                                    predictedMotionEvent?.recycle()
+                                }
+                            } while (event.changes.fastAny { it.pressed })
+                        } finally {
+                            cancelAllPointers(
+                                inProgressShapesView,
+                                inProgressPointers,
+                                changeIdsToMotionEventPointerIds,
+                            )
+                        }
                     }
                 }
                 // Use MotionEvent/View interop APIs to configure ASAP delivery of input events.
@@ -460,6 +480,18 @@ internal fun <
                     ipsv ->
                     ipsv.customShapeWorkflow = customShapeWorkflow
                     ipsv.eagerInit()
+                    ipsv.addCompletedShapesListener(
+                        object : InProgressShapesCompletedListener<CompletedShapeT> {
+                            override fun onShapesCompleted(
+                                shapes: Map<InProgressStrokeId, CompletedShapeT>
+                            ) {
+                                currentOnShapesCompleted(shapes.values.toList())
+                                // Must recompose from callback shapes, cannot wait until a later
+                                // frame.
+                                ipsv.removeCompletedShapes(shapes.keys)
+                            }
+                        }
+                    )
                     inProgressShapesView = ipsv
                     // Wrap InProgressShapesView.sync in a lambda that the caller can execute if
                     // desired
@@ -468,21 +500,7 @@ internal fun <
                     motionEventPredictor = MotionEventPredictor.newInstance(ipsv)
                 }
             },
-            update = { ipsv ->
-                ipsv.clearCompletedShapesListeners()
-                ipsv.addCompletedShapesListener(
-                    object : InProgressShapesCompletedListener<CompletedShapeT> {
-                        override fun onShapesCompleted(
-                            shapes: Map<InProgressStrokeId, CompletedShapeT>
-                        ) {
-                            onShapesCompleted(shapes.values.toList())
-                            // Must recompose from callback shapes, cannot wait until a later frame.
-                            ipsv.removeCompletedShapes(shapes.keys)
-                        }
-                    }
-                )
-                ipsv.maskPath = maskPath?.asAndroidPath()
-            },
+            update = { ipsv -> ipsv.maskPath = maskPath?.asAndroidPath() },
         )
     }
 }

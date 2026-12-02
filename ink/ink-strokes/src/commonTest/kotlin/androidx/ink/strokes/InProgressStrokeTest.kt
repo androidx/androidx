@@ -18,9 +18,12 @@ package androidx.ink.strokes
 
 import androidx.ink.brush.Brush
 import androidx.ink.brush.BrushBehavior
+import androidx.ink.brush.BrushCoat
 import androidx.ink.brush.BrushFamily
+import androidx.ink.brush.BrushPaint
 import androidx.ink.brush.BrushTip
 import androidx.ink.brush.ExperimentalInkAnimationApi
+import androidx.ink.brush.ExperimentalInkCustomBrushApi
 import androidx.ink.brush.InputToolType
 import androidx.ink.brush.StockBrushes
 import androidx.ink.brush.behavior.SourceNode
@@ -420,7 +423,7 @@ class InProgressStrokeTest {
         for (i in 0 until inputCount) {
             val input = StrokeInput()
             inProgressStroke.populateInput(input, i)
-            assertThat(input).isEqualTo(copiedInputs.get(i))
+            assertThat(input).isEqualTo(copiedInputs[i])
         }
     }
 
@@ -446,7 +449,7 @@ class InProgressStrokeTest {
         for (i in 2 until 4) {
             val input = StrokeInput()
             inProgressStroke.populateInput(input, i)
-            assertThat(input).isEqualTo(copiedInputs.get(i - 2))
+            assertThat(input).isEqualTo(copiedInputs[i - 2])
         }
     }
 
@@ -727,6 +730,43 @@ class InProgressStrokeTest {
         assertFailsWith<IllegalArgumentException> {
             (stroke.populatePosition(0, 0, stroke.getVertexCount(0, 0) + 1, p))
         }
+    }
+
+    @Test
+    fun getMeshFormat_reusesAllocations() {
+        val stroke = InProgressStroke()
+        stroke.start(makeBrush())
+
+        val format = stroke.getMeshFormat(0)
+        assertThat(stroke.getMeshFormat(0)).isSameInstanceAs(format)
+
+        stroke.enqueueInputs(
+            buildStrokeInputBatchFromPoints(floatArrayOf(10f, 3f, 20f, 5f)),
+            ImmutableStrokeInputBatch.EMPTY,
+        )
+        stroke.updateShape(2L)
+        assertThat(stroke.getMeshFormat(0)).isSameInstanceAs(format)
+    }
+
+    @OptIn(ExperimentalInkCustomBrushApi::class)
+    @Test
+    fun getMeshFormat_resetsOnStartAndClear() {
+        val stroke = InProgressStroke()
+        stroke.start(makeBrush())
+        val firstFormat = stroke.getMeshFormat(0)
+
+        val coat = BrushCoat(BrushTip(), BrushPaint())
+        val twoCoatBrush = Brush(BrushFamily(listOf(coat, coat)), size = 10f, epsilon = 0.1f)
+        stroke.start(twoCoatBrush)
+
+        val secondCoat0Format = stroke.getMeshFormat(0)
+        val secondCoat1Format = stroke.getMeshFormat(1)
+        assertThat(secondCoat0Format).isNotSameInstanceAs(firstFormat)
+        assertThat(stroke.getMeshFormat(0)).isSameInstanceAs(secondCoat0Format)
+        assertThat(stroke.getMeshFormat(1)).isSameInstanceAs(secondCoat1Format)
+
+        stroke.clear()
+        assertFailsWith<IllegalArgumentException> { stroke.getMeshFormat(0) }
     }
 
     private fun makeBrush() = Brush(family = StockBrushes.marker(), size = 10f, epsilon = 0.1f)

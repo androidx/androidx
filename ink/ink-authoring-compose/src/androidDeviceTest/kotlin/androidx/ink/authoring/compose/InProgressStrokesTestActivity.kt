@@ -24,6 +24,9 @@ import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Matrix
 import androidx.compose.ui.graphics.Path
@@ -55,6 +58,12 @@ class InProgressStrokesTestActivity : ComponentActivity() {
     internal lateinit var rootView: View
         private set
 
+    internal var nextBrushState: () -> Brush? by mutableStateOf({ null })
+    internal var nextPointerEventToWorldTransformState: () -> Matrix by mutableStateOf({ Matrix() })
+    internal var nextStrokeToWorldTransformState: () -> Matrix by mutableStateOf({ Matrix() })
+    internal var onStrokesFinishedState: (List<Stroke>) -> Unit by
+        mutableStateOf({ finishedStrokes -> _finishedStrokeCohorts.add(finishedStrokes) })
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
@@ -76,18 +85,21 @@ class InProgressStrokesTestActivity : ComponentActivity() {
         maskPath: Path? = null,
         textureBitmapStore: TextureBitmapStore = TextureBitmapStore { null },
     ) {
+        nextBrushState = nextBrush
+        nextPointerEventToWorldTransformState = nextPointerEventToWorldTransform
+        nextStrokeToWorldTransformState = nextStrokeToWorldTransform
+        onStrokesFinishedState = { finishedStrokes -> _finishedStrokeCohorts.add(finishedStrokes) }
         setContent {
             Root(
                 consumeMoveTouchEventOfPointerNumber = consumeMoveTouchEventOfPointerNumber,
-                nextBrush = nextBrush,
-                nextPointerEventToWorldTransform = nextPointerEventToWorldTransform,
+                nextBrush = nextBrushState,
+                nextPointerEventToWorldTransform = nextPointerEventToWorldTransformState,
                 maskPath = maskPath,
                 textureBitmapStore = textureBitmapStore,
                 onSyncAvailable = { sync = it },
-                nextStrokeToWorldTransform = nextStrokeToWorldTransform,
-            ) { finishedStrokes ->
-                _finishedStrokeCohorts.add(finishedStrokes)
-            }
+                nextStrokeToWorldTransform = nextStrokeToWorldTransformState,
+                onStrokesFinished = onStrokesFinishedState,
+            )
         }
     }
 }

@@ -16,7 +16,13 @@
 
 package androidx.ink.rendering.android.canvas.internal
 
+import android.graphics.Canvas
+import android.graphics.Matrix
+import android.graphics.Paint
+import android.graphics.Path
 import android.graphics.Picture
+import android.graphics.RectF
+import android.os.Build
 import androidx.ink.brush.Brush
 import androidx.ink.brush.BrushCoat
 import androidx.ink.brush.BrushFamily
@@ -25,11 +31,15 @@ import androidx.ink.brush.BrushPaint.StampingTexture
 import androidx.ink.brush.InputToolType
 import androidx.ink.brush.SelfOverlap
 import androidx.ink.strokes.ImmutableStrokeInputBatch
+import androidx.ink.strokes.InProgressStroke
 import androidx.ink.strokes.MutableStrokeInputBatch
 import androidx.ink.strokes.Stroke
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.MediumTest
+import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNotEquals
+import kotlin.test.assertSame
 import kotlin.test.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -120,6 +130,110 @@ class CanvasPathRendererRobolectricTest {
                 paintPreferenceIndex = 0,
             )
         )
+    }
+
+    @Test
+    fun draw_inProgressStrokeUpdated_reusesCachedPathAndUpdatesOutline() {
+        val inProgressStroke = InProgressStroke()
+        inProgressStroke.start(simpleBrush)
+        inProgressStroke.enqueueInputs(
+            MutableStrokeInputBatch()
+                .add(InputToolType.UNKNOWN, x = 10f, y = 10f, elapsedTimeMillis = 0),
+            ImmutableStrokeInputBatch.EMPTY,
+        )
+        inProgressStroke.updateShape(0L)
+
+        val drawnPaths = mutableListOf<Path>()
+        val drawnBounds = mutableListOf<RectF>()
+        val canvas =
+            object : Canvas() {
+                override fun drawPath(path: Path, paint: Paint) {
+                    drawnPaths.add(path)
+                    val bounds = RectF()
+                    @Suppress("DEPRECATION") path.computeBounds(bounds, /* exact= */ true)
+                    drawnBounds.add(bounds)
+                }
+            }
+        val transform = Matrix()
+
+        renderer.draw(
+            canvas = canvas,
+            inProgressStroke = inProgressStroke,
+            coatIndex = 0,
+            paintPreferenceIndex = 0,
+            strokeToScreenTransform = transform,
+            paintAnimationProgress = 0f,
+        )
+
+        inProgressStroke.enqueueInputs(
+            MutableStrokeInputBatch()
+                .add(InputToolType.UNKNOWN, x = 50f, y = 10f, elapsedTimeMillis = 50),
+            ImmutableStrokeInputBatch.EMPTY,
+        )
+        inProgressStroke.updateShape(50L)
+
+        renderer.draw(
+            canvas = canvas,
+            inProgressStroke = inProgressStroke,
+            coatIndex = 0,
+            paintPreferenceIndex = 0,
+            strokeToScreenTransform = transform,
+            paintAnimationProgress = 0f,
+        )
+
+        assertEquals(2, drawnPaths.size)
+        assertSame(drawnPaths[0], drawnPaths[1])
+        assertTrue(drawnBounds[1].right > drawnBounds[0].right)
+    }
+
+    @Test
+    fun draw_inProgressStrokeWithMutatedMatrix_invalidatesCacheBelowApi28() {
+        val inProgressStroke = InProgressStroke()
+        inProgressStroke.start(simpleBrush)
+        inProgressStroke.enqueueInputs(
+            MutableStrokeInputBatch()
+                .add(InputToolType.UNKNOWN, x = 10f, y = 10f, elapsedTimeMillis = 0),
+            ImmutableStrokeInputBatch.EMPTY,
+        )
+        inProgressStroke.updateShape(0L)
+
+        val drawnPaths = mutableListOf<Path>()
+        val drawnBounds = mutableListOf<RectF>()
+        val canvas =
+            object : Canvas() {
+                override fun drawPath(path: Path, paint: Paint) {
+                    drawnPaths.add(path)
+                    val bounds = RectF()
+                    @Suppress("DEPRECATION") path.computeBounds(bounds, /* exact= */ true)
+                    drawnBounds.add(bounds)
+                }
+            }
+        val transform = Matrix()
+
+        renderer.draw(
+            canvas = canvas,
+            inProgressStroke = inProgressStroke,
+            coatIndex = 0,
+            paintPreferenceIndex = 0,
+            strokeToScreenTransform = transform,
+            paintAnimationProgress = 0f,
+        )
+
+        transform.setTranslate(100f, 0f)
+        renderer.draw(
+            canvas = canvas,
+            inProgressStroke = inProgressStroke,
+            coatIndex = 0,
+            paintPreferenceIndex = 0,
+            strokeToScreenTransform = transform,
+            paintAnimationProgress = 0f,
+        )
+
+        assertEquals(2, drawnPaths.size)
+        assertSame(drawnPaths[0], drawnPaths[1])
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P) {
+            assertNotEquals(drawnBounds[0].left, drawnBounds[1].left)
+        }
     }
 
     private fun createCanvas() = Picture().beginRecording(100, 100)

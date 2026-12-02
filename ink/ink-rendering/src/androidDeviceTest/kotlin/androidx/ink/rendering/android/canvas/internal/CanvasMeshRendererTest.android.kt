@@ -133,7 +133,7 @@ class CanvasMeshRendererTest {
     @Test
     fun obtainShaderMetadata_whenCalledTwiceWithSamePackedInstance_returnsCachedValue() {
         assertEquals(1, simpleStroke.shape.getRenderGroupCount())
-        val meshFormat = simpleStroke.shape.renderGroupFormat(0)
+        val meshFormat = checkNotNull(simpleStroke.shape.renderGroupFormat(0))
 
         assertSame(
             renderer.obtainShaderMetadata(meshFormat, isPacked = true),
@@ -153,9 +153,9 @@ class CanvasMeshRendererTest {
             )
 
         assertEquals(1, simpleStroke.shape.getRenderGroupCount())
-        val strokeFormat = simpleStroke.shape.renderGroupFormat(0)
+        val strokeFormat = checkNotNull(simpleStroke.shape.renderGroupFormat(0))
         assertEquals(1, anotherStroke.shape.getRenderGroupCount())
-        val anotherStrokeFormat = anotherStroke.shape.renderGroupFormat(0)
+        val anotherStrokeFormat = checkNotNull(anotherStroke.shape.renderGroupFormat(0))
 
         assertSame(
             renderer.obtainShaderMetadata(strokeFormat, isPacked = true),
