@@ -395,6 +395,48 @@ internal class EmojiPickerPopupMultiSkintoneDesign(
                         R.drawable.couple_heart_women_shadow_skintone,
                     ),
                 )
+                .put(
+                    "👯",
+                    ImmutableIntArray.of(
+                        R.drawable.bunny_dancers_people_skintone_shadow,
+                        R.drawable.bunny_dancers_people_shadow_skintone,
+                    ),
+                )
+                .put(
+                    "👯‍♀️",
+                    ImmutableIntArray.of(
+                        R.drawable.bunny_dancers_women_skintone_shadow,
+                        R.drawable.bunny_dancers_women_shadow_skintone,
+                    ),
+                )
+                .put(
+                    "👯‍♂️",
+                    ImmutableIntArray.of(
+                        R.drawable.bunny_dancers_men_skintone_shadow,
+                        R.drawable.bunny_dancers_men_shadow_skintone,
+                    ),
+                )
+                .put(
+                    "🤼",
+                    ImmutableIntArray.of(
+                        R.drawable.wrestlers_people_skintone_shadow,
+                        R.drawable.wrestlers_people_shadow_skintone,
+                    ),
+                )
+                .put(
+                    "🤼‍♀️",
+                    ImmutableIntArray.of(
+                        R.drawable.wrestlers_women_skintone_shadow,
+                        R.drawable.wrestlers_women_shadow_skintone,
+                    ),
+                )
+                .put(
+                    "🤼‍♂️",
+                    ImmutableIntArray.of(
+                        R.drawable.wrestlers_men_skintone_shadow,
+                        R.drawable.wrestlers_men_shadow_skintone,
+                    ),
+                )
                 .buildOrThrow()
     }
 }
