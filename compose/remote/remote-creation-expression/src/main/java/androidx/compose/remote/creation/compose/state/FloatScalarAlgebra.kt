@@ -246,6 +246,23 @@ internal object FloatAlgebra :
         return if (combined == 1f) MulDivConstFold.Identity else MulDivConstFold.Mul(combined)
     }
 
+    override fun trySimplifyDomainUnary(
+        op: RemoteFloatOperationKey,
+        operand: RemoteFloat,
+    ): RemoteFloat? = FloatMathPeepholes.trySimplifyUnary(op, operand)
+
+    override fun trySimplifyDomainBinary(
+        op: RemoteFloatOperationKey,
+        left: RemoteFloat,
+        right: RemoteFloat,
+    ): RemoteFloat? = FloatMathPeepholes.trySimplifyBinary(op, left, right)
+
+    override fun tryFoldDomainTrailingConstant(
+        op: RemoteFloatOperationKey,
+        left: RemoteFloat,
+        rConst: Float,
+    ): RemoteFloat? = FloatMathPeepholes.tryFoldTrailingConstant(op, left, rConst)
+
     override fun add(a: RemoteFloat, b: RemoteFloat): RemoteFloat = a + b
 
     override fun sub(a: RemoteFloat, b: RemoteFloat): RemoteFloat = a - b
