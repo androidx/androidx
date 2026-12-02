@@ -378,7 +378,11 @@ public class Custom extends LayoutManager implements VariableSupport {
         CustomContext customCtx = (CustomContext) context;
         context.save();
         context.translate(mX, mY);
+        boolean compositional = LayoutManager.isCompositionalMeasure(context);
         if (mGraphicsLayerModifier != null) {
+            if (compositional) {
+                mGraphicsLayerModifier.paint(context);
+            }
             context.startGraphicsLayer((int) getWidth(), (int) getHeight());
             mCachedAttributes.clear();
             mGraphicsLayerModifier.fillInAttributes(mCachedAttributes);
@@ -390,6 +394,9 @@ public class Custom extends LayoutManager implements VariableSupport {
         context.translate(tx, ty);
 
         customCtx.drawCustom(mComponentId);
+        if (compositional && mGraphicsLayerModifier != null) {
+            context.endGraphicsLayer();
+        }
         context.restore();
 //        context.savePaint();
 //        context.applyPaint(mPb);

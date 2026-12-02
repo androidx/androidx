@@ -24,6 +24,7 @@ import androidx.compose.remote.core.RemoteContext;
 import androidx.compose.remote.core.SerializableToString;
 import androidx.compose.remote.core.VariableSupport;
 import androidx.compose.remote.core.WireBuffer;
+import androidx.compose.remote.core.events.EventHandler;
 import androidx.compose.remote.core.operations.MatrixRestore;
 import androidx.compose.remote.core.operations.MatrixSave;
 import androidx.compose.remote.core.operations.layout.ClickHandler;
@@ -34,6 +35,7 @@ import androidx.compose.remote.core.operations.layout.DecoratorComponent;
 import androidx.compose.remote.core.operations.layout.MultiClickModifier;
 import androidx.compose.remote.core.operations.layout.MultiClickModifierOperation2;
 import androidx.compose.remote.core.operations.layout.TouchHandler;
+import androidx.compose.remote.core.operations.layout.managers.CollapsiblePriority;
 import androidx.compose.remote.core.operations.loom.ExpansionContext;
 import androidx.compose.remote.core.operations.loom.LoomManager;
 import androidx.compose.remote.core.operations.utilities.StringSerializer;
@@ -42,6 +44,7 @@ import androidx.compose.remote.core.serialize.Serializable;
 import androidx.compose.remote.core.serialize.SerializeTags;
 
 import org.jspecify.annotations.NonNull;
+import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
 
@@ -54,6 +57,159 @@ public class ComponentModifiers extends PaintOperation
                 SerializableToString,
                 Serializable {
     @NonNull ArrayList<ModifierOperation> mList = new ArrayList<>();
+    private boolean mHasOffsetModifier = false;
+    private boolean mHasInteractiveModifier = false;
+    private boolean mHasVariableModifier = false;
+    private boolean mHasWidthModifier = false;
+    private boolean mHasHeightModifier = false;
+    private boolean mHasWidthInModifier = false;
+    private boolean mHasHeightInModifier = false;
+    private boolean mHasPaddingOrConstraintModifier = false;
+    private boolean mHasPaintableModifier = false;
+    private @Nullable AlignByModifierOperation mAlignByModifier = null;
+    private @Nullable CollapsiblePriorityModifierOperation mHorizontalCollapsiblePriority = null;
+    private @Nullable CollapsiblePriorityModifierOperation mVerticalCollapsiblePriority = null;
+
+    /** Clears all modifiers and resets cached structural flags. */
+    public void clear() {
+        mList.clear();
+        mHasOffsetModifier = false;
+        mHasInteractiveModifier = false;
+        mHasVariableModifier = false;
+        mHasWidthModifier = false;
+        mHasHeightModifier = false;
+        mHasWidthInModifier = false;
+        mHasHeightInModifier = false;
+        mHasPaddingOrConstraintModifier = false;
+        mHasPaintableModifier = false;
+        mAlignByModifier = null;
+        mHorizontalCollapsiblePriority = null;
+        mVerticalCollapsiblePriority = null;
+    }
+
+    private void trackModifierFlags(@NonNull ModifierOperation operation) {
+        if (operation instanceof VariableSupport) {
+            mHasVariableModifier = true;
+        }
+        if (operation instanceof OffsetModifierOperation) {
+            mHasOffsetModifier = true;
+        }
+        if (operation instanceof ClickHandler
+                || operation instanceof TouchHandler
+                || operation instanceof EventHandler) {
+            mHasInteractiveModifier = true;
+        }
+        if (operation instanceof PaintOperation
+                && !(operation instanceof PaddingModifierOperation
+                        || operation instanceof MatrixSave
+                        || operation instanceof MatrixRestore)) {
+            mHasPaintableModifier = true;
+        }
+        if (operation instanceof PaddingModifierOperation) {
+            mHasPaddingOrConstraintModifier = true;
+        } else if (operation instanceof WidthModifierOperation) {
+            mHasWidthModifier = true;
+        } else if (operation instanceof HeightModifierOperation) {
+            mHasHeightModifier = true;
+        } else if (operation instanceof WidthInModifierOperation) {
+            mHasWidthInModifier = true;
+            mHasPaddingOrConstraintModifier = true;
+        } else if (operation instanceof HeightInModifierOperation) {
+            mHasHeightInModifier = true;
+            mHasPaddingOrConstraintModifier = true;
+        } else if (operation instanceof DimensionConstraintsModifierOperation) {
+            mHasPaddingOrConstraintModifier = true;
+            int type = ((DimensionConstraintsModifierOperation) operation).getType();
+            if (type == DimensionConstraintsModifierOperation.HORIZONTAL_CONSTRAINTS
+                    || type
+                            == DimensionConstraintsModifierOperation
+                                    .REQUIRED_HORIZONTAL_CONSTRAINTS) {
+                mHasWidthInModifier = true;
+            } else if (type == DimensionConstraintsModifierOperation.VERTICAL_CONSTRAINTS
+                    || type
+                            == DimensionConstraintsModifierOperation
+                                    .REQUIRED_VERTICAL_CONSTRAINTS) {
+                mHasHeightInModifier = true;
+            }
+        } else if (operation instanceof AlignByModifierOperation && mAlignByModifier == null) {
+            mAlignByModifier = (AlignByModifierOperation) operation;
+        } else if (operation instanceof CollapsiblePriorityModifierOperation) {
+            CollapsiblePriorityModifierOperation priorityOp =
+                    (CollapsiblePriorityModifierOperation) operation;
+            if (priorityOp.getOrientation() == CollapsiblePriority.HORIZONTAL
+                    && mHorizontalCollapsiblePriority == null) {
+                mHorizontalCollapsiblePriority = priorityOp;
+            } else if (priorityOp.getOrientation() == CollapsiblePriority.VERTICAL
+                    && mVerticalCollapsiblePriority == null) {
+                mVerticalCollapsiblePriority = priorityOp;
+            }
+        }
+    }
+
+    /** Returns true if this list contains an {@link OffsetModifierOperation}. */
+    public boolean hasOffsetModifier() {
+        return mHasOffsetModifier;
+    }
+
+    /** Returns true if this list contains any click, touch, or event handler modifier. */
+    public boolean hasInteractiveModifier() {
+        return mHasInteractiveModifier;
+    }
+
+    /** Returns true if this list contains any {@link VariableSupport} modifier. */
+    public boolean hasVariableModifier() {
+        return mHasVariableModifier;
+    }
+
+    /** Returns true if this list contains a {@link WidthModifierOperation}. */
+    public boolean hasWidthModifier() {
+        return mHasWidthModifier;
+    }
+
+    /** Returns true if this list contains a {@link HeightModifierOperation}. */
+    public boolean hasHeightModifier() {
+        return mHasHeightModifier;
+    }
+
+    /** Returns true if this list contains a horizontal min/max constraint modifier. */
+    public boolean hasWidthInModifier() {
+        return mHasWidthInModifier;
+    }
+
+    /** Returns true if this list contains a vertical min/max constraint modifier. */
+    public boolean hasHeightInModifier() {
+        return mHasHeightInModifier;
+    }
+
+    /** Returns true if this list contains padding or min/max constraint modifiers. */
+    public boolean hasPaddingOrConstraintModifier() {
+        return mHasPaddingOrConstraintModifier;
+    }
+
+    /** Returns true if this list contains any paintable decorator modifier. */
+    public boolean hasPaintableModifier() {
+        return mHasPaintableModifier;
+    }
+
+    /** Returns the first {@link AlignByModifierOperation} in this list, or {@code null}. */
+    public @Nullable AlignByModifierOperation getAlignByModifier() {
+        return mAlignByModifier;
+    }
+
+    /**
+     * Returns the first {@link CollapsiblePriorityModifierOperation} for the given orientation
+     * ({@link CollapsiblePriority#HORIZONTAL} or {@link CollapsiblePriority#VERTICAL}), or
+     * {@code null}.
+     */
+    public @Nullable CollapsiblePriorityModifierOperation getCollapsiblePriorityModifier(
+            int orientation) {
+        if (orientation == CollapsiblePriority.HORIZONTAL) {
+            return mHorizontalCollapsiblePriority;
+        } else if (orientation == CollapsiblePriority.VERTICAL) {
+            return mVerticalCollapsiblePriority;
+        }
+        return null;
+    }
 
     @Override
     public void materialize(
@@ -69,9 +225,9 @@ public class ComponentModifiers extends PaintOperation
         ArrayList<Operation> nested =
                 CoreDocument.nestContainers(expanded, true, context.getDocument());
 
-        mList.clear();
-        for (Operation op : nested) {
-            mList.add((ModifierOperation) op);
+        clear();
+        for (int i = 0; i < nested.size(); i++) {
+            add((ModifierOperation) nested.get(i));
         }
         result.add(this);
     }
@@ -133,6 +289,7 @@ public class ComponentModifiers extends PaintOperation
      */
     public void add(@NonNull ModifierOperation operation) {
         mList.add(operation);
+        trackModifierFlags(operation);
     }
 
     /**

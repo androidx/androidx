@@ -18,6 +18,7 @@ package androidx.compose.remote.core.operations.layout.animation;
 import androidx.annotation.RestrictTo;
 import androidx.compose.remote.core.PaintContext;
 import androidx.compose.remote.core.operations.layout.Component;
+import androidx.compose.remote.core.operations.layout.managers.LayoutManager;
 import androidx.compose.remote.core.operations.layout.measure.ComponentMeasure;
 import androidx.compose.remote.core.operations.paint.PaintBundle;
 
@@ -61,6 +62,8 @@ public class ParticleAnimation {
             }
             mAllParticles.put(component.getComponentId(), particles);
         }
+        boolean compositional = LayoutManager.isCompositionalMeasure(context);
+        float clampedProgress = compositional ? Math.max(0f, Math.min(1f, progress)) : progress;
         context.save();
         context.savePaint();
         for (int i = 0; i < particles.size(); i++) {
@@ -70,14 +73,16 @@ public class ParticleAnimation {
                     particle.r / 255f,
                     particle.g / 255f,
                     particle.b / 255f,
-                    (200 * (1 - progress)) / 255f);
+                    (200 * (1 - clampedProgress)) / 255f);
             context.applyPaint(mPaint);
             float dx = start.getX() + component.getWidth() * particle.x;
             float dy =
                     start.getY()
                             + component.getHeight() * particle.y
-                            + progress * 0.01f * component.getHeight();
-            float dr = (component.getHeight() + 60) * 0.15f * particle.radius + (30 * progress);
+                            + clampedProgress * 0.01f * component.getHeight();
+            float dr =
+                    (component.getHeight() + 60) * 0.15f * particle.radius
+                            + (30 * clampedProgress);
             context.drawCircle(dx, dy, dr);
         }
         context.restorePaint();

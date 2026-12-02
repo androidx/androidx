@@ -44,9 +44,22 @@ public class ZIndexModifierOperation extends DecoratorModifierOperation {
 
     public ZIndexModifierOperation(float value) {
         this.mValue = value;
+        this.mCurrentValue = Utils.isVariable(value) ? 0f : value;
     }
 
     public float getValue() {
+        return mCurrentValue;
+    }
+
+    /**
+     * Evaluates and returns the current z-index (resolving dynamic variables immediately so
+     * parent sorting sees the up-to-date value on Frame 1).
+     */
+    public float evaluateValue(@NonNull RemoteContext context) {
+        mCurrentValue = mValue;
+        if (Utils.isVariable(mValue) && context.mRemoteComposeState != null) {
+            mCurrentValue = context.mRemoteComposeState.getFloat(Utils.idFromNan(mValue));
+        }
         return mCurrentValue;
     }
 

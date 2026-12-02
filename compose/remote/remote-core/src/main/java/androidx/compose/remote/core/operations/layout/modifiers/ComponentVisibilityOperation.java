@@ -28,6 +28,7 @@ import androidx.compose.remote.core.documentation.DocumentationBuilder;
 import androidx.compose.remote.core.operations.layout.Component;
 import androidx.compose.remote.core.operations.layout.DecoratorComponent;
 import androidx.compose.remote.core.operations.layout.LayoutComponent;
+import androidx.compose.remote.core.operations.layout.managers.LayoutManager;
 import androidx.compose.remote.core.operations.utilities.StringSerializer;
 import androidx.compose.remote.core.serialize.MapSerializer;
 import androidx.compose.remote.core.serialize.SerializeTags;
@@ -84,7 +85,9 @@ public class ComponentVisibilityOperation extends Operation
     }
 
     @Override
-    public void write(@NonNull WireBuffer buffer) {}
+    public void write(@NonNull WireBuffer buffer) {
+        apply(buffer, mVisibilityId);
+    }
 
     /**
      * Write the operation to the buffer
@@ -168,7 +171,12 @@ public class ComponentVisibilityOperation extends Operation
 
     @Override
     public boolean evaluateInLayout(@NonNull RemoteContext context) {
+        boolean compositional = LayoutManager.isCompositionalMeasure(context);
+        int prevVisibility = mVisibility;
         updateVariables(context);
+        if (compositional) {
+            return mVisibility != prevVisibility;
+        }
         return isDirty();
     }
 

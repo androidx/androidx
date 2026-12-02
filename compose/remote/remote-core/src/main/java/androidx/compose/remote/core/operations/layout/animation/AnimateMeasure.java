@@ -109,7 +109,7 @@ public class AnimateMeasure {
         mVisibilityEasing.setTargetValue(1f);
 
         if (!isBeforeLayout()) {
-            component.mVisibility = target.getVisibility();
+            component.setCurrentVisibility(target.getVisibility());
         }
     }
 
@@ -308,7 +308,7 @@ public class AnimateMeasure {
         mComponent.setWidth(getWidth());
         mComponent.setHeight(getHeight());
         if (isDone()) {
-            mComponent.mVisibility = mTarget.getVisibility();
+            mComponent.setCurrentVisibility(mTarget.getVisibility());
         }
         mComponent.updateVariables(context);
 
@@ -527,7 +527,7 @@ public class AnimateMeasure {
         }
 
         if (isDone()) {
-            mComponent.mVisibility = mTarget.getVisibility();
+            mComponent.setCurrentVisibility(mTarget.getVisibility());
             mComponent.setX(mTarget.getX());
             mComponent.setY(mTarget.getY());
             mComponent.setWidth(mTarget.getW());
@@ -639,7 +639,7 @@ public class AnimateMeasure {
             mTarget.setH(targetH);
             mTarget.setVisibility(targetVisibility);
             if (!isBeforeLayout()) {
-                mComponent.mVisibility = targetVisibility;
+                mComponent.setCurrentVisibility(targetVisibility);
             }
             // We shouldn't reset the leftover animation time here
             // 1/ if we are eg fading out a component, and an updateTarget comes on, we don't want

@@ -41,7 +41,7 @@ public class HeightInModifierOperation extends DimensionInModifierOperation {
 
     @Override
     public void write(@NonNull WireBuffer buffer) {
-        apply(buffer, getMin(), getMax());
+        apply(buffer, getRawMin(), getRawMax());
     }
 
     /**

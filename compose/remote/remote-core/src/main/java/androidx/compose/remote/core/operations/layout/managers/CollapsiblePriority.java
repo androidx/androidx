@@ -41,10 +41,12 @@ public class CollapsiblePriority {
      */
     static float getPriority(Component c, int orientation) {
         if (c instanceof LayoutComponent) {
-            LayoutComponent lc = (LayoutComponent) c;
+            LayoutComponent layoutComponent = (LayoutComponent) c;
             CollapsiblePriorityModifierOperation priority =
-                    lc.selfOrModifier(CollapsiblePriorityModifierOperation.class);
-            if (priority != null && priority.getOrientation() == orientation) {
+                    layoutComponent
+                            .getComponentModifiers()
+                            .getCollapsiblePriorityModifier(orientation);
+            if (priority != null) {
                 return priority.getPriority();
             }
         }
@@ -83,13 +85,57 @@ public class CollapsiblePriority {
      */
     public static @NonNull ArrayList<Component> sortWithPriorities(
             @NonNull ArrayList<Component> components, int orientation) {
-        ArrayList<Component> sorted = new ArrayList<>(components);
-        sorted.sort(
-                (t1, t2) -> {
-                    float p1 = getPriority(t1, orientation);
-                    float p2 = getPriority(t2, orientation);
-                    return (int) (p2 - p1);
-                });
+        return sortWithPriorities(components, orientation, false);
+    }
+
+    /**
+     * Allocate and return a sorted array of components by their priorities.
+     *
+     * @param components the children components
+     * @param orientation the orientation (HORIZONTAL or VERTICAL)
+     * @param useFloatCompare when true, uses {@link Float#compare} instead of truncating
+     *     {@code (int)} cast
+     * @return list of components sorted by their priority in decreasing order
+     */
+    public static @NonNull ArrayList<Component> sortWithPriorities(
+            @NonNull ArrayList<Component> components, int orientation, boolean useFloatCompare) {
+        ArrayList<Component> sorted = new ArrayList<>(components.size());
+        sortInto(components, sorted, orientation, useFloatCompare);
         return sorted;
+    }
+
+    /**
+     * Copies {@code components} into {@code dest} and stably sorts them in decreasing priority
+     * order without per-call allocations.
+     */
+    public static void sortInto(
+            @NonNull ArrayList<Component> components,
+            @NonNull ArrayList<Component> dest,
+            int orientation,
+            boolean useFloatCompare) {
+        dest.clear();
+        int count = components.size();
+        for (int i = 0; i < count; i++) {
+            dest.add(components.get(i));
+        }
+        for (int i = 1; i < count; i++) {
+            Component key = dest.get(i);
+            float keyPriority = getPriority(key, orientation);
+            int j = i - 1;
+            while (j >= 0) {
+                float candidatePriority = getPriority(dest.get(j), orientation);
+                int cmp =
+                        useFloatCompare
+                                ? Float.compare(keyPriority, candidatePriority)
+                                : (int) (keyPriority - candidatePriority);
+                if (cmp > 0) {
+                    dest.set(j + 1, dest.get(j));
+                    j--;
+                } else {
+                    break;
+                }
+            }
+            dest.set(j + 1, key);
+        }
     }
 }

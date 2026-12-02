@@ -18,6 +18,7 @@ package androidx.compose.remote.core.operations.layout;
 import static androidx.compose.remote.core.documentation.DocumentedOperation.INT;
 
 import androidx.annotation.RestrictTo;
+import androidx.compose.remote.core.CoreDocument;
 import androidx.compose.remote.core.Operation;
 import androidx.compose.remote.core.Operations;
 import androidx.compose.remote.core.PaintContext;
@@ -29,6 +30,7 @@ import androidx.compose.remote.core.WireBuffer;
 import androidx.compose.remote.core.documentation.DocumentationBuilder;
 import androidx.compose.remote.core.operations.Header;
 import androidx.compose.remote.core.operations.layout.animation.RootAnimateMeasure;
+import androidx.compose.remote.core.operations.layout.managers.LayoutManager;
 import androidx.compose.remote.core.operations.layout.measure.ComponentMeasure;
 import androidx.compose.remote.core.operations.layout.measure.ComponentMeasurePool;
 import androidx.compose.remote.core.operations.layout.measure.FlatMeasurePass;
@@ -53,6 +55,17 @@ public class RootLayoutComponent extends Component {
     protected float mLastReportedOriginX = Float.NaN;
     protected float mLastReportedOriginY = Float.NaN;
     private MeasurePass mMeasurePass = null;
+    private @Nullable CoreDocument mDocument = null;
+
+    /** Associates this root layout component with its owning {@link CoreDocument}. */
+    public void setDocument(@Nullable CoreDocument document) {
+        mDocument = document;
+    }
+
+    /** Returns the owning {@link CoreDocument}, or null when detached. */
+    public @Nullable CoreDocument getDocument() {
+        return mDocument;
+    }
 
     private @NonNull MeasurePass getMeasurePass(@NonNull RemoteContext context) {
         boolean useFlat =
@@ -86,14 +99,19 @@ public class RootLayoutComponent extends Component {
     }
 
     private void resetSubTreeMeasureState(
-            @NonNull Component component, @NonNull MeasurePass measure) {
+            @NonNull Component component,
+            @NonNull MeasurePass measure,
+            boolean markDescendantsDirty) {
         ComponentMeasure m = measure.get(component);
         m.setVisibility(component.mVisibility);
         m.clearCache();
+        if (markDescendantsDirty) {
+            component.mNeedsMeasure = true;
+        }
 
         for (Operation op : component.getList()) {
             if (op instanceof Component) {
-                resetSubTreeMeasureState((Component) op, measure);
+                resetSubTreeMeasureState((Component) op, measure, markDescendantsDirty);
             }
         }
     }
@@ -103,11 +121,13 @@ public class RootLayoutComponent extends Component {
         if (mDirtyBoundaries.isEmpty()) {
             return;
         }
+        CoreDocument document = context.getDocument() != null ? context.getDocument() : mDocument;
+        boolean compositional = LayoutManager.isCompositionalMeasure(document);
         MeasurePass measurePass = getMeasurePass(context);
         measurePass.setContext(context);
         for (Component boundary : mDirtyBoundaries) {
             if (boundary.mNeedsMeasure) {
-                resetSubTreeMeasureState(boundary, measurePass);
+                resetSubTreeMeasureState(boundary, measurePass, compositional);
 
                 float w = boundary.getWidth();
                 float h = boundary.getHeight();
@@ -202,16 +222,28 @@ public class RootLayoutComponent extends Component {
         assignId(this);
     }
 
-    private void assignId(@NonNull Component component) {
+    private boolean assignId(@NonNull Component component) {
+        component.mRoot = this;
         if (component.getId() == -1) {
             mCurrentId--;
             component.setId(mCurrentId);
         }
-        for (Operation op : component.getList()) {
+        boolean hasDynamicComputes = false;
+        boolean hasChildWithComputedLayout = false;
+        java.util.ArrayList<Operation> list = component.getList();
+        for (int i = 0; i < list.size(); i++) {
+            Operation op = list.get(i);
+            if (op instanceof VariableSupport) {
+                hasDynamicComputes = true;
+            }
             if (op instanceof Component) {
-                assignId((Component) op);
+                if (assignId((Component) op)) {
+                    hasChildWithComputedLayout = true;
+                }
             }
         }
+        component.cacheFixedTreeFlags(hasDynamicComputes, hasChildWithComputedLayout);
+        return component.hasComputedLayout() || hasChildWithComputedLayout;
     }
 
     @Override
@@ -307,14 +339,25 @@ public class RootLayoutComponent extends Component {
                 m.layout(context, measurePass);
             }
         }
+        boolean compositional = isCompositionalMeasure();
+        float targetW = mWidth;
+        float targetH = mHeight;
         if (firstComponent != null) {
-            setWidth(firstComponent.getWidth());
-            setHeight(firstComponent.getHeight());
+            if (compositional) {
+                ComponentMeasure fm = measurePass.get(firstComponent);
+                targetW = fm.getW();
+                targetH = fm.getH();
+            } else {
+                setWidth(firstComponent.getWidth());
+                setHeight(firstComponent.getHeight());
+                targetW = mWidth;
+                targetH = mHeight;
+            }
         }
 
         self = measurePass.get(this);
-        self.setW(mWidth);
-        self.setH(mHeight);
+        self.setW(targetW);
+        self.setH(targetH);
 
         layout(context, measurePass);
         mDirtyBoundaries.clear();

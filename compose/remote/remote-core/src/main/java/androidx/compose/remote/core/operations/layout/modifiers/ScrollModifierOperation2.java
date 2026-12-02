@@ -48,6 +48,7 @@ import androidx.compose.remote.core.operations.layout.Component;
 import androidx.compose.remote.core.operations.layout.LayoutComponent;
 import androidx.compose.remote.core.operations.layout.ListActionsOperation;
 import androidx.compose.remote.core.operations.layout.ScrollDelegate;
+import androidx.compose.remote.core.operations.layout.managers.LayoutManager;
 import androidx.compose.remote.core.operations.utilities.StringSerializer;
 import androidx.compose.remote.core.semantics.ScrollableComponent;
 import androidx.compose.remote.core.serialize.MapSerializer;
@@ -206,10 +207,17 @@ public class ScrollModifierOperation2 extends ListActionsOperation
             return;
         }
         float position = context.getContext().getFloat(Utils.idFromNan(mPositionExpression));
+        boolean compositional = LayoutManager.isCompositionalMeasure(context);
         if (isVerticalScroll()) {
-            mScrollY = -Math.min(mMaxScrollY, position);
+            mScrollY =
+                    compositional
+                            ? -Math.max(0f, Math.min(mMaxScrollY, position))
+                            : -Math.min(mMaxScrollY, position);
         } else {
-            mScrollX = -Math.min(mMaxScrollX, position);
+            mScrollX =
+                    compositional
+                            ? -Math.max(0f, Math.min(mMaxScrollX, position))
+                            : -Math.min(mMaxScrollX, position);
         }
     }
 
@@ -306,14 +314,19 @@ public class ScrollModifierOperation2 extends ListActionsOperation
         mWidth = width;
         mHeight = height;
         float max = isVerticalScroll() ? mMaxScrollY : mMaxScrollX;
-        if (mTouchExpression != null) {
+        boolean compositional = LayoutManager.isCompositionalMeasure(context);
+        if (!compositional && mTouchExpression != null) {
             float maxScrollPosition = getMaxScrollPosition(component);
             if (maxScrollPosition > 0) {
                 max = Math.min(maxScrollPosition, max);
             }
         }
-        context.loadFloat(Utils.idFromNan(mMax), max);
-        context.loadFloat(Utils.idFromNan(mNotchMax), mContentDimension);
+        if (!compositional || Float.isNaN(mMax)) {
+            context.loadFloat(Utils.idFromNan(mMax), max);
+        }
+        if (!compositional || Float.isNaN(mNotchMax)) {
+            context.loadFloat(Utils.idFromNan(mNotchMax), mContentDimension);
+        }
         if (mEdgeEffectA != null) {
             mEdgeEffectA.setSize(mWidth, mHeight);
         }

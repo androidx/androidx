@@ -18,6 +18,7 @@ package androidx.compose.remote.core.operations.layout.measure;
 import androidx.annotation.RestrictTo;
 import androidx.compose.remote.core.RemoteContext;
 import androidx.compose.remote.core.operations.layout.Component;
+import androidx.compose.remote.core.operations.layout.managers.LayoutManager;
 
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
@@ -148,6 +149,10 @@ public class FlatMeasurePass extends MeasurePass {
         return super.contains(id);
     }
 
+    private boolean isCompositionalMeasure() {
+        return LayoutManager.isCompositionalMeasure(mContext);
+    }
+
     /**
      * Return the ComponentMeasure associated with a given component.
      * Direct O(1) constant-time array access using dense indexing.
@@ -157,6 +162,17 @@ public class FlatMeasurePass extends MeasurePass {
      */
     @Override
     public @NonNull ComponentMeasure get(@NonNull Component c) {
+        if (isCompositionalMeasure()) {
+            Component registered =
+                    mContext != null && mContext.getDocument() != null
+                            ? mContext.getDocument().getComponent(c.getComponentId())
+                            : null;
+            if (registered != c) {
+                ComponentMeasure fallback = super.get(c);
+                fallback.mGeneration = mGeneration;
+                return fallback;
+            }
+        }
         int idx = getLayoutIndex(c);
         if (idx >= mMetrics.length) {
             ComponentMeasure[] expanded = new ComponentMeasure[idx + 16];
@@ -169,6 +185,7 @@ public class FlatMeasurePass extends MeasurePass {
                 measure.reset(c.getComponentId(), c.getX(), c.getY(),
                         c.getWidth(), c.getHeight(), c.mVisibility);
                 measure.mGeneration = mGeneration;
+                measure.mInternalLayoutIndex = idx;
             }
             return measure;
         }

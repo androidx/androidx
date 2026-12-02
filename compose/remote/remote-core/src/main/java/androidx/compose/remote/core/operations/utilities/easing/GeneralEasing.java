@@ -63,6 +63,9 @@ public class GeneralEasing extends Easing {
             case EASE_OUT_BOUNCE:
                 mEasingCurve = new BounceCurve(type);
                 break;
+            case EASE_OUT_ELASTIC:
+                mEasingCurve = new ElasticOutCurve();
+                break;
         }
     }
 
