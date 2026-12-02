@@ -43,12 +43,14 @@ import android.content.Context;
 import android.os.ParcelFileDescriptor;
 import android.os.SystemClock;
 
+import androidx.annotation.OptIn;
 import androidx.appsearch.app.AppSearchAccount;
 import androidx.appsearch.app.AppSearchBatchResult;
 import androidx.appsearch.app.AppSearchBlobHandle;
 import androidx.appsearch.app.AppSearchResult;
 import androidx.appsearch.app.AppSearchSchema;
 import androidx.appsearch.app.EmbeddingVector;
+import androidx.appsearch.app.ExperimentalAppSearchApi;
 import androidx.appsearch.app.GenericDocument;
 import androidx.appsearch.app.GetByDocumentIdRequest;
 import androidx.appsearch.app.GetSchemaResponse;
@@ -80,6 +82,7 @@ import androidx.appsearch.localstorage.visibilitystore.CallerAccess;
 import androidx.appsearch.localstorage.visibilitystore.VisibilityChecker;
 import androidx.appsearch.localstorage.visibilitystore.VisibilityStore;
 import androidx.appsearch.localstorage.visibilitystore.VisibilityToDocumentConverter;
+import androidx.appsearch.localstorage.visibilitystore.VisibilityUtil;
 import androidx.appsearch.observer.DocumentChangeInfo;
 import androidx.appsearch.observer.ObserverSpec;
 import androidx.appsearch.observer.SchemaChangeInfo;
@@ -13770,6 +13773,328 @@ public class AppSearchImplTest {
                 /*callStatsBuilder=*/ null);
         assertThat(mAppSearchImpl.getAndResetNeedsPersistType())
                 .isEqualTo(PersistType.Code.FULL);
+    }
+
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_SCHEMA_VISIBLE_TO_PACKAGE_WITH_TAGS)
+    @OptIn(markerClass = ExperimentalAppSearchApi.class)
+    public void testSamePackageTagRestriction_localReadsDelegateToVisibilityChecker()
+            throws Exception {
+        mAppSearchImpl.close();
+        File tempFolder = mTemporaryFolder.newFolder();
+        VisibilityChecker tagDenyingChecker = new VisibilityChecker() {
+            @Override
+            public boolean isSchemaSearchableByCaller(
+                    @NonNull CallerAccess callerAccess,
+                    @NonNull String packageName,
+                    @NonNull String prefixedSchema,
+                    @NonNull VisibilityStore visibilityStore) {
+                return !VisibilityUtil.hasTagRestrictionForPackage(
+                        visibilityStore.getVisibility(prefixedSchema), packageName);
+            }
+
+            @Override
+            public boolean doesCallerHaveSystemAccess(
+                    @NonNull String callerPackageName, int callerUid) {
+                return false;
+            }
+
+            @Override
+            public boolean isPrivateComputeCoreUid(int uid) {
+                return false;
+            }
+        };
+        mAppSearchImpl = AppSearchImpl.create(
+                tempFolder,
+                mUnlimitedConfig,
+                new AppSearchUserPlugins.Builder()
+                        .setVisibilityChecker(tagDenyingChecker)
+                        .setRevocableFileDescriptorStore(
+                                new JetpackRevocableFileDescriptorStore(mUnlimitedConfig))
+                        .build(),
+                ALWAYS_OPTIMIZE);
+
+        AppSearchSchema restrictedSchema = new AppSearchSchema.Builder("RestrictedType")
+                .addProperty(new AppSearchSchema.StringPropertyConfig.Builder("body")
+                        .setCardinality(AppSearchSchema.PropertyConfig.CARDINALITY_OPTIONAL)
+                        .setTokenizerType(
+                                AppSearchSchema.StringPropertyConfig.TOKENIZER_TYPE_PLAIN)
+                        .setIndexingType(
+                                AppSearchSchema.StringPropertyConfig.INDEXING_TYPE_PREFIXES)
+                        .build())
+                .build();
+        AppSearchSchema unrestrictedSchema = new AppSearchSchema.Builder("UnrestrictedType")
+                .addProperty(new AppSearchSchema.StringPropertyConfig.Builder("body")
+                        .setCardinality(AppSearchSchema.PropertyConfig.CARDINALITY_OPTIONAL)
+                        .setTokenizerType(
+                                AppSearchSchema.StringPropertyConfig.TOKENIZER_TYPE_PLAIN)
+                        .setIndexingType(
+                                AppSearchSchema.StringPropertyConfig.INDEXING_TYPE_PREFIXES)
+                        .build())
+                .build();
+
+        SchemaVisibilityConfig ownPackageTagConfig = new SchemaVisibilityConfig.Builder()
+                .setAllowedPackageWithTags(
+                        new PackageIdentifier("package", new byte[32]),
+                        ImmutableSet.of("tagA"))
+                .build();
+        InternalSetSchemaResponse setSchemaResponse = mAppSearchImpl.setSchema(
+                "package",
+                "database",
+                ImmutableList.of(restrictedSchema, unrestrictedSchema),
+                ImmutableList.of(
+                        new InternalVisibilityConfig.Builder("RestrictedType")
+                                .setNotDisplayedBySystem(true)
+                                .addVisibleToConfig(ownPackageTagConfig)
+                                .build()),
+                /*accountPropertyPaths=*/ Collections.emptyMap(),
+                /*forceOverride=*/ false,
+                /*version=*/ 0,
+                /*callingUid=*/ InternalVisibilityConfig.INVALID_UID,
+                /*setSchemaStatsBuilder=*/ null,
+                /*callStatsBuilder=*/ null);
+        assertThat(setSchemaResponse.isSuccess()).isTrue();
+
+        GenericDocument restrictedDoc = new GenericDocument.Builder<>("ns", "id1", "RestrictedType")
+                .setPropertyString("body", "secretword")
+                .build();
+        GenericDocument unrestrictedDoc =
+                new GenericDocument.Builder<>("ns", "id2", "UnrestrictedType")
+                        .setPropertyString("body", "publicword")
+                        .build();
+        mAppSearchImpl.putDocument("package", "database", restrictedDoc,
+                /*sendChangeNotifications=*/ false, /*logger=*/ null, /*callStatsBuilder=*/ null);
+        mAppSearchImpl.putDocument("package", "database", unrestrictedDoc,
+                /*sendChangeNotifications=*/ false, /*logger=*/ null, /*callStatsBuilder=*/ null);
+
+        CallerAccess selfAccess = new CallerAccess("package");
+
+        GetSchemaResponse schemaResponse = mAppSearchImpl.getSchema(
+                "package", "database", selfAccess, /*callStatsBuilder=*/ null);
+        assertThat(schemaResponse.getSchemas()).containsExactly(unrestrictedSchema);
+
+        AppSearchBatchResult<String, GenericDocument> batchResult =
+                mAppSearchImpl.batchGetDocuments(
+                        "package",
+                        "database",
+                        new GetByDocumentIdRequest.Builder("ns").addIds("id1", "id2").build(),
+                        selfAccess,
+                        /*callStatsBuilder=*/ null);
+        assertThat(batchResult.getSuccesses()).containsExactly("id2", unrestrictedDoc);
+        assertThat(batchResult.getFailures().get("id1").getResultCode())
+                .isEqualTo(AppSearchResult.RESULT_NOT_FOUND);
+
+        SearchResultPage page = mAppSearchImpl.query(
+                "package",
+                "database",
+                /*queryExpression=*/ "",
+                new SearchSpec.Builder().build(),
+                selfAccess,
+                /*logger=*/ null,
+                /*callStatsBuilder=*/ null);
+        assertThat(page.getResults()).hasSize(1);
+        assertThat(page.getResults().get(0).getGenericDocument()).isEqualTo(unrestrictedDoc);
+
+        List<SearchSuggestionResult> suggestions = mAppSearchImpl.searchSuggestion(
+                "package",
+                "database",
+                /*suggestionQueryExpression=*/ "s",
+                new SearchSuggestionSpec.Builder(/*totalResultCount=*/ 10).build(),
+                selfAccess,
+                /*callStatsBuilder=*/ null);
+        assertThat(suggestions).isEmpty();
+
+        List<SearchSuggestionResult> publicSuggestions = mAppSearchImpl.searchSuggestion(
+                "package",
+                "database",
+                /*suggestionQueryExpression=*/ "p",
+                new SearchSuggestionSpec.Builder(/*totalResultCount=*/ 10).build(),
+                selfAccess,
+                /*callStatsBuilder=*/ null);
+        assertThat(publicSuggestions).hasSize(1);
+        assertThat(publicSuggestions.get(0).getSuggestedResult()).isEqualTo("publicword");
+
+        // Blob openReadBlob also delegates to VisibilityChecker for own-package tag restrictions.
+        byte[] data = generateRandomBytes(1024);
+        byte[] digest = calculateDigest(data);
+        AppSearchBlobHandle restrictedHandle =
+                AppSearchBlobHandle.createWithSha256(digest, "package", "database", "restrictedNs");
+        AppSearchBlobHandle unrestrictedHandle =
+                AppSearchBlobHandle.createWithSha256(
+                        digest, "package", "database", "unrestrictedNs");
+        for (AppSearchBlobHandle handle : ImmutableList.of(restrictedHandle, unrestrictedHandle)) {
+            try (ParcelFileDescriptor writePfd = mAppSearchImpl.openWriteBlob(
+                    "package",
+                    "database",
+                    handle,
+                    /*callingUid=*/ InternalVisibilityConfig.INVALID_UID,
+                    /*callStatsBuilder=*/ null);
+                    OutputStream out = new ParcelFileDescriptor.AutoCloseOutputStream(writePfd)) {
+                out.write(data);
+            }
+            mAppSearchImpl.commitBlob(
+                    "package",
+                    "database",
+                    handle,
+                    /*symmetricKey=*/ null,
+                    /*aeadParams=*/ null,
+                    /*ownerTag=*/ null,
+                    /*callStatsBuilder=*/ null);
+        }
+        mAppSearchImpl.setBlobNamespaceVisibility(
+                "package",
+                "database",
+                ImmutableList.of(
+                        new InternalVisibilityConfig.Builder("restrictedNs")
+                                .setNotDisplayedBySystem(true)
+                                .addVisibleToConfig(ownPackageTagConfig)
+                                .build()),
+                /*callingUid=*/ InternalVisibilityConfig.INVALID_UID,
+                /*callStatsBuilder=*/ null);
+        AppSearchException exception = assertThrows(
+                AppSearchException.class,
+                () -> mAppSearchImpl.openReadBlob(
+                        "package",
+                        "database",
+                        restrictedHandle,
+                        selfAccess,
+                        /*callStatsBuilder=*/ null));
+        assertThat(exception.getResultCode()).isEqualTo(AppSearchResult.RESULT_NOT_FOUND);
+
+        byte[] readBytes = new byte[data.length];
+        try (ParcelFileDescriptor readPfd = mAppSearchImpl.openReadBlob(
+                "package",
+                "database",
+                unrestrictedHandle,
+                selfAccess,
+                /*callStatsBuilder=*/ null);
+                InputStream in = new ParcelFileDescriptor.AutoCloseInputStream(readPfd)) {
+            assertThat(in.read(readBytes)).isEqualTo(data.length);
+        }
+        assertThat(readBytes).isEqualTo(data);
+    }
+
+    @Test
+    @RequiresFlagsEnabled({
+        Flags.FLAG_ENABLE_SCHEMA_VISIBLE_TO_PACKAGE_WITH_TAGS,
+        Flags.FLAG_ENABLE_COMMIT_ENCRYPTED_BLOB
+    })
+    @OptIn(markerClass = ExperimentalAppSearchApi.class)
+    public void testSamePackageTagRestriction_rewrapBlobKeyDelegatesToVisibilityChecker()
+            throws Exception {
+        mAppSearchImpl.close();
+        File tempFolder = mTemporaryFolder.newFolder();
+        LaunchVmFeatures launchVmFeatures = new LaunchVmFeatures();
+        launchVmFeatures.setVmEnabled(true);
+        VisibilityChecker tagDenyingChecker = new VisibilityChecker() {
+            @Override
+            public boolean isSchemaSearchableByCaller(
+                    @NonNull CallerAccess callerAccess,
+                    @NonNull String packageName,
+                    @NonNull String prefixedSchema,
+                    @NonNull VisibilityStore visibilityStore) {
+                return !VisibilityUtil.hasTagRestrictionForPackage(
+                        visibilityStore.getVisibility(prefixedSchema), packageName);
+            }
+
+            @Override
+            public boolean doesCallerHaveSystemAccess(
+                    @NonNull String callerPackageName, int callerUid) {
+                return false;
+            }
+
+            @Override
+            public boolean isPrivateComputeCoreUid(int uid) {
+                return false;
+            }
+        };
+        mAppSearchImpl = AppSearchImpl.create(
+                tempFolder,
+                mUnlimitedConfig,
+                new AppSearchUserPlugins.Builder()
+                        .setVisibilityChecker(tagDenyingChecker)
+                        .setRevocableFileDescriptorStore(
+                                new JetpackRevocableFileDescriptorStore(mUnlimitedConfig))
+                        .setIcingSearchEngine(
+                                new FakeVmIcingSearchEngine(
+                                        mUnlimitedConfig.toIcingSearchEngineOptions(
+                                                tempFolder.getAbsolutePath(),
+                                                /*isVmEnabled=*/ true)))
+                        .setLaunchVmFeatures(launchVmFeatures)
+                        .build(),
+                ALWAYS_OPTIMIZE);
+
+        SchemaVisibilityConfig ownPackageTagConfig = new SchemaVisibilityConfig.Builder()
+                .setAllowedPackageWithTags(
+                        new PackageIdentifier("package", new byte[] {1}),
+                        ImmutableSet.of("tagA"))
+                .build();
+        byte[] data = generateRandomBytes(1024);
+        byte[] digest = calculateDigest(data);
+        byte[] symmetricKey = generateRandomBytes(32);
+        byte[] aeadParams = new byte[] {5, 6, 7, 8};
+        byte[] ownerTag = new byte[] {9, 10};
+        AppSearchBlobHandle restrictedHandle =
+                AppSearchBlobHandle.createWithSha256(digest, "package", "database", "restrictedNs");
+        AppSearchBlobHandle unrestrictedHandle =
+                AppSearchBlobHandle.createWithSha256(
+                        digest, "package", "database", "unrestrictedNs");
+        for (AppSearchBlobHandle handle : ImmutableList.of(restrictedHandle, unrestrictedHandle)) {
+            try (ParcelFileDescriptor writePfd = mAppSearchImpl.openWriteBlob(
+                    "package",
+                    "database",
+                    handle,
+                    /*callingUid=*/ InternalVisibilityConfig.INVALID_UID,
+                    /*callStatsBuilder=*/ null);
+                    OutputStream out = new ParcelFileDescriptor.AutoCloseOutputStream(writePfd)) {
+                out.write(data);
+            }
+            mAppSearchImpl.commitBlob(
+                    "package",
+                    "database",
+                    handle,
+                    symmetricKey,
+                    aeadParams,
+                    ownerTag,
+                    /*callStatsBuilder=*/ null);
+        }
+        mAppSearchImpl.setBlobNamespaceVisibility(
+                "package",
+                "database",
+                ImmutableList.of(
+                        new InternalVisibilityConfig.Builder("restrictedNs")
+                                .setNotDisplayedBySystem(true)
+                                .addVisibleToConfig(ownPackageTagConfig)
+                                .build()),
+                /*callingUid=*/ InternalVisibilityConfig.INVALID_UID,
+                /*callStatsBuilder=*/ null);
+
+        CallerAccess selfAccess = new CallerAccess("package");
+        byte[] serverPublicKey = generateRandomBytes(32);
+        byte[] serverAttestation = generateRandomBytes(16);
+
+        AppSearchException exception = assertThrows(
+                AppSearchException.class,
+                () -> mAppSearchImpl.rewrapBlobKey(
+                        "package",
+                        "database",
+                        restrictedHandle,
+                        selfAccess,
+                        serverPublicKey,
+                        serverAttestation,
+                        /*callStatsBuilder=*/ null));
+        assertThat(exception.getResultCode()).isEqualTo(AppSearchResult.RESULT_NOT_FOUND);
+
+        WrappedBlobEncryptionKey key = mAppSearchImpl.rewrapBlobKey(
+                "package",
+                "database",
+                unrestrictedHandle,
+                selfAccess,
+                serverPublicKey,
+                serverAttestation,
+                /*callStatsBuilder=*/ null);
+        assertThat(key.getWrappedDek()).isEqualTo(symmetricKey);
+        assertThat(key.getAeadParams()).isEqualTo(aeadParams);
     }
 
     /**

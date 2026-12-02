@@ -305,6 +305,12 @@ public final class SchemaVisibilityConfig extends AbstractSafeParcelable {
          * independent modules to share a schema with only some of them, rather than with the
          * whole package as {@link #addAllowedPackage} does.
          *
+         * <p>When a schema restricts a package with this method (including its own package),
+         * callers from that package must present one of the configured attribution tags to read
+         * the schema, even if the package holds system global-search access and the schema is
+         * displayed by the system via
+         * {@link SetSchemaRequest.Builder#setSchemaTypeDisplayedBySystem}.
+         *
          * <p>You can call this method for several packages. Calling it again for the same
          * {@link PackageIdentifier} replaces the attribution tags that were set for that package.
          * Use {@link #clearAllowedPackageWithTags} to remove a single package.
