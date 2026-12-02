@@ -144,6 +144,9 @@ abstract class GenerateTestConfigurationTask : DefaultTask() {
             if (additionalTags.get().contains("compose")) {
                 configBuilder.tag("compose_tests")
             }
+            if (additionalApkKeys.get().contains("chrome")) {
+                configBuilder.tag("chrome_webview_tests")
+            }
         }
         additionalTags.get().forEach { configBuilder.tag(it) }
         instrumentationArgs.get().forEach { (key, value) ->
