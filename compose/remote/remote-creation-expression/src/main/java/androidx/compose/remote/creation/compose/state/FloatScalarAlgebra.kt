@@ -26,7 +26,16 @@ internal object FloatAlgebra :
 
     override fun isOne(value: Float): Boolean = value == 1f
 
+    override fun isNegOne(value: Float): Boolean = value == -1f
+
     override fun constantsEqualExact(a: Float, b: Float): Boolean = a.toRawBits() == b.toRawBits()
+
+    override fun tryNegateConstant(value: Float): Float? = if (value.isFinite()) -value else null
+
+    override fun tryFlipNegativeAdditiveConstant(value: Float): Float? =
+        if (value.isFinite() && value < 0f) -value else null
+
+    override val canAbsorbNegationInDiv: Boolean = true
 
     override fun isDeterministic(expr: RemoteFloat): Boolean = expr.cacheKey.isDeterministic()
 

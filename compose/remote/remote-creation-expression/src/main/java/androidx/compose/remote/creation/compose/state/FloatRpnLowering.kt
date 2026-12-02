@@ -77,6 +77,13 @@ internal fun lowerFloatNegation(
     operand: RemoteFloat,
 ): FloatArray {
     if (
+        operand is UnaryRemoteFloatOp &&
+            operand.op == RemoteFloatOperationKey.UnaryMinus &&
+            !operand.hasBeenWrittenToDoc(creationState)
+    ) {
+        return operand.operand.arrayForCreationState(creationState)
+    }
+    if (
         operand is BinaryRemoteFloatOp &&
             (operand.op == RemoteFloatOperationKey.Times ||
                 operand.op == RemoteFloatOperationKey.Div) &&

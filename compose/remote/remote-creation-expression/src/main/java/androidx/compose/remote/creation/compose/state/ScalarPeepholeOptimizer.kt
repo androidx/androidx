@@ -82,7 +82,39 @@ internal interface ScalarAlgebra<T : Any, E, Op : RemoteOperation, Cond> {
 
     fun isOne(value: T): Boolean
 
+    /** Returns `true` when [value] equals `-1`, enabling `x * -1 -> -x` and `x / -1 -> -x`. */
+    fun isNegOne(value: T): Boolean = false
+
     fun constantsEqualExact(a: T, b: T): Boolean
+
+    /**
+     * Returns `-value` when negating [value] is safe to fold into a sibling factor or divisor, or
+     * `null` if negation should not be absorbed (for example, non-finite floats).
+     */
+    fun tryNegateConstant(value: T): T? = null
+
+    /**
+     * Returns `-value` when [value] is a negative additive constant that can be canonicalized to
+     * its positive magnitude (`x + (-c) -> x - c` and `x - (-c) -> x + c`), or `null` otherwise.
+     */
+    fun tryFlipNegativeAdditiveConstant(value: T): T? = null
+
+    /**
+     * Whether unary negation can be absorbed across division (`(-a) / (-b) -> a / b`, `(-a) / c ->
+     * a / (-c)`, `c / (-a) -> (-c) / a`). `true` for IEEE-754 [Float], `false` for wrapping 32-bit
+     * [Int] where `Int.MIN_VALUE` breaks sign symmetry.
+     */
+    val canAbsorbNegationInDiv: Boolean
+        get() = false
+
+    /** Checks whether binary [op] is commutative for constant-to-RHS canonicalization. */
+    fun isCommutative(op: Op): Boolean {
+        val kind = classifyBinaryOp(op)
+        return kind == AlgebraicOpKind.Add ||
+            kind == AlgebraicOpKind.Mul ||
+            kind == AlgebraicOpKind.Idempotent ||
+            kind == AlgebraicOpKind.SelfZero
+    }
 
     /** Checks whether evaluating [expr] twice in the same frame yields identical values. */
     fun isDeterministic(expr: E): Boolean
@@ -215,9 +247,9 @@ internal class ScalarPeepholeOptimizer<T : Any, E, Op : RemoteOperation, Cond>(
             }
         }
 
-        // 1. Simplify double negation (-(-x) -> x).
+        // 1. Generic negation rules (`-(-x) -> x`, `-(a - b) -> b - a`, `-(x + c) -> (-x) - c`).
         if (algebra.classifyUnaryOp(op) == AlgebraicOpKind.Neg) {
-            algebra.tryMatchUnaryNeg(operand)?.let {
+            trySimplifyNegation(operand)?.let {
                 return it
             }
         }
@@ -276,6 +308,56 @@ internal class ScalarPeepholeOptimizer<T : Any, E, Op : RemoteOperation, Cond>(
             directEval = directEval,
         )
 
+    private fun trySimplifyNegation(operand: E): E? {
+        // `-(-x) -> x`
+        algebra.tryMatchUnaryNeg(operand)?.let {
+            return it
+        }
+        // `-(a - b) -> b - a`, `-((-x) + c) -> x - c`, `-(x + c) -> (-x) - c`,
+        // `-(x - c) -> (-x) + c`
+        val firstAdditive = algebra.tryMatchAdditive(operand) ?: return null
+        val firstConst = algebra.getConstantFrom(firstAdditive.right)
+        if (firstConst == null) {
+            return if (firstAdditive.kind == AlgebraicOpKind.Sub) {
+                algebra.sub(firstAdditive.right, firstAdditive.left)
+            } else {
+                null
+            }
+        }
+        // Peel chained trailing-constant additions/subtractions iteratively so deep overflowing
+        // float chains (`(((x + MAX) + MAX) + ...)`) never blow the call stack.
+        val trailingConsts = ArrayList<T>(4)
+        val wasSub = ArrayList<Boolean>(4)
+        trailingConsts.add(firstConst)
+        wasSub.add(firstAdditive.kind == AlgebraicOpKind.Sub)
+        var base = firstAdditive.left
+        while (true) {
+            val nextAdditive = algebra.tryMatchAdditive(base) ?: break
+            val nextConst = algebra.getConstantFrom(nextAdditive.right) ?: break
+            trailingConsts.add(nextConst)
+            wasSub.add(nextAdditive.kind == AlgebraicOpKind.Sub)
+            base = nextAdditive.left
+        }
+        var acc =
+            algebra.tryMatchUnaryNeg(base)
+                ?: algebra
+                    .tryMatchAdditive(base)
+                    ?.takeIf { it.kind == AlgebraicOpKind.Sub }
+                    ?.let {
+                        algebra.sub(it.right, it.left)
+                    }
+                ?: algebra.neg(base)
+        for (i in trailingConsts.lastIndex downTo 0) {
+            acc =
+                if (wasSub[i]) {
+                    algebra.addConst(acc, trailingConsts[i])
+                } else {
+                    algebra.subConst(acc, trailingConsts[i])
+                }
+        }
+        return acc
+    }
+
     private fun simplifyBinaryOpInternal(
         op: Op,
         left: E?,
@@ -316,10 +398,61 @@ internal class ScalarPeepholeOptimizer<T : Any, E, Op : RemoteOperation, Cond>(
         // At most one operand is a constant below: when rConst != null, left != null; when
         // lConst != null, right != null.
 
-        // 3. Algebraic identities and canonical constant placement (constants on RHS).
+        // 3. Algebraic identities, canonical constant placement (constants on RHS), and sign
+        //    absorption with constants.
+        trySimplifyIdentityOrConstPlacement(op, kind, left, lConst, right, rConst, directEval)
+            ?.let {
+                return it
+            }
+
+        // 4. Reassociate trailing constants at creation time (`(x op1 c1) op2 c2`).
+        if (rConst != null) {
+            tryFoldTrailingConstant(kind, left!!, rConst)?.let {
+                return it
+            }
+        }
+
+        // 5. Lift binary op across constant-branch Select nodes before materializing constant
+        //    wrappers.
+        tryLiftBinaryOverSelect(op, left, lConst, right, rConst, directEval)?.let {
+            return it
+        }
+
+        val leftExpr = left ?: algebra.wrapConstant(lConst!!)
+        val rightExpr = right ?: algebra.wrapConstant(rConst!!)
+
+        // 6. Negation absorption across dynamic operands (`a + (-b)`, `a - (-b)`, `(-a) * (-b)`).
+        if (lConst == null && rConst == null) {
+            tryAbsorbDynamicNegation(kind, leftExpr, rightExpr)?.let {
+                return it
+            }
+        }
+
+        // 7. Generic DAG simplifications (additive cancellation, idempotent, self-zero).
+        trySimplifyAlgebraicDag(kind, leftExpr, rightExpr)?.let {
+            return it
+        }
+
+        return algebra.buildRawBinaryOp(op, leftExpr, rightExpr)
+    }
+
+    private fun trySimplifyIdentityOrConstPlacement(
+        op: Op,
+        kind: AlgebraicOpKind,
+        left: E?,
+        lConst: T?,
+        right: E?,
+        rConst: T?,
+        directEval: (T, T) -> T,
+    ): E? {
         when (kind) {
             AlgebraicOpKind.Add -> {
-                if (rConst != null && algebra.isZero(rConst)) return left!!
+                if (rConst != null) {
+                    if (algebra.isZero(rConst)) return left!!
+                    algebra.tryFlipNegativeAdditiveConstant(rConst)?.let { pos ->
+                        return algebra.subConst(left!!, pos)
+                    }
+                }
                 if (lConst != null) {
                     return if (algebra.isZero(lConst)) {
                         right!!
@@ -329,7 +462,12 @@ internal class ScalarPeepholeOptimizer<T : Any, E, Op : RemoteOperation, Cond>(
                 }
             }
             AlgebraicOpKind.Sub -> {
-                if (rConst != null && algebra.isZero(rConst)) return left!!
+                if (rConst != null) {
+                    if (algebra.isZero(rConst)) return left!!
+                    algebra.tryFlipNegativeAdditiveConstant(rConst)?.let { pos ->
+                        return algebra.addConst(left!!, pos)
+                    }
+                }
                 if (lConst != null) {
                     return if (algebra.isZero(lConst)) {
                         algebra.neg(right!!)
@@ -339,7 +477,21 @@ internal class ScalarPeepholeOptimizer<T : Any, E, Op : RemoteOperation, Cond>(
                 }
             }
             AlgebraicOpKind.Mul -> {
-                if (rConst != null && algebra.isOne(rConst)) return left!!
+                if (rConst != null) {
+                    if (algebra.isOne(rConst)) return left!!
+                    if (algebra.isNegOne(rConst)) {
+                        tryFoldTrailingConstant(kind, left!!, rConst)?.let {
+                            return it
+                        }
+                        return algebra.neg(left)
+                    }
+                    val negLeft = algebra.tryMatchUnaryNeg(left!!)
+                    if (negLeft != null) {
+                        algebra.tryNegateConstant(rConst)?.let { negC ->
+                            return algebra.mulConst(negLeft, negC)
+                        }
+                    }
+                }
                 if (lConst != null) {
                     return if (algebra.isOne(lConst)) {
                         right!!
@@ -349,20 +501,53 @@ internal class ScalarPeepholeOptimizer<T : Any, E, Op : RemoteOperation, Cond>(
                 }
             }
             AlgebraicOpKind.Div -> {
-                if (rConst != null && algebra.isOne(rConst)) return left!!
+                if (rConst != null) {
+                    if (algebra.isOne(rConst)) return left!!
+                    if (algebra.isNegOne(rConst)) {
+                        tryFoldTrailingConstant(kind, left!!, rConst)?.let {
+                            return it
+                        }
+                        return algebra.neg(left)
+                    }
+                    if (algebra.canAbsorbNegationInDiv && !algebra.isZero(rConst)) {
+                        val negLeft = algebra.tryMatchUnaryNeg(left!!)
+                        if (negLeft != null) {
+                            algebra.tryNegateConstant(rConst)?.let { negC ->
+                                return algebra.divConst(negLeft, negC)
+                            }
+                        }
+                    }
+                }
+                if (lConst != null && algebra.canAbsorbNegationInDiv) {
+                    val negRight = algebra.tryMatchUnaryNeg(right!!)
+                    if (negRight != null) {
+                        algebra.tryNegateConstant(lConst)?.let { negC ->
+                            return algebra.div(algebra.wrapConstant(negC), negRight)
+                        }
+                    }
+                }
+            }
+            AlgebraicOpKind.Idempotent,
+            AlgebraicOpKind.SelfZero -> {
+                // Canonicalize commutative `c op x -> x op c` so trailing-constant folding and
+                // cache-key deduplication match regardless of operand order.
+                if (lConst != null && algebra.isCommutative(op)) {
+                    return simplifyBinaryOpRightConst(op, right!!, lConst, directEval)
+                }
             }
             else -> {}
         }
+        return null
+    }
 
-        // 4. Reassociate trailing constants at creation time ((x op1 c1) op2 c2).
-        if (rConst != null) {
-            tryFoldTrailingConstant(kind, left!!, rConst)?.let {
-                return it
-            }
-        }
-
-        // 5. Lift binary op across constant-branch Select nodes before materializing constant
-        //    wrappers.
+    private fun tryLiftBinaryOverSelect(
+        op: Op,
+        left: E?,
+        lConst: T?,
+        right: E?,
+        rConst: T?,
+        directEval: (T, T) -> T,
+    ): E? {
         if (lConst != null) {
             algebra.tryMatchConstantSelect(right!!)?.let { rSel ->
                 foldSelectWithConstant(op, lConst, rSel, isLeftConstant = true, directEval)?.let {
@@ -391,51 +576,75 @@ internal class ScalarPeepholeOptimizer<T : Any, E, Op : RemoteOperation, Cond>(
                 }
             }
         }
-
-        val leftExpr = left ?: algebra.wrapConstant(lConst!!)
-        val rightExpr = right ?: algebra.wrapConstant(rConst!!)
-
-        // 6. Operation-specific DAG simplifications (additive cancellation, idempotent ops).
-        val simplified =
-            when (kind) {
-                AlgebraicOpKind.Add ->
-                    trySimplifyMatchingOppositeSignTerms(leftExpr, rightExpr, subtractRight = false)
-                AlgebraicOpKind.Sub ->
-                    trySimplifyMatchingOppositeSignTerms(leftExpr, rightExpr, subtractRight = true)
-                AlgebraicOpKind.Idempotent ->
-                    if (
-                        algebra.getCacheKey(leftExpr) == algebra.getCacheKey(rightExpr) &&
-                            algebra.isDeterministic(leftExpr) &&
-                            algebra.isDeterministic(rightExpr)
-                    ) {
-                        if (
-                            leftExpr is MutableRemoteValue<*> && rightExpr !is MutableRemoteValue<*>
-                        ) {
-                            rightExpr
-                        } else {
-                            leftExpr
-                        }
-                    } else {
-                        null
-                    }
-                AlgebraicOpKind.SelfZero ->
-                    if (
-                        algebra.getCacheKey(leftExpr) == algebra.getCacheKey(rightExpr) &&
-                            algebra.isDeterministic(leftExpr) &&
-                            algebra.isDeterministic(rightExpr)
-                    ) {
-                        algebra.wrapConstant(algebra.zero)
-                    } else {
-                        null
-                    }
-                else -> null
-            }
-        if (simplified != null) {
-            return simplified
-        }
-
-        return algebra.buildRawBinaryOp(op, leftExpr, rightExpr)
+        return null
     }
+
+    private fun tryAbsorbDynamicNegation(kind: AlgebraicOpKind, left: E, right: E): E? {
+        val negLeft = algebra.tryMatchUnaryNeg(left)
+        val negRight = algebra.tryMatchUnaryNeg(right)
+        return when (kind) {
+            AlgebraicOpKind.Add ->
+                when {
+                    // `a + (-b) -> a - b` (including `(-a) + (-b) -> (-a) - b`)
+                    negRight != null -> algebra.sub(left, negRight)
+                    // `(-a) + b -> b - a` (non-constant `b`; `(-a) + c` stays canonical for `c -
+                    // a`)
+                    negLeft != null -> algebra.sub(right, negLeft)
+                    else -> null
+                }
+            AlgebraicOpKind.Sub ->
+                if (negRight != null) {
+                    // `a - (-b) -> a + b`
+                    algebra.add(left, negRight)
+                } else {
+                    null
+                }
+            AlgebraicOpKind.Mul ->
+                if (negLeft != null && negRight != null) {
+                    // `(-a) * (-b) -> a * b`
+                    algebra.mul(negLeft, negRight)
+                } else {
+                    null
+                }
+            AlgebraicOpKind.Div ->
+                if (algebra.canAbsorbNegationInDiv && negLeft != null && negRight != null) {
+                    // `(-a) / (-b) -> a / b` (Float only)
+                    algebra.div(negLeft, negRight)
+                } else {
+                    null
+                }
+            else -> null
+        }
+    }
+
+    private fun trySimplifyAlgebraicDag(kind: AlgebraicOpKind, leftExpr: E, rightExpr: E): E? =
+        when (kind) {
+            AlgebraicOpKind.Add ->
+                trySimplifyMatchingOppositeSignTerms(leftExpr, rightExpr, subtractRight = false)
+            AlgebraicOpKind.Sub ->
+                trySimplifyMatchingOppositeSignTerms(leftExpr, rightExpr, subtractRight = true)
+            AlgebraicOpKind.Idempotent ->
+                if (
+                    algebra.getCacheKey(leftExpr) == algebra.getCacheKey(rightExpr) &&
+                        algebra.isDeterministic(leftExpr) &&
+                        algebra.isDeterministic(rightExpr)
+                ) {
+                    preferNonMutable(leftExpr, rightExpr)
+                } else {
+                    null
+                }
+            AlgebraicOpKind.SelfZero ->
+                if (
+                    algebra.getCacheKey(leftExpr) == algebra.getCacheKey(rightExpr) &&
+                        algebra.isDeterministic(leftExpr) &&
+                        algebra.isDeterministic(rightExpr)
+                ) {
+                    algebra.wrapConstant(algebra.zero)
+                } else {
+                    null
+                }
+            else -> null
+        }
 
     /**
      * Folds a trailing constant [rConst] into [left] if [left] is a compatible `Add`/`Sub` or
@@ -508,9 +717,10 @@ internal class ScalarPeepholeOptimizer<T : Any, E, Op : RemoteOperation, Cond>(
      * `+(a - b)` unpacks to `(+a, -b)`.
      */
     private fun unpackAdditive(t: SignedTerm<E>): Pair<SignedTerm<E>, SignedTerm<E>>? {
-        val bin = algebra.tryMatchAdditive(t.term) ?: return null
-        val rightSign = if (bin.kind == AlgebraicOpKind.Sub) t.sign.flip() else t.sign
-        return SignedTerm(bin.left, t.sign) to SignedTerm(bin.right, rightSign)
+        val norm = normalizeSign(t)
+        val bin = algebra.tryMatchAdditive(norm.term) ?: return null
+        val rightSign = if (bin.kind == AlgebraicOpKind.Sub) norm.sign.flip() else norm.sign
+        return SignedTerm(bin.left, norm.sign) to SignedTerm(bin.right, rightSign)
     }
 
     /**
@@ -598,6 +808,9 @@ internal class ScalarPeepholeOptimizer<T : Any, E, Op : RemoteOperation, Cond>(
         }
         return null
     }
+
+    private fun preferNonMutable(a: E, b: E): E =
+        if (a is MutableRemoteValue<*> && b !is MutableRemoteValue<*>) b else a
 
     /**
      * Distributes [op] with [constant] into the constant branches of [sel], collapsing equal

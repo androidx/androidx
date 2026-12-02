@@ -26,7 +26,16 @@ internal object IntAlgebra :
 
     override fun isOne(value: Int): Boolean = value == 1
 
+    override fun isNegOne(value: Int): Boolean = value == -1
+
     override fun constantsEqualExact(a: Int, b: Int): Boolean = a == b
+
+    override fun tryNegateConstant(value: Int): Int = -value
+
+    override fun tryFlipNegativeAdditiveConstant(value: Int): Int? =
+        if (value < 0 && value != Int.MIN_VALUE) -value else null
+
+    override val canAbsorbNegationInDiv: Boolean = false
 
     override fun isDeterministic(expr: RemoteInt): Boolean = expr.cacheKey.isDeterministic()
 

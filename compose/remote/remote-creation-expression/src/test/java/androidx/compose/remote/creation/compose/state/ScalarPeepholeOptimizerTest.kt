@@ -427,6 +427,12 @@ class ScalarPeepholeOptimizerTest {
                 opt.simplifyBinaryOp(FakeOp.CustomBinary, x, FakeNode.Const(0)) { a, b -> a + b }
             )
             .isEqualTo(FakeNode.Binary(FakeOp.CustomBinary, x, FakeNode.Const(0)))
+
+        // Commutative Idempotent / SelfZero canonicalize constants to the RHS.
+        assertThat(opt.simplifyBinaryOp(FakeOp.Idem, FakeNode.Const(7), x) { a, _ -> a })
+            .isEqualTo(FakeNode.Binary(FakeOp.Idem, x, FakeNode.Const(7)))
+        assertThat(opt.simplifyBinaryOp(FakeOp.SelfZero, FakeNode.Const(7), x) { _, _ -> 0 })
+            .isEqualTo(FakeNode.Binary(FakeOp.SelfZero, x, FakeNode.Const(7)))
     }
 
     @Test
@@ -662,9 +668,23 @@ class ScalarPeepholeOptimizerTest {
 
         val cs3 = testCreationState()
         val xArr = x.arrayForCreationState(cs3)
-        assertThat(lowerFloatNegation(cs3, x * (-1f)).map { it.toRawBits() })
+        assertThat(
+                lowerFloatNegation(
+                        cs3,
+                        BinaryRemoteFloatOp(RemoteFloatOperationKey.Times, x, (-1f).rf),
+                    )
+                    .map { it.toRawBits() }
+            )
             .isEqualTo(xArr.map { it.toRawBits() })
-        assertThat(lowerFloatNegation(cs3, x / (-1f)).map { it.toRawBits() })
+        assertThat(
+                lowerFloatNegation(
+                        cs3,
+                        BinaryRemoteFloatOp(RemoteFloatOperationKey.Div, x, (-1f).rf),
+                    )
+                    .map { it.toRawBits() }
+            )
+            .isEqualTo(xArr.map { it.toRawBits() })
+        assertThat(lowerFloatNegation(cs3, -x).map { it.toRawBits() })
             .isEqualTo(xArr.map { it.toRawBits() })
 
         val shared = x * 3f
@@ -936,6 +956,124 @@ class ScalarPeepholeOptimizerTest {
             )
         assertThat((x + winWidthNan).toString()).isEqualTo("user:x + context:window_width")
         assertThat(max(winWidthNan, x).toString()).isEqualTo("max(context:window_width, user:x)")
+    }
+
+    @Test
+    fun floatNegation_canonicalizesNestedDifferencesAndAdditions() {
+        val x = createNamedRemoteFloat("x", 6f)
+        val y = createNamedRemoteFloat("y", 4f)
+
+        assertThat(-(x - y)).isEqualTo(y - x)
+        assertThat(-(x + 5f)).isEqualTo((-x) - 5f)
+        assertThat(10f.rf - (10f.rf - x)).isSameInstanceAs(x)
+        assertThat(10f.rf - (x + 3f)).isEqualTo((-x) + 7f)
+        assertThat(10f.rf - (x - 3f)).isEqualTo((-x) + 13f)
+        assertThat(evalFloat(10f.rf - (x + 3f))).isEqualTo(1f)
+        assertThat(evalFloat(10f.rf - (x - 3f))).isEqualTo(7f)
+
+        // Deep overflowing trailing-constant chains negate iteratively without StackOverflowError.
+        var deepAdd: RemoteFloat = x
+        var deepSub: RemoteFloat = x
+        repeat(5_000) {
+            deepAdd += Float.MAX_VALUE
+            deepSub -= Float.MAX_VALUE
+        }
+        assertThat((-deepAdd).constantValueOrNull).isNull()
+        assertThat((-deepSub).constantValueOrNull).isNull()
+    }
+
+    @Test
+    fun floatNegation_absorbsSignsAcrossArithmeticAndGuardsDivByZero() {
+        val x = createNamedRemoteFloat("x", 6f)
+        val y = createNamedRemoteFloat("y", 4f)
+
+        assertThat(x + (-5f)).isEqualTo(x - 5f)
+        assertThat(x - (-5f)).isEqualTo(x + 5f)
+        assertThat(x + (-y)).isEqualTo(x - y)
+        assertThat((-x) + y).isEqualTo(y - x)
+        assertThat(x - (-y)).isEqualTo(x + y)
+        assertThat(x * (-1f)).isEqualTo(-x)
+        assertThat((-1f).rf * x).isEqualTo(-x)
+        assertThat(x / (-1f)).isEqualTo(-x)
+        assertThat((-x) * (-y)).isEqualTo(x * y)
+        assertThat((-x) * 3f).isEqualTo(x * (-3f))
+        assertThat((-x) / (-y)).isEqualTo(x / y)
+        assertThat((-x) / 2f).isEqualTo(x / (-2f))
+        assertThat(12f.rf / (-x)).isEqualTo((-12f).rf / x)
+        assertThat((-(x * 3f)) * 2f).isEqualTo(x * (-6f))
+        assertThat((-(x * 3f)) / (-3f)).isSameInstanceAs(x)
+        assertThat((x * (-2f)) * (-1f)).isEqualTo(x * 2f)
+        assertThat((-1f).rf * (x * (-2f))).isEqualTo(x * 2f)
+        assertThat((x * (-2f)) / (-1f)).isEqualTo(x * 2f)
+        assertThat((x / 2f) * (-1f)).isEqualTo(x / (-2f))
+        assertThat((x / (-2f)) / (-1f)).isEqualTo(x / 2f)
+
+        // Division by 0f MUST NOT absorb negation into `-0.0f`.
+        val negDivZero = (-x) / 0f
+        assertThat(negDivZero).isInstanceOf(BinaryRemoteFloatOp::class.java)
+        assertThat((negDivZero as BinaryRemoteFloatOp).right.constantValueOrNull?.toRawBits())
+            .isEqualTo(0)
+        assertThat(evalFloat(negDivZero, overrides = mapOf("x" to 6f)))
+            .isEqualTo(Float.NEGATIVE_INFINITY)
+    }
+
+    @Test
+    fun intNegation_canonicalizesAndAbsorbsAddSubMulSigns() {
+        val x = createNamedRemoteInt("x", 12)
+        val y = createNamedRemoteInt("y", 5)
+
+        assertThat(-(x - y)).isEqualTo(y - x)
+        assertThat(-(x + 5)).isEqualTo((-x) - 5)
+        assertThat(10.ri - (10.ri - x)).isSameInstanceAs(x)
+        assertThat(10.ri - (x + 3)).isEqualTo((-x) + 7)
+        assertThat(x + (-5)).isEqualTo(x - 5)
+        assertThat(x - (-5)).isEqualTo(x + 5)
+        assertThat(x + (-y)).isEqualTo(x - y)
+        assertThat((-x) + y).isEqualTo(y - x)
+        assertThat(x - (-y)).isEqualTo(x + y)
+        assertThat(x * -1).isEqualTo(-x)
+        assertThat((-1).ri * x).isEqualTo(-x)
+        assertThat(x / -1).isEqualTo(-x)
+        assertThat((-x) * (-y)).isEqualTo(x * y)
+        assertThat((-x) * 3).isEqualTo(x * -3)
+        assertThat((-(x * 3)) * 2).isEqualTo(x * -6)
+        assertThat((x * -2) * -1).isEqualTo(x * 2)
+        assertThat((-1).ri * (x * -2)).isEqualTo(x * 2)
+        assertThat((x * -2) / -1).isEqualTo(x * 2)
+        assertThat((x / -2) / -1).isEqualTo(x / 2)
+        assertThat((x * 3) * -1).isEqualTo(x * -3)
+        assertThat(((x * 3) * -1) / 3).isEqualTo(-x)
+    }
+
+    @Test
+    fun intNegation_preservesDivisionToRespectIntMinValue() {
+        val x = createNamedRemoteInt("x", 12)
+        val y = createNamedRemoteInt("y", 5)
+
+        // Int division MUST NOT absorb negation because `-Int.MIN_VALUE == Int.MIN_VALUE`:
+        // 1) `(-x) / 2` vs `x / -2` at `x = Int.MIN_VALUE`
+        val negDivPos = (-x) / 2
+        assertThat(negDivPos).isNotEqualTo(x / -2)
+        assertThat(evalInt(negDivPos, overrides = mapOf("x" to Int.MIN_VALUE)))
+            .isEqualTo(-1_073_741_824)
+        assertThat(evalInt(x / -2, overrides = mapOf("x" to Int.MIN_VALUE)))
+            .isEqualTo(1_073_741_824)
+
+        // 2) `(-x) / (-y)` vs `x / y` at `x = Int.MIN_VALUE, y = 2`
+        val negDivNeg = (-x) / (-y)
+        assertThat(negDivNeg).isNotEqualTo(x / y)
+        assertThat(evalInt(negDivNeg, overrides = mapOf("x" to Int.MIN_VALUE, "y" to 2)))
+            .isEqualTo(1_073_741_824)
+        assertThat(evalInt(x / y, overrides = mapOf("x" to Int.MIN_VALUE, "y" to 2)))
+            .isEqualTo(-1_073_741_824)
+
+        // 3) `(-(x * 2)) / 2` MUST NOT fold to `-x` because at `x = -2^30`, `x * 2 ==
+        // Int.MIN_VALUE`, `-(x * 2) == Int.MIN_VALUE`, and `Int.MIN_VALUE / 2 == -2^30 != +2^30`.
+        val rawNegMul = UnaryRemoteIntOp(RemoteIntOperationKey.Neg, x * 2)
+        val negMulDiv = rawNegMul / 2
+        assertThat(negMulDiv).isNotEqualTo(-x)
+        assertThat(evalInt(negMulDiv, overrides = mapOf("x" to -1_073_741_824)))
+            .isEqualTo(-1_073_741_824)
     }
 
     // endregion
