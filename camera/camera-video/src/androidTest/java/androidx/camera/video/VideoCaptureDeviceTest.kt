@@ -19,6 +19,7 @@ package androidx.camera.video
 import android.content.Context
 import android.graphics.SurfaceTexture
 import android.os.Build
+import android.util.Rational
 import android.util.Size
 import android.view.Surface
 import androidx.camera.camera2.Camera2Config
@@ -35,7 +36,13 @@ import androidx.camera.core.impl.CameraInfoInternal
 import androidx.camera.core.impl.ImageFormatConstants.INTERNAL_DEFINED_IMAGE_FORMAT_PRIVATE
 import androidx.camera.core.impl.MutableStateObservable
 import androidx.camera.core.impl.Observable
+import androidx.camera.core.impl.QuirkSettings
+import androidx.camera.core.impl.QuirkSettingsHolder
+import androidx.camera.core.impl.UseCaseConfig.OPTION_FORCE_ENABLE_SURFACE_PROCESSING
+import androidx.camera.core.impl.utils.AspectRatioUtil.hasMatchingAspectRatio
 import androidx.camera.core.internal.CameraUseCaseAdapter
+import androidx.camera.core.internal.compat.quirk.DeviceQuirks
+import androidx.camera.core.internal.compat.quirk.HdrRepeatingRequestFailureQuirk
 import androidx.camera.testing.impl.AndroidUtil.isEmulator
 import androidx.camera.testing.impl.CameraUtil
 import androidx.camera.testing.impl.CameraXUtil
@@ -467,6 +474,78 @@ class VideoCaptureDeviceTest(
         val previewOutputConfig = preview.sessionConfig.outputConfigs.first()
         assertThat(previewSurfaceRequest.dynamicRange).isEqualTo(HLG_10_BIT)
         assertThat(previewOutputConfig.dynamicRange).isEqualTo(HLG_10_BIT)
+    }
+
+    @SdkSuppress(minSdkVersion = 33) // 10-bit HDR only supported on API 33+
+    @Test
+    fun dynamicRangeHlg_defaultPreviewMatchesVideoAspectRatio(): Unit = runBlocking {
+        assumeExtraCroppingQuirk(implName)
+        assumeTrue(
+            "Device does not support HLG10",
+            videoCapabilities.supportedDynamicRanges.contains(HLG_10_BIT),
+        )
+        // Force enable the quirk, so that the test runs on all devices that support HLG10.
+        try {
+            reinitializeCameraX(
+                CameraXConfig.Builder.fromConfig(cameraConfig)
+                    .setQuirkSettings(
+                        QuirkSettings.withQuirksForceEnabled(
+                            setOf(HdrRepeatingRequestFailureQuirk::class.java)
+                        )
+                    )
+                    .build()
+            )
+            assertThat(DeviceQuirks.get(HdrRepeatingRequestFailureQuirk::class.java)).isNotNull()
+
+            // Arrange: a 16:9 VideoCapture and a default Preview, which prefers 4:3 resolutions
+            // without an HDR VideoCapture.
+            val videoCapture =
+                VideoCapture.Builder(createTestVideoOutput()).setDynamicRange(HLG_10_BIT).build()
+            val preview = Preview.Builder().build()
+            assumeTrue(cameraUseCaseAdapter.isUseCasesCombinationSupported(videoCapture, preview))
+
+            // Act.
+            withContext(Dispatchers.Main) {
+                cameraUseCaseAdapter.addUseCases(listOf(videoCapture, preview))
+            }
+
+            // Assert: Preview has the same aspect ratio as the video, so surface processing isn't
+            // force enabled by the workaround.
+            val previewResolution = requireNotNull(preview.attachedSurfaceResolution)
+            val videoResolution = requireNotNull(videoCapture.attachedSurfaceResolution)
+            assertWithMessage("Preview $previewResolution, VideoCapture $videoResolution")
+                .that(
+                    hasMatchingAspectRatio(
+                        previewResolution,
+                        Rational(videoResolution.width, videoResolution.height),
+                    ) ||
+                        hasMatchingAspectRatio(
+                            videoResolution,
+                            Rational(previewResolution.width, previewResolution.height),
+                        )
+                )
+                .isTrue()
+            assertThat(
+                    videoCapture.currentConfig.retrieveOption(
+                        OPTION_FORCE_ENABLE_SURFACE_PROCESSING,
+                        false,
+                    )
+                )
+                .isFalse()
+        } finally {
+            QuirkSettingsHolder.instance().set(QuirkSettingsHolder.DEFAULT)
+        }
+    }
+
+    private suspend fun reinitializeCameraX(cameraXConfig: CameraXConfig) {
+        CameraXUtil.shutdown().await()
+        CameraXUtil.initialize(context, cameraXConfig).await()
+        cameraUseCaseAdapter =
+            CameraUtil.createCameraUseCaseAdapter(
+                context,
+                CameraUtil.assumeFirstAvailableCameraSelector(),
+            )
+        cameraInfo = cameraUseCaseAdapter.cameraInfo as CameraInfoInternal
     }
 
     private suspend fun testDynamicRangeSelection(

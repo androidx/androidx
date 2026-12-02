@@ -49,9 +49,6 @@ public final class VideoCaptureConfig<T extends VideoOutput>
     public static final Option<VideoOutput> OPTION_VIDEO_OUTPUT =
             Option.create("camerax.video.VideoCapture.videoOutput", VideoOutput.class);
 
-    public static final Option<Boolean> OPTION_FORCE_ENABLE_SURFACE_PROCESSING = Option.create(
-            "camerax.video.VideoCapture.forceEnableSurfaceProcessing", Boolean.class);
-
     // *********************************************************************************************
 
     private final OptionsBundle mConfig;

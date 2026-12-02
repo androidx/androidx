@@ -83,6 +83,10 @@ public class DeviceQuirksLoader {
                 AbnormalStreamWhenHlg10WithStabilizationQuirk.load())) {
             quirks.add(AbnormalStreamWhenHlg10WithStabilizationQuirk.INSTANCE);
         }
+        if (quirkSettings.shouldEnableQuirk(HdrRepeatingRequestFailureQuirk.class,
+                HdrRepeatingRequestFailureQuirk.load())) {
+            quirks.add(HdrRepeatingRequestFailureQuirk.INSTANCE);
+        }
 
         return quirks;
     }
