@@ -66,4 +66,7 @@ public class RemoteBlendModeColorFilter(
         result = 31 * result + blendMode.hashCode()
         return result
     }
+
+    override fun toString(): String =
+        "RemoteBlendModeColorFilter(color=$color, blendMode=$blendMode)"
 }
