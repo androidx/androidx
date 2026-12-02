@@ -9,6 +9,20 @@ if [[ $# -eq 0 ]] ; then
     exit 1
 fi
 
+# Helper function to link and check if broken (Target is missing)
+create_safe_symlink() {
+    local target="$1"
+    local link_name="$2"
+
+    ln -s -f "$target" "$link_name"
+
+    # -e follows symlinks; it evaluates to false if the target is missing/broken.
+    if [[ ! -e "$link_name" ]]; then
+        echo "Error: Symlink '$link_name' is broken. Target '$target' does not exist." >&2
+        exit 1
+    fi
+}
+
 # Download maven artifacts
 ARTIFACTS_TO_DOWNLOAD="org.jetbrains.kotlin:kotlin-gradle-plugin:$KOTLIN_VERSION,"
 ARTIFACTS_TO_DOWNLOAD+="org.jetbrains.kotlin:kotlin-build-tools-compat:$KOTLIN_VERSION,"
@@ -66,14 +80,14 @@ REAL_NATIVE_PREBUILT_DIR="../../../../../external/org/jetbrains/kotlin/kotlin-na
 
 LINUX_DIR="../../prebuilts/androidx/konan/nativeCompilerPrebuilts/$CHANNEL/$KOTLIN_VERSION/linux-x86_64"
 mkdir -p "$LINUX_DIR"
-ln -s -f "$REAL_NATIVE_PREBUILT_DIR/kotlin-native-prebuilt-$KOTLIN_VERSION-linux-x86_64.tar.gz" \
+create_safe_symlink "$REAL_NATIVE_PREBUILT_DIR/kotlin-native-prebuilt-$KOTLIN_VERSION-linux-x86_64.tar.gz" \
     "$LINUX_DIR/kotlin-native-prebuilt-linux-x86_64-$KOTLIN_VERSION.tar.gz"
-ln -s -f "$REAL_NATIVE_PREBUILT_DIR/kotlin-native-prebuilt-$KOTLIN_VERSION-linux-x86_64.tar.gz.asc" \
+create_safe_symlink "$REAL_NATIVE_PREBUILT_DIR/kotlin-native-prebuilt-$KOTLIN_VERSION-linux-x86_64.tar.gz.asc" \
     "$LINUX_DIR/kotlin-native-prebuilt-linux-x86_64-$KOTLIN_VERSION.tar.gz.asc"
 
 MAC_ARM_DIR="../../prebuilts/androidx/konan/nativeCompilerPrebuilts/$CHANNEL/$KOTLIN_VERSION/macos-aarch64"
 mkdir -p "$MAC_ARM_DIR"
-ln -s -f "$REAL_NATIVE_PREBUILT_DIR/kotlin-native-prebuilt-$KOTLIN_VERSION-macos-aarch64.tar.gz" \
+create_safe_symlink "$REAL_NATIVE_PREBUILT_DIR/kotlin-native-prebuilt-$KOTLIN_VERSION-macos-aarch64.tar.gz" \
     "$MAC_ARM_DIR/kotlin-native-prebuilt-macos-aarch64-$KOTLIN_VERSION.tar.gz"
-ln -s -f "$REAL_NATIVE_PREBUILT_DIR/kotlin-native-prebuilt-$KOTLIN_VERSION-macos-aarch64.tar.gz.asc" \
+create_safe_symlink "$REAL_NATIVE_PREBUILT_DIR/kotlin-native-prebuilt-$KOTLIN_VERSION-macos-aarch64.tar.gz.asc" \
     "$MAC_ARM_DIR/kotlin-native-prebuilt-macos-aarch64-$KOTLIN_VERSION.tar.gz.asc"
