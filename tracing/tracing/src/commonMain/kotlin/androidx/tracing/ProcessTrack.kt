@@ -86,6 +86,14 @@ public open class ProcessTrack(
         }
     }
 
+    @PublishedApi
+    internal open fun getOrCreateCurrentThreadTrack(id: Long, name: String): ThreadTrack {
+        return synchronized(threads) {
+            threads[id]
+                ?: getOrCreateThreadTrack(id = id, kernelTaskId = currentTaskId(), name = name)
+        }
+    }
+
     /** @return A [CounterTrack] for a given [ProcessTrack] and the provided counter [name]. */
     public open fun getOrCreateCounterTrack(name: String): CounterTrack {
         return synchronized(counters) {
@@ -109,13 +117,7 @@ public open class ProcessTrack(
             l1 != null && l1.id == id -> l1
             l2 != null && l2.id == id -> l2
             else -> {
-                val kernelTaskId = currentTaskId()
-                val track =
-                    getOrCreateThreadTrack(
-                        id = id,
-                        kernelTaskId = kernelTaskId,
-                        name = current.name,
-                    )
+                val track = getOrCreateCurrentThreadTrack(id = id, name = current.name)
                 l2ThreadTrack = l1ThreadTrack
                 l1ThreadTrack = track
                 track
@@ -135,6 +137,9 @@ internal class EmptyProcessTrack(context: EmptyTraceContext) :
     private val emptyContext: EmptyTraceContext = context
 
     override fun getOrCreateThreadTrack(id: Long, kernelTaskId: Long, name: String): ThreadTrack =
+        emptyContext.thread
+
+    override fun getOrCreateCurrentThreadTrack(id: Long, name: String): ThreadTrack =
         emptyContext.thread
 
     override fun getOrCreateCounterTrack(name: String): CounterTrack = emptyContext.counter
