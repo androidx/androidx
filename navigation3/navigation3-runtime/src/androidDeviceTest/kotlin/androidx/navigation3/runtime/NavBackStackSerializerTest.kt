@@ -24,6 +24,7 @@ import androidx.savedstate.serialization.SavedStateConfiguration
 import androidx.savedstate.serialization.decodeFromSavedState
 import androidx.savedstate.serialization.encodeToSavedState
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.modules.SerializersModule
@@ -110,6 +111,15 @@ internal class NavBackStackSerializerTest {
         val decoded = decodeFromSavedState(serializer, encoded)
 
         assertThat(backStack).isEqualTo(decoded)
+    }
+
+    @OptIn(ExperimentalSerializationApi::class)
+    @Test
+    fun navKeySerializer_descriptorNamesAreUnique() {
+        val descriptor = NavKeySerializer<SerializableScreen>().descriptor
+        assertThat(descriptor.serialName).isEqualTo("androidx.navigation3.runtime.NavKey")
+        assertThat(descriptor.getElementDescriptor(1).serialName)
+            .isEqualTo("androidx.navigation3.runtime.NavKey.value")
     }
 }
 

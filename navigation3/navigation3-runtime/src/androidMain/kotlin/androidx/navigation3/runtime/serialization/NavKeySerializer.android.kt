@@ -55,11 +55,14 @@ import kotlinx.serialization.serializer
 public open class NavKeySerializer<T : NavKey> : KSerializer<T> {
 
     override val descriptor: SerialDescriptor =
-        buildClassSerialDescriptor(serialName = "androidx.navigation.runtime.NavKey") {
+        buildClassSerialDescriptor(serialName = "androidx.navigation3.runtime.NavKey") {
             element(elementName = "type", descriptor = serialDescriptor<String>())
             element(
                 elementName = "value",
-                descriptor = buildClassSerialDescriptor(serialName = "Any"),
+                descriptor =
+                    buildClassSerialDescriptor(
+                        serialName = "androidx.navigation3.runtime.NavKey.value"
+                    ),
             )
         }
 
