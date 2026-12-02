@@ -144,7 +144,7 @@ public sealed interface RemoteModifier {
 
         override infix fun then(other: RemoteModifier): RemoteModifier = other
 
-        override fun toString(): String = "Modifier"
+        override fun toString(): String = "RemoteModifier"
 
         @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
         override fun RemoteStateScope.toRecordingModifier(): RecordingModifier = RecordingModifier()
