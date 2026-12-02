@@ -17,6 +17,7 @@
 package androidx.mediarouter.media;
 
 import static androidx.test.core.app.ApplicationProvider.getApplicationContext;
+import static androidx.test.platform.app.InstrumentationRegistry.getInstrumentation;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
@@ -57,6 +58,7 @@ import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 /** Tests for {@link MediaRoute2Provider}. */
 @SmallTest
@@ -281,6 +283,48 @@ public class MediaRoute2ProviderTest {
         assertEquals(Collections.singletonList(EVENT_REFRESH_ROUTES), events);
     }
 
+    @Test
+    public void release_purgesQueuedStopCallbackAndClearsControllers() {
+        Context context = getApplicationContext();
+        MediaRoute2Info route1 = createRoute(ROUTE_ID_1, ROUTE_NAME_1);
+        List<String> events = new ArrayList<>();
+        RecordingCallback callback = new RecordingCallback(events);
+        MediaRouter2.RoutingController oldController = mock(MediaRouter2.RoutingController.class);
+        MediaRouter2.RoutingController activeController =
+                createMockRoutingController(context, Collections.singletonList(route1));
+        AtomicBoolean queuedStopRan = new AtomicBoolean(false);
+        AtomicBoolean postReleaseCallbackRan = new AtomicBoolean(false);
+
+        getInstrumentation()
+                .runOnMainSync(
+                        () -> {
+                            List<MediaRoute2Info> routes = Collections.singletonList(route1);
+                            TestMediaRoute2Provider provider =
+                                    new TestMediaRoute2Provider(
+                                            context, callback, routes, routes, events);
+                            callback.mProvider = provider;
+
+                            provider.mTransferCallback.onTransfer(oldController, activeController);
+                            provider.mHandlerExecutor.execute(
+                                    () -> {
+                                        queuedStopRan.set(true);
+                                        provider.mTransferCallback.onStop(activeController);
+                                    });
+                            provider.release();
+                            // Verify post-release submissions are ignored and mControllerMap is
+                            // cleared.
+                            provider.mHandlerExecutor.execute(
+                                    () -> postReleaseCallbackRan.set(true));
+                            provider.mTransferCallback.onStop(activeController);
+                        });
+
+        // Drain the main looper to confirm neither queued nor post-release runnables executed.
+        getInstrumentation().runOnMainSync(() -> {});
+        assertFalse(queuedStopRan.get());
+        assertFalse(postReleaseCallbackRan.get());
+        assertEquals(0, callback.mReleaseControllerCount);
+    }
+
     private static MediaRoute2Info createRoute(String id, String name) {
         return new MediaRoute2Info.Builder(id, name)
                 .addFeature(MediaRoute2Info.FEATURE_REMOTE_PLAYBACK)
@@ -310,6 +354,7 @@ public class MediaRoute2ProviderTest {
         @Nullable TestMediaRoute2Provider mProvider;
         @Nullable String mSelectedRouteId;
         @Nullable Collection<DynamicRouteDescriptor> mLastDynamicRoutes;
+        int mReleaseControllerCount;
 
         RecordingCallback(List<String> events) {
             mEvents = events;
@@ -342,7 +387,9 @@ public class MediaRoute2ProviderTest {
         @Override
         public void onReleaseController(
                 MediaRouteProvider.@NonNull RouteController controller,
-                @SelectionInfo.SelectionSource int selectionSource) {}
+                @SelectionInfo.SelectionSource int selectionSource) {
+            mReleaseControllerCount++;
+        }
 
         Map<String, DynamicRouteDescriptor> getDynamicRoutesById() {
             assertNotNull(mLastDynamicRoutes);

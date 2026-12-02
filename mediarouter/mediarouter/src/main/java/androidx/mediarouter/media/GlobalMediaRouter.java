@@ -234,6 +234,10 @@ import java.util.concurrent.Executor;
             provider.setCallback(null);
             provider.setDiscoveryRequest(null);
         }
+        // The SDK check is required to satisfy NewApi lint; mMr2Provider is only non-null on R+.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && mMr2Provider != null) {
+            mMr2Provider.release();
+        }
         mProviders.clear();
         mCallbackHandler.removeCallbacksAndMessages(null);
     }
@@ -396,6 +400,7 @@ import java.util.concurrent.Executor;
         } else {
             if (mMr2Provider != null) {
                 removeProvider(mMr2Provider);
+                mMr2Provider.release();
                 mMr2Provider = null;
                 mDiscoveryRequestForMr2Provider = null;
                 mRegisteredProviderWatcher.rescan();
