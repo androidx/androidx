@@ -168,27 +168,29 @@ class BackupActionWireProtocolTest {
                 "com.example.MyAction",
                 linkedMapOf("k1" to "v1", "k2" to "v2"),
                 waitForDebugger = false,
+                runToken = "token-1",
             )
 
-        assertEquals(listOf("actionClass", "k1", "k2"), args.keys.toList())
+        assertEquals(listOf("actionClass", "k1", "k2", "runToken"), args.keys.toList())
         assertEquals("com.example.MyAction", args["actionClass"])
         assertEquals("v1", args["k1"])
         assertEquals("v2", args["k2"])
+        assertEquals("token-1", args["runToken"])
     }
 
     /** The runner reads these keys itself, so an action argument must not set them. */
     @Test
     fun instrumentationArgsRejectTheKeysOfTheRunner() {
-        for (key in listOf("actionClass", "debug", "argsFile", "redirect_dir")) {
+        for (key in listOf("actionClass", "debug", "argsFile", "runToken", "redirect_dir")) {
             assertFailsWith<IllegalArgumentException>(key) {
-                BackupActionWireProtocol.instrumentationArgs("A", mapOf(key to "x"), false)
+                BackupActionWireProtocol.instrumentationArgs("A", mapOf(key to "x"), false, "t")
             }
         }
     }
 
     @Test
     fun instrumentationArgsAskTheRunnerToWaitForADebugger() {
-        val args = BackupActionWireProtocol.instrumentationArgs("A", emptyMap(), true)
+        val args = BackupActionWireProtocol.instrumentationArgs("A", emptyMap(), true, "t")
 
         assertEquals("debug", args.keys.first())
         assertEquals("true", args["debug"])
@@ -199,17 +201,44 @@ class BackupActionWireProtocolTest {
         val path = "/data/local/tmp/backup_args_1.json"
 
         assertEquals(
-            mapOf("actionClass" to "com.example.MyAction", "argsFile" to path),
+            mapOf(
+                "actionClass" to "com.example.MyAction",
+                "argsFile" to path,
+                "runToken" to "token-1",
+            ),
             BackupActionWireProtocol.argsFileInstrumentationArgs(
                 "com.example.MyAction",
                 path,
                 waitForDebugger = false,
+                runToken = "token-1",
             ),
         )
         assertEquals(
-            listOf("debug", "actionClass", "argsFile"),
-            BackupActionWireProtocol.argsFileInstrumentationArgs("A", path, true).keys.toList(),
+            listOf("debug", "actionClass", "argsFile", "runToken"),
+            BackupActionWireProtocol.argsFileInstrumentationArgs("A", path, true, "t")
+                .keys
+                .toList(),
         )
+    }
+
+    /** The runner reads the file at this path, so both must change together. */
+    @Test
+    fun runTokenFileOfAnAppIsWhereItsRunnerReadsIt() {
+        assertEquals(
+            "/data/local/tmp/backup_run_com.example.app.token",
+            BackupActionWireProtocol.runTokenFilePath("com.example.app"),
+        )
+    }
+
+    @Test
+    fun runTokensAreFreshAndPassTheShellAsOneWord() {
+        val first = BackupActionWireProtocol.newRunToken()
+        val second = BackupActionWireProtocol.newRunToken()
+
+        assertTrue(first != second)
+        for (token in listOf(first, second)) {
+            assertTrue(Regex("[0-9a-f-]{36}").matches(token), token)
+        }
     }
 
     @Test

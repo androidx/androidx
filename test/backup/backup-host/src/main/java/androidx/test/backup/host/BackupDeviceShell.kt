@@ -32,7 +32,9 @@ import java.util.UUID
 import java.util.logging.Level
 import java.util.logging.Logger
 import kotlin.time.Duration as KotlinDuration
+import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
+import kotlin.time.TimeSource
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collect
@@ -48,8 +50,16 @@ import kotlinx.coroutines.withTimeoutOrNull
  * assemble shell strings themselves.
  *
  * @property serialNumber the serial number of the device
+ * @param taskRemovalSettleTime how long after a data clear that removes a task of the app the
+ *   device can still kill the processes of the app
+ * @param taskRemovalTimeout how long after such a data clear to wait for the task to go, at most
  */
-internal class BackupDeviceShell(private val adbSession: AdbSession, val serialNumber: String) {
+internal class BackupDeviceShell(
+    private val adbSession: AdbSession,
+    val serialNumber: String,
+    private val taskRemovalSettleTime: KotlinDuration = TASK_REMOVAL_SETTLE_TIME,
+    private val taskRemovalTimeout: KotlinDuration = TASK_REMOVAL_TIMEOUT,
+) {
 
     private val device = DeviceSelector.fromSerialNumber(serialNumber)
 
@@ -136,6 +146,25 @@ internal class BackupDeviceShell(private val adbSession: AdbSession, val serialN
     /** Deletes [devicePath] on the device, if it exists. */
     suspend fun removeFile(devicePath: String) {
         exec("rm -f -- ${quote(devicePath)}")
+    }
+
+    /**
+     * Writes [line] and a line break to [devicePath] on the device, in place of what the file
+     * holds. Only the shell user can read a file that this creates.
+     *
+     * @throws IOException if the file can't be written
+     */
+    suspend fun writeLine(devicePath: String, line: String) {
+        val quotedPath = quote(devicePath)
+        val output =
+            exec("umask 077; rm -f -- $quotedPath && printf '%s\\n' ${quote(line)} > $quotedPath")
+        if (output.exitCode != 0) {
+            throw commandFailure(
+                "Failed to write $devicePath (exit code ${output.exitCode})",
+                output.stderr,
+                output.stdout,
+            )
+        }
     }
 
     /**
@@ -371,11 +400,24 @@ internal class BackupDeviceShell(private val adbSession: AdbSession, val serialN
     data class BackupManagerState(val isEnabled: Boolean, val selectedTransport: String)
 
     /**
-     * Clears the data of [packageName].
+     * Clears the data of [packageName]. If the app has a task, returns only once the device is done
+     * with removing it, so that it no longer kills processes of the app on account of it.
      *
      * @throws IOException if the package manager does not report success
      */
     suspend fun clearPackageData(packageName: String) {
+        // Clearing the data of an app removes its tasks. When an activity of such a task was on
+        // the screen, Android 14 and later put off killing the processes of the app until that
+        // activity is destroyed, or for one second at most. They then kill the processes that the
+        // app has by then, such as the one of a device action that was started in the meantime.
+        //
+        // Nothing on the device tells that this kill is still to come: the task leaves the recent
+        // tasks at once, the old process is gone when `pm clear` returns, and the task can leave
+        // the task list well before the second is over. So the task is looked up before the clear,
+        // and a clear that removes one is followed by a wait for that second to pass and for the
+        // task to go. Without a task there is nothing to wait for.
+        val hadTask = hasTask(packageName)
+        val start = TimeSource.Monotonic.markNow()
         val output = exec("pm clear ${quoteIfNeeded(packageName)}")
         // `pm clear` prints "Success" on stdout when the data was removed. Otherwise it prints
         // "Failed", or the exception that stopped it, on stderr with a non-zero exit code.
@@ -388,7 +430,32 @@ internal class BackupDeviceShell(private val adbSession: AdbSession, val serialN
                 output.stdout,
             )
         }
+        if (!hadTask) return
+        logger.info("Waiting for the device to remove the task of $packageName...")
+        delay(taskRemovalSettleTime - start.elapsedNow())
+        while (hasTask(packageName)) {
+            if (start.elapsedNow() >= taskRemovalTimeout) {
+                logger.warning(
+                    "$packageName still has a task $taskRemovalTimeout after its data was cleared."
+                )
+                return
+            }
+            delay(TASK_POLL_INTERVAL)
+        }
     }
+
+    /** Returns whether the task list of the device has a task that [packageName] started. */
+    private suspend fun hasTask(packageName: String): Boolean =
+        // `am stack list` prints each task on a line of its own, with the activity or the package
+        // that started it:
+        //
+        //   RootTask id=42 bounds=[0,0][1080,2400] displayId=0 userId=0
+        //    configuration={1.0 310mcc260mnc [en_US] ...}
+        //     taskId=42: com.example.app/com.example.app.MainActivity bounds=[0,0][1080,2400] ...
+        exec("am stack list").stdout.lineSequence().any { line ->
+            val startedBy = TASK_LINE.matchEntire(line.trim())?.groupValues?.get(1)
+            startedBy == packageName || startedBy?.startsWith("$packageName/") == true
+        }
 
     /**
      * Installs [apkFile] with the package manager [options].
@@ -505,6 +572,25 @@ internal class BackupDeviceShell(private val adbSession: AdbSession, val serialN
         /** Where APKs are pushed before they are installed, which the package manager can read. */
         private const val STAGING_DIR = "/data/local/tmp"
         private const val ACTIVITY_SETTLE_DELAY_MS = 500L
+
+        /**
+         * How long after a data clear that removes a task the device can still kill the processes
+         * of the app: the one second that Android gives the last activity of the task to be
+         * destroyed, and half a second more for a device that is busy.
+         */
+        private val TASK_REMOVAL_SETTLE_TIME = 1500.milliseconds
+
+        /** How long after a data clear to wait for the task that it removes to go, at most. */
+        private val TASK_REMOVAL_TIMEOUT = 3.seconds
+
+        /** How long to wait before looking again for a task that is still listed. */
+        private val TASK_POLL_INTERVAL = 100.milliseconds
+
+        /**
+         * A task line of `am stack list`, without its indentation: `taskId=<id>:`, then the
+         * activity that started the task as `<package>/<class>`, or only its package.
+         */
+        private val TASK_LINE = Regex("""taskId=\d+: (\S+)(?: .*)?""")
 
         /** `rwxrwxrwx`, so the package manager can read the staged file. */
         private val PUSHED_FILE_MODE = RemoteFileMode.fromModeBits(511)

@@ -415,24 +415,62 @@ internal class BackupRestoreControllerImpl(
                 ?: BackupActionResult.Failure("Timed out after ${timeout.toKotlinDuration()}")
         }
 
+    /*
+     * NOTE: The device can start the runner later than the host asks for it, even after the host
+     * has given up on the call, and it then runs in whatever process of the app starts next. So
+     * the call has a run token: the host keeps it in a device file only while it waits for the
+     * call, and the runner executes the action only if it finds its own token there.
+     *
+     * When the device reports that the process of the runner did not come up, the action did not
+     * run, so the host runs it once more. A crash of that process is not such a report: the action
+     * can have run before it.
+     */
     private suspend fun runAction(
         actionClassName: String,
         args: Map<String, String>,
         waitForDebugger: Boolean,
     ): BackupActionResult {
+        val runToken = BackupActionWireProtocol.newRunToken()
         val instrumentationArgs =
-            BackupActionWireProtocol.instrumentationArgs(actionClassName, args, waitForDebugger)
+            BackupActionWireProtocol.instrumentationArgs(
+                actionClassName,
+                args,
+                waitForDebugger,
+                runToken,
+            )
         val runners = installedRunners()
         val runner =
             findRunner(runners) ?: return BackupActionResult.Failure(noRunnerMessage(runners))
         val command = BackupDeviceShell.instrumentCommand(runner, instrumentationArgs)
-        val stdout =
-            if (command.toByteArray(Charsets.UTF_8).size <= MAX_INLINE_COMMAND_BYTES) {
-                shell.instrument(runner, instrumentationArgs)
-            } else {
-                instrumentWithArgsFile(runner, actionClassName, args, waitForDebugger)
+        suspend fun instrument(): BackupRunnerReport =
+            BackupRunnerReport.parse(
+                if (command.toByteArray(Charsets.UTF_8).size <= MAX_INLINE_COMMAND_BYTES) {
+                    shell.instrument(runner, instrumentationArgs)
+                } else {
+                    instrumentWithArgsFile(
+                        runner,
+                        actionClassName,
+                        args,
+                        waitForDebugger,
+                        runToken,
+                    )
+                }
+            )
+        val runTokenFile = BackupActionWireProtocol.runTokenFilePath(applicationId)
+        val report =
+            withCleanup(cleanup = { shell.removeFile(runTokenFile) }, cleanupTimeout) {
+                shell.writeLine(runTokenFile, runToken)
+                val first = instrument()
+                if (first.neverStarted) {
+                    logger.warning(
+                        "The process of $applicationId on $serialNumber was gone before " +
+                            "$actionClassName could run in it; running the action again."
+                    )
+                    instrument()
+                } else {
+                    first
+                }
             }
-        val report = BackupRunnerReport.parse(stdout)
         val payloadPath = report.payloadPath
         val payloadJson =
             when {
@@ -462,12 +500,14 @@ internal class BackupRestoreControllerImpl(
     /**
      * Runs [actionClassName] with the instrumentation [runner], passing it [args] in a file that is
      * pushed to the device and deleted afterwards, and returns what the instrumentation printed.
+     * [runToken] is the run token of the call.
      */
     private suspend fun instrumentWithArgsFile(
         runner: String,
         actionClassName: String,
         args: Map<String, String>,
         waitForDebugger: Boolean,
+        runToken: String,
     ): String {
         val argsFile = BackupActionWireProtocol.newArgsFilePath()
         val hostFile = Files.createTempFile("backup_args_", ".json")
@@ -482,6 +522,7 @@ internal class BackupRestoreControllerImpl(
                         actionClassName,
                         argsFile,
                         waitForDebugger,
+                        runToken,
                     ),
                 )
             }

@@ -108,6 +108,32 @@ internal fun runnerStdout(payloadJson: String): String =
             .toString()
     )
 
+/**
+ * Returns what `am instrument` prints, as captured on an API 34 device, when the process that it
+ * started for the runner was gone before it attached to the system.
+ */
+internal fun neverAttachedOutput(): String =
+    "INSTRUMENTATION_RESULT: longMsg=Process ProcessRecord{aeefe41 27895:com.example.app/u0a202} " +
+        "failed to attach\n" +
+        "INSTRUMENTATION_RESULT: shortMsg=failed to attach\n" +
+        "INSTRUMENTATION_CODE: 0\n"
+
+/**
+ * Returns what `am instrument` prints, as captured on an API 37 device, when the process of the
+ * runner died after it attached to the system.
+ */
+internal fun processCrashedOutput(): String =
+    "INSTRUMENTATION_RESULT: shortMsg=Process crashed.\nINSTRUMENTATION_CODE: 0\n"
+
+/**
+ * Returns what `am instrument` prints for a run whose runner could not end with its result
+ * [resultJson]: the runner sent the result in a status and ended its process.
+ */
+internal fun unfinishedRunOutput(resultJson: String): String =
+    "INSTRUMENTATION_STATUS: resultJson=$resultJson\n" +
+        "INSTRUMENTATION_STATUS_CODE: 2\n" +
+        processCrashedOutput()
+
 /** Returns what `am instrument` prints when the runner wrote the payload to [devicePath]. */
 internal fun overflowStdout(devicePath: String): String =
     instrumentOutput(

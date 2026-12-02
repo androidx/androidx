@@ -72,9 +72,12 @@ public interface BackupRestoreController : AutoCloseable {
     /**
      * Runs an on-device action inside the target application process.
      *
+     * Device actions connect to `UiAutomation` and fail immediately if another `UiAutomation`
+     * session is active on the device.
+     *
      * @param actionClassName class name of the [androidx.test.backup.BackupDeviceAction] to run
-     * @param args arguments to pass to the action. The keys `actionClass`, `argsFile`, `debug` and
-     *   `redirect_dir` are reserved for the runner.
+     * @param args arguments to pass to the action. The keys `actionClass`, `argsFile`, `debug`,
+     *   `redirect_dir` and `runToken` are reserved for the runner.
      * @param timeout maximum duration to wait for the action to complete. When it expires, the app
      *   is force-stopped and a [BackupActionResult.Failure] is returned. Must be positive.
      * @param waitForDebugger whether the runner waits for a debugger to attach before running
@@ -341,6 +344,9 @@ public interface BackupRestoreController : AutoCloseable {
     /**
      * Runs an on-device action asynchronously inside the target application process.
      *
+     * Device actions connect to `UiAutomation` and fail immediately if another `UiAutomation`
+     * session is active on the device.
+     *
      * @param actionClassName class name of the [androidx.test.backup.BackupDeviceAction] to run
      * @return a [ListenableFuture] with the action result
      */
@@ -350,10 +356,13 @@ public interface BackupRestoreController : AutoCloseable {
     /**
      * Runs an on-device action asynchronously inside the target application process.
      *
+     * Device actions connect to `UiAutomation` and fail immediately if another `UiAutomation`
+     * session is active on the device.
+     *
      * @param actionClassName class name of the [androidx.test.backup.BackupDeviceAction] to run
-     * @param args arguments to pass to the action. The keys `actionClass`, `argsFile`, `debug` and
-     *   `redirect_dir` are reserved for the runner; with one of them, the returned future fails
-     *   with an [IllegalArgumentException].
+     * @param args arguments to pass to the action. The keys `actionClass`, `argsFile`, `debug`,
+     *   `redirect_dir` and `runToken` are reserved for the runner; with one of them, the returned
+     *   future fails with an [IllegalArgumentException].
      * @return a [ListenableFuture] with the action result
      */
     @CheckResult
@@ -365,10 +374,13 @@ public interface BackupRestoreController : AutoCloseable {
     /**
      * Runs an on-device action asynchronously inside the target application process.
      *
+     * Device actions connect to `UiAutomation` and fail immediately if another `UiAutomation`
+     * session is active on the device.
+     *
      * @param actionClassName class name of the [androidx.test.backup.BackupDeviceAction] to run
-     * @param args arguments to pass to the action. The keys `actionClass`, `argsFile`, `debug` and
-     *   `redirect_dir` are reserved for the runner; with one of them, the returned future fails
-     *   with an [IllegalArgumentException].
+     * @param args arguments to pass to the action. The keys `actionClass`, `argsFile`, `debug`,
+     *   `redirect_dir` and `runToken` are reserved for the runner; with one of them, the returned
+     *   future fails with an [IllegalArgumentException].
      * @param timeout maximum duration to wait for the action to complete. When it expires, the app
      *   is force-stopped and a [BackupActionResult.Failure] is returned. Must be positive, or the
      *   returned future fails with an [IllegalArgumentException].
@@ -384,10 +396,13 @@ public interface BackupRestoreController : AutoCloseable {
     /**
      * Runs an on-device action asynchronously inside the target application process.
      *
+     * Device actions connect to `UiAutomation` and fail immediately if another `UiAutomation`
+     * session is active on the device.
+     *
      * @param actionClassName class name of the [androidx.test.backup.BackupDeviceAction] to run
-     * @param args arguments to pass to the action. The keys `actionClass`, `argsFile`, `debug` and
-     *   `redirect_dir` are reserved for the runner; with one of them, the returned future fails
-     *   with an [IllegalArgumentException].
+     * @param args arguments to pass to the action. The keys `actionClass`, `argsFile`, `debug`,
+     *   `redirect_dir` and `runToken` are reserved for the runner; with one of them, the returned
+     *   future fails with an [IllegalArgumentException].
      * @param timeout maximum duration to wait for the action to complete. When it expires, the app
      *   is force-stopped and a [BackupActionResult.Failure] is returned. Must be positive, or the
      *   returned future fails with an [IllegalArgumentException].

@@ -111,7 +111,8 @@ internal object BackupActionWireProtocol {
     /**
      * Returns the instrumentation arguments that make the runner execute [actionClassName] with the
      * action [args], which it gets inline. When [waitForDebugger] is true, the runner waits for a
-     * debugger to attach before it starts.
+     * debugger to attach before it starts. The runner only executes the action while the file at
+     * [runTokenFilePath] holds [runToken].
      *
      * @throws IllegalArgumentException if [args] has one of the keys that the runner reads itself
      */
@@ -119,25 +120,30 @@ internal object BackupActionWireProtocol {
         actionClassName: String,
         args: Map<String, String>,
         waitForDebugger: Boolean,
+        runToken: String,
     ): Map<String, String> {
         val runnerKeys = args.keys.filter { it in RUNNER_KEYS }
         require(runnerKeys.isEmpty()) {
             "Action arguments must not use the keys $runnerKeys, which the runner reads itself."
         }
-        return runnerArgs(actionClassName, waitForDebugger) + args
+        return runnerArgs(actionClassName, waitForDebugger) + args + (RUNNER_RUN_TOKEN to runToken)
     }
 
     /**
      * Returns the instrumentation arguments that make the runner execute [actionClassName] with the
      * action arguments in the device file [argsFile], which holds them as [encodeArgsFile] writes
-     * them.
+     * them. The runner only executes the action while the file at [runTokenFilePath] holds
+     * [runToken].
      */
     fun argsFileInstrumentationArgs(
         actionClassName: String,
         argsFile: String,
         waitForDebugger: Boolean,
+        runToken: String,
     ): Map<String, String> =
-        runnerArgs(actionClassName, waitForDebugger) + (RUNNER_ARGS_FILE to argsFile)
+        runnerArgs(actionClassName, waitForDebugger) +
+            (RUNNER_ARGS_FILE to argsFile) +
+            (RUNNER_RUN_TOKEN to runToken)
 
     /** Returns the content of an arguments file for the action arguments [args]. */
     fun encodeArgsFile(args: Map<String, String>): String =
@@ -145,6 +151,17 @@ internal object BackupActionWireProtocol {
 
     /** Returns a new device path for an arguments file, in a directory that the shell can write. */
     fun newArgsFilePath(): String = "$DEVICE_TEMP_DIR/backup_args_${UUID.randomUUID()}.json"
+
+    /** Returns a new token for one run of the runner, which no other run has. */
+    fun newRunToken(): String = UUID.randomUUID().toString()
+
+    /**
+     * Returns the device path of the run token file of [applicationId]: the file that holds the
+     * token of the run of the runner that the host is waiting for, and that does not exist while
+     * the host waits for none. The runner of the app reads the file at this path.
+     */
+    fun runTokenFilePath(applicationId: String): String =
+        "$DEVICE_TEMP_DIR/backup_run_$applicationId.token"
 
     private fun runnerArgs(actionClassName: String, waitForDebugger: Boolean): Map<String, String> =
         buildMap {
@@ -438,9 +455,16 @@ internal object BackupActionWireProtocol {
     private const val RUNNER_DEBUG = "debug"
     private const val RUNNER_ACTION_CLASS = "actionClass"
     private const val RUNNER_ARGS_FILE = "argsFile"
+    private const val RUNNER_RUN_TOKEN = "runToken"
     private const val RUNNER_REDIRECT_DIR = "redirect_dir"
     val RUNNER_KEYS: Set<String> =
-        setOf(RUNNER_DEBUG, RUNNER_ACTION_CLASS, RUNNER_ARGS_FILE, RUNNER_REDIRECT_DIR)
+        setOf(
+            RUNNER_DEBUG,
+            RUNNER_ACTION_CLASS,
+            RUNNER_ARGS_FILE,
+            RUNNER_RUN_TOKEN,
+            RUNNER_REDIRECT_DIR,
+        )
 
     // Mirrors `androidx.test.backup.actions.StorageBatchAction`: its class name, the argument that
     // holds its calls, the members of a call, and the result key that holds the index of the call

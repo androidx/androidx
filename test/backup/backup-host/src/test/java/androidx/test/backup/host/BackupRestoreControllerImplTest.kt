@@ -115,7 +115,7 @@ class BackupRestoreControllerImplTest {
     /** The runner reads these keys itself, so an action argument must not set them. */
     @Test
     fun runOnDeviceRejectsArgumentsWithTheKeysOfTheRunner() {
-        for (key in listOf("actionClass", "debug", "argsFile", "redirect_dir")) {
+        for (key in listOf("actionClass", "debug", "argsFile", "runToken", "redirect_dir")) {
             val e =
                 assertFailsWith<IllegalArgumentException> {
                     runBlocking {
@@ -151,10 +151,13 @@ class BackupRestoreControllerImplTest {
         assertEquals(384, device.pushedModes.getValue(argsFile).modeBits)
         assertEquals(
             "am instrument -w -e actionClass 'com.example.MyAction' -e argsFile '$argsFile' " +
-                "$PACKAGE.test/$RUNNER",
+                "-e runToken '${runTokenOf(instrumentCommand())}' $PACKAGE.test/$RUNNER",
             instrumentCommand(),
         )
-        assertEquals("rm -f -- '$argsFile'", device.commands.last())
+        assertEquals(
+            listOf("rm -f -- '$argsFile'", "rm -f -- '$RUN_TOKEN_FILE'"),
+            device.commands.takeLast(2),
+        )
     }
 
     @Test
@@ -182,6 +185,211 @@ class BackupRestoreControllerImplTest {
         assertEquals(BackupActionResult.Failure("Timed out after 200ms"), result)
         val argsFile = device.pushedPaths.single()
         assertTrue(device.commands.contains("rm -f -- '$argsFile'"), "${device.commands}")
+    }
+
+    /**
+     * The runner executes an action only while the run token file of the app holds the token of its
+     * run, so the host keeps the token there for as long as it waits for the action.
+     */
+    @Test
+    fun runOnDeviceKeepsTheRunTokenOnTheDeviceWhileItWaitsForTheAction() = runBlocking {
+        device.onShell { command ->
+            if (command.startsWith("am instrument")) shellOutput(runnerStdout("{}")) else null
+        }
+
+        controller.runOnDevice("com.example.MyAction", mapOf("key" to "value"))
+
+        val runToken = runTokenOf(instrumentCommand())
+        assertEquals(
+            listOf(
+                "pm list instrumentation $PACKAGE",
+                "umask 077; rm -f -- '$RUN_TOKEN_FILE' && " +
+                    "printf '%s\\n' '$runToken' > '$RUN_TOKEN_FILE'",
+                "am instrument -w -e actionClass 'com.example.MyAction' -e key 'value' " +
+                    "-e runToken '$runToken' $PACKAGE.test/$RUNNER",
+                "rm -f -- '$RUN_TOKEN_FILE'",
+            ),
+            device.commands,
+        )
+    }
+
+    @Test
+    fun runOnDeviceGivesEachCallARunTokenOfItsOwn() = runBlocking {
+        device.onShell { shellOutput(runnerStdout("{}")) }
+
+        controller.runOnDevice("com.example.MyAction")
+        controller.runOnDevice("com.example.MyAction")
+
+        assertEquals(2, instrumentCommands().map(::runTokenOf).distinct().size)
+    }
+
+    /** With the token gone, an action that the device starts late does not run. */
+    @Test
+    fun runOnDeviceRemovesTheRunTokenWhenTheActionTimesOut() = runBlocking {
+        device.hangOn { it.startsWith("am instrument") }
+
+        val result = controller.runOnDevice("com.example.MyAction", timeout = SHORT_TIMEOUT)
+
+        assertEquals(BackupActionResult.Failure("Timed out after 200ms"), result)
+        assertTrue(instrumentCommand() !in device.runningCommands, "${device.runningCommands}")
+        assertEquals(
+            listOf("rm -f -- '$RUN_TOKEN_FILE'", "am force-stop $PACKAGE"),
+            device.commands.takeLast(2),
+        )
+    }
+
+    @Test
+    fun runOnDeviceRemovesTheRunTokenWhenTheCallIsCancelled() = runBlocking {
+        device.hangOn { it.startsWith("am instrument") }
+
+        val call = launch { controller.runOnDevice("com.example.MyAction") }
+        withTimeout(10.seconds) {
+            while (device.commands.none { it.startsWith("am instrument") }) delay(10)
+        }
+        call.cancelAndJoin()
+
+        assertEquals("rm -f -- '$RUN_TOKEN_FILE'", device.commands.last())
+    }
+
+    @Test
+    fun runOnDeviceRemovesTheRunTokenWhenTheDeviceFailsTheAction() {
+        device.onShell { command ->
+            if (command.startsWith("am instrument")) throw IOException("device offline") else null
+        }
+
+        val e =
+            assertFailsWith<IOException> {
+                runBlocking { controller.runOnDevice("com.example.MyAction") }
+            }
+
+        assertEquals("device offline", e.message)
+        assertEquals("rm -f -- '$RUN_TOKEN_FILE'", device.commands.last())
+    }
+
+    /** Without its token on the device, the runner would refuse the action. */
+    @Test
+    fun runOnDeviceFailsWithoutRunningTheActionWhenTheRunTokenCannotBeWritten() {
+        device.onShell { command ->
+            if (command.startsWith("umask ")) {
+                shellOutput(
+                    stderr = "sh: can't create $RUN_TOKEN_FILE: No space left\n",
+                    exitCode = 1,
+                )
+            } else {
+                null
+            }
+        }
+
+        val e =
+            assertFailsWith<IOException> {
+                runBlocking { controller.runOnDevice("com.example.MyAction") }
+            }
+
+        assertEquals(
+            "Failed to write $RUN_TOKEN_FILE (exit code 1): sh: can't create $RUN_TOKEN_FILE: " +
+                "No space left",
+            e.message,
+        )
+        assertTrue(instrumentCommands().isEmpty(), "${device.commands}")
+    }
+
+    /** The device reports a process that was gone before any code of the action ran in it. */
+    @Test
+    fun runOnDeviceRunsTheActionAgainWhenItsProcessNeverAttached() = runBlocking {
+        var runs = 0
+        device.onShell { command ->
+            when {
+                !command.startsWith("am instrument") -> null
+                ++runs == 1 -> shellOutput(neverAttachedOutput())
+                else -> shellOutput(runnerStdout("""{"user_id":"123"}"""))
+            }
+        }
+
+        val result = controller.runOnDevice("com.example.MyAction", mapOf("user_id" to "123"))
+
+        assertEquals(BackupActionResult.Success(mapOf("user_id" to "123")), result)
+        val runToken = runTokenOf(instrumentCommands().first())
+        val instrument =
+            "am instrument -w -e actionClass 'com.example.MyAction' -e user_id '123' " +
+                "-e runToken '$runToken' $PACKAGE.test/$RUNNER"
+        assertEquals(
+            listOf(
+                "pm list instrumentation $PACKAGE",
+                "umask 077; rm -f -- '$RUN_TOKEN_FILE' && " +
+                    "printf '%s\\n' '$runToken' > '$RUN_TOKEN_FILE'",
+                instrument,
+                instrument,
+                "rm -f -- '$RUN_TOKEN_FILE'",
+            ),
+            device.commands,
+        )
+    }
+
+    @Test
+    fun runOnDeviceRunsAnActionWhoseProcessNeverAttachedAgainOnlyOnce() = runBlocking {
+        device.onShell { command ->
+            if (command.startsWith("am instrument")) shellOutput(neverAttachedOutput()) else null
+        }
+
+        val result = controller.runOnDevice("com.example.MyAction")
+
+        assertEquals(
+            BackupActionResult.Failure(
+                "No execution result was received from device. Raw stdout:\n" +
+                    neverAttachedOutput()
+            ),
+            result,
+        )
+        assertEquals(2, instrumentCommands().size)
+    }
+
+    /** The action can have run, in part or in whole, in a process that crashed. */
+    @Test
+    fun runOnDeviceDoesNotRunTheActionAgainWhenItsProcessCrashed() = runBlocking {
+        device.onShell { command ->
+            if (command.startsWith("am instrument")) shellOutput(processCrashedOutput()) else null
+        }
+
+        val result = controller.runOnDevice("com.example.MyAction")
+
+        assertEquals(
+            BackupActionResult.Failure(
+                "No execution result was received from device. Raw stdout:\n" +
+                    processCrashedOutput()
+            ),
+            result,
+        )
+        assertEquals(1, instrumentCommands().size)
+    }
+
+    /**
+     * A runner that can't read the run token, and so can't end its run either, answers at once with
+     * a status. The device reports its process as crashed, not as one that never attached.
+     */
+    @Test
+    fun runOnDeviceReturnsTheFailureOfARunnerThatCouldNotEndItsRun() = runBlocking {
+        val refusal = "Did not run com.example.MyAction: the run token can't be read"
+        device.onShell { command ->
+            if (command.startsWith("am instrument")) {
+                shellOutput(
+                    unfinishedRunOutput(
+                        buildJsonObject {
+                            put("isSuccess", false)
+                            put("errorMessage", refusal)
+                            put("stackTrace", "")
+                        }
+                            .toString()
+                    )
+                )
+            } else {
+                null
+            }
+        }
+
+        val result = controller.runOnDevice("com.example.MyAction")
+
+        assertEquals(BackupActionResult.Failure(refusal, ""), result)
+        assertEquals(1, instrumentCommands().size)
     }
 
     /** The runner sends a result too large for one Binder transaction in parts. */
@@ -476,7 +684,7 @@ class BackupRestoreControllerImplTest {
             ),
             controller.runOnDevice("com.example.MyAction", emptyMap()),
         )
-        assertTrue(device.commands.none { it.startsWith("rm ") }, "${device.commands}")
+        assertTrue("rm -f -- '/tmp/p.json'" !in device.commands, "${device.commands}")
     }
 
     @Test
@@ -598,6 +806,7 @@ class BackupRestoreControllerImplTest {
         assertEquals(
             listOf(
                 "am force-stop $PACKAGE",
+                "am stack list",
                 "pm clear $PACKAGE",
                 "pm path $PACKAGE",
                 "pm uninstall $PACKAGE",
@@ -1354,7 +1563,7 @@ class BackupRestoreControllerImplTest {
             }
         val backup = device.commands.indexOfFirst { it.startsWith("bmgr") }
         assertEquals(
-            listOf("dumpsys package $PACKAGE", "dumpsys backup"),
+            listOf("rm -f -- '$RUN_TOKEN_FILE'", "dumpsys package $PACKAGE", "dumpsys backup"),
             device.commands.subList(seed + 1, backup),
         )
     }
@@ -2040,7 +2249,7 @@ class BackupRestoreControllerImplTest {
             )
         }
 
-        val commands = instrumentCommands()
+        val commands = instrumentCommands().map(::withoutRunToken)
         assertEquals(
             listOf(POPULATE, CUSTOM_POPULATE, POPULATE, ASSERT, CUSTOM_VERIFY, ASSERT),
             commands.map { actionClassOf(it) },
@@ -2350,7 +2559,7 @@ class BackupRestoreControllerImplTest {
             listOf(seedFile, verifyFile).map {
                 "am instrument -w -e actionClass '$BATCH' -e argsFile '$it' $PACKAGE.test/$RUNNER"
             },
-            instrumentCommands(),
+            instrumentCommands().map(::withoutRunToken),
         )
         val seedArgs = Json.parseToJsonElement(device.pushedContents.getValue(seedFile)).jsonObject
         assertEquals(setOf("calls"), seedArgs.keys)
@@ -2632,6 +2841,13 @@ class BackupRestoreControllerImplTest {
     private fun instrumentCommands(device: FakeAdbDevice = this.device): List<String> =
         device.commands.filter { it.startsWith("am instrument") }
 
+    /** Returns the run token that the `am instrument` command [command] passes to the runner. */
+    private fun runTokenOf(command: String): String =
+        assertNotNull(RUN_TOKEN_ARGUMENT.find(command), command).groupValues[1]
+
+    /** Returns the `am instrument` command [command] without its run token, which no other has. */
+    private fun withoutRunToken(command: String): String = command.replace(RUN_TOKEN_ARGUMENT, "")
+
     /** Returns the class of the action that [command] runs, or nothing if it runs none. */
     private fun actionClassOf(command: String): String =
         command.substringAfter("-e actionClass '", "").substringBefore("'")
@@ -2643,7 +2859,7 @@ class BackupRestoreControllerImplTest {
     private fun batchCalls(command: String): List<Pair<String, Map<String, String>>> {
         assertEquals(BATCH, actionClassOf(command), command)
         return decodeCalls(
-            command
+            withoutRunToken(command)
                 .substringAfter(" -e calls '")
                 .substringBeforeLast("' ")
                 // Undoes the shell quoting of the argument.
@@ -2866,6 +3082,12 @@ class BackupRestoreControllerImplTest {
     private companion object {
         const val PACKAGE = "com.example.app"
         const val RUNNER = "androidx.test.backup.BackupRestoreTestRunner"
+
+        /** The device file in which the host keeps the token of the run that it waits for. */
+        const val RUN_TOKEN_FILE = "/data/local/tmp/backup_run_$PACKAGE.token"
+
+        /** The run token in an `am instrument` command, as the last argument of the runner. */
+        val RUN_TOKEN_ARGUMENT = Regex(" -e runToken '([0-9a-f-]{36})'(?= \\S+$)")
         const val POPULATE = "androidx.test.backup.actions.PopulateStorageAction"
         const val ASSERT = "androidx.test.backup.actions.AssertStorageAction"
         const val BATCH = "androidx.test.backup.actions.StorageBatchAction"

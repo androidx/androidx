@@ -18,6 +18,7 @@ package androidx.test.backup.host
 
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -109,6 +110,70 @@ class BackupRunnerReportTest {
         assertNull(report.payloadPath)
     }
 
+    /** Only a process that never attached is known not to have run the action. */
+    @Test
+    fun parseTellsAProcessThatNeverAttachedFromOneThatCrashed() {
+        val neverAttached = BackupRunnerReport.parse(neverAttachedOutput())
+        val crashed = BackupRunnerReport.parse(processCrashedOutput())
+
+        assertTrue(neverAttached.neverStarted)
+        assertEquals(
+            "No execution result was received from device. Raw stdout:\n" + neverAttachedOutput(),
+            neverAttached.runnerFailure?.errorMessage,
+        )
+        assertFalse(crashed.neverStarted)
+        assertEquals(
+            "No execution result was received from device. Raw stdout:\n" + processCrashedOutput(),
+            crashed.runnerFailure?.errorMessage,
+        )
+    }
+
+    /** What an action reports is never taken for what the device reports about the process. */
+    @Test
+    fun parseDoesNotTakeAResultThatQuotesTheDeviceForAProcessThatNeverAttached() {
+        val quoting =
+            listOf(
+                runnerStdout("""{"log":"INSTRUMENTATION_RESULT: shortMsg=failed to attach"}"""),
+                instrumentOutput("""{"isSuccess":false,"errorMessage":"failed to attach"}"""),
+                // A result whose text has the line of the device in it.
+                "INSTRUMENTATION_RESULT: resultJson={\"isSuccess\":true}\n" +
+                    "INSTRUMENTATION_RESULT: shortMsg=failed to attach\n",
+                "Not the line: INSTRUMENTATION_RESULT: shortMsg=failed to attach\n",
+                "INSTRUMENTATION_RESULT: shortMsg=failed to attach to the debugger\n",
+            )
+
+        for (stdout in quoting) {
+            assertFalse(BackupRunnerReport.parse(stdout).neverStarted, stdout)
+        }
+    }
+
+    /** A runner that can't end its run sends its result in a status and ends its process. */
+    @Test
+    fun parseReadsAResultThatTheRunnerSentInAStatus() {
+        val report =
+            BackupRunnerReport.parse(
+                unfinishedRunOutput("""{"isSuccess":false,"errorMessage":"Did not run A"}""")
+            )
+
+        assertEquals(BackupActionResult.Failure("Did not run A"), report.runnerFailure)
+        assertNull(report.inlinePayload)
+        assertFalse(report.neverStarted)
+    }
+
+    /** Only the runner ends a run with a result, so that result counts when there is one. */
+    @Test
+    fun parsePrefersTheResultOfTheRunToOneInAStatus() {
+        val report =
+            BackupRunnerReport.parse(
+                "INSTRUMENTATION_STATUS: resultJson={\"isSuccess\":false}\n" +
+                    "INSTRUMENTATION_STATUS_CODE: 2\n" +
+                    runnerStdout("""{"rows":"3"}""")
+            )
+
+        assertNull(report.runnerFailure)
+        assertEquals("""{"rows":"3"}""", report.inlinePayload)
+    }
+
     /** The output of a run that sent a large result in parts can be megabytes long. */
     @Test
     fun parseShowsOnlyTheEndOfLongOutputWithoutAResult() {
@@ -192,6 +257,40 @@ class BackupRunnerReportTest {
             "Received 4 of the 4 parts of the result from device, with 18 of 19 characters.",
             message,
         )
+    }
+
+    /**
+     * When a runner sends a large result in parts and then cannot finish its run cleanly, it sends
+     * `resultParts` and `resultLength` in a status instead of `INSTRUMENTATION_RESULT`.
+     */
+    @Test
+    fun parseJoinsPartedResultFromStatusMetadataWhenRunnerCannotFinish() {
+        val resultJson = buildJsonObject {
+            put("isSuccess", false)
+            put("errorMessage", "Did not run A: ${"x".repeat(120)}")
+        }
+            .toString()
+        val parts = resultJson.chunked(25)
+        val stdout = buildString {
+            for (part in parts) {
+                append("INSTRUMENTATION_STATUS: resultPart=").append(part).append('\n')
+                append("INSTRUMENTATION_STATUS_CODE: 1\n")
+            }
+            append("INSTRUMENTATION_STATUS: resultParts=").append(parts.size).append('\n')
+            append("INSTRUMENTATION_STATUS: resultLength=").append(resultJson.length).append('\n')
+            append("INSTRUMENTATION_STATUS_CODE: 2\n")
+            append("INSTRUMENTATION_RESULT: shortMsg=Process crashed.\n")
+            append("INSTRUMENTATION_CODE: 0\n")
+        }
+
+        val report = BackupRunnerReport.parse(stdout)
+
+        assertEquals(
+            BackupActionResult.Failure("Did not run A: ${"x".repeat(120)}"),
+            report.runnerFailure,
+        )
+        assertNull(report.inlinePayload)
+        assertFalse(report.neverStarted)
     }
 
     @Test
