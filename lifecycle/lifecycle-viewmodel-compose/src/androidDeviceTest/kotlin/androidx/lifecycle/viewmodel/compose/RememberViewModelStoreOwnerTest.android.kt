@@ -26,8 +26,11 @@ import androidx.lifecycle.DEFAULT_ARGS_KEY
 import androidx.lifecycle.HasDefaultViewModelProviderFactory
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelStoreOwner
+import androidx.lifecycle.viewmodel.ViewModelStoreProvider
 import androidx.savedstate.SavedState
 import androidx.savedstate.SavedStateRegistryOwner
+import androidx.savedstate.compose.LocalSavedStateRegistryOwner
 import androidx.savedstate.read
 import androidx.savedstate.savedState
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -242,6 +245,49 @@ class RememberViewModelStoreOwnerTest {
         rule.waitForIdle()
 
         assertThat(actualArgs!!.read { contentDeepEquals(expectedArgs) }).isTrue()
+    }
+
+    @Test
+    fun rememberViewModelStoreOwner_whenSavedStateRegistryOwnerChanges_keepsDisposableStoreAlive() {
+        var provider: ViewModelStoreProvider? = null
+        var owner: ViewModelStoreOwner? = null
+        var vm: TestViewModel? = null
+        var useSavedState by mutableStateOf(false)
+        val key = "key"
+
+        rule.setContent {
+            val currentProvider = rememberViewModelStoreProvider()
+            provider = currentProvider
+            val currentOwner =
+                rememberViewModelStoreOwner(
+                    key = key,
+                    provider = currentProvider,
+                    savedStateRegistryOwner =
+                        if (useSavedState) LocalSavedStateRegistryOwner.current else null,
+                )
+            owner = currentOwner
+            CompositionLocalProvider(LocalViewModelStoreOwner provides currentOwner) {
+                vm = viewModel { TestViewModel() }
+            }
+        }
+        rule.waitForIdle()
+
+        val initialOwner = checkNotNull(owner)
+        val initialVm = checkNotNull(vm)
+        assertThat(initialVm.isCleared).isFalse()
+
+        // Mark key disposable while still composed (token still held).
+        checkNotNull(provider).clearKey(key)
+        assertThat(initialVm.isCleared).isFalse()
+
+        // Changing savedStateRegistryOwner recreates owner, but must not drop the token and clear
+        // the disposable ViewModelStore.
+        useSavedState = true
+        rule.waitForIdle()
+
+        assertThat(owner).isNotSameInstanceAs(initialOwner)
+        assertThat(vm).isSameInstanceAs(initialVm)
+        assertThat(initialVm.isCleared).isFalse()
     }
 
     class TestViewModel : ViewModel() {
