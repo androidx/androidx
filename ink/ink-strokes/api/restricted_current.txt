@@ -70,6 +70,7 @@ package androidx.ink.strokes {
     method @BytecodeOnly @SuppressCompatibility public static androidx.ink.strokes.MutableStrokeInputBatch! add$default(androidx.ink.strokes.MutableStrokeInputBatch!, androidx.ink.brush.InputToolType!, float, float, long, float, float, float, float, float, int, Object!);
     method @BytecodeOnly public static androidx.ink.strokes.MutableStrokeInputBatch! add$default(androidx.ink.strokes.MutableStrokeInputBatch!, androidx.ink.brush.InputToolType!, float, float, long, float, float, float, float, int, Object!);
     method public void clear();
+    method @SuppressCompatibility @androidx.ink.brush.ExperimentalInkAnimationApi public void setBasePaintAnimationPhase(@FloatRange(from=0.0, to=1.0, toInclusive=false) float phase);
     method public void setNoiseSeed(int seed);
     method public androidx.ink.strokes.ImmutableStrokeInputBatch toImmutable();
   }
