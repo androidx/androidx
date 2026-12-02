@@ -108,6 +108,7 @@ import androidx.testutils.assertThrows
 import com.google.common.truth.Truth.assertThat
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Before
@@ -2716,5 +2717,190 @@ class CameraUseCaseAdapterTest {
         assertThat(requireNotNull(preview.attachedStreamSpec).colorSpace)
             .isEqualTo(androidx.camera.core.ColorSpace.UNSPECIFIED)
         adapter.removeUseCases(listOf(preview, video))
+    }
+
+    @Test
+    fun simulateAddUseCases_doesNotMutateCameraExtendedConfig() {
+        val extensionsConfig = createCoexistingRequiredRuleCameraConfig(FakeSessionProcessor())
+
+        // Case 1: Active camera has Extensions config; default-config simulation must not clobber
+        // it.
+        fakeCamera.setExtendedConfig(extensionsConfig)
+        val defaultAdapter = createCameraUseCaseAdapter(fakeCamera)
+        defaultAdapter.simulateAddUseCases(
+            listOf(preview),
+            /* featureGroup= */ null,
+            /* findSupportedFrameRateRanges= */ false,
+        )
+        assertThat(fakeCamera.extendedConfig).isSameInstanceAs(extensionsConfig)
+
+        // Case 2: Active camera has default config; extensions-config simulation must not clobber
+        // it.
+        fakeCamera.setExtendedConfig(CameraConfigs.defaultConfig())
+        val extensionsAdapter = createCameraUseCaseAdapter(fakeCamera, extensionsConfig)
+        extensionsAdapter.simulateAddUseCases(
+            listOf(preview),
+            /* featureGroup= */ null,
+            /* findSupportedFrameRateRanges= */ false,
+        )
+        assertThat(fakeCamera.extendedConfig).isSameInstanceAs(CameraConfigs.defaultConfig())
+    }
+
+    @SdkSuppress(minSdkVersion = 33) // 10-bit HDR only supported on API 33+
+    @Test
+    fun simulateAddUseCases_withExtensions_rejectsNonSdrConfig() {
+        val extensionsAdapter =
+            createCameraUseCaseAdapter(
+                fakeCamera,
+                createCoexistingRequiredRuleCameraConfig(FakeSessionProcessor()),
+            )
+        val hdrUseCase = FakeUseCaseConfig.Builder().setDynamicRange(HDR_UNSPECIFIED_10_BIT).build()
+
+        assertThrows<CameraException> {
+            extensionsAdapter.simulateAddUseCases(
+                listOf(hdrUseCase),
+                /* featureGroup= */ null,
+                /* findSupportedFrameRateRanges= */ false,
+            )
+        }
+    }
+
+    @Test
+    fun simulateAddUseCases_withExtensions_rejectsRawImageCapture() {
+        val extensionsAdapter =
+            createCameraUseCaseAdapter(
+                fakeCamera,
+                createCoexistingRequiredRuleCameraConfig(FakeSessionProcessor()),
+            )
+        val rawImageCapture =
+            ImageCapture.Builder().setOutputFormat(ImageCapture.OUTPUT_FORMAT_RAW).build()
+
+        assertThrows<CameraException> {
+            extensionsAdapter.simulateAddUseCases(
+                listOf(rawImageCapture),
+                /* featureGroup= */ null,
+                /* findSupportedFrameRateRanges= */ false,
+            )
+        }
+    }
+
+    @Test
+    fun simulateAddUseCases_withExtensions_calculatesCoexistingPlaceholder() {
+        val extensionsAdapter =
+            createCameraUseCaseAdapter(
+                fakeCamera,
+                createCoexistingRequiredRuleCameraConfig(FakeSessionProcessor()),
+            )
+
+        val previewOnlyInfo =
+            extensionsAdapter.simulateAddUseCases(
+                listOf(preview),
+                /* featureGroup= */ null,
+                /* findSupportedFrameRateRanges= */ false,
+            )
+        assertThat(previewOnlyInfo.placeholderForExtensions).isInstanceOf(ImageCapture::class.java)
+        assertThat(containsPreview(previewOnlyInfo.cameraUseCases)).isTrue()
+        assertThat(containsImageCapture(previewOnlyInfo.cameraUseCases)).isTrue()
+
+        val imageOnlyInfo =
+            extensionsAdapter.simulateAddUseCases(
+                listOf(image),
+                /* featureGroup= */ null,
+                /* findSupportedFrameRateRanges= */ false,
+            )
+        assertThat(imageOnlyInfo.placeholderForExtensions).isInstanceOf(Preview::class.java)
+        assertThat(containsPreview(imageOnlyInfo.cameraUseCases)).isTrue()
+        assertThat(containsImageCapture(imageOnlyInfo.cameraUseCases)).isTrue()
+    }
+
+    @Test
+    fun simulateAddUseCases_withExtensions_respectsExtendedUseCaseConfigFactory() {
+        val sessionProcessor = FakeSessionProcessor()
+        val identifier = Identifier.create("extensions_analysis_restricted")
+        val restrictedFactory = UseCaseConfigFactory { captureType, _ ->
+            if (captureType == CaptureType.IMAGE_ANALYSIS) {
+                throw IllegalArgumentException("ImageAnalysis is not supported with Extensions.")
+            }
+            null
+        }
+        val restrictedExtensionsConfig =
+            object : CameraConfig {
+                override fun getUseCaseConfigFactory(): UseCaseConfigFactory = restrictedFactory
+
+                override fun getCompatibilityId(): Identifier = identifier
+
+                override fun getConfig(): Config = OptionsBundle.emptyBundle()
+
+                override fun getSessionProcessor(
+                    valueIfMissing: SessionProcessor?
+                ): SessionProcessor? = sessionProcessor
+            }
+        val extensionsAdapter = createCameraUseCaseAdapter(fakeCamera, restrictedExtensionsConfig)
+
+        assertThrows<CameraException> {
+                extensionsAdapter.simulateAddUseCases(
+                    listOf(analysis),
+                    /* featureGroup= */ null,
+                    /* findSupportedFrameRateRanges= */ false,
+                )
+            }
+            .hasCauseThat()
+            .hasMessageThat()
+            .contains("ImageAnalysis is not supported with Extensions.")
+    }
+
+    @Test
+    fun simulateAddUseCases_withCoexistingExtensionsAndImageOnly_succeedsOffMainThreadWithoutSettingSurfaceProvider() {
+        val extensionsAdapter =
+            createCameraUseCaseAdapter(
+                fakeCamera,
+                createCoexistingRequiredRuleCameraConfig(FakeSessionProcessor()),
+            )
+        val backgroundExecutor = Executors.newSingleThreadExecutor()
+        try {
+            val imageOnlyInfo =
+                backgroundExecutor
+                    .submit<CalculatedUseCaseInfo> {
+                        extensionsAdapter.simulateAddUseCases(
+                            listOf(image),
+                            /* featureGroup= */ null,
+                            /* findSupportedFrameRateRanges= */ false,
+                        )
+                    }
+                    .get(5, TimeUnit.SECONDS)
+
+            val placeholder = imageOnlyInfo.placeholderForExtensions as Preview
+            assertThat(placeholder.surfaceProvider).isNull()
+        } finally {
+            backgroundExecutor.shutdownNow()
+        }
+    }
+
+    @Test
+    fun addAndRemoveUseCases_withCoexistingExtensions_setsPlaceholderPreviewSurfaceProvider() {
+        val adapter1 =
+            createCameraUseCaseAdapter(
+                fakeCamera,
+                createCoexistingRequiredRuleCameraConfig(FakeSessionProcessor()),
+            )
+        val image1 = ImageCapture.Builder().build()
+        adapter1.addUseCases(listOf(image1))
+        val placeholderAfterAdd = adapter1.cameraUseCases.filterIsInstance<Preview>().single()
+        assertThat(placeholderAfterAdd.surfaceProvider).isNotNull()
+        adapter1.removeUseCases(listOf(image1))
+
+        val adapter2 =
+            createCameraUseCaseAdapter(
+                fakeCamera,
+                createCoexistingRequiredRuleCameraConfig(FakeSessionProcessor()),
+            )
+        val preview2 = Preview.Builder().build()
+        val image2 = ImageCapture.Builder().build()
+        adapter2.addUseCases(listOf(preview2, image2))
+        adapter2.removeUseCases(listOf(preview2))
+        val placeholderAfterRemove = adapter2.cameraUseCases.filterIsInstance<Preview>().single()
+        assertThat(placeholderAfterRemove).isNotSameInstanceAs(preview2)
+        assertThat(placeholderAfterRemove.surfaceProvider).isNotNull()
+        adapter2.removeUseCases(listOf(image2))
     }
 }

@@ -213,6 +213,12 @@ public interface CameraInfoInternal extends CameraInfo {
     @Override
     default @NonNull Set<Range<Integer>> getSupportedFrameRateRanges(
             @NonNull SessionConfig sessionConfig) {
+        CameraFilter cameraFilter = sessionConfig.getCameraFilter();
+        if (cameraFilter != null
+                && cameraFilter.filter(Collections.singletonList(this)).isEmpty()) {
+            return emptySet();
+        }
+
         boolean isFastSwitchSession = sessionConfig.isInitialEnabledUseCasesSet();
         if (isFastSwitchSession && !FastSwitchSupportChecker.isFastSwitchPreconditionsMet(
                 this, sessionConfig)) {
@@ -417,6 +423,13 @@ public interface CameraInfoInternal extends CameraInfo {
     }
 
     /**
+     * Returns the {@link CameraConfig} associated with this {@link CameraInfoInternal}.
+     */
+    default @NonNull CameraConfig getCameraConfig() {
+        return CameraConfigs.defaultConfig();
+    }
+
+    /**
      * Resolves the internal repeating stream (e.g. {@code MeteringRepeating}) that would be
      * attached alongside the given {@code streams} if the combination is supported by the camera,
      * or returns {@code null} if the combination with the internal repeating stream is not
@@ -428,9 +441,7 @@ public interface CameraInfoInternal extends CameraInfo {
     default @Nullable ResolvedStreamInfo resolveRepeatingStream(
             @NonNull CalculatedUseCaseInfo unionInfo,
             @NonNull List<@NonNull ResolvedStreamInfo> streams) {
-        CameraConfig cameraConfig = (this instanceof AdapterCameraInfo)
-                ? ((AdapterCameraInfo) this).getCameraConfig()
-                : CameraConfigs.defaultConfig();
+        CameraConfig cameraConfig = getCameraConfig();
         List<UseCase> useCasesWithMetering = new ArrayList<>(unionInfo.getCameraUseCases());
         Preview placeholderPreview = new Preview.Builder().build();
         useCasesWithMetering.add(placeholderPreview);
@@ -484,6 +495,12 @@ public interface CameraInfoInternal extends CameraInfo {
     default boolean isResolvedFeatureGroupSupported(
             @NonNull ResolvedFeatureGroup resolvedFeatureGroup,
             @NonNull SessionConfig sessionConfig) {
+        CameraFilter cameraFilter = sessionConfig.getCameraFilter();
+        if (cameraFilter != null
+                && cameraFilter.filter(Collections.singletonList(this)).isEmpty()) {
+            return false;
+        }
+
         if (sessionConfig.isInitialEnabledUseCasesSet()
                 && (!resolvedFeatureGroup.getFeatures().isEmpty()
                         || !FastSwitchSupportChecker.isFastSwitchPreconditionsMet(

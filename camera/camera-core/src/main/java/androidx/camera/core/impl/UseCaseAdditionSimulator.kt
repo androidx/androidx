@@ -71,7 +71,9 @@ public object UseCaseAdditionSimulator {
      * @return A [CalculatedUseCaseInfo] object containing the simulated configuration result.
      * @throws IllegalStateException If a [CameraUseCaseAdapterProvider] has not been set yet.
      * @throws IllegalArgumentException If the underlying camera capabilities don't support the
-     *   combination of features defined by [sessionConfig].
+     *   combination of features defined by [sessionConfig], [SessionConfig.cameraFilter] rejects
+     *   the camera or specifies conflicting extended camera configs, or resolving the filter's
+     *   config fails.
      * @throws CameraUseCaseAdapter.CameraException If the underlying camera capabilities don't
      *   support adding use cases with the provided [sessionConfig].
      */
@@ -89,7 +91,8 @@ public object UseCaseAdditionSimulator {
             "mCameraUseCaseAdapterProvider must be initialized first!"
         }
 
-        val cameraUseCaseAdapter = cameraUseCaseAdapterProvider.provide(cameraInfoInternal.cameraId)
+        val cameraUseCaseAdapter =
+            cameraUseCaseAdapterProvider.provide(cameraInfoInternal, sessionConfig.cameraFilter)
         if (sessionConfig.isInitialEnabledUseCasesSet) {
             cameraUseCaseAdapter.setBoundSessionConfig(sessionConfig)
         }
@@ -106,9 +109,20 @@ public object UseCaseAdditionSimulator {
                 targetFrameRate
             }
 
+        val adapterCameraInfo = cameraUseCaseAdapter.cameraInfo as? CameraInfoInternal
+        val effectiveCameraInfo =
+            if (
+                adapterCameraInfo != null &&
+                    adapterCameraInfo.cameraConfig !== cameraInfoInternal.cameraConfig
+            ) {
+                adapterCameraInfo
+            } else {
+                cameraInfoInternal
+            }
+
         return cameraUseCaseAdapter.simulateAddUseCases(
             sessionConfig.useCases,
-            resolvedFeatureGroup ?: sessionConfig.resolveFeatureGroup(cameraInfoInternal),
+            resolvedFeatureGroup ?: sessionConfig.resolveFeatureGroup(effectiveCameraInfo),
             /*findSupportedFrameRateRanges=*/ findSupportedFrameRateRanges,
         )
     }

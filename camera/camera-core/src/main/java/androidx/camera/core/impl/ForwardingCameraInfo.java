@@ -334,6 +334,12 @@ public class ForwardingCameraInfo implements CameraInfoInternal {
     public @NonNull Set<CameraInfo> getPhysicalCameraInfos() {
         return mCameraInfoInternal.getPhysicalCameraInfos();
     }
+
+    @Override
+    public @NonNull CameraConfig getCameraConfig() {
+        return mCameraInfoInternal.getCameraConfig();
+    }
+
     @Override
     public boolean isUseCaseCombinationSupported(@NonNull List<@NonNull UseCase> useCases,
             int cameraMode, boolean isFeatureComboInvocation, @NonNull CameraConfig cameraConfig) {

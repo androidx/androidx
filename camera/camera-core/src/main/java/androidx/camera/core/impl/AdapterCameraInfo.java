@@ -197,6 +197,7 @@ public class AdapterCameraInfo extends ForwardingCameraInfo implements UnsafeWra
         return super.getCameraIdentifier();
     }
 
+    @Override
     public @NonNull CameraConfig getCameraConfig() {
         return mCameraConfig;
     }
