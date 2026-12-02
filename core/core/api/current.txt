@@ -1135,6 +1135,9 @@ package androidx.core.app {
     method @InaccessibleFromKotlin public android.util.Rational? getAspectRatio();
     method @InaccessibleFromKotlin public android.app.RemoteAction? getCloseAction();
     method @InaccessibleFromKotlin public android.util.Rational? getExpandedAspectRatio();
+    method @InaccessibleFromKotlin public java.util.List<android.app.RemoteAction> getOverlayActions();
+    method @InaccessibleFromKotlin public android.app.RemoteAction? getPrimaryAction();
+    method @InaccessibleFromKotlin public android.app.RemoteAction? getPrimaryOverlayAction();
     method @InaccessibleFromKotlin public android.graphics.Rect? getSourceRectHint();
     method @InaccessibleFromKotlin public CharSequence? getSubTitle();
     method @InaccessibleFromKotlin public CharSequence? getTitle();
@@ -1146,6 +1149,9 @@ package androidx.core.app {
     property public android.util.Rational? expandedAspectRatio;
     property public boolean isEnabled;
     property public boolean isSeamlessResizeEnabled;
+    property public java.util.List<android.app.RemoteAction> overlayActions;
+    property public android.app.RemoteAction? primaryAction;
+    property public android.app.RemoteAction? primaryOverlayAction;
     property public android.graphics.Rect? sourceRectHint;
     property public CharSequence? subTitle;
     property public CharSequence? title;
@@ -1155,10 +1161,12 @@ package androidx.core.app {
     ctor public PictureInPictureParamsCompat.Builder();
     method public androidx.core.app.PictureInPictureParamsCompat build();
     method public androidx.core.app.PictureInPictureParamsCompat.Builder setActions(java.util.List<android.app.RemoteAction> actions);
+    method public androidx.core.app.PictureInPictureParamsCompat.Builder setActions(java.util.List<android.app.RemoteAction> actions, android.app.RemoteAction? primaryAction);
     method public androidx.core.app.PictureInPictureParamsCompat.Builder setAspectRatio(android.util.Rational? aspectRatio);
     method public androidx.core.app.PictureInPictureParamsCompat.Builder setCloseAction(android.app.RemoteAction? closeAction);
     method public androidx.core.app.PictureInPictureParamsCompat.Builder setEnabled(boolean enabled);
     method public androidx.core.app.PictureInPictureParamsCompat.Builder setExpandedAspectRatio(android.util.Rational? expandedAspectRatio);
+    method public androidx.core.app.PictureInPictureParamsCompat.Builder setOverlayActions(java.util.List<android.app.RemoteAction> overlayActions, android.app.RemoteAction? primaryOverlayAction);
     method public androidx.core.app.PictureInPictureParamsCompat.Builder setSeamlessResizeEnabled(boolean seamlessResizeEnabled);
     method public androidx.core.app.PictureInPictureParamsCompat.Builder setSourceRectHint(android.graphics.Rect? sourceRectHint);
     method public androidx.core.app.PictureInPictureParamsCompat.Builder setSubTitle(CharSequence? subTitle);
@@ -2186,7 +2194,6 @@ package androidx.core.graphics.drawable {
     method public void setCircular(boolean);
     method public void setColorFilter(android.graphics.ColorFilter!);
     method public void setCornerRadius(float);
-    method public void setDither(boolean);
     method public void setGravity(int);
     method public void setMipMap(boolean);
     method public void setTargetDensity(android.graphics.Canvas);
