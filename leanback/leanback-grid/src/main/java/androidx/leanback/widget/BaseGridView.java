@@ -24,6 +24,7 @@ import android.content.res.TypedArray;
 import android.graphics.Rect;
 import android.util.AttributeSet;
 import android.view.Gravity;
+import android.view.InputDevice;
 import android.view.KeyEvent;
 import android.view.MotionEvent;
 import android.view.View;
@@ -31,6 +32,7 @@ import android.view.animation.Interpolator;
 
 import androidx.annotation.IntDef;
 import androidx.annotation.RestrictTo;
+import androidx.core.view.InputDeviceCompat;
 import androidx.recyclerview.widget.RecyclerView;
 import androidx.recyclerview.widget.SimpleItemAnimator;
 
@@ -1503,18 +1505,50 @@ public abstract class BaseGridView extends RecyclerView {
         }
     }
 
+    private boolean hasPrimaryAxisScroll(@NonNull MotionEvent event) {
+        if ((event.getSource() & InputDevice.SOURCE_CLASS_POINTER) != 0) {
+            int axis = mLayoutManager.mOrientation == HORIZONTAL
+                    ? MotionEvent.AXIS_HSCROLL
+                    : MotionEvent.AXIS_VSCROLL;
+            return event.getAxisValue(axis) != 0f;
+        }
+        if ((event.getSource() & InputDeviceCompat.SOURCE_ROTARY_ENCODER) != 0) {
+            return event.getAxisValue(MotionEvent.AXIS_SCROLL) != 0f;
+        }
+        return false;
+    }
+
     @Override
     public boolean onGenericMotionEvent(
             @SuppressLint("InvalidNullabilityOverride") @NonNull MotionEvent event) {
         final boolean isScrollEvent = event.getAction() == MotionEvent.ACTION_SCROLL;
+        final boolean isSnapMotionScroll = isScrollEvent
+                && mLayoutManager.isSnapMotionScrollCandidate()
+                && hasPrimaryAxisScroll(event);
+        int startFocusPosition = NO_POSITION;
         try {
             if (isScrollEvent) {
+                mLayoutManager.mMotionScrollDelta = 0;
                 mLayoutManager.mFlag |= GridLayoutManager.PF_IN_MOTION_SCROLL;
+            }
+            if (isSnapMotionScroll) {
+                if (!mLayoutManager.mMotionScrollSnapPending) {
+                    mLayoutManager.skipSmoothScrollerOnStopInternal();
+                    stopScroll();
+                    startFocusPosition = mLayoutManager.findBestAlignedFocusPosition();
+                }
             }
             return super.onGenericMotionEvent(event);
         } finally {
             if (isScrollEvent) {
                 mLayoutManager.mFlag &= ~GridLayoutManager.PF_IN_MOTION_SCROLL;
+            }
+            if (isSnapMotionScroll && mLayoutManager.mMotionScrollDelta != 0) {
+                if (!mLayoutManager.mMotionScrollSnapPending) {
+                    mLayoutManager.startMotionScrollSnap(
+                            startFocusPosition, mLayoutManager.mMotionScrollDelta);
+                }
+                mLayoutManager.scheduleMotionScrollSnap();
             }
         }
     }

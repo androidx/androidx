@@ -582,6 +582,12 @@ public final class GridLayoutManager extends RecyclerView.LayoutManager {
     static final int PF_IN_DRAGGING_OR_MOTION_SCROLL = PF_IN_DRAGGING_AND_SETTLING
             | PF_IN_MOTION_SCROLL;
 
+    /**
+     * Delay after the last MotionEvent.ACTION_SCROLL before snapping a
+     * FOCUS_SCROLL_ALIGNED_AND_SNAP grid.
+     */
+    private static final long MOTION_SCROLL_SNAP_DELAY_MS = 150L;
+
     int mFlag = PF_LAYOUT_ENABLED
             | PF_FOCUS_OUT_SIDE_START | PF_FOCUS_OUT_SIDE_END
             | PF_PRUNE_CHILD | PF_SCROLL_ENABLED;
@@ -823,6 +829,9 @@ public final class GridLayoutManager extends RecyclerView.LayoutManager {
     }
 
     void setFocusScrollStrategy(int focusScrollStrategy) {
+        if (mFocusScrollStrategy != focusScrollStrategy) {
+            cancelMotionScrollSnap();
+        }
         mFocusScrollStrategy = focusScrollStrategy;
     }
 
@@ -2646,6 +2655,9 @@ public final class GridLayoutManager extends RecyclerView.LayoutManager {
         if (da == 0) {
             return 0;
         }
+        if ((mFlag & PF_IN_MOTION_SCROLL) != 0) {
+            mMotionScrollDelta += da;
+        }
         if (mSnapHelper != null) {
             mSnapHelper.applyDragDistance(da);
         }
@@ -2691,10 +2703,12 @@ public final class GridLayoutManager extends RecyclerView.LayoutManager {
             updateRowSecondarySizeRefresh();
         }
         if (isInDraggingOrMotionScroll && oldFocusPosition != mFocusPosition) {
-            // If it's in dragging, postpone dispatchChildSelectedAndPositioned until
-            // scroll state changed to idle.
-            if ((mFlag & PF_IN_DRAGGING_AND_SETTLING) != PF_IN_DRAGGING_AND_SETTLING) {
-                // Mouse wheel scroll doesn't snap.
+            // If it's in dragging or snapping motion scroll, postpone
+            // dispatchChildSelectedAndPositioned until settling finishes.
+            if ((mFlag & PF_IN_DRAGGING_AND_SETTLING) != PF_IN_DRAGGING_AND_SETTLING
+                    && !mMotionScrollSnapPending
+                    && mFocusScrollStrategy != FOCUS_SCROLL_ALIGNED_AND_SNAP) {
+                // Non-snapping mouse wheel scroll doesn't snap.
                 dispatchChildSelected();
                 dispatchChildSelectedAndPositioned();
             }
@@ -2705,23 +2719,97 @@ public final class GridLayoutManager extends RecyclerView.LayoutManager {
         return da;
     }
 
+    boolean mMotionScrollSnapPending;
+    int mMotionScrollDelta;
+    private final Runnable mMotionScrollSnapRunnable = this::onMotionScrollSnapTimeout;
+
+    boolean isSnapMotionScrollCandidate() {
+        return (mFlag & PF_IN_DRAGGING_AND_SETTLING) == 0
+                && mFocusScrollStrategy == FOCUS_SCROLL_ALIGNED_AND_SNAP
+                && isScrollEnabled()
+                && getChildCount() > 0;
+    }
+
+    int findBestAlignedFocusPosition() {
+        int bestAligned = findBestAlignedChild();
+        if (bestAligned != -1) {
+            return getAdapterPositionByView(mBaseGridView.getChildAt(bestAligned));
+        }
+        return mFocusPosition;
+    }
+
+    void startMotionScrollSnap(int startFocusPosition, int initialDelta) {
+        mMotionScrollSnapPending = true;
+        mFlag &= ~PF_KEEP_UNALIGNED;
+        if (mSnapHelper == null) {
+            mSnapHelper = new SnapHelper();
+        }
+        mSnapHelper.startDrag(startFocusPosition);
+        mSnapHelper.applyDragDistance(initialDelta);
+    }
+
+    void scheduleMotionScrollSnap() {
+        if (mMotionScrollSnapPending) {
+            mBaseGridView.removeCallbacks(mMotionScrollSnapRunnable);
+            mBaseGridView.postDelayed(mMotionScrollSnapRunnable, MOTION_SCROLL_SNAP_DELAY_MS);
+        }
+    }
+
+    private void onMotionScrollSnapTimeout() {
+        if (!mMotionScrollSnapPending) {
+            return;
+        }
+        mMotionScrollSnapPending = false;
+        if (mFocusScrollStrategy != FOCUS_SCROLL_ALIGNED_AND_SNAP
+                || mSnapHelper == null
+                || !mBaseGridView.isAttachedToWindow()
+                || getChildCount() == 0) {
+            return;
+        }
+        mFocusPosition = mSnapHelper.getAdjustedPositionInDragStop(this);
+        dispatchChildSelected();
+        dispatchChildSelectedAndPositioned();
+        mFlag &= ~PF_KEEP_UNALIGNED;
+        scrollToSelection(mFocusPosition, 0, true, 0, true);
+    }
+
+    private void startSnapDrag() {
+        int bestAligned = findBestAlignedChild();
+        if (bestAligned != -1) {
+            View bestChild = mBaseGridView.getChildAt(bestAligned);
+            mFocusPosition = getAdapterPositionByView(bestChild);
+        }
+        if (mSnapHelper == null) {
+            mSnapHelper = new SnapHelper();
+        }
+        mSnapHelper.startDrag(this);
+    }
+
+    private void cancelMotionScrollSnap() {
+        if (mMotionScrollSnapPending) {
+            mMotionScrollSnapPending = false;
+            mBaseGridView.removeCallbacks(mMotionScrollSnapRunnable);
+        }
+    }
+
+    @Override
+    public void onDetachedFromWindow(
+            @SuppressLint("InvalidNullabilityOverride") @NonNull RecyclerView view,
+            @SuppressLint("InvalidNullabilityOverride") RecyclerView.@NonNull Recycler recycler) {
+        cancelMotionScrollSnap();
+        super.onDetachedFromWindow(view, recycler);
+    }
+
     SnapHelper mSnapHelper;
     @Override
     public void onScrollStateChanged(int state) {
         if (state == SCROLL_STATE_DRAGGING) {
+            cancelMotionScrollSnap();
             mFlag |= PF_IN_DRAGGING_AND_SETTLING;
             mFlag &= ~PF_KEEP_UNALIGNED;
             if (mFocusScrollStrategy == FOCUS_SCROLL_ALIGNED_AND_SNAP) {
-                int bestAligned = findBestAlignedChild();
-                if (bestAligned != -1) {
-                    View bestChild = mBaseGridView.getChildAt(bestAligned);
-                    mFocusPosition = getAdapterPositionByView(bestChild);
-                }
-                if (mSnapHelper == null) {
-                    mSnapHelper = new SnapHelper();
-                }
+                startSnapDrag();
                 mSnapHelper.attachToRecyclerView(mBaseGridView);
-                mSnapHelper.startDrag(this);
                 // Fling stops by another DRAGGING.
                 mSnapHelper.mInFling = false;
             }
@@ -2891,6 +2979,10 @@ public final class GridLayoutManager extends RecyclerView.LayoutManager {
     }
 
     void setSelectedPositionWithoutScroll(@NonNull View view) {
+        if (mMotionScrollSnapPending) {
+            // A pending motion scroll snap decides the selection once scrolling stops.
+            return;
+        }
         int position = getPosition(view);
         if (position < 0) {
             return;
@@ -2951,6 +3043,7 @@ public final class GridLayoutManager extends RecyclerView.LayoutManager {
 
     void setSelection(int position, int subposition, boolean smooth,
             int primaryScrollExtra) {
+        cancelMotionScrollSnap();
         boolean unaligned = (mFlag & PF_KEEP_UNALIGNED) != 0;
         mFlag &= ~PF_KEEP_UNALIGNED;
         if ((mFocusPosition != position && position != NO_POSITION)
