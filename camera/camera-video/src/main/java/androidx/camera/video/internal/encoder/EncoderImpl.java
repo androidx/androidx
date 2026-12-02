@@ -54,6 +54,7 @@ import androidx.camera.core.impl.utils.futures.FutureCallback;
 import androidx.camera.core.impl.utils.futures.Futures;
 import androidx.camera.video.internal.DebugUtils;
 import androidx.camera.video.internal.compat.quirk.AudioEncoderIgnoresInputTimestampQuirk;
+import androidx.camera.video.internal.compat.quirk.AudioEncoderPrimingDelayQuirk;
 import androidx.camera.video.internal.compat.quirk.CameraUseInconsistentTimebaseQuirk;
 import androidx.camera.video.internal.compat.quirk.CodecStuckOnFlushQuirk;
 import androidx.camera.video.internal.compat.quirk.DeviceQuirks;
@@ -64,6 +65,7 @@ import androidx.camera.video.internal.compat.quirk.SignalEosOutputBufferNotComeQ
 import androidx.camera.video.internal.compat.quirk.StopCodecAfterSurfaceRemovalCrashMediaServerQuirk;
 import androidx.camera.video.internal.compat.quirk.VideoEncoderLeaksThreadOnReleaseWithoutStartQuirk;
 import androidx.camera.video.internal.compat.quirk.VideoEncoderSuspendDoesNotIncludeSuspendTimeQuirk;
+import androidx.camera.video.internal.workaround.AudioEncoderDelayCompensator;
 import androidx.camera.video.internal.workaround.VideoTimebaseConverter;
 import androidx.concurrent.futures.CallbackToFutureAdapter;
 import androidx.concurrent.futures.CallbackToFutureAdapter.Completer;
@@ -201,6 +203,10 @@ public class EncoderImpl implements Encoder {
      */
     @NonNull
     private final Rational mCaptureToEncodeFrameRateRatio;
+    /** The name of the codec, see {@link MediaCodecInfo#getName()}. */
+    private final String mCodecName;
+    /** The config of an audio encoder, or {@code null} for a video encoder. */
+    private final @Nullable AudioEncoderConfig mAudioEncoderConfig;
     private final boolean mCodecStopAsFlushWorkaroundEnabled;
     private final boolean mResumeInputSurfaceOnStart;
 
@@ -251,6 +257,7 @@ public class EncoderImpl implements Encoder {
         EncoderInput encoderInput = null;
         try {
             MediaCodecInfo mediaCodecInfo = mMediaCodec.getCodecInfo();
+            mCodecName = mediaCodecInfo.getName();
             mEncoderExecutor = CameraXExecutors.newSequentialExecutor(executor);
             mMediaFormat = encoderConfig.toMediaFormat();
             mInputTimebase = encoderConfig.getInputTimebase();
@@ -269,6 +276,7 @@ public class EncoderImpl implements Encoder {
                 mCaptureToEncodeFrameRateRatio = new Rational(
                         audioEncoderConfig.getCaptureSampleRate(),
                         audioEncoderConfig.getEncodeSampleRate());
+                mAudioEncoderConfig = audioEncoderConfig;
                 mResumeInputSurfaceOnStart = false;
             } else if (encoderConfig instanceof VideoEncoderConfig) {
                 VideoEncoderConfig videoEncoderConfig = (VideoEncoderConfig) encoderConfig;
@@ -283,6 +291,7 @@ public class EncoderImpl implements Encoder {
                 mCaptureToEncodeFrameRateRatio = new Rational(
                         videoEncoderConfig.getCaptureFrameRate(),
                         videoEncoderConfig.getEncodeFrameRate());
+                mAudioEncoderConfig = null;
                 isHighSpeedCapture = videoEncoderConfig.isHighSpeedCapture();
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                     // Connect the persistent input surface suspended so frames rendered while the
@@ -1342,18 +1351,37 @@ public class EncoderImpl implements Encoder {
         while (!mAcquisitionQueue.isEmpty() && !mFreeInputBufferIndexQueue.isEmpty()) {
             Completer<InputBuffer> completer = requireNonNull(mAcquisitionQueue.poll());
             int bufferIndex = requireNonNull(mFreeInputBufferIndexQueue.poll());
+            AudioEncoderDelayCompensator audioDelayCompensator =
+                    mMediaCodecCallback != null ? mMediaCodecCallback.mAudioDelayCompensator : null;
 
             InputBufferImpl inputBuffer;
             try {
                 inputBuffer = new InputBufferImpl(mMediaCodec, bufferIndex) {
+                    private long mAudioPresentationTimeUs = NO_TIMESTAMP;
+
                     @Override
                     public void setPresentationTimeUs(long presentationTimeUs) {
                         // For slow-motion effect, audio timestamps are adjusted here. Video uses
                         // SurfaceInput and the timestamps are adjusted by MediaCodec by setting
                         // different KEY_CAPTURE_RATE and KEY_FRAME_RATE. BufferInput for video
                         // is currently unverified.
-                        super.setPresentationTimeUs(mIsVideoEncoder ? presentationTimeUs
-                                : toPresentationTimeUsByCaptureEncodeRatio(presentationTimeUs));
+                        long timeUs = mIsVideoEncoder ? presentationTimeUs
+                                : toPresentationTimeUsByCaptureEncodeRatio(presentationTimeUs);
+                        super.setPresentationTimeUs(timeUs);
+                        mAudioPresentationTimeUs = timeUs;
+                    }
+
+                    @Override
+                    public boolean submit() {
+                        // Record before queueing, so it's known when the output arrives.
+                        if (audioDelayCompensator != null
+                                && audioDelayCompensator.needsInputTimestamp()
+                                && mAudioPresentationTimeUs != NO_TIMESTAMP
+                                && !getTerminationFuture().isDone()
+                                && getByteBuffer().hasRemaining()) {
+                            audioDelayCompensator.recordInputTimestampUs(mAudioPresentationTimeUs);
+                        }
+                        return super.submit();
                     }
                 };
             } catch (IllegalStateException e) {
@@ -1457,6 +1485,8 @@ public class EncoderImpl implements Encoder {
     @SuppressWarnings("WeakerAccess") // synthetic accessor
     class MediaCodecCallback extends MediaCodec.Callback {
         private final @Nullable VideoTimebaseConverter mVideoTimestampConverter;
+        /** See {@link AudioEncoderPrimingDelayQuirk}. {@code null} if not needed. */
+        final @Nullable AudioEncoderDelayCompensator mAudioDelayCompensator;
         // See b/255209101. On some devices, MediaCodec#signalEndOfInputStream() doesn't trigger
         // an end-of-stream buffer. This flag is used for a general workaround to take an output
         // buffer which reaches stop timestamp as an end-of-stream buffer. It should be true by
@@ -1479,8 +1509,14 @@ public class EncoderImpl implements Encoder {
             if (mIsVideoEncoder) {
                 mVideoTimestampConverter = new VideoTimebaseConverter(mTimeProvider,
                         mInputTimebase, DeviceQuirks.get(CameraUseInconsistentTimebaseQuirk.class));
+                mAudioDelayCompensator = null;
             } else {
                 mVideoTimestampConverter = null;
+                AudioEncoderConfig audioConfig = requireNonNull(mAudioEncoderConfig);
+                mAudioDelayCompensator = AudioEncoderDelayCompensator.create(mCodecName,
+                        audioConfig.getMimeType(), audioConfig.getProfile(),
+                        audioConfig.getEncodeSampleRate(),
+                        DeviceQuirks.get(AudioEncoderPrimingDelayQuirk.class));
             }
 
             CodecStuckOnFlushQuirk codecStuckOnFlushQuirk = DeviceQuirks.get(
@@ -1685,6 +1721,11 @@ public class EncoderImpl implements Encoder {
                         mVideoTimestampConverter.convertToUptimeUs(bufferInfo.presentationTimeUs);
             }
 
+            if (mAudioDelayCompensator != null) {
+                bufferInfo.presentationTimeUs =
+                        mAudioDelayCompensator.compensateTimestampUs(bufferInfo.presentationTimeUs);
+            }
+
             // MediaCodec may send out of order buffer
             if (bufferInfo.presentationTimeUs <= mLastPresentationTimeUs) {
                 Logger.d(mTag, "Drop buffer by out of order buffer from MediaCodec.");
@@ -1883,6 +1924,10 @@ public class EncoderImpl implements Encoder {
                     case PENDING_START:
                     case PENDING_START_PAUSED:
                     case PENDING_RELEASE:
+                        if (mAudioDelayCompensator != null) {
+                            // Before the muxer gets the format.
+                            mAudioDelayCompensator.onOutputFormatChanged(mediaFormat);
+                        }
                         EncoderCallback encoderCallback;
                         Executor executor;
                         synchronized (mLock) {
