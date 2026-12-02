@@ -32,6 +32,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.junit4.StateRestorationTester
@@ -522,10 +523,11 @@ private const val TABLET_SMALLEST_WIDTH_DP = 600
 @Composable
 private fun WithSmallestScreenWidth(smallestScreenWidthDp: Int, content: @Composable () -> Unit) {
     val baseContext = LocalContext.current
+    val baseConfig = LocalConfiguration.current
     val context =
-        remember(baseContext, smallestScreenWidthDp) {
+        remember(baseContext, baseConfig, smallestScreenWidthDp) {
             val configuration =
-                Configuration(baseContext.resources.configuration).apply {
+                Configuration(baseConfig).apply {
                     this.smallestScreenWidthDp = smallestScreenWidthDp
                 }
             baseContext.createConfigurationContext(configuration)
