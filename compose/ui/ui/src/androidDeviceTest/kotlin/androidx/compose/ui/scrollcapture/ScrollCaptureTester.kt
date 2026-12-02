@@ -155,7 +155,7 @@ class ScrollCaptureTester(private val rule: ComposeContentTestRule) {
                             )
                         callback.onScrollCaptureStart(session)
 
-                        block(
+                        val captureScope =
                             object : CaptureSessionScope {
                                 private var captureOffset = Point(0, 0)
 
@@ -205,9 +205,12 @@ class ScrollCaptureTester(private val rule: ComposeContentTestRule) {
                                     )
                                 }
                             }
-                        )
+                        val blockResult = block(captureScope)
+                        // End the session before the ImageReader closes, like Android does. The
+                        // callback uses the reader's Surface until onScrollCaptureEnd returns.
+                        callback.onScrollCaptureEnd()
+                        blockResult
                     }
-            callback.onScrollCaptureEnd()
             return@withContext result
         }
 
