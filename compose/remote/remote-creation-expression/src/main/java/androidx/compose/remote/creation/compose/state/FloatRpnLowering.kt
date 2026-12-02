@@ -34,6 +34,7 @@ import androidx.compose.remote.core.operations.Utils
 import androidx.compose.remote.core.operations.utilities.AnimatedFloatExpression
 import androidx.compose.remote.core.operations.utilities.StringUtils
 import androidx.compose.remote.creation.compose.capture.RemoteComposeCreationState
+import androidx.compose.remote.creation.compose.text.RemoteFontScaleConverter
 import androidx.compose.remote.document.NanEncoding
 
 internal const val MAX_SAFE_FLOAT_ARRAY = 30
@@ -76,12 +77,15 @@ internal fun lowerFloatNegation(
     creationState: RemoteComposeCreationState,
     operand: RemoteFloat,
 ): FloatArray {
+    operand.constantValueOrNull?.let {
+        return floatArrayOf(-it)
+    }
     if (
         operand is UnaryRemoteFloatOp &&
             operand.op == RemoteFloatOperationKey.UnaryMinus &&
             !operand.hasBeenWrittenToDoc(creationState)
     ) {
-        return operand.operand.arrayForCreationState(creationState)
+        return operand.operand.loweredOrReference(creationState)
     }
     if (
         operand is BinaryRemoteFloatOp &&
@@ -89,15 +93,60 @@ internal fun lowerFloatNegation(
                 operand.op == RemoteFloatOperationKey.Div) &&
             !operand.hasBeenWrittenToDoc(creationState)
     ) {
-        val c = operand.right.constantValueOrNull
+        val c = operand.right.singleLiteralOrNull(creationState)
         if (c != null) {
-            val negC = -c
-            return if (negC == 1f) {
-                operand.left.arrayForCreationState(creationState)
-            } else {
-                combineToFloatArray(creationState, arrayOf(operand.left), negC, operand.opCode)
+            val leftLit = operand.left.singleLiteralOrNull(creationState)
+            if (leftLit != null) {
+                val folded =
+                    tryFoldConstantRpn(floatArrayOf(leftLit, c, operand.opCode))
+                        .singleLiteralOrNull()
+                return if (folded != null) {
+                    floatArrayOf(-folded)
+                } else {
+                    combineToFloatArray(
+                        creationState,
+                        arrayOf(operand),
+                        -1f,
+                        AnimatedFloatExpression.MUL,
+                    )
+                }
+            }
+            if (c != 0f || operand.op == RemoteFloatOperationKey.Times) {
+                val negC = -c
+                return when {
+                    negC == 1f -> operand.left.loweredOrReference(creationState)
+                    negC == 0f &&
+                        operand.op == RemoteFloatOperationKey.Times &&
+                        FloatAlgebra.isSafeToCancel(operand.left) -> floatArrayOf(0f)
+                    else ->
+                        combineToFloatArray(
+                            creationState,
+                            arrayOf(operand.left),
+                            negC,
+                            operand.opCode,
+                        )
+                }
             }
         }
+        if (operand.op == RemoteFloatOperationKey.Times) {
+            val leftC = operand.left.singleLiteralOrNull(creationState)
+            if (leftC != null) {
+                val negC = -leftC
+                return when {
+                    negC == 1f -> operand.right.loweredOrReference(creationState)
+                    negC == 0f && FloatAlgebra.isSafeToCancel(operand.right) -> floatArrayOf(0f)
+                    else ->
+                        combineToFloatArray(
+                            creationState,
+                            arrayOf(RemoteFloat(negC), operand.right),
+                            operand.opCode,
+                        )
+                }
+            }
+        }
+    }
+    operand.singleLiteralOrNull(creationState)?.let {
+        return floatArrayOf(-it)
     }
     return combineToFloatArray(
         creationState,
@@ -110,8 +159,12 @@ internal fun lowerFloatNegation(
 /**
  * Lowers a binary [RemoteFloat] AST node to compact API-6 RPN [FloatArray] bytecode.
  *
- * Performs instruction selection without changing AST structure or invalidating CSE of already
- * written subexpressions ([hasBeenWrittenToDoc]):
+ * Performs lowering-time constant folding (for creation-state-dependent constants such as
+ * [RemoteDp.toPx] or [RemoteComposeCreationState.remoteDensity]) and instruction selection without
+ * changing AST structure or invalidating CSE of already written subexpressions
+ * ([hasBeenWrittenToDoc]):
+ * - Both operands lower to literals -> folded via [tryFoldConstantRpn]
+ * - One operand lowers to a literal identity/absorbing value -> simplified directly
  * - `(-x) + c -> [c, x, SUB]` (3 tokens instead of 5)
  * - `(a * a) + (b * b) -> [a, b, SQUARE_SUM]` (3 tokens instead of 7)
  * - `(a * b) + c` / `c + (a * b)` / `(a * b) - constC -> [a, b, c, MAD]` (4 tokens instead of 5)
@@ -125,19 +178,28 @@ internal fun lowerBinaryFloatOp(
     right: RemoteFloat,
     opCode: Float,
 ): FloatArray {
+    val leftLit = left.singleLiteralOrNull(creationState)
+    val rightLit = right.singleLiteralOrNull(creationState)
+    if (leftLit != null && rightLit != null) {
+        return tryFoldConstantRpn(floatArrayOf(leftLit, rightLit, opCode))
+    }
+    trySimplifyBinaryFloatWithSingleLiteral(creationState, op, left, right, leftLit, rightLit)
+        ?.let {
+            return it
+        }
+
     when (op) {
         RemoteFloatOperationKey.Plus -> {
-            val rConst = right.constantValueOrNull
             // `(-x) + c -> [c, x, SUB]` when `-x` is unshared (canonical form of `c - x`).
             if (
-                rConst != null &&
+                rightLit != null &&
                     left is UnaryRemoteFloatOp &&
                     left.op == RemoteFloatOperationKey.UnaryMinus &&
                     !left.hasBeenWrittenToDoc(creationState)
             ) {
                 return combineToFloatArray(
                     creationState,
-                    arrayOf(right, left.operand),
+                    arrayOf(RemoteFloat(rightLit), left.operand),
                     AnimatedFloatExpression.SUB,
                 )
             }
@@ -154,17 +216,33 @@ internal fun lowerBinaryFloatOp(
             }
 
             // `(a * b) + c` or `(a / 2^k) + c` -> `[a, b, c, MAD]`
-            tryLowerFloatMad(creationState, product = left, addend = right)?.let {
-                return it
-            }
-            tryLowerFloatMad(creationState, product = right, addend = left)?.let {
-                return it
-            }
+            tryLowerFloatMad(
+                    creationState,
+                    product = left,
+                    productLit = leftLit,
+                    addend = right,
+                )
+                ?.let {
+                    return it
+                }
+            tryLowerFloatMad(
+                    creationState,
+                    product = right,
+                    productLit = rightLit,
+                    addend = left,
+                )
+                ?.let {
+                    return it
+                }
         }
         RemoteFloatOperationKey.Minus -> {
-            val rConst = right.constantValueOrNull
-            if (rConst != null && rConst.isFinite()) {
-                tryLowerFloatMadConstAddend(creationState, product = left, addendConst = -rConst)
+            if (rightLit != null && rightLit.isFinite()) {
+                tryLowerFloatMadConstAddend(
+                        creationState,
+                        product = left,
+                        productLit = leftLit,
+                        addendConst = -rightLit,
+                    )
                     ?.let {
                         return it
                     }
@@ -179,24 +257,99 @@ internal fun lowerBinaryFloatOp(
                 )
             }
         }
-        RemoteFloatOperationKey.Pow -> {
-            if (right.constantValueOrNull == 2f) {
-                return combineToFloatArray(
-                    creationState,
-                    arrayOf(left),
-                    AnimatedFloatExpression.SQUARE,
-                )
-            }
-        }
         else -> {}
     }
 
-    val rConst = right.constantValueOrNull
-    return if (rConst != null) {
-        combineToFloatArray(creationState, arrayOf(left), rConst, opCode)
-    } else {
-        combineToFloatArray(creationState, arrayOf(left, right), opCode)
+    return when {
+        rightLit != null -> combineToFloatArray(creationState, arrayOf(left), rightLit, opCode)
+        leftLit != null ->
+            combineToFloatArray(creationState, arrayOf(RemoteFloat(leftLit), right), opCode)
+        else -> combineToFloatArray(creationState, arrayOf(left, right), opCode)
     }
+}
+
+private fun trySimplifyBinaryFloatWithSingleLiteral(
+    creationState: RemoteComposeCreationState,
+    op: RemoteFloatOperationKey,
+    left: RemoteFloat,
+    right: RemoteFloat,
+    leftLit: Float?,
+    rightLit: Float?,
+): FloatArray? {
+    if (rightLit != null) {
+        return when (op) {
+            RemoteFloatOperationKey.Plus,
+            RemoteFloatOperationKey.Minus ->
+                if (rightLit == 0f) left.loweredOrReference(creationState) else null
+            RemoteFloatOperationKey.Times ->
+                when {
+                    rightLit == 1f -> left.loweredOrReference(creationState)
+                    rightLit == -1f -> lowerFloatNegation(creationState, left)
+                    rightLit == 0f && FloatAlgebra.isSafeToCancel(left) -> floatArrayOf(0f)
+                    else -> null
+                }
+            RemoteFloatOperationKey.Div ->
+                when (rightLit) {
+                    1f -> left.loweredOrReference(creationState)
+                    -1f -> lowerFloatNegation(creationState, left)
+                    else -> null
+                }
+            RemoteFloatOperationKey.Pow ->
+                when {
+                    rightLit == 1f -> left.loweredOrReference(creationState)
+                    rightLit == 0f && FloatAlgebra.isSafeToCancel(left) -> floatArrayOf(1f)
+                    rightLit == 2f ->
+                        combineToFloatArray(
+                            creationState,
+                            arrayOf(left),
+                            AnimatedFloatExpression.SQUARE,
+                        )
+                    else -> null
+                }
+            RemoteFloatOperationKey.Min ->
+                if (rightLit == Float.POSITIVE_INFINITY) {
+                    left.loweredOrReference(creationState)
+                } else {
+                    null
+                }
+            RemoteFloatOperationKey.Max ->
+                if (rightLit == Float.NEGATIVE_INFINITY) {
+                    left.loweredOrReference(creationState)
+                } else {
+                    null
+                }
+            else -> null
+        }
+    }
+    if (leftLit != null) {
+        return when (op) {
+            RemoteFloatOperationKey.Plus ->
+                if (leftLit == 0f) right.loweredOrReference(creationState) else null
+            RemoteFloatOperationKey.Minus ->
+                if (leftLit == 0f) lowerFloatNegation(creationState, right) else null
+            RemoteFloatOperationKey.Times ->
+                when {
+                    leftLit == 1f -> right.loweredOrReference(creationState)
+                    leftLit == -1f -> lowerFloatNegation(creationState, right)
+                    leftLit == 0f && FloatAlgebra.isSafeToCancel(right) -> floatArrayOf(0f)
+                    else -> null
+                }
+            RemoteFloatOperationKey.Min ->
+                if (leftLit == Float.POSITIVE_INFINITY) {
+                    right.loweredOrReference(creationState)
+                } else {
+                    null
+                }
+            RemoteFloatOperationKey.Max ->
+                if (leftLit == Float.NEGATIVE_INFINITY) {
+                    right.loweredOrReference(creationState)
+                } else {
+                    null
+                }
+            else -> null
+        }
+    }
+    return null
 }
 
 private fun matchUnsharedSquareBase(
@@ -211,7 +364,8 @@ private fun matchUnsharedSquareBase(
             } else {
                 null
             }
-        RemoteFloatOperationKey.Pow -> if (expr.right.constantValueOrNull == 2f) expr.left else null
+        RemoteFloatOperationKey.Pow ->
+            if (expr.right.singleLiteralOrNull(creationState) == 2f) expr.left else null
         else -> null
     }
 }
@@ -219,13 +373,17 @@ private fun matchUnsharedSquareBase(
 private fun tryLowerFloatMad(
     creationState: RemoteComposeCreationState,
     product: RemoteFloat,
+    productLit: Float?,
     addend: RemoteFloat,
 ): FloatArray? {
+    if (productLit != null) return null
     if (product !is BinaryRemoteFloatOp || product.hasBeenWrittenToDoc(creationState)) return null
     if (product.op == RemoteFloatOperationKey.Times) {
         if (
-            product.left.cacheKey == product.right.cacheKey &&
-                product.left.cacheKey.isDeterministic()
+            product.left.singleLiteralOrNull(creationState) == 1f ||
+                product.right.singleLiteralOrNull(creationState) == 1f ||
+                (product.left.cacheKey == product.right.cacheKey &&
+                    product.left.cacheKey.isDeterministic())
         ) {
             return null
         }
@@ -235,7 +393,7 @@ private fun tryLowerFloatMad(
             AnimatedFloatExpression.MAD,
         )
     }
-    val reciprocal = extractExactPowerOfTwoReciprocal(product) ?: return null
+    val reciprocal = extractExactPowerOfTwoReciprocal(product, creationState) ?: return null
     return combineToFloatArray(
         creationState,
         arrayOf(product.left, RemoteFloat(reciprocal), addend),
@@ -246,13 +404,17 @@ private fun tryLowerFloatMad(
 private fun tryLowerFloatMadConstAddend(
     creationState: RemoteComposeCreationState,
     product: RemoteFloat,
+    productLit: Float?,
     addendConst: Float,
 ): FloatArray? {
+    if (productLit != null) return null
     if (product !is BinaryRemoteFloatOp || product.hasBeenWrittenToDoc(creationState)) return null
     if (product.op == RemoteFloatOperationKey.Times) {
         if (
-            product.left.cacheKey == product.right.cacheKey &&
-                product.left.cacheKey.isDeterministic()
+            product.left.singleLiteralOrNull(creationState) == 1f ||
+                product.right.singleLiteralOrNull(creationState) == 1f ||
+                (product.left.cacheKey == product.right.cacheKey &&
+                    product.left.cacheKey.isDeterministic())
         ) {
             return null
         }
@@ -263,7 +425,7 @@ private fun tryLowerFloatMadConstAddend(
             AnimatedFloatExpression.MAD,
         )
     }
-    val reciprocal = extractExactPowerOfTwoReciprocal(product) ?: return null
+    val reciprocal = extractExactPowerOfTwoReciprocal(product, creationState) ?: return null
     return combineToFloatArray(
         creationState,
         arrayOf(product.left),
@@ -278,9 +440,12 @@ private fun tryLowerFloatMadConstAddend(
  * than `1f`, which collapses `x / 1f` to `x`) whose reciprocal is a normal float (so `x / d` and
  * `x * (1f / d)` are bit-exact in IEEE-754).
  */
-private fun extractExactPowerOfTwoReciprocal(expr: BinaryRemoteFloatOp): Float? {
+private fun extractExactPowerOfTwoReciprocal(
+    expr: BinaryRemoteFloatOp,
+    creationState: RemoteComposeCreationState,
+): Float? {
     if (expr.op != RemoteFloatOperationKey.Div) return null
-    val d = expr.right.constantValueOrNull ?: return null
+    val d = expr.right.singleLiteralOrNull(creationState) ?: return null
     if (!d.isFinite() || d == 0f || d == 1f) return null
     if ((d.toRawBits() and 0x007FFFFF) != 0) return null
     val reciprocal = 1f / d
@@ -441,32 +606,26 @@ internal sealed class SelectFloatCondition {
             creationState: RemoteComposeCreationState,
             ifFalse: RemoteFloat,
             ifTrue: RemoteFloat,
-        ): FloatArray {
-            // API-6 `STEP` computes `(stack[sp-1] > stack[sp]) ? 1f : 0f`, matching `IFELSE`
-            // semantics (including `NaN -> 0f`) in 3 tokens instead of 6. Require positive zero
-            // (`toRawBits() == 0`) so `-0.0f` is not silently converted to `+0.0f`.
-            if (ifFalse.constantValueOrNull?.toRawBits() == 0 && ifTrue.constantValueOrNull == 1f) {
-                when (op) {
-                    FloatComparisonOp.GT ->
-                        return combineToFloatArray(
-                            creationState,
-                            arrayOf(a, b),
-                            AnimatedFloatExpression.STEP,
-                        )
-                    FloatComparisonOp.LT ->
-                        return combineToFloatArray(
-                            creationState,
-                            arrayOf(b, a),
-                            AnimatedFloatExpression.STEP,
-                        )
-                    else -> {}
-                }
-            }
-            return when (op) {
+        ): FloatArray =
+            when (op) {
                 FloatComparisonOp.LT ->
-                    lowerFloatDiffSelect(creationState, ifFalse, ifTrue, lhs = b, rhs = a)
+                    lowerFloatDiffSelect(
+                        creationState,
+                        ifFalse,
+                        ifTrue,
+                        lhs = b,
+                        rhs = a,
+                        allowStep = true,
+                    )
                 FloatComparisonOp.GT ->
-                    lowerFloatDiffSelect(creationState, ifFalse, ifTrue, lhs = a, rhs = b)
+                    lowerFloatDiffSelect(
+                        creationState,
+                        ifFalse,
+                        ifTrue,
+                        lhs = a,
+                        rhs = b,
+                        allowStep = true,
+                    )
                 FloatComparisonOp.LE ->
                     lowerFloatDiffSelect(creationState, ifTrue, ifFalse, lhs = a, rhs = b)
                 FloatComparisonOp.GE ->
@@ -476,7 +635,6 @@ internal sealed class SelectFloatCondition {
                 FloatComparisonOp.NE ->
                     lowerFloatAbsDiffSelect(creationState, ifFalse, ifTrue, lhs = b, rhs = a)
             }
-        }
     }
 
     /**
@@ -516,26 +674,69 @@ internal sealed class SelectFloatCondition {
             creationState: RemoteComposeCreationState,
             ifFalse: RemoteFloat,
             ifTrue: RemoteFloat,
-        ): FloatArray =
-            combineToFloatArray(
+        ): FloatArray {
+            val condLit = bool.intValue.singleLiteralOrNull(creationState)
+            if (condLit != null) {
+                return (if (condLit != 0) ifTrue else ifFalse).loweredOrReference(creationState)
+            }
+            return combineToFloatArray(
                 creationState,
                 arrayOf(ifFalse, ifTrue, bool.intValue.toRemoteFloat()),
                 AnimatedFloatExpression.IFELSE,
             )
+        }
     }
 }
 
 internal typealias SealedFloatCondition = SelectFloatCondition
 
-/** Emits `(lhs - rhs > 0) ? whenPositive : whenNotPositive`, eliding `- 0f`. */
+/**
+ * Returns a 1-token variable reference when [this] has already been written to [creationState]
+ * (preserving CSE and single evaluation of non-deterministic expressions), unless it lowers to a
+ * single literal; otherwise lowers [this] inline.
+ */
+private fun RemoteFloat.loweredOrReference(creationState: RemoteComposeCreationState): FloatArray {
+    if (hasBeenWrittenToDoc(creationState)) {
+        val cachedLit = arrayForCreationState(creationState).singleLiteralOrNull()
+        return if (cachedLit != null) {
+            floatArrayOf(cachedLit)
+        } else {
+            floatArrayOf(NanEncoding.asNan(creationState.getId(this)))
+        }
+    }
+    return arrayForCreationState(creationState)
+}
+
+/**
+ * Emits `(lhs - rhs > 0) ? whenPositive : whenNotPositive`, short-circuiting when both comparison
+ * operands lower to constants and eliding `- 0f`.
+ */
 private fun lowerFloatDiffSelect(
     creationState: RemoteComposeCreationState,
     whenNotPositive: RemoteFloat,
     whenPositive: RemoteFloat,
     lhs: RemoteFloat,
     rhs: RemoteFloat,
-): FloatArray =
-    if (rhs.constantValueOrNull == 0f) {
+    allowStep: Boolean = false,
+): FloatArray {
+    val lhsLit = lhs.singleLiteralOrNull(creationState)
+    val rhsLit = rhs.singleLiteralOrNull(creationState)
+    if (lhsLit != null && rhsLit != null) {
+        return (if (lhsLit > rhsLit) whenPositive else whenNotPositive).loweredOrReference(
+            creationState
+        )
+    }
+    // API-6 `STEP` computes `(stack[sp-1] > stack[sp]) ? 1f : 0f`, matching `IFELSE`
+    // semantics (including `NaN -> 0f`) in 3 tokens instead of 6. Require positive zero
+    // (`toRawBits() == 0`) so `-0.0f` is not silently converted to `+0.0f`.
+    if (
+        allowStep &&
+            whenNotPositive.singleLiteralOrNull(creationState)?.toRawBits() == 0 &&
+            whenPositive.singleLiteralOrNull(creationState) == 1f
+    ) {
+        return combineToFloatArray(creationState, arrayOf(lhs, rhs), AnimatedFloatExpression.STEP)
+    }
+    return if (rhsLit == 0f) {
         combineToFloatArray(
             creationState,
             arrayOf(whenNotPositive, whenPositive, lhs),
@@ -549,24 +750,33 @@ private fun lowerFloatDiffSelect(
             AnimatedFloatExpression.IFELSE,
         )
     }
+}
 
-/** Emits `(abs(lhs - rhs) > 0) ? whenNonZero : whenZero`, eliding `0f - x` and `x - 0f`. */
+/**
+ * Emits `(abs(lhs - rhs) > 0) ? whenNonZero : whenZero`, short-circuiting when both comparison
+ * operands lower to constants and eliding `0f - x` and `x - 0f`.
+ */
 private fun lowerFloatAbsDiffSelect(
     creationState: RemoteComposeCreationState,
     whenZero: RemoteFloat,
     whenNonZero: RemoteFloat,
     lhs: RemoteFloat,
     rhs: RemoteFloat,
-): FloatArray =
-    when {
-        rhs.constantValueOrNull == 0f ->
+): FloatArray {
+    val lhsLit = lhs.singleLiteralOrNull(creationState)
+    val rhsLit = rhs.singleLiteralOrNull(creationState)
+    if (lhsLit != null && rhsLit != null) {
+        return (if (lhsLit != rhsLit) whenNonZero else whenZero).loweredOrReference(creationState)
+    }
+    return when {
+        rhsLit == 0f ->
             combineToFloatArray(
                 creationState,
                 arrayOf(whenZero, whenNonZero, lhs),
                 AnimatedFloatExpression.ABS,
                 AnimatedFloatExpression.IFELSE,
             )
-        lhs.constantValueOrNull == 0f ->
+        lhsLit == 0f ->
             combineToFloatArray(
                 creationState,
                 arrayOf(whenZero, whenNonZero, rhs),
@@ -582,6 +792,7 @@ private fun lowerFloatAbsDiffSelect(
                 AnimatedFloatExpression.IFELSE,
             )
     }
+}
 
 /**
  * Select expression choosing between [ifTrue] and [ifFalse] based on [condition].
@@ -733,7 +944,466 @@ internal fun combineToFloatArray(
         combinedArray[idx++] = extra
     }
 
-    return combinedArray
+    return tryFoldConstantRpn(combinedArray)
+}
+
+/** Returns the literal [Float] if this array is a single non-NaN literal, or `null` otherwise. */
+internal fun FloatArray.singleLiteralOrNull(): Float? =
+    if (size == 1 && !this[0].isNaN()) this[0] else null
+
+/**
+ * Returns the literal [Float] that this [RemoteFloat] resolves to under [creationState], or `null`
+ * if it requires runtime evaluation.
+ *
+ * Uses a pure side-effect-free evaluator ([tryEvalPureFloatLiteral]) rather than invoking
+ * `arrayForCreationState`, so speculative probing can never spill or register dead variables or
+ * expressions in [creationState].
+ */
+internal fun RemoteFloat.singleLiteralOrNull(creationState: RemoteComposeCreationState): Float? {
+    constantValueOrNull?.let {
+        return it
+    }
+    if (this is MutableRemoteValue<*>) return null
+    creationState.floatArrayCache[cacheKey]?.let {
+        return it.singleLiteralOrNull()
+    }
+    return tryEvalPureFloatLiteral(cacheKey, creationState)
+}
+
+private const val MAX_PURE_EVAL_NODES = 64
+private const val MAX_PURE_EVAL_DEPTH = 32
+
+private object PureEvalFailed
+
+internal fun tryEvalPureFloatLiteral(
+    root: RemoteStateCacheKey,
+    creationState: RemoteComposeCreationState,
+): Float? {
+    if (!canStartPureEval(root)) return null
+    return PureLoweringEvaluator(creationState).evalFloat(root, depth = 0)
+}
+
+internal fun tryEvalPureIntLiteral(
+    root: RemoteStateCacheKey,
+    creationState: RemoteComposeCreationState,
+): Int? {
+    if (!canStartPureEval(root)) return null
+    return PureLoweringEvaluator(creationState).evalInt(root, depth = 0)
+}
+
+private fun canStartPureEval(root: RemoteStateCacheKey): Boolean {
+    if (root !is BaseRemoteStateCacheKey) return false
+    val flags = root.expressionFlags
+    val required = FLAG_DETERMINISTIC or FLAG_CAN_CONSTANT_FOLD
+    return (flags and required) == required && (flags and FLAG_HAS_STATE_ID) == 0
+}
+
+/**
+ * Pure, side-effect-free evaluator for lowering-time constant and density-resolvable scalar DAGs.
+ *
+ * Never mutates [creationState] or emits expressions/variables to `creationState.document`.
+ */
+private class PureLoweringEvaluator(private val creationState: RemoteComposeCreationState) {
+    private val memo = HashMap<RemoteStateCacheKey, Any>()
+
+    fun evalFloat(key: RemoteStateCacheKey, depth: Int): Float? {
+        memo[key]?.let {
+            return it as? Float
+        }
+        if (depth > MAX_PURE_EVAL_DEPTH || memo.size >= MAX_PURE_EVAL_NODES) return null
+        val result = evalFloatImpl(key, depth)
+        memo[key] = result ?: PureEvalFailed
+        return result
+    }
+
+    fun evalInt(key: RemoteStateCacheKey, depth: Int): Int? {
+        memo[key]?.let {
+            return it as? Int
+        }
+        if (depth > MAX_PURE_EVAL_DEPTH || memo.size >= MAX_PURE_EVAL_NODES) return null
+        val result = evalIntImpl(key, depth)
+        memo[key] = result ?: PureEvalFailed
+        return result
+    }
+
+    private fun evalFloatImpl(key: RemoteStateCacheKey, depth: Int): Float? {
+        if (key !is BaseRemoteStateCacheKey || key.getState() is MutableRemoteValue<*>) return null
+        if (key is RemoteConstantCacheKey) {
+            val v = (key.value as? Number)?.toFloat() ?: return null
+            return if (v.isNaN()) null else v
+        }
+        creationState.floatArrayCache[key]?.singleLiteralOrNull()?.let {
+            return it
+        }
+        if (key !is RemoteOperationCacheKey) return null
+        val nextDepth = depth + 1
+        val args = key.args
+        return when (val op = key.op) {
+            DpOperationKey.Dp -> args.getOrNull(0)?.let { evalFloat(it, nextDepth) }
+            DpOperationKey.ToPx -> {
+                val d = creationState.remoteDensity.density.constantValueOrNull ?: return null
+                val v = args.getOrNull(0)?.let { evalFloat(it, nextDepth) } ?: return null
+                val res = if (v == 0f || d == 0f) 0f else v * d
+                if (res.isNaN()) null else res
+            }
+            DpOperationKey.ToDp -> {
+                val d = creationState.remoteDensity.density.constantValueOrNull ?: return null
+                val v = args.getOrNull(0)?.let { evalFloat(it, nextDepth) } ?: return null
+                val res = if (v == 0f) 0f else v / d
+                if (res.isNaN()) null else res
+            }
+            TextUnitOperationKey.Sp -> args.getOrNull(0)?.let { evalFloat(it, nextDepth) }
+            TextUnitOperationKey.DpToSp -> {
+                val fs = creationState.remoteDensity.fontScale.constantValueOrNull ?: return null
+                val v = args.getOrNull(0)?.let { evalFloat(it, nextDepth) } ?: return null
+                val res = if (v == 0f) 0f else v / fs
+                if (res.isNaN()) null else res
+            }
+            TextUnitOperationKey.ToPx -> {
+                val type = (args.getOrNull(1) as? RemoteConstantCacheKey)?.value
+                if (type != RemoteTextUnitType.Sp) return null
+                val v = args.getOrNull(0)?.let { evalFloat(it, nextDepth) } ?: return null
+                val d =
+                    if (args.size >= 4) {
+                        evalFloat(args[2], nextDepth)
+                    } else {
+                        creationState.remoteDensity.density.constantValueOrNull
+                    } ?: return null
+                val fs =
+                    if (args.size >= 4) {
+                        evalFloat(args[3], nextDepth)
+                    } else {
+                        creationState.remoteDensity.fontScale.constantValueOrNull
+                    } ?: return null
+                val dp = RemoteFontScaleConverter.NonLinear.convertSpToDp(v.rsp, fs.rf)
+                (dp * d).constantValueOrNull
+            }
+            RemoteIntOperationKey.ToFloat ->
+                args.getOrNull(0)?.let { evalInt(it, nextDepth) }?.toFloat()
+            BooleanOperationKey.SelectFloat -> {
+                if (args.size != 3) return null
+                val cond = evalInt(args[0], nextDepth) ?: return null
+                evalFloat(if (cond != 0) args[1] else args[2], nextDepth)
+            }
+            is RemoteFloatOperationKey -> evalFloatOp(op, args, nextDepth)
+            else -> null
+        }
+    }
+
+    private fun evalFloatOp(
+        op: RemoteFloatOperationKey,
+        args: List<RemoteStateCacheKey>,
+        nextDepth: Int,
+    ): Float? {
+        return when (op) {
+            RemoteFloatOperationKey.UnaryMinus ->
+                args.getOrNull(0)?.let { evalFloat(it, nextDepth) }?.let { -it }
+            RemoteFloatOperationKey.Abs,
+            RemoteFloatOperationKey.Floor,
+            RemoteFloatOperationKey.Ceil,
+            RemoteFloatOperationKey.Round,
+            RemoteFloatOperationKey.Sin,
+            RemoteFloatOperationKey.Cos,
+            RemoteFloatOperationKey.Tan,
+            RemoteFloatOperationKey.Asin,
+            RemoteFloatOperationKey.Acos,
+            RemoteFloatOperationKey.Atan,
+            RemoteFloatOperationKey.Cbrt,
+            RemoteFloatOperationKey.ToDeg,
+            RemoteFloatOperationKey.ToRad,
+            RemoteFloatOperationKey.Log,
+            RemoteFloatOperationKey.Ln,
+            RemoteFloatOperationKey.Sqrt,
+            RemoteFloatOperationKey.Exp,
+            RemoteFloatOperationKey.Sign -> {
+                val a = args.getOrNull(0)?.let { evalFloat(it, nextDepth) } ?: return null
+                tryFoldConstantRpn(floatArrayOf(a, op.opCode)).singleLiteralOrNull()
+            }
+            RemoteFloatOperationKey.Plus,
+            RemoteFloatOperationKey.Minus,
+            RemoteFloatOperationKey.Times,
+            RemoteFloatOperationKey.Div,
+            RemoteFloatOperationKey.Rem,
+            RemoteFloatOperationKey.Min,
+            RemoteFloatOperationKey.Max,
+            RemoteFloatOperationKey.Atan2,
+            RemoteFloatOperationKey.Pow,
+            RemoteFloatOperationKey.CopySign -> {
+                if (args.size != 2) return null
+                val a = evalFloat(args[0], nextDepth) ?: return null
+                val b = evalFloat(args[1], nextDepth) ?: return null
+                tryFoldConstantRpn(floatArrayOf(a, b, op.opCode)).singleLiteralOrNull()
+            }
+            RemoteFloatOperationKey.Lerp,
+            RemoteFloatOperationKey.Mad,
+            RemoteFloatOperationKey.Clamp -> {
+                if (args.size != 3) return null
+                val a = evalFloat(args[0], nextDepth) ?: return null
+                val b = evalFloat(args[1], nextDepth) ?: return null
+                val c = evalFloat(args[2], nextDepth) ?: return null
+                tryFoldConstantRpn(floatArrayOf(a, b, c, op.opCode)).singleLiteralOrNull()
+            }
+            RemoteFloatOperationKey.SelectIfLT -> {
+                if (args.size != 4) return null
+                val a = evalFloat(args[0], nextDepth) ?: return null
+                val b = evalFloat(args[1], nextDepth) ?: return null
+                evalFloat(if (b > a) args[2] else args[3], nextDepth)
+            }
+            RemoteFloatOperationKey.SelectIfLE -> {
+                if (args.size != 4) return null
+                val a = evalFloat(args[0], nextDepth) ?: return null
+                val b = evalFloat(args[1], nextDepth) ?: return null
+                evalFloat(if (a > b) args[3] else args[2], nextDepth)
+            }
+            RemoteFloatOperationKey.SelectIfGT -> {
+                if (args.size != 4) return null
+                val a = evalFloat(args[0], nextDepth) ?: return null
+                val b = evalFloat(args[1], nextDepth) ?: return null
+                evalFloat(if (a > b) args[2] else args[3], nextDepth)
+            }
+            RemoteFloatOperationKey.SelectIfGE -> {
+                if (args.size != 4) return null
+                val a = evalFloat(args[0], nextDepth) ?: return null
+                val b = evalFloat(args[1], nextDepth) ?: return null
+                evalFloat(if (b > a) args[3] else args[2], nextDepth)
+            }
+            else -> null
+        }
+    }
+
+    private fun evalIntImpl(key: RemoteStateCacheKey, depth: Int): Int? {
+        if (key !is BaseRemoteStateCacheKey || key.getState() is MutableRemoteValue<*>) return null
+        if (key is RemoteConstantCacheKey) {
+            return when (val v = key.value) {
+                is Int -> v
+                is Boolean -> if (v) 1 else 0
+                is Enum<*> -> v.ordinal
+                else -> null
+            }
+        }
+        creationState.longArrayCache[key]?.singleLiteralOrNull()?.let {
+            return it
+        }
+        if (key !is RemoteOperationCacheKey) return null
+        val nextDepth = depth + 1
+        val args = key.args
+        return when (val op = key.op) {
+            RemoteFloatOperationKey.ToInt ->
+                args.getOrNull(0)?.let { evalFloat(it, nextDepth) }?.toInt()
+            RemoteFloatOperationKey.CompareLT -> {
+                if (args.size != 2) return null
+                val a = evalFloat(args[0], nextDepth) ?: return null
+                val b = evalFloat(args[1], nextDepth) ?: return null
+                if (b > a) 1 else 0
+            }
+            RemoteFloatOperationKey.CompareLE -> {
+                if (args.size != 2) return null
+                val a = evalFloat(args[0], nextDepth) ?: return null
+                val b = evalFloat(args[1], nextDepth) ?: return null
+                if (a > b) 0 else 1
+            }
+            RemoteFloatOperationKey.CompareGT -> {
+                if (args.size != 2) return null
+                val a = evalFloat(args[0], nextDepth) ?: return null
+                val b = evalFloat(args[1], nextDepth) ?: return null
+                if (a > b) 1 else 0
+            }
+            RemoteFloatOperationKey.CompareGE -> {
+                if (args.size != 2) return null
+                val a = evalFloat(args[0], nextDepth) ?: return null
+                val b = evalFloat(args[1], nextDepth) ?: return null
+                if (b > a) 0 else 1
+            }
+            RemoteFloatOperationKey.CompareEQ -> {
+                if (args.size != 2) return null
+                val a = evalFloat(args[0], nextDepth) ?: return null
+                val b = evalFloat(args[1], nextDepth) ?: return null
+                if (b != a) 0 else 1
+            }
+            RemoteFloatOperationKey.CompareNE -> {
+                if (args.size != 2) return null
+                val a = evalFloat(args[0], nextDepth) ?: return null
+                val b = evalFloat(args[1], nextDepth) ?: return null
+                if (b != a) 1 else 0
+            }
+            BooleanOperationKey.ToRemoteInt,
+            BooleanOperationKey.RemoteBoolean,
+            EnumOperationKey.RemoteEnum,
+            EnumOperationKey.Ordinal -> args.getOrNull(0)?.let { evalInt(it, nextDepth) }
+            BooleanOperationKey.Not -> args.getOrNull(0)?.let { evalInt(it, nextDepth) }?.xor(1)
+            BooleanOperationKey.And -> {
+                if (args.size != 2) return null
+                val a = evalInt(args[0], nextDepth) ?: return null
+                val b = evalInt(args[1], nextDepth) ?: return null
+                a and b
+            }
+            BooleanOperationKey.Or -> {
+                if (args.size != 2) return null
+                val a = evalInt(args[0], nextDepth) ?: return null
+                val b = evalInt(args[1], nextDepth) ?: return null
+                a or b
+            }
+            BooleanOperationKey.Xor -> {
+                if (args.size != 2) return null
+                val a = evalInt(args[0], nextDepth) ?: return null
+                val b = evalInt(args[1], nextDepth) ?: return null
+                a xor b
+            }
+            BooleanOperationKey.Equal -> {
+                if (args.size != 2) return null
+                val a = evalInt(args[0], nextDepth) ?: return null
+                val b = evalInt(args[1], nextDepth) ?: return null
+                if (a == b) 1 else 0
+            }
+            BooleanOperationKey.NotEqual -> {
+                if (args.size != 2) return null
+                val a = evalInt(args[0], nextDepth) ?: return null
+                val b = evalInt(args[1], nextDepth) ?: return null
+                if (a != b) 1 else 0
+            }
+            BooleanOperationKey.SelectInt,
+            BooleanOperationKey.SelectBoolean -> {
+                if (args.size != 3) return null
+                val cond = evalInt(args[0], nextDepth) ?: return null
+                evalInt(if (cond != 0) args[1] else args[2], nextDepth)
+            }
+            is RemoteIntOperationKey -> evalIntOp(op, args, nextDepth)
+            else -> null
+        }
+    }
+
+    private fun evalIntOp(
+        op: RemoteIntOperationKey,
+        args: List<RemoteStateCacheKey>,
+        nextDepth: Int,
+    ): Int? {
+        return when (op) {
+            RemoteIntOperationKey.Abs,
+            RemoteIntOperationKey.Neg,
+            RemoteIntOperationKey.Not -> {
+                val a = args.getOrNull(0)?.let { evalInt(it, nextDepth) } ?: return null
+                tryFoldConstantIntRpn(longArrayOf(a.toLong(), op.opCode)).singleLiteralOrNull()
+            }
+            RemoteIntOperationKey.Add,
+            RemoteIntOperationKey.Sub,
+            RemoteIntOperationKey.Mul,
+            RemoteIntOperationKey.Div,
+            RemoteIntOperationKey.Mod,
+            RemoteIntOperationKey.And,
+            RemoteIntOperationKey.Or,
+            RemoteIntOperationKey.Xor,
+            RemoteIntOperationKey.Shl,
+            RemoteIntOperationKey.Shr,
+            RemoteIntOperationKey.CopySign,
+            RemoteIntOperationKey.Min,
+            RemoteIntOperationKey.Max -> {
+                if (args.size != 2) return null
+                val a = evalInt(args[0], nextDepth) ?: return null
+                val b = evalInt(args[1], nextDepth) ?: return null
+                tryFoldConstantIntRpn(longArrayOf(a.toLong(), b.toLong(), op.opCode))
+                    .singleLiteralOrNull()
+            }
+            RemoteIntOperationKey.Clamp -> {
+                if (args.size != 3) return null
+                val a = evalInt(args[0], nextDepth) ?: return null
+                val b = evalInt(args[1], nextDepth) ?: return null
+                val c = evalInt(args[2], nextDepth) ?: return null
+                tryFoldConstantIntRpn(longArrayOf(a.toLong(), b.toLong(), c.toLong(), op.opCode))
+                    .singleLiteralOrNull()
+            }
+            RemoteIntOperationKey.CompareLT -> {
+                if (args.size != 2) return null
+                val a = evalInt(args[0], nextDepth) ?: return null
+                val b = evalInt(args[1], nextDepth) ?: return null
+                if (b > a) 1 else 0
+            }
+            RemoteIntOperationKey.CompareLE -> {
+                if (args.size != 2) return null
+                val a = evalInt(args[0], nextDepth) ?: return null
+                val b = evalInt(args[1], nextDepth) ?: return null
+                if (a > b) 0 else 1
+            }
+            RemoteIntOperationKey.CompareGT -> {
+                if (args.size != 2) return null
+                val a = evalInt(args[0], nextDepth) ?: return null
+                val b = evalInt(args[1], nextDepth) ?: return null
+                if (a > b) 1 else 0
+            }
+            RemoteIntOperationKey.CompareGE -> {
+                if (args.size != 2) return null
+                val a = evalInt(args[0], nextDepth) ?: return null
+                val b = evalInt(args[1], nextDepth) ?: return null
+                if (b > a) 0 else 1
+            }
+            RemoteIntOperationKey.CompareEQ -> {
+                if (args.size != 2) return null
+                val a = evalInt(args[0], nextDepth) ?: return null
+                val b = evalInt(args[1], nextDepth) ?: return null
+                if (b != a) 0 else 1
+            }
+            RemoteIntOperationKey.CompareNE -> {
+                if (args.size != 2) return null
+                val a = evalInt(args[0], nextDepth) ?: return null
+                val b = evalInt(args[1], nextDepth) ?: return null
+                if (b != a) 1 else 0
+            }
+            RemoteIntOperationKey.SelectIfLT -> {
+                if (args.size != 4) return null
+                val a = evalInt(args[0], nextDepth) ?: return null
+                val b = evalInt(args[1], nextDepth) ?: return null
+                evalInt(if (b > a) args[2] else args[3], nextDepth)
+            }
+            RemoteIntOperationKey.SelectIfLE -> {
+                if (args.size != 4) return null
+                val a = evalInt(args[0], nextDepth) ?: return null
+                val b = evalInt(args[1], nextDepth) ?: return null
+                evalInt(if (a > b) args[3] else args[2], nextDepth)
+            }
+            RemoteIntOperationKey.SelectIfGT -> {
+                if (args.size != 4) return null
+                val a = evalInt(args[0], nextDepth) ?: return null
+                val b = evalInt(args[1], nextDepth) ?: return null
+                evalInt(if (a > b) args[2] else args[3], nextDepth)
+            }
+            RemoteIntOperationKey.SelectIfGE -> {
+                if (args.size != 4) return null
+                val a = evalInt(args[0], nextDepth) ?: return null
+                val b = evalInt(args[1], nextDepth) ?: return null
+                evalInt(if (b > a) args[3] else args[2], nextDepth)
+            }
+            else -> null
+        }
+    }
+}
+
+private val constantFloatRpnEvaluator: ThreadLocal<AnimatedFloatExpression> =
+    ThreadLocal.withInitial {
+        AnimatedFloatExpression()
+    }
+
+/**
+ * Evaluates [array] to a single-element constant literal array when it contains only non-NaN
+ * literals and pure, deterministic scalar math operators.
+ *
+ * Returns [array] unchanged if it already has length <= 1, exceeds evaluator stack capacity,
+ * references any variable or impure operator, or evaluates to `NaN` (which cannot be stored as a
+ * literal in RPN bytecode).
+ */
+internal fun tryFoldConstantRpn(array: FloatArray): FloatArray {
+    if (array.size <= 1 || array.size > 128) return array
+    for (v in array) {
+        if (v.isNaN() && !isFoldableMathOperator(v)) {
+            return array
+        }
+    }
+    val result = constantFloatRpnEvaluator.get().eval(array, array.size)
+    return if (result.isNaN()) array else floatArrayOf(result)
+}
+
+private fun isFoldableMathOperator(value: Float): Boolean {
+    if (!AnimatedFloatExpression.isMathOperator(value)) return false
+    val opOffset = NanEncoding.idFromNan(value) - AnimatedFloatExpression.OFFSET
+    return opOffset in 1..31 || opOffset in 43..55 || opOffset == 73 || opOffset == 74
 }
 
 internal fun toArray(a: Number): FloatArray =

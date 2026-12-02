@@ -567,22 +567,27 @@ internal abstract class BaseRemoteInt(cacheKey: RemoteStateCacheKey) :
             constantValueOrNull = null,
             cacheKey = RemoteOperationCacheKey.create(RemoteIntOperationKey.ToFloat, this),
         ) { creationState ->
-            val key = cacheKey // Needed because smart cast with cacheKey is impossible.
-            if (key is RemoteOperationCacheKey && key.op == RemoteFloatOperationKey.ToInt) {
-                // Force conversion from float to int with a no-op expression so that truncation
-                // occurs as expected for a float->int->float round trip. Directly instantiating
-                // [RemoteInt] skips the peephole optimizer.
-                val temp =
-                    RemoteInt(
-                        constantValueOrNull = null,
-                        cacheKey =
-                            RemoteOperationCacheKey.create(RemoteIntOperationKey.Add, this, 0),
-                    ) { cs ->
-                        combineToLongArray(cs, arrayOf(this), 0L, OP_ADD)
-                    }
-                floatArrayOf(creationState.getFloatId(temp))
+            val literal = arrayForCreationState(creationState).singleLiteralOrNull()
+            if (literal != null) {
+                floatArrayOf(literal.toFloat())
             } else {
-                floatArrayOf(getFloatId(creationState))
+                val key = cacheKey // Needed because smart cast with cacheKey is impossible.
+                if (key is RemoteOperationCacheKey && key.op == RemoteFloatOperationKey.ToInt) {
+                    // Force conversion from float to int with a no-op expression so that truncation
+                    // occurs as expected for a float->int->float round trip. Directly instantiating
+                    // [RemoteInt] skips the peephole optimizer.
+                    val temp =
+                        RemoteInt(
+                            constantValueOrNull = null,
+                            cacheKey =
+                                RemoteOperationCacheKey.create(RemoteIntOperationKey.Add, this, 0),
+                        ) { cs ->
+                            combineToLongArray(cs, arrayOf(this), 0L, OP_ADD)
+                        }
+                    floatArrayOf(creationState.getFloatId(temp))
+                } else {
+                    floatArrayOf(getFloatId(creationState))
+                }
             }
         }
     }

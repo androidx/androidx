@@ -831,7 +831,12 @@ internal abstract class BaseRemoteFloat(cacheKey: RemoteStateCacheKey) :
             constantValueOrNull = null,
             cacheKey = RemoteOperationCacheKey.create(RemoteFloatOperationKey.ToInt, this),
         ) { creationState ->
-            longArrayOf(getLongId(creationState))
+            val literal = arrayForCreationState(creationState).singleLiteralOrNull()
+            if (literal != null) {
+                longArrayOf(literal.toInt().toLong())
+            } else {
+                longArrayOf(getLongId(creationState))
+            }
         }
     }
 
@@ -1108,15 +1113,20 @@ internal fun comparisonOp(
                         ifFalse = RemoteFloat(0f),
                         ifTrue = RemoteFloat(1f),
                     )
-                val id =
-                    if (a.cacheKey.isDeterministic() && b.cacheKey.isDeterministic()) {
-                        creationState.getOrPutFloatExpressionId(exprArray, animation = null) {
-                            creationState.document.addFloatExpression(*exprArray)
+                val folded = exprArray.singleLiteralOrNull()
+                if (folded != null) {
+                    longArrayOf(folded.toLong())
+                } else {
+                    val id =
+                        if (a.cacheKey.isDeterministic() && b.cacheKey.isDeterministic()) {
+                            creationState.getOrPutFloatExpressionId(exprArray, animation = null) {
+                                creationState.document.addFloatExpression(*exprArray)
+                            }
+                        } else {
+                            creationState.document.addFloatExpression(*exprArray).id
                         }
-                    } else {
-                        creationState.document.addFloatExpression(*exprArray).id
-                    }
-                longArrayOf(0x100000000L + id.toLong())
+                    longArrayOf(0x100000000L + id.toLong())
+                }
             },
         cacheKey = boolKey,
         floatComparison = comparison,

@@ -16,8 +16,10 @@
 
 package androidx.compose.remote.creation.compose.state
 
+import androidx.compose.remote.core.RemoteContext
 import androidx.compose.remote.core.operations.utilities.AnimatedFloatExpression
 import androidx.compose.remote.creation.compose.capture.RemoteComposeCreationState
+import androidx.compose.remote.creation.compose.capture.RemoteDensity
 import androidx.compose.remote.creation.compose.state.RemoteFloat.Companion.createNamedRemoteFloat
 import androidx.compose.remote.creation.compose.state.RemoteInt.Companion.createNamedRemoteInt
 import androidx.compose.remote.document.NanEncoding
@@ -398,4 +400,359 @@ class RpnLoweringPeepholesTest {
 
     // endregion
 
+    // region CL 8: Lowering-Time Constant Folding
+
+    @Test
+    fun loweringConstFold_densityFloatArithmeticSelectAndConversion() {
+        val cs = testCreationState(remoteDensity = RemoteDensity(2.5f.rf, 1f.rf))
+        val densityPx = 1.rdp.toPx()
+        assertThat(densityPx.constantValueOrNull).isNull()
+
+        assertThat(cs.getFloatId(densityPx * 10f)).isEqualTo(25f)
+        assertThat(cs.getFloatId(densityPx + 1f)).isEqualTo(3.5f)
+        assertThat(cs.getFloatId(-densityPx)).isEqualTo(-2.5f)
+        assertThat(cs.getFloatId(abs(-densityPx))).isEqualTo(2.5f)
+        assertThat(cs.getFloatId(densityPx * 10f + 5f)).isEqualTo(30f)
+        assertThat(cs.getFloatId(selectIfLt(densityPx, 3f.rf, 10f.rf, 20f.rf))).isEqualTo(10f)
+        assertThat(densityPx.toRemoteInt().arrayForCreationState(cs)).isEqualTo(longArrayOf(2L))
+        assertThat((-densityPx).toRemoteInt().arrayForCreationState(cs)).isEqualTo(longArrayOf(-2L))
+        assertThat((densityPx.toRemoteInt() + 5).arrayForCreationState(cs))
+            .isEqualTo(longArrayOf(7L))
+        assertThat(cs.getFloatId((densityPx.toRemoteInt() + 5).toRemoteFloat())).isEqualTo(7f)
+        assertThat(densityPx.isEqualTo(2.5f.rf).intValue.arrayForCreationState(cs))
+            .isEqualTo(longArrayOf(1L))
+        assertThat((!densityPx.isEqualTo(2.5f.rf)).intValue.arrayForCreationState(cs))
+            .isEqualTo(longArrayOf(0L))
+
+        // Select with dynamic branches short-circuits dead branch WITHOUT registering it in doc.
+        val dynX = createNamedRemoteFloat("dynX", 7f)
+        val deadY = createNamedRemoteFloat("deadY", 9f)
+        assertThat(selectIfLt(densityPx, 3f.rf, dynX, deadY).arrayForCreationState(cs))
+            .isEqualTo(dynX.arrayForCreationState(cs))
+        assertThat(deadY.hasBeenWrittenToDoc(cs)).isFalse()
+        assertThat(cs.floatArrayCache.containsKey(deadY.cacheKey)).isFalse()
+
+        val deadY2 = createNamedRemoteFloat("deadY2", 11f)
+        assertThat(densityPx.isEqualTo(2.5f.rf).select(dynX, deadY2).arrayForCreationState(cs))
+            .isEqualTo(dynX.arrayForCreationState(cs))
+        assertThat(deadY2.hasBeenWrittenToDoc(cs)).isFalse()
+        assertThat(cs.floatArrayCache.containsKey(deadY2.cacheKey)).isFalse()
+
+        // BooleanCondition false-branch short-circuiting also skips the dead true branch.
+        val deadTrue = createNamedRemoteFloat("deadTrue", 13f)
+        assertThat(densityPx.isEqualTo(99f.rf).select(deadTrue, dynX).arrayForCreationState(cs))
+            .isEqualTo(dynX.arrayForCreationState(cs))
+        assertThat(deadTrue.hasBeenWrittenToDoc(cs)).isFalse()
+        assertThat(cs.floatArrayCache.containsKey(deadTrue.cacheKey)).isFalse()
+
+        // Float div/rem by lowering-time zero: `2.5f / 0f -> +Inf`, while `0f / 0f` and `2.5f % 0f`
+        // evaluate to NaN and must remain unfolded.
+        val zeroShift = densityPx - 2.5f
+        assertThat((densityPx / zeroShift).arrayForCreationState(cs))
+            .isEqualTo(floatArrayOf(Float.POSITIVE_INFINITY))
+        assertThat((zeroShift / zeroShift).arrayForCreationState(cs).size).isGreaterThan(1)
+        assertThat((densityPx % zeroShift).arrayForCreationState(cs).size).isGreaterThan(1)
+
+        assertThat(cs.floatExpressionIds.isEmpty()).isTrue()
+    }
+
+    @Test
+    fun loweringConstFold_unitDensityFloatIdentitiesAndNegation() {
+        val cs = testCreationState(remoteDensity = RemoteDensity(1f.rf, 1f.rf))
+        val unitDensity = 1.rdp.toPx()
+        val zeroShift = 1.rdp.toPx() - 1f
+        val negUnit = -1.rdp.toPx()
+
+        assertThat(cs.getFloatId(RemoteConfiguration.windowWidthPx / unitDensity).toRawBits())
+            .isEqualTo(RemoteContext.FLOAT_WINDOW_WIDTH.toRawBits())
+        assertThat(cs.getFloatId(RemoteConfiguration.windowWidthPx * unitDensity).toRawBits())
+            .isEqualTo(RemoteContext.FLOAT_WINDOW_WIDTH.toRawBits())
+        assertThat(cs.getFloatId(unitDensity * RemoteConfiguration.windowWidthPx).toRawBits())
+            .isEqualTo(RemoteContext.FLOAT_WINDOW_WIDTH.toRawBits())
+        assertThat(cs.getFloatId(RemoteConfiguration.windowWidthPx + zeroShift).toRawBits())
+            .isEqualTo(RemoteContext.FLOAT_WINDOW_WIDTH.toRawBits())
+        assertThat(cs.getFloatId(zeroShift + RemoteConfiguration.windowWidthPx).toRawBits())
+            .isEqualTo(RemoteContext.FLOAT_WINDOW_WIDTH.toRawBits())
+        assertThat(cs.getFloatId(RemoteConfiguration.windowWidthPx - zeroShift).toRawBits())
+            .isEqualTo(RemoteContext.FLOAT_WINDOW_WIDTH.toRawBits())
+        assertThat(cs.getFloatId(RemoteConfiguration.windowWidthPx * zeroShift)).isEqualTo(0f)
+
+        val negWidthArr = (RemoteConfiguration.windowWidthPx * negUnit).arrayForCreationState(cs)
+        assertThat(negWidthArr).hasLength(3)
+        assertThat(negWidthArr[0].toRawBits())
+            .isEqualTo(RemoteContext.FLOAT_WINDOW_WIDTH.toRawBits())
+        assertThat(negWidthArr[1]).isEqualTo(-1f)
+        assertThat(negWidthArr[2].toRawBits()).isEqualTo(AnimatedFloatExpression.MUL.toRawBits())
+
+        // Non-deterministic `rand() * zeroShift` MUST NOT cancel to 0f.
+        assertThat((rand() * zeroShift).arrayForCreationState(cs).size).isGreaterThan(1)
+
+        // Absorbing literal MUST NOT register dead named operands (direct or compound) in
+        // creationState.
+        val deadFloat = createNamedRemoteFloat("deadFloat", 42f)
+        assertThat((deadFloat * zeroShift).arrayForCreationState(cs)).isEqualTo(floatArrayOf(0f))
+        assertThat(deadFloat.hasBeenWrittenToDoc(cs)).isFalse()
+        assertThat(cs.floatArrayCache.containsKey(deadFloat.cacheKey)).isFalse()
+
+        val deadCompoundLhs = createNamedRemoteFloat("deadCompoundLhs", 42f)
+        assertThat(((deadCompoundLhs + 1f) * zeroShift).arrayForCreationState(cs))
+            .isEqualTo(floatArrayOf(0f))
+        assertThat(cs.floatArrayCache.containsKey(deadCompoundLhs.cacheKey)).isFalse()
+
+        val deadCompoundRhs = createNamedRemoteFloat("deadCompoundRhs", 42f)
+        assertThat((zeroShift * (deadCompoundRhs + 1f)).arrayForCreationState(cs))
+            .isEqualTo(floatArrayOf(0f))
+        assertThat(cs.floatArrayCache.containsKey(deadCompoundRhs.cacheKey)).isFalse()
+
+        // Lowering-time overflow to `+Infinity` multiplied by lowering-time `0f` (or negated)
+        // MUST preserve `NaN` rather than short-circuiting to `0f`.
+        val loweredInf = (unitDensity * 1e25f) * 1e25f
+        val unitDensitySpec = RemoteDensity(1f.rf, 1f.rf)
+        assertThat(
+                evalFloat(
+                    zeroShift * loweredInf,
+                    creationState = testCreationState(remoteDensity = unitDensitySpec),
+                )
+            )
+            .isNaN()
+        assertThat(
+                evalFloat(
+                    loweredInf * zeroShift,
+                    creationState = testCreationState(remoteDensity = unitDensitySpec),
+                )
+            )
+            .isNaN()
+        assertThat(
+                evalFloat(
+                    -(loweredInf * zeroShift),
+                    creationState = testCreationState(remoteDensity = unitDensitySpec),
+                )
+            )
+            .isNaN()
+        assertThat(
+                evalFloat(
+                    -(zeroShift * loweredInf),
+                    creationState = testCreationState(remoteDensity = unitDensitySpec),
+                )
+            )
+            .isNaN()
+
+        // Lowered-constant product & unit-factor product MUST NOT unfold into 4-token MAD.
+        val dynX = createNamedRemoteFloat("dynX", 3f)
+        val dynZ = createNamedRemoteFloat("dynZ", 5f)
+        val constProdAdd = ((2.rdp.toPx() * 3.rdp.toPx()) + dynZ).arrayForCreationState(cs)
+        assertThat(constProdAdd).hasLength(3)
+        assertThat(constProdAdd[0]).isEqualTo(6f)
+        assertThat(constProdAdd[2].toRawBits()).isEqualTo(AnimatedFloatExpression.ADD.toRawBits())
+
+        val unitMulAdd = ((dynX * unitDensity) + dynZ).arrayForCreationState(cs)
+        assertThat(unitMulAdd).hasLength(3)
+        assertThat(unitMulAdd[2].toRawBits()).isEqualTo(AnimatedFloatExpression.ADD.toRawBits())
+
+        val unitDivAdd = ((dynX / unitDensity) + dynZ).arrayForCreationState(cs)
+        assertThat(unitDivAdd).hasLength(3)
+        assertThat(unitDivAdd[2].toRawBits()).isEqualTo(AnimatedFloatExpression.ADD.toRawBits())
+
+        // `-(dynX * negUnit)` -> `dynX`, and `-(dynX * densityPx)` absorbs sign into `-2.5f`.
+        assertThat((-(dynX * negUnit)).arrayForCreationState(cs))
+            .isEqualTo(dynX.arrayForCreationState(cs))
+        val cs25 = testCreationState(remoteDensity = RemoteDensity(2.5f.rf, 1f.rf))
+        val negDensityProd = -(dynX * 1.rdp.toPx())
+        val negDensityArr = negDensityProd.arrayForCreationState(cs25)
+        assertThat(negDensityArr).hasLength(3)
+        assertThat(negDensityArr[1]).isEqualTo(-2.5f)
+        assertThat(negDensityArr[2].toRawBits()).isEqualTo(AnimatedFloatExpression.MUL.toRawBits())
+        assertThat(evalFloat(negDensityProd, creationState = cs25)).isEqualTo(-7.5f)
+
+        assertThat(cs.floatExpressionIds.isEmpty()).isTrue()
+    }
+
+    @Test
+    fun loweringConstFold_intSingleLiteralIdentitiesAndMultiOpFolding() {
+        val cs = testCreationState(remoteDensity = RemoteDensity(1f.rf, 1f.rf))
+        val x = createNamedRemoteInt("x", 11)
+        val y = createNamedRemoteInt("y", 4)
+        val deadInt = createNamedRemoteInt("deadInt", 77)
+        val loweredZero = (1.rdp.toPx() - 1f).toRemoteInt()
+        val loweredOne = 1.rdp.toPx().toRemoteInt()
+        val loweredNegOne = (-1.rdp.toPx()).toRemoteInt()
+        val loweredTwo = 2.rdp.toPx().toRemoteInt()
+        val loweredThree = 3.rdp.toPx().toRemoteInt()
+        val loweredShift32 = 32.rdp.toPx().toRemoteInt()
+
+        // Single-literal identities & absorbing ops (including dead-operand isolation)
+        assertThat((deadInt * loweredZero).arrayForCreationState(cs)).isEqualTo(longArrayOf(0L))
+        assertThat(deadInt.hasBeenWrittenToDoc(cs)).isFalse()
+        assertThat(cs.longArrayCache.containsKey(deadInt.cacheKey)).isFalse()
+        assertThat((x + loweredZero).arrayForCreationState(cs))
+            .isEqualTo(x.arrayForCreationState(cs))
+        assertThat((x - loweredZero).arrayForCreationState(cs))
+            .isEqualTo(x.arrayForCreationState(cs))
+        assertThat((loweredZero - x).arrayForCreationState(cs))
+            .isEqualTo((-x).arrayForCreationState(cs))
+        assertThat((x * loweredOne).arrayForCreationState(cs))
+            .isEqualTo(x.arrayForCreationState(cs))
+        assertThat((x * loweredNegOne).arrayForCreationState(cs))
+            .isEqualTo((-x).arrayForCreationState(cs))
+        assertThat((x / loweredOne).arrayForCreationState(cs))
+            .isEqualTo(x.arrayForCreationState(cs))
+        assertThat((x / loweredNegOne).arrayForCreationState(cs))
+            .isEqualTo((-x).arrayForCreationState(cs))
+        assertThat((x % loweredOne).arrayForCreationState(cs)).isEqualTo(longArrayOf(0L))
+        assertThat((x % loweredNegOne).arrayForCreationState(cs)).isEqualTo(longArrayOf(0L))
+        assertThat((x and loweredZero).arrayForCreationState(cs)).isEqualTo(longArrayOf(0L))
+        assertThat((x and loweredNegOne).arrayForCreationState(cs))
+            .isEqualTo(x.arrayForCreationState(cs))
+        assertThat((x or loweredZero).arrayForCreationState(cs))
+            .isEqualTo(x.arrayForCreationState(cs))
+        assertThat((x xor loweredZero).arrayForCreationState(cs))
+            .isEqualTo(x.arrayForCreationState(cs))
+        assertThat((x shl loweredShift32).arrayForCreationState(cs))
+            .isEqualTo(x.arrayForCreationState(cs))
+        assertThat((x shr loweredShift32).arrayForCreationState(cs))
+            .isEqualTo(x.arrayForCreationState(cs))
+
+        // `(-x) + loweredC -> [c, x, OP_SUB]` and `(x * y) - loweredC -> [x, y, -c, OP_MAD]`
+        val negAddConst = ((-x) + loweredThree).arrayForCreationState(cs)
+        assertThat(negAddConst).hasLength(3)
+        assertThat(negAddConst[0]).isEqualTo(3L)
+        assertThat(negAddConst[2]).isEqualTo(OP_SUB)
+        val prodSubConst = ((x * y) - loweredTwo).arrayForCreationState(cs)
+        assertThat(prodSubConst).hasLength(4)
+        assertThat(prodSubConst[2]).isEqualTo(-2L)
+        assertThat(prodSubConst[3]).isEqualTo(OP_MAD)
+
+        // Multi-op constant Int RPN folding, INCR/DECR & unit-factor MAD guard
+        assertThat(((loweredTwo + loweredThree) * 4).arrayForCreationState(cs))
+            .isEqualTo(longArrayOf(20L))
+        assertThat(((x * loweredOne) + loweredOne).arrayForCreationState(cs)[1]).isEqualTo(OP_INCR)
+        assertThat(((x * loweredOne) - loweredOne).arrayForCreationState(cs)[1]).isEqualTo(OP_DECR)
+        val constIntProdAdd = ((loweredTwo * loweredThree) + x).arrayForCreationState(cs)
+        assertThat(constIntProdAdd).hasLength(3)
+        assertThat(constIntProdAdd[0]).isEqualTo(6L)
+        assertThat(constIntProdAdd[2]).isEqualTo(OP_ADD)
+
+        // RemoteInt comparison folding & IntComparison select short-circuiting
+        assertThat(loweredTwo.isLessThan(loweredThree).intValue.arrayForCreationState(cs))
+            .isEqualTo(longArrayOf(1L))
+        assertThat(loweredTwo.isEqualTo(loweredThree).intValue.arrayForCreationState(cs))
+            .isEqualTo(longArrayOf(0L))
+        val deadBranch = createNamedRemoteInt("deadBranch", 99)
+        assertThat(selectIfLt(loweredTwo, loweredThree, x, deadBranch).arrayForCreationState(cs))
+            .isEqualTo(x.arrayForCreationState(cs))
+        assertThat(deadBranch.hasBeenWrittenToDoc(cs)).isFalse()
+        assertThat(cs.longArrayCache.containsKey(deadBranch.cacheKey)).isFalse()
+
+        val deadEqBranch = createNamedRemoteInt("deadEqBranch", 88)
+        assertThat(
+                loweredTwo.isEqualTo(loweredTwo).select(x, deadEqBranch).arrayForCreationState(cs)
+            )
+            .isEqualTo(x.arrayForCreationState(cs))
+        assertThat(deadEqBranch.hasBeenWrittenToDoc(cs)).isFalse()
+        assertThat(cs.longArrayCache.containsKey(deadEqBranch.cacheKey)).isFalse()
+
+        // `combineToLongArray` cachedLit path: already-written lowering-time literal still folds.
+        cs.getId(loweredTwo)
+        assertThat(combineToLongArray(cs, arrayOf(loweredTwo), 5L, OP_ADD))
+            .isEqualTo(longArrayOf(7L))
+
+        // Div / mod by lowering-time zero folds to 0L cleanly (matching
+        // IntegerExpressionEvaluator).
+        assertThat((5.ri / loweredZero).arrayForCreationState(cs)).isEqualTo(longArrayOf(0L))
+        assertThat((5.ri % loweredZero).arrayForCreationState(cs)).isEqualTo(longArrayOf(0L))
+
+        // Absorbing literal (`false and rhs` and `lhs and false`) short-circuits WITHOUT lowering
+        // the dead float comparison expression or registering its named operand.
+        val deadFloat = createNamedRemoteFloat("deadLhsAndFloat", 2f)
+        val falseCond = 1.rdp.toPx().isEqualTo(99f.rf)
+        val deadCmp = deadFloat.isEqualTo(1f.rf)
+        assertThat((falseCond and deadCmp).intValue.arrayForCreationState(cs))
+            .isEqualTo(longArrayOf(0L))
+        assertThat(deadFloat.hasBeenWrittenToDoc(cs)).isFalse()
+        assertThat(cs.floatArrayCache.containsKey(deadFloat.cacheKey)).isFalse()
+
+        val deadFloatRhs = createNamedRemoteFloat("deadRhsAndFloat", 2f)
+        val deadCmpRhs = deadFloatRhs.isEqualTo(1f.rf)
+        assertThat((deadCmpRhs and falseCond).intValue.arrayForCreationState(cs))
+            .isEqualTo(longArrayOf(0L))
+        assertThat(cs.floatArrayCache.containsKey(deadFloatRhs.cacheKey)).isFalse()
+
+        // Probing a NaN-producing conversion (`sqrt((-1).rdp.toPx()).toRemoteInt()`) under an
+        // absorbing `0 * ...` MUST NOT write dead float or int expressions to `creationState`.
+        val nanProbeCs = testCreationState(remoteDensity = RemoteDensity(1f.rf, 1f.rf))
+        val nanIntExpr = sqrt((-1).rdp.toPx()).toRemoteInt()
+        assertThat(
+                ((1.rdp.toPx() - 1f).toRemoteInt() * nanIntExpr).arrayForCreationState(nanProbeCs)
+            )
+            .isEqualTo(longArrayOf(0L))
+        assertThat(nanProbeCs.floatExpressionIds.isEmpty()).isTrue()
+        assertThat(nanProbeCs.intExpressionIds.isEmpty()).isTrue()
+        assertThat(nanProbeCs.remoteVariableToId.isEmpty()).isTrue()
+        assertThat(cs.floatExpressionIds.isEmpty()).isTrue()
+    }
+
+    @Test
+    fun loweringConstFold_preservesWrittenReferencesOnIdentityAndSelectShortCircuit() {
+        val cs = testCreationState(remoteDensity = RemoteDensity(1f.rf, 1f.rf))
+        val zeroShift = 1.rdp.toPx() - 1f
+        val unitDensity = 1.rdp.toPx()
+        val loweredZero = zeroShift.toRemoteInt()
+
+        // Already-written multi-token Float (`randRange`) simplified against a lowering-time
+        // identity or constant select must emit a 1-token variable reference, NOT re-inline tokens.
+        val writtenRand = randRange(0f.rf, 1f.rf)
+        val randRef = cs.getFloatId(writtenRand)
+        assertThat(writtenRand.hasBeenWrittenToDoc(cs)).isTrue()
+        assertThat((writtenRand + zeroShift).arrayForCreationState(cs).map { it.toRawBits() })
+            .isEqualTo(listOf(randRef.toRawBits()))
+        assertThat(
+                selectIfLt(zeroShift, unitDensity, writtenRand, 0f.rf)
+                    .arrayForCreationState(cs)
+                    .map { it.toRawBits() }
+            )
+            .isEqualTo(listOf(randRef.toRawBits()))
+
+        // Already-written 1-token `rand()` must emit its variable reference, NOT raw `RAND`.
+        val writtenUnitRand = rand()
+        val unitRandId = cs.getId(writtenUnitRand)
+        assertThat(writtenUnitRand.hasBeenWrittenToDoc(cs)).isTrue()
+        assertThat((writtenUnitRand + zeroShift).arrayForCreationState(cs).map { it.toRawBits() })
+            .isEqualTo(
+                listOf(androidx.compose.remote.document.NanEncoding.asNan(unitRandId).toRawBits())
+            )
+
+        // Already-written multi-token Int simplified against a lowering-time identity or constant
+        // select must also emit a 1-token variable reference instead of re-inlining.
+        val ix = createNamedRemoteInt("ix", 5)
+        val iy = createNamedRemoteInt("iy", 7)
+        val writtenIntExpr = ix * iy + 3
+        val intRef = cs.getLongId(writtenIntExpr)
+        assertThat(writtenIntExpr.hasBeenWrittenToDoc(cs)).isTrue()
+        assertThat((writtenIntExpr + loweredZero).arrayForCreationState(cs))
+            .isEqualTo(longArrayOf(intRef))
+        assertThat(
+                selectIfLt(loweredZero, unitDensity.toRemoteInt(), writtenIntExpr, 0.ri)
+                    .arrayForCreationState(cs)
+            )
+            .isEqualTo(longArrayOf(intRef))
+        assertThat(evalInt(cs, cs.getId((writtenIntExpr + loweredZero) + 1))).isEqualTo(39)
+    }
+
+    @Test
+    fun loweringConstFold_hostDensityAndNanResultsRemainUnfolded() {
+        val hostCs = testCreationState(remoteDensity = RemoteDensity.Host)
+        val array = (1.rdp.toPx() * 10f).arrayForCreationState(hostCs)
+        assertThat(array.size).isEqualTo(3)
+        assertThat(array[0].toRawBits()).isEqualTo(RemoteContext.FLOAT_DENSITY.toRawBits())
+        assertThat(array[1]).isEqualTo(10f)
+        assertThat(array[2].toRawBits()).isEqualTo(AnimatedFloatExpression.MUL.toRawBits())
+
+        // Expressions evaluating to NaN at lowering time must NOT fold to a literal NaN token.
+        val constCs = testCreationState(remoteDensity = RemoteDensity(2f.rf, 1f.rf))
+        val negConst = -(1.rdp.toPx())
+        val sqrtNanArr = sqrt(negConst).arrayForCreationState(constCs)
+        assertThat(sqrtNanArr.size).isGreaterThan(1)
+    }
+
+    // endregion
 }
