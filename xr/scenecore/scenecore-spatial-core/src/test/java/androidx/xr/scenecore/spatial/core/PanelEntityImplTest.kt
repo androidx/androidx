@@ -16,6 +16,8 @@
 package androidx.xr.scenecore.spatial.core
 
 import android.app.Activity
+import android.extensions.xr.node.NodeRepository as NewNodeRepository
+import android.extensions.xr.node.NodeTransaction as NewNodeTransaction
 import android.hardware.display.DisplayManager
 import android.os.Binder
 import android.os.Build
@@ -27,12 +29,15 @@ import android.window.OnBackInvokedCallback
 import android.window.OnBackInvokedDispatcher
 import androidx.annotation.RequiresApi
 import androidx.test.filters.SdkSuppress
+import androidx.xr.runtime.SpatialApiVersions
 import androidx.xr.runtime.math.FieldOfView
 import androidx.xr.runtime.math.Pose
 import androidx.xr.runtime.math.Quaternion
 import androidx.xr.runtime.math.Vector2
 import androidx.xr.runtime.math.Vector3
+import androidx.xr.runtime.testing.XrDeviceTestRule
 import androidx.xr.scenecore.runtime.Dimensions
+import androidx.xr.scenecore.runtime.PanelEntity
 import androidx.xr.scenecore.runtime.PerceivedResolutionResult
 import androidx.xr.scenecore.runtime.PixelDimensions
 import androidx.xr.scenecore.runtime.ScenePose
@@ -40,6 +45,7 @@ import androidx.xr.scenecore.runtime.Space
 import androidx.xr.scenecore.testing.FakeScheduledExecutorService
 import androidx.xr.scenecore.testing.MemoryUtils
 import com.android.extensions.xr.ShadowConfig
+import com.android.extensions.xr.ShadowXrExtensions
 import com.android.extensions.xr.node.Node
 import com.android.extensions.xr.node.NodeRepository
 import com.google.common.truth.Truth
@@ -49,6 +55,7 @@ import kotlin.test.assertTrue
 import org.junit.After
 import org.junit.Assert
 import org.junit.Before
+import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.mockito.Mockito.mock
@@ -74,6 +81,8 @@ class PanelEntityImplTest : AndroidXrEntityImplTest() {
     private lateinit var sceneRuntime: SpatialSceneRuntime
     private val renderViewScenePose: ScenePose = mock(ScenePose::class.java)
     private lateinit var renderViewFov: FieldOfView
+
+    @Rule @JvmField val xrDeviceTestRule = XrDeviceTestRule()
 
     /** The default pixels per meter. */
     private val pixelsPerMeter = 2000f
@@ -119,6 +128,9 @@ class PanelEntityImplTest : AndroidXrEntityImplTest() {
         // Destroy the runtime between test cases to clean up lingering references.
         sceneRuntime.destroy()
         sceneNodeRegistry.clear()
+        ShadowXrExtensions.extract(xrExtensions)
+            .setApiVersion(SpatialApiVersions.LATEST_STABLE_API_LEVEL)
+        xrDeviceTestRule.spatialApiVersion = SpatialApiVersions.LATEST_STABLE_API_LEVEL
     }
 
     private fun createPanelEntity(
@@ -610,6 +622,83 @@ class PanelEntityImplTest : AndroidXrEntityImplTest() {
         fakeExecutor.runAll()
 
         Truth.assertThat(listenerInvoked).isFalse()
+    }
+
+    @Test
+    fun getBlendingMode_defaultIsTransparent() {
+        val panelEntity = createPanelEntity(K_VGA_RESOLUTION_PX)
+
+        Truth.assertThat(panelEntity.blendingMode).isEqualTo(PanelEntity.BlendingMode.TRANSPARENT)
+        Truth.assertThat(
+                NewNodeRepository.getInstance()
+                    .getPanelBlendMode(panelEntity.getNode().underlyingObject)
+            )
+            .isEqualTo(NewNodeTransaction.PANEL_BLEND_MODE_TRANSPARENT)
+    }
+
+    @Test
+    fun setBlendingMode_onApiV4_SupportsSettingOpaqueBlendMode() {
+        xrDeviceTestRule.spatialApiVersion = SpatialApiVersions.SPATIAL_API_V4
+        ShadowXrExtensions.extract(xrExtensions).setApiVersion(SpatialApiVersions.SPATIAL_API_V4)
+        val panelEntity = createPanelEntity(K_VGA_RESOLUTION_PX)
+
+        panelEntity.blendingMode = PanelEntity.BlendingMode.OPAQUE
+
+        Truth.assertThat(panelEntity.blendingMode).isEqualTo(PanelEntity.BlendingMode.OPAQUE)
+        Truth.assertThat(
+                NewNodeRepository.getInstance()
+                    .getPanelBlendMode(panelEntity.getNode().underlyingObject)
+            )
+            .isEqualTo(NewNodeTransaction.PANEL_BLEND_MODE_OPAQUE)
+    }
+
+    @Test
+    fun setBlendingMode_onApiV4_SupportsResettingBlendMode() {
+        xrDeviceTestRule.spatialApiVersion = SpatialApiVersions.SPATIAL_API_V4
+        ShadowXrExtensions.extract(xrExtensions).setApiVersion(SpatialApiVersions.SPATIAL_API_V4)
+        val panelEntity = createPanelEntity(K_VGA_RESOLUTION_PX)
+
+        panelEntity.blendingMode = PanelEntity.BlendingMode.OPAQUE
+        panelEntity.blendingMode = PanelEntity.BlendingMode.TRANSPARENT
+
+        Truth.assertThat(panelEntity.blendingMode).isEqualTo(PanelEntity.BlendingMode.TRANSPARENT)
+        Truth.assertThat(
+                NewNodeRepository.getInstance()
+                    .getPanelBlendMode(panelEntity.getNode().underlyingObject)
+            )
+            .isEqualTo(NewNodeTransaction.PANEL_BLEND_MODE_TRANSPARENT)
+    }
+
+    @Test
+    fun setBlendingMode_onApiBelowV4_ThrowsForSettingOpaque() {
+        xrDeviceTestRule.spatialApiVersion = SpatialApiVersions.SPATIAL_API_V3
+        ShadowXrExtensions.extract(xrExtensions).setApiVersion(SpatialApiVersions.SPATIAL_API_V3)
+        val panelEntity = createPanelEntity(K_VGA_RESOLUTION_PX)
+
+        Assert.assertThrows(UnsupportedOperationException::class.java) {
+            panelEntity.blendingMode = PanelEntity.BlendingMode.OPAQUE
+        }
+    }
+
+    @Test
+    fun setBlendingMode_onApiBelowV4_SupportsGetter() {
+        xrDeviceTestRule.spatialApiVersion = SpatialApiVersions.SPATIAL_API_V3
+        ShadowXrExtensions.extract(xrExtensions).setApiVersion(SpatialApiVersions.SPATIAL_API_V3)
+        val panelEntity = createPanelEntity(K_VGA_RESOLUTION_PX)
+
+        Truth.assertThat(panelEntity.blendingMode).isEqualTo(PanelEntity.BlendingMode.TRANSPARENT)
+    }
+
+    @Test
+    fun setBlendingMode_onApiBelowV4_SupportsSetTransparent() {
+        xrDeviceTestRule.spatialApiVersion = SpatialApiVersions.SPATIAL_API_V3
+        ShadowXrExtensions.extract(xrExtensions).setApiVersion(SpatialApiVersions.SPATIAL_API_V3)
+        val panelEntity = createPanelEntity(K_VGA_RESOLUTION_PX)
+
+        // Note this doesn't throw; it's a no-op.
+        panelEntity.blendingMode = PanelEntity.BlendingMode.TRANSPARENT
+
+        Truth.assertThat(panelEntity.blendingMode).isEqualTo(PanelEntity.BlendingMode.TRANSPARENT)
     }
 
     companion object {

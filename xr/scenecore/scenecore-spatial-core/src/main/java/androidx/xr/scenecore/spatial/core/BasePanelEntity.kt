@@ -19,6 +19,8 @@ import android.content.Context
 import android.content.res.Resources
 import android.util.TypedValue
 import androidx.core.util.TypedValueCompat
+import androidx.xr.runtime.SpatialApiVersionHelper
+import androidx.xr.runtime.SpatialApiVersions
 import androidx.xr.runtime.math.FieldOfView
 import androidx.xr.runtime.math.Vector2
 import androidx.xr.runtime.math.Vector3
@@ -187,6 +189,30 @@ internal abstract class BasePanelEntity(
             extensions.createNodeTransaction().use { transaction ->
                 transaction.setCornerRadius(node, value).apply()
             }
+        }
+
+    @PanelEntity.BlendingMode private var blendingMode_: Int = PanelEntity.BlendingMode.TRANSPARENT
+
+    @PanelEntity.BlendingMode
+    override var blendingMode: Int
+        get() = blendingMode_
+        set(value) {
+            if (SpatialApiVersionHelper.spatialApiVersion < SpatialApiVersions.SPATIAL_API_V4) {
+                if (value != PanelEntity.BlendingMode.TRANSPARENT) {
+                    throw UnsupportedOperationException(
+                        "Setting a non-TRANSPARENT blendingMode requires SpatialApiVersions.SPATIAL_API_V4 or higher."
+                    )
+                }
+                return
+            }
+            extensions.createNodeTransaction().use { transaction ->
+                transaction.underlyingObject.setPanelBlendMode(
+                    node.underlyingObject,
+                    RuntimeUtils.convertPanelBlendingMode(value),
+                )
+                transaction.apply()
+            }
+            blendingMode_ = value
         }
 
     override fun transformPixelCoordinatesToLocalPosition(coordinates: Vector2): Vector3 {

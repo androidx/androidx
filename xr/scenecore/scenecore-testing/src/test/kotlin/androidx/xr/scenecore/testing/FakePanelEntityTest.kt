@@ -23,6 +23,7 @@ import android.view.View
 import androidx.xr.runtime.math.Vector2
 import androidx.xr.runtime.math.Vector3
 import androidx.xr.scenecore.runtime.Dimensions
+import androidx.xr.scenecore.runtime.PanelEntity
 import androidx.xr.scenecore.runtime.PixelDimensions
 import com.google.common.truth.Truth.assertThat
 import kotlin.math.roundToInt
@@ -70,6 +71,18 @@ class FakePanelEntityTest {
         underTest.cornerRadius = -64.0f
 
         assertThat(underTest.cornerRadius).isEqualTo(32.0f)
+    }
+
+    @Test
+    fun getBlendingMode_returnsDefaultTransparent() {
+        assertThat(underTest.blendingMode).isEqualTo(PanelEntity.BlendingMode.TRANSPARENT)
+    }
+
+    @Test
+    fun setBlendingMode_updatesReturnedValue() {
+        underTest.blendingMode = PanelEntity.BlendingMode.OPAQUE
+
+        assertThat(underTest.blendingMode).isEqualTo(PanelEntity.BlendingMode.OPAQUE)
     }
 
     @Test

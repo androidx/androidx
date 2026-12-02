@@ -20,7 +20,9 @@ import android.app.Activity
 import android.content.Context
 import android.view.View
 import androidx.xr.arcore.RenderViewpoint
+import androidx.xr.runtime.RequiresSpatialApi
 import androidx.xr.runtime.Session
+import androidx.xr.runtime.SpatialApiVersions
 import androidx.xr.runtime.math.FieldOfView
 import androidx.xr.runtime.math.FloatSize2d
 import androidx.xr.runtime.math.IntSize2d
@@ -47,8 +49,57 @@ internal constructor(
     @get:JvmName("isMainPanelEntity") public val isMainPanelEntity: Boolean = false,
 ) : Entity(rtPanelEntity, entityRegistry) {
 
+    /**
+     * Specifies the blending behavior of the [PanelEntity], determining how it interacts with the
+     * depth buffer and other objects in the scene.
+     */
+    public class BlendingMode private constructor(private val name: String) {
+        public companion object {
+            /**
+             * The [PanelEntity] content is alpha-blended with the background. The entity is
+             * rendered in the transparent pass and does not write to the depth buffer.
+             *
+             * This is the default mode.
+             */
+            @JvmField public val TRANSPARENT: BlendingMode = BlendingMode("TRANSPARENT")
+
+            /**
+             * The [PanelEntity] is treated as fully opaque. The alpha channel of the panel or
+             * [View] content is ignored for blending purposes.
+             *
+             * For panels with transparent content, using this setting is not recommended as it will
+             * cause artifacts on the transparent pixels.
+             *
+             * The entity is rendered in the opaque pass, writes to the depth buffer, and is
+             * depth-tested against other objects. This allows transparent objects rendered after it
+             * to be correctly sorted against this entity.
+             */
+            @JvmField public val OPAQUE: BlendingMode = BlendingMode("OPAQUE")
+        }
+
+        override fun toString(): String = name
+    }
+
     private val rtPanelEntity: RtPanelEntity
         get() = rtEntity as RtPanelEntity
+
+    /**
+     * The current [BlendingMode] for this [PanelEntity]. Defaults to [BlendingMode.TRANSPARENT].
+     *
+     * Changing this property affects how this entity is sorted and rendered within the scene. This
+     * setting applies only to this [PanelEntity] and is not inherited by child entities in the
+     * scene graph.
+     *
+     * @throws UnsupportedOperationException if set to a value other than [BlendingMode.TRANSPARENT]
+     *   on a device with [androidx.xr.runtime.SpatialApiVersionHelper.spatialApiVersion] less than
+     *   [SpatialApiVersions.SPATIAL_API_V4].
+     */
+    public var blendingMode: BlendingMode
+        get() = rtPanelEntity.blendingMode.toPanelEntityBlendingMode()
+        @RequiresSpatialApi(SpatialApiVersions.SPATIAL_API_V4)
+        set(value) {
+            rtPanelEntity.blendingMode = value.toRtBlendingMode()
+        }
 
     /** The corner radius of the PanelEntity, in meters. */
     public var cornerRadius: Float

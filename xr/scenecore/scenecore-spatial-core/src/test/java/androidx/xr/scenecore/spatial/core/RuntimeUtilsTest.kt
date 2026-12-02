@@ -16,12 +16,14 @@
 package androidx.xr.scenecore.spatial.core
 
 import android.app.Activity
+import android.extensions.xr.node.NodeTransaction as NewNodeTransaction
 import androidx.xr.runtime.math.Matrix4
 import androidx.xr.runtime.math.Pose
 import androidx.xr.runtime.math.Quaternion
 import androidx.xr.runtime.math.Vector3
 import androidx.xr.runtime.testing.math.assertVector3
 import androidx.xr.scenecore.runtime.InputEvent as RuntimeInputEvent
+import androidx.xr.scenecore.runtime.PanelEntity
 import androidx.xr.scenecore.runtime.PixelDimensions
 import androidx.xr.scenecore.runtime.ResizeEvent
 import androidx.xr.scenecore.runtime.ScenePose
@@ -700,6 +702,23 @@ class RuntimeUtilsTest {
             .isEqualTo(NodeTransaction.POINTER_ICON_TYPE_DEFAULT)
         Truth.assertThat(RuntimeUtils.convertSpatialPointerIconType(SpatialPointerIcon.TYPE_CIRCLE))
             .isEqualTo(NodeTransaction.POINTER_ICON_TYPE_CIRCLE)
+    }
+
+    @Test
+    fun convertBlendingMode_convertsFromRuntimeBlendingMode() {
+        Truth.assertThat(
+                RuntimeUtils.convertPanelBlendingMode(PanelEntity.BlendingMode.TRANSPARENT)
+            )
+            .isEqualTo(NewNodeTransaction.PANEL_BLEND_MODE_TRANSPARENT)
+        Truth.assertThat(RuntimeUtils.convertPanelBlendingMode(PanelEntity.BlendingMode.OPAQUE))
+            .isEqualTo(NewNodeTransaction.PANEL_BLEND_MODE_OPAQUE)
+    }
+
+    @Test
+    fun convertPanelBlendingMode_throwsExceptionForInvalidValue() {
+        Assert.assertThrows(IllegalArgumentException::class.java) {
+            RuntimeUtils.convertPanelBlendingMode(100)
+        }
     }
 
     @Test

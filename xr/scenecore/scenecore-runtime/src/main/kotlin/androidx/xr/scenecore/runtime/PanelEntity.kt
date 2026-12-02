@@ -16,6 +16,7 @@
 
 package androidx.xr.scenecore.runtime
 
+import androidx.annotation.IntDef
 import androidx.annotation.RestrictTo
 import androidx.xr.runtime.math.FieldOfView
 import androidx.xr.runtime.math.Vector2
@@ -24,6 +25,21 @@ import androidx.xr.runtime.math.Vector3
 /** Interface for a XR Runtime Panel entity */
 @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
 public interface PanelEntity : Entity {
+    /** Specifies the blending mode of the PanelEntity content. */
+    @IntDef(BlendingMode.TRANSPARENT, BlendingMode.OPAQUE)
+    @Retention(AnnotationRetention.SOURCE)
+    public annotation class BlendingMode {
+        public companion object {
+            /** Content is alpha-blended with the background. */
+            public const val TRANSPARENT: Int = 0
+            /** Content is opaque and does not blend with the background. */
+            public const val OPAQUE: Int = 1
+        }
+    }
+
+    /** The blending mode of the PanelEntity. */
+    @BlendingMode public var blendingMode: Int
+
     /**
      * Sets the pixel (not Dp) dimensions of the view underlying this PanelEntity. Calling this
      * might cause the layout of the Panel contents to change. Updating this will not cause the

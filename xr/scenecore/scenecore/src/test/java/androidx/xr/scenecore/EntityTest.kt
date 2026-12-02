@@ -41,6 +41,7 @@ import androidx.xr.runtime.math.Vector2
 import androidx.xr.runtime.math.Vector3
 import androidx.xr.scenecore.runtime.Entity as RtEntity
 import androidx.xr.scenecore.runtime.NodeHolder
+import androidx.xr.scenecore.runtime.PanelEntity as RtPanelEntity
 import androidx.xr.scenecore.runtime.PerceivedResolutionResult as RtPerceivedResolutionResult
 import androidx.xr.scenecore.runtime.PixelDimensions as RtPixelDimensions
 import androidx.xr.scenecore.runtime.RenderingRuntime
@@ -1223,6 +1224,26 @@ class EntityTest {
         panelEntity.cornerRadius = radius
 
         assertThat((panelEntity.rtEntity as FakePanelEntity).cornerRadius).isEqualTo(radius)
+    }
+
+    @Test
+    fun getBlendingMode_returnsDefaultTransparent() {
+        assertThat(panelEntity.blendingMode).isEqualTo(PanelEntity.BlendingMode.TRANSPARENT)
+    }
+
+    @Test
+    fun setBlendingMode_updatesRuntime() {
+        panelEntity.blendingMode = PanelEntity.BlendingMode.OPAQUE
+
+        assertThat(panelEntity.blendingMode).isEqualTo(PanelEntity.BlendingMode.OPAQUE)
+        assertThat((panelEntity.rtEntity as FakePanelEntity).blendingMode)
+            .isEqualTo(RtPanelEntity.BlendingMode.OPAQUE)
+    }
+
+    @Test
+    fun panelBlendingMode_toString() {
+        assertThat(PanelEntity.BlendingMode.TRANSPARENT.toString()).isEqualTo("TRANSPARENT")
+        assertThat(PanelEntity.BlendingMode.OPAQUE.toString()).isEqualTo("OPAQUE")
     }
 
     @Test

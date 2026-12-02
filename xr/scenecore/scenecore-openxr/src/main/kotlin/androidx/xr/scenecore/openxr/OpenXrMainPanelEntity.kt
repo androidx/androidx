@@ -63,6 +63,19 @@ internal constructor(
         get() = TODO()
         set(_) = TODO()
 
+    /** The OpenXR ViewPanel currently only supports a Transparent blending mode. */
+    @PanelEntity.BlendingMode
+    override var blendingMode: Int
+        get() = PanelEntity.BlendingMode.TRANSPARENT
+        set(value) {
+            if (value != PanelEntity.BlendingMode.TRANSPARENT) {
+                throw UnsupportedOperationException(
+                    "Unsupported blending mode $value for OpenXR PanelEntity"
+                )
+            }
+            // No-op if the value is already TRANSPARENT.
+        }
+
     override var size: Dimensions
         get() = TODO()
         set(_) = TODO()

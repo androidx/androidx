@@ -41,6 +41,7 @@ import androidx.xr.scenecore.runtime.InputEvent as RtInputEvent
 import androidx.xr.scenecore.runtime.InputEvent.HitInfo as RtHitInfo
 import androidx.xr.scenecore.runtime.KhronosPbrMaterialSpec as RtKhronosPbrMaterialSpec
 import androidx.xr.scenecore.runtime.MoveEvent as RtMoveEvent
+import androidx.xr.scenecore.runtime.PanelEntity as RtPanelEntity
 import androidx.xr.scenecore.runtime.PerceivedResolutionResult as RtPerceivedResolutionResult
 import androidx.xr.scenecore.runtime.PixelDimensions as RtPixelDimensions
 import androidx.xr.scenecore.runtime.PlaneSemantic as RtPlaneSemantic
@@ -492,6 +493,23 @@ internal fun Int.toSpatialPointerIcon(): SpatialPointerIcon {
         RtSpatialPointerIcon.TYPE_CIRCLE -> SpatialPointerIcon.CIRCLE
         RtSpatialPointerIcon.TYPE_DEFAULT -> SpatialPointerIcon.DEFAULT
         else -> error("Unknown spatial pointer icon type: $this")
+    }
+}
+
+@RtPanelEntity.BlendingMode
+internal fun PanelEntity.BlendingMode.toRtBlendingMode(): Int {
+    return when (this) {
+        PanelEntity.BlendingMode.TRANSPARENT -> RtPanelEntity.BlendingMode.TRANSPARENT
+        PanelEntity.BlendingMode.OPAQUE -> RtPanelEntity.BlendingMode.OPAQUE
+        else -> error("Unknown panel blending mode: $this")
+    }
+}
+
+internal fun Int.toPanelEntityBlendingMode(): PanelEntity.BlendingMode {
+    return when (this) {
+        RtPanelEntity.BlendingMode.TRANSPARENT -> PanelEntity.BlendingMode.TRANSPARENT
+        RtPanelEntity.BlendingMode.OPAQUE -> PanelEntity.BlendingMode.OPAQUE
+        else -> error("Unknown panel blending mode: $this")
     }
 }
 

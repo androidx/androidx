@@ -88,6 +88,9 @@ internal open class FakePanelEntity(val view: View? = null, name: String = "") :
             }
         }
 
+    /** The blending mode of the PanelEntity. */
+    @PanelEntity.BlendingMode override var blendingMode: Int = PanelEntity.BlendingMode.TRANSPARENT
+
     /**
      * Returns the spatial size of this Panel in meters, without considering any scaling applied to
      * this panel by itself or its parents.
