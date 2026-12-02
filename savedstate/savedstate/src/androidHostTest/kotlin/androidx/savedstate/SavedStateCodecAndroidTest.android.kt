@@ -61,7 +61,7 @@ internal class SavedStateCodecAndroidTest : RobolectricTest() {
 
         uuid.encodeDecode(MyUUIDSerializer()) {
             assertThat(size()).isEqualTo(1)
-            assertThat(getString("")).isEqualTo(uuid.toString())
+            assertThat(getString("value")).isEqualTo(uuid.toString())
         }
         Size(128, 256).encodeDecode(MySizeSerializer()) {
             assertThat(size()).isEqualTo(2)
@@ -265,7 +265,8 @@ internal class SavedStateCodecAndroidTest : RobolectricTest() {
             checkDecoded = { decoded, original -> assertThat(decoded.contentEquals(original)) },
             checkEncoded = {
                 assertThat(size()).isEqualTo(1)
-                assertThat(getCharSequenceArray("").contentEquals(myCharSequenceArray)).isTrue()
+                assertThat(getCharSequenceArray("value").contentEquals(myCharSequenceArray))
+                    .isTrue()
             },
         )
         CharSequenceArrayContainer(myCharSequenceArray)
@@ -285,7 +286,9 @@ internal class SavedStateCodecAndroidTest : RobolectricTest() {
             checkDecoded = { decoded, original -> assertThat(decoded.contentEquals(original)) },
             checkEncoded = {
                 assertThat(size()).isEqualTo(1)
-                assertThat(getParcelableArray<MyParcelable>("").contentEquals(myParcelableArray))
+                assertThat(
+                        getParcelableArray<MyParcelable>("value").contentEquals(myParcelableArray)
+                    )
                     .isTrue()
             },
         )
@@ -305,7 +308,7 @@ internal class SavedStateCodecAndroidTest : RobolectricTest() {
             checkDecoded = { decoded, original -> assertThat(decoded).isEqualTo(original) },
             checkEncoded = {
                 assertThat(size()).isEqualTo(1)
-                assertThat(getCharSequenceList("")).isEqualTo(myCharSequenceList)
+                assertThat(getCharSequenceList("value")).isEqualTo(myCharSequenceList)
             },
         )
         CharSequenceListContainer(myCharSequenceList).encodeDecode {
@@ -320,7 +323,7 @@ internal class SavedStateCodecAndroidTest : RobolectricTest() {
             checkDecoded = { decoded, original -> assertThat(decoded).isEqualTo(original) },
             checkEncoded = {
                 assertThat(size()).isEqualTo(1)
-                assertThat(getParcelableList<MyParcelable>("")).isEqualTo(myParcelableList)
+                assertThat(getParcelableList<MyParcelable>("value")).isEqualTo(myParcelableList)
             },
         )
         ParcelableListContainer(myParcelableList).encodeDecode {
@@ -348,7 +351,7 @@ internal class SavedStateCodecAndroidTest : RobolectricTest() {
             },
             checkEncoded = {
                 assertThat(size()).isEqualTo(1)
-                assertThat(getSparseParcelableArray<Parcelable>(""))
+                assertThat(getSparseParcelableArray<Parcelable>("value"))
                     .isEqualTo(mySparseParcelableArray)
             },
         )
@@ -415,7 +418,8 @@ internal class SavedStateCodecAndroidTest : RobolectricTest() {
             checkDecoded = { decoded, original -> assertThat(decoded.contentEquals(original)) },
             checkEncoded = {
                 assertThat(size()).isEqualTo(1)
-                assertThat(getCharSequenceArray("").contentEquals(myCharSequenceArray)).isTrue()
+                assertThat(getCharSequenceArray("value").contentEquals(myCharSequenceArray))
+                    .isTrue()
             },
         )
         CharSequenceArrayContainer(myCharSequenceArray)
@@ -435,7 +439,9 @@ internal class SavedStateCodecAndroidTest : RobolectricTest() {
             checkDecoded = { decoded, original -> assertThat(decoded.contentEquals(original)) },
             checkEncoded = {
                 assertThat(size()).isEqualTo(1)
-                assertThat(getParcelableArray<MyParcelable>("").contentEquals(myParcelableArray))
+                assertThat(
+                        getParcelableArray<MyParcelable>("value").contentEquals(myParcelableArray)
+                    )
                     .isTrue()
             },
         )
@@ -455,7 +461,7 @@ internal class SavedStateCodecAndroidTest : RobolectricTest() {
             checkDecoded = { decoded, original -> assertThat(decoded).isEqualTo(original) },
             checkEncoded = {
                 assertThat(size()).isEqualTo(1)
-                assertThat(getCharSequenceList("")).isEqualTo(myCharSequenceList)
+                assertThat(getCharSequenceList("value")).isEqualTo(myCharSequenceList)
             },
         )
         CharSequenceListContainer(myCharSequenceList).encodeDecode {
@@ -470,7 +476,7 @@ internal class SavedStateCodecAndroidTest : RobolectricTest() {
             checkDecoded = { decoded, original -> assertThat(decoded).isEqualTo(original) },
             checkEncoded = {
                 assertThat(size()).isEqualTo(1)
-                assertThat(getParcelableList<MyParcelable>("")).isEqualTo(myParcelableList)
+                assertThat(getParcelableList<MyParcelable>("value")).isEqualTo(myParcelableList)
             },
         )
         ParcelableListContainer(myParcelableList).encodeDecode {
@@ -499,7 +505,7 @@ internal class SavedStateCodecAndroidTest : RobolectricTest() {
             },
             checkEncoded = {
                 assertThat(size()).isEqualTo(1)
-                assertThat(getSparseParcelableArray<Parcelable>(""))
+                assertThat(getSparseParcelableArray<Parcelable>("value"))
                     .isEqualTo(mySparseParcelableArray)
             },
         )
@@ -530,7 +536,7 @@ internal class SavedStateCodecAndroidTest : RobolectricTest() {
         val myParcelableArray = arrayOf(MyParcelable(3, "foo", 3.14), MyParcelable(4, "bar", 1.73))
         myParcelableArray.encodeDecode(serializer = ArraySerializer(MyParcelableSerializer)) {
             assertThat(size()).isEqualTo(1)
-            assertThat(getParcelableArray<MyParcelable>("")).isEqualTo(myParcelableArray)
+            assertThat(getParcelableArray<MyParcelable>("value")).isEqualTo(myParcelableArray)
         }
         ParcelableArrayContainer(myParcelableArray)
             .encodeDecode(
@@ -556,7 +562,7 @@ internal class SavedStateCodecAndroidTest : RobolectricTest() {
             checkDecoded = { decoded, original -> assertThat(decoded).isEqualTo(original) },
             checkEncoded = {
                 assertThat(size()).isEqualTo(1)
-                assertThat(getParcelableList<MyParcelable>("")).isEqualTo(myParcelableList)
+                assertThat(getParcelableList<MyParcelable>("value")).isEqualTo(myParcelableList)
             },
         )
         ParcelableListContainer(myParcelableList).encodeDecode {
@@ -587,7 +593,7 @@ internal class SavedStateCodecAndroidTest : RobolectricTest() {
             },
             checkEncoded = {
                 assertThat(size()).isEqualTo(1)
-                assertThat(getSparseParcelableArray<Parcelable>(""))
+                assertThat(getSparseParcelableArray<Parcelable>("value"))
                     .isEqualTo(mySparseParcelableArray)
             },
         )
@@ -612,11 +618,11 @@ internal class SavedStateCodecAndroidTest : RobolectricTest() {
     fun canUseBuiltInSerializersAutomatically() {
         Size(3, 5).encodeDecode {
             assertThat(size()).isEqualTo(1)
-            assertThat(getSize("")).isEqualTo(Size(3, 5))
+            assertThat(getSize("value")).isEqualTo(Size(3, 5))
         }
         SizeF(3.14f, 4.732f).encodeDecode {
             assertThat(size()).isEqualTo(1)
-            assertThat(getSizeF("")).isEqualTo(SizeF(3.14f, 4.732f))
+            assertThat(getSizeF("value")).isEqualTo(SizeF(3.14f, 4.732f))
         }
         StringBuilder("foo")
             .encodeDecode<CharSequence>(
@@ -625,21 +631,21 @@ internal class SavedStateCodecAndroidTest : RobolectricTest() {
                 },
                 checkEncoded = {
                     assertThat(size()).isEqualTo(1)
-                    assertThat(getCharSequence("").toString()).isEqualTo("foo")
+                    assertThat(getCharSequence("value").toString()).isEqualTo("foo")
                 },
             )
         MyParcelable(3, "foo", 3.14).encodeDecode<Parcelable> {
             assertThat(size()).isEqualTo(1)
-            assertThat(getParcelable<MyParcelable>("")).isEqualTo(MyParcelable(3, "foo", 3.14))
+            assertThat(getParcelable<MyParcelable>("value")).isEqualTo(MyParcelable(3, "foo", 3.14))
         }
         arrayOf<CharSequence>("foo", "bar").encodeDecode {
             assertThat(size()).isEqualTo(1)
-            assertThat(getCharSequenceArray("")).isEqualTo(arrayOf<CharSequence>("foo", "bar"))
+            assertThat(getCharSequenceArray("value")).isEqualTo(arrayOf<CharSequence>("foo", "bar"))
         }
         arrayOf<Parcelable>(MyParcelable(3, "foo", 3.14), MyParcelable(4, "bar", 1.73))
             .encodeDecode {
                 assertThat(size()).isEqualTo(1)
-                assertThat(getParcelableArray<MyParcelable>(""))
+                assertThat(getParcelableArray<MyParcelable>("value"))
                     .isEqualTo(
                         arrayOf<Parcelable>(
                             MyParcelable(3, "foo", 3.14),
@@ -649,12 +655,12 @@ internal class SavedStateCodecAndroidTest : RobolectricTest() {
             }
         listOf<CharSequence>("foo", "bar").encodeDecode {
             assertThat(size()).isEqualTo(1)
-            assertThat(getCharSequenceList("")).isEqualTo(listOf<CharSequence>("foo", "bar"))
+            assertThat(getCharSequenceList("value")).isEqualTo(listOf<CharSequence>("foo", "bar"))
         }
         listOf<Parcelable>(MyParcelable(3, "foo", 3.14), MyParcelable(4, "bar", 1.73))
             .encodeDecode {
                 assertThat(size()).isEqualTo(1)
-                assertThat(getParcelableList<MyParcelable>(""))
+                assertThat(getParcelableList<MyParcelable>("value"))
                     .isEqualTo(
                         listOf<Parcelable>(
                             MyParcelable(3, "foo", 3.14),
@@ -665,21 +671,22 @@ internal class SavedStateCodecAndroidTest : RobolectricTest() {
 
         arrayOf<CharSequence?>("foo", null, "bar").encodeDecode {
             assertThat(size()).isEqualTo(1)
-            assertThat(getCharSequenceArray(""))
+            assertThat(getCharSequenceArray("value"))
                 .isEqualTo(arrayOf<CharSequence?>("foo", null, "bar"))
         }
         arrayOf<Parcelable?>(MyParcelable(3, "foo", 3.14), null).encodeDecode {
             assertThat(size()).isEqualTo(1)
-            assertThat(getParcelableArray<Parcelable>(""))
+            assertThat(getParcelableArray<Parcelable>("value"))
                 .isEqualTo(arrayOf<Parcelable?>(MyParcelable(3, "foo", 3.14), null))
         }
         listOf<CharSequence?>("foo", null, "bar").encodeDecode {
             assertThat(size()).isEqualTo(1)
-            assertThat(getCharSequenceList("")).isEqualTo(listOf<CharSequence?>("foo", null, "bar"))
+            assertThat(getCharSequenceList("value"))
+                .isEqualTo(listOf<CharSequence?>("foo", null, "bar"))
         }
         listOf<Parcelable?>(MyParcelable(3, "foo", 3.14), null).encodeDecode {
             assertThat(size()).isEqualTo(1)
-            assertThat(getParcelableList<Parcelable>(""))
+            assertThat(getParcelableList<Parcelable>("value"))
                 .isEqualTo(listOf<Parcelable?>(MyParcelable(3, "foo", 3.14), null))
         }
 
@@ -701,7 +708,7 @@ internal class SavedStateCodecAndroidTest : RobolectricTest() {
                     assertThat(size()).isEqualTo(1)
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                         assertThat(
-                                getSparseParcelableArray<Parcelable>("")
+                                getSparseParcelableArray<Parcelable>("value")
                                     .contentEquals(
                                         SparseArray<Parcelable?>().apply {
                                             append(1, MyParcelable(3, "foo", 3.14))

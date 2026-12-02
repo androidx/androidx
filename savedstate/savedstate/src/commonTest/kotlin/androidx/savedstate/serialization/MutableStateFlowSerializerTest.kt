@@ -139,7 +139,7 @@ internal class MutableStateFlowSerializerTest : RobolectricTest() {
                 },
                 checkEncoded = {
                     assertThat(size()).isEqualTo(1)
-                    assertThat(getString("")).isEqualTo("foo")
+                    assertThat(getString("value")).isEqualTo("foo")
                 },
             )
     }

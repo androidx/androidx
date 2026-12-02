@@ -51,7 +51,7 @@ internal class SavedStateCodecEncodeDefaultsTest : SavedStateSerializationBaseTe
         doTest<Data?>(null, config) {
             assertThat(original).isEqualTo(deserialized)
             assertThat(representation).isEqualTo(platformRepresentation)
-            assertThat(representation).isEqualTo("[=null]")
+            assertThat(representation).isEqualTo("[value=null]")
         }
     }
 

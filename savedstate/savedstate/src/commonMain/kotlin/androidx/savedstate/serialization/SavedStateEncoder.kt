@@ -157,7 +157,7 @@ internal class SavedStateEncoder(
     internal var isRoot: Boolean = true,
 ) : AbstractEncoder() {
 
-    internal var key: String = ""
+    internal var key: String = "value"
         private set
 
     override val serializersModule

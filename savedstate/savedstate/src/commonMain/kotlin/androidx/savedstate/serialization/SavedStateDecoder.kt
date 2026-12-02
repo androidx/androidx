@@ -152,7 +152,7 @@ internal class SavedStateDecoder(
     internal var isRoot: Boolean = true,
 ) : AbstractDecoder() {
 
-    internal var key: String = ""
+    internal var key: String = "value"
         private set
 
     private var index = 0

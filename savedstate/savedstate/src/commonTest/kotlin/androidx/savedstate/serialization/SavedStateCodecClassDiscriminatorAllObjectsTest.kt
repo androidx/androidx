@@ -34,7 +34,7 @@ internal class SavedStateCodecClassDiscriminatorAllObjectsTest :
         doTestNullWithNullableStaticType {
             assertThat(original).isEqualTo(deserialized)
             assertThat(representation).isEqualTo(platformRepresentation)
-            assertThat(representation).isEqualTo("[=null]")
+            assertThat(representation).isEqualTo("[value=null]")
         }
     }
 
@@ -63,7 +63,7 @@ internal class SavedStateCodecClassDiscriminatorAllObjectsTest :
         doTestInt {
             assertThat(original).isEqualTo(deserialized)
             assertThat(representation).isEqualTo(platformRepresentation)
-            assertThat(representation).isEqualTo("[=7]")
+            assertThat(representation).isEqualTo("[value=7]")
         }
     }
 
@@ -82,7 +82,7 @@ internal class SavedStateCodecClassDiscriminatorAllObjectsTest :
         doTestLong {
             assertThat(original).isEqualTo(deserialized)
             assertThat(representation).isEqualTo(platformRepresentation)
-            assertThat(representation).isEqualTo("[=7]")
+            assertThat(representation).isEqualTo("[value=7]")
         }
     }
 
@@ -101,7 +101,7 @@ internal class SavedStateCodecClassDiscriminatorAllObjectsTest :
         doTestShort {
             assertThat(original).isEqualTo(deserialized)
             assertThat(representation).isEqualTo(platformRepresentation)
-            assertThat(representation).isEqualTo("[=7]")
+            assertThat(representation).isEqualTo("[value=7]")
         }
     }
 
@@ -120,7 +120,7 @@ internal class SavedStateCodecClassDiscriminatorAllObjectsTest :
         doTestByte {
             assertThat(original).isEqualTo(deserialized)
             assertThat(representation).isEqualTo(platformRepresentation)
-            assertThat(representation).isEqualTo("[=7]")
+            assertThat(representation).isEqualTo("[value=7]")
         }
     }
 
@@ -139,7 +139,7 @@ internal class SavedStateCodecClassDiscriminatorAllObjectsTest :
         doTestBoolean {
             assertThat(original).isEqualTo(deserialized)
             assertThat(representation).isEqualTo(platformRepresentation)
-            assertThat(representation).isEqualTo("[=true]")
+            assertThat(representation).isEqualTo("[value=true]")
         }
     }
 
@@ -158,7 +158,7 @@ internal class SavedStateCodecClassDiscriminatorAllObjectsTest :
         doTestChar {
             assertThat(original).isEqualTo(deserialized)
             assertThat(representation).isEqualTo(platformRepresentation)
-            assertThat(representation).isEqualTo("[=a]")
+            assertThat(representation).isEqualTo("[value=a]")
         }
     }
 
@@ -177,7 +177,7 @@ internal class SavedStateCodecClassDiscriminatorAllObjectsTest :
         doTestFloat {
             assertThat(original).isEqualTo(deserialized)
             assertThat(representation).isEqualTo(platformRepresentation)
-            assertThat(representation).isEqualTo("[=7.0]")
+            assertThat(representation).isEqualTo("[value=7.0]")
         }
     }
 
@@ -196,7 +196,7 @@ internal class SavedStateCodecClassDiscriminatorAllObjectsTest :
         doTestDouble {
             assertThat(original).isEqualTo(deserialized)
             assertThat(representation).isEqualTo(platformRepresentation)
-            assertThat(representation).isEqualTo("[=7.0]")
+            assertThat(representation).isEqualTo("[value=7.0]")
         }
     }
 
@@ -215,7 +215,7 @@ internal class SavedStateCodecClassDiscriminatorAllObjectsTest :
         doTestIntList {
             assertThat(original).isEqualTo(deserialized)
             assertThat(representation).isEqualTo(platformRepresentation)
-            assertThat(representation).isEqualTo("[=[1, 2, 3]]")
+            assertThat(representation).isEqualTo("[value=[1, 2, 3]]")
         }
     }
 
@@ -236,7 +236,7 @@ internal class SavedStateCodecClassDiscriminatorAllObjectsTest :
         doTestStringList {
             assertThat(original).isEqualTo(deserialized)
             assertThat(representation).isEqualTo(platformRepresentation)
-            assertThat(representation).isEqualTo("[=[a, b, c]]")
+            assertThat(representation).isEqualTo("[value=[a, b, c]]")
         }
     }
 
@@ -257,7 +257,7 @@ internal class SavedStateCodecClassDiscriminatorAllObjectsTest :
         doTestBooleanArray {
             assertThat(original).isEqualTo(deserialized)
             assertThat(representation).isEqualTo(platformRepresentation)
-            assertThat(representation).isEqualTo("[=[true, false, true]]")
+            assertThat(representation).isEqualTo("[value=[true, false, true]]")
         }
     }
 
@@ -278,7 +278,7 @@ internal class SavedStateCodecClassDiscriminatorAllObjectsTest :
         doTestCharArray {
             assertThat(original).isEqualTo(deserialized)
             assertThat(representation).isEqualTo(platformRepresentation)
-            assertThat(representation).isEqualTo("[=[a, b, c]]")
+            assertThat(representation).isEqualTo("[value=[a, b, c]]")
         }
     }
 
@@ -299,7 +299,7 @@ internal class SavedStateCodecClassDiscriminatorAllObjectsTest :
         doTestDoubleArray {
             assertThat(original).isEqualTo(deserialized)
             assertThat(representation).isEqualTo(platformRepresentation)
-            assertThat(representation).isEqualTo("[=[1.0, 2.0, 3.0]]")
+            assertThat(representation).isEqualTo("[value=[1.0, 2.0, 3.0]]")
         }
     }
 
@@ -320,7 +320,7 @@ internal class SavedStateCodecClassDiscriminatorAllObjectsTest :
         doTestFloatArray {
             assertThat(original).isEqualTo(deserialized)
             assertThat(representation).isEqualTo(platformRepresentation)
-            assertThat(representation).isEqualTo("[=[1.0, 2.0, 3.0]]")
+            assertThat(representation).isEqualTo("[value=[1.0, 2.0, 3.0]]")
         }
     }
 
@@ -341,7 +341,7 @@ internal class SavedStateCodecClassDiscriminatorAllObjectsTest :
         doTestIntArray {
             assertThat(original).isEqualTo(deserialized)
             assertThat(representation).isEqualTo(platformRepresentation)
-            assertThat(representation).isEqualTo("[=[1, 2, 3]]")
+            assertThat(representation).isEqualTo("[value=[1, 2, 3]]")
         }
     }
 
@@ -362,7 +362,7 @@ internal class SavedStateCodecClassDiscriminatorAllObjectsTest :
         doTestLongArray {
             assertThat(original).isEqualTo(deserialized)
             assertThat(representation).isEqualTo(platformRepresentation)
-            assertThat(representation).isEqualTo("[=[1, 2, 3]]")
+            assertThat(representation).isEqualTo("[value=[1, 2, 3]]")
         }
     }
 
@@ -383,7 +383,7 @@ internal class SavedStateCodecClassDiscriminatorAllObjectsTest :
         doTestStringArray {
             assertThat(original).isEqualTo(deserialized)
             assertThat(representation).isEqualTo(platformRepresentation)
-            assertThat(representation).isEqualTo("[=[a, b, c]]")
+            assertThat(representation).isEqualTo("[value=[a, b, c]]")
         }
     }
 
@@ -448,7 +448,7 @@ internal class SavedStateCodecClassDiscriminatorAllObjectsTest :
         doTestEnum {
             assertThat(original).isEqualTo(deserialized)
             assertThat(representation).isEqualTo(platformRepresentation)
-            assertThat(representation).isEqualTo("[=1]")
+            assertThat(representation).isEqualTo("[value=1]")
         }
     }
 
