@@ -430,6 +430,7 @@ public abstract class LayoutManager extends LayoutComponent implements Measurabl
         policy.measure(this, context, minWidth, maxWidth, minHeight, maxHeight, measure);
 
         m.setCachedConstraints(minWidth, maxWidth, minHeight, maxHeight);
+        recordLastMeasureConstraints(minWidth, maxWidth, minHeight, maxHeight);
     }
 
     /** Returns whether the component has horizontal scrolling enabled. */
@@ -469,10 +470,30 @@ public abstract class LayoutManager extends LayoutComponent implements Measurabl
     /** basic layout of internal components */
     @Override
     public void layout(@NonNull RemoteContext context, @NonNull MeasurePass measure) {
+        boolean compositional = LayoutManager.isCompositionalMeasure(context);
+        boolean wasLayoutGone =
+                compositional && !mFirstLayout && Visibility.isGone(mLayoutVisibility);
         super.layout(context, measure);
         ComponentMeasure self = measure.get(this);
 
-        mComponentModifiers.layout(context, this, self.getW(), self.getH());
+        if (compositional && self.isGone()) {
+            // Do not lay out unmeasured descendants of a GONE/OVERRIDE_GONE container:
+            // measure.get(child) would fabricate unscaled/zero entries and corrupt mFirstLayout /
+            // mLayout*, causing hidden FitBox/Collapsible branches to animate out of (0, 0).
+            mComponentModifiers.layout(context, this, getWidth(), getHeight());
+            flushDirtyComponentDataSubtree(context);
+            this.mNeedsMeasure = false;
+            return;
+        }
+
+        if (compositional) {
+            mComponentModifiers.layout(context, this, getWidth(), getHeight());
+            if (wasLayoutGone) {
+                prepareChildrenForAncestorEnterFromGone();
+            }
+        } else {
+            mComponentModifiers.layout(context, this, self.getW(), self.getH());
+        }
         for (int i = 0; i < mChildrenComponents.size(); i++) {
             mChildrenComponents.get(i).layout(context, measure);
         }

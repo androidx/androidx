@@ -253,7 +253,7 @@ public final class CompositionalLinearMeasure {
             @NonNull RemoteContext rc,
             @NonNull MeasurePass measure,
             boolean honorExistingOverride) {
-        if (honorExistingOverride && measure.contains(c.getComponentId())) {
+        if (honorExistingOverride && measure.contains(c)) {
             return measure.get(c).isGone();
         }
         return Component.Visibility.isGone(c.getMeasureVisibility(rc));
@@ -290,7 +290,7 @@ public final class CompositionalLinearMeasure {
 
     private static boolean canReuseMeasuredFixedChild(
             @NonNull Component c, boolean horizontal, @NonNull MeasurePass measure) {
-        if (!measure.contains(c.getComponentId())) {
+        if (!measure.contains(c)) {
             return false;
         }
         if (isSameAxisCollapsible(c, horizontal)) {

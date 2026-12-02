@@ -661,11 +661,17 @@ public class ComponentModifiers extends PaintOperation
         if (!mHasDecoratorModifier) {
             return;
         }
+        boolean animatingSize =
+                component.mComponentAnimation != null
+                        && (width != component.getLayoutWidth()
+                                || height != component.getLayoutHeight());
+        float dw = animatingSize ? (width - component.getLayoutWidth()) : 0f;
+        float dh = animatingSize ? (height - component.getLayoutHeight()) : 0f;
         for (int i = 0; i < mList.size(); i++) {
             ModifierOperation op = mList.get(i);
             if (op instanceof DecoratorComponent) {
-                float fw = frameWidth(i, width);
-                float fh = frameHeight(i, height);
+                float fw = Math.max(0f, frameWidth(i, width) + dw);
+                float fh = Math.max(0f, frameHeight(i, height) + dh);
                 ((DecoratorComponent) op).layout(context, component, fw, fh);
             }
         }

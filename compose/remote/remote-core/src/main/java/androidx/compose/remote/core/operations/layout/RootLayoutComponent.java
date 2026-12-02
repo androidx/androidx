@@ -30,7 +30,12 @@ import androidx.compose.remote.core.WireBuffer;
 import androidx.compose.remote.core.documentation.DocumentationBuilder;
 import androidx.compose.remote.core.operations.Header;
 import androidx.compose.remote.core.operations.layout.animation.RootAnimateMeasure;
+import androidx.compose.remote.core.operations.layout.managers.CollapsibleColumnLayout;
+import androidx.compose.remote.core.operations.layout.managers.CollapsibleRowLayout;
+import androidx.compose.remote.core.operations.layout.managers.FitBoxLayout;
 import androidx.compose.remote.core.operations.layout.managers.LayoutManager;
+import androidx.compose.remote.core.operations.layout.managers.StateLayout;
+import androidx.compose.remote.core.operations.layout.managers.policies.CompositionalMeasurePolicy;
 import androidx.compose.remote.core.operations.layout.measure.ComponentMeasure;
 import androidx.compose.remote.core.operations.layout.measure.ComponentMeasurePool;
 import androidx.compose.remote.core.operations.layout.measure.FlatMeasurePass;
@@ -85,6 +90,7 @@ public class RootLayoutComponent extends Component {
     }
 
     private final java.util.ArrayList<Component> mDirtyBoundaries = new java.util.ArrayList<>();
+    private final java.util.ArrayList<Component> mDirtyBoundaryQueue = new java.util.ArrayList<>();
 
     /** Register a dirty boundary component for incremental measurement. */
     public void registerDirtyBoundary(@NonNull Component boundary) {
@@ -99,19 +105,14 @@ public class RootLayoutComponent extends Component {
     }
 
     private void resetSubTreeMeasureState(
-            @NonNull Component component,
-            @NonNull MeasurePass measure,
-            boolean markDescendantsDirty) {
+            @NonNull Component component, @NonNull MeasurePass measure) {
         ComponentMeasure m = measure.get(component);
         m.setVisibility(component.mVisibility);
         m.clearCache();
-        if (markDescendantsDirty) {
-            component.mNeedsMeasure = true;
-        }
 
         for (Operation op : component.getList()) {
             if (op instanceof Component) {
-                resetSubTreeMeasureState((Component) op, measure, markDescendantsDirty);
+                resetSubTreeMeasureState((Component) op, measure);
             }
         }
     }
@@ -122,12 +123,16 @@ public class RootLayoutComponent extends Component {
             return;
         }
         CoreDocument document = context.getDocument() != null ? context.getDocument() : mDocument;
-        boolean compositional = LayoutManager.isCompositionalMeasure(document);
+        LayoutManager.getMeasurePolicy(document).performPartialLayoutPass(this, context);
+    }
+
+    /** Legacy (pre-v5) partial layout pass invoked by {@code MeasurePolicy}. */
+    public void performLegacyPartialLayoutPass(@NonNull RemoteContext context) {
         MeasurePass measurePass = getMeasurePass(context);
         measurePass.setContext(context);
         for (Component boundary : mDirtyBoundaries) {
             if (boundary.mNeedsMeasure) {
-                resetSubTreeMeasureState(boundary, measurePass, compositional);
+                resetSubTreeMeasureState(boundary, measurePass);
 
                 float w = boundary.getWidth();
                 float h = boundary.getHeight();
@@ -137,6 +142,113 @@ public class RootLayoutComponent extends Component {
         }
         mDirtyBoundaries.clear();
         measurePass.setContext(null);
+    }
+
+    private static boolean isTightConstraintBoundary(@NonNull Component c) {
+        if (!(c instanceof LayoutManager)
+                || c instanceof RootLayoutComponent
+                || c instanceof CollapsibleRowLayout
+                || c instanceof CollapsibleColumnLayout
+                || c instanceof FitBoxLayout
+                || c instanceof StateLayout
+                || !c.hasLastMeasureConstraints()
+                || c.hasComputedLayout()) {
+            return false;
+        }
+        boolean tightIncoming =
+                c.getLastMinW() == c.getLastMaxW()
+                        && c.getLastMinH() == c.getLastMaxH()
+                        && !CompositionalMeasurePolicy.isUnbounded(c.getLastMaxW())
+                        && !CompositionalMeasurePolicy.isUnbounded(c.getLastMaxH());
+        if (tightIncoming) {
+            return true;
+        }
+        if (c instanceof LayoutComponent) {
+            LayoutComponent lc = (LayoutComponent) c;
+            if (lc.getWidthModifier() != null
+                    && lc.getHeightModifier() != null
+                    && lc.getWidthModifier().isExact()
+                    && lc.getHeightModifier().isExact()) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Compose-style dynamic relayout pass: re-measures each dirty subtree under its cached incoming
+     * constraints, stopping upward propagation whenever
+     * {@code (newWidth == oldWidth && newHeight == oldHeight && newSelfHidden == oldSelfHidden)}
+     * (even for {@code WRAP}, {@code Collapsible*}, or {@code FitBox} containers). When a boundary
+     * summary changes, escalation walks directly to the nearest tight-constraint ancestor (or
+     * {@code RootLayoutComponent}) without recursively clearing clean siblings' caches, keeping
+     * worst-case relayout cost strictly {@code O(N)} instead of {@code O(D * N)}.
+     */
+    public void performDynamicPartialLayoutPass(@NonNull RemoteContext context) {
+        MeasurePass measurePass = getMeasurePass(context);
+        measurePass.setContext(context);
+        mDirtyBoundaryQueue.clear();
+        for (int i = 0; i < mDirtyBoundaries.size(); i++) {
+            mDirtyBoundaryQueue.add(mDirtyBoundaries.get(i));
+        }
+        mDirtyBoundaries.clear();
+
+        boolean needFullRootLayout = false;
+        int index = 0;
+        while (index < mDirtyBoundaryQueue.size()) {
+            Component boundary = mDirtyBoundaryQueue.get(index++);
+            if (!boundary.mNeedsMeasure) {
+                continue;
+            }
+            if (boundary instanceof RootLayoutComponent || !boundary.hasLastMeasureConstraints()) {
+                needFullRootLayout = true;
+                break;
+            }
+            float oldWidth = boundary.getLayoutWidth();
+            float oldHeight = boundary.getLayoutHeight();
+            boolean oldSelfHidden = boundary.isLayoutSelfHidden();
+
+            // Clear only this boundary's cached constraints (dirty descendants already bypass the
+            // cache via mNeedsMeasure == true, while clean siblings retain exact 4-tuple caches).
+            measurePass.get(boundary).clearCache();
+            boundary.measure(
+                    context.getPaintContext(),
+                    boundary.getLastMinW(),
+                    boundary.getLastMaxW(),
+                    boundary.getLastMinH(),
+                    boundary.getLastMaxH(),
+                    measurePass);
+            boundary.layout(context, measurePass);
+
+            boolean changed =
+                    boundary.getLayoutWidth() != oldWidth
+                            || boundary.getLayoutHeight() != oldHeight
+                            || boundary.isLayoutSelfHidden() != oldSelfHidden;
+            if (changed) {
+                Component p = boundary.getParent();
+                while (p != null && !(p instanceof RootLayoutComponent)) {
+                    p.mNeedsMeasure = true;
+                    measurePass.get(p).clearCache();
+                    if (isTightConstraintBoundary(p)) {
+                        if (!mDirtyBoundaryQueue.contains(p)) {
+                            mDirtyBoundaryQueue.add(p);
+                        }
+                        break;
+                    }
+                    p = p.getParent();
+                }
+                if (p == null || p instanceof RootLayoutComponent) {
+                    needFullRootLayout = true;
+                    break;
+                }
+            }
+        }
+        mDirtyBoundaryQueue.clear();
+        measurePass.setContext(null);
+        if (needFullRootLayout) {
+            mNeedsMeasure = true;
+            layout(context);
+        }
     }
 
     public RootLayoutComponent(
@@ -248,6 +360,25 @@ public class RootLayoutComponent extends Component {
         return component.hasComputedLayout() || hasChildWithComputedLayout;
     }
 
+    private boolean mHasRootTargetSize = false;
+    private float mLastRootTargetWidth = 0f;
+    private float mLastRootTargetHeight = 0f;
+
+    /** Returns true once this root has completed at least one full layout/measure pass. */
+    public boolean hasLastRootTargetSize() {
+        return mHasRootTargetSize;
+    }
+
+    /** Returns the incoming max width from the last full root layout/measure pass. */
+    public float getLastRootTargetWidth() {
+        return mLastRootTargetWidth;
+    }
+
+    /** Returns the incoming max height from the last full root layout/measure pass. */
+    public float getLastRootTargetHeight() {
+        return mLastRootTargetHeight;
+    }
+
     @Override
     public boolean needsMeasure() {
         return mNeedsMeasure || !mDirtyBoundaries.isEmpty();
@@ -274,11 +405,12 @@ public class RootLayoutComponent extends Component {
         MeasurePass measurePass = getMeasurePass(context);
         measurePass.setContext(context);
         measurePass.clear();
+        boolean useLayoutSeed = isCompositionalMeasure() && !mFirstLayout;
         ComponentMeasure self = measurePass.get(this);
         self.setX(0f);
         self.setY(0f);
-        self.setW(mWidth);
-        self.setH(mHeight);
+        self.setW(useLayoutSeed ? mLayoutWidth : mWidth);
+        self.setH(useLayoutSeed ? mLayoutHeight : mHeight);
 
         for (Operation op : mList) {
             if (op instanceof Measurable) {
@@ -292,6 +424,10 @@ public class RootLayoutComponent extends Component {
         self = measurePass.get(this);
         self.setW(newWidth);
         self.setH(newHeight);
+
+        mLastRootTargetWidth = newWidth;
+        mLastRootTargetHeight = newHeight;
+        mHasRootTargetSize = true;
 
         layout(context, measurePass);
         mDirtyBoundaries.clear();
@@ -318,11 +454,12 @@ public class RootLayoutComponent extends Component {
         MeasurePass measurePass = getMeasurePass(context);
         measurePass.setContext(context);
         measurePass.clear();
+        boolean useLayoutSeed = isCompositionalMeasure() && !mFirstLayout;
         ComponentMeasure self = measurePass.get(this);
         self.setX(0f);
         self.setY(0f);
-        self.setW(mWidth);
-        self.setH(mHeight);
+        self.setW(useLayoutSeed ? mLayoutWidth : mWidth);
+        self.setH(useLayoutSeed ? mLayoutHeight : mHeight);
 
         LayoutComponent firstComponent = null;
         for (Operation op : mList) {
@@ -342,8 +479,8 @@ public class RootLayoutComponent extends Component {
             }
         }
         boolean compositional = isCompositionalMeasure();
-        float targetW = mWidth;
-        float targetH = mHeight;
+        float targetW = (compositional && !mFirstLayout) ? mLayoutWidth : mWidth;
+        float targetH = (compositional && !mFirstLayout) ? mLayoutHeight : mHeight;
         if (firstComponent != null) {
             if (compositional) {
                 ComponentMeasure fm = measurePass.get(firstComponent);
@@ -361,6 +498,10 @@ public class RootLayoutComponent extends Component {
         self.setW(targetW);
         self.setH(targetH);
 
+        mLastRootTargetWidth = maxWidth;
+        mLastRootTargetHeight = maxHeight;
+        mHasRootTargetSize = true;
+
         layout(context, measurePass);
         mDirtyBoundaries.clear();
         measurePass.setContext(null);
@@ -375,7 +516,8 @@ public class RootLayoutComponent extends Component {
             mLastReportedOriginX = context.getDocument().getOriginX();
             mLastReportedOriginY = context.getDocument().getOriginY();
         }
-        if (!mFirstLayout
+        if (!isCompositionalMeasure()
+                && !mFirstLayout
                 && context.isAnimationEnabled()
                 && mAnimationSpec.isAnimationEnabled()
                 && m.getAllowsAnimation()) {

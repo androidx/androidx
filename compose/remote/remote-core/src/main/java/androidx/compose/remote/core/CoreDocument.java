@@ -2331,9 +2331,9 @@ public class CoreDocument implements Serializable {
             context.mWidth = maxWidth;
             context.mHeight = maxHeight;
 
-            boolean rootDirty = mRootLayoutComponent.mNeedsMeasure
-                    || maxWidth != mRootLayoutComponent.getWidth()
-                    || maxHeight != mRootLayoutComponent.getHeight();
+            boolean rootDirty =
+                    mRootLayoutComponent.mNeedsMeasure
+                            || needsRootMeasure(maxWidth, maxHeight, /* checkLastTarget= */ true);
 
             if (rootDirty) {
                 mRootLayoutComponent.invalidateMeasure();
@@ -2346,6 +2346,22 @@ public class CoreDocument implements Serializable {
                 mLayoutCallback.onRequestLayout();
             }
         }
+    }
+
+    private boolean needsRootMeasure(float width, float height, boolean checkLastTarget) {
+        if (mRootLayoutComponent == null) {
+            return false;
+        }
+        if (mMeasureVersion >= LayoutManager.COMPOSITIONAL_MEASURE) {
+            if (checkLastTarget && mRootLayoutComponent.hasLastRootTargetSize()) {
+                return width != mRootLayoutComponent.getLastRootTargetWidth()
+                        || height != mRootLayoutComponent.getLastRootTargetHeight();
+            }
+            return width != mRootLayoutComponent.getLayoutWidth()
+                    || height != mRootLayoutComponent.getLayoutHeight();
+        }
+        return width != mRootLayoutComponent.getWidth()
+                || height != mRootLayoutComponent.getHeight();
     }
 
     /**
@@ -2419,8 +2435,7 @@ public class CoreDocument implements Serializable {
         }
 
         if (mRootLayoutComponent != null) {
-            if (context.mWidth != mRootLayoutComponent.getWidth()
-                    || context.mHeight != mRootLayoutComponent.getHeight()) {
+            if (needsRootMeasure(context.mWidth, context.mHeight, /* checkLastTarget= */ false)) {
                 mRootLayoutComponent.invalidateMeasure();
             }
             if (!mLayoutComputeOperations.isEmpty()) {

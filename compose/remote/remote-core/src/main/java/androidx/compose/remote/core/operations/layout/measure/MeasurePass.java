@@ -18,6 +18,7 @@ package androidx.compose.remote.core.operations.layout.measure;
 import androidx.annotation.RestrictTo;
 import androidx.compose.remote.core.RemoteContext;
 import androidx.compose.remote.core.operations.layout.Component;
+import androidx.compose.remote.core.operations.layout.managers.LayoutManager;
 
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
@@ -90,6 +91,16 @@ public class MeasurePass {
         return mList.containsKey(id);
     }
 
+    /** Returns true if this MeasurePass already contains a ComponentMeasure for {@code c}. */
+    public boolean contains(@NonNull Component c) {
+        return contains(c.getComponentId());
+    }
+
+    /** Returns true when a fresh measure slot should seed from authoritative {@code mLayout*}. */
+    protected boolean useCompositionalLayoutSeed(@NonNull Component c) {
+        return !c.mFirstLayout && LayoutManager.isCompositionalMeasure(mContext);
+    }
+
     /**
      * Retrieve or create a ComponentMeasure for a component.
      *
@@ -116,8 +127,13 @@ public class MeasurePass {
         int id = c.getComponentId();
         ComponentMeasure measure = mList.get(id);
         if (measure == null) {
-            measure = obtain(c, c.getX(), c.getY(), c.getWidth(), c.getHeight(),
-                    c.mVisibility);
+            boolean useLayoutSeed = useCompositionalLayoutSeed(c);
+            float seedX = useLayoutSeed ? c.getLayoutX() : c.getX();
+            float seedY = useLayoutSeed ? c.getLayoutY() : c.getY();
+            float seedW = useLayoutSeed ? c.getLayoutWidth() : c.getWidth();
+            float seedH = useLayoutSeed ? c.getLayoutHeight() : c.getHeight();
+            int seedVis = useLayoutSeed ? c.getLayoutVis() : c.mVisibility;
+            measure = obtain(c, seedX, seedY, seedW, seedH, seedVis);
             mList.put(id, measure);
         }
         return measure;
