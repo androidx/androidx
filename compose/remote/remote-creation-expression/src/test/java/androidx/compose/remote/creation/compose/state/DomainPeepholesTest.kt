@@ -16,10 +16,18 @@
 
 package androidx.compose.remote.creation.compose.state
 
+import androidx.compose.remote.core.operations.matrix.MatrixExpression
 import androidx.compose.remote.creation.compose.state.RemoteBoolean.Companion.createNamedRemoteBoolean
 import androidx.compose.remote.creation.compose.state.RemoteColor.Companion.createNamedRemoteColor
 import androidx.compose.remote.creation.compose.state.RemoteFloat.Companion.createNamedRemoteFloat
 import androidx.compose.remote.creation.compose.state.RemoteInt.Companion.createNamedRemoteInt
+import androidx.compose.remote.creation.compose.state.RemoteMatrix3x3.Companion.createRotate
+import androidx.compose.remote.creation.compose.state.RemoteMatrix3x3.Companion.createRotationAround
+import androidx.compose.remote.creation.compose.state.RemoteMatrix3x3.Companion.createScaleX
+import androidx.compose.remote.creation.compose.state.RemoteMatrix3x3.Companion.createScaleY
+import androidx.compose.remote.creation.compose.state.RemoteMatrix3x3.Companion.createTranslateX
+import androidx.compose.remote.creation.compose.state.RemoteMatrix3x3.Companion.createTranslateXy
+import androidx.compose.remote.creation.compose.state.RemoteMatrix3x3.Companion.createTranslateY
 import androidx.compose.remote.creation.compose.state.RemoteString.Companion.createNamedRemoteString
 import com.google.common.truth.Truth.assertThat
 import org.junit.Test
@@ -72,6 +80,15 @@ class DomainPeepholesTest {
             for ((name, v) in intOverrides) context.setNamedIntegerOverride("USER:$name", v)
         }
         return context.getInteger(id)
+    }
+
+    private fun evalMatrix(matrix: RemoteMatrix3x3): Pair<FloatArray, String> {
+        val creationState = testCreationState()
+        val context = TestRemoteContext()
+        val id = creationState.getId(matrix)
+        context.loadDocument(creationState)
+        val expr = context.getObject(id) as MatrixExpression
+        return expr.get() to expr.toString()
     }
 
     // region CL 9: BooleanPeepholes
@@ -358,6 +375,112 @@ class DomainPeepholesTest {
         assertThat(selectIfLe(fx, fx, s, randStr)).isNotEqualTo(s)
         assertThat(selectIfLt((rand() * 10f).toRemoteInt(), 5.ri, s, s)).isNotEqualTo(s)
         assertThat(selectIfGe(ix, ix, s, randStr)).isNotEqualTo(s)
+    }
+
+    // endregion
+
+    // region CL 11: MatrixPeepholes
+
+    @Test
+    fun matrix_constructors_narrowIdentitiesAndGuardNonFinite() {
+        val x = createNamedRemoteFloat("x", 10f)
+        val y = createNamedRemoteFloat("y", 20f)
+        val deg = createNamedRemoteFloat("deg", 30f)
+        val neg = createNamedRemoteFloat("neg", -1f)
+
+        assertThat(createRotate(0f.rf).isIdentity).isTrue()
+        assertThat(createTranslateX(0f.rf).isIdentity).isTrue()
+        assertThat(createTranslateY(0f.rf).isIdentity).isTrue()
+        assertThat(createTranslateXy(0f.rf, 0f.rf).isIdentity).isTrue()
+        assertThat(createTranslateXy(x, 0f.rf)).isEqualTo(createTranslateX(x))
+        assertThat(createTranslateXy(0f.rf, y)).isEqualTo(createTranslateY(y))
+        assertThat(createScaleX(1f.rf).isIdentity).isTrue()
+        assertThat(createScaleY(1f.rf).isIdentity).isTrue()
+        assertThat(createRotationAround(0f.rf, x, y).isIdentity).isTrue()
+        assertThat(createRotationAround(0f.rf, sqrt(neg), y).isIdentity).isFalse()
+        assertThat(createRotationAround(deg, 0f.rf, 0f.rf)).isEqualTo(createRotate(deg))
+        assertThat(createRotationAround(x / 0f, 0f.rf, 0f.rf)).isNotEqualTo(createRotate(x / 0f))
+    }
+
+    @Test
+    fun matrix_fusion_combinesAdjacentAndChainedCommutingTransforms() {
+        val x = createNamedRemoteFloat("x", 10f)
+        val y = createNamedRemoteFloat("y", 20f)
+
+        assertThat(createTranslateX(10f.rf) * createTranslateX(5f.rf))
+            .isEqualTo(createTranslateX(15f.rf))
+        assertThat(createTranslateX(x) * createTranslateY(y)).isEqualTo(createTranslateXy(x, y))
+        assertThat(createTranslateY(y) * createTranslateX(x)).isEqualTo(createTranslateXy(x, y))
+        assertThat(createTranslateXy(10f.rf, 20f.rf) * createTranslateXy(5f.rf, -5f.rf))
+            .isEqualTo(createTranslateXy(15f.rf, 15f.rf))
+        assertThat(createRotate(15f.rf) * createRotate(30f.rf)).isEqualTo(createRotate(45f.rf))
+        assertThat(createRotationAround(10f.rf, x, y) * createRotationAround(20f.rf, x, y))
+            .isEqualTo(createRotationAround(30f.rf, x, y))
+        // Non-finite pivots must NOT fuse (`0 * Inf` / `Inf - Inf` produces NaN unfused).
+        assertThat(
+                createRotationAround(90f.rf, x / 0f, 0f.rf) *
+                    createRotationAround(90f.rf, x / 0f, 0f.rf)
+            )
+            .isNotEqualTo(createRotationAround(180f.rf, x / 0f, 0f.rf))
+        assertThat(createScaleX(2f.rf) * createScaleX(3f.rf)).isEqualTo(createScaleX(6f.rf))
+        assertThat(createScaleY(2f.rf) * createScaleY(3f.rf)).isEqualTo(createScaleY(6f.rf))
+        assertThat(createScaleX(x / 0f) * createScaleX(0f.rf))
+            .isNotEqualTo(createScaleX((x / 0f) * 0f))
+        assertThat((createScaleX(2f.rf) * createTranslateX(3f.rf)) * createTranslateX(4f.rf))
+            .isEqualTo(createScaleX(2f.rf) * createTranslateX(7f.rf))
+
+        // Non-finite translate/rotate inputs and overflowing/underflowing constant sums/products
+        // MUST NOT fuse (preserves IEEE-754 NaN propagation and finite matrix behavior).
+        assertThat(createTranslateX(10f.rf) * createTranslateY(x / 0f))
+            .isNotEqualTo(createTranslateXy(10f.rf, x / 0f))
+        assertThat(createRotate(x / 0f) * createRotate(30f.rf))
+            .isNotEqualTo(createRotate((x / 0f) + 30f.rf))
+        assertThat(
+                createRotationAround(x / 0f, 1f.rf, 2f.rf) *
+                    createRotationAround(30f.rf, 1f.rf, 2f.rf)
+            )
+            .isNotEqualTo(createRotationAround((x / 0f) + 30f.rf, 1f.rf, 2f.rf))
+        assertThat(createRotate(3e38f.rf) * createRotate(3e38f.rf))
+            .isNotEqualTo(createRotate(Float.POSITIVE_INFINITY.rf))
+        assertThat(createTranslateX(3e38f.rf) * createTranslateX(3e38f.rf))
+            .isNotEqualTo(createTranslateX(Float.POSITIVE_INFINITY.rf))
+        assertThat(createScaleX(1e20f.rf) * createScaleX(1e20f.rf))
+            .isNotEqualTo(createScaleX(Float.POSITIVE_INFINITY.rf))
+        assertThat(createScaleX(1e-25f.rf) * createScaleX(1e-25f.rf))
+            .isNotEqualTo(createScaleX(0f.rf))
+    }
+
+    @Test
+    fun matrix_inPlaceLowering_elidesMulForRotateWhilePreservingScaleAndPivot() {
+        // Safe in-place lowering elides IDENTITY + MUL for post-multiplying ops (`ROTATE`).
+        val (rotVals, rotExpr) =
+            evalMatrix(createTranslateXy(10f.rf, 20f.rf) * createRotate(90f.rf))
+        assertThat(rotExpr).doesNotContain("IDENTITY")
+        assertThat(rotExpr).doesNotContain("MUL")
+        assertThat(rotVals[3]).isWithin(1e-4f).of(10f)
+        assertThat(rotVals[7]).isWithin(1e-4f).of(20f)
+        assertThat(rotVals[0]).isWithin(1e-4f).of(0f)
+        assertThat(rotVals[1]).isWithin(1e-4f).of(-1f)
+        assertThat(rotVals[4]).isWithin(1e-4f).of(1f)
+        assertThat(rotVals[5]).isWithin(1e-4f).of(0f)
+
+        // Keeps IDENTITY + MUL for `SCALE_X`/`SCALE_Y` and `ROTATION_AROUND`.
+        val (scaleVals, scaleExpr) = evalMatrix(createScaleX(2f.rf) * createScaleY(3f.rf))
+        assertThat(scaleExpr).contains("MUL")
+        assertThat(scaleVals[0]).isEqualTo(2f)
+        assertThat(scaleVals[5]).isEqualTo(3f)
+        assertThat(scaleVals[10]).isEqualTo(1f)
+
+        val (rotAroundVals, rotAroundExpr) =
+            evalMatrix(createTranslateX(10f.rf) * createRotationAround(90f.rf, 2f.rf, 3f.rf))
+        assertThat(rotAroundExpr).contains("MUL")
+        assertThat(rotAroundVals[3]).isWithin(1e-4f).of(15f)
+        assertThat(rotAroundVals[7]).isWithin(1e-4f).of(1f)
+
+        // Keeps IDENTITY + MUL when RHS translate has non-finite input (`x / 0f`).
+        val x = createNamedRemoteFloat("x", 10f)
+        val (_, nonFiniteExpr) = evalMatrix(createTranslateX(10f.rf) * createTranslateY(x / 0f))
+        assertThat(nonFiniteExpr).contains("MUL")
     }
 
     // endregion
