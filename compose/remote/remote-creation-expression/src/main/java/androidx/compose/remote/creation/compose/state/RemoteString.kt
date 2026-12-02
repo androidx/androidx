@@ -365,6 +365,9 @@ private abstract class BaseRemoteString(
             constantValueOrNull?.let {
                 return RemoteInt(it.length)
             }
+            StringPeepholes.trySimplifyLength(this)?.let {
+                return it
+            }
 
             return RemoteInt(
                 constantValueOrNull = null,
@@ -384,6 +387,9 @@ private abstract class BaseRemoteString(
         get() {
             constantValueOrNull?.let {
                 return RemoteBoolean(it.isEmpty())
+            }
+            StringPeepholes.trySimplifyEmptiness(this, negated = false)?.let {
+                return it
             }
 
             val boolKey = RemoteOperationCacheKey.create(StringOperationKey.IsEmpty, this)
@@ -417,6 +423,9 @@ private abstract class BaseRemoteString(
             constantValueOrNull?.let {
                 return RemoteBoolean(it.isNotEmpty())
             }
+            StringPeepholes.trySimplifyEmptiness(this, negated = true)?.let {
+                return it
+            }
 
             val boolKey = RemoteOperationCacheKey.create(StringOperationKey.IsNotEmpty, this)
             return RemoteBoolean(
@@ -448,6 +457,9 @@ private abstract class BaseRemoteString(
         if (constantValueOrNull != null && other.constantValueOrNull != null) {
             return RemoteString(constantValueOrNull!! + other.constantValueOrNull!!)
         }
+        StringPeepholes.trySimplifyConcat(this, other)?.let {
+            return it
+        }
 
         return RemoteString(
             constantValueOrNull = null,
@@ -478,6 +490,7 @@ private abstract class BaseRemoteString(
         constantValueOrNull?.let {
             return RemoteString(it.substring(start))
         }
+        if (start == 0) return this
 
         return RemoteString(
             constantValueOrNull = null,
@@ -503,6 +516,9 @@ private abstract class BaseRemoteString(
     override fun uppercase(): RemoteString {
         constantValueOrNull?.let {
             return RemoteString(it.uppercase())
+        }
+        StringPeepholes.trySimplifyIdempotentTransform(StringOperationKey.Uppercase, this)?.let {
+            return it
         }
 
         return RemoteString(
@@ -545,6 +561,9 @@ private abstract class BaseRemoteString(
         constantValueOrNull?.let {
             return RemoteString(it.lowercase())
         }
+        StringPeepholes.trySimplifyIdempotentTransform(StringOperationKey.Lowercase, this)?.let {
+            return it
+        }
 
         return RemoteString(
             constantValueOrNull = null,
@@ -586,6 +605,9 @@ private abstract class BaseRemoteString(
         constantValueOrNull?.let {
             return RemoteString(it.trim())
         }
+        StringPeepholes.trySimplifyIdempotentTransform(StringOperationKey.Trim, this)?.let {
+            return it
+        }
 
         return RemoteString(
             constantValueOrNull = null,
@@ -616,6 +638,7 @@ private abstract class BaseRemoteString(
         if (constV != null && constStart != null) {
             return RemoteString(constV.substring(constStart))
         }
+        if (constStart == 0) return this
 
         return RemoteString(
             constantValueOrNull = null,
@@ -642,6 +665,7 @@ private abstract class BaseRemoteString(
         constantValueOrNull?.let {
             return RemoteString(it.substring(start, end))
         }
+        if (start == 0 && end == 0 && cacheKey.isDeterministic()) return RemoteString("")
 
         return RemoteString(
             constantValueOrNull = null,
@@ -671,6 +695,7 @@ private abstract class BaseRemoteString(
         if (constV != null && constEnd != null) {
             return RemoteString(constV.substring(start, constEnd))
         }
+        if (start == 0 && constEnd == 0 && cacheKey.isDeterministic()) return RemoteString("")
 
         return RemoteString(
             constantValueOrNull = null,
@@ -702,6 +727,7 @@ private abstract class BaseRemoteString(
         if (constV != null && constStart != null && constEnd != null) {
             return RemoteString(constV.substring(constStart, constEnd))
         }
+        if (constStart == 0 && constEnd == 0 && cacheKey.isDeterministic()) return RemoteString("")
 
         return RemoteString(
             constantValueOrNull = null,
@@ -846,11 +872,10 @@ public fun selectIfLt(
     val constA = a.constantValueOrNull
     val constB = b.constantValueOrNull
     if (constA != null && constB != null) {
-        return if (constA < constB) {
-            ifTrue
-        } else {
-            ifFalse
-        }
+        return if (constA < constB) ifTrue else ifFalse
+    }
+    StringPeepholes.trySimplifyFloatSelect(a, b, FloatComparisonOp.LT, ifTrue, ifFalse)?.let {
+        return it
     }
 
     return RemoteString(
@@ -881,11 +906,10 @@ public fun selectIfLt(
     val constA = a.constantValueOrNull
     val constB = b.constantValueOrNull
     if (constA != null && constB != null) {
-        return if (constA < constB) {
-            ifTrue
-        } else {
-            ifFalse
-        }
+        return if (constA < constB) ifTrue else ifFalse
+    }
+    StringPeepholes.trySimplifyIntSelect(a, b, IntComparisonOp.LT, ifTrue, ifFalse)?.let {
+        return it
     }
 
     return RemoteString(
@@ -916,11 +940,10 @@ public fun selectIfLe(
     val constA = a.constantValueOrNull
     val constB = b.constantValueOrNull
     if (constA != null && constB != null) {
-        return if (constA <= constB) {
-            ifTrue
-        } else {
-            ifFalse
-        }
+        return if (constA <= constB) ifTrue else ifFalse
+    }
+    StringPeepholes.trySimplifyFloatSelect(a, b, FloatComparisonOp.LE, ifTrue, ifFalse)?.let {
+        return it
     }
 
     return RemoteString(
@@ -951,11 +974,10 @@ public fun selectIfLe(
     val constA = a.constantValueOrNull
     val constB = b.constantValueOrNull
     if (constA != null && constB != null) {
-        return if (constA <= constB) {
-            ifTrue
-        } else {
-            ifFalse
-        }
+        return if (constA <= constB) ifTrue else ifFalse
+    }
+    StringPeepholes.trySimplifyIntSelect(a, b, IntComparisonOp.LE, ifTrue, ifFalse)?.let {
+        return it
     }
 
     return RemoteString(
@@ -986,11 +1008,10 @@ public fun selectIfGt(
     val constA = a.constantValueOrNull
     val constB = b.constantValueOrNull
     if (constA != null && constB != null) {
-        return if (constA > constB) {
-            ifTrue
-        } else {
-            ifFalse
-        }
+        return if (constA > constB) ifTrue else ifFalse
+    }
+    StringPeepholes.trySimplifyFloatSelect(a, b, FloatComparisonOp.GT, ifTrue, ifFalse)?.let {
+        return it
     }
 
     return RemoteString(
@@ -1021,11 +1042,10 @@ public fun selectIfGt(
     val constA = a.constantValueOrNull
     val constB = b.constantValueOrNull
     if (constA != null && constB != null) {
-        return if (constA > constB) {
-            ifTrue
-        } else {
-            ifFalse
-        }
+        return if (constA > constB) ifTrue else ifFalse
+    }
+    StringPeepholes.trySimplifyIntSelect(a, b, IntComparisonOp.GT, ifTrue, ifFalse)?.let {
+        return it
     }
 
     return RemoteString(
@@ -1056,11 +1076,10 @@ public fun selectIfGe(
     val constA = a.constantValueOrNull
     val constB = b.constantValueOrNull
     if (constA != null && constB != null) {
-        return if (constA >= constB) {
-            ifTrue
-        } else {
-            ifFalse
-        }
+        return if (constA >= constB) ifTrue else ifFalse
+    }
+    StringPeepholes.trySimplifyFloatSelect(a, b, FloatComparisonOp.GE, ifTrue, ifFalse)?.let {
+        return it
     }
 
     return RemoteString(
@@ -1091,11 +1110,10 @@ public fun selectIfGe(
     val constA = a.constantValueOrNull
     val constB = b.constantValueOrNull
     if (constA != null && constB != null) {
-        return if (constA >= constB) {
-            ifTrue
-        } else {
-            ifFalse
-        }
+        return if (constA >= constB) ifTrue else ifFalse
+    }
+    StringPeepholes.trySimplifyIntSelect(a, b, IntComparisonOp.GE, ifTrue, ifFalse)?.let {
+        return it
     }
 
     return RemoteString(
