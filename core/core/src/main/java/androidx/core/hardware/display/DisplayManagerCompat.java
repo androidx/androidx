@@ -73,7 +73,6 @@ public final class DisplayManagerCompat {
      * </p>
      * @see #getDisplays(String)
      */
-    @ExperimentalDisplayApi
     public static final String DISPLAY_CATEGORY_BUILT_IN_DISPLAYS =
             "android.hardware.display.category.BUILT_IN_DISPLAYS";
 
@@ -133,12 +132,12 @@ public final class DisplayManagerCompat {
     public Display @NonNull [] getDisplays(@Nullable String category) {
         DisplayManager displayManager = (DisplayManager) mContext
                 .getSystemService(Context.DISPLAY_SERVICE);
-        if (DISPLAY_CATEGORY_BUILT_IN_DISPLAYS.equals(category)) {
+        if (DISPLAY_CATEGORY_BUILT_IN_DISPLAYS.equals(category)
+                && (Build.VERSION.SDK_INT < Build.VERSION_CODES.BAKLAVA
+                        || Build.VERSION.SDK_INT_FULL < Build.VERSION_CODES_FULL.BAKLAVA_1)) {
             return computeBuiltInDisplays(displayManager);
-        } else {
-            return ((DisplayManager) mContext.getSystemService(Context.DISPLAY_SERVICE))
-                    .getDisplays(category);
         }
+        return displayManager.getDisplays(category);
     }
 
     /**
