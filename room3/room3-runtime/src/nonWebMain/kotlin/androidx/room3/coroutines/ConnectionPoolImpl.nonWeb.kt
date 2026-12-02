@@ -30,9 +30,9 @@ internal actual fun newConnectionWrapper(
 
 private class ConnectionWrapperImpl(delegate: SQLiteConnection, statementCacheSize: Int) :
     ConnectionWrapper(delegate = delegate) {
-    private val preparedStatementCache: PreparedStatementCacheImpl? =
+    private val preparedStatementCache: PreparedStatementCache? =
         if (platform != PlatformType.WEB && statementCacheSize > 0) {
-            PreparedStatementCacheImpl(connection = delegate, maxSize = statementCacheSize)
+            PreparedStatementCache(connection = delegate, maxSize = statementCacheSize)
         } else {
             null
         }
@@ -45,14 +45,6 @@ private class ConnectionWrapperImpl(delegate: SQLiteConnection, statementCacheSi
     }
 
     override fun getCache() = preparedStatementCache
-}
-
-private class PreparedStatementCacheImpl(connection: SQLiteConnection, maxSize: Int) :
-    BasePreparedStatementCache(connection, maxSize) {
-    fun get(sql: String): SQLiteStatement {
-        val statement = cache[sql] ?: connection.prepare(sql).also { cache.put(sql, it) }
-        return CachedStatement(statement)
-    }
 }
 
 internal actual fun newStatementWrapper(
