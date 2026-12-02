@@ -73,24 +73,6 @@ abstract class BaseConnectionPoolTest {
 
     @Test
     fun preparedStatementIsEvictedOnConnectionClose() = runTest {
-        class CloseAwareStatement(val actual: SQLiteStatement) : SQLiteStatement by actual {
-            var isClosed = false
-
-            override fun close() {
-                actual.close()
-                isClosed = true
-            }
-        }
-        class PreparedCountingConnection(val actual: SQLiteConnection) :
-            SQLiteConnection by actual {
-            val preparedStatements = mutableMapOf<String, CloseAwareStatement>()
-
-            override fun prepare(sql: String): SQLiteStatement {
-                val result = CloseAwareStatement(actual.prepare(sql))
-                preparedStatements[sql] = result
-                return result
-            }
-        }
         var connection: PreparedCountingConnection? = null
         val actualDriver = setupDriver()
         val driver =
@@ -107,24 +89,15 @@ abstract class BaseConnectionPoolTest {
         pool.useReaderConnection { connection -> connection.usePrepared(query) {} }
         pool.useReaderConnection { connection -> connection.usePrepared(query) {} }
 
-        val statementMap = checkNotNull(connection).preparedStatements
-        assertThat(statementMap.keys).containsExactly(query)
-        assertThat(statementMap.values.none { it.isClosed }).isTrue()
+        val prepared = checkNotNull(connection).preparedStatements
+        assertThat(prepared.map { it.sql }).containsExactly(query)
+        assertThat(prepared.none { it.isClosed }).isTrue()
         pool.close()
-        assertThat(statementMap.values.all { it.isClosed }).isTrue()
+        assertThat(prepared.all { it.isClosed }).isTrue()
     }
 
     @Test
     fun preparedStatementIsCached() = runTest {
-        class PreparedCountingConnection(val actual: SQLiteConnection) :
-            SQLiteConnection by actual {
-            val preparedStatements = mutableListOf<String>()
-
-            override fun prepare(sql: String): SQLiteStatement {
-                preparedStatements.add(sql)
-                return actual.prepare(sql)
-            }
-        }
         val connectionArrCount = AtomicInt(0)
         val connectionsArr = arrayOfNulls<PreparedCountingConnection>(4)
         val actualDriver = setupDriver()
@@ -166,9 +139,53 @@ abstract class BaseConnectionPoolTest {
         }
 
         assertThat(connectionArrCount.get()).isEqualTo(1)
-        assertThat(connectionsArr.first()?.preparedStatements)
+        assertThat(connectionsArr.first()?.preparedStatements?.map { it.sql })
             .containsExactly("PRAGMA query_only = 1", query)
         pool.close()
+    }
+
+    @Test
+    fun preparedStatementInUseDuringPoolClose() = runTest {
+        var trackingConnection: PreparedCountingConnection? = null
+        val actualDriver = setupDriver()
+        val driver =
+            object : SQLiteDriver by actualDriver {
+                override fun open(fileName: String): SQLiteConnection {
+                    return PreparedCountingConnection(actualDriver.open(fileName)).also {
+                        trackingConnection = it
+                    }
+                }
+            }
+        val pool = newSingleConnectionPool(driver, fileName)
+        val idleSql = "SELECT 1"
+        val activeSql = "SELECT 1 UNION ALL SELECT 2"
+
+        // Populate cache with an idle statement.
+        pool.useReaderConnection { connection ->
+            connection.usePrepared(idleSql) { stmt -> assertThat(stmt.step()).isTrue() }
+        }
+
+        pool.useReaderConnection { connection ->
+            connection.usePrepared(activeSql) { activeStmt ->
+                assertThat(activeStmt.step()).isTrue()
+                assertThat(activeStmt.getLong(0)).isEqualTo(1L)
+
+                // Close the pool while activeStmt is still checked out.
+                pool.close()
+
+                val statements = checkNotNull(trackingConnection).preparedStatementsBySql
+                assertThat(statements.getValue(idleSql).single().isClosed).isTrue()
+                assertThat(statements.getValue(activeSql).single().isClosed).isFalse()
+
+                // The active statement must still be usable until it is closed.
+                assertThat(activeStmt.step()).isTrue()
+                assertThat(activeStmt.getLong(0)).isEqualTo(2L)
+                assertThat(activeStmt.step()).isFalse()
+            }
+        }
+
+        val statements = checkNotNull(trackingConnection).preparedStatementsBySql
+        assertThat(statements.getValue(activeSql).single().isClosed).isTrue()
     }
 
     @Test
@@ -1554,8 +1571,15 @@ abstract class BaseConnectionPoolTest {
         connection.close()
     }
 
-    internal fun newSingleConnectionPool(driver: SQLiteDriver, fileName: String): ConnectionPool =
-        newSingleConnectionPool(connectionFactory = { driver.open(fileName) })
+    internal fun newSingleConnectionPool(
+        driver: SQLiteDriver,
+        fileName: String,
+        statementCacheSize: Int = 25,
+    ): ConnectionPool =
+        newSingleConnectionPool(
+            connectionFactory = { driver.open(fileName) },
+            statementCacheSize = statementCacheSize,
+        )
 
     internal fun newConnectionPool(
         driver: SQLiteDriver,
@@ -1579,6 +1603,30 @@ internal suspend fun <R> ConnectionPool.useReaderConnection(block: suspend (Tran
 
 internal suspend fun <R> ConnectionPool.useWriterConnection(block: suspend (Transactor) -> R): R =
     this.useConnection(isReadOnly = false, block)
+
+private class CloseAwareStatement(val sql: String, val actual: SQLiteStatement) :
+    SQLiteStatement by actual {
+    var isClosed = false
+
+    override fun close() {
+        actual.close()
+        isClosed = true
+    }
+}
+
+private class PreparedCountingConnection(val actual: SQLiteConnection) :
+    SQLiteConnection by actual {
+    val preparedStatements = mutableListOf<CloseAwareStatement>()
+
+    val preparedStatementsBySql: Map<String, List<CloseAwareStatement>>
+        get() = preparedStatements.groupBy { it.sql }
+
+    override fun prepare(sql: String): SQLiteStatement {
+        return CloseAwareStatement(sql, actual.prepare(sql)).also {
+            preparedStatements.add(it)
+        }
+    }
+}
 
 private class FakeSQLiteStatement : SQLiteStatement {
     override fun bindBlob(index: Int, value: ByteArray) {}

@@ -16,7 +16,6 @@
 
 package androidx.room3.coroutines
 
-import androidx.collection.LruCache
 import androidx.room3.TransactionScope
 import androidx.room3.Transactor
 import androidx.room3.Transactor.SQLiteTransactionType
@@ -345,7 +344,7 @@ private constructor(protected val delegate: SQLiteConnection, private val lock: 
     override fun inTransaction(): Boolean = delegate.inTransaction()
 
     override fun close() {
-        getCache()?.evictAll()
+        getCache()?.close()
         delegate.close()
     }
 
@@ -380,38 +379,6 @@ private constructor(protected val delegate: SQLiteConnection, private val lock: 
 
     override fun toString(): String {
         return delegate.toString()
-    }
-}
-
-internal abstract class BasePreparedStatementCache(
-    protected val connection: SQLiteConnection,
-    maxSize: Int,
-) {
-    protected val cache =
-        object : LruCache<String, SQLiteStatement>(maxSize) {
-            override fun entryRemoved(
-                evicted: Boolean,
-                key: String,
-                oldValue: SQLiteStatement,
-                newValue: SQLiteStatement?,
-            ) {
-                // Statement was removed from cache, we need to close it now so it can't be reused.
-                check(oldValue !is CachedStatement)
-                oldValue.close()
-                super.entryRemoved(evicted, key, oldValue, newValue)
-            }
-        }
-
-    fun evictAll() = cache.evictAll()
-
-    fun size() = cache.size()
-
-    protected class CachedStatement(val delegate: SQLiteStatement) : SQLiteStatement by delegate {
-        override fun close() {
-            // Reset the statement so that it can be reused from the cache
-            delegate.clearBindings()
-            delegate.reset()
-        }
     }
 }
 
