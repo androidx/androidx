@@ -37,22 +37,22 @@ class StateReadCacheTest {
         counts[ANCHOR1] = data1
         counts[ANCHOR2] = data2
         cache.maxStateReads = 5
-        data1.incrementCount()
-        cache.addStateRead(ANCHOR1, VALUE1, Exception())
-        cache.addStateRead(ANCHOR1, VALUE2, Exception())
+        data1.recompose {
+            cache.addStateRead(ANCHOR1, VALUE1, Exception())
+            cache.addStateRead(ANCHOR1, VALUE2, Exception())
+        }
         assertThat(cache.currentStateReads).isEqualTo(2)
-        data1.incrementCount()
-        cache.addStateRead(ANCHOR1, VALUE1, Exception())
-        cache.addStateRead(ANCHOR1, VALUE2, Exception())
+        data1.recompose {
+            cache.addStateRead(ANCHOR1, VALUE1, Exception())
+            cache.addStateRead(ANCHOR1, VALUE2, Exception())
+        }
         assertThat(cache.currentStateReads).isEqualTo(4)
-        data2.incrementCount()
-        cache.addStateRead(ANCHOR2, VALUE1, Exception())
+        data2.recompose { cache.addStateRead(ANCHOR2, VALUE1, Exception()) }
         assertThat(cache.currentStateReads).isEqualTo(5)
-        data2.incrementCount()
 
         // When adding 1 more state read, the state reads for ANCHOR1 and recomposition 1
         // will be discarded i.e. 2 state reads are discarded.
-        cache.addStateRead(ANCHOR2, VALUE1, Exception())
+        data2.recompose { cache.addStateRead(ANCHOR2, VALUE1, Exception()) }
         assertThat(cache.currentStateReads).isEqualTo(4)
 
         // Attempt to read state reads for the 2 first recompositions but only 1 is left:
@@ -80,31 +80,35 @@ class StateReadCacheTest {
         cache.maxStateReads = 3
         cache.maxRecompositionsWithParameterChanges = 3
 
-        // Before incrementCount (count == 0) or when skipped, parameter changes are ignored:
+        // Without a recomposition in progress, parameter changes are ignored:
         cache.addParameterChanges(ANCHOR1, listOf(RawParameter("p1", 0)))
         assertThat(cache.currentRecompositionsWithParameterChanges).isEqualTo(0)
 
         // Recomposition 1 on ANCHOR1: parameter changes only (multiple params count as 1 entry).
-        data1.incrementCount()
-        cache.addParameterChanges(ANCHOR1, listOf(RawParameter("p1", 1), RawParameter("p2", 2)))
+        data1.recompose {
+            cache.addParameterChanges(
+                ANCHOR1,
+                listOf(RawParameter("p1", 1), RawParameter("p2", 2)),
+            )
+        }
         assertThat(cache.currentRecompositionsWithParameterChanges).isEqualTo(1)
         assertThat(cache.currentStateReads).isEqualTo(0)
 
         // Recomposition 2 on ANCHOR1: both state read and parameter change on the same entry.
-        data1.incrementCount()
-        cache.addStateRead(ANCHOR1, VALUE1, Exception())
-        cache.addParameterChanges(ANCHOR1, listOf(RawParameter("p1", 2)))
-        // Updating parameter changes a second time on the same recomposition must not double-count.
-        cache.addParameterChanges(ANCHOR1, listOf(RawParameter("p1", 22)))
+        data1.recompose {
+            cache.addStateRead(ANCHOR1, VALUE1, Exception())
+            cache.addParameterChanges(ANCHOR1, listOf(RawParameter("p1", 2)))
+            // Updating parameter changes a second time on the same recomposition must not
+            // double-count.
+            cache.addParameterChanges(ANCHOR1, listOf(RawParameter("p1", 22)))
+        }
         assertThat(cache.currentRecompositionsWithParameterChanges).isEqualTo(2)
         assertThat(cache.currentStateReads).isEqualTo(1)
 
         // Recomposition 1 & 2 on ANCHOR2: parameter changes only -> triggers eviction of ANCHOR1#1.
-        data2.incrementCount()
-        cache.addParameterChanges(ANCHOR2, listOf(RawParameter("q", 1)))
+        data2.recompose { cache.addParameterChanges(ANCHOR2, listOf(RawParameter("q", 1))) }
         assertThat(cache.currentRecompositionsWithParameterChanges).isEqualTo(3)
-        data2.incrementCount()
-        cache.addParameterChanges(ANCHOR2, listOf(RawParameter("q", 2)))
+        data2.recompose { cache.addParameterChanges(ANCHOR2, listOf(RawParameter("q", 2))) }
         assertThat(cache.currentRecompositionsWithParameterChanges).isEqualTo(3)
 
         // ANCHOR1#1 was evicted, so only ANCHOR1#2 is left:
@@ -134,10 +138,8 @@ class StateReadCacheTest {
         counts[ANCHOR1] = data1
 
         // Recomposition 1 has only parameter changes, and recomposition 2 has only a state read:
-        data1.incrementCount()
-        cache.addParameterChanges(ANCHOR1, listOf(RawParameter("p1", 1)))
-        data1.incrementCount()
-        cache.addStateRead(ANCHOR1, VALUE1, Exception())
+        data1.recompose { cache.addParameterChanges(ANCHOR1, listOf(RawParameter("p1", 1))) }
+        data1.recompose { cache.addStateRead(ANCHOR1, VALUE1, Exception()) }
 
         // Both recompositions are returned:
         val reads = cache.getReadsAndRemove(ANCHOR1, 1, 5, includeExtra = false)
@@ -159,10 +161,11 @@ class StateReadCacheTest {
 
         // An invalidation followed by a recomposition without state reads or parameter changes
         // must not leave a record behind:
-        data1.incrementCount()
-        cache.addInvalidation(ANCHOR1, VALUE1)
-        cache.addInvalidation(ANCHOR1, null)
-        data1.incrementCount()
+        data1.recompose {
+            cache.addInvalidation(ANCHOR1, VALUE1)
+            cache.addInvalidation(ANCHOR1, null)
+        }
+        data1.recompose()
         assertThat(
                 cache.getReadsAndRemove(
                     ANCHOR1,
@@ -175,9 +178,10 @@ class StateReadCacheTest {
 
         // A state read of an invalidated state variable is marked as invalidated:
         cache.addInvalidation(ANCHOR1, VALUE1)
-        data1.incrementCount()
-        cache.addStateRead(ANCHOR1, VALUE1, Exception())
-        cache.addStateRead(ANCHOR1, VALUE2, Exception())
+        data1.recompose {
+            cache.addStateRead(ANCHOR1, VALUE1, Exception())
+            cache.addStateRead(ANCHOR1, VALUE2, Exception())
+        }
         val reads =
             cache.getReadsAndRemove(
                 ANCHOR1,
@@ -199,10 +203,10 @@ class StateReadCacheTest {
 
         // Observed recompositions 1 to 5 with state reads in recompositions 2 and 4:
         for (recomposition in 1..5) {
-            data1.incrementCount()
-            data1.markObserved()
-            if (recomposition % 2 == 0) {
-                cache.addStateRead(ANCHOR1, VALUE1, Exception())
+            data1.recompose(observed = true) {
+                if (recomposition % 2 == 0) {
+                    cache.addStateRead(ANCHOR1, VALUE1, Exception())
+                }
             }
         }
         val reads1 = cache.getReadsAndRemove(ANCHOR1, 1, 10, includeExtra = false)
@@ -212,20 +216,16 @@ class StateReadCacheTest {
         // The same recompositions are not returned again:
         assertThat(cache.getReadsAndRemove(ANCHOR1, 1, 10, includeExtra = false)).isEmpty()
 
-        // More state reads in the current recomposition are still returned:
+        // State reads after the recomposition completed are ignored, e.g. when the runtime
+        // re-reads the states of a scope with an invalidation that was not needed:
         cache.addStateRead(ANCHOR1, VALUE2, Exception())
-        val reads2 = cache.getReadsAndRemove(ANCHOR1, 1, 10, includeExtra = false)
-        assertThat(reads2.map { it.recomposition }).containsExactly(5)
-        assertThat(reads2.single().reads).hasSize(1)
+        assertThat(cache.getReadsAndRemove(ANCHOR1, 1, 10, includeExtra = false)).isEmpty()
+        assertThat(cache.currentStateReads).isEqualTo(0)
 
         // Evicted recompositions are not returned as recompositions without state reads:
         cache.maxStateReads = 1
-        data1.incrementCount()
-        data1.markObserved()
-        cache.addStateRead(ANCHOR1, VALUE1, Exception())
-        data1.incrementCount()
-        data1.markObserved()
-        cache.addStateRead(ANCHOR1, VALUE1, Exception())
+        data1.recompose(observed = true) { cache.addStateRead(ANCHOR1, VALUE1, Exception()) }
+        data1.recompose(observed = true) { cache.addStateRead(ANCHOR1, VALUE1, Exception()) }
         assertThat(cache.purgedStateReads).isEqualTo(1)
         val reads3 = cache.getReadsAndRemove(ANCHOR1, 6, 7, includeExtra = false)
         assertThat(reads3.map { it.recomposition }).containsExactly(7)
@@ -245,9 +245,7 @@ class StateReadCacheTest {
 
         // 20 observed recompositions with state reads:
         repeat(20) {
-            data1.incrementCount()
-            data1.markObserved()
-            cache.addStateRead(ANCHOR1, VALUE1, Exception())
+            data1.recompose(observed = true) { cache.addStateRead(ANCHOR1, VALUE1, Exception()) }
         }
         assertThat(cache.currentStateReads).isEqualTo(20)
 
@@ -258,11 +256,8 @@ class StateReadCacheTest {
         assertThat(cache.currentStateReads).isEqualTo(15)
 
         // 2 more recompositions happen (21 with a state read, 22 without):
-        data1.incrementCount()
-        data1.markObserved()
-        cache.addStateRead(ANCHOR1, VALUE1, Exception())
-        data1.incrementCount()
-        data1.markObserved()
+        data1.recompose(observed = true) { cache.addStateRead(ANCHOR1, VALUE1, Exception()) }
+        data1.recompose(observed = true)
 
         // Studio fetches a window around recomposition 22 (18..26); 18..20 were already returned
         // and must not be returned again as empty recompositions:
@@ -273,17 +268,85 @@ class StateReadCacheTest {
         // When the cache evicts all remaining state reads below 16..22 (1..15), the RETURNED
         // markers at 16..22 are also skipped:
         cache.maxStateReads = 1
-        data1.incrementCount()
-        data1.markObserved()
-        cache.addStateRead(ANCHOR1, VALUE1, Exception())
-        data1.incrementCount()
-        data1.markObserved()
-        cache.addStateRead(ANCHOR1, VALUE1, Exception())
+        data1.recompose(observed = true) { cache.addStateRead(ANCHOR1, VALUE1, Exception()) }
+        data1.recompose(observed = true) { cache.addStateRead(ANCHOR1, VALUE1, Exception()) }
         assertThat(cache.currentStateReads).isEqualTo(1)
 
         val reads3 = cache.getReadsAndRemove(ANCHOR1, 1, 30, includeExtra = true)
         assertThat(reads3.map { it.recomposition }).containsExactly(24)
         assertThat(reads3.single().reads).hasSize(1)
+    }
+
+    @Test
+    fun testRecompositionInProgress() {
+        val counts = mutableMapOf<Any, RecompositionDataWithStateReads>()
+        val cache = StateReadCache(counts)
+        val data1 = RecompositionDataWithStateReads()
+        counts[ANCHOR1] = data1
+
+        // Recomposition 1 is not counted or returned before it completes:
+        data1.startRecomposition()
+        data1.markObserved()
+        cache.addStateRead(ANCHOR1, VALUE1, Exception())
+        assertThat(data1.count).isEqualTo(0)
+        assertThat(cache.getReadsAndRemove(ANCHOR1, 1, 10, includeExtra = true)).isEmpty()
+        cache.addParameterChanges(ANCHOR1, listOf(RawParameter("p1", 1)))
+        assertThat(data1.completeRecomposition()).isTrue()
+        assertThat(data1.count).isEqualTo(1)
+        val reads1 = cache.getReadsAndRemove(ANCHOR1, 1, 10, includeExtra = true)
+        assertThat(reads1.map { it.recomposition }).containsExactly(1)
+        assertThat(reads1.single().reads).hasSize(1)
+        assertThat(reads1.single().parameterChanges.single().value).isEqualTo(1)
+        assertThat(cache.currentStateReads).isEqualTo(0)
+        assertThat(cache.currentRecompositionsWithParameterChanges).isEqualTo(0)
+
+        // A skipped recomposition in progress is counted as a skip only:
+        data1.startRecomposition()
+        assertThat(data1.skipToGroupEnd()).isTrue()
+        cache.addStateRead(ANCHOR1, VALUE1, Exception())
+        assertThat(data1.completeRecomposition()).isFalse()
+        assertThat(data1.count).isEqualTo(1)
+        assertThat(data1.skips).isEqualTo(1)
+
+        // An invalidation during recomposition 2 applies to recomposition 3:
+        data1.startRecomposition()
+        cache.addInvalidation(ANCHOR1, VALUE1)
+        data1.completeRecomposition()
+        data1.startRecomposition()
+        cache.addStateRead(ANCHOR1, VALUE1, Exception())
+        data1.completeRecomposition()
+        val reads2 = cache.getReadsAndRemove(ANCHOR1, 2, 10, includeExtra = true)
+        assertThat(reads2.map { it.recomposition to it.reads.map { read -> read.invalidated } })
+            .containsExactly(2 to emptyList<Boolean>(), 3 to listOf(true))
+            .inOrder()
+
+        // A recomposition in progress is counted when observation stops, and clear() reports it:
+        data1.startRecomposition()
+        assertThat(cache.clear()).isTrue()
+        assertThat(data1.count).isEqualTo(4)
+        assertThat(data1.inProgress).isFalse()
+        assertThat(cache.clear()).isFalse()
+
+        // Removing an anchor from the observed set also completes its recomposition in progress:
+        val data2 = RecompositionDataWithStateReads()
+        counts[ANCHOR2] = data2
+        data1.startRecomposition()
+        data1.markObserved()
+        cache.addStateRead(ANCHOR1, VALUE1, Exception())
+        assertThat(cache.removeAllExcept(setOf(ANCHOR2))).isTrue()
+        assertThat(data1.count).isEqualTo(5)
+        assertThat(data1.inProgress).isFalse()
+        assertThat(cache.currentStateReads).isEqualTo(0)
+        assertThat(cache.removeAllExcept(setOf(ANCHOR2))).isFalse()
+
+        // A skip arriving after clear() already counted the recomposition converts it to a skip:
+        data1.startRecomposition()
+        assertThat(cache.clear()).isTrue()
+        assertThat(data1.count).isEqualTo(6)
+        assertThat(data1.skipToGroupEnd()).isTrue()
+        assertThat(data1.count).isEqualTo(5)
+        assertThat(data1.skips).isEqualTo(2)
+        assertThat(data1.completeRecomposition()).isFalse()
     }
 
     @Test
@@ -295,9 +358,10 @@ class StateReadCacheTest {
 
         // State reads in recompositions 1, 3, 4, and 5, but not in recomposition 2:
         for (recomposition in 1..5) {
-            data1.incrementCount()
-            if (recomposition != 2) {
-                cache.addStateRead(ANCHOR1, VALUE1, Exception())
+            data1.recompose {
+                if (recomposition != 2) {
+                    cache.addStateRead(ANCHOR1, VALUE1, Exception())
+                }
             }
         }
         assertThat(cache.currentStateReads).isEqualTo(4)
@@ -317,12 +381,26 @@ class StateReadCacheTest {
         assertThat(reads3.map { it.recomposition }).containsExactly(1, 5).inOrder()
         assertThat(cache.currentStateReads).isEqualTo(0)
 
-        // More state reads for the current recomposition can still be recorded:
+        // State reads after the recomposition completed are ignored:
         cache.addStateRead(ANCHOR1, VALUE2, Exception())
-        val reads4 = cache.getReadsAndRemove(ANCHOR1, 5, 5, includeExtra = false)
-        assertThat(reads4.single().recomposition).isEqualTo(5)
-        assertThat(reads4.single().reads).hasSize(1)
+        assertThat(cache.getReadsAndRemove(ANCHOR1, 5, 5, includeExtra = false)).isEmpty()
         assertThat(reads3.last().reads).hasSize(1)
         assertThat(cache.currentStateReads).isEqualTo(0)
     }
+}
+
+/**
+ * Record a recomposition of the composable with this data. [record] adds the state reads and
+ * parameter changes of the recomposition while it is in progress.
+ */
+private fun RecompositionDataWithStateReads.recompose(
+    observed: Boolean = false,
+    record: () -> Unit = {},
+) {
+    startRecomposition()
+    if (observed) {
+        markObserved()
+    }
+    record()
+    completeRecomposition()
 }

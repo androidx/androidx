@@ -59,31 +59,45 @@ class RecompositionDataWithStateReads : RecompositionData() {
         removeInvalidationsBefore(count)
     }
 
+    override fun startRecomposition() {
+        super.startRecomposition()
+        // Invalidations recorded for earlier recompositions are no longer needed.
+        removeInvalidationsBefore(currentRecomposition)
+    }
+
     /**
      * Mark the current recomposition as observed. Observations are complete from the first
      * recomposition marked after [clearStateReads].
      */
     fun markObserved() {
-        if (firstObserved < 0 && count > 0) {
-            firstObserved = count
+        if (firstObserved < 0 && currentRecomposition > 0) {
+            firstObserved = currentRecomposition
         }
     }
 
-    // Add an observed state read for the current recomposition:
+    /**
+     * Add an observed state read for the recomposition in progress.
+     *
+     * Reads outside a recomposition in progress are ignored: the runtime also re-reads the states
+     * of a scope with an invalidation that turned out not to be needed (e.g. a derived state that
+     * did not change), without recomposing it.
+     */
     fun addStateRead(value: Any?, trace: Exception): ObservedStateReads? {
-        if (lastCountWasSkipped || count <= 0) {
+        if (!inProgress) {
             return null
         }
-        val reads = addObservedStateReads(count)
-        reads.addStateRead(value, trace, invalidations?.get(count))
+        val recomposition = currentRecomposition
+        val reads = addObservedStateReads(recomposition)
+        reads.addStateRead(value, trace, invalidations?.get(recomposition))
         return reads
     }
 
+    /** Add the parameter changes of the recomposition in progress. */
     fun addParameterChanges(parameterChanges: List<RawParameter>): ObservedStateReads? {
-        if (lastCountWasSkipped || count <= 0) {
+        if (!inProgress) {
             return null
         }
-        val reads = addObservedStateReads(count)
+        val reads = addObservedStateReads(currentRecomposition)
         reads.addParameterChanges(parameterChanges)
         return reads
     }
@@ -93,7 +107,7 @@ class RecompositionDataWithStateReads : RecompositionData() {
         val valueInstanceHash = value?.let { System.identityHashCode(it) } ?: return
         val map =
             invalidations ?: mutableIntObjectMapOf<MutableIntSet>().also { invalidations = it }
-        map.getOrPut(count + 1) { mutableIntSetOf() }.add(valueInstanceHash)
+        map.getOrPut(currentRecomposition + 1) { mutableIntSetOf() }.add(valueInstanceHash)
     }
 
     private fun removeInvalidationsBefore(recomposition: Int) {
@@ -159,10 +173,7 @@ class RecompositionDataWithStateReads : RecompositionData() {
             }
             if (recomposition == nextEntry) {
                 existing?.valueAt(index++)?.let { stateRead ->
-                    // If this is the most recent recomposition, there may still be state reads
-                    // being recorded, make a copy:
-                    val copy = if (recomposition == count) stateRead.copy() else stateRead
-                    result.add(copy.toObservedReadResult(recomposition))
+                    result.add(stateRead.toObservedReadResult(recomposition))
                 }
             } else {
                 result.add(ObservedReadResult(recomposition, emptyList(), emptyList()))
@@ -244,6 +255,8 @@ class RecompositionDataWithStateReads : RecompositionData() {
     }
 
     fun clearStateReads(): SparseArrayCompat<ObservedStateReads?>? {
+        // The recomposition in progress is no longer observed, so count it right away:
+        completeRecomposition()
         val result = observed
         observed = null
         firstObserved = -1

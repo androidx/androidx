@@ -62,20 +62,39 @@ class StateReadCache(
     /** FIFO cache of ObservedStateReads instances */
     private val cache = LinkedHashMap<Key, ObservedStateReads>()
 
-    fun clear() {
-        stateReadsByComposable.values.forEach { it.clearStateReads() }
+    /**
+     * Clear all recorded state reads and parameter changes.
+     *
+     * @return true if any recompositions in progress were completed and counted
+     */
+    fun clear(): Boolean {
+        var completed = false
+        stateReadsByComposable.values.forEach {
+            completed = it.inProgress || completed
+            it.clearStateReads()
+        }
         cache.clear()
         currentStateReads = 0
         currentRecompositionsWithParameterChanges = 0
+        return completed
     }
 
-    fun removeAllExcept(anchors: Set<Any>) {
+    /**
+     * Remove the recorded state reads and parameter changes of all composables except [anchors].
+     *
+     * @return true if any recompositions in progress were completed and counted
+     */
+    fun removeAllExcept(anchors: Set<Any>): Boolean {
+        var completed = false
         val toRemove = stateReadsByComposable.keys.toMutableSet()
         toRemove.removeAll(anchors)
         toRemove.forEach { anchor ->
-            val observed = stateReadsByComposable[anchor]?.clearStateReads()
+            val data = stateReadsByComposable[anchor] ?: return@forEach
+            completed = data.inProgress || completed
+            val observed = data.clearStateReads()
             observed?.forEach { recomposition, _ -> removeFromCache(anchor, recomposition) }
         }
+        return completed
     }
 
     fun addInvalidation(anchor: Any, value: Any?) {
@@ -87,7 +106,7 @@ class StateReadCache(
         val observed = data.addStateRead(value, trace) ?: return
         currentStateReads++
         if (observed.readSize == 1) {
-            cache[Key(anchor, data.count)] = observed
+            cache[Key(anchor, data.currentRecomposition)] = observed
         }
         while (currentStateReads > maxStateReads) {
             discardEldest()
@@ -99,7 +118,7 @@ class StateReadCache(
             return
         }
         val data = produceStateReadsForAnchor(anchor)
-        val key = Key(anchor, data.count)
+        val key = Key(anchor, data.currentRecomposition)
         val hadParameterChanges = cache[key]?.hasParameterChanges == true
 
         val observed = data.addParameterChanges(parameterChanges) ?: return
