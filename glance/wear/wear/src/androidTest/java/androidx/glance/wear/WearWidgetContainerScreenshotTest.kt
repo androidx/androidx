@@ -71,6 +71,28 @@ class WearWidgetContainerScreenshotTest {
         }
     }
 
+    @Test
+    fun containerSmall_edgeToEdge_appliesCornerWithoutPadding() {
+        remoteComposeTestRule.runScreenshotTest(
+            remoteCreationDisplayInfo = getCreationDisplayInfo(SMALL_WIDGET_HEIGHT),
+            playComposableWrapper = ComposableWrappers.blackBackground,
+            profile = GlanceWearProfiles.wearWidgets.toCoreProfile(),
+        ) {
+            TestWearWidget(edgeToEdge = true)
+        }
+    }
+
+    @Test
+    fun containerLarge_edgeToEdge_appliesCornerWithoutPadding() {
+        remoteComposeTestRule.runScreenshotTest(
+            remoteCreationDisplayInfo = getCreationDisplayInfo(LARGE_WIDGET_HEIGHT),
+            playComposableWrapper = ComposableWrappers.blackBackground,
+            profile = GlanceWearProfiles.wearWidgets.toCoreProfile(),
+        ) {
+            TestWearWidget(edgeToEdge = true)
+        }
+    }
+
     private companion object {
         const val WIDGET_WIDTH = 216
         const val SMALL_WIDGET_HEIGHT = 88
@@ -89,11 +111,12 @@ class WearWidgetContainerScreenshotTest {
 
 @RemoteComposable
 @Composable
-private fun TestWearWidget() {
+private fun TestWearWidget(edgeToEdge: Boolean = false) {
     WearWidgetContainer(
         horizontalPadding = 8.rdp,
         verticalPadding = 8.rdp,
         cornerRadius = 26.rdp,
+        edgeToEdge = edgeToEdge,
         background = {
             RemoteBox(modifier = RemoteModifier.fillMaxSize().background(Color.Blue.rc))
         },

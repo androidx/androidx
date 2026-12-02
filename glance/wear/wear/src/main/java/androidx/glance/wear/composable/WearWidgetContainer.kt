@@ -36,10 +36,16 @@ private val surfaceContainerLowColor: RemoteColor = Color(red = 39, green = 36, 
 /**
  * A container for a remote compose widget, applying standard styling.
  *
- * This container clips both [background] and [content] to [cornerRadius] and applies
- * [horizontalPadding] and [verticalPadding] to [content]. If [background] is `null`, a default
- * surface color is applied as the container background; otherwise [background] is drawn behind
- * [content]. It is strongly recommended to explicitly define a non-transparent [background].
+ * This container clips both [background] and [content] to [cornerRadius]:
+ * - When [edgeToEdge] is `false` (default), it applies [horizontalPadding] and [verticalPadding] to
+ *   [content].
+ * - When [edgeToEdge] is `true`, no inner padding is applied and the available area for [content]
+ *   spans the entire container. It is highly recommended not to use [edgeToEdge] so [content] stays
+ *   within the safe padded area.
+ *
+ * If [background] is `null` and [edgeToEdge] is `false`, a default surface color is applied as the
+ * container background; otherwise [background] is drawn behind [content] when provided. It is
+ * strongly recommended to explicitly define a non-transparent [background].
  */
 @RemoteComposable
 @Composable
@@ -47,24 +53,29 @@ internal fun WearWidgetContainer(
     horizontalPadding: RemoteDp,
     verticalPadding: RemoteDp,
     cornerRadius: RemoteDp,
+    edgeToEdge: Boolean = false,
     background: (@RemoteComposable @Composable () -> Unit)?,
     content: @RemoteComposable @Composable () -> Unit,
 ) {
     val baseModifier = RemoteModifier.fillMaxSize().clip(RemoteRoundedCornerShape(cornerRadius))
     RemoteBox(
         modifier =
-            if (background == null) {
+            if (background == null && !edgeToEdge) {
                 baseModifier.background(surfaceContainerLowColor)
             } else {
                 baseModifier
             }
     ) {
         background?.invoke()
-        RemoteBox(
-            modifier =
-                RemoteModifier.fillMaxSize()
-                    .padding(horizontal = horizontalPadding, vertical = verticalPadding),
-            content = { content() },
-        )
+        if (edgeToEdge) {
+            content()
+        } else {
+            RemoteBox(
+                modifier =
+                    RemoteModifier.fillMaxSize()
+                        .padding(horizontal = horizontalPadding, vertical = verticalPadding),
+                content = { content() },
+            )
+        }
     }
 }

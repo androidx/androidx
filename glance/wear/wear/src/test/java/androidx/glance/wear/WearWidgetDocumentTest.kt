@@ -214,4 +214,66 @@ class WearWidgetDocumentTest {
         assertThat(hierarchy).contains("\"Bg\"")
         assertThat(hierarchy).contains("\"Content\"")
     }
+
+    @Test
+    fun captureRawContent_edgeToEdgeFalse_appliesPadding() = runTest {
+        val context = getApplicationContext<Context>()
+        val params =
+            WearWidgetParams(
+                WidgetInstanceId("ns", 1),
+                ContainerInfo.CONTAINER_TYPE_SMALL,
+                widthDp = 100f,
+                heightDp = 100f,
+                horizontalPaddingDp = 8f,
+                verticalPaddingDp = 12f,
+                cornerRadiusDp = 16f,
+            )
+        val document = WearWidgetDocument(edgeToEdge = false) { RemoteText("Content".rs) }
+
+        val rawContent = document.captureRawContent(context, params, isInspectionMode = false)
+        val coreDoc =
+            CoreDocument().apply {
+                initFromBuffer(
+                    RemoteComposeBuffer.fromInputStream(ByteArrayInputStream(rawContent.rcDocument))
+                )
+            }
+
+        val density = context.resources.displayMetrics.density
+        val hPx = 8f * density
+        val vPx = 12f * density
+        val hierarchy = coreDoc.displayHierarchy()
+        assertThat(hierarchy).contains("PADDING = [$hPx, $vPx, $hPx, $vPx]")
+        assertThat(hierarchy.lines().count { it.trimStart().startsWith("BOX ") }).isEqualTo(2)
+    }
+
+    @Test
+    fun captureRawContent_edgeToEdgeTrue_removesPaddingAndDefaultBackground() = runTest {
+        val context = getApplicationContext<Context>()
+        val params =
+            WearWidgetParams(
+                WidgetInstanceId("ns", 1),
+                ContainerInfo.CONTAINER_TYPE_SMALL,
+                widthDp = 100f,
+                heightDp = 100f,
+                horizontalPaddingDp = 8f,
+                verticalPaddingDp = 12f,
+                cornerRadiusDp = 16f,
+            )
+        val document = WearWidgetDocument(edgeToEdge = true) { RemoteText("Content".rs) }
+
+        val rawContent = document.captureRawContent(context, params, isInspectionMode = false)
+        val coreDoc =
+            CoreDocument().apply {
+                initFromBuffer(
+                    RemoteComposeBuffer.fromInputStream(ByteArrayInputStream(rawContent.rcDocument))
+                )
+            }
+
+        val hierarchy = coreDoc.displayHierarchy()
+        assertThat(hierarchy).doesNotContain("PADDING =")
+        assertThat(hierarchy).doesNotContain("BACKGROUND =")
+        assertThat(hierarchy.lines().count { it.trimStart().startsWith("BOX ") }).isEqualTo(1)
+        assertThat(hierarchy).contains("ROUNDED_CLIP_RECT =")
+        assertThat(hierarchy).contains("\"Content\"")
+    }
 }

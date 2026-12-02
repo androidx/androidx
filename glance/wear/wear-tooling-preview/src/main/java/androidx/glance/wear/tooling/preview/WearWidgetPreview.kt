@@ -95,17 +95,18 @@ public fun WearWidgetPreview(
 }
 
 /**
- * Renders a preview of a Wear Widget with the provided Remote Compose [content].
+ * Renders a preview of a [WearWidgetDocument] in Android Studio.
  *
  * This utility facilitates rapid development by allowing developers to visualize how their Glance
  * Wear widgets will appear on various device configurations without deploying to a physical device
  * or emulator. It uses the provided [WearWidgetParams] to represent the widget's layout, including
  * dimensions, padding, and container shape.
  *
- * This overload allows to directly preview a Wear Widget by supplying the Remote Compose [content]
- * and optional [background]. It is convenient for complex widgets that switch between multiple
- * layouts based on application state, avoiding the mocking the entire widget or its dependencies.
+ * This overload accepts a [WearWidgetDocument] directly, allowing full configuration of document
+ * options (such as `edgeToEdge` and `background`) without instantiating a [GlanceWearWidget] or its
+ * dependencies.
  *
+ * @param document The [WearWidgetDocument] to be previewed.
  * @param params The [WearWidgetParams] to configure parameters (size, shape, padding) for the
  *   widget container.
  * @param modifier The [Modifier] to be applied to the container box hosting the widget preview.
@@ -113,25 +114,21 @@ public fun WearWidgetPreview(
  *   definitively supported version representing older hosts). This allows developers to test widget
  *   compatibility against older versions of the Wear OS host. If false, the preview renders using
  *   the latest host version. Defaults to false.
- * @param background The `@RemoteComposable` background of the widget. Defaults to `null`, which
- *   renders the default widget container surface color.
- * @param content The [Composable] content of the widget to be previewed.
  */
 @Composable
 public fun WearWidgetPreview(
+    document: WearWidgetDocument,
     params: WearWidgetParams,
     modifier: Modifier = Modifier,
     useBaselineHostVersion: Boolean = false,
-    background: (@RemoteComposable @Composable () -> Unit)? = null,
-    content: @RemoteComposable @Composable () -> Unit,
 ) {
     val widget =
-        remember(background, content) {
+        remember(document) {
             object : GlanceWearWidget() {
                 override suspend fun provideWidgetData(
                     context: Context,
                     params: WearWidgetParams,
-                ): WearWidgetData = WearWidgetDocument(background = background, content = content)
+                ): WearWidgetData = document
             }
         }
     WearWidgetPreview(

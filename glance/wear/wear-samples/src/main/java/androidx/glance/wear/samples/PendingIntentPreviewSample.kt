@@ -31,6 +31,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.tooling.preview.PreviewParameter
+import androidx.glance.wear.WearWidgetDocument
 import androidx.glance.wear.core.WearWidgetParams
 import androidx.glance.wear.tooling.preview.RoundAllWidgetPreviewParams
 import androidx.glance.wear.tooling.preview.WearWidgetPreview
@@ -43,27 +44,30 @@ fun PendingIntentPreview(
     @PreviewParameter(RoundAllWidgetPreviewParams::class) params: WearWidgetParams
 ) =
     WearWidgetPreview(
+        document =
+            WearWidgetDocument(
+                background = {
+                    RemoteBox(modifier = RemoteModifier.fillMaxSize().background(Color.White.rc))
+                }
+            ) {
+                RemoteBox(
+                    modifier =
+                        RemoteModifier.fillMaxSize()
+                            .background(Color.Cyan.rc)
+                            .clickable(
+                                rememberPendingIntentAction { context ->
+                                    PendingIntent.getActivity(
+                                        context,
+                                        0,
+                                        Intent(),
+                                        PendingIntent.FLAG_IMMUTABLE,
+                                    )
+                                }
+                            ),
+                    contentAlignment = RemoteAlignment.Center,
+                ) {
+                    RemoteText("Click Me!".rs, color = Color.Black.rc)
+                }
+            },
         params = params,
-        background = {
-            RemoteBox(modifier = RemoteModifier.fillMaxSize().background(Color.White.rc))
-        },
-    ) {
-        RemoteBox(
-            modifier =
-                RemoteModifier.fillMaxSize()
-                    .background(Color.Cyan.rc)
-                    .clickable(
-                        rememberPendingIntentAction { context ->
-                            PendingIntent.getActivity(
-                                context,
-                                0,
-                                Intent(),
-                                PendingIntent.FLAG_IMMUTABLE,
-                            )
-                        }
-                    ),
-            contentAlignment = RemoteAlignment.Center,
-        ) {
-            RemoteText("Click Me!".rs, color = Color.Black.rc)
-        }
-    }
+    )

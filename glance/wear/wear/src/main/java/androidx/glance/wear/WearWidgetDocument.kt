@@ -42,15 +42,29 @@ import androidx.glance.wear.parcel.WearWidgetCapture
  * the widget's shape ([WearWidgetParams.cornerRadiusDp]) without applying content padding; callers
  * should typically apply [RemoteModifier.fillMaxSize] inside [background] so it fills the
  * container. It is strongly recommended to explicitly define a non-transparent background; if
- * [background] is `null`, a default surface color will be applied. The [content] is rendered in a
- * padded area on top of the background (see [WearWidgetParams.horizontalPaddingDp] and
- * [WearWidgetParams.verticalPaddingDp]).
+ * [background] is `null` and [edgeToEdge] is `false`, a default surface color will be applied.
  *
- * @param background The optional `@RemoteComposable` background of the widget, or `null` to apply
- *   the default surface color.
+ * By default ([edgeToEdge] = `false`), [content] is placed within a padded safe area on top of the
+ * background (see [WearWidgetParams.horizontalPaddingDp] and [WearWidgetParams.verticalPaddingDp]).
+ * It is highly recommended to leave [edgeToEdge] as `false` because the default safe padding
+ * prevents UI elements from being clipped by varying widget shapes and corner radii across devices
+ * and ensures visual consistency across Wear OS widgets. When [edgeToEdge] is `true`, no inner
+ * padding is applied and the available area for [content] extends to the full widget container
+ * bounds, clipped to [WearWidgetParams.cornerRadiusDp]. In this mode, developers are responsible
+ * for including appropriate padding in their layouts to keep important UI elements clear of the
+ * clipped corners and edges, and should test their layouts across different widget sizes and corner
+ * radii.
+ *
+ * @param edgeToEdge Defines whether the content area includes safe inner padding that reduces the
+ *   available space when `false` (the default), or whether the available area for [content] extends
+ *   to the very edge of the widget container when `true`. Setting [edgeToEdge] to `true` also
+ *   disables the default surface color when [background] is `null`.
+ * @param background The optional `@RemoteComposable` background of the widget. When `null` and
+ *   [edgeToEdge] is `false`, a default surface color is applied.
  * @param content The `@RemoteComposable` content of the widget.
  */
 public class WearWidgetDocument(
+    private val edgeToEdge: Boolean = false,
     private val background: (@RemoteComposable @Composable () -> Unit)? = null,
     private val content: @RemoteComposable @Composable () -> Unit,
 ) : WearWidgetData {
@@ -69,6 +83,7 @@ public class WearWidgetDocument(
         background: WearWidgetBrush,
         content: @RemoteComposable @Composable () -> Unit,
     ) : this(
+        edgeToEdge = false,
         background =
             if (background.isEmpty()) {
                 null
@@ -109,6 +124,7 @@ public class WearWidgetDocument(
                 horizontalPadding = params.horizontalPaddingDp.rdp,
                 verticalPadding = params.verticalPaddingDp.rdp,
                 cornerRadius = params.cornerRadiusDp.rdp,
+                edgeToEdge = edgeToEdge,
                 background = background,
                 content = content,
             )
