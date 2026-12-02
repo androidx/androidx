@@ -23,6 +23,7 @@ import androidx.tracing.PooledTracePacketArray
 import androidx.tracing.TRACE_PACKET_BUFFER_SIZE
 import androidx.tracing.TRACE_PACKET_POOL_ARRAY_POOL_SIZE
 import androidx.tracing.Tracer
+import androidx.tracing.currentTaskId
 import androidx.tracing.wire.protos.MutableInlineCallstack
 import androidx.tracing.wire.protos.MutableTrace
 import androidx.tracing.wire.protos.MutableTraceAttributes
@@ -32,6 +33,8 @@ import androidx.tracing.wire.protos.MutableTrackEvent
 import com.squareup.wire.ProtoReader
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
+import java.nio.file.Files
+import java.nio.file.Paths
 import java.util.Collections
 import java.util.concurrent.CopyOnWriteArrayList
 import kotlin.concurrent.thread
@@ -159,6 +162,24 @@ class TracingTest {
         sink.firstStartStopWithName("section") { start, _ ->
             // There should be only one category
             assertEquals(1, start.track_event!!.categories.size)
+        }
+    }
+
+    @Test
+    internal fun testThreadDescriptorUsesCurrentTaskId() {
+        val expectedTid = currentTaskId()
+        driver.use { tracer.trace(category = "category", name = "section") {} }
+        val threadDescriptor =
+            assertNotNull(sink.packets.find { it.track_descriptor?.thread != null })
+                .track_descriptor!!
+                .thread!!
+        assertEquals(expectedTid, threadDescriptor.tid)
+        if (System.getProperty("os.name")?.lowercase()?.contains("linux") == true) {
+            val pid = ProcessHandle.current().pid()
+            assertTrue(
+                Files.isDirectory(Paths.get("/proc/$pid/task/${threadDescriptor.tid}")),
+                "Expected ThreadDescriptor.tid (${threadDescriptor.tid}) to match a Linux task under /proc/$pid/task/",
+            )
         }
     }
 
