@@ -27,6 +27,18 @@ import androidx.compose.runtime.Stable
 
 internal data class WidthInModifier(val min: RemoteDp? = null, val max: RemoteDp? = null) :
     RemoteModifier.Element {
+    init {
+        val minConst = min?.constantValueOrNull
+        val maxConst = max?.constantValueOrNull
+        require(minConst == null || minConst >= 0f) { "min width must be non-negative" }
+        if (maxConst != null) {
+            val effectiveMin = minConst ?: 0f
+            require(maxConst >= effectiveMin) {
+                "min width ($effectiveMin) must be <= max width ($maxConst)"
+            }
+        }
+    }
+
     override fun RemoteStateScope.toRecordingModifierElement(): RecordingModifier.Element =
         with(this as InternalRemoteStateScope) {
             val isPixels = densityBehavior == RemoteDensityBehavior.Pixels

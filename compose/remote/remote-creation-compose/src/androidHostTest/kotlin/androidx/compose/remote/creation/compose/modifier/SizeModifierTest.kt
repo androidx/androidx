@@ -28,6 +28,8 @@ import androidx.compose.remote.creation.compose.capture.RemoteComposeCreationSta
 import androidx.compose.remote.creation.compose.capture.RemoteCreationDisplayInfo
 import androidx.compose.remote.creation.compose.layout.RemoteIntrinsicSize
 import androidx.compose.remote.creation.compose.state.RemoteColor
+import androidx.compose.remote.creation.compose.state.RemoteDp
+import androidx.compose.remote.creation.compose.state.RemoteFloat
 import androidx.compose.remote.creation.compose.state.rdp
 import androidx.compose.remote.creation.compose.util.TestRemoteComposeBuffer
 import androidx.compose.remote.creation.modifiers.HeightInModifier as CoreHeightInModifier
@@ -36,6 +38,7 @@ import androidx.compose.remote.creation.modifiers.WidthInModifier as CoreWidthIn
 import androidx.compose.remote.creation.modifiers.WidthModifier as CoreWidthModifier
 import androidx.compose.remote.creation.profile.Profile
 import com.google.common.truth.Truth.assertThat
+import org.junit.Assert.assertThrows
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -377,5 +380,58 @@ class SizeModifierTest {
         element.write(creationState.document)
         assertThat(fakeBuffer.calls)
             .containsExactly("addHeightModifierOperation(${Type.INTRINSIC_MAX.ordinal}, 0.0)")
+    }
+
+    @Test
+    fun testWidthIn_negativeMin_throws() {
+        assertThrows(IllegalArgumentException::class.java) {
+            RemoteModifier.widthIn(min = (-1).rdp)
+        }
+    }
+
+    @Test
+    fun testWidthIn_negativeMax_throws() {
+        assertThrows(IllegalArgumentException::class.java) {
+            RemoteModifier.widthIn(max = (-1).rdp)
+        }
+    }
+
+    @Test
+    fun testWidthIn_minGreaterThanMax_throws() {
+        assertThrows(IllegalArgumentException::class.java) {
+            RemoteModifier.widthIn(min = 20.rdp, max = 10.rdp)
+        }
+    }
+
+    @Test
+    fun testHeightIn_negativeMin_throws() {
+        assertThrows(IllegalArgumentException::class.java) {
+            RemoteModifier.heightIn(min = (-1).rdp)
+        }
+    }
+
+    @Test
+    fun testHeightIn_negativeMax_throws() {
+        assertThrows(IllegalArgumentException::class.java) {
+            RemoteModifier.heightIn(max = (-1).rdp)
+        }
+    }
+
+    @Test
+    fun testHeightIn_minGreaterThanMax_throws() {
+        assertThrows(IllegalArgumentException::class.java) {
+            RemoteModifier.heightIn(min = 20.rdp, max = 10.rdp)
+        }
+    }
+
+    @Test
+    fun testWidthInAndHeightIn_validAndDynamicBounds_succeed() {
+        val dynamic = RemoteDp(RemoteFloat.createNamedRemoteFloat("bound", 10f))
+        assertThat(RemoteModifier.widthIn(min = 0.rdp, max = 0.rdp)).isNotNull()
+        assertThat(RemoteModifier.widthIn(min = 10.rdp, max = 20.rdp)).isNotNull()
+        assertThat(RemoteModifier.widthIn(min = dynamic, max = 10.rdp)).isNotNull()
+        assertThat(RemoteModifier.heightIn(min = 0.rdp, max = 0.rdp)).isNotNull()
+        assertThat(RemoteModifier.heightIn(min = 10.rdp, max = 20.rdp)).isNotNull()
+        assertThat(RemoteModifier.heightIn(min = 10.rdp, max = dynamic)).isNotNull()
     }
 }
