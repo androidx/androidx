@@ -70,10 +70,7 @@ internal fun ComposeColumnContent() {
     ) {
         // 1. Box with background
         ComposeDemoSection(label = "1. Box with background", contentHeight = 60.dp) {
-            Box(
-                modifier =
-                    Modifier.size(width = 120.dp, height = 48.dp).background(Color(0xFF1E88E5))
-            )
+            StyledBox(style = coloredBoxStyle)
         }
 
         // 2. Box with padding & border
