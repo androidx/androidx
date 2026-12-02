@@ -47,7 +47,7 @@ internal class SavedStateCodecTest : RobolectricTest() {
     fun primitiveByte() {
         123.toByte().encodeDecode {
             assertThat(size()).isEqualTo(1)
-            assertThat(getInt("")).isEqualTo(123)
+            assertThat(getInt("value")).isEqualTo(123)
         }
     }
 
@@ -55,7 +55,7 @@ internal class SavedStateCodecTest : RobolectricTest() {
     fun primitiveShort() {
         123.toShort().encodeDecode {
             assertThat(size()).isEqualTo(1)
-            assertThat(getInt("")).isEqualTo(123)
+            assertThat(getInt("value")).isEqualTo(123)
         }
     }
 
@@ -63,7 +63,7 @@ internal class SavedStateCodecTest : RobolectricTest() {
     fun primitiveInt() {
         123.encodeDecode {
             assertThat(size()).isEqualTo(1)
-            assertThat(getInt("")).isEqualTo(123)
+            assertThat(getInt("value")).isEqualTo(123)
         }
     }
 
@@ -71,7 +71,7 @@ internal class SavedStateCodecTest : RobolectricTest() {
     fun primitiveLong() {
         123L.encodeDecode {
             assertThat(size()).isEqualTo(1)
-            assertThat(getLong("")).isEqualTo(123L)
+            assertThat(getLong("value")).isEqualTo(123L)
         }
     }
 
@@ -79,7 +79,7 @@ internal class SavedStateCodecTest : RobolectricTest() {
     fun primitiveFloat() {
         123.45f.encodeDecode {
             assertThat(size()).isEqualTo(1)
-            assertThat(getFloat("")).isEqualTo(123.45f)
+            assertThat(getFloat("value")).isEqualTo(123.45f)
         }
     }
 
@@ -87,7 +87,7 @@ internal class SavedStateCodecTest : RobolectricTest() {
     fun primitiveDouble() {
         123.45.encodeDecode {
             assertThat(size()).isEqualTo(1)
-            assertThat(getDouble("")).isEqualTo(123.45)
+            assertThat(getDouble("value")).isEqualTo(123.45)
         }
     }
 
@@ -95,7 +95,7 @@ internal class SavedStateCodecTest : RobolectricTest() {
     fun primitiveChar() {
         'a'.encodeDecode {
             assertThat(size()).isEqualTo(1)
-            assertThat(getChar("")).isEqualTo('a')
+            assertThat(getChar("value")).isEqualTo('a')
         }
     }
 
@@ -103,7 +103,7 @@ internal class SavedStateCodecTest : RobolectricTest() {
     fun primitiveBoolean() {
         true.encodeDecode {
             assertThat(size()).isEqualTo(1)
-            assertThat(getBoolean("")).isEqualTo(true)
+            assertThat(getBoolean("value")).isEqualTo(true)
         }
     }
 
@@ -112,7 +112,7 @@ internal class SavedStateCodecTest : RobolectricTest() {
         "foo"
             .encodeDecode {
                 assertThat(size()).isEqualTo(1)
-                assertThat(getString("")).isEqualTo("foo")
+                assertThat(getString("value")).isEqualTo("foo")
             }
     }
 
@@ -120,7 +120,7 @@ internal class SavedStateCodecTest : RobolectricTest() {
     fun primitiveEnum() {
         MyEnum.B.encodeDecode {
             assertThat(size()).isEqualTo(1)
-            assertThat(getInt("")).isEqualTo(MyEnum.B.ordinal)
+            assertThat(getInt("value")).isEqualTo(MyEnum.B.ordinal)
         }
     }
 
@@ -132,7 +132,7 @@ internal class SavedStateCodecTest : RobolectricTest() {
         // classes behaves correctly and to catch future framework changes in encodeInline behavior.
         MyValueClass(123).encodeDecode {
             assertThat(size()).isEqualTo(1)
-            assertThat(getInt("")).isEqualTo(123)
+            assertThat(getInt("value")).isEqualTo(123)
         }
     }
 
@@ -145,7 +145,7 @@ internal class SavedStateCodecTest : RobolectricTest() {
     fun arrayInt() {
         intArrayOf(Int.MIN_VALUE, Int.MAX_VALUE).encodeDecode {
             assertThat(size()).isEqualTo(1)
-            assertThat(getIntArray("")).isEqualTo(intArrayOf(Int.MIN_VALUE, Int.MAX_VALUE))
+            assertThat(getIntArray("value")).isEqualTo(intArrayOf(Int.MIN_VALUE, Int.MAX_VALUE))
         }
     }
 
@@ -153,7 +153,7 @@ internal class SavedStateCodecTest : RobolectricTest() {
     fun arrayLong() {
         longArrayOf(Long.MIN_VALUE, Long.MAX_VALUE).encodeDecode {
             assertThat(size()).isEqualTo(1)
-            assertThat(getLongArray("")).isEqualTo(longArrayOf(Long.MIN_VALUE, Long.MAX_VALUE))
+            assertThat(getLongArray("value")).isEqualTo(longArrayOf(Long.MIN_VALUE, Long.MAX_VALUE))
         }
     }
 
@@ -161,7 +161,7 @@ internal class SavedStateCodecTest : RobolectricTest() {
     fun arrayBoolean() {
         booleanArrayOf(false, true).encodeDecode {
             assertThat(size()).isEqualTo(1)
-            assertThat(getBooleanArray("")).isEqualTo(booleanArrayOf(false, true))
+            assertThat(getBooleanArray("value")).isEqualTo(booleanArrayOf(false, true))
         }
     }
 
@@ -169,7 +169,7 @@ internal class SavedStateCodecTest : RobolectricTest() {
     fun arrayChar() {
         charArrayOf(Char.MIN_VALUE, Char.MAX_VALUE).encodeDecode {
             assertThat(size()).isEqualTo(1)
-            assertThat(getCharArray("")).isEqualTo(charArrayOf(Char.MIN_VALUE, Char.MAX_VALUE))
+            assertThat(getCharArray("value")).isEqualTo(charArrayOf(Char.MIN_VALUE, Char.MAX_VALUE))
         }
     }
 
@@ -177,7 +177,8 @@ internal class SavedStateCodecTest : RobolectricTest() {
     fun arrayFloat() {
         floatArrayOf(Float.MIN_VALUE, Float.MAX_VALUE).encodeDecode {
             assertThat(size()).isEqualTo(1)
-            assertThat(getFloatArray("")).isEqualTo(floatArrayOf(Float.MIN_VALUE, Float.MAX_VALUE))
+            assertThat(getFloatArray("value"))
+                .isEqualTo(floatArrayOf(Float.MIN_VALUE, Float.MAX_VALUE))
         }
     }
 
@@ -185,7 +186,7 @@ internal class SavedStateCodecTest : RobolectricTest() {
     fun arrayDouble() {
         doubleArrayOf(Double.MIN_VALUE, Double.MAX_VALUE).encodeDecode {
             assertThat(size()).isEqualTo(1)
-            assertThat(getDoubleArray(""))
+            assertThat(getDoubleArray("value"))
                 .isEqualTo(doubleArrayOf(Double.MIN_VALUE, Double.MAX_VALUE))
         }
     }
@@ -194,7 +195,7 @@ internal class SavedStateCodecTest : RobolectricTest() {
     fun arrayString() {
         arrayOf("a", "b").encodeDecode {
             assertThat(size()).isEqualTo(1)
-            assertThat(getStringArray("")).isEqualTo(arrayOf("a", "b"))
+            assertThat(getStringArray("value")).isEqualTo(arrayOf("a", "b"))
         }
         // We still decompose nullable String arrays.
         arrayOf("a", null).encodeDecode {
@@ -208,7 +209,7 @@ internal class SavedStateCodecTest : RobolectricTest() {
     fun arrayCustomSerializer() {
         MyColor(0, 128, 255).encodeDecode(serializer = MyColorIntArraySerializer) {
             assertThat(size()).isEqualTo(1)
-            assertThat(getIntArray("")).isEqualTo(intArrayOf(0, 128, 255))
+            assertThat(getIntArray("value")).isEqualTo(intArrayOf(0, 128, 255))
         }
     }
 
@@ -216,11 +217,11 @@ internal class SavedStateCodecTest : RobolectricTest() {
     fun listInt() {
         emptyList<Int>().encodeDecode {
             assertThat(size()).isEqualTo(1)
-            assertThat(getIntList("")).isEqualTo(emptyList<Int>())
+            assertThat(getIntList("value")).isEqualTo(emptyList<Int>())
         }
         listOf(1, 2, 3).encodeDecode {
             assertThat(size()).isEqualTo(1)
-            assertThat(getIntList("")).isEqualTo(listOf(1, 2, 3))
+            assertThat(getIntList("value")).isEqualTo(listOf(1, 2, 3))
         }
     }
 
@@ -228,7 +229,7 @@ internal class SavedStateCodecTest : RobolectricTest() {
     fun listString() {
         listOf("a", "b", "c").encodeDecode {
             assertThat(size()).isEqualTo(1)
-            assertThat(getStringList("")).isEqualTo(listOf("a", "b", "c"))
+            assertThat(getStringList("value")).isEqualTo(listOf("a", "b", "c"))
         }
     }
 
@@ -236,7 +237,7 @@ internal class SavedStateCodecTest : RobolectricTest() {
     fun listBoolean() {
         listOf(true, false, true).encodeDecode {
             assertThat(size()).isEqualTo(1)
-            assertThat(getBooleanArray("")).isEqualTo(booleanArrayOf(true, false, true))
+            assertThat(getBooleanArray("value")).isEqualTo(booleanArrayOf(true, false, true))
         }
     }
 
@@ -244,7 +245,7 @@ internal class SavedStateCodecTest : RobolectricTest() {
     fun listLong() {
         listOf(1L, 2L, 3L).encodeDecode {
             assertThat(size()).isEqualTo(1)
-            assertThat(getLongArray("")).isEqualTo(longArrayOf(1L, 2L, 3L))
+            assertThat(getLongArray("value")).isEqualTo(longArrayOf(1L, 2L, 3L))
         }
     }
 
@@ -252,7 +253,7 @@ internal class SavedStateCodecTest : RobolectricTest() {
     fun listFloat() {
         listOf(1.0f, 2.0f, 3.0f).encodeDecode {
             assertThat(size()).isEqualTo(1)
-            assertThat(getFloatArray("")).isEqualTo(floatArrayOf(1.0f, 2.0f, 3.0f))
+            assertThat(getFloatArray("value")).isEqualTo(floatArrayOf(1.0f, 2.0f, 3.0f))
         }
     }
 
@@ -260,7 +261,7 @@ internal class SavedStateCodecTest : RobolectricTest() {
     fun listDouble() {
         listOf(1.0, 2.0, 3.0).encodeDecode {
             assertThat(size()).isEqualTo(1)
-            assertThat(getDoubleArray("")).isEqualTo(doubleArrayOf(1.0, 2.0, 3.0))
+            assertThat(getDoubleArray("value")).isEqualTo(doubleArrayOf(1.0, 2.0, 3.0))
         }
     }
 
@@ -268,7 +269,7 @@ internal class SavedStateCodecTest : RobolectricTest() {
     fun listChar() {
         listOf('a', 'b', 'c').encodeDecode {
             assertThat(size()).isEqualTo(1)
-            assertThat(getCharArray("")).isEqualTo(charArrayOf('a', 'b', 'c'))
+            assertThat(getCharArray("value")).isEqualTo(charArrayOf('a', 'b', 'c'))
         }
     }
 
@@ -424,18 +425,18 @@ internal class SavedStateCodecTest : RobolectricTest() {
     // Users shouldn't do this. The test is just to document the behavior.
     @Test
     fun typeMismatch() {
-        val savedState = savedState { putBoolean("", true) }
+        val savedState = savedState { putBoolean("value", true) }
         assertThrows(IllegalArgumentException::class) { decodeFromSavedState<Int>(savedState) }
             .hasMessageThat()
-            .contains(keyOrValueNotFoundErrorMessage(""))
-        assertThat(savedState.read { getBoolean("") }).isTrue()
+            .contains(keyOrValueNotFoundErrorMessage("value"))
+        assertThat(savedState.read { getBoolean("value") }).isTrue()
     }
 
     @Test
     fun decodeMissingKey() {
         assertThrows(IllegalArgumentException::class) { decodeFromSavedState<Int>(savedState()) }
             .hasMessageThat()
-            .contains(keyOrValueNotFoundErrorMessage(""))
+            .contains(keyOrValueNotFoundErrorMessage("value"))
     }
 
     @Test
@@ -449,7 +450,7 @@ internal class SavedStateCodecTest : RobolectricTest() {
         // Fallback to contextual serializer as `MyColor` doesn't have an associated serializer.
         MyColor(1, 3, 5).encodeDecode(configuration = config) {
             assertThat(size()).isEqualTo(1)
-            assertThat(getIntArray("")).isEqualTo(intArrayOf(1, 3, 5))
+            assertThat(getIntArray("value")).isEqualTo(intArrayOf(1, 3, 5))
         }
     }
 
@@ -565,7 +566,7 @@ internal class SavedStateCodecTest : RobolectricTest() {
             checkDecoded = { decoded, _ -> assertThat(decoded).isNull() },
             checkEncoded = {
                 assertThat(size()).isEqualTo(1)
-                assertThat(isNull("")).isTrue()
+                assertThat(isNull("value")).isTrue()
             },
         )
     }
@@ -582,6 +583,37 @@ internal class SavedStateCodecTest : RobolectricTest() {
                 assertThat(getInt("x")).isEqualTo(42)
             }
         }
+    }
+
+    @Test
+    fun valueProperty_doesNotCollideWithRootKey() {
+        @Serializable data class Box(val value: Int)
+        Box(42).encodeDecode {
+            assertThat(size()).isEqualTo(1)
+            assertThat(getInt("value")).isEqualTo(42)
+        }
+
+        @Serializable
+        data class Foo(
+            @Serializable(
+                with = androidx.savedstate.serialization.serializers.SavedStateSerializer::class
+            )
+            val value: SavedState
+        )
+        val inner = savedState { putString("k", "v") }
+        Foo(inner)
+            .encodeDecode(
+                checkDecoded = { decoded, original ->
+                    assertThat(decoded.value.read { contentDeepEquals(original.value) }).isTrue()
+                },
+                checkEncoded = {
+                    assertThat(size()).isEqualTo(1)
+                    getSavedState("value").read {
+                        assertThat(size()).isEqualTo(1)
+                        assertThat(getString("k")).isEqualTo("v")
+                    }
+                },
+            )
     }
 }
 

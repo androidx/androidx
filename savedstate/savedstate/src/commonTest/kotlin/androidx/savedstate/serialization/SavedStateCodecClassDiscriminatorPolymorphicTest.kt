@@ -33,7 +33,7 @@ internal class SavedStateCodecClassDiscriminatorPolymorphicTest :
         doTestNullWithNullableStaticType {
             assertThat(original).isEqualTo(deserialized)
             assertThat(representation).isEqualTo(platformRepresentation)
-            assertThat(representation).isEqualTo("[=null]")
+            assertThat(representation).isEqualTo("[value=null]")
         }
     }
 
@@ -60,7 +60,7 @@ internal class SavedStateCodecClassDiscriminatorPolymorphicTest :
         doTestInt {
             assertThat(original).isEqualTo(deserialized)
             assertThat(representation).isEqualTo(platformRepresentation)
-            assertThat(representation).isEqualTo("[=7]")
+            assertThat(representation).isEqualTo("[value=7]")
         }
     }
 
@@ -78,7 +78,7 @@ internal class SavedStateCodecClassDiscriminatorPolymorphicTest :
         doTestLong {
             assertThat(original).isEqualTo(deserialized)
             assertThat(representation).isEqualTo(platformRepresentation)
-            assertThat(representation).isEqualTo("[=7]")
+            assertThat(representation).isEqualTo("[value=7]")
         }
     }
 
@@ -96,7 +96,7 @@ internal class SavedStateCodecClassDiscriminatorPolymorphicTest :
         doTestShort {
             assertThat(original).isEqualTo(deserialized)
             assertThat(representation).isEqualTo(platformRepresentation)
-            assertThat(representation).isEqualTo("[=7]")
+            assertThat(representation).isEqualTo("[value=7]")
         }
     }
 
@@ -114,7 +114,7 @@ internal class SavedStateCodecClassDiscriminatorPolymorphicTest :
         doTestByte {
             assertThat(original).isEqualTo(deserialized)
             assertThat(representation).isEqualTo(platformRepresentation)
-            assertThat(representation).isEqualTo("[=7]")
+            assertThat(representation).isEqualTo("[value=7]")
         }
     }
 
@@ -132,7 +132,7 @@ internal class SavedStateCodecClassDiscriminatorPolymorphicTest :
         doTestBoolean {
             assertThat(original).isEqualTo(deserialized)
             assertThat(representation).isEqualTo(platformRepresentation)
-            assertThat(representation).isEqualTo("[=true]")
+            assertThat(representation).isEqualTo("[value=true]")
         }
     }
 
@@ -150,7 +150,7 @@ internal class SavedStateCodecClassDiscriminatorPolymorphicTest :
         doTestChar {
             assertThat(original).isEqualTo(deserialized)
             assertThat(representation).isEqualTo(platformRepresentation)
-            assertThat(representation).isEqualTo("[=a]")
+            assertThat(representation).isEqualTo("[value=a]")
         }
     }
 
@@ -168,7 +168,7 @@ internal class SavedStateCodecClassDiscriminatorPolymorphicTest :
         doTestFloat {
             assertThat(original).isEqualTo(deserialized)
             assertThat(representation).isEqualTo(platformRepresentation)
-            assertThat(representation).isEqualTo("[=7.0]")
+            assertThat(representation).isEqualTo("[value=7.0]")
         }
     }
 
@@ -186,7 +186,7 @@ internal class SavedStateCodecClassDiscriminatorPolymorphicTest :
         doTestDouble {
             assertThat(original).isEqualTo(deserialized)
             assertThat(representation).isEqualTo(platformRepresentation)
-            assertThat(representation).isEqualTo("[=7.0]")
+            assertThat(representation).isEqualTo("[value=7.0]")
         }
     }
 
@@ -204,7 +204,7 @@ internal class SavedStateCodecClassDiscriminatorPolymorphicTest :
         doTestIntList {
             assertThat(original).isEqualTo(deserialized)
             assertThat(representation).isEqualTo(platformRepresentation)
-            assertThat(representation).isEqualTo("[=[1, 2, 3]]")
+            assertThat(representation).isEqualTo("[value=[1, 2, 3]]")
         }
     }
 
@@ -222,7 +222,7 @@ internal class SavedStateCodecClassDiscriminatorPolymorphicTest :
         doTestStringList {
             assertThat(original).isEqualTo(deserialized)
             assertThat(representation).isEqualTo(platformRepresentation)
-            assertThat(representation).isEqualTo("[=[a, b, c]]")
+            assertThat(representation).isEqualTo("[value=[a, b, c]]")
         }
     }
 
@@ -240,7 +240,7 @@ internal class SavedStateCodecClassDiscriminatorPolymorphicTest :
         doTestBooleanArray {
             assertThat(original).isEqualTo(deserialized)
             assertThat(representation).isEqualTo(platformRepresentation)
-            assertThat(representation).isEqualTo("[=[true, false, true]]")
+            assertThat(representation).isEqualTo("[value=[true, false, true]]")
         }
     }
 
@@ -258,7 +258,7 @@ internal class SavedStateCodecClassDiscriminatorPolymorphicTest :
         doTestCharArray {
             assertThat(original).isEqualTo(deserialized)
             assertThat(representation).isEqualTo(platformRepresentation)
-            assertThat(representation).isEqualTo("[=[a, b, c]]")
+            assertThat(representation).isEqualTo("[value=[a, b, c]]")
         }
     }
 
@@ -276,7 +276,7 @@ internal class SavedStateCodecClassDiscriminatorPolymorphicTest :
         doTestDoubleArray {
             assertThat(original).isEqualTo(deserialized)
             assertThat(representation).isEqualTo(platformRepresentation)
-            assertThat(representation).isEqualTo("[=[1.0, 2.0, 3.0]]")
+            assertThat(representation).isEqualTo("[value=[1.0, 2.0, 3.0]]")
         }
     }
 
@@ -294,7 +294,7 @@ internal class SavedStateCodecClassDiscriminatorPolymorphicTest :
         doTestFloatArray {
             assertThat(original).isEqualTo(deserialized)
             assertThat(representation).isEqualTo(platformRepresentation)
-            assertThat(representation).isEqualTo("[=[1.0, 2.0, 3.0]]")
+            assertThat(representation).isEqualTo("[value=[1.0, 2.0, 3.0]]")
         }
     }
 
@@ -312,7 +312,7 @@ internal class SavedStateCodecClassDiscriminatorPolymorphicTest :
         doTestIntArray {
             assertThat(original).isEqualTo(deserialized)
             assertThat(representation).isEqualTo(platformRepresentation)
-            assertThat(representation).isEqualTo("[=[1, 2, 3]]")
+            assertThat(representation).isEqualTo("[value=[1, 2, 3]]")
         }
     }
 
@@ -330,7 +330,7 @@ internal class SavedStateCodecClassDiscriminatorPolymorphicTest :
         doTestLongArray {
             assertThat(original).isEqualTo(deserialized)
             assertThat(representation).isEqualTo(platformRepresentation)
-            assertThat(representation).isEqualTo("[=[1, 2, 3]]")
+            assertThat(representation).isEqualTo("[value=[1, 2, 3]]")
         }
     }
 
@@ -348,7 +348,7 @@ internal class SavedStateCodecClassDiscriminatorPolymorphicTest :
         doTestStringArray {
             assertThat(original).isEqualTo(deserialized)
             assertThat(representation).isEqualTo(platformRepresentation)
-            assertThat(representation).isEqualTo("[=[a, b, c]]")
+            assertThat(representation).isEqualTo("[value=[a, b, c]]")
         }
     }
 
@@ -408,7 +408,7 @@ internal class SavedStateCodecClassDiscriminatorPolymorphicTest :
         doTestEnum {
             assertThat(original).isEqualTo(deserialized)
             assertThat(representation).isEqualTo(platformRepresentation)
-            assertThat(representation).isEqualTo("[=1]")
+            assertThat(representation).isEqualTo("[value=1]")
         }
     }
 
