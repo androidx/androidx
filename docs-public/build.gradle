@@ -411,8 +411,8 @@ dependencies {
     docs("androidx.startup:startup-runtime:1.2.0")
     docs("androidx.swiperefreshlayout:swiperefreshlayout:1.2.0")
     // androidx.test is not hosted in androidx
-    docs("androidx.test.backup:backup:1.0.0-alpha05")
-    docs("androidx.test.backup:backup-host:1.0.0-alpha05")
+    docs("androidx.test.backup:backup:1.0.0-alpha06")
+    docs("androidx.test.backup:backup-host:1.0.0-alpha06")
     docs("androidx.test.ext:junit-gtest:1.0.0-alpha03")
     kmpDocs("androidx.test.uiautomator:uiautomator-shell:2.4.1")
     docsWithoutApiSince("androidx.test:core:1.8.0-alpha03")
