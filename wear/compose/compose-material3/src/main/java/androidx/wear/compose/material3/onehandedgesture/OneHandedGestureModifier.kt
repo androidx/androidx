@@ -22,7 +22,6 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.PressInteraction
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.hapticfeedback.HapticFeedback
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.node.CompositionLocalConsumerModifierNode
 import androidx.compose.ui.node.LayoutAwareModifierNode
@@ -365,7 +364,6 @@ private class GestureNode(
     private var gestureManager: OneHandedGestureManager? = null
     private var localScreenIsActive = false
     private var currentView: View? = null
-    private var hapticFeedback: HapticFeedback? = null
     private var size: IntSize = IntSize.Zero
     private var isEnabled = true
 
@@ -402,7 +400,6 @@ private class GestureNode(
         gestureManager = null
         localScreenIsActive = false
         currentView = null
-        hapticFeedback = null
     }
 
     override fun onPlaced(coordinates: LayoutCoordinates) {
@@ -451,7 +448,7 @@ private class GestureNode(
 
         if (isEnabled && isAttached) {
             if (managerChanged || viewChanged || !oldIsEnabled) {
-                registerGesture(gestureManager, currentView, hapticFeedback)
+                registerGesture(gestureManager, currentView)
             } else if (registrationChanged) {
                 // The registration details changed, so the registered gesture must be updated.
                 currentView?.let { view ->
@@ -479,27 +476,22 @@ private class GestureNode(
             val oldView = currentView
             localScreenIsActive = currentValueOf(LocalScreenIsActive)
             currentView = currentValueOf(LocalView)
-            hapticFeedback = currentValueOf(LocalHapticFeedback)
             isEnabled = currentValueOf(LocalOneHandedGestureEnabled)
             val newGestureManager = currentValueOf(LocalOneHandedGestureManager)
             if (reregister) {
                 unregisterGesture(gestureManager, oldView, gestureConfiguration)
-                registerGesture(newGestureManager, currentView, hapticFeedback)
+                registerGesture(newGestureManager, currentView)
             }
             gestureManager = newGestureManager
         }
     }
 
-    private fun registerGesture(
-        manager: OneHandedGestureManager?,
-        view: View?,
-        haptic: HapticFeedback?,
-    ) {
-        if (!isEnabled || view == null || haptic == null) return
+    private fun registerGesture(manager: OneHandedGestureManager?, view: View?) {
+        if (!isEnabled || view == null) return
 
         manager?.registerGesture(
             view = view,
-            haptic = haptic,
+            haptic = { if (isAttached) currentValueOf(LocalHapticFeedback) else null },
             gestureConfiguration = gestureConfiguration,
             enabledInAmbient = enabledInAmbient,
             onGestureLabel = onGestureLabel,
