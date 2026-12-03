@@ -26,6 +26,13 @@ import androidx.compose.ui.window.DialogProperties
 // `@file:JvmName` doesn't work here because Android and Desktop were published with different names
 // Please note that binary compatibility for Desktop is tracked only in JetBrains fork
 
+@Deprecated(
+    message =
+        "Compose Material 2 (androidx.compose.material) is deprecated and no longer recommended; " +
+            "it has been superseded by Material 3. The Material 3 equivalent is " +
+            "androidx.compose.material3.AlertDialog. " +
+            "See https://developer.android.com/develop/ui/compose/designsystems/material2-material3"
+)
 @Composable
 public actual fun AlertDialog(
     onDismissRequest: () -> Unit,
@@ -52,6 +59,14 @@ public actual fun AlertDialog(
         properties = properties,
     )
 
+@Deprecated(
+    message =
+        "Compose Material 2 (androidx.compose.material) is deprecated and no longer recommended; " +
+            "it has been superseded by Material 3. The Material 3 equivalent is " +
+            "androidx.compose.material3.AlertDialog (for standard confirm/dismiss button slots) " +
+            "or androidx.compose.material3.BasicAlertDialog (for custom dialog layouts). " +
+            "See https://developer.android.com/develop/ui/compose/designsystems/material2-material3"
+)
 @Composable
 public actual fun AlertDialog(
     onDismissRequest: () -> Unit,

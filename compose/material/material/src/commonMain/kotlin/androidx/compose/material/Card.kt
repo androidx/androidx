@@ -53,6 +53,15 @@ import androidx.compose.ui.unit.dp
  *   shadow below the card.
  * @param content The content displayed on the card.
  */
+@Deprecated(
+    message =
+        "Compose Material 2 (androidx.compose.material) is deprecated and no longer recommended; " +
+            "it has been superseded by Material 3. The Material 3 equivalent is " +
+            "androidx.compose.material3.Card (filled), " +
+            "androidx.compose.material3.ElevatedCard (elevated), or " +
+            "androidx.compose.material3.OutlinedCard (outlined). " +
+            "See https://developer.android.com/develop/ui/compose/designsystems/material2-material3"
+)
 @Composable
 @NonRestartableComposable
 public fun Card(
@@ -101,6 +110,15 @@ public fun Card(
  *   happen internally.
  * @param content The content displayed on the card.
  */
+@Deprecated(
+    message =
+        "Compose Material 2 (androidx.compose.material) is deprecated and no longer recommended; " +
+            "it has been superseded by Material 3. The Material 3 equivalent is " +
+            "androidx.compose.material3.Card (filled), " +
+            "androidx.compose.material3.ElevatedCard (elevated), or " +
+            "androidx.compose.material3.OutlinedCard (outlined). " +
+            "See https://developer.android.com/develop/ui/compose/designsystems/material2-material3"
+)
 @ExperimentalMaterialApi
 @Composable
 @NonRestartableComposable

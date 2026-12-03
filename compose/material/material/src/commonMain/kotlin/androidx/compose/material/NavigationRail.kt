@@ -99,6 +99,13 @@ import kotlin.math.roundToInt
  * @param content destinations inside this NavigationRail, this should contain multiple
  *   [NavigationRailItem]s
  */
+@Deprecated(
+    message =
+        "Compose Material 2 (androidx.compose.material) is deprecated and no longer recommended; " +
+            "it has been superseded by Material 3. The Material 3 equivalent is " +
+            "androidx.compose.material3.NavigationRail. " +
+            "See https://developer.android.com/develop/ui/compose/designsystems/material2-material3"
+)
 @Composable
 public fun NavigationRail(
     windowInsets: WindowInsets,
@@ -164,6 +171,13 @@ public fun NavigationRail(
  * @param content destinations inside this NavigationRail, this should contain multiple
  *   [NavigationRailItem]s
  */
+@Deprecated(
+    message =
+        "Compose Material 2 (androidx.compose.material) is deprecated and no longer recommended; " +
+            "it has been superseded by Material 3. The Material 3 equivalent is " +
+            "androidx.compose.material3.NavigationRail. " +
+            "See https://developer.android.com/develop/ui/compose/designsystems/material2-material3"
+)
 @Composable
 public fun NavigationRail(
     modifier: Modifier = Modifier,
@@ -199,6 +213,13 @@ public fun NavigationRail(
  *   the color of the ripple.
  * @param unselectedContentColor the color of the text label and icon when this item is not selected
  */
+@Deprecated(
+    message =
+        "Compose Material 2 (androidx.compose.material) is deprecated and no longer recommended; " +
+            "it has been superseded by Material 3. The Material 3 equivalent is " +
+            "androidx.compose.material3.NavigationRailItem. " +
+            "See https://developer.android.com/develop/ui/compose/designsystems/material2-material3"
+)
 @Composable
 public fun NavigationRailItem(
     selected: Boolean,
@@ -253,6 +274,13 @@ public fun NavigationRailItem(
 }
 
 /** Contains default values used for [NavigationRail]. */
+@Deprecated(
+    message =
+        "Compose Material 2 (androidx.compose.material) is deprecated and no longer recommended; " +
+            "it has been superseded by Material 3. The Material 3 equivalent is " +
+            "androidx.compose.material3.NavigationRailDefaults. " +
+            "See https://developer.android.com/develop/ui/compose/designsystems/material2-material3"
+)
 public object NavigationRailDefaults {
     /** Default elevation used for [NavigationRail]. */
     public val Elevation: Dp = 8.dp

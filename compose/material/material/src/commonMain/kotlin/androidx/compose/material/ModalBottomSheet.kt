@@ -72,6 +72,13 @@ import kotlin.math.min
 import kotlinx.coroutines.launch
 
 /** Possible values of [ModalBottomSheetState]. */
+@Deprecated(
+    message =
+        "Compose Material 2 (androidx.compose.material) is deprecated and no longer recommended; " +
+            "it has been superseded by Material 3. The Material 3 equivalent is " +
+            "androidx.compose.material3.SheetValue. " +
+            "See https://developer.android.com/develop/ui/compose/designsystems/material2-material3"
+)
 public enum class ModalBottomSheetValue {
     /** The bottom sheet is not visible. */
     Hidden,
@@ -101,6 +108,13 @@ public enum class ModalBottomSheetValue {
  *   [ModalBottomSheetValue.HalfExpanded] for the initialValue, an [IllegalArgumentException] will
  *   be thrown.
  */
+@Deprecated(
+    message =
+        "Compose Material 2 (androidx.compose.material) is deprecated and no longer recommended; " +
+            "it has been superseded by Material 3. The Material 3 equivalent is " +
+            "androidx.compose.material3.SheetState. " +
+            "See https://developer.android.com/develop/ui/compose/designsystems/material2-material3"
+)
 @OptIn(ExperimentalMaterialApi::class)
 public class ModalBottomSheetState(
     initialValue: ModalBottomSheetValue,
@@ -271,6 +285,13 @@ public class ModalBottomSheetState(
  *   [ModalBottomSheetValue.HalfExpanded] for the [initialValue], an [IllegalArgumentException] will
  *   be thrown.
  */
+@Deprecated(
+    message =
+        "Compose Material 2 (androidx.compose.material) is deprecated and no longer recommended; " +
+            "it has been superseded by Material 3. The Material 3 equivalent is " +
+            "androidx.compose.material3.rememberBottomSheetState. " +
+            "See https://developer.android.com/develop/ui/compose/designsystems/material2-material3"
+)
 @Composable
 public fun rememberModalBottomSheetState(
     initialValue: ModalBottomSheetValue,
@@ -338,6 +359,14 @@ public fun rememberModalBottomSheetState(
  *   when visible.
  * @param content The content of rest of the screen.
  */
+@Deprecated(
+    message =
+        "Compose Material 2 (androidx.compose.material) is deprecated and no longer recommended; " +
+            "it has been superseded by Material 3. The Material 3 equivalent is " +
+            "androidx.compose.material3.ModalBottomSheet (composed conditionally as an overlay " +
+            "with onDismissRequest rather than wrapping screen content). " +
+            "See https://developer.android.com/develop/ui/compose/designsystems/material2-material3"
+)
 @OptIn(ExperimentalMaterialApi::class)
 @Composable
 // Keep defaults in sync with androidx.compose.material.navigation.ModalBottomSheetLayout
@@ -515,6 +544,13 @@ private fun Scrim(color: Color, onDismiss: () -> Unit, visible: Boolean) {
 }
 
 /** Contains useful Defaults for [ModalBottomSheetLayout]. */
+@Deprecated(
+    message =
+        "Compose Material 2 (androidx.compose.material) is deprecated and no longer recommended; " +
+            "it has been superseded by Material 3. The Material 3 equivalent is " +
+            "androidx.compose.material3.BottomSheetDefaults. " +
+            "See https://developer.android.com/develop/ui/compose/designsystems/material2-material3"
+)
 public object ModalBottomSheetDefaults {
 
     /** The default elevation used by [ModalBottomSheetLayout]. */

@@ -14,6 +14,8 @@
  * limitations under the License.
  */
 
+@file:Suppress("DEPRECATION")
+
 package androidx.compose.material.navigation
 
 import androidx.compose.animation.core.AnimationSpec
@@ -55,10 +57,12 @@ public class BottomSheetNavigatorSheetState(private val sheetState: ModalBottomS
         get() = sheetState.isVisible
 
     /** @see ModalBottomSheetState.currentValue */
+    @get:Suppress("ReferencesDeprecated")
     public val currentValue: ModalBottomSheetValue
         get() = sheetState.currentValue
 
     /** @see ModalBottomSheetState.targetValue */
+    @get:Suppress("ReferencesDeprecated")
     public val targetValue: ModalBottomSheetValue
         get() = sheetState.targetValue
 }

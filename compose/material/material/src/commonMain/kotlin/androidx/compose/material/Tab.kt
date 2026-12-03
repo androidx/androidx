@@ -86,6 +86,13 @@ import kotlin.math.max
  * @param unselectedContentColor the color for the content of this tab when not selected
  * @see LeadingIconTab
  */
+@Deprecated(
+    message =
+        "Compose Material 2 (androidx.compose.material) is deprecated and no longer recommended; " +
+            "it has been superseded by Material 3. The Material 3 equivalent is " +
+            "androidx.compose.material3.Tab. " +
+            "See https://developer.android.com/develop/ui/compose/designsystems/material2-material3"
+)
 @Composable
 public fun Tab(
     selected: Boolean,
@@ -147,6 +154,13 @@ public fun Tab(
  * @param unselectedContentColor the color for the content of this tab when not selected
  * @see Tab
  */
+@Deprecated(
+    message =
+        "Compose Material 2 (androidx.compose.material) is deprecated and no longer recommended; " +
+            "it has been superseded by Material 3. The Material 3 equivalent is " +
+            "androidx.compose.material3.LeadingIconTab. " +
+            "See https://developer.android.com/develop/ui/compose/designsystems/material2-material3"
+)
 @Composable
 public fun LeadingIconTab(
     selected: Boolean,
@@ -218,6 +232,13 @@ public fun LeadingIconTab(
  * @param unselectedContentColor the color for the content of this tab when not selected
  * @param content the content of this tab
  */
+@Deprecated(
+    message =
+        "Compose Material 2 (androidx.compose.material) is deprecated and no longer recommended; " +
+            "it has been superseded by Material 3. The Material 3 equivalent is " +
+            "androidx.compose.material3.Tab. " +
+            "See https://developer.android.com/develop/ui/compose/designsystems/material2-material3"
+)
 @Composable
 public fun Tab(
     selected: Boolean,

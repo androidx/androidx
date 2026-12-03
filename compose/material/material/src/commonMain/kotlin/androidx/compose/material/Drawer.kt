@@ -77,6 +77,14 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
 /** Possible values of [DrawerState]. */
+@Deprecated(
+    message =
+        "Compose Material 2 (androidx.compose.material) is deprecated and no longer recommended; " +
+            "it has been superseded by Material 3. The Material 3 equivalent is " +
+            "androidx.compose.material3.DrawerValue. " +
+            "See https://developer.android.com/develop/ui/compose/designsystems/material2-material3",
+    replaceWith = ReplaceWith("DrawerValue", imports = ["androidx.compose.material3.DrawerValue"]),
+)
 public enum class DrawerValue {
     /** The state of the drawer when it is closed. */
     Closed,
@@ -86,6 +94,13 @@ public enum class DrawerValue {
 }
 
 /** Possible values of [BottomDrawerState]. */
+@Deprecated(
+    message =
+        "Compose Material 2 (androidx.compose.material) is deprecated and no longer recommended; " +
+            "it has been superseded by Material 3. The Material 3 equivalent is " +
+            "androidx.compose.material3.SheetValue. " +
+            "See https://developer.android.com/develop/ui/compose/designsystems/material2-material3"
+)
 public enum class BottomDrawerValue {
     /** The state of the bottom drawer when it is closed. */
     Closed,
@@ -103,6 +118,13 @@ public enum class BottomDrawerValue {
  * @param initialValue The initial value of the state.
  * @param confirmStateChange Optional callback invoked to confirm or veto a pending state change.
  */
+@Deprecated(
+    message =
+        "Compose Material 2 (androidx.compose.material) is deprecated and no longer recommended; " +
+            "it has been superseded by Material 3. The Material 3 equivalent is " +
+            "androidx.compose.material3.DrawerState. " +
+            "See https://developer.android.com/develop/ui/compose/designsystems/material2-material3"
+)
 @Suppress("NotCloseable")
 @OptIn(ExperimentalMaterialApi::class)
 @Stable
@@ -243,6 +265,13 @@ public class DrawerState(
  * @param animationSpec The animation spec to be used for open/close animations, as well as settling
  *   when a user lets go.
  */
+@Deprecated(
+    message =
+        "Compose Material 2 (androidx.compose.material) is deprecated and no longer recommended; " +
+            "it has been superseded by Material 3. The Material 3 equivalent is " +
+            "androidx.compose.material3.SheetState. " +
+            "See https://developer.android.com/develop/ui/compose/designsystems/material2-material3"
+)
 @OptIn(ExperimentalMaterialApi::class)
 @Suppress("NotCloseable")
 public class BottomDrawerState(
@@ -388,6 +417,13 @@ public class BottomDrawerState(
  * @param initialValue The initial value of the state.
  * @param confirmStateChange Optional callback invoked to confirm or veto a pending state change.
  */
+@Deprecated(
+    message =
+        "Compose Material 2 (androidx.compose.material) is deprecated and no longer recommended; " +
+            "it has been superseded by Material 3. The Material 3 equivalent is " +
+            "androidx.compose.material3.rememberDrawerState. " +
+            "See https://developer.android.com/develop/ui/compose/designsystems/material2-material3"
+)
 @Composable
 public fun rememberDrawerState(
     initialValue: DrawerValue,
@@ -406,6 +442,13 @@ public fun rememberDrawerState(
  * @param animationSpec The animation spec to be used for open/close animations, as well as settling
  *   when a user lets go.
  */
+@Deprecated(
+    message =
+        "Compose Material 2 (androidx.compose.material) is deprecated and no longer recommended; " +
+            "it has been superseded by Material 3. The Material 3 equivalent is " +
+            "androidx.compose.material3.rememberBottomSheetState. " +
+            "See https://developer.android.com/develop/ui/compose/designsystems/material2-material3"
+)
 @Composable
 public fun rememberBottomDrawerState(
     initialValue: BottomDrawerValue,
@@ -450,6 +493,14 @@ public fun rememberBottomDrawerState(
  * @param content content of the rest of the UI
  * @throws IllegalStateException when parent has [Float.POSITIVE_INFINITY] width
  */
+@Deprecated(
+    message =
+        "Compose Material 2 (androidx.compose.material) is deprecated and no longer recommended; " +
+            "it has been superseded by Material 3. The Material 3 equivalent is " +
+            "androidx.compose.material3.ModalNavigationDrawer (wrap drawerContent in " +
+            "androidx.compose.material3.ModalDrawerSheet). " +
+            "See https://developer.android.com/develop/ui/compose/designsystems/material2-material3"
+)
 @Composable
 @OptIn(ExperimentalMaterialApi::class)
 public fun ModalDrawer(
@@ -577,6 +628,14 @@ public fun ModalDrawer(
  *   will not block interaction with the rest of the screen when visible.
  * @param content content of the rest of the UI
  */
+@Deprecated(
+    message =
+        "Compose Material 2 (androidx.compose.material) is deprecated and no longer recommended; " +
+            "it has been superseded by Material 3. The Material 3 equivalent is " +
+            "androidx.compose.material3.ModalBottomSheet (composed conditionally as an overlay " +
+            "with onDismissRequest rather than wrapping screen content). " +
+            "See https://developer.android.com/develop/ui/compose/designsystems/material2-material3"
+)
 @OptIn(ExperimentalMaterialApi::class)
 @Composable
 public fun BottomDrawer(
@@ -696,6 +755,13 @@ public fun BottomDrawer(
 }
 
 /** Object to hold default values for [ModalDrawer] and [BottomDrawer] */
+@Deprecated(
+    message =
+        "Compose Material 2 (androidx.compose.material) is deprecated and no longer recommended; " +
+            "it has been superseded by Material 3. The Material 3 equivalent is " +
+            "androidx.compose.material3.DrawerDefaults. " +
+            "See https://developer.android.com/develop/ui/compose/designsystems/material2-material3"
+)
 public object DrawerDefaults {
 
     /**
