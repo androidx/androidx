@@ -824,6 +824,9 @@ internal abstract class BaseRemoteFloat(cacheKey: RemoteStateCacheKey) :
         constantValueOrNull?.let {
             return RemoteInt(it.toInt())
         }
+        FloatMathPeepholes.trySimplifyToRemoteInt(this)?.let {
+            return it
+        }
         return RemoteInt(
             constantValueOrNull = null,
             cacheKey = RemoteOperationCacheKey.create(RemoteFloatOperationKey.ToInt, this),
@@ -865,8 +868,7 @@ internal abstract class BaseRemoteFloat(cacheKey: RemoteStateCacheKey) :
                     threshold *= 10f
                 }
 
-                val isNegative = this.isLessThan(0f.rf)
-                val absValue = isNegative.select(-this, this)
+                val absValue = abs(this)
                 val paddedBefore = padWidth.coerceIn(0, Short.MAX_VALUE.toInt()).toShort()
 
                 return (absValue.isLessThan(threshold.rf)).select(
@@ -1180,6 +1182,9 @@ internal fun comparisonOp(
     val bConst = b.constantValueOrNull
     if (aConst != null && bConst != null) {
         return RemoteBoolean(directEval(aConst, bConst))
+    }
+    FloatMathPeepholes.trySimplifySelfComparison(a, b, op)?.let {
+        return it
     }
 
     val boolKey = RemoteOperationCacheKey.create(op, a, b)

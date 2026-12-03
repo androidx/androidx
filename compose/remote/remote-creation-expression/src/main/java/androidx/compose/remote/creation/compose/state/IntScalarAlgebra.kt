@@ -231,6 +231,23 @@ internal object IntAlgebra :
         }
     }
 
+    override fun trySimplifyDomainUnary(
+        op: RemoteIntOperationKey,
+        operand: RemoteInt,
+    ): RemoteInt? = IntMathPeepholes.trySimplifyUnary(op, operand)
+
+    override fun trySimplifyDomainBinary(
+        op: RemoteIntOperationKey,
+        left: RemoteInt,
+        right: RemoteInt,
+    ): RemoteInt? = IntMathPeepholes.trySimplifyBinary(op, left, right)
+
+    override fun tryFoldDomainTrailingConstant(
+        op: RemoteIntOperationKey,
+        left: RemoteInt,
+        rConst: Int,
+    ): RemoteInt? = IntMathPeepholes.tryFoldTrailingConstant(op, left, rConst)
+
     override fun add(a: RemoteInt, b: RemoteInt): RemoteInt = a + b
 
     override fun sub(a: RemoteInt, b: RemoteInt): RemoteInt = a - b
