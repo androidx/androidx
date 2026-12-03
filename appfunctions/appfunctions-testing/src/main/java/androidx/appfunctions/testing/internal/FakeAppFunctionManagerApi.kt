@@ -49,9 +49,10 @@ internal class FakeAppFunctionManagerApi(
                     "No function found with identifier: ${request.functionIdentifier} in package ${request.targetPackageName}"
                 )
         return AppFunctionServiceUtils.executeFunction(
-            serviceClassContainingFunction,
-            request,
-            functionMetadata,
+            context = context,
+            serviceClass = serviceClassContainingFunction,
+            request = request,
+            functionMetadata = functionMetadata,
         )
     }
 

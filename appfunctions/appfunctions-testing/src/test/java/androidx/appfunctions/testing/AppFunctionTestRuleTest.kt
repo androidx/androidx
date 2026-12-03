@@ -19,8 +19,13 @@ package androidx.appfunctions.testing
 import android.content.ComponentName
 import android.content.pm.PackageManager
 import android.os.Build
+import androidx.appfunctions.AppFunctionData
 import androidx.appfunctions.AppFunctionData.Builder
+import androidx.appfunctions.AppFunctionElicitationRequest
+import androidx.appfunctions.AppFunctionElicitationResponse
 import androidx.appfunctions.AppFunctionFunctionNotFoundException
+import androidx.appfunctions.AppFunctionInputRequiredException
+import androidx.appfunctions.AppFunctionInvalidArgumentException
 import androidx.appfunctions.AppFunctionManager
 import androidx.appfunctions.AppFunctionName
 import androidx.appfunctions.AppFunctionSearchSpec
@@ -683,6 +688,199 @@ class AppFunctionTestRuleTest {
         }
 
     @Test(timeout = 5000)
+    fun executeAppFunction_multiRoundElicitationWithRequestState_roundTripsSealedState() =
+        runBlocking<Unit> {
+            val metadata =
+                appFunctionManager
+                    .searchAppFunctions(
+                        AppFunctionSearchSpec(
+                            functionNames =
+                                setOf(
+                                    AppFunctionName(
+                                        context.packageName,
+                                        "androidx.appfunctions.testing.BaseTestAppFunctionService#elicitWithState",
+                                    )
+                                )
+                        )
+                    )
+                    .single()
+            val params =
+                Builder(metadata.parameters, metadata.packageMetadata.components)
+                    .setString("query", "shopping")
+                    .build()
+
+            val initialResponse =
+                appFunctionManager.executeAppFunction(
+                    ExecuteAppFunctionRequest(metadata.packageName, metadata.id, params)
+                )
+
+            val errorResponse = assertIs<ExecuteAppFunctionResponse.Error>(initialResponse)
+            val exception = assertIs<AppFunctionInputRequiredException>(errorResponse.error)
+            val sealedState = exception.sealedRequestState
+            assertThat(sealedState).isNotNull()
+
+            val formRequest =
+                assertIs<AppFunctionElicitationRequest.Form>(exception.inputRequests["form"])
+            val responseData =
+                AppFunctionData.Builder(formRequest)
+                    .setString(
+                        AppFunctionElicitationResponse.FormData.PROPERTY_ELICITATION_VALUE,
+                        "Groceries",
+                    )
+                    .build()
+            val retryRequest =
+                ExecuteAppFunctionRequest.Builder(metadata.packageName, metadata.id, params)
+                    .setInputResponses(
+                        mapOf("form" to AppFunctionElicitationResponse.FormData(responseData))
+                    )
+                    .setSealedRequestState(sealedState)
+                    .build()
+
+            val retryResponse = appFunctionManager.executeAppFunction(retryRequest)
+
+            val successResponse = assertIs<ExecuteAppFunctionResponse.Success>(retryResponse)
+            assertThat(
+                    successResponse.returnValue.getString(
+                        ExecuteAppFunctionResponse.Success.PROPERTY_RETURN_VALUE
+                    )
+                )
+                .isEqualTo("Groceries:disambiguate:1:shopping")
+        }
+
+    @Test(timeout = 5000)
+    fun executeAppFunction_tamperedSealedRequestState_returnsInvalidArgument() =
+        runBlocking<Unit> {
+            val metadata =
+                appFunctionManager
+                    .searchAppFunctions(
+                        AppFunctionSearchSpec(
+                            functionNames =
+                                setOf(
+                                    AppFunctionName(
+                                        context.packageName,
+                                        "androidx.appfunctions.testing.BaseTestAppFunctionService#elicitWithState",
+                                    )
+                                )
+                        )
+                    )
+                    .single()
+            val params =
+                Builder(metadata.parameters, metadata.packageMetadata.components)
+                    .setString("query", "shopping")
+                    .build()
+
+            val initialError =
+                assertIs<ExecuteAppFunctionResponse.Error>(
+                    appFunctionManager.executeAppFunction(
+                        ExecuteAppFunctionRequest(metadata.packageName, metadata.id, params)
+                    )
+                )
+            val exception = assertIs<AppFunctionInputRequiredException>(initialError.error)
+            val tampered =
+                requireNotNull(exception.sealedRequestState).copyOf().apply {
+                    this[lastIndex] = (this[lastIndex].toInt() xor 0xFF).toByte()
+                }
+
+            val retryResponse =
+                appFunctionManager.executeAppFunction(
+                    ExecuteAppFunctionRequest.Builder(metadata.packageName, metadata.id, params)
+                        .setSealedRequestState(tampered)
+                        .build()
+                )
+
+            val retryError = assertIs<ExecuteAppFunctionResponse.Error>(retryResponse)
+            assertThat(retryError.error)
+                .isInstanceOf(AppFunctionInvalidArgumentException::class.java)
+        }
+
+    @Test(timeout = 5000)
+    fun executeAppFunction_mismatchedParametersWithSealedRequestState_returnsInvalidArgument() =
+        runBlocking<Unit> {
+            val metadata =
+                appFunctionManager
+                    .searchAppFunctions(
+                        AppFunctionSearchSpec(
+                            functionNames =
+                                setOf(
+                                    AppFunctionName(
+                                        context.packageName,
+                                        "androidx.appfunctions.testing.BaseTestAppFunctionService#elicitWithState",
+                                    )
+                                )
+                        )
+                    )
+                    .single()
+            val originalParams =
+                Builder(metadata.parameters, metadata.packageMetadata.components)
+                    .setString("query", "shopping")
+                    .build()
+            val modifiedParams =
+                Builder(metadata.parameters, metadata.packageMetadata.components)
+                    .setString("query", "other")
+                    .build()
+
+            val initialError =
+                assertIs<ExecuteAppFunctionResponse.Error>(
+                    appFunctionManager.executeAppFunction(
+                        ExecuteAppFunctionRequest(metadata.packageName, metadata.id, originalParams)
+                    )
+                )
+            val exception = assertIs<AppFunctionInputRequiredException>(initialError.error)
+            val sealedState = requireNotNull(exception.sealedRequestState)
+
+            val retryResponse =
+                appFunctionManager.executeAppFunction(
+                    ExecuteAppFunctionRequest.Builder(
+                            metadata.packageName,
+                            metadata.id,
+                            modifiedParams,
+                        )
+                        .setSealedRequestState(sealedState)
+                        .build()
+                )
+
+            val retryError = assertIs<ExecuteAppFunctionResponse.Error>(retryResponse)
+            assertThat(retryError.error)
+                .isInstanceOf(AppFunctionInvalidArgumentException::class.java)
+        }
+
+    @Test(timeout = 5000)
+    fun executeAppFunction_selfAccessLevelWithCompatEnforcement_succeeds() =
+        runBlocking<Unit> {
+            val metadata =
+                appFunctionManager
+                    .searchAppFunctions(
+                        AppFunctionSearchSpec(
+                            functionNames =
+                                setOf(
+                                    AppFunctionName(
+                                        context.packageName,
+                                        "androidx.appfunctions.testing.BaseTestAppFunctionService#selfAccessFunction",
+                                    )
+                                )
+                        )
+                    )
+                    .single()
+
+            val response =
+                appFunctionManager.executeAppFunction(
+                    ExecuteAppFunctionRequest(
+                        metadata.packageName,
+                        metadata.id,
+                        AppFunctionData.EMPTY,
+                    )
+                )
+
+            val successResponse = assertIs<ExecuteAppFunctionResponse.Success>(response)
+            assertThat(
+                    successResponse.returnValue.getString(
+                        ExecuteAppFunctionResponse.Success.PROPERTY_RETURN_VALUE
+                    )
+                )
+                .isEqualTo("self_success")
+        }
+
+    @Test(timeout = 5000)
     fun apply_correctlyOverridesTExtensionPropertyForTestBody() {
         val rule = AppFunctionTestRule(targetContext)
         // The class-level rule already set the property for this test method; reset it to a
@@ -720,6 +918,6 @@ class AppFunctionTestRuleTest {
         // A value other than "13" so a reversed set/evaluate order is observable.
         const val SENTINEL_T_EXTENSION_PROPERTY = "0"
 
-        val TOTAL_FUNCTION_COUNT = 9
+        val TOTAL_FUNCTION_COUNT = 11
     }
 }

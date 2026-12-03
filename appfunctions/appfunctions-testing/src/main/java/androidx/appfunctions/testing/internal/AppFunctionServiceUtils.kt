@@ -16,23 +16,31 @@
 
 package androidx.appfunctions.testing.internal
 
+import android.app.appfunctions.AppFunctionException as PlatformAppFunctionException
+import android.app.appfunctions.ExecuteAppFunctionResponse as PlatformExecuteAppFunctionResponse
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
+import android.content.pm.SigningInfo
 import android.os.Build
 import android.os.CancellationSignal
 import android.os.Looper
+import android.os.OutcomeReceiver
 import android.util.Log
 import androidx.annotation.RequiresApi
+import androidx.appfunctions.AppFunctionException
 import androidx.appfunctions.AppFunctionService
 import androidx.appfunctions.ExecuteAppFunctionRequest
 import androidx.appfunctions.ExecuteAppFunctionResponse
+import androidx.appfunctions.ExecuteAppFunctionResponse.Success.Companion.toCompatExecuteAppFunctionResponse
+import androidx.appfunctions.ExperimentalAppFunctionsApi
 import androidx.appfunctions.internal.AppFunctionInventory
 import androidx.appfunctions.internal.AppFunctionInventoryResolver
+import androidx.appfunctions.internal.CallerAccessVerifier
 import androidx.appfunctions.metadata.AppFunctionMetadata
-import java.util.function.Consumer
+import java.util.concurrent.atomic.AtomicReference
 import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
@@ -52,7 +60,9 @@ internal object AppFunctionServiceUtils {
      * The service instance is created for the execution and destroyed once finished to prevent
      * leaks.
      */
+    @OptIn(ExperimentalAppFunctionsApi::class)
     suspend fun executeFunction(
+        context: Context,
         serviceClass: Class<AppFunctionService>,
         request: ExecuteAppFunctionRequest,
         functionMetadata: AppFunctionMetadata,
@@ -61,22 +71,47 @@ internal object AppFunctionServiceUtils {
         val robolectricService = serviceController.get()
         serviceController.create()
 
+        val platformRequest = request.toPlatformExecuteAppFunctionRequest()
+        CallerAccessVerifier.attachCallerVerificationTokens(
+            context,
+            functionMetadata.accessLevel,
+            platformRequest.extras,
+        )
         val cancellationSignal = CancellationSignal()
-        var executionResponse: ExecuteAppFunctionResponse? = null
+        val executionResponse = AtomicReference<ExecuteAppFunctionResponse?>(null)
 
         try {
             robolectricService.onExecuteFunction(
-                request,
-                functionMetadata,
+                platformRequest,
+                context.packageName,
+                SigningInfo(),
                 cancellationSignal,
-                Consumer { response -> executionResponse = response },
+                object :
+                    OutcomeReceiver<
+                        PlatformExecuteAppFunctionResponse,
+                        PlatformAppFunctionException,
+                    > {
+                    override fun onResult(result: PlatformExecuteAppFunctionResponse) {
+                        executionResponse.set(
+                            result.toCompatExecuteAppFunctionResponse(functionMetadata)
+                        )
+                    }
+
+                    override fun onError(error: PlatformAppFunctionException) {
+                        executionResponse.set(
+                            ExecuteAppFunctionResponse.Error(
+                                AppFunctionException.fromPlatformClass(error)
+                            )
+                        )
+                    }
+                },
             )
 
-            while (executionResponse == null) {
+            while (executionResponse.get() == null) {
                 Shadows.shadowOf(Looper.getMainLooper()).idle()
                 delay(EXECUTE_LOOPER_DELAY)
             }
-            return executionResponse
+            return executionResponse.get()!!
         } catch (e: Throwable) {
             if (e is CancellationException) {
                 cancellationSignal.cancel()

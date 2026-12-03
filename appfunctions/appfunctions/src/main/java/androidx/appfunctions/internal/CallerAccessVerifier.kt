@@ -44,7 +44,7 @@ import kotlinx.coroutines.withTimeoutOrNull
  * platforms.
  */
 @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
-internal object CallerAccessVerifier {
+public object CallerAccessVerifier {
     @VisibleForTesting
     internal var testingSender: (suspend (Context, PendingIntent) -> VerificationResult)? = null
 
@@ -74,7 +74,7 @@ internal object CallerAccessVerifier {
 
     private const val SDK_INT_FULL_CINNAMON_BUN_2 = 3700002
 
-    fun isAtLeastCinnamonBunMinor2(): Boolean {
+    internal fun isAtLeastCinnamonBunMinor2(): Boolean {
         return Build.VERSION.SDK_INT >= Build.VERSION_CODES.BAKLAVA &&
             Api36Impl.getSdkIntFull() >= SDK_INT_FULL_CINNAMON_BUN_2
     }
@@ -83,7 +83,7 @@ internal object CallerAccessVerifier {
      * Attaches backward compatibility caller verification tokens to the request extras if running
      * on platform versions prior to Android 17.2.
      */
-    fun attachCallerVerificationTokens(
+    public fun attachCallerVerificationTokens(
         context: Context,
         @AppFunctionMetadata.AccessLevel accessLevel: Int,
         extras: Bundle,
@@ -133,7 +133,7 @@ internal object CallerAccessVerifier {
      * - [AppFunctionMetadata.ACCESS_LEVEL_SYSTEM]: Verified via [PendingIntent] token proving
      *   caller UID has the system permission `android.permission.EXECUTE_APP_FUNCTIONS_SYSTEM`.
      */
-    suspend fun verifyCallerAccess(
+    internal suspend fun verifyCallerAccess(
         context: Context,
         metadata: AppFunctionMetadata,
         extras: Bundle,
@@ -272,7 +272,7 @@ internal object CallerAccessVerifier {
      * For [AppFunctionMetadata.ACCESS_LEVEL_SELF], discovery is restricted to callers sharing the
      * same application UID as the target package.
      */
-    fun canCallerDiscoverFunction(
+    internal fun canCallerDiscoverFunction(
         context: Context,
         targetPackageName: String,
         @AppFunctionMetadata.AccessLevel accessLevel: Int,
@@ -294,7 +294,7 @@ internal object CallerAccessVerifier {
      * Checks if the caller identity can discover an app function with the given [metadata] on older
      * platform versions (< 17.2).
      */
-    fun canCallerDiscoverFunction(
+    internal fun canCallerDiscoverFunction(
         context: Context,
         metadata: AppFunctionMetadata,
     ): Boolean {

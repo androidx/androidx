@@ -21,9 +21,13 @@ import android.os.Build
 import androidx.annotation.RequiresApi
 import androidx.appfunctions.AppFunctionManager
 import androidx.appfunctions.ExperimentalAppFunctionsApi
+import androidx.appfunctions.internal.Dependencies
+import androidx.appfunctions.internal.RequestStateKeyProvider
 import androidx.appfunctions.testing.internal.FakeAppFunctionInventory
 import androidx.appfunctions.testing.internal.FakeAppFunctionManagerApi
 import androidx.appfunctions.testing.internal.FakeAppFunctionReader
+import javax.crypto.KeyGenerator
+import javax.crypto.SecretKey
 import kotlin.OptIn
 import org.junit.rules.TestRule
 import org.junit.runner.Description
@@ -113,7 +117,15 @@ public class AppFunctionTestRule(private val context: Context) : TestRule {
                 // AppSearch features that are only available if the sdk extensions for T are above
                 // 13.
                 ShadowSystemProperties.override(T_EXTENSION_PROPERTY_STRING, "13")
-                base?.evaluate()
+                val previousKeyProvider =
+                    Dependencies.setRequestStateKeyProviderForTesting(
+                        InMemoryRequestStateKeyProvider()
+                    )
+                try {
+                    base?.evaluate()
+                } finally {
+                    Dependencies.setRequestStateKeyProviderForTesting(previousKeyProvider)
+                }
             }
         }
 
@@ -164,7 +176,15 @@ public class AppFunctionTestRule(private val context: Context) : TestRule {
         appFunctionReader.reloadAppFunctions()
     }
 
+    private class InMemoryRequestStateKeyProvider : RequestStateKeyProvider {
+        private val key: SecretKey =
+            KeyGenerator.getInstance("AES").apply { init(AES_KEY_SIZE_BITS) }.generateKey()
+
+        override fun getOrCreateKey(): SecretKey = key
+    }
+
     private companion object {
         private const val T_EXTENSION_PROPERTY_STRING = "build.version.extensions.t"
+        private const val AES_KEY_SIZE_BITS = 256
     }
 }
