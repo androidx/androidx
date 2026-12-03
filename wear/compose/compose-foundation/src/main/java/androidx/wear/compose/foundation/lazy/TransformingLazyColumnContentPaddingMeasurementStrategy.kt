@@ -410,7 +410,7 @@ internal class TransformingLazyColumnContentPaddingMeasurementStrategy(
 
         var canScrollForward = true
         var canScrollBackward = true
-        val anchorItem: TransformingLazyColumnMeasuredItem
+        var anchorItem: TransformingLazyColumnMeasuredItem
         val actuallyVisibleItems: List<TransformingLazyColumnMeasuredItem>
         // It triggers a remeasure on state change: once at the start of a scroll
         // (`shouldAnimate` = false), and once at the end to cache the final item state for
@@ -434,6 +434,8 @@ internal class TransformingLazyColumnContentPaddingMeasurementStrategy(
             visibleItems.add(firstLayoutItem)
 
             val isDefaultAnchor = firstLayoutItem === defaultPreviousAnchorItem
+            var linearShiftedItem: TransformingLazyColumnMeasuredItem? = null
+            var preCorrectedAnchor: TransformingLazyColumnMeasuredItem? = null
             // Move first layout item to the new position.
             // If it's the default anchor, or if the custom anchor is unscaled,
             // we apply the linear scroll delta directly to it (legacy behavior).
@@ -441,7 +443,10 @@ internal class TransformingLazyColumnContentPaddingMeasurementStrategy(
                 isDefaultAnchor ||
                     firstLayoutItem.measuredHeight == firstLayoutItem.transformedHeight
             ) {
-                firstLayoutItem.offset += scrollDelta
+                if (scrollDelta != 0) {
+                    firstLayoutItem.offset += scrollDelta
+                    linearShiftedItem = firstLayoutItem
+                }
                 // Add the rest of the items.
                 addVisibleItemsAfter(measuredItemProvider)
                 addVisibleItemsBefore(measuredItemProvider)
@@ -454,13 +459,14 @@ internal class TransformingLazyColumnContentPaddingMeasurementStrategy(
                     // Find the most stable unscaled item in the center.
                     val anchorItem = anchorItem() ?: firstLayoutItem
                     // Apply linear scroll delta to the stable center item.
-                    anchorItem.offset += scrollDelta
+                    anchorItem.moveBy(scrollDelta, MeasurementDirection.DOWNWARD)
                     //  Propagate the layout changes relative to the center.
                     correctLayout(anchorItem)
                     // The scroll might have revealed new gaps at the top or bottom.
                     // Fill them. (These will only execute if there is actual empty space).
                     addVisibleItemsAfter(measuredItemProvider)
                     addVisibleItemsBefore(measuredItemProvider)
+                    preCorrectedAnchor = anchorItem
                 }
             }
 
@@ -535,14 +541,41 @@ internal class TransformingLazyColumnContentPaddingMeasurementStrategy(
                         layout = layout,
                     )
 
-            if (anchorItem.key != anchorItemKey) {
-                // Anchor item was updated.
+            var shouldCorrectLayout =
+                if (preCorrectedAnchor != null) {
+                    anchorItem !== preCorrectedAnchor
+                } else {
+                    anchorItem.key != anchorItemKey
+                }
+            if (linearShiftedItem != null) {
+                if (anchorItem === linearShiftedItem) {
+                    val previousHeight = anchorItem.transformedHeight
+                    anchorItem.moveBy(0, MeasurementDirection.DOWNWARD)
+                    if (anchorItem.transformedHeight != previousHeight) {
+                        shouldCorrectLayout = true
+                    }
+                } else {
+                    // linearShiftedItem had its offset shifted directly without updating
+                    // scrollProgress.
+                    shouldCorrectLayout = true
+                }
+            }
+            if (shouldCorrectLayout) {
                 correctLayout(anchorItem)
 
                 // Most probably previous anchor item is smaller now, might need to add items before
                 // or after.
                 addVisibleItemsAfter(measuredItemProvider)
                 addVisibleItemsBefore(measuredItemProvider)
+
+                anchorItem()?.let { updatedAnchor ->
+                    if (updatedAnchor.key != anchorItem.key) {
+                        anchorItem = updatedAnchor
+                        correctLayout(anchorItem)
+                        addVisibleItemsAfter(measuredItemProvider)
+                        addVisibleItemsBefore(measuredItemProvider)
+                    }
+                }
             }
             restoreLayoutIfNeeded()
 

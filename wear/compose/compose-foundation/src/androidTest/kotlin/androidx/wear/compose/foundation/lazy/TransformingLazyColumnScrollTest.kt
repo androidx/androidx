@@ -26,6 +26,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.MediumTest
 import com.google.common.truth.Truth.assertThat
@@ -522,6 +523,118 @@ class TransformingLazyColumnScrollTest {
                         .isEqualTo(expectedOffscreen + 15)
                 }
             }
+        }
+    }
+
+    @Test
+    fun anchorItemScrollProgressAndTransformedHeight_updatesImmediatelyOnScroll() {
+        val containerSizePx = 200
+        val itemHeightPx = 140
+        rule.setContent {
+            state =
+                rememberTransformingLazyColumnState(
+                    initialAnchorItemIndex = 2,
+                    initialAnchorItemScrollOffset = 0,
+                )
+            with(rule.density) {
+                TransformingLazyColumn(
+                    modifier = Modifier.height(containerSizePx.toDp()).testTag(lazyListTag),
+                    state = state,
+                    verticalArrangement = Arrangement.spacedBy(0.dp),
+                ) {
+                    items(10) {
+                        Spacer(
+                            modifier =
+                                Modifier.height(itemHeightPx.toDp()).transformedHeight {
+                                    measuredHeight,
+                                    scrollProgress ->
+                                    (measuredHeight *
+                                            (0.5f +
+                                                2f *
+                                                    scrollProgress.topOffsetFraction.coerceIn(
+                                                        0f,
+                                                        0.25f,
+                                                    )))
+                                        .roundToInt()
+                                }
+                        )
+                    }
+                }
+            }
+        }
+
+        rule.runOnIdle { state.dispatchRawDelta(10f) }
+
+        rule.runOnIdle {
+            assertThat(state.anchorItemIndex).isEqualTo(2)
+            val item2 = state.layoutInfo.visibleItems.first { it.index == 2 }
+            val item3 = state.layoutInfo.visibleItems.first { it.index == 3 }
+            assertThat(item2.scrollProgress.topOffsetFraction)
+                .isWithin(0.001f)
+                .of(item2.offset.toFloat() / containerSizePx)
+            val expectedTransformedHeight =
+                (itemHeightPx *
+                        (0.5f + 2f * item2.scrollProgress.topOffsetFraction.coerceIn(0f, 0.25f)))
+                    .roundToInt()
+            assertThat(item2.transformedHeight).isEqualTo(expectedTransformedHeight)
+            assertThat(item3.offset).isEqualTo(item2.offset + item2.transformedHeight)
+        }
+    }
+
+    @Test
+    fun anchorItemShrinksAboveCenterOnScroll_updatesAnchorImmediately() {
+        val containerSizePx = 200
+        val itemHeightPx = 120
+        rule.setContent {
+            state =
+                rememberTransformingLazyColumnState(
+                    initialAnchorItemIndex = 2,
+                    initialAnchorItemScrollOffset = 0,
+                )
+            with(rule.density) {
+                TransformingLazyColumn(
+                    modifier = Modifier.height(containerSizePx.toDp()).testTag(lazyListTag),
+                    state = state,
+                    verticalArrangement = Arrangement.spacedBy(0.dp),
+                ) {
+                    items(10) {
+                        Spacer(
+                            modifier =
+                                Modifier.height(itemHeightPx.toDp()).transformedHeight {
+                                    measuredHeight,
+                                    scrollProgress ->
+                                    if (
+                                        scrollProgress.topOffsetFraction < 0.1f &&
+                                            scrollProgress.bottomOffsetFraction < 0.7f
+                                    ) {
+                                        measuredHeight / 2
+                                    } else {
+                                        measuredHeight
+                                    }
+                                }
+                        )
+                    }
+                }
+            }
+        }
+
+        rule.runOnIdle { state.dispatchRawDelta(35f) }
+
+        var item2ScrollProgressBeforeRemeasure: TransformingLazyColumnItemScrollProgress? = null
+        var item2OffsetBeforeRemeasure = 0
+        rule.runOnIdle {
+            assertThat(state.anchorItemIndex).isEqualTo(3)
+            val item2 = state.layoutInfo.visibleItems.first { it.index == 2 }
+            item2ScrollProgressBeforeRemeasure = item2.scrollProgress
+            item2OffsetBeforeRemeasure = item2.offset
+            state.remeasurement?.forceRemeasure()
+        }
+
+        rule.runOnIdle {
+            assertThat(state.anchorItemIndex).isEqualTo(3)
+            val item2 = state.layoutInfo.visibleItems.first { it.index == 2 }
+            assertThat(item2.scrollProgress).isEqualTo(item2ScrollProgressBeforeRemeasure)
+            assertThat(item2.offset).isEqualTo(item2OffsetBeforeRemeasure)
         }
     }
 
