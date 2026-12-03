@@ -310,6 +310,104 @@ public final class CompositionalLinearMeasure {
     }
 
     /**
+     * Computes intrinsic size along {@code queryHoriz ? width : height} for a linear container
+     * oriented along {@code linearHoriz ? horizontal : vertical}, matching Jetpack Compose
+     * {@code IntrinsicMeasureBlocks.kt}.
+     */
+    public static float computeLinearIntrinsic(
+            boolean linearHoriz,
+            int mainPos,
+            float rawSpacedBy,
+            @NonNull ArrayList<Component> children,
+            @NonNull PaintContext context,
+            boolean queryHoriz,
+            boolean isMax,
+            float crossAvailable) {
+        RemoteContext rc = context.getContext();
+        float sp = effectiveMeasureSpacing(mainPos, rawSpacedBy, context);
+
+        if (linearHoriz == queryHoriz) {
+            float fixedMain = 0f;
+            float weightUnitSpace = 0f;
+            float totalWeight = 0f;
+            int activeCount = 0;
+            for (int i = 0; i < children.size(); i++) {
+                Component c = children.get(i);
+                if (Component.Visibility.isGone(c.getMeasureVisibility(rc))) {
+                    continue;
+                }
+                activeCount++;
+                float wt = getMainWeight(c, linearHoriz, rc);
+                float childMain =
+                        CompositionalMeasurePolicy.computeIntrinsic(
+                                c, context, queryHoriz, isMax, crossAvailable);
+                if (wt > 0f) {
+                    totalWeight += wt;
+                    weightUnitSpace = Math.max(weightUnitSpace, childMain / wt);
+                } else {
+                    fixedMain += childMain;
+                }
+            }
+            float gaps = activeCount > 1 ? sp * (activeCount - 1) : 0f;
+            return fixedMain + weightUnitSpace * totalWeight + gaps;
+        }
+
+        float fixedMain = 0f;
+        float maxCross = 0f;
+        float totalWeight = 0f;
+        int fixedActiveCount = 0;
+        int weightedCount = 0;
+        for (int i = 0; i < children.size(); i++) {
+            Component c = children.get(i);
+            if (Component.Visibility.isGone(c.getMeasureVisibility(rc))) {
+                continue;
+            }
+            float wt = getMainWeight(c, linearHoriz, rc);
+            if (wt > 0f) {
+                totalWeight += wt;
+                weightedCount++;
+                continue;
+            }
+            float childMain =
+                    CompositionalMeasurePolicy.computeIntrinsic(
+                            c, context, linearHoriz, isMax, Float.MAX_VALUE);
+            fixedMain += childMain;
+            fixedActiveCount++;
+            float childCross =
+                    CompositionalMeasurePolicy.computeIntrinsic(
+                            c, context, queryHoriz, isMax, childMain);
+            maxCross = Math.max(maxCross, childCross);
+        }
+
+        if (weightedCount > 0) {
+            int totalActive = fixedActiveCount + weightedCount;
+            float gaps = totalActive > 1 ? sp * (totalActive - 1) : 0f;
+            boolean unbounded = CompositionalMeasurePolicy.isUnbounded(crossAvailable);
+            float remForWeights =
+                    unbounded ? Float.MAX_VALUE : Math.max(0f, crossAvailable - fixedMain - gaps);
+            for (int i = 0; i < children.size(); i++) {
+                Component c = children.get(i);
+                if (Component.Visibility.isGone(c.getMeasureVisibility(rc))) {
+                    continue;
+                }
+                float wt = getMainWeight(c, linearHoriz, rc);
+                if (wt <= 0f) {
+                    continue;
+                }
+                float alloc =
+                        unbounded
+                                ? Float.MAX_VALUE
+                                : (totalWeight > 0f ? (wt * remForWeights) / totalWeight : 0f);
+                float childCross =
+                        CompositionalMeasurePolicy.computeIntrinsic(
+                                c, context, queryHoriz, isMax, alloc);
+                maxCross = Math.max(maxCross, childCross);
+            }
+        }
+        return maxCross;
+    }
+
+    /**
      * Measures a linear list of children along {@code horizontal ? X : Y} under exact
      * post-modifier constraints, writing final inner {@code (w, h)} to {@code outSize}.
      *

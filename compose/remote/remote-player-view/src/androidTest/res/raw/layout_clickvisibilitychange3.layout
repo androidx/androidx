@@ -6,7 +6,7 @@ ROOT [-2:-1] = [0.0, 0.0, 400.0, 400.0] VISIBLE
     ROW [4:-1] = [0.0, 0.0, 16.0, 16.0] VISIBLE
       MODIFIERS
         PADDING = [8.0, 8.0, 8.0, 8.0]
-      BOX [2:-1] = [0.0, -100.0, 200.0, 200.0] GONE
+      BOX [2:-1] = [0.0, 0.0, 200.0, 200.0] GONE
         MODIFIERS
           WIDTH = 200.0
           HEIGHT = 200.0

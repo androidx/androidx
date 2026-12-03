@@ -18,6 +18,7 @@ package androidx.compose.remote.core.input
 
 import androidx.compose.remote.core.CoreDocument
 import androidx.compose.remote.core.Operation
+import androidx.compose.remote.core.PaintContext
 import androidx.compose.remote.core.RemoteContext
 import androidx.compose.remote.core.WireBuffer
 import androidx.compose.remote.core.events.Event
@@ -37,8 +38,18 @@ import androidx.compose.remote.core.operations.PointerInputTestContext
 import androidx.compose.remote.core.operations.layout.ClickModifierOperation2
 import androidx.compose.remote.core.operations.layout.RootLayoutComponent
 import androidx.compose.remote.core.operations.layout.managers.BoxLayout
+import androidx.compose.remote.core.operations.layout.managers.LayoutManager
+import androidx.compose.remote.core.operations.layout.measure.MeasurePass
+import androidx.compose.remote.core.operations.layout.modifiers.DimensionModifierOperation
+import androidx.compose.remote.core.operations.layout.modifiers.EventHandlerModifierOperation
+import androidx.compose.remote.core.operations.layout.modifiers.HeightModifierOperation
+import androidx.compose.remote.core.operations.layout.modifiers.PaddingModifierOperation
+import androidx.compose.remote.core.operations.layout.modifiers.RippleModifierOperation2
+import androidx.compose.remote.core.operations.layout.modifiers.WidthModifierOperation
 import com.google.common.truth.Truth.assertThat
 import kotlin.test.Test
+import org.mockito.kotlin.doReturn
+import org.mockito.kotlin.mock
 
 /**
  * One [PointerInputRouter] serves every document that a player shows. It must send the events to
@@ -221,9 +232,96 @@ class PointerInputRouterDocumentTest {
             .inOrder()
     }
 
+    @Test
+    fun `eventHandler with padding hits padding and uses outer origin`() {
+        // Arrange - Root(100x100) > Box(100x100, padding(20), onPointer(DOWN -> xId, yId)).
+        val xId = 101
+        val yId = 102
+        val downFilter =
+            MetadataUtil.pack(POINTER_PASS_MAIN, POINTER_SUBTYPE_DOWN, POINTER_STATUS_NOT_CONSUMED)
+        val box =
+            BoxLayout(null, 1, 0, 0f, 0f, 0f, 0f, 0, 0).apply {
+                mList.add(WidthModifierOperation(DimensionModifierOperation.Type.EXACT, 100f))
+                mList.add(HeightModifierOperation(DimensionModifierOperation.Type.EXACT, 100f))
+                mList.add(PaddingModifierOperation(20f, 20f, 20f, 20f))
+                mList.add(
+                    EventHandlerModifierOperation(
+                        EVENT_TYPE_POINTER,
+                        downFilter,
+                        POINTER_STATUS_NOT_CONSUMED,
+                        intArrayOf(0, xId, yId),
+                        null,
+                    )
+                )
+            }
+        val document = measureCompositionalBox(box)
+
+        // Act - Tap inside the 20px padding.
+        router.routeEvent(context, document, pointerEvent(POINTER_SUBTYPE_DOWN, x = 10f, y = 15f))
+        router.routeEvent(context, document, pointerEvent(POINTER_SUBTYPE_UP, x = 10f, y = 15f))
+
+        // Assert - EventHandlerModifierOperation receives component outer-bounds coordinates.
+        assertThat(context.getFloat(xId)).isEqualTo(10f)
+        assertThat(context.getFloat(yId)).isEqualTo(15f)
+    }
+
+    @Test
+    fun `decorator ripple after padding uses modifier frame`() {
+        // Arrange - Root(100x100) > Box(100x100, padding(20), ripple).
+        val ripple = RippleModifierOperation2()
+        val box =
+            BoxLayout(null, 1, 0, 0f, 0f, 0f, 0f, 0, 0).apply {
+                mList.add(WidthModifierOperation(DimensionModifierOperation.Type.EXACT, 100f))
+                mList.add(HeightModifierOperation(DimensionModifierOperation.Type.EXACT, 100f))
+                mList.add(PaddingModifierOperation(20f, 20f, 20f, 20f))
+                mList.add(ripple)
+            }
+        val document = measureCompositionalBox(box)
+
+        // Act 1 - Tap inside the 20px padding (outside the 60x60 ripple frame).
+        router.routeEvent(context, document, pointerEvent(POINTER_SUBTYPE_DOWN, x = 10f, y = 15f))
+        router.routeEvent(context, document, pointerEvent(POINTER_SUBTYPE_UP, x = 10f, y = 15f))
+        assertThat(ripple.isRippleActive).isFalse()
+
+        // Act 2 - Tap inside the padded ripple frame.
+        router.routeEvent(context, document, pointerEvent(POINTER_SUBTYPE_DOWN, x = 50f, y = 55f))
+        assertThat(ripple.isRippleActive).isTrue()
+        assertThat(ripple.isPointerDown).isTrue()
+        router.routeEvent(context, document, pointerEvent(POINTER_SUBTYPE_UP, x = 50f, y = 55f))
+    }
+
     // ------------------------------------------------------------------------------------------
     // Helpers
     // ------------------------------------------------------------------------------------------
+
+    private fun measureCompositionalBox(box: BoxLayout): CoreDocument {
+        val root =
+            RootLayoutComponent(0, 0f, 0f, 100f, 100f, null, 0).apply {
+                box.setParent(this)
+                box.inflate()
+                mList.add(box)
+            }
+        val document =
+            object : CoreDocument() {
+                    override fun getRootLayoutComponent(): RootLayoutComponent = root
+                }
+                .apply { setMeasureVersion(LayoutManager.COMPOSITIONAL_MEASURE) }
+        context.setDocument(document)
+        context.setTouchVersion(LayoutManager.FIX_TOUCH_EVENT)
+        val paintContext =
+            mock<PaintContext> {
+                on { context } doReturn this@PointerInputRouterDocumentTest.context
+                on { getMeasureVersion() } doReturn LayoutManager.COMPOSITIONAL_MEASURE
+            }
+        context.setPaintContext(paintContext)
+        root.setDocument(document)
+        root.inflate()
+        val measure = MeasurePass()
+        box.measure(paintContext, 0f, 100f, 0f, 100f, measure)
+        box.layout(context, measure)
+        assertThat(box.componentModifiers.hasLayoutFrames()).isTrue()
+        return document
+    }
 
     /** A pointer event handler that records the pass of each event it gets. */
     private class PassRecordingHandler : Operation(), EventHandler {

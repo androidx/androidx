@@ -22,9 +22,12 @@ import androidx.compose.remote.core.RemoteContext;
 import androidx.compose.remote.core.VariableSupport;
 import androidx.compose.remote.core.WireBuffer;
 import androidx.compose.remote.core.operations.Utils;
+import androidx.compose.remote.core.operations.layout.LayoutComponent;
+import androidx.compose.remote.core.operations.layout.managers.LayoutManager;
 import androidx.compose.remote.core.operations.utilities.StringSerializer;
 
 import org.jspecify.annotations.NonNull;
+import org.jspecify.annotations.Nullable;
 
 /** Helper class to set the min / max dimension on a component */
 @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
@@ -36,6 +39,12 @@ public abstract class DimensionInModifierOperation extends Operation
     float mV2;
     float mValue1;
     float mValue2;
+    private @Nullable LayoutComponent mParent;
+
+    /** Associates this constraint modifier with its owning {@link LayoutComponent}. */
+    public void setParent(@Nullable LayoutComponent parent) {
+        mParent = parent;
+    }
 
     public DimensionInModifierOperation(int opcode, float min, float max) {
         mOpCode = opcode;
@@ -51,6 +60,8 @@ public abstract class DimensionInModifierOperation extends Operation
 
     @Override
     public void updateVariables(@NonNull RemoteContext context) {
+        float prevV1 = mV1;
+        float prevV2 = mV2;
         mV1 = Float.isNaN(mValue1) ? context.getFloat(Utils.idFromNan(mValue1)) : mValue1;
         mV2 = Float.isNaN(mValue2) ? context.getFloat(Utils.idFromNan(mValue2)) : mValue2;
         if (context.getDensityBehavior() != CoreDocument.DENSITY_BEHAVIOR_PIXELS) {
@@ -62,6 +73,15 @@ public abstract class DimensionInModifierOperation extends Operation
                 mV2 = mV2 * density;
             }
         }
+        if (LayoutManager.isCompositionalMeasure(context)
+                && (Float.compare(prevV1, mV1) != 0 || Float.compare(prevV2, mV2) != 0)) {
+            if (mParent != null) {
+                mParent.invalidateMeasure();
+            } else if (context.getDocument() != null
+                    && context.getDocument().getRootLayoutComponent() != null) {
+                context.getDocument().getRootLayoutComponent().invalidateMeasure();
+            }
+        }
     }
 
     @Override
@@ -71,6 +91,10 @@ public abstract class DimensionInModifierOperation extends Operation
         }
         if (Float.isNaN(mValue2)) {
             context.listensTo(Utils.idFromNan(mValue2), this);
+        }
+        if (LayoutManager.isCompositionalMeasure(context)
+                && context.getDensityBehavior() != CoreDocument.DENSITY_BEHAVIOR_PIXELS) {
+            context.listensTo(RemoteContext.ID_DENSITY, this);
         }
     }
 

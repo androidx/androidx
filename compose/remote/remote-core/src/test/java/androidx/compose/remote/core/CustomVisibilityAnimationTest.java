@@ -17,8 +17,8 @@
 package androidx.compose.remote.core;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
-import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 import androidx.compose.remote.core.operations.DrawCircle;
@@ -82,6 +82,17 @@ public class CustomVisibilityAnimationTest {
         }
     }
 
+    private static boolean hasActiveAnimation(@NonNull Component c) {
+        return c.mComponentAnimation != null || c.mAnimateMeasure != null;
+    }
+
+    private static boolean isAnimationDone(@NonNull Component c, long nowMs) {
+        if (c.mComponentAnimation != null) {
+            return c.mComponentAnimation.isDone(nowMs);
+        }
+        return c.mAnimateMeasure == null || c.mAnimateMeasure.isDone();
+    }
+
     @Test
     public void testCustomExitAnimationExecution() {
         RemoteComposeBuffer buffer = new RemoteComposeBuffer();
@@ -141,26 +152,28 @@ public class CustomVisibilityAnimationTest {
         assertEquals(Component.Visibility.VISIBLE, box.mVisibility);
         assertEquals(100f, box.getWidth(), 0.01f);
         assertEquals(100f, box.getHeight(), 0.01f);
-        assertNull("No animation should be active before trigger", box.mAnimateMeasure);
+        assertFalse("No animation should be active before trigger", hasActiveAnimation(box));
 
         // Enable animations and trigger visibility change to GONE
         context.setAnimationEnabled(true);
         context.loadInteger(550, Component.Visibility.GONE);
 
-        // Measure pass to register target visibility change and start AnimateMeasure
+        // Measure pass to register target visibility change and start animation
         context.currentTime = 1000L;
         doc.measure(context, 0f, 400f, 0f, 400f);
         doc.paint(context, 0);
 
-        assertNotNull("AnimateMeasure should be created on visibility change", box.mAnimateMeasure);
+        assertTrue("Animation should be created on visibility change", hasActiveAnimation(box));
 
         // Mid-animation: t = 1150 (150ms / 300ms -> ~50% progress)
         context.currentTime = 1150L;
         doc.measure(context, 0f, 400f, 0f, 400f);
         doc.paint(context, 0);
 
-        assertNotNull("AnimateMeasure should still be active at 50%", box.mAnimateMeasure);
-        assertTrue("AnimateMeasure should not be done at 50%", !box.mAnimateMeasure.isDone());
+        assertTrue("Animation should still be active at 50%", hasActiveAnimation(box));
+        assertFalse(
+                "Animation should not be done at 50%",
+                isAnimationDone(box, context.currentTime));
 
         // Verify variable binding for custom animation
         float progress = context.getFloat(500);
@@ -246,7 +259,7 @@ public class CustomVisibilityAnimationTest {
         doc.measure(context, 0f, 400f, 0f, 400f);
         doc.paint(context, 0);
 
-        assertNotNull("AnimateMeasure should be active for enter animation", box.mAnimateMeasure);
+        assertTrue("Animation should be active for enter animation", hasActiveAnimation(box));
 
         // Mid-animation: t = 2200 (200ms / 400ms -> ~50% progress)
         context.currentTime = 2200L;
@@ -334,26 +347,28 @@ public class CustomVisibilityAnimationTest {
         assertEquals(Component.Visibility.VISIBLE, box.mVisibility);
         assertEquals(200f, box.getWidth(), 0.01f);
         assertEquals(100f, box.getHeight(), 0.01f);
-        assertNull(box.mAnimateMeasure);
+        assertFalse(hasActiveAnimation(box));
 
         // Enable animations and trigger visibility change to GONE
         context.setAnimationEnabled(true);
         context.loadInteger(750, Component.Visibility.GONE);
 
-        // Measure pass to register target visibility change and start AnimateMeasure
+        // Measure pass to register target visibility change and start animation
         context.currentTime = 3000L;
         doc.measure(context, 0f, 400f, 0f, 400f);
         doc.paint(context, 0);
 
-        assertNotNull("AnimateMeasure should be active for explosion exit", box.mAnimateMeasure);
+        assertTrue("Animation should be active for explosion exit", hasActiveAnimation(box));
 
         // Mid-animation: t = 3250 (250ms / 500ms -> ~50% progress)
         context.currentTime = 3250L;
         doc.measure(context, 0f, 400f, 0f, 400f);
         doc.paint(context, 0);
 
-        assertNotNull("AnimateMeasure should still be active at 50%", box.mAnimateMeasure);
-        assertTrue("AnimateMeasure should not be done at 50%", !box.mAnimateMeasure.isDone());
+        assertTrue("Animation should still be active at 50%", hasActiveAnimation(box));
+        assertFalse(
+                "Animation should not be done at 50%",
+                isAnimationDone(box, context.currentTime));
 
         // Verify particle function received dynamic progress, width, and height
         float progress = context.getFloat(700);
@@ -434,7 +449,7 @@ public class CustomVisibilityAnimationTest {
         Component box = doc.getComponent(40);
         assertNotNull(box);
         assertEquals(Component.Visibility.VISIBLE, box.mVisibility);
-        assertNull(box.mAnimateMeasure);
+        assertFalse(hasActiveAnimation(box));
 
         // Enable animations and trigger exit to GONE
         context.setAnimationEnabled(true);
@@ -443,7 +458,7 @@ public class CustomVisibilityAnimationTest {
         doc.measure(context, 0f, 400f, 0f, 400f);
         doc.paint(context, 0);
 
-        assertNotNull(box.mAnimateMeasure);
+        assertTrue(hasActiveAnimation(box));
 
         // Mid-animation at 50%
         context.currentTime = 4325L;
@@ -519,7 +534,7 @@ public class CustomVisibilityAnimationTest {
         Component box = doc.getComponent(50);
         assertNotNull(box);
         assertEquals(Component.Visibility.GONE, box.mVisibility);
-        assertNull(box.mAnimateMeasure);
+        assertFalse(hasActiveAnimation(box));
 
         // Enable animations and trigger enter to VISIBLE
         context.setAnimationEnabled(true);
@@ -528,7 +543,7 @@ public class CustomVisibilityAnimationTest {
         doc.measure(context, 0f, 400f, 0f, 400f);
         doc.paint(context, 0);
 
-        assertNotNull(box.mAnimateMeasure);
+        assertTrue(hasActiveAnimation(box));
 
         // Mid-animation
         context.currentTime = 5300L;
@@ -784,7 +799,7 @@ public class CustomVisibilityAnimationTest {
         Component box = doc.getComponent(60);
         assertNotNull(box);
         assertEquals(Component.Visibility.VISIBLE, box.mVisibility);
-        assertNull(box.mAnimateMeasure);
+        assertFalse(hasActiveAnimation(box));
 
         // 1. Toggle VISIBLE -> GONE at t=1000
         context.setAnimationEnabled(true);
@@ -792,14 +807,14 @@ public class CustomVisibilityAnimationTest {
         context.currentTime = 1000L;
         doc.measure(context, 0f, 400f, 0f, 400f);
         doc.paint(context, 0);
-        assertNotNull(box.mAnimateMeasure);
+        assertTrue(hasActiveAnimation(box));
 
         // 2. Halfway through exit animation (t=1250), toggle back GONE -> VISIBLE
         context.loadInteger(960, Component.Visibility.VISIBLE);
         context.currentTime = 1250L;
         doc.measure(context, 0f, 400f, 0f, 400f);
         doc.paint(context, 0);
-        assertNotNull("Animation should still be active after retargeting", box.mAnimateMeasure);
+        assertTrue("Animation should still be active after retargeting", hasActiveAnimation(box));
         assertEquals(
                 "Component visibility should reflect updated target",
                 Component.Visibility.VISIBLE,
@@ -808,16 +823,16 @@ public class CustomVisibilityAnimationTest {
         // 3. Advance past completion of the retargeted animation (t=1800)
         context.currentTime = 1800L;
         doc.paint(context, 0);
-        assertNull("Animation should be finished and cleared at t=1800", box.mAnimateMeasure);
+        assertFalse("Animation should be finished and cleared at t=1800", hasActiveAnimation(box));
         assertEquals(Component.Visibility.VISIBLE, box.mVisibility);
 
         // 4. Subsequent measure/paint pass must NOT start a duplicate animation
         context.currentTime = 1850L;
         doc.measure(context, 0f, 400f, 0f, 400f);
         doc.paint(context, 0);
-        assertNull(
+        assertFalse(
                 "No duplicate animation should start after completion",
-                box.mAnimateMeasure);
+                hasActiveAnimation(box));
     }
 
     @Test

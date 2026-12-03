@@ -583,6 +583,11 @@ public class Component extends PaintOperation
         mComponentValues.add(v);
     }
 
+    /** Returns true if any {@link ComponentValue} observers are attached to this component. */
+    public boolean hasComponentValues() {
+        return !mComponentValues.isEmpty();
+    }
+
     /**
      * Returns the min intrinsic width of the layout
      *

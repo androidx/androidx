@@ -33,8 +33,9 @@ class DimensionConstraintsTest : BaseLayoutTest() {
             arrayListOf<TestOperation>(
                 TestLayout {
                     column(Modifier.fillMaxSize().background(Color.YELLOW)) {
-                        // This box should be 400px wide because of requiredWidthIn,
-                        // even if it would normally be 100px.
+                        // Under compositional measure (Compose Placeable semantics),
+                        // requiredWidthIn measures inner content at [400, 500] -> 400px wide
+                        // centered at x = -150, while coercing parent-visible size to width(100).
                         box(
                             Modifier.componentId(2)
                                 .width(100)
@@ -42,8 +43,8 @@ class DimensionConstraintsTest : BaseLayoutTest() {
                                 .requiredWidthIn(400f, 500f)
                                 .background(Color.RED)
                         )
-                        // This box should be 500px wide because of requiredWidthIn,
-                        // even if it would normally be 800px.
+                        // Inner content measures at [400, 500] -> 400px wide centered at x = +200,
+                        // while coercing the parent-visible box size back into width(800).
                         box(
                             Modifier.componentId(3)
                                 .width(800)
@@ -53,8 +54,10 @@ class DimensionConstraintsTest : BaseLayoutTest() {
                         )
                     }
                 },
-                validateSize(2, 400f, 100f),
-                validateSize(3, 500f, 100f),
+                validateSize(2, 100f, 100f),
+                validateBackgroundFrame(2, -150f, 0f, 400f, 100f),
+                validateSize(3, 800f, 100f),
+                validateBackgroundFrame(3, 200f, 0f, 400f, 100f),
                 CaptureComponentTree(),
             )
         checkLayout(
@@ -73,7 +76,8 @@ class DimensionConstraintsTest : BaseLayoutTest() {
             arrayListOf<TestOperation>(
                 TestLayout {
                     row(Modifier.fillMaxSize().background(Color.YELLOW)) {
-                        // This box should be 400px high because of requiredHeightIn
+                        // Inner content measures at [400, 500] -> 400px high centered at y = -150,
+                        // while parent-visible box size coerces back into height(100).
                         box(
                             Modifier.componentId(2)
                                 .width(100)
@@ -81,7 +85,8 @@ class DimensionConstraintsTest : BaseLayoutTest() {
                                 .requiredHeightIn(400f, 500f)
                                 .background(Color.RED)
                         )
-                        // This box should be 500px high because of requiredHeightIn
+                        // Inner content measures at [400, 500] -> 400px high centered at y = +200,
+                        // while parent-visible box size coerces back into height(800).
                         box(
                             Modifier.componentId(3)
                                 .width(100)
@@ -91,8 +96,10 @@ class DimensionConstraintsTest : BaseLayoutTest() {
                         )
                     }
                 },
-                validateSize(2, 100f, 400f),
-                validateSize(3, 100f, 500f),
+                validateSize(2, 100f, 100f),
+                validateBackgroundFrame(2, 0f, -150f, 100f, 400f),
+                validateSize(3, 100f, 800f),
+                validateBackgroundFrame(3, 0f, 200f, 100f, 400f),
                 CaptureComponentTree(),
             )
         checkLayout(

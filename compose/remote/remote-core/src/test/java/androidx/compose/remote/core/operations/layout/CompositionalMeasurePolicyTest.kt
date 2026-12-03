@@ -19,16 +19,24 @@ package androidx.compose.remote.core.operations.layout
 import androidx.compose.remote.core.CoreDocument
 import androidx.compose.remote.core.Operation
 import androidx.compose.remote.core.PaintContext
+import androidx.compose.remote.core.PaintOperation
 import androidx.compose.remote.core.RemoteClock
 import androidx.compose.remote.core.RemoteContext
+import androidx.compose.remote.core.operations.ComponentValue
+import androidx.compose.remote.core.operations.DrawContent
+import androidx.compose.remote.core.operations.FloatExpression
+import androidx.compose.remote.core.operations.Utils
 import androidx.compose.remote.core.operations.layout.managers.BoxLayout
 import androidx.compose.remote.core.operations.layout.managers.ColumnLayout
+import androidx.compose.remote.core.operations.layout.managers.CoreText
 import androidx.compose.remote.core.operations.layout.managers.LayoutManager
+import androidx.compose.remote.core.operations.layout.managers.RowLayout
 import androidx.compose.remote.core.operations.layout.measure.ComponentMeasurePool
 import androidx.compose.remote.core.operations.layout.measure.MeasurePass
 import androidx.compose.remote.core.operations.layout.modifiers.BackgroundModifierOperation
 import androidx.compose.remote.core.operations.layout.modifiers.DimensionConstraintsModifierOperation
 import androidx.compose.remote.core.operations.layout.modifiers.DimensionModifierOperation
+import androidx.compose.remote.core.operations.layout.modifiers.DrawContentOperation
 import androidx.compose.remote.core.operations.layout.modifiers.HeightModifierOperation
 import androidx.compose.remote.core.operations.layout.modifiers.ModifierOperation
 import androidx.compose.remote.core.operations.layout.modifiers.OffsetModifierOperation
@@ -37,11 +45,14 @@ import androidx.compose.remote.core.operations.layout.modifiers.ScrollModifierOp
 import androidx.compose.remote.core.operations.layout.modifiers.ScrollModifierOperation2
 import androidx.compose.remote.core.operations.layout.modifiers.WidthInModifierOperation
 import androidx.compose.remote.core.operations.layout.modifiers.WidthModifierOperation
+import androidx.compose.remote.core.operations.utilities.AnimatedFloatExpression
 import androidx.compose.remote.core.testing.HeadlessRemoteContext
 import com.google.common.truth.Truth.assertThat
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.junit.runners.JUnit4
+import org.mockito.kotlin.any
+import org.mockito.kotlin.doAnswer
 import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.whenever
@@ -654,5 +665,335 @@ class CompositionalMeasurePolicyTest {
         val afterDoc2 = rc.obtainCompositionalChainState()
         assertThat(afterDoc2).isSameInstanceAs(pooledFromDoc1)
         rc.recycleCompositionalChainState(afterDoc2)
+    }
+
+    @Test
+    fun preMeasureComponentValue_feedsChildWidthInOnFirstPass() {
+        val doc = CoreDocument().apply { setMeasureVersion(LayoutManager.COMPOSITIONAL_MEASURE) }
+        val rc =
+            HeadlessRemoteContext().apply {
+                setDocument(doc)
+                setDensity(1f)
+            }
+        val pc =
+            mock<PaintContext> {
+                on { context } doReturn rc
+                on { getDensity() } doReturn 1f
+                on { getDensityBehavior() } doReturn CoreDocument.DENSITY_BEHAVIOR_PIXELS
+                on { getMeasureVersion() } doReturn LayoutManager.COMPOSITIONAL_MEASURE
+            }
+        rc.setPaintContext(pc)
+
+        val widthVarId = 42
+        val halfWidthVarId = 43
+        rc.loadFloat(widthVarId, 0f)
+        rc.loadFloat(halfWidthVarId, 0f)
+
+        val childLeaf =
+            buildBox(
+                3,
+                listOf(
+                    WidthModifierOperation(DimensionModifierOperation.Type.EXACT, 300f),
+                    HeightModifierOperation(DimensionModifierOperation.Type.EXACT, 40f),
+                ),
+            )
+        val widthInOp = WidthInModifierOperation(0f, Utils.asNan(halfWidthVarId))
+        val childRow =
+            RowLayout(null, 2, -1, 0f, 0f, 0f, 0f, RowLayout.CENTER, RowLayout.CENTER, 0f).apply {
+                mList.add(widthInOp)
+                childLeaf.setParent(this)
+                mList.add(childLeaf)
+                inflate()
+            }
+        widthInOp.registerListening(rc)
+
+        val compVal = ComponentValue(ComponentValue.WIDTH, 1, widthVarId)
+        val halfExpr =
+            FloatExpression(
+                halfWidthVarId,
+                floatArrayOf(Utils.asNan(widthVarId), 0.5f, AnimatedFloatExpression.MUL),
+                null,
+            )
+        halfExpr.registerListening(rc)
+
+        val parentBox =
+            BoxLayout(null, 1, -1, 0f, 0f, 0f, 0f, BoxLayout.CENTER, BoxLayout.CENTER).apply {
+                mList.add(WidthModifierOperation(DimensionModifierOperation.Type.FILL))
+                mList.add(HeightModifierOperation(DimensionModifierOperation.Type.EXACT, 100f))
+                mList.add(compVal)
+                mList.add(halfExpr)
+                childRow.setParent(this)
+                mList.add(childRow)
+                inflate()
+            }
+        parentBox.addComponentValue(compVal)
+
+        val mp = MeasurePass()
+        parentBox.measure(pc, 0f, 500f, 0f, 260f, mp)
+
+        // Parent width = 500 -> ComponentValue updates before measuring childRow -> widthIn max
+        // evaluates to 250 on the very first pass instead of collapsing to 0.
+        assertThat(mp.get(parentBox).w).isEqualTo(500f)
+        assertThat(mp.get(childRow).w).isEqualTo(250f)
+        assertThat(mp.get(childLeaf).w).isEqualTo(250f)
+    }
+
+    @Test
+    fun dynamicWidthInUpdate_invalidatesOwnerMeasure() {
+        val doc = CoreDocument().apply { setMeasureVersion(LayoutManager.COMPOSITIONAL_MEASURE) }
+        val rc =
+            HeadlessRemoteContext().apply {
+                setDocument(doc)
+                setDensity(1f)
+            }
+        val maxVarId = 50
+        rc.loadFloat(maxVarId, 100f)
+
+        val widthIn = WidthInModifierOperation(0f, Utils.asNan(maxVarId))
+        val box = buildBox(1, listOf(widthIn))
+        widthIn.registerListening(rc)
+        widthIn.updateVariables(rc)
+        box.mNeedsMeasure = false
+
+        rc.loadFloat(maxVarId, 180f)
+        widthIn.updateVariables(rc)
+
+        assertThat(widthIn.max).isEqualTo(180f)
+        assertThat(box.mNeedsMeasure).isTrue()
+    }
+
+    @Test
+    fun intrinsicMinHeight_withDownstreamPaddingAndWrappedText_includesPaddingAndMeasuresText() {
+        val doc = CoreDocument().apply { setMeasureVersion(LayoutManager.COMPOSITIONAL_MEASURE) }
+        val rc = HeadlessRemoteContext().apply { setDocument(doc) }
+        val textId = 60
+        rc.loadText(textId, "Long wrapped paragraph")
+        val pc =
+            mock<PaintContext> {
+                on { context } doReturn rc
+                on { getDensity() } doReturn 1f
+                on { getDensityBehavior() } doReturn CoreDocument.DENSITY_BEHAVIOR_PIXELS
+                on { getMeasureVersion() } doReturn LayoutManager.COMPOSITIONAL_MEASURE
+                on { getTextBounds(any(), any(), any(), any(), any()) } doAnswer
+                    { inv ->
+                        val bounds = inv.getArgument<FloatArray>(4)
+                        bounds[0] = 0f
+                        bounds[1] = -20f
+                        bounds[2] = 400f // Forces wrapping at narrower column widths
+                        bounds[3] = 0f
+                        Unit
+                    }
+                on {
+                    layoutComplexText(
+                        any(),
+                        any(),
+                        any(),
+                        any(),
+                        any(),
+                        any(),
+                        any(),
+                        any(),
+                        any(),
+                        any(),
+                        any(),
+                        any(),
+                        any(),
+                        any(),
+                        any(),
+                        any(),
+                        any(),
+                    )
+                } doAnswer
+                    { inv ->
+                        val maxW = inv.getArgument<Float>(6)
+                        val lines = if (maxW < 200f) 4 else 1
+                        object :
+                            androidx.compose.remote.core.RcPlatformServices.ComputedTextLayout {
+                            override fun getWidth(): Float = minOf(maxW, 120f)
+
+                            override fun getHeight(): Float = lines * 20f
+
+                            override fun getVisibleLineCount(): Int = lines
+
+                            override fun isHyphenatedText(): Boolean = false
+                        }
+                    }
+            }
+        rc.setPaintContext(pc)
+
+        val coreText =
+            CoreText(
+                null,
+                4,
+                -1,
+                textId,
+                0xFF000000.toInt(),
+                -1,
+                16f,
+                -1f,
+                -1f,
+                0,
+                400f,
+                -1,
+                CoreText.TEXT_ALIGN_LEFT,
+                CoreText.OVERFLOW_CLIP,
+                Integer.MAX_VALUE,
+                0f,
+                0f,
+                1f,
+                0,
+                0,
+                0,
+                false,
+                false,
+                null,
+                null,
+                false,
+                0,
+                -1,
+            )
+        coreText.inflate()
+        coreText.registerListening(rc)
+        coreText.markDirty()
+
+        val textCol =
+            ColumnLayout(null, 3, -1, 0f, 0f, 0f, 0f, ColumnLayout.START, ColumnLayout.TOP, 0f)
+                .apply {
+                    mList.add(WidthModifierOperation(DimensionModifierOperation.Type.WEIGHT, 1f))
+                    mList.add(PaddingModifierOperation(8f, 8f, 8f, 8f))
+                    coreText.setParent(this)
+                    mList.add(coreText)
+                    inflate()
+                }
+        val divider =
+            buildBox(
+                2,
+                listOf(
+                    WidthModifierOperation(DimensionModifierOperation.Type.EXACT, 2f),
+                    HeightModifierOperation(DimensionModifierOperation.Type.FILL),
+                ),
+            )
+        val row =
+            RowLayout(null, 1, -1, 0f, 0f, 0f, 0f, RowLayout.START, RowLayout.TOP, 0f).apply {
+                mList.add(WidthModifierOperation(DimensionModifierOperation.Type.FILL))
+                mList.add(HeightModifierOperation(DimensionModifierOperation.Type.INTRINSIC_MIN))
+                mList.add(PaddingModifierOperation(0f, 0f, 0f, 4f))
+                divider.setParent(this)
+                textCol.setParent(this)
+                mList.add(divider)
+                mList.add(textCol)
+                inflate()
+            }
+
+        val mp = MeasurePass()
+        row.measure(pc, 0f, 200f, 0f, 500f, mp)
+
+        // Allocated column width = 200 - 2 = 198; inner text width = 198 - 16 = 182 < 200 -> 4
+        // lines = 80px. Column height = 80 + 16 = 96px. Row height = 96 + 4 (bottom pad) = 100px.
+        // Divider fills the 96px inner row height without stretching to 500px or collapsing to 0.
+        assertThat(mp.get(coreText).h).isEqualTo(80f)
+        assertThat(mp.get(textCol).h).isEqualTo(96f)
+        assertThat(mp.get(divider).h).isEqualTo(96f)
+        assertThat(mp.get(row).h).isEqualTo(100f)
+    }
+
+    @Test
+    fun drawWithContent_appliesPrecedingOffsetWithoutDoubleOffsettingContent() {
+        val doc = CoreDocument().apply { setMeasureVersion(LayoutManager.COMPOSITIONAL_MEASURE) }
+        val rc = HeadlessRemoteContext().apply { setDocument(doc) }
+        var curX = 0f
+        var curY = 0f
+        val stack = ArrayDeque<Pair<Float, Float>>()
+        var drawWithContentOrigin: Pair<Float, Float>? = null
+        var childDrawOrigin: Pair<Float, Float>? = null
+
+        val pc =
+            mock<PaintContext> {
+                on { context } doReturn rc
+                on { getDensity() } doReturn 1f
+                on { getDensityBehavior() } doReturn CoreDocument.DENSITY_BEHAVIOR_PIXELS
+                on { getMeasureVersion() } doReturn LayoutManager.COMPOSITIONAL_MEASURE
+                on { save() } doAnswer
+                    {
+                        stack.addLast(curX to curY)
+                        Unit
+                    }
+                on { restore() } doAnswer
+                    {
+                        val saved = stack.removeLast()
+                        curX = saved.first
+                        curY = saved.second
+                        Unit
+                    }
+                on { translate(any(), any()) } doAnswer
+                    { inv ->
+                        curX += inv.getArgument<Float>(0)
+                        curY += inv.getArgument<Float>(1)
+                        Unit
+                    }
+            }
+        rc.setPaintContext(pc)
+
+        val innerChild =
+            object : BoxLayout(null, 2, -1, 0f, 0f, 0f, 0f, BoxLayout.START, BoxLayout.TOP) {
+                    override fun paintingComponent(context: PaintContext) {
+                        childDrawOrigin = (curX + mX) to (curY + mY)
+                    }
+                }
+                .apply {
+                    mList.add(WidthModifierOperation(DimensionModifierOperation.Type.EXACT, 15f))
+                    mList.add(HeightModifierOperation(DimensionModifierOperation.Type.EXACT, 15f))
+                    inflate()
+                }
+
+        val outerBox =
+            buildBox(
+                1,
+                listOf(
+                    WidthModifierOperation(DimensionModifierOperation.Type.EXACT, 60f),
+                    HeightModifierOperation(DimensionModifierOperation.Type.EXACT, 60f),
+                    OffsetModifierOperation(10f, 10f),
+                    PaddingModifierOperation(12f, 12f, 12f, 12f),
+                    DrawContentOperation(),
+                ),
+                children = listOf(innerChild),
+            )
+
+        val drawContent = DrawContent().apply { setComponent(outerBox) }
+        val canvasOps =
+            CanvasOperations().apply {
+                mList.add(
+                    object : PaintOperation() {
+                        override fun paint(context: PaintContext) {
+                            // Mirrors RemoteComposeNode: translates by preceding padding (12, 12),
+                            // draws, then backs out (-12, -12) around drawContent().
+                            context.save()
+                            context.translate(12f, 12f)
+                            drawWithContentOrigin = curX to curY
+                            context.translate(-12f, -12f)
+                            drawContent.paint(context)
+                            context.translate(12f, 12f)
+                            context.restore()
+                        }
+
+                        override fun write(buffer: androidx.compose.remote.core.WireBuffer) {}
+
+                        override fun serialize(
+                            serializer: androidx.compose.remote.core.serialize.MapSerializer
+                        ) {}
+                    }
+                )
+            }
+        canvasOps.setComponent(outerBox)
+
+        val mp = MeasurePass()
+        outerBox.measure(pc, 0f, 200f, 0f, 200f, mp)
+        outerBox.layout(rc, mp)
+        rc.mode = RemoteContext.ContextMode.PAINT
+        outerBox.paint(pc)
+
+        // Both drawWithContent (after padding) and innerChild see offset(10,10) + padding(12,12).
+        assertThat(drawWithContentOrigin).isEqualTo(22f to 22f)
+        assertThat(childDrawOrigin).isEqualTo(22f to 22f)
     }
 }

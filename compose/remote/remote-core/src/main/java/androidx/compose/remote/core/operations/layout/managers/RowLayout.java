@@ -387,6 +387,23 @@ public class RowLayout extends LayoutManager implements VariableSupport {
     }
 
     @Override
+    public float computeInnerIntrinsicCompositional(
+            @NonNull PaintContext context,
+            boolean horizontal,
+            boolean isMax,
+            float crossAvailable) {
+        return CompositionalLinearMeasure.computeLinearIntrinsic(
+                /* linearHoriz= */ true,
+                mHorizontalPositioning,
+                mOutSpacedBy,
+                mChildrenComponents,
+                context,
+                horizontal,
+                isMax,
+                crossAvailable);
+    }
+
+    @Override
     public void placeChildrenCompositional(
             @NonNull PaintContext context,
             @NonNull MeasurePass measure,

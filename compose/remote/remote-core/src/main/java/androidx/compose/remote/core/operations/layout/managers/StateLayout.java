@@ -27,6 +27,7 @@ import androidx.compose.remote.core.WireBuffer;
 import androidx.compose.remote.core.documentation.DocumentationBuilder;
 import androidx.compose.remote.core.operations.layout.Component;
 import androidx.compose.remote.core.operations.layout.LayoutComponent;
+import androidx.compose.remote.core.operations.layout.managers.policies.CompositionalMeasurePolicy;
 import androidx.compose.remote.core.operations.layout.measure.ComponentMeasure;
 import androidx.compose.remote.core.operations.layout.measure.MeasurePass;
 import androidx.compose.remote.core.operations.layout.measure.Size;
@@ -195,6 +196,20 @@ public class StateLayout extends LayoutManager {
             return components[stateIndex];
         }
         return null;
+    }
+
+    @Override
+    public float computeInnerIntrinsicCompositional(
+            @NonNull PaintContext context,
+            boolean horizontal,
+            boolean isMax,
+            float crossAvailable) {
+        if (mChildrenComponents.isEmpty()) {
+            return 0f;
+        }
+        LayoutManager layout = getLayout(normalizeLayoutIndex(currentLayoutIndex));
+        return CompositionalMeasurePolicy.computeIntrinsic(
+                layout, context, horizontal, isMax, crossAvailable);
     }
 
     @Override

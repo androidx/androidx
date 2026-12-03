@@ -121,11 +121,12 @@ class LayoutCoreInfrastructureTest {
 
     @Test
     fun measureBeforePaint_syncsMeasureVersion_andPreservesDefaultWhenHeaderAbsent() {
-        assertThat(LayoutManager.DEFAULT_MEASURE_TYPE).isEqualTo(LayoutManager.ENFORCE_CONSTRAINTS)
+        assertThat(LayoutManager.DEFAULT_MEASURE_TYPE)
+            .isEqualTo(LayoutManager.COMPOSITIONAL_MEASURE)
 
         val emptyDoc = CoreDocument()
         emptyDoc.initFromBuffer(RemoteComposeBuffer())
-        assertThat(emptyDoc.measureVersion).isEqualTo(LayoutManager.ENFORCE_CONSTRAINTS)
+        assertThat(emptyDoc.measureVersion).isEqualTo(LayoutManager.COMPOSITIONAL_MEASURE)
 
         // Document with explicit compositional measure version syncs PaintContext during measure().
         val compBuffer = RemoteComposeBuffer()
@@ -142,6 +143,22 @@ class LayoutCoreInfrastructureTest {
         compPc.measureVersion = 0
         compDoc.measure(compRc, 0f, 400f, 0f, 400f)
         assertThat(compPc.measureVersion).isEqualTo(LayoutManager.COMPOSITIONAL_MEASURE)
+
+        // Explicit opt-out to ENFORCE_CONSTRAINTS (version 4) is preserved and synced.
+        val legacyBuffer = RemoteComposeBuffer()
+        legacyBuffer.addHeader(
+            shortArrayOf(Header.DOC_WIDTH, Header.DOC_HEIGHT, Header.FEATURE_MEASURE_VERSION),
+            arrayOf<Any>(400, 400, LayoutManager.ENFORCE_CONSTRAINTS),
+        )
+        legacyBuffer.addRootStart()
+        legacyBuffer.addContainerEnd()
+        val legacyDoc = CoreDocument()
+        legacyDoc.initFromBuffer(legacyBuffer)
+        assertThat(legacyDoc.measureVersion).isEqualTo(LayoutManager.ENFORCE_CONSTRAINTS)
+        val (legacyRc, legacyPc) = makeMockContext(legacyDoc)
+        legacyPc.measureVersion = 0
+        legacyDoc.measure(legacyRc, 0f, 400f, 0f, 400f)
+        assertThat(legacyPc.measureVersion).isEqualTo(LayoutManager.ENFORCE_CONSTRAINTS)
 
         // Negative measureVersion clamps safely to 0 without ArrayIndexOutOfBoundsException.
         val negDoc = CoreDocument()
