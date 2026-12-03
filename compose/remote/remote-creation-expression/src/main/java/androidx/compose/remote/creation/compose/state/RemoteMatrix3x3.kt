@@ -56,8 +56,9 @@ public sealed interface RemoteMatrix3x3 : RemoteValue<Any> {
          *
          * @param angle The angle of rotation.
          */
-        public fun createRotate(angle: RemoteFloat): RemoteMatrix3x3 =
-            RemoteMatrix3x3Impl(
+        public fun createRotate(angle: RemoteFloat): RemoteMatrix3x3 {
+            if (angle.constantValueOrNull == 0f) return createIdentity()
+            return RemoteMatrix3x3Impl(
                 cacheKey = RemoteOperationCacheKey.create(MatrixOperationKey.ROTATE, angle),
                 arrayProvider = { creationState ->
                     floatArrayOf(
@@ -66,14 +67,16 @@ public sealed interface RemoteMatrix3x3 : RemoteValue<Any> {
                     )
                 },
             )
+        }
 
         /**
          * Creates a [RemoteMatrix3x3] that translates along the X-axis.
          *
          * @param x The distance to translate along the X-axis.
          */
-        public fun createTranslateX(x: RemoteFloat): RemoteMatrix3x3 =
-            RemoteMatrix3x3Impl(
+        public fun createTranslateX(x: RemoteFloat): RemoteMatrix3x3 {
+            if (x.constantValueOrNull == 0f) return createIdentity()
+            return RemoteMatrix3x3Impl(
                 cacheKey = RemoteOperationCacheKey.create(MatrixOperationKey.TRANSLATE_X, x),
                 arrayProvider = { creationState ->
                     floatArrayOf(
@@ -82,14 +85,16 @@ public sealed interface RemoteMatrix3x3 : RemoteValue<Any> {
                     )
                 },
             )
+        }
 
         /**
          * Creates a [RemoteMatrix3x3] that translates along the Y-axis.
          *
          * @param y The distance to translate along the Y-axis.
          */
-        public fun createTranslateY(y: RemoteFloat): RemoteMatrix3x3 =
-            RemoteMatrix3x3Impl(
+        public fun createTranslateY(y: RemoteFloat): RemoteMatrix3x3 {
+            if (y.constantValueOrNull == 0f) return createIdentity()
+            return RemoteMatrix3x3Impl(
                 cacheKey = RemoteOperationCacheKey.create(MatrixOperationKey.TRANSLATE_Y, y),
                 arrayProvider = { creationState ->
                     floatArrayOf(
@@ -98,6 +103,7 @@ public sealed interface RemoteMatrix3x3 : RemoteValue<Any> {
                     )
                 },
             )
+        }
 
         /**
          * Creates a [RemoteMatrix3x3] that translates along the X-axis and the Y-axis.
@@ -105,8 +111,13 @@ public sealed interface RemoteMatrix3x3 : RemoteValue<Any> {
          * @param x The distance to translate along the X-axis.
          * @param y The distance to translate along the Y-axis.
          */
-        public fun createTranslateXy(x: RemoteFloat, y: RemoteFloat): RemoteMatrix3x3 =
-            RemoteMatrix3x3Impl(
+        public fun createTranslateXy(x: RemoteFloat, y: RemoteFloat): RemoteMatrix3x3 {
+            val cX = x.constantValueOrNull
+            val cY = y.constantValueOrNull
+            if (cX == 0f && cY == 0f) return createIdentity()
+            if (cY == 0f) return createTranslateX(x)
+            if (cX == 0f) return createTranslateY(y)
+            return RemoteMatrix3x3Impl(
                 cacheKey = RemoteOperationCacheKey.create(MatrixOperationKey.TRANSLATE_XY, x, y),
                 arrayProvider = { creationState ->
                     floatArrayOf(
@@ -116,14 +127,16 @@ public sealed interface RemoteMatrix3x3 : RemoteValue<Any> {
                     )
                 },
             )
+        }
 
         /**
          * Creates a [RemoteMatrix3x3] that scales along the X-axis.
          *
          * @param scale The scaling factor.
          */
-        public fun createScaleX(scale: RemoteFloat): RemoteMatrix3x3 =
-            RemoteMatrix3x3Impl(
+        public fun createScaleX(scale: RemoteFloat): RemoteMatrix3x3 {
+            if (scale.constantValueOrNull == 1f) return createIdentity()
+            return RemoteMatrix3x3Impl(
                 cacheKey = RemoteOperationCacheKey.create(MatrixOperationKey.SCALE_X, scale),
                 arrayProvider = { creationState ->
                     floatArrayOf(
@@ -132,14 +145,16 @@ public sealed interface RemoteMatrix3x3 : RemoteValue<Any> {
                     )
                 },
             )
+        }
 
         /**
          * Creates a [RemoteMatrix3x3] that scales along the Y-axis.
          *
          * @param scale The scaling factor.
          */
-        public fun createScaleY(scale: RemoteFloat): RemoteMatrix3x3 =
-            RemoteMatrix3x3Impl(
+        public fun createScaleY(scale: RemoteFloat): RemoteMatrix3x3 {
+            if (scale.constantValueOrNull == 1f) return createIdentity()
+            return RemoteMatrix3x3Impl(
                 cacheKey = RemoteOperationCacheKey.create(MatrixOperationKey.SCALE_Y, scale),
                 arrayProvider = { creationState ->
                     floatArrayOf(
@@ -148,6 +163,7 @@ public sealed interface RemoteMatrix3x3 : RemoteValue<Any> {
                     )
                 },
             )
+        }
 
         /**
          * Creates a [RemoteMatrix3x3] that rotates around a pivot point on the Z-plane.
@@ -160,8 +176,22 @@ public sealed interface RemoteMatrix3x3 : RemoteValue<Any> {
             angle: RemoteFloat,
             centerX: RemoteFloat,
             centerY: RemoteFloat,
-        ): RemoteMatrix3x3 =
-            RemoteMatrix3x3Impl(
+        ): RemoteMatrix3x3 {
+            if (
+                angle.constantValueOrNull == 0f &&
+                    FloatAlgebra.isSafeToCancel(centerX) &&
+                    FloatAlgebra.isSafeToCancel(centerY)
+            ) {
+                return createIdentity()
+            }
+            if (
+                centerX.constantValueOrNull == 0f &&
+                    centerY.constantValueOrNull == 0f &&
+                    FloatAlgebra.isSafeToCancel(angle)
+            ) {
+                return createRotate(angle)
+            }
+            return RemoteMatrix3x3Impl(
                 cacheKey =
                     RemoteOperationCacheKey.create(
                         MatrixOperationKey.ROTATION_AROUND,
@@ -178,6 +208,7 @@ public sealed interface RemoteMatrix3x3 : RemoteValue<Any> {
                     )
                 },
             )
+        }
     }
 }
 
@@ -214,24 +245,37 @@ private class RemoteMatrix3x3Impl(
     override fun times(other: RemoteMatrix3x3): RemoteMatrix3x3 {
         if (isIdentity) return other
         if (other.isIdentity) return this
+        MatrixPeepholes.tryFuseTimes(this, other)?.let {
+            return it
+        }
         val key = RemoteOperationCacheKey.create(MatrixOperationKey.MUL, this, other)
         return RemoteMatrix3x3Impl(
             cacheKey = key,
-            arrayProvider = { creationState ->
-                floatArrayOf(
-                    // Note there is an implicit MatrixOperations.IDENTITY for the first entry,
-                    // see MatrixOperations#eval.
-                    *this@RemoteMatrix3x3Impl.arrayProvider(creationState),
-                    MatrixOperations.IDENTITY,
-                    *other.arrayProvider(creationState),
-                    MatrixOperations.MUL,
-                )
-            },
+            arrayProvider =
+                if (MatrixPeepholes.canPostMultiplyInPlace(other)) {
+                    { creationState ->
+                        floatArrayOf(
+                            *this@RemoteMatrix3x3Impl.arrayProvider(creationState),
+                            *other.arrayProvider(creationState),
+                        )
+                    }
+                } else {
+                    { creationState ->
+                        floatArrayOf(
+                            // Note there is an implicit MatrixOperations.IDENTITY for the first
+                            // entry, see MatrixOperations#eval.
+                            *this@RemoteMatrix3x3Impl.arrayProvider(creationState),
+                            MatrixOperations.IDENTITY,
+                            *other.arrayProvider(creationState),
+                            MatrixOperations.MUL,
+                        )
+                    }
+                },
         )
     }
 }
 
-private enum class MatrixOperationKey(override val precedence: Int = 100) : RemoteOperation {
+internal enum class MatrixOperationKey(override val precedence: Int = 100) : RemoteOperation {
     IDENTITY {
         override fun toDebugString(args: List<RemoteStateCacheKey>): String = "identity()"
     },
