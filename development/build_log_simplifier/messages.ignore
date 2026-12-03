@@ -127,8 +127,6 @@ objc\[[0-9]+\]: Class AMSupportURLSession is implemented in both /usr/lib/libaut
 # > Task :collection:collection-benchmark:assembleAndroidXDarwinBenchmarksReleaseXCFramework
 objc\[[0-9]+\]: Class AMSupportURLConnectionDelegate is implemented in both /usr/lib/libauthinstall\.dylib \([0-9]+x[0-9]+f[0-9]+cf[0-9]+e[0-9]+\) and /System/Library/PrivateFrameworks/MobileDevice\.framework/Versions/A/MobileDevice \([0-9]+x[0-9]+c[0-9]+c[0-9]+\)\. One of the two will be used\. Which one is undefined\.
 objc\[[0-9]+\]: Class AMSupportURLSession is implemented in both /usr/lib/libauthinstall\.dylib \([0-9]+x[0-9]+f[0-9]+cf[0-9]+\) and /System/Library/PrivateFrameworks/MobileDevice\.framework/Versions/A/MobileDevice \([0-9]+x[0-9]+c[0-9]+\)\. One of the two will be used\. Which one is undefined\.
-# > Configure project :annotation:annotation
-w: New 'wasm' target is Work-in-Progress and is subject to change without notice.*
 # > Task :kotlinNpmInstall
 Fetching yarn packages from the offline mirror.*
 # Kotlin executes Yarn with the --ignore-scripts flag: https://github.com/JetBrains/kotlin/blob/master/libraries/tools/kotlin-gradle-plugin/src/common/kotlin/org/jetbrains/kotlin/gradle/targets/js/yarn/YarnBasics.kt
@@ -144,9 +142,6 @@ Failed sysctl call: hw\.nperflevels, Error code: 2
 # > Task :benchmark:benchmark-macro:processReleaseAndroidTestManifest
 \$SUPPORT/benchmark/benchmark\-macro/src/androidTest/AndroidManifest\.xml:[0-9]+:[0-9]+\-[0-9]+:[0-9]+ Warning:
 receiver\#androidx\.profileinstaller\.ProfileInstallReceiver@android:enabled was tagged at AndroidManifest\.xml:[0-9]+ to replace other declarations but no other declaration present
-# > Task :wasmJsBrowserTest, known problem and Jetbrains will filter out in following releases:
-# https://slack-chats.kotlinlang.org/t/21024041/any-suggestiong-how-to-solve-uncaught-in-promise-linkerror-i
-Critical dependency: Accessing import\.meta directly is unsupported.*
 # Comes up after test execution or after Karma attempts to kill the browser and it takes too long
 # Can be ignored as the test is complete by the time the message is printed
 ChromeHeadless was not killed.*
@@ -171,15 +166,9 @@ protected void finalize\(\) \{
 ^C/C\+\+: ninja: warning: bad deps log signature or version; starting over.*
 # https://youtrack.jetbrains.com/issue/KT-77220
 w: file://\$SUPPORT/compose/foundation/foundation/src/commonMain/kotlin/androidx/compose/foundation/text/CoreTextField\.kt:[0-9]+:[0-9]+ Inconsistent target list for lambda annotation: \+androidx\.compose\.runtime\.DontMemoize \[EXPRESSION\] on androidx\.compose\.foundation\.text\.CoreTextField\$lambda\$[0-9]+
-# work/work-runtime/build.gradle b/407640603 and buildSrc:imports:binary-compatibility-validator:compileKotlin b/410631668
-w: Language version 1\.9 is deprecated and its support will be removed in a future version of Kotlin
-# Remove when https://youtrack.jetbrains.com/issue/KT-70013 is fixed, o/w anytime a new entry is added to this list, this message will be printed.
-Calculating task graph as configuration cache cannot be reused because the set of paths ignored in file-system-check input tracking.*
 # b/414775532
 # > Task :compose-hero-benchmarks:pokedex-compose:app:kspReleaseKotlin
 w: \[ksp\] LibraryGlideModules \[\] are included more than once, keeping only one\!
-# b/454595352
-WARNING: The option setting 'android\.kmp\.use\.jvm\.platform\.type=true' is experimental\.
 # b/439073627
 warning Waiting for the other yarn instance to finish.*
 # Kotlinx Benchmark Plugin

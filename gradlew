@@ -276,6 +276,10 @@ function runGradle() {
 
   RETURN_VALUE=0
   set -- "$@" -Dorg.gradle.projectcachedir="$ANDROIDX_PROJECT_CACHE_DIR"
+  DEFAULT_OUT_DIR="$(cd "$SCRIPT_PATH/../.." && pwd -P)/out"
+  if [ "$OUT_DIR" != "$DEFAULT_OUT_DIR" ]; then
+    set -- "$@" -Pkotlin.project.persistent.dir="$OUT_DIR/.kotlin" -Pkotlin.user.home="$OUT_DIR/.kotlin"
+  fi
   # Disabled in Studio until these errors become shown (b/268380971) or computed more quickly (https://github.com/gradle/gradle/issues/23272)
   if [[ " ${@} " =~ " --dependency-verification=" ]]; then
     VERIFICATION_ARGUMENT="" # already specified by caller
