@@ -40,13 +40,14 @@ dependencies {
     implementation(libs.guava)
     implementation(libs.autoCommon)
     implementation(libs.autoValueAnnotations)
-    implementation(libs.kotlinMetadataJvm)
+    // Pinned to Kotlin 2.4 to match kotlinTarget; google3 is on kotlin-stdlib 2.4 (b/593023105)
+    implementation(libs.kotlinMetadataJvm24)
 
     testImplementation("androidx.annotation:annotation:1.8.1")
     testImplementation(libs.googleCompileTesting)
     testImplementation(libs.junit)
     testImplementation(libs.jsr250)
-    testImplementation(libs.kotlinMetadataJvm) // Due to being shadowed in main dependency
+    testImplementation(libs.kotlinMetadataJvm24) // Due to being shadowed in main dependency
     testImplementation(libs.testParameterInjector)
     testImplementation(project(":room3:room3-compiler-processing-testing"))
     testImplementation(project(":internal-testutils-common"))
@@ -76,5 +77,5 @@ androidx {
     type = SoftwareType.ANNOTATION_PROCESSOR_UTILS
     inceptionYear = "2020"
     description = "Processing Environment Abstraction for AndroidX Room"
-    kotlinTarget = KotlinTarget.KOTLIN_2_5
+    kotlinTarget = KotlinTarget.KOTLIN_2_4
 }
