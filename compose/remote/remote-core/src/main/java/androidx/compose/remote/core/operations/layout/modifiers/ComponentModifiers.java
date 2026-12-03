@@ -57,19 +57,21 @@ public class ComponentModifiers extends PaintOperation
                 SerializableToString,
                 Serializable {
     @NonNull ArrayList<ModifierOperation> mList = new ArrayList<>();
-    private boolean mHasOffsetModifier = false;
-    private boolean mHasInteractiveModifier = false;
-    private boolean mHasVariableModifier = false;
-    private boolean mHasWidthModifier = false;
-    private boolean mHasHeightModifier = false;
-    private boolean mHasHorizontalFillModifier = false;
-    private boolean mHasVerticalFillModifier = false;
-    private boolean mHasFillParentMaxModifier = false;
-    private boolean mHasWidthInModifier = false;
-    private boolean mHasHeightInModifier = false;
-    private boolean mHasPaddingOrConstraintModifier = false;
-    private boolean mHasPaintableModifier = false;
-    private boolean mHasDecoratorModifier = false;
+    private static final int FLAG_OFFSET = 1 << 0;
+    private static final int FLAG_INTERACTIVE = 1 << 1;
+    private static final int FLAG_VARIABLE = 1 << 2;
+    private static final int FLAG_WIDTH = 1 << 3;
+    private static final int FLAG_HEIGHT = 1 << 4;
+    private static final int FLAG_HORIZONTAL_FILL = 1 << 5;
+    private static final int FLAG_VERTICAL_FILL = 1 << 6;
+    private static final int FLAG_FILL_PARENT_MAX = 1 << 7;
+    private static final int FLAG_WIDTH_IN = 1 << 8;
+    private static final int FLAG_HEIGHT_IN = 1 << 9;
+    private static final int FLAG_PADDING_OR_CONSTRAINT = 1 << 10;
+    private static final int FLAG_PAINTABLE = 1 << 11;
+    private static final int FLAG_DECORATOR = 1 << 12;
+
+    private int mFlags = 0;
     private @Nullable AlignByModifierOperation mAlignByModifier = null;
     private @Nullable CollapsiblePriorityModifierOperation mHorizontalCollapsiblePriority = null;
     private @Nullable CollapsiblePriorityModifierOperation mVerticalCollapsiblePriority = null;
@@ -77,19 +79,7 @@ public class ComponentModifiers extends PaintOperation
     /** Clears all modifiers and resets cached structural flags. */
     public void clear() {
         mList.clear();
-        mHasOffsetModifier = false;
-        mHasInteractiveModifier = false;
-        mHasVariableModifier = false;
-        mHasWidthModifier = false;
-        mHasHeightModifier = false;
-        mHasHorizontalFillModifier = false;
-        mHasVerticalFillModifier = false;
-        mHasFillParentMaxModifier = false;
-        mHasWidthInModifier = false;
-        mHasHeightInModifier = false;
-        mHasPaddingOrConstraintModifier = false;
-        mHasPaintableModifier = false;
-        mHasDecoratorModifier = false;
+        mFlags = 0;
         mAlignByModifier = null;
         mHorizontalCollapsiblePriority = null;
         mVerticalCollapsiblePriority = null;
@@ -98,68 +88,66 @@ public class ComponentModifiers extends PaintOperation
 
     private void trackModifierFlags(@NonNull ModifierOperation operation) {
         if (operation instanceof VariableSupport) {
-            mHasVariableModifier = true;
+            mFlags |= FLAG_VARIABLE;
         }
         if (operation instanceof OffsetModifierOperation) {
-            mHasOffsetModifier = true;
+            mFlags |= FLAG_OFFSET;
         }
         if (operation instanceof ClickHandler
                 || operation instanceof TouchHandler
                 || operation instanceof EventHandler) {
-            mHasInteractiveModifier = true;
+            mFlags |= FLAG_INTERACTIVE;
         }
         if (operation instanceof DecoratorComponent) {
-            mHasDecoratorModifier = true;
+            mFlags |= FLAG_DECORATOR;
         }
         if (operation instanceof PaintOperation
                 && !(operation instanceof PaddingModifierOperation
                         || operation instanceof MatrixSave
                         || operation instanceof MatrixRestore)) {
-            mHasPaintableModifier = true;
+            mFlags |= FLAG_PAINTABLE;
         }
         if (operation instanceof PaddingModifierOperation) {
-            mHasPaddingOrConstraintModifier = true;
+            mFlags |= FLAG_PADDING_OR_CONSTRAINT;
         } else if (operation instanceof WidthModifierOperation) {
-            mHasWidthModifier = true;
+            mFlags |= FLAG_WIDTH;
             DimensionModifierOperation.Type type = ((WidthModifierOperation) operation).getType();
             if (type == DimensionModifierOperation.Type.FILL
                     || type == DimensionModifierOperation.Type.FILL_PARENT_MAX_WIDTH
                     || type == DimensionModifierOperation.Type.WEIGHT) {
-                mHasHorizontalFillModifier = true;
+                mFlags |= FLAG_HORIZONTAL_FILL;
             }
             if (type == DimensionModifierOperation.Type.FILL_PARENT_MAX_WIDTH) {
-                mHasFillParentMaxModifier = true;
+                mFlags |= FLAG_FILL_PARENT_MAX;
             }
         } else if (operation instanceof HeightModifierOperation) {
-            mHasHeightModifier = true;
+            mFlags |= FLAG_HEIGHT;
             DimensionModifierOperation.Type type = ((HeightModifierOperation) operation).getType();
             if (type == DimensionModifierOperation.Type.FILL
                     || type == DimensionModifierOperation.Type.FILL_PARENT_MAX_HEIGHT
                     || type == DimensionModifierOperation.Type.WEIGHT) {
-                mHasVerticalFillModifier = true;
+                mFlags |= FLAG_VERTICAL_FILL;
             }
             if (type == DimensionModifierOperation.Type.FILL_PARENT_MAX_HEIGHT) {
-                mHasFillParentMaxModifier = true;
+                mFlags |= FLAG_FILL_PARENT_MAX;
             }
         } else if (operation instanceof WidthInModifierOperation) {
-            mHasWidthInModifier = true;
-            mHasPaddingOrConstraintModifier = true;
+            mFlags |= FLAG_WIDTH_IN | FLAG_PADDING_OR_CONSTRAINT;
         } else if (operation instanceof HeightInModifierOperation) {
-            mHasHeightInModifier = true;
-            mHasPaddingOrConstraintModifier = true;
+            mFlags |= FLAG_HEIGHT_IN | FLAG_PADDING_OR_CONSTRAINT;
         } else if (operation instanceof DimensionConstraintsModifierOperation) {
-            mHasPaddingOrConstraintModifier = true;
+            mFlags |= FLAG_PADDING_OR_CONSTRAINT;
             int type = ((DimensionConstraintsModifierOperation) operation).getType();
             if (type == DimensionConstraintsModifierOperation.HORIZONTAL_CONSTRAINTS
                     || type
                             == DimensionConstraintsModifierOperation
                                     .REQUIRED_HORIZONTAL_CONSTRAINTS) {
-                mHasWidthInModifier = true;
+                mFlags |= FLAG_WIDTH_IN;
             } else if (type == DimensionConstraintsModifierOperation.VERTICAL_CONSTRAINTS
                     || type
                             == DimensionConstraintsModifierOperation
                                     .REQUIRED_VERTICAL_CONSTRAINTS) {
-                mHasHeightInModifier = true;
+                mFlags |= FLAG_HEIGHT_IN;
             }
         } else if (operation instanceof AlignByModifierOperation && mAlignByModifier == null) {
             mAlignByModifier = (AlignByModifierOperation) operation;
@@ -178,62 +166,62 @@ public class ComponentModifiers extends PaintOperation
 
     /** Returns true if this list contains an {@link OffsetModifierOperation}. */
     public boolean hasOffsetModifier() {
-        return mHasOffsetModifier;
+        return (mFlags & FLAG_OFFSET) != 0;
     }
 
     /** Returns true if this list contains any click, touch, or event handler modifier. */
     public boolean hasInteractiveModifier() {
-        return mHasInteractiveModifier;
+        return (mFlags & FLAG_INTERACTIVE) != 0;
     }
 
     /** Returns true if this list contains any {@link VariableSupport} modifier. */
     public boolean hasVariableModifier() {
-        return mHasVariableModifier;
+        return (mFlags & FLAG_VARIABLE) != 0;
     }
 
     /** Returns true if this list contains a {@link WidthModifierOperation}. */
     public boolean hasWidthModifier() {
-        return mHasWidthModifier;
+        return (mFlags & FLAG_WIDTH) != 0;
     }
 
     /** Returns true if this list contains a {@link HeightModifierOperation}. */
     public boolean hasHeightModifier() {
-        return mHasHeightModifier;
+        return (mFlags & FLAG_HEIGHT) != 0;
     }
 
     /** Returns true if this list contains a horizontal FILL, WEIGHT, or FILL_PARENT_MAX_WIDTH. */
     public boolean hasHorizontalFillModifier() {
-        return mHasHorizontalFillModifier;
+        return (mFlags & FLAG_HORIZONTAL_FILL) != 0;
     }
 
     /** Returns true if this list contains a vertical FILL, WEIGHT, or FILL_PARENT_MAX_HEIGHT. */
     public boolean hasVerticalFillModifier() {
-        return mHasVerticalFillModifier;
+        return (mFlags & FLAG_VERTICAL_FILL) != 0;
     }
 
     /** Returns true if this list contains a FILL_PARENT_MAX_WIDTH or FILL_PARENT_MAX_HEIGHT. */
     public boolean hasFillParentMaxModifier() {
-        return mHasFillParentMaxModifier;
+        return (mFlags & FLAG_FILL_PARENT_MAX) != 0;
     }
 
     /** Returns true if this list contains a horizontal min/max constraint modifier. */
     public boolean hasWidthInModifier() {
-        return mHasWidthInModifier;
+        return (mFlags & FLAG_WIDTH_IN) != 0;
     }
 
     /** Returns true if this list contains a vertical min/max constraint modifier. */
     public boolean hasHeightInModifier() {
-        return mHasHeightInModifier;
+        return (mFlags & FLAG_HEIGHT_IN) != 0;
     }
 
     /** Returns true if this list contains padding or min/max constraint modifiers. */
     public boolean hasPaddingOrConstraintModifier() {
-        return mHasPaddingOrConstraintModifier;
+        return (mFlags & FLAG_PADDING_OR_CONSTRAINT) != 0;
     }
 
     /** Returns true if this list contains any paintable decorator modifier. */
     public boolean hasPaintableModifier() {
-        return mHasPaintableModifier;
+        return (mFlags & FLAG_PAINTABLE) != 0;
     }
 
     /** Returns the first {@link AlignByModifierOperation} in this list, or {@code null}. */
@@ -405,7 +393,7 @@ public class ComponentModifiers extends PaintOperation
         float oy = (mLayoutFrames != null && base + 1 < mLayoutFrames.length)
                 ? mLayoutFrames[base + 1]
                 : 0f;
-        if (mHasOffsetModifier) {
+        if (hasOffsetModifier()) {
             int limit = Math.min(index, mList.size());
             for (int i = 0; i < limit; i++) {
                 ModifierOperation op = mList.get(i);
@@ -424,7 +412,7 @@ public class ComponentModifiers extends PaintOperation
     public void getContentLiveOrigin(@NonNull RemoteContext context, float @NonNull [] out) {
         float ox = mLayoutContentOriginX;
         float oy = mLayoutContentOriginY;
-        if (mHasOffsetModifier) {
+        if (hasOffsetModifier()) {
             for (int i = 0; i < mList.size(); i++) {
                 ModifierOperation op = mList.get(i);
                 if (op instanceof OffsetModifierOperation) {
@@ -469,14 +457,15 @@ public class ComponentModifiers extends PaintOperation
      */
     public boolean containsInteractiveFrame(
             @NonNull RemoteContext context, float localX, float localY) {
-        if (!mHasInteractiveModifier || !hasLayoutFrames() || mLayoutFrames == null) {
+        if (!hasInteractiveModifier() || !hasLayoutFrames() || mLayoutFrames == null) {
             return false;
         }
+        boolean hasOffset = hasOffsetModifier();
         float offX = 0f;
         float offY = 0f;
         for (int i = 0; i < mList.size(); i++) {
             ModifierOperation op = mList.get(i);
-            if (mHasOffsetModifier && op instanceof OffsetModifierOperation) {
+            if (hasOffset && op instanceof OffsetModifierOperation) {
                 OffsetModifierOperation offsetModifier = (OffsetModifierOperation) op;
                 offX += offsetModifier.getResolvedX(context);
                 offY += offsetModifier.getResolvedY(context);
@@ -640,25 +629,28 @@ public class ComponentModifiers extends PaintOperation
     }
 
     private void paintCompositional(@NonNull PaintContext context) {
-        if (!mHasPaintableModifier && !mHasVariableModifier) {
+        boolean hasPaintable = hasPaintableModifier();
+        boolean hasVariable = hasVariableModifier();
+        if (!hasPaintable && !hasVariable) {
             return;
         }
+        boolean hasOffset = hasOffsetModifier();
         RemoteContext rc = context.getContext();
         float offX = 0f;
         float offY = 0f;
         for (int i = 0; i < mList.size(); i++) {
             ModifierOperation op = mList.get(i);
-            if (mHasVariableModifier && op.isDirty() && op instanceof VariableSupport) {
+            if (hasVariable && op.isDirty() && op instanceof VariableSupport) {
                 ((VariableSupport) op).updateVariables(rc);
                 op.markNotDirty();
             }
-            if (mHasOffsetModifier && op instanceof OffsetModifierOperation) {
+            if (hasOffset && op instanceof OffsetModifierOperation) {
                 OffsetModifierOperation offsetModifier = (OffsetModifierOperation) op;
                 offX += offsetModifier.getResolvedX(rc);
                 offY += offsetModifier.getResolvedY(rc);
                 continue;
             }
-            if (!mHasPaintableModifier
+            if (!hasPaintable
                     || op instanceof PaddingModifierOperation
                     || op instanceof MatrixSave
                     || op instanceof MatrixRestore) {
@@ -683,7 +675,7 @@ public class ComponentModifiers extends PaintOperation
             @NonNull Component component,
             float width,
             float height) {
-        if (!mHasDecoratorModifier) {
+        if ((mFlags & FLAG_DECORATOR) == 0) {
             return;
         }
         boolean animatingSize =
@@ -777,6 +769,45 @@ public class ComponentModifiers extends PaintOperation
         out[1] = ty;
     }
 
+    /**
+     * Resolves component-local coordinates {@code (x, y)} into modifier {@code index}'s local
+     * frame, writing {@code (lx, ly)} into {@link #mPaddingOffset}. Returns {@code false} when
+     * {@code checkBounds} is true under compositional frames and the point lies outside the frame.
+     */
+    private boolean resolveInteractiveLocalCoords(
+            @NonNull RemoteContext context,
+            int index,
+            float x,
+            float y,
+            boolean compositional,
+            boolean allowSentinel,
+            boolean checkBounds) {
+        if (compositional) {
+            if (allowSentinel && x == -1f && y == -1f) {
+                mPaddingOffset[0] = -1f;
+                mPaddingOffset[1] = -1f;
+                return true;
+            }
+            getModifierLiveOrigin(context, index, mPaddingOffset);
+            float lx = x - mPaddingOffset[0];
+            float ly = y - mPaddingOffset[1];
+            if (checkBounds) {
+                float fw = frameWidth(index, 0f);
+                float fh = frameHeight(index, 0f);
+                if (lx < 0f || lx >= fw || ly < 0f || ly >= fh) {
+                    return false;
+                }
+            }
+            mPaddingOffset[0] = lx;
+            mPaddingOffset[1] = ly;
+            return true;
+        }
+        paddingOffsetBefore(index, mPaddingOffset);
+        mPaddingOffset[0] = x - mPaddingOffset[0];
+        mPaddingOffset[1] = y - mPaddingOffset[1];
+        return true;
+    }
+
     @Override
     public boolean onClick(
             @NonNull RemoteContext context,
@@ -784,7 +815,7 @@ public class ComponentModifiers extends PaintOperation
             @NonNull Component component,
             float x,
             float y) {
-        if (!mHasInteractiveModifier) {
+        if (!hasInteractiveModifier()) {
             return false;
         }
         boolean handled = false;
@@ -792,27 +823,11 @@ public class ComponentModifiers extends PaintOperation
         for (int i = mList.size() - 1; i >= 0; i--) {
             ModifierOperation op = mList.get(i);
             if (op instanceof ClickHandler) {
-                float lx;
-                float ly;
-                if (compositional) {
-                    if (x == -1f && y == -1f) {
-                        lx = -1f;
-                        ly = -1f;
-                    } else {
-                        getModifierLiveOrigin(context, i, mPaddingOffset);
-                        lx = x - mPaddingOffset[0];
-                        ly = y - mPaddingOffset[1];
-                        float fw = frameWidth(i, 0f);
-                        float fh = frameHeight(i, 0f);
-                        if (lx < 0f || lx >= fw || ly < 0f || ly >= fh) {
-                            continue;
-                        }
-                    }
-                } else {
-                    paddingOffsetBefore(i, mPaddingOffset);
-                    lx = x - mPaddingOffset[0];
-                    ly = y - mPaddingOffset[1];
+                if (!resolveInteractiveLocalCoords(context, i, x, y, compositional, true, true)) {
+                    continue;
                 }
+                float lx = mPaddingOffset[0];
+                float ly = mPaddingOffset[1];
                 if (((ClickHandler) op).onClick(context, document, component, lx, ly)) {
                     handled = true;
                 }
@@ -842,7 +857,7 @@ public class ComponentModifiers extends PaintOperation
             @NonNull Component component,
             float x,
             float y) {
-        if (!mHasInteractiveModifier) {
+        if (!hasInteractiveModifier()) {
             return false;
         }
         boolean handled = false;
@@ -850,27 +865,11 @@ public class ComponentModifiers extends PaintOperation
         for (int i = mList.size() - 1; i >= 0; i--) {
             ModifierOperation op = mList.get(i);
             if (op instanceof ClickHandler) {
-                float lx;
-                float ly;
-                if (compositional) {
-                    if (x == -1f && y == -1f) {
-                        lx = -1f;
-                        ly = -1f;
-                    } else {
-                        getModifierLiveOrigin(context, i, mPaddingOffset);
-                        lx = x - mPaddingOffset[0];
-                        ly = y - mPaddingOffset[1];
-                        float fw = frameWidth(i, 0f);
-                        float fh = frameHeight(i, 0f);
-                        if (lx < 0f || lx >= fw || ly < 0f || ly >= fh) {
-                            continue;
-                        }
-                    }
-                } else {
-                    paddingOffsetBefore(i, mPaddingOffset);
-                    lx = x - mPaddingOffset[0];
-                    ly = y - mPaddingOffset[1];
+                if (!resolveInteractiveLocalCoords(context, i, x, y, compositional, true, true)) {
+                    continue;
                 }
+                float lx = mPaddingOffset[0];
+                float ly = mPaddingOffset[1];
                 if (((ClickHandler) op).onLongPress(context, document, component, lx, ly)) {
                     handled = true;
                 }
@@ -886,7 +885,7 @@ public class ComponentModifiers extends PaintOperation
             @NonNull Component component,
             float x,
             float y) {
-        if (!mHasInteractiveModifier) {
+        if (!hasInteractiveModifier()) {
             return false;
         }
         boolean handled = false;
@@ -894,27 +893,11 @@ public class ComponentModifiers extends PaintOperation
         for (int i = mList.size() - 1; i >= 0; i--) {
             ModifierOperation op = mList.get(i);
             if (op instanceof ClickHandler) {
-                float lx;
-                float ly;
-                if (compositional) {
-                    if (x == -1f && y == -1f) {
-                        lx = -1f;
-                        ly = -1f;
-                    } else {
-                        getModifierLiveOrigin(context, i, mPaddingOffset);
-                        lx = x - mPaddingOffset[0];
-                        ly = y - mPaddingOffset[1];
-                        float fw = frameWidth(i, 0f);
-                        float fh = frameHeight(i, 0f);
-                        if (lx < 0f || lx >= fw || ly < 0f || ly >= fh) {
-                            continue;
-                        }
-                    }
-                } else {
-                    paddingOffsetBefore(i, mPaddingOffset);
-                    lx = x - mPaddingOffset[0];
-                    ly = y - mPaddingOffset[1];
+                if (!resolveInteractiveLocalCoords(context, i, x, y, compositional, true, true)) {
+                    continue;
                 }
+                float lx = mPaddingOffset[0];
+                float ly = mPaddingOffset[1];
                 if (((ClickHandler) op).onDoubleClick(context, document, component, lx, ly)) {
                     handled = true;
                 }
@@ -930,7 +913,7 @@ public class ComponentModifiers extends PaintOperation
             @NonNull Component component,
             float x,
             float y) {
-        if (!mHasInteractiveModifier) {
+        if (!hasInteractiveModifier()) {
             return false;
         }
         boolean handled = false;
@@ -938,36 +921,18 @@ public class ComponentModifiers extends PaintOperation
         for (int i = mList.size() - 1; i >= 0; i--) {
             ModifierOperation op = mList.get(i);
             if (op instanceof TouchHandler) {
-                float lx;
-                float ly;
-                if (compositional) {
-                    getModifierLiveOrigin(context, i, mPaddingOffset);
-                    lx = x - mPaddingOffset[0];
-                    ly = y - mPaddingOffset[1];
-                    float fw = frameWidth(i, 0f);
-                    float fh = frameHeight(i, 0f);
-                    if (lx < 0f || lx >= fw || ly < 0f || ly >= fh) {
-                        continue;
-                    }
-                } else {
-                    paddingOffsetBefore(i, mPaddingOffset);
-                    lx = x - mPaddingOffset[0];
-                    ly = y - mPaddingOffset[1];
+                if (!resolveInteractiveLocalCoords(context, i, x, y, compositional, false, true)) {
+                    continue;
                 }
+                float lx = mPaddingOffset[0];
+                float ly = mPaddingOffset[1];
                 if (((TouchHandler) op).onTouchDown(context, document, component, lx, ly)) {
                     handled = true;
                 }
             } else if (op instanceof ClickHandler) {
-                if (compositional) {
-                    getModifierLiveOrigin(context, i, mPaddingOffset);
-                    float lx = x - mPaddingOffset[0];
-                    float ly = y - mPaddingOffset[1];
-                    float fw = frameWidth(i, 0f);
-                    float fh = frameHeight(i, 0f);
-                    if (lx >= 0f && lx < fw && ly >= 0f && ly < fh) {
-                        handled = true;
-                    }
-                } else {
+                if (!compositional
+                        || resolveInteractiveLocalCoords(
+                                context, i, x, y, true, false, true)) {
                     // ClickHandler structurally consumes DOWN to preserve click responsiveness
                     // after low-level TouchHandlers.
                     handled = true;
@@ -986,7 +951,7 @@ public class ComponentModifiers extends PaintOperation
             float y,
             float dx,
             float dy) {
-        if (!mHasInteractiveModifier) {
+        if (!hasInteractiveModifier()) {
             return false;
         }
         boolean handled = false;
@@ -994,13 +959,9 @@ public class ComponentModifiers extends PaintOperation
         for (int i = mList.size() - 1; i >= 0; i--) {
             ModifierOperation op = mList.get(i);
             if (op instanceof TouchHandler) {
-                if (compositional) {
-                    getModifierLiveOrigin(context, i, mPaddingOffset);
-                } else {
-                    paddingOffsetBefore(i, mPaddingOffset);
-                }
-                float lx = x - mPaddingOffset[0];
-                float ly = y - mPaddingOffset[1];
+                resolveInteractiveLocalCoords(context, i, x, y, compositional, false, false);
+                float lx = mPaddingOffset[0];
+                float ly = mPaddingOffset[1];
                 if (((TouchHandler) op).onTouchUp(context, document, component, lx, ly, dx, dy)) {
                     handled = true;
                 }
@@ -1016,7 +977,7 @@ public class ComponentModifiers extends PaintOperation
             @NonNull Component component,
             float x,
             float y) {
-        if (!mHasInteractiveModifier) {
+        if (!hasInteractiveModifier()) {
             return false;
         }
         boolean handled = false;
@@ -1024,13 +985,9 @@ public class ComponentModifiers extends PaintOperation
         for (int i = mList.size() - 1; i >= 0; i--) {
             ModifierOperation op = mList.get(i);
             if (op instanceof TouchHandler) {
-                if (compositional) {
-                    getModifierLiveOrigin(context, i, mPaddingOffset);
-                } else {
-                    paddingOffsetBefore(i, mPaddingOffset);
-                }
-                float lx = x - mPaddingOffset[0];
-                float ly = y - mPaddingOffset[1];
+                resolveInteractiveLocalCoords(context, i, x, y, compositional, false, false);
+                float lx = mPaddingOffset[0];
+                float ly = mPaddingOffset[1];
                 if (((TouchHandler) op).onTouchCancel(context, document, component, lx, ly)) {
                     handled = true;
                 }
@@ -1046,7 +1003,7 @@ public class ComponentModifiers extends PaintOperation
             @NonNull Component component,
             float x,
             float y) {
-        if (!mHasInteractiveModifier) {
+        if (!hasInteractiveModifier()) {
             return false;
         }
         boolean handled = false;
@@ -1054,13 +1011,9 @@ public class ComponentModifiers extends PaintOperation
         for (int i = mList.size() - 1; i >= 0; i--) {
             ModifierOperation op = mList.get(i);
             if (op instanceof TouchHandler) {
-                if (compositional) {
-                    getModifierLiveOrigin(context, i, mPaddingOffset);
-                } else {
-                    paddingOffsetBefore(i, mPaddingOffset);
-                }
-                float lx = x - mPaddingOffset[0];
-                float ly = y - mPaddingOffset[1];
+                resolveInteractiveLocalCoords(context, i, x, y, compositional, false, false);
+                float lx = mPaddingOffset[0];
+                float ly = mPaddingOffset[1];
                 if (((TouchHandler) op).onTouchDrag(context, document, component, lx, ly)) {
                     handled = true;
                 }

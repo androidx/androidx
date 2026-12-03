@@ -209,6 +209,11 @@ public class CompositionalMeasurePolicy implements MeasurePolicy {
     /** Reusable scratch state pooled on {@link RemoteContext} across measure passes & docs. */
     @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
     public static final class ChainState {
+        @Nullable LayoutManager mLayout;
+        @Nullable PaintContext mContext;
+        @Nullable ComponentModifiers mModifiers;
+        @Nullable ArrayList<ModifierOperation> mList;
+        @Nullable MeasurePass mMeasure;
         float mW;
         float mH;
         float mContentW;
@@ -226,8 +231,13 @@ public class CompositionalMeasurePolicy implements MeasurePolicy {
         final float[] mHeightBounds = new float[2];
         @Nullable ArrayList<ModifierOperation> mEffectiveModifiers = null;
 
-        /** Resets all scratch fields and clears any temporary modifier references. */
+        /** Resets all scratch fields and clears any temporary references before pooling. */
         public void reset() {
+            mLayout = null;
+            mContext = null;
+            mModifiers = null;
+            mList = null;
+            mMeasure = null;
             mW = 0f;
             mH = 0f;
             mContentW = 0f;
@@ -564,26 +574,18 @@ public class CompositionalMeasurePolicy implements MeasurePolicy {
             self.setSelfHidden(false);
             self.clearVisibilityOverride();
 
+            state.mLayout = layout;
+            state.mContext = context;
+            state.mModifiers = modifiers;
+            state.mList = effectiveList;
+            state.mMeasure = measure;
             state.mPreMinW = inMinW;
             state.mPreMaxW = inMaxW;
             state.mPreMinH = inMinH;
             state.mPreMaxH = inMaxH;
             state.mAccumPadW = 0f;
             state.mAccumPadH = 0f;
-            evalChain(
-                    layout,
-                    context,
-                    modifiers,
-                    effectiveList,
-                    0,
-                    inMinW,
-                    inMaxW,
-                    inMinH,
-                    inMaxH,
-                    vpW,
-                    vpH,
-                    measure,
-                    state);
+            evalChain(state, 0, inMinW, inMaxW, inMinH, inMaxH, vpW, vpH);
 
             if (rc != null) {
                 rc.mViewportWidth = savedVpW;
@@ -617,6 +619,7 @@ public class CompositionalMeasurePolicy implements MeasurePolicy {
             // once space grows back).
             self.setVisibility(finalVis);
         } finally {
+            state.reset();
             if (pooled) {
                 rc.recycleCompositionalChainState(state);
             }
@@ -628,20 +631,69 @@ public class CompositionalMeasurePolicy implements MeasurePolicy {
         layout.placeChildrenCompositional(context, measure, finalContentW, finalContentH);
     }
 
+    private static void clampAndCenterFrame(
+            @NonNull ChainState out,
+            int index,
+            float minW,
+            float maxW,
+            float minH,
+            float maxH) {
+        // Compose Placeable coercion + apparentToRealOffset centering (Placeable.kt:76-89).
+        float visW = clampAxis(minW, maxW, out.mW);
+        float visH = clampAxis(minH, maxH, out.mH);
+        float ox = (visW - out.mW) * 0.5f;
+        float oy = (visH - out.mH) * 0.5f;
+        out.mModifiers.setLayoutFrame(index, 0f, 0f, visW, visH);
+        if (ox != 0f || oy != 0f) {
+            out.mModifiers.shiftLayoutFramesAfter(index, ox, oy);
+            out.mContentOriginX += ox;
+            out.mContentOriginY += oy;
+        }
+        out.mW = visW;
+        out.mH = visH;
+    }
+
+    private static void setScrollDimensions(
+            @NonNull ModifierOperation op,
+            boolean horiz,
+            boolean vert,
+            float hostW,
+            float contentW,
+            float hostH,
+            float contentH) {
+        if (op instanceof ScrollModifierOperation) {
+            ScrollModifierOperation sop = (ScrollModifierOperation) op;
+            if (horiz) {
+                sop.setHorizontalScrollDimension(hostW, contentW);
+            }
+            if (vert) {
+                sop.setVerticalScrollDimension(hostH, contentH);
+            }
+        } else {
+            ScrollModifierOperation2 sop = (ScrollModifierOperation2) op;
+            if (horiz) {
+                sop.setHorizontalScrollDimension(hostW, contentW);
+            }
+            if (vert) {
+                sop.setVerticalScrollDimension(hostH, contentH);
+            }
+        }
+    }
+
     private void evalChain(
-            @NonNull LayoutManager layout,
-            @NonNull PaintContext context,
-            @NonNull ComponentModifiers modifiers,
-            @NonNull ArrayList<ModifierOperation> list,
+            @NonNull ChainState out,
             int index,
             float minW,
             float maxW,
             float minH,
             float maxH,
             float vpW,
-            float vpH,
-            @NonNull MeasurePass measure,
-            @NonNull ChainState out) {
+            float vpH) {
+        LayoutManager layout = out.mLayout;
+        PaintContext context = out.mContext;
+        ComponentModifiers modifiers = out.mModifiers;
+        ArrayList<ModifierOperation> list = out.mList;
+        MeasurePass measure = out.mMeasure;
         if (index >= list.size()) {
             // Base case: measure inner content / children under exact inner constraints.
             ComponentMeasure selfMeasure = measure.get(layout);
@@ -703,20 +755,7 @@ public class CompositionalMeasurePolicy implements MeasurePolicy {
             out.mAccumPadW += pl + pr;
             out.mAccumPadH += pt + pb;
 
-            evalChain(
-                    layout,
-                    context,
-                    modifiers,
-                    list,
-                    index + 1,
-                    nextMinW,
-                    nextMaxW,
-                    nextMinH,
-                    nextMaxH,
-                    nextVpW,
-                    nextVpH,
-                    measure,
-                    out);
+            evalChain(out, index + 1, nextMinW, nextMaxW, nextMinH, nextMaxH, nextVpW, nextVpH);
 
             float outerW = clampAxis(minW, maxW, out.mW + pl + pr);
             float outerH = clampAxis(minH, maxH, out.mH + pt + pb);
@@ -729,141 +768,70 @@ public class CompositionalMeasurePolicy implements MeasurePolicy {
             return;
         }
 
-        if (op instanceof WidthModifierOperation) {
-            WidthModifierOperation wop = (WidthModifierOperation) op;
-            float nextMinW = minW;
-            float nextMaxW = maxW;
-            DimensionModifierOperation.Type type = wop.getType();
+        if (op instanceof WidthModifierOperation || op instanceof HeightModifierOperation) {
+            boolean horiz = op instanceof WidthModifierOperation;
+            DimensionModifierOperation dim = (DimensionModifierOperation) op;
+            float axisMin = horiz ? minW : minH;
+            float axisMax = horiz ? maxW : maxH;
+            float axisVp = horiz ? vpW : vpH;
+            float nextMin = axisMin;
+            float nextMax = axisMax;
+            DimensionModifierOperation.Type type = dim.getType();
             if (type == DimensionModifierOperation.Type.EXACT
                     || type == DimensionModifierOperation.Type.EXACT_DP) {
-                float target = clampAxis(minW, maxW, wop.getValue());
-                nextMinW = target;
-                nextMaxW = target;
+                float target = clampAxis(axisMin, axisMax, dim.getValue());
+                nextMin = target;
+                nextMax = target;
             } else if (type == DimensionModifierOperation.Type.FILL) {
-                if (!isUnbounded(maxW)) {
-                    float f = clampFillFraction(wop.getValue());
-                    float target = clampAxis(minW, maxW, maxW * f);
-                    nextMinW = target;
-                    nextMaxW = target;
+                if (!isUnbounded(axisMax)) {
+                    float f = clampFillFraction(dim.getValue());
+                    float target = clampAxis(axisMin, axisMax, axisMax * f);
+                    nextMin = target;
+                    nextMax = target;
                 }
-            } else if (type == DimensionModifierOperation.Type.FILL_PARENT_MAX_WIDTH) {
-                float f = clampFillFraction(wop.getValue());
-                float basis = vpW >= 0f ? vpW : (!isUnbounded(maxW) ? maxW : -1f);
+            } else if (type
+                    == (horiz
+                            ? DimensionModifierOperation.Type.FILL_PARENT_MAX_WIDTH
+                            : DimensionModifierOperation.Type.FILL_PARENT_MAX_HEIGHT)) {
+                float f = clampFillFraction(dim.getValue());
+                float basis = axisVp >= 0f ? axisVp : (!isUnbounded(axisMax) ? axisMax : -1f);
                 if (basis >= 0f) {
-                    float target = clampAxis(minW, maxW, basis * f);
-                    nextMinW = target;
-                    nextMaxW = target;
+                    float target = clampAxis(axisMin, axisMax, basis * f);
+                    nextMin = target;
+                    nextMax = target;
                 }
             } else if (type == DimensionModifierOperation.Type.INTRINSIC_MIN
                     || type == DimensionModifierOperation.Type.INTRINSIC_MAX) {
                 boolean isMax = type == DimensionModifierOperation.Type.INTRINSIC_MAX;
+                float crossMax = horiz ? maxH : maxW;
                 float intr =
                         evalIntrinsicChain(
-                                layout, context, list, index + 1, true, isMax, maxH);
-                float target = clampAxis(minW, maxW, intr);
-                nextMinW = target;
-                nextMaxW = target;
+                                layout, context, list, index + 1, horiz, isMax, crossMax);
+                float target = clampAxis(axisMin, axisMax, intr);
+                nextMin = target;
+                nextMax = target;
             }
-            float outerLo = clampAxis(out.mPreMinW, out.mPreMaxW, nextMinW + out.mAccumPadW);
-            float outerHi =
-                    isUnbounded(nextMaxW)
-                            ? out.mPreMaxW
-                            : clampAxis(out.mPreMinW, out.mPreMaxW, nextMaxW + out.mAccumPadW);
-            out.mPreMinW = outerLo;
-            out.mPreMaxW = Math.max(outerLo, outerHi);
 
-            evalChain(
-                    layout,
-                    context,
-                    modifiers,
-                    list,
-                    index + 1,
-                    nextMinW,
-                    nextMaxW,
-                    minH,
-                    maxH,
-                    vpW,
-                    vpH,
-                    measure,
-                    out);
-
-            float visW = clampAxis(minW, maxW, out.mW);
-            float ox = (visW - out.mW) * 0.5f;
-            modifiers.setLayoutFrame(index, 0f, 0f, visW, out.mH);
-            if (ox != 0f) {
-                modifiers.shiftLayoutFramesAfter(index, ox, 0f);
-                out.mContentOriginX += ox;
+            if (horiz) {
+                float outerLo = clampAxis(out.mPreMinW, out.mPreMaxW, nextMin + out.mAccumPadW);
+                float outerHi =
+                        isUnbounded(nextMax)
+                                ? out.mPreMaxW
+                                : clampAxis(out.mPreMinW, out.mPreMaxW, nextMax + out.mAccumPadW);
+                out.mPreMinW = outerLo;
+                out.mPreMaxW = Math.max(outerLo, outerHi);
+                evalChain(out, index + 1, nextMin, nextMax, minH, maxH, vpW, vpH);
+            } else {
+                float outerLo = clampAxis(out.mPreMinH, out.mPreMaxH, nextMin + out.mAccumPadH);
+                float outerHi =
+                        isUnbounded(nextMax)
+                                ? out.mPreMaxH
+                                : clampAxis(out.mPreMinH, out.mPreMaxH, nextMax + out.mAccumPadH);
+                out.mPreMinH = outerLo;
+                out.mPreMaxH = Math.max(outerLo, outerHi);
+                evalChain(out, index + 1, minW, maxW, nextMin, nextMax, vpW, vpH);
             }
-            out.mW = visW;
-            return;
-        }
-
-        if (op instanceof HeightModifierOperation) {
-            HeightModifierOperation hop = (HeightModifierOperation) op;
-            float nextMinH = minH;
-            float nextMaxH = maxH;
-            DimensionModifierOperation.Type type = hop.getType();
-            if (type == DimensionModifierOperation.Type.EXACT
-                    || type == DimensionModifierOperation.Type.EXACT_DP) {
-                float target = clampAxis(minH, maxH, hop.getValue());
-                nextMinH = target;
-                nextMaxH = target;
-            } else if (type == DimensionModifierOperation.Type.FILL) {
-                if (!isUnbounded(maxH)) {
-                    float f = clampFillFraction(hop.getValue());
-                    float target = clampAxis(minH, maxH, maxH * f);
-                    nextMinH = target;
-                    nextMaxH = target;
-                }
-            } else if (type == DimensionModifierOperation.Type.FILL_PARENT_MAX_HEIGHT) {
-                float f = clampFillFraction(hop.getValue());
-                float basis = vpH >= 0f ? vpH : (!isUnbounded(maxH) ? maxH : -1f);
-                if (basis >= 0f) {
-                    float target = clampAxis(minH, maxH, basis * f);
-                    nextMinH = target;
-                    nextMaxH = target;
-                }
-            } else if (type == DimensionModifierOperation.Type.INTRINSIC_MIN
-                    || type == DimensionModifierOperation.Type.INTRINSIC_MAX) {
-                boolean isMax = type == DimensionModifierOperation.Type.INTRINSIC_MAX;
-                float intr =
-                        evalIntrinsicChain(
-                                layout, context, list, index + 1, false, isMax, maxW);
-                float target = clampAxis(minH, maxH, intr);
-                nextMinH = target;
-                nextMaxH = target;
-            }
-            float outerLo = clampAxis(out.mPreMinH, out.mPreMaxH, nextMinH + out.mAccumPadH);
-            float outerHi =
-                    isUnbounded(nextMaxH)
-                            ? out.mPreMaxH
-                            : clampAxis(out.mPreMinH, out.mPreMaxH, nextMaxH + out.mAccumPadH);
-            out.mPreMinH = outerLo;
-            out.mPreMaxH = Math.max(outerLo, outerHi);
-
-            evalChain(
-                    layout,
-                    context,
-                    modifiers,
-                    list,
-                    index + 1,
-                    minW,
-                    maxW,
-                    nextMinH,
-                    nextMaxH,
-                    vpW,
-                    vpH,
-                    measure,
-                    out);
-
-            float visH = clampAxis(minH, maxH, out.mH);
-            float oy = (visH - out.mH) * 0.5f;
-            modifiers.setLayoutFrame(index, 0f, 0f, out.mW, visH);
-            if (oy != 0f) {
-                modifiers.shiftLayoutFramesAfter(index, 0f, oy);
-                out.mContentOriginY += oy;
-            }
-            out.mH = visH;
+            clampAndCenterFrame(out, index, minW, maxW, minH, maxH);
             return;
         }
 
@@ -924,54 +892,23 @@ public class CompositionalMeasurePolicy implements MeasurePolicy {
                 out.mPreMaxH = Math.max(outerLo, outerHi);
             }
 
-            evalChain(
-                    layout,
-                    context,
-                    modifiers,
-                    list,
-                    index + 1,
-                    nextMinW,
-                    nextMaxW,
-                    nextMinH,
-                    nextMaxH,
-                    vpW,
-                    vpH,
-                    measure,
-                    out);
-
-            // Compose Placeable coercion + apparentToRealOffset centering (Placeable.kt:76-89).
-            float visW = clampAxis(minW, maxW, out.mW);
-            float visH = clampAxis(minH, maxH, out.mH);
-            float ox = (visW - out.mW) * 0.5f;
-            float oy = (visH - out.mH) * 0.5f;
-            modifiers.setLayoutFrame(index, 0f, 0f, visW, visH);
-            if (ox != 0f || oy != 0f) {
-                modifiers.shiftLayoutFramesAfter(index, ox, oy);
-                out.mContentOriginX += ox;
-                out.mContentOriginY += oy;
-            }
-            out.mW = visW;
-            out.mH = visH;
+            evalChain(out, index + 1, nextMinW, nextMaxW, nextMinH, nextMaxH, vpW, vpH);
+            clampAndCenterFrame(out, index, minW, maxW, minH, maxH);
             return;
         }
 
         if (op instanceof ScrollModifierOperation || op instanceof ScrollModifierOperation2) {
-            boolean horiz;
-            boolean vert;
-            if (op instanceof ScrollModifierOperation) {
-                ScrollModifierOperation sop = (ScrollModifierOperation) op;
-                horiz = sop.isHorizontalScroll();
-                vert = sop.isVerticalScroll();
-            } else {
-                ScrollModifierOperation2 sop = (ScrollModifierOperation2) op;
-                horiz = sop.isHorizontalScroll();
-                vert = sop.isVerticalScroll();
-            }
+            boolean horiz =
+                    op instanceof ScrollModifierOperation
+                            ? ((ScrollModifierOperation) op).isHorizontalScroll()
+                            : ((ScrollModifierOperation2) op).isHorizontalScroll();
+            boolean vert =
+                    op instanceof ScrollModifierOperation
+                            ? ((ScrollModifierOperation) op).isVerticalScroll()
+                            : ((ScrollModifierOperation2) op).isVerticalScroll();
             float prevVpW = rc != null ? rc.mViewportWidth : 0f;
             float prevVpH = rc != null ? rc.mViewportHeight : 0f;
-            float nextMinW = minW;
             float nextMaxW = maxW;
-            float nextMinH = minH;
             float nextMaxH = maxH;
             float nextVpW = vpW;
             float nextVpH = vpH;
@@ -995,20 +932,7 @@ public class CompositionalMeasurePolicy implements MeasurePolicy {
             }
 
             // Single-pass Compose ScrollingLayoutNode measure!
-            evalChain(
-                    layout,
-                    context,
-                    modifiers,
-                    list,
-                    index + 1,
-                    nextMinW,
-                    nextMaxW,
-                    nextMinH,
-                    nextMaxH,
-                    nextVpW,
-                    nextVpH,
-                    measure,
-                    out);
+            evalChain(out, index + 1, minW, nextMaxW, minH, nextMaxH, nextVpW, nextVpH);
 
             if (rc != null) {
                 rc.mViewportWidth = prevVpW;
@@ -1019,23 +943,7 @@ public class CompositionalMeasurePolicy implements MeasurePolicy {
             float contentDimH = out.mH;
             float hostW = clampAxis(minW, maxW, contentDimW);
             float hostH = clampAxis(minH, maxH, contentDimH);
-            if (op instanceof ScrollModifierOperation) {
-                ScrollModifierOperation sop = (ScrollModifierOperation) op;
-                if (horiz) {
-                    sop.setHorizontalScrollDimension(hostW, contentDimW);
-                }
-                if (vert) {
-                    sop.setVerticalScrollDimension(hostH, contentDimH);
-                }
-            } else {
-                ScrollModifierOperation2 sop = (ScrollModifierOperation2) op;
-                if (horiz) {
-                    sop.setHorizontalScrollDimension(hostW, contentDimW);
-                }
-                if (vert) {
-                    sop.setVerticalScrollDimension(hostH, contentDimH);
-                }
-            }
+            setScrollDimensions(op, horiz, vert, hostW, contentDimW, hostH, contentDimH);
             modifiers.setLayoutFrame(index, 0f, 0f, hostW, hostH);
             out.mW = hostW;
             out.mH = hostH;
@@ -1044,20 +952,7 @@ public class CompositionalMeasurePolicy implements MeasurePolicy {
 
         // Decorators, Offset (resolved live at paint/hit time), Clickable, ZIndex, etc.:
         // pass constraints unchanged and bind this modifier's frame to the downstream size.
-        evalChain(
-                layout,
-                context,
-                modifiers,
-                list,
-                index + 1,
-                minW,
-                maxW,
-                minH,
-                maxH,
-                vpW,
-                vpH,
-                measure,
-                out);
+        evalChain(out, index + 1, minW, maxW, minH, maxH, vpW, vpH);
         modifiers.setLayoutFrame(index, 0f, 0f, out.mW, out.mH);
     }
 }
