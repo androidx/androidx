@@ -1470,20 +1470,18 @@ internal constructor(lookaheadScope: LookaheadScope, val coroutineScope: Corouti
                                 @Suppress("UNCHECKED_CAST")
                                 val targetState = (visible as (Unit) -> Boolean).invoke(Unit)
                                 val transitionState = remember {
+                                    // If shared elements of the same key are already declared
+                                    // and this one is becoming visible, we likely need to animate,
+                                    // so start hidden. If no animation is needed, it finishes
+                                    // right away. A hidden one starts hidden: there's nothing to
+                                    // animate it from.
                                     val initialState =
-                                        if (sharedElement.enabledEntries.isEmpty()) {
-                                            targetState
+                                        if (
+                                            targetState && sharedElement.enabledEntries.isNotEmpty()
+                                        ) {
+                                            false
                                         } else {
-                                            // If there's already shared elements of the
-                                            // same key
-                                            // already declared, we likely will need to
-                                            // animate.
-                                            // Hence, set the initial state to be different
-                                            // than
-                                            // target. If no animation is needed, this will
-                                            // finish
-                                            // right away.
-                                            !targetState
+                                            targetState
                                         }
                                     MutableTransitionState(initialState = initialState)
                                 }
