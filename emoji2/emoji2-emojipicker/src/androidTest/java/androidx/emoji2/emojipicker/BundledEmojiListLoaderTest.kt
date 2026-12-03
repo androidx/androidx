@@ -22,6 +22,7 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.filters.SdkSuppress
 import androidx.test.filters.SmallTest
 import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -81,5 +82,52 @@ class BundledEmojiListLoaderTest {
         assertTrue(result["\uD83D\uDC43"]!!.contains("\uD83D\uDC43\uD83C\uDFFD"))
         // 😀 has no variant
         assertFalse(result.containsKey("\uD83D\uDE00"))
+    }
+
+    @Test
+    fun testParseCategoryLines_clearsSingleItemVariantList() {
+        val lines =
+            sequenceOf(
+                // Only base is renderable -> variants should be cleared instead of [base]
+                "🤼,🤼,🤼🏻,🤼🏼",
+                // Multiple variants renderable -> variants should be preserved
+                "👃,👃,👃🏻,👃🏼",
+                // Nothing renderable -> row should be omitted
+                "unrenderable1,unrenderable2",
+            )
+        val renderable = setOf("🤼", "👃", "👃🏻")
+
+        val result = BundledEmojiListLoader.parseCategoryLines(lines) { it in renderable }
+
+        assertEquals(
+            listOf(
+                "🤼" to emptyList(),
+                "👃" to listOf("👃", "👃🏻"),
+            ),
+            result.map { it.emoji to it.variants },
+        )
+    }
+
+    @Test
+    fun testFileCache_readFrom_clearsSingleItemVariantList() {
+        val fileCache = FileCache.getInstance(context)
+        fileCache.emojiPickerCacheDir.deleteRecursively()
+
+        // Write a cache entry with a single-item variant list (simulating a stale cache file)
+        fileCache.getOrPut("stale_cache_test") {
+            listOf(
+                EmojiViewItem("🤼", listOf("🤼")),
+                EmojiViewItem("👃", listOf("👃", "👃🏻")),
+            )
+        }
+
+        val cached = fileCache.getOrPut("stale_cache_test") { emptyList() }
+        assertEquals(
+            listOf(
+                "🤼" to emptyList(),
+                "👃" to listOf("👃", "👃🏻"),
+            ),
+            cached.map { it.emoji to it.variants },
+        )
     }
 }

@@ -76,7 +76,12 @@ internal class FileCache(context: Context) {
             .bufferedReader()
             .useLines { it.toList() }
             .map { it.split(",") }
-            .map { EmojiViewItem(it.first(), it.drop(1)) }
+            .map {
+                EmojiViewItem(
+                    it.first(),
+                    it.drop(1).takeIf { variants -> variants.size > 1 }.orEmpty(),
+                )
+            }
     }
 
     private fun writeTo(
