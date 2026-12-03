@@ -39,7 +39,6 @@ import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.carousel.CarouselParallaxScrollEffectLayoutInfoProvider
 import androidx.compose.material3.carousel.carouselParallaxScrollEffect
@@ -53,7 +52,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun CarouselParallaxScrollEffectColumnDemo() {
     data class CarouselItem(
@@ -154,7 +152,6 @@ fun CarouselParallaxScrollEffectColumnDemo() {
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun CarouselParallaxScrollEffectRowWithBordersDemo() {
     data class CarouselItem(
@@ -259,7 +256,6 @@ fun CarouselParallaxScrollEffectRowWithBordersDemo() {
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun CarouselParallaxScrollEffectHorizontalGridDemo() {
     data class CarouselItem(
@@ -332,7 +328,6 @@ fun CarouselParallaxScrollEffectHorizontalGridDemo() {
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun CarouselParallaxScrollEffectVerticalGridDemo() {
     data class CarouselItem(
