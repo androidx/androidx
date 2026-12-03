@@ -1393,9 +1393,11 @@ package androidx.compose.ui.graphics {
 package androidx.compose.ui.graphics.blur {
 
   @androidx.compose.runtime.Immutable public sealed nonexhaustive interface BlurRadiusSpec {
-    method @KotlinOnly public androidx.compose.ui.graphics.RenderEffect createRenderEffect(androidx.compose.ui.geometry.Size size, androidx.compose.ui.unit.Density density, optional androidx.compose.ui.graphics.TileMode edgeTreatment);
-    method @BytecodeOnly public androidx.compose.ui.graphics.RenderEffect createRenderEffect-aIZFzLM(long, androidx.compose.ui.unit.Density, int);
-    method @BytecodeOnly public static androidx.compose.ui.graphics.RenderEffect! createRenderEffect-aIZFzLM$default(androidx.compose.ui.graphics.blur.BlurRadiusSpec!, long, androidx.compose.ui.unit.Density!, int, int, Object!);
+    method @KotlinOnly public androidx.compose.ui.graphics.RenderEffect createRenderEffect(androidx.compose.ui.geometry.Size size, androidx.compose.ui.unit.Density density, optional androidx.compose.ui.graphics.TileMode edgeTreatment, optional @FloatRange(from=0.0, to=1.0) float grainIntensity);
+    method @BytecodeOnly public androidx.compose.ui.graphics.RenderEffect createRenderEffect-4f-R0lM(long, androidx.compose.ui.unit.Density, int, @FloatRange(from=0.0, to=1.0) float);
+    method @BytecodeOnly public static androidx.compose.ui.graphics.RenderEffect! createRenderEffect-4f-R0lM$default(androidx.compose.ui.graphics.blur.BlurRadiusSpec!, long, androidx.compose.ui.unit.Density!, int, float, int, Object!);
+    method @BytecodeOnly @Deprecated public default androidx.compose.ui.graphics.RenderEffect! createRenderEffect-aIZFzLM(long, androidx.compose.ui.unit.Density!, int);
+    method @BytecodeOnly @Deprecated public static androidx.compose.ui.graphics.RenderEffect! createRenderEffect-aIZFzLM$default(androidx.compose.ui.graphics.blur.BlurRadiusSpec!, long, androidx.compose.ui.unit.Density!, int, int, Object!);
     field public static final androidx.compose.ui.graphics.blur.BlurRadiusSpec.Companion Companion;
   }
 

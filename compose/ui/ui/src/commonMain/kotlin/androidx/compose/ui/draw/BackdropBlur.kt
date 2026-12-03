@@ -16,6 +16,7 @@
 
 package androidx.compose.ui.draw
 
+import androidx.annotation.FloatRange
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.Modifier
@@ -71,6 +72,24 @@ public sealed interface BackdropBlurScope : Density {
      * Defaults to [BlurredEdgeTreatment.Rectangle].
      */
     public var edgeTreatment: BlurredEdgeTreatment
+
+    /**
+     * Intensity of monochrome procedural noise (like film grain or frosted glass texture) overlaid
+     * on the blurred backdrop, in the `0f..1f` range. Values outside `0f..1f` are clamped and
+     * [Float.NaN] is treated as `0f`. Defaults to `0f` (no grain).
+     *
+     * Grain is only rendered where a blur is active, and its cell size scales with [Density] for
+     * consistent appearance across screen densities. Spatially-varying blurs scale [grainIntensity]
+     * proportionally to the local blur radius relative to the configuration's maximum radius, so
+     * unblurred regions stay grain-free. Applies evenly across mid-tones and fades to zero near
+     * pure black and white. On Android, API 33 (Android 13) and above support grain; older versions
+     * ignore it.
+     *
+     * @sample androidx.compose.ui.samples.BackdropBlurGrainSample
+     */
+    @get:FloatRange(from = 0.0, to = 1.0)
+    @setparam:FloatRange(from = 0.0, to = 1.0)
+    public var grainIntensity: Float
 }
 
 /**
@@ -153,11 +172,11 @@ public fun Modifier.backdropBlur(
  * Captures only content drawn earlier within the same host view hierarchy; external surfaces and
  * content behind the host view are excluded.
  *
- * On Android, uniform radii apply on API 31 (Android 12) and above, and spatially-varying radii
- * (gradients and custom shaders) apply on API 33 (Android 13) and above. Ignored on older Android
- * versions, unsupported platforms, or when [RenderEffect.isSupported] returns `false`, while
- * clipping from [edgeTreatment] still applies. See [GraphicsLayerScope.backdropRenderEffect] for
- * additional backdrop limitations.
+ * On Android, API 31 (Android 12) and above support uniform radii, and API 33 (Android 13) and
+ * above support spatially-varying radii (gradients and custom shaders) and [grainIntensity].
+ * Ignored on older Android versions, unsupported platforms, or when [RenderEffect.isSupported]
+ * returns `false`, while clipping from [edgeTreatment] still applies. See
+ * [GraphicsLayerScope.backdropRenderEffect] for additional backdrop limitations.
  *
  * @param blurRadiusSpec blur radius configuration across the surface
  * @param edgeTreatment strategy used to render pixels outside content bounds. With a shaped
@@ -165,8 +184,12 @@ public fun Modifier.backdropBlur(
  *   bounds. With [BlurredEdgeTreatment.Unbounded], the layer is unclipped; a uniform
  *   [BlurRadiusSpec] samples the surrounding backdrop and fades out around the bounds, while a
  *   spatially-varying spec stays within the bounds.
+ * @param grainIntensity intensity of monochrome procedural noise (like film grain or frosted glass
+ *   texture) overlaid on the blurred backdrop, in the `0f..1f` range; see
+ *   [BackdropBlurScope.grainIntensity]
  * @return a [Modifier] that applies the backdrop blur
  * @sample androidx.compose.ui.samples.ProgressiveBackdropBlurSample
+ * @sample androidx.compose.ui.samples.BackdropBlurGrainSample
  * @see blur
  * @see graphicsLayer
  */
@@ -174,7 +197,9 @@ public fun Modifier.backdropBlur(
 public fun Modifier.backdropBlur(
     blurRadiusSpec: BlurRadiusSpec,
     edgeTreatment: BlurredEdgeTreatment = BlurredEdgeTreatment.Rectangle,
-): Modifier = this then BackdropBlurSpecElement(blurRadiusSpec, edgeTreatment)
+    @FloatRange(from = 0.0, to = 1.0) grainIntensity: Float = 0f,
+): Modifier =
+    this then BackdropBlurSpecElement(blurRadiusSpec, edgeTreatment, clampGrain(grainIntensity))
 
 /**
  * Blurs content behind this composable with properties configured in [block].
@@ -196,11 +221,12 @@ public fun Modifier.backdropBlur(
  * [BlurredEdgeTreatment.Unbounded], a uniform [BlurRadiusSpec] samples the surrounding backdrop and
  * fades out around the bounds, while a spatially-varying spec stays within the bounds.
  *
- * On Android, uniform radii apply on API 31 (Android 12) and above, and spatially-varying radii
- * (gradients and custom shaders) apply on API 33 (Android 13) and above. Ignored on older Android
- * versions, unsupported platforms, or when [RenderEffect.isSupported] returns `false`, while
- * clipping from [BackdropBlurScope.edgeTreatment] still applies. See
- * [GraphicsLayerScope.backdropRenderEffect] for additional backdrop limitations.
+ * On Android, API 31 (Android 12) and above support uniform radii, and API 33 (Android 13) and
+ * above support spatially-varying radii (gradients and custom shaders) and
+ * [BackdropBlurScope.grainIntensity]. Ignored on older Android versions, unsupported platforms, or
+ * when [RenderEffect.isSupported] returns `false`, while clipping from
+ * [BackdropBlurScope.edgeTreatment] still applies. See [GraphicsLayerScope.backdropRenderEffect]
+ * for additional backdrop limitations.
  *
  * @param block configuration block run against [BackdropBlurScope]
  * @return a [Modifier] that applies the backdrop blur
@@ -218,6 +244,10 @@ private class BackdropBlurScopeImpl : BackdropBlurScope {
     override var size: DpSize = DpSize.Zero
     override var blurRadiusSpec: BlurRadiusSpec = BackdropUniformZero
     override var edgeTreatment: BlurredEdgeTreatment = BlurredEdgeTreatment.Rectangle
+    override var grainIntensity: Float = 0f
+        set(value) {
+            field = clampGrain(value)
+        }
 
     var currentDensity: Density = Density(1f)
     override val density: Float
@@ -229,6 +259,7 @@ private class BackdropBlurScopeImpl : BackdropBlurScope {
     fun reset() {
         blurRadiusSpec = BackdropUniformZero
         edgeTreatment = BlurredEdgeTreatment.Rectangle
+        grainIntensity = 0f
     }
 }
 
@@ -269,6 +300,7 @@ private abstract class BaseBackdropBlurNode :
     protected fun GraphicsLayerScope.applyBackdropSpec(
         spec: BlurRadiusSpec,
         treatment: BlurredEdgeTreatment,
+        grainIntensity: Float,
     ) {
         val tileMode = if (treatment.shape == null) TileMode.Decal else TileMode.Clamp
         val effect =
@@ -279,7 +311,9 @@ private abstract class BaseBackdropBlurNode :
                 val snapshotDensity =
                     (this as? ReusableGraphicsLayerScope)?.graphicsDensity
                         ?: Density(density, fontScale)
-                reuseOrCache(spec.createRenderEffect(size, snapshotDensity, tileMode))
+                reuseOrCache(
+                    spec.createRenderEffect(size, snapshotDensity, tileMode, grainIntensity)
+                )
             }
         applyBackdropLayer(effect, treatment)
     }
@@ -346,10 +380,11 @@ private class BackdropBlurRadiiNode(
 private class BackdropBlurSpecNode(
     var blurRadiusSpec: BlurRadiusSpec,
     var edgeTreatment: BlurredEdgeTreatment,
+    var grainIntensity: Float,
 ) : BaseBackdropBlurNode() {
 
     override val layerBlock: GraphicsLayerScope.() -> Unit = {
-        applyBackdropSpec(blurRadiusSpec, edgeTreatment)
+        applyBackdropSpec(blurRadiusSpec, edgeTreatment, grainIntensity)
     }
 
     override fun SemanticsPropertyReceiver.applySemantics() {
@@ -368,7 +403,7 @@ private class BackdropBlurBlockNode(var block: BackdropBlurScope.() -> Unit) :
         scope.currentDensity = this
         scope.reset()
         scope.block()
-        applyBackdropSpec(scope.blurRadiusSpec, scope.edgeTreatment)
+        applyBackdropSpec(scope.blurRadiusSpec, scope.edgeTreatment, scope.grainIntensity)
     }
 
     override fun onDetach() {
@@ -435,14 +470,20 @@ private data class BackdropBlurElement(
 private data class BackdropBlurSpecElement(
     val blurRadiusSpec: BlurRadiusSpec,
     val edgeTreatment: BlurredEdgeTreatment,
+    val grainIntensity: Float,
 ) : ModifierNodeElement<BackdropBlurSpecNode>() {
     override fun create(): BackdropBlurSpecNode =
-        BackdropBlurSpecNode(blurRadiusSpec = blurRadiusSpec, edgeTreatment = edgeTreatment)
+        BackdropBlurSpecNode(
+            blurRadiusSpec = blurRadiusSpec,
+            edgeTreatment = edgeTreatment,
+            grainIntensity = grainIntensity,
+        )
 
     override fun update(node: BackdropBlurSpecNode) {
         val edgeTreatmentChanged = node.edgeTreatment != edgeTreatment
         node.blurRadiusSpec = blurRadiusSpec
         node.edgeTreatment = edgeTreatment
+        node.grainIntensity = grainIntensity
         node.invalidateBlock()
         if (edgeTreatmentChanged) {
             node.invalidateSemantics()
@@ -453,6 +494,7 @@ private data class BackdropBlurSpecElement(
         name = "backdropBlur"
         properties["blurRadiusSpec"] = blurRadiusSpec
         properties["edgeTreatment"] = edgeTreatment
+        properties["grainIntensity"] = grainIntensity
     }
 }
 

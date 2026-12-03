@@ -128,6 +128,8 @@ class BackdropBlurTest {
             .isNotEqualTo(Modifier.backdropBlur(BlurRadiusSpec.uniform(8.dp), treatment))
         assertThat(backdrop1)
             .isNotEqualTo(Modifier.backdropBlur(spec, BlurredEdgeTreatment.Rectangle))
+        assertThat(backdrop1)
+            .isNotEqualTo(Modifier.backdropBlur(spec, treatment, grainIntensity = 0.5f))
 
         val backdropInspectable = backdrop1 as InspectableValue
         assertThat(backdropInspectable.nameFallback).isEqualTo("backdropBlur")
@@ -135,6 +137,7 @@ class BackdropBlurTest {
             .containsExactly(
                 ValueElement("blurRadiusSpec", spec),
                 ValueElement("edgeTreatment", treatment),
+                ValueElement("grainIntensity", 0f),
             )
 
         val blurInspectable = foreground as InspectableValue
@@ -144,6 +147,7 @@ class BackdropBlurTest {
                 ValueElement("blurRadiusSpec", spec),
                 ValueElement("edgeTreatment", treatment),
                 ValueElement("alpha", 0.75f),
+                ValueElement("grainIntensity", 0f),
             )
     }
 
@@ -592,4 +596,335 @@ class BackdropBlurTest {
         // Bottom panel (density 0.25f -> 2px radius) has negligible blur at x=92.
         assertThat(p[92, 150].blue).isLessThan(0.02f)
     }
+
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.S)
+    @Test
+    fun backdropBlur_zeroGrain_rendersLikeNoGrain() {
+        scenes.setContent {
+            Block(0, 0, 200, 100, modifier = SplitBackground)
+            Block(
+                50,
+                10,
+                100,
+                35,
+                modifier = Modifier.backdropBlur { blurRadiusSpec = BlurRadiusSpec.uniform(16.dp) },
+            )
+            Block(
+                50,
+                55,
+                100,
+                35,
+                modifier =
+                    Modifier.backdropBlur {
+                        blurRadiusSpec = BlurRadiusSpec.uniform(16.dp)
+                        grainIntensity = 0f
+                    },
+            )
+        }
+        val p = scenes.capture()
+        p.assertMixedRedBlue(98, 72)
+        for (x in 60..140 step 4) {
+            p.assertColorNear(p[x, 27], x, 72, tolerance = 0.005f)
+        }
+    }
+
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.TIRAMISU)
+    @Test
+    fun blur_honorsBlurScopeGrain() {
+        val midGray = Color(0.5f, 0.5f, 0.5f)
+        scenes.setContent {
+            Block(color = midGray)
+            Block(
+                20,
+                20,
+                160,
+                160,
+                modifier =
+                    Modifier.blur {
+                        blurRadiusSpec = BlurRadiusSpec.uniform(8.dp)
+                        grainIntensity = 0.8f
+                    },
+            ) {
+                Block(0, 0, 160, 160, color = midGray)
+            }
+        }
+        val p = scenes.capture()
+        val baseLuma = p[5, 5].luma()
+        val (fgBlurSpread, fgBlurMean) = p.lumaSpreadAndMean(40, 40, 160, 160)
+        assertWithMessage("Modifier.blur honors grain spread")
+            .that(fgBlurSpread)
+            .isGreaterThan(0.08f)
+        assertWithMessage("Modifier.blur honors grain mean")
+            .that(fgBlurMean)
+            .isWithin(0.02f)
+            .of(baseLuma)
+    }
+
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.TIRAMISU)
+    @Test
+    fun backdropBlur_positiveGrain_variesPixelsPreservesMeanAndFollowsProgressiveRadius() {
+        val midGray = Color(0.5f, 0.5f, 0.5f)
+        val uniform16 = BlurRadiusSpec.uniform(16.dp)
+        scenes.setContent {
+            Block(color = midGray)
+            Block(
+                20,
+                15,
+                75,
+                70,
+                modifier = Modifier.backdropBlur(uniform16, grainIntensity = 0.8f),
+            )
+            Block(
+                105,
+                15,
+                75,
+                70,
+                layer = {
+                    clip = true
+                    backdropRenderEffect =
+                        uniform16.createRenderEffect(size, this, grainIntensity = 0.8f)
+                },
+            )
+            Block(
+                20,
+                100,
+                160,
+                85,
+                modifier =
+                    Modifier.backdropBlur {
+                        blurRadiusSpec = BlurRadiusSpec.verticalGradient(0.dp, 24.dp)
+                        grainIntensity = 1f
+                    },
+            )
+        }
+        val p = scenes.capture()
+        val baseLuma = p[100, 5].luma()
+
+        val (uniformSpread, uniformMean) = p.lumaSpreadAndMean(28, 25, 87, 75)
+        assertWithMessage("uniform grain spread").that(uniformSpread).isGreaterThan(0.08f)
+        assertWithMessage("uniform grain mean").that(uniformMean).isWithin(0.02f).of(baseLuma)
+
+        val (layerSpread, _) = p.lumaSpreadAndMean(113, 25, 172, 75)
+        assertWithMessage("createRenderEffect grain spread").that(layerSpread).isGreaterThan(0.08f)
+
+        val (sharpEndSpread, _) = p.lumaSpreadAndMean(30, 100, 170, 103)
+        val (blurredEndSpread, _) = p.lumaSpreadAndMean(30, 175, 170, 184)
+        assertWithMessage("unblurred progressive end").that(sharpEndSpread).isLessThan(0.02f)
+        assertWithMessage("blurred progressive end").that(blurredEndSpread).isGreaterThan(0.08f)
+    }
+
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.TIRAMISU)
+    @Test
+    fun backdropBlur_dynamicGrainChange_skipsRecompositionAndLayout() {
+        val midGray = Color(0.5f, 0.5f, 0.5f)
+        val uniform16 = BlurRadiusSpec.uniform(16.dp)
+        var grainValue by mutableFloatStateOf(0f)
+        var compositions = 0
+        var measures = 0
+        var placements = 0
+        scenes.setContent {
+            compositions++
+            Block(color = midGray)
+            Box(
+                Modifier.offset(40.dp, 40.dp)
+                    .size(120.dp)
+                    .layout { measurable, constraints ->
+                        measures++
+                        val placeable = measurable.measure(constraints)
+                        layout(placeable.width, placeable.height) {
+                            placements++
+                            placeable.place(0, 0)
+                        }
+                    }
+                    .backdropBlur {
+                        blurRadiusSpec = uniform16
+                        grainIntensity = grainValue
+                    }
+            )
+        }
+
+        val (initialSpread, _) = scenes.capture("grain 0").lumaSpreadAndMean(60, 60, 140, 140)
+        assertWithMessage("initial grain=0f spread").that(initialSpread).isLessThan(0.01f)
+
+        rule.runOnIdle { grainValue = 0.8f }
+        val (grainSpread, _) = scenes.capture("grain 0.8").lumaSpreadAndMean(60, 60, 140, 140)
+        assertWithMessage("dynamic grain=0.8f spread").that(grainSpread).isGreaterThan(0.08f)
+
+        rule.runOnIdle { grainValue = 0f }
+        val (clearedSpread, _) = scenes.capture("grain 0 again").lumaSpreadAndMean(60, 60, 140, 140)
+        assertWithMessage("cleared grain=0f spread").that(clearedSpread).isLessThan(0.01f)
+
+        rule.runOnIdle {
+            assertThat(Triple(compositions, measures, placements)).isEqualTo(Triple(1, 1, 1))
+        }
+    }
+
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.TIRAMISU)
+    @Test
+    fun backdropBlur_omittingGrainOnNextFrame_resetsToZero() {
+        val midGray = Color(0.5f, 0.5f, 0.5f)
+        val uniform16 = BlurRadiusSpec.uniform(16.dp)
+        var setGrain by mutableStateOf(true)
+        scenes.setContent {
+            Block(color = midGray)
+            Block(
+                20,
+                20,
+                160,
+                160,
+                modifier =
+                    Modifier.backdropBlur {
+                        blurRadiusSpec = uniform16
+                        if (setGrain) {
+                            grainIntensity = 0.8f
+                        }
+                    },
+            )
+        }
+
+        val (withGrainSpread, _) = scenes.capture("with grain").lumaSpreadAndMean(40, 40, 160, 160)
+        assertWithMessage("with grain spread").that(withGrainSpread).isGreaterThan(0.08f)
+
+        rule.runOnIdle { setGrain = false }
+        val (resetSpread, _) = scenes.capture("grain omitted").lumaSpreadAndMean(40, 40, 160, 160)
+        assertWithMessage("reset grain spread").that(resetSpread).isLessThan(0.01f)
+    }
+
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.TIRAMISU)
+    @Test
+    fun backdropBlur_grain_leavesPureBlackAndPureWhiteGrainFree() {
+        val uniform16 = BlurRadiusSpec.uniform(16.dp)
+        scenes.setContent {
+            Block(0, 0, 100, 200, color = Color.Black)
+            Block(100, 0, 100, 200, color = Color.White)
+            Block(
+                10,
+                20,
+                80,
+                160,
+                modifier =
+                    Modifier.backdropBlur {
+                        blurRadiusSpec = uniform16
+                        grainIntensity = 1f
+                    },
+            )
+            Block(
+                110,
+                20,
+                80,
+                160,
+                modifier =
+                    Modifier.backdropBlur {
+                        blurRadiusSpec = uniform16
+                        grainIntensity = 1f
+                    },
+            )
+        }
+        val p = scenes.capture()
+        val (blackSpread, blackMean) = p.lumaSpreadAndMean(20, 40, 80, 160)
+        val (whiteSpread, whiteMean) = p.lumaSpreadAndMean(120, 40, 180, 160)
+        assertWithMessage("pure black spread").that(blackSpread).isLessThan(0.01f)
+        assertWithMessage("pure black mean").that(blackMean).isLessThan(0.01f)
+        assertWithMessage("pure white spread").that(whiteSpread).isLessThan(0.01f)
+        assertWithMessage("pure white mean").that(whiteMean).isGreaterThan(0.99f)
+    }
+
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.TIRAMISU)
+    @Test
+    fun backdropBlur_zeroRadiusWithMaxGrain_producesNoGrain() {
+        val midGray = Color(0.5f, 0.5f, 0.5f)
+        scenes.setContent {
+            Block(color = midGray)
+            Block(
+                20,
+                20,
+                160,
+                160,
+                modifier =
+                    Modifier.backdropBlur {
+                        blurRadiusSpec = BlurRadiusSpec.uniform(0.dp)
+                        grainIntensity = 1f
+                    },
+            )
+        }
+        val p = scenes.capture()
+        val (spread, _) = p.lumaSpreadAndMean(40, 40, 160, 160)
+        assertWithMessage("zero radius with grain=1f").that(spread).isLessThan(0.01f)
+    }
+
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.TIRAMISU)
+    @Test
+    fun backdropBlur_grain_clampsOutOfRangeAndSanitizesNaN() {
+        val midGray = Color(0.5f, 0.5f, 0.5f)
+        val uniform16 = BlurRadiusSpec.uniform(16.dp)
+        scenes.setContent {
+            Block(color = midGray)
+            Block(
+                10,
+                10,
+                80,
+                80,
+                modifier =
+                    Modifier.backdropBlur {
+                        blurRadiusSpec = uniform16
+                        grainIntensity = -0.5f
+                    },
+            )
+            Block(
+                110,
+                10,
+                80,
+                80,
+                modifier =
+                    Modifier.backdropBlur {
+                        blurRadiusSpec = uniform16
+                        grainIntensity = Float.NaN
+                    },
+            )
+            Block(
+                10,
+                110,
+                180,
+                80,
+                modifier =
+                    Modifier.backdropBlur {
+                        blurRadiusSpec = uniform16
+                        grainIntensity = 2f
+                    },
+            )
+        }
+        val p = scenes.capture()
+        val (negSpread, _) = p.lumaSpreadAndMean(20, 20, 80, 80)
+        val (nanSpread, _) = p.lumaSpreadAndMean(120, 20, 180, 80)
+        val (clampedSpread, clampedMean) = p.lumaSpreadAndMean(25, 120, 175, 180)
+        assertWithMessage("negative grain spread").that(negSpread).isLessThan(0.01f)
+        assertWithMessage("NaN grain spread").that(nanSpread).isLessThan(0.01f)
+        assertWithMessage("grain=2f clamped spread min").that(clampedSpread).isGreaterThan(0.08f)
+        assertWithMessage("grain=2f clamped spread max").that(clampedSpread).isLessThan(0.45f)
+        assertWithMessage("grain=2f clamped mean").that(clampedMean).isWithin(0.02f).of(0.5f)
+    }
+}
+
+private fun Color.luma(): Float = 0.2126f * red + 0.7152f * green + 0.0722f * blue
+
+private fun PixelMap.lumaSpreadAndMean(
+    left: Int,
+    top: Int,
+    right: Int,
+    bottom: Int,
+): Pair<Float, Float> {
+    var minLuma = 1f
+    var maxLuma = 0f
+    var sum = 0.0
+    var count = 0
+    for (y in top until bottom) {
+        for (x in left until right) {
+            val l = this[x, y].luma()
+            if (l < minLuma) minLuma = l
+            if (l > maxLuma) maxLuma = l
+            sum += l
+            count++
+        }
+    }
+    return (maxLuma - minLuma) to (sum / count).toFloat()
 }

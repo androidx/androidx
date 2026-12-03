@@ -16,6 +16,7 @@
 
 package androidx.compose.ui.draw
 
+import androidx.annotation.FloatRange
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.snapshots.Snapshot
@@ -168,12 +169,20 @@ public fun Modifier.blur(
     edgeTreatment: BlurredEdgeTreatment = BlurredEdgeTreatment.Rectangle,
 ): Modifier = blur(radius, radius, edgeTreatment)
 
+@Deprecated(message = "Use the overload accepting grainIntensity", level = DeprecationLevel.HIDDEN)
+@Stable
+public fun Modifier.blur(
+    blurRadiusSpec: BlurRadiusSpec,
+    edgeTreatment: BlurredEdgeTreatment = BlurredEdgeTreatment.Rectangle,
+    alpha: Float = 1f,
+): Modifier = blur(blurRadiusSpec, edgeTreatment, alpha, grainIntensity = 0f)
+
 /**
  * Draws content with a blur specified by [blurRadiusSpec].
  *
- * A uniform radius renders on Android 12 (API 31) and above; spatially-varying radii (gradients and
- * custom shaders) require Android 13 (API 33) and above. Below these versions the modifier is
- * ignored.
+ * On Android, API 31 (Android 12) and above support uniform radii, and API 33 (Android 13) and
+ * above support spatially-varying radii (gradients and custom shaders) and [grainIntensity]. Below
+ * these versions, unsupported features are ignored.
  *
  * Usage of this API renders the corresponding composable into a separate graphics layer. Because
  * the blurred content renders a larger area by the blur radius, this layer is explicitly clipped to
@@ -182,7 +191,9 @@ public fun Modifier.blur(
  *
  * @param blurRadiusSpec varying blur radius configuration across the surface
  * @param edgeTreatment strategy used to render pixels outside content bounds
- * @param alpha opacity of the blurred content in the 0..1 range
+ * @param alpha opacity of the blurred content in the `0f..1f` range
+ * @param grainIntensity intensity of monochrome procedural noise (like film grain or frosted glass
+ *   texture) overlaid on the blurred output, in the `0f..1f` range; see [BlurScope.grainIntensity]
  * @sample androidx.compose.ui.samples.ProgressiveBlurSample
  * @see graphicsLayer
  */
@@ -190,17 +201,19 @@ public fun Modifier.blur(
 public fun Modifier.blur(
     blurRadiusSpec: BlurRadiusSpec,
     edgeTreatment: BlurredEdgeTreatment = BlurredEdgeTreatment.Rectangle,
-    alpha: Float = 1f,
-): Modifier = this then BlurSpecElement(blurRadiusSpec, edgeTreatment, alpha)
+    @FloatRange(from = 0.0, to = 1.0) alpha: Float = 1f,
+    @FloatRange(from = 0.0, to = 1.0) grainIntensity: Float = 0f,
+): Modifier =
+    this then BlurSpecElement(blurRadiusSpec, edgeTreatment, alpha, clampGrain(grainIntensity))
 
 /**
  * Draws content with a blur whose radius can vary across the surface.
  *
  * When [block] assigns [BlurScope.blurRadiusSpec] multiple times, the last assignment wins.
  *
- * A uniform radius renders on Android 12 (API 31) and above; spatially-varying radii (gradients and
- * custom shaders) require Android 13 (API 33) and above. Below these versions the modifier is
- * ignored.
+ * On Android, API 31 (Android 12) and above support uniform radii, and API 33 (Android 13) and
+ * above support spatially-varying radii (gradients and custom shaders) and
+ * [BlurScope.grainIntensity]. Below these versions, unsupported features are ignored.
  *
  * Usage of this API renders the corresponding composable into a separate graphics layer. Because
  * the blurred content renders a larger area by the blur radius, this layer is explicitly clipped to
@@ -249,15 +262,39 @@ public sealed interface BlurScope : Density {
      * Defaults to `1f`.
      */
     public var alpha: Float
+
+    /**
+     * Intensity of monochrome procedural noise (like film grain or frosted glass texture) overlaid
+     * on the blurred output, in the `0f..1f` range. Values outside `0f..1f` are clamped and
+     * [Float.NaN] is treated as `0f`. Defaults to `0f` (no grain).
+     *
+     * Grain is only rendered where a blur is active, and its cell size scales with [Density] for
+     * consistent appearance across screen densities. Spatially-varying blurs scale [grainIntensity]
+     * proportionally to the local blur radius relative to the configuration's maximum radius, so
+     * unblurred regions stay grain-free. Applies evenly across mid-tones and fades to zero near
+     * pure black and white. On Android, API 33 (Android 13) and above support grain; older versions
+     * ignore it.
+     *
+     * @sample androidx.compose.ui.samples.BackdropBlurGrainSample
+     */
+    @get:FloatRange(from = 0.0, to = 1.0)
+    @setparam:FloatRange(from = 0.0, to = 1.0)
+    public var grainIntensity: Float
 }
 
 private val UniformZero: BlurRadiusSpec = BlurRadiusSpec.uniform(0.dp)
+
+internal fun clampGrain(value: Float): Float = if (value > 0f) value.coerceAtMost(1f) else 0f
 
 internal class BlurScopeImpl : BlurScope {
     override var size: DpSize = DpSize.Zero
     override var blurRadiusSpec: BlurRadiusSpec = UniformZero
     override var edgeTreatment: BlurredEdgeTreatment = BlurredEdgeTreatment.Rectangle
     override var alpha: Float = 1f
+    override var grainIntensity: Float = 0f
+        set(value) {
+            field = clampGrain(value)
+        }
 
     internal var currentDensity: Density = Density(1f)
     override val density: Float
@@ -270,6 +307,7 @@ internal class BlurScopeImpl : BlurScope {
         blurRadiusSpec = UniformZero // shared instance, no per-frame alloc
         edgeTreatment = BlurredEdgeTreatment.Rectangle
         alpha = 1f
+        grainIntensity = 0f
     }
 }
 
@@ -306,6 +344,7 @@ private abstract class BaseBlurNode : Modifier.Node(), LayoutModifierNode, Seman
         spec: BlurRadiusSpec,
         treatment: BlurredEdgeTreatment,
         layerAlpha: Float,
+        layerGrainIntensity: Float,
     ) {
         val maskShape = treatment.shape
         val tileMode = if (maskShape == null) TileMode.Decal else TileMode.Clamp
@@ -321,7 +360,9 @@ private abstract class BaseBlurNode : Modifier.Node(), LayoutModifierNode, Seman
                 val snapshotDensity =
                     (this as? ReusableGraphicsLayerScope)?.graphicsDensity
                         ?: Density(density, fontScale)
-                reuseOrCache(spec.createRenderEffect(size, snapshotDensity, tileMode))
+                reuseOrCache(
+                    spec.createRenderEffect(size, snapshotDensity, tileMode, layerGrainIntensity)
+                )
             }
         renderEffect = effect
         alpha = layerAlpha
@@ -353,10 +394,11 @@ private class BlurSpecNode(
     var blurRadiusSpec: BlurRadiusSpec,
     var edgeTreatment: BlurredEdgeTreatment,
     var alpha: Float,
+    var grainIntensity: Float,
 ) : BaseBlurNode() {
 
     override val layerBlock: GraphicsLayerScope.() -> Unit = {
-        applyBlurSpec(blurRadiusSpec, edgeTreatment, this@BlurSpecNode.alpha)
+        applyBlurSpec(blurRadiusSpec, edgeTreatment, this@BlurSpecNode.alpha, grainIntensity)
     }
 
     override fun SemanticsPropertyReceiver.applySemantics() {
@@ -374,7 +416,7 @@ private class BlurBlockNode(var block: BlurScope.() -> Unit) : BaseBlurNode() {
         scope.currentDensity = this
         scope.reset()
         scope.block()
-        applyBlurSpec(scope.blurRadiusSpec, scope.edgeTreatment, scope.alpha)
+        applyBlurSpec(scope.blurRadiusSpec, scope.edgeTreatment, scope.alpha, scope.grainIntensity)
     }
 
     override fun onDetach() {
@@ -411,15 +453,22 @@ private data class BlurSpecElement(
     val blurRadiusSpec: BlurRadiusSpec,
     val edgeTreatment: BlurredEdgeTreatment,
     val alpha: Float,
+    val grainIntensity: Float,
 ) : ModifierNodeElement<BlurSpecNode>() {
     override fun create(): BlurSpecNode =
-        BlurSpecNode(blurRadiusSpec = blurRadiusSpec, edgeTreatment = edgeTreatment, alpha = alpha)
+        BlurSpecNode(
+            blurRadiusSpec = blurRadiusSpec,
+            edgeTreatment = edgeTreatment,
+            alpha = alpha,
+            grainIntensity = grainIntensity,
+        )
 
     override fun update(node: BlurSpecNode) {
         val edgeTreatmentChanged = node.edgeTreatment != edgeTreatment
         node.blurRadiusSpec = blurRadiusSpec
         node.edgeTreatment = edgeTreatment
         node.alpha = alpha
+        node.grainIntensity = grainIntensity
         node.invalidateBlock()
         if (edgeTreatmentChanged) {
             node.invalidateSemantics()
@@ -431,6 +480,7 @@ private data class BlurSpecElement(
         properties["blurRadiusSpec"] = blurRadiusSpec
         properties["edgeTreatment"] = edgeTreatment
         properties["alpha"] = alpha
+        properties["grainIntensity"] = grainIntensity
     }
 }
 

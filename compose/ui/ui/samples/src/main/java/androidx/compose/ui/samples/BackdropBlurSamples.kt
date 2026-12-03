@@ -131,3 +131,32 @@ fun ScrollDrivenBackdropBlurSample() {
         )
     }
 }
+
+@Sampled
+@Composable
+fun BackdropBlurGrainSample() {
+    val shape = remember { RoundedCornerShape(16.dp) }
+    val uniformBlur = remember { BlurRadiusSpec.uniform(16.dp) }
+    val progressiveBlur = remember {
+        BlurRadiusSpec.verticalGradient(startRadius = 0.dp, endRadius = 24.dp)
+    }
+    Box(
+        Modifier.size(200.dp)
+            .background(Brush.verticalGradient(listOf(Color.DarkGray, Color.LightGray))),
+        contentAlignment = Alignment.Center,
+    ) {
+        BasicText("Behind the panel")
+        // Frosted panel configured with the positional Modifier.backdropBlur overload.
+        Box(
+            Modifier.size(160.dp, 72.dp)
+                .backdropBlur(uniformBlur, BlurredEdgeTreatment(shape), grainIntensity = 0.4f)
+        )
+        // Progressive frosted bar configured through BackdropBlurScope.grainIntensity.
+        Box(
+            Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(56.dp).backdropBlur {
+                blurRadiusSpec = progressiveBlur
+                grainIntensity = 0.4f
+            }
+        )
+    }
+}

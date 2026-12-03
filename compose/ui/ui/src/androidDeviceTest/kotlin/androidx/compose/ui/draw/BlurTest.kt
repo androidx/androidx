@@ -626,6 +626,57 @@ class BlurTest {
         }
     }
 
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.TIRAMISU)
+    @Test
+    @MediumTest
+    fun testModifierBlurWithRadiusSpecAndGrain() {
+        val spec = BlurRadiusSpec.uniform(16.dp)
+        val gray = Color(0.5f, 0.5f, 0.5f)
+        rule.setContent {
+            val sizeDp = with(LocalDensity.current) { TEST_SIZE_PX.toDp() }
+            Column {
+                Box(Modifier.testTag("noGrain").size(sizeDp).blur(spec).background(gray))
+                Box(
+                    Modifier.testTag("directGrain")
+                        .size(sizeDp)
+                        .blur(spec, grainIntensity = 0.8f)
+                        .background(gray)
+                )
+                Box(
+                    Modifier.testTag("blockGrain")
+                        .size(sizeDp)
+                        .blur {
+                            blurRadiusSpec = spec
+                            grainIntensity = 0.8f
+                        }
+                        .background(gray)
+                )
+            }
+        }
+
+        val noGrain = rule.onNodeWithTag("noGrain").captureToImage().toPixelMap()
+        val directGrain = rule.onNodeWithTag("directGrain").captureToImage().toPixelMap()
+        val blockGrain = rule.onNodeWithTag("blockGrain").captureToImage().toPixelMap()
+
+        assertEquals(directGrain.width, blockGrain.width)
+        assertEquals(directGrain.height, blockGrain.height)
+        var diffsVsNoGrain = 0
+        for (y in 0 until directGrain.height) {
+            for (x in 0 until directGrain.width) {
+                assertEquals(
+                    "pixel ($x, $y) must match between direct grain overload and block overload",
+                    directGrain[x, y],
+                    blockGrain[x, y],
+                )
+                if (directGrain[x, y] != noGrain[x, y]) diffsVsNoGrain++
+            }
+        }
+        assertTrue(
+            "positional Modifier.blur(..., grainIntensity = 0.8f) must apply visible grain",
+            diffsVsNoGrain > 0,
+        )
+    }
+
     /** Hard-edged split content: left half black, right half white. */
     private fun DrawScope.drawSplitColors() {
         drawRect(Color.Black, size = Size(size.width / 2f, size.height))
