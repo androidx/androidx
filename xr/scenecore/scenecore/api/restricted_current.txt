@@ -285,6 +285,9 @@ package androidx.xr.scenecore {
   @SuppressCompatibility @kotlin.RequiresOptIn(message="This is an experimental API. It may be changed or removed in the future.") @kotlin.annotation.Retention(kotlin.annotation.AnnotationRetention.BINARY) public @interface ExperimentalGltfAnimationApi {
   }
 
+  @SuppressCompatibility @kotlin.RequiresOptIn(message="This is an experimental API. It may be changed or removed in the future.") @kotlin.annotation.Retention(kotlin.annotation.AnnotationRetention.BINARY) public @interface ExperimentalRotatableComponentApi {
+  }
+
   @SuppressCompatibility @kotlin.RequiresOptIn(message="This is an experimental API. It may be changed or removed in the future.") @kotlin.annotation.Retention(kotlin.annotation.AnnotationRetention.BINARY) public @interface ExperimentalSurfaceEntityPixelDimensionsApi {
   }
 
@@ -975,6 +978,17 @@ package androidx.xr.scenecore {
     property public androidx.xr.scenecore.ResizeEvent.ResizeState ONGOING;
     property public androidx.xr.scenecore.ResizeEvent.ResizeState START;
     property public androidx.xr.scenecore.ResizeEvent.ResizeState UNKNOWN;
+  }
+
+  @SuppressCompatibility @androidx.xr.scenecore.ExperimentalRotatableComponentApi public final class RotatableComponent extends androidx.xr.scenecore.Component {
+    method public static androidx.xr.scenecore.RotatableComponent create(androidx.xr.runtime.Session session);
+    method protected boolean onAttach(androidx.xr.scenecore.Entity entity);
+    method protected void onDetach(androidx.xr.scenecore.Entity entity);
+    field public static final androidx.xr.scenecore.RotatableComponent.Companion Companion;
+  }
+
+  @SuppressCompatibility @androidx.xr.scenecore.ExperimentalRotatableComponentApi public static final class RotatableComponent.Companion {
+    method public androidx.xr.scenecore.RotatableComponent create(androidx.xr.runtime.Session session);
   }
 
   public final class Scene implements androidx.xr.runtime.SessionConnector {
