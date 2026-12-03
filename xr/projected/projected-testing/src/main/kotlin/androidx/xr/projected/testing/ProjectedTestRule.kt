@@ -55,6 +55,7 @@ import androidx.xr.projected.platform.ProjectedInputEvent
 import androidx.xr.projected.platform.ProjectedPermissionRequestState
 import org.junit.rules.TestRule
 import org.junit.runner.Description
+import org.junit.runners.model.MultipleFailureException
 import org.junit.runners.model.Statement
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.shadow.api.Shadow
@@ -63,11 +64,12 @@ import org.robolectric.shadows.VirtualDeviceParamsBuilder
 import org.robolectric.util.ReflectionHelpers
 
 /**
- * Test rule for the Projected clients.
+ * Test rule for Projected clients in Robolectric unit tests.
  *
- * This rule sets up a virtual device and a virtual display using `VirtualDeviceManager` before each
- * test method and ensures they are properly torn down afterward. This allows testing of components
- * that interact with Projected devices.
+ * This rule only supports Robolectric tests (not on-device instrumentation tests). It uses
+ * Robolectric shadows to set up a virtual device and a virtual display via `VirtualDeviceManager`
+ * before each test method and ensures they are properly torn down afterward. This allows testing of
+ * components that interact with Projected devices.
  *
  * Usage:
  * ```kotlin
@@ -98,14 +100,25 @@ import org.robolectric.util.ReflectionHelpers
  *
  * The Projected device is connected by default at the start of each test. The connection state can
  * be controlled via the [isDeviceConnected] property.
+ *
+ * Because this rule connects the virtual device before each test and disconnects it during teardown
+ * (notifying any registered listeners), order it relative to other JUnit [TestRule]s as follows:
+ * - Place `ProjectedTestRule` **before** (lower `@Rule(order = ...)`) rules that require the
+ *   Projected device to be connected during their own setup or teardown.
+ * - Place `ProjectedTestRule` **after** (higher `@Rule(order = ...)`) rules that manage test
+ *   resources needed for disconnect listeners to run (such as executors), so the device disconnects
+ *   before those resources are shut down.
  */
 @RequiresApi(Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
 @ExperimentalProjectedApi
 public class ProjectedTestRule : TestRule {
 
     /**
-     * This property can be used to control whether the device is connected or not. By default, the
-     * device is disconnected.
+     * Controls whether the Projected device is connected. By default, the device is connected at
+     * the start of each test and disconnected when the test finishes.
+     *
+     * Setting this property to its current value is a no-op; to simulate connecting a new virtual
+     * device, set it to `false` and then `true`.
      */
     public var isDeviceConnected: Boolean
         get() = virtualDeviceController.isCreated()
@@ -273,28 +286,32 @@ public class ProjectedTestRule : TestRule {
     override fun apply(base: Statement?, description: Description?): Statement =
         object : Statement() {
             override fun evaluate() {
-                fakeProjectedService = FakeProjectedService(context)
-                fakeEngagementModeService = FakeEngagementModeService()
-                presentationModeFlagsValue =
-                    setOf(
-                        ProjectedDisplayController.PresentationMode.AUDIO_ON,
-                        ProjectedDisplayController.PresentationMode.VISUALS_ON,
-                    )
-                lifecycleStateValue = Lifecycle.State.INITIALIZED
-                shouldThrowIllegalStateExceptionWhenCreatingControllers = false
-                isDeviceConnected = true
-                capabilities = setOf(Capability.CAPABILITY_VISUAL_UI)
-                audioDevices =
-                    listOf(INPUT_PROJECTED_AUDIO_DEVICE_INFO, OUTPUT_PROJECTED_AUDIO_DEVICE_INFO)
-                shadowOf(audioManager).apply {
-                    setInputDevices(listOf(INPUT_PROJECTED_AUDIO_DEVICE_INFO))
-                    setOutputDevices(listOf(OUTPUT_PROJECTED_AUDIO_DEVICE_INFO))
-                }
-                try {
-                    base?.evaluate()
-                } finally {
-                    isDeviceConnected = false
-                }
+                runWithCleanup(
+                    block = {
+                        fakeProjectedService = FakeProjectedService(context)
+                        fakeEngagementModeService = FakeEngagementModeService()
+                        presentationModeFlagsValue =
+                            setOf(
+                                ProjectedDisplayController.PresentationMode.AUDIO_ON,
+                                ProjectedDisplayController.PresentationMode.VISUALS_ON,
+                            )
+                        lifecycleStateValue = Lifecycle.State.INITIALIZED
+                        shouldThrowIllegalStateExceptionWhenCreatingControllers = false
+                        isDeviceConnected = true
+                        capabilities = setOf(Capability.CAPABILITY_VISUAL_UI)
+                        audioDevices =
+                            listOf(
+                                INPUT_PROJECTED_AUDIO_DEVICE_INFO,
+                                OUTPUT_PROJECTED_AUDIO_DEVICE_INFO,
+                            )
+                        shadowOf(audioManager).apply {
+                            setInputDevices(listOf(INPUT_PROJECTED_AUDIO_DEVICE_INFO))
+                            setOutputDevices(listOf(OUTPUT_PROJECTED_AUDIO_DEVICE_INFO))
+                        }
+                        base?.evaluate()
+                    },
+                    cleanup = { isDeviceConnected = false },
+                )
             }
         }
 
@@ -476,14 +493,23 @@ public class ProjectedTestRule : TestRule {
             synchronized(lock) {
                 val currentDevice = createdDevice ?: return
                 createdDevice = null
-                // ShadowDisplayManager.removeDisplay() removes the display from DisplayManager
-                // without updating VirtualDisplay, which would cause release() to throw.
-                if (displayManager.getDisplay(currentDevice.display.display.displayId) != null) {
-                    currentDevice.display.release()
-                }
-                Shadow.extract<ShadowVirtualDeviceManager.ShadowVirtualDevice>(currentDevice.device)
-                    .close()
+                runWithCleanup(
+                    block = { releaseDisplay(currentDevice.display) },
+                    cleanup = { closeVirtualDevice(currentDevice.device) },
+                )
             }
+        }
+
+        private fun releaseDisplay(display: VirtualDisplay) {
+            // ShadowDisplayManager.removeDisplay() removes the display from DisplayManager
+            // without updating VirtualDisplay, which would cause release() to throw.
+            if (displayManager.getDisplay(display.display.displayId) != null) {
+                display.release()
+            }
+        }
+
+        private fun closeVirtualDevice(device: Any) {
+            Shadow.extract<ShadowVirtualDeviceManager.ShadowVirtualDevice>(device).close()
         }
 
         private class CreatedDevice(val device: Any, val display: VirtualDisplay)
@@ -504,6 +530,23 @@ public class ProjectedTestRule : TestRule {
     }
 
     internal companion object {
+        /**
+         * Runs [block] and guarantees [cleanup] runs afterward, even if [block] throws.
+         *
+         * If only one throws (or both throw the same instance), that throwable is rethrown
+         * directly. If both throw distinct throwables, both failures are reported together via
+         * [MultipleFailureException] so neither masks the other.
+         */
+        private fun runWithCleanup(block: () -> Unit, cleanup: () -> Unit) {
+            val errors =
+                listOfNotNull(
+                        runCatching(block).exceptionOrNull(),
+                        runCatching(cleanup).exceptionOrNull(),
+                    )
+                    .distinct()
+            MultipleFailureException.assertEmpty(errors)
+        }
+
         internal val INPUT_PROJECTED_AUDIO_DEVICE_INFO: AudioDeviceInfo =
             AudioDeviceInfoBuilder().setId(17).build()
         internal val OUTPUT_PROJECTED_AUDIO_DEVICE_INFO: AudioDeviceInfo =
