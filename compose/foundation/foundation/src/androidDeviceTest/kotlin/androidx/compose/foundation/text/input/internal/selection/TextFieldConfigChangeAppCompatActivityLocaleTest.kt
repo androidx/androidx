@@ -29,6 +29,7 @@ import androidx.compose.foundation.text.contextmenu.test.assertShown
 import androidx.compose.foundation.text.contextmenu.test.items
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.testutils.waitForConfigurationChange
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -40,11 +41,11 @@ import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.os.ConfigurationCompat
 import androidx.core.os.LocaleListCompat
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.LargeTest
 import com.google.common.truth.Truth.assertThat
-import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Before
 import org.junit.Rule
@@ -60,19 +61,40 @@ class TextFieldConfigChangeAppCompatActivityLocaleTest : FocusedWindowTest {
     private val TAG = "BasicTextField"
     private val fontSize = 10.sp
     private lateinit var defaultLocaleListCompat: LocaleListCompat
+    private lateinit var defaultConfigurationLocales: LocaleListCompat
 
     @Before
     fun setup() {
         defaultLocaleListCompat = AppCompatDelegate.getApplicationLocales()
+        defaultConfigurationLocales = rule.runOnUiThread {
+            ConfigurationCompat.getLocales(rule.activity.resources.configuration)
+        }
     }
 
     @After
     fun teardown() {
-        rule.runOnUiThread { AppCompatDelegate.setApplicationLocales(defaultLocaleListCompat) }
+        if (AppCompatDelegate.getApplicationLocales() != defaultLocaleListCompat) {
+            val currentConfigurationLocales = rule.runOnUiThread {
+                ConfigurationCompat.getLocales(rule.activity.resources.configuration)
+            }
+            if (currentConfigurationLocales != defaultConfigurationLocales) {
+                rule.activity.waitForConfigurationChange(
+                    predicate = { newConfig ->
+                        ConfigurationCompat.getLocales(newConfig) == defaultConfigurationLocales
+                    }
+                ) {
+                    AppCompatDelegate.setApplicationLocales(defaultLocaleListCompat)
+                }
+            } else {
+                rule.runOnUiThread {
+                    AppCompatDelegate.setApplicationLocales(defaultLocaleListCompat)
+                }
+            }
+        }
     }
 
     @Test
-    fun toolbar_showsLocalizedStrings_whenLocaleChanges() = runTest {
+    fun toolbar_showsLocalizedStrings_whenLocaleChanges() {
         val textFieldState = TextFieldState("Hello")
         val boxFocusRequester = FocusRequester()
         val spyTextActionModeCallback = SpyTextActionModeCallback()
@@ -99,24 +121,37 @@ class TextFieldConfigChangeAppCompatActivityLocaleTest : FocusedWindowTest {
         rule.runOnUiThread { boxFocusRequester.requestFocus() }
         rule.waitForIdle()
 
-        // Select text to trigger context menu toolbar
+        // Select text to trigger context menu toolbar. TextClassifier runs asynchronously on
+        // Dispatchers.IO for non-collapsed selections before starting the platform ActionMode.
         tagInteraction.performTextInputSelectionShowingToolbar(TextRange(0, 5))
-        rule.waitForIdle()
+        rule.waitUntil(timeoutMillis = 5_000) {
+            rule.runOnUiThread { spyTextActionModeCallback.menu != null }
+        }
 
         // Verify initial toolbar matches default locale (which should be "Copy" or similar in
         // English)
-        spyTextActionModeCallback.assertShown(true)
-        val itemsBefore = spyTextActionModeCallback.menu!!.items().map { it.title.toString() }
+        val itemsBefore = rule.runOnIdle {
+            spyTextActionModeCallback.assertShown(true)
+            spyTextActionModeCallback.menu!!.items().map { it.title.toString() }
+        }
         assertThat(itemsBefore).contains("Copy")
 
-        // Change locale directly on AppCompatActivity
-        rule.runOnUiThread {
-            AppCompatDelegate.setApplicationLocales(LocaleListCompat.forLanguageTags("es-MX"))
+        // Change locale directly on AppCompatActivity and wait for the configuration change to be
+        // delivered and dispatched to the view hierarchy.
+        val spanishLocales = LocaleListCompat.forLanguageTags("es-MX")
+        rule.activity.waitForConfigurationChange(
+            predicate = { newConfig ->
+                ConfigurationCompat.getLocales(newConfig)[0] == spanishLocales[0]
+            }
+        ) {
+            AppCompatDelegate.setApplicationLocales(spanishLocales)
         }
-        rule.waitForIdle()
 
-        // Verify toolbar is updated with spanish translation
-        val itemsAfter = spyTextActionModeCallback.menu!!.items().map { it.title.toString() }
+        // Verify toolbar is updated with Spanish translation
+        val itemsAfter = rule.runOnIdle {
+            spyTextActionModeCallback.assertShown(true)
+            spyTextActionModeCallback.menu!!.items().map { it.title.toString() }
+        }
         assertThat(itemsAfter).contains("Copiar")
     }
 }

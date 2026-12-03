@@ -17,10 +17,12 @@
 package androidx.compose.ui.platform
 
 import androidx.appcompat.app.AppCompatDelegate
+import androidx.compose.testutils.waitForConfigurationChange
 import androidx.compose.ui.test.ConfigChangeActivity
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.text.intl.Locale
 import androidx.compose.ui.text.intl.LocaleList
+import androidx.core.os.ConfigurationCompat
 import androidx.core.os.LocaleListCompat
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.SmallTest
@@ -34,19 +36,38 @@ import org.junit.runner.RunWith
 @SmallTest
 @RunWith(AndroidJUnit4::class)
 class ConfigChangeActivityLocaleTest {
-    lateinit var defaultLocaleListCompat: LocaleListCompat
+    private lateinit var defaultLocaleListCompat: LocaleListCompat
+    private lateinit var defaultConfigurationLocales: LocaleListCompat
 
     @get:Rule val composeTestRule = createAndroidComposeRule<ConfigChangeActivity>()
 
     @Before
     fun setup() {
         defaultLocaleListCompat = AppCompatDelegate.getApplicationLocales()
+        defaultConfigurationLocales = composeTestRule.runOnUiThread {
+            ConfigurationCompat.getLocales(composeTestRule.activity.resources.configuration)
+        }
     }
 
     @After
     fun teardown() {
-        composeTestRule.runOnUiThread {
-            AppCompatDelegate.setApplicationLocales(defaultLocaleListCompat)
+        if (AppCompatDelegate.getApplicationLocales() != defaultLocaleListCompat) {
+            val currentConfigurationLocales = composeTestRule.runOnUiThread {
+                ConfigurationCompat.getLocales(composeTestRule.activity.resources.configuration)
+            }
+            if (currentConfigurationLocales != defaultConfigurationLocales) {
+                composeTestRule.activity.waitForConfigurationChange(
+                    predicate = { newConfig ->
+                        ConfigurationCompat.getLocales(newConfig) == defaultConfigurationLocales
+                    }
+                ) {
+                    AppCompatDelegate.setApplicationLocales(defaultLocaleListCompat)
+                }
+            } else {
+                composeTestRule.runOnUiThread {
+                    AppCompatDelegate.setApplicationLocales(defaultLocaleListCompat)
+                }
+            }
         }
     }
 
@@ -60,14 +81,21 @@ class ConfigChangeActivityLocaleTest {
             localeList = LocalLocaleList.current
         }
 
-        assertEquals(LocaleListCompat.getDefault().toComposeLocaleList(), localeList)
-        assertEquals(Locale(java.util.Locale.getDefault()), locale)
+        composeTestRule.runOnIdle {
+            assertEquals(LocaleListCompat.getDefault().toComposeLocaleList(), localeList)
+            assertEquals(Locale(java.util.Locale.getDefault()), locale)
+        }
     }
 
     @Test
     fun localeIsCorrectWhenSetBeforeSetContent() {
-        composeTestRule.runOnUiThread {
-            AppCompatDelegate.setApplicationLocales(LocaleListCompat.forLanguageTags("es-MX"))
+        val spanishLocales = LocaleListCompat.forLanguageTags("es-MX")
+        composeTestRule.activity.waitForConfigurationChange(
+            predicate = { newConfig ->
+                ConfigurationCompat.getLocales(newConfig)[0] == spanishLocales[0]
+            }
+        ) {
+            AppCompatDelegate.setApplicationLocales(spanishLocales)
         }
 
         lateinit var localeList: LocaleList
@@ -78,8 +106,10 @@ class ConfigChangeActivityLocaleTest {
             localeList = LocalLocaleList.current
         }
 
-        assertEquals(LocaleListCompat.getDefault().toComposeLocaleList(), localeList)
-        assertEquals(Locale("es-MX"), locale)
+        composeTestRule.runOnIdle {
+            assertEquals(LocaleListCompat.getDefault().toComposeLocaleList(), localeList)
+            assertEquals(Locale("es-MX"), locale)
+        }
     }
 
     @Test
@@ -92,13 +122,19 @@ class ConfigChangeActivityLocaleTest {
             localeList = LocalLocaleList.current
         }
 
-        composeTestRule.runOnUiThread {
-            AppCompatDelegate.setApplicationLocales(LocaleListCompat.forLanguageTags("es-MX"))
+        val spanishLocales = LocaleListCompat.forLanguageTags("es-MX")
+        composeTestRule.activity.waitForConfigurationChange(
+            predicate = { newConfig ->
+                ConfigurationCompat.getLocales(newConfig)[0] == spanishLocales[0]
+            }
+        ) {
+            AppCompatDelegate.setApplicationLocales(spanishLocales)
         }
-        composeTestRule.waitForIdle()
 
-        assertEquals(LocaleListCompat.getDefault().toComposeLocaleList(), localeList)
-        assertEquals(Locale("es-MX"), locale)
+        composeTestRule.runOnIdle {
+            assertEquals(LocaleListCompat.getDefault().toComposeLocaleList(), localeList)
+            assertEquals(Locale("es-MX"), locale)
+        }
     }
 }
 
