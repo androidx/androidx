@@ -22,17 +22,26 @@ import androidx.compose.remote.core.PaintContext
 import androidx.compose.remote.core.PaintOperation
 import androidx.compose.remote.core.RemoteClock
 import androidx.compose.remote.core.RemoteContext
+import androidx.compose.remote.core.WireBuffer
+import androidx.compose.remote.core.operations.BitmapData
 import androidx.compose.remote.core.operations.ComponentValue
 import androidx.compose.remote.core.operations.DrawContent
 import androidx.compose.remote.core.operations.FloatExpression
 import androidx.compose.remote.core.operations.Utils
+import androidx.compose.remote.core.operations.layout.animation.AnimationSpec
 import androidx.compose.remote.core.operations.layout.managers.BoxLayout
+import androidx.compose.remote.core.operations.layout.managers.CollapsibleRowLayout
 import androidx.compose.remote.core.operations.layout.managers.ColumnLayout
 import androidx.compose.remote.core.operations.layout.managers.CoreText
+import androidx.compose.remote.core.operations.layout.managers.FitBoxLayout
+import androidx.compose.remote.core.operations.layout.managers.FlowLayout
+import androidx.compose.remote.core.operations.layout.managers.ImageLayout
 import androidx.compose.remote.core.operations.layout.managers.LayoutManager
 import androidx.compose.remote.core.operations.layout.managers.RowLayout
+import androidx.compose.remote.core.operations.layout.managers.policies.CompositionalMeasurePolicy
 import androidx.compose.remote.core.operations.layout.measure.ComponentMeasurePool
 import androidx.compose.remote.core.operations.layout.measure.MeasurePass
+import androidx.compose.remote.core.operations.layout.modifiers.AlignByModifierOperation
 import androidx.compose.remote.core.operations.layout.modifiers.BackgroundModifierOperation
 import androidx.compose.remote.core.operations.layout.modifiers.DimensionConstraintsModifierOperation
 import androidx.compose.remote.core.operations.layout.modifiers.DimensionModifierOperation
@@ -46,6 +55,8 @@ import androidx.compose.remote.core.operations.layout.modifiers.ScrollModifierOp
 import androidx.compose.remote.core.operations.layout.modifiers.WidthInModifierOperation
 import androidx.compose.remote.core.operations.layout.modifiers.WidthModifierOperation
 import androidx.compose.remote.core.operations.utilities.AnimatedFloatExpression
+import androidx.compose.remote.core.operations.utilities.ImageScaling
+import androidx.compose.remote.core.operations.utilities.easing.GeneralEasing
 import androidx.compose.remote.core.testing.HeadlessRemoteContext
 import com.google.common.truth.Truth.assertThat
 import org.junit.Test
@@ -995,5 +1006,645 @@ class CompositionalMeasurePolicyTest {
         // Both drawWithContent (after padding) and innerChild see offset(10,10) + padding(12,12).
         assertThat(drawWithContentOrigin).isEqualTo(22f to 22f)
         assertThat(childDrawOrigin).isEqualTo(22f to 22f)
+    }
+
+    @Test
+    fun boxLayout_skipsMeasuringAndPlacingGoneChildrenUnderCompositional() {
+        val (_, _, pc) = makeContexts()
+        var goneMeasured = false
+        val goneChild =
+            object : BoxLayout(null, 2, -1, 0f, 0f, 0f, 0f, BoxLayout.START, BoxLayout.TOP) {
+                    override fun measure(
+                        context: PaintContext,
+                        minWidth: Float,
+                        maxWidth: Float,
+                        minHeight: Float,
+                        maxHeight: Float,
+                        measure: MeasurePass,
+                    ) {
+                        goneMeasured = true
+                        super.measure(context, minWidth, maxWidth, minHeight, maxHeight, measure)
+                    }
+                }
+                .apply {
+                    mVisibility = Component.Visibility.GONE
+                    setScheduledVisibility(Component.Visibility.GONE)
+                    mList.add(WidthModifierOperation(DimensionModifierOperation.Type.EXACT, 200f))
+                    mList.add(HeightModifierOperation(DimensionModifierOperation.Type.EXACT, 100f))
+                    inflate()
+                }
+        val activeChild =
+            buildBox(
+                3,
+                listOf(
+                    WidthModifierOperation(DimensionModifierOperation.Type.EXACT, 40f),
+                    HeightModifierOperation(DimensionModifierOperation.Type.EXACT, 30f),
+                ),
+            )
+        val box =
+            BoxLayout(null, 1, -1, 0f, 0f, 0f, 0f, BoxLayout.CENTER, BoxLayout.CENTER).apply {
+                goneChild.setParent(this)
+                activeChild.setParent(this)
+                mList.add(goneChild)
+                mList.add(activeChild)
+                inflate()
+            }
+
+        val mp = MeasurePass()
+        box.measure(pc, 0f, 300f, 0f, 300f, mp)
+
+        assertThat(goneMeasured).isFalse()
+        assertThat(mp.get(box).w).isWithin(0.01f).of(40f)
+        assertThat(mp.get(box).h).isWithin(0.01f).of(30f)
+        assertThat(mp.get(goneChild).isGone).isTrue()
+        assertThat(mp.get(goneChild).w).isWithin(0.01f).of(0f)
+        assertThat(mp.get(goneChild).h).isWithin(0.01f).of(0f)
+    }
+
+    @Test
+    fun coreTextAndImageLayout_paintUsesLiveContentOriginAndContentSize() {
+        val doc = CoreDocument().apply { setMeasureVersion(LayoutManager.COMPOSITIONAL_MEASURE) }
+        val rc =
+            HeadlessRemoteContext().apply {
+                setDocument(doc)
+                setDensity(1f)
+            }
+        val textId = 71
+        val bmpId = 72
+        rc.loadText(textId, "Hi")
+        rc.putObject(bmpId, BitmapData(bmpId, 20, 10, ByteArray(20 * 10 * 4)))
+
+        var curX = 0f
+        var curY = 0f
+        val stack = ArrayDeque<Pair<Float, Float>>()
+        var textDrawOrigin: Pair<Float, Float>? = null
+        var imgClip: FloatArray? = null
+        var imgDrawOrigin: Pair<Float, Float>? = null
+        val pc =
+            mock<PaintContext> {
+                on { context } doReturn rc
+                on { getDensity() } doReturn 1f
+                on { getDensityBehavior() } doReturn CoreDocument.DENSITY_BEHAVIOR_PIXELS
+                on { getMeasureVersion() } doReturn LayoutManager.COMPOSITIONAL_MEASURE
+                on { save() } doAnswer
+                    {
+                        stack.addLast(curX to curY)
+                        Unit
+                    }
+                on { restore() } doAnswer
+                    {
+                        val s = stack.removeLast()
+                        curX = s.first
+                        curY = s.second
+                        Unit
+                    }
+                on { translate(any(), any()) } doAnswer
+                    { inv ->
+                        curX += inv.getArgument<Float>(0)
+                        curY += inv.getArgument<Float>(1)
+                        Unit
+                    }
+                on { clipRect(any(), any(), any(), any()) } doAnswer
+                    { inv ->
+                        imgClip =
+                            floatArrayOf(
+                                inv.getArgument<Float>(0),
+                                inv.getArgument<Float>(1),
+                                inv.getArgument<Float>(2),
+                                inv.getArgument<Float>(3),
+                            )
+                        Unit
+                    }
+                on { getTextBounds(any(), any(), any(), any(), any()) } doAnswer
+                    { inv ->
+                        val b = inv.getArgument<FloatArray>(4)
+                        b[0] = 0f
+                        b[1] = -16f
+                        b[2] = 20f
+                        b[3] = 4f
+                        Unit
+                    }
+                on {
+                    drawTextRun(any(), any(), any(), any(), any(), any(), any(), any())
+                } doAnswer
+                    {
+                        textDrawOrigin = curX to curY
+                        Unit
+                    }
+                on {
+                    drawBitmap(any(), any(), any(), any(), any(), any(), any(), any(), any(), any())
+                } doAnswer
+                    {
+                        imgDrawOrigin = curX to curY
+                        Unit
+                    }
+            }
+        rc.setPaintContext(pc)
+
+        // CoreText with offset(15, 7) + padding(8, 4, 8, 4) + negative padding(-5) sanitized to 0
+        val coreText =
+            CoreText(
+                    null,
+                    10,
+                    -1,
+                    textId,
+                    0xFF000000.toInt(),
+                    -1,
+                    16f,
+                    -1f,
+                    -1f,
+                    0,
+                    400f,
+                    -1,
+                    CoreText.TEXT_ALIGN_LEFT,
+                    CoreText.OVERFLOW_CLIP,
+                    1,
+                    0f,
+                    0f,
+                    1f,
+                    0,
+                    0,
+                    0,
+                    false,
+                    false,
+                    null,
+                    null,
+                    false,
+                    0,
+                    -1,
+                )
+                .apply {
+                    mList.add(OffsetModifierOperation(15f, 7f))
+                    mList.add(PaddingModifierOperation(8f, 4f, 8f, 4f))
+                    mList.add(PaddingModifierOperation(-5f, -3f, -5f, -3f))
+                    inflate()
+                    markDirty()
+                }
+        val mp1 = MeasurePass()
+        coreText.measure(pc, 0f, 200f, 0f, 100f, mp1)
+        coreText.layout(rc, mp1)
+        rc.mode = RemoteContext.ContextMode.PAINT
+        coreText.paint(pc)
+        assertThat(textDrawOrigin).isEqualTo(23f to 11f)
+        assertThat(coreText.paddingLeft).isWithin(0.01f).of(8f)
+
+        // ImageLayout with offset(12, 6) + requiredWidth(100) overflowing 60px parent -> centers
+        // (-20)
+        val image =
+            ImageLayout(null, 11, -1, bmpId, ImageScaling.SCALE_FIT, 1f).apply {
+                mList.add(OffsetModifierOperation(12f, 6f))
+                mList.add(
+                    DimensionConstraintsModifierOperation(
+                        DimensionConstraintsModifierOperation.REQUIRED_HORIZONTAL_CONSTRAINTS,
+                        100f,
+                        100f,
+                    )
+                )
+                mList.add(HeightModifierOperation(DimensionModifierOperation.Type.EXACT, 40f))
+                inflate()
+            }
+        val mp2 = MeasurePass()
+        image.measure(pc, 0f, 60f, 0f, 100f, mp2)
+        image.layout(rc, mp2)
+        image.paint(pc)
+        // Outer width = 60, inner required width = 100 -> centering (-20) + offset(12) = -8
+        assertThat(imgDrawOrigin).isEqualTo(-8f to 6f)
+        assertThat(imgClip!![2]).isWithin(0.01f).of(100f)
+        assertThat(imgClip!![3]).isWithin(0.01f).of(40f)
+    }
+
+    @Test
+    fun componentAnimation_frozenDelayHoldsInterruptedAlphaAndIgnoresStaleGeomTrack() {
+        val doc = CoreDocument().apply { setMeasureVersion(LayoutManager.COMPOSITIONAL_MEASURE) }
+        val rc = HeadlessRemoteContext().apply { setDocument(doc) }
+        var saveLayerCalls = 0
+        var directPaintCalls = 0
+        val pc =
+            mock<PaintContext> {
+                on { context } doReturn rc
+                on { getDensity() } doReturn 1f
+                on { getDensityBehavior() } doReturn CoreDocument.DENSITY_BEHAVIOR_PIXELS
+                on { getMeasureVersion() } doReturn LayoutManager.COMPOSITIONAL_MEASURE
+                on { isAnimationEnabled() } doReturn true
+                on { saveLayer(any(), any(), any(), any()) } doAnswer
+                    {
+                        saveLayerCalls++
+                        Unit
+                    }
+            }
+        rc.setPaintContext(pc)
+
+        val spec =
+            AnimationSpec(
+                1,
+                200f, // motionDuration = 200ms
+                GeneralEasing.CUBIC_LINEAR,
+                400f, // visibilityDuration = 400ms
+                GeneralEasing.CUBIC_LINEAR,
+                AnimationSpec.ANIMATION.FADE_IN,
+                AnimationSpec.ANIMATION.FADE_OUT,
+                0,
+                0,
+                AnimationSpec.SEQUENCE.AFTER,
+                AnimationSpec.SEQUENCE.CONCURRENT,
+            )
+        val box =
+            object : BoxLayout(null, 1, -1, 0f, 0f, 0f, 0f, BoxLayout.START, BoxLayout.TOP) {
+                    override fun paintingComponent(context: PaintContext) {
+                        directPaintCalls++
+                    }
+                }
+                .apply {
+                    setAnimationSpec(spec)
+                    inflate()
+                }
+
+        fun applyFrame(nowMs: Long, x: Float, vis: Int) {
+            rc.currentTime = nowMs
+            val mp = MeasurePass()
+            mp.get(box).apply {
+                this.x = x
+                this.y = 0f
+                this.w = 80f
+                this.h = 40f
+                this.visibility = vis
+            }
+            box.layout(rc, mp)
+        }
+
+        // 1. Mount at t=0, start geom anim [0 -> 50] at t=0 (finishes at t=200), then fade out at
+        //    t=500 (long after geom finished!), then reverse to VISIBLE with AFTER enter at t=700.
+        applyFrame(0L, 0f, Component.Visibility.VISIBLE)
+        applyFrame(0L, 50f, Component.Visibility.VISIBLE)
+        applyFrame(500L, 50f, Component.Visibility.GONE)
+        // At t=700 (halfway through 400ms fade-out), alpha = 0.5 -> reverse to VISIBLE (AFTER)
+        applyFrame(700L, 50f, Component.Visibility.VISIBLE)
+
+        // Because the old geom track finished at t=200, AFTER delay MUST use motionDuration
+        // (200ms),
+        // NOT stale (200 - 700 = 0ms). At t=800 (mid frozen delay), presentedAlpha holds 0.5 and
+        // painting MUST saveLayer at 0.5 instead of dropping to 0!
+        rc.currentTime = 800L
+        box.mComponentAnimation!!.evaluate(800L)
+        assertThat(box.mComponentAnimation!!.presentedAlpha).isWithin(0.01f).of(0.5f)
+        saveLayerCalls = 0
+        directPaintCalls = 0
+        box.mComponentAnimation!!.paint(pc)
+        assertThat(saveLayerCalls).isEqualTo(1)
+        assertThat(directPaintCalls).isEqualTo(1)
+    }
+
+    @Test
+    fun fitBox_rejectsSelfHiddenCollapsibleCandidateAndFallsBackToNext() {
+        val (doc, rc, pc) = makeContexts()
+        doc.setOptimizationLevel(CoreDocument.OPTIMIZATION_ALL)
+        // Candidate 1: CollapsibleRow whose single 150px child cannot fit in 100px -> self-hides!
+        val bigLeaf =
+            buildBox(
+                20,
+                listOf(
+                    WidthModifierOperation(DimensionModifierOperation.Type.EXACT, 150f),
+                    HeightModifierOperation(DimensionModifierOperation.Type.EXACT, 30f),
+                ),
+            )
+        val collapsible =
+            CollapsibleRowLayout(null, 2, -1, 0f, 0f, 0f, 0f, RowLayout.START, RowLayout.TOP, 0f)
+                .apply {
+                    bigLeaf.setParent(this)
+                    mList.add(bigLeaf)
+                    inflate()
+                }
+        // Candidate 2: Compact 60x30 fallback that DOES fit inside 100px!
+        val fallback =
+            buildBox(
+                3,
+                listOf(
+                    WidthModifierOperation(DimensionModifierOperation.Type.EXACT, 60f),
+                    HeightModifierOperation(DimensionModifierOperation.Type.EXACT, 30f),
+                ),
+            )
+        val fitBox =
+            FitBoxLayout(null, 1, -1, 0f, 0f, 0f, 0f, BoxLayout.START, BoxLayout.TOP).apply {
+                collapsible.setParent(this)
+                fallback.setParent(this)
+                mList.add(collapsible)
+                mList.add(fallback)
+                inflate()
+            }
+
+        // Pass 1 (narrow): collapsible self-hides -> fallback (60x30) is selected.
+        val mp = MeasurePass()
+        fitBox.measure(pc, 0f, 100f, 0f, 100f, mp)
+        fitBox.layout(rc, mp)
+        assertThat(mp.get(collapsible).isGone).isTrue()
+        assertThat(mp.get(fallback).isGone).isFalse()
+        assertThat(mp.get(fitBox).w).isWithin(0.01f).of(60f)
+        assertThat(mp.get(fitBox).h).isWithin(0.01f).of(30f)
+
+        // Pass 2 (same narrow width, collapsible hits constraint cache): still rejects self-hidden!
+        fitBox.mNeedsMeasure = true
+        collapsible.mNeedsMeasure = false
+        fitBox.measure(pc, 0f, 100f, 0f, 100f, mp)
+        fitBox.layout(rc, mp)
+        assertThat(mp.get(collapsible).isGone).isTrue()
+        assertThat(mp.get(fallback).isGone).isFalse()
+        assertThat(mp.get(fitBox).w).isWithin(0.01f).of(60f)
+        assertThat(mp.get(fitBox).h).isWithin(0.01f).of(30f)
+
+        // Pass 3 (wide enough for collapsible): previous OVERRIDE_GONE is NOT sticky!
+        fitBox.mNeedsMeasure = true
+        fitBox.measure(pc, 0f, 200f, 0f, 100f, mp)
+        fitBox.layout(rc, mp)
+        assertThat(mp.get(collapsible).isGone).isFalse()
+        assertThat(mp.get(fallback).isGone).isTrue()
+        assertThat(mp.get(fitBox).w).isWithin(0.01f).of(150f)
+        assertThat(mp.get(fitBox).h).isWithin(0.01f).of(30f)
+    }
+
+    @Test
+    fun paddingModifierOperation_sanitizesOnWireAndVariableUpdate() {
+        val doc = CoreDocument().apply { setMeasureVersion(LayoutManager.COMPOSITIONAL_MEASURE) }
+        val rc =
+            HeadlessRemoteContext().apply {
+                setDocument(doc)
+                setDensity(1f)
+            }
+        val varId = 51
+        val varNan = Utils.asNan(varId)
+
+        // Serialization (apply) sanitizes negative / NaN / Infinity literals while preserving varId
+        val wb = WireBuffer(64)
+        PaddingModifierOperation.apply(wb, -10f, Float.NaN, Float.POSITIVE_INFINITY, varNan)
+        wb.setIndex(0)
+        assertThat(wb.readByte()).isEqualTo(PaddingModifierOperation.id())
+        val ops = ArrayList<Operation>()
+        PaddingModifierOperation.read(wb, ops)
+        val deserialized = ops[0] as PaddingModifierOperation
+        assertThat(deserialized.left).isEqualTo(0f)
+        assertThat(deserialized.top).isEqualTo(0f)
+        assertThat(deserialized.right).isEqualTo(0f)
+        // Unresolved variable starts at 0f (never raw NaN), while raw variable ID is preserved
+        assertThat(deserialized.bottom).isEqualTo(0f)
+        assertThat(Utils.idFromNan(deserialized.rawBottom)).isEqualTo(varId)
+
+        // Deserialization (read) also sanitizes raw hostile bytes directly off the wire
+        val rawWb = WireBuffer(64)
+        rawWb.writeFloat(-4f)
+        rawWb.writeFloat(Float.NEGATIVE_INFINITY)
+        rawWb.writeFloat(Float.NaN)
+        rawWb.writeFloat(12f)
+        rawWb.setIndex(0)
+        val rawOps = ArrayList<Operation>()
+        PaddingModifierOperation.read(rawWb, rawOps)
+        val fromHostileWire = rawOps[0] as PaddingModifierOperation
+        assertThat(fromHostileWire.left).isEqualTo(0f)
+        assertThat(fromHostileWire.top).isEqualTo(0f)
+        assertThat(fromHostileWire.right).isEqualTo(0f)
+        assertThat(fromHostileWire.bottom).isEqualTo(12f)
+
+        // Dynamic variable updates clamp negative / NaN / Infinity runtime values to 0f
+        rc.loadFloat(varId, 14f)
+        deserialized.updateVariables(rc)
+        assertThat(deserialized.bottom).isWithin(0.01f).of(14f)
+
+        rc.loadFloat(varId, -7f)
+        deserialized.updateVariables(rc)
+        assertThat(deserialized.bottom).isEqualTo(0f)
+
+        rc.loadFloat(varId, Float.POSITIVE_INFINITY)
+        deserialized.updateVariables(rc)
+        assertThat(deserialized.bottom).isEqualTo(0f)
+    }
+
+    @Test
+    fun intrinsicQueries_honorMinWordWidthForTextAndBitmapDimensionsForImage() {
+        val doc = CoreDocument().apply { setMeasureVersion(LayoutManager.COMPOSITIONAL_MEASURE) }
+        val rc = HeadlessRemoteContext().apply { setDocument(doc) }
+        val textId = 80
+        val bmpId = 81
+        rc.loadText(textId, "hi widest ok")
+        rc.putObject(bmpId, BitmapData(bmpId, 120, 48, ByteArray(120 * 48 * 4)))
+
+        val pc =
+            mock<PaintContext> {
+                on { context } doReturn rc
+                on { getDensity() } doReturn 1f
+                on { getDensityBehavior() } doReturn CoreDocument.DENSITY_BEHAVIOR_PIXELS
+                on { getMeasureVersion() } doReturn LayoutManager.COMPOSITIONAL_MEASURE
+                on { getTextBounds(any(), any(), any(), any(), any()) } doAnswer
+                    { inv ->
+                        val start = inv.getArgument<Int>(1)
+                        val end = inv.getArgument<Int>(2)
+                        val b = inv.getArgument<FloatArray>(4)
+                        b[0] = 0f
+                        b[1] = -16f
+                        b[2] = (end - start) * 10f // 10px per char
+                        b[3] = 4f
+                        Unit
+                    }
+            }
+        rc.setPaintContext(pc)
+
+        val coreText =
+            CoreText(
+                    null,
+                    1,
+                    -1,
+                    textId,
+                    0xFF000000.toInt(),
+                    -1,
+                    16f,
+                    -1f,
+                    -1f,
+                    0,
+                    400f,
+                    -1,
+                    CoreText.TEXT_ALIGN_LEFT,
+                    CoreText.OVERFLOW_CLIP,
+                    4,
+                    0f,
+                    0f,
+                    1f,
+                    0,
+                    0,
+                    0,
+                    false,
+                    false,
+                    null,
+                    null,
+                    false,
+                    0,
+                    -1,
+                )
+                .apply {
+                    inflate()
+                    markDirty()
+                }
+        // "hi widest ok" = 12 chars (120px max), longest word "widest" = 6 chars (60px min)
+        val minW =
+            CompositionalMeasurePolicy.computeIntrinsic(coreText, pc, true, false, Float.MAX_VALUE)
+        val maxW =
+            CompositionalMeasurePolicy.computeIntrinsic(coreText, pc, true, true, Float.MAX_VALUE)
+        assertThat(minW).isWithin(0.01f).of(60f)
+        assertThat(maxW).isWithin(0.01f).of(120f)
+
+        val image = ImageLayout(null, 3, -1, bmpId, ImageScaling.SCALE_FIT, 1f).apply { inflate() }
+        assertThat(
+                CompositionalMeasurePolicy.computeIntrinsic(image, pc, true, false, Float.MAX_VALUE)
+            )
+            .isWithin(0.01f)
+            .of(120f)
+        assertThat(
+                CompositionalMeasurePolicy.computeIntrinsic(image, pc, false, true, Float.MAX_VALUE)
+            )
+            .isWithin(0.01f)
+            .of(48f)
+    }
+
+    @Test
+    fun flowLayout_preservesAlignByExpandedRowHeightAcrossRows() {
+        val (_, _, pc) = makeContexts()
+        // Row 1 has two alignBy children: c1 (h=20, baseline=18) and c2 (h=20, baseline=2)
+        // Aligned row height = max(18, 2) + max(20-18, 20-2) = 18 + 18 = 36 (NOT max(20, 20) = 20!)
+        fun alignedBox(id: Int, w: Float, h: Float, base: Float): BoxLayout =
+            object : BoxLayout(null, id, -1, 0f, 0f, 0f, 0f, BoxLayout.START, BoxLayout.TOP) {
+                    override fun getAlignValue(context: PaintContext, line: Float): Float = base
+                }
+                .apply {
+                    mList.add(WidthModifierOperation(DimensionModifierOperation.Type.EXACT, w))
+                    mList.add(HeightModifierOperation(DimensionModifierOperation.Type.EXACT, h))
+                    mList.add(AlignByModifierOperation(base, 0))
+                    inflate()
+                }
+        val c1 = alignedBox(2, 60f, 20f, 18f)
+        val c2 = alignedBox(3, 60f, 20f, 2f)
+        // Row 2 item (wrapped because maxItemsInEachRow = 2)
+        val c3 =
+            buildBox(
+                4,
+                listOf(
+                    WidthModifierOperation(DimensionModifierOperation.Type.EXACT, 50f),
+                    HeightModifierOperation(DimensionModifierOperation.Type.EXACT, 25f),
+                ),
+            )
+        val flow =
+            FlowLayout(null, 1, -1, 0f, 0f, 0f, 0f, RowLayout.START, RowLayout.TOP, 0f, 2, 10)
+                .apply {
+                    c1.setParent(this)
+                    c2.setParent(this)
+                    c3.setParent(this)
+                    mList.add(c1)
+                    mList.add(c2)
+                    mList.add(c3)
+                    inflate()
+                }
+
+        val mp = MeasurePass()
+        flow.measure(pc, 0f, 200f, 0f, 200f, mp)
+
+        assertThat(mp.get(flow).h).isWithin(0.01f).of(61f) // 36 + 25
+        assertThat(mp.get(c1).y).isWithin(0.01f).of(0f) // 18 - 18
+        assertThat(mp.get(c2).y).isWithin(0.01f).of(16f) // 18 - 2
+        // Row 2 MUST start at y = 36 (the alignBy-expanded row 1 height), NOT y = 20!
+        assertThat(mp.get(c3).y).isWithin(0.01f).of(36f)
+    }
+
+    @Test
+    fun dynamicPartialRelayout_restoresScrollViewportAndDetectsAlignByBaselineChange() {
+        val doc = CoreDocument().apply { setMeasureVersion(LayoutManager.COMPOSITIONAL_MEASURE) }
+        val rc = HeadlessRemoteContext().apply { setDocument(doc) }
+        val pc =
+            mock<PaintContext> {
+                on { context } doReturn rc
+                on { getDensity() } doReturn 1f
+                on { getDensityBehavior() } doReturn CoreDocument.DENSITY_BEHAVIOR_PIXELS
+                on { getMeasureVersion() } doReturn LayoutManager.COMPOSITIONAL_MEASURE
+            }
+        rc.setPaintContext(pc)
+        rc.mWidth = 300f
+        rc.mHeight = 200f
+
+        // Part A: Scroll viewport restoration during partial relayout of FILL_PARENT_MAX_WIDTH
+        // child
+        val fpmChild =
+            buildBox(
+                2,
+                listOf(
+                    WidthModifierOperation(
+                        DimensionModifierOperation.Type.FILL_PARENT_MAX_WIDTH,
+                        0.5f,
+                    ),
+                    HeightModifierOperation(DimensionModifierOperation.Type.EXACT, 40f),
+                ),
+            )
+        val scrollHost =
+            buildBox(
+                1,
+                listOf(
+                    WidthModifierOperation(DimensionModifierOperation.Type.EXACT, 300f),
+                    HeightModifierOperation(DimensionModifierOperation.Type.EXACT, 200f),
+                    ScrollModifierOperation(1, 0f, 0f, 0f),
+                ),
+                children = listOf(fpmChild),
+            )
+        val root1 = RootLayoutComponent(-1)
+        root1.setDocument(doc)
+        scrollHost.setParent(root1)
+        root1.mList.add(scrollHost)
+
+        root1.layout(rc)
+        assertThat(fpmChild.layoutWidth).isWithin(0.01f).of(150f)
+
+        // Trigger partial relayout directly on fpmChild (scrollHost stays clean!)
+        fpmChild.invalidateMeasure()
+        root1.performDynamicPartialLayoutPass(rc)
+        assertThat(fpmChild.layoutWidth).isWithin(0.01f).of(150f)
+
+        // Part B: AlignBy baseline change inside fixed-size child must escalate to parent Row!
+        var dynamicBaseline = 10f
+        val dynAligned =
+            object : BoxLayout(null, 12, -1, 0f, 0f, 0f, 0f, BoxLayout.START, BoxLayout.TOP) {
+                    override fun getAlignValue(context: PaintContext, line: Float): Float =
+                        dynamicBaseline
+                }
+                .apply {
+                    mList.add(WidthModifierOperation(DimensionModifierOperation.Type.EXACT, 50f))
+                    mList.add(HeightModifierOperation(DimensionModifierOperation.Type.EXACT, 30f))
+                    mList.add(AlignByModifierOperation(10f, 0))
+                    inflate()
+                }
+        val fixedAligned =
+            object : BoxLayout(null, 13, -1, 0f, 0f, 0f, 0f, BoxLayout.START, BoxLayout.TOP) {
+                    override fun getAlignValue(context: PaintContext, line: Float): Float = 15f
+                }
+                .apply {
+                    mList.add(WidthModifierOperation(DimensionModifierOperation.Type.EXACT, 50f))
+                    mList.add(HeightModifierOperation(DimensionModifierOperation.Type.EXACT, 30f))
+                    mList.add(AlignByModifierOperation(15f, 0))
+                    inflate()
+                }
+        val row =
+            RowLayout(null, 11, -1, 0f, 0f, 0f, 0f, RowLayout.START, RowLayout.TOP, 0f).apply {
+                dynAligned.setParent(this)
+                fixedAligned.setParent(this)
+                mList.add(dynAligned)
+                mList.add(fixedAligned)
+                inflate()
+            }
+        val root2 = RootLayoutComponent(-1)
+        root2.setDocument(doc)
+        row.setParent(root2)
+        root2.mList.add(row)
+
+        root2.layout(rc)
+        assertThat(dynAligned.layoutY).isWithin(0.01f).of(5f) // max(10, 15) - 10
+        assertThat(fixedAligned.layoutY).isWithin(0.01f).of(0f) // max(10, 15) - 15
+
+        // Change dynAligned's baseline from 10 -> 25 without changing its 50x30 size!
+        dynamicBaseline = 25f
+        dynAligned.invalidateMeasure()
+        root2.performDynamicPartialLayoutPass(rc)
+        assertThat(dynAligned.layoutY).isWithin(0.01f).of(0f) // max(25, 15) - 25
+        assertThat(fixedAligned.layoutY).isWithin(0.01f).of(10f) // max(25, 15) - 15
     }
 }

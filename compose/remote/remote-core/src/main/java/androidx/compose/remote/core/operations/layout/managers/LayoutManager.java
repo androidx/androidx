@@ -449,13 +449,20 @@ public abstract class LayoutManager extends LayoutComponent implements Measurabl
                         minHeight,
                         maxHeight,
                         policy.allowLooseConstraintCache())) {
+            if (m.isSelfHidden() && isCompositionalMeasure(context)) {
+                m.addVisibilityOverride(Visibility.OVERRIDE_GONE);
+            }
             return;
         }
+
+        float incomingViewportWidth = remoteContext != null ? remoteContext.mViewportWidth : 0f;
+        float incomingViewportHeight = remoteContext != null ? remoteContext.mViewportHeight : 0f;
 
         policy.measure(this, context, minWidth, maxWidth, minHeight, maxHeight, measure);
 
         m.setCachedConstraints(minWidth, maxWidth, minHeight, maxHeight);
         recordLastMeasureConstraints(minWidth, maxWidth, minHeight, maxHeight);
+        recordLastViewport(incomingViewportWidth, incomingViewportHeight);
     }
 
     /** Returns whether the component has horizontal scrolling enabled. */

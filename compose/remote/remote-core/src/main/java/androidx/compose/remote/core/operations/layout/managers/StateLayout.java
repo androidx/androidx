@@ -752,6 +752,14 @@ public class StateLayout extends LayoutManager {
             }
         }
 
+        float selfOriginX = mPaddingLeft;
+        float selfOriginY = mPaddingTop;
+        if (compositional) {
+            float[] selfFrame = resolveContentFrame(context.getContext());
+            selfOriginX = selfFrame[0];
+            selfOriginY = selfFrame[1];
+        }
+
         LayoutManager currentLayout = getLayout(measuredLayoutIndex);
         boolean needsToPaintTransition = inTransition && previousLayoutIndex != measuredLayoutIndex;
         if (needsToPaintTransition) {
@@ -792,13 +800,11 @@ public class StateLayout extends LayoutManager {
             if (count > 0) {
                 context.save();
                 if (compositional) {
-                    float prevTx =
-                            mX + mPaddingLeft + previousLayout.getX()
-                                    + previousLayout.getPaddingLeft();
-                    float prevTy =
-                            mY + mPaddingTop + previousLayout.getY()
-                                    + previousLayout.getPaddingTop();
-                    context.translate(prevTx, prevTy);
+                    float[] previousFrame =
+                            previousLayout.resolveContentFrame(context.getContext());
+                    float previousX = mX + selfOriginX + previousLayout.getX() + previousFrame[0];
+                    float previousY = mY + selfOriginY + previousLayout.getY() + previousFrame[1];
+                    context.translate(previousX, previousY);
                 } else {
                     context.translate(previousLayout.getX(), previousLayout.getY());
                 }
@@ -818,7 +824,7 @@ public class StateLayout extends LayoutManager {
         // We paint all the components and operations of the current layout
         context.save();
         if (compositional) {
-            context.translate(mX + mPaddingLeft, mY + mPaddingTop);
+            context.translate(mX + selfOriginX, mY + selfOriginY);
         } else {
             context.translate(currentLayout.getX(), currentLayout.getY());
         }

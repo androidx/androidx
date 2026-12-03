@@ -47,6 +47,7 @@ public class ImageLayout extends LayoutManager implements VariableSupport {
     private int mScaleType;
     private float mAlpha = 1f;
     private float mOutAlpha;
+    private @Nullable BitmapData mCachedBitmapData = null;
 
     @NonNull ImageScaling mScaling = new ImageScaling();
     @NonNull PaintBundle mPaint = new PaintBundle();
@@ -74,6 +75,16 @@ public class ImageLayout extends LayoutManager implements VariableSupport {
     @Override
     public void updateVariables(@NonNull RemoteContext context) {
         mOutAlpha = Float.isNaN(mAlpha) ? context.getFloat(Utils.idFromNan(mAlpha)) : mAlpha;
+        mCachedBitmapData = null;
+        resolveBitmapData(context);
+    }
+
+    private @Nullable BitmapData resolveBitmapData(@Nullable RemoteContext context) {
+        if ((mCachedBitmapData == null || isDirty()) && context != null) {
+            Object obj = context.getObject(mBitmapId);
+            mCachedBitmapData = obj instanceof BitmapData ? (BitmapData) obj : null;
+        }
+        return mCachedBitmapData;
     }
 
     public ImageLayout(
@@ -116,9 +127,8 @@ public class ImageLayout extends LayoutManager implements VariableSupport {
             @NonNull MeasurePass measure,
             @NonNull Size size) {
 
-        Object obj = context.getContext().getObject(mBitmapId);
-        if (obj instanceof BitmapData) {
-            BitmapData bitmapData = (BitmapData) obj;
+        BitmapData bitmapData = resolveBitmapData(context.getContext());
+        if (bitmapData != null) {
             size.setWidth(bitmapData.getWidth());
             size.setHeight(bitmapData.getHeight());
         }
@@ -140,18 +150,32 @@ public class ImageLayout extends LayoutManager implements VariableSupport {
     }
 
     @Override
+    public float computeInnerIntrinsicCompositional(
+            @NonNull PaintContext context,
+            boolean horizontal,
+            boolean isMax,
+            float crossAvailable) {
+        BitmapData bitmapData = resolveBitmapData(context.getContext());
+        if (bitmapData != null) {
+            return horizontal ? bitmapData.getWidth() : bitmapData.getHeight();
+        }
+        return 0f;
+    }
+
+    @Override
     public void paintingComponent(@NonNull PaintContext context) {
         context.save();
         context.translate(mX, mY);
         mComponentModifiers.paint(context);
-        float tx = mPaddingLeft;
-        float ty = mPaddingTop;
+        float[] contentFrame = resolveContentFrame(context.getContext());
+        float tx = contentFrame[0];
+        float ty = contentFrame[1];
+        float w = contentFrame[2];
+        float h = contentFrame[3];
         context.translate(tx, ty);
-        float w = mWidth - mPaddingLeft - mPaddingRight;
-        float h = mHeight - mPaddingTop - mPaddingBottom;
         context.clipRect(0f, 0f, w, h);
 
-        BitmapData bitmapData = (BitmapData) context.getContext().getObject(mBitmapId);
+        BitmapData bitmapData = resolveBitmapData(context.getContext());
         if (bitmapData != null) {
             mScaling.setup(
                     0f,

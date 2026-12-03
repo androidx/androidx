@@ -379,7 +379,7 @@ public final class ComponentAnimation {
                         entering ? spec.getEnterSequence() : spec.getExitSequence();
                 float frozenDelay = 0f;
                 if (seq == AnimationSpec.SEQUENCE.AFTER) {
-                    if (mHasGeomTrack) {
+                    if (mHasGeomTrack && !isGeomDone(nowMs)) {
                         long elapsed = Math.max(0L, nowMs - mGeomStartTime);
                         frozenDelay = sanitizeDuration(mGeomDurationMs - elapsed);
                     } else {
@@ -592,8 +592,11 @@ public final class ComponentAnimation {
         }
         boolean entering = mTargetAlpha > mStartAlpha;
         if (mInFrozenDelay) {
-            if (!entering) {
+            if (alpha >= 1f) {
                 mComponent.paintingComponent(context);
+            } else if (alpha > 0f) {
+                paintAlphaLayer(
+                        context, alpha, /* hasSlide= */ false, 0f, 0f, /* rotate= */ false);
             }
             return;
         }
@@ -658,6 +661,17 @@ public final class ComponentAnimation {
             hasSlide = true;
         }
 
+        paintAlphaLayer(
+                context, alpha, hasSlide, tx, ty, preset == AnimationSpec.ANIMATION.ROTATE);
+    }
+
+    private void paintAlphaLayer(
+            @NonNull PaintContext context,
+            float alpha,
+            boolean hasSlide,
+            float tx,
+            float ty,
+            boolean rotate) {
         context.save();
         context.savePaint();
         mPaint.reset();
@@ -667,7 +681,7 @@ public final class ComponentAnimation {
             context.translate(tx, ty);
         }
         context.saveLayer(mPresentedX, mPresentedY, mPresentedW, mPresentedH);
-        if (preset == AnimationSpec.ANIMATION.ROTATE) {
+        if (rotate) {
             float scale = Math.max(0f, alpha);
             float cx = mPresentedX + mPresentedW * 0.5f;
             float cy = mPresentedY + mPresentedH * 0.5f;

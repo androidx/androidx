@@ -35,6 +35,7 @@ import androidx.compose.remote.core.operations.layout.LayoutComponentContent
 import androidx.compose.remote.core.operations.layout.RootLayoutComponent
 import androidx.compose.remote.core.operations.layout.managers.BoxLayout
 import androidx.compose.remote.core.operations.layout.modifiers.ModifierOperation
+import androidx.compose.remote.core.operations.layout.modifiers.ZIndexModifierOperation
 import androidx.compose.remote.core.operations.utilities.StringSerializer
 import androidx.compose.remote.core.serialize.MapSerializer
 import com.google.common.truth.Truth.assertThat
@@ -616,6 +617,54 @@ class HitPathTrackerTest {
 
         // Act and assert.
         assertFailsWith<IllegalArgumentException> { router.routeEvent(context, document, event) }
+    }
+
+    @Test
+    fun `overlapping children - higher zIndex child wins over later sibling`() {
+        // Arrange - Root(100x100) > parent Box(100x100) > [front(z=5), back(z=1)].
+        // Even though `back` is declared later, `front` has a higher zIndex and is painted on top.
+        val root =
+            RootLayoutComponent(0, 0f, 0f, 100f, 100f, null, 0).apply {
+                addChild(
+                    context,
+                    BoxLayout(null, 1, 0, 0f, 0f, 100f, 100f, 0, 0).apply {
+                        mList.add(EventRecorder("parent"))
+                        mList.add(
+                            LayoutComponentContent(-1).apply {
+                                addChild(
+                                    context,
+                                    BoxLayout(null, 2, 0, 0f, 0f, 100f, 100f, 0, 0).apply {
+                                        mList.add(ZIndexModifierOperation(5f))
+                                        mList.add(EventRecorder("front"))
+                                    },
+                                )
+                                addChild(
+                                    context,
+                                    BoxLayout(null, 3, 0, 0f, 0f, 100f, 100f, 0, 0).apply {
+                                        mList.add(ZIndexModifierOperation(1f))
+                                        mList.add(EventRecorder("back"))
+                                    },
+                                )
+                            }
+                        )
+                    },
+                )
+            }
+        val document =
+            object : CoreDocument() {
+                override fun getRootLayoutComponent(): RootLayoutComponent = root
+            }
+
+        // Act.
+        router.routeEvent(
+            context,
+            document,
+            pointerEvent(POINTER_SUBTYPE_DOWN, x = 50f, y = 50f, pointerId = 0),
+        )
+
+        // Assert - `front` receives the pointer event because its zIndex (5) > `back` (1).
+        assertThat(initialPass).containsExactly("parent", "front").inOrder()
+        assertThat(mainPass).containsExactly("front", "parent").inOrder()
     }
 
     /**

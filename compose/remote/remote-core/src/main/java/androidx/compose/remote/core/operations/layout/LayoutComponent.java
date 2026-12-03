@@ -171,6 +171,7 @@ public class LayoutComponent extends Component {
     @Nullable private ArrayList<Component> mSortedZIndexChildren = null;
     private float @Nullable [] mLastZIndices = null;
     private boolean mZIndexSortDirty = true;
+    private boolean mChildrenHaveDynamicZIndex = true;
 
     @Override
     protected void propagateAncestorVisibilityToChildren(int effectiveVisibility) {
@@ -208,27 +209,48 @@ public class LayoutComponent extends Component {
     }
 
     /**
+     * Returns children in paint order: stably sorted by evaluated z-index when any child has a
+     * z-index modifier, or the raw child list otherwise. Reuses cached z-index ordering with zero
+     * per-call allocations.
+     */
+    @NonNull
+    public ArrayList<Component> getPaintOrderChildren(@NonNull RemoteContext context) {
+        return mChildrenHaveZIndex ? getSortedZIndexChildren(context) : mChildrenComponents;
+    }
+
+    /**
      * Returns children sorted stably by evaluated z-index without per-frame allocations. Reuses
      * the cached order when no child's z-index has changed since the last query.
      */
     @NonNull
     ArrayList<Component> getSortedZIndexChildren(@NonNull RemoteContext context) {
         int count = mChildrenComponents.size();
+        if (!mChildrenHaveDynamicZIndex
+                && !mZIndexSortDirty
+                && mSortedZIndexChildren != null
+                && mSortedZIndexChildren.size() == count) {
+            return mSortedZIndexChildren;
+        }
         boolean needsRebuild =
                 mSortedZIndexChildren == null
-                        || mLastZIndices == null
-                        || mLastZIndices.length != count;
+                        || (mChildrenHaveDynamicZIndex
+                                && (mLastZIndices == null || mLastZIndices.length != count))
+                        || (!mChildrenHaveDynamicZIndex && mSortedZIndexChildren.size() != count);
         boolean valuesChanged = needsRebuild || mZIndexSortDirty;
         if (needsRebuild) {
             mSortedZIndexChildren = new ArrayList<>(count);
-            mLastZIndices = new float[count];
-        }
-        for (int i = 0; i < count; i++) {
-            float zIndex = mChildrenComponents.get(i).getZIndex(context);
-            if (!valuesChanged && Float.compare(zIndex, mLastZIndices[i]) != 0) {
-                valuesChanged = true;
+            if (mChildrenHaveDynamicZIndex) {
+                mLastZIndices = new float[count];
             }
-            mLastZIndices[i] = zIndex;
+        }
+        if (mChildrenHaveDynamicZIndex) {
+            for (int i = 0; i < count; i++) {
+                float zIndex = mChildrenComponents.get(i).getZIndex(context);
+                if (!valuesChanged && Float.compare(zIndex, mLastZIndices[i]) != 0) {
+                    valuesChanged = true;
+                }
+                mLastZIndices[i] = zIndex;
+            }
         }
         if (valuesChanged) {
             mSortedZIndexChildren.clear();
@@ -475,12 +497,33 @@ public class LayoutComponent extends Component {
             }
         }
         mList.add(mComponentModifiers);
+        mChildrenHaveZIndex = false;
+        mChildrenHaveDynamicZIndex = false;
         for (Component c : mChildrenComponents) {
             c.mParent = this;
             mList.add(c);
             if (c instanceof LayoutComponent && ((LayoutComponent) c).mZIndexModifier != null) {
                 mChildrenHaveZIndex = true;
+                if (((LayoutComponent) c).mZIndexModifier.isVariable()) {
+                    mChildrenHaveDynamicZIndex = true;
+                }
             }
+        }
+        if (mChildrenHaveZIndex) {
+            int count = mChildrenComponents.size();
+            mSortedZIndexChildren = new ArrayList<>(mChildrenComponents);
+            if (mChildrenHaveDynamicZIndex) {
+                mLastZIndices = new float[count];
+                mZIndexSortDirty = true;
+            } else {
+                mLastZIndices = null;
+                stableSortByZIndex(mSortedZIndexChildren);
+                mZIndexSortDirty = false;
+            }
+        } else {
+            mSortedZIndexChildren = null;
+            mLastZIndices = null;
+            mZIndexSortDirty = false;
         }
 
         mX = 0f;
@@ -575,7 +618,26 @@ public class LayoutComponent extends Component {
         return "UNKNOWN LAYOUT_COMPONENT";
     }
 
-    private final float @NonNull [] mContentOriginScratch = new float[2];
+    private final float @NonNull [] mContentFrameScratch = new float[4];
+
+    /**
+     * Resolves this component's live content frame into the reusable scratch array
+     * {@code [originX, originY, contentWidth, contentHeight]}, honoring compositional modifier
+     * frames when present and falling back to padding-inset bounds otherwise.
+     */
+    public float @NonNull [] resolveContentFrame(@NonNull RemoteContext context) {
+        if (mComponentModifiers.hasLayoutFrames()) {
+            mComponentModifiers.getContentLiveOrigin(context, mContentFrameScratch);
+            mContentFrameScratch[2] = mComponentModifiers.getLayoutContentWidth();
+            mContentFrameScratch[3] = mComponentModifiers.getLayoutContentHeight();
+        } else {
+            mContentFrameScratch[0] = mPaddingLeft;
+            mContentFrameScratch[1] = mPaddingTop;
+            mContentFrameScratch[2] = mWidth - mPaddingLeft - mPaddingRight;
+            mContentFrameScratch[3] = mHeight - mPaddingTop - mPaddingBottom;
+        }
+        return mContentFrameScratch;
+    }
 
     @Override
     public boolean contains(@NonNull RemoteContext context, float x, float y) {
@@ -601,9 +663,9 @@ public class LayoutComponent extends Component {
             value[1] += mY;
             if (mComponentModifiers.hasLayoutFrames()) {
                 if (!forSelf) {
-                    mComponentModifiers.getContentLiveOrigin(context, mContentOriginScratch);
-                    value[0] += mContentOriginScratch[0] + getScrollX();
-                    value[1] += mContentOriginScratch[1] + getScrollY();
+                    mComponentModifiers.getContentLiveOrigin(context, mContentFrameScratch);
+                    value[0] += mContentFrameScratch[0] + getScrollX();
+                    value[1] += mContentFrameScratch[1] + getScrollY();
                 }
             } else {
                 if (LayoutManager.isCompositionalMeasure(context)
@@ -687,9 +749,9 @@ public class LayoutComponent extends Component {
             mComponentModifiers.paint(context);
             if (mComponentModifiers.hasLayoutFrames() && mComponentModifiers.hasOffsetModifier()) {
                 mComponentModifiers.getOffsetBeforeDrawContent(
-                        context.getContext(), mContentOriginScratch);
-                float offX = mContentOriginScratch[0];
-                float offY = mContentOriginScratch[1];
+                        context.getContext(), mContentFrameScratch);
+                float offX = mContentFrameScratch[0];
+                float offY = mContentFrameScratch[1];
                 if (offX != 0f || offY != 0f) {
                     context.translate(offX, offY);
                 }
@@ -741,21 +803,15 @@ public class LayoutComponent extends Component {
         if (!skipModifiers) {
             mComponentModifiers.paint(context);
         }
-        float tx;
-        float ty;
-        if (mComponentModifiers.hasLayoutFrames()) {
-            mComponentModifiers.getContentLiveOrigin(remoteContext, mContentOriginScratch);
-            tx = mContentOriginScratch[0] + getScrollX();
-            ty = mContentOriginScratch[1] + getScrollY();
-            if (skipModifiers && mComponentModifiers.hasOffsetModifier()) {
-                mComponentModifiers.getOffsetBeforeDrawContent(
-                        remoteContext, mContentOriginScratch);
-                tx -= mContentOriginScratch[0];
-                ty -= mContentOriginScratch[1];
-            }
-        } else {
-            tx = mPaddingLeft + getScrollX();
-            ty = mPaddingTop + getScrollY();
+        float[] contentFrame = resolveContentFrame(remoteContext);
+        float tx = contentFrame[0] + getScrollX();
+        float ty = contentFrame[1] + getScrollY();
+        if (skipModifiers
+                && mComponentModifiers.hasLayoutFrames()
+                && mComponentModifiers.hasOffsetModifier()) {
+            mComponentModifiers.getOffsetBeforeDrawContent(remoteContext, mContentFrameScratch);
+            tx -= mContentFrameScratch[0];
+            ty -= mContentFrameScratch[1];
         }
         context.translate(tx, ty);
         handleOperations(remoteContext, mList);

@@ -219,7 +219,8 @@ public class HitPathTracker {
     private static @Nullable Component childAt(
             @NonNull RemoteContext context, @NonNull Component component, float x, float y) {
         if (component instanceof LayoutComponent) {
-            ArrayList<Component> children = ((LayoutComponent) component).getChildrenComponents();
+            ArrayList<Component> children =
+                    ((LayoutComponent) component).getPaintOrderChildren(context);
             for (int i = children.size() - 1; i >= 0; i--) {
                 Component child = children.get(i);
                 if (isHit(context, child, x, y)) {
