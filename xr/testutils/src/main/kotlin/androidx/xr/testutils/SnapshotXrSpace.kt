@@ -609,6 +609,13 @@ constructor(
         }
 
     /**
+     * Whether this space is visible in the compositor scene graph ([isVisible]) and has non-null 3D
+     * [worldExtents].
+     */
+    public val isRendered: Boolean
+        get() = isVisible && worldExtents != null
+
+    /**
      * Whether this space represents an active, visible toast or mirror overlay in the compositor.
      */
     internal val isVisibleToastOverlay: Boolean
@@ -712,6 +719,27 @@ constructor(
      */
     public val topLevelWindowLeashes: List<SnapshotXrSpace>
         get() = findNodes { it.isTopLevelWindowLeash }
+
+    /**
+     * The primary task or main-panel window leash container for this task/subtree, preferring
+     * rendered ([isRendered]) then visible ([isVisible]) candidates while excluding floating
+     * embedded panels ([isEmbeddedWindowLeash]) and embedded Activity panels
+     * ([isActivityWindowLeash]).
+     */
+    public val mainWindowLeash: SnapshotXrSpace?
+        get() {
+            val candidates =
+                findNodes { it.isTaskWindowLeash } +
+                    findNodes {
+                        !it.isTaskWindowLeash &&
+                            !it.isEmbeddedWindowLeash &&
+                            !it.isActivityWindowLeash &&
+                            it.name == "MainPanelAndTaskWindowLeashNode"
+                    }
+            return candidates.firstOrNull { it.isRendered }
+                ?: candidates.firstOrNull { it.isVisible }
+                ?: candidates.firstOrNull()
+        }
 
     /** All 3D subspace nodes (`hasSubspace=true`) in this subtree. */
     public val subspaceNodes: List<SnapshotXrSpace>

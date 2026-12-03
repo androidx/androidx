@@ -60,8 +60,9 @@ import androidx.xr.testutils.XrSessionScope
 import androidx.xr.testutils.createXrSessionRule
 import androidx.xr.testutils.performSpatialInteraction
 import androidx.xr.testutils.resetSpatialInteraction
-import androidx.xr.testutils.waitForSpatialScene
+import androidx.xr.testutils.waitForSpatialTask
 import androidx.xr.testutils.waitUntil
+import androidx.xr.testutils.waitUntilSpatialTask
 import com.google.common.truth.Truth.assertThat
 import com.google.common.truth.Truth.assertWithMessage
 import java.nio.file.Paths
@@ -744,24 +745,20 @@ class MovableComponentTest {
         target.removeComponent(movableComponent)
 
         val nonMovableNode =
-            checkNotNull(
-                waitForSpatialScene(
-                    description = "panel without MovableComponent or DragBar",
-                    timeout = SCENE_TIMEOUT,
-                    pollInterval = SCENE_POLL_INTERVAL,
-                    select = { scene ->
-                        scene.findTaskByActivity(sessionRule.activity)?.findNode {
-                            it.name == targetName && it.isEmbeddedWindowLeash
-                        }
-                    },
-                    until = { node ->
-                        node != null &&
-                            !node.isMovable &&
-                            node.worldExtents != null &&
-                            node.findNode { it.name.contains("DragBar") } == null
-                    },
-                )
-            )
+            waitForSpatialTask(
+                description = "panel without MovableComponent or DragBar",
+                activity = sessionRule.activity,
+                timeout = SCENE_TIMEOUT,
+                pollInterval = SCENE_POLL_INTERVAL,
+            ) { task ->
+                task
+                    .findNode { it.name == targetName && it.isEmbeddedWindowLeash }
+                    ?.takeIf {
+                        !it.isMovable &&
+                            it.worldExtents != null &&
+                            it.findNode { child -> child.name.contains("DragBar") } == null
+                    }
+            }
 
         val poseAfterRemoval = target.getPose(Space.ACTIVITY)
         moveListener.resetMoveStartedLatch()
@@ -848,17 +845,15 @@ class MovableComponentTest {
 
         target.setEnabled(false)
 
-        waitForSpatialScene(
+        waitUntilSpatialTask(
             description = "disabled panel hidden from CPM",
+            activity = sessionRule.activity,
             timeout = SCENE_TIMEOUT,
             pollInterval = SCENE_POLL_INTERVAL,
-            select = { scene ->
-                scene.findTaskByActivity(sessionRule.activity)?.findNode {
-                    it.name == targetName && it.isEmbeddedWindowLeash && it.isVisible
-                }
-            },
-            until = { it == null },
-        )
+        ) { task ->
+            task.findNode { it.name == targetName && it.isEmbeddedWindowLeash && it.isVisible } ==
+                null
+        }
 
         backstopInputListener.resetEventCountsAndLatches()
         movableNodeSnapshot.performSpatialInteraction { moveNodeBy(SMALL_MOVE_DELTA) }
@@ -932,7 +927,7 @@ class MovableComponentTest {
     private fun awaitMainPanelNode(): SnapshotXrSpace =
         awaitSpatialNode(
             description = "movable $MAIN_PANEL_NODE_NAME node",
-            selectNode = { task -> task.findNode { it.name == MAIN_PANEL_NODE_NAME } },
+            selectNode = { task -> task.mainWindowLeash },
             predicate = { it.isMovable },
         )
 
@@ -962,7 +957,7 @@ class MovableComponentTest {
      *
      * The pointer aims at move or resize affordances based on node extents, so extents must be
      * populated before interacting. Must be called from the instrumentation thread since
-     * `waitForIdleSync` and `waitForSpatialScene` block.
+     * `waitForIdleSync` and `waitForSpatialTask` block.
      */
     private fun awaitSpatialNode(
         description: String,
@@ -972,35 +967,25 @@ class MovableComponentTest {
         // Let pending layout and component transactions submit before polling CPM, so the caller
         // samples its "before" state after the UI has synced.
         InstrumentationRegistry.getInstrumentation().waitForIdleSync()
-        return checkNotNull(
-            waitForSpatialScene(
-                description = description,
-                timeout = SCENE_TIMEOUT,
-                pollInterval = SCENE_POLL_INTERVAL,
-                select = { scene ->
-                    scene.findTaskByActivity(sessionRule.activity)?.let(selectNode)
-                },
-                until = { node ->
-                    node != null && node.isVisible && node.worldExtents != null && predicate(node)
-                },
-            )
-        )
+        return waitForSpatialTask(
+            description = description,
+            activity = sessionRule.activity,
+            timeout = SCENE_TIMEOUT,
+            pollInterval = SCENE_POLL_INTERVAL,
+        ) { task ->
+            selectNode(task)?.takeIf { it.isRendered && predicate(it) }
+        }
     }
 
     private fun waitForGltfSubspaceNode(): SnapshotXrSpace =
-        checkNotNull(
-            waitForSpatialScene(
-                description = "visible glTF subspace node",
-                timeout = SCENE_TIMEOUT,
-                pollInterval = SCENE_POLL_INTERVAL,
-                select = { scene ->
-                    scene.findTaskByActivity(sessionRule.activity)?.findNode {
-                        it.name.startsWith(GLTF_ENTITY_SUBSPACE_PREFIX)
-                    }
-                },
-                until = { node -> node != null && node.isVisible },
-            )
-        )
+        waitForSpatialTask(
+            description = "visible glTF subspace node",
+            activity = sessionRule.activity,
+            timeout = SCENE_TIMEOUT,
+            pollInterval = SCENE_POLL_INTERVAL,
+        ) { task ->
+            task.findNode { it.name.startsWith(GLTF_ENTITY_SUBSPACE_PREFIX) && it.isVisible }
+        }
 
     private fun wakeGltfFootprintIntoIdle(
         gltfSubspaceNode: SnapshotXrSpace,

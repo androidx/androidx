@@ -52,6 +52,7 @@ import androidx.xr.testutils.createXrSessionRule
 import androidx.xr.testutils.filterSupportedPermissions
 import androidx.xr.testutils.waitForSettledSpatialTask
 import androidx.xr.testutils.waitUntil
+import androidx.xr.testutils.waitUntilNotNull
 import com.google.common.truth.Truth.assertThat
 import com.google.common.truth.Truth.assertWithMessage
 import java.nio.file.Paths
@@ -217,22 +218,17 @@ class AnchorSpaceTest {
             session.state.value.perceptionState != null
         }
 
-        val anchorRef = AtomicReference<Anchor?>(null)
         val anchorPose = Pose(Vector3(0f, 0f, -1.5f), Quaternion.Identity)
-        waitUntil("Anchor.create succeeds with spatial tracking", timeout = 5.seconds) {
-            when (val result = Anchor.create(session = session, pose = anchorPose)) {
-                is AnchorCreateSuccess -> {
-                    anchorRef.set(result.anchor)
-                    true
+        val anchor =
+            waitUntilNotNull("Anchor.create succeeds with spatial tracking", timeout = 5.seconds) {
+                when (val result = Anchor.create(session = session, pose = anchorPose)) {
+                    is AnchorCreateSuccess -> result.anchor
+                    is AnchorCreateTrackingUnavailable -> null
+                    is AnchorCreateResourcesExhausted ->
+                        throw AssertionError("Anchor creation exhausted runtime resources")
+                    else -> throw AssertionError("Unexpected Anchor.create result: $result")
                 }
-                is AnchorCreateTrackingUnavailable -> false
-                is AnchorCreateResourcesExhausted ->
-                    throw AssertionError("Anchor creation exhausted runtime resources")
-                else -> throw AssertionError("Unexpected Anchor.create result: $result")
             }
-        }
-
-        val anchor = checkNotNull(anchorRef.get())
         val observedStates = CopyOnWriteArrayList<AnchorSpace.State>()
         val stateListener = Consumer<AnchorSpace.State> { observedStates.add(it) }
         val anchorSpace =

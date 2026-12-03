@@ -28,7 +28,7 @@ import androidx.xr.runtime.SessionConfigureSuccess
 import androidx.xr.testutils.XrDeviceTest
 import androidx.xr.testutils.createXrSessionRule
 import androidx.xr.testutils.filterSupportedPermissions
-import androidx.xr.testutils.waitUntil
+import androidx.xr.testutils.waitUntilNotNull
 import com.google.common.truth.Truth.assertThat
 import kotlin.test.assertFailsWith
 import kotlin.time.Duration.Companion.seconds
@@ -99,17 +99,13 @@ class QrCodeTrackingTest {
             "Skipping QR target assertions: No tracked QR code in camera view",
             trackedQrCode != null,
         )
-        var decodedState: QrCode.State? = null
-        waitUntil("decoded QR code payload", timeout = QR_DECODE_TIMEOUT) {
-            decodedState =
-                qrCodesFlow.value.firstNotNullOfOrNull { qrCode ->
-                    qrCode.state.value.takeIf {
-                        it.trackingState == TrackingState.TRACKING && it.data.isNotEmpty()
-                    }
+        return waitUntilNotNull("decoded QR code payload", timeout = QR_DECODE_TIMEOUT) {
+            qrCodesFlow.value.firstNotNullOfOrNull { qrCode ->
+                qrCode.state.value.takeIf {
+                    it.trackingState == TrackingState.TRACKING && it.data.isNotEmpty()
                 }
-            decodedState != null
+            }
         }
-        return checkNotNull(decodedState)
     }
 
     @Test
