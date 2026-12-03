@@ -217,24 +217,25 @@ public expect open class LongSparseArray<E> public constructor(initialCapacity: 
 
 @Suppress("NOTHING_TO_INLINE")
 internal inline fun <E> LongSparseArray<E>.commonGet(key: Long): E? {
-    @Suppress("UNCHECKED_CAST")
-    return commonGetInternal(key, null) as E?
+    return commonGetInternal(key, null)
 }
 
 @Suppress("NOTHING_TO_INLINE")
 internal inline fun <E> LongSparseArray<E>.commonGet(key: Long, defaultValue: E): E {
-    @Suppress("UNCHECKED_CAST")
-    return commonGetInternal(key, defaultValue) as E
+    return commonGetInternal(key, defaultValue)
 }
 
-// TODO(b/375562182) revert the type change done in aosp/375562182 after collection targets K2
 @Suppress("NOTHING_TO_INLINE")
-internal inline fun LongSparseArray<*>.commonGetInternal(key: Long, defaultValue: Any?): Any? {
+internal inline fun <T : E?, E> LongSparseArray<E>.commonGetInternal(
+    key: Long,
+    defaultValue: T,
+): T {
     val i = binarySearch(keys, size, key)
     return if (i < 0 || values[i] === DELETED) {
         defaultValue
     } else {
-        values[i]
+        @Suppress("UNCHECKED_CAST")
+        values[i] as T
     }
 }
 
