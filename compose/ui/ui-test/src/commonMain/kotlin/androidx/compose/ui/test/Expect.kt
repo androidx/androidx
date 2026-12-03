@@ -44,3 +44,6 @@ internal expect val SemanticsNode.hasFocusAndWindowFocus: Boolean
  * is still pending. Returns `true` if window focus was gained and roots should be re-checked.
  */
 internal expect fun TestContext.waitForWindowFocus(roots: List<SemanticsNode>): Boolean
+
+/** Returns whether anything is focused in the root that contains this node. */
+internal expect val SemanticsNode.rootHasFocus: Boolean
