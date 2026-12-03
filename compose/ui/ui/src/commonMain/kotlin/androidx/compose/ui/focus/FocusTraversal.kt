@@ -32,6 +32,7 @@ import androidx.compose.ui.focus.FocusStateImpl.ActiveParent
 import androidx.compose.ui.focus.FocusStateImpl.Captured
 import androidx.compose.ui.focus.FocusStateImpl.Inactive
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.isInUserInteractionDisabledSubtree
 import androidx.compose.ui.layout.findRootCoordinates
 import androidx.compose.ui.node.LayoutNode
 import androidx.compose.ui.node.Nodes
@@ -161,7 +162,8 @@ internal val FocusTargetNode.isEligibleForFocusSearch: Boolean
     get() =
         coordinator?.layoutNode?.isPlaced == true &&
             coordinator?.layoutNode?.isAttached == true &&
-            !isOccludedByInteractionBarrier()
+            !isOccludedByInteractionBarrier() &&
+            !isInUserInteractionDisabledSubtree()
 
 internal val FocusTargetNode.activeChild: FocusTargetNode?
     get() {

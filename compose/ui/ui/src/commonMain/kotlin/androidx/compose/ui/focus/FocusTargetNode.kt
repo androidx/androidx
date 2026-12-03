@@ -34,6 +34,7 @@ import androidx.compose.ui.focus.FocusStateImpl.Captured
 import androidx.compose.ui.focus.FocusStateImpl.Inactive
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.isInUserInteractionDisabledSubtree
 import androidx.compose.ui.layout.BeyondBoundsLayout
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.registerOnLayoutRectChanged
@@ -106,6 +107,7 @@ internal class FocusTargetNode(
 
     override fun requestFocus(focusDirection: FocusDirection): Boolean {
         trace("FocusTransactions:requestFocus") {
+            if (isInUserInteractionDisabledSubtree()) return false
             if (fetchFocusProperties().canFocus) {
                 return assignFocus(focusDirection)
             } else {
@@ -117,6 +119,7 @@ internal class FocusTargetNode(
     }
 
     private fun assignFocus(focusDirection: FocusDirection): Boolean {
+        if (isInUserInteractionDisabledSubtree()) return false
         return when (performCustomRequestFocus(focusDirection)) {
             None -> performRequestFocus()
             Redirected -> true
@@ -358,7 +361,11 @@ internal class FocusTargetNode(
             Captured -> {
                 lateinit var focusProperties: FocusProperties
                 observeReads { focusProperties = fetchFocusProperties() }
-                if (!focusProperties.canFocus || isOccludedByInteractionBarrier()) {
+                if (
+                    !focusProperties.canFocus ||
+                        isOccludedByInteractionBarrier() ||
+                        isInUserInteractionDisabledSubtree()
+                ) {
                     requireOwner().focusOwner.clearFocus(force = true)
                 }
             }

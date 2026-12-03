@@ -27,6 +27,7 @@ import androidx.compose.ui.focus.FocusStateImpl.ActiveParent
 import androidx.compose.ui.focus.FocusStateImpl.Captured
 import androidx.compose.ui.focus.FocusStateImpl.Inactive
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.isInUserInteractionDisabledSubtree
 import androidx.compose.ui.node.DelegatableNode
 import androidx.compose.ui.node.Nodes
 import androidx.compose.ui.node.requireLayoutNode
@@ -56,7 +57,7 @@ internal fun FocusTargetNode.twoDimensionalFocusSearch(
     when (focusState) {
         Inactive ->
             return if (fetchFocusProperties().canFocus) {
-                onFound.invoke(this)
+                if (isInUserInteractionDisabledSubtree()) false else onFound.invoke(this)
             } else if (previouslyFocusedRect == null) {
                 findChildCorrespondingToFocusEnter(direction, onFound)
             } else {
@@ -221,7 +222,13 @@ private fun DelegatableNode.collectAccessibleChildren(
 ) {
     visitChildren(Nodes.FocusTarget) {
         // TODO(b/278765590): Find the root issue why visitChildren returns unattached nodes.
-        if (!it.isAttached || it.requireLayoutNode().isDeactivated) return@visitChildren
+        if (
+            !it.isAttached ||
+                it.requireLayoutNode().isDeactivated ||
+                it.isInUserInteractionDisabledSubtree()
+        ) {
+            return@visitChildren
+        }
 
         if (it.fetchFocusProperties().canFocus) {
             accessibleChildren.add(it)
