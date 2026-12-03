@@ -25,3 +25,35 @@ package androidx.appstate.dataflow {
 
 }
 
+package androidx.appstate.dataflow.dsl {
+
+  public fun interface DataLookup<K extends androidx.appstate.dataflow.DataKey<?>, D> {
+    method @KotlinOnly @androidx.compose.runtime.Composable public operator D invoke(K key);
+    method @BytecodeOnly @androidx.compose.runtime.Composable public D invoke(K, androidx.compose.runtime.Composer?, int);
+  }
+
+  public final class ReducerDependency<V> {
+  }
+
+  public final class ReducerDependencyKt {
+    method public static <D> androidx.appstate.dataflow.dsl.ReducerDependency<D> dataOf(androidx.appstate.dataflow.DataKey<? extends D> key);
+    method public static <K extends androidx.appstate.dataflow.DataKey<? extends D>, D> androidx.appstate.dataflow.dsl.ReducerDependency<androidx.appstate.dataflow.dsl.DataLookup<K,D>> lookupOf(kotlin.reflect.KClass<K> keyClass);
+  }
+
+  public final class ReducerFactoryKt {
+    method public static <K extends androidx.appstate.dataflow.DataKey<? extends S>, S, A, B, C, D, E> androidx.appstate.dataflow.Reducer.Factory<K,S> reducerFactory(S initialValue, androidx.appstate.dataflow.dsl.ReducerDependency<? extends A> dep1, androidx.appstate.dataflow.dsl.ReducerDependency<? extends B> dep2, androidx.appstate.dataflow.dsl.ReducerDependency<? extends C> dep3, androidx.appstate.dataflow.dsl.ReducerDependency<? extends D> dep4, androidx.appstate.dataflow.dsl.ReducerDependency<? extends E> dep5, kotlin.jvm.functions.Function6<? super K,? super A,? super B,? super C,? super D,? super E,? extends S> reduce);
+    method @BytecodeOnly public static <K extends androidx.appstate.dataflow.DataKey<? extends S>, S, A, B, C, D, E> androidx.appstate.dataflow.Reducer.Factory<K,S> reducerFactory(S, androidx.appstate.dataflow.dsl.ReducerDependency<? extends A>, androidx.appstate.dataflow.dsl.ReducerDependency<? extends B>, androidx.appstate.dataflow.dsl.ReducerDependency<? extends C>, androidx.appstate.dataflow.dsl.ReducerDependency<? extends D>, androidx.appstate.dataflow.dsl.ReducerDependency<? extends E>, kotlin.jvm.functions.Function8<? super K,? super A,? super B,? super C,? super D,? super E,? super androidx.compose.runtime.Composer!,? super java.lang.Integer!,? extends S>);
+    method public static <K extends androidx.appstate.dataflow.DataKey<? extends S>, S, A, B, C, D> androidx.appstate.dataflow.Reducer.Factory<K,S> reducerFactory(S initialValue, androidx.appstate.dataflow.dsl.ReducerDependency<? extends A> dep1, androidx.appstate.dataflow.dsl.ReducerDependency<? extends B> dep2, androidx.appstate.dataflow.dsl.ReducerDependency<? extends C> dep3, androidx.appstate.dataflow.dsl.ReducerDependency<? extends D> dep4, kotlin.jvm.functions.Function5<? super K,? super A,? super B,? super C,? super D,? extends S> reduce);
+    method @BytecodeOnly public static <K extends androidx.appstate.dataflow.DataKey<? extends S>, S, A, B, C, D> androidx.appstate.dataflow.Reducer.Factory<K,S> reducerFactory(S, androidx.appstate.dataflow.dsl.ReducerDependency<? extends A>, androidx.appstate.dataflow.dsl.ReducerDependency<? extends B>, androidx.appstate.dataflow.dsl.ReducerDependency<? extends C>, androidx.appstate.dataflow.dsl.ReducerDependency<? extends D>, kotlin.jvm.functions.Function7<? super K,? super A,? super B,? super C,? super D,? super androidx.compose.runtime.Composer!,? super java.lang.Integer!,? extends S>);
+    method public static <K extends androidx.appstate.dataflow.DataKey<? extends S>, S, A, B, C> androidx.appstate.dataflow.Reducer.Factory<K,S> reducerFactory(S initialValue, androidx.appstate.dataflow.dsl.ReducerDependency<? extends A> dep1, androidx.appstate.dataflow.dsl.ReducerDependency<? extends B> dep2, androidx.appstate.dataflow.dsl.ReducerDependency<? extends C> dep3, kotlin.jvm.functions.Function4<? super K,? super A,? super B,? super C,? extends S> reduce);
+    method @BytecodeOnly public static <K extends androidx.appstate.dataflow.DataKey<? extends S>, S, A, B, C> androidx.appstate.dataflow.Reducer.Factory<K,S> reducerFactory(S, androidx.appstate.dataflow.dsl.ReducerDependency<? extends A>, androidx.appstate.dataflow.dsl.ReducerDependency<? extends B>, androidx.appstate.dataflow.dsl.ReducerDependency<? extends C>, kotlin.jvm.functions.Function6<? super K,? super A,? super B,? super C,? super androidx.compose.runtime.Composer!,? super java.lang.Integer!,? extends S>);
+    method public static <K extends androidx.appstate.dataflow.DataKey<? extends S>, S, A, B> androidx.appstate.dataflow.Reducer.Factory<K,S> reducerFactory(S initialValue, androidx.appstate.dataflow.dsl.ReducerDependency<? extends A> dep1, androidx.appstate.dataflow.dsl.ReducerDependency<? extends B> dep2, kotlin.jvm.functions.Function3<? super K,? super A,? super B,? extends S> reduce);
+    method @BytecodeOnly public static <K extends androidx.appstate.dataflow.DataKey<? extends S>, S, A, B> androidx.appstate.dataflow.Reducer.Factory<K,S> reducerFactory(S, androidx.appstate.dataflow.dsl.ReducerDependency<? extends A>, androidx.appstate.dataflow.dsl.ReducerDependency<? extends B>, kotlin.jvm.functions.Function5<? super K,? super A,? super B,? super androidx.compose.runtime.Composer!,? super java.lang.Integer!,? extends S>);
+    method public static <K extends androidx.appstate.dataflow.DataKey<? extends S>, S, A> androidx.appstate.dataflow.Reducer.Factory<K,S> reducerFactory(S initialValue, androidx.appstate.dataflow.dsl.ReducerDependency<? extends A> dep1, kotlin.jvm.functions.Function2<? super K,? super A,? extends S> reduce);
+    method @BytecodeOnly public static <K extends androidx.appstate.dataflow.DataKey<? extends S>, S, A> androidx.appstate.dataflow.Reducer.Factory<K,S> reducerFactory(S, androidx.appstate.dataflow.dsl.ReducerDependency<? extends A>, kotlin.jvm.functions.Function4<? super K,? super A,? super androidx.compose.runtime.Composer!,? super java.lang.Integer!,? extends S>);
+    method public static <K extends androidx.appstate.dataflow.DataKey<? extends S>, S> androidx.appstate.dataflow.Reducer.Factory<K,S> reducerFactory(S initialValue, kotlin.jvm.functions.Function1<? super K,? extends S> reduce);
+    method @BytecodeOnly public static <K extends androidx.appstate.dataflow.DataKey<? extends S>, S> androidx.appstate.dataflow.Reducer.Factory<K,S> reducerFactory(S, kotlin.jvm.functions.Function3<? super K,? super androidx.compose.runtime.Composer!,? super java.lang.Integer!,? extends S>);
+  }
+
+}
+
