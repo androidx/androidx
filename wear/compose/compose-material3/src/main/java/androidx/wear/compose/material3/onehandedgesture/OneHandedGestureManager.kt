@@ -78,7 +78,8 @@ internal interface OneHandedGestureManager {
      * Registers a one-handed gesture.
      *
      * @param view The [View] containing the gesturable content.
-     * @param haptic The haptic to trigger events.
+     * @param haptic Provides the current [HapticFeedback] to trigger events, or null if the gesture
+     *   node is not attached.
      * @param gestureConfiguration The [OneHandedGestureConfiguration] defining the gesture.
      * @param onGestureLabel A label used for accessibility or debugging purposes.
      * @param onGestureAvailable Callback invoked to signal that the gesture indicator should be
@@ -92,7 +93,7 @@ internal interface OneHandedGestureManager {
      */
     fun registerGesture(
         view: View,
-        haptic: HapticFeedback,
+        haptic: () -> HapticFeedback?,
         gestureConfiguration: OneHandedGestureConfiguration,
         enabledInAmbient: Boolean,
         onGestureLabel: String?,
@@ -215,7 +216,7 @@ internal class OneHandedGestureManagerImpl(
 
     override fun registerGesture(
         view: View,
-        haptic: HapticFeedback,
+        haptic: () -> HapticFeedback?,
         gestureConfiguration: OneHandedGestureConfiguration,
         enabledInAmbient: Boolean,
         onGestureLabel: String?,
@@ -231,7 +232,6 @@ internal class OneHandedGestureManagerImpl(
                 defaultValue = {
                     GestureRegistry(
                         view,
-                        haptic,
                         scope,
                         gestureInputManager,
                         isOverlayProvider = { config ->
@@ -243,6 +243,7 @@ internal class OneHandedGestureManagerImpl(
             )
 
         gestureRegistry.register(
+            haptic,
             gestureConfiguration,
             enabledInAmbient,
             onGestureLabel,
@@ -354,7 +355,6 @@ internal class OneHandedGestureManagerImpl(
 
 internal class GestureRegistry(
     private val view: View,
-    private val haptic: HapticFeedback,
     private val scope: CoroutineScope,
     private val gestureInputManager: SdkGestureInputManager,
     private val isOverlayProvider: (OneHandedGestureConfiguration) -> Boolean,
@@ -367,6 +367,7 @@ internal class GestureRegistry(
         GestureAccessibilityAnnouncer(view, gestureInputManager)
 
     fun register(
+        haptic: () -> HapticFeedback?,
         gestureConfiguration: OneHandedGestureConfiguration,
         enabledInAmbient: Boolean,
         onGestureLabel: String?,
@@ -379,6 +380,7 @@ internal class GestureRegistry(
         gestureAccessibilityAnnouncer.attach(gestureConfiguration.action)
         registeredGestures.add(
             RegisteredGesture(
+                haptic,
                 gestureConfiguration,
                 enabledInAmbient,
                 onGestureLabel,
@@ -421,11 +423,13 @@ internal class GestureRegistry(
         val index = registeredGestures.indexOfFirst { registeredGesture ->
             registeredGesture.gestureConfiguration == oldGestureConfiguration
         }
+        val haptic = registeredGestures[index].haptic
         val isActive = registeredGestures[index].isActive
         val size = registeredGestures[index].size
 
         registeredGestures.removeAt(index)
         register(
+            haptic,
             newGestureConfiguration,
             newEnabledInAmbient,
             newOnGestureLabel,
@@ -609,8 +613,10 @@ internal class GestureRegistry(
                         gesture.isActive()
                 ) {
                     if (!hapticDone) {
-                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                        hapticDone = true
+                        gesture.haptic()?.let { haptic ->
+                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                            hapticDone = true
+                        }
                     }
 
                     gesture.onGesture(gesture.size().center.toOffset())
@@ -648,6 +654,7 @@ internal class GestureRegistry(
         mutableIntObjectMapOf()
 
     private class RegisteredGesture(
+        val haptic: () -> HapticFeedback?,
         val gestureConfiguration: OneHandedGestureConfiguration,
         val enabledInAmbient: Boolean,
         val onGestureLabel: String?,

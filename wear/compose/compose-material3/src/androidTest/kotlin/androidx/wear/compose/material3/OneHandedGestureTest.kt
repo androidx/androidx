@@ -3618,6 +3618,319 @@ class OneHandedGestureTest {
         assertThat(scaffoldState.keepIndicatorVisible.value).isFalse()
     }
 
+    @Test
+    fun per_gesture_haptic_feedback_outer_dismiss_inner_primary() {
+        var dismissGestured = false
+        var primaryGestured = false
+        val sdkGestureInputManager = SdkGestureInputManagerMock()
+        val dismissHapticResults = mutableMapOf<HapticFeedbackType, Int>()
+        val primaryHapticResults = mutableMapOf<HapticFeedbackType, Int>()
+        val dismissHaptic = hapticFeedback(collectResultsFromHapticFeedback(dismissHapticResults))
+        val primaryHaptic = hapticFeedback(collectResultsFromHapticFeedback(primaryHapticResults))
+
+        rule.setContentWithTheme {
+            val dismissConfig =
+                rememberOneHandedGestureConfiguration(action = OneHandedGestureAction.Dismiss)
+            val primaryConfig =
+                rememberOneHandedGestureConfiguration(action = OneHandedGestureAction.Primary)
+
+            MockSdkGestureInputManager(sdkGestureInputManager) {
+                CompositionLocalProvider(LocalHapticFeedback provides dismissHaptic) {
+                    Box(
+                        modifier =
+                            Modifier.fillMaxSize().oneHandedGesture(
+                                gestureConfiguration = dismissConfig,
+                                onGestureLabel = null,
+                            ) {
+                                dismissGestured = true
+                            }
+                    ) {
+                        CompositionLocalProvider(LocalHapticFeedback provides primaryHaptic) {
+                            Box(
+                                modifier =
+                                    Modifier.size(50.dp).oneHandedGesture(
+                                        gestureConfiguration = primaryConfig,
+                                        onGestureLabel = "click",
+                                    ) {
+                                        primaryGestured = true
+                                    }
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        sdkGestureInputManager.performGesture(SDK_ACTION_DISMISS)
+        rule.runOnIdle {
+            assertEquals(true, dismissGestured)
+            assertEquals(false, primaryGestured)
+            assertEquals(1, dismissHapticResults[HapticFeedbackType.LongPress])
+            assertThat(primaryHapticResults).isEmpty()
+        }
+
+        sdkGestureInputManager.performGesture(SDK_ACTION_PRIMARY)
+        rule.runOnIdle {
+            assertEquals(true, primaryGestured)
+            assertEquals(1, dismissHapticResults[HapticFeedbackType.LongPress])
+            assertEquals(1, primaryHapticResults[HapticFeedbackType.LongPress])
+        }
+    }
+
+    @Test
+    fun per_gesture_haptic_feedback_outer_primary_inner_dismiss() {
+        var primaryGestured = false
+        var dismissGestured = false
+        val sdkGestureInputManager = SdkGestureInputManagerMock()
+        val primaryHapticResults = mutableMapOf<HapticFeedbackType, Int>()
+        val dismissHapticResults = mutableMapOf<HapticFeedbackType, Int>()
+        val primaryHaptic = hapticFeedback(collectResultsFromHapticFeedback(primaryHapticResults))
+        val dismissHaptic = hapticFeedback(collectResultsFromHapticFeedback(dismissHapticResults))
+
+        rule.setContentWithTheme {
+            val primaryConfig =
+                rememberOneHandedGestureConfiguration(action = OneHandedGestureAction.Primary)
+            val dismissConfig =
+                rememberOneHandedGestureConfiguration(action = OneHandedGestureAction.Dismiss)
+
+            MockSdkGestureInputManager(sdkGestureInputManager) {
+                CompositionLocalProvider(LocalHapticFeedback provides primaryHaptic) {
+                    Box(
+                        modifier =
+                            Modifier.fillMaxSize().oneHandedGesture(
+                                gestureConfiguration = primaryConfig,
+                                onGestureLabel = "click",
+                            ) {
+                                primaryGestured = true
+                            }
+                    ) {
+                        CompositionLocalProvider(LocalHapticFeedback provides dismissHaptic) {
+                            Box(
+                                modifier =
+                                    Modifier.size(50.dp).oneHandedGesture(
+                                        gestureConfiguration = dismissConfig,
+                                        onGestureLabel = null,
+                                    ) {
+                                        dismissGestured = true
+                                    }
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        sdkGestureInputManager.performGesture(SDK_ACTION_PRIMARY)
+        rule.runOnIdle {
+            assertEquals(true, primaryGestured)
+            assertEquals(false, dismissGestured)
+            assertEquals(1, primaryHapticResults[HapticFeedbackType.LongPress])
+            assertThat(dismissHapticResults).isEmpty()
+        }
+
+        sdkGestureInputManager.performGesture(SDK_ACTION_DISMISS)
+        rule.runOnIdle {
+            assertEquals(true, dismissGestured)
+            assertEquals(1, primaryHapticResults[HapticFeedbackType.LongPress])
+            assertEquals(1, dismissHapticResults[HapticFeedbackType.LongPress])
+        }
+    }
+
+    @Test
+    fun updating_local_haptic_feedback_updates_registered_gesture_haptic() {
+        var useSecondHaptic by mutableStateOf(false)
+        val sdkGestureInputManager = SdkGestureInputManagerMock()
+        val firstHapticResults = mutableMapOf<HapticFeedbackType, Int>()
+        val secondHapticResults = mutableMapOf<HapticFeedbackType, Int>()
+        val firstHaptic = hapticFeedback(collectResultsFromHapticFeedback(firstHapticResults))
+        val secondHaptic = hapticFeedback(collectResultsFromHapticFeedback(secondHapticResults))
+
+        rule.setContentWithTheme {
+            val gestureConfig =
+                rememberOneHandedGestureConfiguration(action = OneHandedGestureAction.Primary)
+            val onGesture: suspend () -> Unit = remember { {} }
+
+            MockSdkGestureInputManager(sdkGestureInputManager) {
+                CompositionLocalProvider(
+                    LocalHapticFeedback provides if (useSecondHaptic) secondHaptic else firstHaptic
+                ) {
+                    Box(
+                        modifier =
+                            Modifier.size(50.dp)
+                                .oneHandedGesture(
+                                    gestureConfiguration = gestureConfig,
+                                    onGestureLabel = "click",
+                                    onGesture = onGesture,
+                                )
+                    )
+                }
+            }
+        }
+
+        sdkGestureInputManager.performGesture(SDK_ACTION_PRIMARY)
+        rule.runOnIdle {
+            assertEquals(1, firstHapticResults[HapticFeedbackType.LongPress])
+            assertThat(secondHapticResults).isEmpty()
+            useSecondHaptic = true
+        }
+        rule.waitForIdle()
+
+        sdkGestureInputManager.performGesture(SDK_ACTION_PRIMARY)
+        rule.runOnIdle {
+            assertEquals(1, firstHapticResults[HapticFeedbackType.LongPress])
+            assertEquals(1, secondHapticResults[HapticFeedbackType.LongPress])
+        }
+    }
+
+    @Test
+    fun updating_gesture_label_preserves_registered_haptic_feedback() {
+        var gestureLabel by mutableStateOf("first")
+        val sdkGestureInputManager = SdkGestureInputManagerMock()
+        val outerHapticResults = mutableMapOf<HapticFeedbackType, Int>()
+        val customHapticResults = mutableMapOf<HapticFeedbackType, Int>()
+        val customHaptic = hapticFeedback(collectResultsFromHapticFeedback(customHapticResults))
+
+        rule.setContentWithTheme {
+            val gestureConfig =
+                rememberOneHandedGestureConfiguration(action = OneHandedGestureAction.Primary)
+
+            MockSdkGestureInputManager(sdkGestureInputManager, outerHapticResults) {
+                CompositionLocalProvider(LocalHapticFeedback provides customHaptic) {
+                    Box(
+                        modifier =
+                            Modifier.size(50.dp).oneHandedGesture(
+                                gestureConfiguration = gestureConfig,
+                                onGestureLabel = gestureLabel,
+                            ) {}
+                    )
+                }
+            }
+        }
+
+        rule.runOnIdle { gestureLabel = "second" }
+        rule.waitForIdle()
+
+        sdkGestureInputManager.performGesture(SDK_ACTION_PRIMARY)
+        rule.runOnIdle {
+            assertThat(outerHapticResults).isEmpty()
+            assertEquals(1, customHapticResults[HapticFeedbackType.LongPress])
+        }
+    }
+
+    @SuppressLint("UnusedBoxWithConstraintsScope")
+    @Test
+    fun moving_gesture_modifier_with_movable_content_updates_haptic_feedback() {
+        var moveContent by mutableStateOf(false)
+        val sdkGestureInputManager = SdkGestureInputManagerMock()
+        val firstHapticResults = mutableMapOf<HapticFeedbackType, Int>()
+        val secondHapticResults = mutableMapOf<HapticFeedbackType, Int>()
+        val firstHaptic = hapticFeedback(collectResultsFromHapticFeedback(firstHapticResults))
+        val secondHaptic = hapticFeedback(collectResultsFromHapticFeedback(secondHapticResults))
+
+        rule.setContentWithTheme {
+            MockSdkGestureInputManager(sdkGestureInputManager) {
+                val gesturableContent = remember {
+                    movableContentOf {
+                        // Subcomposition inside the moved content, so that the gesture node is
+                        // reused across the move without invoking updateGesture.
+                        BoxWithConstraints {
+                            val gestureConfig =
+                                rememberOneHandedGestureConfiguration(
+                                    action = OneHandedGestureAction.Primary
+                                )
+                            val onGesture: suspend () -> Unit = remember { {} }
+                            Text(
+                                "Gesturable",
+                                modifier =
+                                    Modifier.oneHandedGesture(
+                                        gestureConfiguration = gestureConfig,
+                                        onGestureLabel = "Gesturable",
+                                        onGesture = onGesture,
+                                    ),
+                            )
+                        }
+                    }
+                }
+
+                if (!moveContent) {
+                    CompositionLocalProvider(LocalHapticFeedback provides firstHaptic) {
+                        gesturableContent()
+                    }
+                } else {
+                    CompositionLocalProvider(LocalHapticFeedback provides secondHaptic) {
+                        gesturableContent()
+                    }
+                }
+            }
+        }
+
+        sdkGestureInputManager.performGesture(SDK_ACTION_PRIMARY)
+        rule.runOnIdle {
+            assertEquals(1, firstHapticResults[HapticFeedbackType.LongPress])
+            assertThat(secondHapticResults).isEmpty()
+            moveContent = true
+        }
+        rule.waitForIdle()
+
+        sdkGestureInputManager.performGesture(SDK_ACTION_PRIMARY)
+        rule.runOnIdle {
+            assertEquals(1, firstHapticResults[HapticFeedbackType.LongPress])
+            assertEquals(1, secondHapticResults[HapticFeedbackType.LongPress])
+        }
+    }
+
+    @Test
+    fun multiple_same_priority_gestures_trigger_haptic_once() {
+        var firstGestured = false
+        var secondGestured = false
+        val sdkGestureInputManager = SdkGestureInputManagerMock()
+        val hapticResults = mutableMapOf<HapticFeedbackType, Int>()
+
+        rule.setContentWithTheme {
+            val firstConfig =
+                rememberOneHandedGestureConfiguration(
+                    action = OneHandedGestureAction.Primary,
+                    priority = OneHandedGesturePriority.Clickable,
+                )
+            val secondConfig =
+                rememberOneHandedGestureConfiguration(
+                    action = OneHandedGestureAction.Primary,
+                    priority = OneHandedGesturePriority.Clickable,
+                )
+
+            MockSdkGestureInputManager(sdkGestureInputManager, hapticResults) {
+                Column {
+                    Box(
+                        modifier =
+                            Modifier.size(50.dp).oneHandedGesture(
+                                gestureConfiguration = firstConfig,
+                                onGestureLabel = "first",
+                            ) {
+                                firstGestured = true
+                            }
+                    )
+                    Box(
+                        modifier =
+                            Modifier.size(50.dp).oneHandedGesture(
+                                gestureConfiguration = secondConfig,
+                                onGestureLabel = "second",
+                            ) {
+                                secondGestured = true
+                            }
+                    )
+                }
+            }
+        }
+
+        sdkGestureInputManager.performGesture(SDK_ACTION_PRIMARY)
+        rule.runOnIdle {
+            assertEquals(true, firstGestured)
+            assertEquals(true, secondGestured)
+            assertThat(hapticResults).hasSize(1)
+            assertEquals(1, hapticResults[HapticFeedbackType.LongPress])
+        }
+    }
+
     /**
      * VerifyIndicatorRegistration expects only one of OneHandedGestureIndicatorState,
      * OneHandedScrollGestureIndicatorState, OneHandedPageIndicatorState is used per test.
