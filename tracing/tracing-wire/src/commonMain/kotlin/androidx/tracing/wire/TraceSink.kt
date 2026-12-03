@@ -51,6 +51,40 @@ import okio.BufferedSink
  *
  * As binary protos embed strings as UTF-8, note that any strings serialized by TraceSink will be
  * serialized as UTF-8.
+ *
+ * ### Merging with system Perfetto traces
+ *
+ * In-process app traces can be combined with system Perfetto traces in a single
+ * [trace archive](https://perfetto.dev/docs/concepts/merging-traces) (such as `.zip` or `.tar`):
+ * - **Android:** Timestamps use `CLOCK_BOOTTIME` (`SystemClock.elapsedRealtimeNanos()`), matching
+ *   Android Perfetto system traces. Bundle the in-process app and system traces together in an
+ *   archive, using a distinct `sequenceId` per trace source.
+ * - **Linux desktop:** Timestamps use `System.nanoTime()` (`CLOCK_MONOTONIC`) without clock-domain
+ *   metadata, whereas Linux Perfetto system traces use `CLOCK_BOOTTIME`. When bundling into an
+ *   archive, include a [perfetto_manifest](https://perfetto.dev/docs/reference/perfetto-manifest)
+ *   pinning each in-process app trace to the system trace's `MONOTONIC` clock so timestamps stay
+ *   aligned across host suspend:
+ * ```json
+ * {
+ *   "perfetto_manifest": {
+ *     "version": 1,
+ *     "files": [
+ *       { "path": "system.perfetto-trace" },
+ *       {
+ *         "path": "app.perfetto-trace",
+ *         "clocks": {
+ *           "sync_to": { "file": "system.perfetto-trace", "clock": "MONOTONIC" }
+ *         }
+ *       }
+ *     ]
+ *   }
+ * }
+ * ```
+ *
+ * If the archive may be consumed by `trace-processor` from
+ * [Perfetto v59.1](https://github.com/google/perfetto/releases/tag/v59.1) or earlier, name the
+ * system trace so it sorts alphabetically before in-process app traces (e.g.
+ * `0_system.perfetto-trace`, `1_app.perfetto-trace`).
  */
 public class TraceSink(
     /**
