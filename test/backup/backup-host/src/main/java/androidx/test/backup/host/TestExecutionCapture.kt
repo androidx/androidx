@@ -222,6 +222,8 @@ internal class TestExecutionCapture(
     private var ownHasSeenBackup: Boolean = false
     private var ownHasSeenRestore: Boolean = false
     private var ownArchiveSnapshot: ArchiveSnapshot? = null
+    private var ownRestoreCredentialBytes: Long? = null
+    private var ownRestoreCredentialRestored: Boolean? = null
     private var ownFirstCallFrame: StackTraceElement? = null
     private var sealedSharedLogSnapshot: Pair<String, Boolean>? = null
     @Volatile private var liveEntryPublisher: ((Map<String, String>) -> Unit)? = null
@@ -301,6 +303,16 @@ internal class TestExecutionCapture(
     private val effectiveArchiveSnapshot: ArchiveSnapshot?
         get() = synchronized(lock) { ownArchiveSnapshot } ?: parent?.effectiveArchiveSnapshot
 
+    private val effectiveRestoreCredentialBytes: Long?
+        get() =
+            synchronized(lock) { ownRestoreCredentialBytes }
+                ?: parent?.effectiveRestoreCredentialBytes
+
+    private val effectiveRestoreCredentialRestored: Boolean?
+        get() =
+            synchronized(lock) { ownRestoreCredentialRestored }
+                ?: parent?.effectiveRestoreCredentialRestored
+
     fun addParticipant(controller: BackupRestoreControllerImpl) {
         synchronized(lock) { mergeController(ownControllers, controller) }
     }
@@ -353,6 +365,14 @@ internal class TestExecutionCapture(
 
     fun markRestoreCompleted() {
         synchronized(lock) { ownHasSeenRestore = true }
+    }
+
+    fun recordRestoreCredentialBytes(bytes: Long) {
+        synchronized(lock) { ownRestoreCredentialBytes = bytes }
+    }
+
+    fun recordRestoreCredentialRestored(restored: Boolean) {
+        synchronized(lock) { ownRestoreCredentialRestored = restored }
     }
 
     fun recordStorages(storages: List<StorageDomain>) {
@@ -807,7 +827,14 @@ internal class TestExecutionCapture(
         }
 
         val sourceLocation = resolveSourceLocation(failure)
-        val summaryAttributes = DeviceFactsReader.buildSummaryAttributes(transport, actors)
+        val summaryAttributes =
+            DeviceFactsReader.buildSummaryAttributes(transport, actors) +
+                listOfNotNull(
+                    buildRestoreCredentialSummaryAttribute(
+                        effectiveRestoreCredentialBytes,
+                        effectiveRestoreCredentialRestored,
+                    )
+                )
 
         val detailRecord =
             TestDetailRecord(
@@ -1084,6 +1111,30 @@ internal class TestExecutionCapture(
                 "com.google.common.",
                 "androidx.test.backup.host.",
             )
+
+        private fun buildRestoreCredentialSummaryAttribute(
+            bytes: Long?,
+            restored: Boolean?,
+        ): TestDetailRecord.SummaryAttribute? {
+            val hasBytes = bytes != null && bytes > 0L
+            if (!hasBytes && restored != true) return null
+            val (value, displayValue) =
+                when {
+                    restored == true && hasBytes ->
+                        "RESTORED" to "Restored (${formatByteSize(bytes!!)})"
+                    restored == true -> "RESTORED" to "Restored"
+                    restored == false ->
+                        "NOT_RESTORED" to "Not restored (${formatByteSize(bytes!!)} in archive)"
+                    else -> "IN_ARCHIVE" to "In archive (${formatByteSize(bytes!!)})"
+                }
+            return TestDetailRecord.SummaryAttribute(
+                key = "restore_credential",
+                label = "Restore credential",
+                value = value,
+                displayValue = displayValue,
+                filterable = false,
+            )
+        }
 
         internal fun unwrapAsyncFailure(failure: Throwable): Throwable {
             var current = failure

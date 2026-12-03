@@ -62,6 +62,12 @@ internal object BackupReportKeys {
     /** Human-readable description of the failure. */
     const val ERROR_MESSAGE = "BackupRestore.errorMessage"
 
+    /** Size in bytes of the restore credential (`auth_backup`) entry in the backup archive. */
+    const val RESTORE_CREDENTIAL_BYTES = "BackupRestore.restoreCredentialBytes"
+
+    /** Whether Google Play services restored a restore credential into Block Store. */
+    const val RESTORE_CREDENTIAL_RESTORED = "BackupRestore.restoreCredentialRestored"
+
     /** Prefix shared by all structured test report entries. */
     const val REPORT_PREFIX = "androidx.report."
 

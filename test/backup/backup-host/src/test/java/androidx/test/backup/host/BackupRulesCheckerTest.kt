@@ -950,6 +950,51 @@ class BackupRulesCheckerTest {
             "path=\"datastore/auth_prefs.preferences_pb\"",
         )
     }
+
+    @Test
+    fun stackTraceFramesDoNotTriggerFalseExcludeHints() {
+        val props =
+            suiteBackupProperties(
+                dataExtractionRulesRef = "@xml/data_extraction_rules",
+                dataExtractionRulesXml =
+                    """
+                    <data-extraction-rules>
+                        <cloud-backup>
+                            <exclude domain="sharedpref" path="session.xml" />
+                        </cloud-backup>
+                    </data-extraction-rules>
+                    """
+                        .trimIndent(),
+            )
+
+        assertNull(
+            BackupRulesChecker.diagnoseLikelyCause(
+                suiteProperties = props,
+                transportMode = BackupTransportMode.CLOUD_ENCRYPTED,
+                storages = emptyList(),
+                actionTargets = emptyList(),
+                failureMessage =
+                    "VerifyAction failed: unexpected null\n" +
+                        "java.lang.NullPointerException: unexpected null\n" +
+                        "\tat com.example.VerifyAction.read(session:42)\n" +
+                        "\t... 3 more",
+            )
+        )
+        assertContains(
+            BackupRulesChecker.diagnoseLikelyCause(
+                    suiteProperties = props,
+                    transportMode = BackupTransportMode.CLOUD_ENCRYPTED,
+                    storages = emptyList(),
+                    actionTargets = emptyList(),
+                    failureMessage =
+                        "VerifyAction failed: crash\n" +
+                            "Caused by: java.io.FileNotFoundException: shared_prefs/session.xml\n" +
+                            "\tat com.example.VerifyAction.execute(VerifyAction.kt:12)",
+                )
+                .orEmpty(),
+            "path=\"session.xml\"",
+        )
+    }
 }
 
 /** Builds AGP test suite input [Properties] carrying resolved manifest and XML backup rules. */

@@ -251,6 +251,25 @@ class RestoreSkipReasonTest {
         assertNull(restoreSkipReason(logcat, PACKAGE))
     }
 
+    @Test
+    fun extractsPlayServicesRestoreCredentialLogLinesForPackageOnly() {
+        val logcat =
+            logcat(
+                "[TestingFlowsUtils] Restore Credential Key present for package: $PACKAGE.other",
+                "[TestingFlowsUtils] Restore Credential Key present for package: $PACKAGE",
+                "[TestingFlowsUtils] Written 162 out of 162 bytes to Blockstore.",
+                "[TestingFlowsUtils] Failed to set restore credential key in Blockstore.",
+                "[CacheRestoreHelper] Some unrelated line",
+            )
+
+        val lines = restoreCredentialLogLines(logcat, PACKAGE)
+
+        assertEquals(3, lines.size, "$lines")
+        assertTrue(lines[0].contains("Restore Credential Key present for package: $PACKAGE"))
+        assertTrue(lines[1].contains("Written 162 out of 162 bytes to Blockstore."))
+        assertTrue(lines[2].contains("Failed to set restore credential key in Blockstore."))
+    }
+
     private companion object {
         const val PACKAGE = "com.example.app"
 

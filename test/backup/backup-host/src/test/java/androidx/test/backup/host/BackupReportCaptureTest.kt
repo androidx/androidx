@@ -922,6 +922,115 @@ class BackupReportCaptureTest {
     }
 
     @Test
+    fun gmsDumpsysDebugOutputAndOversizedFineRecordsDoNotEvictBackupDiagnosticsFromHostLog() {
+        val capture =
+            TestExecutionCapture(
+                start = java.time.Instant.now(),
+                isShared = false,
+                testClassName = BackupReportCaptureTest::class.java.name,
+                testMethodName = "gmsFlood",
+            )
+        try {
+            ActiveCaptureContext.pushCurrentThread(capture)
+            val controllerLogger = Logger.getLogger(BackupRestoreControllerImpl::class.java.name)
+            val serviceLogger = BackupServiceLogger(BackupRestoreControllerImpl::class.java.name)
+
+            controllerLogger.info("BACKUP_PHASE_MARKER: starting cloud backup")
+            val gmsDump = buildString {
+                append("Executed on 'emulator-5554': 'dumpsys package com.google.android.gms' ")
+                append("Exit code: 0\nStdout:\nPackages:\n")
+                repeat(8_000) { idx ->
+                    append("      android.permission.PERMISSION_$idx: granted=true\n")
+                }
+            }
+            serviceLogger.debug(gmsDump)
+            gmsDump.lines().filter { it.isNotEmpty() }.forEach { serviceLogger.debug("  $it") }
+            controllerLogger.fine("Payload returned: " + "z".repeat(20_000))
+            controllerLogger.info("RESTORE_PHASE_MARKER: restore completed")
+
+            val bounded = capture.hostLogCollector.toBoundedUtf8()
+            val text = bounded.bytes.decodeToString()
+            assertFalse(bounded.truncated, "Host log should not overflow (${bounded.bytes.size} B)")
+            assertContains(text, "BACKUP_PHASE_MARKER: starting cloud backup")
+            assertContains(text, "dumpsys package com.google.android.gms")
+            assertContains(text, "[output omitted:")
+            assertContains(text, "Payload returned:")
+            assertContains(text, "... [truncated ")
+            assertContains(text, "RESTORE_PHASE_MARKER: restore completed")
+        } finally {
+            capture.close()
+        }
+    }
+
+    @Test
+    fun restoreCredentialDiagnosticsAppearInReportEntriesSummaryAttributeAndHostLog() =
+        withSuiteSink { sink ->
+            stubHealthyDevice(
+                sourceDevice,
+                logcat =
+                    "10-14 07:21:50.666 18335 18694 I Backup  : [TestingFlowsUtils] " +
+                        "Restore Credential Key present for package: $PACKAGE\n" +
+                        "10-14 07:21:50.700 18335 18694 I Backup  : [TestingFlowsUtils] " +
+                        "Written 162 out of 162 bytes to Blockstore.\n",
+            )
+            val zipService =
+                fakeZipBackupService(
+                    entries =
+                        mapOf(
+                            "app_backup" to ByteArray(512) { 1 },
+                            BackupService.AUTH_DATA_FILE to ByteArray(162) { 2 },
+                        )
+                )
+
+            val published = LinkedHashMap<String, String>()
+            val extension = BackupRestoreExtension({ sourceDevice.session }, sink)
+            val classCtx = childContext(rootContext, CLASS_ID, suiteSink = sink)
+            val testCtx =
+                childContext(
+                    classCtx,
+                    TEST_ID,
+                    reportSink = published,
+                    suiteSink = sink,
+                )
+
+            extension.beforeAll(classCtx)
+            extension.beforeEach(testCtx)
+            val controller =
+                newController(
+                    sourceDevice,
+                    apiLevel = 34,
+                    backupService = zipService,
+                    telemetrySink = published,
+                )
+            extension.track(testCtx, controller)
+
+            runBlocking {
+                controller.runBackupRestoreFlow(
+                    StorageDomain.Preference("prefs", "theme", "dark"),
+                    tempFolder.newFolder("rc-out").toPath(),
+                    BackupTransportMode.CLOUD_ENCRYPTED,
+                )
+            }
+
+            extension.afterEach(testCtx)
+            extension.afterAll(classCtx)
+
+            assertEquals("162", published[BackupReportKeys.RESTORE_CREDENTIAL_BYTES])
+            assertEquals("true", published[BackupReportKeys.RESTORE_CREDENTIAL_RESTORED])
+
+            val record = sink.recordOf(testCtx)
+            val attrs = record.summaryAttributes.associateBy { it.key }
+            val rcAttr = assertNotNull(attrs["restore_credential"])
+            assertEquals("RESTORED", rcAttr.value)
+            assertEquals("Restored (162 B)", rcAttr.displayValue)
+
+            val hostLog = Files.readString(assertNotNull(sink.attachment(TEST_ID, "host-log.txt")))
+            assertContains(hostLog, "holds a restore credential (auth_backup, 162 bytes)")
+            assertContains(hostLog, "cloud testing flows restore local-only keys too")
+            assertContains(hostLog, "restored a restore credential (auth_backup)")
+        }
+
+    @Test
     fun deviceLogsDisabledOverridesCaptureLogcatOnPass() = withSuiteSink { sink ->
         System.setProperty(BackupReportKeys.PROP_CAPTURE_LOGCAT_ON_PASS, "true")
         System.setProperty(BackupReportKeys.PROP_DEVICE_LOGS_ENABLED, "false")
