@@ -29,7 +29,6 @@ import androidx.compose.remote.creation.compose.state.RemoteString
 import androidx.compose.remote.creation.compose.state.RemoteValueKind
 import androidx.compose.remote.creation.compose.state.StringOperationKey
 import androidx.compose.remote.creation.compose.state.cacheKey
-import androidx.compose.remote.creation.compose.state.rb
 import androidx.compose.remote.creation.compose.state.rf
 import androidx.compose.remote.creation.compose.state.ri
 import androidx.compose.remote.creation.compose.state.rs
@@ -186,7 +185,8 @@ class RemoteOperationMetadataTest {
         assertThat(boolSem.selectCondition(boolSelectFloatOp)).isNull()
 
         val b2 = RemoteBoolean.createNamedRemoteBoolean("b2", false)
-        val boolSelectBoolOp = (b.select(b2, false.rb).cacheKey as RemoteOperationCacheKey).op
+        val b3 = RemoteBoolean.createNamedRemoteBoolean("b3", true)
+        val boolSelectBoolOp = (b.select(b2, b3).cacheKey as RemoteOperationCacheKey).op
         assertThat(boolSem.isBooleanSelect(boolSelectBoolOp)).isTrue()
         assertThat((boolSelectBoolOp as RemoteOperation).resultKind)
             .isEqualTo(RemoteValueKind.BOOLEAN)

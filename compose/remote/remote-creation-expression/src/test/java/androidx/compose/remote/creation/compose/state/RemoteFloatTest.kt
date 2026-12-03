@@ -1338,15 +1338,25 @@ class RemoteFloatTest {
     }
 
     @Test
-    fun peepholeOptimization_notPossible() {
-        val expr = (time * 10f) + 2f
-
-        val ops = getOperationsStrings(expr)
-        assertThat(ops)
+    fun peepholeOptimization_madLoweringAndNonFoldable() {
+        val madExpr = (time * 10f) + 2f
+        val madOps = getOperationsStrings(madExpr)
+        assertThat(madOps)
             .containsExactly(
                 "VariableName[43] = \"USER:time\" type=1",
                 "FloatConstant[43] = 100.0",
-                "FloatExpression[44] = ([43] 10.0 * 2.0 + )",
+                "FloatExpression[44] = ([43] 10.0 2.0 mad )",
+            )
+            .inOrder()
+
+        creationState = testCreationState()
+        val nonFoldable = (time + 10f) * 2f
+        val nonFoldableOps = getOperationsStrings(nonFoldable)
+        assertThat(nonFoldableOps)
+            .containsExactly(
+                "VariableName[43] = \"USER:time\" type=1",
+                "FloatConstant[43] = 100.0",
+                "FloatExpression[44] = ([43] 10.0 + 2.0 * )",
             )
             .inOrder()
     }

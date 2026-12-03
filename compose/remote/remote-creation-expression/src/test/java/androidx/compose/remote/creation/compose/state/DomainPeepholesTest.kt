@@ -1,0 +1,286 @@
+/*
+ * Copyright 2026 The Android Open Source Project
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *      http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+package androidx.compose.remote.creation.compose.state
+
+import androidx.compose.remote.creation.compose.state.RemoteBoolean.Companion.createNamedRemoteBoolean
+import androidx.compose.remote.creation.compose.state.RemoteColor.Companion.createNamedRemoteColor
+import androidx.compose.remote.creation.compose.state.RemoteFloat.Companion.createNamedRemoteFloat
+import androidx.compose.remote.creation.compose.state.RemoteInt.Companion.createNamedRemoteInt
+import com.google.common.truth.Truth.assertThat
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.junit.runners.JUnit4
+
+@RunWith(JUnit4::class)
+class DomainPeepholesTest {
+
+    private fun evalBool(
+        expr: RemoteBoolean,
+        floatOverrides: Map<String, Float> = emptyMap(),
+        intOverrides: Map<String, Int> = emptyMap(),
+        boolOverrides: Map<String, Boolean> = emptyMap(),
+    ): Boolean {
+        val creationState = testCreationState()
+        val context = TestRemoteContext()
+        val id = creationState.getId(expr)
+        context.loadDocument(creationState) {
+            for ((name, v) in floatOverrides) context.setNamedFloatOverride("USER:$name", v)
+            for ((name, v) in intOverrides) context.setNamedIntegerOverride("USER:$name", v)
+            for ((name, v) in boolOverrides) {
+                context.setNamedIntegerOverride("USER:$name", if (v) 1 else 0)
+            }
+        }
+        return context.getInteger(id) != 0
+    }
+
+    private fun evalFloat(
+        expr: RemoteFloat,
+        intOverrides: Map<String, Int> = emptyMap(),
+    ): Float {
+        val creationState = testCreationState()
+        val context = TestRemoteContext()
+        val id = creationState.getId(expr)
+        context.loadDocument(creationState) {
+            for ((name, v) in intOverrides) context.setNamedIntegerOverride("USER:$name", v)
+        }
+        return context.getFloat(id)
+    }
+
+    private fun evalInt(
+        expr: RemoteInt,
+        intOverrides: Map<String, Int> = emptyMap(),
+    ): Int {
+        val creationState = testCreationState()
+        val context = TestRemoteContext()
+        val id = creationState.getId(expr)
+        context.loadDocument(creationState) {
+            for ((name, v) in intOverrides) context.setNamedIntegerOverride("USER:$name", v)
+        }
+        return context.getInteger(id)
+    }
+
+    // region CL 9: BooleanPeepholes
+
+    @Test
+    fun boolean_directComparisonInversion_matchesPlayerOnNanInfAndIntMinValue() {
+        val fx = createNamedRemoteFloat("fx", 3f)
+        val fy = createNamedRemoteFloat("fy", 5f)
+        val ix = createNamedRemoteInt("ix", 3)
+        val iy = createNamedRemoteInt("iy", 5)
+
+        assertThat(!(fx.isLessThan(fy))).isEqualTo(fx.isGreaterThanOrEqualTo(fy))
+        assertThat(!(fx.isLessThanOrEqualTo(fy))).isEqualTo(fx.isGreaterThan(fy))
+        assertThat(!(fx.isGreaterThan(fy))).isEqualTo(fx.isLessThanOrEqualTo(fy))
+        assertThat(!(fx.isGreaterThanOrEqualTo(fy))).isEqualTo(fx.isLessThan(fy))
+        assertThat(!(fx.isEqualTo(fy))).isEqualTo(fx.isNotEqualTo(fy))
+        assertThat(!(fx.isNotEqualTo(fy))).isEqualTo(fx.isEqualTo(fy))
+
+        val neg = createNamedRemoteFloat("neg", -1f)
+        val nanExpr = sqrt(neg)
+        assertThat(evalBool(!(nanExpr.isLessThan(fy)))).isTrue()
+        assertThat(evalBool(!(nanExpr.isGreaterThanOrEqualTo(fy)))).isFalse()
+        assertThat(evalBool(!(nanExpr.isEqualTo(fy)))).isFalse()
+        assertThat(evalBool(!(nanExpr.isNotEqualTo(fy)))).isTrue()
+        assertThat(
+                evalBool(
+                    !(fx.isLessThan(fy)),
+                    floatOverrides =
+                        mapOf("fx" to Float.POSITIVE_INFINITY, "fy" to Float.POSITIVE_INFINITY),
+                )
+            )
+            .isTrue()
+
+        assertThat(!(ix.isLessThan(iy))).isEqualTo(ix.isGreaterThanOrEqualTo(iy))
+        assertThat(!(ix.isLessThanOrEqualTo(iy))).isEqualTo(ix.isGreaterThan(iy))
+        assertThat(!(ix.isGreaterThan(iy))).isEqualTo(ix.isLessThanOrEqualTo(iy))
+        assertThat(!(ix.isGreaterThanOrEqualTo(iy))).isEqualTo(ix.isLessThan(iy))
+        assertThat(!(ix.isEqualTo(iy))).isEqualTo(ix.isNotEqualTo(iy))
+        assertThat(!(ix.isNotEqualTo(iy))).isEqualTo(ix.isEqualTo(iy))
+        assertThat(
+                evalBool(
+                    !(ix.isLessThan(iy)),
+                    intOverrides = mapOf("ix" to Int.MIN_VALUE, "iy" to Int.MAX_VALUE),
+                )
+            )
+            .isEqualTo(
+                evalBool(
+                    ix.isGreaterThanOrEqualTo(iy),
+                    intOverrides = mapOf("ix" to Int.MIN_VALUE, "iy" to Int.MAX_VALUE),
+                )
+            )
+    }
+
+    @Test
+    fun boolean_algebraicLaws_complementsAbsorptionDeMorganAndXor() {
+        val a = createNamedRemoteBoolean("a", true)
+        val b = createNamedRemoteBoolean("b", false)
+        val fx = createNamedRemoteFloat("fx", 3f)
+        val fy = createNamedRemoteFloat("fy", 5f)
+        val ix = createNamedRemoteInt("ix", 3)
+        val iy = createNamedRemoteInt("iy", 5)
+
+        // Complementary comparison collapse
+        assertThat((fx.isLessThan(fy) and fx.isGreaterThanOrEqualTo(fy)).constantValueOrNull)
+            .isFalse()
+        assertThat((fx.isLessThan(fy) or fx.isGreaterThanOrEqualTo(fy)).constantValueOrNull)
+            .isTrue()
+        assertThat((ix.isEqualTo(iy) xor ix.isNotEqualTo(iy)).constantValueOrNull).isTrue()
+
+        // Absorption, complement absorption, De Morgan, XOR cancellation, equality
+        assertThat(a and (a or b)).isSameInstanceAs(a)
+        assertThat(a or (a and b)).isSameInstanceAs(a)
+        assertThat(a and ((!a) or b)).isEqualTo(a and b)
+        assertThat(a or ((!a) and b)).isEqualTo(a or b)
+        assertThat((!a) and (!b)).isEqualTo(!(a or b))
+        assertThat((!a) or (!b)).isEqualTo(!(a and b))
+        assertThat((!a) xor (!b)).isEqualTo(a xor b)
+        assertThat((a xor b) xor b).isSameInstanceAs(a)
+        assertThat((!a).isEqualTo(!b)).isEqualTo(a.isEqualTo(b))
+        assertThat((!a).isNotEqualTo(!b)).isEqualTo(a.isNotEqualTo(b))
+
+        // Non-deterministic comparisons must NOT invert (preserves CSE across `c xor !c`),
+        // collapse as complements, or unwrap negation in `select` (which would re-inline `RAND`).
+        val randCmp = rand().isLessThan(0.5f.rf)
+        val notRandCmp = !randCmp
+        assertThat((notRandCmp.cacheKey as? RemoteOperationCacheKey)?.op)
+            .isEqualTo(BooleanOperationKey.Not)
+        assertThat(notRandCmp.select(10f.rf, 20f.rf)).isNotEqualTo(randCmp.select(20f.rf, 10f.rf))
+        assertThat(
+                (rand().isLessThan(0.5f.rf) and rand().isGreaterThanOrEqualTo(0.5f.rf))
+                    .constantValueOrNull
+            )
+            .isNull()
+
+        // `MutableRemoteBoolean` is not assumed canonical `{0, 1}` because runtime actions can
+        // assign non-canonical `RemoteBoolean`s to it; dual absorption still prefers read-only
+        // aliases sharing the same cacheKey.
+        val mutBool = MutableRemoteBoolean(true)
+        assertThat((mutBool and !mutBool).constantValueOrNull).isNull()
+        val roAlias = RemoteBoolean(intValue = mutBool.intValue, cacheKey = mutBool.cacheKey)
+        assertThat(mutBool and (roAlias or b)).isSameInstanceAs(roAlias)
+        assertThat(roAlias and (mutBool or b)).isSameInstanceAs(roAlias)
+    }
+
+    @Test
+    fun boolean_select_swapsNegatedConditionAndReducesBooleanArms() {
+        val a = createNamedRemoteBoolean("a", true)
+        val b = createNamedRemoteBoolean("b", false)
+        val c = createNamedRemoteBoolean("c", true)
+
+        // Negated-condition select arm swap across all 7 select overloads
+        assertThat(((!a).select(10f.rf, 20f.rf) + a.select(5f.rf, 15f.rf)).constantValueOrNull)
+            .isEqualTo(25f)
+        assertThat(((!a).select(10.ri, 20.ri) + a.select(5.ri, 15.ri)).constantValueOrNull)
+            .isEqualTo(25)
+        assertThat((!a).select("yes".rs, "no".rs)).isEqualTo(a.select("no".rs, "yes".rs))
+        assertThat((!a).select(b, c)).isEqualTo(a.select(c, b))
+        assertThat((!a).select(0xFFFF0000.toInt(), 0xFF00FF00.toInt()))
+            .isEqualTo(a.select(0xFF00FF00.toInt(), 0xFFFF0000.toInt()))
+        val c1 = createNamedRemoteColor("c1", 0xFFFF0000.toInt())
+        val c2 = createNamedRemoteColor("c2", 0xFF00FF00.toInt())
+        assertThat((!a).select(c1, c2)).isEqualTo(a.select(c2, c1))
+        assertThat((!a).select(10.rdp, 20.rdp)).isEqualTo(a.select(20.rdp, 10.rdp))
+
+        // Boolean-arm select reductions, nested collapse & non-deterministic dead-branch guard
+        assertThat(a.select(true.rb, b)).isEqualTo(a or b)
+        assertThat(a.select(b, false.rb)).isEqualTo(a and b)
+        assertThat(a.select(false.rb, b)).isEqualTo((!a) and b)
+        assertThat(a.select(b, true.rb)).isEqualTo((!a) or b)
+        assertThat(a.select(a, b)).isEqualTo(a or b)
+        assertThat(a.select(b, a)).isEqualTo(a and b)
+        assertThat(a.select(!a, b)).isEqualTo((!a) and b)
+        assertThat(a.select(b, !a)).isEqualTo((!a) or b)
+        assertThat(a.select(a.select(b, c), c)).isEqualTo(a.select(b, c))
+        val randBool = rand().isLessThan(0.5f.rf)
+        assertThat(a.select(a.select(b, randBool), c)).isNotEqualTo(a.select(b, c))
+    }
+
+    @Test
+    fun boolean_fromRemoteIntRoundTrip_unwrapsWithoutLeakingMutable() {
+        val a = createNamedRemoteBoolean("a", true)
+        assertThat(RemoteBoolean.fromRemoteInt(a.toRemoteInt())).isSameInstanceAs(a)
+
+        val mutBool = MutableRemoteBoolean(true)
+        assertThat(RemoteBoolean.fromRemoteInt(mutBool.toRemoteInt()))
+            .isNotInstanceOf(MutableRemoteBoolean::class.java)
+    }
+
+    @Test
+    fun boolean_nonCanonicalFromRemoteInt_guardsDeMorganComplementAndSelect() {
+        val raw = createNamedRemoteInt("raw", 2)
+        val nonCanon = RemoteBoolean.fromRemoteInt(raw)
+        val canonA = createNamedRemoteBoolean("canonA", false)
+        val canonY = createNamedRemoteBoolean("canonY", true)
+
+        // `nonCanon and !nonCanon`: for `raw = 2`, `2 & (2 ^ 1) = 2` (true), MUST NOT fold to false
+        assertThat((nonCanon and !nonCanon).constantValueOrNull).isNull()
+        assertThat(evalBool(nonCanon and !nonCanon, intOverrides = mapOf("raw" to 2))).isTrue()
+
+        // De Morgan `(!nonCanon) and (!canonY)` with `raw = 2, canonY = true`:
+        // `(2 ^ 1) & (1 ^ 1) = 3 & 0 = 0` (false), whereas `(2 | 1) ^ 1 = 2` (true).
+        val deMorgan = (!nonCanon) and (!canonY)
+        assertThat(deMorgan).isNotEqualTo(!(nonCanon or canonY))
+        assertThat(
+                evalBool(
+                    deMorgan,
+                    intOverrides = mapOf("raw" to 2),
+                    boolOverrides = mapOf("canonY" to true),
+                )
+            )
+            .isFalse()
+
+        // Complement absorption `canonA or (!canonA and nonCanon)` with `canonA = false, raw = 4`:
+        // `0 | (1 & 4) = 0` (false), whereas `0 | 4 = 4` (true).
+        val compAbsorb = canonA or ((!canonA) and nonCanon)
+        assertThat(compAbsorb).isNotEqualTo(canonA or nonCanon)
+        assertThat(
+                evalBool(
+                    compAbsorb,
+                    intOverrides = mapOf("raw" to 4),
+                    boolOverrides = mapOf("canonA" to false),
+                )
+            )
+            .isFalse()
+
+        // Boolean-arm select `canonY.select(nonCanon, false)` with `canonY = true, raw = 2`:
+        // selects `2` (true), whereas `1 & 2 = 0` (false).
+        val selNonCanonArm = canonY.select(nonCanon, false.rb)
+        assertThat(selNonCanonArm).isNotEqualTo(canonY and nonCanon)
+        assertThat(
+                evalBool(
+                    selNonCanonArm,
+                    intOverrides = mapOf("raw" to 2),
+                    boolOverrides = mapOf("canonY" to true),
+                )
+            )
+            .isTrue()
+
+        // Negated-condition select arm swaps MUST NOT swap non-canonical `fromRemoteInt(raw)`:
+        // for `raw = 2`, `!nonCanon = 3 > 0` selects true arm (10f), whereas swapping selects 20f.
+        assertThat((!nonCanon).select(10f.rf, 20f.rf)).isNotEqualTo(nonCanon.select(20f.rf, 10f.rf))
+        assertThat(evalFloat((!nonCanon).select(10f.rf, 20f.rf), intOverrides = mapOf("raw" to 2)))
+            .isEqualTo(10f)
+        assertThat(evalInt((!nonCanon).select(10.ri, 20.ri), intOverrides = mapOf("raw" to -1)))
+            .isEqualTo(20)
+        assertThat((!nonCanon).select("yes".rs, "no".rs))
+            .isNotEqualTo(nonCanon.select("no".rs, "yes".rs))
+        assertThat((!nonCanon).select(canonA, canonY)).isNotEqualTo(nonCanon.select(canonY, canonA))
+    }
+
+    // endregion
+
+}

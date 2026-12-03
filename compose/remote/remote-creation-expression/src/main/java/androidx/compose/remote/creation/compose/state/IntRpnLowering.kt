@@ -26,8 +26,11 @@ internal const val OP_AND = NanEncoding.LONG_ID_OFFSET + IntegerExpressionEvalua
 internal const val OP_CLAMP = NanEncoding.LONG_ID_OFFSET + IntegerExpressionEvaluator.I_CLAMP
 internal const val OP_COPY_SIGN =
     NanEncoding.LONG_ID_OFFSET + IntegerExpressionEvaluator.I_COPY_SIGN
+internal const val OP_DECR = NanEncoding.LONG_ID_OFFSET + IntegerExpressionEvaluator.I_DECR
 internal const val OP_DIV = NanEncoding.LONG_ID_OFFSET + IntegerExpressionEvaluator.I_DIV
 internal const val OP_IFELSE = NanEncoding.LONG_ID_OFFSET + IntegerExpressionEvaluator.I_IFELSE
+internal const val OP_INCR = NanEncoding.LONG_ID_OFFSET + IntegerExpressionEvaluator.I_INCR
+internal const val OP_MAD = NanEncoding.LONG_ID_OFFSET + IntegerExpressionEvaluator.I_MAD
 internal const val OP_MAX = NanEncoding.LONG_ID_OFFSET + IntegerExpressionEvaluator.I_MAX
 internal const val OP_MIN = NanEncoding.LONG_ID_OFFSET + IntegerExpressionEvaluator.I_MIN
 internal const val OP_MOD = NanEncoding.LONG_ID_OFFSET + IntegerExpressionEvaluator.I_MOD
@@ -61,6 +64,239 @@ internal class UnaryRemoteIntOp(
 }
 
 /**
+ * Lowers a binary [RemoteInt] AST node to compact API-6 RPN [LongArray] bytecode.
+ *
+ * Performs lowering-time constant folding (for expressions whose operands lower to single literals
+ * under [creationState]) and instruction selection without changing AST structure or invalidating
+ * CSE of already written subexpressions ([hasBeenWrittenToDoc]):
+ * - Both operands lower to literals -> folded via [tryFoldConstantIntRpn]
+ * - One operand lowers to a literal identity/absorbing value -> simplified directly
+ * - `(-x) + c -> [c, x, OP_SUB]` (3 tokens instead of 4)
+ * - `(a * b) + c` / `c + (a * b)` / `(a * b) - constC -> [a, b, c, OP_MAD]` (4 tokens instead of 5)
+ * - `x + 1 -> [x, OP_INCR]` and `x - 1 -> [x, OP_DECR]` (2 tokens instead of 3)
+ */
+internal fun lowerBinaryIntOp(
+    creationState: RemoteComposeCreationState,
+    op: RemoteIntOperationKey,
+    left: RemoteInt,
+    right: RemoteInt,
+    opCode: Long,
+): LongArray {
+    val leftLit = left.singleLiteralOrNull(creationState)
+    val rightLit = right.singleLiteralOrNull(creationState)
+    if (leftLit != null && rightLit != null) {
+        return tryFoldConstantIntRpn(longArrayOf(leftLit.toLong(), rightLit.toLong(), opCode))
+    }
+    trySimplifyBinaryIntWithSingleLiteral(creationState, op, left, right, leftLit, rightLit)?.let {
+        return it
+    }
+
+    when (op) {
+        RemoteIntOperationKey.Add -> {
+            // `(-x) + c -> [c, x, OP_SUB]` when `-x` is unshared (canonical form of `c - x`).
+            if (
+                rightLit != null &&
+                    left is UnaryRemoteIntOp &&
+                    left.op == RemoteIntOperationKey.Neg &&
+                    !left.hasBeenWrittenToDoc(creationState)
+            ) {
+                return combineToLongArray(
+                    creationState,
+                    arrayOf(RemoteInt(rightLit), left.operand),
+                    OP_SUB,
+                )
+            }
+
+            // `(a * b) + c` / `c + (a * b)` -> `[a, b, c, OP_MAD]`
+            tryLowerIntMad(creationState, product = left, productLit = leftLit, addend = right)
+                ?.let {
+                    return it
+                }
+            tryLowerIntMad(creationState, product = right, productLit = rightLit, addend = left)
+                ?.let {
+                    return it
+                }
+
+            // `x + 1 -> [x, OP_INCR]`
+            if (rightLit == 1) {
+                return combineToLongArray(creationState, arrayOf(left), OP_INCR)
+            }
+            if (leftLit == 1) {
+                return combineToLongArray(creationState, arrayOf(right), OP_INCR)
+            }
+        }
+        RemoteIntOperationKey.Sub -> {
+            // `(a * b) - constC -> [a, b, -constC, OP_MAD]` (exact for all 32-bit Ints)
+            if (rightLit != null) {
+                tryLowerIntMadConstAddend(
+                        creationState,
+                        product = left,
+                        productLit = leftLit,
+                        addendConst = -rightLit,
+                    )
+                    ?.let {
+                        return it
+                    }
+            }
+
+            // `x - 1 -> [x, OP_DECR]`
+            if (rightLit == 1) {
+                return combineToLongArray(creationState, arrayOf(left), OP_DECR)
+            }
+        }
+        else -> {}
+    }
+
+    return when {
+        rightLit != null ->
+            combineToLongArray(creationState, arrayOf(left), rightLit.toLong(), opCode)
+        leftLit != null ->
+            combineToLongArray(creationState, arrayOf(RemoteInt(leftLit), right), opCode)
+        else -> combineToLongArray(creationState, arrayOf(left, right), opCode)
+    }
+}
+
+private fun tryLowerIntMad(
+    creationState: RemoteComposeCreationState,
+    product: RemoteInt,
+    productLit: Int?,
+    addend: RemoteInt,
+): LongArray? {
+    if (productLit != null) return null
+    if (
+        product !is BinaryRemoteIntOp ||
+            product.op != RemoteIntOperationKey.Mul ||
+            product.hasBeenWrittenToDoc(creationState)
+    ) {
+        return null
+    }
+    if (
+        product.left.singleLiteralOrNull(creationState) == 1 ||
+            product.right.singleLiteralOrNull(creationState) == 1
+    ) {
+        return null
+    }
+    return combineToLongArray(creationState, arrayOf(product.left, product.right, addend), OP_MAD)
+}
+
+private fun tryLowerIntMadConstAddend(
+    creationState: RemoteComposeCreationState,
+    product: RemoteInt,
+    productLit: Int?,
+    addendConst: Int,
+): LongArray? {
+    if (productLit != null) return null
+    if (
+        product !is BinaryRemoteIntOp ||
+            product.op != RemoteIntOperationKey.Mul ||
+            product.hasBeenWrittenToDoc(creationState)
+    ) {
+        return null
+    }
+    if (
+        product.left.singleLiteralOrNull(creationState) == 1 ||
+            product.right.singleLiteralOrNull(creationState) == 1
+    ) {
+        return null
+    }
+    return combineToLongArray(
+        creationState,
+        arrayOf(product.left, product.right),
+        addendConst.toLong(),
+        OP_MAD,
+    )
+}
+
+private fun trySimplifyBinaryIntWithSingleLiteral(
+    creationState: RemoteComposeCreationState,
+    op: RemoteIntOperationKey,
+    left: RemoteInt,
+    right: RemoteInt,
+    leftLit: Int?,
+    rightLit: Int?,
+): LongArray? {
+    if (rightLit != null) {
+        return when (op) {
+            RemoteIntOperationKey.Add,
+            RemoteIntOperationKey.Sub,
+            RemoteIntOperationKey.Or,
+            RemoteIntOperationKey.Xor ->
+                if (rightLit == 0) left.loweredOrReference(creationState) else null
+            RemoteIntOperationKey.Shl,
+            RemoteIntOperationKey.Shr ->
+                if ((rightLit and 31) == 0) left.loweredOrReference(creationState) else null
+            RemoteIntOperationKey.Mul ->
+                when {
+                    rightLit == 1 -> left.loweredOrReference(creationState)
+                    rightLit == -1 -> combineToLongArray(creationState, arrayOf(left), OP_NEG)
+                    rightLit == 0 && left.cacheKey.isDeterministic() -> longArrayOf(0L)
+                    else -> null
+                }
+            RemoteIntOperationKey.Div ->
+                when (rightLit) {
+                    1 -> left.loweredOrReference(creationState)
+                    -1 -> combineToLongArray(creationState, arrayOf(left), OP_NEG)
+                    else -> null
+                }
+            RemoteIntOperationKey.Mod ->
+                if ((rightLit == 1 || rightLit == -1) && left.cacheKey.isDeterministic()) {
+                    longArrayOf(0L)
+                } else {
+                    null
+                }
+            RemoteIntOperationKey.And ->
+                when {
+                    rightLit == -1 -> left.loweredOrReference(creationState)
+                    rightLit == 0 && left.cacheKey.isDeterministic() -> longArrayOf(0L)
+                    else -> null
+                }
+            else -> null
+        }
+    }
+    if (leftLit != null) {
+        return when (op) {
+            RemoteIntOperationKey.Add,
+            RemoteIntOperationKey.Xor ->
+                if (leftLit == 0) right.loweredOrReference(creationState) else null
+            RemoteIntOperationKey.Or ->
+                when {
+                    leftLit == 0 -> right.loweredOrReference(creationState)
+                    leftLit == -1 && right.cacheKey.isDeterministic() -> longArrayOf(-1L)
+                    else -> null
+                }
+            RemoteIntOperationKey.Sub ->
+                if (leftLit == 0) combineToLongArray(creationState, arrayOf(right), OP_NEG)
+                else null
+            RemoteIntOperationKey.Mul ->
+                when {
+                    leftLit == 1 -> right.loweredOrReference(creationState)
+                    leftLit == -1 -> combineToLongArray(creationState, arrayOf(right), OP_NEG)
+                    leftLit == 0 && right.cacheKey.isDeterministic() -> longArrayOf(0L)
+                    else -> null
+                }
+            RemoteIntOperationKey.And ->
+                when {
+                    leftLit == -1 -> right.loweredOrReference(creationState)
+                    leftLit == 0 && right.cacheKey.isDeterministic() -> longArrayOf(0L)
+                    else -> null
+                }
+            RemoteIntOperationKey.Div,
+            RemoteIntOperationKey.Mod,
+            RemoteIntOperationKey.Shl ->
+                if (leftLit == 0 && right.cacheKey.isDeterministic()) longArrayOf(0L) else null
+            RemoteIntOperationKey.Shr ->
+                when {
+                    leftLit == 0 && right.cacheKey.isDeterministic() -> longArrayOf(0L)
+                    leftLit == -1 && right.cacheKey.isDeterministic() -> longArrayOf(-1L)
+                    else -> null
+                }
+            else -> null
+        }
+    }
+    return null
+}
+
+/**
  * Binary [RemoteInt] AST operation node retaining typed [left] and [right] operands for
  * optimization and RPN lowering.
  */
@@ -75,12 +311,7 @@ internal class BinaryRemoteIntOp(
 
     override val arrayProvider: (creationState: RemoteComposeCreationState) -> LongArray =
         { creationState ->
-            val rConst = right.constantValueOrNull
-            if (rConst != null) {
-                combineToLongArray(creationState, arrayOf(left), rConst.toLong(), opCode)
-            } else {
-                combineToLongArray(creationState, arrayOf(left, right), opCode)
-            }
+            lowerBinaryIntOp(creationState, op, left, right, opCode)
         }
 }
 
@@ -218,49 +449,17 @@ internal sealed class SelectIntCondition {
         ): LongArray =
             when (op) {
                 IntComparisonOp.LT ->
-                    combineToLongArray(
-                        creationState,
-                        arrayOf(ifFalse, ifTrue, b, a),
-                        OP_SUB,
-                        OP_IFELSE,
-                    )
+                    lowerIntDiffSelect(creationState, ifFalse, ifTrue, lhs = b, rhs = a)
                 IntComparisonOp.GT ->
-                    combineToLongArray(
-                        creationState,
-                        arrayOf(ifFalse, ifTrue, a, b),
-                        OP_SUB,
-                        OP_IFELSE,
-                    )
+                    lowerIntDiffSelect(creationState, ifFalse, ifTrue, lhs = a, rhs = b)
                 IntComparisonOp.LE ->
-                    combineToLongArray(
-                        creationState,
-                        arrayOf(ifTrue, ifFalse, a, b),
-                        OP_SUB,
-                        OP_IFELSE,
-                    )
+                    lowerIntDiffSelect(creationState, ifTrue, ifFalse, lhs = a, rhs = b)
                 IntComparisonOp.GE ->
-                    combineToLongArray(
-                        creationState,
-                        arrayOf(ifTrue, ifFalse, b, a),
-                        OP_SUB,
-                        OP_IFELSE,
-                    )
+                    lowerIntDiffSelect(creationState, ifTrue, ifFalse, lhs = b, rhs = a)
                 IntComparisonOp.EQ ->
-                    combineToLongArray(
-                        creationState,
-                        arrayOf(ifTrue, ifFalse, b, a),
-                        OP_SUB,
-                        OP_ABS,
-                        OP_IFELSE,
-                    )
+                    lowerIntAbsDiffSelect(creationState, ifTrue, ifFalse, lhs = b, rhs = a)
                 IntComparisonOp.NE ->
-                    combineToLongArray(
-                        creationState,
-                        arrayOf(ifFalse, ifTrue, b, a),
-                        OP_SUB,
-                        OP_ABS,
-                        OP_IFELSE,
-                    )
+                    lowerIntAbsDiffSelect(creationState, ifFalse, ifTrue, lhs = b, rhs = a)
             }
     }
 
@@ -301,12 +500,114 @@ internal sealed class SelectIntCondition {
             creationState: RemoteComposeCreationState,
             ifFalse: RemoteInt,
             ifTrue: RemoteInt,
-        ): LongArray =
-            combineToLongArray(creationState, arrayOf(ifFalse, ifTrue, bool.intValue), OP_IFELSE)
+        ): LongArray {
+            val condLit = bool.intValue.singleLiteralOrNull(creationState)
+            if (condLit != null) {
+                return (if (condLit != 0) ifTrue else ifFalse).loweredOrReference(creationState)
+            }
+            return combineToLongArray(
+                creationState,
+                arrayOf(ifFalse, ifTrue, bool.intValue),
+                OP_IFELSE,
+            )
+        }
     }
 }
 
 internal typealias SealedIntCondition = SelectIntCondition
+
+/**
+ * Returns a 1-token variable reference when [this] has already been written to [creationState]
+ * (preserving CSE and avoiding re-inlining multi-token expressions), unless it lowers to a single
+ * literal; otherwise lowers [this] inline.
+ */
+private fun RemoteInt.loweredOrReference(creationState: RemoteComposeCreationState): LongArray {
+    if (hasBeenWrittenToDoc(creationState)) {
+        val cachedLit = arrayForCreationState(creationState).singleLiteralOrNull()
+        return if (cachedLit != null) {
+            longArrayOf(cachedLit.toLong())
+        } else {
+            longArrayOf(creationState.getLongId(this))
+        }
+    }
+    return arrayForCreationState(creationState)
+}
+
+/**
+ * Emits `(lhs - rhs > 0) ? whenPositive : whenNotPositive`, short-circuiting when both comparison
+ * operands lower to constants and eliding `- 0`.
+ */
+private fun lowerIntDiffSelect(
+    creationState: RemoteComposeCreationState,
+    whenNotPositive: RemoteInt,
+    whenPositive: RemoteInt,
+    lhs: RemoteInt,
+    rhs: RemoteInt,
+): LongArray {
+    val lhsLit = lhs.singleLiteralOrNull(creationState)
+    val rhsLit = rhs.singleLiteralOrNull(creationState)
+    if (lhsLit != null && rhsLit != null) {
+        return (if (lhsLit > rhsLit) whenPositive else whenNotPositive).loweredOrReference(
+            creationState
+        )
+    }
+    return if (rhsLit == 0) {
+        combineToLongArray(
+            creationState,
+            arrayOf(whenNotPositive, whenPositive, lhs),
+            OP_IFELSE,
+        )
+    } else {
+        combineToLongArray(
+            creationState,
+            arrayOf(whenNotPositive, whenPositive, lhs, rhs),
+            OP_SUB,
+            OP_IFELSE,
+        )
+    }
+}
+
+/**
+ * Emits `(abs(lhs - rhs) > 0) ? whenNonZero : whenZero`, short-circuiting when both comparison
+ * operands lower to constants and eliding `0 - x` and `x - 0`.
+ */
+private fun lowerIntAbsDiffSelect(
+    creationState: RemoteComposeCreationState,
+    whenZero: RemoteInt,
+    whenNonZero: RemoteInt,
+    lhs: RemoteInt,
+    rhs: RemoteInt,
+): LongArray {
+    val lhsLit = lhs.singleLiteralOrNull(creationState)
+    val rhsLit = rhs.singleLiteralOrNull(creationState)
+    if (lhsLit != null && rhsLit != null) {
+        return (if (lhsLit != rhsLit) whenNonZero else whenZero).loweredOrReference(creationState)
+    }
+    return when {
+        rhsLit == 0 ->
+            combineToLongArray(
+                creationState,
+                arrayOf(whenZero, whenNonZero, lhs),
+                OP_ABS,
+                OP_IFELSE,
+            )
+        lhsLit == 0 ->
+            combineToLongArray(
+                creationState,
+                arrayOf(whenZero, whenNonZero, rhs),
+                OP_ABS,
+                OP_IFELSE,
+            )
+        else ->
+            combineToLongArray(
+                creationState,
+                arrayOf(whenZero, whenNonZero, lhs, rhs),
+                OP_SUB,
+                OP_ABS,
+                OP_IFELSE,
+            )
+    }
+}
 
 /**
  * Select expression choosing between [ifTrue] and [ifFalse] based on [condition].
@@ -364,10 +665,15 @@ internal fun combineToLongArray(
         Array<LongArray>(remoteInts.size) { i ->
             val remoteInt = remoteInts[i]
             // If remoteInt has already been written to the document then use a reference
-            // rather than inlining the expression. This results in smaller documents.
+            // rather than inlining the expression, unless it lowers to a single literal.
             if (remoteInt.hasBeenWrittenToDoc(creationState)) {
+                val cachedLit = remoteInt.arrayForCreationState(creationState).singleLiteralOrNull()
                 totalSizeInline += 1
-                longArrayOf(creationState.getLongId(remoteInt))
+                if (cachedLit != null) {
+                    longArrayOf(cachedLit.toLong())
+                } else {
+                    longArrayOf(creationState.getLongId(remoteInt))
+                }
             } else {
                 val array = remoteInt.arrayForCreationState(creationState)
                 totalSizeInline += array.size
@@ -379,10 +685,11 @@ internal fun combineToLongArray(
     var idx = 0
 
     if (totalSizeInline > MAX_SAFE_LONG_ARRAY) {
-        // Add references for the RemoteInt values.
+        // Add references for non-literal RemoteInt values (keep single literals inline).
         combinedArray = LongArray(totalSizeReference)
         for (i in 0 until remoteInts.size) {
-            combinedArray[i] = creationState.getLongId(remoteInts[i])
+            val lit = arrays[i].singleLiteralOrNull()
+            combinedArray[i] = lit?.toLong() ?: creationState.getLongId(remoteInts[i])
         }
         idx = remoteInts.size
     } else {
@@ -398,5 +705,61 @@ internal fun combineToLongArray(
         combinedArray[idx++] = extra
     }
 
-    return combinedArray
+    return tryFoldConstantIntRpn(combinedArray)
+}
+
+/** Returns the literal [Int] if this array is a single literal value, or `null` otherwise. */
+internal fun LongArray.singleLiteralOrNull(): Int? =
+    if (size == 1 && RemoteInt.isLiteral(this[0])) this[0].toInt() else null
+
+/**
+ * Returns the literal [Int] that this [RemoteInt] resolves to under [creationState], or `null` if
+ * it requires runtime evaluation.
+ *
+ * Uses a pure side-effect-free evaluator ([tryEvalPureIntLiteral]) rather than invoking
+ * `arrayForCreationState`, so speculative probing can never spill or register dead variables or
+ * expressions in [creationState].
+ */
+internal fun RemoteInt.singleLiteralOrNull(creationState: RemoteComposeCreationState): Int? {
+    constantValueOrNull?.let {
+        return it
+    }
+    if (this is MutableRemoteValue<*>) return null
+    creationState.longArrayCache[cacheKey]?.let {
+        return it.singleLiteralOrNull()
+    }
+    return tryEvalPureIntLiteral(cacheKey, creationState)
+}
+
+private val constantIntRpnEvaluator: ThreadLocal<IntegerExpressionEvaluator> =
+    ThreadLocal.withInitial {
+        IntegerExpressionEvaluator()
+    }
+
+/**
+ * Evaluates [array] to a single-element constant literal array when it contains only literal
+ * integers and pure, deterministic integer operators (`I_ADD..I_MAD`).
+ */
+internal fun tryFoldConstantIntRpn(array: LongArray): LongArray {
+    if (array.size <= 1 || array.size > 31) return array
+    var mask = 0
+    val exp = IntArray(array.size)
+    for (i in array.indices) {
+        val v = array[i]
+        if (RemoteInt.isLiteral(v)) {
+            exp[i] = v.toInt()
+        } else if (isFoldableIntOperator(v)) {
+            mask = mask or (1 shl i)
+            exp[i] = NanEncoding.decodeLongId(v)
+        } else {
+            return array
+        }
+    }
+    return longArrayOf(constantIntRpnEvaluator.get().eval(mask, exp).toLong())
+}
+
+private fun isFoldableIntOperator(value: Long): Boolean {
+    if (!NanEncoding.isLongId(value)) return false
+    val opOffset = NanEncoding.decodeLongId(value) - IntegerExpressionEvaluator.OFFSET
+    return opOffset in 1..23
 }

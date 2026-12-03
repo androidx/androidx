@@ -831,7 +831,12 @@ internal abstract class BaseRemoteFloat(cacheKey: RemoteStateCacheKey) :
             constantValueOrNull = null,
             cacheKey = RemoteOperationCacheKey.create(RemoteFloatOperationKey.ToInt, this),
         ) { creationState ->
-            longArrayOf(getLongId(creationState))
+            val literal = arrayForCreationState(creationState).singleLiteralOrNull()
+            if (literal != null) {
+                longArrayOf(literal.toInt().toLong())
+            } else {
+                longArrayOf(getLongId(creationState))
+            }
         }
     }
 
@@ -986,124 +991,32 @@ internal abstract class BaseRemoteFloat(cacheKey: RemoteStateCacheKey) :
     }
 
     override fun isEqualTo(other: RemoteFloat): RemoteBoolean =
-        comparisonOp(
-            this,
-            other,
-            RemoteFloatOperationKey.CompareEQ,
-            { a, b ->
-                floatArrayOf(
-                    1f,
-                    0f,
-                    *b,
-                    *a,
-                    AnimatedFloatExpression.SUB,
-                    AnimatedFloatExpression.ABS,
-                    AnimatedFloatExpression.IFELSE,
-                )
-            },
-            FloatComparisonOp.EQ,
-        ) { a, b ->
+        comparisonOp(this, other, RemoteFloatOperationKey.CompareEQ, FloatComparisonOp.EQ) { a, b ->
             a == b
         }
 
     override fun isNotEqualTo(other: RemoteFloat): RemoteBoolean =
-        comparisonOp(
-            this,
-            other,
-            RemoteFloatOperationKey.CompareNE,
-            { a, b ->
-                floatArrayOf(
-                    0f,
-                    1f,
-                    *b,
-                    *a,
-                    AnimatedFloatExpression.SUB,
-                    AnimatedFloatExpression.ABS,
-                    AnimatedFloatExpression.IFELSE,
-                )
-            },
-            FloatComparisonOp.NE,
-        ) { a, b ->
+        comparisonOp(this, other, RemoteFloatOperationKey.CompareNE, FloatComparisonOp.NE) { a, b ->
             a != b
         }
 
     override fun isLessThan(other: RemoteFloat): RemoteBoolean =
-        comparisonOp(
-            this,
-            other,
-            RemoteFloatOperationKey.CompareLT,
-            { a, b ->
-                floatArrayOf(
-                    0f,
-                    1f,
-                    *b,
-                    *a,
-                    AnimatedFloatExpression.SUB,
-                    AnimatedFloatExpression.IFELSE,
-                )
-            },
-            FloatComparisonOp.LT,
-        ) { a, b ->
+        comparisonOp(this, other, RemoteFloatOperationKey.CompareLT, FloatComparisonOp.LT) { a, b ->
             a < b
         }
 
     override fun isLessThanOrEqualTo(other: RemoteFloat): RemoteBoolean =
-        comparisonOp(
-            this,
-            other,
-            RemoteFloatOperationKey.CompareLE,
-            { a, b ->
-                floatArrayOf(
-                    1f,
-                    0f,
-                    *a,
-                    *b,
-                    AnimatedFloatExpression.SUB,
-                    AnimatedFloatExpression.IFELSE,
-                )
-            },
-            FloatComparisonOp.LE,
-        ) { a, b ->
+        comparisonOp(this, other, RemoteFloatOperationKey.CompareLE, FloatComparisonOp.LE) { a, b ->
             a <= b
         }
 
     override fun isGreaterThan(other: RemoteFloat): RemoteBoolean =
-        comparisonOp(
-            this,
-            other,
-            RemoteFloatOperationKey.CompareGT,
-            { a, b ->
-                floatArrayOf(
-                    0f,
-                    1f,
-                    *a,
-                    *b,
-                    AnimatedFloatExpression.SUB,
-                    AnimatedFloatExpression.IFELSE,
-                )
-            },
-            FloatComparisonOp.GT,
-        ) { a, b ->
+        comparisonOp(this, other, RemoteFloatOperationKey.CompareGT, FloatComparisonOp.GT) { a, b ->
             a > b
         }
 
     override fun isGreaterThanOrEqualTo(other: RemoteFloat): RemoteBoolean =
-        comparisonOp(
-            this,
-            other,
-            RemoteFloatOperationKey.CompareGE,
-            { a, b ->
-                floatArrayOf(
-                    1f,
-                    0f,
-                    *b,
-                    *a,
-                    AnimatedFloatExpression.SUB,
-                    AnimatedFloatExpression.IFELSE,
-                )
-            },
-            FloatComparisonOp.GE,
-        ) { a, b ->
+        comparisonOp(this, other, RemoteFloatOperationKey.CompareGE, FloatComparisonOp.GE) { a, b ->
             a >= b
         }
 
@@ -1165,17 +1078,15 @@ internal fun binaryOp(
  *
  * @param a The left hand side value of the binary operation
  * @param b The right hand side value of the binary operation
- * @param expressionGenerator Generator for the comparison expression [FloatArray] used when both
- *   sources aren\'t a const float.
- * @param directEval When the sources are const float, this lambda will be called to evaluate the
- *   result directly.
+ * @param op Operation cache key identifying the comparison
+ * @param floatComparisonOp Structured comparison operator used for lowering and select fusion
+ * @param directEval When both sources are constant floats, evaluates the result directly.
  */
 internal fun comparisonOp(
     a: RemoteFloat,
     b: RemoteFloat,
     op: RemoteFloatOperationKey,
-    expressionGenerator: (FloatArray, FloatArray) -> FloatArray,
-    floatComparisonOp: FloatComparisonOp? = null,
+    floatComparisonOp: FloatComparisonOp,
     directEval: (Float, Float) -> Boolean,
 ): RemoteBoolean {
     val aConst = a.constantValueOrNull
@@ -1187,6 +1098,7 @@ internal fun comparisonOp(
         return it
     }
 
+    val comparison = SelectFloatCondition.FloatComparison(a, b, floatComparisonOp)
     val boolKey = RemoteOperationCacheKey.create(op, a, b)
     return RemoteBoolean(
         intValue =
@@ -1195,31 +1107,29 @@ internal fun comparisonOp(
                 cacheKey =
                     RemoteOperationCacheKey(BooleanOperationKey.ToRemoteInt, listOf(boolKey)),
             ) { creationState ->
-                val aArray = a.arrayForCreationState(creationState)
-                val bArray = b.arrayForCreationState(creationState)
-
-                // A comparisonOp adds five op codes
-                val combinedSize = aArray.size + bArray.size + 5
-                val (finalAArray, finalBArray) =
-                    if (
-                        combinedSize > MAX_SAFE_FLOAT_ARRAY
-                    ) { // Check if new array would exceed limit
-                        Pair(
-                            floatArrayOf(creationState.getFloatId(a)),
-                            floatArrayOf(creationState.getFloatId(b)),
-                        )
-                    } else {
-                        Pair(aArray, bArray)
-                    }
-
-                val id =
-                    creationState.document.addFloatExpression(
-                        *expressionGenerator(finalAArray, finalBArray)
+                val exprArray =
+                    comparison.buildFloatArray(
+                        creationState,
+                        ifFalse = RemoteFloat(0f),
+                        ifTrue = RemoteFloat(1f),
                     )
-                longArrayOf(0x100000000L + id.id.toLong())
+                val folded = exprArray.singleLiteralOrNull()
+                if (folded != null) {
+                    longArrayOf(folded.toLong())
+                } else {
+                    val id =
+                        if (a.cacheKey.isDeterministic() && b.cacheKey.isDeterministic()) {
+                            creationState.getOrPutFloatExpressionId(exprArray, animation = null) {
+                                creationState.document.addFloatExpression(*exprArray)
+                            }
+                        } else {
+                            creationState.document.addFloatExpression(*exprArray).id
+                        }
+                    longArrayOf(0x100000000L + id.toLong())
+                }
             },
         cacheKey = boolKey,
-        floatComparison = floatComparisonOp?.let { SelectFloatCondition.FloatComparison(a, b, it) },
+        floatComparison = comparison,
     )
 }
 

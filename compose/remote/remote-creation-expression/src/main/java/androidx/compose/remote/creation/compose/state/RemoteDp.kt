@@ -351,7 +351,7 @@ private class RemoteDpImpl(override val value: RemoteFloat, cacheKey: RemoteStat
     }
 }
 
-private enum class DpOperationKey : RemoteOperation {
+internal enum class DpOperationKey : RemoteOperation {
     Dp,
     ToPx,
     ToDp;
@@ -411,7 +411,6 @@ public val Float.rdp: RemoteDp
  * @return A [RemoteDp] representing this pixel value in Dp.
  */
 public fun RemoteFloat.toRemoteDp(): RemoteDp {
-    // TODO: Optimize for constant values when value and density are constants
     return RemoteDp(
         RemoteFloat(
             constantValueOrNull = null,

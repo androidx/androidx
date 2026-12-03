@@ -753,11 +753,7 @@ internal object FloatMathPeepholes {
                             val bool =
                                 (innerIntKey.args.singleOrNull() as? BaseRemoteStateCacheKey)
                                     ?.getState() as? RemoteBoolean
-                            bool != null &&
-                                (bool.constantValueOrNull != null ||
-                                    bool.floatComparison != null ||
-                                    bool.intComparison != null ||
-                                    bool.cacheKey is RemoteNamedCacheKey)
+                            bool != null && BooleanPeepholes.isCanonicalBoolean(bool)
                         }
                         else -> false
                     }

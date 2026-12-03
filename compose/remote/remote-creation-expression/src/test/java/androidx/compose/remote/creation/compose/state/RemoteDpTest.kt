@@ -25,7 +25,6 @@ import androidx.compose.remote.creation.compose.state.RemoteDp.Companion.createN
 import androidx.compose.remote.creation.compose.state.RemoteFloat.Companion.createNamedRemoteFloat
 import com.google.common.truth.Truth.assertThat
 import org.junit.Before
-import org.junit.Ignore
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.junit.runners.JUnit4
@@ -216,7 +215,6 @@ class RemoteDpTest {
         assertThat(context.getFloat(fontSizeDpId)).isEqualTo(21f)
     }
 
-    @Ignore("Fails because toRemoteDp creates non-constant expression")
     @Test
     fun toRemoteDp_resolvesAsConstant_whenValueAndDensityAreConstants() {
         val pxValue = 20f

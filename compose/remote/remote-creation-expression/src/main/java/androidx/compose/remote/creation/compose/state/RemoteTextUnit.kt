@@ -118,7 +118,7 @@ private class RemoteTextUnitImpl(
     }
 }
 
-private enum class TextUnitOperationKey : RemoteOperation {
+internal enum class TextUnitOperationKey : RemoteOperation {
     Sp,
     DpToSp,
     ToPx;
