@@ -92,8 +92,9 @@ public abstract class RemoteContext {
     private int mTouchVersion = LayoutManager.DEFAULT_TOUCH_VERSION;
 
     private final ComponentMeasurePool mComponentMeasurePool = new ComponentMeasurePool();
-    private final @NonNull ArrayList<CompositionalMeasurePolicy.ChainState>
-            mCompositionalChainStatePool = new ArrayList<>();
+    private CompositionalMeasurePolicy.ChainState @NonNull [] mCompositionalChainStatePool =
+            new CompositionalMeasurePolicy.ChainState[8];
+    private int mCompositionalChainStatePoolSize = 0;
 
     private @Nullable RcResolver mRcResolver;
 
@@ -127,18 +128,33 @@ public abstract class RemoteContext {
      * documents loaded into the same player.
      */
     public CompositionalMeasurePolicy.@NonNull ChainState obtainCompositionalChainState() {
-        int size = mCompositionalChainStatePool.size();
+        int size = mCompositionalChainStatePoolSize;
         if (size > 0) {
-            return mCompositionalChainStatePool.remove(size - 1);
+            size--;
+            CompositionalMeasurePolicy.ChainState state = mCompositionalChainStatePool[size];
+            mCompositionalChainStatePool[size] = null;
+            mCompositionalChainStatePoolSize = size;
+            return state;
         }
         return new CompositionalMeasurePolicy.ChainState();
     }
 
-    /** Returns a {@link CompositionalMeasurePolicy.ChainState} to this context's pool. */
+    /**
+     * Returns a {@link CompositionalMeasurePolicy.ChainState} to this context's pool, cleared of
+     * any reference it held.
+     */
     public void recycleCompositionalChainState(
             CompositionalMeasurePolicy.@NonNull ChainState state) {
         state.reset();
-        mCompositionalChainStatePool.add(state);
+        int size = mCompositionalChainStatePoolSize;
+        if (size == mCompositionalChainStatePool.length) {
+            CompositionalMeasurePolicy.ChainState[] grown =
+                    new CompositionalMeasurePolicy.ChainState[size * 2];
+            System.arraycopy(mCompositionalChainStatePool, 0, grown, 0, size);
+            mCompositionalChainStatePool = grown;
+        }
+        mCompositionalChainStatePool[size] = state;
+        mCompositionalChainStatePoolSize = size + 1;
     }
 
     public RemoteContext() {

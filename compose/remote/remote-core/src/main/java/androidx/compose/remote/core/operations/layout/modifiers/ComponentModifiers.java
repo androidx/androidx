@@ -256,16 +256,15 @@ public class ComponentModifiers extends PaintOperation
     private float mLayoutContentWidth = 0f;
     private float mLayoutContentHeight = 0f;
 
-    /** Ensures storage for {@code count} modifier coordinator frames and clears them. */
+    /**
+     * Ensures storage for {@code count} modifier coordinator frames. The frames are not cleared:
+     * the compositional measure binds every one of them ({@link #setLayoutFrame}) before any is
+     * read.
+     */
     public void prepareLayoutFrames(int count) {
         int needed = count * 4;
-        if (needed > 0) {
-            if (mLayoutFrames == null || mLayoutFrames.length < needed) {
-                mLayoutFrames = new float[needed];
-            }
-            for (int i = 0; i < needed; i++) {
-                mLayoutFrames[i] = 0f;
-            }
+        if (needed > 0 && (mLayoutFrames == null || mLayoutFrames.length < needed)) {
+            mLayoutFrames = new float[needed];
         }
         mLayoutFrameCount = count;
         mHasLayoutFrames = true;

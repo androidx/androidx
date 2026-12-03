@@ -119,20 +119,20 @@ public final class CompositionalLinearMeasure {
     }
 
     private static void syncMainWeight(
-            @NonNull DimensionModifierOperation dim, @Nullable RemoteContext rc) {
-        if (rc != null && dim.isDirty()) {
+            @NonNull DimensionModifierOperation dim, @NonNull RemoteContext rc) {
+        if (dim.isDirty()) {
             dim.updateVariables(rc);
             dim.markNotDirty();
         }
     }
 
     private static boolean hasMainWeight(
-            @NonNull Component c, boolean horizontal, @Nullable RemoteContext rc) {
+            @NonNull Component c, boolean horizontal, @NonNull RemoteContext rc) {
         return getMainWeight(c, horizontal, rc) > 0f;
     }
 
     private static float getMainWeight(
-            @NonNull Component c, boolean horizontal, @Nullable RemoteContext rc) {
+            @NonNull Component c, boolean horizontal, @NonNull RemoteContext rc) {
         if (c instanceof LayoutComponent) {
             DimensionModifierOperation dim = mainDimModifier((LayoutComponent) c, horizontal);
             if (dim != null && dim.hasWeight()) {
@@ -165,8 +165,7 @@ public final class CompositionalLinearMeasure {
         float minDim = 0f;
         ComponentModifiers modifiers = layoutComponent.getComponentModifiers();
         if (modifiers.hasPaddingOrConstraintModifier()) {
-            boolean hasVariableModifier =
-                    remoteContext != null && modifiers.hasVariableModifier();
+            boolean hasVariableModifier = modifiers.hasVariableModifier();
             boolean paddingDirty = false;
             ArrayList<ModifierOperation> list = modifiers.getModifiersList();
             for (int i = list.size() - 1; i >= 0; i--) {
@@ -236,7 +235,7 @@ public final class CompositionalLinearMeasure {
             attached = layoutComponent.getHeightModifier().getHeightIn();
         }
         if (attached != null) {
-            if (remoteContext != null && attached.isDirty()) {
+            if (attached.isDirty()) {
                 attached.updateVariables(remoteContext);
                 attached.markNotDirty();
             }
