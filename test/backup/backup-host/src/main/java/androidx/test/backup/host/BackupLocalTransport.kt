@@ -16,6 +16,7 @@
 
 package androidx.test.backup.host
 
+import com.android.adblib.ShellCommandOutput
 import java.io.File
 import java.io.IOException
 import java.nio.file.Path
@@ -44,7 +45,7 @@ internal class BackupLocalTransport(
      * Backs up the package to the local transport and writes a marker of the backup to [archive].
      */
     suspend fun backup(archive: File) {
-        logger.info("Executing robust local transport backup simulation...")
+        logger.info("Backing up $applicationId through the local backup transport...")
         shell.unstopPackage(applicationId)
         val state = shell.backupManagerState()
         withBackupManagerEnabled(state) {
@@ -78,12 +79,11 @@ internal class BackupLocalTransport(
     }
 
     /**
-     * Restores the package from the local transport, as [backup], marked by [archive], and returns
-     * when the restore has finished.
+     * Throws if [backup], marked by [archive], was made for another app or on another device.
      *
-     * @throws IOException if [backup] is of another app, or was made on another device
+     * @throws IOException if [backup] does not match this transport's app or device
      */
-    suspend fun restore(archive: Path, backup: LocalBackup) {
+    fun validateRestoreTarget(archive: Path, backup: LocalBackup) {
         if (backup.packageName != null && backup.packageName != applicationId) {
             throw IOException(
                 "${archive.fileName} is a LOCAL backup of ${backup.packageName}, not of " +
@@ -97,18 +97,45 @@ internal class BackupLocalTransport(
                     "can't restore it."
             )
         }
-        logger.info("Executing robust local transport restore simulation...")
+    }
+
+    /**
+     * Restores the package from the local transport, as [backup], marked by [archive], and returns
+     * when the restore has finished.
+     *
+     * @throws IOException if [backup] is of another app, was made on another device, or restored no
+     *   data for the app
+     */
+    suspend fun restore(archive: Path, backup: LocalBackup) {
+        validateRestoreTarget(archive, backup)
+        logger.info("Restoring $applicationId through the local backup transport...")
         val state = shell.backupManagerState()
         withBackupManagerEnabled(state) {
             withLocalTransport(state) {
                 // bmgr reports the result only when the restore has finished.
-                bmgr(
-                    "restore 1 ${BackupDeviceShell.quoteIfNeeded(applicationId)}",
-                    Regex("done"),
-                    BackupErrorCode.RESTORE_FAILED,
-                    "Local restore of $applicationId failed",
-                    "restoreFinished: 0",
-                )
+                val output =
+                    bmgr(
+                        "restore 1 ${BackupDeviceShell.quoteIfNeeded(applicationId)}",
+                        Regex("done"),
+                        BackupErrorCode.RESTORE_FAILED,
+                        "Local restore of $applicationId failed",
+                        "restoreFinished: 0",
+                    )
+                val updatedPackage =
+                    Regex(
+                        """^onUpdate:\s+\d+\s+=\s+${Regex.escape(applicationId)}\s*$""",
+                        RegexOption.MULTILINE,
+                    )
+                if (!updatedPackage.containsMatchIn(output.stdout)) {
+                    throw BackupRestoreException(
+                        BackupErrorCode.RESTORE_FAILED,
+                        commandFailureMessage(
+                            "Local restore of $applicationId restored no data",
+                            output.stderr,
+                            output.stdout,
+                        ),
+                    )
+                }
             }
         }
     }
@@ -137,7 +164,7 @@ internal class BackupLocalTransport(
         errorCode: BackupErrorCode,
         failureMessage: String,
         vararg expected: String,
-    ) {
+    ): ShellCommandOutput {
         // A command that asks bmgr for monitor events could not end on its last line, since
         // another thread prints the events, which may follow that line.
         val output = shell.exec("bmgr $arguments", lastLine)
@@ -147,6 +174,7 @@ internal class BackupLocalTransport(
                 commandFailureMessage(failureMessage, output.stderr, output.stdout),
             )
         }
+        return output
     }
 
     /**

@@ -709,7 +709,7 @@ class BackupReportCaptureTest {
             extension.track(testCtx, controller)
 
             val callerTempDir = tempFolder.newFolder("caller-temp")
-            runBlocking {
+            val backupPath = runBlocking {
                 controller.performBackup(
                     BackupTransportMode.CLOUD_ENCRYPTED,
                     callerTempDir.toPath(),
@@ -733,7 +733,12 @@ class BackupReportCaptureTest {
 
             assertEquals(2, record.artifacts.size)
             val rawAttachment = record.artifacts[1]
-            assertEquals("backup_cloud_encrypted_device.zip", rawAttachment.path)
+            assertEquals(backupPath.fileName.toString(), rawAttachment.path)
+            assertTrue(
+                Regex("""backup_cloud_encrypted_[0-9a-f-]+\.zip""")
+                    .matches(rawAttachment.path.orEmpty()),
+                rawAttachment.path,
+            )
             assertNotNull(rawAttachment.values["size"])
             assertTrue(
                 assertNotNull(sink.attachment(TEST_ID, rawAttachment.path!!)).toFile().isFile

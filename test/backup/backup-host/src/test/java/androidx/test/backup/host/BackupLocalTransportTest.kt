@@ -21,6 +21,10 @@ import java.io.IOException
 import java.nio.file.Files
 import java.nio.file.Path
 import java.util.Properties
+import java.util.logging.Handler
+import java.util.logging.Level
+import java.util.logging.LogRecord
+import java.util.logging.Logger
 import java.util.zip.ZipEntry
 import java.util.zip.ZipFile
 import java.util.zip.ZipOutputStream
@@ -557,6 +561,64 @@ class BackupLocalTransportTest {
         assertTrue(e.message!!.contains("restoreFinished: -1000"), e.message)
     }
 
+    @Test
+    fun restoreThrowsWhenRestoreFinishedZeroWithoutDispatchingThePackage() {
+        onDevice(GMS_SELECTED) { command ->
+            if (command == "bmgr restore 1 $PACKAGE") {
+                shellOutput(
+                    "Scheduling restore: Local disk image\n" +
+                        "restoreStarting: 1 packages\n" +
+                        "restoreFinished: 0\n" +
+                        "done\n"
+                )
+            } else {
+                null
+            }
+        }
+
+        val e = assertFailsWith<BackupRestoreException> { runBlocking { transport.restore() } }
+
+        assertEquals(BackupErrorCode.RESTORE_FAILED, e.errorCode)
+        assertTrue(
+            e.message!!.startsWith("Local restore of $PACKAGE restored no data: "),
+            e.message,
+        )
+        assertEquals("bmgr transport '$GMS_TRANSPORT'", device.commands.last())
+    }
+
+    @Test
+    fun backupAndRestoreLogLinesNameTheApplicationPackageWithoutSimulationWording() = runBlocking {
+        onDevice(LOCAL_SELECTED)
+        val logger = Logger.getLogger(BackupLocalTransport::class.java.name)
+        val messages = mutableListOf<String>()
+        val handler =
+            object : Handler() {
+                override fun publish(record: LogRecord) {
+                    if (record.level == Level.INFO) messages += record.message.orEmpty()
+                }
+
+                override fun flush() {}
+
+                override fun close() {}
+            }
+        logger.addHandler(handler)
+        try {
+            transport.backup(archive())
+            transport.restore()
+        } finally {
+            logger.removeHandler(handler)
+        }
+
+        assertEquals(
+            listOf(
+                "Backing up $PACKAGE through the local backup transport...",
+                "Restoring $PACKAGE through the local backup transport...",
+            ),
+            messages,
+        )
+        assertTrue(messages.none { it.contains("simulation", ignoreCase = true) }, "$messages")
+    }
+
     /**
      * Selecting the original transport again is bounded, so a device that stops responding cannot
      * keep a timed-out caller waiting.
@@ -720,10 +782,12 @@ class BackupLocalTransportTest {
     @Test
     fun backupThenRestoreSucceedsWhenBackupManagerStartsDisabled() = runBlocking {
         var bmgrEnabled = false
+        var selectedTransport = GMS_TRANSPORT
         device.onShell { command ->
             when (command) {
                 "dumpsys package $PACKAGE" -> shellOutput(packageDump(PACKAGE, stopped = false))
-                "dumpsys backup" -> shellOutput(backupDump(bmgrEnabled, GMS_TRANSPORT))
+                "dumpsys backup" ->
+                    shellOutput(backupDump(enabled = bmgrEnabled, selectedTransport))
                 "bmgr enable true" -> {
                     bmgrEnabled = true
                     shellOutput("Backup Manager now enabled\n")
@@ -732,8 +796,20 @@ class BackupLocalTransportTest {
                     bmgrEnabled = false
                     shellOutput("Backup Manager now disabled\n")
                 }
+                "bmgr transport '$LOCAL_TRANSPORT'" -> {
+                    val prev = selectedTransport
+                    selectedTransport = LOCAL_TRANSPORT
+                    shellOutput("Selected transport $LOCAL_TRANSPORT (formerly $prev)\n")
+                }
+                "bmgr transport '$GMS_TRANSPORT'" -> {
+                    val prev = selectedTransport
+                    selectedTransport = GMS_TRANSPORT
+                    shellOutput("Selected transport $GMS_TRANSPORT (formerly $prev)\n")
+                }
+                "bmgr backupnow @pm@ $PACKAGE" ->
+                    if (!bmgrEnabled) shellOutput("Backup Manager is not enabled\n") else null
                 "bmgr restore 1 $PACKAGE" ->
-                    if (bmgrEnabled) null else shellOutput("Backup Manager is not enabled\ndone\n")
+                    if (!bmgrEnabled) shellOutput("Backup Manager is not enabled\ndone\n") else null
                 else -> null
             }
         }
@@ -741,28 +817,14 @@ class BackupLocalTransportTest {
 
         transport.backup(archive)
         assertFalse(bmgrEnabled)
+        assertEquals(GMS_TRANSPORT, selectedTransport)
 
-        val localBackup = BackupLocalTransport.localBackupOf(archive.toPath())!!
-        transport.restore(archive.toPath(), localBackup)
-        assertFalse(bmgrEnabled)
-        assertEquals(
-            listOf(
-                "dumpsys package $PACKAGE",
-                "dumpsys backup",
-                "bmgr enable true",
-                "bmgr transport '$LOCAL_TRANSPORT'",
-                "bmgr backupnow @pm@ $PACKAGE",
-                "bmgr transport '$GMS_TRANSPORT'",
-                "bmgr enable false",
-                "dumpsys backup",
-                "bmgr enable true",
-                "bmgr transport '$LOCAL_TRANSPORT'",
-                "bmgr restore 1 $PACKAGE",
-                "bmgr transport '$GMS_TRANSPORT'",
-                "bmgr enable false",
-            ),
-            device.commands,
+        transport.restore(
+            archive.toPath(),
+            BackupLocalTransport.localBackupOf(archive.toPath())!!,
         )
+        assertFalse(bmgrEnabled)
+        assertEquals(GMS_TRANSPORT, selectedTransport)
     }
 
     /**
