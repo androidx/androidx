@@ -23,6 +23,8 @@
  * modifying its settings.
  */
 import androidx.build.SoftwareType
+import com.android.build.api.variant.HasAndroidTest
+import com.android.build.api.variant.HasUnitTest
 
 plugins {
     id("AndroidXPlugin")
@@ -44,6 +46,14 @@ dependencies {
     testImplementation(libs.junit)
     testImplementation(libs.truth)
     testImplementation(libs.kotlinCoroutinesTest)
+
+    androidTestImplementation(project(":people:people-client"))
+    androidTestImplementation(libs.junit)
+    androidTestImplementation(libs.truth)
+    androidTestImplementation(libs.kotlinCoroutinesTest)
+    androidTestImplementation(libs.testCore)
+    androidTestImplementation(libs.testExtJunit)
+    androidTestImplementation(libs.testRunner)
 }
 
 android {
@@ -52,6 +62,15 @@ android {
     compileSdk { version = release(37) }
     defaultConfig {
         minSdk { version = release(29) }
+    }
+}
+
+// The Google Play services fakes are shared by the host and device tests.
+androidComponents {
+    def sharedTestDir = "src/test-common/java"
+    onVariants(selector().all()) { variant ->
+        (variant as HasUnitTest).unitTest.sources.java.addStaticSourceDirectory(sharedTestDir)
+        (variant as HasAndroidTest).androidTest.sources.java.addStaticSourceDirectory(sharedTestDir)
     }
 }
 

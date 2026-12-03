@@ -19,6 +19,7 @@ package androidx.people.playservices
 import android.content.Context
 import android.util.Log
 import androidx.annotation.RestrictTo
+import androidx.annotation.VisibleForTesting
 import androidx.people.internal.PeopleBackend
 import androidx.people.internal.PeopleBackendFactory
 import androidx.people.internal.UnavailablePeopleBackend
@@ -45,7 +46,8 @@ import kotlinx.coroutines.withContext
  */
 @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
 public class PlayServicesPeopleBackendFactory
-internal constructor(
+@VisibleForTesting
+constructor(
     private val checkGooglePlayServicesAvailability: (Context) -> Int,
     private val createProviderClient: (Context) -> PeopleProviderCompatClient,
     private val createDirectoryClient: (Context) -> PeopleDirectoryCompatClient,

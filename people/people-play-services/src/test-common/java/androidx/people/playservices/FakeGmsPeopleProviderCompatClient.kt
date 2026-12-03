@@ -40,15 +40,18 @@ import com.google.android.gms.people.peopleprovider.QueryPersonsRequest
 import com.google.android.gms.tasks.Task
 import com.google.android.gms.tasks.TaskCompletionSource
 import com.google.android.gms.tasks.Tasks
+import java.util.Collections
+import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.atomic.AtomicInteger
 
 /**
  * [PeopleProviderCompatClient] that records its calls and returns the results it was given,
- * standing in for Google Play services.
+ * standing in for Google Play services in host and device tests.
  *
  * Results are mutable so that a test can change them between a change notification and the re-query
- * it triggers.
+ * it triggers. Its records are safe to read while the backend calls it from other threads.
  */
-internal class FakePeopleProviderCompatClient(
+internal class FakeGmsPeopleProviderCompatClient(
     /** The backend type that [isPeopleProviderSupported] reports. */
     var supportedBackendType: Int = IsPeopleProviderSupportedResponse.BACKEND_GMS_CORE,
     var supportCheckFailure: Exception? = null,
@@ -67,31 +70,41 @@ internal class FakePeopleProviderCompatClient(
     var holdCalls: Boolean = false,
 ) : PeopleProviderCompatClient {
 
-    private val heldCalls = mutableListOf<() -> Unit>()
-    val personRequests = mutableListOf<QueryPersonsRequest>()
-    val groupRequests = mutableListOf<QueryGroupsRequest>()
-    val interactionRequests = mutableListOf<CreateInteractionPendingIntentRequest>()
-    val personBuffers = mutableListOf<QueryPersonsBufferResponse>()
-    val groupBuffers = mutableListOf<QueryGroupsBufferResponse>()
+    private val heldCalls = CopyOnWriteArrayList<() -> Unit>()
+    val personRequests = CopyOnWriteArrayList<QueryPersonsRequest>()
+    val groupRequests = CopyOnWriteArrayList<QueryGroupsRequest>()
+    val interactionRequests = CopyOnWriteArrayList<CreateInteractionPendingIntentRequest>()
+    val personBuffers = CopyOnWriteArrayList<QueryPersonsBufferResponse>()
+    val groupBuffers = CopyOnWriteArrayList<QueryGroupsBufferResponse>()
 
     /** Listeners currently registered, with the request each observes. */
-    val listeners = mutableMapOf<OnDataChangedListener, Any>()
+    val listeners: MutableMap<OnDataChangedListener, Any> =
+        Collections.synchronizedMap(LinkedHashMap())
 
     /** Listeners passed to [stopObserving], in order. */
-    val stoppedListeners = mutableListOf<OnDataChangedListener>()
+    val stoppedListeners = CopyOnWriteArrayList<OnDataChangedListener>()
 
-    var supportCheckCount: Int = 0
-        private set
+    /** Called after a listener is registered, so that a test can wait for the registration. */
+    @Volatile var onListenerAdded: (() -> Unit)? = null
+
+    /** Called after a listener is unregistered, so that a test can wait for the cleanup. */
+    @Volatile var onListenerRemoved: (() -> Unit)? = null
+
+    private val supportChecks = AtomicInteger()
+
+    /** The number of [isPeopleProviderSupported] calls. */
+    val supportCheckCount: Int
+        get() = supportChecks.get()
 
     /** Calls every registered listener, as Google Play services does when its cache changes. */
     fun fireDataChanged() {
-        listeners.keys.toList().forEach { it.onDataChanged() }
+        synchronized(listeners) { listeners.keys.toList() }.forEach { it.onDataChanged() }
     }
 
     /** Completes the calls held since [holdCalls] was set, in order. */
     fun completeHeldCalls() {
         val calls = heldCalls.toList()
-        heldCalls.clear()
+        heldCalls.removeAll(calls)
         calls.forEach { it() }
     }
 
@@ -114,7 +127,7 @@ internal class FakePeopleProviderCompatClient(
     override fun isPeopleProviderSupported(
         request: IsPeopleProviderSupportedRequest
     ): Task<IsPeopleProviderSupportedResponse> {
-        supportCheckCount++
+        supportChecks.incrementAndGet()
         supportCheckFailure?.let {
             return Tasks.forException(it)
         }
@@ -155,6 +168,7 @@ internal class FakePeopleProviderCompatClient(
         listener: OnDataChangedListener,
     ): Task<Void> = resultOrHeld {
         listeners[listener] = request
+        onListenerAdded?.invoke()
         null
     }
 
@@ -166,12 +180,15 @@ internal class FakePeopleProviderCompatClient(
             return Tasks.forException(it)
         }
         listeners[listener] = request
+        onListenerAdded?.invoke()
         return Tasks.forResult<Void>(null)
     }
 
     override fun stopObserving(listener: OnDataChangedListener): Task<Boolean> {
         stoppedListeners += listener
-        return Tasks.forResult(listeners.remove(listener) != null)
+        val removed = listeners.remove(listener) != null
+        onListenerRemoved?.invoke()
+        return Tasks.forResult(removed)
     }
 
     override fun createInteractionPendingIntent(

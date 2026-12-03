@@ -32,7 +32,7 @@ import androidx.people.groupQuery
 import androidx.people.peopleInteraction
 import androidx.people.person
 import androidx.people.personQuery
-import androidx.people.playservices.FakePeopleProviderCompatClient.Companion.apiException
+import androidx.people.playservices.FakeGmsPeopleProviderCompatClient.Companion.apiException
 import com.google.android.gms.common.Feature
 import com.google.android.gms.common.api.CommonStatusCodes
 import com.google.android.gms.common.api.UnsupportedApiCallException
@@ -66,8 +66,8 @@ import org.robolectric.annotation.Config
 @Config(sdk = [Config.TARGET_SDK])
 class PlayServicesPeopleBackendTest {
 
-    private val providerClient = FakePeopleProviderCompatClient()
-    private val directoryClient = FakePeopleDirectoryCompatClient()
+    private val providerClient = FakeGmsPeopleProviderCompatClient()
+    private val directoryClient = FakeGmsPeopleDirectoryCompatClient()
     private val backend = PlayServicesPeopleBackend(providerClient, directoryClient, VOIP)
 
     @Test
@@ -500,7 +500,7 @@ class PlayServicesPeopleBackendTest {
         val backend =
             PlayServicesPeopleBackend(
                 providerClient,
-                FakePeopleDirectoryCompatClient(notifyAccepted = false),
+                FakeGmsPeopleDirectoryCompatClient(notifyAccepted = false),
                 VOIP,
             )
 
@@ -524,7 +524,7 @@ class PlayServicesPeopleBackendTest {
             val backend =
                 PlayServicesPeopleBackend(
                     providerClient,
-                    FakePeopleDirectoryCompatClient(failure = failure),
+                    FakeGmsPeopleDirectoryCompatClient(failure = failure),
                     VOIP,
                 )
 
@@ -541,7 +541,7 @@ class PlayServicesPeopleBackendTest {
             val backend =
                 PlayServicesPeopleBackend(
                     providerClient,
-                    FakePeopleDirectoryCompatClient(failure = failure),
+                    FakeGmsPeopleDirectoryCompatClient(failure = failure),
                     VOIP,
                 )
 

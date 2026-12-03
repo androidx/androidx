@@ -19,8 +19,8 @@ package androidx.people.playservices
 import androidx.people.internal.PeopleBackendFactory
 import androidx.people.internal.PeopleBackendResolver
 import androidx.people.internal.UnavailablePeopleBackend
-import androidx.people.playservices.FakePeopleProviderCompatClient.Companion.apiException
-import androidx.people.playservices.FakePeopleProviderCompatClient.Companion.connectionApiException
+import androidx.people.playservices.FakeGmsPeopleProviderCompatClient.Companion.apiException
+import androidx.people.playservices.FakeGmsPeopleProviderCompatClient.Companion.connectionApiException
 import com.google.android.gms.common.ConnectionResult
 import com.google.android.gms.common.Feature
 import com.google.android.gms.common.api.CommonStatusCodes
@@ -41,13 +41,13 @@ import org.robolectric.annotation.Config
 class PlayServicesPeopleBackendFactoryTest {
 
     private val context = RuntimeEnvironment.getApplication()
-    private val providerClient = FakePeopleProviderCompatClient()
+    private val providerClient = FakeGmsPeopleProviderCompatClient()
 
     private fun factory(googlePlayServicesAvailability: Int = ConnectionResult.SUCCESS) =
         PlayServicesPeopleBackendFactory(
             checkGooglePlayServicesAvailability = { googlePlayServicesAvailability },
             createProviderClient = { providerClient },
-            createDirectoryClient = { FakePeopleDirectoryCompatClient() },
+            createDirectoryClient = { FakeGmsPeopleDirectoryCompatClient() },
             coroutineDispatcher = Dispatchers.Unconfined,
         )
 
