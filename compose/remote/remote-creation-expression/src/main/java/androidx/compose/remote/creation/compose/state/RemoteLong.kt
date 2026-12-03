@@ -142,8 +142,6 @@ private abstract class BaseRemoteLong(cacheKey: RemoteStateCacheKey) :
     override val valueKind: RemoteValueKind
         get() = RemoteValueKind.LONG
 
-    override fun createForIdOrNull(id: Int): RemoteValue<*> = RemoteLong.createForId(id)
-
     abstract val low: RemoteInt
     abstract val high: RemoteInt
     override val constantValueOrNull: Long?

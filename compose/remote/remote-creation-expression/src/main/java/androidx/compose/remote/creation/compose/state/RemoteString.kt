@@ -360,8 +360,6 @@ private abstract class BaseRemoteString(
     override val valueKind: RemoteValueKind
         get() = RemoteValueKind.STRING
 
-    override fun createForIdOrNull(id: Int): RemoteValue<*> = RemoteString.createForId(id)
-
     override val length: RemoteInt
         get() {
             constantValueOrNull?.let {

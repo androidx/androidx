@@ -78,8 +78,6 @@ private class RemoteStringArrayImpl(
     override val valueKind: RemoteValueKind
         get() = RemoteValueKind.STRING_ARRAY
 
-    override fun createForIdOrNull(id: Int): RemoteValue<*> = RemoteStringArray.createForId(id)
-
     override fun get(v: Int): RemoteString = constantValueOrNull?.get(v) ?: get(RemoteInt(v))
 
     override fun get(v: RemoteInt): RemoteString {

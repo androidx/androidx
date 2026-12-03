@@ -139,13 +139,6 @@ private abstract class BaseRemoteEnum<T : Enum<T>>(
     override val valueKind: RemoteValueKind
         get() = RemoteValueKind.ENUM
 
-    override fun createForIdOrNull(id: Int): RemoteValue<*> =
-        RemoteEnum(
-            intValue = RemoteInt.createForId(NanEncoding.encodeLongId(id)),
-            enumEntries = enumEntries,
-            cacheKey = RemoteStateIdKey(id),
-        )
-
     override fun adaptToType(candidate: RemoteValue<*>): RemoteValue<*> =
         when (candidate) {
             is RemoteEnum<*> -> if (candidate.enumEntries == enumEntries) candidate else this

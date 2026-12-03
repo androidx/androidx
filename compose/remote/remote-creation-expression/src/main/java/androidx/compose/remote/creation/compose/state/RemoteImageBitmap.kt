@@ -237,8 +237,6 @@ private abstract class BaseRemoteImageBitmap(
     override val valueKind: RemoteValueKind
         get() = RemoteValueKind.IMAGE_BITMAP
 
-    override fun createForIdOrNull(id: Int): RemoteValue<*> = RemoteImageBitmap.createForId(id)
-
     override val width: RemoteFloat
         get() =
             RemoteFloat(

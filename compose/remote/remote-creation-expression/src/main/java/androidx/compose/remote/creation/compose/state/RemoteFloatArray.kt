@@ -160,8 +160,6 @@ private class RemoteFloatArrayImpl(
     override val valueKind: RemoteValueKind
         get() = RemoteValueKind.FLOAT_ARRAY
 
-    override fun createForIdOrNull(id: Int): RemoteValue<*> = RemoteFloatArray.createForId(id)
-
     private val idListCacheKey: RemoteStateCacheKey =
         RemoteOperationCacheKey.create(FloatArrayOperationKey.IdList, this)
 

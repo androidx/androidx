@@ -273,8 +273,6 @@ private abstract class BaseRemoteBoolean(cacheKey: RemoteStateCacheKey) :
     override val valueKind: RemoteValueKind
         get() = RemoteValueKind.BOOLEAN
 
-    override fun createForIdOrNull(id: Int): RemoteValue<*> = RemoteBoolean.createForId(id)
-
     override fun adaptToType(candidate: RemoteValue<*>): RemoteValue<*> =
         when (candidate) {
             is RemoteBoolean -> candidate
