@@ -112,18 +112,9 @@ internal class FakeAppFunctionReader(
                             (scopes == null || scopes.contains(metadata.staticMetadata.scope))
                     }
                     .map { metadata ->
-                        AppFunctionMetadata(
-                            name = AppFunctionName(packageName, metadata.staticMetadata.id),
-                            schema = metadata.staticMetadata.schema,
-                            parameters = metadata.staticMetadata.parameters,
-                            response = metadata.staticMetadata.response,
-                            packageMetadata =
-                                AppFunctionPackageMetadata(
-                                    packageName,
-                                    checkNotNull(packageToComponentsMetadataMap[packageName]),
-                                ),
-                            scope = metadata.staticMetadata.scope,
-                            behaviorHints = metadata.staticMetadata.behaviorHints,
+                        metadata.toAppFunctionMetadata(
+                            packageName,
+                            checkNotNull(packageToComponentsMetadataMap[packageName]),
                         )
                     }
             }
@@ -285,7 +276,10 @@ internal data class AppFunctionStaticAndRuntimeMetadata(
             parameters = staticMetadata.parameters,
             response = staticMetadata.response,
             packageMetadata = AppFunctionPackageMetadata(packageName, componentsMetadata),
+            description = staticMetadata.description,
             scope = staticMetadata.scope,
+            accessLevel = staticMetadata.accessLevel,
+            isCompatEnforcementEnabled = staticMetadata.isCompatEnforcementEnabled,
             behaviorHints = staticMetadata.behaviorHints,
         )
 

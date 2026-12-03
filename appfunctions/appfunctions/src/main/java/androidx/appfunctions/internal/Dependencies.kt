@@ -38,7 +38,26 @@ public object Dependencies {
         }
     }
 
+    @Volatile private var requestStateKeyProviderOverride: RequestStateKeyProvider? = null
+
     @get:RequiresApi(Build.VERSION_CODES.TIRAMISU)
     internal val requestStateSealer: RequestStateSealer
-        get() = RequestStateSealer()
+        get() =
+            RequestStateSealer(
+                keyProvider =
+                    requestStateKeyProviderOverride ?: AndroidKeyStoreRequestStateKeyProvider
+            )
+
+    /**
+     * Overrides the [RequestStateKeyProvider] used by [requestStateSealer] for testing, returning
+     * the previous override (if any) so callers can restore it.
+     */
+    @RequiresApi(Build.VERSION_CODES.TIRAMISU)
+    public fun setRequestStateKeyProviderForTesting(
+        keyProvider: RequestStateKeyProvider?
+    ): RequestStateKeyProvider? {
+        val previous = requestStateKeyProviderOverride
+        requestStateKeyProviderOverride = keyProvider
+        return previous
+    }
 }

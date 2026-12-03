@@ -17,14 +17,23 @@
 package androidx.appfunctions.testing
 
 import android.os.Build
+import android.os.PersistableBundle
 import android.util.Log
 import androidx.annotation.RequiresApi
+import androidx.appfunctions.AppFunctionAccessLevel
 import androidx.appfunctions.AppFunctionBehaviorHints
 import androidx.appfunctions.AppFunctionDeclaration
+import androidx.appfunctions.AppFunctionElicitationRequest
+import androidx.appfunctions.AppFunctionElicitationResponse
+import androidx.appfunctions.AppFunctionInputRequiredException
 import androidx.appfunctions.AppFunctionInvalidArgumentException
 import androidx.appfunctions.AppFunctionSerializable
 import androidx.appfunctions.AppFunctionService
 import androidx.appfunctions.AppFunctionServiceEntryPoint
+import androidx.appfunctions.ExecuteAppFunctionRequest
+import androidx.appfunctions.ExperimentalAppFunctionsApi
+import androidx.appfunctions.metadata.AppFunctionMetadata
+import androidx.appfunctions.metadata.AppFunctionStringTypeMetadata
 import java.time.LocalDateTime
 
 @RequiresApi(Build.VERSION_CODES.BAKLAVA)
@@ -71,6 +80,48 @@ abstract class BaseTestAppFunctionService :
         isOpenWorld = false,
     )
     fun destructiveAndIdempotentFunction() {}
+
+    @AppFunctionDeclaration(isDescribedByKDoc = false)
+    fun elicitWithState(request: ExecuteAppFunctionRequest, query: String): String {
+        val response = request.inputResponses["form"] as? AppFunctionElicitationResponse.FormData
+        if (response != null) {
+            val selection =
+                response.data.getString(
+                    AppFunctionElicitationResponse.FormData.PROPERTY_ELICITATION_VALUE
+                )
+            if (selection != null) {
+                val state = request.requestState
+                val step = state?.getString("step")
+                val attempt = state?.getInt("attempt")
+                return "$selection:$step:$attempt:$query"
+            }
+        }
+        throw AppFunctionInputRequiredException(
+            inputRequests =
+                mapOf(
+                    "form" to
+                        AppFunctionElicitationRequest.Form(
+                            instruction = "Pick one",
+                            responseDataTypeMetadata =
+                                AppFunctionStringTypeMetadata(isNullable = false),
+                        )
+                ),
+            errorMessage = "Input required",
+            requestState =
+                PersistableBundle().apply {
+                    putString("step", "disambiguate")
+                    putInt("attempt", 1)
+                },
+        )
+    }
+
+    @OptIn(ExperimentalAppFunctionsApi::class)
+    @AppFunctionDeclaration(isDescribedByKDoc = false)
+    @AppFunctionAccessLevel(
+        level = AppFunctionMetadata.ACCESS_LEVEL_SELF,
+        isCompatEnforcementEnabled = true,
+    )
+    fun selfAccessFunction(): String = "self_success"
 }
 
 @AppFunctionSerializable(isDescribedByKDoc = false)

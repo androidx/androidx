@@ -16,9 +16,11 @@
 
 package androidx.appfunctions.internal
 
+import androidx.annotation.RestrictTo
 import javax.crypto.SecretKey
 
 /** Provides the symmetric key used to seal and unseal per-round request state. */
-internal interface RequestStateKeyProvider {
-    fun getOrCreateKey(): SecretKey
+@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
+public interface RequestStateKeyProvider {
+    public fun getOrCreateKey(): SecretKey
 }
