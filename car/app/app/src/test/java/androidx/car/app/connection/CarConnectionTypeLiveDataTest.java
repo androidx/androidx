@@ -23,7 +23,9 @@ import static org.mockito.Mockito.verify;
 import static org.robolectric.Shadows.shadowOf;
 
 import android.app.Application;
+import android.content.AsyncQueryHandler;
 import android.content.ContentProvider;
+import android.content.ContentResolver;
 import android.content.ContentValues;
 import android.content.Context;
 import android.content.Intent;
@@ -53,9 +55,14 @@ import org.mockito.junit.MockitoRule;
 import org.robolectric.Robolectric;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.annotation.Config;
+import org.robolectric.annotation.Implementation;
+import org.robolectric.annotation.Implements;
 import org.robolectric.annotation.internal.DoNotInstrument;
 import org.robolectric.shadows.ShadowApplication;
 import org.robolectric.shadows.ShadowLooper;
+
+import java.util.ArrayList;
+import java.util.List;
 
 /** Tests for {@link CarConnectionTypeLiveData}. */
 @RunWith(RobolectricTestRunner.class)
@@ -143,6 +150,20 @@ public class CarConnectionTypeLiveDataTest {
         mCarConnectionTypeLiveData.observeForever(mMockObserver);
         ShadowLooper.runUiThreadTasks();
         verify(mMockObserver).onChanged(CarConnection.CONNECTION_TYPE_PROJECTION);
+        assertThat(mContentProvider.mReturnedCursors).hasSize(1);
+        assertThat(mContentProvider.mReturnedCursors.get(0).isClosed()).isTrue();
+    }
+
+    @Test
+    public void contentProviderQuery_notProjecting() {
+        mContentProvider.mIsProjecting = false;
+        mCarConnectionTypeLiveData = new CarConnectionTypeLiveData(mContext);
+
+        mCarConnectionTypeLiveData.observeForever(mMockObserver);
+        ShadowLooper.runUiThreadTasks();
+        verify(mMockObserver).onChanged(CarConnection.CONNECTION_TYPE_NOT_CONNECTED);
+        assertThat(mContentProvider.mReturnedCursors).hasSize(1);
+        assertThat(mContentProvider.mReturnedCursors.get(0).isClosed()).isTrue();
     }
 
     @Test
@@ -153,6 +174,7 @@ public class CarConnectionTypeLiveDataTest {
         mCarConnectionTypeLiveData.observeForever(mMockObserver);
         ShadowLooper.runUiThreadTasks();
         verify(mMockObserver).onChanged(CarConnection.CONNECTION_TYPE_NOT_CONNECTED);
+        assertThat(mContentProvider.mReturnedCursors).isEmpty();
     }
 
     @Test
@@ -163,6 +185,8 @@ public class CarConnectionTypeLiveDataTest {
         mCarConnectionTypeLiveData.observeForever(mMockObserver);
         ShadowLooper.runUiThreadTasks();
         verify(mMockObserver).onChanged(CarConnection.CONNECTION_TYPE_NOT_CONNECTED);
+        assertThat(mContentProvider.mReturnedCursors).hasSize(1);
+        assertThat(mContentProvider.mReturnedCursors.get(0).isClosed()).isTrue();
     }
 
     @Test
@@ -173,6 +197,49 @@ public class CarConnectionTypeLiveDataTest {
         mCarConnectionTypeLiveData.observeForever(mMockObserver);
         ShadowLooper.runUiThreadTasks();
         verify(mMockObserver).onChanged(CarConnection.CONNECTION_TYPE_NOT_CONNECTED);
+        assertThat(mContentProvider.mReturnedCursors).hasSize(1);
+        assertThat(mContentProvider.mReturnedCursors.get(0).isClosed()).isTrue();
+    }
+
+    @Test
+    public void contentProviderQuery_malformedValue() {
+        mContentProvider.mReturnMalformedValue = true;
+        mCarConnectionTypeLiveData = new CarConnectionTypeLiveData(mContext);
+
+        mCarConnectionTypeLiveData.observeForever(mMockObserver);
+        ShadowLooper.runUiThreadTasks();
+        verify(mMockObserver).onChanged(CarConnection.CONNECTION_TYPE_NOT_CONNECTED);
+        assertThat(mContentProvider.mReturnedCursors).hasSize(1);
+        assertThat(mContentProvider.mReturnedCursors.get(0).isClosed()).isTrue();
+    }
+
+    @Test
+    public void contentProviderQuery_closeThrows_preservesValue() {
+        mContentProvider.mIsProjecting = true;
+        mContentProvider.mThrowOnClose = true;
+        mCarConnectionTypeLiveData = new CarConnectionTypeLiveData(mContext);
+
+        mCarConnectionTypeLiveData.observeForever(mMockObserver);
+        ShadowLooper.runUiThreadTasks();
+        verify(mMockObserver).onChanged(CarConnection.CONNECTION_TYPE_PROJECTION);
+        assertThat(mContentProvider.mReturnedCursors).hasSize(1);
+        assertThat(mContentProvider.mReturnedCursors.get(0).isClosed()).isTrue();
+    }
+
+    @Test
+    @Config(shadows = {RecordingShadowAsyncQueryHandler.class})
+    public void queryForState_cancelsPendingQueryBeforeStartingNewQuery() {
+        RecordingShadowAsyncQueryHandler.sEvents.clear();
+        mCarConnectionTypeLiveData = new CarConnectionTypeLiveData(mContext);
+
+        mCarConnectionTypeLiveData.queryForState();
+        mCarConnectionTypeLiveData.queryForState();
+
+        String expectedCancel = "cancel:" + CarConnectionTypeLiveData.QUERY_TOKEN;
+        String expectedStart = "startQuery:" + CarConnectionTypeLiveData.QUERY_TOKEN;
+        assertThat(RecordingShadowAsyncQueryHandler.sEvents)
+                .containsExactly(expectedCancel, expectedStart, expectedCancel, expectedStart)
+                .inOrder();
     }
 
     @Test
@@ -185,13 +252,16 @@ public class CarConnectionTypeLiveDataTest {
         ShadowApplication.Wrapper receiverWrapper = getFilteredRegisteredReceivers().get(1);
 
         mContentProvider.mIsProjecting = true;
-        receiverWrapper.broadcastReceiver.onReceive(mContext,
-                new Intent(CarConnection.ACTION_CAR_CONNECTION_UPDATED));
+        receiverWrapper.broadcastReceiver.onReceive(
+                mContext, new Intent(CarConnection.ACTION_CAR_CONNECTION_UPDATED));
         ShadowLooper.runUiThreadTasks();
 
         mocks.verify(mMockObserver).onChanged(CarConnection.CONNECTION_TYPE_NOT_CONNECTED);
         mocks.verify(mMockObserver).onChanged(CarConnection.CONNECTION_TYPE_PROJECTION);
         mocks.verifyNoMoreInteractions();
+        assertThat(mContentProvider.mReturnedCursors).hasSize(2);
+        assertThat(mContentProvider.mReturnedCursors.get(0).isClosed()).isTrue();
+        assertThat(mContentProvider.mReturnedCursors.get(1).isClosed()).isTrue();
     }
 
     @Test
@@ -208,11 +278,14 @@ public class CarConnectionTypeLiveDataTest {
     }
 
     private static class TestContentProvider extends ContentProvider {
+        final List<MatrixCursor> mReturnedCursors = new ArrayList<>();
         boolean mDidQueryContentProvider;
         boolean mIsProjecting;
         boolean mReturnNull;
         boolean mReturnNoColumn;
         boolean mReturnNoRow;
+        boolean mReturnMalformedValue;
+        boolean mThrowOnClose;
 
         @Override
         public boolean onCreate() {
@@ -220,8 +293,11 @@ public class CarConnectionTypeLiveDataTest {
         }
 
         @Override
-        public @Nullable Cursor query(@NonNull Uri uri, String @Nullable [] projection,
-                @Nullable String selection, String @Nullable [] selectionArgs,
+        public @Nullable Cursor query(
+                @NonNull Uri uri,
+                String @Nullable [] projection,
+                @Nullable String selection,
+                String @Nullable [] selectionArgs,
                 @Nullable String sortOrder) {
             mDidQueryContentProvider = true;
             assertThat(projection).asList().containsExactly(CarConnection.CAR_CONNECTION_STATE);
@@ -230,7 +306,18 @@ public class CarConnectionTypeLiveDataTest {
                 return null;
             }
 
-            MatrixCursor cursor = new MatrixCursor(projection);
+            String[] columnNames = mReturnNoColumn ? new String[0] : projection;
+            MatrixCursor cursor =
+                    mThrowOnClose
+                            ? new MatrixCursor(columnNames) {
+                                @Override
+                                public void close() {
+                                    super.close();
+                                    throw new RuntimeException("close failed");
+                                }
+                            }
+                            : new MatrixCursor(columnNames);
+            mReturnedCursors.add(cursor);
 
             if (mReturnNoRow) {
                 return cursor;
@@ -241,9 +328,17 @@ public class CarConnectionTypeLiveDataTest {
             if (mReturnNoColumn) {
                 return cursor;
             }
-            rowBuilder.add(CarConnection.CAR_CONNECTION_STATE,
-                    mIsProjecting ? CarConnection.CONNECTION_TYPE_PROJECTION :
-                            CarConnection.CONNECTION_TYPE_NOT_CONNECTED);
+
+            if (mReturnMalformedValue) {
+                rowBuilder.add(CarConnection.CAR_CONNECTION_STATE, "not_an_int");
+                return cursor;
+            }
+
+            rowBuilder.add(
+                    CarConnection.CAR_CONNECTION_STATE,
+                    mIsProjecting
+                            ? CarConnection.CONNECTION_TYPE_PROJECTION
+                            : CarConnection.CONNECTION_TYPE_NOT_CONNECTED);
 
             return cursor;
         }
@@ -268,6 +363,31 @@ public class CarConnectionTypeLiveDataTest {
         public int update(@NonNull Uri uri, @Nullable ContentValues values,
                 @Nullable String selection, String @Nullable [] selectionArgs) {
             return 0;
+        }
+    }
+
+    @Implements(AsyncQueryHandler.class)
+    public static class RecordingShadowAsyncQueryHandler {
+        static final List<String> sEvents = new ArrayList<>();
+
+        @Implementation
+        protected void __constructor__(ContentResolver contentResolver) {}
+
+        @Implementation
+        protected void cancelOperation(int token) {
+            sEvents.add("cancel:" + token);
+        }
+
+        @Implementation
+        protected void startQuery(
+                int token,
+                Object cookie,
+                Uri uri,
+                String[] projection,
+                String selection,
+                String[] selectionArgs,
+                String orderBy) {
+            sEvents.add("startQuery:" + token);
         }
     }
 }
