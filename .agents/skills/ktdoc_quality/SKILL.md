@@ -163,3 +163,14 @@ Define text-specific jargon (like "collapsed range" or "soft wrap") in plain Eng
 ### 7. Make Warnings Actionable with Examples
 When warning about potential layout bugs (e.g., character or accent clipping in tight line heights), provide concrete language examples with tall scripts (e.g., Arabic "العَرَبِيَّةُ", Tibetan "དབུ་ཅན་", or Burmese "မြန်မာဘာသာ") to make testing instructions actionable.
 
+---
+
+## 6. Follow the Android API Guidelines
+
+Follow the rules listed in the docs section of the [Android API guidelines](https://android.googlesource.com/platform/developers/docs/+/refs/heads/main/api-guidelines/docs.md).
+
+---
+
+## 7. Structure docs correctly
+
+Follow the rules in the `docs/kdoc_guidelines.md` file in this repository for proper KDoc formatting and tag usage.
