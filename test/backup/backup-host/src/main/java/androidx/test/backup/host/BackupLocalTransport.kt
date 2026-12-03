@@ -47,30 +47,23 @@ internal class BackupLocalTransport(
         logger.info("Executing robust local transport backup simulation...")
         shell.unstopPackage(applicationId)
         val state = shell.backupManagerState()
-        if (state?.isEnabled != true) {
-            bmgr(
-                "enable true",
-                Regex("Backup Manager now enabled"),
-                BackupErrorCode.BMGR_INIT_FAILED,
-                "Failed to enable the backup manager with bmgr",
-                "Backup Manager now enabled",
-            )
-        }
-        withLocalTransport(state) {
-            // One pass backs up the package metadata and then the app.
-            bmgr(
-                "backupnow $PACKAGE_MANAGER_SENTINEL " +
-                    BackupDeviceShell.quoteIfNeeded(applicationId),
-                // A pass that does not succeed can print a hint after its result.
-                Regex("Backup finished with result: Success"),
-                BackupErrorCode.BACKUP_FAILED,
-                "Local backup of $applicationId failed",
-                // The pass reports success even when it skips a package, e.g. if it doesn't allow
-                // backups, so the result of each package is checked as well.
-                "Package $PACKAGE_MANAGER_SENTINEL with result: Success",
-                "Package $applicationId with result: Success",
-                "Backup finished with result: Success",
-            )
+        withBackupManagerEnabled(state) {
+            withLocalTransport(state) {
+                // One pass backs up the package metadata and then the app.
+                bmgr(
+                    "backupnow $PACKAGE_MANAGER_SENTINEL " +
+                        BackupDeviceShell.quoteIfNeeded(applicationId),
+                    // A pass that does not succeed can print a hint after its result.
+                    Regex("Backup finished with result: Success"),
+                    BackupErrorCode.BACKUP_FAILED,
+                    "Local backup of $applicationId failed",
+                    // The pass reports success even when it skips a package, e.g. if it doesn't
+                    // allow backups, so the result of each package is checked as well.
+                    "Package $PACKAGE_MANAGER_SENTINEL with result: Success",
+                    "Package $applicationId with result: Success",
+                    "Backup finished with result: Success",
+                )
+            }
         }
         ZipOutputStream(archive.outputStream()).use { zip ->
             zip.putNextEntry(ZipEntry(MARKER_ENTRY))
@@ -105,15 +98,18 @@ internal class BackupLocalTransport(
             )
         }
         logger.info("Executing robust local transport restore simulation...")
-        withLocalTransport(shell.backupManagerState()) {
-            // bmgr reports the result only when the restore has finished.
-            bmgr(
-                "restore 1 ${BackupDeviceShell.quoteIfNeeded(applicationId)}",
-                Regex("done"),
-                BackupErrorCode.RESTORE_FAILED,
-                "Local restore of $applicationId failed",
-                "restoreFinished: 0",
-            )
+        val state = shell.backupManagerState()
+        withBackupManagerEnabled(state) {
+            withLocalTransport(state) {
+                // bmgr reports the result only when the restore has finished.
+                bmgr(
+                    "restore 1 ${BackupDeviceShell.quoteIfNeeded(applicationId)}",
+                    Regex("done"),
+                    BackupErrorCode.RESTORE_FAILED,
+                    "Local restore of $applicationId failed",
+                    "restoreFinished: 0",
+                )
+            }
         }
     }
 
@@ -154,29 +150,78 @@ internal class BackupLocalTransport(
     }
 
     /**
+     * Runs [block] with the backup manager enabled, disabling it again in cleanup when [state]
+     * reported that it was originally disabled.
+     */
+    private suspend fun withBackupManagerEnabled(
+        state: BackupDeviceShell.BackupManagerState?,
+        block: suspend () -> Unit,
+    ) {
+        if (state?.isEnabled == true) {
+            block()
+            return
+        }
+        bmgr(
+            "enable true",
+            Regex("Backup Manager now enabled"),
+            BackupErrorCode.BMGR_INIT_FAILED,
+            "Failed to enable the backup manager with bmgr",
+            "Backup Manager now enabled",
+        )
+        if (state?.isEnabled == false) {
+            withCleanup(
+                cleanup = {
+                    bmgr(
+                        "enable false",
+                        Regex("Backup Manager now disabled"),
+                        BackupErrorCode.BMGR_INIT_FAILED,
+                        "Failed to disable the backup manager with bmgr",
+                        "Backup Manager now disabled",
+                    )
+                },
+                cleanupTimeout = reselectTransportTimeout,
+            ) {
+                block()
+            }
+        } else {
+            block()
+        }
+    }
+
+    /**
      * Runs [block] with the local transport selected, then selects the original one again, even
      * when [block] fails or is cancelled. Selecting it again is bounded by
      * [reselectTransportTimeout], so an unresponsive device cannot block the caller.
      *
      * The original transport is the selected one of [state], or the one that `bmgr` marks as
-     * selected when [state] is null. When it is the local transport, none is selected.
+     * selected when [state] is null. When the device starts on the local transport while the Google
+     * Play services transport is available (for example after an interrupted run), selects the
+     * Google Play services transport at the end; on images without Play services, leaves the local
+     * transport selected.
      */
     private suspend fun withLocalTransport(
         state: BackupDeviceShell.BackupManagerState?,
         block: suspend () -> Unit,
     ) {
+        val transportList =
+            if (state == null || state.selectedTransport == LOCAL_TRANSPORT) {
+                shell.listBackupTransports()
+            } else {
+                null
+            }
         val originalTransport =
-            state?.selectedTransport
-                ?: shell
-                    .exec("bmgr list transports")
-                    .stdout
-                    .lineSequence()
-                    .firstOrNull { it.trim().startsWith("*") }
-                    ?.replace("*", "")
-                    ?.trim()
-                ?: DEFAULT_TRANSPORT
+            state?.selectedTransport ?: transportList?.selected ?: DEFAULT_TRANSPORT
         if (originalTransport == LOCAL_TRANSPORT) {
-            block()
+            if (DEFAULT_TRANSPORT in transportList?.available.orEmpty()) {
+                withCleanup(
+                    cleanup = { selectTransport(DEFAULT_TRANSPORT) },
+                    cleanupTimeout = reselectTransportTimeout,
+                ) {
+                    block()
+                }
+            } else {
+                block()
+            }
             return
         }
         withCleanup(

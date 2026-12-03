@@ -147,6 +147,28 @@ class BackupRunnerReportTest {
         }
     }
 
+    @Test
+    fun parseDetectsAMissingInstrumentationComponent() {
+        val missingOutput =
+            "INSTRUMENTATION_STATUS: Error=Unable to find instrumentation info for: " +
+                "ComponentInfo{com.example.tests/androidx.test.backup.BackupRestoreTestRunner}\n" +
+                "INSTRUMENTATION_STATUS_CODE: -1\n" +
+                "android.util.AndroidException: INSTRUMENTATION_FAILED: " +
+                "com.example.tests/androidx.test.backup.BackupRestoreTestRunner\n"
+
+        val report = BackupRunnerReport.parse(missingOutput)
+
+        assertTrue(report.runnerMissing)
+        assertFalse(report.neverStarted)
+        assertFalse(BackupRunnerReport.parse(processCrashedOutput()).runnerMissing)
+        assertFalse(
+            BackupRunnerReport.parse(
+                    runnerStdout("""{"msg":"Unable to find instrumentation info for: x"}""")
+                )
+                .runnerMissing
+        )
+    }
+
     /** A runner that can't end its run sends its result in a status and ends its process. */
     @Test
     fun parseReadsAResultThatTheRunnerSentInAStatus() {

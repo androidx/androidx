@@ -39,8 +39,10 @@ import kotlin.coroutines.AbstractCoroutineContextElement
 import kotlin.coroutines.CoroutineContext
 import kotlin.coroutines.EmptyCoroutineContext
 import kotlin.time.Duration as KotlinDuration
+import kotlin.time.Duration.Companion.seconds
 import kotlin.time.toKotlinDuration
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.guava.future
 import kotlinx.coroutines.isActive
@@ -71,6 +73,7 @@ internal class BackupRestoreControllerImpl(
     private val telemetryPublisher: ((key: String, value: String) -> Unit)? = null,
     private val cleanupTimeout: KotlinDuration = DEFAULT_CLEANUP_TIMEOUT,
     backupServiceProvider: () -> Service = { createBackupService(adbSession) },
+    private val defaultCommandTimeout: KotlinDuration = BackupDeviceShell.DEFAULT_COMMAND_TIMEOUT,
 ) : BackupRestoreController {
 
     @Volatile
@@ -87,9 +90,21 @@ internal class BackupRestoreControllerImpl(
      */
     @Volatile private var lacksStorageBatch = false
 
+    /**
+     * Cached instrumentation runner component resolved via `pm list instrumentation`. Invalidated
+     * when the app or test APK is installed or uninstalled, or if `am instrument` reports it
+     * missing.
+     */
+    @Volatile private var cachedRunner: String? = null
+
     private val logger = Logger.getLogger(BackupRestoreControllerImpl::class.java.name)
 
-    private val shell = BackupDeviceShell(adbSession, serialNumber)
+    private val shell =
+        BackupDeviceShell(
+            adbSession,
+            serialNumber,
+            defaultCommandTimeout = defaultCommandTimeout,
+        )
 
     internal val deviceShell: BackupDeviceShell
         get() = shell
@@ -411,8 +426,14 @@ internal class BackupRestoreControllerImpl(
             beforeRun = { it.recordActionArgs(args) },
             actionFailureExtractor = { (it as? BackupActionResult.Failure)?.errorMessage },
         ) {
-            withinTimeout(timeout) { runAction(actionClassName, args, waitForDebugger) }
-                ?: BackupActionResult.Failure("Timed out after ${timeout.toKotlinDuration()}")
+            withinTimeout(timeout) {
+                runAction(
+                    actionClassName,
+                    args,
+                    waitForDebugger,
+                    timeout.toKotlinDuration() + INSTRUMENT_TIMEOUT_HEADROOM,
+                )
+            } ?: BackupActionResult.Failure("Timed out after ${timeout.toKotlinDuration()}")
         }
 
     /*
@@ -429,6 +450,7 @@ internal class BackupRestoreControllerImpl(
         actionClassName: String,
         args: Map<String, String>,
         waitForDebugger: Boolean,
+        commandTimeout: KotlinDuration,
     ): BackupActionResult {
         val runToken = BackupActionWireProtocol.newRunToken()
         val instrumentationArgs =
@@ -438,14 +460,23 @@ internal class BackupRestoreControllerImpl(
                 waitForDebugger,
                 runToken,
             )
-        val runners = installedRunners()
-        val runner =
-            findRunner(runners) ?: return BackupActionResult.Failure(noRunnerMessage(runners))
-        val command = BackupDeviceShell.instrumentCommand(runner, instrumentationArgs)
-        suspend fun instrument(): BackupRunnerReport =
-            BackupRunnerReport.parse(
+        val cached = cachedRunner
+        val usedCache = cached != null
+        var activeRunner =
+            cached
+                ?: run {
+                    val runners = installedRunners()
+                    val found =
+                        findRunner(runners)
+                            ?: return BackupActionResult.Failure(noRunnerMessage(runners))
+                    if (found in runners) cachedRunner = found
+                    found
+                }
+        suspend fun instrument(runner: String): BackupRunnerReport {
+            val command = BackupDeviceShell.instrumentCommand(runner, instrumentationArgs)
+            return BackupRunnerReport.parse(
                 if (command.toByteArray(Charsets.UTF_8).size <= MAX_INLINE_COMMAND_BYTES) {
-                    shell.instrument(runner, instrumentationArgs)
+                    shell.instrument(runner, instrumentationArgs, commandTimeout)
                 } else {
                     instrumentWithArgsFile(
                         runner,
@@ -453,22 +484,45 @@ internal class BackupRestoreControllerImpl(
                         args,
                         waitForDebugger,
                         runToken,
+                        commandTimeout,
                     )
                 }
             )
+        }
         val runTokenFile = BackupActionWireProtocol.runTokenFilePath(applicationId)
         val report =
             withCleanup(cleanup = { shell.removeFile(runTokenFile) }, cleanupTimeout) {
                 shell.writeLine(runTokenFile, runToken)
-                val first = instrument()
-                if (first.neverStarted) {
+                var result = instrument(activeRunner)
+                if (usedCache && result.runnerMissing) {
+                    cachedRunner = null
+                    logger.info(
+                        "Cached instrumentation runner $activeRunner on $serialNumber was not " +
+                            "found; refreshing runner lookup."
+                    )
+                    val runners = installedRunners()
+                    val refreshed =
+                        findRunner(runners)
+                            ?: return@withCleanup BackupRunnerReport(
+                                runnerFailure =
+                                    BackupActionResult.Failure(noRunnerMessage(runners)),
+                                inlinePayload = null,
+                                payloadPath = null,
+                            )
+                    if (refreshed in runners) {
+                        cachedRunner = refreshed
+                        activeRunner = refreshed
+                        result = instrument(activeRunner)
+                    }
+                }
+                if (result.neverStarted) {
                     logger.warning(
                         "The process of $applicationId on $serialNumber was gone before " +
                             "$actionClassName could run in it; running the action again."
                     )
-                    instrument()
+                    instrument(activeRunner)
                 } else {
-                    first
+                    result
                 }
             }
         val payloadPath = report.payloadPath
@@ -508,6 +562,7 @@ internal class BackupRestoreControllerImpl(
         args: Map<String, String>,
         waitForDebugger: Boolean,
         runToken: String,
+        commandTimeout: KotlinDuration,
     ): String {
         val argsFile = BackupActionWireProtocol.newArgsFilePath()
         val hostFile = Files.createTempFile("backup_args_", ".json")
@@ -524,6 +579,7 @@ internal class BackupRestoreControllerImpl(
                         waitForDebugger,
                         runToken,
                     ),
+                    commandTimeout,
                 )
             }
         } finally {
@@ -616,13 +672,18 @@ internal class BackupRestoreControllerImpl(
             "Attempting full-fidelity production backup via BackupService for type $mode..."
         )
         val result =
-            backupService.backup(
-                serialNumber = serialNumber,
-                applicationId = applicationId,
-                type = serviceType,
-                backupFile = backupFile.toPath(),
-                listener = progressListener("Backup"),
-            )
+            runBackupServiceWithRecovery(
+                operation = "Backup ($mode)",
+                onRetry = { backupFile.delete() },
+            ) {
+                backupService.backup(
+                    serialNumber = serialNumber,
+                    applicationId = applicationId,
+                    type = serviceType,
+                    backupFile = backupFile.toPath(),
+                    listener = progressListener("Backup"),
+                )
+            }
         when (result) {
             is BackupResult.Success -> {
                 if (
@@ -727,21 +788,27 @@ internal class BackupRestoreControllerImpl(
         requireGmsRestoreSupport()
         // Moves any foreground activity to the background so the restore agent can bind.
         shell.pressHome()
-        val restoreStart = deviceTimeOrNull()
+        var restoreStart = deviceTimeOrNull()
 
         logger.info(
             "Attempting full-fidelity production restore via BackupService for file: " +
                 "${backupFile.toAbsolutePath()}..."
         )
         val result =
-            backupService.restore(
-                serialNumber = serialNumber,
-                backupFile = backupFile,
-                listener = progressListener("Restore"),
-            )
+            runBackupServiceWithRecovery(
+                operation = "Restore",
+                onRetry = { restoreStart = deviceTimeOrNull() },
+            ) {
+                backupService.restore(
+                    serialNumber = serialNumber,
+                    backupFile = backupFile,
+                    listener = progressListener("Restore"),
+                )
+            }
+        val start = restoreStart
         when (result) {
             is BackupResult.Success -> {
-                restoreStart?.let { checkRestoreNotSkipped(backupFile, it) }
+                start?.let { checkRestoreNotSkipped(backupFile, it) }
                 activeCapture?.markRestoreCompleted()
                 logger.info("BackupService successfully executed production restore.")
             }
@@ -751,6 +818,57 @@ internal class BackupRestoreControllerImpl(
                     "Restore of $applicationId from ${backupFile.fileName} restored no app data"
                 )
             is BackupResult.Error -> throw serviceFailure(result, BackupErrorCode.RESTORE_FAILED)
+        }
+    }
+
+    /**
+     * Snapshots the device backup settings mutated by Google Play services testing flows, runs
+     * [call] (retrying once on a testing-flow `Permission Denial`), and restores the snapshot in
+     * [NonCancellable] if the call times out or is cancelled.
+     */
+    private suspend fun runBackupServiceWithRecovery(
+        operation: String,
+        onRetry: suspend () -> Unit = {},
+        call: suspend () -> BackupResult,
+    ): BackupResult {
+        val settingsSnapshot = shell.readTestingFlowSettings()
+        suspend fun invoke(): BackupResult {
+            val result = call()
+            if (result is BackupResult.Error && result.throwable is CancellationException) {
+                throw result.throwable
+            }
+            return result
+        }
+        return try {
+            val first = invoke()
+            if (first is BackupResult.Error && isTestingFlowPermissionDenial(first)) {
+                logger.warning(
+                    "$operation on $serialNumber hit a Google Play services testing-flow " +
+                        "Permission Denial; retrying once."
+                )
+                onRetry()
+                invoke()
+            } else {
+                first
+            }
+        } catch (e: CancellationException) {
+            withContext(NonCancellable) {
+                try {
+                    withTimeoutOrNull(cleanupTimeout) {
+                        shell.restoreTestingFlowSettings(settingsSnapshot)
+                    }
+                        ?: logger.warning(
+                            "Restoring backup settings on $serialNumber did not complete within " +
+                                "$cleanupTimeout."
+                        )
+                } catch (restoreError: Exception) {
+                    logger.warning(
+                        "Failed to restore backup settings on $serialNumber: " +
+                            "${restoreError.message}"
+                    )
+                }
+            }
+            throw e
         }
     }
 
@@ -896,6 +1014,7 @@ internal class BackupRestoreControllerImpl(
             stepNameProvider = { it.deriveStepPhase(isClearLike = false) },
             callLabel = "installApk(\"${apkFile.fileName}\")",
         ) {
+            cachedRunner = null
             shell.installPackage(apkFile, options)
             this
         }
@@ -909,6 +1028,7 @@ internal class BackupRestoreControllerImpl(
             stepNameProvider = { it.deriveStepPhase(isClearLike = true) },
             callLabel = "uninstallApp()",
         ) {
+            cachedRunner = null
             shell.uninstallPackage(applicationId)
             this
         }
@@ -923,6 +1043,7 @@ internal class BackupRestoreControllerImpl(
             callLabel = "reinstallApp()",
         ) {
             checkHasTestedApks()
+            cachedRunner = null
             shell.uninstallPackage(applicationId)
             for (apk in testedApks) {
                 shell.installPackage(apk, BackupRestoreController.DEFAULT_INSTALL_OPTIONS)
@@ -1252,6 +1373,30 @@ internal class BackupRestoreControllerImpl(
         const val MIN_GMS_VERSION_CODE_API_36_1 = 263330000L
 
         private const val LOCAL_ARCHIVE_SUMMARY = "Stored on the device"
+
+        /**
+         * Headroom added to the caller timeout passed to `BackupDeviceShell.instrument` so
+         * `withinTimeout` enforces the exact deadline (and stops the app) without racing the inner
+         * shell timeout, while still allowing `runOnDevice` calls longer than the 2-minute default.
+         */
+        private val INSTRUMENT_TIMEOUT_HEADROOM = 1.seconds
+
+        /**
+         * Returns whether [error] is a transient Google Play services testing-flow file grant
+         * revocation (`Permission Denial` when reading/writing `GmsFileProvider`).
+         */
+        internal fun isTestingFlowPermissionDenial(error: BackupResult.Error): Boolean {
+            val messages =
+                generateSequence(error.throwable) { it.cause }
+                    .mapNotNull { it.message }
+                    .joinToString("\n")
+            if (!messages.contains("Permission Denial", ignoreCase = true)) return false
+            return error.errorCode == ErrorCode.READ_CONTENT_FAILED ||
+                error.errorCode == ErrorCode.WRITE_CONTENT_FAILED ||
+                messages.contains("GmsFileProvider", ignoreCase = true) ||
+                messages.contains("backup_testing_flows", ignoreCase = true) ||
+                messages.contains("com.google.android.gms", ignoreCase = true)
+        }
 
         fun createBackupService(adbSession: AdbSession): Service =
             Service.getInstance(

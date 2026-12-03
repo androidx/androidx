@@ -1160,8 +1160,9 @@ class BackupRestoreExtensionTest {
         assertEquals(FAKE_SERIAL, resolved.serialNumber)
         assertEquals(34, resolved.apiLevel)
         assertEquals("com.example.outer", resolved.applicationId)
+        assertContains(device.commands, "getprop sys.boot_completed")
         assertContains(device.commands, "pm clear com.example.outer")
-        assertTrue(device.commands.none { it.startsWith("getprop") })
+        assertTrue(device.commands.none { it.startsWith("getprop ro.") })
 
         extension.afterEach(test)
         extension.afterAll(testClass)

@@ -622,27 +622,113 @@ class BackupRestoreControllerImplTest {
     }
 
     /**
-     * Without a runner, the default one is run, so that `am instrument` reports it missing. Every
-     * action looks the runner up, so it runs the one installed at that time.
+     * Without an installed runner, the default one is run so `am instrument` reports it missing,
+     * and it is not cached so a runner installed later is picked up on the next call.
      */
     @Test
-    fun runOnDeviceLooksUpTheRunnerForEveryAction() = runBlocking {
+    fun runOnDeviceDoesNotCacheDefaultFallbackWhenNoRunnerIsInstalled() = runBlocking {
         onDeviceWithInstrumentations()
         controller.runOnDevice("com.example.MyAction")
         onDeviceWithInstrumentations("com.example.tests/$RUNNER")
         controller.runOnDevice("com.example.MyAction")
-        onDeviceWithInstrumentations("com.example.other/$RUNNER")
-        controller.runOnDevice("com.example.MyAction")
 
         assertEquals(
-            listOf(
-                "$PACKAGE.test/$RUNNER",
-                "com.example.tests/$RUNNER",
-                "com.example.other/$RUNNER",
-            ),
+            listOf("$PACKAGE.test/$RUNNER", "com.example.tests/$RUNNER"),
             device.commands
                 .filter { it.startsWith("am instrument") }
                 .map { it.substringAfterLast(' ') },
+        )
+        assertEquals(2, device.commands.count { it == "pm list instrumentation $PACKAGE" })
+    }
+
+    @Test
+    fun runOnDeviceCachesTheResolvedRunnerAcrossCalls() = runBlocking {
+        onDeviceWithInstrumentations("com.example.tests/$RUNNER")
+
+        controller.runOnDevice("com.example.ActionOne")
+        controller.runOnDevice("com.example.ActionTwo")
+
+        assertEquals(1, device.commands.count { it == "pm list instrumentation $PACKAGE" })
+        assertEquals(
+            listOf("com.example.tests/$RUNNER", "com.example.tests/$RUNNER"),
+            instrumentCommands().map { it.substringAfterLast(' ') },
+        )
+    }
+
+    @Test
+    fun packageMutationsInvalidateTheCachedRunner() = runBlocking {
+        val apk = tempFolder.newFile("app-debug.apk").toPath()
+        val controllerWithApk = controllerOnApi(34, testedApks = listOf(apk))
+        var activeRunner = "com.example.first/$RUNNER"
+        device.onShell { command ->
+            when {
+                command == "pm list instrumentation $PACKAGE" ->
+                    shellOutput("instrumentation:$activeRunner (target=$PACKAGE)\n")
+                command.startsWith("am instrument") -> shellOutput(runnerStdout("{}"))
+                command == "pm path $PACKAGE" -> shellOutput("package:/data/app/a/base.apk\n")
+                command.startsWith("pm install ") || command.startsWith("pm uninstall ") ->
+                    shellOutput("Success\n")
+                else -> null
+            }
+        }
+
+        controllerWithApk.runOnDevice("com.example.A")
+        activeRunner = "com.example.afterInstall/$RUNNER"
+        controllerWithApk.installApk(apk)
+        controllerWithApk.runOnDevice("com.example.A")
+
+        activeRunner = "com.example.afterUninstall/$RUNNER"
+        controllerWithApk.uninstallApp()
+        controllerWithApk.runOnDevice("com.example.A")
+
+        activeRunner = "com.example.afterReinstall/$RUNNER"
+        controllerWithApk.reinstallApp()
+        controllerWithApk.runOnDevice("com.example.A")
+
+        assertEquals(4, device.commands.count { it == "pm list instrumentation $PACKAGE" })
+        assertEquals(
+            listOf(
+                "com.example.first/$RUNNER",
+                "com.example.afterInstall/$RUNNER",
+                "com.example.afterUninstall/$RUNNER",
+                "com.example.afterReinstall/$RUNNER",
+            ),
+            instrumentCommands().map { it.substringAfterLast(' ') },
+        )
+    }
+
+    @Test
+    fun runOnDeviceRefreshesAndRetriesOnceWhenCachedRunnerIsMissing() = runBlocking {
+        var activeRunner = "com.example.old/$RUNNER"
+        device.onShell { command ->
+            when {
+                command == "pm list instrumentation $PACKAGE" ->
+                    shellOutput("instrumentation:$activeRunner (target=$PACKAGE)\n")
+                command.startsWith("am instrument") &&
+                    command.endsWith(" com.example.old/$RUNNER") &&
+                    activeRunner != "com.example.old/$RUNNER" ->
+                    shellOutput(
+                        "INSTRUMENTATION_STATUS: Error=Unable to find instrumentation info for: " +
+                            "ComponentInfo{com.example.old/$RUNNER}\n" +
+                            "INSTRUMENTATION_STATUS_CODE: -1\n"
+                    )
+                command.startsWith("am instrument") -> shellOutput(runnerStdout("""{"ok":"1"}"""))
+                else -> null
+            }
+        }
+
+        assertEquals(
+            BackupActionResult.Success(mapOf("ok" to "1")),
+            controller.runOnDevice("com.example.A"),
+        )
+        activeRunner = "com.example.new/$RUNNER"
+        val refreshedResult = controller.runOnDevice("com.example.A")
+
+        assertEquals(BackupActionResult.Success(mapOf("ok" to "1")), refreshedResult)
+        assertEquals(2, device.commands.count { it == "pm list instrumentation $PACKAGE" })
+        assertEquals(
+            listOf("com.example.old/$RUNNER", "com.example.old/$RUNNER", "com.example.new/$RUNNER"),
+            instrumentCommands().map { it.substringAfterLast(' ') },
         )
     }
 
@@ -807,6 +893,7 @@ class BackupRestoreControllerImplTest {
             listOf(
                 "am force-stop $PACKAGE",
                 "am stack list",
+                "am force-stop $PACKAGE",
                 "pm clear $PACKAGE",
                 "pm path $PACKAGE",
                 "pm uninstall $PACKAGE",
@@ -873,7 +960,10 @@ class BackupRestoreControllerImplTest {
 
         controller.performRestore(localArchive())
 
-        assertEquals(listOf("dumpsys backup", "bmgr restore 1 $PACKAGE"), device.commands)
+        assertEquals(
+            listOf("dumpsys backup", "bmgr list transports", "bmgr restore 1 $PACKAGE"),
+            device.commands,
+        )
     }
 
     @Test
@@ -922,7 +1012,12 @@ class BackupRestoreControllerImplTest {
             }
 
         assertSame(failure, e.rootCause())
-        assertTrue(device.commands.none { it.startsWith("bmgr") }, "${device.commands}")
+        assertTrue(
+            device.commands.none {
+                it.startsWith("bmgr restore") || it.startsWith("bmgr transport")
+            },
+            "${device.commands}",
+        )
     }
 
     @Test
@@ -940,7 +1035,16 @@ class BackupRestoreControllerImplTest {
 
         controller.performBackup(BackupTransportMode.CLOUD_ENCRYPTED, outputDir())
 
-        assertEquals(listOf("dumpsys package $PACKAGE"), device.commands)
+        assertEquals(
+            listOf(
+                "dumpsys package $PACKAGE",
+                "bmgr enabled",
+                "bmgr list transports",
+                "settings get secure backup_enable_testing_flows",
+                "settings get secure backup_testing_flows_type",
+            ),
+            device.commands,
+        )
     }
 
     /** A backup with neither app data nor authentication data has nothing to restore. */
@@ -1137,6 +1241,10 @@ class BackupRestoreControllerImplTest {
             listOf(
                 "input keyevent KEYCODE_HOME",
                 "date +%s",
+                "bmgr enabled",
+                "bmgr list transports",
+                "settings get secure backup_enable_testing_flows",
+                "settings get secure backup_testing_flows_type",
                 "restore",
                 "logcat -d -t 1700000000.000",
             ),
@@ -1381,6 +1489,214 @@ class BackupRestoreControllerImplTest {
 
         assertEquals("Backup (CLOUD_ENCRYPTED) timed out after 200ms", e.message)
         assertEquals("am force-stop $PACKAGE", device.commands.last())
+    }
+
+    @Test
+    fun performBackupRestoresDeviceBackupSettingsWhenTimedOut() {
+        device.onShell { command ->
+            when (command) {
+                "bmgr enabled" -> shellOutput("Backup Manager currently disabled\n")
+                "bmgr list transports" -> shellOutput("    $LOCAL_TRANSPORT\n  * $GMS_TRANSPORT\n")
+                "settings get secure backup_enable_testing_flows" -> shellOutput("0\n")
+                "settings get secure backup_testing_flows_type" -> shellOutput("null\n")
+                else -> null
+            }
+        }
+        val controller =
+            BackupRestoreControllerImpl(
+                device.session,
+                FAKE_SERIAL,
+                34,
+                PACKAGE,
+                backupServiceProvider = { CancellationReturningBackupService() },
+            )
+
+        assertFailsWith<IOException> {
+            runBlocking {
+                controller.performBackup(
+                    BackupTransportMode.CLOUD_ENCRYPTED,
+                    outputDir(),
+                    SHORT_TIMEOUT,
+                )
+            }
+        }
+
+        assertEquals(
+            listOf(
+                "bmgr transport '$GMS_TRANSPORT'",
+                "settings put secure backup_enable_testing_flows 0",
+                "settings delete secure backup_testing_flows_type",
+                "bmgr enable false",
+                "am force-stop $PACKAGE",
+            ),
+            device.commands.takeLast(5),
+        )
+    }
+
+    @Test
+    fun performRestoreRestoresDeviceBackupSettingsWhenCancelled() = runBlocking {
+        device.onShell { command ->
+            when (command) {
+                "bmgr enabled" -> shellOutput("Backup Manager currently enabled\n")
+                "bmgr list transports" -> shellOutput("    $LOCAL_TRANSPORT\n  * $GMS_TRANSPORT\n")
+                "settings get secure backup_enable_testing_flows" -> shellOutput("0\n")
+                "settings get secure backup_testing_flows_type" -> shellOutput("1\n")
+                else -> null
+            }
+        }
+        var restoreStarted = false
+        val hangingRestoreService =
+            object : BackupService by mock(BackupService::class.java) {
+                override suspend fun restore(
+                    serialNumber: String,
+                    backupFile: Path,
+                    listener: BackupProgressListener?,
+                ): BackupResult {
+                    restoreStarted = true
+                    awaitCancellation()
+                }
+            }
+        val controller =
+            BackupRestoreControllerImpl(
+                device.session,
+                FAKE_SERIAL,
+                34,
+                PACKAGE,
+                backupServiceProvider = { hangingRestoreService },
+            )
+        val archive = tempFolder.newFile("backup_cloud_encrypted_device.zip").toPath()
+
+        val job = launch { controller.performRestore(archive) }
+        withTimeout(10.seconds) { while (!restoreStarted) delay(10) }
+        job.cancelAndJoin()
+
+        assertEquals(
+            listOf(
+                "bmgr transport '$GMS_TRANSPORT'",
+                "settings put secure backup_enable_testing_flows 0",
+                "settings put secure backup_testing_flows_type 1",
+                "bmgr enable true",
+            ),
+            device.commands.takeLast(4),
+        )
+    }
+
+    @Test
+    fun performBackupAndRestoreRetryOnceOnTestingFlowPermissionDenial() = runBlocking {
+        var backupCalls = 0
+        var restoreCalls = 0
+        val denial =
+            BackupException(
+                ErrorCode.READ_CONTENT_FAILED,
+                "SecurityException: Permission Denial: opening provider " +
+                    "com.google.android.gms.backup.common.testingflows.GmsFileProvider",
+            )
+        val flakyService =
+            object : BackupService by mock(BackupService::class.java) {
+                override suspend fun backup(
+                    serialNumber: String,
+                    applicationId: String,
+                    type: BackupType,
+                    backupFile: Path,
+                    listener: BackupProgressListener?,
+                ): BackupResult {
+                    return if (++backupCalls == 1) {
+                        BackupResult.Error(ErrorCode.READ_CONTENT_FAILED, denial)
+                    } else {
+                        backupFile.toFile().writeText("archive")
+                        BackupResult.Success
+                    }
+                }
+
+                override suspend fun restore(
+                    serialNumber: String,
+                    backupFile: Path,
+                    listener: BackupProgressListener?,
+                ): BackupResult {
+                    return if (++restoreCalls == 1) {
+                        BackupResult.Error(ErrorCode.WRITE_CONTENT_FAILED, denial)
+                    } else {
+                        BackupResult.Success
+                    }
+                }
+            }
+        val flakyController =
+            BackupRestoreControllerImpl(
+                device.session,
+                FAKE_SERIAL,
+                34,
+                PACKAGE,
+                backupServiceProvider = { flakyService },
+            )
+
+        val archive =
+            flakyController.performBackup(BackupTransportMode.CLOUD_ENCRYPTED, outputDir())
+        flakyController.performRestore(archive)
+
+        assertEquals(2, backupCalls)
+        assertEquals(2, restoreCalls)
+    }
+
+    @Test
+    fun performBackupRetriesTestingFlowPermissionDenialAtMostOnce() {
+        var backupCalls = 0
+        val denial =
+            BackupException(
+                ErrorCode.READ_CONTENT_FAILED,
+                "Permission Denial: opening provider GmsFileProvider",
+            )
+        val alwaysDeniedService =
+            object : BackupService by mock(BackupService::class.java) {
+                override suspend fun backup(
+                    serialNumber: String,
+                    applicationId: String,
+                    type: BackupType,
+                    backupFile: Path,
+                    listener: BackupProgressListener?,
+                ): BackupResult {
+                    backupCalls++
+                    return BackupResult.Error(ErrorCode.READ_CONTENT_FAILED, denial)
+                }
+            }
+        val flakyController =
+            BackupRestoreControllerImpl(
+                device.session,
+                FAKE_SERIAL,
+                34,
+                PACKAGE,
+                backupServiceProvider = { alwaysDeniedService },
+            )
+
+        assertFailsWith<BackupRestoreException> {
+            runBlocking {
+                flakyController.performBackup(BackupTransportMode.CLOUD_ENCRYPTED, outputDir())
+            }
+        }
+        assertEquals(2, backupCalls)
+    }
+
+    @Test
+    fun runOnDeviceWithTimeoutLongerThanDefaultShellTimeoutIsNotCutShort() = runBlocking {
+        val controllerWithShortShellDefault =
+            BackupRestoreControllerImpl(
+                device.session,
+                FAKE_SERIAL,
+                34,
+                PACKAGE,
+                defaultCommandTimeout = 50.milliseconds,
+            )
+        device.hangOn { it.startsWith("am instrument") }
+
+        val elapsed = measureTime {
+            val result =
+                controllerWithShortShellDefault.runOnDevice(
+                    "com.example.SlowAction",
+                    timeout = Duration.ofMillis(250),
+                )
+            assertEquals(BackupActionResult.Failure("Timed out after 250ms"), result)
+        }
+
+        assertTrue(elapsed >= 200.milliseconds, "Cut short at $elapsed")
     }
 
     @Test

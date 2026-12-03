@@ -38,12 +38,15 @@ import kotlinx.serialization.json.jsonPrimitive
  *   version wrote it to one
  * @property neverStarted whether the device reported, instead of a result, that the process of the
  *   runner did not come up, so that the action did not run at all
+ * @property runnerMissing whether `am instrument` reported that the requested instrumentation
+ *   component does not exist on the device
  */
 internal class BackupRunnerReport(
     val runnerFailure: BackupActionResult.Failure?,
     val inlinePayload: String?,
     val payloadPath: String?,
     val neverStarted: Boolean = false,
+    val runnerMissing: Boolean = false,
 ) {
 
     /** Returns the result of [actionClassName], given its payload as a JSON object string. */
@@ -157,6 +160,12 @@ internal class BackupRunnerReport(
          */
         private const val NEVER_ATTACHED_LINE = "INSTRUMENTATION_RESULT: shortMsg=failed to attach"
 
+        /**
+         * Substring printed by `am instrument` when the requested instrumentation component is not
+         * installed on the device.
+         */
+        private const val RUNNER_MISSING_MARKER = "Unable to find instrumentation info for:"
+
         /** Number of characters of the runner's output that a failure message shows. */
         private const val MAX_SHOWN_OUTPUT_CHARS = 8 * 1024
 
@@ -194,6 +203,7 @@ internal class BackupRunnerReport(
                                 "No execution result was received from device. " +
                                     shownOutput("stdout", stdout),
                                 neverStarted = lines.any { it.trim() == NEVER_ATTACHED_LINE },
+                                runnerMissing = lines.any { it.contains(RUNNER_MISSING_MARKER) },
                             )
                     // Parts are never trimmed: one can start or end within a JSON string.
                     val parts =
@@ -267,12 +277,17 @@ internal class BackupRunnerReport(
         fun parseOverflowFile(content: String): String =
             Json.parseToJsonElement(content).jsonObject.string(KEY_PAYLOAD_JSON) ?: ""
 
-        private fun failed(message: String, neverStarted: Boolean = false) =
+        private fun failed(
+            message: String,
+            neverStarted: Boolean = false,
+            runnerMissing: Boolean = false,
+        ) =
             BackupRunnerReport(
                 runnerFailure = BackupActionResult.Failure(message),
                 inlinePayload = null,
                 payloadPath = null,
                 neverStarted = neverStarted,
+                runnerMissing = runnerMissing,
             )
 
         private fun JsonObject.string(key: String): String? =

@@ -366,6 +366,7 @@ internal constructor(
                     },
                 )
             deviceImpl.explicitRole = role
+            runBlocking { deviceImpl.deviceShell.waitForBootCompleted() }
             deviceImpl.cachedDeviceFacts = cachedDeviceFactsFor(extensionContext, deviceImpl)
             capture.addParticipant(deviceImpl)
             prepareResolvedController(

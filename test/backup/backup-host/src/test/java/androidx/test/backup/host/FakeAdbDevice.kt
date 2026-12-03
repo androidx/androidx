@@ -40,11 +40,13 @@ import com.android.adblib.ShellCollector
 import com.android.adblib.ShellCollectorCapabilities
 import com.android.adblib.ShellCommandOutput
 import com.android.adblib.StateFlowStatus
+import com.android.adblib.SyncProgress
 import com.android.adblib.TextShellCollector
 import com.android.adblib.connectedDevicesTracker
 import com.android.adblib.deviceCacheProvider
 import java.nio.ByteBuffer
 import java.nio.file.Path
+import java.nio.file.attribute.FileTime
 import java.time.Duration
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
@@ -158,7 +160,9 @@ internal fun bmgrSuccessOutput(command: String): ShellCommandOutput? {
         args.getOrNull(index) ?: throw AssertionError("Malformed bmgr command: $command")
     val stdout =
         when (args[0]) {
-            "enable" -> "Backup Manager now enabled\n"
+            "enable" ->
+                if (args.getOrNull(1) == "false") "Backup Manager now disabled\n"
+                else "Backup Manager now enabled\n"
             "transport" -> "Selected transport ${arg(1)} (formerly ${arg(1)})\n"
             "backupnow" ->
                 "Running incremental backup for ${args.size - 1} requested packages.\n" +
@@ -221,8 +225,13 @@ internal fun backupDump(enabled: Boolean, selectedTransport: String?): String {
  * Returns what `dumpsys package` prints for the installed app [packageName], in the form of an API
  * 34 device. For user 0, the app is in the stopped state or not as [stopped] says.
  */
-internal fun packageDump(packageName: String, stopped: Boolean): String {
+internal fun packageDump(
+    packageName: String,
+    stopped: Boolean,
+    runtimePermissions: List<String> = emptyList(),
+): String {
     val codePath = "/data/app/~~L_no4vk9HaTF2FdNk0W9TA==/$packageName-U-qJtSkwMYR1ilsn6EHImQ=="
+    val runtimeLines = runtimePermissions.joinToString("") { permission -> "        $permission\n" }
     return "Key Set Manager:\n" +
         "  [$packageName]\n" +
         "      Signing KeySets: 37\n" +
@@ -244,6 +253,7 @@ internal fun packageDump(packageName: String, stopped: Boolean): String {
         "      uninstallReason=0\n" +
         "      gids=[3003]\n" +
         "      runtime permissions:\n" +
+        runtimeLines +
         "\n" +
         "Queries:\n" +
         "  system apps queryable: false\n" +
@@ -308,6 +318,7 @@ internal class FakeAdbDevice(
     private var shellHandler: (String) -> ShellCommandOutput? = { null }
     private var pullHandler: (String) -> String = { "" }
     private var hangPredicate: (String) -> Boolean = { false }
+    private var transferHangPredicate: (String) -> Boolean = { false }
     private var lingerPredicate: (String) -> Boolean = { false }
     private var onlineDevicesApi: Map<String, Int> = emptyMap()
     private var readonlyProps: Map<String, String> = emptyMap()
@@ -366,6 +377,14 @@ internal class FakeAdbDevice(
     }
 
     /**
+     * Makes every later file push or pull whose device path matches [predicate] hang until
+     * cancelled, as on an unresponsive device.
+     */
+    fun hangOnTransfer(predicate: (devicePath: String) -> Boolean) {
+        transferHangPredicate = predicate
+    }
+
+    /**
      * Makes every later shell command matching [predicate] print its output and then run until it
      * is cancelled, as a tool that takes its time to exit.
      */
@@ -374,32 +393,38 @@ internal class FakeAdbDevice(
     }
 
     init {
-        // `sync` and `createFile` are suspend functions with default arguments, which Mockito
-        // cannot stub with `when`; a default answer keyed on the method name handles them instead.
         val syncServices =
-            mock(AdbDeviceSyncServices::class.java) { invocation ->
-                when (invocation.method.name) {
-                    "recv" -> {
-                        val devicePath = invocation.arguments[0] as String
-                        _pulledPaths += devicePath
-                        lastCreatedHostFile!!.toFile().writeText(pullHandler(devicePath))
-                        Unit
-                    }
-                    "send" -> {
-                        val devicePath = invocation.arguments[1] as String
-                        _pushedPaths += devicePath
-                        // Tests may push host files that don't exist, such as fake APKs.
-                        lastOpenedHostFile
-                            ?.toFile()
-                            ?.takeIf { it.isFile }
-                            ?.let {
-                                _pushedContents[devicePath] = it.readText()
-                            }
-                        _pushedModes[devicePath] = invocation.arguments[2] as RemoteFileMode
-                        Unit
-                    }
-                    else -> RETURNS_DEFAULTS.answer(invocation)
+            object : AdbDeviceSyncServices by mock(AdbDeviceSyncServices::class.java) {
+                override suspend fun recv(
+                    remoteFilePath: String,
+                    destinationChannel: AdbOutputChannel,
+                    progress: SyncProgress?,
+                    bufferSize: Int,
+                ) {
+                    _pulledPaths += remoteFilePath
+                    if (transferHangPredicate(remoteFilePath)) awaitCancellation()
+                    lastCreatedHostFile!!.toFile().writeText(pullHandler(remoteFilePath))
                 }
+
+                override suspend fun send(
+                    sourceChannel: AdbInputChannel,
+                    remoteFilePath: String,
+                    remoteFileMode: RemoteFileMode,
+                    remoteFileTime: FileTime?,
+                    progress: SyncProgress?,
+                    bufferSize: Int,
+                ) {
+                    _pushedPaths += remoteFilePath
+                    if (transferHangPredicate(remoteFilePath)) awaitCancellation()
+                    // Tests may push host files that don't exist, such as fake APKs.
+                    lastOpenedHostFile
+                        ?.toFile()
+                        ?.takeIf { it.isFile }
+                        ?.let { _pushedContents[remoteFilePath] = it.readText() }
+                    _pushedModes[remoteFilePath] = remoteFileMode
+                }
+
+                override fun close() {}
             }
         val deviceServices =
             mock(AdbDeviceServices::class.java) { invocation ->
@@ -518,7 +543,10 @@ internal class FakeAdbDevice(
                         if (hangPredicate(command)) {
                             null
                         } else {
-                            shellHandler(command) ?: bmgrSuccessOutput(command) ?: shellOutput()
+                            shellHandler(command)
+                                ?: bmgrSuccessOutput(command)
+                                ?: defaultShellOutput(command)
+                                ?: shellOutput()
                         }
                     commandFlow(command, output, collectsLines)
                 }
@@ -550,6 +578,10 @@ internal class FakeAdbDevice(
                 _runningCommands -= command
             }
         }
+
+    /** Returns default output for device readiness probes unless overridden by [onShell]. */
+    private fun defaultShellOutput(command: String): ShellCommandOutput? =
+        if (command == "getprop sys.boot_completed") shellOutput("1\n") else null
 
     /**
      * Fails the test if [selector] addresses a device other than [serialNumber]. Throws an [Error]
