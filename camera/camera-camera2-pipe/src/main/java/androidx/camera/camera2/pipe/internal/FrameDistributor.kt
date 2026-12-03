@@ -333,6 +333,12 @@ internal class FrameDistributor(
         frameNumber: CameraFrameNumber,
         requestFailure: RequestFailure,
     ) {
+        if (!requestMetadata.repeating) {
+            frameCaptureQueue
+                .remove(requestMetadata.request)
+                ?.completeWithFailure(OutputStatus.ERROR_OUTPUT_FAILED)
+        }
+
         // Metadata will not arrive for this frame:
         frameInfoDistributor.onOutputResult(
             frameNumber.value,

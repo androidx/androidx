@@ -406,6 +406,215 @@ class FrameDistributorTest {
     }
 
     @Test
+    fun onFailedBeforeStart_failsFrameCaptureAndRemovesFromQueue() {
+        val frameCapture = frameCaptureQueue.enqueue(fakeRequestMetadata.request)
+        assertThat(frameCapture.status).isEqualTo(OutputStatus.PENDING)
+        assertThat(frameCaptureQueue.pendingRequests).containsExactly(fakeRequestMetadata.request)
+
+        frameDistributor.onFailed(
+            fakeRequestMetadata,
+            cameraFrameNumber,
+            FakeRequestFailure(fakeRequestMetadata, cameraFrameNumber, wasImageCaptured = false),
+        )
+
+        assertThat(frameCapture.status).isEqualTo(OutputStatus.ERROR_OUTPUT_FAILED)
+        assertThat(frameCapture.getFrame()).isNull()
+        assertThat(frameCaptureQueue.pendingRequests).isEmpty()
+        assertThat(fakeFrameBuffer.frames).isEmpty()
+
+        frameCapture.close()
+    }
+
+    @Test
+    fun onFailedBeforeStart_withWasImageCapturedTrue_failsFrameCaptureAndRemovesFromQueue() {
+        val frameCapture = frameCaptureQueue.enqueue(fakeRequestMetadata.request)
+
+        frameDistributor.onFailed(
+            fakeRequestMetadata,
+            cameraFrameNumber,
+            FakeRequestFailure(fakeRequestMetadata, cameraFrameNumber, wasImageCaptured = true),
+        )
+
+        assertThat(frameCapture.status).isEqualTo(OutputStatus.ERROR_OUTPUT_FAILED)
+        assertThat(frameCapture.getFrame()).isNull()
+        assertThat(frameCaptureQueue.pendingRequests).isEmpty()
+        assertThat(fakeFrameBuffer.frames).isEmpty()
+
+        frameCapture.close()
+    }
+
+    @Test
+    fun onFailedBeforeStart_withSharedRequest_doesNotShiftSubsequentCapture() {
+        val frameCaptures = frameCaptureQueue.enqueue(listOf(request, request))
+        val frameCapture1 = frameCaptures[0]
+        val frameCapture2 = frameCaptures[1]
+
+        val requestMetadata1 =
+            FakeRequestMetadata.from(request, imageSimulator.streamToSurfaceMap, repeating = false)
+        val requestMetadata2 =
+            FakeRequestMetadata.from(request, imageSimulator.streamToSurfaceMap, repeating = false)
+        val frameNumber1 = CameraFrameNumber(420)
+        val frameNumber2 = CameraFrameNumber(421)
+        val timestamp2 = CameraTimestamp(2000L)
+
+        // First capture fails before onStarted.
+        frameDistributor.onFailed(
+            requestMetadata1,
+            frameNumber1,
+            FakeRequestFailure(requestMetadata1, frameNumber1, wasImageCaptured = false),
+        )
+
+        assertThat(frameCapture1.status).isEqualTo(OutputStatus.ERROR_OUTPUT_FAILED)
+        assertThat(frameCapture1.getFrame()).isNull()
+        assertThat(frameCapture2.status).isEqualTo(OutputStatus.PENDING)
+        assertThat(frameCaptureQueue.pendingRequests).containsExactly(request)
+
+        // Second capture using the same Request instance starts normally and matches frameCapture2.
+        frameDistributor.onStarted(requestMetadata2, frameNumber2, timestamp2)
+
+        assertThat(frameCapture2.status).isEqualTo(OutputStatus.AVAILABLE)
+        assertThat(frameCaptureQueue.pendingRequests).isEmpty()
+        val frame2 = checkNotNull(frameCapture2.getFrame())
+        assertThat(frame2.frameNumber).isEqualTo(frameNumber2)
+        assertThat(frame2.frameTimestamp).isEqualTo(timestamp2)
+
+        frame2.close()
+        frameCapture1.close()
+        frameCapture2.close()
+    }
+
+    @Test
+    fun onFailedAfterStart_doesNotFailOtherQueuedCapture() {
+        val request1 = Request(streams = streams)
+        val request2 = Request(streams = streams)
+        val frameCaptures = frameCaptureQueue.enqueue(listOf(request1, request2))
+        val frameCapture1 = frameCaptures[0]
+        val frameCapture2 = frameCaptures[1]
+
+        val requestMetadata1 =
+            FakeRequestMetadata.from(request1, imageSimulator.streamToSurfaceMap, repeating = false)
+        val requestMetadata2 =
+            FakeRequestMetadata.from(request2, imageSimulator.streamToSurfaceMap, repeating = false)
+        val frameNumber1 = CameraFrameNumber(420)
+        val frameNumber2 = CameraFrameNumber(421)
+        val timestamp1 = CameraTimestamp(1000L)
+        val timestamp2 = CameraTimestamp(2000L)
+
+        // First capture starts while a second capture is still queued.
+        frameDistributor.onStarted(requestMetadata1, frameNumber1, timestamp1)
+        val frame1 = checkNotNull(frameCapture1.getFrame())
+        assertThat(frameCapture2.status).isEqualTo(OutputStatus.PENDING)
+        assertThat(frameCaptureQueue.pendingRequests).containsExactly(request2)
+
+        // First capture fails post-start; this must not remove or fail frameCapture2.
+        frameDistributor.onFailed(
+            requestMetadata1,
+            frameNumber1,
+            FakeRequestFailure(requestMetadata1, frameNumber1, wasImageCaptured = false),
+        )
+
+        assertThat(frame1.frameInfoStatus).isEqualTo(OutputStatus.ERROR_OUTPUT_FAILED)
+        assertThat(frame1.imageStatus(stream1Id)).isEqualTo(OutputStatus.ERROR_OUTPUT_FAILED)
+        assertThat(frameCapture2.status).isEqualTo(OutputStatus.PENDING)
+        assertThat(frameCaptureQueue.pendingRequests).containsExactly(request2)
+
+        // Second capture subsequently starts and completes normally.
+        frameDistributor.onStarted(requestMetadata2, frameNumber2, timestamp2)
+        val frame2 = checkNotNull(frameCapture2.getFrame())
+        assertThat(frameCapture2.status).isEqualTo(OutputStatus.AVAILABLE)
+        assertThat(frame2.frameNumber).isEqualTo(frameNumber2)
+        assertThat(frame2.frameTimestamp).isEqualTo(timestamp2)
+        assertThat(frameCaptureQueue.pendingRequests).isEmpty()
+
+        frameDistributor.onComplete(
+            requestMetadata2,
+            frameNumber2,
+            FakeFrameInfo(
+                metadata = FakeFrameMetadata(camera = cameraId, frameNumber = frameNumber2),
+                requestMetadata = requestMetadata2,
+            ),
+        )
+        assertThat(frame2.frameInfoStatus).isEqualTo(OutputStatus.AVAILABLE)
+
+        frame1.close()
+        frame2.close()
+        frameCapture1.close()
+        frameCapture2.close()
+    }
+
+    @Test
+    fun onFailedBeforeStart_secondCaptureFailsWhileFirstInFlight_doesNotAffectFirstCapture() {
+        val frameCaptures = frameCaptureQueue.enqueue(listOf(request, request))
+        val frameCapture1 = frameCaptures[0]
+        val frameCapture2 = frameCaptures[1]
+
+        val requestMetadata1 =
+            FakeRequestMetadata.from(request, imageSimulator.streamToSurfaceMap, repeating = false)
+        val requestMetadata2 =
+            FakeRequestMetadata.from(request, imageSimulator.streamToSurfaceMap, repeating = false)
+        val frameNumber1 = CameraFrameNumber(420)
+        val frameNumber2 = CameraFrameNumber(421)
+
+        frameDistributor.onStarted(requestMetadata1, frameNumber1, CameraTimestamp(1000L))
+        val frame1 = checkNotNull(frameCapture1.getFrame())
+
+        // Second capture fails before onStarted while frame1 is still in flight.
+        frameDistributor.onFailed(
+            requestMetadata2,
+            frameNumber2,
+            FakeRequestFailure(requestMetadata2, frameNumber2, wasImageCaptured = false),
+        )
+
+        assertThat(frameCapture2.status).isEqualTo(OutputStatus.ERROR_OUTPUT_FAILED)
+        assertThat(frameCapture2.getFrame()).isNull()
+        assertThat(frameCaptureQueue.pendingRequests).isEmpty()
+        assertThat(frame1.frameInfoStatus).isEqualTo(OutputStatus.PENDING)
+
+        frameDistributor.onComplete(
+            requestMetadata1,
+            frameNumber1,
+            FakeFrameInfo(
+                metadata = FakeFrameMetadata(camera = cameraId, frameNumber = frameNumber1),
+                requestMetadata = requestMetadata1,
+            ),
+        )
+        assertThat(frame1.frameInfoStatus).isEqualTo(OutputStatus.AVAILABLE)
+
+        frame1.close()
+        frameCapture1.close()
+        frameCapture2.close()
+    }
+
+    @Test
+    fun onFailedForRepeatingRequest_doesNotAffectQueuedCapture() {
+        val frameCapture = frameCaptureQueue.enqueue(request)
+        val repeatingRequestMetadata =
+            FakeRequestMetadata.from(request, imageSimulator.streamToSurfaceMap, repeating = true)
+        val repeatingFrameNumber = CameraFrameNumber(419)
+
+        frameDistributor.onFailed(
+            repeatingRequestMetadata,
+            repeatingFrameNumber,
+            FakeRequestFailure(
+                repeatingRequestMetadata,
+                repeatingFrameNumber,
+                wasImageCaptured = false,
+            ),
+        )
+
+        assertThat(frameCapture.status).isEqualTo(OutputStatus.PENDING)
+        assertThat(frameCaptureQueue.pendingRequests).containsExactly(request)
+
+        frameDistributor.onStarted(fakeRequestMetadata, cameraFrameNumber, cameraTimestamp)
+        val frame = checkNotNull(frameCapture.getFrame())
+        assertThat(frameCapture.status).isEqualTo(OutputStatus.AVAILABLE)
+        assertThat(frame.frameNumber).isEqualTo(cameraFrameNumber)
+
+        frame.close()
+        frameCapture.close()
+    }
+
+    @Test
     fun selectTimestampMatcher_cameraRealtimeOutputMonotonic_fuzzyEqual() {
         // output monotonic time
         val imageSourceConfig =
