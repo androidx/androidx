@@ -193,6 +193,13 @@ public class LinearLayoutManager extends RecyclerView.LayoutManager implements
      * {@link android.R.attr#orientation}
      * {@link androidx.recyclerview.R.attr#reverseLayout}
      * {@link androidx.recyclerview.R.attr#stackFromEnd}
+     *
+     * @param context Current context, will be used to access resources.
+     * @param attrs the set of attributes from which to extract the layout manager's values
+     * @param defStyleAttr an attribute in the current theme that contains a reference to a style
+     *                     resource that supplies defaults values
+     * @param defStyleRes a resource identifier of a style resource that supplies default values,
+     *                    used only if {@code defStyleAttr} is 0 or cannot be found
      */
     @SuppressLint("UnknownNullness") // b/240775049: Cannot annotate properly
     public LinearLayoutManager(Context context, AttributeSet attrs, int defStyleAttr,

@@ -127,6 +127,13 @@ public class GridLayoutManager extends LinearLayoutManager {
      * single column.
      *
      * {@link androidx.recyclerview.R.attr#spanCount}
+     *
+     * @param context Current context, will be used to access resources.
+     * @param attrs the set of attributes from which to extract the layout manager's values
+     * @param defStyleAttr an attribute in the current theme that contains a reference to a style
+     *                     resource that supplies defaults values
+     * @param defStyleRes a resource identifier of a style resource that supplies default values,
+     *                    used only if {@code defStyleAttr} is 0 or cannot be found
      */
     public GridLayoutManager(Context context, AttributeSet attrs, int defStyleAttr,
                              int defStyleRes) {
