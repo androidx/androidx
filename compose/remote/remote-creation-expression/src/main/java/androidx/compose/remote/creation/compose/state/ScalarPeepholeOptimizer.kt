@@ -308,43 +308,62 @@ internal class ScalarPeepholeOptimizer<T : Any, E, Op : RemoteOperation, Cond>(
     }
 
     /** Simplifies a binary operation `left op right` at AST creation time. */
-    fun simplifyBinaryOp(op: Op, left: E, right: E, directEval: (T, T) -> T): E =
-        simplifyBinaryOpInternal(
-            op = op,
-            left = left,
-            lConst = algebra.getConstantFrom(left),
-            right = right,
-            rConst = algebra.getConstantFrom(right),
-            directEval = directEval,
-        )
+    fun simplifyBinaryOp(op: Op, left: E, right: E, directEval: (T, T) -> T): E {
+        val lConst = algebra.getConstantFrom(left)
+        val rConst = algebra.getConstantFrom(right)
+        val kind = algebra.classifyBinaryOp(op)
+        return when {
+            lConst != null && rConst != null ->
+                simplifyConstConst(op, kind, lConst, rConst, left, right, directEval)
+            rConst != null -> simplifyRightConst(op, kind, left, rConst, right, directEval)
+            lConst != null -> simplifyLeftConst(op, kind, lConst, right, left, directEval)
+            else -> simplifyDynamicBinary(op, kind, left, right, directEval)
+        }
+    }
 
     /**
      * Simplifies `lConst op right` with an unboxed left constant, avoiding eager wrapper
      * allocations on fast paths.
      */
-    fun simplifyBinaryOpLeftConst(op: Op, lConst: T, right: E, directEval: (T, T) -> T): E =
-        simplifyBinaryOpInternal(
-            op = op,
-            left = null,
-            lConst = lConst,
-            right = right,
-            rConst = algebra.getConstantFrom(right),
-            directEval = directEval,
-        )
+    fun simplifyBinaryOpLeftConst(op: Op, lConst: T, right: E, directEval: (T, T) -> T): E {
+        val rConst = algebra.getConstantFrom(right)
+        val kind = algebra.classifyBinaryOp(op)
+        return if (rConst != null) {
+            simplifyConstConst(
+                op,
+                kind,
+                lConst,
+                rConst,
+                leftExpr = null,
+                rightExpr = right,
+                directEval,
+            )
+        } else {
+            simplifyLeftConst(op, kind, lConst, right, leftExpr = null, directEval)
+        }
+    }
 
     /**
      * Simplifies `left op rConst` with an unboxed right constant, avoiding eager wrapper
      * allocations on fast paths.
      */
-    fun simplifyBinaryOpRightConst(op: Op, left: E, rConst: T, directEval: (T, T) -> T): E =
-        simplifyBinaryOpInternal(
-            op = op,
-            left = left,
-            lConst = algebra.getConstantFrom(left),
-            right = null,
-            rConst = rConst,
-            directEval = directEval,
-        )
+    fun simplifyBinaryOpRightConst(op: Op, left: E, rConst: T, directEval: (T, T) -> T): E {
+        val lConst = algebra.getConstantFrom(left)
+        val kind = algebra.classifyBinaryOp(op)
+        return if (lConst != null) {
+            simplifyConstConst(
+                op,
+                kind,
+                lConst,
+                rConst,
+                leftExpr = left,
+                rightExpr = null,
+                directEval,
+            )
+        } else {
+            simplifyRightConst(op, kind, left, rConst, rightExpr = null, directEval)
+        }
+    }
 
     private fun trySimplifyNegation(operand: E): E? {
         // `-(-x) -> x`
@@ -396,177 +415,135 @@ internal class ScalarPeepholeOptimizer<T : Any, E, Op : RemoteOperation, Cond>(
         return acc
     }
 
-    private fun simplifyBinaryOpInternal(
-        op: Op,
-        left: E?,
-        lConst: T?,
-        right: E?,
-        rConst: T?,
-        directEval: (T, T) -> T,
-    ): E {
-        val kind = algebra.classifyBinaryOp(op)
-
-        // 1. Annihilating-zero short-circuits precede directEval so `0 / 0` and `Inf * 0f` match
-        //    runtime/baseline semantics without dividing by zero or producing NaN.
-        if (
-            kind == AlgebraicOpKind.Mul &&
-                ((rConst != null && algebra.isZero(rConst)) ||
-                    (lConst != null && algebra.isZero(lConst)))
-        ) {
-            return algebra.wrapConstant(algebra.zero)
-        }
-        if (kind == AlgebraicOpKind.Div && lConst != null && algebra.isZero(lConst)) {
-            return algebra.wrapConstant(algebra.zero)
-        }
-
-        // 2. Constant folding when both operands are known constants.
-        if (lConst != null && rConst != null) {
-            val folded = algebra.tryEvalConstantBinary(op, lConst, rConst, directEval)
-            return if (folded != null) {
-                algebra.wrapConstant(folded)
-            } else {
-                algebra.buildRawBinaryOp(
-                    op,
-                    left ?: algebra.wrapConstant(lConst),
-                    right ?: algebra.wrapConstant(rConst),
-                )
-            }
-        }
-
-        // At most one operand is a constant below: when rConst != null, left != null; when
-        // lConst != null, right != null.
-
-        // 3. Algebraic identities, canonical constant placement (constants on RHS), and sign
-        //    absorption with constants.
-        trySimplifyIdentityOrConstPlacement(op, kind, left, lConst, right, rConst, directEval)
-            ?.let {
-                return it
-            }
-
-        // 4. Reassociate trailing constants at creation time (`(x op1 c1) op2 c2`).
-        if (rConst != null) {
-            tryFoldTrailingConstant(kind, left!!, rConst)?.let {
-                return it
-            }
-            algebra.tryFoldDomainTrailingConstant(op, left, rConst)?.let {
-                return it
-            }
-        }
-
-        // 5. Lift binary op across constant-branch Select nodes before materializing constant
-        //    wrappers.
-        tryLiftBinaryOverSelect(op, left, lConst, right, rConst, directEval)?.let {
-            return it
-        }
-
-        val leftExpr = left ?: algebra.wrapConstant(lConst!!)
-        val rightExpr = right ?: algebra.wrapConstant(rConst!!)
-
-        // 6. Negation absorption across dynamic operands (`a + (-b)`, `a - (-b)`, `(-a) * (-b)`).
-        if (lConst == null && rConst == null) {
-            tryAbsorbDynamicNegation(kind, leftExpr, rightExpr)?.let {
-                return it
-            }
-        }
-
-        // 7. Generic DAG simplifications (additive cancellation, like terms, idempotent,
-        // self-zero).
-        trySimplifyAlgebraicDag(kind, leftExpr, rightExpr)?.let {
-            return it
-        }
-
-        // 8. Domain-specific binary peepholes (`min`/`max` bounds, bitwise, `pow`, `rem`, etc.).
-        algebra.trySimplifyDomainBinary(op, leftExpr, rightExpr)?.let {
-            return it
-        }
-
-        return algebra.buildRawBinaryOp(op, leftExpr, rightExpr)
-    }
-
-    private fun trySimplifyIdentityOrConstPlacement(
+    private fun simplifyConstConst(
         op: Op,
         kind: AlgebraicOpKind,
-        left: E?,
-        lConst: T?,
-        right: E?,
-        rConst: T?,
+        lConst: T,
+        rConst: T,
+        leftExpr: E?,
+        rightExpr: E?,
         directEval: (T, T) -> T,
-    ): E? {
+    ): E {
+        // Annihilating-zero short-circuits precede directEval so `0 / 0` and `Inf * 0f` match
+        // runtime/baseline semantics without dividing by zero or producing NaN.
+        if (kind == AlgebraicOpKind.Mul && (algebra.isZero(rConst) || algebra.isZero(lConst))) {
+            return algebra.wrapConstant(algebra.zero)
+        }
+        if (kind == AlgebraicOpKind.Div && algebra.isZero(lConst)) {
+            return algebra.wrapConstant(algebra.zero)
+        }
+        val folded = algebra.tryEvalConstantBinary(op, lConst, rConst, directEval)
+        return if (folded != null) {
+            algebra.wrapConstant(folded)
+        } else {
+            algebra.buildRawBinaryOp(
+                op,
+                leftExpr ?: algebra.wrapConstant(lConst),
+                rightExpr ?: algebra.wrapConstant(rConst),
+            )
+        }
+    }
+
+    private fun simplifyRightConst(
+        op: Op,
+        kind: AlgebraicOpKind,
+        left: E,
+        rConst: T,
+        rightExpr: E?,
+        directEval: (T, T) -> T,
+    ): E {
         when (kind) {
             AlgebraicOpKind.Add -> {
-                if (rConst != null) {
-                    if (algebra.isZero(rConst)) return left!!
-                    algebra.tryFlipNegativeAdditiveConstant(rConst)?.let { pos ->
-                        return algebra.subConst(left!!, pos)
-                    }
-                }
-                if (lConst != null) {
-                    return if (algebra.isZero(lConst)) {
-                        right!!
-                    } else {
-                        algebra.addConst(right!!, lConst)
-                    }
+                if (algebra.isZero(rConst)) return left
+                algebra.tryFlipNegativeAdditiveConstant(rConst)?.let { pos ->
+                    return algebra.subConst(left, pos)
                 }
             }
             AlgebraicOpKind.Sub -> {
-                if (rConst != null) {
-                    if (algebra.isZero(rConst)) return left!!
-                    algebra.tryFlipNegativeAdditiveConstant(rConst)?.let { pos ->
-                        return algebra.addConst(left!!, pos)
-                    }
-                }
-                if (lConst != null) {
-                    return if (algebra.isZero(lConst)) {
-                        algebra.neg(right!!)
-                    } else {
-                        algebra.addConst(algebra.neg(right!!), lConst)
-                    }
+                if (algebra.isZero(rConst)) return left
+                algebra.tryFlipNegativeAdditiveConstant(rConst)?.let { pos ->
+                    return algebra.addConst(left, pos)
                 }
             }
             AlgebraicOpKind.Mul -> {
-                if (rConst != null) {
-                    if (algebra.isOne(rConst)) return left!!
-                    if (algebra.isNegOne(rConst)) {
-                        tryFoldTrailingConstant(kind, left!!, rConst)?.let {
-                            return it
-                        }
-                        return algebra.neg(left)
+                if (algebra.isZero(rConst)) return algebra.wrapConstant(algebra.zero)
+                if (algebra.isOne(rConst)) return left
+                if (algebra.isNegOne(rConst)) {
+                    tryFoldTrailingConstant(kind, left, rConst)?.let {
+                        return it
                     }
-                    val negLeft = algebra.tryMatchUnaryNeg(left!!)
-                    if (negLeft != null) {
-                        algebra.tryNegateConstant(rConst)?.let { negC ->
-                            return algebra.mulConst(negLeft, negC)
-                        }
-                    }
+                    return algebra.neg(left)
                 }
-                if (lConst != null) {
-                    return if (algebra.isOne(lConst)) {
-                        right!!
-                    } else {
-                        algebra.mulConst(right!!, lConst)
+                val negLeft = algebra.tryMatchUnaryNeg(left)
+                if (negLeft != null) {
+                    algebra.tryNegateConstant(rConst)?.let { negC ->
+                        return algebra.mulConst(negLeft, negC)
                     }
                 }
             }
             AlgebraicOpKind.Div -> {
-                if (rConst != null) {
-                    if (algebra.isOne(rConst)) return left!!
-                    if (algebra.isNegOne(rConst)) {
-                        tryFoldTrailingConstant(kind, left!!, rConst)?.let {
-                            return it
-                        }
-                        return algebra.neg(left)
+                if (algebra.isOne(rConst)) return left
+                if (algebra.isNegOne(rConst)) {
+                    tryFoldTrailingConstant(kind, left, rConst)?.let {
+                        return it
                     }
-                    if (algebra.canAbsorbNegationInDiv && !algebra.isZero(rConst)) {
-                        val negLeft = algebra.tryMatchUnaryNeg(left!!)
-                        if (negLeft != null) {
-                            algebra.tryNegateConstant(rConst)?.let { negC ->
-                                return algebra.divConst(negLeft, negC)
-                            }
+                    return algebra.neg(left)
+                }
+                if (algebra.canAbsorbNegationInDiv && !algebra.isZero(rConst)) {
+                    val negLeft = algebra.tryMatchUnaryNeg(left)
+                    if (negLeft != null) {
+                        algebra.tryNegateConstant(rConst)?.let { negC ->
+                            return algebra.divConst(negLeft, negC)
                         }
                     }
                 }
-                if (lConst != null && algebra.canAbsorbNegationInDiv) {
-                    val negRight = algebra.tryMatchUnaryNeg(right!!)
+            }
+            else -> {}
+        }
+
+        // Reassociate trailing constants at creation time (`(x op1 c1) op2 c2`).
+        tryFoldTrailingConstant(kind, left, rConst)?.let {
+            return it
+        }
+        algebra.tryFoldDomainTrailingConstant(op, left, rConst)?.let {
+            return it
+        }
+
+        // Lift binary op across constant-branch Select before materializing constant wrapper.
+        algebra.tryMatchConstantSelect(left)?.let { lSel ->
+            foldSelectWithConstant(op, rConst, lSel, isLeftConstant = false, directEval)?.let {
+                return it
+            }
+        }
+
+        return finishBinaryOp(op, kind, left, rightExpr ?: algebra.wrapConstant(rConst))
+    }
+
+    private fun simplifyLeftConst(
+        op: Op,
+        kind: AlgebraicOpKind,
+        lConst: T,
+        right: E,
+        leftExpr: E?,
+        directEval: (T, T) -> T,
+    ): E {
+        when (kind) {
+            AlgebraicOpKind.Add ->
+                return if (algebra.isZero(lConst)) right else algebra.addConst(right, lConst)
+            AlgebraicOpKind.Sub ->
+                return if (algebra.isZero(lConst)) {
+                    algebra.neg(right)
+                } else {
+                    algebra.addConst(algebra.neg(right), lConst)
+                }
+            AlgebraicOpKind.Mul -> {
+                if (algebra.isZero(lConst)) return algebra.wrapConstant(algebra.zero)
+                return if (algebra.isOne(lConst)) right else algebra.mulConst(right, lConst)
+            }
+            AlgebraicOpKind.Div -> {
+                if (algebra.isZero(lConst)) return algebra.wrapConstant(algebra.zero)
+                if (algebra.canAbsorbNegationInDiv) {
+                    val negRight = algebra.tryMatchUnaryNeg(right)
                     if (negRight != null) {
                         algebra.tryNegateConstant(lConst)?.let { negC ->
                             return algebra.div(algebra.wrapConstant(negC), negRight)
@@ -578,52 +555,70 @@ internal class ScalarPeepholeOptimizer<T : Any, E, Op : RemoteOperation, Cond>(
             AlgebraicOpKind.SelfZero -> {
                 // Canonicalize commutative `c op x -> x op c` so trailing-constant folding and
                 // cache-key deduplication match regardless of operand order.
-                if (lConst != null && algebra.isCommutative(op)) {
-                    return simplifyBinaryOpRightConst(op, right!!, lConst, directEval)
+                if (algebra.isCommutative(op)) {
+                    return simplifyRightConst(
+                        op = op,
+                        kind = kind,
+                        left = right,
+                        rConst = lConst,
+                        rightExpr = leftExpr,
+                        directEval = directEval,
+                    )
                 }
             }
             else -> {}
         }
-        return null
+
+        // Lift binary op across constant-branch Select before materializing constant wrapper.
+        algebra.tryMatchConstantSelect(right)?.let { rSel ->
+            foldSelectWithConstant(op, lConst, rSel, isLeftConstant = true, directEval)?.let {
+                return it
+            }
+        }
+
+        return finishBinaryOp(op, kind, leftExpr ?: algebra.wrapConstant(lConst), right)
     }
 
-    private fun tryLiftBinaryOverSelect(
+    private fun simplifyDynamicBinary(
         op: Op,
-        left: E?,
-        lConst: T?,
-        right: E?,
-        rConst: T?,
+        kind: AlgebraicOpKind,
+        left: E,
+        right: E,
         directEval: (T, T) -> T,
-    ): E? {
-        if (lConst != null) {
-            algebra.tryMatchConstantSelect(right!!)?.let { rSel ->
-                foldSelectWithConstant(op, lConst, rSel, isLeftConstant = true, directEval)?.let {
-                    return it
-                }
+    ): E {
+        val lSel = algebra.tryMatchConstantSelect(left)
+        val rSel = algebra.tryMatchConstantSelect(right)
+        if (
+            lSel != null &&
+                rSel != null &&
+                lSel.condition == rSel.condition &&
+                algebra.isDeterministicCondition(lSel.condition)
+        ) {
+            foldSelectWithSelect(op, lSel, rSel, directEval)?.let {
+                return it
             }
         }
-        if (rConst != null) {
-            algebra.tryMatchConstantSelect(left!!)?.let { lSel ->
-                foldSelectWithConstant(op, rConst, lSel, isLeftConstant = false, directEval)?.let {
-                    return it
-                }
-            }
+
+        // Negation absorption across dynamic operands (`a + (-b)`, `a - (-b)`, `(-a) * (-b)`).
+        tryAbsorbDynamicNegation(kind, left, right)?.let {
+            return it
         }
-        if (left != null && right != null) {
-            val lSel = algebra.tryMatchConstantSelect(left)
-            val rSel = algebra.tryMatchConstantSelect(right)
-            if (
-                lSel != null &&
-                    rSel != null &&
-                    lSel.condition == rSel.condition &&
-                    algebra.isDeterministicCondition(lSel.condition)
-            ) {
-                foldSelectWithSelect(op, lSel, rSel, directEval)?.let {
-                    return it
-                }
-            }
+
+        return finishBinaryOp(op, kind, left, right)
+    }
+
+    private fun finishBinaryOp(op: Op, kind: AlgebraicOpKind, left: E, right: E): E {
+        // Generic DAG simplifications (additive cancellation, like terms, idempotent, self-zero).
+        trySimplifyAlgebraicDag(kind, left, right)?.let {
+            return it
         }
-        return null
+
+        // Domain-specific binary peepholes (`min`/`max` bounds, bitwise, `pow`, `rem`, etc.).
+        algebra.trySimplifyDomainBinary(op, left, right)?.let {
+            return it
+        }
+
+        return algebra.buildRawBinaryOp(op, left, right)
     }
 
     private fun tryAbsorbDynamicNegation(kind: AlgebraicOpKind, left: E, right: E): E? {
