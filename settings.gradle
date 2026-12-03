@@ -719,6 +719,7 @@ includeProject(":core:core-pip:integration-tests:pip-on-app-switch", [BuildType.
 includeProject(":people:people", [BuildType.MAIN])
 includeProject(":people:people-play-services", [BuildType.MAIN])
 includeProject(":people:people-client", [BuildType.MAIN])
+includeProject(":people:people-testing", [BuildType.MAIN])
 includeProject(":test:accessibility:accessibility-compose", [BuildType.COMPOSE])
 includeProject(":test:accessibility:accessibility-core", [BuildType.MAIN])
 includeProject(":test:accessibility:accessibility-core-testing", [BuildType.MAIN])
