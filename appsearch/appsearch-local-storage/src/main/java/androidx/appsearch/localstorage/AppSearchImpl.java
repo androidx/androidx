@@ -2666,9 +2666,10 @@ public final class AppSearchImpl implements Closeable {
             }
             PropertyProto.BlobHandleProto blobHandleProto =
                     BlobHandleToProtoConverter.toBlobHandleProto(handle);
-            // Same as openReadBlob: with PCC data encapsulation, self-access is verified by the
-            // VisibilityChecker, which takes the namespace's writer UID into account.
-            if (Flags.enablePccDataEncapsulation()
+            // Same as openReadBlob: with PCC data encapsulation or tag-scoped package visibility,
+            // self-access is verified by the VisibilityChecker.
+            if ((Flags.enablePccDataEncapsulation()
+                            || Flags.enableSchemaVisibleToPackageWithTags())
                     && !VisibilityUtil.isSchemaSearchableByCaller(
                             callerAccess,
                             packageName,
@@ -2850,11 +2851,11 @@ public final class AppSearchImpl implements Closeable {
             mRevocableFileDescriptorStore.checkBlobStoreLimit(packageName);
             PropertyProto.BlobHandleProto blobHandleProto =
                     BlobHandleToProtoConverter.toBlobHandleProto(handle);
-            // Before PCC data encapsulation, the owning package always has access to its own
-            // blobs. With PCC data encapsulation, self-access is verified by the
-            // VisibilityChecker, which takes the namespace's writer UID into account. We are using
-            // namespace to check blob's visibility.
-            if (Flags.enablePccDataEncapsulation()
+            // Before PCC data encapsulation and tag-scoped package visibility, the owning package
+            // always has access to its own blobs. With either enabled, self-access is verified by
+            // the VisibilityChecker. We are using namespace to check blob's visibility.
+            if ((Flags.enablePccDataEncapsulation()
+                            || Flags.enableSchemaVisibleToPackageWithTags())
                     && !VisibilityUtil.isSchemaSearchableByCaller(
                             callerAccess,
                             packageName,
@@ -3647,10 +3648,12 @@ public final class AppSearchImpl implements Closeable {
                     new SearchSpecToProtoConverter(queryExpression, searchSpec,
                             Collections.singleton(prefix), mNamespaceCacheLocked,
                             mSchemaCacheLocked, mConfig);
-            if (callerAccess != null && Flags.enablePccDataEncapsulation()) {
-                // Before PCC data encapsulation, the owning package can always query its own
-                // documents. With PCC data encapsulation, self-access is verified by the
-                // VisibilityChecker, which takes the writer UID of each schema type into account.
+            if (callerAccess != null
+                    && (Flags.enablePccDataEncapsulation()
+                            || Flags.enableSchemaVisibleToPackageWithTags())) {
+                // Before PCC data encapsulation and tag-scoped package visibility, the owning
+                // package can always query its own documents. With either enabled, self-access is
+                // verified by the VisibilityChecker.
                 searchSpecToProtoConverter.removeInaccessibleSchemaFilter(
                         callerAccess, mDocumentVisibilityStoreLocked, mVisibilityCheckerLocked);
             }
@@ -4073,7 +4076,8 @@ public final class AppSearchImpl implements Closeable {
                             Collections.singleton(prefix),
                             mNamespaceCacheLocked,
                             mSchemaCacheLocked);
-            if (Flags.enablePccDataEncapsulation()) {
+            if (Flags.enablePccDataEncapsulation()
+                    || Flags.enableSchemaVisibleToPackageWithTags()) {
                 // Remove inaccessible schema types after verifying through the Visibility checker.
                 searchSuggestionSpecToProtoConverter.removeInaccessibleSchemaFilters(
                         callerAccess, mDocumentVisibilityStoreLocked, mVisibilityCheckerLocked);
