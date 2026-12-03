@@ -118,6 +118,9 @@ public class BoxLayout extends LayoutManager {
             boolean verticalWrap,
             @NonNull MeasurePass measure,
             @NonNull Size size) {
+        if (mChildrenComponents.isEmpty()) {
+            return;
+        }
         ComponentMeasure parent = measure.get(this);
         for (Component c : mChildrenComponents) {
             c.measure(context, 0f, maxWidth, 0f, maxHeight, measure);
@@ -142,6 +145,9 @@ public class BoxLayout extends LayoutManager {
             float minHeight,
             float maxHeight,
             @NonNull MeasurePass measure) {
+        if (mChildrenComponents.isEmpty()) {
+            return;
+        }
         ComponentMeasure parent = measure.get(this);
         for (Component child : mChildrenComponents) {
             child.measure(context, minWidth, maxWidth, minHeight, maxHeight, measure);
@@ -176,6 +182,9 @@ public class BoxLayout extends LayoutManager {
             @NonNull MeasurePass measure,
             float selfWidth,
             float selfHeight) {
+        if (mChildrenComponents.isEmpty()) {
+            return;
+        }
         ComponentMeasure selfMeasure = measure.get(this);
         for (int i = 0; i < mChildrenComponents.size(); i++) {
             Component child = mChildrenComponents.get(i);
