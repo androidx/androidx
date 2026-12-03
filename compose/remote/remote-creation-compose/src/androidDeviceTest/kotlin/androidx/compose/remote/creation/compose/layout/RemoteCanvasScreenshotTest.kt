@@ -24,6 +24,7 @@ import androidx.compose.remote.creation.compose.modifier.size
 import androidx.compose.remote.creation.compose.state.RemoteColor
 import androidx.compose.remote.creation.compose.state.RemotePaint
 import androidx.compose.remote.creation.compose.state.RemotePaintingStyle
+import androidx.compose.remote.creation.compose.state.RemoteStrokeCap
 import androidx.compose.remote.creation.compose.state.rdp
 import androidx.compose.remote.creation.compose.state.remotePath
 import androidx.compose.remote.creation.compose.state.rf
@@ -260,6 +261,122 @@ class RemoteCanvasScreenshotTest {
                     strokeWidth = 3f.rf
                 }
                 drawPath(path, paint)
+            }
+        }
+    }
+
+    @Test
+    fun remoteCanvas_drawArc_strokeCapsAndUseCenter() {
+        val width = 360
+        val height = 260
+        remoteComposeTestRule.runScreenshotTest(
+            remoteCreationDisplayInfo =
+                RemoteCreationDisplayInfo(
+                    width,
+                    height,
+                    context.resources.displayMetrics.densityDpi,
+                    context.resources.configuration.fontScale,
+                ),
+            playComposableWrapper = ComposableWrappers.blackBackground,
+        ) {
+            RemoteCanvas(modifier = RemoteModifier.size(width.rdp, height.rdp)) {
+                val arcSize = RemoteSize(90f.rf, 90f.rf)
+
+                // Row 1: Stroke caps (Butt, Round, Square) with open arcs (useCenter = false)
+                val buttPaint = RemotePaint {
+                    color = RemoteColor.Cyan
+                    style = RemotePaintingStyle.Stroke
+                    strokeWidth = 14f.rf
+                    strokeCap = RemoteStrokeCap.Butt
+                }
+                drawArc(
+                    paint = buttPaint,
+                    startAngle = 150f.rf,
+                    sweepAngle = 240f.rf,
+                    useCenter = false,
+                    topLeft = RemoteOffset(20f.rf, 20f.rf),
+                    size = arcSize,
+                )
+
+                val roundPaint = RemotePaint {
+                    color = RemoteColor.Green
+                    style = RemotePaintingStyle.Stroke
+                    strokeWidth = 14f.rf
+                    strokeCap = RemoteStrokeCap.Round
+                }
+                drawArc(
+                    paint = roundPaint,
+                    startAngle = 150f.rf,
+                    sweepAngle = 240f.rf,
+                    useCenter = false,
+                    topLeft = RemoteOffset(135f.rf, 20f.rf),
+                    size = arcSize,
+                )
+
+                val squarePaint = RemotePaint {
+                    color = RemoteColor.Yellow
+                    style = RemotePaintingStyle.Stroke
+                    strokeWidth = 14f.rf
+                    strokeCap = RemoteStrokeCap.Square
+                }
+                drawArc(
+                    paint = squarePaint,
+                    startAngle = 150f.rf,
+                    sweepAngle = 240f.rf,
+                    useCenter = false,
+                    topLeft = RemoteOffset(250f.rf, 20f.rf),
+                    size = arcSize,
+                )
+
+                // Row 2: Filled pie (useCenter = true), stroked pie (useCenter = true),
+                // and segmented progress ring with rounded caps
+                val filledPiePaint = RemotePaint {
+                    color = RemoteColor.Magenta
+                    style = RemotePaintingStyle.Fill
+                }
+                drawArc(
+                    paint = filledPiePaint,
+                    startAngle = (-90f).rf,
+                    sweepAngle = 135f.rf,
+                    useCenter = true,
+                    topLeft = RemoteOffset(20f.rf, 140f.rf),
+                    size = arcSize,
+                )
+
+                val strokedPiePaint = RemotePaint {
+                    color = RemoteColor.White
+                    style = RemotePaintingStyle.Stroke
+                    strokeWidth = 6f.rf
+                    strokeCap = RemoteStrokeCap.Butt
+                }
+                drawArc(
+                    paint = strokedPiePaint,
+                    startAngle = (-45f).rf,
+                    sweepAngle = 210f.rf,
+                    useCenter = true,
+                    topLeft = RemoteOffset(135f.rf, 140f.rf),
+                    size = arcSize,
+                )
+
+                // Segmented ring (3 arcs separated by gaps)
+                val segColors = listOf(RemoteColor.Red, RemoteColor.Yellow, RemoteColor.Green)
+                val segStarts = listOf(135f, 230f, 325f)
+                segColors.forEachIndexed { index, segColor ->
+                    val segPaint = RemotePaint {
+                        color = segColor
+                        style = RemotePaintingStyle.Stroke
+                        strokeWidth = 10f.rf
+                        strokeCap = RemoteStrokeCap.Round
+                    }
+                    drawArc(
+                        paint = segPaint,
+                        startAngle = segStarts[index].rf,
+                        sweepAngle = 75f.rf,
+                        useCenter = false,
+                        topLeft = RemoteOffset(250f.rf, 140f.rf),
+                        size = arcSize,
+                    )
+                }
             }
         }
     }
