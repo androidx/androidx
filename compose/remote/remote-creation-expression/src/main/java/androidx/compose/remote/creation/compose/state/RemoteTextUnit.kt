@@ -77,6 +77,9 @@ private class RemoteTextUnitImpl(
     override fun toPx(density: RemoteDensity): RemoteFloat {
         check(type == RemoteTextUnitType.Sp) { "Only Sp is supported for conversion to pixels" }
         val constValue = value.constantValueOrNull
+        if (constValue?.toRawBits() == 0 && density.isSafeZeroConversion()) {
+            return RemoteFloat(0f)
+        }
         val constDensity = density.density.constantValueOrNull
         val constFontScale = density.fontScale.constantValueOrNull
 
@@ -103,6 +106,7 @@ private class RemoteTextUnitImpl(
 
     override fun toPx(): RemoteFloat {
         check(type == RemoteTextUnitType.Sp) { "Only Sp is supported for conversion to pixels" }
+        if (value.constantValueOrNull?.toRawBits() == 0) return RemoteFloat(0f)
         return RemoteFloat(
             constantValueOrNull = null,
             cacheKey = RemoteOperationCacheKey.create(TextUnitOperationKey.ToPx, value, type),
@@ -117,6 +121,12 @@ private class RemoteTextUnitImpl(
         return toPx(creationState.remoteDensity).writeToDocument(creationState)
     }
 }
+
+private val HOST_REMOTE_DENSITY: RemoteDensity = RemoteDensity.Host
+
+private fun RemoteDensity.isSafeZeroConversion(): Boolean =
+    (FloatAlgebra.isSafeToCancel(density) && FloatAlgebra.isSafeToCancel(fontScale)) ||
+        this == HOST_REMOTE_DENSITY
 
 internal enum class TextUnitOperationKey : RemoteOperation {
     Sp,
@@ -189,8 +199,8 @@ public val RemoteFloat.rsp: RemoteTextUnit
  * @return A [RemoteTextUnit] in Sp converted from this [RemoteDp].
  */
 @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
-public fun RemoteDp.toRsp(): RemoteTextUnit =
-    RemoteTextUnit(
+public fun RemoteDp.toRsp(): RemoteTextUnit {
+    return RemoteTextUnit(
         value =
             RemoteFloat(
                 constantValueOrNull = null,
@@ -202,3 +212,4 @@ public fun RemoteDp.toRsp(): RemoteTextUnit =
             },
         type = RemoteTextUnitType.Sp,
     )
+}

@@ -287,6 +287,7 @@ private class RemoteDpImpl(override val value: RemoteFloat, cacheKey: RemoteStat
     override fun toPx(density: RemoteDensity): RemoteFloat = density.density * value
 
     override fun toPx(): RemoteFloat {
+        if (value.constantValueOrNull?.toRawBits() == 0) return RemoteFloat(0f)
         return RemoteFloat(
             constantValueOrNull = null,
             cacheKey = RemoteOperationCacheKey.create(DpOperationKey.ToPx, value),
@@ -385,13 +386,16 @@ internal enum class DpOperationKey : RemoteOperation {
 public fun RemoteDp(value: RemoteFloat): RemoteDp =
     RemoteDpImpl(value, RemoteOperationCacheKey.create(DpOperationKey.Dp, value))
 
+private val REMOTE_DP_ZERO: RemoteDp = RemoteDp(0f.rf)
+
 /**
  * Creates a [RemoteDp] with a literal [Float] value.
  *
  * @param value The literal float value in Dp.
  * @return A [RemoteDp] representing the constant Dp.
  */
-public fun RemoteDp(value: Float): RemoteDp = RemoteDp(value.rf)
+public fun RemoteDp(value: Float): RemoteDp =
+    if (value.toRawBits() == 0) REMOTE_DP_ZERO else RemoteDp(value.rf)
 
 /** Extension property to convert an [Int] to a [RemoteDp]. */
 public val Int.rdp: RemoteDp
