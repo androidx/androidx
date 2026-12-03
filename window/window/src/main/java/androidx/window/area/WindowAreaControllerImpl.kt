@@ -295,7 +295,25 @@ internal class WindowAreaControllerImpl(private val windowAreaComponent: WindowA
 
         activeWindowAreaSession = true
         rearDisplaySessionConsumer = RearDisplaySessionConsumer()
-        windowAreaComponent.startRearDisplaySession(activity, rearDisplaySessionConsumer)
+        try {
+            windowAreaComponent.startRearDisplaySession(activity, rearDisplaySessionConsumer)
+        } catch (e: RuntimeException) {
+            activeWindowAreaSession = false
+            // End the session to work around a platform bug where an exception during
+            // startRearDisplaySession leaves the process unable to start future sessions.
+            try {
+                windowAreaComponent.endRearDisplaySession()
+            } catch (endException: Exception) {
+                // Log and ignore any exception from ending the session so we can rethrow the
+                // original exception.
+                Log.w(
+                    TAG,
+                    "Failed to end rear display session after startRearDisplaySession failed",
+                    endException,
+                )
+            }
+            throw e
+        }
     }
 
     private fun startRearDisplayPresentationMode(

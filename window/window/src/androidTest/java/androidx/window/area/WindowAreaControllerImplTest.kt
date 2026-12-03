@@ -52,6 +52,7 @@ import java.lang.IllegalArgumentException
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertNotNull
+import kotlin.test.assertSame
 import kotlin.test.assertTrue
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.TestScope
@@ -497,6 +498,80 @@ class WindowAreaControllerImplTest {
             }
         }
 
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.Q)
+    @Test
+    fun testStartRearDisplaySession_extensionsThrowsException_callsEndAndRethrows(): Unit =
+        testScope.runTest {
+            assumeAtLeastWindowExtensionVersion(minVendorApiLevel)
+            val expectedException = SecurityException("Failed to start rear display session")
+            val extensionComponent =
+                FakeWindowAreaComponentStartRearDisplayException(startException = expectedException)
+            val controller = WindowAreaControllerImpl(windowAreaComponent = extensionComponent)
+
+            extensionComponent.currentRearDisplayStatus = STATUS_AVAILABLE
+            val collector = TestWindowAreaListConsumer()
+            controller.addWindowAreasListener(Runnable::run, collector)
+            val windowArea: WindowArea? = collector.values.last().firstOrNull()
+
+            assertNotNull(windowArea)
+            assertEquals(
+                WINDOW_AREA_STATUS_AVAILABLE,
+                windowArea.getCapability(OPERATION_TRANSFER_TO_AREA).status,
+            )
+
+            activityScenario.scenario.onActivity { testActivity ->
+                val actualException =
+                    assertFailsWith<SecurityException> {
+                        controller.transferToWindowArea(windowArea.token, testActivity)
+                    }
+                assertSame(expectedException, actualException)
+                assertTrue(extensionComponent.endRearDisplaySessionCalled)
+            }
+        }
+
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.Q)
+    @Test
+    fun testStartRearDisplaySession_endRearDisplaySessionThrows_rethrowsOriginalException(): Unit =
+        testScope.runTest {
+            assumeAtLeastWindowExtensionVersion(minVendorApiLevel)
+            val expectedException = SecurityException("Failed to start rear display session")
+            val endException = IllegalStateException("Failed to end rear display session")
+            val extensionComponent =
+                FakeWindowAreaComponentStartRearDisplayException(
+                    startException = expectedException,
+                    endException = endException,
+                )
+            val controller = WindowAreaControllerImpl(windowAreaComponent = extensionComponent)
+
+            extensionComponent.currentRearDisplayStatus = STATUS_AVAILABLE
+            val collector = TestWindowAreaListConsumer()
+            controller.addWindowAreasListener(Runnable::run, collector)
+            val windowArea: WindowArea? = collector.values.last().firstOrNull()
+
+            assertNotNull(windowArea)
+            assertEquals(
+                WINDOW_AREA_STATUS_AVAILABLE,
+                windowArea.getCapability(OPERATION_TRANSFER_TO_AREA).status,
+            )
+
+            activityScenario.scenario.onActivity { testActivity ->
+                val actualException =
+                    assertFailsWith<SecurityException> {
+                        controller.transferToWindowArea(windowArea.token, testActivity)
+                    }
+                assertSame(expectedException, actualException)
+                assertTrue(extensionComponent.endRearDisplaySessionCalled)
+            }
+
+            extensionComponent.updateRearDisplayStatusListeners(STATUS_UNAVAILABLE)
+            val updatedWindowArea = collector.values.last().firstOrNull()
+            assertNotNull(updatedWindowArea)
+            assertEquals(
+                WINDOW_AREA_STATUS_UNAVAILABLE,
+                updatedWindowArea.getCapability(OPERATION_TRANSFER_TO_AREA).status,
+            )
+        }
+
     @RequiresApi(Build.VERSION_CODES.N)
     private class TestWindowAreaListConsumer : AndroidXConsumer<List<WindowArea>> {
 
@@ -635,6 +710,26 @@ class WindowAreaControllerImplTest {
             activity: Activity,
             consumer: Consumer<Int>,
         ) {}
+    }
+
+    private class FakeWindowAreaComponentStartRearDisplayException(
+        private val startException: RuntimeException,
+        private val endException: RuntimeException? = null,
+    ) : FakeWindowAreaComponent() {
+        var endRearDisplaySessionCalled: Boolean = false
+
+        override fun startRearDisplaySession(
+            activity: Activity,
+            rearDisplaySessionConsumer: Consumer<Int>,
+        ) {
+            throw startException
+        }
+
+        override fun endRearDisplaySession() {
+            endRearDisplaySessionCalled = true
+            endException?.let { throw it }
+            super.endRearDisplaySession()
+        }
     }
 
     private class TestWindowAreaPresentationSessionCallback :
