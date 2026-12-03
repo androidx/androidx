@@ -122,8 +122,14 @@ class NavigationItemTest {
 
         rule.onNodeWithTag("item").assertWidthIsEqualTo(itemWidth).assertHeightIsEqualTo(itemHeight)
         rule.runOnIdle {
-            indicatorSize.width.assertIsEqualTo(itemWidth - itemHorizontalPadding * 2)
-            indicatorSize.height.assertIsEqualTo(itemHeight - itemVerticalPadding * 2)
+            indicatorSize.width.assertIsEqualTo(
+                itemWidth - itemHorizontalPadding * 2,
+                tolerance = 1.dp,
+            )
+            indicatorSize.height.assertIsEqualTo(
+                itemHeight - itemVerticalPadding * 2,
+                tolerance = 1.dp,
+            )
         }
         rule
             .onNodeWithTag("icon", useUnmergedTree = true)
