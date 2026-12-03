@@ -18,6 +18,7 @@
 
 package androidx.people
 
+import androidx.annotation.RestrictTo
 import androidx.people.PeopleDirectoryContentProvider.DirectoryGroupQuery
 import androidx.people.internal.addNonEmpty
 import androidx.people.internal.directoryGroupQuery
@@ -84,7 +85,8 @@ internal constructor(
  * Returns the [GroupQuery] carrying [criteriaByPackage], omitting packages without criteria. The
  * result is empty if no package has criteria.
  */
-internal fun groupQueryOf(criteriaByPackage: Map<String, Set<Criterion>>): GroupQuery =
+@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
+public fun groupQueryOf(criteriaByPackage: Map<String, Set<Criterion>>): GroupQuery =
     GroupQuery(
         criteriaByPackage
             .filterValues { it.isNotEmpty() }

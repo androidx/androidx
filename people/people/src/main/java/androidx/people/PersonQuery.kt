@@ -18,6 +18,7 @@
 
 package androidx.people
 
+import androidx.annotation.RestrictTo
 import androidx.people.PeopleDirectoryContentProvider.DirectoryPersonQuery
 import androidx.people.internal.addNonEmpty
 import androidx.people.internal.directoryPersonQuery
@@ -87,7 +88,8 @@ internal constructor(
  * Returns the [PersonQuery] carrying [criteriaByPackage], omitting packages without criteria. The
  * result is empty if no package has criteria.
  */
-internal fun personQueryOf(criteriaByPackage: Map<String, Set<Criterion>>): PersonQuery =
+@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
+public fun personQueryOf(criteriaByPackage: Map<String, Set<Criterion>>): PersonQuery =
     PersonQuery(
         criteriaByPackage
             .filterValues { it.isNotEmpty() }
