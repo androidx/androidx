@@ -57,11 +57,6 @@ final Set<String> xrExcludedSoftwareTypes = [
     "UNSET",
 ] as Set
 
-// TODO: b/590839974 - Remove exclusion once camera-camera2-pipe D8 dexing under JaCoCo is fixed.
-final Set<String> xrExcludedAppPaths = [
-    ":xr:projected:integration-tests:testapp",
-] as Set
-
 def pinOfflineJacoco = { Project project ->
     project.configurations.configureEach { cfg ->
         cfg.resolutionStrategy.eachDependency { details ->
@@ -72,8 +67,19 @@ def pinOfflineJacoco = { Project project ->
     }
 }
 
+// TODO: b/593135738 - Enable :xr:glimmer coverage once org.jacoco prebuilts are upgraded beyond
+// 0.8.8 (RecomposerQuiescenceKt.pollUntil$default hits LocalVariablesSorter clobbering) and the
+// Glimmer team opts in.
+def shouldInstrumentXrProject = { Project project ->
+    project.path.startsWith(":xr:") &&
+        project.path != ":xr:glimmer" &&
+        !project.path.startsWith(":xr:glimmer:")
+}
+
+// Instrument only true xr-integration-tests apps; manual QA/smoke testapps and macrobenchmarks
+// are excluded (which also avoids b/590839974 in :xr:projected:integration-tests:testapp).
 def shouldInstrumentXrApp = { Project project ->
-    !xrExcludedAppPaths.contains(project.path) && !project.path.contains("macrobenchmark")
+    project.name == "xr-integration-tests"
 }
 
 def shouldIncludeInSummary = { Project project ->
@@ -133,14 +139,14 @@ gradle.rootProject { Project root ->
         }
 
         // Ensure XR subprojects evaluate even when org.gradle.configureondemand=true.
-        root.subprojects.findAll { it.path.startsWith(":xr:") }.each { sub ->
+        root.subprojects.findAll { shouldInstrumentXrProject(it) }.each { sub ->
             root.evaluationDependsOn(sub.path)
         }
     }
 }
 
 gradle.allprojects { Project sub ->
-    if (!sub.path.startsWith(":xr:")) return
+    if (!shouldInstrumentXrProject(sub)) return
 
     sub.pluginManager.apply("jacoco")
     sub.jacoco.toolVersion = xrJacocoVersion
@@ -150,9 +156,14 @@ gradle.allprojects { Project sub ->
         def androidExt = sub.extensions.findByName("android")
         if (androidExt != null) {
             androidExt.testCoverage.jacocoVersion = xrJacocoVersion
+            // Gate androidTest coverage on src/androidTest existing so JaCoCo 0.8.8 does not
+            // instrument empty androidTest APKs in *-testing / scenecore-spatial-core libraries
+            // that pull bcprov-jdk18on:1.85 (class file major version 69).
+            boolean hasAndroidTest =
+                sub.layout.projectDirectory.dir("src/androidTest").asFile.exists()
             androidExt.buildTypes.named("release").configure { bt ->
                 bt.enableUnitTestCoverage = true
-                bt.enableAndroidTestCoverage = true
+                bt.enableAndroidTestCoverage = hasAndroidTest
             }
         }
     }
@@ -170,12 +181,15 @@ gradle.allprojects { Project sub ->
         }
     }
 
-    // Robolectric and JDK 21 require includeNoLocationClasses and JDK exclusions (e.g. jdk.proxy*).
+    // Robolectric, JDK 21/25, and AndroidX's HostAllowlistAgent (--release 21) require
+    // includeNoLocationClasses, exclusions, and an explicit sessionId (skipping JaCoCo's
+    // InetAddress.getLocalHost() lookup before HostAllowlistAgent installs its resolver).
     sub.tasks.withType(Test).configureEach { testTask ->
         def jacocoExt = testTask.extensions.findByType(JacocoTaskExtension)
         if (jacocoExt != null) {
             jacocoExt.includeNoLocationClasses = true
-            jacocoExt.excludes = ["jdk.*", "sun.*"]
+            jacocoExt.excludes = ["jdk.*", "sun.*", "HostAllowlistAgent*"]
+            jacocoExt.sessionId = "${sub.path}:${testTask.name}"
         }
     }
 
