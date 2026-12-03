@@ -47,10 +47,10 @@ internal class RequestStateSealer(
      * Encrypts and authenticates [state] bound to [functionIdentifier], a canonical digest of
      * [functionParameters], and an optional [ttlMillis].
      *
-     * @param ttlMillis optional time-to-live in milliseconds; if `null`, the sealed state does not
-     *   expire. Must be positive when provided.
-     * @throws IllegalArgumentException if [ttlMillis] is non-null and not positive, or if
-     *   [functionParameters] cannot be canonically encoded.
+     * @param ttlMillis optional positive time-to-live in milliseconds; if `null`, the sealed state
+     *   does not expire. Must be at least `1` when provided.
+     * @throws IllegalArgumentException if [ttlMillis] is not positive, or if [functionParameters]
+     *   cannot be canonically encoded.
      */
     fun seal(
         state: PersistableBundle,
@@ -60,7 +60,7 @@ internal class RequestStateSealer(
     ): ByteArray {
         val expiresAtMillis =
             if (ttlMillis != null) {
-                require(ttlMillis > 0) { "ttlMillis must be positive, got $ttlMillis" }
+                require(ttlMillis >= 1L) { "ttlMillis must be positive, got $ttlMillis" }
                 val now = clock()
                 if (now >= 0 && Long.MAX_VALUE - now < ttlMillis) Long.MAX_VALUE
                 else now + ttlMillis

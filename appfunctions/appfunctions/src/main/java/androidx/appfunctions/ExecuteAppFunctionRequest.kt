@@ -20,12 +20,14 @@ import android.app.AppInteractionAttribution
 import android.app.appfunctions.AppFunctionActivityId
 import android.os.Build
 import android.os.Bundle
+import android.os.PersistableBundle
 import android.util.Log
 import androidx.annotation.RequiresApi
 import androidx.annotation.RestrictTo
 import androidx.annotation.RestrictTo.Scope.LIBRARY_GROUP
 import androidx.appfunctions.internal.AppFunctionLibraryConfiguration.isLoggingEnabled
 import androidx.appfunctions.internal.Constants.APP_FUNCTIONS_TAG
+import androidx.appfunctions.internal.RequestStateSealer
 import androidx.appfunctions.metadata.AppFunctionMetadata
 
 /** Represents a request to execute a specific app function. */
@@ -75,7 +77,26 @@ constructor(
     public val inputResponses: Map<String, AppFunctionInputResponse> = emptyMap(),
     /** Indicates whether to enable AppFunction execution's safety evaluation or not. */
     internal val enableSafetyEvaluation: Boolean = false,
+    /**
+     * Opaque sealed state copied from the previous call's
+     * [AppFunctionInputRequiredException.sealedRequestState].
+     *
+     * `null` if this request does not respond to an [AppFunctionInputRequiredException] or the
+     * previous call set no state. Target apps should read [requestState] instead.
+     */
+    public val sealedRequestState: ByteArray? = null,
+    /**
+     * Verified, unsealed state carried over from the previous round's
+     * [AppFunctionInputRequiredException].
+     *
+     * Populated for the target app after it is verified and unsealed against [functionIdentifier]
+     * and [functionParameters]. `null` on the first round, when the previous round set no state, or
+     * when read on the caller side.
+     */
+    // Null distinguishes "no state set / first round" from an empty PersistableBundle.
+    @get:Suppress("NullableCollection") public val requestState: PersistableBundle? = null,
 ) {
+
     /**
      * Creates a new [ExecuteAppFunctionRequest].
      *
@@ -146,6 +167,9 @@ constructor(
                 Bundle().apply {
                     putBundle(EXTRA_PARAMETERS, functionParameters.extras)
                     putInputResponses(inputResponses)
+                    if (sealedRequestState != null) {
+                        putByteArray(EXTRA_SEALED_REQUEST_STATE, sealedRequestState)
+                    }
                 }
             )
             .build()
@@ -169,6 +193,9 @@ constructor(
                 Bundle().apply {
                     putBundle(EXTRA_PARAMETERS, functionParameters.extras)
                     putInputResponses(inputResponses)
+                    if (sealedRequestState != null) {
+                        putByteArray(EXTRA_SEALED_REQUEST_STATE, sealedRequestState)
+                    }
                     if (enableSafetyEvaluation) {
                         putBoolean(
                             EXTRA_ENABLE_APP_FUNCTION_EVALUATION,
@@ -192,6 +219,39 @@ constructor(
             "activityId=$activityId, inputResponses=$inputResponses)"
     }
 
+    /**
+     * If this request carries [sealedRequestState], verifies and unseals it using [sealer] and
+     * returns a copy of this request with [requestState] populated.
+     *
+     * @throws AppFunctionInvalidArgumentException if decryption, authentication, binding, or
+     *   expiration checks fail.
+     */
+    @RequiresApi(Build.VERSION_CODES.TIRAMISU)
+    internal fun unsealRequestStateIfNeeded(sealer: RequestStateSealer): ExecuteAppFunctionRequest {
+        val sealedBytes = sealedRequestState ?: return this
+        val state =
+            sealer.unseal(
+                sealedBytes = sealedBytes,
+                functionIdentifier = functionIdentifier,
+                functionParameters = functionParameters,
+            )
+        return withRequestState(state)
+    }
+
+    /** Returns a copy of this request with verified [requestState] attached. */
+    internal fun withRequestState(requestState: PersistableBundle): ExecuteAppFunctionRequest =
+        ExecuteAppFunctionRequest(
+            targetPackageName = targetPackageName,
+            functionIdentifier = functionIdentifier,
+            functionParameters = functionParameters,
+            activityId = activityId,
+            attribution = attribution,
+            inputResponses = inputResponses,
+            enableSafetyEvaluation = enableSafetyEvaluation,
+            sealedRequestState = sealedRequestState,
+            requestState = requestState,
+        )
+
     @RequiresApi(Build.VERSION_CODES.CINNAMON_BUN)
     @RestrictTo(LIBRARY_GROUP)
     public fun copy(
@@ -201,6 +261,7 @@ constructor(
         activityId: AppFunctionActivityId? = this.activityId,
         enableSafetyEvaluation: Boolean = this.enableSafetyEvaluation,
         inputResponses: Map<String, AppFunctionInputResponse> = this.inputResponses,
+        sealedRequestState: ByteArray? = this.sealedRequestState,
     ): ExecuteAppFunctionRequest =
         ExecuteAppFunctionRequest(
             targetPackageName = targetPackageName,
@@ -210,11 +271,14 @@ constructor(
             attribution = attribution,
             inputResponses = inputResponses,
             enableSafetyEvaluation = enableSafetyEvaluation,
+            sealedRequestState = sealedRequestState,
         )
 
     public companion object {
         internal const val EXTRA_PARAMETERS = "androidXAppfunctionsExtraParameters"
         internal const val EXTRA_INPUT_RESPONSES = "androidx.appfunctions.extra.INPUT_RESPONSES"
+        internal const val EXTRA_SEALED_REQUEST_STATE =
+            "androidx.appfunctions.extra.SEALED_REQUEST_STATE"
         private const val EXTRA_ENABLE_APP_FUNCTION_EVALUATION =
             "com.android.extensions.safetyevaluator.events.extra.ENABLE_APP_FUNCTION_EVALUATION"
 
@@ -235,6 +299,7 @@ constructor(
                         ),
                     ),
                 inputResponses = request.extras.readInputResponses(),
+                sealedRequestState = request.extras.readSealedRequestState(),
             )
 
         /**
@@ -277,7 +342,18 @@ constructor(
                         null
                     },
                 inputResponses = this.extras.readInputResponses(),
+                sealedRequestState = this.extras.readSealedRequestState(),
             )
+
+        private fun Bundle.readSealedRequestState(): ByteArray? =
+            try {
+                getByteArray(EXTRA_SEALED_REQUEST_STATE)
+            } catch (e: RuntimeException) {
+                if (isLoggingEnabled) {
+                    Log.w(APP_FUNCTIONS_TAG, "Malformed sealed request state extras", e)
+                }
+                null
+            }
 
         @RequiresApi(Build.VERSION_CODES.TIRAMISU)
         private fun createAppFunctionDataWithParameterSpec(
@@ -367,6 +443,7 @@ constructor(
         private var activityId: AppFunctionActivityId? = null
         private var attribution: AppInteractionAttribution? = null
         private var inputResponses: Map<String, AppFunctionInputResponse> = emptyMap()
+        private var sealedRequestState: ByteArray? = null
 
         /**
          * Sets the [AppFunctionActivityId] for this request.
@@ -407,6 +484,21 @@ constructor(
             inputResponses: Map<String, AppFunctionInputResponse>
         ): Builder = apply { this.inputResponses = inputResponses.toMap() }
 
+        /**
+         * Sets the opaque sealed state echoed back unchanged from
+         * [AppFunctionInputRequiredException.sealedRequestState].
+         *
+         * Passing a modified value, or passing it to a different
+         * [ExecuteAppFunctionRequest.functionIdentifier] or with different
+         * [ExecuteAppFunctionRequest.functionParameters], causes the call to fail with
+         * [AppFunctionInvalidArgumentException].
+         *
+         * Defaults to `null`.
+         */
+        public fun setSealedRequestState(sealedRequestState: ByteArray?): Builder = apply {
+            this.sealedRequestState = sealedRequestState
+        }
+
         /** Builds the [ExecuteAppFunctionRequest]. */
         public fun build(): ExecuteAppFunctionRequest =
             ExecuteAppFunctionRequest(
@@ -417,6 +509,7 @@ constructor(
                 attribution = attribution,
                 inputResponses = inputResponses,
                 enableSafetyEvaluation = false,
+                sealedRequestState = sealedRequestState,
             )
     }
 }

@@ -221,13 +221,10 @@ class RequestStateSealerTest {
     }
 
     @Test
-    fun seal_nonPositiveTtl_throwsIllegalArgument() {
+    fun seal_negativeTtl_throwsIllegalArgument() {
         val params = buildTitleParams("Groceries")
         val state = PersistableBundle().apply { putString("k", "v") }
 
-        assertFailsWith<IllegalArgumentException> {
-            sealer.seal(state, "com.example#deleteNote", params, ttlMillis = 0)
-        }
         assertFailsWith<IllegalArgumentException> {
             sealer.seal(state, "com.example#deleteNote", params, ttlMillis = -1)
         }

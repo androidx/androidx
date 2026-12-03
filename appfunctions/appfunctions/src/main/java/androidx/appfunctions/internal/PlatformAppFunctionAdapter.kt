@@ -26,6 +26,7 @@ import androidx.appfunctions.AppFunctionAppUnknownException
 import androidx.appfunctions.AppFunctionCancelledException
 import androidx.appfunctions.AppFunctionException
 import androidx.appfunctions.AppFunctionFunctionNotFoundException
+import androidx.appfunctions.AppFunctionInputRequiredException
 import androidx.appfunctions.ExecuteAppFunctionRequest.Companion.toCompatExecuteAppFunctionRequest
 import androidx.appfunctions.ExecuteAppFunctionResponse
 import androidx.appfunctions.ExperimentalAppFunctionsApi
@@ -46,6 +47,7 @@ internal fun AppFunction.toPlatformAppFunction(
     appFunctionReader: AppFunctionReader,
     executor: Executor,
     context: Context,
+    requestStateSealer: RequestStateSealer = Dependencies.requestStateSealer,
 ): android.app.appfunctions.AppFunction {
     return object : android.app.appfunctions.AppFunction {
         override fun onExecuteAppFunction(
@@ -91,7 +93,9 @@ internal fun AppFunction.toPlatformAppFunction(
                             extras = request.extras,
                         )
                         val compatRequest =
-                            request.toCompatExecuteAppFunctionRequest(functionMetadata)
+                            request
+                                .toCompatExecuteAppFunctionRequest(functionMetadata)
+                                .unsealRequestStateIfNeeded(requestStateSealer)
                         onExecuteAppFunction(compatRequest, delegateSignal) { response ->
                             when (response) {
                                 is ExecuteAppFunctionResponse.Success -> {
@@ -100,7 +104,30 @@ internal fun AppFunction.toPlatformAppFunction(
                                     )
                                 }
                                 is ExecuteAppFunctionResponse.Error -> {
-                                    callback.onError(response.error.toPlatformClass())
+                                    val inputRequired =
+                                        response.error as? AppFunctionInputRequiredException
+                                    if (inputRequired?.unsealedRequestState != null) {
+                                        // Dispatch back onto executor because the dynamic function
+                                        // may invoke this callback on the main thread, and sealing
+                                        // performs Keystore IPC. Use ATOMIC so callback.onError is
+                                        // still invoked even if executor rejects the task.
+                                        GlobalScope.launch(
+                                            executor.asCoroutineDispatcher(),
+                                            start = CoroutineStart.ATOMIC,
+                                        ) {
+                                            val error =
+                                                inputRequired.sealRequestStateIfNeeded(
+                                                    sealer = requestStateSealer,
+                                                    functionIdentifier =
+                                                        compatRequest.functionIdentifier,
+                                                    functionParameters =
+                                                        compatRequest.functionParameters,
+                                                )
+                                            callback.onError(error.toPlatformClass())
+                                        }
+                                    } else {
+                                        callback.onError(response.error.toPlatformClass())
+                                    }
                                 }
                             }
                         }

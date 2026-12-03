@@ -21,6 +21,7 @@ import android.content.Context
 import android.content.Intent
 import android.os.Bundle
 import android.os.Parcel
+import android.os.PersistableBundle
 import androidx.appfunctions.metadata.AppFunctionStringTypeMetadata
 import androidx.test.core.app.ApplicationProvider
 import com.google.common.truth.Truth.assertThat
@@ -55,6 +56,43 @@ class AppFunctionInputRequiredExceptionTest {
 
         assertThat(exception.inputRequests).isEqualTo(requests)
         assertThat(exception.errorMessage).isEqualTo("testMessage")
+        assertThat(exception.sealedRequestState).isNull()
+    }
+
+    @Test
+    fun create_withRequestState_doesNotExposePlaintextOrSealedStateBeforeSealing() {
+        val state = PersistableBundle().apply { putString("secret", "value") }
+
+        val exception =
+            AppFunctionInputRequiredException(
+                inputRequests = mapOf(KEY_FORM to FORM_REQUEST),
+                errorMessage = "need input",
+                requestState = state,
+            )
+
+        assertThat(exception.sealedRequestState).isNull()
+        assertThat(exception.extras.keySet()).containsExactly(EXTRA_INPUT_REQUESTS)
+        assertThat(exception.unsealedRequestState?.getString("secret")).isEqualTo("value")
+    }
+
+    @Test
+    fun withSealedRequestState_preservesAcrossParcel() {
+        val sealedBytes = byteArrayOf(1, 2, 3, 4, 5)
+        val exception =
+            AppFunctionInputRequiredException(
+                    inputRequests = mapOf(KEY_FORM to FORM_REQUEST),
+                    errorMessage = "need input",
+                    requestState = PersistableBundle().apply { putInt("step", 1) },
+                )
+                .withSealedRequestState(sealedBytes)
+
+        assertThat(exception.unsealedRequestState).isNull()
+        assertThat(exception.sealedRequestState).isEqualTo(sealedBytes)
+
+        val recreated =
+            AppFunctionInputRequiredException(exception.errorMessage, exception.extras.parceled())
+        assertThat(recreated.sealedRequestState).isEqualTo(sealedBytes)
+        assertThat(recreated.inputRequests).containsExactly(KEY_FORM, FORM_REQUEST)
     }
 
     @Test
@@ -106,6 +144,52 @@ class AppFunctionInputRequiredExceptionTest {
         val recreated = AppFunctionInputRequiredException(null, extras)
 
         assertThat(recreated.inputRequests).containsExactly(KEY_FORM, FORM_REQUEST)
+    }
+
+    @Test
+    fun create_withZeroRequestStateTtlMillis_throws() {
+        assertFailsWith<IllegalArgumentException> {
+            AppFunctionInputRequiredException(
+                inputRequests = mapOf(KEY_FORM to FORM_REQUEST),
+                requestState = PersistableBundle().apply { putString("step", "disambiguate") },
+                requestStateTtlMillis = 0L,
+            )
+        }
+    }
+
+    @Test
+    fun create_withNegativeRequestStateTtlMillis_throws() {
+        assertFailsWith<IllegalArgumentException> {
+            AppFunctionInputRequiredException(
+                inputRequests = mapOf(KEY_FORM to FORM_REQUEST),
+                requestState = PersistableBundle().apply { putString("step", "disambiguate") },
+                requestStateTtlMillis = -1L,
+            )
+        }
+    }
+
+    @Test
+    fun create_withPositiveRequestStateTtlMillis_succeeds() {
+        val exception =
+            AppFunctionInputRequiredException(
+                inputRequests = mapOf(KEY_FORM to FORM_REQUEST),
+                requestState = PersistableBundle().apply { putString("step", "disambiguate") },
+                requestStateTtlMillis = 1L,
+            )
+
+        assertThat(exception.requestStateTtlMillis).isEqualTo(1L)
+    }
+
+    @Test
+    fun create_withTtlWithoutRequestState_isIgnored() {
+        val exception =
+            AppFunctionInputRequiredException(
+                inputRequests = mapOf(KEY_FORM to FORM_REQUEST),
+                requestStateTtlMillis = 1_000L,
+            )
+
+        assertThat(exception.unsealedRequestState).isNull()
+        assertThat(exception.sealedRequestState).isNull()
     }
 
     private fun createPendingAction(): AppFunctionElicitationRequest.PendingAction {

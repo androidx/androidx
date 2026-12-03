@@ -37,4 +37,8 @@ public object Dependencies {
             null
         }
     }
+
+    @get:RequiresApi(Build.VERSION_CODES.TIRAMISU)
+    internal val requestStateSealer: RequestStateSealer
+        get() = RequestStateSealer()
 }

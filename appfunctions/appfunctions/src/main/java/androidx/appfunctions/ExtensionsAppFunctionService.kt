@@ -19,12 +19,17 @@ package androidx.appfunctions
 import android.os.Build
 import android.os.CancellationSignal
 import android.os.OutcomeReceiver
+import android.util.Log
 import androidx.annotation.CallSuper
 import androidx.annotation.MainThread
 import androidx.annotation.RequiresApi
 import androidx.appfunctions.internal.AppFunctionInventoryProvider
+import androidx.appfunctions.internal.AppFunctionLibraryConfiguration.isLoggingEnabled
 import androidx.appfunctions.internal.AppFunctionMetadataUtils.getAppFunctionMetadata
 import androidx.appfunctions.internal.CallerAccessVerifier
+import androidx.appfunctions.internal.Constants.APP_FUNCTIONS_TAG
+import androidx.appfunctions.internal.Dependencies
+import androidx.appfunctions.internal.RequestStateSealer
 import androidx.appfunctions.metadata.AppFunctionMetadata
 import com.android.extensions.appfunctions.AppFunctionException as ExtensionAppFunctionException
 import com.android.extensions.appfunctions.AppFunctionService
@@ -33,10 +38,14 @@ import com.android.extensions.appfunctions.ExecuteAppFunctionResponse as Extensi
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 import java.util.function.Consumer
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.DelicateCoroutinesApi
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
 /**
@@ -97,6 +106,7 @@ public abstract class ExtensionsAppFunctionService :
     AppFunctionService(), AppFunctionInventoryProvider {
     private lateinit var workerExecutor: ExecutorService
     private lateinit var workerCoroutineScope: CoroutineScope
+    internal var requestStateSealer: RequestStateSealer = Dependencies.requestStateSealer
 
     /**
      * Implements [AppFunctionService.onExecuteFunction] and delegates the execution to
@@ -110,6 +120,7 @@ public abstract class ExtensionsAppFunctionService :
      * @param cancellationSignal A signal to cancel the execution.
      * @param callback A callback to report back the result or error.
      */
+    @OptIn(DelicateCoroutinesApi::class)
     final override fun onExecuteFunction(
         request: ExtensionExecuteAppFunctionRequest,
         callingPackage: String,
@@ -149,12 +160,30 @@ public abstract class ExtensionsAppFunctionService :
                 callback.onError(e.toPlatformExtensionsClass())
                 return@launch
             }
+            val compatRequest =
+                try {
+                    ExecuteAppFunctionRequest.fromPlatformExtensionClass(
+                            request,
+                            appFunctionMetadata,
+                        )
+                        .unsealRequestStateIfNeeded(requestStateSealer)
+                } catch (e: AppFunctionInvalidArgumentException) {
+                    callback.onError(e.toPlatformExtensionsClass())
+                    return@launch
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    if (isLoggingEnabled) {
+                        Log.w(APP_FUNCTIONS_TAG, "Failed to prepare execute request", e)
+                    }
+                    callback.onError(
+                        AppFunctionAppUnknownException(e.message).toPlatformExtensionsClass()
+                    )
+                    return@launch
+                }
             this@ExtensionsAppFunctionService.mainExecutor.execute {
                 onExecuteFunction(
-                    ExecuteAppFunctionRequest.fromPlatformExtensionClass(
-                        request,
-                        appFunctionMetadata,
-                    ),
+                    compatRequest,
                     appFunctionMetadata,
                     delegateCancellationSignal,
                 ) { response ->
@@ -166,8 +195,34 @@ public abstract class ExtensionsAppFunctionService :
                             )
                             callback.onResult(response.toPlatformExtensionClass())
                         }
-                        is ExecuteAppFunctionResponse.Error ->
-                            callback.onError(response.error.toPlatformExtensionsClass())
+                        is ExecuteAppFunctionResponse.Error -> {
+                            val inputRequired = response.error as? AppFunctionInputRequiredException
+                            if (inputRequired?.unsealedRequestState != null) {
+                                // Switch to worker thread as sealing is expensive. Use ATOMIC so
+                                // callback.onError is still invoked even if workerCoroutineScope
+                                // is cancelled before the coroutine starts.
+                                workerCoroutineScope.launch(start = CoroutineStart.ATOMIC) {
+                                    val error =
+                                        if (isActive) {
+                                            inputRequired.sealRequestStateIfNeeded(
+                                                sealer = requestStateSealer,
+                                                functionIdentifier =
+                                                    compatRequest.functionIdentifier,
+                                                functionParameters =
+                                                    compatRequest.functionParameters,
+                                            )
+                                        } else {
+                                            AppFunctionCancelledException(
+                                                "ExtensionsAppFunctionService destroyed before " +
+                                                    "sealing request state"
+                                            )
+                                        }
+                                    callback.onError(error.toPlatformExtensionsClass())
+                                }
+                            } else {
+                                callback.onError(response.error.toPlatformExtensionsClass())
+                            }
+                        }
                     }
                 }
             }

@@ -22,6 +22,7 @@ import androidx.appfunctions.AppFunctionData
 import androidx.appfunctions.AppFunctionElicitationRequest
 import androidx.appfunctions.AppFunctionElicitationResponse
 import androidx.appfunctions.AppFunctionInputRequiredException
+import androidx.appfunctions.AppFunctionInvalidArgumentException
 import androidx.appfunctions.AppFunctionManager
 import androidx.appfunctions.AppFunctionName
 import androidx.appfunctions.AppFunctionSearchSpec
@@ -187,6 +188,141 @@ class AppFunctionElicitationTest {
         assertThat(successResponse.returnValue.getString(PROPERTY_RETURN_VALUE))
             .isEqualTo("Action finished")
     }
+
+    @Test
+    fun executeAppFunction_requestStateRoundTrip() = doBlocking {
+        assumeTrue(isDynamicIndexerAvailable(targetContext))
+        val metadata =
+            searchAppFunction(
+                "androidx.appfunctions.integration.testapp.BaseTestAppFunctionService#requestFormElicitationWithState"
+            )
+        val params =
+            AppFunctionData.Builder(metadata.parameters, metadata.packageMetadata.components)
+                .setString("query", "shopping")
+                .build()
+
+        val initialResponse =
+            appFunctionManager.executeAppFunction(
+                request = ExecuteAppFunctionRequest(metadata.packageName, metadata.id, params)
+            )
+
+        assertThat(initialResponse).isInstanceOf(ExecuteAppFunctionResponse.Error::class.java)
+        val errorResponse = initialResponse as ExecuteAppFunctionResponse.Error
+        assertThat(errorResponse.error).isInstanceOf(AppFunctionInputRequiredException::class.java)
+        val exception = errorResponse.error as AppFunctionInputRequiredException
+        val sealedState = exception.sealedRequestState
+        assertThat(sealedState).isNotNull()
+
+        val formRequest = exception.inputRequests["form"] as AppFunctionElicitationRequest.Form
+        val responseData =
+            AppFunctionData.Builder(formRequest)
+                .setString(
+                    AppFunctionElicitationResponse.FormData.PROPERTY_ELICITATION_VALUE,
+                    "Groceries",
+                )
+                .build()
+        val retryRequest =
+            ExecuteAppFunctionRequest.Builder(
+                    targetPackageName = metadata.packageName,
+                    functionIdentifier = metadata.id,
+                    functionParameters = params,
+                )
+                .setInputResponses(
+                    mapOf("form" to AppFunctionElicitationResponse.FormData(responseData))
+                )
+                .setSealedRequestState(sealedState)
+                .build()
+        assertThat(retryRequest.requestState).isNull()
+
+        val retryResponse = appFunctionManager.executeAppFunction(request = retryRequest)
+
+        assertThat(retryResponse).isInstanceOf(ExecuteAppFunctionResponse.Success::class.java)
+        val successResponse = retryResponse as ExecuteAppFunctionResponse.Success
+        assertThat(successResponse.returnValue.getString(PROPERTY_RETURN_VALUE))
+            .isEqualTo("Deleted: Groceries (step=disambiguate, attempt=1, query=shopping)")
+    }
+
+    @Test
+    fun executeAppFunction_tamperedSealedRequestState_failsWithInvalidArgument() = doBlocking {
+        assumeTrue(isDynamicIndexerAvailable(targetContext))
+        val metadata =
+            searchAppFunction(
+                "androidx.appfunctions.integration.testapp.BaseTestAppFunctionService#requestFormElicitationWithState"
+            )
+        val params =
+            AppFunctionData.Builder(metadata.parameters, metadata.packageMetadata.components)
+                .setString("query", "shopping")
+                .build()
+
+        val initialError =
+            appFunctionManager.executeAppFunction(
+                request = ExecuteAppFunctionRequest(metadata.packageName, metadata.id, params)
+            ) as ExecuteAppFunctionResponse.Error
+        val exception = initialError.error as AppFunctionInputRequiredException
+        val tampered =
+            requireNotNull(exception.sealedRequestState).copyOf().apply {
+                this[size - 1] = (this[size - 1].toInt() xor 0x01).toByte()
+            }
+
+        val retryResponse =
+            appFunctionManager.executeAppFunction(
+                request =
+                    ExecuteAppFunctionRequest.Builder(
+                            targetPackageName = metadata.packageName,
+                            functionIdentifier = metadata.id,
+                            functionParameters = params,
+                        )
+                        .setSealedRequestState(tampered)
+                        .build()
+            )
+
+        assertThat(retryResponse).isInstanceOf(ExecuteAppFunctionResponse.Error::class.java)
+        val retryError = retryResponse as ExecuteAppFunctionResponse.Error
+        assertThat(retryError.error).isInstanceOf(AppFunctionInvalidArgumentException::class.java)
+    }
+
+    @Test
+    fun executeAppFunction_mismatchedParametersWithSealedRequestState_failsWithInvalidArgument() =
+        doBlocking {
+            assumeTrue(isDynamicIndexerAvailable(targetContext))
+            val metadata =
+                searchAppFunction(
+                    "androidx.appfunctions.integration.testapp.BaseTestAppFunctionService#requestFormElicitationWithState"
+                )
+            val initialParams =
+                AppFunctionData.Builder(metadata.parameters, metadata.packageMetadata.components)
+                    .setString("query", "shopping")
+                    .build()
+
+            val initialError =
+                appFunctionManager.executeAppFunction(
+                    request =
+                        ExecuteAppFunctionRequest(metadata.packageName, metadata.id, initialParams)
+                ) as ExecuteAppFunctionResponse.Error
+            val exception = initialError.error as AppFunctionInputRequiredException
+            val sealedState = requireNotNull(exception.sealedRequestState)
+
+            val modifiedParams =
+                AppFunctionData.Builder(metadata.parameters, metadata.packageMetadata.components)
+                    .setString("query", "tax return")
+                    .build()
+            val retryResponse =
+                appFunctionManager.executeAppFunction(
+                    request =
+                        ExecuteAppFunctionRequest.Builder(
+                                targetPackageName = metadata.packageName,
+                                functionIdentifier = metadata.id,
+                                functionParameters = modifiedParams,
+                            )
+                            .setSealedRequestState(sealedState)
+                            .build()
+                )
+
+            assertThat(retryResponse).isInstanceOf(ExecuteAppFunctionResponse.Error::class.java)
+            val retryError = retryResponse as ExecuteAppFunctionResponse.Error
+            assertThat(retryError.error)
+                .isInstanceOf(AppFunctionInvalidArgumentException::class.java)
+        }
 
     private suspend fun searchAppFunction(id: String): AppFunctionMetadata {
         return appFunctionManager
