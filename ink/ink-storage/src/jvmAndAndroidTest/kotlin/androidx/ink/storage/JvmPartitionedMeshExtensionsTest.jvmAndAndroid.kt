@@ -21,7 +21,6 @@ import androidx.ink.brush.BrushFamily
 import androidx.ink.brush.InputToolType
 import androidx.ink.geometry.MutableVec
 import androidx.ink.geometry.PartitionedMesh
-import androidx.ink.strokes.ExperimentalInkEraserApi
 import androidx.ink.strokes.MutableStrokeInputBatch
 import androidx.ink.strokes.Stroke
 import androidx.ink.strokes.StrokeInput
@@ -38,7 +37,6 @@ import kotlin.test.Test
  * this just covers basic plumbing, the tests for detailed error behavior are in the KMP-common
  * tests.
  */
-@OptIn(ExperimentalInkEraserApi::class)
 class JvmPartitionedMeshExtensionsTest {
     private fun assertPartitionedMeshesAreNearEqual(
         actual: PartitionedMesh,

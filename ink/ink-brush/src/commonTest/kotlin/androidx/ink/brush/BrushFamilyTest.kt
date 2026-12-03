@@ -40,7 +40,6 @@ import kotlin.test.assertFailsWith
 
 @OptIn(
     InkInternalOnlyApi::class,
-    ExperimentalInkBrushCompatibilityApi::class,
     ExperimentalInkAnimationApi::class,
     ExperimentalInkCustomBrushApi::class,
 )

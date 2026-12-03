@@ -23,7 +23,6 @@ import androidx.ink.geometry.PartitionedMesh
 import androidx.ink.nativeloader.InkInternalOnlyApi
 import androidx.ink.nativeloader.NativeLoader
 import androidx.ink.nativeloader.UsedByNative
-import androidx.ink.strokes.ExperimentalInkEraserApi
 import java.io.InputStream
 import java.io.OutputStream
 import java.util.zip.GZIPOutputStream
@@ -32,7 +31,6 @@ import java.util.zip.GZIPOutputStream
  * Write a gzip-compressed `ink.proto.CodedModeledShape` binary proto message representing the
  * [PartitionedMesh] to the given [OutputStream].
  */
-@ExperimentalInkEraserApi
 @Throws(IOException::class)
 public fun PartitionedMesh.encode(output: OutputStream) {
     GZIPOutputStream(output).use { it.write(encodeUncompressed()) }
@@ -50,7 +48,6 @@ public fun PartitionedMesh.encode(output: OutputStream) {
  * @throws [IllegalArgumentException] [input] does not provide a valid `ink.proto.CodedModeledShape`
  *   proto message, or the corresponding [PartitionedMesh] is invalid.
  */
-@ExperimentalInkEraserApi
 @Throws(IOException::class)
 public fun PartitionedMesh.Companion.decode(input: InputStream): PartitionedMesh =
     decodeUncompressed(DecompressedBytes(input))
@@ -61,7 +58,6 @@ public fun PartitionedMesh.Companion.decode(input: InputStream): PartitionedMesh
 // overload arbitrarily, which leads to potentially very confusing behavior (e.g. decode might work
 // by coincidence at one point and then suddenly stop working when more overloads are added).
 
-@ExperimentalInkEraserApi
 public object PartitionedMeshSerialization {
     /**
      * Write a gzip-compressed `ink.proto.CodedModeledShape` binary proto message representing the

@@ -14,10 +14,6 @@ open annotation class androidx.ink.brush/ExperimentalInkBarrelTwistApi : kotlin/
     constructor <init>() // androidx.ink.brush/ExperimentalInkBarrelTwistApi.<init>|<init>(){}[0]
 }
 
-open annotation class androidx.ink.brush/ExperimentalInkBrushCompatibilityApi : kotlin/Annotation { // androidx.ink.brush/ExperimentalInkBrushCompatibilityApi|null[0]
-    constructor <init>() // androidx.ink.brush/ExperimentalInkBrushCompatibilityApi.<init>|<init>(){}[0]
-}
-
 open annotation class androidx.ink.brush/ExperimentalInkCrossPlatformRenderingApi : kotlin/Annotation { // androidx.ink.brush/ExperimentalInkCrossPlatformRenderingApi|null[0]
     constructor <init>() // androidx.ink.brush/ExperimentalInkCrossPlatformRenderingApi.<init>|<init>(){}[0]
 }
@@ -582,6 +578,8 @@ final class androidx.ink.brush/BrushFamily { // androidx.ink.brush/BrushFamily|n
         final fun <get-coats>(): kotlin.collections/List<androidx.ink.brush/BrushCoat> // androidx.ink.brush/BrushFamily.coats.<get-coats>|<get-coats>(){}[0]
     final val developerComment // androidx.ink.brush/BrushFamily.developerComment|{}developerComment[0]
         final fun <get-developerComment>(): kotlin/String // androidx.ink.brush/BrushFamily.developerComment.<get-developerComment>|<get-developerComment>(){}[0]
+    final val hasFallbacks // androidx.ink.brush/BrushFamily.hasFallbacks|{}hasFallbacks[0]
+        final fun <get-hasFallbacks>(): kotlin/Boolean // androidx.ink.brush/BrushFamily.hasFallbacks.<get-hasFallbacks>|<get-hasFallbacks>(){}[0]
     final val inputModel // androidx.ink.brush/BrushFamily.inputModel|{}inputModel[0]
         final fun <get-inputModel>(): androidx.ink.brush/BrushFamily.InputModel // androidx.ink.brush/BrushFamily.inputModel.<get-inputModel>|<get-inputModel>(){}[0]
 

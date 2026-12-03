@@ -21,7 +21,6 @@ import androidx.ink.brush.BrushFamily
 import androidx.ink.brush.InputToolType
 import androidx.ink.geometry.MutableVec
 import androidx.ink.geometry.PartitionedMesh
-import androidx.ink.strokes.ExperimentalInkEraserApi
 import androidx.ink.strokes.ImmutableStrokeInputBatch
 import androidx.ink.strokes.MutableStrokeInputBatch
 import androidx.ink.strokes.Stroke
@@ -37,7 +36,7 @@ import okio.GzipSink
 import okio.buffer
 import okio.use
 
-@OptIn(ExperimentalEncodingApi::class, ExperimentalInkEraserApi::class)
+@OptIn(ExperimentalEncodingApi::class)
 class PartitionedMeshExtensionsTest {
     private val testBrush = Brush(family = BrushFamily(), size = 10f, epsilon = 0.1f)
 
