@@ -42,6 +42,16 @@
     <string name="cuj_input_move_resize_test">InteractableComponent Test Case</string>
     <string name="cuj_movable_component_test">MovableComponent Test Case</string>
     <string name="cuj_resizeable_component_test">ResizableComponent Test Case</string>
+    <string name="cuj_rotatable_component_test">RotatableComponent Test Case</string>
+    <!-- rotatable -->
+    <string name="rotatable_panel_text" description="Title shown on the rotatable test control panel. [CHAR_LIMIT=30]">Rotatable Geometry</string>
+    <string name="rotatable_panel_instructions" description="Instructions shown on the rotatable test control panel. [CHAR_LIMIT=NONE]">Pinch the geometry and drag to rotate it. Horizontal drag = yaw, vertical drag = pitch. Pinch the footprint to move, footprint handles to scale.</string>
+    <string name="enable_rotatable_component" description="Label for the switch that attaches or detaches the RotatableComponent. [CHAR_LIMIT=40]">Enable RotatableComponent</string>
+    <string name="rotatable_enable_movable_component" description="Label for the switch that attaches or detaches a system MovableComponent. [CHAR_LIMIT=40]">Enable MovableComponent (system)</string>
+    <string name="rotatable_enable_resizable_component" description="Label for the switch that attaches or detaches a ResizableComponent. [CHAR_LIMIT=40]">Enable ResizableComponent</string>
+    <string name="rotatable_reset_pose" description="Label for the button that resets the model pose and scale from the app side. [CHAR_LIMIT=30]">Reset pose (app side)</string>
+    <string name="rotatable_reset_rotation" description="Label for the button that resets the rotation through RotatableComponent.reset(). [CHAR_LIMIT=40]">Reset rotation (RotatableComponent)</string>
+    <string name="rotatable_use_mesh_entity" description="Label for the switch that replaces the glTF model with a cube MeshEntity. [CHAR_LIMIT=40]">Use MeshEntity (cube) instead of glTF</string>
     <string name="cuj_spatial_audio_test">Spatial Audio Point Source Test Case</string>
     <string name="cuj_spatial_audio_ambisonic_test">Spatial Audio Ambisonic/SoundField Test Case</string>
     <string name="cuj_spatial_audio_setting_pointsourceparams_test">Spatial Audio Setting PointSourceParams Test Case</string>

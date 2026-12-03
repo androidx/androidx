@@ -110,6 +110,9 @@
             android:name=".movable.MovableActivity"
             android:exported="true" />
         <activity
+            android:name=".rotatable.RotatableActivity"
+            android:exported="true" />
+        <activity
             android:name=".inputmoveresize.InputMoveResizeTestActivity"
             android:configChanges="screenSize|smallestScreenSize|orientation|screenLayout"
             android:exported="true" />
