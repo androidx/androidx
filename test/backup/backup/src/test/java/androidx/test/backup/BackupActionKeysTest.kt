@@ -103,6 +103,15 @@ class BackupActionKeysTest {
         assertEquals("failed_call", StorageBatchAction.KEY_FAILED_CALL)
     }
 
+    /** The host keeps the token of the run that it waits for in this file of the app. */
+    @Test
+    fun runTokenFileMatchesTheWireProtocol() {
+        assertEquals(
+            "/data/local/tmp/backup_run_com.example.app.token",
+            BackupRestoreTestRunner.runTokenFilePath("com.example.app"),
+        )
+    }
+
     /** Input and output vocabularies are disjoint, so a key is never ambiguous. */
     @Test
     fun inputAndOutputKeysDoNotOverlap() {

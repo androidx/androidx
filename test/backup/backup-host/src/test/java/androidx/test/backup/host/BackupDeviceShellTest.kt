@@ -32,6 +32,7 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
+import kotlin.time.measureTime
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancelAndJoin
@@ -716,7 +717,7 @@ class BackupDeviceShellTest {
 
         shell.clearPackageData("com.example.app")
 
-        assertEquals(listOf("pm clear com.example.app"), device.commands)
+        assertEquals(listOf("am stack list", "pm clear com.example.app"), device.commands)
     }
 
     @Test
@@ -750,6 +751,156 @@ class BackupDeviceShellTest {
 
         val e = assertFailsWith<IOException> { runBlocking { shell.clearPackageData(PACKAGE) } }
         assertEquals("Failed to clear app data for $PACKAGE (exit code 1): Failed", e.message)
+    }
+
+    /** A clear that removes no task of the app has nothing to wait for. */
+    @Test
+    fun clearPackageDataReturnsAtOnceWhenTheAppHasNoTask() = runBlocking {
+        onClearedDevice { taskList("com.example.other/com.example.other.MainActivity") }
+
+        shell.clearPackageData(PACKAGE)
+
+        assertEquals(listOf("am stack list", "pm clear $PACKAGE"), device.commands)
+    }
+
+    /**
+     * The device can kill the processes of the app up to a time limit after the clear, also when
+     * the task has left the task list by then, as it has when the clear returns late.
+     */
+    @Test
+    fun clearPackageDataWaitsOutTheSettleTimeAfterItRemovedATask() = runBlocking {
+        val shell = shellWithTaskRemoval(settleTime = 300.milliseconds, timeout = 5.seconds)
+        var listings = 0
+        onClearedDevice { if (++listings == 1) taskList(TASK) else taskList() }
+
+        val elapsed = measureTime { shell.clearPackageData(PACKAGE) }
+
+        assertEquals(listOf("am stack list", "pm clear $PACKAGE", "am stack list"), device.commands)
+        assertTrue(elapsed >= 300.milliseconds, "Returned after $elapsed")
+    }
+
+    /** The device kills the processes of the app when the last activity of the task is gone. */
+    @Test
+    fun clearPackageDataWaitsUntilTheTaskIsGone() = runBlocking {
+        val shell = shellWithTaskRemoval(settleTime = 1.milliseconds, timeout = 5.seconds)
+        var listings = 0
+        onClearedDevice { if (++listings <= 3) taskList(TASK) else taskList() }
+
+        shell.clearPackageData(PACKAGE)
+
+        assertEquals(4, listings)
+        assertEquals("am stack list", device.commands.last())
+    }
+
+    @Test
+    fun clearPackageDataGivesUpOnATaskThatStays() = runBlocking {
+        val shell = shellWithTaskRemoval(settleTime = 50.milliseconds, timeout = 300.milliseconds)
+        onClearedDevice { taskList(TASK) }
+
+        val (elapsed, warnings) = warningsOf { measureTime { shell.clearPackageData(PACKAGE) } }
+
+        assertTrue(elapsed >= 300.milliseconds, "Returned after $elapsed")
+        assertEquals(
+            listOf("$PACKAGE still has a task 300ms after its data was cleared."),
+            warnings,
+        )
+    }
+
+    /** A clear that fails removes no task. */
+    @Test
+    fun clearPackageDataDoesNotWaitWhenPmClearFails() {
+        device.onShell { command ->
+            if (command == "am stack list") shellOutput(taskList(TASK))
+            else shellOutput(stderr = "Failed\n", exitCode = 1)
+        }
+
+        assertFailsWith<IOException> { runBlocking { shell.clearPackageData(PACKAGE) } }
+
+        assertEquals(listOf("am stack list", "pm clear $PACKAGE"), device.commands)
+    }
+
+    /** A task belongs to the app that started it, whatever is on top of it now. */
+    @Test
+    fun clearPackageDataWaitsForATaskThatTheAppStarted() = runBlocking {
+        val tasksOfTheApp =
+            listOf(
+                TASK,
+                "$PACKAGE/com.example.library.SharedActivity",
+                // A task without an activity is listed with its package alone.
+                PACKAGE,
+                "$TASK bounds=[0,0][1080,2400] userId=0 visible=true topActivity=" +
+                    "ComponentInfo{com.android.permissioncontroller/" +
+                    "com.android.permissioncontroller.permission.ui.GrantPermissionsActivity}",
+            )
+        for (task in tasksOfTheApp) {
+            val shell = shellWithTaskRemoval(settleTime = 1.milliseconds, timeout = 5.seconds)
+            var listings = 0
+            onClearedDevice { if (++listings == 1) taskList(task) else taskList() }
+
+            shell.clearPackageData(PACKAGE)
+
+            assertEquals(2, listings, task)
+        }
+    }
+
+    @Test
+    fun clearPackageDataDoesNotWaitForTheTasksOfOtherApps() = runBlocking {
+        var listings = 0
+        onClearedDevice {
+            listings++
+            taskList(
+                "${PACKAGE}2/${PACKAGE}2.MainActivity",
+                "$PACKAGE.debug/$PACKAGE.MainActivity",
+                "com.example/$PACKAGE.MainActivity",
+                "unknown",
+                // An activity of the app on top of the task of another app.
+                "com.example.other/com.example.other.MainActivity bounds=[0,0][1080,2400] " +
+                    "userId=0 visible=true topActivity=ComponentInfo{$TASK}",
+            )
+        }
+
+        shell.clearPackageData(PACKAGE)
+
+        assertEquals(1, listings)
+    }
+
+    @Test
+    fun writeLineReplacesTheFileWithTheLineForTheShellUserOnly() = runBlocking {
+        shell.writeLine("/data/local/tmp/a file", "it's")
+
+        assertEquals(
+            listOf(
+                "umask 077; rm -f -- '/data/local/tmp/a file' && " +
+                    "printf '%s\\n' 'it'\\''s' > '/data/local/tmp/a file'"
+            ),
+            device.commands,
+        )
+    }
+
+    @Test
+    fun writeLineWritesFlagLikeStringsSafely() = runBlocking {
+        shell.writeLine("/data/local/tmp/flag.token", "-n")
+
+        assertEquals(
+            listOf(
+                "umask 077; rm -f -- '/data/local/tmp/flag.token' && " +
+                    "printf '%s\\n' '-n' > '/data/local/tmp/flag.token'"
+            ),
+            device.commands,
+        )
+    }
+
+    @Test
+    fun writeLineThrowsWhenTheFileCannotBeWritten() {
+        device.onShell {
+            shellOutput(stderr = "sh: can't create /x: Read-only file system\n", exitCode = 1)
+        }
+
+        val e = assertFailsWith<IOException> { runBlocking { shell.writeLine("/x", "line") } }
+        assertEquals(
+            "Failed to write /x (exit code 1): sh: can't create /x: Read-only file system",
+            e.message,
+        )
     }
 
     @Test
@@ -1119,6 +1270,70 @@ class BackupDeviceShellTest {
         assertEquals(listOf("adb -s $FAKE_SERIAL shell echo trace"), messages)
     }
 
+    /**
+     * Returns a shell of the device that takes the device to be done with a removed task
+     * [settleTime] after a data clear, and waits for the task to go until [timeout] after it.
+     */
+    private fun shellWithTaskRemoval(
+        settleTime: kotlin.time.Duration,
+        timeout: kotlin.time.Duration,
+    ) = BackupDeviceShell(device.session, FAKE_SERIAL, settleTime, timeout)
+
+    /** Answers `pm clear` with success, and each `am stack list` with what [taskList] returns. */
+    private fun onClearedDevice(taskList: () -> String) {
+        device.onShell { command ->
+            when {
+                command.startsWith("pm clear ") -> shellOutput("Success\n")
+                command == "am stack list" -> shellOutput(taskList())
+                else -> null
+            }
+        }
+    }
+
+    /**
+     * Returns what `am stack list` prints, in the form of an API 34 device, for the task of the
+     * launcher and a task for each of [tasks]: the activity or the package that started the task,
+     * and optionally the rest of its line.
+     */
+    private fun taskList(vararg tasks: String): String {
+        val launcher = "com.android.launcher3/com.android.launcher3.uioverrides.QuickstepLauncher"
+        return (listOf(launcher) + tasks)
+            .mapIndexed { index, task ->
+                val id = index + 1
+                val line =
+                    if (task.contains(' ')) task
+                    else "$task bounds=[0,0][1080,2400] userId=0 visible=false"
+                "RootTask id=$id bounds=[0,0][1080,2400] displayId=0 userId=0\n" +
+                    " configuration={1.0 310mcc260mnc [en_US] ldltr sw411dp w411dp h914dp 420dpi " +
+                    "nrml long port finger qwerty/v/v dpad/v winConfig={ mBounds=Rect(0, 0 - " +
+                    "1080, 2400) mWindowingMode=fullscreen} s.36}\n" +
+                    "  taskId=$id: $line\n"
+            }
+            .joinToString("\n")
+    }
+
+    /** Runs [block], and returns its result with the warnings that the shell logged in it. */
+    private inline fun <T> warningsOf(block: () -> T): Pair<T, List<String>> {
+        val logger = Logger.getLogger(BackupDeviceShell::class.java.name)
+        val warnings = mutableListOf<String>()
+        val handler =
+            object : Handler() {
+                override fun publish(record: LogRecord) {
+                    if (record.level == Level.WARNING) warnings += record.message.orEmpty()
+                }
+
+                override fun flush() {}
+
+                override fun close() {}
+            }
+        logger.addHandler(handler)
+        try {
+            return block() to warnings
+        } finally {
+            logger.removeHandler(handler)
+        }
+    }
+
     /** Answers `date +%s` with [epochSeconds] and logcat dumps with [logcat]. */
     private fun onDeviceClock(
         epochSeconds: Long = DEVICE_EPOCH_SECONDS,
@@ -1208,6 +1423,9 @@ class BackupDeviceShellTest {
 
     private companion object {
         const val PACKAGE = "com.example.app"
+
+        /** The task of [PACKAGE] as `am stack list` names it: by the activity that started it. */
+        const val TASK = "$PACKAGE/$PACKAGE.MainActivity"
         val STAGED_APK = Regex("""/data/local/tmp/backup_test_[0-9a-f-]{36}\.apk""")
         const val RESOLVE_OUTPUT_PREFIX =
             "priority=0 preferredOrder=0 match=0x108000 specificIndex=-1 isDefault=true\n"

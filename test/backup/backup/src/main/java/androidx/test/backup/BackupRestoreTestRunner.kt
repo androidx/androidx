@@ -23,6 +23,8 @@ import android.content.Context
 import android.os.Bundle
 import android.os.Debug
 import android.os.ParcelFileDescriptor
+import android.os.RemoteException
+import android.util.Log
 import androidx.test.platform.app.InstrumentationRegistry
 import java.io.IOException
 import java.io.PrintWriter
@@ -45,6 +47,11 @@ import org.json.JSONObject
  * transaction goes back in parts, each sent as an instrumentation status, which `am instrument`
  * prints before the final result.
  *
+ * The device can start the runner after the host has stopped waiting for it, in a process of the
+ * app that was started for something else. The host therefore gives each run a token, and keeps
+ * that token in a device file for as long as it waits for the run. The runner executes the action
+ * only if it can read its own token from that file as the shell user.
+ *
  * NOTE: This class MUST remain public. Custom `Instrumentation` subclasses must be public because
  * the Android operating system platform's system server (`system_server` via
  * `ActivityManagerService`) dynamically loads and instantiates the instrumentation class via
@@ -64,19 +71,33 @@ public class BackupRestoreTestRunner : Instrumentation() {
 
     override fun onStart() {
         super.onStart()
-        finish(
-            Activity.RESULT_OK,
+        var shellFailure: RuntimeException? = null
+        val results =
             runAction(
                 arguments,
                 context,
                 targetContext,
-                readFile = { path -> readFileAsShell(this, path) },
+                readFile = { path ->
+                    try {
+                        readFileAsShell(this, path)
+                    } catch (e: RuntimeException) {
+                        shellFailure = e
+                        throw e
+                    }
+                },
                 sendStatus = ::sendStatus,
-            ),
+            )
+        endRun(
+            results,
+            shellFailure,
+            finish = { finish(Activity.RESULT_OK, results) },
+            sendStatus = ::sendStatus,
         )
     }
 
     internal companion object {
+        private const val TAG = "BackupRestoreTestRunner"
+
         /** The argument naming the fully-qualified class of the action to run. */
         private const val KEY_ACTION_CLASS = "actionClass"
 
@@ -89,12 +110,19 @@ public class BackupRestoreTestRunner : Instrumentation() {
          */
         private const val KEY_ARGS_FILE = "argsFile"
 
+        /**
+         * The argument with the token of this run, which the host also keeps in the run token file
+         * of the app while it waits for the run. Without it, as from an older host, the action runs
+         * unconditionally.
+         */
+        private const val KEY_RUN_TOKEN = "runToken"
+
         /** An argument that older hosts send, which the runner ignores. */
         private const val KEY_REDIRECT_DIR = "redirect_dir"
 
         /** The arguments that the runner reads itself, which are not passed to the action. */
         private val RUNNER_KEYS =
-            setOf(KEY_ACTION_CLASS, KEY_DEBUG, KEY_ARGS_FILE, KEY_REDIRECT_DIR)
+            setOf(KEY_ACTION_CLASS, KEY_DEBUG, KEY_ARGS_FILE, KEY_RUN_TOKEN, KEY_REDIRECT_DIR)
 
         /** The result bundle key enclosing the JSON-serialized execution outcome. */
         private const val KEY_RESULT_JSON = "resultJson"
@@ -110,6 +138,9 @@ public class BackupRestoreTestRunner : Instrumentation() {
 
         /** The code of the statuses that carry the parts of a result. */
         private const val RESULT_PART_STATUS_CODE = 1
+
+        /** The code of the status that carries the result of a run that can't finish. */
+        private const val UNFINISHED_RESULT_STATUS_CODE = 2
 
         /**
          * The maximum length, in characters, of a result in one Binder transaction. A Bundle holds
@@ -185,6 +216,17 @@ public class BackupRestoreTestRunner : Instrumentation() {
                         errorMessage = "No actionClass parameter specified.",
                     )
 
+            val runToken = arguments.getString(KEY_RUN_TOKEN)
+            if (runToken != null) {
+                val obstacle = runObstacle(runToken, targetContext.packageName, readFile)
+                if (obstacle != null) {
+                    return outcome(
+                        isSuccess = false,
+                        errorMessage = "Did not run $actionClassName: $obstacle",
+                    )
+                }
+            }
+
             if (arguments.getString(KEY_DEBUG).toBoolean()) {
                 Debug.waitForDebugger()
             }
@@ -248,6 +290,88 @@ public class BackupRestoreTestRunner : Instrumentation() {
                 )
             }
         }
+
+        /**
+         * Returns why the run with [runToken] must not execute its action, or null if the host is
+         * waiting for it: the run token file of the app [packageName] holds [runToken].
+         *
+         * A file that can't be read counts as one without the token. The host deletes the file when
+         * it stops waiting. The read as the shell user also fails once the host has dropped the `am
+         * instrument` call that started the run, and while UiAutomation, through which the
+         * instrumentation reaches the shell, does not connect.
+         */
+        private fun runObstacle(
+            runToken: String,
+            packageName: String,
+            readFile: (path: String) -> String,
+        ): String? {
+            val path = runTokenFilePath(packageName)
+            val awaitedToken =
+                try {
+                    readFile(path).trim()
+                } catch (e: IOException) {
+                    return "the host is not waiting for this run (${e.message})."
+                } catch (e: Exception) {
+                    return "the run token can't be read as the shell user (${e.message ?: e}). " +
+                        "Another UiAutomation session on the device, such as the one of a UI " +
+                        "test, can be the cause."
+                }
+            return if (awaitedToken == runToken) {
+                null
+            } else {
+                "the host is waiting for another run ($path does not hold the token of this one)."
+            }
+        }
+
+        /**
+         * Ends a run that has the result bundle [results].
+         *
+         * A run ends with [finish], which reports the results and stops the app. That is not
+         * possible after [shellFailure], with which UiAutomation failed during a read as the shell
+         * user: an instrumentation can't finish with a UiAutomation connection that failed. What
+         * the run does instead depends on the `am instrument` call that started it:
+         * - The call is gone, which a [RemoteException] behind the failure tells. There is nobody
+         *   to report to, and the process belongs to whatever started it, such as a launch or a
+         *   backup of the app, so the run ends without stopping it.
+         * - The call is there, so the host is waiting. The run sends it the results in a status,
+         *   and then ends its process by throwing, which the device reports as a crash.
+         *
+         * @throws IllegalStateException to end the process of a run that can't finish while the
+         *   host waits for it
+         */
+        internal fun endRun(
+            results: Bundle,
+            shellFailure: RuntimeException?,
+            finish: () -> Unit,
+            sendStatus: (resultCode: Int, results: Bundle) -> Unit,
+        ) {
+            when {
+                shellFailure == null -> finish()
+                // UiAutomation runs in the process of the `am instrument` call, and a call to a
+                // process that is gone fails with a RemoteException.
+                generateSequence<Throwable>(shellFailure) { it.cause }
+                    .any { it is RemoteException } ->
+                    Log.w(
+                        TAG,
+                        "The host has dropped this run. Leaving the process as it is.",
+                        shellFailure,
+                    )
+                else -> {
+                    sendStatus(UNFINISHED_RESULT_STATUS_CODE, results)
+                    throw IllegalStateException(
+                        "Ending the process: the run can't finish, because UiAutomation failed.",
+                        shellFailure,
+                    )
+                }
+            }
+        }
+
+        /**
+         * Returns the device path of the run token file of the app [packageName], where the host
+         * keeps the token of the run that it is waiting for.
+         */
+        internal fun runTokenFilePath(packageName: String): String =
+            "/data/local/tmp/backup_run_$packageName.token"
 
         /** Returns the error message that reports [e], which an action threw. */
         internal fun thrownMessage(e: Throwable): String =

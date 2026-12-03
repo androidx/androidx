@@ -36,11 +36,14 @@ import kotlinx.serialization.json.jsonPrimitive
  * @property inlinePayload the action's payload as a JSON object string, if the runner printed it
  * @property payloadPath the device file holding the action's payload, if a runner of an earlier
  *   version wrote it to one
+ * @property neverStarted whether the device reported, instead of a result, that the process of the
+ *   runner did not come up, so that the action did not run at all
  */
 internal class BackupRunnerReport(
     val runnerFailure: BackupActionResult.Failure?,
     val inlinePayload: String?,
     val payloadPath: String?,
+    val neverStarted: Boolean = false,
 ) {
 
     /** Returns the result of [actionClassName], given its payload as a JSON object string. */
@@ -120,14 +123,39 @@ internal class BackupRunnerReport(
         /** Start of the line on which `am instrument` prints the result of the runner. */
         private const val RESULT_LINE_PREFIX = "INSTRUMENTATION_RESULT: resultJson="
 
+        /**
+         * Start of the line of the status in which the runner sends its result when it can't end
+         * its run with one. The device then reports that the process of the runner crashed.
+         */
+        private const val RESULT_STATUS_PREFIX = "INSTRUMENTATION_STATUS: resultJson="
+
         /** Start of the line of a status that carries one part of a result sent in parts. */
         private const val RESULT_PART_PREFIX = "INSTRUMENTATION_STATUS: resultPart="
 
         /** Start of the result line with the number of parts of a result sent in parts. */
         private const val RESULT_PARTS_PREFIX = "INSTRUMENTATION_RESULT: resultParts="
 
+        /**
+         * Start of the status line with the number of parts of a result sent in parts when the
+         * runner can't end its run with a result.
+         */
+        private const val RESULT_STATUS_PARTS_PREFIX = "INSTRUMENTATION_STATUS: resultParts="
+
         /** Start of the result line with the length of a result sent in parts. */
         private const val RESULT_LENGTH_PREFIX = "INSTRUMENTATION_RESULT: resultLength="
+
+        /**
+         * Start of the status line with the length of a result sent in parts when the runner can't
+         * end its run with a result.
+         */
+        private const val RESULT_STATUS_LENGTH_PREFIX = "INSTRUMENTATION_STATUS: resultLength="
+
+        /**
+         * The result line that `am instrument` prints when the process that it started for the
+         * runner was gone before it attached to the system, which is before any code of the app or
+         * of the runner ran in it.
+         */
+        private const val NEVER_ATTACHED_LINE = "INSTRUMENTATION_RESULT: shortMsg=failed to attach"
 
         /** Number of characters of the runner's output that a failure message shows. */
         private const val MAX_SHOWN_OUTPUT_CHARS = 8 * 1024
@@ -142,27 +170,30 @@ internal class BackupRunnerReport(
          * Decodes the output of an `am instrument` run of the runner.
          *
          * The runner prints a result that is too large for one Binder transaction in parts, as
-         * statuses, before a final result that names how many parts there are.
+         * statuses, before a final result that names how many parts there are. A runner that can't
+         * end its run with a result prints it in a status instead.
          *
          * Output that carries no result, a result with missing parts, or a result that is not valid
-         * JSON, is reported as a [runnerFailure] with no payload.
+         * JSON, is reported as a [runnerFailure] with no payload. Output that carries no result
+         * because the process of the runner did not come up is also [neverStarted]; a process that
+         * crashed later is not, since the action can have run in it.
          */
         fun parse(stdout: String): BackupRunnerReport {
             val lines = stdout.lines()
             val inlineJson =
-                lines
-                    .firstOrNull { it.startsWith(RESULT_LINE_PREFIX) }
-                    ?.removePrefix(RESULT_LINE_PREFIX)
-                    ?.trim()
+                lines.valueAfter(RESULT_LINE_PREFIX).takeUnless { it.isNullOrEmpty() }
+                    ?: lines.valueAfter(RESULT_STATUS_PREFIX)
             val json =
                 if (!inlineJson.isNullOrEmpty()) {
                     inlineJson
                 } else {
                     val partCount =
                         lines.valueAfter(RESULT_PARTS_PREFIX)?.toIntOrNull()
+                            ?: lines.valueAfter(RESULT_STATUS_PARTS_PREFIX)?.toIntOrNull()
                             ?: return failed(
                                 "No execution result was received from device. " +
-                                    shownOutput("stdout", stdout)
+                                    shownOutput("stdout", stdout),
+                                neverStarted = lines.any { it.trim() == NEVER_ATTACHED_LINE },
                             )
                     // Parts are never trimmed: one can start or end within a JSON string.
                     val parts =
@@ -170,7 +201,9 @@ internal class BackupRunnerReport(
                             .filter { it.startsWith(RESULT_PART_PREFIX) }
                             .map { it.removePrefix(RESULT_PART_PREFIX) }
                     val joined = parts.joinToString("")
-                    val length = lines.valueAfter(RESULT_LENGTH_PREFIX)?.toIntOrNull()
+                    val length =
+                        lines.valueAfter(RESULT_LENGTH_PREFIX)?.toIntOrNull()
+                            ?: lines.valueAfter(RESULT_STATUS_LENGTH_PREFIX)?.toIntOrNull()
                     if (parts.size != partCount || (length != null && joined.length != length)) {
                         return failed(
                             "Received ${parts.size} of the $partCount parts of the result from " +
@@ -234,11 +267,12 @@ internal class BackupRunnerReport(
         fun parseOverflowFile(content: String): String =
             Json.parseToJsonElement(content).jsonObject.string(KEY_PAYLOAD_JSON) ?: ""
 
-        private fun failed(message: String) =
+        private fun failed(message: String, neverStarted: Boolean = false) =
             BackupRunnerReport(
                 runnerFailure = BackupActionResult.Failure(message),
                 inlinePayload = null,
                 payloadPath = null,
+                neverStarted = neverStarted,
             )
 
         private fun JsonObject.string(key: String): String? =

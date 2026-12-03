@@ -427,8 +427,8 @@ public sealed class StorageDomain {
      *   verifies the data after the restore
      * @property populateArgs arguments for [populateAction], as
      *   [BackupRestoreController.runOnDevice] takes them. The keys `actionClass`, `argsFile`,
-     *   `debug` and `redirect_dir` are reserved for the runner; with one of them, construction
-     *   fails with an [IllegalArgumentException]. The domain keeps a copy of it.
+     *   `debug`, `redirect_dir` and `runToken` are reserved for the runner; with one of them,
+     *   construction fails with an [IllegalArgumentException]. The domain keeps a copy of it.
      * @property verifyArgs arguments for [verifyAction]. The same keys are reserved; with one of
      *   them, construction fails with an [IllegalArgumentException]. The domain keeps a copy of it.
      */
