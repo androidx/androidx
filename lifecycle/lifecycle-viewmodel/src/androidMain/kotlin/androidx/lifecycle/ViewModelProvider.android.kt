@@ -317,10 +317,14 @@ private constructor(private val impl: ViewModelProviderImpl) {
              */
             @JvmStatic
             public fun getInstance(application: Application): AndroidViewModelFactory {
-                if (_instance == null) {
-                    _instance = AndroidViewModelFactory(application)
+                val current = _instance
+                // Recreate when application changes (e.g. across Robolectric tests in one JVM).
+                if (current == null || current.application !== application) {
+                    val newInstance = AndroidViewModelFactory(application)
+                    _instance = newInstance
+                    return newInstance
                 }
-                return _instance!!
+                return current
             }
 
             /**
