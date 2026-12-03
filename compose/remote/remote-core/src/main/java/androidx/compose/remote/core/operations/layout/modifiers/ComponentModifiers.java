@@ -705,7 +705,8 @@ public class ComponentModifiers extends PaintOperation
         }
         float w = width;
         float h = height;
-        for (ModifierOperation op : mList) {
+        for (int i = 0; i < mList.size(); i++) {
+            ModifierOperation op = mList.get(i);
             if (op instanceof DecoratorComponent) {
                 ((DecoratorComponent) op).layout(context, component, w, h);
             }
