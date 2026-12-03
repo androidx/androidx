@@ -1802,14 +1802,23 @@ public class LinearLayoutCompat extends ViewGroup {
     public static class LayoutParams extends LinearLayout.LayoutParams {
 
         /**
-         * {@inheritDoc}
+         * Creates a new set of layout parameters with the specified context and attributes.
+         *
+         * @param c the application environment
+         * @param attrs the set of attributes from which to extract the layout
+         *              parameters' values
          */
         public LayoutParams(Context c, AttributeSet attrs) {
             super(c, attrs);
         }
 
         /**
-         * {@inheritDoc}
+         * Creates a new set of layout parameters with the specified width and height.
+         *
+         * @param width the width, either {@link #MATCH_PARENT},
+         *        {@link #WRAP_CONTENT} or a fixed size in pixels
+         * @param height the height, either {@link #MATCH_PARENT},
+         *        {@link #WRAP_CONTENT} or a fixed size in pixels
          */
         public LayoutParams(int width, int height) {
             super(width, height);
