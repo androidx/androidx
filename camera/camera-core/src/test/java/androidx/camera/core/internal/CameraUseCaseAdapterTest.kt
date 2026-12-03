@@ -219,6 +219,80 @@ class CameraUseCaseAdapterTest {
     }
 
     @Test
+    fun previewEffectWithPreviewAndVideoSharing_effectNotAppliedToVideo() {
+        // Arrange: an effect that only targets Preview.
+        adapter.effects = listOf(previewEffect)
+
+        // Act: bind use cases that can only be supported with StreamSharing for Preview and
+        // VideoCapture.
+        adapter.addUseCases(setOf(preview, video, image))
+
+        // Assert: the effect is applied to the Preview child, not to the stream that is also
+        // shared with VideoCapture.
+        val streamSharing = adapter.getStreamSharing()
+        assertThat(streamSharing.children).containsExactly(preview, video)
+        assertThat(streamSharing.effect).isNull()
+        assertThat(preview.effect).isEqualTo(previewEffect)
+        assertThat(video.effect).isNull()
+    }
+
+    @Test
+    fun previewAndVideoEffectsWithSharing_eachChildGetsOwnEffect() {
+        // Arrange: different effects for Preview and VideoCapture.
+        adapter.effects = listOf(previewEffect, videoEffect)
+
+        // Act: bind use cases that can only be supported with StreamSharing for Preview and
+        // VideoCapture.
+        adapter.addUseCases(setOf(preview, video, image))
+
+        // Assert: each child gets only its own effect.
+        val streamSharing = adapter.getStreamSharing()
+        assertThat(streamSharing.children).containsExactly(preview, video)
+        assertThat(streamSharing.effect).isNull()
+        assertThat(preview.effect).isEqualTo(previewEffect)
+        assertThat(video.effect).isEqualTo(videoEffect)
+    }
+
+    @Test
+    fun previewEffectWithVideoCaptureOnlyUnderExtensions_effectNotAppliedToVideo() {
+        // Arrange: enable Extensions (which forces StreamSharing even for VideoCapture alone) and
+        // configure an effect targeting only Preview.
+        val adapter =
+            createCameraUseCaseAdapter(
+                fakeCamera,
+                createCoexistingRequiredRuleCameraConfig(FakeSessionProcessor()),
+            )
+        adapter.effects = listOf(previewEffect)
+
+        // Act: bind only VideoCapture.
+        adapter.addUseCases(setOf(video))
+
+        // Assert: the Preview-only effect is not applied to StreamSharing or VideoCapture.
+        val streamSharing = adapter.getStreamSharing()
+        assertThat(streamSharing.children).containsExactly(video)
+        assertThat(streamSharing.effect).isNull()
+        assertThat(video.effect).isNull()
+    }
+
+    @Test
+    fun previewEffectWithMultiplePreviewsAndVideoSharing_effectNotAppliedToVideo() {
+        // Arrange: 2 Previews + VideoCapture under forced sharing with a Preview-only effect.
+        val preview2 = Preview.Builder().build()
+        adapter.effects = listOf(previewEffect)
+
+        // Act: bind use cases that force StreamSharing across Preview1, Preview2, and VideoCapture.
+        adapter.addUseCases(setOf(preview, preview2, video, image))
+
+        // Assert: StreamSharing declines the PREVIEW-only effect so VideoCapture is not affected
+        // (sharing a Preview-only effect across multiple Previews under forced video sharing is
+        // outside 1-level StreamSharing scope).
+        val streamSharing = adapter.getStreamSharing()
+        assertThat(streamSharing.children).containsExactly(preview, preview2, video)
+        assertThat(streamSharing.effect).isNull()
+        assertThat(video.effect).isNull()
+    }
+
+    @Test
     fun attachOneVideoCapture_streamSharingNotEnabled() {
         adapter.addUseCases(setOf(video, image))
         // Assert: StreamSharing is not bound.
@@ -1444,6 +1518,39 @@ class CameraUseCaseAdapterTest {
             )
             .isTrue()
         assertThat(video.effect).isEqualTo(videoEffectWithValidator)
+    }
+
+    @Test
+    fun previewEffectWithValidatorAndPreviewVideoSharing_streamSharingRecreatedWhenAdded() {
+        // Arrange: bind preview, video, and image so StreamSharing is created without effects.
+        adapter.addUseCases(setOf(preview, video, image))
+        val initialStreamSharing = adapter.getStreamSharing()
+        assertThat(initialStreamSharing.hasSameChildrenEffectResolutionValidators(emptyList()))
+            .isTrue()
+
+        // Act: configure a Preview-only effect with a resolution validator and add analysis.
+        val previewValidator = androidx.core.util.Predicate<Size> { true }
+        val previewEffectWithValidator =
+            object : FakeSurfaceEffect(PREVIEW, surfaceProcessorInternal) {
+                override fun getResolutionValidator() = previewValidator
+            }
+        adapter.effects = listOf(previewEffectWithValidator)
+        adapter.addUseCases(setOf(analysis))
+
+        // Assert: StreamSharing is recreated with the updated validator applied only to Preview.
+        val updatedStreamSharing = adapter.getStreamSharing()
+        assertThat(updatedStreamSharing).isNotSameInstanceAs(initialStreamSharing)
+        assertThat(updatedStreamSharing.hasSameChildrenEffectResolutionValidators(emptyList()))
+            .isFalse()
+        assertThat(
+                updatedStreamSharing.hasSameChildrenEffectResolutionValidators(
+                    listOf(previewEffectWithValidator)
+                )
+            )
+            .isTrue()
+        assertThat(updatedStreamSharing.effect).isNull()
+        assertThat(preview.effect).isEqualTo(previewEffectWithValidator)
+        assertThat(video.effect).isNull()
     }
 
     @Test
