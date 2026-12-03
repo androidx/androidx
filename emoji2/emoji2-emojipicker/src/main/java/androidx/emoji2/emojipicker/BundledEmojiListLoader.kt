@@ -19,6 +19,7 @@ package androidx.emoji2.emojipicker
 import android.content.Context
 import android.content.res.TypedArray
 import androidx.annotation.DrawableRes
+import androidx.annotation.VisibleForTesting
 import androidx.core.content.res.use
 import androidx.emoji2.emojipicker.utils.FileCache
 import androidx.emoji2.emojipicker.utils.UnicodeRenderableManager
@@ -98,13 +99,25 @@ internal object BundledEmojiListLoader {
     }
 
     private fun loadSingleCategory(context: Context, resId: Int): List<EmojiViewItem> =
-        context.resources
-            .openRawResource(resId)
-            .bufferedReader()
-            .useLines { it.toList() }
-            .map { filterRenderableEmojis(it.split(",")) }
+        context.resources.openRawResource(resId).bufferedReader().useLines { lines ->
+            parseCategoryLines(lines)
+        }
+
+    @VisibleForTesting
+    internal fun parseCategoryLines(
+        lines: Sequence<String>,
+        isRenderable: (String) -> Boolean = UnicodeRenderableManager::isEmojiRenderable,
+    ): List<EmojiViewItem> =
+        lines
+            .map { filterRenderableEmojis(it.split(","), isRenderable) }
             .filter { it.isNotEmpty() }
-            .map { EmojiViewItem(it.first(), it.drop(1)) }
+            .map {
+                EmojiViewItem(
+                    it.first(),
+                    it.drop(1).takeIf { variants -> variants.size > 1 }.orEmpty(),
+                )
+            }
+            .toList()
 
     private fun getCacheFileName(categoryIndex: Int) =
         StringBuilder()
@@ -120,8 +133,10 @@ internal object BundledEmojiListLoader {
      * To eliminate 'Tofu' (the fallback glyph when an emoji is not renderable), check the
      * renderability of emojis and keep only when they are renderable on the current device.
      */
-    private fun filterRenderableEmojis(emojiList: List<String>) =
-        emojiList.filter { UnicodeRenderableManager.isEmojiRenderable(it) }.toList()
+    private fun filterRenderableEmojis(
+        emojiList: List<String>,
+        isRenderable: (String) -> Boolean,
+    ) = emojiList.filter(isRenderable).toList()
 
     internal data class EmojiDataCategory(
         @DrawableRes val headerIconId: Int,
