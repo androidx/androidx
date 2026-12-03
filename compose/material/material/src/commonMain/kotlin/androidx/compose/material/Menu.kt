@@ -110,6 +110,13 @@ import kotlin.math.min
  * @param properties [PopupProperties] for further customization of this popup's behavior
  * @param content the content of this dropdown menu, typically a [DropdownMenuItem]
  */
+@Deprecated(
+    message =
+        "Compose Material 2 (androidx.compose.material) is deprecated and no longer recommended; " +
+            "it has been superseded by Material 3. The Material 3 equivalent is " +
+            "androidx.compose.material3.DropdownMenu. " +
+            "See https://developer.android.com/develop/ui/compose/designsystems/material2-material3"
+)
 @Composable
 public expect fun DropdownMenu(
     expanded: Boolean,
@@ -138,6 +145,13 @@ public expect fun DropdownMenu(
  *   interactions will still happen internally.
  * @param content the content of this menu item
  */
+@Deprecated(
+    message =
+        "Compose Material 2 (androidx.compose.material) is deprecated and no longer recommended; " +
+            "it has been superseded by Material 3. The Material 3 equivalent is " +
+            "androidx.compose.material3.DropdownMenuItem. " +
+            "See https://developer.android.com/develop/ui/compose/designsystems/material2-material3"
+)
 @Composable
 public expect fun DropdownMenuItem(
     onClick: () -> Unit,
@@ -259,6 +273,18 @@ internal fun DropdownMenuItemContent(
 }
 
 /** Contains default values used for [DropdownMenuItem]. */
+@Deprecated(
+    message =
+        "Compose Material 2 (androidx.compose.material) is deprecated and no longer recommended; " +
+            "it has been superseded by Material 3. The Material 3 equivalent is " +
+            "androidx.compose.material3.MenuDefaults. " +
+            "See https://developer.android.com/develop/ui/compose/designsystems/material2-material3",
+    replaceWith =
+        ReplaceWith(
+            expression = "MenuDefaults",
+            imports = ["androidx.compose.material3.MenuDefaults"],
+        ),
+)
 public object MenuDefaults {
     /** Default padding used for [DropdownMenuItem]. */
     public val DropdownMenuItemContentPadding: PaddingValues =

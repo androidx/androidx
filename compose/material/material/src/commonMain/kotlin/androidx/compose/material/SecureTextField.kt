@@ -103,6 +103,13 @@ import androidx.compose.ui.text.input.VisualTransformation
  *   appearance or preview the text field in different states. Note that if `null` is provided,
  *   interactions will still happen internally.
  */
+@Deprecated(
+    message =
+        "Compose Material 2 (androidx.compose.material) is deprecated and no longer recommended; " +
+            "it has been superseded by Material 3. The Material 3 equivalent is " +
+            "androidx.compose.material3.SecureTextField. " +
+            "See https://developer.android.com/develop/ui/compose/designsystems/material2-material3"
+)
 @Composable
 public fun SecureTextField(
     state: TextFieldState,
@@ -225,6 +232,13 @@ public fun SecureTextField(
  *   appearance or preview the text field in different states. Note that if `null` is provided,
  *   interactions will still happen internally.
  */
+@Deprecated(
+    message =
+        "Compose Material 2 (androidx.compose.material) is deprecated and no longer recommended; " +
+            "it has been superseded by Material 3. The Material 3 equivalent is " +
+            "androidx.compose.material3.OutlinedSecureTextField. " +
+            "See https://developer.android.com/develop/ui/compose/designsystems/material2-material3"
+)
 @Composable
 public fun OutlinedSecureTextField(
     state: TextFieldState,

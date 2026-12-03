@@ -34,6 +34,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupProperties
 
+@Suppress("DEPRECATION")
 @Deprecated(
     level = DeprecationLevel.HIDDEN,
     replaceWith =
@@ -64,6 +65,13 @@ public fun DropdownMenu(
         content = content,
     )
 
+@Deprecated(
+    message =
+        "Compose Material 2 (androidx.compose.material) is deprecated and no longer recommended; " +
+            "it has been superseded by Material 3. The Material 3 equivalent is " +
+            "androidx.compose.material3.DropdownMenu. " +
+            "See https://developer.android.com/develop/ui/compose/designsystems/material2-material3"
+)
 @Composable
 public actual fun DropdownMenu(
     expanded: Boolean,
@@ -101,6 +109,13 @@ public actual fun DropdownMenu(
     }
 }
 
+@Deprecated(
+    message =
+        "Compose Material 2 (androidx.compose.material) is deprecated and no longer recommended; " +
+            "it has been superseded by Material 3. The Material 3 equivalent is " +
+            "androidx.compose.material3.DropdownMenuItem. " +
+            "See https://developer.android.com/develop/ui/compose/designsystems/material2-material3"
+)
 @Composable
 public actual fun DropdownMenuItem(
     onClick: () -> Unit,

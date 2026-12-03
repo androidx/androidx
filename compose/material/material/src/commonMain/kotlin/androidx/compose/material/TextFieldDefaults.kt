@@ -56,6 +56,13 @@ import androidx.compose.ui.unit.dp
  * See [TextFieldDefaults.textFieldColors] for the default colors used in [TextField]. See
  * [TextFieldDefaults.outlinedTextFieldColors] for the default colors used in [OutlinedTextField].
  */
+@Deprecated(
+    message =
+        "Compose Material 2 (androidx.compose.material) is deprecated and no longer recommended; " +
+            "it has been superseded by Material 3. The Material 3 equivalent is " +
+            "androidx.compose.material3.TextFieldColors. " +
+            "See https://developer.android.com/develop/ui/compose/designsystems/material2-material3"
+)
 @Stable
 public interface TextFieldColors {
     /**
@@ -103,9 +110,11 @@ public interface TextFieldColors {
      * @param isError whether the text field's current value is in error
      */
     @Deprecated(
-        message = "Use/implement overload with interactionSource parameter",
-        replaceWith = ReplaceWith("leadingIconColor(enabled, isError, interactionSource)"),
-        level = DeprecationLevel.WARNING,
+        message =
+            "Compose Material 2 (androidx.compose.material) is deprecated and no longer " +
+                "recommended; it has been superseded by Material 3. The Material 3 equivalent " +
+                "is androidx.compose.material3.TextFieldColors. " +
+                "See https://developer.android.com/develop/ui/compose/designsystems/material2-material3"
     )
     @Composable
     public fun leadingIconColor(enabled: Boolean, isError: Boolean): State<Color>
@@ -135,9 +144,11 @@ public interface TextFieldColors {
      * @param isError whether the text field's current value is in error
      */
     @Deprecated(
-        message = "Use/implement overload with interactionSource parameter",
-        replaceWith = ReplaceWith("trailingIconColor(enabled, isError, interactionSource)"),
-        level = DeprecationLevel.WARNING,
+        message =
+            "Compose Material 2 (androidx.compose.material) is deprecated and no longer " +
+                "recommended; it has been superseded by Material 3. The Material 3 equivalent " +
+                "is androidx.compose.material3.TextFieldColors. " +
+                "See https://developer.android.com/develop/ui/compose/designsystems/material2-material3"
     )
     @Composable
     public fun trailingIconColor(enabled: Boolean, isError: Boolean): State<Color>
@@ -188,14 +199,24 @@ public interface TextFieldColors {
  * trailingIconColor.
  */
 @Deprecated(
-    message = "Empty interface; use parent TextFieldColors instead",
-    replaceWith =
-        ReplaceWith("TextFieldColors", imports = ["androidx.compose.material.TextFieldColors"]),
+    message =
+        "Compose Material 2 (androidx.compose.material) is deprecated and no longer recommended; " +
+            "it has been superseded by Material 3. The Material 3 equivalent is " +
+            "androidx.compose.material3.TextFieldColors. " +
+            "See https://developer.android.com/develop/ui/compose/designsystems/material2-material3"
 )
 @ExperimentalMaterialApi
 public interface TextFieldColorsWithIcons : TextFieldColors
 
 /** Contains the default values used by [TextField] and [OutlinedTextField]. */
+@Deprecated(
+    message =
+        "Compose Material 2 (androidx.compose.material) is deprecated and no longer recommended; " +
+            "it has been superseded by Material 3. The Material 3 equivalent is " +
+            "androidx.compose.material3.TextFieldDefaults or " +
+            "androidx.compose.material3.OutlinedTextFieldDefaults. " +
+            "See https://developer.android.com/develop/ui/compose/designsystems/material2-material3"
+)
 @Immutable
 public object TextFieldDefaults {
     /**
@@ -972,6 +993,9 @@ private fun animateBorderStrokeAsState(
 }
 
 private const val DecorationBoxDeprecated: String =
-    "VisualTransformation has been deprecated, so text field decoration boxes have been " +
-        "deprecated as well. If you need text field customization, create a TextFieldDecorator " +
-        "to use with BasicTextField, or consider migrating to Material 3."
+    "Compose Material 2 (androidx.compose.material) is deprecated and no longer recommended; it " +
+        "has been superseded by Material 3. The Material 3 equivalent is " +
+        "androidx.compose.material3.TextFieldDefaults.decorator or " +
+        "androidx.compose.material3.OutlinedTextFieldDefaults.decorator (or a custom " +
+        "TextFieldDecorator with BasicTextField). " +
+        "See https://developer.android.com/develop/ui/compose/designsystems/material2-material3"
