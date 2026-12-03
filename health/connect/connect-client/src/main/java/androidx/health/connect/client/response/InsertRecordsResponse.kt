@@ -26,8 +26,8 @@ public class InsertRecordsResponse
 @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
 constructor(
     /**
-     * Contains [androidx.health.connect.client.records.metadata.Metadata.clientRecordId] of
-     * inserted [Record] in same order as passed to
+     * Contains [androidx.health.connect.client.records.metadata.Metadata.id] of inserted
+     * [androidx.health.connect.client.records.Record] in same order as passed to
      * [androidx.health.connect.client.HealthConnectClient.insertRecords].
      */
     public val recordIdsList: List<String>
