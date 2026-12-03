@@ -555,6 +555,38 @@ class CompositionalMeasureWireAndBoundaryTest {
             val expSize = expParts[0].split(",").map { it.toFloat() }
             assertWithMessage("wire $name w").that(container.width).isWithin(TOL).of(expSize[0])
             assertWithMessage("wire $name h").that(container.height).isWithin(TOL).of(expSize[1])
+            val expById = HashMap<Int, List<String>>()
+            if (expParts[1].isNotEmpty()) {
+                for (entry in expParts[1].split(";")) {
+                    val ec = entry.split(":")
+                    expById[ec[0].toInt()] = ec[1].split(",")
+                }
+            }
+            for (it in items) {
+                val id = it.split(",")[0].toInt()
+                val ch = doc.getComponent(100 + id)!!
+                val ef = expById[id]
+                if (ef == null) {
+                    assertWithMessage("wire $name ch#$id gone").that(ch.isGone).isTrue()
+                } else {
+                    assertWithMessage("wire $name ch#$id x")
+                        .that(ch.x)
+                        .isWithin(TOL)
+                        .of(ef[0].toFloat())
+                    assertWithMessage("wire $name ch#$id y")
+                        .that(ch.y)
+                        .isWithin(TOL)
+                        .of(ef[1].toFloat())
+                    assertWithMessage("wire $name ch#$id w")
+                        .that(ch.width)
+                        .isWithin(TOL)
+                        .of(ef[2].toFloat())
+                    assertWithMessage("wire $name ch#$id h")
+                        .that(ch.height)
+                        .isWithin(TOL)
+                        .of(ef[3].toFloat())
+                }
+            }
             verified++
         }
 
@@ -641,6 +673,38 @@ class CompositionalMeasureWireAndBoundaryTest {
             val expSize = expParts[0].split(",").map { it.toFloat() }
             assertWithMessage("wire $name w").that(container.width).isWithin(TOL).of(expSize[0])
             assertWithMessage("wire $name h").that(container.height).isWithin(TOL).of(expSize[1])
+            val expById = HashMap<Int, List<String>>()
+            if (expParts[1].isNotEmpty()) {
+                for (entry in expParts[1].split(";")) {
+                    val ec = entry.split(":")
+                    expById[ec[0].toInt()] = ec[1].split(",")
+                }
+            }
+            for (it in items) {
+                val id = it.split(",")[0].toInt()
+                val ch = doc.getComponent(100 + id)!!
+                val ef = expById[id]
+                if (ef == null) {
+                    assertWithMessage("wire $name ch#$id gone").that(ch.isGone).isTrue()
+                } else {
+                    assertWithMessage("wire $name ch#$id x")
+                        .that(ch.x)
+                        .isWithin(TOL)
+                        .of(ef[0].toFloat())
+                    assertWithMessage("wire $name ch#$id y")
+                        .that(ch.y)
+                        .isWithin(TOL)
+                        .of(ef[1].toFloat())
+                    assertWithMessage("wire $name ch#$id w")
+                        .that(ch.width)
+                        .isWithin(TOL)
+                        .of(ef[2].toFloat())
+                    assertWithMessage("wire $name ch#$id h")
+                        .that(ch.height)
+                        .isWithin(TOL)
+                        .of(ef[3].toFloat())
+                }
+            }
             verified++
         }
 

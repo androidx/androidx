@@ -17,12 +17,12 @@
 /-
   Deterministic Lean 4.36.0 test-vector generator for RemoteCompose COMPOSITIONAL_MEASURE
   (`LayoutManager.COMPOSITIONAL_MEASURE`).
-  Directly evaluates `RemoteLayout.IdealSpec` (`evalModChain`, `measureLinear`,
-  `measureBox`, `measureFlow`, `collapsibleSelect`, `collapsibleSelectTree`,
-  `fitBoxSelect`, `zOrderHitTest`, `Length.toPx`, `chainEffectiveVis`, `Track`,
-  `PresenceTrack`, `IdealComponent`, `applyLayoutTree`, `paintVisibleIds`,
-  `tickTree`) using exact rational (`Rat`) arithmetic and emits 2,000 cross-player
-  oracle vectors to stdout
+  Directly evaluates `RemoteLayout.IdealSpec` (`evalModChain`, `evalModChainWithIntrinsic`,
+  `evalIntrinsicChain`, `computeLinearIntrinsic`, `measureLinear`, `measureBox`, `measureFlow`,
+  `collapsibleSelect`, `collapsibleSelectTree`, `fitBoxSelect`, `zOrderHitTest`, `Length.toPx`,
+  `chainEffectiveVis`, `Track`, `PresenceTrack`, `IdealComponent`, `StateLayoutDriver`,
+  `bounceEasing`, `overshootEasing`, `applyLayoutTree`, `paintVisibleIds`, `tickTree`) using
+  exact rational (`Rat`) arithmetic and emits 2,100 cross-player oracle vectors to stdout
   (redirected into `src/test/resources/lean_compositional_oracles.txt` for JVM and
   cross-player verification).
 -/
@@ -108,12 +108,26 @@ private def fmtArrange : Arrange → String
   | .spaceEvenly => "SE"
   | .spaceAround => "SA"
 
+private def fmtR (r : Rect) : String :=
+  s!"{fmtDec r.x},{fmtDec r.y},{fmtDec r.w},{fmtDec r.h}"
+
+private def fmtRectOpt : Option Rect → String
+  | some r => fmtR r
+  | none => "NONE"
+
+private def leafInner (childW childH : Rat) : IdealConstraints → PlaceResult := fun c =>
+  let w := c.horiz.clampVal childW
+  let h := c.vert.clampVal childH
+  { w := w, h := h, contentW := w, contentH := h }
+
 private def fmtMod : IdealMod → String
   | .padding l t r b => s!"P:{fmtDec l},{fmtDec t},{fmtDec r},{fmtDec b}"
   | .sizeIn ax mn mx req =>
     let r := if req then "1" else "0"
     s!"S:{fmtAxis ax}:{fmtOptDec mn}:{fmtOptDec mx}:{r}"
   | .fill ax f => s!"F:{fmtAxis ax}:{fmtDec f}"
+  | .fillParentMax ax f => s!"FP:{fmtAxis ax}:{fmtDec f}"
+  | .intrinsic ax isMax => s!"IN:{fmtAxis ax}:{if isMax then 1 else 0}"
   | .offset dx dy => s!"O:{fmtDec dx},{fmtDec dy}"
   | .draw tag => s!"D:{tag}"
   | .clickable tag => s!"K:{tag}"
@@ -122,24 +136,26 @@ private def fmtMod : IdealMod → String
 private def scaleModDp (density : Rat) : IdealMod → IdealMod
   | .padding l t r b =>
     .padding
-      ((Length.dp l).toPx density 1)
-      ((Length.dp t).toPx density 1)
-      ((Length.dp r).toPx density 1)
-      ((Length.dp b).toPx density 1)
+      ((Length.dp l).toPx density)
+      ((Length.dp t).toPx density)
+      ((Length.dp r).toPx density)
+      ((Length.dp b).toPx density)
   | .sizeIn ax mn mx req =>
     .sizeIn ax
-      (mn.map fun v => (Length.dp v).toPx density 1)
-      (mx.map fun v => (Length.dp v).toPx density 1)
+      (mn.map fun v => (Length.dp v).toPx density)
+      (mx.map fun v => (Length.dp v).toPx density)
       req
   | .fill ax f => .fill ax f
+  | .fillParentMax ax f => .fillParentMax ax f
+  | .intrinsic ax isMax => .intrinsic ax isMax
   | .offset dx dy =>
-    .offset ((Length.dp dx).toPx density 1) ((Length.dp dy).toPx density 1)
+    .offset ((Length.dp dx).toPx density) ((Length.dp dy).toPx density)
   | .draw tag => .draw tag
   | .clickable tag => .clickable tag
   | .scroll ax => .scroll ax
 
 private def scaleArrangeDp (density : Rat) : Arrange → Arrange
-  | .aligned a sp => .aligned a ((Length.dp sp).toPx density 1)
+  | .aligned a sp => .aligned a ((Length.dp sp).toPx density)
   | .spaceBetween => .spaceBetween
   | .spaceEvenly => .spaceEvenly
   | .spaceAround => .spaceAround
@@ -410,10 +426,11 @@ private def genAnimVectors : Gen (List (String × String × String)) := do
 
   -- Scenario B: 50 C0 opacity reversal timelines (VISIBLE -> GONE -> VISIBLE at tRev)
   for idx in List.range 50 do
-    let dur : Rat := (← gPick #[100, 200, 400])
-    let tRevFrac : Rat := (← gPick #[1/10, 1/5, 1/4, 3/10, 1/2, 7/10, 4/5])
+    let dur : Rat := (← gPick #[100, 150, 200, 250, 300, 400, 500, 600, 800, 1000])
+    let tRevFrac : Rat := (← gPick #[1/10, 3/20, 1/5, 1/4, 3/10, 2/5, 1/2, 3/5, 7/10, 4/5, 9/10])
+    let halfFrac : Rat := (← gPick #[1/4, 1/2, 3/4])
     let tRev : Rat := dur * tRevFrac
-    let tHalf : Rat := tRev + dur / 2
+    let tHalf : Rat := tRev + dur * halfFrac
     let tDone : Rat := tRev + dur
     let pt0 := PresenceTrack.steady .visible
     let pt1 := pt0.retarget .gone 0 dur linearEasing 0
@@ -462,20 +479,13 @@ private def genHitTestVectors : Gen (List (String × String × String)) := do
          .sizeIn .horizontal (some 160) (some 160) true,
          .offset dx dy, .clickable 1,
          .sizeIn .vertical (some 60) (some 60) false]
-    let inner : IdealConstraints → PlaceResult := fun c =>
-      let iw := c.horiz.clampVal 0
-      let ih := c.vert.clampVal 0
-      { w := iw, h := ih, contentW := iw, contentH := ih }
     let c : IdealConstraints := ⟨⟨0, some maxW⟩, ⟨0, some maxH⟩, (none, none)⟩
-    let res := evalModChain inner mods c
+    let res := evalModChain (leafInner 0 0) mods c
     let probes : List (Rat × Rat) :=
-      match res.hitRects with
-      | (_, r) :: _ =>
-        [ (r.x + r.w / 2, r.y + r.h / 2),      -- strictly inside hit rect
-          (r.x - 5, r.y + r.h / 2),            -- just outside left
-          (r.x + r.w + 5, r.y + r.h / 2),      -- just outside right
-          (5, 5) ]                              -- near outer component origin (tests padding/offset)
-      | [] => [(5, 5), (20, 20), (50, 50), (100, 100)]
+      [ (pl + w / 2, pt + h / 2),                       -- un-offset interior (hits pattern 1/2, misses pattern 0 if |dx| large)
+        (pl + dx + w / 2, pt + dy + h / 2),             -- offset-shifted interior (hits pattern 0/3, misses pattern 1 if |dx| large)
+        (pl / 2, pt / 2),                               -- inside outer padding ring (hits pattern 2 clickable-before-padding)
+        (res.w / 2, res.h / 2) ]                        -- outer box center (tests required overflow & offset shifts)
     let hits := probes.map fun (px, py) =>
       if res.hitRects.any (fun (_, r) => r.contains px py) then "1" else "0"
     let modStr := String.intercalate ";" (mods.map fmtMod)
@@ -581,7 +591,7 @@ private def genDensityVectors : Gen (List (String × String × String)) := do
       itemsDp := itemsDp ++ [{ id := k + 2, size := ⟨iw, ih⟩, weight := wt, vis := v }]
       itemsPx := itemsPx ++ [{
         id := k + 2,
-        size := ⟨(Length.dp iw).toPx dens 1, (Length.dp ih).toPx dens 1⟩,
+        size := ⟨(Length.dp iw).toPx dens, (Length.dp ih).toPx dens⟩,
         weight := wt, vis := v
       }]
     let c : IdealConstraints := ⟨⟨0, some maxW⟩, ⟨0, some maxH⟩, (none, none)⟩
@@ -852,53 +862,12 @@ private def genScrollVectors : Gen (List (String × String × String)) := do
     out := out ++ [(s!"scroll_{fmtAxis ax}_{idx}", spec, exp)]
   pure out
 
-/-- Test-driver helper sequencing `selectStateIndex`, `IdealComponent.seedTransitionOrigin`, and
-    `IdealComponent.applyLayout` across multi-state oracle timelines. -/
-private structure StateLayoutDriver where
-  currentIdx : Nat := 0
-  previousIdx : Nat := 0
-  measuredIdx : Nat := 0
-  slots : List IdealComponent
-
-private def StateLayoutDriver.init (numStates : Nat) : StateLayoutDriver :=
-  { slots := List.replicate numStates IdealComponent.uninitialized }
-
-private def StateLayoutDriver.switchState (st : StateLayoutDriver) (rawIdx : Int) : StateLayoutDriver :=
-  match selectStateIndex st.slots.length rawIdx with
-  | none => st
-  | some next =>
-    if next == st.currentIdx then st
-    else { st with previousIdx := st.currentIdx, currentIdx := next }
-
-private def StateLayoutDriver.measureAndLayout (st : StateLayoutDriver)
-    (measuredTarget : LayoutSnapshot) (animEnabled : Bool)
-    (dur visDur : Rat) (eas : EasingFn) (now : Rat) : StateLayoutDriver :=
-  match st.slots[st.currentIdx]? with
-  | none => st
-  | some cur =>
-    let seeded : IdealComponent :=
-      if st.currentIdx != st.previousIdx && st.measuredIdx != st.currentIdx then
-        match st.slots[st.previousIdx]? with
-        | some prev => cur.seedTransitionOrigin prev now
-        | none => cur
-      else cur
-    let updated := seeded.applyLayout measuredTarget animEnabled dur visDur eas now
-    { st with measuredIdx := st.currentIdx, slots := st.slots.set st.currentIdx updated }
-
-private def StateLayoutDriver.activePresentedBox (st : StateLayoutDriver) (now : Rat) : Option Rect :=
-  match st.slots[st.measuredIdx]? with
-  | some c => c.presentedBox now
-  | none => none
-
 /-- 12. `StateLayout` Cross-State Handoff & Multi-State Transition Vectors (100 vectors:
         50 two-state first-transition + mid-transition relayout timelines +
         50 three-state mid-flight handoff C0-continuity timelines). -/
 private def genStateTransitionVectors : Gen (List (String × String × String)) := do
   let mut out : List (String × String × String) := []
   let aligns : Array Align := #[.start, .center, .end_]
-  let fmtRectOpt : Option Rect → String
-    | some r => s!"{fmtDec r.x},{fmtDec r.y},{fmtDec r.w},{fmtDec r.h}"
-    | none => "NONE"
   let boxRect (cw ch : Rat) (ha va : Align) (bw bh : Rat) : Rect :=
     ⟨ha.offset cw bw, va.offset ch bh, bw, bh⟩
 
@@ -1067,18 +1036,21 @@ private def genNestedCollapsibleVectors : Gen (List (String × String × String)
 
   -- Part B: 40 four-frame `fitBoxSelect` shrink-to-zero recovery sequences (`FR`)
   for idx in List.range 40 do
-    let nCand := 2 + (← gNat 3) -- 2..4 candidates descending in width
+    let nCand := 2 + (← gNat 3) -- 2..4 candidates with distinct widths & heights
     let mut cands : List IdealItem := []
     let baseW ← gPick #[240, 280, 320]
     let stepW ← gPick #[60, 80]
     for k in List.range nCand do
       let cw : Rat := max 40 (baseW - (k : Rat) * stepW)
-      let ch ← gPick #[40, 60, 80]
+      let ch ← gPick #[40, 60, 80, 100]
       cands := cands ++ [{ id := 10 + k, size := ⟨cw, ch⟩ }]
-    let w0 : Rat := baseW + 20
-    let w1 : Rat := max 40 (baseW - stepW)
+    let w0 : Rat := baseW + (← gPick #[20, -20, -60])
+    let h0 ← gPick #[50, 70, 90, 120]
+    let w1 : Rat := max 40 (baseW - (← gPick #[stepW, 2 * stepW]))
+    let h1 ← gPick #[50, 70, 120]
     let wTiny : Rat := 20 -- smaller than EVERY candidate -> selfHidden = true!
-    let frames : List (Rat × Rat) := [(w0, 120), (w1, 120), (wTiny, 120), (w0, 120)]
+    let wRec : Rat := baseW + 20
+    let frames : List (Rat × Rat) := [(w0, h0), (w1, h1), (wTiny, 120), (wRec, 120)]
     let mut exps : List String := []
     for (fw, fh) in frames do
       let res := fitBoxSelect fw fh cands
@@ -1095,14 +1067,11 @@ private def genNestedCollapsibleVectors : Gen (List (String × String × String)
 /-- 14. Multi-Frame Tree Layout, Ancestor Re-Entry Snap, Exit-Fade Painting & Live Animated
         Decorator Vectors (100 vectors:
         50 `FS` three-frame `FitBox` swap + exit-fade visibility + re-entry snap timelines via
-        `applyLayoutTree` / `paintVisibleIds` +
+        `fitBoxSelect` + `applyLayoutTree` / `paintVisibleIds` +
         50 `AD` live animated decorator bounds via `evalModChain` at `IdealComponent.presentedBox`
         + mid-flight relayout stability). -/
 private def genMultiFrameTreeVectors : Gen (List (String × String × String)) := do
   let mut out : List (String × String × String) := []
-  let fmtRectOpt : Option Rect → String
-    | some r => s!"{fmtDec r.x},{fmtDec r.y},{fmtDec r.w},{fmtDec r.h}"
-    | none => "NONE"
 
   -- Part A: 50 `FitBox` swap + exit-fade + ancestor re-entry snap timelines (`FS`)
   for idx in List.range 50 do
@@ -1124,46 +1093,40 @@ private def genMultiFrameTreeVectors : Gen (List (String × String × String)) :
     let tDone : Rat := t1 + visDur
     let t2 : Rat := tDone + 100
 
-    let bFit0 : Rect := ⟨0, 0, w0, hWide⟩
-    let bWide0 : Rect := ⟨0, 0, w0, hWide⟩
-    let cWide0 : Rect := ⟨w0 - cwWide, (hWide - chWide) / 2, cwWide, chWide⟩
-    let bFit1 : Rect := ⟨0, 0, w1, hNarrow⟩
-    let bNarrow1 : Rect := ⟨0, 0, w1, hNarrow⟩
-    let cNarrow1 : Rect := ⟨(w1 - cwNarrow) / 2, (hNarrow - chNarrow) / 2, cwNarrow, chNarrow⟩
-    let bFit2 : Rect := ⟨0, 0, w2, hWide⟩
-    let bWide2 : Rect := ⟨0, 0, w2, hWide⟩
-    let cWide2 : Rect := ⟨w2 - cwWide, (hWide - chWide) / 2, cwWide, chWide⟩
+    let makeFrameMp (fw : Rat) : MeasureMap :=
+      let cands : List IdealItem := [
+        { id := 2, size := ⟨max minWide fw, hWide⟩ },
+        { id := 3, size := ⟨fw, hNarrow⟩ }
+      ]
+      let sel := (fitBoxSelect fw 300 cands).selectedId
+      if sel == some 2 then
+        let bWide : Rect := ⟨0, 0, fw, hWide⟩
+        let cWide : Rect := ⟨fw - cwWide, (hWide - chWide) / 2, cwWide, chWide⟩
+        fun id => match id with
+          | 1 => some ⟨some bWide, .visible⟩
+          | 2 => some ⟨some bWide, .visible⟩
+          | 20 => some ⟨some cWide, .visible⟩
+          | 3 => some ⟨none, .gone⟩
+          | _ => none
+      else
+        let bNarrow : Rect := ⟨0, 0, fw, hNarrow⟩
+        let cNarrow : Rect := ⟨(fw - cwNarrow) / 2, (hNarrow - chNarrow) / 2, cwNarrow, chNarrow⟩
+        fun id => match id with
+          | 1 => some ⟨some bNarrow, .visible⟩
+          | 2 => some ⟨none, .gone⟩
+          | 3 => some ⟨some bNarrow, .visible⟩
+          | 30 => some ⟨some cNarrow, .visible⟩
+          | _ => none
 
     let initTree : IdealTree :=
       .node 1 IdealComponent.uninitialized [
         .node 2 IdealComponent.uninitialized [.node 20 IdealComponent.uninitialized []],
         .node 3 IdealComponent.uninitialized [.node 30 IdealComponent.uninitialized []]
       ]
-    let mp0 : MeasureMap := fun id =>
-      match id with
-      | 1 => some ⟨some bFit0, .visible⟩
-      | 2 => some ⟨some bWide0, .visible⟩
-      | 20 => some ⟨some cWide0, .visible⟩
-      | 3 => some ⟨none, .gone⟩
-      | _ => none
-    let mp1 : MeasureMap := fun id =>
-      match id with
-      | 1 => some ⟨some bFit1, .visible⟩
-      | 2 => some ⟨none, .gone⟩
-      | 3 => some ⟨some bNarrow1, .visible⟩
-      | 30 => some ⟨some cNarrow1, .visible⟩
-      | _ => none
-    let mp2 : MeasureMap := fun id =>
-      match id with
-      | 1 => some ⟨some bFit2, .visible⟩
-      | 2 => some ⟨some bWide2, .visible⟩
-      | 20 => some ⟨some cWide2, .visible⟩
-      | 3 => some ⟨none, .gone⟩
-      | _ => none
 
-    let tree0 := applyLayoutTree mp0 true dur visDur linearEasing t0 initTree
-    let tree1 := applyLayoutTree mp1 true dur visDur linearEasing t1 tree0
-    let tree2 := applyLayoutTree mp2 true dur visDur linearEasing t2 tree1
+    let tree0 := applyLayoutTree (makeFrameMp w0) true dur visDur linearEasing t0 initTree
+    let tree1 := applyLayoutTree (makeFrameMp w1) true dur visDur linearEasing t1 tree0
+    let tree2 := applyLayoutTree (makeFrameMp w2) true dur visDur linearEasing t2 tree1
 
     let (narrowChildBox1, wideChildBox1, midVis, doneVis, wideExitAlphaMid, narrowEnterAlphaMid) :=
       match tree1 with
@@ -1308,13 +1271,14 @@ private def genCustomVisibilityVectors : Gen (List (String × String × String))
     let cardW ← gPick #[200, 260, 300]
     let cardH ← gPick #[40, 64, 80]
     let motDur ← gPick #[200, 400]
-    let visDur ← gPick #[400, 800]
-    let revFrac ← gPick #[1/4, 1/2, 3/4]
+    let visDur ← gPick #[400, 600, 800, 1000]
+    let revFrac ← gPick #[1/5, 1/4, 2/5, 1/2, 3/5, 3/4, 4/5]
+    let revMidFrac ← gPick #[1/4, 2/5, 1/2, 3/4]
 
     let tExit0 : Rat := 1000
     let tRev : Rat := tExit0 + visDur * revFrac
     let enterDelay : Rat := if enterSeq == "A" then motDur else 0
-    let tRevMid : Rat := tRev + enterDelay + visDur / 2
+    let tRevMid : Rat := tRev + enterDelay + visDur * revMidFrac
     let tRevDone : Rat := tRev + enterDelay + visDur
 
     let ptExit := (PresenceTrack.steady .visible).retarget .gone 0 visDur linearEasing tExit0
@@ -1332,61 +1296,6 @@ private def genCustomVisibilityVectors : Gen (List (String × String × String))
     out := out ++ [(s!"custom_rev_{idx}", spec, exp)]
   pure out
 
-/-- Exact rational `EasingFn` matching Java `BounceCurve` (`GeneralEasing.EASE_OUT_BOUNCE`). -/
-private def bounceEval (x : Rat) : Rat :=
-  let n1 : Rat := 121 / 16
-  let d1 : Rat := 11 / 4
-  if x ≤ 0 then 0
-  else if x < 1 / d1 then (1 / (1 + 1 / d1)) * (n1 * x * x + x)
-  else if x < 2 / d1 then
-    let t := x - (3 / 2) / d1
-    n1 * t * t + 3 / 4
-  else if x < (5 / 2) / d1 then
-    let t := x - (9 / 4) / d1
-    n1 * t * t + 15 / 16
-  else if x < 1 then
-    let t := x - (21 / 8) / d1
-    n1 * t * t + 63 / 64
-  else 1
-
-private def bounceEasing : EasingFn :=
-  { eval := bounceEval,
-    atZero := by unfold bounceEval; simp,
-    atOne := by unfold bounceEval; simp; decide +kernel }
-
-/-- Exact rational `EasingFn` matching Java `CubicEasing(CUBIC_OVERSHOOT)` (`{0.34, 1.56, 0.64, 1}`). -/
-private def overshootEval (x : Rat) : Rat :=
-  if x ≤ 0 then 0
-  else if x ≥ 1 then 1
-  else
-    let mx1 : Rat := 17 / 50
-    let my1 : Rat := 39 / 25
-    let mx2 : Rat := 16 / 25
-    let my2 : Rat := 1
-    let getX (t : Rat) : Rat :=
-      let t1 := 1 - t
-      mx1 * (3 * t1 * t1 * t) + mx2 * (3 * t1 * t * t) + t * t * t
-    let getY (t : Rat) : Rat :=
-      let t1 := 1 - t
-      my1 * (3 * t1 * t1 * t) + my2 * (3 * t1 * t * t) + t * t * t
-    let rec bsearch (steps : Nat) (t range : Rat) : Rat × Rat :=
-      match steps with
-      | 0 => (t, range)
-      | n + 1 =>
-        let r' := range / 2
-        let t' := if getX t < x then t + r' else t - r'
-        bsearch n t' r'
-    -- `range` starts at 1/2 and halves 6 times until 1/128 ≤ 0.01 (matching CubicEasing.ERROR).
-    let (t, range) := bsearch 6 (1 / 2) (1 / 2)
-    let x1 := getX (t - range)
-    let x2 := getX (t + range)
-    let y1 := getY (t - range)
-    let y2 := getY (t + range)
-    (y2 - y1) * (x - x1) / (x2 - x1) + y1
-
-private def overshootEasing : EasingFn :=
-  { eval := overshootEval, atZero := by decide, atOne := by decide }
-
 /-- 16. Visibility Edge Cases, 3-Level Parent-Child Visibility Composition & Depth-3 Multi-Ancestor
         Tree Propagation Vectors (100 vectors):
         - Part A1 (`HG`, 15 vectors): `GONE ↔ INVISIBLE` hidden-to-hidden silence across `FADE` and
@@ -1396,16 +1305,12 @@ private def overshootEasing : EasingFn :=
           sibling space and subtree paint inside active fade/custom layers.
         - Part B (`CV`, 40 vectors): 3-level parent-child visibility composition
           (`chainEffectiveVis`) across all 27 `{V, I, G}³` combinations + overlapping background
-          sibling hit-testing + dynamic recovery to `[V, V, V]`.
+          sibling hit-testing (`zOrderHitTest`) + dynamic recovery to `[V, V, V]`.
         - Part C (`DT`, 30 vectors): Depth-3 `applyLayoutTree` + 2D `(x, y, w, h)` multi-ancestor
           `tickTree` propagation (`POS_X`, `POS_Y`, `POS_ROOT_X`, `POS_ROOT_Y`, `WIDTH`, `HEIGHT`)
           and ancestor `GONE → VISIBLE` depth-3 descendant snap. -/
 private def genVisibilityAndHierarchyVectors : Gen (List (String × String × String)) := do
   let mut out : List (String × String × String) := []
-  let fmtR (r : Rect) : String := s!"{fmtDec r.x},{fmtDec r.y},{fmtDec r.w},{fmtDec r.h}"
-  let fmtROpt : Option Rect → String
-    | some r => fmtR r
-    | none => "NONE"
 
   -- Part A1 (`HG`, 15 vectors): GONE <-> INVISIBLE silence
   let seqs3 : Array String := #["C", "B", "A"]
@@ -1511,10 +1416,16 @@ private def genVisibilityAndHierarchyVectors : Gen (List (String × String × St
         (g, p, c, (origIdx % 2) == 0)
     let eff := chainEffectiveVis [⟨vGp, none⟩, ⟨vP, none⟩, ⟨vCh, none⟩]
     let isVis := if eff == .visible then "1" else "0"
-    let hitId := if eff == .visible then "30" else if hasBg then "99" else "-"
+    let hitCandidates : List PlacedChild :=
+      (if hasBg then [{ id := 99, rect := ⟨0, 0, 200, 200⟩, vis := .visible, zIndex := 0, interactive := true }] else []) ++
+      [{ id := 30, rect := ⟨0, 0, 200, 200⟩, vis := eff, zIndex := 0, interactive := true }]
+    let hitId := match zOrderHitTest hitCandidates 100 100 with | some id => s!"{id}" | none => "-"
     let recEff := chainEffectiveVis [⟨.visible, none⟩, ⟨.visible, none⟩, ⟨.visible, none⟩]
     let recIsVis := if recEff == .visible then "1" else "0"
-    let recHitId := if recEff == .visible then "30" else "-"
+    let recCandidates : List PlacedChild :=
+      (if hasBg then [{ id := 99, rect := ⟨0, 0, 200, 200⟩, vis := .visible, zIndex := 0, interactive := true }] else []) ++
+      [{ id := 30, rect := ⟨0, 0, 200, 200⟩, vis := recEff, zIndex := 0, interactive := true }]
+    let recHitId := match zOrderHitTest recCandidates 100 100 with | some id => s!"{id}" | none => "-"
     let spec := s!"CV|{fmtVis vGp},{fmtVis vP},{fmtVis vCh}|{if hasBg then 1 else 0}"
     let exp := s!"{fmtVis eff},{isVis},{hitId}|{fmtVis recEff},{recIsVis},{recHitId}"
     out := out ++ [(s!"vis_chain_{idx}", spec, exp)]
@@ -1642,7 +1553,7 @@ private def genVisibilityAndHierarchyVectors : Gen (List (String × String × St
       s!"{fmtDec dur},{fmtDec visDur},{fmtDec t1},{fmtDec tMid},{fmtDec tDone},{fmtDec t2},{fmtDec t2Done},{fmtDec t3}"
     let exp :=
       s!"{fmtDec pMidPub.posRootX},{fmtDec pMidPub.posRootY}|{fmtPub6 cMidPub}|{fmtPub6 cDonePub}|" ++
-      s!"{fmtROpt p3Box},{if p3Anim then 1 else 0}|{fmtROpt c3Box},{if c3Anim then 1 else 0}|" ++
+      s!"{fmtRectOpt p3Box},{if p3Anim then 1 else 0}|{fmtRectOpt c3Box},{if c3Anim then 1 else 0}|" ++
       s!"{fmtDec c3Pub.posRootX},{fmtDec c3Pub.posRootY}"
     out := out ++ [(s!"depth3_tree_{idx}", spec, exp)]
   pure out
@@ -1755,7 +1666,6 @@ private def genDeepCollapsibleAndEasingVectors : Gen (List (String × String × 
     out := out ++ [(s!"depth3_coll_{fmtAxis ax}_{idx}", spec, exp)]
 
   -- Part B (`OE`, 40 vectors): 20 CUBIC_OVERSHOOT + 20 EASE_OUT_BOUNCE timelines
-  let fmtR (r : Rect) : String := s!"{fmtDec r.x},{fmtDec r.y},{fmtDec r.w},{fmtDec r.h}"
   for idx in List.range 40 do
     let isOvershoot := idx < 20
     let curveTag := if isOvershoot then "OV" else "BN"
@@ -1790,9 +1700,156 @@ private def genDeepCollapsibleAndEasingVectors : Gen (List (String × String × 
     out := out ++ [(s!"easing_{curveTag}_{idx}", spec, exp)]
   pure out
 
+/-- 18. Intrinsic Size Queries & Modifier Chains (`INTRINSIC`, 50 vectors):
+        - Part A (`IL`, 25 vectors): Direct `evalIntrinsicChain` + `computeLinearIntrinsic` on
+          `Row`/`Column` containers with outer padding, `spacedBy`, fixed + weighted children,
+          and `GONE`/`INVISIBLE` children.
+        - Part B (`IM`, 25 vectors): Full `evalModChainWithIntrinsic` with `.intrinsic`
+          (`INTRINSIC_MIN`/`INTRINSIC_MAX`), outer & inner padding, and optional `sizeIn` bounds
+          wrapping a linear container. -/
+private def genIntrinsicVectors : Gen (List (String × String × String)) := do
+  let mut out : List (String × String × String) := []
+  let visPool : Array Visibility := #[.visible, .visible, .visible, .invisible, .gone]
+
+  -- Part A (`IL`, 25 vectors): Direct `evalIntrinsicChain` + `computeLinearIntrinsic`
+  for idx in List.range 25 do
+    let contAx : Axis := if idx < 13 then .horizontal else .vertical
+    let queryAx : Axis := if idx % 2 == 0 then contAx else contAx.other
+    let isMax : Bool := (idx / 2) % 2 == 1
+    let sp ← gPick #[0, 6, 10, 16]
+    let pad ← gPick #[0, 8, 12]
+    let nItems := 2 + (← gNat 4)
+    let mut items : List IdealItem := []
+    for k in List.range nItems do
+      let iw ← gPick #[30, 50, 80, 120]
+      let ih ← gPick #[20, 40, 70, 100]
+      let useWt := (← gNat 3) == 0
+      let wt : Option (Rat × Bool) ←
+        if useWt then do pure (some (← gPick #[1, 2, 3], true)) else pure none
+      let v ← gPick visPool
+      items := items ++ [{ id := k + 2, size := ⟨iw, ih⟩, weight := wt, vis := v }]
+    let mods : List IdealMod := if pad > 0 then [.padding pad pad pad pad] else []
+    let innerIntr : Axis → Bool → Option Rat → Rat :=
+      fun qAx _ ca => computeLinearIntrinsic contAx qAx (.aligned .start sp) items ca
+    let intr := evalIntrinsicChain innerIntr mods queryAx isMax none
+    let itemStrs := items.map fun it =>
+      let ws := match it.weight with | none => "-" | some (w, _) => fmtDec w
+      s!"{it.id},{fmtDec it.size.x},{fmtDec it.size.y},{ws},{fmtVis it.vis}"
+    let spec :=
+      s!"IL|{fmtAxis contAx},{fmtAxis queryAx},{if isMax then 1 else 0}|" ++
+      s!"{fmtDec sp},{fmtDec pad}|{String.intercalate ";" itemStrs}"
+    out := out ++ [(s!"intr_lin_{idx}", spec, fmtDec intr)]
+
+  -- Part B (`IM`, 25 vectors): Full `evalModChainWithIntrinsic` with `.intrinsic` + padding
+  for idx in List.range 25 do
+    let contAx : Axis := if idx < 13 then .horizontal else .vertical
+    let intrAx : Axis := if idx % 2 == 0 then contAx else contAx.other
+    let isMax : Bool := (idx / 2) % 2 == 1
+    let maxW ← gPick #[180, 260, 360]
+    let maxH ← gPick #[140, 220, 320]
+    let pOut ← gPick #[0, 8, 12]
+    let pIn ← gPick #[0, 6, 10]
+    let sp ← gPick #[0, 8, 12]
+    let nItems := 2 + (← gNat 3)
+    let mut items : List IdealItem := []
+    for k in List.range nItems do
+      let iw ← gPick #[30, 50, 80, 110]
+      let ih ← gPick #[24, 44, 68, 90]
+      let useWt := (← gNat 4) == 0 && intrAx == contAx
+      let wt : Option (Rat × Bool) ←
+        if useWt then do pure (some (← gPick #[1, 2], true)) else pure none
+      let v ← gPick visPool
+      items := items ++ [{ id := k + 2, size := ⟨iw, ih⟩, weight := wt, vis := v }]
+    let mods : List IdealMod :=
+      (if pOut > 0 then [.padding pOut pOut pOut pOut] else []) ++
+      [.intrinsic intrAx isMax] ++
+      (if pIn > 0 then [.padding pIn pIn pIn pIn] else [])
+    let inner : IdealConstraints → PlaceResult :=
+      measureLinear contAx (.aligned .start sp) .start items
+    let innerIntr : Axis → Bool → Option Rat → Rat :=
+      fun qAx _ ca => computeLinearIntrinsic contAx qAx (.aligned .start sp) items ca
+    let c : IdealConstraints := ⟨⟨0, some maxW⟩, ⟨0, some maxH⟩, (none, none)⟩
+    let res := evalModChainWithIntrinsic inner innerIntr mods c
+    let itemStrs := items.map fun it =>
+      let ws := match it.weight with | none => "-" | some (w, _) => fmtDec w
+      s!"{it.id},{fmtDec it.size.x},{fmtDec it.size.y},{ws},{fmtVis it.vis}"
+    let modStr := String.intercalate ";" (mods.map fmtMod)
+    let spec :=
+      s!"IM|{fmtAxis contAx}|{fmtDec maxW},{fmtDec maxH}|{fmtDec sp}|{modStr}|" ++
+      s!"{String.intercalate ";" itemStrs}"
+    let exp := s!"{fmtDec res.w},{fmtDec res.h},{fmtDec res.contentW},{fmtDec res.contentH}"
+    out := out ++ [(s!"intr_mod_{idx}", spec, exp)]
+  pure out
+
+/-- 19. Scroll Viewport `FILL_PARENT_MAX_*` Vectors (`FILL_PARENT_MAX`, 50 vectors):
+        - Part A (`FP_SELF`, 25 vectors): Single scrolling component `[padOut, scroll, padIn,
+          fillParentMax]` evaluating viewport shrinking through padding via `evalModChain`.
+        - Part B (`FP_CHILD`, 25 vectors): Scrolling parent `[padOut, scroll]` wrapping a child
+          with `[padChild, fillParentMax, optional sizeIn]` propagating viewport across component
+          boundaries. -/
+private def genFillParentMaxVectors : Gen (List (String × String × String)) := do
+  let mut out : List (String × String × String) := []
+  let fracs : Array Rat := #[1/4, 1/2, 3/4, 1]
+
+  -- Part A (`FP_SELF`, 25 vectors)
+  for idx in List.range 25 do
+    let ax : Axis := if idx < 13 then .horizontal else .vertical
+    let maxW ← gPick #[200, 280, 360]
+    let maxH ← gPick #[160, 240, 320]
+    let pOut ← gPick #[0, 10, 20]
+    let pIn ← gPick #[0, 8, 16]
+    let frac ← gPick fracs
+    let crossDim ← gPick #[40, 80, 120]
+    let mods : List IdealMod :=
+      (if pOut > 0 then [.padding pOut pOut pOut pOut] else []) ++
+      [.scroll ax] ++
+      (if pIn > 0 then [.padding pIn pIn pIn pIn] else []) ++
+      [.fillParentMax ax frac, .sizeIn ax.other (some crossDim) (some crossDim) false]
+    let c : IdealConstraints := ⟨⟨0, some maxW⟩, ⟨0, some maxH⟩, (none, none)⟩
+    let res := evalModChain (leafInner 0 0) mods c
+    let modStr := String.intercalate ";" (mods.map fmtMod)
+    let spec := s!"FP_SELF|{fmtAxis ax}|{fmtDec maxW},{fmtDec maxH}|{modStr}"
+    let exp := s!"{fmtDec res.w},{fmtDec res.h},{fmtDec res.contentW},{fmtDec res.contentH}"
+    out := out ++ [(s!"fpm_self_{fmtAxis ax}_{idx}", spec, exp)]
+
+  -- Part B (`FP_CHILD`, 25 vectors): scrolling host with child using fillParentMax
+  for idx in List.range 25 do
+    let ax : Axis := if idx < 13 then .horizontal else .vertical
+    let maxW ← gPick #[200, 300, 400]
+    let maxH ← gPick #[180, 260, 340]
+    let pOut ← gPick #[0, 10, 20]
+    let pChild ← gPick #[0, 6, 12]
+    let frac ← gPick fracs
+    let crossDim ← gPick #[50, 80, 110]
+    let minClamp? : Option Rat ← if idx % 3 == 0 then do pure (some (← gPick #[60, 120])) else pure none
+    let hostMods : List IdealMod :=
+      (if pOut > 0 then [.padding pOut pOut pOut pOut] else []) ++ [.scroll ax]
+    let childMods : List IdealMod :=
+      (if pChild > 0 then [.padding pChild pChild pChild pChild] else []) ++
+      (match minClamp? with | some lo => [.sizeIn ax (some lo) none false] | none => []) ++
+      [.fillParentMax ax frac, .sizeIn ax.other (some crossDim) (some crossDim) false]
+    let childInner (cChild : IdealConstraints) : PlaceResult :=
+      evalModChain (leafInner 0 0) childMods cChild
+    let cHost : IdealConstraints := ⟨⟨0, some maxW⟩, ⟨0, some maxH⟩, (none, none)⟩
+    let hostRes := evalModChain childInner hostMods cHost
+    -- Child's own result under viewport propagated by Scroll
+    let vpMain : Rat := max 0 ((if ax == .horizontal then maxW else maxH) - 2 * pOut)
+    let crossLim : Rat := max 0 ((if ax == .horizontal then maxH else maxW) - 2 * pOut)
+    let cChildDirect : IdealConstraints :=
+      match ax with
+      | .horizontal => ⟨⟨0, none⟩, ⟨0, some crossLim⟩, (some vpMain, none)⟩
+      | .vertical => ⟨⟨0, some crossLim⟩, ⟨0, none⟩, (none, some vpMain)⟩
+    let childRes := evalModChain (leafInner 0 0) childMods cChildDirect
+    let hostModStr := String.intercalate ";" (hostMods.map fmtMod)
+    let childModStr := String.intercalate ";" (childMods.map fmtMod)
+    let spec := s!"FP_CHILD|{fmtAxis ax}|{fmtDec maxW},{fmtDec maxH}|{hostModStr}|{childModStr}"
+    let exp := s!"{fmtDec hostRes.w},{fmtDec hostRes.h}|{fmtDec childRes.w},{fmtDec childRes.h}"
+    out := out ++ [(s!"fpm_child_{fmtAxis ax}_{idx}", spec, exp)]
+  pure out
+
 def main : IO Unit := do
   let seed : Rng := ⟨20260606⟩
-  let ((mods, lins, cfbs, anims, hits, dens, nests, boxes, flows, draws, scrolls, states, nColls, mfTrees, cVis, visHier, deepColl), _) :=
+  let ((mods, lins, cfbs, anims, hits, dens, nests, boxes, flows, draws, scrolls, states, nColls, mfTrees, cVis, visHier, deepColl, intrs, fpms), _) :=
     (do
       let m ← genModChainVectors
       let l ← genLinearVectors
@@ -1811,11 +1868,14 @@ def main : IO Unit := do
       let cv ← genCustomVisibilityVectors
       let vh ← genVisibilityAndHierarchyVectors
       let dc ← genDeepCollapsibleAndEasingVectors
-      pure (m, l, c, a, h, d, n, b, f, dr, sc, st, nc, mf, cv, vh, dc)).run seed
+      let iv ← genIntrinsicVectors
+      let fp ← genFillParentMaxVectors
+      pure (m, l, c, a, h, d, n, b, f, dr, sc, st, nc, mf, cv, vh, dc, iv, fp)).run seed
   let total :=
     mods.length + lins.length + cfbs.length + anims.length + hits.length + dens.length +
     nests.length + boxes.length + flows.length + draws.length + scrolls.length + states.length +
-    nColls.length + mfTrees.length + cVis.length + visHier.length + deepColl.length
+    nColls.length + mfTrees.length + cVis.length + visHier.length + deepColl.length +
+    intrs.length + fpms.length
   IO.println s!"// GENERATED BY LeanCompositionalTestGen.lean ({total} IdealSpec vectors)"
   let emit (tag : String) (vs : List (String × String × String)) : IO Unit := do
     IO.println s!"BEGIN {tag} {vs.length}"
@@ -1839,3 +1899,5 @@ def main : IO Unit := do
   emit "CUSTOM_VISIBILITY" cVis
   emit "VISIBILITY_AND_HIERARCHY" visHier
   emit "DEEP_COLLAPSIBLE_AND_EASING" deepColl
+  emit "INTRINSIC" intrs
+  emit "FILL_PARENT_MAX" fpms
