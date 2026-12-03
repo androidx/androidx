@@ -15,6 +15,7 @@
  */
 package androidx.xr.scenecore.spatial.core
 
+import android.extensions.xr.node.NodeTransaction as NewNodeTransaction
 import android.util.DisplayMetrics
 import androidx.annotation.VisibleForTesting
 import androidx.xr.runtime.SpatialApiVersionHelper.spatialApiVersion
@@ -24,6 +25,7 @@ import androidx.xr.runtime.math.Quaternion
 import androidx.xr.runtime.math.Vector3
 import androidx.xr.scenecore.runtime.HitTestResult as RuntimeHitTestResult
 import androidx.xr.scenecore.runtime.InputEvent
+import androidx.xr.scenecore.runtime.PanelEntity
 import androidx.xr.scenecore.runtime.PixelDimensions
 import androidx.xr.scenecore.runtime.ResizeEvent
 import androidx.xr.scenecore.runtime.ScenePose
@@ -356,6 +358,15 @@ internal object RuntimeUtils {
             SpatialPointerIcon.TYPE_DEFAULT -> NodeTransaction.POINTER_ICON_TYPE_DEFAULT
             SpatialPointerIcon.TYPE_CIRCLE -> NodeTransaction.POINTER_ICON_TYPE_CIRCLE
             else -> NodeTransaction.POINTER_ICON_TYPE_DEFAULT
+        }
+    }
+
+    @JvmStatic
+    fun convertPanelBlendingMode(@PanelEntity.BlendingMode rtBlendingMode: Int): Int {
+        return when (rtBlendingMode) {
+            PanelEntity.BlendingMode.TRANSPARENT -> NewNodeTransaction.PANEL_BLEND_MODE_TRANSPARENT
+            PanelEntity.BlendingMode.OPAQUE -> NewNodeTransaction.PANEL_BLEND_MODE_OPAQUE
+            else -> throw IllegalArgumentException("Unknown Panel Blending Mode: $rtBlendingMode")
         }
     }
 

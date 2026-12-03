@@ -78,6 +78,14 @@ internal constructor(
             internalPanelEntity.cornerRadius = value
         }
 
+    /** The blending mode of the PanelEntity. */
+    @PanelEntity.BlendingMode
+    override var blendingMode: Int
+        get() = internalPanelEntity.blendingMode
+        set(value) {
+            internalPanelEntity.blendingMode = value
+        }
+
     /**
      * Returns the spatial size of this Panel in meters, without considering any scaling applied to
      * this panel by itself or its parents.

@@ -749,21 +749,35 @@ package androidx.xr.scenecore {
     method public static final androidx.xr.scenecore.PanelEntity create(androidx.xr.runtime.Session session, android.view.View view, androidx.xr.runtime.math.IntSize2d pixelDimensions, String name);
     method public static final androidx.xr.scenecore.PanelEntity create(androidx.xr.runtime.Session session, android.view.View view, androidx.xr.runtime.math.IntSize2d pixelDimensions, String name, optional androidx.xr.runtime.math.Pose pose);
     method public static final androidx.xr.scenecore.PanelEntity create(androidx.xr.runtime.Session session, android.view.View view, androidx.xr.runtime.math.IntSize2d pixelDimensions, String name, optional androidx.xr.runtime.math.Pose pose, optional androidx.xr.scenecore.Entity? parent);
+    method @InaccessibleFromKotlin public final androidx.xr.scenecore.PanelEntity.BlendingMode getBlendingMode();
     method @InaccessibleFromKotlin public final float getCornerRadius();
     method public final androidx.xr.scenecore.PerceivedResolutionResult getPerceivedResolution(androidx.xr.arcore.RenderViewpoint renderViewpoint);
     method @InaccessibleFromKotlin public final androidx.xr.runtime.math.FloatSize2d getSize();
     method @InaccessibleFromKotlin public final androidx.xr.runtime.math.IntSize2d getSizeInPixels();
     method @InaccessibleFromKotlin public final boolean isMainPanelEntity();
+    method @InaccessibleFromKotlin @androidx.xr.runtime.RequiresSpatialApi(androidx.xr.runtime.SpatialApiVersions.SPATIAL_API_V4) public final void setBlendingMode(androidx.xr.scenecore.PanelEntity.BlendingMode);
     method @InaccessibleFromKotlin public final void setCornerRadius(float);
     method @InaccessibleFromKotlin public final void setSize(androidx.xr.runtime.math.FloatSize2d);
     method @InaccessibleFromKotlin public final void setSizeInPixels(androidx.xr.runtime.math.IntSize2d);
     method public final androidx.xr.runtime.math.Vector3 transformNormalizedCoordinatesToLocalPosition(androidx.xr.runtime.math.Vector2 coordinates);
     method public final androidx.xr.runtime.math.Vector3 transformPixelCoordinatesToLocalPosition(androidx.xr.runtime.math.Vector2 coordinates);
+    property public final androidx.xr.scenecore.PanelEntity.BlendingMode blendingMode;
     property public final float cornerRadius;
     property public final boolean isMainPanelEntity;
     property public final androidx.xr.runtime.math.FloatSize2d size;
     property public final androidx.xr.runtime.math.IntSize2d sizeInPixels;
     field public static final androidx.xr.scenecore.PanelEntity.Companion Companion;
+  }
+
+  public static final class PanelEntity.BlendingMode {
+    field public static final androidx.xr.scenecore.PanelEntity.BlendingMode.Companion Companion;
+    field public static final androidx.xr.scenecore.PanelEntity.BlendingMode OPAQUE;
+    field public static final androidx.xr.scenecore.PanelEntity.BlendingMode TRANSPARENT;
+  }
+
+  public static final class PanelEntity.BlendingMode.Companion {
+    property public androidx.xr.scenecore.PanelEntity.BlendingMode OPAQUE;
+    property public androidx.xr.scenecore.PanelEntity.BlendingMode TRANSPARENT;
   }
 
   public static final class PanelEntity.Companion {

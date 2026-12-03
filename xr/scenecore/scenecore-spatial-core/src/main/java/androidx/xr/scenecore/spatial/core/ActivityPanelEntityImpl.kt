@@ -20,8 +20,11 @@ import android.content.Context
 import android.content.Intent
 import android.graphics.Rect
 import android.os.Bundle
+import androidx.xr.runtime.SpatialApiVersionHelper
+import androidx.xr.runtime.SpatialApiVersions
 import androidx.xr.scenecore.runtime.ActivityPanelEntity
 import androidx.xr.scenecore.runtime.CleanupAction
+import androidx.xr.scenecore.runtime.PanelEntity
 import androidx.xr.scenecore.runtime.PixelDimensions
 import com.android.extensions.xr.XrExtensions
 import com.android.extensions.xr.node.Node
@@ -45,10 +48,24 @@ internal class ActivityPanelEntityImpl(
     // TODO(b/352630140): Add a static factory method and remove the business logic from
     // SpatialSceneRuntime.
     init {
-        super.sizeInPixels = windowBoundsPx
         // We need to notify our base class of the pixelDimensions, even though the Extensions are
         // initialized in the factory method. (ext.ActivityPanel.setWindowBounds, etc.)
+        super.sizeInPixels = windowBoundsPx
+
         extensions.createNodeTransaction().use { transaction ->
+            // The XrExtensions for ActivityPanel create the underlying Node directly, instead of
+            // through the createNode() method, which default-sets panel blending mode to
+            // transparent. Since Panel opacity as a trait derives from parent to children in CPM
+            // nodes, we do this here to enforce SceneCore's non-inheriting behavior; if an
+            // ActivityPanel were made a child of an Opaque Panel, it would inherit the opacity
+            // without this step.
+            if (SpatialApiVersionHelper.spatialApiVersion >= SpatialApiVersions.SPATIAL_API_V4) {
+                transaction.underlyingObject.setPanelBlendMode(
+                    node.underlyingObject,
+                    RuntimeUtils.convertPanelBlendingMode(PanelEntity.BlendingMode.TRANSPARENT),
+                )
+            }
+
             transaction
                 .setVisibility(activityPanel.node, true)
                 .setName(activityPanel.node, name)

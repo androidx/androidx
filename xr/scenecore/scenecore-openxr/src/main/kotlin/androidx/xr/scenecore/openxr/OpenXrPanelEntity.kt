@@ -109,6 +109,18 @@ internal constructor(
             _cornerRadius = value
         }
 
+    /** The OpenXR ViewPanel currently only supports a Transparent blending mode. */
+    @PanelEntity.BlendingMode
+    override var blendingMode: Int
+        get() = PanelEntity.BlendingMode.TRANSPARENT
+        set(value) {
+            if (value != PanelEntity.BlendingMode.TRANSPARENT) {
+                throw UnsupportedOperationException(
+                    "Unsupported blending mode $value for OpenXR PanelEntity"
+                )
+            }
+        }
+
     /** Derived from [sizeInPixels] at [VIRTUAL_PIXEL_DENSITY]; the panel has no depth. */
     override var size: Dimensions
         get() {
