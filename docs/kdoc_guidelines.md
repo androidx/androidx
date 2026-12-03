@@ -29,6 +29,39 @@ element to generate full documentation for an API.
 fun foo(param1: Int, param2: String, param3: Boolean) {}
 ```
 
+### Use the appropriate `@param` or `@property` tag
+
+A primary constructor parameter which is also a property should be documented
+through a `@property` tag on the class KDoc. It does not also need a separate
+`@param` tag, though one can be used if the parameter and property need distinct
+documentation.
+
+A primary constructor parameter which is not a property should be documented
+through a `@param` tag on the class KDoc, not a `@property` tag.
+
+If a primary constructor parameter and a property of the class have the same
+name but are defined separately, both definitions need documentation. This
+should be done with a `@param` tag on the class KDoc and a block comment on the
+property.
+
+```kotlin {.good}
+/**
+ * Represents a foo.
+ *
+ * @property propertyParam documents the property and param
+ * @param justParam documents the param
+ * @param paramPropertySameName documents the param
+ */
+public class Foo(
+    val propertyParam: Int,
+    justParam: Int,
+    paramPropertySameName: Int,
+) {
+    /** Documents the property */
+    val paramPropertySameName: Int = paramPropertySameName
+}
+```
+
 ### Consider using all available tags to add documentation for elements
 
 Kotlin allows defining public APIs in a concise manner, which means that it can
@@ -83,6 +116,39 @@ You may omit documentation for simple cases, such as a constructor for a data
 class that just sets properties and has no side effects, but in general it can
 be helpful to add documentation for all parts of an API.
 
+### Use `@constructor` for the primary constructor
+
+A Kotlin primary constructor and its parameters can only be documented through
+`@constructor`, `@param`, and `@property` tags on the block comment for the
+class. A separate block comment above the constructor will not be parsed
+properly.
+
+Correct structure:
+
+```kotlin {.good}
+/**
+ * Represents a foo.
+ *
+ * @constructor Creates a [Foo].
+ * @param bar the initial bar value
+ */
+public class Foo(bar: Bar)
+```
+
+Incorrect structure:
+
+```kotlin {.bad}
+/**
+ * Represents a foo.
+ */
+public class Foo
+/**
+ * Creates a [Foo].
+ * @param bar the initial bar value
+ */
+constructor(bar: Bar)
+```
+
 ### Use `@sample` for each API that represents a standalone feature, or advanced behavior for a feature
 
 `@sample` allows you to reference a Kotlin function as sample code inside
@@ -108,11 +174,11 @@ class Item
 
 These links are not actionable, as they will take the user to the same element
 they are already reading - instead refer to the element in the matching case
-without a link:
+with code formatting instead of a link:
 
 ```kotlin {.good}
 /**
- * Item is ...
+ * `Item` is ...
  */
 class Item
 ```
@@ -199,6 +265,27 @@ Do this:
 
 This syntax is correct in Javadoc, but angle brackets aren't used in KDoc
 ([@param reference guide](https://kotlinlang.org/docs/kotlin-doc.html#param-name)).
+
+### Annotations must be placed after KDoc
+
+Make sure to place annotations for an element *after* the KDoc. Placing
+annotations before KDoc will break parsing.
+
+Correct structure:
+
+```kotlin {.good}
+/** Represents a foo. */
+@Anno
+public class Foo
+```
+
+Incorrect structure:
+
+```kotlin {.bad}
+@Anno
+/** Represents a foo. */
+public class Foo
+```
 
 ## Javadoc - KDoc differences
 
