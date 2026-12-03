@@ -354,6 +354,7 @@ class LightingParamsTest {
                 falloffRadius = 120.dp,
                 coneAngleDegrees = 30f,
                 intensity = 0.8f,
+                penumbra = 0.8f,
             )
         val spot2 =
             SpotLight(
@@ -364,10 +365,37 @@ class LightingParamsTest {
                 falloffRadius = 120.dp,
                 coneAngleDegrees = 30f,
                 intensity = 0.8f,
+                penumbra = 0.8f,
             )
         assertEquals(spot1, spot2)
         assertEquals(spot1.hashCode(), spot2.hashCode())
     }
+
+    @Test
+    fun spotLightThrowsForConeAngleOutsideZeroToNinety() {
+        assertFailsWith<IllegalArgumentException> { spotLight(coneAngleDegrees = -1f) }
+        assertFailsWith<IllegalArgumentException> { spotLight(coneAngleDegrees = 120f) }
+        assertFailsWith<IllegalArgumentException> { spotLight(coneAngleDegrees = Float.NaN) }
+    }
+
+    @Test
+    fun spotLightThrowsForPenumbraOutsideZeroToOne() {
+        assertFailsWith<IllegalArgumentException> { spotLight(penumbra = -0.1f) }
+        assertFailsWith<IllegalArgumentException> { spotLight(penumbra = 1.5f) }
+        assertFailsWith<IllegalArgumentException> { spotLight(penumbra = Float.NaN) }
+    }
+
+    private fun spotLight(coneAngleDegrees: Float = 30f, penumbra: Float = 0f) =
+        SpotLight(
+            Color.Cyan,
+            LightPosition.Local(DpOffset.Zero),
+            targetOffset = DpOffset.Zero,
+            elevation = 30.dp,
+            falloffRadius = 120.dp,
+            coneAngleDegrees = coneAngleDegrees,
+            intensity = 1f,
+            penumbra = penumbra,
+        )
 
     @Test
     fun inLocalSpaceReturnsSameInstanceForLocalAndDirectional() {

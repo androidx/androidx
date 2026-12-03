@@ -35,7 +35,9 @@ import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.isSpecified
 import kotlin.math.PI
 import kotlin.math.cos
+import kotlin.math.max
 import kotlin.math.sin
+import kotlin.math.sqrt
 
 /**
  * Connects a composable marked with Modifier.lightAnchor to the lights positioned relative to it
@@ -232,37 +234,49 @@ public abstract class Light internal constructor() {
      */
     internal abstract fun Density.packUniforms(
         index: Int,
+        surfaceThicknessPx: Float,
         lightTypes: IntArray,
         lightColors: FloatArray,
         lightPositions: FloatArray,
         lightDirections: FloatArray,
-        lightFalloffRadii: FloatArray,
-        lightCutoffCosines: FloatArray,
-        lightIntensities: FloatArray,
     )
 
-    internal fun packColorAndIntensity(
-        index: Int,
-        lightColors: FloatArray,
-        lightIntensities: FloatArray,
+    internal fun packDirection(
+        lightDirections: FloatArray,
+        offset: Int,
+        x: Float,
+        y: Float,
+        z: Float,
+        scale: Float = 1f,
     ) {
+        val lengthSquared = x * x + y * y + z * z
+        if (lengthSquared > 0f) {
+            val factor = scale / sqrt(lengthSquared)
+            lightDirections[offset] = x * factor
+            lightDirections[offset + 1] = y * factor
+            lightDirections[offset + 2] = z * factor
+        }
+    }
+
+    internal fun packColorAndIntensity(index: Int, lightColors: FloatArray) {
         val colorOffset = index * LightColorComponents
         val linearColor = color.convert(ColorSpaces.LinearExtendedSrgb)
         lightColors[colorOffset] = linearColor.red
         lightColors[colorOffset + 1] = linearColor.green
         lightColors[colorOffset + 2] = linearColor.blue
-        lightColors[colorOffset + 3] = linearColor.alpha
-        lightIntensities[index] = intensity
+        lightColors[colorOffset + 3] = linearColor.alpha * intensity
     }
 
     /**
-     * Writes [position] and [elevationPx] into [lightPositions], returning `false` if the position
-     * could not be resolved yet (for example because the light's anchor has not been placed).
+     * Writes [position], [elevationPx], and the inverse of [falloffRadius] into [lightPositions],
+     * returning `false` if the position could not be resolved yet (for example because the light's
+     * anchor has not been placed).
      */
-    internal fun Density.packPosition(
+    internal fun Density.packPositionAndFalloff(
         lightPositions: FloatArray,
         vectorOffset: Int,
         elevationPx: Float,
+        falloffRadius: Dp,
     ): Boolean {
         val pos = position
         requirePrecondition(pos is LightPosition.Local) {
@@ -274,6 +288,8 @@ public abstract class Light internal constructor() {
         lightPositions[vectorOffset] = offset.x.toPx()
         lightPositions[vectorOffset + 1] = offset.y.toPx()
         lightPositions[vectorOffset + 2] = elevationPx
+        val radiusPx = falloffRadius.toPx()
+        lightPositions[vectorOffset + 3] = if (radiusPx > 0f) 1f / radiusPx else 0f
         return true
     }
 }
@@ -283,7 +299,7 @@ internal const val LightTypePoint: Int = 1
 internal const val LightTypeSpot: Int = 2
 
 internal const val LightColorComponents: Int = 4
-internal const val LightVectorComponents: Int = 3
+internal const val LightVectorComponents: Int = 4
 
 private fun Density.toPx(offset: DpOffset) = Offset(offset.x.toPx(), offset.y.toPx())
 
@@ -364,20 +380,16 @@ public class DirectionalLight(
 
     override fun Density.packUniforms(
         index: Int,
+        surfaceThicknessPx: Float,
         lightTypes: IntArray,
         lightColors: FloatArray,
         lightPositions: FloatArray,
         lightDirections: FloatArray,
-        lightFalloffRadii: FloatArray,
-        lightCutoffCosines: FloatArray,
-        lightIntensities: FloatArray,
     ) {
-        packColorAndIntensity(index, lightColors, lightIntensities)
+        packColorAndIntensity(index, lightColors)
         lightTypes[index] = LightTypeDirectional
         val vectorOffset = index * LightVectorComponents
-        lightDirections[vectorOffset] = directionX
-        lightDirections[vectorOffset + 1] = directionY
-        lightDirections[vectorOffset + 2] = directionZ
+        packDirection(lightDirections, vectorOffset, directionX, directionY, directionZ)
     }
 
     public companion object {
@@ -484,20 +496,24 @@ public class PointLight(
 
     override fun Density.packUniforms(
         index: Int,
+        surfaceThicknessPx: Float,
         lightTypes: IntArray,
         lightColors: FloatArray,
         lightPositions: FloatArray,
         lightDirections: FloatArray,
-        lightFalloffRadii: FloatArray,
-        lightCutoffCosines: FloatArray,
-        lightIntensities: FloatArray,
     ) {
-        packColorAndIntensity(index, lightColors, lightIntensities)
+        packColorAndIntensity(index, lightColors)
         lightTypes[index] = LightTypePoint
-        lightFalloffRadii[index] = falloffRadius.toPx()
         val vectorOffset = index * LightVectorComponents
-        if (!packPosition(lightPositions, vectorOffset, elevation.toPx())) {
-            lightIntensities[index] = 0f
+        if (
+            !packPositionAndFalloff(
+                lightPositions,
+                vectorOffset,
+                elevation.toPx() - surfaceThicknessPx,
+                falloffRadius,
+            )
+        ) {
+            lightColors[index * LightColorComponents + 3] = 0f
         }
     }
 }
@@ -507,8 +523,8 @@ public class PointLight(
  * it lights a bounded pool of the surface rather than all of it.
  *
  * The cone axis runs from the light to the point on the surface at [targetOffset] from [position],
- * and [coneAngleDegrees] opens the cone out around that axis. The cone edge is hard: a pixel is
- * either inside the cone and fully lit or outside it and not lit at all, with no soft penumbra.
+ * and [coneAngleDegrees] opens the cone out around that axis. [penumbra] controls how soft the cone
+ * edge is, from a sharp cutoff at `0` to a smooth fade from the axis to the edge at `1`.
  *
  * As with a [PointLight], [elevation] is measured from the plane the surface rests on, so the light
  * is `elevation - thickness` above a surface with a thickness (see [SurfaceGeometrySpec]). The
@@ -526,13 +542,18 @@ public class PointLight(
  *   viewer. The light's height above the surface itself is `elevation - thickness`.
  * @param falloffRadius distance at which the light has fully faded out. A radius of zero or less
  *   disables falloff entirely.
- * @param coneAngleDegrees half angle of the cone, in degrees. This is measured from the axis to the
- *   cone edge, so the full width of the cone is twice this value. Pixels outside the cone are not
- *   lit.
+ * @param coneAngleDegrees half angle of the cone, in degrees, in `[0, 90]`. This is measured from
+ *   the axis to the cone edge, so the full width of the cone is twice this value. Pixels outside
+ *   the cone are not lit.
  * @param intensity multiplier applied to [color]. A light with an intensity of `0` contributes
  *   nothing.
- * @throws IllegalArgumentException if [targetOffset] is [DpOffset.Unspecified], or if [elevation]
- *   or [falloffRadius] is [Dp.Unspecified].
+ * @param penumbra fraction of the cone, from `0` to `1`, over which the light fades out towards the
+ *   cone edge. `0` gives a sharp cutoff with no soft edge, `1` fades smoothly all the way from the
+ *   cone axis to the edge, and values in between keep an inner core at full strength while
+ *   softening the outer rim.
+ * @throws IllegalArgumentException if [targetOffset] is [DpOffset.Unspecified], if [elevation] or
+ *   [falloffRadius] is [Dp.Unspecified], if [coneAngleDegrees] is not in `[0, 90]`, or if
+ *   [penumbra] is not in `[0, 1]`.
  * @sample androidx.compose.ui.samples.IlluminateWithSpotLightSample
  */
 @Stable
@@ -542,14 +563,19 @@ public class SpotLight(
     public val targetOffset: DpOffset,
     public val elevation: Dp,
     public val falloffRadius: Dp,
-    @FloatRange(from = 0.0, to = 180.0) public val coneAngleDegrees: Float,
+    @FloatRange(from = 0.0, to = 90.0) public val coneAngleDegrees: Float,
     @FloatRange(from = 0.0) override val intensity: Float,
+    @FloatRange(from = 0.0, to = 1.0) public val penumbra: Float = 0.0f,
 ) : Light() {
 
     init {
         requirePrecondition(targetOffset.isSpecified) { "targetOffset must be specified" }
         requirePrecondition(elevation.isSpecified) { "elevation must be specified" }
         requirePrecondition(falloffRadius.isSpecified) { "falloffRadius must be specified" }
+        requirePrecondition(coneAngleDegrees in 0f..90f) {
+            "coneAngleDegrees must be in [0, 90], but was $coneAngleDegrees"
+        }
+        requirePrecondition(penumbra in 0f..1f) { "penumbra must be in [0, 1], but was $penumbra" }
     }
 
     override fun equals(other: Any?): Boolean {
@@ -561,6 +587,7 @@ public class SpotLight(
         if (elevation != other.elevation) return false
         if (falloffRadius != other.falloffRadius) return false
         if (coneAngleDegrees != other.coneAngleDegrees) return false
+        if (penumbra != other.penumbra) return false
         if (intensity != other.intensity) return false
         return true
     }
@@ -572,6 +599,7 @@ public class SpotLight(
         result = 31 * result + elevation.hashCode()
         result = 31 * result + falloffRadius.hashCode()
         result = 31 * result + coneAngleDegrees.hashCode()
+        result = 31 * result + penumbra.hashCode()
         result = 31 * result + intensity.hashCode()
         return result
     }
@@ -579,7 +607,7 @@ public class SpotLight(
     override fun toString(): String =
         "SpotLight(color=$color, position=$position, targetOffset=$targetOffset, " +
             "elevation=$elevation, falloffRadius=$falloffRadius, " +
-            "coneAngleDegrees=$coneAngleDegrees, intensity=$intensity)"
+            "coneAngleDegrees=$coneAngleDegrees, intensity=$intensity, penumbra=$penumbra)"
 
     override fun copy(position: LightPosition): Light =
         SpotLight(
@@ -589,30 +617,44 @@ public class SpotLight(
             elevation = elevation,
             falloffRadius = falloffRadius,
             coneAngleDegrees = coneAngleDegrees,
+            penumbra = penumbra,
             intensity = intensity,
         )
 
     override fun Density.packUniforms(
         index: Int,
+        surfaceThicknessPx: Float,
         lightTypes: IntArray,
         lightColors: FloatArray,
         lightPositions: FloatArray,
         lightDirections: FloatArray,
-        lightFalloffRadii: FloatArray,
-        lightCutoffCosines: FloatArray,
-        lightIntensities: FloatArray,
     ) {
-        packColorAndIntensity(index, lightColors, lightIntensities)
+        packColorAndIntensity(index, lightColors)
         lightTypes[index] = LightTypeSpot
-        lightFalloffRadii[index] = falloffRadius.toPx()
         val elevationPx = elevation.toPx()
         val vectorOffset = index * LightVectorComponents
-        lightDirections[vectorOffset] = targetOffset.x.toPx()
-        lightDirections[vectorOffset + 1] = targetOffset.y.toPx()
-        lightDirections[vectorOffset + 2] = -elevationPx
-        lightCutoffCosines[index] = cos(coneAngleDegrees.toRadians())
-        if (!packPosition(lightPositions, vectorOffset, elevationPx)) {
-            lightIntensities[index] = 0f
+        val outerRadians = coneAngleDegrees.toRadians()
+        val cosOuter = cos(outerRadians)
+        val cosInner = cos(outerRadians * (1f - penumbra))
+        val scale = 1f / max(cosInner - cosOuter, 1e-4f)
+        packDirection(
+            lightDirections = lightDirections,
+            offset = vectorOffset,
+            x = targetOffset.x.toPx(),
+            y = targetOffset.y.toPx(),
+            z = surfaceThicknessPx - elevationPx,
+            scale = scale,
+        )
+        lightDirections[vectorOffset + 3] = -cosOuter * scale
+        if (
+            !packPositionAndFalloff(
+                lightPositions,
+                vectorOffset,
+                elevationPx - surfaceThicknessPx,
+                falloffRadius,
+            )
+        ) {
+            lightColors[index * LightColorComponents + 3] = 0f
         }
     }
 
@@ -638,12 +680,17 @@ public class SpotLight(
          *   thickness`.
          * @param falloffRadius distance at which the light has fully faded out. A radius of zero or
          *   less disables falloff entirely.
-         * @param coneAngleDegrees half angle of the cone, in degrees. This is measured from the
-         *   axis to the cone edge, so the full width of the cone is twice this value. Pixels
-         *   outside the cone are not lit.
+         * @param coneAngleDegrees half angle of the cone, in degrees, in `[0, 90]`. This is
+         *   measured from the axis to the cone edge, so the full width of the cone is twice this
+         *   value. Pixels outside the cone are not lit.
          * @param intensity multiplier applied to [color]. A light with an intensity of `0`
          *   contributes nothing.
-         * @throws IllegalArgumentException if [elevationDegrees] is not in `(0, 90]`, or if
+         * @param penumbra fraction of the cone, from `0` to `1`, over which the light fades out
+         *   towards the cone edge. `0` gives a sharp cutoff with no soft edge, `1` fades smoothly
+         *   all the way from the cone axis to the edge, and values in between keep an inner core at
+         *   full strength while softening the outer rim.
+         * @throws IllegalArgumentException if [elevationDegrees] is not in `(0, 90]`, if
+         *   [coneAngleDegrees] is not in `[0, 90]`, if [penumbra] is not in `[0, 1]`, or if
          *   [elevation] or [falloffRadius] is [Dp.Unspecified].
          */
         public fun fromAngles(
@@ -653,8 +700,9 @@ public class SpotLight(
             @FloatRange(from = 0.0, to = 90.0, fromInclusive = false) elevationDegrees: Float,
             elevation: Dp,
             falloffRadius: Dp,
-            @FloatRange(from = 0.0, to = 180.0) coneAngleDegrees: Float,
+            @FloatRange(from = 0.0, to = 90.0) coneAngleDegrees: Float,
             @FloatRange(from = 0.0) intensity: Float,
+            @FloatRange(from = 0.0, to = 1.0) penumbra: Float = 0.0f,
         ): SpotLight =
             SpotLight(
                 color = color,
@@ -664,6 +712,7 @@ public class SpotLight(
                 elevation = elevation,
                 falloffRadius = falloffRadius,
                 coneAngleDegrees = coneAngleDegrees,
+                penumbra = penumbra,
                 intensity = intensity,
             )
     }

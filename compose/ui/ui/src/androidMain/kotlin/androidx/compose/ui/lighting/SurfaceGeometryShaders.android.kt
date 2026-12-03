@@ -18,50 +18,42 @@ package androidx.compose.ui.lighting
 
 internal object SurfaceGeometryShaders {
 
-    const val UNIFORM_CORNER_POSITIONS = "uCornerPositions"
-    const val UNIFORM_CORNER_RADIUS = "uCornerRadius"
-    const val UNIFORM_BEVEL = "uBevel"
+    const val UOutlineBounds = "uOutlineBounds"
+    const val UCornerRadius = "uCornerRadius"
+    const val UInvBevel = "uInvBevel"
 
     private const val RoundedRectHelperShaderSource =
         """
-        // Packs the outline bounds as (left, right, top, bottom).
-        uniform float4 $UNIFORM_CORNER_POSITIONS;
+        // Packs the outline bounds as (centerX, centerY, halfWidth, halfHeight).
+        uniform float4 $UOutlineBounds;
         // Packs the four circular corner radii as (topLeft, topRight, bottomRight, bottomLeft).
-        uniform float4 $UNIFORM_CORNER_RADIUS;
+        uniform float4 $UCornerRadius;
 
-        const float HALF_PI = 1.5707963267948966;
+        const half HALF_PI = 1.5707963;
 
         /**
-         * Outputs edgeDelta and local coordinates given the pixel coordinate.
-         * edgeDelta is the per-axis signed distance from the edges of the inner rectangle.
-         * local is the local coordinates of the pixel in the round rect (origin at center).
+         * Outputs the 2D outward boundary normal at the pixel coordinate and returns the signed
+         * distance to the rounded rectangle outline.
          */
-        float roundedRectSdf(float2 fragCoord, out float2 edgeDelta, out float2 local) {
-            float2 rectCenter =
-                ($UNIFORM_CORNER_POSITIONS.yw + $UNIFORM_CORNER_POSITIONS.xz) * 0.5;
-            float2 halfSizes =
-                ($UNIFORM_CORNER_POSITIONS.yw - $UNIFORM_CORNER_POSITIONS.xz) * 0.5;
-            local = fragCoord - rectCenter;
-            float2 radiiY = local.x < 0.0 ? $UNIFORM_CORNER_RADIUS.xw : $UNIFORM_CORNER_RADIUS.yz;
-            float radius = local.y < 0.0 ? radiiY.x : radiiY.y;
-            edgeDelta = abs(local) - halfSizes + float2(radius, radius);
-            return min(max(edgeDelta.x, edgeDelta.y), 0.0) + length(max(edgeDelta, 0.0)) - radius;
-        }
+        float roundedRectSdfAndNormal(float2 fragCoord, out float2 normal) {
+            float2 rectCenter = $UOutlineBounds.xy;
+            float2 halfSizes = $UOutlineBounds.zw;
+            float2 local = fragCoord - rectCenter;
+            float2 radii = local.x < 0.0 ? $UCornerRadius.xw : $UCornerRadius.yz;
+            float radius = local.y < 0.0 ? radii.x : radii.y;
+            float2 edgeDelta = abs(local) - halfSizes + radius;
+            float2 q = max(edgeDelta, 0.0);
+            float l = length(q);
+            float2 n = l > 0.0 ? (q / l) : (edgeDelta.x > edgeDelta.y ? float2(1.0, 0.0) : float2(0.0, 1.0));
+            normal = n * sign(local);
 
-        // Unit length 2D normal of the boundary, pointing away from the center.
-        float2 outwardNormal(float2 edgeDelta, float2 local) {
-            if (edgeDelta.x > 0.0 && edgeDelta.y > 0.0) {
-                return normalize(max(edgeDelta, 0.0)) * sign(local);
-            }
-            return edgeDelta.x > edgeDelta.y
-                ? float2(sign(local.x), 0.0)
-                : float2(0.0, sign(local.y));
+            return min(max(edgeDelta.x, edgeDelta.y), 0.0) + l - radius;
         }
     """
 
     /**
      * Builds a normal shader whose interior is flat and whose outline is wrapped in a curved band
-     * of [UNIFORM_BEVEL] pixels.
+     * whose inverse width in pixels is given by [UInvBevel].
      *
      * [tiltSign] controls which way the band tilts: `1.0` tilts the normals away from the center,
      * which reads as a surface bulging towards the viewer, and `-1.0` tilts them towards the center
@@ -71,28 +63,30 @@ internal object SurfaceGeometryShaders {
         """
         $RoundedRectHelperShaderSource
 
-        uniform float $UNIFORM_BEVEL;
+        uniform float $UInvBevel;
 
         half4 main(float2 fragCoord) {
-            float2 edgeDelta;
-            float2 local;
-            float sdf = roundedRectSdf(fragCoord, edgeDelta, local);
-            if (sdf > 0.0) {
+            float2 n;
+            float sdf = roundedRectSdfAndNormal(fragCoord, n);
+            if (sdf >= 0.5) {
                 return half4(0.0);
             }
 
-            float nzSign = 1.0;
-            if ($UNIFORM_BEVEL <= 0.0 || sdf <= -$UNIFORM_BEVEL) {
-                return half4(float4(0.0, 0.0, nzSign, 1.0));
+            half coverage = half(saturate(0.5 - sdf));
+
+            float normalizedSdf = min(sdf, 0.0) * $UInvBevel;
+            // The inside flat area
+            if ($UInvBevel <= 0.0 || normalizedSdf <= -1.0) {
+                return half4(0.0, 0.0, 1.0, coverage);
             }
 
-            // 0 at the inner edge of the band, 1 at the outline.
-            float t = saturate((sdf + $UNIFORM_BEVEL) / $UNIFORM_BEVEL);
-            float angle = t * HALF_PI;
-            float3 normal =
-                float3($tiltSign * outwardNormal(edgeDelta, local) * sin(angle),
-                       cos(angle) * nzSign);
-            return half4(float4(normalize(normal), 1.0));
+            half angle = half(normalizedSdf + 1.0) * HALF_PI;
+
+            half s = sin(angle);
+            half c = cos(angle);
+
+            half3 normal = half3(n * ($tiltSign * s), c);
+            return half4(normal, coverage);
         }
     """
 
@@ -102,18 +96,29 @@ internal object SurfaceGeometryShaders {
 
     const val FlatSurfaceShader =
         """
-        $RoundedRectHelperShaderSource
+        // Packs the outline bounds as (centerX, centerY, halfWidth, halfHeight).
+        uniform float4 $UOutlineBounds;
+        // Packs the four circular corner radii as (topLeft, topRight, bottomRight, bottomLeft).
+        uniform float4 $UCornerRadius;
+        
+        float roundRectSdf(float2 fragCoord) {
+            float2 rectCenter = $UOutlineBounds.xy;
+            float2 halfSizes = $UOutlineBounds.zw;
+            float2 local = fragCoord - rectCenter;
+            float2 radii = local.x < 0.0 ? $UCornerRadius.xw : $UCornerRadius.yz;
+            float radius = local.y < 0.0 ? radii.x : radii.y;
+            float2 edgeDelta = abs(local) - halfSizes + radius;
+            return min(max(edgeDelta.x, edgeDelta.y), 0.0) + length(max(edgeDelta, 0.0)) - radius;
+        }
 
         half4 main(float2 fragCoord) {
-            float2 edgeDelta;
-            float2 local;
-            float sdf = roundedRectSdf(fragCoord, edgeDelta, local);
-            if (sdf > 0.0) {
+            // We only care about the sdf here
+            float sdf = roundRectSdf(fragCoord);
+            if (sdf >= 0.5) {
                 return half4(0.0);
             }
-
-            float nzSign = 1.0;
-            return half4(0.0, 0.0, nzSign, 1.0);
+            half coverage = half(saturate(0.5 - sdf));
+            return half4(0.0, 0.0, 1.0, coverage);
         }
     """
 }
