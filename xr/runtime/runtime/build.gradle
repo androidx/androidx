@@ -36,6 +36,7 @@ dependencies {
     api("androidx.lifecycle:lifecycle-common:2.10.0")
 
     implementation(project(":xr:runtime:runtime-openxr"))
+    implementation(project(":xr:runtime:runtime-projected"))
     implementation("androidx.core:core:1.1.0")
     implementation("androidx.lifecycle:lifecycle-runtime:2.10.0")
 
