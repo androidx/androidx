@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """PreToolUse hook to auto-format modified Kotlin and Java files on CoG commit."""
 
+from __future__ import annotations
+
 import json
 import os
 from pathlib import Path
