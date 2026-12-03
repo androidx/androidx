@@ -1,0 +1,3 @@
+// Baseline format: 1.0
+RemovedClass: androidx.compose.foundation.style.StyleModifierKt:
+    Binary breaking change: Removed class androidx.compose.foundation.style.StyleModifierKt

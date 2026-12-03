@@ -15,73 +15,72 @@
  */
 
 @file:OptIn(ExperimentalFoundationStyleApi::class)
-@file:Suppress("UNUSED", "VariableInitializerIsRedundant", "DEPRECATION")
+@file:Suppress("UNUSED", "VariableInitializerIsRedundant")
 
 package androidx.compose.foundation.samples
 
 import androidx.annotation.Sampled
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.style.Breadth
+import androidx.compose.foundation.style.CommonStyle
+import androidx.compose.foundation.style.CommonStyleScope
 import androidx.compose.foundation.style.CustomStyle
 import androidx.compose.foundation.style.ExperimentalFoundationStyleApi
-import androidx.compose.foundation.style.Style
-import androidx.compose.foundation.style.StyleScope
+import androidx.compose.foundation.style.Fill
 import androidx.compose.foundation.style.StyleStateKey
-import androidx.compose.foundation.style.animate
+import androidx.compose.foundation.style.appearance
 import androidx.compose.foundation.style.disabled
 import androidx.compose.foundation.style.hovered
+import androidx.compose.foundation.style.placement
 import androidx.compose.foundation.style.pressed
+import androidx.compose.foundation.style.rememberStyleResolver
 import androidx.compose.foundation.style.rememberUpdatedStyleState
-import androidx.compose.foundation.style.size
 import androidx.compose.foundation.style.state
-import androidx.compose.foundation.style.styleable
-import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.style.stylePropertyOf
+import androidx.compose.foundation.style.styleResolver
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.style.TextMotion
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-
-@Composable
-@Sampled
-fun SimpleStyleSample() {
-    // Create a styleable box
-    @Composable
-    fun StyleableBox(modifier: Modifier = Modifier, style: Style = Style) {
-        Box(modifier = modifier.styleable(null, style))
-    }
-
-    // Style the styleable box to be a 150x150 green box
-    StyleableBox(
-        style = {
-            background(Color.Green)
-            size(150.dp)
-        }
-    )
-}
 
 @Composable
 @Sampled
 fun StyleStateSample() {
+    val backgroundProperty = stylePropertyOf("background") { Color.Transparent }
+    fun CommonStyleScope.background(color: Color) = backgroundProperty.provide(color)
+    val sizeProperty = stylePropertyOf("size") { 50.dp }
+    fun CommonStyleScope.size(value: Dp) = sizeProperty.provide(value)
+
     // Create a styleable clickable box
     @Composable
     fun ClickableStyleableBox(
         onClick: () -> Unit,
         modifier: Modifier = Modifier,
-        style: Style = Style,
+        style: CommonStyle = CommonStyle,
         enabled: Boolean = true,
     ) {
         val interactionSource = remember { MutableInteractionSource() }
         val styleState = rememberUpdatedStyleState(interactionSource) { it.isEnabled = enabled }
+        val styleResolver = rememberStyleResolver(style, styleState)
         Box(
             modifier =
                 modifier
+                    .styleResolver(styleResolver)
                     .clickable(interactionSource = interactionSource, onClick = onClick)
-                    .styleable(styleState, style)
+                    .placement {
+                        styleResolver.resolve {
+                            val size = Breadth(sizeProperty.value)
+                            width = size
+                            height = size
+                        }
+                    }
+                    .appearance {
+                        styleResolver.resolve { background = Fill(backgroundProperty.value) }
+                    }
         )
     }
 
@@ -98,71 +97,6 @@ fun StyleStateSample() {
     )
 }
 
-@Composable
-@Sampled
-fun StyleAnimationSample() {
-    // Create a styleable clickable box
-    @Composable
-    fun ClickableStyleableBox(
-        onClick: () -> Unit,
-        modifier: Modifier = Modifier,
-        style: Style = Style,
-        enabled: Boolean = true,
-    ) {
-        val interactionSource = remember { MutableInteractionSource() }
-        val styleState = rememberUpdatedStyleState(interactionSource) { it.isEnabled = enabled }
-        Box(
-            modifier =
-                modifier
-                    .clickable(interactionSource = interactionSource, onClick = onClick)
-                    .styleable(styleState, style)
-        )
-    }
-
-    ClickableStyleableBox(
-        onClick = {},
-        style = {
-            background(Color.Blue)
-            size(150.dp)
-            hovered { animate { background(Color.Yellow) } }
-            pressed { animate { background(Color.Red) } }
-            disabled { animate { background(Color.Gray) } }
-        },
-    )
-}
-
-@Composable
-fun StyleForegroundBackgroundSample() {
-    // Create a styleable clickable box
-    @Composable
-    fun ClickableStyleableBox(
-        onClick: () -> Unit,
-        modifier: Modifier = Modifier,
-        style: Style = Style,
-    ) {
-        val interactionSource = remember { MutableInteractionSource() }
-        val styleState = rememberUpdatedStyleState(interactionSource)
-        Box(
-            modifier =
-                modifier
-                    .clickable(interactionSource = interactionSource, onClick = onClick)
-                    .styleable(styleState, style)
-        ) {
-            BasicText("Hello")
-        }
-    }
-
-    ClickableStyleableBox(
-        onClick = {},
-        style = {
-            size(150.dp)
-            background(Color.Blue)
-            // A semi-transparent overlay that appears when the box is pressed
-            pressed { animate { foreground(Color.Black.copy(alpha = 0.4f)) } }
-        },
-    )
-}
-
 @Sampled
 @Composable
 fun StyleStateKeySample() {
@@ -171,8 +105,10 @@ fun StyleStateKeySample() {
 
     // In the module scope are the following declarations:
     //
-    //    // A custom style scope which has all the properties of StyleScope
-    //    interface MediaPlayerStyleScope : StyleScope
+    //    // A custom style scope which has all the properties of CommonStyleScope
+    //    interface MediaPlayerStyleScope : CommonStyleScope {
+    //        fun borderColor(color: Color)
+    //    }
     //
     //    // A custom style type
     //    fun interface MediaPlayerStyle : CustomStyle<MediaPlayerStyleScope> {
@@ -181,9 +117,9 @@ fun StyleStateKeySample() {
     //        }
     //    }
 
-    // Introduce a function to convert the custom style to a Style
-    fun MediaPlayerStyle.toStyle(): Style = Style {
-        val scope = object : StyleScope by this, MediaPlayerStyleScope {}
+    // Introduce a function to convert the custom style to a CommonStyle
+    fun MediaPlayerStyle.toCommonStyle(): CommonStyle = CommonStyle {
+        val scope = object : CommonStyleScope by this, MediaPlayerStyleScope {}
         with(scope) { applyStyle() }
     }
 
@@ -204,7 +140,13 @@ fun StyleStateKeySample() {
     ) {
         val styleState =
             rememberUpdatedStyleState(null) { state -> state[playingStateKey] = playing }
-        Box(modifier = modifier.styleable(styleState, style.toStyle())) {
+        val styleResolver = rememberStyleResolver(style.toCommonStyle(), styleState)
+        Box(
+            modifier =
+                modifier.styleResolver(styleResolver).appearance {
+                    styleResolver.resolve { border = Fill(borderColorProperty.value) }
+                }
+        ) {
             // Implementation of the media player
         }
     }
@@ -221,42 +163,14 @@ fun StyleStateKeySample() {
     )
 }
 
-@Composable
-fun TextStyleTextMotionSample() {
-    val interactionSource = remember { MutableInteractionSource() }
-    val styleState = rememberUpdatedStyleState(interactionSource)
+private val borderColorProperty = stylePropertyOf("borderColor") { Color.Transparent }
 
-    // Use TextMotion.Animated to create smoother text animations when scaling.
-    val style = Style {
-        textMotion(TextMotion.Animated)
-        fontSize(20.sp)
-        pressed {
-            // Animate to a larger font size when pressed
-            animate(spec = tween(1000)) { fontSize(40.sp) }
-        }
-    }
-
-    Box(
-        Modifier.clickable(interactionSource = interactionSource, indication = null, onClick = {})
-            .styleable(styleState = styleState, style = style)
-    ) {
-        BasicText("Animated Smooth Text")
-    }
+interface MediaPlayerStyleScope : CommonStyleScope {
+    fun borderColor(color: Color) = borderColorProperty.provide(color)
 }
-
-@Suppress("UNUSED_PARAMETER")
-@Composable
-fun MediaPlayer(url: String, modifier: Modifier = Modifier, style: Style = Style) {}
-
-interface MediaPlayerStyleScope : StyleScope
 
 fun interface MediaPlayerStyle : CustomStyle<MediaPlayerStyleScope> {
     companion object : MediaPlayerStyle {
         override fun MediaPlayerStyleScope.applyStyle() {}
     }
-}
-
-fun MediaPlayerStyle.toStyle(): Style = Style {
-    val scope = object : StyleScope by this, MediaPlayerStyleScope {}
-    with(scope) { applyStyle() }
 }
