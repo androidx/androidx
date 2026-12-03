@@ -26,6 +26,10 @@ import androidx.xr.arcore.runtime.PerceptionManager
 import androidx.xr.arcore.runtime.SpatialAnnotationId
 import androidx.xr.arcore.runtime.SpatialAnnotationImageFormat
 import androidx.xr.arcore.runtime.SpatialAnnotationQuadAlignment
+import androidx.xr.arcore.runtime.SpatialAnnotationTrackingFailure
+import androidx.xr.arcore.runtime.SpatialAnnotationTrackingResult
+import androidx.xr.arcore.runtime.SpatialAnnotationTrackingRuntimeFailure
+import androidx.xr.arcore.runtime.SpatialAnnotationTrackingSuccess
 import androidx.xr.arcore.runtime.Trackable
 import androidx.xr.arcore.runtime.TrackingState
 import androidx.xr.runtime.Config
@@ -107,11 +111,19 @@ internal class FakePerceptionManager() : PerceptionManager, AnchorHolder {
     override val monoDepth: androidx.xr.arcore.runtime.Depth
         get() = fakeMonoDepth
 
+    override var maxSpatialAnnotationCount: Int = 10
+        internal set(value) {
+            require(value >= 0) { "maxSpatialAnnotationCount must be non-negative." }
+            field = value
+        }
+
     internal val persistedAnchorUUIDs: MutableMap<UUID, Pose> = mutableMapOf()
     internal val anchors: MutableList<FakeRuntimeAnchor> = mutableListOf()
     internal var isCameraTracking: Boolean = true
     internal var isSizeEstimationSupported: Boolean = true
     internal var isQrSizeEstimationSupported: Boolean = true
+    internal var startSpatialAnnotationTrackingResult: SpatialAnnotationTrackingResult =
+        SpatialAnnotationTrackingSuccess()
 
     override fun createAnchor(pose: Pose): Anchor {
         // TODO: b/349862231 - Modify it once detach is implemented.
@@ -279,6 +291,59 @@ internal class FakePerceptionManager() : PerceptionManager, AnchorHolder {
         }
 
         FakePerceptionRuntime.allowOneMoreCallToUpdate()
+    }
+
+    override suspend fun startSpatialAnnotationTrackingWithResult(
+        imageBuffer: ByteBuffer,
+        imageSize: IntSize2d,
+        rowStride: Int,
+        format: SpatialAnnotationImageFormat,
+        alignment: SpatialAnnotationQuadAlignment,
+        quads: Map<SpatialAnnotationId, Quad>,
+        timestampNanos: Long,
+    ): SpatialAnnotationTrackingResult {
+        val result = startSpatialAnnotationTrackingResult
+        val configuredFailedIds =
+            when (result) {
+                is SpatialAnnotationTrackingSuccess -> emptySet()
+                is SpatialAnnotationTrackingFailure -> result.failedIds.toSet()
+                is SpatialAnnotationTrackingRuntimeFailure -> return result
+            }
+        val requestFailedIds = quads.keys.filter { it in configuredFailedIds }
+
+        var updatedTrackables = false
+        quads.forEach { (id, quad) ->
+            if (id !in configuredFailedIds) {
+                val iterator = trackables.iterator()
+                while (iterator.hasNext()) {
+                    val trackable = iterator.next()
+                    if (trackable is FakeRuntimeSpatialAnnotation && trackable.id == id) {
+                        trackable.trackingState = TrackingState.STOPPED
+                        iterator.remove()
+                    }
+                }
+                trackables.add(
+                    FakeRuntimeSpatialAnnotation(
+                        id = id,
+                        trackingState = TrackingState.TRACKING,
+                        alignment = alignment,
+                        pose = Pose(),
+                        quad = quad,
+                    )
+                )
+                updatedTrackables = true
+            }
+        }
+
+        if (updatedTrackables) {
+            FakePerceptionRuntime.allowOneMoreCallToUpdate()
+        }
+
+        return if (requestFailedIds.isEmpty()) {
+            SpatialAnnotationTrackingSuccess()
+        } else {
+            SpatialAnnotationTrackingFailure(requestFailedIds)
+        }
     }
 
     override fun stopSpatialAnnotationTracking(ids: List<SpatialAnnotationId>) {
