@@ -60,6 +60,7 @@ import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.LargeTest
 import androidx.test.filters.SdkSuppress
+import kotlin.math.abs
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -2495,5 +2496,228 @@ class DeferredSharedElementTest {
         rule.runOnIdle { deferredState?.animateTo("B") }
         rule.waitForIdle()
         assertEquals(IntRect(200, 200, 300, 300), getBounds())
+    }
+
+    @RequiresApi(26)
+    private fun assertAsymmetricBehaviorBounds(
+        exitingBehavior: DeferredTransitionBehavior,
+        enteringBehavior: DeferredTransitionBehavior,
+        expectedBounds: IntRect,
+    ) {
+        val state = DeferredTransitionState("B")
+        var previewProgress by mutableFloatStateOf(0f)
+        var previewOffset by mutableStateOf(IntOffset.Zero)
+        var previewScale by mutableFloatStateOf(1f)
+
+        rule.setContent {
+            val px100 = with(LocalDensity.current) { 100.toDp() }
+            val px200 = with(LocalDensity.current) { 200.toDp() }
+            val px300 = with(LocalDensity.current) { 300.toDp() }
+
+            SharedTransitionLayout(Modifier.size(px300).testTag("scope").background(Color.White)) {
+                val transition = rememberDeferredTransition(state)
+                val mutableTransform = remember {
+                    MutableContentTransform {
+                        sharedElementProgress { previewProgress }
+                        initialContentTransform {
+                            offset = previewOffset
+                            scale = previewScale
+                        }
+                        targetContentTransform {
+                            offset = previewOffset
+                            scale = previewScale
+                        }
+                    }
+                }
+                transition.DeferredAnimatedContent(
+                    mutableTransformSpec = { mutableTransform },
+                    transitionSpec = { fadeIn(tween(1000)) togetherWith fadeOut(tween(1000)) },
+                ) { target ->
+                    val isExiting = target == "B"
+                    val config =
+                        remember(target) {
+                            SharedContentConfig(
+                                deferredTransitionBehavior =
+                                    if (isExiting) exitingBehavior else enteringBehavior
+                            )
+                        }
+                    Box(Modifier.fillMaxSize()) {
+                        Box(
+                            Modifier.offset(
+                                    if (isExiting) 0.dp else px100,
+                                    if (isExiting) 0.dp else px100,
+                                )
+                                .sharedElement(
+                                    rememberSharedContentState("shared", config),
+                                    animatedVisibilityScope = this@DeferredAnimatedContent,
+                                )
+                                .size(if (isExiting) px200 else px100)
+                                .background(Color.Red)
+                        )
+                    }
+                }
+            }
+        }
+        rule.waitForIdle()
+        assertEquals(IntRect(0, 0, 200, 200), getBounds())
+        rule.mainClock.autoAdvance = false
+
+        try {
+            rule.runOnIdle {
+                state.defer("A")
+                previewProgress = 0.5f
+                previewOffset = IntOffset(80, 80)
+                previewScale = 0.5f
+            }
+            rule.mainClock.advanceTimeByFrame()
+            rule.waitForIdle()
+            assertEquals(expectedBounds, getBounds())
+
+            rule.runOnIdle { state.animateTo("A") }
+            rule.mainClock.advanceTimeByFrame()
+            rule.waitForIdle()
+
+            val boundsAtHandoff = getBounds()
+            assertTrue(
+                "Expected handoff bounds $boundsAtHandoff to start near $expectedBounds",
+                abs(boundsAtHandoff.left - expectedBounds.left) <= 5 &&
+                    abs(boundsAtHandoff.top - expectedBounds.top) <= 5 &&
+                    abs(boundsAtHandoff.width - expectedBounds.width) <= 5 &&
+                    abs(boundsAtHandoff.height - expectedBounds.height) <= 5,
+            )
+        } finally {
+            rule.mainClock.autoAdvance = true
+        }
+    }
+
+    @SdkSuppress(minSdkVersion = 26)
+    @Test
+    fun testSharedElement_asymmetricBehavior_seekToTargetExiting_usesSeekToTarget() {
+        assertAsymmetricBehaviorBounds(
+            exitingBehavior = DeferredTransitionBehavior.SeekToTarget,
+            enteringBehavior = DeferredTransitionBehavior.FollowContainer,
+            expectedBounds = IntRect(50, 50, 200, 200),
+        )
+    }
+
+    @SdkSuppress(minSdkVersion = 26)
+    @Test
+    fun testSharedElement_asymmetricBehavior_followContainerExiting_usesFollowContainer() {
+        assertAsymmetricBehaviorBounds(
+            exitingBehavior = DeferredTransitionBehavior.FollowContainer,
+            enteringBehavior = DeferredTransitionBehavior.SeekToTarget,
+            expectedBounds = IntRect(155, 155, 255, 255),
+        )
+    }
+
+    @SdkSuppress(minSdkVersion = 26)
+    @Test
+    fun testSharedElement_asymmetricBehavior_staticExiting_usesStatic() {
+        assertAsymmetricBehaviorBounds(
+            exitingBehavior = DeferredTransitionBehavior.Static,
+            enteringBehavior = DeferredTransitionBehavior.FollowContainer,
+            expectedBounds = IntRect(0, 0, 200, 200),
+        )
+    }
+
+    @SdkSuppress(minSdkVersion = 26)
+    @Test
+    fun testSharedElement_asymmetricBehavior_followContainerExiting_staticEntering_usesFollowContainer() {
+        assertAsymmetricBehaviorBounds(
+            exitingBehavior = DeferredTransitionBehavior.FollowContainer,
+            enteringBehavior = DeferredTransitionBehavior.Static,
+            expectedBounds = IntRect(155, 155, 255, 255),
+        )
+    }
+
+    @SdkSuppress(minSdkVersion = 26)
+    @Test
+    fun testSharedElement_enteringOnlyMutableTransform_doesNotJumpAtHandoff() {
+        val state = DeferredTransitionState("B")
+        var previewOffset by mutableStateOf(IntOffset.Zero)
+        var previewScale by mutableFloatStateOf(1f)
+
+        rule.setContent {
+            val px100 = with(LocalDensity.current) { 100.toDp() }
+            val px200 = with(LocalDensity.current) { 200.toDp() }
+            val px300 = with(LocalDensity.current) { 300.toDp() }
+
+            SharedTransitionLayout(Modifier.size(px300).testTag("scope").background(Color.White)) {
+                val transition = rememberDeferredTransition(state)
+                val enteringTransform = remember {
+                    MutableTransform {
+                        offset = previewOffset
+                        scale = previewScale
+                    }
+                }
+                Box(Modifier.fillMaxSize()) {
+                    transition.DeferredAnimatedVisibility(
+                        visible = { it == "B" },
+                        enter = fadeIn(tween(1000)),
+                        exit = fadeOut(tween(1000)),
+                        mutableTransform = null,
+                    ) {
+                        Box(Modifier.fillMaxSize()) {
+                            Box(
+                                Modifier.sharedElement(
+                                        rememberSharedContentState("shared"),
+                                        animatedVisibilityScope = this@DeferredAnimatedVisibility,
+                                    )
+                                    .size(px200)
+                                    .background(Color.Red)
+                            )
+                        }
+                    }
+                    transition.DeferredAnimatedVisibility(
+                        visible = { it == "A" },
+                        enter = fadeIn(tween(1000)),
+                        exit = fadeOut(tween(1000)),
+                        mutableTransform = enteringTransform,
+                    ) {
+                        Box(Modifier.fillMaxSize()) {
+                            Box(
+                                Modifier.offset(px100, px100)
+                                    .sharedElement(
+                                        rememberSharedContentState("shared"),
+                                        animatedVisibilityScope = this@DeferredAnimatedVisibility,
+                                    )
+                                    .size(px100)
+                                    .background(Color.Red)
+                            )
+                        }
+                    }
+                }
+            }
+        }
+        val expectedBounds = IntRect(0, 0, 200, 200)
+        rule.waitForIdle()
+        assertEquals(expectedBounds, getBounds())
+        rule.mainClock.autoAdvance = false
+
+        try {
+            rule.runOnIdle {
+                state.defer("A")
+                previewOffset = IntOffset(80, 80)
+                previewScale = 0.5f
+            }
+            rule.mainClock.advanceTimeByFrame()
+            rule.waitForIdle()
+            assertEquals(expectedBounds, getBounds())
+
+            rule.runOnIdle { state.animateTo("A") }
+            rule.mainClock.advanceTimeByFrame()
+            rule.waitForIdle()
+
+            val boundsAtHandoff = getBounds()
+            assertTrue(
+                "Expected handoff bounds $boundsAtHandoff to start near $expectedBounds",
+                abs(boundsAtHandoff.left - expectedBounds.left) <= 5 &&
+                    abs(boundsAtHandoff.top - expectedBounds.top) <= 5 &&
+                    abs(boundsAtHandoff.width - expectedBounds.width) <= 5 &&
+                    abs(boundsAtHandoff.height - expectedBounds.height) <= 5,
+            )
+        } finally {
+            rule.mainClock.autoAdvance = true
+        }
     }
 }
