@@ -460,6 +460,66 @@ internal class BackupDeviceShell(
             ?.toBooleanStrict()
     }
 
+    /**
+     * Returns the runtime permissions currently granted to [packageName] for user 0, excluding
+     * one-time grants.
+     */
+    suspend fun grantedRuntimePermissions(packageName: String): List<String> {
+        val entry =
+            exec("dumpsys package ${quoteIfNeeded(packageName)}")
+                .stdout
+                .lines()
+                .dropWhile { it != "Packages:" }
+                .drop(1)
+        if (entry.firstOrNull()?.startsWith("  Package [$packageName] (") != true)
+            return emptyList()
+        return entry
+            .drop(1)
+            .takeWhile { it.isEmpty() || it.startsWith("    ") }
+            .dropWhile { !it.startsWith("    User 0:") }
+            .drop(1)
+            .takeWhile { it.isEmpty() || it.startsWith("      ") }
+            .dropWhile { it != "      runtime permissions:" }
+            .drop(1)
+            .takeWhile { it.startsWith("        ") }
+            .filter { it.contains("granted=true") && !it.contains("ONE_TIME") }
+            .map { it.trim().substringBefore(':').trim() }
+            .filter { it.isNotEmpty() && !it.any(Char::isWhitespace) }
+            .distinct()
+    }
+
+    /**
+     * Grants each runtime permission in [permissions] to [packageName] on a best-effort basis.
+     *
+     * Non-grantable permissions are logged and skipped so isolation never fails a test because of a
+     * permission that `pm grant` cannot restore.
+     */
+    suspend fun grantRuntimePermissions(packageName: String, permissions: List<String>) {
+        if (permissions.isEmpty()) return
+        val pkg = quoteIfNeeded(packageName)
+        for (permission in permissions) {
+            try {
+                val output = exec("pm grant $pkg ${quoteIfNeeded(permission)}")
+                if (output.exitCode != 0 || output.stderr.isNotBlank()) {
+                    logger.warning(
+                        commandFailureMessage(
+                            "Failed to grant permission $permission to $packageName " +
+                                "(exit code ${output.exitCode})",
+                            output.stderr,
+                            output.stdout,
+                        )
+                    )
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                logger.warning(
+                    "Failed to grant permission $permission to $packageName: ${e.message}"
+                )
+            }
+        }
+    }
+
     /** Force-stops [packageName]. */
     suspend fun forceStop(packageName: String) {
         logger.info("Force-stopping $packageName...")

@@ -39,15 +39,62 @@ import kotlin.coroutines.AbstractCoroutineContextElement
 import kotlin.coroutines.CoroutineContext
 import kotlin.coroutines.EmptyCoroutineContext
 import kotlin.time.Duration as KotlinDuration
+import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
+import kotlin.time.TimeMark
+import kotlin.time.TimeSource
 import kotlin.time.toKotlinDuration
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.guava.future
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
+
+/**
+ * Tracks the last Google Play services restore completion time per device serial so automatic
+ * isolation on API levels 31 to 34 can wait out Google Play services' 10-second post-restore window
+ * before running `pm clear`.
+ */
+internal class RestoreCredentialWindowTracker(
+    private val window: KotlinDuration = DEFAULT_WINDOW,
+    private val timeSource: TimeSource = TimeSource.Monotonic,
+) {
+    private val lastRestoreBySerial = HashMap<String, TimeMark>()
+
+    fun recordRestoreCompleted(serialNumber: String) {
+        synchronized(lastRestoreBySerial) {
+            lastRestoreBySerial[serialNumber] = timeSource.markNow()
+        }
+    }
+
+    fun remainingWindow(serialNumber: String): KotlinDuration =
+        synchronized(lastRestoreBySerial) {
+            val completedAt = lastRestoreBySerial[serialNumber] ?: return KotlinDuration.ZERO
+            val remaining = window - completedAt.elapsedNow()
+            if (remaining <= KotlinDuration.ZERO) {
+                lastRestoreBySerial.remove(serialNumber)
+                KotlinDuration.ZERO
+            } else {
+                remaining
+            }
+        }
+
+    fun clear(serialNumber: String) {
+        synchronized(lastRestoreBySerial) { lastRestoreBySerial.remove(serialNumber) }
+    }
+
+    companion object {
+        /**
+         * Google Play services retains restore credentials when `pm clear` arrives within 10 s of a
+         * restore on API levels 31 to 34; a 500 ms buffer absorbs host/device clock skew.
+         */
+        val DEFAULT_WINDOW: KotlinDuration = 10_500.milliseconds
+        const val MAX_AFFECTED_API_LEVEL: Int = 34
+    }
+}
 
 private object RequiresAppDataKey : CoroutineContext.Key<RequiresAppData>
 
@@ -74,6 +121,8 @@ internal class BackupRestoreControllerImpl(
     private val cleanupTimeout: KotlinDuration = DEFAULT_CLEANUP_TIMEOUT,
     backupServiceProvider: () -> Service = { createBackupService(adbSession) },
     private val defaultCommandTimeout: KotlinDuration = BackupDeviceShell.DEFAULT_COMMAND_TIMEOUT,
+    private val restoreWindowTracker: RestoreCredentialWindowTracker =
+        RestoreCredentialWindowTracker(),
 ) : BackupRestoreController {
 
     @Volatile
@@ -805,10 +854,12 @@ internal class BackupRestoreControllerImpl(
                     listener = progressListener("Restore"),
                 )
             }
-        val start = restoreStart
         when (result) {
             is BackupResult.Success -> {
-                start?.let { checkRestoreNotSkipped(backupFile, it) }
+                if (apiLevel <= RestoreCredentialWindowTracker.MAX_AFFECTED_API_LEVEL) {
+                    restoreWindowTracker.recordRestoreCompleted(serialNumber)
+                }
+                restoreStart?.let { checkRestoreNotSkipped(backupFile, it) }
                 activeCapture?.markRestoreCompleted()
                 logger.info("BackupService successfully executed production restore.")
             }
@@ -995,6 +1046,39 @@ internal class BackupRestoreControllerImpl(
             this
         }
 
+    /**
+     * Clears app data for automatic test isolation, preserving previously granted runtime
+     * permissions and waiting out Google Play services' 10-second post-restore window on API levels
+     * 31 to 34 so restore credentials from a previous test are also removed.
+     */
+    internal suspend fun clearAppDataForIsolation() {
+        val grantedPermissions =
+            try {
+                shell.grantedRuntimePermissions(applicationId)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                logger.warning(
+                    "Failed to read granted runtime permissions for $applicationId on " +
+                        "$serialNumber: ${e.message}"
+                )
+                emptyList()
+            }
+        if (apiLevel <= RestoreCredentialWindowTracker.MAX_AFFECTED_API_LEVEL) {
+            val remaining = restoreWindowTracker.remainingWindow(serialNumber)
+            if (remaining > KotlinDuration.ZERO) {
+                logger.info(
+                    "Waiting $remaining on $serialNumber (API $apiLevel) so Google Play services " +
+                        "clears any restore credential from the previous restore."
+                )
+                delay(remaining)
+            }
+            restoreWindowTracker.clear(serialNumber)
+        }
+        clearAppData()
+        shell.grantRuntimePermissions(applicationId, grantedPermissions)
+    }
+
     override suspend fun pullFile(
         devicePath: String,
         hostDestination: Path,
@@ -1030,6 +1114,7 @@ internal class BackupRestoreControllerImpl(
         ) {
             cachedRunner = null
             shell.uninstallPackage(applicationId)
+            restoreWindowTracker.clear(serialNumber)
             this
         }
 
@@ -1045,6 +1130,7 @@ internal class BackupRestoreControllerImpl(
             checkHasTestedApks()
             cachedRunner = null
             shell.uninstallPackage(applicationId)
+            restoreWindowTracker.clear(serialNumber)
             for (apk in testedApks) {
                 shell.installPackage(apk, BackupRestoreController.DEFAULT_INSTALL_OPTIONS)
             }

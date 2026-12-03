@@ -364,6 +364,7 @@ internal constructor(
                     telemetryPublisher = { key, value ->
                         extensionContext.publishReportEntry(key, value)
                     },
+                    restoreWindowTracker = restoreWindowTrackerFor(extensionContext),
                 )
             deviceImpl.explicitRole = role
             runBlocking { deviceImpl.deviceShell.waitForBootCompleted() }
@@ -439,7 +440,7 @@ internal constructor(
                 // Run automatic pm clear before the test starts if policy is AUTOMATIC
                 if (autoClear) {
                     logger.info("Initializing test. Running automatic pm clear for isolation.")
-                    controller.clearAppData()
+                    controller.clearAppDataForIsolation()
                 }
             }
         }
@@ -480,6 +481,18 @@ internal constructor(
     internal fun track(context: ExtensionContext, controller: BackupRestoreControllerImpl) {
         captureOf(context, isClassLevel = isClassLevelContext(context)).addParticipant(controller)
     }
+
+    /** Returns the shared [RestoreCredentialWindowTracker] for the test run of [context]. */
+    internal fun restoreWindowTrackerFor(
+        context: ExtensionContext
+    ): RestoreCredentialWindowTracker =
+        context.root
+            .getStore(NAMESPACE)
+            .getOrComputeIfAbsent(
+                RESTORE_WINDOW_TRACKER_KEY,
+                { RestoreCredentialWindowTracker() },
+                RestoreCredentialWindowTracker::class.java,
+            )
 
     /** Returns cached [DeviceFacts] for [controller], reading from the device once per serial. */
     internal fun cachedDeviceFactsFor(
@@ -1351,6 +1364,9 @@ internal constructor(
 
         /** Store key of the [StandaloneSession] that all extensions in a test run share. */
         private const val STANDALONE_SESSION_KEY = "standaloneSession"
+
+        /** Store key of the [RestoreCredentialWindowTracker] shared across a test run. */
+        private const val RESTORE_WINDOW_TRACKER_KEY = "restoreWindowTracker"
 
         /** Store key of the directory for device logs that all extensions in a test run share. */
         private const val DEVICE_LOGS_DIR_KEY = "deviceLogsDir"
