@@ -16,9 +16,11 @@
 
 package androidx.glance.adaptive.appwidget.templates.track
 
+import androidx.glance.adaptive.appwidget.matrix.remotecompose.RemoteComposeMatrixRenderer
 import androidx.glance.adaptive.appwidget.matrix.remoteviews.RemoteViewsMatrixRenderer
 import androidx.glance.adaptive.appwidget.selection.AppWidgetSurface
 import androidx.glance.adaptive.appwidget.templates.AppWidgetTemplateRegistration
+import androidx.glance.adaptive.appwidget.templates.selectBackendRenderer
 import androidx.glance.adaptive.appwidget.templates.track.xr.XrTrackSelector
 import androidx.glance.adaptive.appwidget.templates.track.xr.XrTrackTemplateRenderer
 import androidx.glance.adaptive.core.renderer.TemplateRenderer
@@ -27,14 +29,21 @@ import androidx.glance.adaptive.core.templates.track.TrackTemplate
 
 /** Creates the built-in [AppWidgetTemplateRegistration] for [TrackTemplate]. */
 internal fun trackRegistration(): AppWidgetTemplateRegistration<TrackTemplate> {
-    val matrixRenderer = TemplateRenderer(TrackMatrixSelector, RemoteViewsMatrixRenderer)
+    val defaultMatrixRenderer =
+        TemplateRenderer(
+            TrackMatrixSelector,
+            selectBackendRenderer(
+                remoteViews = RemoteViewsMatrixRenderer,
+                remoteCompose = RemoteComposeMatrixRenderer,
+            ),
+        )
     val xrRenderer = TemplateRenderer(XrTrackSelector, XrTrackTemplateRenderer)
     return AppWidgetTemplateRegistration(
         renderer =
             defaultRenderer { template, surface ->
                 when (surface) {
                     AppWidgetSurface.XR -> xrRenderer.render(template, surface)
-                    else -> matrixRenderer.render(template, surface)
+                    else -> defaultMatrixRenderer.render(template, surface)
                 }
             },
         selector =

@@ -16,10 +16,15 @@
 
 package androidx.glance.adaptive.appwidget.templates.quickactions
 
+import androidx.glance.adaptive.appwidget.matrix.remoteviews.RemoteViewsMatrixRenderer
 import androidx.glance.adaptive.appwidget.templates.AppWidgetTemplateRegistration
 import androidx.glance.adaptive.appwidget.templates.matrixTemplateRegistration
 import androidx.glance.adaptive.core.templates.quickactions.QuickActionsTemplate
 
 /** Creates the built-in [AppWidgetTemplateRegistration] for [QuickActionsTemplate]. */
 internal fun quickActionsRegistration(): AppWidgetTemplateRegistration<QuickActionsTemplate> =
-    matrixTemplateRegistration(QuickActionsMatrixSelector)
+    matrixTemplateRegistration(
+        selector = QuickActionsMatrixSelector,
+        // RemoteCompose IconGrid hero is tracked in b/580007927.
+        remoteViews = RemoteViewsMatrixRenderer,
+    )

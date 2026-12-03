@@ -20,12 +20,17 @@ import android.content.Context
 import android.widget.RemoteViews
 import androidx.compose.remote.creation.compose.layout.RemoteComposable
 import androidx.compose.runtime.Composable
+import androidx.glance.adaptive.appwidget.matrix.MatrixCardContent
+import androidx.glance.adaptive.appwidget.matrix.MatrixContent
+import androidx.glance.adaptive.appwidget.matrix.remotecompose.RemoteComposeMatrixRenderer
+import androidx.glance.adaptive.appwidget.matrix.remoteviews.RemoteViewsMatrixRenderer
 import androidx.glance.adaptive.appwidget.renderer.RemoteComposeRenderOutput
 import androidx.glance.adaptive.appwidget.renderer.RemoteViewsRenderOutput
 import androidx.glance.adaptive.appwidget.renderer.RemoteViewsTemplateRenderer
 import androidx.glance.adaptive.appwidget.renderer.remoteComposeRenderer
 import androidx.glance.adaptive.appwidget.renderer.remoteViewsRenderer
 import androidx.glance.adaptive.appwidget.selection.AppWidgetSurface
+import androidx.glance.adaptive.appwidget.templates.matrixTemplateRegistration
 import androidx.glance.adaptive.core.renderer.TemplateRenderer
 import androidx.glance.adaptive.core.selection.ArchetypeSelector
 import androidx.glance.adaptive.core.selection.Dimensions
@@ -96,7 +101,8 @@ class AppWidgetTemplateRegistryTest {
     }
 
     @Test
-    fun defaultTemplates_includeTrackTemplate() {
+    @Config(sdk = [36])
+    fun defaultTemplates_includeTrackTemplate_belowApi37_usesRemoteViews() {
         val template =
             TrackTemplate(
                 leading = Ring(0.55f),
@@ -120,6 +126,26 @@ class AppWidgetTemplateRegistryTest {
     }
 
     @Test
+    @Config(sdk = [37])
+    fun defaultTemplates_includeTrackTemplate_api37_usesRemoteCompose() {
+        val template =
+            TrackTemplate(
+                leading = Ring(0.55f),
+                primary = TemplateText("Morning Run"),
+                supporting = listOf(TemplateText("5.2 km")),
+            )
+        for (targetSurface in AppWidgetSurface.ALL) {
+            val output =
+                AppWidgetTemplateRegistry.render(
+                    template,
+                    targetSurface.withDimensions(Dimensions(200, 100)),
+                )
+            assertThat(output).isInstanceOf(RemoteComposeRenderOutput::class.java)
+        }
+    }
+
+    @Test
+    @Config(sdk = [36, 37])
     fun defaultTemplates_includeQuickActionsTemplate() {
         val glyph = TemplateIcon.fromResource(android.R.drawable.ic_menu_compass)
         val template = quickActionsTemplate {
@@ -150,6 +176,105 @@ class AppWidgetTemplateRegistryTest {
                 )
             )
             .isTrue()
+    }
+
+    @Test
+    @Config(sdk = [36])
+    fun matrixTemplateRegistration_withBothRenderers_belowApi37_usesRemoteViews() {
+        val selector =
+            ArchetypeSelector<DummyTemplate, AppWidgetSurface, MatrixContent> { template, _ ->
+                MatrixCardContent(primary = TemplateText(template.title))
+            }
+        val registration =
+            matrixTemplateRegistration(
+                selector = selector,
+                remoteViews = RemoteViewsMatrixRenderer,
+                remoteCompose = RemoteComposeMatrixRenderer,
+            )
+
+        val output =
+            registration.renderer.renderer.render(
+                DummyTemplate("Test"),
+                surface.withDimensions(Dimensions(200, 100)),
+            )
+
+        assertThat(output).isInstanceOf(RemoteViewsRenderOutput::class.java)
+    }
+
+    @Test
+    @Config(sdk = [37])
+    fun matrixTemplateRegistration_withBothRenderers_api37_usesRemoteCompose() {
+        val selector =
+            ArchetypeSelector<DummyTemplate, AppWidgetSurface, MatrixContent> { template, _ ->
+                MatrixCardContent(primary = TemplateText(template.title))
+            }
+        val registration =
+            matrixTemplateRegistration(
+                selector = selector,
+                remoteViews = RemoteViewsMatrixRenderer,
+                remoteCompose = RemoteComposeMatrixRenderer,
+            )
+
+        val output =
+            registration.renderer.renderer.render(
+                DummyTemplate("Test"),
+                surface.withDimensions(Dimensions(200, 100)),
+            )
+
+        assertThat(output).isInstanceOf(RemoteComposeRenderOutput::class.java)
+    }
+
+    @Test
+    @Config(sdk = [36, 37])
+    fun matrixTemplateRegistration_withRemoteViewsOnly_alwaysUsesRemoteViews() {
+        val selector =
+            ArchetypeSelector<DummyTemplate, AppWidgetSurface, MatrixContent> { template, _ ->
+                MatrixCardContent(primary = TemplateText(template.title))
+            }
+        val registration =
+            matrixTemplateRegistration(
+                selector = selector,
+                remoteViews = RemoteViewsMatrixRenderer,
+            )
+
+        val output =
+            registration.renderer.renderer.render(
+                DummyTemplate("Test"),
+                surface.withDimensions(Dimensions(200, 100)),
+            )
+
+        assertThat(output).isInstanceOf(RemoteViewsRenderOutput::class.java)
+    }
+
+    @Test
+    @Config(sdk = [36, 37])
+    fun matrixTemplateRegistration_withRemoteComposeOnly_alwaysUsesRemoteCompose() {
+        val selector =
+            ArchetypeSelector<DummyTemplate, AppWidgetSurface, MatrixContent> { template, _ ->
+                MatrixCardContent(primary = TemplateText(template.title))
+            }
+        val registration =
+            matrixTemplateRegistration(
+                selector = selector,
+                remoteCompose = RemoteComposeMatrixRenderer,
+            )
+
+        val output =
+            registration.renderer.renderer.render(
+                DummyTemplate("Test"),
+                surface.withDimensions(Dimensions(200, 100)),
+            )
+
+        assertThat(output).isInstanceOf(RemoteComposeRenderOutput::class.java)
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun matrixTemplateRegistration_withNoRenderers_throwsIllegalArgumentException() {
+        val selector =
+            ArchetypeSelector<DummyTemplate, AppWidgetSurface, MatrixContent> { template, _ ->
+                MatrixCardContent(primary = TemplateText(template.title))
+            }
+        matrixTemplateRegistration(selector = selector)
     }
 
     @Test
