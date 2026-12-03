@@ -462,34 +462,6 @@ class RemoteStateAstHelpersTest {
     }
 
     @Test
-    fun createForIdOrNull_synthesizesMatchingIdBackedValues() {
-        val id = 123
-        assertThat(x.createForIdOrNull(id)).isInstanceOf(RemoteFloat::class.java)
-        assertThat(x.createForIdOrNull(id)?.cacheKey).isEqualTo(RemoteStateIdKey(id))
-        assertThat(n.createForIdOrNull(id)).isInstanceOf(RemoteInt::class.java)
-        assertThat(n.createForIdOrNull(id)?.cacheKey).isEqualTo(RemoteStateIdKey(id))
-        assertThat(b.createForIdOrNull(id)).isInstanceOf(RemoteBoolean::class.java)
-        assertThat(b.createForIdOrNull(id)?.cacheKey).isEqualTo(RemoteStateIdKey(id))
-        assertThat(s.createForIdOrNull(id)).isInstanceOf(RemoteString::class.java)
-        assertThat(s.createForIdOrNull(id)?.cacheKey).isEqualTo(RemoteStateIdKey(id))
-        assertThat(c.createForIdOrNull(id)).isInstanceOf(RemoteColor::class.java)
-        assertThat(c.createForIdOrNull(id)?.cacheKey).isEqualTo(RemoteStateIdKey(id))
-        assertThat(RemoteDp(1f.rf).createForIdOrNull(id)).isInstanceOf(RemoteDp::class.java)
-        assertThat(RemoteLong(1L).createForIdOrNull(id)).isInstanceOf(RemoteLong::class.java)
-        assertThat(RemoteImageBitmap.createForId(1).createForIdOrNull(id))
-            .isInstanceOf(RemoteImageBitmap::class.java)
-        assertThat(RemoteFloatArray(listOf(1f.rf)).createForIdOrNull(id))
-            .isInstanceOf(RemoteFloatArray::class.java)
-        assertThat(RemoteIntArray(listOf(1.ri)).createForIdOrNull(id))
-            .isInstanceOf(RemoteIntArray::class.java)
-        assertThat(RemoteStringArray(listOf("a".rs)).createForIdOrNull(id))
-            .isInstanceOf(RemoteStringArray::class.java)
-        assertThat(RemoteEnum(SampleEnum.A).createForIdOrNull(id))
-            .isInstanceOf(RemoteEnum::class.java)
-        assertThat(RemoteMatrix3x3.createIdentity().createForIdOrNull(id)).isNull()
-    }
-
-    @Test
     fun fromRemoteIntAndAdaptToType() {
         assertThat(RemoteBoolean.fromRemoteInt(1.ri).constantValueOrNull).isTrue()
         assertThat(RemoteBoolean.fromRemoteInt(0.ri).constantValueOrNull).isFalse()

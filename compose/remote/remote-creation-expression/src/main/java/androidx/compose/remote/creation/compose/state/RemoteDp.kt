@@ -20,7 +20,6 @@ import androidx.annotation.RestrictTo
 import androidx.compose.remote.creation.compose.capture.RemoteComposeCreationState
 import androidx.compose.remote.creation.compose.capture.RemoteDensity
 import androidx.compose.remote.creation.compose.state.RemoteFloat.Companion.createNamedRemoteFloat
-import androidx.compose.remote.document.NanEncoding
 import androidx.compose.runtime.Stable
 import kotlin.reflect.KClass
 
@@ -274,9 +273,6 @@ private class RemoteDpImpl(override val value: RemoteFloat, cacheKey: RemoteStat
 
     override val valueKind: RemoteValueKind
         get() = RemoteValueKind.DP
-
-    override fun createForIdOrNull(id: Int): RemoteValue<*> =
-        RemoteDp.createForId(RemoteFloat.createForId(NanEncoding.asNan(id)))
 
     override fun adaptToType(candidate: RemoteValue<*>): RemoteValue<*> =
         when (candidate) {

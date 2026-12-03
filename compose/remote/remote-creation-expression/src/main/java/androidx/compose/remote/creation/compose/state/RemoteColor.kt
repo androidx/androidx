@@ -470,8 +470,6 @@ private class RemoteColorImpl(
     override val valueKind: RemoteValueKind
         get() = RemoteValueKind.COLOR
 
-    override fun createForIdOrNull(id: Int): RemoteValue<*> = RemoteColor.createForId(id)
-
     constructor(
         cacheKey: RemoteStateCacheKey,
         idProvider: (creationState: RemoteComposeCreationState) -> Int,

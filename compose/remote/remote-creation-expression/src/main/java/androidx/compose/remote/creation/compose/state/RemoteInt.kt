@@ -546,9 +546,6 @@ internal abstract class BaseRemoteInt(cacheKey: RemoteStateCacheKey) :
     override val valueKind: RemoteValueKind
         get() = RemoteValueKind.INT
 
-    override fun createForIdOrNull(id: Int): RemoteValue<*> =
-        RemoteInt.createForId(0x100000000L + id)
-
     override fun adaptToType(candidate: RemoteValue<*>): RemoteValue<*> =
         when (candidate) {
             is RemoteInt -> candidate

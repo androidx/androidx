@@ -44,12 +44,6 @@ public interface RemoteValueAccess {
         get() = this as MutableRemoteValue<*>
 
     /**
-     * Creates an ID-backed [RemoteValue] matching this value's concrete domain for wire [id], or
-     * returns `null` if this type cannot be bound by ID.
-     */
-    public fun createForIdOrNull(id: Int): RemoteValue<*>? = null
-
-    /**
      * Adapts [candidate] to match this value's concrete [RemoteValue] type (preserving mutability
      * and enum entry identity), or returns `this` if adaptation is not possible.
      */

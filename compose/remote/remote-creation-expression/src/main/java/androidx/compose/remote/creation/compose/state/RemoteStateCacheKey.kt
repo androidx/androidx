@@ -1232,19 +1232,6 @@ public val RemoteValue<*>.valueKind: RemoteValueKind
     get() = (this as? RemoteValueAccess)?.valueKind ?: RemoteValueKind.OTHER
 
 /**
- * Creates an ID-backed [RemoteValue] matching this value's concrete domain for wire [id].
- *
- * Useful when synthesizing formal parameters for patterns or expression templates whose type must
- * mirror an existing template value.
- *
- * @param id raw document variable or resource ID
- * @return ID-backed [RemoteValue] of the same domain, or `null` if this type cannot be bound by ID
- */
-@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
-public fun RemoteValue<*>.createForIdOrNull(id: Int): RemoteValue<*>? =
-    (this as? RemoteValueAccess)?.createForIdOrNull(id)
-
-/**
  * Adapts [candidate] to match this value's concrete [RemoteValue] type, or returns `this`.
  *
  * Converts between [RemoteFloat], [RemoteInt], [RemoteBoolean], [RemoteDp], and [RemoteEnum] when

@@ -92,8 +92,6 @@ private class RemoteIntArrayImpl(
     override val valueKind: RemoteValueKind
         get() = RemoteValueKind.INT_ARRAY
 
-    override fun createForIdOrNull(id: Int): RemoteValue<*> = RemoteIntArray.createForId(id)
-
     override fun get(v: Int): RemoteInt = constantValueOrNull?.get(v) ?: get(RemoteInt(v))
 
     override fun get(v: RemoteInt): RemoteInt {

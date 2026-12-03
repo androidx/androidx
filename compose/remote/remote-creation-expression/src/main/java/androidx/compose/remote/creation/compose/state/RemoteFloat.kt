@@ -810,8 +810,6 @@ internal abstract class BaseRemoteFloat(cacheKey: RemoteStateCacheKey) :
     override val valueKind: RemoteValueKind
         get() = RemoteValueKind.FLOAT
 
-    override fun createForIdOrNull(id: Int): RemoteValue<*> = RemoteFloat.createForId(asNan(id))
-
     override fun adaptToType(candidate: RemoteValue<*>): RemoteValue<*> =
         when (candidate) {
             is RemoteFloat -> candidate
