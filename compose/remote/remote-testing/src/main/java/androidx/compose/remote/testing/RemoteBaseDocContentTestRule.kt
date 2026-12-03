@@ -21,10 +21,8 @@ import androidx.compose.remote.core.CoreDocument
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.ComposeContentTestRule
 import androidx.compose.ui.test.junit4.v2.createComposeRule
-import androidx.compose.ui.test.onRoot
 import org.junit.rules.TestRule
 import org.junit.runner.Description
 import org.junit.runners.model.Statement
@@ -77,4 +75,4 @@ public class RemoteBaseDocContentTestRule(
  */
 @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
 public fun RemoteBaseDocContentTestRule.captureRootToImage(): ImageBitmap =
-    this.composeTestRule.onRoot().captureToImage()
+    this.composeTestRule.captureRootNodeToImage()
