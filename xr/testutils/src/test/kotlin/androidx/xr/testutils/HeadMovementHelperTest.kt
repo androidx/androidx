@@ -17,7 +17,6 @@
 package androidx.xr.testutils
 
 import android.graphics.Rect
-import androidx.compose.animation.core.LinearEasing
 import androidx.xr.runtime.math.Pose
 import androidx.xr.runtime.math.Quaternion
 import androidx.xr.runtime.math.Vector2
@@ -111,7 +110,7 @@ class HeadMovementHelperTest {
             val start = currentPose
             assertEquals(Pose.Identity, start)
             // 112ms / 28ms frame interval -> 4 intervals -> 5 frames (0, 0.25, 0.5, 0.75, 1.0).
-            animate(durationMs = 112L, easing = LinearEasing) { fraction ->
+            animate(durationMs = 112L, easing = XrEasing.Linear) { fraction ->
                 poseHeadTo(Pose.lerp(start, endPose, fraction))
             }
             assertVectorApproxEquals(endPose.translation, currentPosition)
@@ -139,7 +138,7 @@ class HeadMovementHelperTest {
 
         device.perform {
             val start = currentPose
-            animate(durationMs = 112L, easing = LinearEasing) { fraction ->
+            animate(durationMs = 112L, easing = XrEasing.Linear) { fraction ->
                 poseHeadTo(Pose.lerp(start, endPose, fraction))
             }
         }
@@ -167,7 +166,7 @@ class HeadMovementHelperTest {
             val start = currentPosition
             val end = start + Vector3(0.8f, 0f, 0f)
             // 56ms / 28ms -> 2 intervals -> 3 frames: x = 0.2, 0.6, 1.0.
-            animate(durationMs = 56L, easing = LinearEasing) { fraction ->
+            animate(durationMs = 56L, easing = XrEasing.Linear) { fraction ->
                 moveHeadTo(Vector3.lerp(start, end, fraction))
             }
             // Already gazing along -Z, so the orientation does not change.
@@ -256,7 +255,7 @@ class HeadMovementHelperTest {
         device.perform {
             val start = currentRotation
             // 112ms / 28ms -> 4 intervals -> 0, 90, 180, 270, 360 degrees.
-            animate(durationMs = 112L, easing = LinearEasing) { fraction ->
+            animate(durationMs = 112L, easing = XrEasing.Linear) { fraction ->
                 rotateHeadTo(Quaternion.fromAxisAngle(Vector3.Up, 360f * fraction) * start)
             }
         }
@@ -395,7 +394,7 @@ class HeadMovementHelperTest {
             device.recordedPoses.clear()
             val startTarget = currentPosition + currentPose.forward
             val endTarget = Vector3(-1f, 1f, 0f)
-            animate(durationMs = 112L, easing = LinearEasing) { fraction ->
+            animate(durationMs = 112L, easing = XrEasing.Linear) { fraction ->
                 lookAt(Vector3.lerp(startTarget, endTarget, fraction))
             }
         }

@@ -16,7 +16,6 @@
 
 package androidx.xr.scenecore.integration.tests
 
-import androidx.compose.animation.core.LinearEasing
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.LargeTest
 import androidx.xr.runtime.math.FloatSize2d
@@ -27,6 +26,7 @@ import androidx.xr.scenecore.SpatialVisibility
 import androidx.xr.scenecore.scene
 import androidx.xr.testutils.FakeHeadTrackingRule
 import androidx.xr.testutils.XrDeviceTest
+import androidx.xr.testutils.XrEasing
 import androidx.xr.testutils.createXrSessionRule
 import com.google.common.truth.Truth.assertWithMessage
 import org.junit.After
@@ -122,7 +122,7 @@ class FieldOfViewVisibilityHeadTrackingTest {
     private fun sweepHeadYawAwayAndAwaitOutside() {
         val markBeforeSweep = recorder.mark()
         fakeHeadTrackingRule.performHeadMovement {
-            animate(durationMs = HEAD_SWEEP_DURATION_MS, easing = LinearEasing) { fraction ->
+            animate(durationMs = HEAD_SWEEP_DURATION_MS, easing = XrEasing.Linear) { fraction ->
                 rotateHeadTo(Quaternion.fromAxisAngle(Vector3.Up, LOOK_AWAY_YAW_DEGREES * fraction))
             }
         }

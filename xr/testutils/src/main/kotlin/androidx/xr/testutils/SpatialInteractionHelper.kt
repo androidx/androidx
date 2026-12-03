@@ -26,8 +26,6 @@ import android.os.ParcelFileDescriptor
 import android.os.SystemClock
 import android.util.Log
 import androidx.annotation.VisibleForTesting
-import androidx.compose.animation.core.Easing
-import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.xr.runtime.math.Ray
 import androidx.xr.runtime.math.Vector3
@@ -428,12 +426,12 @@ public interface SpatialInteractionScope {
      * @param durationMs Total duration of the animation in milliseconds (default:
      *   [DEFAULT_DRAG_DURATION_MS]).
      * @param easing Motion curve applied to the motion interpolation (default:
-     *   [FastOutSlowInEasing]).
+     *   [XrEasing.FastOutSlowIn]).
      * @param block The receiver block executed at each animated step with the current [fraction].
      */
     public fun animate(
         durationMs: Long = DEFAULT_DRAG_DURATION_MS,
-        easing: Easing = FastOutSlowInEasing,
+        easing: XrEasing = XrEasing.FastOutSlowIn,
         block: SpatialInteractionScope.(fraction: Float) -> Unit,
     ) {
         if (durationMs <= 0L) {

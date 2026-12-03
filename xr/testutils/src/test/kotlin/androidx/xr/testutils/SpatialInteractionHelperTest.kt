@@ -17,9 +17,6 @@
 package androidx.xr.testutils
 
 import android.graphics.Rect
-import androidx.compose.animation.core.EaseIn
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.LinearEasing
 import androidx.xr.runtime.math.Pose
 import androidx.xr.runtime.math.Quaternion
 import androidx.xr.runtime.math.Ray
@@ -49,18 +46,19 @@ class SpatialInteractionHelperTest {
     }
 
     @Test
-    fun composeEasing_transformsProperly() {
-        assertEquals(0.0f, LinearEasing.transform(0.0f), 1e-4f)
-        assertEquals(0.5f, LinearEasing.transform(0.5f), 1e-4f)
-        assertEquals(1.0f, LinearEasing.transform(1.0f), 1e-4f)
+    fun xrEasing_transformsProperly() {
+        assertEquals(0.0f, XrEasing.Linear.transform(0.0f), 1e-4f)
+        assertEquals(0.5f, XrEasing.Linear.transform(0.5f), 1e-4f)
+        assertEquals(1.0f, XrEasing.Linear.transform(1.0f), 1e-4f)
 
-        assertEquals(0.0f, FastOutSlowInEasing.transform(0.0f), 1e-4f)
-        assertEquals(1.0f, FastOutSlowInEasing.transform(1.0f), 1e-4f)
-        assertTrue(FastOutSlowInEasing.transform(0.5f) > 0.5f)
+        assertEquals(0.0f, XrEasing.FastOutSlowIn.transform(0.0f), 1e-4f)
+        assertEquals(1.0f, XrEasing.FastOutSlowIn.transform(1.0f), 1e-4f)
+        assertTrue(XrEasing.FastOutSlowIn.transform(0.5f) > 0.5f)
 
-        assertEquals(0.0f, EaseIn.transform(0.0f), 1e-4f)
-        assertEquals(1.0f, EaseIn.transform(1.0f), 1e-4f)
-        assertTrue(EaseIn.transform(0.5f) < 0.5f)
+        val easeIn = XrEasing { fraction -> fraction * fraction }
+        assertEquals(0.0f, easeIn.transform(0.0f), 1e-4f)
+        assertEquals(1.0f, easeIn.transform(1.0f), 1e-4f)
+        assertTrue(easeIn.transform(0.5f) < 0.5f)
     }
 
     @Test
@@ -299,7 +297,8 @@ class SpatialInteractionHelperTest {
         scope.pointAt(offset = start)
         assertEquals(start, scope.currentTarget)
 
-        scope.animate(durationMs = 200L, easing = EaseIn) { fraction ->
+        val easeIn = XrEasing { fraction -> fraction * fraction }
+        scope.animate(durationMs = 200L, easing = easeIn) { fraction ->
             receivedFractions.add(fraction)
             pointAt(offset = Vector3.lerp(start, end, fraction))
         }
@@ -309,7 +308,7 @@ class SpatialInteractionHelperTest {
         assertEquals(0.0f, receivedFractions.first(), 1e-4f)
         assertEquals(1.0f, receivedFractions.last(), 1e-4f)
         val halfProgress = 0.5f
-        assertTrue(EaseIn.transform(halfProgress) < halfProgress)
+        assertTrue(easeIn.transform(halfProgress) < halfProgress)
 
         assertEquals(end, scope.currentTarget)
     }
