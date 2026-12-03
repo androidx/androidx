@@ -16,12 +16,12 @@
 
 package androidx.tracing.wire
 
-import androidx.tracing.ATTRIBUTES_EXPECTED_SIZE
+import androidx.tracing.ATTRIBUTES_INITIAL_BLOCK_COUNT
+import androidx.tracing.BlockList
 import androidx.tracing.DEFAULT_LONG
 import androidx.tracing.DEFAULT_STRING
-import androidx.tracing.FRAMES_EXPECTED_SIZE
-import androidx.tracing.LAST_CATEGORY_INDEX
-import androidx.tracing.METADATA_ENTRIES_EXPECTED_SIZE
+import androidx.tracing.FRAMES_INITIAL_BLOCK_COUNT
+import androidx.tracing.METADATA_ENTRIES_INITIAL_BLOCK_COUNT
 import androidx.tracing.METADATA_TYPE_BOOLEAN
 import androidx.tracing.METADATA_TYPE_DOUBLE
 import androidx.tracing.METADATA_TYPE_LONG
@@ -57,31 +57,22 @@ internal class WireTraceEventSerializer(sequenceId: Int) {
         MutableTracePacket(timestamp = DEFAULT_LONG, trusted_packet_sequence_id = sequenceId)
 
     /** Private scratchpad of debug annotations. */
-    private var scratchAnnotations: MutableList<MutableDebugAnnotation> =
-        MutableList(size = METADATA_ENTRIES_EXPECTED_SIZE) { MutableDebugAnnotation() }
-
-    /** This is passed by ref, to avoid unnecessary computation. */
-    private val scratchAnnotationIndex = IntArray(1) { _ -> -1 }
+    private val scratchAnnotations: BlockList<MutableDebugAnnotation> =
+        BlockList(initialBlockCount = METADATA_ENTRIES_INITIAL_BLOCK_COUNT)
 
     /** Scratch call stack */
-    private var scratchCallStack = MutableInlineCallstack()
+    private val scratchCallStack = MutableInlineCallstack()
 
     /** Private scratchpad of callstack information. */
-    private var scratchFrames: MutableList<MutableInlineCallstack.MutableFrame> =
-        MutableList(size = FRAMES_EXPECTED_SIZE) { MutableInlineCallstack.MutableFrame() }
-
-    /** This is passed by ref, to avoid unnecessary computation. */
-    private val scratchFrameIndex = IntArray(1) { _ -> -1 }
+    private val scratchFrames: BlockList<MutableInlineCallstack.MutableFrame> =
+        BlockList(initialBlockCount = FRAMES_INITIAL_BLOCK_COUNT)
 
     /** Scratch trace attributes. */
     private val scratchTraceAttributes = MutableTraceAttributes()
 
     /** Private scratchpad of trace attribute information. */
-    private var scratchAttributes: MutableList<MutableTraceAttributes.MutableAttribute> =
-        MutableList(size = ATTRIBUTES_EXPECTED_SIZE) { MutableTraceAttributes.MutableAttribute() }
-
-    /** This is passed by ref, to avoid unnecessary computation. */
-    private val scratchAttributeIndex = IntArray(1) { _ -> -1 }
+    private val scratchAttributes: BlockList<MutableTraceAttributes.MutableAttribute> =
+        BlockList(initialBlockCount = ATTRIBUTES_INITIAL_BLOCK_COUNT)
 
     /**
      * Private scratchpad descriptor, used to avoid allocating a descriptor for each new track
@@ -113,43 +104,43 @@ internal class WireTraceEventSerializer(sequenceId: Int) {
             scratchTrackDescriptor = scratchTrackDescriptor,
             scratchTrackEvent = scratchTrackEvent,
             scratchAnnotations = scratchAnnotations,
-            scratchAnnotationIndex = scratchAnnotationIndex,
             scratchCallStack = scratchCallStack,
             scratchFrames = scratchFrames,
-            scratchFrameIndex = scratchFrameIndex,
             scratchTraceAttributes = scratchTraceAttributes,
             scratchAttributes = scratchAttributes,
-            scratchAttributeIndex = scratchAttributeIndex,
         )
         MutableTracePacket.Companion.ADAPTER.encodeWithTag(
             writer = protoWriter,
             tag = 1,
             value = scratchTracePacket,
         )
+        resetScratchCategories()
         resetScratchAnnotations()
         resetScratchFrames()
         resetTraceAttributes()
     }
 
+    /** Reset scratch categories when necessary. */
+    @Suppress("NOTHING_TO_INLINE")
+    inline fun resetScratchCategories() {
+        if (scratchTrackEvent.categories.isNotEmpty()) {
+            scratchTrackEvent.categories = emptyList()
+        }
+    }
+
     /** Reset and resize scratch annotations when necessary. */
     @Suppress("NOTHING_TO_INLINE")
     inline fun resetScratchAnnotations() {
-        val index = scratchAnnotationIndex[0]
-        val size = index + 1
-        // Reset
-        repeat(size) {
-            val scratchAnnotation = scratchAnnotations[it]
+        if (scratchTrackEvent.debug_annotations.isNotEmpty()) {
+            scratchTrackEvent.debug_annotations = emptyList()
+        }
+        scratchAnnotations.reset { scratchAnnotation ->
             scratchAnnotation.name = null
             scratchAnnotation.bool_value = null
             scratchAnnotation.int_value = null
             scratchAnnotation.double_value = null
             scratchAnnotation.string_value = null
         }
-        // Resize
-        if (size > METADATA_ENTRIES_EXPECTED_SIZE) {
-            scratchAnnotations = scratchAnnotations.subList(0, METADATA_ENTRIES_EXPECTED_SIZE)
-        }
-        scratchAnnotationIndex[0] = -1
     }
 
     @Suppress("NOTHING_TO_INLINE")
@@ -157,20 +148,11 @@ internal class WireTraceEventSerializer(sequenceId: Int) {
         if (scratchCallStack.frames.isNotEmpty()) {
             scratchCallStack.frames = emptyList()
         }
-        val index = scratchFrameIndex[0]
-        val size = index + 1
-        // Reset
-        repeat(size) {
-            val scratchFrame = scratchFrames[it]
+        scratchFrames.reset { scratchFrame ->
             scratchFrame.function_name = null
             scratchFrame.source_file = null
             scratchFrame.line_number = null
         }
-        // Resize
-        if (size > FRAMES_EXPECTED_SIZE) {
-            scratchFrames = scratchFrames.subList(0, FRAMES_EXPECTED_SIZE)
-        }
-        scratchFrameIndex[0] = -1
     }
 
     @Suppress("NOTHING_TO_INLINE")
@@ -178,20 +160,11 @@ internal class WireTraceEventSerializer(sequenceId: Int) {
         if (scratchTraceAttributes.attribute.isNotEmpty()) {
             scratchTraceAttributes.attribute = emptyList()
         }
-        val index = scratchAttributeIndex[0]
-        val size = index + 1
-        // Reset
-        repeat(size) {
-            val scratchAttribute = scratchAttributes[it]
+        scratchAttributes.reset { scratchAttribute ->
             scratchAttribute.key = null
             scratchAttribute.string_value = null
             scratchAttribute.long_value = null
         }
-        // Resize
-        if (size > ATTRIBUTES_EXPECTED_SIZE) {
-            scratchAttributes = scratchAttributes.subList(0, ATTRIBUTES_EXPECTED_SIZE)
-        }
-        scratchAttributeIndex[0] = -1
     }
 
     companion object {
@@ -208,20 +181,18 @@ internal class WireTraceEventSerializer(sequenceId: Int) {
             scratchTracePacket: MutableTracePacket,
             scratchTrackDescriptor: MutableTrackDescriptor,
             scratchTrackEvent: MutableTrackEvent,
-            scratchAnnotations: MutableList<MutableDebugAnnotation>,
-            scratchAnnotationIndex: IntArray,
+            scratchAnnotations: BlockList<MutableDebugAnnotation>,
             scratchCallStack: MutableInlineCallstack,
-            scratchFrames: MutableList<MutableInlineCallstack.MutableFrame>,
-            scratchFrameIndex: IntArray,
+            scratchFrames: BlockList<MutableInlineCallstack.MutableFrame>,
             scratchTraceAttributes: MutableTraceAttributes,
-            scratchAttributes: MutableList<MutableTraceAttributes.MutableAttribute>,
-            scratchAttributeIndex: IntArray,
+            scratchAttributes: BlockList<MutableTraceAttributes.MutableAttribute>,
         ) {
             scratchTracePacket.timestamp = event.timestamp
             // in the common case when the track_descriptor isn't needed, clear it on the
             // MutableTracePacket
             scratchTracePacket.track_event = null
             scratchTracePacket.track_descriptor = null
+            scratchTracePacket.trace_attributes = null
             scratchTracePacket.previous_packet_dropped = reportDroppedTraceEvent
 
             if (event.trackDescriptor != null) {
@@ -273,101 +244,70 @@ internal class WireTraceEventSerializer(sequenceId: Int) {
                 scratchTrackEvent.correlation_id_str = event.correlationIdString
                 scratchTrackEvent.flow_ids = event.flowIds
                 // Categories
-                if (
-                    event.primaryCategory.isNotEmpty() &&
-                        event.lastCategoryIndex <= LAST_CATEGORY_INDEX
-                ) {
-                    // Only has a primary category
-                    event.categories[0] = event.primaryCategory
-                    scratchTrackEvent.categories =
-                        event.categories.subList(fromIndex = 0, toIndex = 1)
-                } else if (event.lastCategoryIndex > LAST_CATEGORY_INDEX) {
-                    // Has primary and secondary categories
-                    event.categories[0] = event.primaryCategory
-                    // Categories should only be set when we actually have incoming categories
-                    scratchTrackEvent.categories =
-                        event.categories.subList(
-                            fromIndex = 0,
-                            toIndex = event.lastCategoryIndex + 1,
-                        )
+                val categories = event.categoriesBlockList()
+                if (categories.isNotEmpty()) {
+                    categories[0] = event.primaryCategory
+                    scratchTrackEvent.categories = categories
+                } else if (event.primaryCategory.isNotEmpty()) {
+                    categories.add(event.primaryCategory)
+                    scratchTrackEvent.categories = categories
                 } else {
                     scratchTrackEvent.categories = emptyList()
                 }
                 // Debug annotations
-                var index = -1
-                event.forEachMetadataEntry { metadataEntry ->
-                    index += 1
-                    if (index >= scratchAnnotations.size) {
-                        scratchAnnotations += MutableDebugAnnotation()
-                    }
-                    val debugAnnotation = scratchAnnotations[index]
-                    debugAnnotation.name = metadataEntry.name
-                    when (metadataEntry.type) {
-                        METADATA_TYPE_BOOLEAN ->
-                            debugAnnotation.bool_value = metadataEntry.booleanValue
+                val metadataEntries = event.metadataEntriesBlockList()
+                if (metadataEntries.isNotEmpty()) {
+                    metadataEntries.forEach { metadataEntry ->
+                        val debugAnnotation = scratchAnnotations.next { MutableDebugAnnotation() }
+                        debugAnnotation.name = metadataEntry.name
+                        when (metadataEntry.type) {
+                            METADATA_TYPE_BOOLEAN ->
+                                debugAnnotation.bool_value = metadataEntry.booleanValue
 
-                        METADATA_TYPE_LONG -> debugAnnotation.int_value = metadataEntry.longValue
+                            METADATA_TYPE_LONG ->
+                                debugAnnotation.int_value = metadataEntry.longValue
 
-                        METADATA_TYPE_DOUBLE ->
-                            debugAnnotation.double_value = metadataEntry.doubleValue
+                            METADATA_TYPE_DOUBLE ->
+                                debugAnnotation.double_value = metadataEntry.doubleValue
 
-                        METADATA_TYPE_STRING ->
-                            debugAnnotation.string_value = metadataEntry.stringValue
+                            METADATA_TYPE_STRING ->
+                                debugAnnotation.string_value = metadataEntry.stringValue
 
-                        else -> {
-                            // Should never happen
+                            else -> {
+                                // Should never happen
+                            }
                         }
                     }
-                }
-                scratchAnnotationIndex[0] = index
-                if (index >= 0) {
-                    // The actual usable annotations in the pool.
-                    // The actual resizing happens once we have finished writing.
-                    val debugAnnotations = scratchAnnotations.subList(0, index + 1)
-                    scratchTrackEvent.debug_annotations = debugAnnotations
+                    scratchTrackEvent.debug_annotations = scratchAnnotations
+                } else {
+                    scratchTrackEvent.debug_annotations = emptyList()
                 }
                 // Call Stack Frames
-                index = -1
-                repeat(event.lastFrameIndex + 1) {
-                    index += 1
-                    if (index >= scratchFrames.size) {
-                        scratchFrames += MutableInlineCallstack.MutableFrame()
+                val frames = event.framesBlockList()
+                if (frames.isNotEmpty()) {
+                    frames.forEach { frameEntry ->
+                        val frame = scratchFrames.next { MutableInlineCallstack.MutableFrame() }
+                        frame.function_name = frameEntry.name
+                        frame.source_file = frameEntry.sourceFile
+                        frame.line_number = frameEntry.lineNumber
                     }
-                    val frameEntry = event.frames[it]
-                    val frame = scratchFrames[it]
-                    frame.function_name = frameEntry.name
-                    frame.source_file = frameEntry.sourceFile
-                    frame.line_number = frameEntry.lineNumber
-                }
-                scratchFrameIndex[0] = index
-                if (index >= 0) {
-                    // The actual number of frames in the pool
-                    // The actual resizing happens once we have finished writing.
-                    val frames = scratchFrames.subList(0, index + 1)
-                    scratchCallStack.frames = frames
+                    scratchCallStack.frames = scratchFrames
                     scratchTrackEvent.callstack = scratchCallStack
                 } else {
                     scratchTrackEvent.callstack = null
                 }
                 // Trace Attributes
-                index = -1
-                repeat(event.lastAttributeIndex + 1) {
-                    index += 1
-                    if (index >= scratchAttributes.size) {
-                        scratchAttributes += MutableTraceAttributes.MutableAttribute()
+                val attributes = event.attributesBlockList()
+                if (attributes.isNotEmpty()) {
+                    attributes.forEach { attributeEntry ->
+                        val attribute = scratchAttributes.next {
+                            MutableTraceAttributes.MutableAttribute()
+                        }
+                        attribute.key = attributeEntry.name
+                        attribute.string_value = attributeEntry.stringValue
+                        attribute.long_value = attributeEntry.longValue
                     }
-                    val attributeEntry = event.attributes[it]
-                    val attribute = scratchAttributes[it]
-                    attribute.key = attributeEntry.name
-                    attribute.string_value = attributeEntry.stringValue
-                    attribute.long_value = attributeEntry.longValue
-                }
-                scratchAttributeIndex[0] = index
-                if (index >= 0) {
-                    // The actual number of attributes in the pool
-                    // The actual resizing happens once we have finished writing.
-                    val traceAttributes = scratchAttributes.subList(0, index + 1)
-                    scratchTraceAttributes.attribute = traceAttributes
+                    scratchTraceAttributes.attribute = scratchAttributes
                     scratchTracePacket.trace_attributes = scratchTraceAttributes
                 } else {
                     scratchTracePacket.trace_attributes = null

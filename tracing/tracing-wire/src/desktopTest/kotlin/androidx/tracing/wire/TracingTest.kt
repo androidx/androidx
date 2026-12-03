@@ -17,6 +17,7 @@
 package androidx.tracing.wire
 
 import androidx.tracing.AbstractTraceSink
+import androidx.tracing.BlockList
 import androidx.tracing.DEFAULT_LONG
 import androidx.tracing.ExperimentalContextPropagation
 import androidx.tracing.PooledTracePacketArray
@@ -90,14 +91,11 @@ class TestSink : AbstractTraceSink() {
                             // allocations during this test
                             scratchTrackEvent = MutableTrackEvent(track_uuid = DEFAULT_LONG),
                             // We don't reset in tests & allocations are okay here.
-                            scratchAnnotations = mutableListOf(),
-                            scratchAnnotationIndex = IntArray(size = 1) { _ -> -1 },
+                            scratchAnnotations = BlockList(),
                             scratchCallStack = MutableInlineCallstack(),
-                            scratchFrames = mutableListOf(),
-                            scratchFrameIndex = IntArray(size = 1) { _ -> -1 },
+                            scratchFrames = BlockList(),
                             scratchTraceAttributes = MutableTraceAttributes(),
-                            scratchAttributes = mutableListOf(),
-                            scratchAttributeIndex = IntArray(size = 1) { _ -> -1 },
+                            scratchAttributes = BlockList(),
                         )
                     }
             )
@@ -831,5 +829,102 @@ class TracingTest {
         }
         assertEquals(emptyList(), errors)
         driver.close()
+    }
+
+    @Test
+    internal fun testWireSerializerLargeEventsThenPlainEventDoesNotLeak() {
+        val dispatcher = StandardTestDispatcher()
+        val output = ByteArrayOutputStream()
+        val sink =
+            TraceSink(
+                sequenceId = 1,
+                sinkProvider = { output.sink().buffer() },
+                coroutineContext = dispatcher,
+            )
+        val driver =
+            TraceDriver(
+                sink = sink,
+                isGloballyEnabled = true,
+                attributes = {
+                    // Exceed ATTRIBUTES_INITIAL_BLOCK_COUNT * 8 = 8
+                    repeat(36) { addAttribute(name = "attr-$it", value = it.toLong()) }
+                },
+            )
+        val tracer = driver.tracer
+        output.use {
+            driver.use {
+                tracer.trace(
+                    category = "cat-primary",
+                    name = "large-event",
+                    metadataBlock = {
+                        // Exceed CATEGORIES_INITIAL_BLOCK_COUNT * 8 = 8
+                        repeat(20) { addCategory(name = "cat-extra-$it") }
+                        // Exceed METADATA_ENTRIES_INITIAL_BLOCK_COUNT * 8 = 8
+                        repeat(36) { addMetadataEntry(name = "meta-$it", value = it.toLong()) }
+                        // Exceed FRAMES_INITIAL_BLOCK_COUNT * 8 = 32
+                        repeat(68) {
+                            addCallStackEntry(
+                                name = "fn-$it",
+                                sourceFile = "File$it.kt",
+                                lineNumber = it,
+                            )
+                        }
+                    },
+                ) {}
+
+                // Subsequent plain event should see zero leaked categories, annotations, frames,
+                // or attributes from the prior packets.
+                tracer.trace(category = "cat-plain", name = "plain-event") {}
+            }
+
+            val bytes = output.toByteArray()
+            val input = ByteArrayInputStream(bytes)
+            input.use {
+                val reader = ProtoReader(source = input.source().buffer())
+                val trace = MutableTrace.ADAPTER.decode(reader)
+                val packets = trace.packet
+
+                val attrPacket = packets.firstOrNull { it.trace_attributes != null }
+                assertNotNull(attrPacket)
+                val attrs = attrPacket.trace_attributes!!.attribute
+                assertEquals(36, attrs.size)
+                assertEquals("attr-0", attrs[0].key)
+                assertEquals(0L, attrs[0].long_value)
+                assertEquals("attr-35", attrs[35].key)
+                assertEquals(35L, attrs[35].long_value)
+
+                val largeStart = packets.firstOrNull {
+                    it.track_event?.name == "large-event" &&
+                        it.track_event?.type == MutableTrackEvent.Type.TYPE_SLICE_BEGIN
+                }
+                assertNotNull(largeStart)
+                val largeEvent = largeStart.track_event!!
+                assertEquals(
+                    expected = listOf("cat-primary") + List(20) { "cat-extra-$it" },
+                    actual = largeEvent.categories,
+                )
+                assertEquals(36, largeEvent.debug_annotations.size)
+                assertEquals("meta-0", largeEvent.debug_annotations[0].name)
+                assertEquals(0L, largeEvent.debug_annotations[0].int_value)
+                assertEquals("meta-35", largeEvent.debug_annotations[35].name)
+                assertEquals(35L, largeEvent.debug_annotations[35].int_value)
+                val frames = largeEvent.callstack?.frames
+                assertNotNull(frames)
+                assertEquals(68, frames.size)
+                assertEquals("fn-0", frames[0].function_name)
+                assertEquals("fn-67", frames[67].function_name)
+
+                val plainStart = packets.firstOrNull {
+                    it.track_event?.name == "plain-event" &&
+                        it.track_event?.type == MutableTrackEvent.Type.TYPE_SLICE_BEGIN
+                }
+                assertNotNull(plainStart)
+                assertEquals(null, plainStart.trace_attributes)
+                val plainEvent = plainStart.track_event!!
+                assertEquals(listOf("cat-plain"), plainEvent.categories)
+                assertTrue(plainEvent.debug_annotations.isEmpty())
+                assertEquals(null, plainEvent.callstack)
+            }
+        }
     }
 }

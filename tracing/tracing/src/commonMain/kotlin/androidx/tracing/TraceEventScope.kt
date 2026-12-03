@@ -72,34 +72,24 @@ internal class TraceEventScope() : EventMetadata() {
 
     override fun addCategory(name: String) {
         val event = event!!
-        event.lastCategoryIndex += 1
-        if (event.lastCategoryIndex >= event.categories.size) {
-            // Resize if necessary.
-            event.categories += DEFAULT_STRING
+        val categories = event.categoriesBlockList
+        if (categories.isEmpty()) {
+            // Reserve slot 0 for primaryCategory.
+            categories.add(event.primaryCategory)
         }
-        event.categories[event.lastCategoryIndex] = name
+        categories.add(name)
     }
 
     @Suppress("NOTHING_TO_INLINE")
     private inline fun nextMetadataEntry(): MetadataEntry {
         val event = event!!
-        event.lastMetadataEntryIndex += 1
-        if (event.lastMetadataEntryIndex >= event.metadataEntries.size) {
-            // Resize if necessary.
-            event.metadataEntries += MetadataEntry()
-        }
-        return event.metadataEntries[event.lastMetadataEntryIndex]
+        return event.metadataEntriesBlockList.next { MetadataEntry() }
     }
 
     @Suppress("NOTHING_TO_INLINE")
     private inline fun nextCallStackEntry(): Frame {
         val event = event!!
-        event.lastFrameIndex += 1
-        if (event.lastFrameIndex >= event.frames.size) {
-            // Resize if necessary.
-            event.frames += Frame()
-        }
-        return event.frames[event.lastFrameIndex]
+        return event.framesBlockList.next { Frame() }
     }
 
     @DelicateTracingApi
