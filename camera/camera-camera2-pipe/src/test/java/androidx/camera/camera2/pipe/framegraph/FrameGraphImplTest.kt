@@ -44,6 +44,12 @@ import androidx.camera.camera2.pipe.testing.CameraGraphSimulator.FrameSimulator
 import androidx.camera.camera2.pipe.testing.CameraPipeSimulator
 import androidx.camera.camera2.pipe.testing.FakeCameraMetadata
 import androidx.camera.camera2.pipe.testing.FakeCaptureSequenceProcessor
+import androidx.camera.camera2.pipe.testing.FakeCaptureSequenceProcessor.Companion.isAbort
+import androidx.camera.camera2.pipe.testing.FakeCaptureSequenceProcessor.Companion.isCapture
+import androidx.camera.camera2.pipe.testing.FakeCaptureSequenceProcessor.Companion.isRepeating
+import androidx.camera.camera2.pipe.testing.FakeCaptureSequenceProcessor.Companion.isStopRepeating
+import androidx.camera.camera2.pipe.testing.FakeCaptureSequenceProcessor.Companion.requests
+import androidx.camera.camera2.pipe.testing.FakeCaptureSequenceProcessor.Companion.requiredParameters
 import androidx.camera.camera2.pipe.testing.FakeMetadata.Companion.TEST_KEY
 import androidx.camera.camera2.pipe.testing.FrameGraphSimulator
 import androidx.camera.camera2.pipe.testing.HighEndDeviceTemplate
@@ -1356,6 +1362,188 @@ class FrameGraphImplTest {
 
         val frame = frameGraph.simulateNextFrame()
         assertThat(frame.request.streams).containsExactly(stream)
+        buffer.close()
+    }
+
+    @Test
+    fun useSession_afterStopRepeatingWithAfLocked_restoresRepeatingAndUnlocksAf() =
+        testScope.runTest {
+            initialize(this)
+            val stream = frameGraph.streams[streamConfig1]!!.id
+            val buffer = frameGraph.captureWith(setOf(stream), capacity = 2)
+            frameGraph.simulateNextFrame()
+            val processor =
+                checkNotNull(
+                    cameraPipeSimulator.fakeCameraBackend.cameraControllers
+                        .single()
+                        .currentCaptureSequenceProcessor
+                )
+
+            frameGraph.useSession { session ->
+                session.lock3A(afLockBehavior = Lock3ABehavior.IMMEDIATE)
+                advanceUntilIdle()
+                processor.clearEvents()
+
+                session.stopRepeating()
+            }
+            advanceUntilIdle()
+
+            val stopIndex = processor.events.indexOfFirst { it.isStopRepeating }
+            val repeatingIndex = processor.events.indexOfFirst { it.isRepeating }
+            val cancelTriggerIndex =
+                processor.events.indexOfFirst {
+                    it.isCapture &&
+                        it.requiredParameters[CaptureRequest.CONTROL_AF_TRIGGER] ==
+                            CaptureRequest.CONTROL_AF_TRIGGER_CANCEL
+                }
+            assertThat(stopIndex).isAtLeast(0)
+            assertThat(repeatingIndex).isGreaterThan(stopIndex)
+            assertThat(processor.events[repeatingIndex].requests.single().streams)
+                .containsExactly(stream)
+            assertThat(cancelTriggerIndex).isGreaterThan(repeatingIndex)
+
+            val nextSession = frameGraph.acquireSessionOrNull()
+            assertThat(nextSession).isNotNull()
+            nextSession!!.close()
+            buffer.close()
+        }
+
+    @Test
+    fun useSession_afterStopRepeatingWithAfUnlocked_restoresRepeatingRelocksAfAndReleasesSession() =
+        testScope.runTest {
+            initialize(this)
+            val stream = frameGraph.streams[streamConfig1]!!.id
+            val buffer = frameGraph.captureWith(setOf(stream), capacity = 2)
+            frameGraph.simulateNextFrame()
+
+            frameGraph.lock3A(afLockBehavior = Lock3ABehavior.IMMEDIATE)
+            frameGraph
+                .simulateNextFrame()
+                .simulateTotalCaptureResult(
+                    mapOf(
+                        CaptureResult.CONTROL_AF_STATE to
+                            CaptureResult.CONTROL_AF_STATE_FOCUSED_LOCKED
+                    )
+                )
+            advanceUntilIdle()
+
+            val processor =
+                checkNotNull(
+                    cameraPipeSimulator.fakeCameraBackend.cameraControllers
+                        .single()
+                        .currentCaptureSequenceProcessor
+                )
+
+            frameGraph.useSession { session ->
+                session.unlock3A(af = true)
+                advanceUntilIdle()
+                processor.clearEvents()
+
+                session.stopRepeating()
+                assertThat(session.repeatingRequest).isNull()
+            }
+            advanceUntilIdle()
+
+            val stopIndex = processor.events.indexOfFirst { it.isStopRepeating }
+            val repeatingIndex = processor.events.indexOfFirst { it.isRepeating }
+            val lockTriggerIndex =
+                processor.events.indexOfFirst {
+                    it.isCapture &&
+                        it.requiredParameters[CaptureRequest.CONTROL_AF_TRIGGER] ==
+                            CaptureRequest.CONTROL_AF_TRIGGER_START
+                }
+            assertThat(stopIndex).isAtLeast(0)
+            assertThat(repeatingIndex).isGreaterThan(stopIndex)
+            assertThat(processor.events[repeatingIndex].requests.single().streams)
+                .containsExactly(stream)
+            assertThat(lockTriggerIndex).isGreaterThan(repeatingIndex)
+
+            val nextSession = frameGraph.acquireSessionOrNull()
+            assertThat(nextSession).isNotNull()
+            nextSession!!.close()
+            buffer.close()
+        }
+
+    @Test
+    fun useSession_afterStopRepeatingAndDetachingAllBuffersWithAfUnlocked_releasesSession() =
+        testScope.runTest {
+            initialize(this)
+            val stream = frameGraph.streams[streamConfig1]!!.id
+            val buffer = frameGraph.captureWith(setOf(stream), capacity = 2)
+            frameGraph.simulateNextFrame()
+
+            frameGraph.lock3A(afLockBehavior = Lock3ABehavior.IMMEDIATE)
+            frameGraph
+                .simulateNextFrame()
+                .simulateTotalCaptureResult(
+                    mapOf(
+                        CaptureResult.CONTROL_AF_STATE to
+                            CaptureResult.CONTROL_AF_STATE_FOCUSED_LOCKED
+                    )
+                )
+            advanceUntilIdle()
+
+            // Detaching the last FrameBuffer while holding the session leaves no repeating request
+            // after flush(); closing the session must not throw or leak the session lock.
+            frameGraph.useSession { session ->
+                session.unlock3A(af = true)
+                buffer.close()
+                session.stopRepeating()
+            }
+            advanceUntilIdle()
+
+            val nextSession = frameGraph.acquireSessionOrNull()
+            assertThat(nextSession).isNotNull()
+            nextSession!!.close()
+        }
+
+    @Test
+    fun useSession_afterAbort_clearsRepeatingCancels3AAndRestoresAfOnClose() = testScope.runTest {
+        initialize(this)
+        val stream = frameGraph.streams[streamConfig1]!!.id
+        val buffer = frameGraph.captureWith(setOf(stream), capacity = 2)
+        frameGraph.simulateNextFrame()
+        val processor =
+            checkNotNull(
+                cameraPipeSimulator.fakeCameraBackend.cameraControllers
+                    .single()
+                    .currentCaptureSequenceProcessor
+            )
+
+        frameGraph.useSession { session ->
+            val pendingLock = session.lock3A(afLockBehavior = Lock3ABehavior.IMMEDIATE)
+            advanceUntilIdle()
+            assertThat(pendingLock.isCompleted).isFalse()
+            processor.clearEvents()
+
+            session.abort()
+
+            assertThat(session.repeatingRequest).isNull()
+            assertThat(pendingLock.isCompleted).isTrue()
+            assertThat(pendingLock.await().status).isEqualTo(Result3A.Status.SUBMIT_CANCELLED)
+
+            val postAbortLock = session.lock3A(afLockBehavior = Lock3ABehavior.IMMEDIATE).await()
+            assertThat(postAbortLock.status).isEqualTo(Result3A.Status.SUBMIT_FAILED)
+        }
+        advanceUntilIdle()
+
+        val abortIndex = processor.events.indexOfFirst { it.isAbort }
+        val repeatingIndex = processor.events.indexOfFirst { it.isRepeating }
+        val cancelTriggerIndex =
+            processor.events.indexOfFirst {
+                it.isCapture &&
+                    it.requiredParameters[CaptureRequest.CONTROL_AF_TRIGGER] ==
+                        CaptureRequest.CONTROL_AF_TRIGGER_CANCEL
+            }
+        assertThat(abortIndex).isAtLeast(0)
+        assertThat(repeatingIndex).isGreaterThan(abortIndex)
+        assertThat(processor.events[repeatingIndex].requests.single().streams)
+            .containsExactly(stream)
+        assertThat(cancelTriggerIndex).isGreaterThan(repeatingIndex)
+
+        val nextSession = frameGraph.acquireSessionOrNull()
+        assertThat(nextSession).isNotNull()
+        nextSession!!.close()
         buffer.close()
     }
 

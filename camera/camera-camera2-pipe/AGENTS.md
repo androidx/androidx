@@ -104,9 +104,9 @@ flowchart TD
 - **CameraGraph.Session**: A short-lived, **non-reentrant** coroutine mutex lock (`acquireSession()`,
   `acquireSessionOrNull()`, `useSession {}`, `useSessionIn(scope) {}`) that grants exclusive access
   to mutate the repeating request (`startRepeating`, `stopRepeating`), submit capture bursts
-  (`submit`), abort in-flight captures (`abort`, which stops the active repeating request while
-  keeping a copy in `session.repeatingRequest` so the previous repeating request can later be
-  restarted), or invoke session-locked 3A operations (`lock3A`, `unlock3A`, `lock3AForCapture`,
+  (`submit`), abort in-flight captures (`abort`, which aborts pending and in-flight captures,
+  stops the active repeating request, clears `session.repeatingRequest`, and cancels pending 3A
+  results), or invoke session-locked 3A operations (`lock3A`, `unlock3A`, `lock3AForCapture`,
   `unlock3APostCapture`).
   - **Session invariants**:
     1. Never acquire a session inside another session on the same coroutine (deadlocks on the
@@ -139,9 +139,9 @@ flowchart TD
     one-shot `capture(Request): FrameCapture` and `capture(List<Request>): List<FrameCapture>`.
     `captureWith(...)` lives on `FrameGraph` (not `FrameGraph.Session`), though calling
     `frameGraph.captureWith(...)` while holding a `FrameGraph.Session` queues its update behind the
-    session lock until the session closes. Closing `FrameGraph.Session` resets `Controller3A` to its
-    pre-session snapshot and flushes `FrameGraphBuffers`, **reverting** any 3A or repeating-request
-    (`startRepeating` / `stopRepeating`) changes made directly on the session.
+    session lock until the session closes. Closing `FrameGraph.Session` flushes `FrameGraphBuffers`
+    and resets `Controller3A` to its pre-session snapshot, **reverting** any repeating-request
+    (`startRepeating` / `stopRepeating` / `abort`) or 3A changes made directly on the session.
   - **Reference-counting & close discipline**:
     - `FrameReference` (from `FrameBuffer.frameFlow` or `peek*Reference()`) is an unowned handle and
       is **not** closeable; call `tryAcquire()` (or `FrameBuffers.tryPeekFirst()` / `removeFirst()`)

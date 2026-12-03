@@ -706,6 +706,52 @@ class GraphLoopTest {
     }
 
     @Test
+    fun abortClearsRepeatingRequestAndCancelsTriggers() = testScope.runTest {
+        graphLoop.requestProcessor = grp1
+        graphLoop.repeatingRequest = request1
+        advanceUntilIdle()
+        assertThat(graphLoop.repeatingRequest).isSameInstanceAs(request1)
+
+        val listener = Result3AStateListenerImpl({ _ -> true }, 10, 1_000_000_000)
+        listener3A.addListener(listener)
+        assertThat(listener.result.isCompleted).isFalse()
+
+        graphLoop.abort()
+
+        assertThat(graphLoop.repeatingRequest).isNull()
+        assertThat(listener.result.isCompleted).isTrue()
+        assertThat(listener.result.await().status).isEqualTo(Result3A.Status.SUBMIT_CANCELLED)
+        assertThrows<IllegalStateException> { graphLoop.trigger(mapOf<Any, Any?>(TEST_KEY to 42)) }
+
+        advanceUntilIdle()
+        assertThat(csp1.events.size).isEqualTo(2)
+        assertThat(csp1.events[0].isRepeating).isTrue()
+        assertThat(csp1.events[1].isAbort).isTrue()
+    }
+
+    @Test
+    fun abortNotifiesListenersOnStopRepeating() = testScope.runTest {
+        val mockGraphLoopListener = mock<GraphLoop.Listener>()
+        val gl =
+            GraphLoop(
+                cameraGraphId = cameraGraphId,
+                defaultParameters = defaultParameters,
+                requiredParameters = requiredParameters,
+                requiredListeners = listOf(mockListener),
+                listeners = listOf(mockGraphLoopListener),
+                shutdownScope = shutdownScope,
+                dispatcher = testDispatcher,
+            )
+
+        gl.repeatingRequest = request1
+        gl.abort()
+
+        assertThat(gl.repeatingRequest).isNull()
+        verify(mockGraphLoopListener).onStopRepeating()
+        gl.close()
+    }
+
+    @Test
     fun clearingRequestProcessorCancelsTriggers() = testScope.runTest {
         // Setup the graph loop so that the repeating request and trigger are enqueued before
         // the graphRequestProcessor is configured. Assert that the listener is not invoked

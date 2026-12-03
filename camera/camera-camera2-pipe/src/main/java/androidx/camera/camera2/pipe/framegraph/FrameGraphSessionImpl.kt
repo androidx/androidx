@@ -62,6 +62,7 @@ internal class FrameGraphSessionImpl(
     override fun abort() {
         repeatingRequestModified.value = true
         cameraGraphSession.abort()
+        frameGraphResourceTrimmer.onRepeatingRequestUpdated(null)
     }
 
     override fun capture(request: Request): FrameCapture {
@@ -92,12 +93,12 @@ internal class FrameGraphSessionImpl(
      */
     override fun close() {
         if (closed.compareAndSet(expect = false, update = true)) {
-            controller3A.reset3A(state3ASnapshot)
             if (repeatingRequestModified.value) {
                 frameGraphBuffers.flush(cameraGraphSession)
             } else {
                 frameGraphBuffers.flushIfDirty(cameraGraphSession)
             }
+            controller3A.reset3A(state3ASnapshot)
             cameraGraphSession.close()
         }
     }
