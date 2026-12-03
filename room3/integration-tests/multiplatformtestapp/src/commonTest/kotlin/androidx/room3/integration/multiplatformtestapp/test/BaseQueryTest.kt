@@ -394,6 +394,24 @@ abstract class BaseQueryTest {
     }
 
     @Test
+    fun relation1to1_moreThanMaxBindParameters() = runTest {
+        val sample1s = List(1_000) { i -> StringSampleEntity1("pk_$i", "data1_$i") }
+        val sample2s =
+            (0 until 1_000)
+                .filter { it % 2 == 0 || it == 999 }
+                .map { i -> StringSampleEntity2("pk_$i", "data2_$i") }
+        db.dao().insertSampleEntity1WithString(sample1s)
+        db.dao().insertSampleEntity2WithString(sample2s)
+
+        val result = db.dao().getStringSample1To2List()
+        assertThat(result).hasSize(1_000)
+        val expectedByKey = sample2s.associateBy { it.stringPk2 }
+        for (item in result) {
+            assertThat(item.sample2).isEqualTo(expectedByKey[item.sample1.stringPk1])
+        }
+    }
+
+    @Test
     fun relationByteKey() = runTest {
         val sampleEntity1 = SampleEntity1Byte(ByteArray(1))
         val sampleEntity2 = SampleEntity2Byte(ByteArray(1))

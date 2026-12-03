@@ -243,9 +243,19 @@ interface SampleDao {
     @Query("SELECT * FROM StringSampleEntity1")
     suspend fun getSampleManyToMany(): SampleManyAndMany
 
+    @Transaction
+    @Query("SELECT * FROM StringSampleEntity1")
+    suspend fun getStringSample1To2List(): List<StringSample1And2>
+
     data class Sample1And2(
         @Embedded val sample1: SampleEntity,
         @Relation(parentColumns = ["pk"], entityColumns = ["pk2"]) val sample2: SampleEntity2,
+    )
+
+    data class StringSample1And2(
+        @Embedded val sample1: StringSampleEntity1,
+        @Relation(parentColumns = ["stringPk1"], entityColumns = ["stringPk2"])
+        val sample2: StringSampleEntity2?,
     )
 
     data class Sample1And2Byte(
