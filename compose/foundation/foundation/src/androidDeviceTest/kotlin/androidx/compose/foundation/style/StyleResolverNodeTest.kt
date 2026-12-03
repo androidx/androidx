@@ -59,9 +59,10 @@ class StyleResolverNodeTest {
         var layoutResolvedColor: Color? = null
 
         rule.setContent {
+            val currentResolver = resolver
             Box(
-                Modifier.styleResolver(resolver).layout { measurable, constraints ->
-                    layoutResolvedColor = resolver.resolve { customColor.value }
+                Modifier.styleResolver(currentResolver).layout { measurable, constraints ->
+                    layoutResolvedColor = currentResolver.resolve { customColor.value }
                     val placeable = measurable.measure(constraints)
                     layout(placeable.width, placeable.height) { placeable.place(0, 0) }
                 }
@@ -119,9 +120,10 @@ class StyleResolverNodeTest {
         var resolvedValue: Int? = null
 
         rule.setContent {
+            val currentResolver = resolver
             Box(
-                Modifier.styleResolver(resolver).layout { measurable, constraints ->
-                    resolvedValue = resolver.resolve { testProp.value }
+                Modifier.styleResolver(currentResolver).layout { measurable, constraints ->
+                    resolvedValue = currentResolver.resolve { testProp.value }
                     val placeable = measurable.measure(constraints)
                     layout(placeable.width, placeable.height) { placeable.place(0, 0) }
                 }
