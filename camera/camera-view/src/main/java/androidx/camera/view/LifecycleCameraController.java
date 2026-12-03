@@ -26,6 +26,7 @@ import androidx.annotation.RequiresPermission;
 import androidx.annotation.VisibleForTesting;
 import androidx.camera.core.Camera;
 import androidx.camera.core.CameraEffect;
+import androidx.camera.core.Logger;
 import androidx.camera.core.SessionConfig;
 import androidx.camera.core.UseCase;
 import androidx.camera.core.impl.utils.Threads;
@@ -83,8 +84,10 @@ public final class LifecycleCameraController extends CameraController {
      * and closed. When the {@link LifecycleOwner}'s state is start or greater, the controller
      * receives camera data. It stops once the {@link LifecycleOwner} is destroyed.
      *
-     * @throws IllegalStateException If the provided camera selector is unable to resolve a
-     *                               camera to be used for the given use cases.
+     * <p> If no camera is available on the device, binding is skipped without throwing an
+     * exception.
+     *
+     * @throws IllegalStateException If the resolved camera does not support the enabled use cases.
      * @see ProcessCameraProvider#bindToLifecycle
      */
     @SuppressLint("MissingPermission")
@@ -126,6 +129,10 @@ public final class LifecycleCameraController extends CameraController {
         }
         if (mCameraProvider == null) {
             Log.d(TAG, "CameraProvider is not ready.");
+            return null;
+        }
+        if (!hasCamera(mCameraSelector)) {
+            Logger.w(TAG, "No available camera can be resolved for selector. Skipping bind.");
             return null;
         }
 
