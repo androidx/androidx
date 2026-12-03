@@ -20,6 +20,7 @@ import androidx.compose.remote.creation.compose.state.RemoteBoolean.Companion.cr
 import androidx.compose.remote.creation.compose.state.RemoteColor.Companion.createNamedRemoteColor
 import androidx.compose.remote.creation.compose.state.RemoteFloat.Companion.createNamedRemoteFloat
 import androidx.compose.remote.creation.compose.state.RemoteInt.Companion.createNamedRemoteInt
+import androidx.compose.remote.creation.compose.state.RemoteString.Companion.createNamedRemoteString
 import com.google.common.truth.Truth.assertThat
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -279,6 +280,84 @@ class DomainPeepholesTest {
         assertThat((!nonCanon).select("yes".rs, "no".rs))
             .isNotEqualTo(nonCanon.select("no".rs, "yes".rs))
         assertThat((!nonCanon).select(canonA, canonY)).isNotEqualTo(nonCanon.select(canonY, canonA))
+    }
+
+    // endregion
+
+    // region CL 10: StringPeepholes
+
+    @Test
+    fun string_concat_eliminatesEmptyAndMergesAdjacentLiterals() {
+        val s = createNamedRemoteString("s", "hello")
+
+        assertThat(s + "").isSameInstanceAs(s)
+        assertThat("".rs + s).isSameInstanceAs(s)
+        assertThat((s + "a") + "b").isEqualTo(s + "ab")
+        assertThat("a".rs + ("b".rs + s)).isEqualTo("ab".rs + s)
+    }
+
+    @Test
+    fun string_substringAndTransforms_eliminateNoOpsAndDuplicates() {
+        val s = createNamedRemoteString("s", "hello")
+        val randStr = rand().toRemoteString()
+
+        assertThat(s.substring(0)).isSameInstanceAs(s)
+        assertThat(s.substring(0.ri)).isSameInstanceAs(s)
+        assertThat(s.substring(0, 0).constantValueOrNull).isEqualTo("")
+        assertThat(s.substring(0, 0.ri).constantValueOrNull).isEqualTo("")
+        assertThat(s.substring(0.ri, 0.ri).constantValueOrNull).isEqualTo("")
+        assertThat(s.substring(1, 1).constantValueOrNull).isNull()
+        assertThat(randStr.substring(0, 0).constantValueOrNull).isNull()
+
+        val trimmed = s.trim()
+        assertThat(trimmed.trim()).isSameInstanceAs(trimmed)
+        val upper = s.uppercase()
+        assertThat(upper.uppercase()).isSameInstanceAs(upper)
+        val lower = s.lowercase()
+        assertThat(lower.lowercase()).isSameInstanceAs(lower)
+    }
+
+    @Test
+    fun string_lengthAndEmptiness_distributeConcatAndPreserveTrim() {
+        val s = createNamedRemoteString("s", "hello")
+        val t = createNamedRemoteString("t", "world")
+        val randStr = rand().toRemoteString()
+
+        assertThat((s + t).length).isEqualTo(s.length + t.length)
+        assertThat((s + "x").isEmpty.constantValueOrNull).isFalse()
+        assertThat((s + "x").isNotEmpty.constantValueOrNull).isTrue()
+        assertThat((randStr + "x").isEmpty.constantValueOrNull).isNull()
+        assertThat(s.uppercase().isEmpty).isEqualTo(s.isEmpty)
+        assertThat(s.lowercase().isNotEmpty).isEqualTo(s.isNotEmpty)
+        assertThat(s.trim().isEmpty).isNotEqualTo(s.isEmpty)
+
+        // Deeply nested concatenations must respect the recursion depth bound and fall back.
+        var deep: RemoteString = s
+        repeat(30) { i -> deep = deep + createNamedRemoteString("s$i", "x") }
+        assertThat(StringPeepholes.trySimplifyLength(deep)).isNull()
+        assertThat(deep.length.cacheKey).isInstanceOf(RemoteOperationCacheKey::class.java)
+    }
+
+    @Test
+    fun string_select_collapsesIdenticalArmsAndSelfComparisons() {
+        val s = createNamedRemoteString("s", "hello")
+        val t = createNamedRemoteString("t", "world")
+        val fx = createNamedRemoteFloat("fx", 1f)
+        val ix = createNamedRemoteInt("ix", 1)
+        val neg = createNamedRemoteFloat("neg", -1f)
+
+        assertThat(selectIfLt(fx, 5f.rf, s, s)).isSameInstanceAs(s)
+        assertThat(selectIfLe(fx, fx, s, t)).isSameInstanceAs(s)
+        assertThat(selectIfGt(ix, ix, s, t)).isSameInstanceAs(t)
+        assertThat(selectIfGe(ix, ix, s, t)).isSameInstanceAs(s)
+        assertThat(selectIfLe(sqrt(neg), sqrt(neg), s, t)).isNotEqualTo(s)
+        // Non-deterministic conditions or arms MUST NOT be dropped or collapsed.
+        val randStr = rand().toRemoteString()
+        assertThat(selectIfLt(rand(), 0.5f.rf, s, s)).isNotEqualTo(s)
+        assertThat(selectIfLt(fx, 5f.rf, randStr, randStr)).isNotEqualTo(randStr)
+        assertThat(selectIfLe(fx, fx, s, randStr)).isNotEqualTo(s)
+        assertThat(selectIfLt((rand() * 10f).toRemoteInt(), 5.ri, s, s)).isNotEqualTo(s)
+        assertThat(selectIfGe(ix, ix, s, randStr)).isNotEqualTo(s)
     }
 
     // endregion
