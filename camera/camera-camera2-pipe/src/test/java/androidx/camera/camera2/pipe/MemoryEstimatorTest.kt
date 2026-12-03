@@ -83,11 +83,11 @@ internal class MemoryEstimatorTest {
         val estimator = MemoryEstimator.create(1000L)
 
         // Add to evictable
-        estimator.incrementEvictableBytes(200L)
+        estimator.markEvictable(200L)
         assertThat(estimator.evictableMemory.value).isEqualTo(200L)
 
         // Subtract from evictable (resource going from evictable to non-evictable)
-        estimator.decrementEvictableBytes(50L)
+        estimator.markNonEvictable(50L)
         assertThat(estimator.evictableMemory.value).isEqualTo(150L)
     }
 
@@ -116,21 +116,21 @@ internal class MemoryEstimatorTest {
                 estimator.availableMemoryFlow.collect { observedAvailableMemory.add(it) }
             }
 
-        estimator.incrementEvictableUsage(400L)
+        estimator.incrementUsage(400L, evictable = true)
         assertThat(estimator.memoryUsage.value).isEqualTo(400L)
         assertThat(estimator.evictableMemory.value).isEqualTo(400L)
         assertThat(estimator.availableMemory).isEqualTo(1000L)
 
-        estimator.decrementEvictableUsage(400L)
+        estimator.decrementUsage(400L, evictable = true)
         assertThat(estimator.memoryUsage.value).isEqualTo(0L)
         assertThat(estimator.evictableMemory.value).isEqualTo(0L)
         assertThat(observedAvailableMemory).containsExactly(1000L)
 
         estimator.incrementUsage(300L)
         assertThat(estimator.availableMemory).isEqualTo(700L)
-        estimator.incrementEvictableBytes(100L)
+        estimator.markEvictable(100L)
         assertThat(estimator.availableMemory).isEqualTo(800L)
-        estimator.decrementEvictableBytes(100L)
+        estimator.markNonEvictable(100L)
         assertThat(estimator.availableMemory).isEqualTo(700L)
         estimator.decrementUsage(300L)
         assertThat(estimator.availableMemory).isEqualTo(1000L)
@@ -145,12 +145,12 @@ internal class MemoryEstimatorTest {
     @Test
     fun impl_availableMemory_clampsAtMaxCapacityWhenEvictableExceedsUsage() = runTest {
         val boundedEstimator = MemoryEstimator.create(initialCapacity = 1000L)
-        boundedEstimator.incrementEvictableBytes(200L)
+        boundedEstimator.markEvictable(200L)
         assertThat(boundedEstimator.availableMemory).isEqualTo(1000L)
         assertThat(boundedEstimator.availableMemoryFlow.first()).isEqualTo(1000L)
 
         val unboundedEstimator = MemoryEstimator.create()
-        unboundedEstimator.incrementEvictableBytes(200L)
+        unboundedEstimator.markEvictable(200L)
         assertThat(unboundedEstimator.availableMemory).isEqualTo(Long.MAX_VALUE)
         assertThat(unboundedEstimator.availableMemoryFlow.first()).isEqualTo(Long.MAX_VALUE)
     }

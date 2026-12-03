@@ -21,7 +21,6 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
@@ -37,66 +36,61 @@ import kotlinx.coroutines.flow.update
 public interface MemoryEstimator {
     /** Maximum capacity in bytes. This is the value that the estimator is initialized with. */
     public val maxCapacity: Long
-    /** Flow of the total memory usage. */
+
+    /** Flow of the total memory usage (non-evictable + evictable) in bytes. */
     public val memoryUsage: StateFlow<Long>
 
-    /** Flow of available capacity. */
+    /**
+     * Flow of immediate available capacity (`maxCapacity - memoryUsage`), excluding evictable
+     * memory.
+     */
     public val capacityFlow: Flow<Long>
 
-    /** Flow of total evictable memory usage. */
+    /** Flow of total evictable memory usage in bytes. */
     public val evictableMemory: StateFlow<Long>
 
     /**
-     * Flow of available memory in bytes, including memory currently held by evictable allocations.
-     * Allocations and releases of evictable resources via [incrementEvictableUsage] and
-     * [decrementEvictableUsage] do not emit on this flow.
+     * Flow of available memory in bytes, including memory currently held by evictable allocations
+     * (`maxCapacity - (memoryUsage - evictableMemory)`, clamped at [maxCapacity]). Acquiring or
+     * releasing evictable memory via [incrementUsage] / [decrementUsage] with `evictable = true`
+     * does not emit on this flow.
      */
     public val availableMemoryFlow: Flow<Long>
-        get() =
-            combine(memoryUsage, evictableMemory) { usage, evictable ->
-                    val nonEvictableUsage = usage - evictable
-                    if (nonEvictableUsage <= 0L) maxCapacity else maxCapacity - nonEvictableUsage
-                }
-                .distinctUntilChanged()
 
     /**
-     * The total available memory at this point of time. This also includes the memory that is
-     * evictable.
+     * The total available memory in bytes at this point in time, including evictable memory
+     * (clamped at [maxCapacity]; may be negative when non-evictable usage exceeds [maxCapacity]).
      */
     public val availableMemory: Long
 
     /**
-     * Acquires a resource of given size, irrespective of the available capacity. This can cause the
-     * capacity to temporarily go negative.
+     * Acquires a resource of [size] bytes, irrespective of the available capacity. This can cause
+     * the immediate capacity to temporarily go negative.
+     *
+     * When [evictable] is `true`, both [memoryUsage] and [evictableMemory] increase by [size],
+     * leaving [availableMemory] unchanged and avoiding emissions on [availableMemoryFlow].
      */
-    public fun incrementUsage(size: Long)
-
-    /** Releases a resource of given size back to the pool. */
-    public fun decrementUsage(size: Long)
-
-    /** Increment the amount of evictable memory in bytes. */
-    public fun incrementEvictableBytes(size: Long)
-
-    /** Decrement the amount of evictable memory in bytes. */
-    public fun decrementEvictableBytes(size: Long)
+    public fun incrementUsage(size: Long, evictable: Boolean = false)
 
     /**
-     * Acquires an evictable resource of [size] bytes. Both [memoryUsage] and [evictableMemory]
-     * increase by [size], leaving [availableMemory] unchanged.
+     * Releases a resource of [size] bytes back to the pool.
+     *
+     * When [evictable] is `true`, both [memoryUsage] and [evictableMemory] decrease by [size],
+     * leaving [availableMemory] unchanged and avoiding emissions on [availableMemoryFlow].
      */
-    public fun incrementEvictableUsage(size: Long) {
-        incrementUsage(size)
-        incrementEvictableBytes(size)
-    }
+    public fun decrementUsage(size: Long, evictable: Boolean = false)
 
     /**
-     * Releases an evictable resource of [size] bytes. Both [memoryUsage] and [evictableMemory]
-     * decrease by [size], leaving [availableMemory] unchanged.
+     * Reclassifies [size] bytes of already-accounted non-evictable usage as evictable.
+     * [evictableMemory] and [availableMemory] increase by [size], while [memoryUsage] is unchanged.
      */
-    public fun decrementEvictableUsage(size: Long) {
-        decrementEvictableBytes(size)
-        decrementUsage(size)
-    }
+    public fun markEvictable(size: Long)
+
+    /**
+     * Reclassifies [size] bytes of already-accounted evictable usage as non-evictable.
+     * [evictableMemory] and [availableMemory] decrease by [size], while [memoryUsage] is unchanged.
+     */
+    public fun markNonEvictable(size: Long)
 
     /**
      * Checks if the current capacity is large enough for an immediate allocation of a given size.
@@ -126,7 +120,7 @@ internal class MemoryEstimatorImpl(override val maxCapacity: Long) : MemoryEstim
     override val evictableMemory: StateFlow<Long> = _evictable.asStateFlow()
 
     // Tracks non-evictable memory usage (usage - evictable) directly so evictable allocations and
-    // evictions do not emit on availableMemoryFlow.
+    // releases do not emit on availableMemoryFlow.
     private val _nonEvictableUsage = MutableStateFlow(0L)
 
     override val availableMemoryFlow: Flow<Long> =
@@ -142,34 +136,37 @@ internal class MemoryEstimatorImpl(override val maxCapacity: Long) : MemoryEstim
             maxCapacity - nonEvictableUsage
         }
 
-    override fun incrementUsage(size: Long) {
+    override fun incrementUsage(size: Long, evictable: Boolean) {
+        if (size == 0L) return
         _usage.update { current -> current + size }
-        _nonEvictableUsage.update { current -> current + size }
+        if (evictable) {
+            _evictable.update { current -> current + size }
+        } else {
+            _nonEvictableUsage.update { current -> current + size }
+        }
     }
 
-    override fun decrementUsage(size: Long) {
-        _usage.update { current -> current - size }
-        _nonEvictableUsage.update { current -> current - size }
+    override fun decrementUsage(size: Long, evictable: Boolean) {
+        if (size == 0L) return
+        if (evictable) {
+            _evictable.update { current -> current - size }
+            _usage.update { current -> current - size }
+        } else {
+            _usage.update { current -> current - size }
+            _nonEvictableUsage.update { current -> current - size }
+        }
     }
 
-    override fun incrementEvictableBytes(size: Long) {
+    override fun markEvictable(size: Long) {
+        if (size == 0L) return
         _evictable.update { current -> current + size }
         _nonEvictableUsage.update { current -> current - size }
     }
 
-    override fun decrementEvictableBytes(size: Long) {
+    override fun markNonEvictable(size: Long) {
+        if (size == 0L) return
         _evictable.update { current -> current - size }
         _nonEvictableUsage.update { current -> current + size }
-    }
-
-    override fun incrementEvictableUsage(size: Long) {
-        _usage.update { current -> current + size }
-        _evictable.update { current -> current + size }
-    }
-
-    override fun decrementEvictableUsage(size: Long) {
-        _evictable.update { current -> current - size }
-        _usage.update { current -> current - size }
     }
 
     override fun canAllocateNow(size: Long): Boolean {
