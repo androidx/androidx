@@ -18,6 +18,8 @@ package androidx.wear.compose.material3
 
 import android.annotation.SuppressLint
 import android.content.Context
+import android.content.ContextWrapper
+import android.content.res.Configuration
 import android.os.Build
 import android.view.View
 import androidx.annotation.RequiresApi
@@ -58,10 +60,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.PixelMap
+import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.ComposeContentTestRule
@@ -72,6 +78,7 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.center
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.toOffset
@@ -90,17 +97,23 @@ import androidx.wear.compose.foundation.lazy.ScalingLazyListAnchorType
 import androidx.wear.compose.foundation.lazy.ScalingLazyListState
 import androidx.wear.compose.foundation.lazy.TransformingLazyColumn
 import androidx.wear.compose.foundation.lazy.TransformingLazyColumnState
+import androidx.wear.compose.foundation.lazy.rememberScalingLazyListState
 import androidx.wear.compose.foundation.lazy.rememberTransformingLazyColumnState
 import androidx.wear.compose.foundation.pager.HorizontalPager
 import androidx.wear.compose.foundation.pager.PagerState
 import androidx.wear.compose.foundation.pager.VerticalPager
 import androidx.wear.compose.foundation.pager.rememberPagerState
+import androidx.wear.compose.material3.internal.LocalWristOrientation
+import androidx.wear.compose.material3.internal.WristOrientation
 import androidx.wear.compose.material3.lazy.rememberTransformationSpec
 import androidx.wear.compose.material3.lazy.transformedHeight
+import androidx.wear.compose.material3.onehandedgesture.DISMISS_INDICATOR_ANIMATION_DURATION_MILLIS
 import androidx.wear.compose.material3.onehandedgesture.DeviceInteractivity
+import androidx.wear.compose.material3.onehandedgesture.GestureHintDrawable
 import androidx.wear.compose.material3.onehandedgesture.INDICATOR_ANIMATION_START_DELAY_MILLIS
 import androidx.wear.compose.material3.onehandedgesture.LocalOneHandedGestureEnabled
 import androidx.wear.compose.material3.onehandedgesture.LocalOneHandedGestureManager
+import androidx.wear.compose.material3.onehandedgesture.MAX_CUSTOM_AVD_ANIMATION_DURATION_MILLIS
 import androidx.wear.compose.material3.onehandedgesture.OneHandedGestureAction
 import androidx.wear.compose.material3.onehandedgesture.OneHandedGestureClickIndicator
 import androidx.wear.compose.material3.onehandedgesture.OneHandedGestureClickIndicatorState
@@ -115,6 +128,8 @@ import androidx.wear.compose.material3.onehandedgesture.OneHandedGesturePriority
 import androidx.wear.compose.material3.onehandedgesture.OneHandedGestureScrollIndicator
 import androidx.wear.compose.material3.onehandedgesture.OneHandedGestureScrollIndicatorState
 import androidx.wear.compose.material3.onehandedgesture.OneHandedGestureVerticalPageIndicator
+import androidx.wear.compose.material3.onehandedgesture.POST_INDICATOR_ANIMATION_DELAY_MILLIS
+import androidx.wear.compose.material3.onehandedgesture.PRIMARY_INDICATOR_ANIMATION_DURATION_MILLIS
 import androidx.wear.compose.material3.onehandedgesture.SdkGestureInputManager
 import androidx.wear.compose.material3.onehandedgesture.oneHandedGesture
 import androidx.wear.compose.material3.onehandedgesture.rememberOneHandedGestureConfiguration
@@ -124,6 +139,7 @@ import com.google.testing.junit.testparameterinjector.TestParameterInjector
 import kotlin.test.assertEquals
 import kotlin.test.assertNotEquals
 import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -4002,6 +4018,863 @@ class OneHandedGestureTest {
         }
     }
 
+    @Test
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.O)
+    fun click_indicator_uses_custom_hint_avd(@TestParameter gestureAction: TestParamGestureAction) {
+        val tintColor = Color.Yellow
+        val backgroundColor = Color.White
+        val sdkGesture =
+            if (gestureAction.action == OneHandedGestureAction.Dismiss) {
+                SDK_GESTURE_WRIST_TURN
+            } else {
+                SDK_GESTURE_DOUBLE_PINCH
+            }
+        val sdkGestureInputManager =
+            SdkGestureInputManagerMock(hintDrawables = mapOf(sdkGesture to testHintAvdDrawable()))
+        val gestureConfig =
+            OneHandedGestureConfiguration(action = gestureAction.action, gestureId = "key")
+        val indicatorState = OneHandedGestureClickIndicatorState()
+        var localGestureManager: OneHandedGestureManager? = null
+        lateinit var scope: CoroutineScope
+
+        rule.mainClock.autoAdvance = false
+        rule.setContentWithTheme {
+            scope = rememberCoroutineScope()
+            MockSdkGestureInputManager(sdkGestureInputManager) {
+                localGestureManager = LocalOneHandedGestureManager.current
+                Box(Modifier.fillMaxSize().background(backgroundColor)) {
+                    OneHandedGestureClickIndicator(
+                        gestureConfiguration = gestureConfig,
+                        state = indicatorState,
+                        gestureIndicatorTint = tintColor,
+                        modifier = Modifier.testTag(TEST_TAG),
+                    ) {
+                        Box(Modifier.size(OneHandedGestureIndicatorSize.Medium.size))
+                    }
+                }
+            }
+        }
+        rule.waitForIdle()
+
+        assertEquals(false, sdkGestureInputManager.lastHintIsOverlay)
+        val registeredIndicator = localGestureManager?.getRegisteredGestureIndicator(gestureConfig)
+        assertNotNull(registeredIndicator)
+        assertNull(registeredIndicator.duration)
+
+        scope.launch { indicatorState.showIndicator() }
+        rule.waitForIdle()
+
+        // Start of AVD (before active flips true): left half is solidly tinted, right half is
+        // background.
+        rule.mainClock.advanceTimeBy(INDICATOR_ANIMATION_START_DELAY_MILLIS - 50L)
+        val startPixels = rule.onNodeWithTag(TEST_TAG).captureToImage().toPixelMap()
+        assertThat(startPixels.leftHalfFraction(tintColor)).isGreaterThan(0.75f)
+        assertThat(startPixels.rightHalfFraction(tintColor)).isLessThan(0.15f)
+        assertEquals(null, sdkGestureInputManager.lastNotifiedGestureId)
+
+        // Trigger active = true and await platform AnimatedVectorDrawable onAnimationEnd.
+        rule.mainClock.advanceTimeBy(50L)
+        rule.mainClock.advanceTimeByFrame()
+        rule.waitForIdle()
+        rule.waitUntil(timeoutMillis = 5_000L) {
+            indicatorState.avdAnimationCompleted?.isCompleted == true
+        }
+        rule.mainClock.advanceTimeByFrame()
+        val endPixels = rule.onNodeWithTag(TEST_TAG).captureToImage().toPixelMap()
+        assertThat(endPixels.leftHalfFraction(tintColor)).isLessThan(0.15f)
+        assertThat(endPixels.rightHalfFraction(tintColor)).isGreaterThan(0.75f)
+
+        // Complete post-animation delay and exit animation.
+        rule.mainClock.advanceTimeBy(POST_INDICATOR_ANIMATION_DELAY_MILLIS + 2000L)
+        rule.waitForIdle()
+        assertEquals(gestureConfig.gestureId, sdkGestureInputManager.lastNotifiedGestureId)
+    }
+
+    @Test
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.O)
+    fun scroll_indicator_tlc_uses_custom_hint_avd() {
+        val gestureConfig =
+            OneHandedGestureConfiguration(
+                action = OneHandedGestureAction.Primary,
+                gestureId = "scroll_tlc",
+            )
+        lateinit var indicatorState: OneHandedGestureScrollIndicatorState
+
+        verifyFloatingIndicatorUsesCustomHintAvd(
+            gestureConfig = gestureConfig,
+            activate = { launch { indicatorState.showIndicator() } },
+            isAvdCompleted = { indicatorState.avdAnimationCompleted?.isCompleted == true },
+        ) { tintColor, containerColor ->
+            indicatorState = remember(gestureConfig) { OneHandedGestureScrollIndicatorState() }
+            Box(modifier = Modifier.testTag(TEST_TAG)) {
+                OneHandedGestureScrollIndicator(
+                    gestureConfiguration = gestureConfig,
+                    indicatorState = indicatorState,
+                    gestureIndicatorTint = tintColor,
+                    gestureIndicatorBackgroundColor = containerColor,
+                    scrollState = rememberTransformingLazyColumnState(),
+                )
+            }
+        }
+    }
+
+    @Test
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.O)
+    fun scroll_indicator_slc_uses_custom_hint_avd() {
+        val gestureConfig =
+            OneHandedGestureConfiguration(
+                action = OneHandedGestureAction.Primary,
+                gestureId = "scroll_slc",
+            )
+        lateinit var indicatorState: OneHandedGestureScrollIndicatorState
+
+        verifyFloatingIndicatorUsesCustomHintAvd(
+            gestureConfig = gestureConfig,
+            activate = { launch { indicatorState.showIndicator() } },
+            isAvdCompleted = { indicatorState.avdAnimationCompleted?.isCompleted == true },
+        ) { tintColor, containerColor ->
+            indicatorState = remember(gestureConfig) { OneHandedGestureScrollIndicatorState() }
+            Box(modifier = Modifier.testTag(TEST_TAG)) {
+                OneHandedGestureScrollIndicator(
+                    gestureConfiguration = gestureConfig,
+                    indicatorState = indicatorState,
+                    gestureIndicatorTint = tintColor,
+                    gestureIndicatorBackgroundColor = containerColor,
+                    scrollState = rememberScalingLazyListState(),
+                )
+            }
+        }
+    }
+
+    @Test
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.O)
+    fun horizontal_page_indicator_uses_custom_hint_avd() {
+        val gestureConfig =
+            OneHandedGestureConfiguration(
+                action = OneHandedGestureAction.Primary,
+                gestureId = "h_pager",
+            )
+        lateinit var indicatorState: OneHandedGesturePageIndicatorState
+
+        verifyFloatingIndicatorUsesCustomHintAvd(
+            gestureConfig = gestureConfig,
+            activate = { launch { indicatorState.showIndicator() } },
+            isAvdCompleted = { indicatorState.avdAnimationCompleted?.isCompleted == true },
+        ) { tintColor, containerColor ->
+            indicatorState = remember(gestureConfig) { OneHandedGesturePageIndicatorState() }
+            Box(modifier = Modifier.testTag(TEST_TAG)) {
+                OneHandedGestureHorizontalPageIndicator(
+                    gestureConfiguration = gestureConfig,
+                    indicatorState = indicatorState,
+                    gestureIndicatorTint = tintColor,
+                    gestureIndicatorBackgroundColor = containerColor,
+                    pagerState = rememberPagerState { 0 },
+                )
+            }
+        }
+    }
+
+    @Test
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.O)
+    fun vertical_page_indicator_uses_custom_hint_avd() {
+        val gestureConfig =
+            OneHandedGestureConfiguration(
+                action = OneHandedGestureAction.Primary,
+                gestureId = "v_pager",
+            )
+        lateinit var indicatorState: OneHandedGesturePageIndicatorState
+
+        verifyFloatingIndicatorUsesCustomHintAvd(
+            gestureConfig = gestureConfig,
+            activate = { launch { indicatorState.showIndicator() } },
+            isAvdCompleted = { indicatorState.avdAnimationCompleted?.isCompleted == true },
+        ) { tintColor, containerColor ->
+            indicatorState = remember(gestureConfig) { OneHandedGesturePageIndicatorState() }
+            Box(modifier = Modifier.testTag(TEST_TAG)) {
+                OneHandedGestureVerticalPageIndicator(
+                    gestureConfiguration = gestureConfig,
+                    indicatorState = indicatorState,
+                    gestureIndicatorTint = tintColor,
+                    gestureIndicatorBackgroundColor = containerColor,
+                    pagerState = rememberPagerState { 0 },
+                )
+            }
+        }
+    }
+
+    @Test
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.O)
+    fun custom_hint_avd_for_other_bound_gesture() {
+        val tintColor = Color.Yellow
+        val sdkGestureInputManager =
+            SdkGestureInputManagerMock(
+                gestureForAction = mapOf(SDK_ACTION_PRIMARY to SDK_GESTURE_OTHER),
+                hintDrawables = mapOf(SDK_GESTURE_OTHER to testHintAvdDrawable()),
+            )
+        val gestureConfig =
+            OneHandedGestureConfiguration(
+                action = OneHandedGestureAction.Primary,
+                gestureId = "key",
+            )
+        val indicatorState = OneHandedGestureClickIndicatorState()
+        var localGestureManager: OneHandedGestureManager? = null
+        lateinit var scope: CoroutineScope
+
+        rule.mainClock.autoAdvance = false
+        rule.setContentWithTheme {
+            scope = rememberCoroutineScope()
+            MockSdkGestureInputManager(sdkGestureInputManager) {
+                localGestureManager = LocalOneHandedGestureManager.current
+                Box(Modifier.fillMaxSize().background(Color.White)) {
+                    OneHandedGestureClickIndicator(
+                        gestureConfiguration = gestureConfig,
+                        state = indicatorState,
+                        gestureIndicatorTint = tintColor,
+                        modifier = Modifier.testTag(TEST_TAG),
+                    ) {
+                        Box(Modifier.size(OneHandedGestureIndicatorSize.Medium.size))
+                    }
+                }
+            }
+        }
+        rule.waitForIdle()
+
+        val registeredIndicator = localGestureManager?.getRegisteredGestureIndicator(gestureConfig)
+        assertNotNull(registeredIndicator)
+        assertNull(registeredIndicator.duration)
+
+        scope.launch { indicatorState.showIndicator() }
+        rule.waitForIdle()
+        rule.mainClock.advanceTimeBy(INDICATOR_ANIMATION_START_DELAY_MILLIS - 50L)
+
+        val pixels = rule.onNodeWithTag(TEST_TAG).captureToImage().toPixelMap()
+        assertThat(pixels.leftHalfFraction(tintColor)).isGreaterThan(0.75f)
+        assertThat(pixels.rightHalfFraction(tintColor)).isLessThan(0.15f)
+    }
+
+    @Test
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.O)
+    fun custom_hint_avd_mirrors_for_wrist_orientation_not_layout_direction(
+        @TestParameter wrist: TestParamWrist,
+        @TestParameter layoutDirection: LayoutDirection,
+    ) {
+        val tintColor = Color.Yellow
+        val sdkGestureInputManager =
+            SdkGestureInputManagerMock(
+                hintDrawables = mapOf(SDK_GESTURE_DOUBLE_PINCH to testHintAvdDrawable())
+            )
+        val gestureConfig =
+            OneHandedGestureConfiguration(
+                action = OneHandedGestureAction.Primary,
+                gestureId = "key",
+            )
+        val indicatorState = OneHandedGestureClickIndicatorState()
+        lateinit var scope: CoroutineScope
+
+        rule.mainClock.autoAdvance = false
+        rule.setContentWithTheme {
+            scope = rememberCoroutineScope()
+            CompositionLocalProvider(
+                LocalWristOrientation provides wrist.orientation,
+                LocalLayoutDirection provides layoutDirection,
+            ) {
+                MockSdkGestureInputManager(sdkGestureInputManager) {
+                    Box(Modifier.fillMaxSize().background(Color.White)) {
+                        OneHandedGestureClickIndicator(
+                            gestureConfiguration = gestureConfig,
+                            state = indicatorState,
+                            gestureIndicatorTint = tintColor,
+                            modifier = Modifier.testTag(TEST_TAG),
+                        ) {
+                            Box(Modifier.size(OneHandedGestureIndicatorSize.Medium.size))
+                        }
+                    }
+                }
+            }
+        }
+        rule.waitForIdle()
+
+        scope.launch { indicatorState.showIndicator() }
+        rule.waitForIdle()
+        rule.mainClock.advanceTimeBy(INDICATOR_ANIMATION_START_DELAY_MILLIS - 50L)
+
+        val pixels = rule.onNodeWithTag(TEST_TAG).captureToImage().toPixelMap()
+        if (wrist == TestParamWrist.LEFT_WRIST) {
+            assertThat(pixels.leftHalfFraction(tintColor)).isGreaterThan(0.75f)
+            assertThat(pixels.rightHalfFraction(tintColor)).isLessThan(0.15f)
+        } else {
+            assertThat(pixels.leftHalfFraction(tintColor)).isLessThan(0.15f)
+            assertThat(pixels.rightHalfFraction(tintColor)).isGreaterThan(0.75f)
+        }
+    }
+
+    @Test
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.O)
+    fun invalid_hint_drawable_falls_back_to_builtin_animation(
+        @TestParameter invalidHint: InvalidHintDrawable
+    ) {
+        val tintColor = Color.Yellow
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val sdkGestureInputManager =
+            SdkGestureInputManagerMock(
+                hintDrawables = mapOf(SDK_GESTURE_DOUBLE_PINCH to invalidHint.toDrawable(context))
+            )
+        val gestureConfig =
+            OneHandedGestureConfiguration(
+                action = OneHandedGestureAction.Primary,
+                gestureId = "key",
+            )
+        val indicatorState = OneHandedGestureClickIndicatorState()
+        var localGestureManager: OneHandedGestureManager? = null
+        lateinit var scope: CoroutineScope
+
+        rule.mainClock.autoAdvance = false
+        rule.setContentWithTheme {
+            scope = rememberCoroutineScope()
+            MockSdkGestureInputManager(sdkGestureInputManager) {
+                localGestureManager = LocalOneHandedGestureManager.current
+                Box(Modifier.fillMaxSize().background(Color.White)) {
+                    OneHandedGestureClickIndicator(
+                        gestureConfiguration = gestureConfig,
+                        state = indicatorState,
+                        gestureIndicatorTint = tintColor,
+                        modifier = Modifier.testTag(TEST_TAG),
+                    ) {
+                        Box(Modifier.size(OneHandedGestureIndicatorSize.Medium.size))
+                    }
+                }
+            }
+        }
+        rule.waitForIdle()
+
+        assertEquals(
+            PRIMARY_INDICATOR_ANIMATION_DURATION_MILLIS.milliseconds,
+            localGestureManager?.getRegisteredGestureIndicator(gestureConfig)?.duration,
+        )
+
+        scope.launch { indicatorState.showIndicator() }
+        rule.waitForIdle()
+        rule.mainClock.advanceTimeBy(INDICATOR_ANIMATION_START_DELAY_MILLIS)
+
+        val image = rule.onNodeWithTag(TEST_TAG).captureToImage()
+        image.assertContainsColor(tintColor)
+        // Built-in stroke icon leaves most of the left half untinted, unlike the solid test AVD.
+        assertThat(image.toPixelMap().leftHalfFraction(tintColor)).isLessThan(0.5f)
+    }
+
+    @Test
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.O)
+    fun fallback_uses_builtin_animation_of_bound_gesture() {
+        val tintColor = Color.Yellow
+        val sdkGestureInputManager =
+            SdkGestureInputManagerMock(
+                gestureForAction = mapOf(SDK_ACTION_PRIMARY to SDK_GESTURE_WRIST_TURN)
+            )
+        val gestureConfig =
+            OneHandedGestureConfiguration(
+                action = OneHandedGestureAction.Primary,
+                gestureId = "key",
+            )
+        val indicatorState = OneHandedGestureClickIndicatorState()
+        var localGestureManager: OneHandedGestureManager? = null
+        lateinit var scope: CoroutineScope
+
+        rule.mainClock.autoAdvance = false
+        rule.setContentWithTheme {
+            scope = rememberCoroutineScope()
+            MockSdkGestureInputManager(sdkGestureInputManager) {
+                localGestureManager = LocalOneHandedGestureManager.current
+                Box(Modifier.fillMaxSize().background(Color.White)) {
+                    OneHandedGestureClickIndicator(
+                        gestureConfiguration = gestureConfig,
+                        state = indicatorState,
+                        gestureIndicatorTint = tintColor,
+                        modifier = Modifier.testTag(TEST_TAG),
+                    ) {
+                        Box(Modifier.size(OneHandedGestureIndicatorSize.Medium.size))
+                    }
+                }
+            }
+        }
+        rule.waitForIdle()
+
+        assertEquals(
+            DISMISS_INDICATOR_ANIMATION_DURATION_MILLIS.milliseconds,
+            localGestureManager?.getRegisteredGestureIndicator(gestureConfig)?.duration,
+        )
+
+        scope.launch { indicatorState.showIndicator() }
+        rule.waitForIdle()
+        rule.mainClock.advanceTimeBy(INDICATOR_ANIMATION_START_DELAY_MILLIS)
+
+        rule.onNodeWithTag(TEST_TAG).captureToImage().assertContainsColor(tintColor)
+    }
+
+    @Test
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.O)
+    fun unknown_bound_gesture_falls_back_to_action_builtin_animation(
+        @TestParameter gestureAction: TestParamGestureAction
+    ) {
+        val tintColor = Color.Yellow
+        val sdkGestureInputManager =
+            SdkGestureInputManagerMock(
+                gestureForAction =
+                    mapOf(
+                        SDK_ACTION_PRIMARY to SDK_GESTURE_UNKNOWN,
+                        SDK_ACTION_DISMISS to SDK_GESTURE_UNKNOWN,
+                    ),
+                hintDrawables =
+                    mapOf(
+                        SDK_GESTURE_DOUBLE_PINCH to testHintAvdDrawable(),
+                        SDK_GESTURE_WRIST_TURN to testHintAvdDrawable(),
+                    ),
+            )
+        val gestureConfig =
+            OneHandedGestureConfiguration(action = gestureAction.action, gestureId = "key")
+        val indicatorState = OneHandedGestureClickIndicatorState()
+        var localGestureManager: OneHandedGestureManager? = null
+        lateinit var scope: CoroutineScope
+
+        rule.mainClock.autoAdvance = false
+        rule.setContentWithTheme {
+            scope = rememberCoroutineScope()
+            MockSdkGestureInputManager(sdkGestureInputManager) {
+                localGestureManager = LocalOneHandedGestureManager.current
+                Box(Modifier.fillMaxSize().background(Color.White)) {
+                    OneHandedGestureClickIndicator(
+                        gestureConfiguration = gestureConfig,
+                        state = indicatorState,
+                        gestureIndicatorTint = tintColor,
+                        modifier = Modifier.testTag(TEST_TAG),
+                    ) {
+                        Box(Modifier.size(OneHandedGestureIndicatorSize.Medium.size))
+                    }
+                }
+            }
+        }
+        rule.waitForIdle()
+
+        val expectedDuration =
+            if (gestureAction.action == OneHandedGestureAction.Dismiss) {
+                DISMISS_INDICATOR_ANIMATION_DURATION_MILLIS.milliseconds
+            } else {
+                PRIMARY_INDICATOR_ANIMATION_DURATION_MILLIS.milliseconds
+            }
+        assertEquals(
+            expectedDuration,
+            localGestureManager?.getRegisteredGestureIndicator(gestureConfig)?.duration,
+        )
+
+        scope.launch { indicatorState.showIndicator() }
+        rule.waitForIdle()
+        rule.mainClock.advanceTimeBy(INDICATOR_ANIMATION_START_DELAY_MILLIS)
+
+        rule.onNodeWithTag(TEST_TAG).captureToImage().assertContainsColor(tintColor)
+    }
+
+    @Test
+    fun reregistering_indicator_with_different_avd_duration_succeeds_after_dispose() {
+        val sdkGestureInputManager = SdkGestureInputManagerMock()
+        val gestureConfig =
+            OneHandedGestureConfiguration(
+                action = OneHandedGestureAction.Primary,
+                gestureId = "reused_key",
+            )
+        var showIndicator by mutableStateOf(true)
+        var showSecondIndicator by mutableStateOf(true)
+        var localGestureManager: OneHandedGestureManager? = null
+
+        rule.setContentWithTheme {
+            MockSdkGestureInputManager(sdkGestureInputManager) {
+                localGestureManager = LocalOneHandedGestureManager.current
+                if (showIndicator) {
+                    OneHandedGestureClickIndicator(
+                        gestureConfiguration = gestureConfig,
+                        state = remember { OneHandedGestureClickIndicatorState() },
+                    ) {
+                        Box(Modifier.size(OneHandedGestureIndicatorSize.Medium.size))
+                    }
+                }
+                if (showSecondIndicator) {
+                    OneHandedGestureClickIndicator(
+                        gestureConfiguration = gestureConfig,
+                        state = remember { OneHandedGestureClickIndicatorState() },
+                    ) {
+                        Box(Modifier.size(OneHandedGestureIndicatorSize.Medium.size))
+                    }
+                }
+            }
+        }
+        rule.waitForIdle()
+
+        assertEquals(
+            PRIMARY_INDICATOR_ANIMATION_DURATION_MILLIS.milliseconds,
+            localGestureManager?.getRegisteredGestureIndicator(gestureConfig)?.duration,
+        )
+
+        // Disposing one of two indicators sharing the config keeps the registration active.
+        showSecondIndicator = false
+        rule.waitForIdle()
+        assertEquals(
+            PRIMARY_INDICATOR_ANIMATION_DURATION_MILLIS.milliseconds,
+            localGestureManager?.getRegisteredGestureIndicator(gestureConfig)?.duration,
+        )
+
+        // Disposing the last indicator removes the registration from the manager.
+        showIndicator = false
+        rule.waitForIdle()
+        assertNull(localGestureManager?.getRegisteredGestureIndicator(gestureConfig))
+
+        // Re-registering the same explicit configuration with a custom AVD (null duration)
+        // succeeds without throwing IllegalArgumentException.
+        sdkGestureInputManager.hintDrawables =
+            mapOf(SDK_GESTURE_DOUBLE_PINCH to testHintAvdDrawable())
+        showIndicator = true
+        rule.waitForIdle()
+        val reregisteredIndicator =
+            localGestureManager?.getRegisteredGestureIndicator(gestureConfig)
+        assertNotNull(reregisteredIndicator)
+        assertNull(reregisteredIndicator.duration)
+    }
+
+    @Test
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.O)
+    fun custom_hint_avd_resets_to_start_frame_on_back_to_back_show_indicator() {
+        val tintColor = Color.Yellow
+        val sdkGestureInputManager =
+            SdkGestureInputManagerMock(
+                hintDrawables = mapOf(SDK_GESTURE_DOUBLE_PINCH to testHintAvdDrawable())
+            )
+        val gestureConfig =
+            OneHandedGestureConfiguration(
+                action = OneHandedGestureAction.Primary,
+                gestureId = "key",
+            )
+        val indicatorState = OneHandedGestureClickIndicatorState()
+        lateinit var scope: CoroutineScope
+
+        rule.mainClock.autoAdvance = false
+        rule.setContentWithTheme {
+            scope = rememberCoroutineScope()
+            MockSdkGestureInputManager(sdkGestureInputManager) {
+                Box(Modifier.fillMaxSize().background(Color.White)) {
+                    OneHandedGestureClickIndicator(
+                        gestureConfiguration = gestureConfig,
+                        state = indicatorState,
+                        gestureIndicatorTint = tintColor,
+                        modifier = Modifier.testTag(TEST_TAG),
+                    ) {
+                        Box(Modifier.size(OneHandedGestureIndicatorSize.Medium.size))
+                    }
+                }
+            }
+        }
+        rule.waitForIdle()
+
+        // First presentation: run to the end frame where the bar is on the right half.
+        val firstJob = scope.launch { indicatorState.showIndicator() }
+        rule.waitForIdle()
+        rule.mainClock.advanceTimeBy(INDICATOR_ANIMATION_START_DELAY_MILLIS)
+        rule.mainClock.advanceTimeByFrame()
+        rule.waitForIdle()
+        rule.waitUntil(timeoutMillis = 5_000L) {
+            indicatorState.avdAnimationCompleted?.isCompleted == true
+        }
+        rule.mainClock.advanceTimeByFrame()
+        val firstEndPixels = rule.onNodeWithTag(TEST_TAG).captureToImage().toPixelMap()
+        assertThat(firstEndPixels.leftHalfFraction(tintColor)).isLessThan(0.15f)
+        assertThat(firstEndPixels.rightHalfFraction(tintColor)).isGreaterThan(0.75f)
+
+        // Cancel and immediately trigger showIndicator() again. Verify the AVD was reset back to
+        // frame 0 (bar on the left half) rather than remaining on the end frame.
+        firstJob.cancel()
+        rule.mainClock.advanceTimeByFrame()
+        rule.waitForIdle()
+        scope.launch { indicatorState.showIndicator() }
+        rule.waitForIdle()
+        rule.mainClock.advanceTimeBy(INDICATOR_ANIMATION_START_DELAY_MILLIS - 50L)
+
+        val secondStartPixels = rule.onNodeWithTag(TEST_TAG).captureToImage().toPixelMap()
+        assertThat(secondStartPixels.leftHalfFraction(tintColor)).isGreaterThan(0.75f)
+        assertThat(secondStartPixels.rightHalfFraction(tintColor)).isLessThan(0.15f)
+
+        // Confirm it animates forward to the right half again.
+        rule.mainClock.advanceTimeBy(50L)
+        rule.mainClock.advanceTimeByFrame()
+        rule.waitForIdle()
+        rule.waitUntil(timeoutMillis = 5_000L) {
+            indicatorState.avdAnimationCompleted?.isCompleted == true
+        }
+        rule.mainClock.advanceTimeByFrame()
+        val secondEndPixels = rule.onNodeWithTag(TEST_TAG).captureToImage().toPixelMap()
+        assertThat(secondEndPixels.leftHalfFraction(tintColor)).isLessThan(0.15f)
+        assertThat(secondEndPixels.rightHalfFraction(tintColor)).isGreaterThan(0.75f)
+    }
+
+    @Test
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.O)
+    fun custom_hint_avd_reloads_when_configuration_changes() {
+        val tintColor = Color.Yellow
+        val sdkGestureInputManager =
+            SdkGestureInputManagerMock(
+                hintDrawables = mapOf(SDK_GESTURE_DOUBLE_PINCH to testHintAvdDrawable())
+            )
+        val gestureConfig =
+            OneHandedGestureConfiguration(
+                action = OneHandedGestureAction.Primary,
+                gestureId = "key",
+            )
+        val indicatorState = OneHandedGestureClickIndicatorState()
+        var packageContextCreations = 0
+        var nightMode by mutableStateOf(false)
+        lateinit var scope: CoroutineScope
+
+        rule.mainClock.autoAdvance = false
+        rule.setContentWithTheme {
+            scope = rememberCoroutineScope()
+            val baseContext = LocalContext.current
+            val baseConfiguration = LocalConfiguration.current
+            val countingContext =
+                remember(baseContext) {
+                    object : ContextWrapper(baseContext) {
+                        override fun createPackageContext(
+                            packageName: String,
+                            flags: Int,
+                        ): Context {
+                            packageContextCreations++
+                            return super.createPackageContext(packageName, flags)
+                        }
+                    }
+                }
+            val updatedConfiguration =
+                remember(baseConfiguration, nightMode) {
+                    Configuration(baseConfiguration).apply {
+                        uiMode =
+                            if (nightMode) {
+                                (uiMode and Configuration.UI_MODE_NIGHT_MASK.inv()) or
+                                    Configuration.UI_MODE_NIGHT_YES
+                            } else {
+                                (uiMode and Configuration.UI_MODE_NIGHT_MASK.inv()) or
+                                    Configuration.UI_MODE_NIGHT_NO
+                            }
+                    }
+                }
+            CompositionLocalProvider(
+                LocalContext provides countingContext,
+                LocalConfiguration provides updatedConfiguration,
+            ) {
+                MockSdkGestureInputManager(sdkGestureInputManager) {
+                    Box(Modifier.fillMaxSize().background(Color.White)) {
+                        OneHandedGestureClickIndicator(
+                            gestureConfiguration = gestureConfig,
+                            state = indicatorState,
+                            gestureIndicatorTint = tintColor,
+                            modifier = Modifier.testTag(TEST_TAG),
+                        ) {
+                            Box(Modifier.size(OneHandedGestureIndicatorSize.Medium.size))
+                        }
+                    }
+                }
+            }
+        }
+        rule.waitForIdle()
+        assertEquals(1, packageContextCreations)
+
+        // Updating LocalConfiguration recreates wearResourcesContext and reloads the AVD.
+        nightMode = true
+        rule.mainClock.advanceTimeByFrame()
+        rule.waitForIdle()
+        assertEquals(2, packageContextCreations)
+
+        scope.launch { indicatorState.showIndicator() }
+        rule.waitForIdle()
+        rule.mainClock.advanceTimeBy(INDICATOR_ANIMATION_START_DELAY_MILLIS - 50L)
+        val startPixels = rule.onNodeWithTag(TEST_TAG).captureToImage().toPixelMap()
+        assertThat(startPixels.leftHalfFraction(tintColor)).isGreaterThan(0.75f)
+        assertThat(startPixels.rightHalfFraction(tintColor)).isLessThan(0.15f)
+    }
+
+    @Test
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.O)
+    fun edge_case_hint_avd_plays_without_crashing_and_completes(
+        @TestParameter edgeCase: EdgeCasePlaybackHintAvd
+    ) {
+        val tintColor = Color.Yellow
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val sdkGestureInputManager =
+            SdkGestureInputManagerMock(
+                hintDrawables = mapOf(SDK_GESTURE_DOUBLE_PINCH to edgeCase.toDrawable(context))
+            )
+        val gestureConfig =
+            OneHandedGestureConfiguration(
+                action = OneHandedGestureAction.Primary,
+                gestureId = "edge_case_${edgeCase.name}",
+            )
+        val indicatorState = OneHandedGestureClickIndicatorState()
+        var localGestureManager: OneHandedGestureManager? = null
+        var completed = false
+        lateinit var scope: CoroutineScope
+
+        rule.mainClock.autoAdvance = false
+        rule.setContentWithTheme {
+            scope = rememberCoroutineScope()
+            MockSdkGestureInputManager(sdkGestureInputManager) {
+                localGestureManager = LocalOneHandedGestureManager.current
+                Box(Modifier.fillMaxSize().background(Color.White)) {
+                    OneHandedGestureClickIndicator(
+                        gestureConfiguration = gestureConfig,
+                        state = indicatorState,
+                        gestureIndicatorTint = tintColor,
+                        modifier = Modifier.testTag(TEST_TAG),
+                    ) {
+                        Box(Modifier.size(OneHandedGestureIndicatorSize.Medium.size))
+                    }
+                }
+            }
+        }
+        rule.waitForIdle()
+
+        val registeredIndicator = localGestureManager?.getRegisteredGestureIndicator(gestureConfig)
+        assertNotNull(registeredIndicator)
+        if (edgeCase == EdgeCasePlaybackHintAvd.IntPvhMissingPropertyName) {
+            // Platform VectorDrawable.VFullPath rejects null property names with NPE on API 35+
+            // (triggering fallback to the built-in animation), while API <= 33 ignores the null
+            // property name and plays the AVD without crashing.
+            assertThat(registeredIndicator.duration)
+                .isAnyOf(null, PRIMARY_INDICATOR_ANIMATION_DURATION_MILLIS.milliseconds)
+        } else {
+            assertNull(registeredIndicator.duration)
+        }
+
+        scope.launch {
+            indicatorState.showIndicator()
+            completed = true
+        }
+        rule.waitForIdle()
+
+        // Verify start frame and playback do not crash, and that infinite/repeating AVDs complete
+        // cleanly via MAX_CUSTOM_AVD_ANIMATION_DURATION_MILLIS timeout.
+        rule.mainClock.advanceTimeBy(INDICATOR_ANIMATION_START_DELAY_MILLIS)
+        rule.mainClock.advanceTimeByFrame()
+        rule.waitForIdle()
+        rule.onNodeWithTag(TEST_TAG).captureToImage().assertContainsColor(tintColor)
+
+        rule.mainClock.advanceTimeBy(
+            MAX_CUSTOM_AVD_ANIMATION_DURATION_MILLIS + POST_INDICATOR_ANIMATION_DELAY_MILLIS + 2000L
+        )
+        rule.runOnIdle {
+            assertEquals(true, completed)
+            assertEquals(gestureConfig.gestureId, sdkGestureInputManager.lastNotifiedGestureId)
+        }
+    }
+
+    @RequiresApi(Build.VERSION_CODES.O)
+    private fun verifyFloatingIndicatorUsesCustomHintAvd(
+        gestureConfig: OneHandedGestureConfiguration,
+        activate: CoroutineScope.() -> Unit,
+        isAvdCompleted: () -> Boolean,
+        content: @Composable BoxScope.(tintColor: Color, containerColor: Color) -> Unit,
+    ) {
+        val tintColor = Color.Yellow
+        val containerColor = Color.Blue
+        val sdkGestureInputManager =
+            SdkGestureInputManagerMock(
+                hintDrawables = mapOf(SDK_GESTURE_DOUBLE_PINCH to testHintAvdDrawable())
+            )
+        var localGestureManager: OneHandedGestureManager? = null
+        lateinit var scope: CoroutineScope
+
+        rule.mainClock.autoAdvance = false
+        rule.setContentWithTheme {
+            scope = rememberCoroutineScope()
+            MockSdkGestureInputManager(sdkGestureInputManager) {
+                localGestureManager = LocalOneHandedGestureManager.current
+                Box(Modifier.fillMaxSize().background(Color.White)) {
+                    content(tintColor, containerColor)
+                }
+            }
+        }
+        rule.waitForIdle()
+
+        assertEquals(true, sdkGestureInputManager.lastHintIsOverlay)
+        val registeredIndicator = localGestureManager?.getRegisteredGestureIndicator(gestureConfig)
+        assertNotNull(registeredIndicator)
+        assertNull(registeredIndicator.duration)
+
+        scope.activate()
+        rule.waitForIdle()
+
+        // Start of AVD (before active flips true): solid bar is on the left side of the indicator.
+        rule.mainClock.advanceTimeBy(INDICATOR_ANIMATION_START_DELAY_MILLIS - 50L)
+        val startImage = rule.onNodeWithTag(TEST_TAG).captureToImage()
+        startImage.assertContainsColor(containerColor)
+        startImage.assertContainsColor(tintColor)
+        val startMeanX = startImage.toPixelMap().meanXOfColor(tintColor)
+
+        // Start playback and wait for platform AnimatedVectorDrawable onAnimationEnd.
+        rule.mainClock.advanceTimeBy(50L)
+        rule.mainClock.advanceTimeByFrame()
+        rule.waitForIdle()
+        rule.waitUntil(timeoutMillis = 5_000L) { isAvdCompleted() }
+        rule.mainClock.advanceTimeByFrame()
+        val endImage = rule.onNodeWithTag(TEST_TAG).captureToImage()
+        endImage.assertContainsColor(tintColor)
+        val endMeanX = endImage.toPixelMap().meanXOfColor(tintColor)
+
+        assertThat(endMeanX).isGreaterThan(startMeanX)
+    }
+
+    private fun testHintAvdDrawable(): GestureHintDrawable {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        return GestureHintDrawable(
+            resourcesPackageName = context.packageName,
+            drawableResId = androidx.wear.compose.material3.test.R.drawable.test_gesture_hint_avd,
+        )
+    }
+
+    private fun PixelMap.leftHalfFraction(color: Color): Float =
+        matchingColorFraction(xRange = 0 until width / 2, yRange = 0 until height, color = color)
+
+    private fun PixelMap.rightHalfFraction(color: Color): Float =
+        matchingColorFraction(
+            xRange = (width / 2) until width,
+            yRange = 0 until height,
+            color = color,
+        )
+
+    private fun PixelMap.matchingColorFraction(
+        xRange: IntRange,
+        yRange: IntRange,
+        color: Color,
+    ): Float {
+        var matched = 0
+        var total = 0
+        for (y in yRange) {
+            for (x in xRange) {
+                total++
+                if (this[x, y] == color) {
+                    matched++
+                }
+            }
+        }
+        return if (total == 0) 0f else matched.toFloat() / total
+    }
+
+    private fun PixelMap.meanXOfColor(color: Color): Float {
+        var sumX = 0L
+        var count = 0
+        for (y in 0 until height) {
+            for (x in 0 until width) {
+                if (this[x, y] == color) {
+                    sumX += x
+                    count++
+                }
+            }
+        }
+        assertThat(count).isGreaterThan(0)
+        return sumX.toFloat() / count
+    }
+
     @RequiresApi(Build.VERSION_CODES.O)
     internal fun ComposeContentTestRule.verifyColors(
         activate: CoroutineScope.() -> Unit,
@@ -4116,6 +4989,8 @@ class OneHandedGestureTest {
             ),
         /** Maps SDK gestures to their system-provided accessibility names. */
         private val gestureNames: Map<Int, CharSequence?> = emptyMap(),
+        /** Maps SDK gestures to their system-provided hint drawable resources. */
+        var hintDrawables: Map<Int, GestureHintDrawable?> = emptyMap(),
     ) : SdkGestureInputManager {
         override fun isAvailable(context: Context): Boolean = true
 
@@ -4147,6 +5022,7 @@ class OneHandedGestureTest {
         var notifyIndicatorShownCount = 0
         var lastNotifiedGestureId: String? = null
         var lastNotifiedSdkGestureAction: Int? = null
+        var lastHintIsOverlay: Boolean? = null
 
         override fun notifyIndicatorShown(gestureId: String, sdkGestureAction: Int) {
             notifyIndicatorShownCount++
@@ -4158,11 +5034,19 @@ class OneHandedGestureTest {
             gestureConsumers[sdkGestureAction]?.invoke(sdkGestureAction)
         }
 
-        override fun getGestureForAction(sdkGestureAction: Int): Int =
+        override fun getGestureForAction(sdkGestureAction: Int, requireEnabled: Boolean): Int =
             gestureForAction[sdkGestureAction] ?: SDK_GESTURE_UNKNOWN
 
         override fun getGestureAccessibilityName(sdkGesture: Int): CharSequence? =
             gestureNames[sdkGesture]
+
+        override fun getGestureHintDrawable(
+            sdkGesture: Int,
+            isOverlay: Boolean,
+        ): GestureHintDrawable? {
+            lastHintIsOverlay = isOverlay
+            return hintDrawables[sdkGesture]
+        }
 
         private val gestureConsumers = mutableMapOf<Int, (Int) -> Unit>()
     }
@@ -4243,6 +5127,140 @@ class OneHandedGestureTest {
         Null(null),
         Empty(""),
         Whitespace(" "),
+    }
+
+    enum class TestParamGestureAction(val action: OneHandedGestureAction) {
+        Primary(OneHandedGestureAction.Primary),
+        Dismiss(OneHandedGestureAction.Dismiss),
+    }
+
+    enum class TestParamWrist(internal val orientation: WristOrientation) {
+        LEFT_WRIST(WristOrientation.LEFT_WRIST_ROTATION_0),
+        RIGHT_WRIST(WristOrientation.RIGHT_WRIST_ROTATION_0),
+    }
+
+    /** Missing or invalid system hint drawable configurations that must trigger fallback. */
+    enum class InvalidHintDrawable {
+        Null,
+        NonExistentPackage,
+        NonExistentResourceId,
+        NonXmlDrawable,
+        NonAvdVectorDrawable,
+        NonVectorDrawableAvd,
+        MissingDrawableAvd,
+        InvalidAnimatorRefAvd,
+        IncompatiblePathMorphAvd,
+        SingleValueIncompatiblePathAvd,
+        SingleValueCompatiblePathAvd,
+        ColorWithFloatValueTypeAvd,
+        FloatPvhMissingPropertyNameAvd;
+
+        internal fun toDrawable(context: Context): GestureHintDrawable? =
+            when (this) {
+                Null -> null
+                NonExistentPackage ->
+                    GestureHintDrawable(
+                        resourcesPackageName = "com.nonexistent.wear.sdk.resources",
+                        drawableResId =
+                            androidx.wear.compose.material3.test.R.drawable.test_gesture_hint_avd,
+                    )
+                NonExistentResourceId ->
+                    GestureHintDrawable(
+                        resourcesPackageName = context.packageName,
+                        drawableResId = 0x7f999999,
+                    )
+                NonXmlDrawable ->
+                    GestureHintDrawable(
+                        resourcesPackageName = context.packageName,
+                        drawableResId =
+                            androidx.wear.compose.material3.test.R.drawable.backgroundimage1,
+                    )
+                NonAvdVectorDrawable ->
+                    GestureHintDrawable(
+                        resourcesPackageName = context.packageName,
+                        drawableResId =
+                            androidx.wear.compose.material3.test.R.drawable.test_non_avd_vector,
+                    )
+                NonVectorDrawableAvd ->
+                    GestureHintDrawable(
+                        resourcesPackageName = context.packageName,
+                        drawableResId =
+                            androidx.wear.compose.material3.test.R.drawable
+                                .test_non_vector_drawable_hint_avd,
+                    )
+                MissingDrawableAvd ->
+                    GestureHintDrawable(
+                        resourcesPackageName = context.packageName,
+                        drawableResId =
+                            androidx.wear.compose.material3.test.R.drawable
+                                .test_missing_drawable_hint_avd,
+                    )
+                InvalidAnimatorRefAvd ->
+                    GestureHintDrawable(
+                        resourcesPackageName = context.packageName,
+                        drawableResId =
+                            androidx.wear.compose.material3.test.R.drawable
+                                .test_invalid_animator_ref_hint_avd,
+                    )
+                IncompatiblePathMorphAvd ->
+                    GestureHintDrawable(
+                        resourcesPackageName = context.packageName,
+                        drawableResId =
+                            androidx.wear.compose.material3.test.R.drawable
+                                .test_incompatible_path_morph_hint_avd,
+                    )
+                SingleValueIncompatiblePathAvd ->
+                    GestureHintDrawable(
+                        resourcesPackageName = context.packageName,
+                        drawableResId =
+                            androidx.wear.compose.material3.test.R.drawable
+                                .test_single_value_incompatible_path_hint_avd,
+                    )
+                SingleValueCompatiblePathAvd ->
+                    GestureHintDrawable(
+                        resourcesPackageName = context.packageName,
+                        drawableResId =
+                            androidx.wear.compose.material3.test.R.drawable
+                                .test_single_value_compatible_path_hint_avd,
+                    )
+                ColorWithFloatValueTypeAvd ->
+                    GestureHintDrawable(
+                        resourcesPackageName = context.packageName,
+                        drawableResId =
+                            androidx.wear.compose.material3.test.R.drawable
+                                .test_color_float_value_type_hint_avd,
+                    )
+                FloatPvhMissingPropertyNameAvd ->
+                    GestureHintDrawable(
+                        resourcesPackageName = context.packageName,
+                        drawableResId =
+                            androidx.wear.compose.material3.test.R.drawable
+                                .test_pvh_missing_property_name_hint_avd,
+                    )
+            }
+    }
+
+    /** Edge-case AVDs that must play to completion without throwing or hanging during playback. */
+    enum class EdgeCasePlaybackHintAvd {
+        InfiniteDuration,
+        ZeroDurationRepeating,
+        IntPvhMissingPropertyName;
+
+        internal fun toDrawable(context: Context): GestureHintDrawable =
+            GestureHintDrawable(
+                resourcesPackageName = context.packageName,
+                drawableResId =
+                    when (this) {
+                        InfiniteDuration ->
+                            androidx.wear.compose.material3.test.R.drawable.test_infinite_hint_avd
+                        ZeroDurationRepeating ->
+                            androidx.wear.compose.material3.test.R.drawable
+                                .test_zero_duration_repeating_hint_avd
+                        IntPvhMissingPropertyName ->
+                            androidx.wear.compose.material3.test.R.drawable
+                                .test_int_pvh_missing_property_name_hint_avd
+                    },
+            )
     }
 
     private companion object {

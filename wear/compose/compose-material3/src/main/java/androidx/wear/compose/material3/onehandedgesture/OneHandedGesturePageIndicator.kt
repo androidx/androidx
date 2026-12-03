@@ -46,6 +46,7 @@ import androidx.wear.compose.material3.HorizontalPageIndicator
 import androidx.wear.compose.material3.PageIndicatorDefaults
 import androidx.wear.compose.material3.VerticalPageIndicator
 import kotlin.time.Duration.Companion.milliseconds
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
@@ -243,14 +244,17 @@ public class OneHandedGesturePageIndicatorState @RememberInComposition construct
             delay(INDICATOR_ANIMATION_START_DELAY_MILLIS.milliseconds)
 
             // Play indicator animation
+            val avdCompleted =
+                if (gestureIndicator.duration == null) {
+                    CompletableDeferred<Unit>().also { avdAnimationCompleted = it }
+                } else {
+                    null
+                }
             active = true // Start the animation
 
             // Wait for animation to complete
-            delay(
-                (gestureIndicator.duration.inWholeMilliseconds +
-                        POST_INDICATOR_ANIMATION_DELAY_MILLIS)
-                    .milliseconds
-            )
+            awaitIndicatorAnimation(gestureIndicator.duration, avdCompleted)
+            delay(POST_INDICATOR_ANIMATION_DELAY_MILLIS.milliseconds)
 
             // Animate indicator visibility out
             val finalScaleAnimationJob = launch {
@@ -264,6 +268,7 @@ public class OneHandedGesturePageIndicatorState @RememberInComposition construct
             gestureManager.notifyIndicatorShown(gestureConfiguration)
         } finally {
             active = false
+            avdAnimationCompleted = null
 
             withContext(NonCancellable) { scaleAnimatable.snapTo(0f) }
         }
@@ -271,6 +276,7 @@ public class OneHandedGesturePageIndicatorState @RememberInComposition construct
 
     internal lateinit var gestureManager: OneHandedGestureManager
     internal lateinit var gestureConfiguration: OneHandedGestureConfiguration
+    internal var avdAnimationCompleted: CompletableDeferred<Unit>? = null
     private val mutex = Mutex()
 
     internal var active by mutableStateOf(false)
@@ -289,11 +295,21 @@ private fun GesturePageIndicator(
     gestureIndicatorBackgroundColor: Color,
 ) {
     val gestureManager = LocalOneHandedGestureManager.current
-    val duration = gestureConfiguration.action.indicatorDuration
+    val indicatorAnimation =
+        rememberGestureIndicatorAnimation(
+            gestureManager = gestureManager,
+            action = gestureConfiguration.action,
+            isFloating = true,
+        )
 
     // Gesture manager needs to know whether this indicator draws outside the boundary of its UI
     // element as that affects the frequency with which it is shown.
-    gestureManager.registerGestureIndicator(gestureConfiguration, isFloating = true, duration)
+    RegisterGestureIndicator(
+        gestureManager = gestureManager,
+        gestureConfiguration = gestureConfiguration,
+        isFloating = true,
+        duration = indicatorAnimation.duration,
+    )
 
     // Initialise internal State variables
     state.gestureConfiguration = gestureConfiguration
@@ -323,19 +339,13 @@ private fun GesturePageIndicator(
             modifier = Modifier.size(POINTER_BACKGROUND_HEIGHT).align(avdAlignment),
             contentAlignment = Alignment.Center,
         ) {
-            if (gestureConfiguration.action == OneHandedGestureAction.Dismiss) {
-                DismissIndicatorBox(
-                    active = state.active,
-                    size = DpSize(36.dp, 36.dp),
-                    tint = gestureIndicatorTint,
-                )
-            } else {
-                PrimaryIndicatorBox(
-                    active = state.active,
-                    size = DpSize(36.dp, 36.dp),
-                    tint = gestureIndicatorTint,
-                )
-            }
+            GestureIndicatorBox(
+                animation = indicatorAnimation,
+                active = state.active,
+                size = DpSize(36.dp, 36.dp),
+                tint = gestureIndicatorTint,
+                onAvdAnimationEnd = { state.avdAnimationCompleted?.complete(Unit) },
+            )
         }
     }
 }
