@@ -1,5 +1,13 @@
 # proto-file: google3/google/corp/android/engprod/codereviewagentconfiguration/v1/agent.proto
 # proto-message: HostAgents
+#
+# Gerrit AI code review configurations for AndroidX (platform/frameworks/support).
+#
+# Note: Only the top-level `code-review-agent` entry sets
+# `use_default_subagents: true` (which attaches the "code-review-agent" tag).
+# Domain review skill entries must omit `tags: "code-review-agent"` and
+# `use_default_subagents: true` so the review agent's skill resolver includes
+# them instead of treating them as top-level orchestrators.
 
 configs: {
   id: "code-review-agent"
@@ -16,7 +24,7 @@ configs: {
   description: "Check this changelist against Jetpack Compose best practices for UI development. Check for state management issues, unnecessary recompositions, improper modifier usage, side-effect handling, and UI performance optimizations."
   skills: ".agents/skills/external-jetpack-compose-performance"
   include_filters: {
-    path_regex: ".*\\.kt$"
+    path_regex: "(^|.*/)src/(main|[^/]+Main)/.*\\.kt$"
   }
   automatic: false
 }
@@ -27,7 +35,10 @@ configs: {
   description: "Check this changelist against Jetpack Compose performance optimizations for AndroidX framework code. Check for layout coordinate and transformation caching, synthetic composition overhead, lazy property initialization, primitive and value class boxing, and allocation-free collections and iteration."
   skills: ".agents/skills/android-jetpack-compose-performance-internal"
   include_filters: {
-    path_regex: ".*\\.kt$"
+    path_regex: "(^|.*/)src/(main|[^/]+Main)/.*\\.kt$"
+  }
+  exclude_filters: {
+    path_regex: "(^|.*/)(samples|integration-tests)/.*"
   }
   automatic: false
 }
@@ -38,7 +49,10 @@ configs: {
   description: "Check this changelist against Jetpack Compose performance optimizations for AndroidX framework code. Check for layout coordinate and transformation caching, synthetic composition overhead, lazy property initialization, primitive and value class boxing, and allocation-free collections and iteration."
   skills: ".agents/skills/android-jetpack-compose-performance-internal"
   include_filters: {
-    path_regex: ".*\\.kt$"
+    path_regex: "(^|.*/)src/(main|[^/]+Main)/.*\\.kt$"
+  }
+  exclude_filters: {
+    path_regex: "(^|.*/)(samples|integration-tests)/.*"
   }
   automatic: true
   mdb_groups: "mdb/android-toolkit-team"
@@ -52,7 +66,7 @@ configs: {
   skills: ".agents/skills/code_review/api_review"
   include_filters: {
     project: "platform/frameworks/support"
-    path_regex: "(^|.*/)api/.*\\.txt$"
+    path_regex: "(^|.*/)(api|bcv)/.*current.*\\.txt$"
   }
   automatic: true
 }
