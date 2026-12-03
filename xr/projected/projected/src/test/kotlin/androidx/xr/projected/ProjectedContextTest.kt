@@ -172,6 +172,7 @@ class ProjectedContextTest {
         assertThat(projectedContext.deviceId).isEqualTo(newerDeviceId)
     }
 
+    @Suppress("DEPRECATION")
     @Test
     fun createHostDeviceContext_returnsContext() {
         assertThat(ProjectedContext.createHostDeviceContext(context).deviceId)
