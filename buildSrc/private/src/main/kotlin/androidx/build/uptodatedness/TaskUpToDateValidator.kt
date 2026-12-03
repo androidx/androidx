@@ -128,6 +128,9 @@ val ALLOW_RERUNNING_TASKS =
         // https://youtrack.jetbrains.com/issue/KT-61931
         "checkKotlinGradlePluginConfigurationErrors",
 
+        // https://youtrack.jetbrains.com/issue/KT-92357
+        "validateLocalSwiftPMDependencies",
+
         // https://youtrack.jetbrains.com/issue/KT-70008
         "kotlinNpmCachesSetup",
         "kotlinKotlinNpmCachesSetup",
