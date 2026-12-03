@@ -29,6 +29,8 @@ import androidx.compose.animation.ExperimentalAnimationApi
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.animation.SharedTransitionScope
+import androidx.compose.animation.SharedTransitionScope.ResizeMode.Companion.RemeasureToBounds
+import androidx.compose.animation.SharedTransitionScope.ResizeMode.Companion.scaleToBounds
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -84,6 +86,8 @@ import androidx.compose.ui.unit.sp
  *
  * [EXTRA_FADE_ON_SCALE_LAYER]: value for
  * [ComposeAnimationFlags.isSharedBoundsFadeOnScaleLayerEnabled]. Set before the first composition.
+ *
+ * [EXTRA_RESIZE_MODE]: `scaleToBounds` (default) or `remeasureToBounds`.
  */
 @OptIn(ExperimentalSharedTransitionApi::class)
 class SharedBoundsFadeActivity : ComponentActivity() {
@@ -95,6 +99,13 @@ class SharedBoundsFadeActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val content = intent.getStringExtra(EXTRA_CONTENT) ?: CONTENT_PAGE
+        val resizeMode =
+            when (val mode = intent.getStringExtra(EXTRA_RESIZE_MODE)) {
+                null,
+                RESIZE_SCALE -> scaleToBounds()
+                RESIZE_REMEASURE -> RemeasureToBounds
+                else -> throw IllegalArgumentException("Unknown $EXTRA_RESIZE_MODE: $mode")
+            }
         ComposeAnimationFlags.isSharedBoundsFadeOnScaleLayerEnabled =
             intent.getBooleanExtra(EXTRA_FADE_ON_SCALE_LAYER, false)
 
@@ -121,9 +132,9 @@ class SharedBoundsFadeActivity : ComponentActivity() {
                         val sharedScope = this@SharedTransitionLayout
                         val visibilityScope = this@AnimatedContent
                         if (detail) {
-                            DetailScreen(content, sharedScope, visibilityScope)
+                            DetailScreen(content, resizeMode, sharedScope, visibilityScope)
                         } else {
-                            ListScreen(content, sharedScope, visibilityScope)
+                            ListScreen(content, resizeMode, sharedScope, visibilityScope)
                         }
                     }
                 }
@@ -170,6 +181,9 @@ class SharedBoundsFadeActivity : ComponentActivity() {
     companion object {
         const val EXTRA_CONTENT = "content"
         const val EXTRA_FADE_ON_SCALE_LAYER = "fadeOnScaleLayer"
+        const val EXTRA_RESIZE_MODE = "resizeMode"
+        const val RESIZE_SCALE = "scaleToBounds"
+        const val RESIZE_REMEASURE = "remeasureToBounds"
         const val CONTENT_IMAGE = "image"
         const val CONTENT_PAGE = "page"
         const val TOGGLE_DESCRIPTION = "toggle-shared-bounds"
@@ -182,12 +196,13 @@ class SharedBoundsFadeActivity : ComponentActivity() {
     }
 }
 
-/** `sharedBounds` with a crossfade, in the default `scaleToBounds` resize mode. */
+/** `sharedBounds` with a crossfade. */
 @OptIn(ExperimentalSharedTransitionApi::class)
 private fun Modifier.sharedBoundsFade(
     sharedScope: SharedTransitionScope,
     state: SharedTransitionScope.SharedContentState,
     visibilityScope: AnimatedVisibilityScope,
+    resizeMode: SharedTransitionScope.ResizeMode,
 ): Modifier =
     with(sharedScope) {
         this@sharedBoundsFade.sharedBounds(
@@ -196,6 +211,7 @@ private fun Modifier.sharedBoundsFade(
             enter = fadeIn(tween(SharedBoundsFadeActivity.TRANSITION_MS)),
             exit = fadeOut(tween(SharedBoundsFadeActivity.TRANSITION_MS)),
             boundsTransform = SharedBoundsFadeActivity.Bounds,
+            resizeMode = resizeMode,
         )
     }
 
@@ -213,6 +229,7 @@ private val Lorem = List(3) { LoremParagraph }.joinToString(" ")
 @Composable
 private fun ListScreen(
     content: String,
+    resizeMode: SharedTransitionScope.ResizeMode,
     sharedScope: SharedTransitionScope,
     visibilityScope: AnimatedVisibilityScope,
 ) {
@@ -221,6 +238,7 @@ private fun ListScreen(
             sharedScope,
             sharedScope.rememberSharedContentState(SharedBoundsFadeActivity.SHARED_KEY),
             visibilityScope,
+            resizeMode,
         )
     Column(Modifier.fillMaxSize().padding(16.dp)) {
         Text("Trips", fontSize = 22.sp, fontWeight = FontWeight.Bold, color = Color.Black)
@@ -244,6 +262,7 @@ private fun ListScreen(
 @Composable
 private fun DetailScreen(
     content: String,
+    resizeMode: SharedTransitionScope.ResizeMode,
     sharedScope: SharedTransitionScope,
     visibilityScope: AnimatedVisibilityScope,
 ) {
@@ -252,6 +271,7 @@ private fun DetailScreen(
             sharedScope,
             sharedScope.rememberSharedContentState(SharedBoundsFadeActivity.SHARED_KEY),
             visibilityScope,
+            resizeMode,
         )
     if (content == SharedBoundsFadeActivity.CONTENT_IMAGE) {
         Box(shared.fillMaxWidth().height(320.dp).background(PhotoBrush))
