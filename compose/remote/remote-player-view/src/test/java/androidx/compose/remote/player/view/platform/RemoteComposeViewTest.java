@@ -64,6 +64,7 @@ public class RemoteComposeViewTest {
         long frame1Nanos = startNanos + VSYNC_INTERVAL_NANOS;
         view.mFrameCallback.doFrame(frame1Nanos);
         view.onDraw(canvas);
+        long currentTime1 = remoteContext.currentTime;
 
         float expectedTime1 = VSYNC_INTERVAL_NANOS * 1E-9f;
         assertEquals(expectedTime1, view.getAnimationTime(), FLOAT_TOLERANCE);
@@ -75,6 +76,7 @@ public class RemoteComposeViewTest {
         long frame2Nanos = startNanos + 2 * VSYNC_INTERVAL_NANOS;
         view.mFrameCallback.doFrame(frame2Nanos);
         view.onDraw(canvas);
+        long currentTime2 = remoteContext.currentTime;
 
         float expectedTime2 = (2 * VSYNC_INTERVAL_NANOS) * 1E-9f;
         float expectedDelta = VSYNC_INTERVAL_NANOS * 1E-9f;
@@ -87,10 +89,12 @@ public class RemoteComposeViewTest {
                 expectedDelta,
                 remoteContext.getFloat(RemoteContext.ID_ANIMATION_DELTA_TIME),
                 FLOAT_TOLERANCE);
+        assertEquals(16.67, (double) (currentTime2 - currentTime1), 2.5);
 
         long frame3Nanos = startNanos + 3 * VSYNC_INTERVAL_NANOS;
         view.mFrameCallback.doFrame(frame3Nanos);
         view.onDraw(canvas);
+        long currentTime3 = remoteContext.currentTime;
 
         float expectedTime3 = (3 * VSYNC_INTERVAL_NANOS) * 1E-9f;
         assertEquals(expectedTime3, view.getAnimationTime(), FLOAT_TOLERANCE);
@@ -102,6 +106,7 @@ public class RemoteComposeViewTest {
                 expectedDelta,
                 remoteContext.getFloat(RemoteContext.ID_ANIMATION_DELTA_TIME),
                 FLOAT_TOLERANCE);
+        assertEquals(16.67, (double) (currentTime3 - currentTime2), 2.5);
     }
 
     @Test
