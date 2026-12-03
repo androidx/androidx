@@ -16,8 +16,13 @@
 
 package androidx.xr.runtime
 
+import android.companion.virtual.VirtualDevice
 import android.content.Context
+import android.hardware.display.DisplayManager
+import android.os.Build
+import android.view.Display
 import androidx.annotation.GuardedBy
+import androidx.annotation.RequiresApi
 import androidx.annotation.RestrictTo
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.DefaultLifecycleObserver
@@ -53,6 +58,47 @@ private constructor(
 ) {
 
     /**
+     * The ID of this device's primary display, which is the display its XR capabilities apply to.
+     *
+     * Can be passed to [android.app.ActivityOptions.setLaunchDisplayId] to launch an
+     * [android.app.Activity] on this device. Returns [Display.DEFAULT_DISPLAY] for the default host
+     * device and the ID of the projected display for a projected device.
+     *
+     * Returns [Display.INVALID_DISPLAY] if there is no valid XR display associated with the device
+     * or the display has been destroyed.
+     *
+     * A device can have other displays, such as an external monitor connected to the host device.
+     * Use [android.hardware.display.DisplayManager] to access them.
+     *
+     * @throws [UnsupportedOperationException] if this is a projected device and the API level is
+     *   below [android.os.Build.VERSION_CODES.BAKLAVA]
+     */
+    @get:RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
+    public val primaryDisplayId: Int
+        get() {
+            if (
+                Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE ||
+                    context.deviceId == Context.DEVICE_ID_DEFAULT
+            ) {
+                return Display.DEFAULT_DISPLAY
+            }
+            // A device that is no longer connected has no virtual device.
+            val virtualDevice = getVirtualDevice(context)
+            if (virtualDevice == null || !virtualDevice.isProjectedDevice()) {
+                return Display.INVALID_DISPLAY
+            }
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.BAKLAVA) {
+                throw UnsupportedOperationException(
+                    "The primary display of a projected device requires API 36."
+                )
+            }
+            val displayManager =
+                context.getSystemService(DisplayManager::class.java)
+                    ?: return Display.INVALID_DISPLAY
+            return virtualDevice.findProjectedDisplayId(displayManager) ?: Display.INVALID_DISPLAY
+        }
+
+    /**
      * Returns this XrDevice's [Lifecycle].
      *
      * The value will be the Projected device's lifecycle if its [Context] was used when calling
@@ -65,6 +111,8 @@ private constructor(
             ?: throw IllegalStateException("No lifecycle associated with this XrDevice.")
 
     public companion object {
+        /** Name of the virtual display that the system creates for a Projected device. */
+        internal const val PROJECTED_DISPLAY_NAME = "ProjectionDisplay"
 
         private val CAPABILITY_FACTORY_PROVIDERS =
             listOf(
@@ -268,6 +316,18 @@ private constructor(
             )
     }
 }
+
+/** Returns whether the system created this virtual device for a projected device. */
+@RequiresApi(Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
+internal fun VirtualDevice.isProjectedDevice(): Boolean =
+    name?.startsWith(PROJECTED_DEVICE_NAME) == true
+
+/** Returns the ID of this virtual device's projected display, or `null` if it doesn't have one. */
+@RequiresApi(Build.VERSION_CODES.BAKLAVA)
+internal fun VirtualDevice.findProjectedDisplayId(displayManager: DisplayManager): Int? =
+    displayIds.firstOrNull {
+        displayManager.getDisplay(it)?.name == XrDevice.PROJECTED_DISPLAY_NAME
+    }
 
 /**
  * Returns the [FormFactor] of a device with these [Feature]s. Projected devices and devices with

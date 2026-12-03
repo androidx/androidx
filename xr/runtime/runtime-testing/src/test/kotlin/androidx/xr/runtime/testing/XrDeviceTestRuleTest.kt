@@ -17,7 +17,6 @@
 package androidx.xr.runtime.testing
 
 import android.companion.virtual.VirtualDeviceManager
-import android.content.Context
 import android.hardware.display.DisplayManager
 import android.os.Build
 import androidx.activity.ComponentActivity
@@ -88,21 +87,6 @@ class XrDeviceTestRuleTest {
 
         assertThat(testDevice1.context.deviceId).isNotEqualTo(testDevice2.context.deviceId)
         assertThat(testDevice1.primaryDisplayId).isNotEqualTo(testDevice2.primaryDisplayId)
-    }
-
-    @Test
-    @Config(sdk = [Build.VERSION_CODES.UPSIDE_DOWN_CAKE])
-    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
-    fun createTestXrDevice_onUpsideDownCake_createsDeviceWithDisplay() {
-        val testDevice = underTest.createTestXrDevice()
-
-        assertThat(testDevice.context.deviceId).isNotEqualTo(Context.DEVICE_ID_DEFAULT)
-        assertThat(
-                activity
-                    .getSystemService(DisplayManager::class.java)
-                    .getDisplay(testDevice.primaryDisplayId)
-            )
-            .isNotNull()
     }
 
     @Test
