@@ -915,9 +915,7 @@ public sealed interface Composer {
      * The coroutine context for the composition. This is used, for example, to implement
      * [LaunchedEffect]. This context is managed by the [Recomposer].
      */
-    @InternalComposeApi
-    public val applyCoroutineContext: CoroutineContext
-        @TestOnly get
+    @InternalComposeApi public val applyCoroutineContext: CoroutineContext
 
     /** The composition that is used to control this composer. */
     public val composition: ControlledComposition
