@@ -47,6 +47,6 @@ androidx {
     type = SoftwareType.PUBLISHED_KOTLIN_ONLY_TEST_LIBRARY
     inceptionYear = "2026"
     description = "AppFunctions Evaluation Framework."
-    kotlinTarget = KotlinTarget.KOTLIN_2_4
+    kotlinTarget = KotlinTarget.KOTLIN_2_3
     enableRobolectric()
 }
