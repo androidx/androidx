@@ -29,6 +29,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.tooling.preview.Preview
 import java.text.SimpleDateFormat
 import java.util.Calendar
+import kotlin.math.ceil
 
 @Suppress("RestrictedApiAndroidX")
 fun ShaderCalendar(): RemoteComposeContext {
@@ -37,12 +38,12 @@ fun ShaderCalendar(): RemoteComposeContext {
     val line_size = font_size * 1.5f
     val block = (line_size) * 8.6f
     val tw = 1000.0f
-    val th = (block * 11) - line_size
+    val th = (block * 12) + font_size / 2
     val month = Calendar.getInstance().get(Calendar.MONTH)
     val doc =
         RemoteComposeContextAndroid(
             1000,
-            th.toInt(),
+            ceil(th).toInt(),
             "Demo",
             CoreDocument.DOCUMENT_API_LEVEL,
             RcProfiles.PROFILE_ANDROIDX or RcProfiles.PROFILE_DEPRECATED,
@@ -64,13 +65,13 @@ fun ShaderCalendar(): RemoteComposeContext {
             drawRect(0f, 0f, tw, th * 2)
             painter.setShader(0).setColor(0x63FFFFFF).commit()
 
-            for (i in 0..12) {
+            for (i in 0 until 12) {
                 val top = i * block + font_size / 2
                 val bottom = top + block - font_size / 2
                 drawRoundRect(0f, top, tw, bottom, 60f, 60f)
             }
             val xOffset = (tw - 2 * 7 * font_size) / 2
-            for (i in 0..12) {
+            for (i in 0 until 12) {
                 painter
                     .setTypeface(3, 700, false)
                     .setColor(Color.BLACK)
@@ -99,11 +100,10 @@ fun month(monthOffset: Int): ArrayList<String> {
     val gap = " "
     var line = ""
     val cal: Calendar = Calendar.getInstance()
-    val t = cal.timeInMillis
+    cal.set(Calendar.DAY_OF_MONTH, 1)
+    cal.set(Calendar.MONTH, monthOffset)
 
     val fd = SimpleDateFormat("LLLL yyyy")
-    // cal.add(Calendar.MONTH, monthOffset)
-    cal.set(Calendar.MONTH, monthOffset)
     val calDate = fd.format(cal.time)
     val sp = (7 * (gap.length + 2) - calDate.length) / 2
     val pad = "                          ".substring(0, sp)
@@ -113,18 +113,14 @@ fun month(monthOffset: Int): ArrayList<String> {
         line += gap + " " + days[i]
     }
 
+    val offset = cal.get(Calendar.DAY_OF_WEEK) - 1
+    val lastDay: Int = cal.getActualMaximum(Calendar.DAY_OF_MONTH)
     for (pos in 0..41) {
-        val col = pos / 7
         val row = pos % 7
         if (row == 0) {
             ret.add(line)
             line = ""
         }
-        cal.timeInMillis = t
-        cal.add(Calendar.MONTH, monthOffset)
-        cal.set(Calendar.DAY_OF_MONTH, 1)
-        val offset = cal.get(Calendar.DAY_OF_WEEK) - 1
-        val lastDay: Int = cal.getActualMaximum(Calendar.DAY_OF_MONTH)
         line +=
             if (offset > pos || pos - offset >= lastDay) {
                 "$gap  "
@@ -133,7 +129,6 @@ fun month(monthOffset: Int): ArrayList<String> {
                 gap + (if (num > 9) "" else " ") + num
             }
     }
-    cal.timeInMillis = t
     ret.add(line)
     return ret
 }
