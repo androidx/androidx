@@ -23,9 +23,12 @@ import android.content.Context
 import android.os.Bundle
 import android.os.Debug
 import android.os.ParcelFileDescriptor
+import android.os.PersistableBundle
 import android.os.RemoteException
 import android.util.Log
 import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry
+import androidx.test.runner.lifecycle.Stage
 import java.io.IOException
 import java.io.PrintWriter
 import java.io.StringWriter
@@ -62,11 +65,69 @@ public class BackupRestoreTestRunner : Instrumentation() {
 
     private var arguments: Bundle? = null
 
+    internal val lifecycleMonitor: BackupActivityLifecycleMonitor = BackupActivityLifecycleMonitor()
+
+    /** Invokes `super.callActivityOn*`; replaceable in tests to verify dispatch order. */
+    internal var dispatchLifecycleSuper: (name: String, call: () -> Unit) -> Unit = { _, call ->
+        call()
+    }
+
     override fun onCreate(arguments: Bundle?) {
         super.onCreate(arguments)
         this.arguments = arguments
         InstrumentationRegistry.registerInstance(this, arguments ?: Bundle())
+        ActivityLifecycleMonitorRegistry.registerInstance(lifecycleMonitor)
         start()
+    }
+
+    override fun callActivityOnCreate(activity: Activity?, icicle: Bundle?) {
+        activity?.let { lifecycleMonitor.signalLifecycleChange(Stage.PRE_ON_CREATE, it) }
+        dispatchLifecycleSuper("callActivityOnCreate(Bundle)") {
+            super.callActivityOnCreate(activity, icicle)
+        }
+        activity?.let { lifecycleMonitor.signalLifecycleChange(Stage.CREATED, it) }
+    }
+
+    override fun callActivityOnCreate(
+        activity: Activity?,
+        icicle: Bundle?,
+        persistentState: PersistableBundle?,
+    ) {
+        activity?.let { lifecycleMonitor.signalLifecycleChange(Stage.PRE_ON_CREATE, it) }
+        dispatchLifecycleSuper("callActivityOnCreate(Bundle,PersistableBundle)") {
+            super.callActivityOnCreate(activity, icicle, persistentState)
+        }
+        activity?.let { lifecycleMonitor.signalLifecycleChange(Stage.CREATED, it) }
+    }
+
+    override fun callActivityOnStart(activity: Activity?) {
+        dispatchLifecycleSuper("callActivityOnStart") { super.callActivityOnStart(activity) }
+        activity?.let { lifecycleMonitor.signalLifecycleChange(Stage.STARTED, it) }
+    }
+
+    override fun callActivityOnResume(activity: Activity?) {
+        dispatchLifecycleSuper("callActivityOnResume") { super.callActivityOnResume(activity) }
+        activity?.let { lifecycleMonitor.signalLifecycleChange(Stage.RESUMED, it) }
+    }
+
+    override fun callActivityOnPause(activity: Activity?) {
+        dispatchLifecycleSuper("callActivityOnPause") { super.callActivityOnPause(activity) }
+        activity?.let { lifecycleMonitor.signalLifecycleChange(Stage.PAUSED, it) }
+    }
+
+    override fun callActivityOnStop(activity: Activity?) {
+        dispatchLifecycleSuper("callActivityOnStop") { super.callActivityOnStop(activity) }
+        activity?.let { lifecycleMonitor.signalLifecycleChange(Stage.STOPPED, it) }
+    }
+
+    override fun callActivityOnRestart(activity: Activity?) {
+        dispatchLifecycleSuper("callActivityOnRestart") { super.callActivityOnRestart(activity) }
+        activity?.let { lifecycleMonitor.signalLifecycleChange(Stage.RESTARTED, it) }
+    }
+
+    override fun callActivityOnDestroy(activity: Activity?) {
+        dispatchLifecycleSuper("callActivityOnDestroy") { super.callActivityOnDestroy(activity) }
+        activity?.let { lifecycleMonitor.signalLifecycleChange(Stage.DESTROYED, it) }
     }
 
     override fun onStart() {
@@ -262,8 +323,13 @@ public class BackupRestoreTestRunner : Instrumentation() {
                             try {
                                 Class.forName(actionClassName)
                             } catch (classNotFound: Throwable) {
+                                val available =
+                                    ActionClassDiscovery.discover(testContext, targetContext)
                                 throw ClassNotFoundException(
-                                    "Could not load class $actionClassName",
+                                    ActionClassDiscovery.formatMissingActionMessage(
+                                        actionClassName,
+                                        available,
+                                    ),
                                     classNotFound,
                                 )
                             }

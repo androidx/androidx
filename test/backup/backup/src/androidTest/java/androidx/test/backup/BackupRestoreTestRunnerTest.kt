@@ -16,6 +16,7 @@
 
 package androidx.test.backup
 
+import android.app.Activity
 import android.app.Instrumentation
 import android.app.UiAutomation
 import android.content.Context
@@ -23,10 +24,19 @@ import android.os.Build
 import android.os.Bundle
 import android.os.DeadObjectException
 import android.os.ParcelFileDescriptor
+import android.os.PersistableBundle
 import androidx.annotation.RequiresApi
+import androidx.test.core.app.ActivityScenario
+import androidx.test.espresso.Espresso.onView
+import androidx.test.espresso.assertion.ViewAssertions.matches
+import androidx.test.espresso.matcher.ViewMatchers.isDisplayed
+import androidx.test.espresso.matcher.ViewMatchers.withText
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.SdkSuppress
 import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.runner.lifecycle.ActivityLifecycleCallback
+import androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry
+import androidx.test.runner.lifecycle.Stage
 import java.io.IOException
 import java.util.UUID
 import org.json.JSONObject
@@ -258,16 +268,296 @@ public class BackupRestoreTestRunnerTest {
         assertFalse(result.has("payloadJson"))
     }
 
-    /** The host reads this message to tell that the device library predates an action. */
+    /**
+     * The host reads the `"Could not load class <name>"` prefix to tell that the device library
+     * predates an action, and the message also lists available [BackupDeviceAction] classes.
+     */
     @Test
     public fun reportsAnActionClassThatCannotBeLoaded() {
         val result = runWith("actionClass" to "com.example.MissingAction")
 
         assertFalse(result.getBoolean("isSuccess"))
-        assertEquals(
-            "Exception executing action: Could not load class com.example.MissingAction",
-            result.getString("errorMessage"),
+        val errorMessage = result.getString("errorMessage")
+        assertTrue(
+            errorMessage,
+            errorMessage.startsWith(
+                "Exception executing action: Could not load class com.example.MissingAction"
+            ),
         )
+        assertTrue(errorMessage, errorMessage.contains("Available BackupDeviceAction classes:"))
+        val listedClasses =
+            errorMessage.substringAfter("Available BackupDeviceAction classes: ").split(", ")
+        assertTrue(errorMessage, EchoArgsAction::class.java.name in listedClasses)
+        assertTrue(errorMessage, COUNTING_ACTION in listedClasses)
+        assertTrue(
+            errorMessage,
+            "androidx.test.backup.actions.PopulateStorageAction" in listedClasses,
+        )
+        assertTrue(
+            errorMessage,
+            "androidx.test.backup.actions.AssertStorageAction" in listedClasses,
+        )
+        assertFalse(
+            errorMessage,
+            "androidx.test.backup.actions.StorageBatchAction" in listedClasses,
+        )
+        assertTrue(errorMessage, errorMessage.length < MAX_TEXT_CHARS)
+    }
+
+    /**
+     * [BackupActivityLifecycleMonitor] tracks all activity lifecycle stages, notifies callbacks
+     * safely even under re-entrant removal or throwing listeners, and enforces main-thread access.
+     */
+    @Test
+    public fun tracksActivityLifecycleStagesAndCallbacksInMonitor() {
+        val monitor = BackupRestoreTestRunner().lifecycleMonitor
+        val stages = mutableListOf<Stage>()
+        lateinit var oneShotCallback: ActivityLifecycleCallback
+        oneShotCallback = ActivityLifecycleCallback { _, stage ->
+            if (stage == Stage.CREATED) {
+                monitor.removeLifecycleCallback(oneShotCallback)
+            }
+        }
+        val throwingCallback = ActivityLifecycleCallback { _, _ ->
+            throw IllegalStateException("listener boom")
+        }
+        val callback = ActivityLifecycleCallback { _, stage -> stages += stage }
+        monitor.addLifecycleCallback(oneShotCallback)
+        monitor.addLifecycleCallback(throwingCallback)
+        monitor.addLifecycleCallback(callback)
+
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        lateinit var activity: Activity
+        lateinit var unknownActivity: Activity
+        instrumentation.runOnMainSync {
+            activity = TestUiActivity()
+            unknownActivity = TestUiActivity()
+            assertThrows(IllegalArgumentException::class.java) {
+                monitor.getLifecycleStageOf(unknownActivity)
+            }
+
+            for (stage in
+                listOf(
+                    Stage.PRE_ON_CREATE,
+                    Stage.CREATED,
+                    Stage.STARTED,
+                    Stage.RESUMED,
+                    Stage.PAUSED,
+                    Stage.STOPPED,
+                    Stage.RESTARTED,
+                    Stage.DESTROYED,
+                )) {
+                monitor.signalLifecycleChange(stage, activity)
+                assertEquals(stage, monitor.getLifecycleStageOf(activity))
+                assertTrue(activity in monitor.getActivitiesInStage(stage))
+            }
+        }
+        assertThrows(IllegalStateException::class.java) {
+            monitor.getLifecycleStageOf(activity)
+        }
+        monitor.removeLifecycleCallback(throwingCallback)
+        monitor.removeLifecycleCallback(callback)
+
+        assertEquals(
+            listOf(
+                Stage.PRE_ON_CREATE,
+                Stage.CREATED,
+                Stage.STARTED,
+                Stage.RESUMED,
+                Stage.PAUSED,
+                Stage.STOPPED,
+                Stage.RESTARTED,
+                Stage.DESTROYED,
+            ),
+            stages,
+        )
+    }
+
+    /** `ActivityScenario` and Espresso `onView` succeed inside a [BackupDeviceAction]. */
+    @Test
+    public fun runsDeviceActionUsingActivityScenarioAndEspresso() {
+        val previousMonitor = ActivityLifecycleMonitorRegistry.getInstance()
+        val backupMonitor = BackupRestoreTestRunner().lifecycleMonitor
+        val bridge = ActivityLifecycleCallback { activity, stage ->
+            backupMonitor.signalLifecycleChange(stage, activity)
+        }
+        previousMonitor.addLifecycleCallback(bridge)
+        ActivityLifecycleMonitorRegistry.registerInstance(backupMonitor)
+        try {
+            val result = runWith("actionClass" to UiVerificationAction::class.java.name)
+
+            assertTrue(result.toString(), result.getBoolean("isSuccess"))
+            assertEquals(TestUiActivity.LABEL_TEXT, payloadOf(result)["verified_text"])
+        } finally {
+            ActivityLifecycleMonitorRegistry.registerInstance(previousMonitor)
+            previousMonitor.removeLifecycleCallback(bridge)
+        }
+    }
+
+    /**
+     * All eight `callActivityOn*` overrides on [BackupRestoreTestRunner] forward lifecycle stages
+     * to [BackupRestoreTestRunner.lifecycleMonitor] in order (with `PRE_ON_CREATE` before
+     * `onCreate` and `CREATED` after it for both `callActivityOnCreate` overloads) and never signal
+     * the monitor when given a null `Activity`.
+     */
+    @Test
+    public fun callActivityOnOverridesSignalLifecycleMonitorAndIgnoreNullActivity() {
+        val runner = BackupRestoreTestRunner()
+        val monitor = runner.lifecycleMonitor
+        val events = mutableListOf<String>()
+        val stages = mutableListOf<Stage>()
+        val callback = ActivityLifecycleCallback { _, stage ->
+            events += stage.name
+            stages += stage
+        }
+        monitor.addLifecycleCallback(callback)
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        try {
+            // 1. Exercise real super.callActivityOn* delegation on a live TestUiActivity for the
+            //    7 non-destructive overrides, verifying PRE_ON_CREATE -> onCreate -> CREATED.
+            ActivityScenario.launch(TestUiActivity::class.java).use { scenario ->
+                scenario.onActivity { activity ->
+                    TestUiActivity.onLifecycleEvent = { events += it }
+
+                    runner.callActivityOnCreate(activity, null)
+                    assertEquals(
+                        listOf("PRE_ON_CREATE", "onCreate(Bundle)", "CREATED"),
+                        events.toList(),
+                    )
+                    assertEquals(Stage.CREATED, monitor.getLifecycleStageOf(activity))
+
+                    events.clear()
+                    runner.callActivityOnCreate(activity, null, PersistableBundle())
+                    assertEquals("PRE_ON_CREATE", events.first())
+                    assertEquals("CREATED", events.last())
+                    assertTrue(
+                        events.toString(),
+                        events.indexOf("onCreate(Bundle,PersistableBundle)") in
+                            1 until events.lastIndex,
+                    )
+                    assertEquals(Stage.CREATED, monitor.getLifecycleStageOf(activity))
+
+                    TestUiActivity.onLifecycleEvent = null
+                    stages.clear()
+
+                    runner.callActivityOnStart(activity)
+                    assertEquals(Stage.STARTED, monitor.getLifecycleStageOf(activity))
+
+                    runner.callActivityOnResume(activity)
+                    assertEquals(Stage.RESUMED, monitor.getLifecycleStageOf(activity))
+
+                    runner.callActivityOnPause(activity)
+                    assertEquals(Stage.PAUSED, monitor.getLifecycleStageOf(activity))
+
+                    runner.callActivityOnStop(activity)
+                    assertEquals(Stage.STOPPED, monitor.getLifecycleStageOf(activity))
+
+                    runner.callActivityOnRestart(activity)
+                    assertEquals(Stage.RESTARTED, monitor.getLifecycleStageOf(activity))
+                }
+            }
+            assertEquals(
+                listOf(
+                    Stage.STARTED,
+                    Stage.RESUMED,
+                    Stage.PAUSED,
+                    Stage.STOPPED,
+                    Stage.RESTARTED,
+                ),
+                stages,
+            )
+
+            // 2. Verify all 8 overrides (including callActivityOnDestroy) dispatch super before
+            //    signaling the post-call stage, and tolerate a null Activity without signaling.
+            val dispatchRunner = BackupRestoreTestRunner()
+            val dispatchEvents = mutableListOf<String>()
+            val dispatchCallback = ActivityLifecycleCallback { _, stage ->
+                dispatchEvents += stage.name
+            }
+            dispatchRunner.lifecycleMonitor.addLifecycleCallback(dispatchCallback)
+            dispatchRunner.dispatchLifecycleSuper = { name, _ -> dispatchEvents += "super:$name" }
+            try {
+                instrumentation.runOnMainSync {
+                    val activity = TestUiActivity()
+                    dispatchRunner.callActivityOnCreate(activity, null)
+                    dispatchRunner.callActivityOnCreate(activity, null, PersistableBundle())
+                    dispatchRunner.callActivityOnStart(activity)
+                    dispatchRunner.callActivityOnResume(activity)
+                    dispatchRunner.callActivityOnPause(activity)
+                    dispatchRunner.callActivityOnStop(activity)
+                    dispatchRunner.callActivityOnRestart(activity)
+                    dispatchRunner.callActivityOnDestroy(activity)
+                    assertEquals(
+                        Stage.DESTROYED,
+                        dispatchRunner.lifecycleMonitor.getLifecycleStageOf(activity),
+                    )
+                }
+                assertEquals(
+                    listOf(
+                        "PRE_ON_CREATE",
+                        "super:callActivityOnCreate(Bundle)",
+                        "CREATED",
+                        "PRE_ON_CREATE",
+                        "super:callActivityOnCreate(Bundle,PersistableBundle)",
+                        "CREATED",
+                        "super:callActivityOnStart",
+                        "STARTED",
+                        "super:callActivityOnResume",
+                        "RESUMED",
+                        "super:callActivityOnPause",
+                        "PAUSED",
+                        "super:callActivityOnStop",
+                        "STOPPED",
+                        "super:callActivityOnRestart",
+                        "RESTARTED",
+                        "super:callActivityOnDestroy",
+                        "DESTROYED",
+                    ),
+                    dispatchEvents,
+                )
+
+                // Null Activity never signals lifecycleMonitor (with either stubbed or real super).
+                dispatchEvents.clear()
+                instrumentation.runOnMainSync {
+                    dispatchRunner.callActivityOnCreate(null, null)
+                    dispatchRunner.callActivityOnCreate(null, null, PersistableBundle())
+                    dispatchRunner.callActivityOnStart(null)
+                    dispatchRunner.callActivityOnResume(null)
+                    dispatchRunner.callActivityOnPause(null)
+                    dispatchRunner.callActivityOnStop(null)
+                    dispatchRunner.callActivityOnRestart(null)
+                    dispatchRunner.callActivityOnDestroy(null)
+                }
+                assertTrue(
+                    dispatchEvents.toString(),
+                    dispatchEvents.all { it.startsWith("super:") },
+                )
+                assertEquals(8, dispatchEvents.size)
+            } finally {
+                dispatchRunner.lifecycleMonitor.removeLifecycleCallback(dispatchCallback)
+            }
+
+            stages.clear()
+            instrumentation.runOnMainSync {
+                for (call in
+                    listOf<() -> Unit>(
+                        { runner.callActivityOnCreate(null, null) },
+                        { runner.callActivityOnCreate(null, null, PersistableBundle()) },
+                        { runner.callActivityOnStart(null) },
+                        { runner.callActivityOnResume(null) },
+                        { runner.callActivityOnPause(null) },
+                        { runner.callActivityOnStop(null) },
+                        { runner.callActivityOnRestart(null) },
+                        { runner.callActivityOnDestroy(null) },
+                    )) {
+                    assertThrows(NullPointerException::class.java) { call() }
+                }
+            }
+            assertTrue(stages.toString(), stages.isEmpty())
+        } finally {
+            TestUiActivity.onLifecycleEvent = null
+            monitor.removeLifecycleCallback(callback)
+        }
     }
 
     @Test
@@ -643,6 +933,24 @@ public class BackupRestoreTestRunnerTest {
             context: Context,
             args: BackupDeviceActionArgs,
         ): BackupDeviceActionResult = throw IllegalStateException("x".repeat(2 * MAX_TEXT_CHARS))
+    }
+
+    /** Launches [TestUiActivity] with `ActivityScenario` and verifies its text with Espresso. */
+    public class UiVerificationAction : BackupDeviceAction {
+        override fun execute(
+            context: Context,
+            args: BackupDeviceActionArgs,
+        ): BackupDeviceActionResult {
+            // Confirm a lifecycle monitor is registered (required by ActivityScenario and
+            // Espresso).
+            ActivityLifecycleMonitorRegistry.getInstance()
+            ActivityScenario.launch(TestUiActivity::class.java).use {
+                onView(withText(TestUiActivity.LABEL_TEXT)).check(matches(isDisplayed()))
+            }
+            return BackupDeviceActionResult.success(
+                mapOf("verified_text" to TestUiActivity.LABEL_TEXT)
+            )
+        }
     }
 
     private companion object {
