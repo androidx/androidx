@@ -27,6 +27,7 @@ import android.content.Intent;
 import android.content.ServiceConnection;
 import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
+import android.os.Build;
 import android.os.IBinder;
 import android.os.RemoteException;
 import android.util.Log;
@@ -204,10 +205,16 @@ public class ServiceConnectionManager {
             String packageName = resolveInfoList.get(0).serviceInfo.packageName;
             Log.d(LogTags.TAG, "Initiating binding to: " + packageName);
             rendererIntent.setPackage(packageName);
-            if (!mContext.bindService(
-                    rendererIntent,
-                    mServiceConnectionImpl,
-                    Context.BIND_AUTO_CREATE | Context.BIND_INCLUDE_CAPABILITIES)) {
+            int bindFlags = Context.BIND_AUTO_CREATE | Context.BIND_INCLUDE_CAPABILITIES;
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                // Work around b/569715481 on Android 15-17 builds where a bound host service
+                // targeting SDK >= 35 is denied while-in-use (WIU) eligibility when bound without
+                // BIND_ALLOW_ACTIVITY_STARTS (Case A: SecurityException on FGS type promotion).
+                // Passing BIND_ALLOW_ACTIVITY_STARTS grants WIU via REASON_ACTIVITY_STARTER
+                // (Case C) and is safe because the renderer host is a trusted system component.
+                bindFlags |= Context.BIND_ALLOW_ACTIVITY_STARTS;
+            }
+            if (!mContext.bindService(rendererIntent, mServiceConnectionImpl, bindFlags)) {
                 Log.e(LogTags.TAG, "Cannot bind to the renderer host with intent: "
                         + rendererIntent);
                 mListener.onError(ErrorHandler.ErrorType.HOST_INCOMPATIBLE);
