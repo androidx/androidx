@@ -39,7 +39,8 @@ public suspend fun <K : Any, V> recursiveFetchHashMap(
 ) {
     val tmpMap = HashMap<K, V>(RoomDatabase.MAX_BIND_PARAMETER_CNT)
     var count = 0
-    for (key in map.keys) {
+    val keys = if (isRelationCollection) map.keys else map.keys.toList()
+    for (key in keys) {
         // Safe because `V` is a nullable type arg when isRelationCollection == false and vice versa
         @Suppress("UNCHECKED_CAST")
         if (isRelationCollection) {
@@ -54,7 +55,11 @@ public suspend fun <K : Any, V> recursiveFetchHashMap(
             // for non collection relation, put the loaded batch in the original map,
             // not needed when dealing with collections since references are passed
             if (!isRelationCollection) {
-                map.putAll(tmpMap)
+                // Avoiding putAll() since it incurs extra allocations and checks even though keys
+                // are the same.
+                for ((k, v) in tmpMap) {
+                    map[k] = v
+                }
             }
             tmpMap.clear()
             count = 0
@@ -65,7 +70,11 @@ public suspend fun <K : Any, V> recursiveFetchHashMap(
         fetchBlock(tmpMap)
         // for non collection relation, put the last batch in the original map
         if (!isRelationCollection) {
-            map.putAll(tmpMap)
+            // Avoiding putAll() since it incurs extra allocations and checks even though keys are
+            // the same.
+            for ((k, v) in tmpMap) {
+                map[k] = v
+            }
         }
     }
 }
@@ -92,8 +101,11 @@ public suspend fun <K : Any, V> recursiveFetchArrayMap(
         if (count == RoomDatabase.MAX_BIND_PARAMETER_CNT) {
             fetchBlock(tmpMap)
             if (!isRelationCollection) {
-                // Cast needed to disambiguate from putAll(SimpleArrayMap)
-                map.putAll(tmpMap as Map<K, V>)
+                // Avoiding putAll() since it incurs extra allocations and checks even though keys
+                // are the same.
+                for (i in 0 until tmpMap.size) {
+                    map[tmpMap.keyAt(i)] = tmpMap.valueAt(i)
+                }
             }
             tmpMap.clear()
             count = 0
@@ -102,8 +114,11 @@ public suspend fun <K : Any, V> recursiveFetchArrayMap(
     if (count > 0) {
         fetchBlock(tmpMap)
         if (!isRelationCollection) {
-            // Cast needed to disambiguate from putAll(SimpleArrayMap)
-            map.putAll(tmpMap as Map<K, V>)
+            // Avoiding putAll() since it incurs extra allocations and checks even though keys are
+            // the same.
+            for (i in 0 until tmpMap.size) {
+                map[tmpMap.keyAt(i)] = tmpMap.valueAt(i)
+            }
         }
     }
 }
