@@ -24,21 +24,30 @@ import android.content.pm.SigningInfo
 import android.os.Build
 import android.os.CancellationSignal
 import android.os.OutcomeReceiver
+import android.util.Log
 import androidx.annotation.CallSuper
 import androidx.annotation.MainThread
 import androidx.annotation.RequiresApi
 import androidx.appfunctions.ExecuteAppFunctionRequest.Companion.toCompatExecuteAppFunctionRequest
 import androidx.appfunctions.internal.AppFunctionInventoryProvider
+import androidx.appfunctions.internal.AppFunctionLibraryConfiguration.isLoggingEnabled
 import androidx.appfunctions.internal.AppFunctionMetadataUtils.getAppFunctionMetadata
 import androidx.appfunctions.internal.CallerAccessVerifier
+import androidx.appfunctions.internal.Constants.APP_FUNCTIONS_TAG
+import androidx.appfunctions.internal.Dependencies
+import androidx.appfunctions.internal.RequestStateSealer
 import androidx.appfunctions.metadata.AppFunctionMetadata
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 import java.util.function.Consumer
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.DelicateCoroutinesApi
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
 /**
@@ -64,6 +73,7 @@ public abstract class AppFunctionService :
     PlatformAppFunctionService(), AppFunctionInventoryProvider {
     private lateinit var workerExecutor: ExecutorService
     private lateinit var workerCoroutineScope: CoroutineScope
+    internal var requestStateSealer: RequestStateSealer = Dependencies.requestStateSealer
 
     /**
      * Implements [AppFunctionService.onExecuteFunction] and delegates the execution to
@@ -81,6 +91,7 @@ public abstract class AppFunctionService :
      * @param cancellationSignal A signal to cancel the execution.
      * @param callback A callback to report back the result or error.
      */
+    @OptIn(DelicateCoroutinesApi::class)
     final override fun onExecuteFunction(
         request: PlatformExecuteAppFunctionRequest,
         callingPackage: String,
@@ -120,9 +131,26 @@ public abstract class AppFunctionService :
                 callback.onError(e.toPlatformClass())
                 return@launch
             }
+            val compatRequest =
+                try {
+                    request
+                        .toCompatExecuteAppFunctionRequest(appFunctionMetadata)
+                        .unsealRequestStateIfNeeded(requestStateSealer)
+                } catch (e: AppFunctionInvalidArgumentException) {
+                    callback.onError(e.toPlatformClass())
+                    return@launch
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    if (isLoggingEnabled) {
+                        Log.w(APP_FUNCTIONS_TAG, "Failed to prepare execute request", e)
+                    }
+                    callback.onError(AppFunctionAppUnknownException(e.message).toPlatformClass())
+                    return@launch
+                }
             this@AppFunctionService.mainExecutor.execute {
                 onExecuteFunction(
-                    request.toCompatExecuteAppFunctionRequest(appFunctionMetadata),
+                    compatRequest,
                     appFunctionMetadata,
                     delegateCancellationSignal,
                 ) { response ->
@@ -136,8 +164,34 @@ public abstract class AppFunctionService :
                             }
                             callback.onResult(response.toPlatformExecuteAppFunctionResponse())
                         }
-                        is ExecuteAppFunctionResponse.Error ->
-                            callback.onError(response.error.toPlatformClass())
+                        is ExecuteAppFunctionResponse.Error -> {
+                            val inputRequired = response.error as? AppFunctionInputRequiredException
+                            if (inputRequired?.unsealedRequestState != null) {
+                                // Switch to worker thread as sealing is expensive. Use ATOMIC so
+                                // callback.onError is still invoked even if workerCoroutineScope
+                                // is cancelled before the coroutine starts.
+                                workerCoroutineScope.launch(start = CoroutineStart.ATOMIC) {
+                                    val error =
+                                        if (isActive) {
+                                            inputRequired.sealRequestStateIfNeeded(
+                                                sealer = requestStateSealer,
+                                                functionIdentifier =
+                                                    compatRequest.functionIdentifier,
+                                                functionParameters =
+                                                    compatRequest.functionParameters,
+                                            )
+                                        } else {
+                                            AppFunctionCancelledException(
+                                                "AppFunctionService destroyed before sealing " +
+                                                    "request state"
+                                            )
+                                        }
+                                    callback.onError(error.toPlatformClass())
+                                }
+                            } else {
+                                callback.onError(response.error.toPlatformClass())
+                            }
+                        }
                     }
                 }
             }

@@ -19,6 +19,7 @@ package androidx.appfunctions
 import android.os.Bundle
 import android.os.Parcel
 import androidx.appfunctions.ExecuteAppFunctionRequest.Companion.EXTRA_INPUT_RESPONSES
+import androidx.appfunctions.ExecuteAppFunctionRequest.Companion.EXTRA_SEALED_REQUEST_STATE
 import androidx.appfunctions.ExecuteAppFunctionRequest.Companion.toCompatExecuteAppFunctionRequest
 import androidx.appfunctions.metadata.AppFunctionComponentsMetadata
 import androidx.appfunctions.metadata.AppFunctionMetadata
@@ -109,6 +110,34 @@ class ExecuteAppFunctionRequestTest {
 
         assertThat(result.inputResponses)
             .containsExactly(KEY_ACTION, AppFunctionElicitationResponse.ActionFinished())
+    }
+
+    @Test
+    fun sealedRequestState_roundTripsThroughPlatformRequestAfterParceling() {
+        val sealedBytes = byteArrayOf(1, 2, 3, 4, 5)
+        val request =
+            ExecuteAppFunctionRequest.Builder("pkg", "method", createTestParameters())
+                .setSealedRequestState(sealedBytes)
+                .build()
+
+        val platformRequest = request.toPlatformExecuteAppFunctionRequest().parceled()
+        val roundTripped = platformRequest.toCompatExecuteAppFunctionRequest(TEST_METADATA)
+
+        assertThat(roundTripped.sealedRequestState).isEqualTo(sealedBytes)
+        assertThat(roundTripped.requestState).isNull()
+    }
+
+    @Test
+    fun toPlatformExecuteAppFunctionRequest_nullSealedRequestState_omitsExtra() {
+        val request = ExecuteAppFunctionRequest("pkg", "method", createTestParameters())
+
+        val platformRequest = request.toPlatformExecuteAppFunctionRequest()
+
+        assertThat(platformRequest.extras.containsKey(EXTRA_SEALED_REQUEST_STATE)).isFalse()
+        assertThat(
+                platformRequest.toCompatExecuteAppFunctionRequest(TEST_METADATA).sealedRequestState
+            )
+            .isNull()
     }
 
     private fun createTestParameters(): AppFunctionData =

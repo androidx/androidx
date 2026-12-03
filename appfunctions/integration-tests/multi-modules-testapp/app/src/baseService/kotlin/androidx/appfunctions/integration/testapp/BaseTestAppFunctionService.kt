@@ -22,6 +22,7 @@ import android.app.PendingIntent
 import android.content.Intent
 import android.net.Uri
 import android.os.PatternMatcher
+import android.os.PersistableBundle
 import androidx.annotation.RequiresApi
 import androidx.appfunction.integration.test.sharedschema.AppFunctionNote
 import androidx.appfunction.integration.test.sharedschema.ClassWithOptionalValues
@@ -111,6 +112,53 @@ abstract class BaseTestAppFunctionService :
                         )
                 ),
             errorMessage = "Form input required",
+        )
+    }
+
+    @AppFunctionDeclaration(isDescribedByKDoc = false)
+    internal fun requestFormElicitationWithState(
+        request: ExecuteAppFunctionRequest,
+        query: String,
+    ): String {
+        val response = request.inputResponses["form"] as? AppFunctionElicitationResponse.FormData
+        if (response != null) {
+            val selectedNote =
+                response.data.getString(
+                    AppFunctionElicitationResponse.FormData.PROPERTY_ELICITATION_VALUE
+                )
+            if (selectedNote != null) {
+                val state = request.requestState
+                val step = state?.getString("step")
+                val attempt = state?.getInt("attempt")
+                val originalQuery =
+                    state?.getPersistableBundle("nested")?.getString("originalQuery")
+                return "Deleted: $selectedNote (step=$step, attempt=$attempt, query=$originalQuery)"
+            }
+        }
+        throw AppFunctionInputRequiredException(
+            inputRequests =
+                mapOf(
+                    "form" to
+                        AppFunctionElicitationRequest.Form(
+                            instruction = "Which note should be deleted?",
+                            responseDataTypeMetadata =
+                                AppFunctionStringTypeMetadata(
+                                    isNullable = false,
+                                    enumValues = setOf("Groceries", "Packing List"),
+                                ),
+                        )
+                ),
+            errorMessage = "Form input required",
+            requestState =
+                PersistableBundle().apply {
+                    putString("step", "disambiguate")
+                    putInt("attempt", 1)
+                    putStringArray("candidates", arrayOf("Groceries", "Packing List"))
+                    putPersistableBundle(
+                        "nested",
+                        PersistableBundle().apply { putString("originalQuery", query) },
+                    )
+                },
         )
     }
 

@@ -200,10 +200,15 @@ package androidx.appfunctions {
   }
 
   public final class AppFunctionInputRequiredException extends androidx.appfunctions.AppFunctionAppException {
-    ctor @BytecodeOnly public AppFunctionInputRequiredException(java.util.Map!, String!, int, kotlin.jvm.internal.DefaultConstructorMarker!);
+    ctor @BytecodeOnly public AppFunctionInputRequiredException(java.util.Map!, String!, android.os.PersistableBundle!, long, int, kotlin.jvm.internal.DefaultConstructorMarker!);
+    ctor public AppFunctionInputRequiredException(java.util.Map<java.lang.String,? extends androidx.appfunctions.AppFunctionInputRequest> inputRequests);
     ctor public AppFunctionInputRequiredException(java.util.Map<java.lang.String,? extends androidx.appfunctions.AppFunctionInputRequest> inputRequests, optional String? errorMessage);
+    ctor public AppFunctionInputRequiredException(java.util.Map<java.lang.String,? extends androidx.appfunctions.AppFunctionInputRequest> inputRequests, optional String? errorMessage, optional android.os.PersistableBundle? requestState);
+    ctor public AppFunctionInputRequiredException(java.util.Map<java.lang.String,? extends androidx.appfunctions.AppFunctionInputRequest> inputRequests, optional String? errorMessage, optional android.os.PersistableBundle? requestState, optional @IntRange(from=1L) long requestStateTtlMillis);
     method @InaccessibleFromKotlin public java.util.Map<java.lang.String,androidx.appfunctions.AppFunctionInputRequest> getInputRequests();
+    method @InaccessibleFromKotlin public byte[]? getSealedRequestState();
     property public java.util.Map<java.lang.String,androidx.appfunctions.AppFunctionInputRequest> inputRequests;
+    property public byte[]? sealedRequestState;
   }
 
   public abstract sealed nonexhaustive class AppFunctionInputResponse {
@@ -437,6 +442,8 @@ package androidx.appfunctions {
     method @InaccessibleFromKotlin public String getFunctionIdentifier();
     method @InaccessibleFromKotlin public androidx.appfunctions.AppFunctionData getFunctionParameters();
     method @InaccessibleFromKotlin public java.util.Map<java.lang.String,androidx.appfunctions.AppFunctionInputResponse> getInputResponses();
+    method @InaccessibleFromKotlin public android.os.PersistableBundle? getRequestState();
+    method @InaccessibleFromKotlin public byte[]? getSealedRequestState();
     method @InaccessibleFromKotlin public String getTargetPackageName();
     method @RequiresApi(android.os.Build.VERSION_CODES.BAKLAVA) public static androidx.appfunctions.ExecuteAppFunctionRequest toCompatExecuteAppFunctionRequest(android.app.appfunctions.ExecuteAppFunctionRequest, androidx.appfunctions.metadata.AppFunctionMetadata functionMetadata);
     method @RequiresApi(android.os.Build.VERSION_CODES.BAKLAVA) public android.app.appfunctions.ExecuteAppFunctionRequest toPlatformExecuteAppFunctionRequest();
@@ -445,6 +452,8 @@ package androidx.appfunctions {
     property public String functionIdentifier;
     property public androidx.appfunctions.AppFunctionData functionParameters;
     property public java.util.Map<java.lang.String,androidx.appfunctions.AppFunctionInputResponse> inputResponses;
+    property public android.os.PersistableBundle? requestState;
+    property public byte[]? sealedRequestState;
     property public String targetPackageName;
     field public static final androidx.appfunctions.ExecuteAppFunctionRequest.Companion Companion;
   }
@@ -455,6 +464,7 @@ package androidx.appfunctions {
     method @RequiresApi(android.os.Build.VERSION_CODES.CINNAMON_BUN) public androidx.appfunctions.ExecuteAppFunctionRequest.Builder setActivityId(android.app.appfunctions.AppFunctionActivityId? activityId);
     method @RequiresApi(android.os.Build.VERSION_CODES.CINNAMON_BUN) public androidx.appfunctions.ExecuteAppFunctionRequest.Builder setAttribution(android.app.AppInteractionAttribution? attribution);
     method public androidx.appfunctions.ExecuteAppFunctionRequest.Builder setInputResponses(java.util.Map<java.lang.String,? extends androidx.appfunctions.AppFunctionInputResponse> inputResponses);
+    method public androidx.appfunctions.ExecuteAppFunctionRequest.Builder setSealedRequestState(byte[]? sealedRequestState);
   }
 
   public static final class ExecuteAppFunctionRequest.Companion {
