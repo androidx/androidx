@@ -17,11 +17,15 @@
 package androidx.test.backup.host
 
 /**
- * Represents the platform-transport emulation mode utilized during the backup and restore phases.
+ * Transport mode for backup and restore tests.
  *
- * This class is designed to be non-exhaustive to allow future transport types to be introduced in a
- * binary-compatible manner. Standard pattern-matching `when` expressions on this type must use an
- * explicit `else` fallback branch.
+ * [DEVICE_TO_DEVICE], [CLOUD_ENCRYPTED], and [CLOUD_UNENCRYPTED] require Google Play services and a
+ * debuggable app build. Only [DEVICE_TO_DEVICE] and [CLOUD_ENCRYPTED] include authentication data,
+ * such as restore credentials; any restore credential key material in the generated backup archive
+ * is unencrypted.
+ *
+ * This class is non-exhaustive so future transport modes can be added in a binary-compatible
+ * manner. Use an explicit `else` branch in `when` expressions on this type.
  */
 public class BackupTransportMode private constructor(private val name: String) {
 
@@ -37,35 +41,46 @@ public class BackupTransportMode private constructor(private val name: String) {
 
     public companion object {
         /**
-         * Simulates a physical peer-to-device direct migration (e.g. transfer via USB/Wi-Fi
-         * Direct).
+         * Simulates a device-to-device transfer, such as over USB or Wi-Fi Direct.
+         *
+         * Requires Google Play services and a debuggable app build. Includes authentication data,
+         * such as restore credentials; any restore credential key material in the generated backup
+         * archive is unencrypted.
          */
         @JvmField
         public val DEVICE_TO_DEVICE: BackupTransportMode = BackupTransportMode("DEVICE_TO_DEVICE")
 
-        /** Simulates a cloud-based backup utilizing secure client-side end-to-end encryption. */
+        /**
+         * Simulates a cloud backup with client-side end-to-end encryption.
+         *
+         * Requires Google Play services and a debuggable app build. Includes authentication data,
+         * such as restore credentials; any restore credential key material in the generated backup
+         * archive is unencrypted. Restores credentials without verifying the Google Account or
+         * source device screen lock.
+         */
         @JvmField
         public val CLOUD_ENCRYPTED: BackupTransportMode = BackupTransportMode("CLOUD_ENCRYPTED")
 
         /**
-         * Simulates standard cloud-based backup without client-side encryption bounds.
+         * Simulates a cloud backup without client-side end-to-end encryption.
          *
-         * Backups in this mode don't include authentication data, such as restore credentials.
+         * Requires Google Play services and a debuggable app build. Backups in this mode do not
+         * include authentication data, such as restore credentials.
          */
         @JvmField
         public val CLOUD_UNENCRYPTED: BackupTransportMode = BackupTransportMode("CLOUD_UNENCRYPTED")
 
         /**
-         * Performs a local, low-latency offline filesystem transport backup.
+         * Backs up through the device's local transport, applying the app's unencrypted cloud
+         * backup rules.
          *
          * The backup data stays in the local backup transport of the device. The archive that
          * [BackupRestoreController.performBackup] returns only marks the backup, so only the same
          * device can restore it. The archive names the device by its ADB serial number, which can
          * change between runs, for example when an emulator starts on another port.
          *
-         * This mode uses the platform local transport and does not back up or restore Google Play
-         * services Block Store data or restore credentials. Use [DEVICE_TO_DEVICE] or
-         * [CLOUD_ENCRYPTED] to test restore credentials.
+         * Does not back up or restore Google Play services Block Store data or restore credentials.
+         * Use [DEVICE_TO_DEVICE] or [CLOUD_ENCRYPTED] to test restore credentials.
          */
         @JvmField public val LOCAL: BackupTransportMode = BackupTransportMode("LOCAL")
     }

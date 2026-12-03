@@ -35,12 +35,18 @@ public interface BackupRestoreController : AutoCloseable {
          */
         @JvmField public val DEFAULT_INSTALL_OPTIONS: List<String> = listOf("-r", "-t", "-g")
 
-        /** Class name of the prebuilt action that seeds test data into app storage. */
+        /**
+         * Class name of [androidx.test.backup.actions.PopulateStorageAction], which seeds test data
+         * into app storage.
+         */
         @JvmField
         public val ACTION_POPULATE_STORAGE: String =
             "androidx.test.backup.actions.PopulateStorageAction"
 
-        /** Class name of the prebuilt action that verifies restored data in app storage. */
+        /**
+         * Class name of [androidx.test.backup.actions.AssertStorageAction], which verifies restored
+         * data in app storage.
+         */
         @JvmField
         public val ACTION_ASSERT_STORAGE: String =
             "androidx.test.backup.actions.AssertStorageAction"
@@ -164,10 +170,14 @@ public interface BackupRestoreController : AutoCloseable {
     /**
      * Captures an application backup archive using the specified transport mode.
      *
+     * Modes other than [BackupTransportMode.LOCAL] require Google Play services and a debuggable
+     * app build. Only [BackupTransportMode.DEVICE_TO_DEVICE] and
+     * [BackupTransportMode.CLOUD_ENCRYPTED] include authentication data, such as restore
+     * credentials; any restore credential key material in the generated archive is unencrypted.
+     *
      * When the app sets `android:allowBackup="false"`, only a
      * [BackupTransportMode.DEVICE_TO_DEVICE] backup succeeds, and only if the archive contains
-     * authentication data, such as a restore credential. In
-     * [BackupTransportMode.CLOUD_UNENCRYPTED], authentication data is excluded from the archive.
+     * authentication data, such as a restore credential.
      *
      * @param mode transport mode to test
      * @param outputDir directory where the backup archive is saved
@@ -188,6 +198,12 @@ public interface BackupRestoreController : AutoCloseable {
 
     /**
      * Restores application data from a backup archive.
+     *
+     * Restoring an archive created in a mode other than [BackupTransportMode.LOCAL] requires Google
+     * Play services and a debuggable app build. If the archive includes a restore credential,
+     * restoring replaces any existing restore credential for the app on this device.
+     * [BackupTransportMode.CLOUD_ENCRYPTED] restores credentials without verifying the Google
+     * Account or source device screen lock.
      *
      * Restores that skip app data because the app's backup is empty or `android:allowBackup` is
      * `false` still succeed if the archive contains authentication data, such as a restore
@@ -234,6 +250,10 @@ public interface BackupRestoreController : AutoCloseable {
     /**
      * Clears application sandbox data on the device via `pm clear`.
      *
+     * Also removes the app's restore credentials. On API level 34 and lower, Google Play services
+     * keeps them instead if the app was restored a few seconds earlier, for example by the previous
+     * test. Call [uninstallApp] or [reinstallApp] to always remove them.
+     *
      * @return this controller instance
      * @throws IOException if clearing application data fails
      */
@@ -267,8 +287,9 @@ public interface BackupRestoreController : AutoCloseable {
     /**
      * Uninstalls the target application from the device via `pm uninstall`, if it is installed.
      *
-     * The test APK stays installed. Until [installApk] or [reinstallApp] installs the app again,
-     * the calls that need it, such as [runOnDevice], [runBackupRestoreFlow] and [launchApp], fail.
+     * Always removes the app's data and restore credentials. The test APK stays installed. Until
+     * [installApk] or [reinstallApp] installs the app again, the calls that need it, such as
+     * [runOnDevice], [runBackupRestoreFlow] and [launchApp], fail.
      *
      * @return this controller instance
      * @throws IOException if uninstalling the application fails
@@ -531,9 +552,22 @@ public interface BackupRestoreController : AutoCloseable {
     /**
      * Captures an application backup archive asynchronously using the specified transport mode.
      *
+     * Waits up to 5 minutes for the backup to complete. Modes other than
+     * [BackupTransportMode.LOCAL] require Google Play services and a debuggable app build. Only
+     * [BackupTransportMode.DEVICE_TO_DEVICE] and [BackupTransportMode.CLOUD_ENCRYPTED] include
+     * authentication data, such as restore credentials; any restore credential key material in the
+     * generated archive is unencrypted.
+     *
+     * When the app sets `android:allowBackup="false"`, only a
+     * [BackupTransportMode.DEVICE_TO_DEVICE] backup succeeds, and only if the archive contains
+     * authentication data, such as a restore credential. The returned future fails with an
+     * [IOException] if the backup fails or times out, or if the app does not allow backups and has
+     * no authentication data to back up.
+     *
      * @param mode transport mode to test
      * @param outputDir directory where the backup archive is saved
-     * @return a [ListenableFuture] with the generated backup path
+     * @return a [ListenableFuture] with the generated backup path. A [BackupTransportMode.LOCAL]
+     *   archive only marks the backup, whose data stays on the device.
      */
     @CheckResult
     public fun performBackupAsync(
@@ -544,12 +578,24 @@ public interface BackupRestoreController : AutoCloseable {
     /**
      * Captures an application backup archive asynchronously using the specified transport mode.
      *
+     * Modes other than [BackupTransportMode.LOCAL] require Google Play services and a debuggable
+     * app build. Only [BackupTransportMode.DEVICE_TO_DEVICE] and
+     * [BackupTransportMode.CLOUD_ENCRYPTED] include authentication data, such as restore
+     * credentials; any restore credential key material in the generated archive is unencrypted.
+     *
+     * When the app sets `android:allowBackup="false"`, only a
+     * [BackupTransportMode.DEVICE_TO_DEVICE] backup succeeds, and only if the archive contains
+     * authentication data, such as a restore credential. The returned future fails with an
+     * [IOException] if the backup fails or times out, or if the app does not allow backups and has
+     * no authentication data to back up.
+     *
      * @param mode transport mode to test
      * @param outputDir directory where the backup archive is saved
      * @param timeout maximum duration to wait for the backup to complete. When it expires, the app
-     *   is force-stopped and the backup fails with an [IOException]. Must be positive, or the
-     *   returned future fails with an [IllegalArgumentException].
-     * @return a [ListenableFuture] with the generated backup path
+     *   is force-stopped and the returned future fails with an [IOException]. Must be positive, or
+     *   the returned future fails with an [IllegalArgumentException].
+     * @return a [ListenableFuture] with the generated backup path. A [BackupTransportMode.LOCAL]
+     *   archive only marks the backup, whose data stays on the device.
      */
     @CheckResult
     public fun performBackupAsync(
@@ -561,7 +607,21 @@ public interface BackupRestoreController : AutoCloseable {
     /**
      * Restores application data asynchronously from a backup archive.
      *
-     * @param backupFile backup archive generated by [performBackup]
+     * Waits up to 5 minutes for the restore to complete. Restoring an archive created in a mode
+     * other than [BackupTransportMode.LOCAL] requires Google Play services and a debuggable app
+     * build. If the archive includes a restore credential, restoring replaces any existing restore
+     * credential for the app on this device. [BackupTransportMode.CLOUD_ENCRYPTED] restores
+     * credentials without verifying the Google Account or source device screen lock.
+     *
+     * Restores that skip app data because the app's backup is empty or `android:allowBackup` is
+     * `false` still succeed if the archive contains authentication data, such as a restore
+     * credential, and Google Play services restores it to Block Store. The returned future fails
+     * with an [IOException] if the restore fails, times out, or restores neither app data nor
+     * authentication data, if Google Play services on the device is too old to restore
+     * [backupFile], or if [backupFile] is a [BackupTransportMode.LOCAL] archive of another app or
+     * of another device.
+     *
+     * @param backupFile backup archive generated by [performBackup] or [performBackupAsync]
      * @return a [ListenableFuture] with this controller instance
      */
     @CheckResult
@@ -570,10 +630,24 @@ public interface BackupRestoreController : AutoCloseable {
     /**
      * Restores application data asynchronously from a backup archive.
      *
-     * @param backupFile backup archive generated by [performBackup]
+     * Restoring an archive created in a mode other than [BackupTransportMode.LOCAL] requires Google
+     * Play services and a debuggable app build. If the archive includes a restore credential,
+     * restoring replaces any existing restore credential for the app on this device.
+     * [BackupTransportMode.CLOUD_ENCRYPTED] restores credentials without verifying the Google
+     * Account or source device screen lock.
+     *
+     * Restores that skip app data because the app's backup is empty or `android:allowBackup` is
+     * `false` still succeed if the archive contains authentication data, such as a restore
+     * credential, and Google Play services restores it to Block Store. The returned future fails
+     * with an [IOException] if the restore fails, times out, or restores neither app data nor
+     * authentication data, if Google Play services on the device is too old to restore
+     * [backupFile], or if [backupFile] is a [BackupTransportMode.LOCAL] archive of another app or
+     * of another device.
+     *
+     * @param backupFile backup archive generated by [performBackup] or [performBackupAsync]
      * @param timeout maximum duration to wait for the restore to complete. When it expires, the app
-     *   is force-stopped and the restore fails with an [IOException]. Must be positive, or the
-     *   returned future fails with an [IllegalArgumentException].
+     *   is force-stopped and the returned future fails with an [IOException]. Must be positive, or
+     *   the returned future fails with an [IllegalArgumentException].
      * @return a [ListenableFuture] with this controller instance
      */
     @CheckResult
@@ -615,6 +689,11 @@ public interface BackupRestoreController : AutoCloseable {
 
     /**
      * Clears application sandbox data asynchronously on the device.
+     *
+     * Also removes the app's restore credentials. On API level 34 and lower, Google Play services
+     * keeps them instead if the app was restored a few seconds earlier, for example by the previous
+     * test. Call [uninstallAppAsync] or [reinstallAppAsync] to always remove them. The returned
+     * future fails with an [IOException] if clearing application data fails.
      *
      * @return a [ListenableFuture] with this controller instance
      */
@@ -658,9 +737,10 @@ public interface BackupRestoreController : AutoCloseable {
     /**
      * Uninstalls the target application asynchronously from the device, if it is installed.
      *
-     * The test APK stays installed. Until [installApkAsync] or [reinstallAppAsync] installs the app
-     * again, the calls that need it, such as [runOnDeviceAsync], [runBackupRestoreFlowAsync] and
-     * [launchAppAsync], fail.
+     * Always removes the app's data and restore credentials. The test APK stays installed. Until
+     * [installApkAsync] or [reinstallAppAsync] installs the app again, the calls that need it, such
+     * as [runOnDeviceAsync], [runBackupRestoreFlowAsync] and [launchAppAsync], fail. The returned
+     * future fails with an [IOException] if uninstalling the application fails.
      *
      * @return a [ListenableFuture] with this controller instance
      */
