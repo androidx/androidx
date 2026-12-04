@@ -31,15 +31,17 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.assertTopPositionInRootIsEqualTo
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.MediumTest
 import androidx.wear.compose.foundation.lazy.TransformingLazyColumnState.Companion.OffsetToTriggerInitialPin
 import com.google.common.truth.Truth.assertThat
+import com.google.testing.junit.testparameterinjector.TestParameter
+import com.google.testing.junit.testparameterinjector.TestParameterInjector
 import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlin.test.Test
@@ -50,7 +52,7 @@ import org.junit.Rule
 import org.junit.runner.RunWith
 
 @MediumTest
-@RunWith(AndroidJUnit4::class)
+@RunWith(TestParameterInjector::class)
 class TransformingLazyColumnStateTest {
     @get:Rule val rule = createComposeRule()
 
@@ -417,7 +419,9 @@ class TransformingLazyColumnStateTest {
     }
 
     @Test
-    fun stateRestoration_withTransformedHeightInTransitionArea_restoresExactLayout() {
+    fun stateRestoration_withTransformedHeightInTransitionArea_restoresExactLayout(
+        @TestParameter reverseLayout: Boolean
+    ) {
         val restorationTester = StateRestorationTester(rule)
         val containerHeightPx = 300
         val itemHeightPx = 160
@@ -431,24 +435,26 @@ class TransformingLazyColumnStateTest {
             scope = rememberCoroutineScope()
             with(rule.density) {
                 TransformingLazyColumn(
-                    modifier = Modifier.requiredHeight(containerHeightPx.toDp()),
+                    modifier =
+                        Modifier.requiredHeight(containerHeightPx.toDp()).testTag(lazyListTag),
                     state = state,
+                    reverseLayout = reverseLayout,
                     verticalArrangement = Arrangement.spacedBy(0.dp),
                 ) {
-                    items(itemsCount) {
+                    items(itemsCount) { index ->
                         Spacer(
                             modifier =
-                                Modifier.requiredHeight(itemHeightPx.toDp()).transformedHeight {
-                                    height,
-                                    progress ->
-                                    val centerFraction =
-                                        (progress.topOffsetFraction +
-                                            progress.bottomOffsetFraction) / 2f
-                                    val edgeDist =
-                                        (abs(centerFraction - 0.5f) - 0.05f).coerceAtLeast(0f)
-                                    val scale = (1f - edgeDist * 2f).coerceIn(0.5f, 1f)
-                                    (height * scale).roundToInt().coerceAtLeast(1)
-                                }
+                                Modifier.requiredHeight(itemHeightPx.toDp())
+                                    .testTag("item_$index")
+                                    .transformedHeight { height, progress ->
+                                        val centerFraction =
+                                            (progress.topOffsetFraction +
+                                                progress.bottomOffsetFraction) / 2f
+                                        val edgeDist =
+                                            (abs(centerFraction - 0.5f) - 0.05f).coerceAtLeast(0f)
+                                        val scale = (1f - edgeDist * 2f).coerceIn(0.5f, 1f)
+                                        (height * scale).roundToInt().coerceAtLeast(1)
+                                    }
                         )
                     }
                 }
@@ -463,6 +469,7 @@ class TransformingLazyColumnStateTest {
         var savedTransformedHeight = Int.MIN_VALUE
         rule.runOnIdle {
             val item = state.layoutInfo.visibleItems.first { it.index == targetIndex }
+            assertThat(state.layoutInfo.reverseLayout).isEqualTo(reverseLayout)
             assertThat(state.anchorItemIndex).isEqualTo(targetIndex)
             assertThat(state.anchorItemScrollOffset).isEqualTo(targetScrollOffset)
             assertThat(item.transformedHeight).isLessThan(itemHeightPx)
@@ -471,16 +478,103 @@ class TransformingLazyColumnStateTest {
             savedItemOffset = item.offset
             savedTransformedHeight = item.transformedHeight
         }
+        val tolerancePx = with(rule.density) { 1.dp.toPx() }
+        val expectedVisualTopPx =
+            if (reverseLayout) {
+                (containerHeightPx - savedItemOffset - savedTransformedHeight).toFloat()
+            } else {
+                savedItemOffset.toFloat()
+            }
+        val listBoundsBefore = rule.onNodeWithTag(lazyListTag).getUnclippedBoundsInRoot()
+        val savedVisualBounds = rule.onNodeWithTag("item_$targetIndex").getUnclippedBoundsInRoot()
+        val savedVisualTopPx =
+            with(rule.density) { (savedVisualBounds.top - listBoundsBefore.top).toPx() }
+        assertThat(savedVisualTopPx).isWithin(tolerancePx).of(expectedVisualTopPx)
 
         restorationTester.emulateSavedInstanceStateRestore()
 
         rule.runOnIdle {
             val restoredItem = state.layoutInfo.visibleItems.first { it.index == targetIndex }
+            assertThat(state.layoutInfo.reverseLayout).isEqualTo(reverseLayout)
             assertThat(state.anchorItemIndex).isEqualTo(savedAnchorIndex)
             assertThat(state.anchorItemScrollOffset).isEqualTo(savedAnchorScrollOffset)
             assertThat(restoredItem.offset).isEqualTo(savedItemOffset)
             assertThat(restoredItem.transformedHeight).isEqualTo(savedTransformedHeight)
         }
+        val listBoundsAfter = rule.onNodeWithTag(lazyListTag).getUnclippedBoundsInRoot()
+        val restoredVisualBounds =
+            rule.onNodeWithTag("item_$targetIndex").getUnclippedBoundsInRoot()
+        val restoredVisualTopPx =
+            with(rule.density) { (restoredVisualBounds.top - listBoundsAfter.top).toPx() }
+        assertThat(restoredVisualTopPx).isWithin(tolerancePx).of(expectedVisualTopPx)
+        assertThat(with(rule.density) { (restoredVisualBounds.top - savedVisualBounds.top).toPx() })
+            .isWithin(tolerancePx)
+            .of(0f)
+        assertThat(
+                with(rule.density) {
+                    (restoredVisualBounds.bottom - savedVisualBounds.bottom).toPx()
+                }
+            )
+            .isWithin(tolerancePx)
+            .of(0f)
+    }
+
+    @Test
+    fun stateRestoration_defaultState_pinsToStart(@TestParameter reverseLayout: Boolean) {
+        val restorationTester = StateRestorationTester(rule)
+        val containerHeightPx = 300
+        val itemHeightPx = 100
+        lateinit var state: TransformingLazyColumnState
+
+        restorationTester.setContent {
+            state = rememberTransformingLazyColumnState()
+            with(rule.density) {
+                TransformingLazyColumn(
+                    modifier =
+                        Modifier.requiredHeight(containerHeightPx.toDp()).testTag(lazyListTag),
+                    state = state,
+                    reverseLayout = reverseLayout,
+                    verticalArrangement = Arrangement.spacedBy(0.dp),
+                ) {
+                    items(itemsCount) { index ->
+                        Spacer(
+                            modifier =
+                                Modifier.requiredHeight(itemHeightPx.toDp()).testTag("item_$index")
+                        )
+                    }
+                }
+            }
+        }
+
+        fun assertPinnedToStart() {
+            rule.runOnIdle {
+                assertThat(state.layoutInfo.reverseLayout).isEqualTo(reverseLayout)
+                assertThat(state.canScrollBackward).isFalse()
+                assertThat(state.canScrollForward).isTrue()
+                val firstItem = state.layoutInfo.visibleItems.first()
+                assertThat(firstItem.index).isEqualTo(0)
+                assertThat(firstItem.offset).isEqualTo(0)
+            }
+            val tolerance = 1.dp
+            val listBounds = rule.onNodeWithTag(lazyListTag).getUnclippedBoundsInRoot()
+            val item0Bounds = rule.onNodeWithTag("item_0").getUnclippedBoundsInRoot()
+            val item1Bounds = rule.onNodeWithTag("item_1").getUnclippedBoundsInRoot()
+            if (reverseLayout) {
+                assertThat(item0Bounds.bottom - listBounds.bottom).isAtLeast(-tolerance)
+                assertThat(item0Bounds.bottom - listBounds.bottom).isAtMost(tolerance)
+                assertThat(item0Bounds.top).isGreaterThan(item1Bounds.top)
+            } else {
+                assertThat(item0Bounds.top - listBounds.top).isAtLeast(-tolerance)
+                assertThat(item0Bounds.top - listBounds.top).isAtMost(tolerance)
+                assertThat(item0Bounds.top).isLessThan(item1Bounds.top)
+            }
+        }
+
+        assertPinnedToStart()
+
+        restorationTester.emulateSavedInstanceStateRestore()
+
+        assertPinnedToStart()
     }
 
     private fun setupLazyColumn(itemsCount: Int, itemsPerPage: Int): TransformingLazyColumnState {

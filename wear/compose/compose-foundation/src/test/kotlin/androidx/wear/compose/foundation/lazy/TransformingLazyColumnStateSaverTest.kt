@@ -29,26 +29,25 @@ class TransformingLazyColumnStateSaverTest {
 
     @Test
     fun saveAndRestoreState() {
-        val original = TransformingLazyColumnState(2, 10)
-        val saved = with(TransformingLazyColumnState.Saver) { allowingScope.save(original) }
-        if (saved == null) {
-            fail("Saved state should not be null")
-            return
-        }
-        val restored =
-            TransformingLazyColumnState.Saver.restore(saved)
-                ?: run {
-                    fail("Restored state should not be null")
-                    return
-                }
-
-        assertThat(restored.anchorItemIndex).isEqualTo(original.anchorItemIndex)
-        assertThat(restored.anchorItemScrollOffset).isEqualTo(original.anchorItemScrollOffset)
+        assertRoundTrip(TransformingLazyColumnState(2, 10))
     }
 
     @Test
     fun saveAndRestoreStateInitialState() {
-        val original = TransformingLazyColumnState(0, 0)
+        assertRoundTrip(TransformingLazyColumnState(0, 0))
+    }
+
+    @Test
+    fun saveAndRestoreNegativeAnchorScrollOffset() {
+        assertRoundTrip(
+            TransformingLazyColumnState(
+                initialAnchorItemIndex = 3,
+                initialAnchorItemScrollOffset = -42,
+            )
+        )
+    }
+
+    private fun assertRoundTrip(original: TransformingLazyColumnState) {
         val saved = with(TransformingLazyColumnState.Saver) { allowingScope.save(original) }
         if (saved == null) {
             fail("Saved state should not be null")

@@ -23,16 +23,11 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.graphics.GraphicsContext
-import androidx.compose.ui.graphics.GraphicsLayerScope
 import androidx.compose.ui.graphics.layer.GraphicsLayer
-import androidx.compose.ui.layout.AlignmentLine
 import androidx.compose.ui.layout.MeasureResult
-import androidx.compose.ui.layout.Placeable
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.IntOffset
-import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.wear.compose.foundation.lazy.layout.LazyLayoutItemAnimator
@@ -2323,6 +2318,205 @@ class TransformingLazyColumnContentPaddingMeasurementStrategyTest {
         }
     }
 
+    @Test
+    fun midListScroll_withConstantTransformAcrossViewport_shiftsVisibleItemsByScrollDelta() {
+        val itemHeights = List(9) { 30 }
+        val transformedHeight: (Int, TransformingLazyColumnItemScrollProgress) -> Int =
+            { measuredHeight, _ ->
+                (measuredHeight * 0.8f).roundToInt().coerceAtLeast(1)
+            }
+
+        val initial =
+            strategy.measure(
+                itemHeights = itemHeights,
+                transformedHeight = transformedHeight,
+                verticalArrangement = Arrangement.spacedBy(0.dp),
+                anchorItemIndex = 4,
+            )
+        val settled =
+            strategy.measure(
+                itemHeights = itemHeights,
+                transformedHeight = transformedHeight,
+                verticalArrangement = Arrangement.spacedBy(0.dp),
+                anchorItemKey = initial.anchorItemKey,
+                anchorItemIndex = initial.anchorItemIndex,
+                anchorItemScrollOffset = initial.anchorItemScrollOffset,
+                lastMeasuredAnchorItemHeight = initial.lastMeasuredItemHeight,
+            )
+        val settledAnchor = settled.visibleItems.first { it.index == 4 }
+        val settledOffsetsByIndex = settled.visibleItems.associate { it.index to it.offset }
+
+        // Small mid-list scroll with a constant transform across the viewport shifts every visible
+        // item by exactly the scroll delta while keeping transformedHeight unchanged.
+        val scrolled =
+            strategy.measure(
+                itemHeights = itemHeights,
+                transformedHeight = transformedHeight,
+                verticalArrangement = Arrangement.spacedBy(0.dp),
+                anchorItemKey = settled.anchorItemKey,
+                anchorItemIndex = settled.anchorItemIndex,
+                anchorItemScrollOffset = settled.anchorItemScrollOffset,
+                lastMeasuredAnchorItemHeight = settled.lastMeasuredItemHeight,
+                scrollToBeConsumed = -2f,
+            )
+
+        assertThat(scrolled.anchorItemIndex).isEqualTo(4)
+        val scrolledAnchor = scrolled.visibleItems.first { it.index == 4 }
+        assertThat(scrolledAnchor.scrollProgress).isNotEqualTo(settledAnchor.scrollProgress)
+        assertThat(scrolledAnchor.transformedHeight).isEqualTo(settledAnchor.transformedHeight)
+        assertThat(scrolled.visibleItems.map { it.index })
+            .isEqualTo(settled.visibleItems.map { it.index })
+        for (item in scrolled.visibleItems) {
+            assertWithMessage("item ${item.index} offset")
+                .that(item.offset)
+                .isEqualTo(settledOffsetsByIndex.getValue(item.index) - 2)
+        }
+        scrolled.assertContiguousVisibleItems()
+        scrolled.checkLayoutIsCorrect()
+    }
+
+    @Test
+    fun midListScroll_whenAnchorTransformedHeightChanges_recomputesNeighborsWithoutOverlap() {
+        val itemHeights = List(11) { 60 }
+        val transformedHeight: (Int, TransformingLazyColumnItemScrollProgress) -> Int =
+            { measuredHeight, progress ->
+                val scale = (0.6f + 0.4f * progress.topOffsetFraction).coerceIn(0.6f, 1f)
+                (measuredHeight * scale).roundToInt().coerceAtLeast(1)
+            }
+
+        val initial =
+            strategy.measure(
+                itemHeights = itemHeights,
+                transformedHeight = transformedHeight,
+                verticalArrangement = Arrangement.spacedBy(0.dp),
+                anchorItemIndex = 5,
+            )
+        val settled =
+            strategy.measure(
+                itemHeights = itemHeights,
+                transformedHeight = transformedHeight,
+                verticalArrangement = Arrangement.spacedBy(0.dp),
+                anchorItemKey = initial.anchorItemKey,
+                anchorItemIndex = initial.anchorItemIndex,
+                anchorItemScrollOffset = initial.anchorItemScrollOffset,
+                lastMeasuredAnchorItemHeight = initial.lastMeasuredItemHeight,
+            )
+        assertThat(settled.anchorItemIndex).isEqualTo(5)
+        val anchorBefore = settled.visibleItems.first { it.index == settled.anchorItemIndex }
+        val nextBefore = settled.visibleItems.first { it.index == 6 }
+
+        val scrolled =
+            strategy.measure(
+                itemHeights = itemHeights,
+                transformedHeight = transformedHeight,
+                verticalArrangement = Arrangement.spacedBy(0.dp),
+                anchorItemKey = settled.anchorItemKey,
+                anchorItemIndex = settled.anchorItemIndex,
+                anchorItemScrollOffset = settled.anchorItemScrollOffset,
+                lastMeasuredAnchorItemHeight = settled.lastMeasuredItemHeight,
+                scrollToBeConsumed = -6f,
+            )
+
+        assertThat(scrolled.anchorItemIndex).isEqualTo(5)
+        val anchorAfter = scrolled.visibleItems.first { it.index == scrolled.anchorItemIndex }
+        assertThat(anchorAfter.transformedHeight).isNotEqualTo(anchorBefore.transformedHeight)
+        // Neighbors must adjust to anchor 5's updated transformedHeight rather than shifting by
+        // the raw scroll delta alone and leaving a gap or overlap.
+        val nextAfter = scrolled.visibleItems.first { it.index == 6 }
+        assertThat(nextAfter.offset).isEqualTo(anchorAfter.offset + anchorAfter.transformedHeight)
+        assertThat(nextAfter.offset).isNotEqualTo(nextBefore.offset - 6)
+        scrolled.assertContiguousVisibleItems()
+        scrolled.checkLayoutIsCorrect()
+    }
+
+    @Test
+    fun firstLayoutItemProvider_scaledItemAtItemEdgeEnd_pinsItemAtEndOffset() {
+        val targetBottomOffset = screenHeight - 10
+        val provider = TransformingLazyColumnFirstLayoutItemProvider { _ ->
+            TransformingLazyColumnFirstLayoutItemProvider.ItemInfo(
+                index = 7,
+                itemEdge = TransformingLazyColumnFirstLayoutItemProvider.ItemEdge.End,
+                offset = targetBottomOffset,
+            )
+        }
+        val strategyWithProvider = measurementStrategy(firstLayoutItemProvider = provider)
+        val transformedHeight: (Int, TransformingLazyColumnItemScrollProgress) -> Int =
+            { measuredHeight, progress ->
+                val t = ((1f - progress.topOffsetFraction) / 0.5f).coerceIn(0f, 1f)
+                val scale = 0.3f + 0.7f * t * t
+                (measuredHeight * scale).roundToInt()
+            }
+
+        val result =
+            strategyWithProvider.measure(
+                itemHeights = List(10) { 30 },
+                transformedHeight = transformedHeight,
+                verticalArrangement = Arrangement.spacedBy(0.dp),
+            )
+
+        val item7 = result.visibleItems.first { it.index == 7 }
+        assertThat(item7.transformedHeight).isLessThan(item7.measuredHeight)
+        assertThat(abs(item7.offset + item7.transformedHeight - targetBottomOffset)).isAtMost(1)
+        result.assertContiguousVisibleItems()
+        result.checkLayoutIsCorrect()
+    }
+
+    @Test
+    fun firstLayoutItemProvider_scaledItemAtItemEdgeEndWithScrollDelta_movesCenterItemLinearly() {
+        val itemSize = 20
+        val items = List(6) { "$it" }
+        // Pin item 5's bottom to screenHeight + 10 (below the viewport) where it shrinks from 20px
+        // to 15px, leaving unscaled item 2 covering the 50px viewport center.
+        val provider = TransformingLazyColumnFirstLayoutItemProvider { _ ->
+            TransformingLazyColumnFirstLayoutItemProvider.ItemInfo(
+                key = "5",
+                index = 5,
+                itemEdge = TransformingLazyColumnFirstLayoutItemProvider.ItemEdge.End,
+                offset = screenHeight + 10,
+            )
+        }
+        val strategyWithProvider = measurementStrategy(firstLayoutItemProvider = provider)
+        val transformedHeight: (Int, TransformingLazyColumnItemScrollProgress) -> Int =
+            { height, progress ->
+                if (progress.isSpecified && progress.bottomOffsetFraction >= 1.08f) {
+                    15
+                } else {
+                    height
+                }
+            }
+
+        val baseline =
+            strategyWithProvider.measure(
+                itemHeights = List(items.size) { itemSize },
+                keys = items,
+                transformedHeight = transformedHeight,
+                verticalArrangement = Arrangement.spacedBy(0.dp),
+            )
+        val scrolled =
+            strategyWithProvider.measure(
+                itemHeights = List(items.size) { itemSize },
+                keys = items,
+                transformedHeight = transformedHeight,
+                verticalArrangement = Arrangement.spacedBy(0.dp),
+                scrollToBeConsumed = -10f,
+            )
+
+        val baselineCenterItem = baseline.visibleItems.first { it.index == 2 }
+        val scrolledCenterItem = scrolled.visibleItems.first { it.index == 2 }
+        assertThat(baselineCenterItem.offset).isEqualTo(35)
+        assertThat(scrolledCenterItem.offset).isEqualTo(baselineCenterItem.offset - 10)
+        assertThat(scrolled.visibleItems.first { it.index == 3 }.offset)
+            .isEqualTo(baseline.visibleItems.first { it.index == 3 }.offset - 10)
+
+        val baselineBoundItem = baseline.visibleItems.first { it.index == 5 }
+        val scrolledBoundItem = scrolled.visibleItems.first { it.index == 5 }
+        assertThat(baselineBoundItem.transformedHeight).isEqualTo(15)
+        assertThat(scrolledBoundItem.transformedHeight).isEqualTo(20)
+        assertThat(scrolledBoundItem.offset).isEqualTo(baselineBoundItem.offset - 10)
+        scrolled.assertContiguousVisibleItems()
+        scrolled.checkLayoutIsCorrect()
+    }
+
     private fun TransformingLazyColumnMeasureResult.assertContiguousVisibleItems(
         spacingPx: Int = 0
     ) {
@@ -2419,42 +2613,6 @@ class TransformingLazyColumnContentPaddingMeasurementStrategyTest {
                 }
             },
         )
-
-    private class EmptyPlaceable(
-        width: Int,
-        height: Int,
-        val transformedHeight: ((Int, TransformingLazyColumnItemScrollProgress) -> Int)?,
-        val minimumTopContentPadding: Dp?,
-        val minimumBottomContentPadding: Dp?,
-    ) : Placeable() {
-        init {
-            measuredSize = IntSize(width, height)
-        }
-
-        override fun get(alignmentLine: AlignmentLine): Int = AlignmentLine.Unspecified
-
-        override fun placeAt(
-            position: IntOffset,
-            zIndex: Float,
-            layerBlock: (GraphicsLayerScope.() -> Unit)?,
-        ) {}
-
-        override val parentData: Any?
-            get() =
-                if (
-                    transformedHeight != null ||
-                        minimumTopContentPadding != null ||
-                        minimumBottomContentPadding != null
-                ) {
-                    TransformingLazyColumnParentData(
-                        heightProvider = transformedHeight,
-                        minimumTopContentPadding = minimumTopContentPadding,
-                        minimumBottomContentPadding = minimumBottomContentPadding,
-                    )
-                } else {
-                    null
-                }
-    }
 
     private fun makeMeasuredItemProvider(
         itemHeights: List<Int>,

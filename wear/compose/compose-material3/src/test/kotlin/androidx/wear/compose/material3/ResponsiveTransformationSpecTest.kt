@@ -19,16 +19,30 @@ package androidx.wear.compose.material3
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.Easing
 import androidx.compose.animation.core.LinearEasing
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.GraphicsLayerScope
+import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.painter.ColorPainter
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.wear.compose.foundation.lazy.TransformingLazyColumnItemScrollProgress
 import androidx.wear.compose.material3.lazy.ResponsiveTransformationSpec
 import androidx.wear.compose.material3.lazy.ResponsiveTransformationSpecImpl
+import androidx.wear.compose.material3.lazy.TransformationSpec
 import androidx.wear.compose.material3.lazy.TransformationVariableSpec
+import androidx.wear.compose.material3.lazy.TransformedContainerPainterScope
+import androidx.wear.compose.material3.lazy.TransitionAreaProgress
+import androidx.wear.compose.material3.lazy.lerp
 import androidx.wear.compose.material3.lazy.responsiveTransformationSpec
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertSame
+import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.junit.runners.JUnit4
@@ -302,6 +316,269 @@ class ResponsiveTransformationSpecTest {
         assertNotEquals(spec192, spec220)
         assertNotEquals(spec192.hashCode(), spec220.hashCode())
         assertNotEquals(specScaleA.hashCode(), specScaleB.hashCode())
+    }
+
+    @Test
+    fun transitionAreaProgress_zonesAndClamping() {
+        assertFalse(TransitionAreaProgress.None.isInTopTransitionArea)
+        assertEquals(1f, TransitionAreaProgress.None.progress, EPSILON)
+
+        val topNegative = TransitionAreaProgress.Top(-0.2f)
+        assertTrue(topNegative.isInTopTransitionArea)
+        assertEquals(-0.2f, topNegative.progress, EPSILON)
+
+        val topStart = TransitionAreaProgress.Top(0f)
+        assertTrue(topStart.isInTopTransitionArea)
+        assertEquals(0f, topStart.progress, EPSILON)
+
+        val topMid = TransitionAreaProgress.Top(0.4f)
+        assertTrue(topMid.isInTopTransitionArea)
+        assertEquals(0.4f, topMid.progress, EPSILON)
+
+        val topClamped = TransitionAreaProgress.Top(1.5f)
+        assertFalse(topClamped.isInTopTransitionArea)
+        assertEquals(1f, topClamped.progress, EPSILON)
+
+        val bottomNegative = TransitionAreaProgress.Bottom(-0.2f)
+        assertFalse(bottomNegative.isInTopTransitionArea)
+        assertEquals(-0.2f, bottomNegative.progress, EPSILON)
+
+        val bottomStart = TransitionAreaProgress.Bottom(0f)
+        assertFalse(bottomStart.isInTopTransitionArea)
+        assertEquals(0f, bottomStart.progress, EPSILON)
+
+        val bottomMid = TransitionAreaProgress.Bottom(0.3f)
+        assertFalse(bottomMid.isInTopTransitionArea)
+        assertEquals(0.3f, bottomMid.progress, EPSILON)
+
+        val bottomClamped = TransitionAreaProgress.Bottom(1.5f)
+        assertFalse(bottomClamped.isInTopTransitionArea)
+        assertEquals(1f, bottomClamped.progress, EPSILON)
+    }
+
+    @Test
+    fun responsiveSpec_tallItem_clampsTransitionAreaToPreventOverlap() {
+        // Large transition area (0.8f) exceeds half of (screen + tall item height); the overlap
+        // guard caps scalingLine to (1 + relativeItemHeight) / 2 = (1 + 0.4) / 2 = 0.7f.
+        val spec =
+            ResponsiveTransformationSpec.smallScreen(
+                minElementHeightFraction = 0.2f,
+                maxElementHeightFraction = 0.4f,
+                minTransitionAreaHeightFraction = 0.4f,
+                maxTransitionAreaHeightFraction = 0.8f,
+                easing = LinearEasing,
+                scale = TransformationVariableSpec(topValue = 0.2f, targetValue = 1.0f),
+            ) as ResponsiveTransformationSpecImpl
+
+        // Symmetric tall item at top = 0.3, bottom = 0.7: both top (0.7 / 0.7 = 1.0) and bottom
+        // ((1 - 0.3) / 0.7 = 1.0) reach targetValue cleanly.
+        val centeredTall = TransformingLazyColumnItemScrollProgress(0.3f, 0.7f)
+        assertEquals(100, spec.getTransformedHeight(100, centeredTall))
+
+        // Tall item shifted slightly above center (top = 0.1, bottom = 0.5 -> bottomFraction <
+        // 1 - topFraction): scalingLine = 0.7f -> TransitionAreaProgress.Top(0.5 / 0.7) ->
+        // scale = 0.2 + 0.8 * (5 / 7) = 0.7714... -> ceil(77.14) = 78.
+        val topShiftedTall = TransformingLazyColumnItemScrollProgress(0.1f, 0.5f)
+        assertEquals(78, spec.getTransformedHeight(100, topShiftedTall))
+    }
+
+    @Test
+    fun transitionAreaProgress_compute_respectsZonesCustomTargetAsymmetryAndEasing() {
+        val variable =
+            TransformationVariableSpec(
+                topValue = 0.2f,
+                targetValue = 0.8f,
+                bottomValue = 0.4f,
+                transformationZoneEnterFraction = 0.2f,
+                transformationZoneExitFraction = 0.6f,
+            )
+        val quadraticEasing = Easing { it * it }
+
+        // Top zone: negative progress (-0.2 -> 0f), before enter (0.1 -> 0f), midpoint (0.4 ->
+        // t=0.5, eased=0.25), after exit (0.8 -> 1f).
+        assertEquals(
+            0.2f,
+            TransitionAreaProgress.Top(-0.2f).compute(variable, LinearEasing),
+            EPSILON,
+        )
+        assertEquals(
+            0.2f,
+            TransitionAreaProgress.Top(0.1f).compute(variable, quadraticEasing),
+            EPSILON,
+        )
+        assertEquals(
+            0.35f,
+            TransitionAreaProgress.Top(0.4f).compute(variable, quadraticEasing),
+            EPSILON,
+        )
+        assertEquals(
+            0.8f,
+            TransitionAreaProgress.Top(0.8f).compute(variable, quadraticEasing),
+            EPSILON,
+        )
+
+        // Bottom zone uses bottomValue = 0.4f.
+        assertEquals(
+            0.4f,
+            TransitionAreaProgress.Bottom(-0.2f).compute(variable, LinearEasing),
+            EPSILON,
+        )
+        assertEquals(
+            0.4f,
+            TransitionAreaProgress.Bottom(0.1f).compute(variable, quadraticEasing),
+            EPSILON,
+        )
+        assertEquals(
+            0.5f,
+            TransitionAreaProgress.Bottom(0.4f).compute(variable, quadraticEasing),
+            EPSILON,
+        )
+        assertEquals(
+            0.8f,
+            TransitionAreaProgress.Bottom(0.8f).compute(variable, quadraticEasing),
+            EPSILON,
+        )
+    }
+
+    @Test
+    fun transformationVariableSpec_copyEqualsAndHashCode() {
+        val base = TransformationVariableSpec(0.2f, 0.8f, 0.4f, 0.1f, 0.9f)
+        val copy = base.copy(bottomValue = 0.5f)
+        assertEquals(base, base.copy())
+        assertEquals(base.hashCode(), base.copy().hashCode())
+        assertFalse(base.equals(null))
+        assertFalse(base.equals("other"))
+        assertNotEquals(base, copy)
+        assertEquals(0.5f, copy.bottomValue, EPSILON)
+        assertNotEquals(base, base.copy(topValue = 0.3f))
+        assertNotEquals(base, base.copy(targetValue = 0.7f))
+        assertNotEquals(base, base.copy(transformationZoneEnterFraction = 0.2f))
+        assertNotEquals(base, base.copy(transformationZoneExitFraction = 0.8f))
+    }
+
+    @Test
+    fun transformationVariableSpec_lerp() {
+        val base = TransformationVariableSpec(0.2f, 0.8f, 0.4f, 0.1f, 0.9f)
+        val end = TransformationVariableSpec(0.6f, 1.0f, 0.8f, 0.3f, 0.5f)
+        assertEquals(base, lerp(base, end, 0f))
+        assertEquals(end, lerp(base, end, 1f))
+        val mid = lerp(base, end, 0.5f)
+        assertEquals(0.4f, mid.topValue, EPSILON)
+        assertEquals(0.9f, mid.targetValue, EPSILON)
+        assertEquals(0.6f, mid.bottomValue, EPSILON)
+        assertEquals(0.2f, mid.transformationZoneEnterFraction, EPSILON)
+        assertEquals(0.7f, mid.transformationZoneExitFraction, EPSILON)
+    }
+
+    @Test
+    fun transformationVariableSpec_invalidZoneFractions_throwsIllegalArgumentException() {
+        assertThrows(IllegalArgumentException::class.java) {
+            TransformationVariableSpec(0.5f, transformationZoneEnterFraction = -0.1f)
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            TransformationVariableSpec(0.5f, transformationZoneEnterFraction = 1.1f)
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            TransformationVariableSpec(0.5f, transformationZoneExitFraction = -0.1f)
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            TransformationVariableSpec(0.5f, transformationZoneExitFraction = 1.1f)
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            TransformationVariableSpec(
+                0.5f,
+                transformationZoneEnterFraction = 0.6f,
+                transformationZoneExitFraction = 0.6f,
+            )
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            TransformationVariableSpec(
+                0.5f,
+                transformationZoneEnterFraction = 0.7f,
+                transformationZoneExitFraction = 0.3f,
+            )
+        }
+    }
+
+    @Test
+    fun noOpTransformationSpec_preservesHeightAndLeavesGraphicsLayerNeutral() {
+        val noOp: TransformationSpec = ResponsiveTransformationSpec.NoOpTransformationSpec
+        val edgeProgress = TransformingLazyColumnItemScrollProgress(0.0f, 0.2f)
+        assertEquals(120, noOp.getTransformedHeight(120, edgeProgress))
+
+        val contentLayer =
+            GraphicsLayerScope().apply { with(noOp) { applyContentTransformation(edgeProgress) } }
+        val containerLayer =
+            GraphicsLayerScope().apply {
+                with(noOp) { applyContainerTransformation(edgeProgress) }
+            }
+        assertEquals(CompositingStrategy.Auto, contentLayer.compositingStrategy)
+        assertEquals(CompositingStrategy.Auto, containerLayer.compositingStrategy)
+        assertEquals(1f, contentLayer.alpha, EPSILON)
+        assertEquals(1f, containerLayer.alpha, EPSILON)
+        assertEquals(1f, containerLayer.scaleX, EPSILON)
+        assertEquals(1f, containerLayer.scaleY, EPSILON)
+        assertEquals(0f, containerLayer.translationY, EPSILON)
+
+        val originalPainter = ColorPainter(Color.Red)
+        val painterScope =
+            object : TransformedContainerPainterScope {
+                override val DrawScope.scrollProgress
+                    get() = edgeProgress
+
+                override val DrawScope.itemHeight
+                    get() = 50f
+            }
+        val returnedPainter =
+            with(noOp) {
+                painterScope.createTransformedContainerPainter(
+                    painter = originalPainter,
+                    shape = RectangleShape,
+                    border = BorderStroke(1.dp, Color.White),
+                )
+            }
+        assertSame(originalPainter, returnedPainter)
+    }
+
+    @Test
+    fun responsiveTransformationSpec_unspecifiedScrollProgress_returnsUnscaledHeightAndNeutralLayer() {
+        val defaultSpec = ResponsiveTransformationSpec.smallScreen()
+        val unspecified = TransformingLazyColumnItemScrollProgress.Unspecified
+        assertEquals(140, defaultSpec.getTransformedHeight(140, unspecified))
+
+        // Use non-identity targetValues so removing the `if (scrollProgress.isUnspecified) return`
+        // guard would mutate alpha/scale/translationY as well as compositingStrategy.
+        val customTargetSpec =
+            ResponsiveTransformationSpec.smallScreen(
+                containerAlpha = TransformationVariableSpec(topValue = 0.5f, targetValue = 0.7f),
+                contentAlpha = TransformationVariableSpec(topValue = 0.5f, targetValue = 0.6f),
+                scale = TransformationVariableSpec(topValue = 0.5f, targetValue = 0.8f),
+            )
+        val contentLayer =
+            GraphicsLayerScope().apply {
+                with(customTargetSpec) { applyContentTransformation(unspecified) }
+            }
+        val containerLayer =
+            GraphicsLayerScope().apply {
+                with(customTargetSpec) { applyContainerTransformation(unspecified) }
+            }
+        assertEquals(CompositingStrategy.Auto, contentLayer.compositingStrategy)
+        assertEquals(CompositingStrategy.Auto, containerLayer.compositingStrategy)
+        assertEquals(1f, contentLayer.alpha, EPSILON)
+        assertEquals(1f, containerLayer.alpha, EPSILON)
+        assertEquals(1f, containerLayer.scaleX, EPSILON)
+        assertEquals(1f, containerLayer.scaleY, EPSILON)
+        assertEquals(0f, containerLayer.translationY, EPSILON)
+    }
+
+    @Test
+    fun responsiveTransformationSpecImpl_invalidFractions_throwsIllegalArgumentException() {
+        assertThrows(IllegalArgumentException::class.java) {
+            ResponsiveTransformationSpec.smallScreen(
+                minElementHeightFraction = 0.6f,
+                maxElementHeightFraction = 0.2f,
+            )
+        }
     }
 
     private val EPSILON = 1e-5f

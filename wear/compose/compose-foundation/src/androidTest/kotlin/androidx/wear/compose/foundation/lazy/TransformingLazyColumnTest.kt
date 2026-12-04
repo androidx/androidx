@@ -17,6 +17,7 @@
 package androidx.wear.compose.foundation.lazy
 
 import android.os.Build
+import androidx.compose.foundation.OverscrollEffect
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.FlingBehavior
@@ -68,6 +69,7 @@ import androidx.compose.ui.layout.SubcomposeLayout
 import androidx.compose.ui.layout.SubcomposeLayoutState
 import androidx.compose.ui.layout.SubcomposeSlotReusePolicy
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.node.DelegatableNode
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
@@ -83,12 +85,12 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performRotaryScrollInput
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeDown
 import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.test.swipeWithVelocity
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
-import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.MediumTest
 import androidx.test.filters.SdkSuppress
 import androidx.wear.compose.foundation.ExperimentalWearFoundationApi
@@ -106,6 +108,8 @@ import androidx.wear.compose.foundation.rotary.ThresholdHandler
 import androidx.wear.compose.foundation.rotary.TransformingLazyColumnSnapHandler
 import com.google.common.truth.Truth.assertThat
 import com.google.common.truth.Truth.assertWithMessage
+import com.google.testing.junit.testparameterinjector.TestParameter
+import com.google.testing.junit.testparameterinjector.TestParameterInjector
 import kotlin.concurrent.thread
 import kotlin.math.abs
 import kotlin.math.sign
@@ -122,7 +126,7 @@ import org.junit.Rule
 import org.junit.runner.RunWith
 
 @MediumTest
-@RunWith(AndroidJUnit4::class)
+@RunWith(TestParameterInjector::class)
 class TransformingLazyColumnTest {
     private val firstItemTag = "firstItemTag"
     private val lastItemTag = "lastItemTag"
@@ -5051,6 +5055,585 @@ class TransformingLazyColumnTest {
             for (i in items.indices) {
                 assertThat(items[i].transformedHeight).isEqualTo(items[i].measuredHeight)
             }
+        }
+    }
+
+    @OptIn(ExperimentalTestApi::class)
+    @Test
+    fun customOverscrollEffect_receivesTouchAndRotaryOverscrollAtBothEnds(
+        @TestParameter reverseLayout: Boolean
+    ) {
+        lateinit var state: TransformingLazyColumnState
+        var applyToScrollCount = 0
+        val applyToScrollSources = mutableListOf<NestedScrollSource>()
+        val flingInputVelocities = mutableListOf<Velocity>()
+        val flingUnconsumedVelocities = mutableListOf<Velocity>()
+        val unconsumedDeltas = mutableListOf<Offset>()
+        fun resetCounters() {
+            applyToScrollCount = 0
+            applyToScrollSources.clear()
+            flingInputVelocities.clear()
+            flingUnconsumedVelocities.clear()
+            unconsumedDeltas.clear()
+        }
+        fun assertOverscrollAndReset(
+            label: String,
+            expectedSign: Float,
+            expectNonZeroFlingVelocity: Boolean,
+            checkBound: () -> Unit,
+        ) {
+            rule.runOnIdle {
+                assertWithMessage("$label scroll").that(applyToScrollCount).isGreaterThan(0)
+                assertWithMessage("$label sources")
+                    .that(applyToScrollSources)
+                    .contains(NestedScrollSource.UserInput)
+                assertWithMessage("$label unconsumed deltas").that(unconsumedDeltas).isNotEmpty()
+                unconsumedDeltas.forEach { delta ->
+                    assertWithMessage("$label unconsumed delta sign: $delta")
+                        .that(delta.y.sign)
+                        .isEqualTo(expectedSign)
+                }
+                assertWithMessage("$label fling").that(flingInputVelocities).isNotEmpty()
+                if (expectNonZeroFlingVelocity) {
+                    val nonZeroFlingVelocities = flingInputVelocities.filter { it.y != 0f }
+                    assertWithMessage("$label non-zero fling velocity")
+                        .that(nonZeroFlingVelocities)
+                        .isNotEmpty()
+                    nonZeroFlingVelocities.forEach { velocity ->
+                        assertWithMessage("$label fling velocity sign: $velocity")
+                            .that(velocity.y.sign)
+                            .isEqualTo(expectedSign)
+                    }
+                    val nonZeroUnconsumed = flingUnconsumedVelocities.filter { it.y != 0f }
+                    assertWithMessage("$label unconsumed fling velocity")
+                        .that(nonZeroUnconsumed)
+                        .isNotEmpty()
+                    nonZeroUnconsumed.forEach { unconsumed ->
+                        assertWithMessage("$label unconsumed fling velocity sign: $unconsumed")
+                            .that(unconsumed.y.sign)
+                            .isEqualTo(expectedSign)
+                    }
+                }
+                checkBound()
+                resetCounters()
+            }
+        }
+        val overscrollEffect =
+            object : OverscrollEffect {
+                override fun applyToScroll(
+                    delta: Offset,
+                    source: NestedScrollSource,
+                    performScroll: (Offset) -> Offset,
+                ): Offset {
+                    applyToScrollCount++
+                    applyToScrollSources += source
+                    val consumed = performScroll(delta)
+                    val unconsumed = delta - consumed
+                    if (unconsumed.y != 0f) {
+                        unconsumedDeltas += unconsumed
+                    }
+                    return consumed
+                }
+
+                override suspend fun applyToFling(
+                    velocity: Velocity,
+                    performFling: suspend (Velocity) -> Velocity,
+                ) {
+                    flingInputVelocities += velocity
+                    val consumed = performFling(velocity)
+                    flingUnconsumedVelocities += velocity - consumed
+                }
+
+                override val isInProgress: Boolean = false
+                override val node: DelegatableNode = object : Modifier.Node() {}
+            }
+
+        rule.setContent {
+            state = rememberTransformingLazyColumnState()
+            TransformingLazyColumn(
+                state = state,
+                reverseLayout = reverseLayout,
+                overscrollEffect = overscrollEffect,
+                modifier = Modifier.size(200.dp).testTag(TEST_TAG),
+            ) {
+                items(20) { Box(Modifier.fillMaxWidth().height(50.dp)) }
+            }
+        }
+
+        val expectedStartSign = if (reverseLayout) -1f else 1f
+        val expectedEndSign = if (reverseLayout) 1f else -1f
+        val rotaryDeltaPx = with(rule.density) { 150.dp.toPx() }
+        val fullListScrollPx = with(rule.density) { 2_000.dp.toPx() }
+
+        // At start bound (!canScrollBackward): touch then rotary overscroll.
+        rule.runOnIdle {
+            assertThat(state.canScrollBackward).isFalse()
+            resetCounters()
+        }
+        rule.onNodeWithTag(TEST_TAG).performTouchInput {
+            if (reverseLayout) swipeUp() else swipeDown()
+        }
+        rule.waitForIdle()
+        assertOverscrollAndReset(
+            label = "touch start",
+            expectedSign = expectedStartSign,
+            expectNonZeroFlingVelocity = true,
+        ) {
+            assertThat(state.canScrollBackward).isFalse()
+        }
+
+        rule.onNode(hasScrollAction()).performRotaryScrollInput {
+            rotateToScrollVertically(if (reverseLayout) rotaryDeltaPx else -rotaryDeltaPx)
+        }
+        rule.waitForIdle()
+        assertOverscrollAndReset(
+            label = "rotary start",
+            expectedSign = expectedStartSign,
+            expectNonZeroFlingVelocity = false,
+        ) {
+            assertThat(state.canScrollBackward).isFalse()
+        }
+
+        // Scroll to end bound (!canScrollForward): touch then rotary overscroll.
+        rule.runOnIdle { runBlocking { state.scrollBy(fullListScrollPx) } }
+        rule.waitForIdle()
+        rule.runOnIdle {
+            assertThat(state.canScrollForward).isFalse()
+            resetCounters()
+        }
+        rule.onNodeWithTag(TEST_TAG).performTouchInput {
+            if (reverseLayout) swipeDown() else swipeUp()
+        }
+        rule.waitForIdle()
+        assertOverscrollAndReset(
+            label = "touch end",
+            expectedSign = expectedEndSign,
+            expectNonZeroFlingVelocity = true,
+        ) {
+            assertThat(state.canScrollForward).isFalse()
+        }
+
+        rule.onNode(hasScrollAction()).performRotaryScrollInput {
+            rotateToScrollVertically(if (reverseLayout) -rotaryDeltaPx else rotaryDeltaPx)
+        }
+        rule.waitForIdle()
+        assertOverscrollAndReset(
+            label = "rotary end",
+            expectedSign = expectedEndSign,
+            expectNonZeroFlingVelocity = false,
+        ) {
+            assertThat(state.canScrollForward).isFalse()
+        }
+    }
+
+    @OptIn(ExperimentalTestApi::class)
+    @Test
+    fun nullOverscrollEffect_scrollsWithTouchAndRotary(@TestParameter reverseLayout: Boolean) {
+        lateinit var state: TransformingLazyColumnState
+        rule.setContent {
+            state = rememberTransformingLazyColumnState()
+            TransformingLazyColumn(
+                state = state,
+                reverseLayout = reverseLayout,
+                overscrollEffect = null,
+                modifier = Modifier.size(200.dp).testTag(TEST_TAG),
+            ) {
+                items(50) { Box(Modifier.fillMaxWidth().height(50.dp)) }
+            }
+        }
+
+        val rotaryDeltaPx = with(rule.density) { 150.dp.toPx() }
+        val fullListScrollPx = with(rule.density) { 4_000.dp.toPx() }
+
+        // Overscroll past start via touch and rotary with null overscrollEffect.
+        val initialAnchor = rule.runOnIdle {
+            assertThat(state.canScrollBackward).isFalse()
+            state.anchorItemIndex
+        }
+        rule.onNodeWithTag(TEST_TAG).performTouchInput {
+            if (reverseLayout) swipeUp() else swipeDown()
+        }
+        rule.runOnIdle {
+            assertThat(state.canScrollBackward).isFalse()
+            assertThat(state.anchorItemIndex).isEqualTo(initialAnchor)
+        }
+        rule.onNode(hasScrollAction()).performRotaryScrollInput {
+            rotateToScrollVertically(if (reverseLayout) rotaryDeltaPx else -rotaryDeltaPx)
+        }
+        rule.runOnIdle {
+            assertThat(state.canScrollBackward).isFalse()
+            assertThat(state.anchorItemIndex).isEqualTo(initialAnchor)
+        }
+
+        // Scroll forward via touch and rotary, then backward via rotary, then overscroll past end.
+        rule.onNodeWithTag(TEST_TAG).performTouchInput {
+            if (reverseLayout) swipeDown() else swipeUp()
+        }
+        val afterTouchAnchor = rule.runOnIdle {
+            assertThat(state.canScrollForward).isTrue()
+            state.anchorItemIndex
+        }
+        assertThat(afterTouchAnchor).isGreaterThan(initialAnchor)
+
+        rule.onNode(hasScrollAction()).performRotaryScrollInput {
+            rotateToScrollVertically(if (reverseLayout) -rotaryDeltaPx else rotaryDeltaPx)
+        }
+        rule.waitForIdle()
+        val afterRotaryForwardAnchor = rule.runOnIdle { state.anchorItemIndex }
+        assertThat(afterRotaryForwardAnchor).isGreaterThan(afterTouchAnchor)
+
+        rule.onNode(hasScrollAction()).performRotaryScrollInput {
+            rotateToScrollVertically(if (reverseLayout) rotaryDeltaPx else -rotaryDeltaPx)
+        }
+        rule.waitForIdle()
+        rule.runOnIdle {
+            assertThat(state.anchorItemIndex).isLessThan(afterRotaryForwardAnchor)
+        }
+
+        rule.runOnIdle { runBlocking { state.scrollBy(fullListScrollPx) } }
+        rule.waitForIdle()
+        rule.onNodeWithTag(TEST_TAG).performTouchInput {
+            if (reverseLayout) swipeDown() else swipeUp()
+        }
+        rule.waitForIdle()
+        rule.onNode(hasScrollAction()).performRotaryScrollInput {
+            rotateToScrollVertically(if (reverseLayout) -rotaryDeltaPx else rotaryDeltaPx)
+        }
+        rule.waitForIdle()
+        rule.runOnIdle { assertThat(state.canScrollForward).isFalse() }
+    }
+
+    @Test
+    fun nestedScrollConnection_receivesTouchPreAndPostScrollAndFling(
+        @TestParameter reverseLayout: Boolean
+    ) {
+        lateinit var state: TransformingLazyColumnState
+        var preScrollCalls = 0
+        var postScrollCalls = 0
+        var preFlingCalls = 0
+        var postFlingCalls = 0
+        val preScrollAvailable = mutableListOf<Offset>()
+        val postScrollConsumed = mutableListOf<Offset>()
+        val preFlingAvailable = mutableListOf<Velocity>()
+        fun resetCounters() {
+            preScrollCalls = 0
+            postScrollCalls = 0
+            preFlingCalls = 0
+            postFlingCalls = 0
+            preScrollAvailable.clear()
+            postScrollConsumed.clear()
+            preFlingAvailable.clear()
+        }
+        val connection =
+            object : NestedScrollConnection {
+                override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
+                    preScrollCalls++
+                    if (available.y != 0f) {
+                        preScrollAvailable += available
+                    }
+                    return Offset.Zero
+                }
+
+                override fun onPostScroll(
+                    consumed: Offset,
+                    available: Offset,
+                    source: NestedScrollSource,
+                ): Offset {
+                    postScrollCalls++
+                    if (consumed.y != 0f) {
+                        postScrollConsumed += consumed
+                    }
+                    return Offset.Zero
+                }
+
+                override suspend fun onPreFling(available: Velocity): Velocity {
+                    preFlingCalls++
+                    if (available.y != 0f) {
+                        preFlingAvailable += available
+                    }
+                    return Velocity.Zero
+                }
+
+                override suspend fun onPostFling(
+                    consumed: Velocity,
+                    available: Velocity,
+                ): Velocity {
+                    postFlingCalls++
+                    return Velocity.Zero
+                }
+            }
+
+        rule.setContent {
+            state = rememberTransformingLazyColumnState(initialAnchorItemIndex = 5)
+            Box(modifier = Modifier.nestedScroll(connection)) {
+                TransformingLazyColumn(
+                    state = state,
+                    reverseLayout = reverseLayout,
+                    modifier = Modifier.size(200.dp).testTag(TEST_TAG),
+                ) {
+                    items(20) { Box(Modifier.fillMaxWidth().height(50.dp)) }
+                }
+            }
+        }
+
+        // Scroll forward via touch.
+        val expectedForwardSign = if (reverseLayout) 1f else -1f
+        rule.onNodeWithTag(TEST_TAG).performTouchInput {
+            if (reverseLayout) swipeDown() else swipeUp()
+        }
+        rule.waitForIdle()
+
+        val afterForwardAnchor = rule.runOnIdle {
+            assertThat(preScrollCalls).isGreaterThan(0)
+            assertThat(postScrollCalls).isGreaterThan(0)
+            assertThat(preFlingCalls).isGreaterThan(0)
+            assertThat(postFlingCalls).isGreaterThan(0)
+            assertThat(preScrollAvailable).isNotEmpty()
+            preScrollAvailable.forEachIndexed { index, available ->
+                assertWithMessage("touch forward preScroll index=$index available=$available")
+                    .that(available.y.sign)
+                    .isEqualTo(expectedForwardSign)
+            }
+            assertThat(postScrollConsumed).isNotEmpty()
+            postScrollConsumed.forEachIndexed { index, consumed ->
+                assertWithMessage("touch forward postScroll index=$index consumed=$consumed")
+                    .that(consumed.y.sign)
+                    .isEqualTo(expectedForwardSign)
+            }
+            assertThat(preFlingAvailable).isNotEmpty()
+            preFlingAvailable.forEachIndexed { index, velocity ->
+                assertWithMessage("touch forward preFling index=$index velocity=$velocity")
+                    .that(velocity.y.sign)
+                    .isEqualTo(expectedForwardSign)
+            }
+            assertThat(state.anchorItemIndex).isGreaterThan(5)
+            state.anchorItemIndex
+        }
+
+        // Scroll backward via touch.
+        rule.runOnIdle { resetCounters() }
+        val expectedBackwardSign = if (reverseLayout) -1f else 1f
+        rule.onNodeWithTag(TEST_TAG).performTouchInput {
+            if (reverseLayout) swipeUp() else swipeDown()
+        }
+        rule.waitForIdle()
+
+        rule.runOnIdle {
+            assertThat(preScrollCalls).isGreaterThan(0)
+            assertThat(postScrollCalls).isGreaterThan(0)
+            assertThat(preFlingCalls).isGreaterThan(0)
+            assertThat(postFlingCalls).isGreaterThan(0)
+            assertThat(preScrollAvailable).isNotEmpty()
+            preScrollAvailable.forEachIndexed { index, available ->
+                assertWithMessage("touch backward preScroll index=$index available=$available")
+                    .that(available.y.sign)
+                    .isEqualTo(expectedBackwardSign)
+            }
+            assertThat(postScrollConsumed).isNotEmpty()
+            postScrollConsumed.forEachIndexed { index, consumed ->
+                assertWithMessage("touch backward postScroll index=$index consumed=$consumed")
+                    .that(consumed.y.sign)
+                    .isEqualTo(expectedBackwardSign)
+            }
+            assertThat(preFlingAvailable).isNotEmpty()
+            preFlingAvailable.forEachIndexed { index, velocity ->
+                assertWithMessage("touch backward preFling index=$index velocity=$velocity")
+                    .that(velocity.y.sign)
+                    .isEqualTo(expectedBackwardSign)
+            }
+            assertThat(state.anchorItemIndex).isLessThan(afterForwardAnchor)
+        }
+    }
+
+    @OptIn(ExperimentalTestApi::class)
+    @Test
+    fun nestedScrollConnection_receivesRotaryPreAndPostScrollAndFling(
+        @TestParameter reverseLayout: Boolean
+    ) {
+        lateinit var state: TransformingLazyColumnState
+        var preScrollCalls = 0
+        var postScrollCalls = 0
+        var preFlingCalls = 0
+        var postFlingCalls = 0
+        val preScrollAvailable = mutableListOf<Offset>()
+        val postScrollConsumed = mutableListOf<Offset>()
+        val sources = mutableListOf<NestedScrollSource>()
+        fun resetCounters() {
+            preScrollCalls = 0
+            postScrollCalls = 0
+            preFlingCalls = 0
+            postFlingCalls = 0
+            preScrollAvailable.clear()
+            postScrollConsumed.clear()
+            sources.clear()
+        }
+        val connection =
+            object : NestedScrollConnection {
+                override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
+                    preScrollCalls++
+                    if (available.y != 0f) {
+                        preScrollAvailable += available
+                    }
+                    sources += source
+                    return Offset.Zero
+                }
+
+                override fun onPostScroll(
+                    consumed: Offset,
+                    available: Offset,
+                    source: NestedScrollSource,
+                ): Offset {
+                    postScrollCalls++
+                    if (consumed.y != 0f) {
+                        postScrollConsumed += consumed
+                    }
+                    return Offset.Zero
+                }
+
+                override suspend fun onPreFling(available: Velocity): Velocity {
+                    preFlingCalls++
+                    return Velocity.Zero
+                }
+
+                override suspend fun onPostFling(
+                    consumed: Velocity,
+                    available: Velocity,
+                ): Velocity {
+                    postFlingCalls++
+                    return Velocity.Zero
+                }
+            }
+
+        rule.setContent {
+            state = rememberTransformingLazyColumnState(initialAnchorItemIndex = 5)
+            Box(modifier = Modifier.nestedScroll(connection)) {
+                TransformingLazyColumn(
+                    state = state,
+                    reverseLayout = reverseLayout,
+                    modifier = Modifier.size(200.dp).testTag(TEST_TAG),
+                ) {
+                    items(20) { Box(Modifier.fillMaxWidth().height(50.dp)) }
+                }
+            }
+        }
+
+        val rotaryDeltaPx = with(rule.density) { 150.dp.toPx() }
+
+        // Scroll forward via rotary. RotaryScrollHandler.scrollTo always dispatches a 0f fling
+        // on completion, so onPreFling/onPostFling fire regardless of device fling thresholds.
+        val expectedForwardSign = if (reverseLayout) 1f else -1f
+        rule.onNode(hasScrollAction()).performRotaryScrollInput {
+            rotateToScrollVertically(if (reverseLayout) -rotaryDeltaPx else rotaryDeltaPx)
+        }
+        rule.waitForIdle()
+
+        val afterForwardAnchor = rule.runOnIdle {
+            assertThat(preScrollCalls).isGreaterThan(0)
+            assertThat(postScrollCalls).isGreaterThan(0)
+            assertThat(sources).contains(NestedScrollSource.UserInput)
+            assertThat(preFlingCalls).isGreaterThan(0)
+            assertThat(postFlingCalls).isGreaterThan(0)
+            assertThat(preScrollAvailable).isNotEmpty()
+            preScrollAvailable.forEachIndexed { index, available ->
+                assertWithMessage("rotary forward preScroll index=$index available=$available")
+                    .that(available.y.sign)
+                    .isEqualTo(expectedForwardSign)
+            }
+            assertThat(postScrollConsumed).isNotEmpty()
+            postScrollConsumed.forEachIndexed { index, consumed ->
+                assertWithMessage("rotary forward postScroll index=$index consumed=$consumed")
+                    .that(consumed.y.sign)
+                    .isEqualTo(expectedForwardSign)
+            }
+            assertThat(state.anchorItemIndex).isGreaterThan(5)
+            state.anchorItemIndex
+        }
+
+        // Scroll backward via rotary.
+        rule.runOnIdle { resetCounters() }
+        val expectedBackwardSign = if (reverseLayout) -1f else 1f
+        rule.onNode(hasScrollAction()).performRotaryScrollInput {
+            rotateToScrollVertically(if (reverseLayout) rotaryDeltaPx else -rotaryDeltaPx)
+        }
+        rule.waitForIdle()
+
+        rule.runOnIdle {
+            assertThat(preScrollCalls).isGreaterThan(0)
+            assertThat(postScrollCalls).isGreaterThan(0)
+            assertThat(sources).contains(NestedScrollSource.UserInput)
+            assertThat(preFlingCalls).isGreaterThan(0)
+            assertThat(postFlingCalls).isGreaterThan(0)
+            assertThat(preScrollAvailable).isNotEmpty()
+            preScrollAvailable.forEachIndexed { index, available ->
+                assertWithMessage("rotary backward preScroll index=$index available=$available")
+                    .that(available.y.sign)
+                    .isEqualTo(expectedBackwardSign)
+            }
+            assertThat(postScrollConsumed).isNotEmpty()
+            postScrollConsumed.forEachIndexed { index, consumed ->
+                assertWithMessage("rotary backward postScroll index=$index consumed=$consumed")
+                    .that(consumed.y.sign)
+                    .isEqualTo(expectedBackwardSign)
+            }
+            assertThat(state.anchorItemIndex).isLessThan(afterForwardAnchor)
+        }
+    }
+
+    @OptIn(ExperimentalTestApi::class)
+    @Test
+    fun nestedScrollConnection_preScrollConsumption_interceptsTouchAndRotaryScroll(
+        @TestParameter reverseLayout: Boolean
+    ) {
+        lateinit var state: TransformingLazyColumnState
+        var consumedPreScrollCount = 0
+        val consumingParent =
+            object : NestedScrollConnection {
+                override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
+                    if (available != Offset.Zero) {
+                        consumedPreScrollCount++
+                    }
+                    return available
+                }
+
+                override suspend fun onPreFling(available: Velocity): Velocity = available
+            }
+
+        rule.setContent {
+            state = rememberTransformingLazyColumnState(initialAnchorItemIndex = 5)
+            Box(modifier = Modifier.nestedScroll(consumingParent)) {
+                TransformingLazyColumn(
+                    state = state,
+                    reverseLayout = reverseLayout,
+                    modifier = Modifier.size(200.dp).testTag(TEST_TAG),
+                ) {
+                    items(20) { Box(Modifier.fillMaxWidth().height(50.dp)) }
+                }
+            }
+        }
+
+        val initialAnchor = rule.runOnIdle { state.anchorItemIndex }
+        val initialOffset = rule.runOnIdle { state.anchorItemScrollOffset }
+        val rotaryDeltaPx = with(rule.density) { 150.dp.toPx() }
+
+        rule.onNodeWithTag(TEST_TAG).performTouchInput {
+            if (reverseLayout) swipeDown() else swipeUp()
+        }
+        rule.waitForIdle()
+        rule.runOnIdle {
+            assertThat(consumedPreScrollCount).isGreaterThan(0)
+            assertThat(state.anchorItemIndex).isEqualTo(initialAnchor)
+            assertThat(state.anchorItemScrollOffset).isEqualTo(initialOffset)
+            consumedPreScrollCount = 0
+        }
+
+        rule.onNode(hasScrollAction()).performRotaryScrollInput {
+            rotateToScrollVertically(if (reverseLayout) -rotaryDeltaPx else rotaryDeltaPx)
+        }
+        rule.waitForIdle()
+        rule.runOnIdle {
+            assertThat(consumedPreScrollCount).isGreaterThan(0)
+            assertThat(state.anchorItemIndex).isEqualTo(initialAnchor)
+            assertThat(state.anchorItemScrollOffset).isEqualTo(initialOffset)
         }
     }
 }

@@ -40,12 +40,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.unit.dp
-import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.MediumTest
 import androidx.wear.compose.foundation.lazy.ScalingLazyColumn
 import androidx.wear.compose.foundation.lazy.ScalingLazyListState
@@ -57,6 +57,9 @@ import androidx.wear.compose.foundation.lazy.rememberTransformingLazyColumnState
 import androidx.wear.compose.foundation.pager.HorizontalPager
 import androidx.wear.compose.foundation.pager.rememberPagerState
 import com.google.common.truth.Truth.assertThat
+import com.google.common.truth.Truth.assertWithMessage
+import com.google.testing.junit.testparameterinjector.TestParameter
+import com.google.testing.junit.testparameterinjector.TestParameterInjector
 import kotlin.math.roundToInt
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.collect
@@ -66,7 +69,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 
 @MediumTest
-@RunWith(AndroidJUnit4::class)
+@RunWith(TestParameterInjector::class)
 class ScrollInfoProviderTest {
     @get:Rule val rule = createComposeRule()
 
@@ -1141,6 +1144,325 @@ class ScrollInfoProviderTest {
 
         assertMonotonic(offsetsDuringAnimation)
         assertMonotonic(reactiveOffsets)
+    }
+
+    @Test
+    fun transformingLazyColumn_anchorItemOffset_resetsWhenIdleAtStartOnPaddingShrink(
+        @TestParameter reverseLayout: Boolean
+    ) {
+        lateinit var provider: ScrollInfoProvider
+        lateinit var state: TransformingLazyColumnState
+        var verticalPadding by mutableStateOf(20.dp)
+
+        rule.setContent {
+            state = rememberTransformingLazyColumnState()
+            provider = remember(state) { ScrollInfoProvider(state) }
+            TransformingLazyColumn(
+                state = state,
+                reverseLayout = reverseLayout,
+                contentPadding = PaddingValues(vertical = verticalPadding),
+                modifier = Modifier.requiredSize(100.dp),
+            ) {
+                items(10) { Box(Modifier.requiredSize(30.dp)) }
+            }
+        }
+
+        val initialPaddingPx = with(rule.density) { 20.dp.roundToPx() }
+        lateinit var initialProvider: ScrollInfoProvider
+        rule.runOnIdle {
+            initialProvider = provider
+            assertThat(state.canScrollBackward).isFalse()
+            assertThat(state.layoutInfo.visibleItems.first().offset).isEqualTo(initialPaddingPx)
+            assertThat(provider.anchorItemOffset).isWithin(0.0001f).of(0f)
+            // Shrinking beforeContentPadding at the start bound while idle decreases item 0's
+            // start offset and must reset initialStartOffset so anchorItemOffset remains 0.
+            verticalPadding = 0.dp
+        }
+
+        rule.runOnIdle {
+            assertThat(provider).isSameInstanceAs(initialProvider)
+            assertThat(state.canScrollBackward).isFalse()
+            assertThat(state.layoutInfo.visibleItems.first().offset).isEqualTo(0)
+            assertThat(provider.anchorItemOffset).isWithin(0.0001f).of(0f)
+        }
+    }
+
+    @Test
+    fun transformingLazyColumn_reverseLayout_anchorItemOffset_tracksScrollAndBecomesNaNWhenPast() {
+        lateinit var provider: ScrollInfoProvider
+        lateinit var state: TransformingLazyColumnState
+        lateinit var scope: CoroutineScope
+
+        rule.setContent {
+            state = rememberTransformingLazyColumnState()
+            provider = remember(state) { ScrollInfoProvider(state) }
+            scope = rememberCoroutineScope()
+            TransformingLazyColumn(
+                state = state,
+                reverseLayout = true,
+                modifier = Modifier.requiredSize(100.dp),
+            ) {
+                items(10) { Box(Modifier.requiredSize(30.dp)) }
+            }
+        }
+
+        rule.runOnIdle { assertThat(provider.anchorItemOffset).isWithin(0.0001f).of(0f) }
+
+        val scrollDelta = with(rule.density) { 20.dp.roundToPx().toFloat() }
+        rule.runOnIdle { scope.launch { state.scrollBy(scrollDelta) } }
+        rule.runOnIdle { assertThat(provider.anchorItemOffset).isWithin(0.0001f).of(scrollDelta) }
+
+        rule.runOnIdle { scope.launch { state.scrollToItem(index = 5, scrollOffset = 0) } }
+        rule.runOnIdle { assertThat(provider.anchorItemOffset).isNaN() }
+    }
+
+    @Test
+    fun transformingLazyColumn_reverseLayout_fitsViewport_lastItemOffsetIsPositive() {
+        lateinit var provider: ScrollInfoProvider
+        val viewportSize = 100.dp
+        val itemSize = 20.dp
+
+        rule.setContent {
+            val state = rememberTransformingLazyColumnState()
+            provider = remember(state) { ScrollInfoProvider(state) }
+            // Fitting items with Arrangement.Top under reverseLayout pin to the top of screen,
+            // leaving a positive gap at the bottom (reported as lastItemOffset).
+            TransformingLazyColumn(
+                state = state,
+                reverseLayout = true,
+                verticalArrangement = Arrangement.Top,
+                modifier = Modifier.requiredSize(viewportSize),
+            ) {
+                items(3) { Box(Modifier.requiredSize(itemSize)) }
+            }
+        }
+
+        val expectedGapPx =
+            with(rule.density) { (viewportSize.roundToPx() - 3 * itemSize.roundToPx()).toFloat() }
+
+        rule.runOnIdle {
+            assertThat(provider.lastItemOffset).isWithin(0.0001f).of(expectedGapPx)
+        }
+    }
+
+    @Test
+    fun transformingLazyColumn_reverseLayout_withBottomPadding_lastItemOffsetIsPositive() {
+        lateinit var provider: ScrollInfoProvider
+        val viewportSize = 100.dp
+        val itemSize = 20.dp
+        val bottomPadding = 24.dp
+
+        rule.setContent {
+            val state = rememberTransformingLazyColumnState()
+            provider = remember(state) { ScrollInfoProvider(state) }
+            TransformingLazyColumn(
+                state = state,
+                reverseLayout = true,
+                contentPadding = PaddingValues(bottom = bottomPadding),
+                modifier = Modifier.requiredSize(viewportSize),
+            ) {
+                items(10) { Box(Modifier.requiredSize(itemSize)) }
+            }
+        }
+
+        val expectedBottomPaddingPx = with(rule.density) { bottomPadding.roundToPx().toFloat() }
+
+        rule.runOnIdle {
+            assertThat(provider.lastItemOffset).isWithin(0.0001f).of(expectedBottomPaddingPx)
+        }
+    }
+
+    @Test
+    fun transformingLazyColumn_reverseLayout_deleteBottomItem_updatesLastItemOffset() {
+        lateinit var provider: ScrollInfoProvider
+        var list by mutableStateOf(listOf(0, 1, 2))
+        val viewportSize = 100.dp
+        val itemSize = 30.dp
+
+        rule.setContent {
+            val state = rememberTransformingLazyColumnState()
+            provider = remember(state) { ScrollInfoProvider(state) }
+            TransformingLazyColumn(
+                state = state,
+                reverseLayout = true,
+                verticalArrangement = Arrangement.Top,
+                modifier = Modifier.requiredSize(viewportSize),
+            ) {
+                items(list, key = { it }) { Box(Modifier.requiredSize(itemSize)) }
+            }
+        }
+
+        val initialExpectedPx: Float
+        val finalExpectedPx: Float
+        with(rule.density) {
+            val itemHeight = itemSize.roundToPx()
+            val viewportHeight = viewportSize.roundToPx()
+            initialExpectedPx = (viewportHeight - 3 * itemHeight).toFloat()
+            finalExpectedPx = (viewportHeight - 2 * itemHeight).toFloat()
+        }
+
+        rule.runOnIdle {
+            assertThat(provider.lastItemOffset).isWithin(0.0001f).of(initialExpectedPx)
+            // Removing item 0 (the visual bottom-most item under reverseLayout) updates
+            // lastItemOffset to reflect the increased space below the remaining items.
+            list = listOf(1, 2)
+        }
+
+        rule.runOnIdle {
+            assertThat(provider.lastItemOffset).isWithin(0.0001f).of(finalExpectedPx)
+        }
+    }
+
+    @Test
+    fun transformingLazyColumn_reverseLayout_placementAnimation_lastItemOffset_tracksMidTransition() {
+        lateinit var provider: ScrollInfoProvider
+        var list by mutableStateOf(listOf(0, 1, 2))
+        val viewportSize = 100.dp
+        val itemSize = 30.dp
+
+        rule.setContent {
+            val state = rememberTransformingLazyColumnState()
+            provider = remember(state) { ScrollInfoProvider(state) }
+            TransformingLazyColumn(
+                state = state,
+                reverseLayout = true,
+                verticalArrangement = Arrangement.Top,
+                modifier = Modifier.requiredSize(viewportSize).testTag("tlc"),
+            ) {
+                items(list, key = { it }) {
+                    Box(Modifier.requiredSize(itemSize).testTag("item_$it").animateItem())
+                }
+            }
+        }
+
+        val initialExpectedPx: Float
+        val finalExpectedPx: Float
+        with(rule.density) {
+            val itemHeight = itemSize.roundToPx()
+            val viewportHeight = viewportSize.roundToPx()
+            initialExpectedPx = (viewportHeight - 3 * itemHeight).toFloat()
+            finalExpectedPx = (viewportHeight - 2 * itemHeight).toFloat()
+        }
+
+        // Reading lastItemOffset while idle seeds previousLastItemKey so the subsequent mutation
+        // enters the animated lastItemOffset path.
+        rule.runOnIdle {
+            assertThat(provider.lastItemOffset).isWithin(0.0001f).of(initialExpectedPx)
+        }
+
+        val sampledOffsets = mutableListOf<Float>()
+        rule.mainClock.autoAdvance = false
+        try {
+            // Remove the top-most item under reverseLayout + Arrangement.Top so item 0 (the visual
+            // bottom-most item tracked by lastItemOffset) animates smoothly toward the top.
+            rule.runOnIdle { list = listOf(0, 1) }
+
+            repeat(20) { frame ->
+                rule.mainClock.advanceTimeByFrame()
+                val listBounds = rule.onNodeWithTag("tlc").getUnclippedBoundsInRoot()
+                val item0Bounds = rule.onNodeWithTag("item_0").getUnclippedBoundsInRoot()
+                val visualBottomGapPx =
+                    with(rule.density) { (listBounds.bottom - item0Bounds.bottom).toPx() }
+                val currentOffset = rule.runOnIdle { provider.lastItemOffset }
+                assertWithMessage("frame=$frame")
+                    .that(currentOffset)
+                    .isWithin(1f)
+                    .of(visualBottomGapPx)
+                sampledOffsets += currentOffset
+            }
+        } finally {
+            rule.mainClock.autoAdvance = true
+        }
+
+        rule.runOnIdle {
+            assertThat(provider.lastItemOffset).isWithin(0.0001f).of(finalExpectedPx)
+        }
+        assertWithMessage("sampledOffsets=$sampledOffsets")
+            .that(sampledOffsets.any { it > initialExpectedPx + 1f && it < finalExpectedPx - 1f })
+            .isTrue()
+        var previous = initialExpectedPx
+        sampledOffsets.forEachIndexed { frame, sample ->
+            assertWithMessage("frame=$frame").that(sample).isAtLeast(previous - 0.5f)
+            assertWithMessage("frame=$frame").that(sample).isAtMost(finalExpectedPx + 0.5f)
+            previous = sample
+        }
+    }
+
+    @Test
+    fun transformingLazyColumn_reverseLayout_insertionWithContentPadding_lastItemOffset_tracksVisualPosition() {
+        lateinit var provider: ScrollInfoProvider
+        var list by mutableStateOf(listOf(0, 1))
+        val viewportSize = 100.dp
+        val itemSize = 30.dp
+        val bottomPadding = 20.dp
+
+        rule.setContent {
+            val state = rememberTransformingLazyColumnState()
+            provider = remember(state) { ScrollInfoProvider(state) }
+            TransformingLazyColumn(
+                state = state,
+                reverseLayout = true,
+                contentPadding = PaddingValues(bottom = bottomPadding),
+                verticalArrangement = Arrangement.Top,
+                modifier = Modifier.requiredSize(viewportSize).testTag("tlc"),
+            ) {
+                items(list, key = { it }) {
+                    Box(Modifier.requiredSize(itemSize).testTag("item_$it").animateItem())
+                }
+            }
+        }
+
+        val initialExpectedPx: Float
+        val finalExpectedPx: Float
+        with(rule.density) {
+            val itemHeight = itemSize.roundToPx()
+            val viewportHeight = viewportSize.roundToPx()
+            initialExpectedPx = (viewportHeight - 2 * itemHeight).toFloat()
+            finalExpectedPx = bottomPadding.roundToPx().toFloat()
+        }
+
+        // Reading lastItemOffset while idle seeds previousLastItemKey so the subsequent insertion
+        // enters the animated lastItemOffset path.
+        rule.runOnIdle {
+            assertThat(provider.lastItemOffset).isWithin(0.0001f).of(initialExpectedPx)
+        }
+
+        val sampledOffsets = mutableListOf<Float>()
+        rule.mainClock.autoAdvance = false
+        try {
+            // Insert item 2 at the top under reverseLayout + Arrangement.Top so content overflows
+            // the viewport and item 0 animates down to the bottom contentPadding boundary.
+            rule.runOnIdle { list = listOf(0, 1, 2) }
+
+            repeat(20) { frame ->
+                rule.mainClock.advanceTimeByFrame()
+                val listBounds = rule.onNodeWithTag("tlc").getUnclippedBoundsInRoot()
+                val item0Bounds = rule.onNodeWithTag("item_0").getUnclippedBoundsInRoot()
+                val visualBottomGapPx =
+                    with(rule.density) { (listBounds.bottom - item0Bounds.bottom).toPx() }
+                val currentOffset = rule.runOnIdle { provider.lastItemOffset }
+                assertWithMessage("frame=$frame")
+                    .that(currentOffset)
+                    .isWithin(1f)
+                    .of(visualBottomGapPx)
+                sampledOffsets += currentOffset
+            }
+        } finally {
+            rule.mainClock.autoAdvance = true
+        }
+
+        rule.runOnIdle {
+            assertThat(provider.lastItemOffset).isWithin(0.0001f).of(finalExpectedPx)
+        }
+        assertWithMessage("sampledOffsets=$sampledOffsets")
+            .that(sampledOffsets.any { it < initialExpectedPx - 1f && it > finalExpectedPx + 1f })
+            .isTrue()
+        var previous = initialExpectedPx
+        sampledOffsets.forEachIndexed { frame, sample ->
+            assertWithMessage("frame=$frame").that(sample).isAtMost(previous + 0.5f)
+            assertWithMessage("frame=$frame").that(sample).isAtLeast(finalExpectedPx - 0.5f)
+            previous = sample
+        }
     }
 
     @Test
