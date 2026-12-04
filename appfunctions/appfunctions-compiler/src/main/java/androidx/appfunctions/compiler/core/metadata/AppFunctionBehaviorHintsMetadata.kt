@@ -21,6 +21,7 @@ data class AppFunctionBehaviorHintsMetadata(
     val isDestructive: Boolean,
     val isIdempotent: Boolean,
     val isOpenWorld: Boolean,
+    val isSelfConfirming: Boolean,
 ) {
     fun toAppFunctionBehaviorHintsMetadataDocument(): AppFunctionBehaviorHintsMetadataDocument {
         return AppFunctionBehaviorHintsMetadataDocument(
@@ -28,6 +29,7 @@ data class AppFunctionBehaviorHintsMetadata(
             isDestructive = isDestructive,
             isIdempotent = isIdempotent,
             isOpenWorld = isOpenWorld,
+            isSelfConfirming = isSelfConfirming,
         )
     }
 }
@@ -39,4 +41,5 @@ data class AppFunctionBehaviorHintsMetadataDocument(
     val isDestructive: Boolean,
     val isIdempotent: Boolean,
     val isOpenWorld: Boolean,
+    val isSelfConfirming: Boolean,
 )

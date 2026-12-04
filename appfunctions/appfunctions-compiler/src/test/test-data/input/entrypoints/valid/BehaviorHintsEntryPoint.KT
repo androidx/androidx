@@ -13,6 +13,7 @@ abstract class BehaviorHintsEntryPoint : AppFunctionService() {
         isDestructive = true,
         isIdempotent = false,
         isOpenWorld = true,
+        isSelfConfirming = false,
     )
     internal fun readOnlyFunction() {}
 
@@ -22,6 +23,7 @@ abstract class BehaviorHintsEntryPoint : AppFunctionService() {
         isDestructive = true,
         isIdempotent = true,
         isOpenWorld = false,
+        isSelfConfirming = true,
     )
     internal fun destructiveIdempotentFunction() {}
 }

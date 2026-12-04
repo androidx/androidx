@@ -263,6 +263,7 @@ class AppFunctionTestRuleTest {
                     isDestructive = true,
                     isIdempotent = true,
                     isOpenWorld = false,
+                    isSelfConfirming = true,
                 )
             )
     }

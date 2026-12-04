@@ -27,6 +27,7 @@
             <isDestructive>true</isDestructive>
             <isIdempotent>false</isIdempotent>
             <isOpenWorld>true</isOpenWorld>
+            <isSelfConfirming>true</isSelfConfirming>
         </behaviorHints>
         <functionId>com.test.BehaviorHintsSignature#doSomething</functionId>
     </appfunction>

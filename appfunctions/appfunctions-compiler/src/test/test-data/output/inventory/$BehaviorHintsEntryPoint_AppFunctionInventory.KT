@@ -50,7 +50,7 @@ public class `$BehaviorHintsEntryPoint_AppFunctionInventory` : AppFunctionInvent
         )
 
     private val BEHAVIOR_HINTS_METADATA: AppFunctionBehaviorHintsMetadata? =
-        AppFunctionBehaviorHintsMetadata(isReadOnly = true, isDestructive = true, isIdempotent = false, isOpenWorld = true)
+        AppFunctionBehaviorHintsMetadata(isReadOnly = true, isDestructive = true, isIdempotent = false, isOpenWorld = true, isSelfConfirming = false)
 
     public val APP_FUNCTION_METADATA: CompileTimeAppFunctionMetadata =
         CompileTimeAppFunctionMetadata(
@@ -81,7 +81,7 @@ public class `$BehaviorHintsEntryPoint_AppFunctionInventory` : AppFunctionInvent
         )
 
     private val BEHAVIOR_HINTS_METADATA: AppFunctionBehaviorHintsMetadata? =
-        AppFunctionBehaviorHintsMetadata(isReadOnly = false, isDestructive = true, isIdempotent = true, isOpenWorld = false)
+        AppFunctionBehaviorHintsMetadata(isReadOnly = false, isDestructive = true, isIdempotent = true, isOpenWorld = false, isSelfConfirming = true)
 
     public val APP_FUNCTION_METADATA: CompileTimeAppFunctionMetadata =
         CompileTimeAppFunctionMetadata(

@@ -476,6 +476,7 @@ abstract class BaseTestAppFunctionService :
         isDestructive = true,
         isIdempotent = false,
         isOpenWorld = true,
+        isSelfConfirming = false,
     )
     internal fun behaviorHintsFunction(): String = "behavior_hints_success"
 }

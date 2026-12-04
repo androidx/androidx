@@ -27,9 +27,10 @@ import androidx.appfunctions.metadata.AppFunctionMetadata
  * [AppFunctionBehaviorHintsMetadata]. If an app function is not annotated with
  * [AppFunctionBehaviorHints], [AppFunctionMetadata.behaviorHints] is `null`.
  *
- * The properties conform to the
- * [Model Context Protocol (MCP) ToolAnnotations specification](https://modelcontextprotocol.io/specification/2025-11-25/schema#toolannotations):
- * [isReadOnly], [isDestructive], [isIdempotent], and [isOpenWorld].
+ * Includes hints aligned with the
+ * [Model Context Protocol (MCP) ToolAnnotations specification](https://modelcontextprotocol.io/specification/2025-11-25/schema#toolannotations)
+ * as well as AppFunctions-specific hints. See individual properties for their semantics and any
+ * corresponding MCP field.
  *
  * Behavior hints have the following characteristics:
  * - **Advisory only (no binding contract):** Hints describe how the function behaves without
@@ -51,6 +52,7 @@ import androidx.appfunctions.metadata.AppFunctionMetadata
  *     isDestructive = true,
  *     isIdempotent = true,
  *     isOpenWorld = false,
+ *     isSelfConfirming = false,
  * )
  * suspend fun deleteNote(noteId: String) { ... }
  * ```
@@ -67,6 +69,7 @@ import androidx.appfunctions.metadata.AppFunctionMetadata
  *     isDestructive = false,
  *     isIdempotent = true,
  *     isOpenWorld = false,
+ *     isSelfConfirming = false,
  * )
  * fun interface SearchNotesSignature {
  *     suspend fun searchNotes(query: String): List<Note>
@@ -76,7 +79,11 @@ import androidx.appfunctions.metadata.AppFunctionMetadata
 @Target(AnnotationTarget.FUNCTION, AnnotationTarget.CLASS)
 @Retention(AnnotationRetention.BINARY)
 public annotation class AppFunctionBehaviorHints(
-    /** Whether the app function does not modify its environment. */
+    /**
+     * Whether the app function does not modify its environment.
+     *
+     * Corresponds to MCP `ToolAnnotations.readOnlyHint`.
+     */
     public val isReadOnly: Boolean,
     /**
      * Whether the app function may perform destructive updates to its environment, as opposed to
@@ -85,6 +92,8 @@ public annotation class AppFunctionBehaviorHints(
      * Destructive updates include deleting or overwriting existing data, whereas additive updates
      * only create new records. Meaningful only when the function modifies its environment (that is,
      * when [isReadOnly] is `false`).
+     *
+     * Corresponds to MCP `ToolAnnotations.destructiveHint`.
      */
     public val isDestructive: Boolean,
     /**
@@ -93,6 +102,8 @@ public annotation class AppFunctionBehaviorHints(
      *
      * Meaningful only when the function modifies its environment (that is, when [isReadOnly] is
      * `false`).
+     *
+     * Corresponds to MCP `ToolAnnotations.idempotentHint`.
      */
     public val isIdempotent: Boolean,
     /**
@@ -101,6 +112,17 @@ public annotation class AppFunctionBehaviorHints(
      *
      * Examples include searching the web, sending messages to external recipients, or calling
      * third-party services, as opposed to operating strictly within local app storage.
+     *
+     * Corresponds to MCP `ToolAnnotations.openWorldHint`.
      */
     public val isOpenWorld: Boolean,
+    /**
+     * Whether the app function handles its own user confirmation before committing its effect.
+     *
+     * Set to `true` when the function confirms the action with the user directly during execution
+     * (for example, by throwing [AppFunctionInputRequiredException] with an
+     * [AppFunctionElicitationRequest]). Callers can use this hint to avoid showing a redundant
+     * confirmation prompt before invoking the function.
+     */
+    public val isSelfConfirming: Boolean,
 )

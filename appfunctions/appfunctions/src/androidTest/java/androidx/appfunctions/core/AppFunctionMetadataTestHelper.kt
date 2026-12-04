@@ -333,6 +333,7 @@ internal class AppFunctionMetadataTestHelper(private val context: Context) {
                         isDestructive = true,
                         isIdempotent = false,
                         isOpenWorld = true,
+                        isSelfConfirming = false,
                     ),
             )
 

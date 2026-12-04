@@ -158,6 +158,11 @@ class AppFunctionMetadataCreatorHelper(
                             AppFunctionBehaviorHintsAnnotation.PROPERTY_IS_OPEN_WORLD,
                             Boolean::class,
                         ),
+                    isSelfConfirming =
+                        behaviorHintsAnnotation.requirePropertyValueOfType(
+                            AppFunctionBehaviorHintsAnnotation.PROPERTY_IS_SELF_CONFIRMING,
+                            Boolean::class,
+                        ),
                 )
             } else {
                 null

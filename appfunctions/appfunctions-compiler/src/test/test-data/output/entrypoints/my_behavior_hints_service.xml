@@ -17,6 +17,7 @@
             <isDestructive>true</isDestructive>
             <isIdempotent>false</isIdempotent>
             <isOpenWorld>true</isOpenWorld>
+            <isSelfConfirming>false</isSelfConfirming>
         </behaviorHints>
         <functionId>com.testdata.BehaviorHintsEntryPoint#readOnlyFunction</functionId>
     </appfunction>
@@ -37,6 +38,7 @@
             <isDestructive>true</isDestructive>
             <isIdempotent>true</isIdempotent>
             <isOpenWorld>false</isOpenWorld>
+            <isSelfConfirming>true</isSelfConfirming>
         </behaviorHints>
         <functionId>com.testdata.BehaviorHintsEntryPoint#destructiveIdempotentFunction</functionId>
     </appfunction>
