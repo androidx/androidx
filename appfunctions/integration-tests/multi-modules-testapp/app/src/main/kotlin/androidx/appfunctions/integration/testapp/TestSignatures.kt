@@ -146,6 +146,7 @@ fun interface DynamicSystemAccessSignature {
     isDestructive = true,
     isIdempotent = true,
     isOpenWorld = false,
+    isSelfConfirming = true,
 )
 fun interface DynamicBehaviorHintsSignature {
     suspend fun executeWithBehaviorHints(): String

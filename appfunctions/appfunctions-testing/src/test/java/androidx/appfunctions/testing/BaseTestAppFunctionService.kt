@@ -78,6 +78,7 @@ abstract class BaseTestAppFunctionService :
         isDestructive = true,
         isIdempotent = true,
         isOpenWorld = false,
+        isSelfConfirming = true,
     )
     fun destructiveAndIdempotentFunction() {}
 

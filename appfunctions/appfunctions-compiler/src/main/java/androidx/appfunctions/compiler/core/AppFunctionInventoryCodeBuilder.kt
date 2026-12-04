@@ -1291,7 +1291,8 @@ class AppFunctionInventoryCodeBuilder(private val inventoryClassBuilder: TypeSpe
                                 "%is_read_only_param:L = %is_read_only:L, " +
                                 "%is_destructive_param:L = %is_destructive:L, " +
                                 "%is_idempotent_param:L = %is_idempotent:L, " +
-                                "%is_open_world_param:L = %is_open_world:L" +
+                                "%is_open_world_param:L = %is_open_world:L, " +
+                                "%is_self_confirming_param:L = %is_self_confirming:L" +
                                 ")\n",
                             mapOf(
                                 "behavior_hints_class" to
@@ -1313,6 +1314,10 @@ class AppFunctionInventoryCodeBuilder(private val inventoryClassBuilder: TypeSpe
                                     IntrospectionHelper.AppFunctionBehaviorHintsMetadataClass
                                         .PROPERTY_IS_OPEN_WORLD,
                                 "is_open_world" to behaviorHintsMetadata.isOpenWorld,
+                                "is_self_confirming_param" to
+                                    IntrospectionHelper.AppFunctionBehaviorHintsMetadataClass
+                                        .PROPERTY_IS_SELF_CONFIRMING,
+                                "is_self_confirming" to behaviorHintsMetadata.isSelfConfirming,
                             ),
                         )
                     }

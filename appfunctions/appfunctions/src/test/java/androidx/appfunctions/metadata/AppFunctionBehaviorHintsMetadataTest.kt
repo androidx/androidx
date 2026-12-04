@@ -29,12 +29,14 @@ class AppFunctionBehaviorHintsMetadataTest {
                 isDestructive = false,
                 isIdempotent = true,
                 isOpenWorld = false,
+                isSelfConfirming = true,
             )
 
         assertThat(hints.isReadOnly).isTrue()
         assertThat(hints.isDestructive).isFalse()
         assertThat(hints.isIdempotent).isTrue()
         assertThat(hints.isOpenWorld).isFalse()
+        assertThat(hints.isSelfConfirming).isTrue()
     }
 
     @Test
@@ -45,6 +47,7 @@ class AppFunctionBehaviorHintsMetadataTest {
                 isDestructive = false,
                 isIdempotent = true,
                 isOpenWorld = false,
+                isSelfConfirming = true,
             )
         val hints2 =
             AppFunctionBehaviorHintsMetadata(
@@ -52,6 +55,7 @@ class AppFunctionBehaviorHintsMetadataTest {
                 isDestructive = false,
                 isIdempotent = true,
                 isOpenWorld = false,
+                isSelfConfirming = true,
             )
         val hints3 =
             AppFunctionBehaviorHintsMetadata(
@@ -59,6 +63,7 @@ class AppFunctionBehaviorHintsMetadataTest {
                 isDestructive = true,
                 isIdempotent = false,
                 isOpenWorld = true,
+                isSelfConfirming = false,
             )
 
         assertThat(hints1).isEqualTo(hints2)
@@ -76,6 +81,7 @@ class AppFunctionBehaviorHintsMetadataTest {
                 isDestructive = false,
                 isIdempotent = true,
                 isOpenWorld = false,
+                isSelfConfirming = true,
             )
 
         val metadata = document.toAppFunctionBehaviorHintsMetadata()
@@ -87,6 +93,7 @@ class AppFunctionBehaviorHintsMetadataTest {
                     isDestructive = false,
                     isIdempotent = true,
                     isOpenWorld = false,
+                    isSelfConfirming = true,
                 )
             )
     }
@@ -104,6 +111,7 @@ class AppFunctionBehaviorHintsMetadataTest {
                     isDestructive = true,
                     isIdempotent = false,
                     isOpenWorld = true,
+                    isSelfConfirming = false,
                 )
             )
     }

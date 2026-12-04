@@ -217,5 +217,6 @@ private fun AppFunctionBehaviorHintsMetadataDocument.toXmlElement(
         appendChild(doc.createElementWithTextNode("isDestructive", isDestructive.toString()))
         appendChild(doc.createElementWithTextNode("isIdempotent", isIdempotent.toString()))
         appendChild(doc.createElementWithTextNode("isOpenWorld", isOpenWorld.toString()))
+        appendChild(doc.createElementWithTextNode("isSelfConfirming", isSelfConfirming.toString()))
     }
 }

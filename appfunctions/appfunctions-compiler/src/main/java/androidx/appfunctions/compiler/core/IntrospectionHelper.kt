@@ -70,6 +70,7 @@ object IntrospectionHelper {
         const val PROPERTY_IS_DESTRUCTIVE = "isDestructive"
         const val PROPERTY_IS_IDEMPOTENT = "isIdempotent"
         const val PROPERTY_IS_OPEN_WORLD = "isOpenWorld"
+        const val PROPERTY_IS_SELF_CONFIRMING = "isSelfConfirming"
     }
 
     object AppFunctionInstructionAnnotation {
@@ -220,6 +221,7 @@ object IntrospectionHelper {
         const val PROPERTY_IS_DESTRUCTIVE = "isDestructive"
         const val PROPERTY_IS_IDEMPOTENT = "isIdempotent"
         const val PROPERTY_IS_OPEN_WORLD = "isOpenWorld"
+        const val PROPERTY_IS_SELF_CONFIRMING = "isSelfConfirming"
     }
 
     // Primitive Types

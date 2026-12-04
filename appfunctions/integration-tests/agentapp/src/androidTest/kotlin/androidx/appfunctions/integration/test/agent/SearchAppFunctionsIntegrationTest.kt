@@ -396,6 +396,7 @@ class SearchAppFunctionsIntegrationTest {
                         isDestructive = true,
                         isIdempotent = false,
                         isOpenWorld = true,
+                        isSelfConfirming = false,
                     )
                 )
         }
@@ -417,6 +418,7 @@ class SearchAppFunctionsIntegrationTest {
                         isDestructive = true,
                         isIdempotent = true,
                         isOpenWorld = false,
+                        isSelfConfirming = true,
                     )
                 )
         }

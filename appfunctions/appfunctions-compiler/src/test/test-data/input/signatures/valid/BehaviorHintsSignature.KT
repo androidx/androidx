@@ -14,6 +14,7 @@ import androidx.appfunctions.metadata.AppFunctionMetadata
     isDestructive = true,
     isIdempotent = false,
     isOpenWorld = true,
+    isSelfConfirming = true,
 )
 fun interface BehaviorHintsSignature {
     suspend fun doSomething(a: Int): String

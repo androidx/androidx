@@ -96,6 +96,7 @@
         <xs:element name="isDestructive" cardinality="2" type="xs:boolean" />
         <xs:element name="isIdempotent" cardinality="2" type="xs:boolean" />
         <xs:element name="isOpenWorld" cardinality="2" type="xs:boolean" />
+        <xs:element name="isSelfConfirming" cardinality="2" type="xs:boolean" />
     </xs:documentType>
 
     <!-- Definition for AppFunctionComponentMetadataDocument -->

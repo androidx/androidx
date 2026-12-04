@@ -30,15 +30,17 @@ package androidx.appfunctions {
   }
 
   @kotlin.annotation.Retention(kotlin.annotation.AnnotationRetention.BINARY) @kotlin.annotation.Target(allowedTargets={kotlin.annotation.AnnotationTarget.FUNCTION, kotlin.annotation.AnnotationTarget.CLASS}) public @interface AppFunctionBehaviorHints {
-    ctor @KotlinOnly public AppFunctionBehaviorHints(boolean isReadOnly, boolean isDestructive, boolean isIdempotent, boolean isOpenWorld);
+    ctor @KotlinOnly public AppFunctionBehaviorHints(boolean isReadOnly, boolean isDestructive, boolean isIdempotent, boolean isOpenWorld, boolean isSelfConfirming);
     method @InaccessibleFromKotlin public abstract boolean isDestructive();
     method @InaccessibleFromKotlin public abstract boolean isIdempotent();
     method @InaccessibleFromKotlin public abstract boolean isOpenWorld();
     method @InaccessibleFromKotlin public abstract boolean isReadOnly();
+    method @InaccessibleFromKotlin public abstract boolean isSelfConfirming();
     property public abstract boolean isDestructive;
     property public abstract boolean isIdempotent;
     property public abstract boolean isOpenWorld;
     property public abstract boolean isReadOnly;
+    property public abstract boolean isSelfConfirming;
   }
 
   public final class AppFunctionCancelledException extends androidx.appfunctions.AppFunctionSystemException {
@@ -574,15 +576,17 @@ package androidx.appfunctions.metadata {
   }
 
   public final class AppFunctionBehaviorHintsMetadata {
-    ctor public AppFunctionBehaviorHintsMetadata(boolean isReadOnly, boolean isDestructive, boolean isIdempotent, boolean isOpenWorld);
+    ctor public AppFunctionBehaviorHintsMetadata(boolean isReadOnly, boolean isDestructive, boolean isIdempotent, boolean isOpenWorld, boolean isSelfConfirming);
     method @InaccessibleFromKotlin public boolean isDestructive();
     method @InaccessibleFromKotlin public boolean isIdempotent();
     method @InaccessibleFromKotlin public boolean isOpenWorld();
     method @InaccessibleFromKotlin public boolean isReadOnly();
+    method @InaccessibleFromKotlin public boolean isSelfConfirming();
     property public boolean isDestructive;
     property public boolean isIdempotent;
     property public boolean isOpenWorld;
     property public boolean isReadOnly;
+    property public boolean isSelfConfirming;
   }
 
   public final class AppFunctionBooleanTypeMetadata extends androidx.appfunctions.metadata.AppFunctionDataTypeMetadata {
