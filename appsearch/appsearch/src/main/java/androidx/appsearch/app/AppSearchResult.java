@@ -15,6 +15,7 @@
  */
 package androidx.appsearch.app;
 
+import android.os.Build;
 import android.util.Log;
 
 import androidx.annotation.IntDef;
@@ -23,6 +24,7 @@ import androidx.annotation.Nullable;
 import androidx.annotation.OptIn;
 import androidx.annotation.RestrictTo;
 import androidx.appsearch.annotation.HideInPlatform;
+import androidx.appsearch.annotation.SdkExtensionApi;
 import androidx.appsearch.exceptions.AppSearchException;
 import androidx.appsearch.flags.FlaggedApi;
 import androidx.appsearch.flags.Flags;
@@ -117,6 +119,7 @@ public final class AppSearchResult<ValueType> {
      */
     @FlaggedApi(Flags.FLAG_ENABLE_RESULT_DENIED_AND_RESULT_RATE_LIMITED)
     @ExperimentalAppSearchApi
+    @SdkExtensionApi(Build.VERSION_CODES.TIRAMISU)
     public static final int RESULT_DENIED = 9;
 
     /**
@@ -125,10 +128,12 @@ public final class AppSearchResult<ValueType> {
      */
     @FlaggedApi(Flags.FLAG_ENABLE_RESULT_DENIED_AND_RESULT_RATE_LIMITED)
     @ExperimentalAppSearchApi
+    @SdkExtensionApi(Build.VERSION_CODES.TIRAMISU)
     public static final int RESULT_RATE_LIMITED = 10;
 
     /** The operation is invalid because the resource already exists and can't be replaced. */
     @ExperimentalAppSearchApi
+    @SdkExtensionApi(Build.VERSION_CODES.TIRAMISU)
     public static final int RESULT_ALREADY_EXISTS = 12;
 
     /**
@@ -152,6 +157,7 @@ public final class AppSearchResult<ValueType> {
      * call.
      */
     @ExperimentalAppSearchApi
+    @SdkExtensionApi(Build.VERSION_CODES.TIRAMISU)
     public static final int RESULT_UNAVAILABLE = 14;
 
     @ResultCode private final int mResultCode;

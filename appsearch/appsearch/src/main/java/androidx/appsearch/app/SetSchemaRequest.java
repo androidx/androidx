@@ -17,6 +17,7 @@
 package androidx.appsearch.app;
 
 import android.annotation.SuppressLint;
+import android.os.Build;
 
 import androidx.annotation.IntDef;
 import androidx.annotation.IntRange;
@@ -27,6 +28,7 @@ import androidx.annotation.RequiresFeature;
 import androidx.annotation.RestrictTo;
 import androidx.appsearch.annotation.CanIgnoreReturnValue;
 import androidx.appsearch.annotation.HideInPlatform;
+import androidx.appsearch.annotation.SdkExtensionApi;
 import androidx.appsearch.exceptions.AppSearchException;
 import androidx.appsearch.flags.FlaggedApi;
 import androidx.appsearch.flags.Flags;
@@ -134,6 +136,7 @@ public final class SetSchemaRequest {
     @RequiresFeature(
             enforcement = "androidx.appsearch.app.Features#isFeatureSupported",
             name = Features.ADD_PERMISSIONS_AND_GET_VISIBILITY)
+    @SdkExtensionApi(Build.VERSION_CODES.TIRAMISU)
     public static final int READ_SMS = 1;
 
     /**
@@ -143,6 +146,7 @@ public final class SetSchemaRequest {
     @RequiresFeature(
             enforcement = "androidx.appsearch.app.Features#isFeatureSupported",
             name = Features.ADD_PERMISSIONS_AND_GET_VISIBILITY)
+    @SdkExtensionApi(Build.VERSION_CODES.TIRAMISU)
     public static final int READ_CALENDAR = 2;
 
     /**
@@ -152,6 +156,7 @@ public final class SetSchemaRequest {
     @RequiresFeature(
             enforcement = "androidx.appsearch.app.Features#isFeatureSupported",
             name = Features.ADD_PERMISSIONS_AND_GET_VISIBILITY)
+    @SdkExtensionApi(Build.VERSION_CODES.TIRAMISU)
     public static final int READ_CONTACTS = 3;
 
     /**
@@ -161,6 +166,7 @@ public final class SetSchemaRequest {
     @RequiresFeature(
             enforcement = "androidx.appsearch.app.Features#isFeatureSupported",
             name = Features.ADD_PERMISSIONS_AND_GET_VISIBILITY)
+    @SdkExtensionApi(Build.VERSION_CODES.TIRAMISU)
     public static final int READ_EXTERNAL_STORAGE = 4;
 
     /**
@@ -170,6 +176,7 @@ public final class SetSchemaRequest {
     @RequiresFeature(
             enforcement = "androidx.appsearch.app.Features#isFeatureSupported",
             name = Features.ADD_PERMISSIONS_AND_GET_VISIBILITY)
+    @SdkExtensionApi(Build.VERSION_CODES.TIRAMISU)
     public static final int READ_HOME_APP_SEARCH_DATA = 5;
 
     /**
@@ -179,6 +186,7 @@ public final class SetSchemaRequest {
     @RequiresFeature(
             enforcement = "androidx.appsearch.app.Features#isFeatureSupported",
             name = Features.ADD_PERMISSIONS_AND_GET_VISIBILITY)
+    @SdkExtensionApi(Build.VERSION_CODES.TIRAMISU)
     public static final int READ_ASSISTANT_APP_SEARCH_DATA = 6;
 
     /**
@@ -243,6 +251,7 @@ public final class SetSchemaRequest {
      * caller must both have a Private Compute Core UID and hold all other permissions in the set to
      * gain access.
      */
+    @SdkExtensionApi(Build.VERSION_CODES.TIRAMISU)
     public static final int PRIVATE_COMPUTE_CORE_UID_ACCESS = 12;
 
     /**
@@ -376,6 +385,7 @@ public final class SetSchemaRequest {
     // Annotation is here to suppress lint error. Lint error is erroneous since the method does not
     // require the caller to hold any permission for the method to function.
     @SuppressLint("RequiresPermission")
+    @SdkExtensionApi(Build.VERSION_CODES.TIRAMISU)
     public @NonNull Map<String, Set<Set<Integer>>> getRequiredPermissionsForSchemaTypeVisibility() {
         return deepCopy(mSchemasVisibleToPermissions);
     }
@@ -385,6 +395,7 @@ public final class SetSchemaRequest {
      * the package the schemas are from.
      */
     @FlaggedApi(Flags.FLAG_ENABLE_SET_PUBLICLY_VISIBLE_SCHEMA)
+    @SdkExtensionApi(Build.VERSION_CODES.TIRAMISU)
     public @NonNull Map<String, PackageIdentifier> getPubliclyVisibleSchemas() {
         return Collections.unmodifiableMap(mPubliclyVisibleSchemas);
     }
@@ -397,6 +408,7 @@ public final class SetSchemaRequest {
      * @see SetSchemaRequest.Builder#addSchemaTypeVisibleToConfig
      */
     @FlaggedApi(Flags.FLAG_ENABLE_SET_SCHEMA_VISIBLE_TO_CONFIGS)
+    @SdkExtensionApi(Build.VERSION_CODES.TIRAMISU)
     public @NonNull Map<String, Set<SchemaVisibilityConfig>> getSchemasVisibleToConfigs() {
         Map<String, Set<SchemaVisibilityConfig>> copy = new ArrayMap<>();
         for (Map.Entry<String, Set<SchemaVisibilityConfig>> entry :
@@ -418,6 +430,7 @@ public final class SetSchemaRequest {
      */
     @FlaggedApi(Flags.FLAG_ENABLE_SCHEMAS_WIPEOUT_ACCOUNT_PROPERTY_PATHS)
     @ExperimentalAppSearchApi
+    @SdkExtensionApi(Build.VERSION_CODES.TIRAMISU)
     public @NonNull Map<String, Set<String>> getSchemasWipeoutAccountPropertyPaths() {
         Map<String, Set<String>> copy = new ArrayMap<>();
         for (Map.Entry<String, Set<String>> entry :
@@ -514,6 +527,7 @@ public final class SetSchemaRequest {
          */
         @ExperimentalAppSearchApi
         @FlaggedApi(Flags.FLAG_ENABLE_ADDITIONAL_BUILDER_COPY_CONSTRUCTORS)
+        @SdkExtensionApi(Build.VERSION_CODES.TIRAMISU)
         public Builder(@NonNull SetSchemaRequest request) {
             for (AppSearchSchema schema : request.mSchemas) {
                 mSchemas.put(schema.getSchemaType(), schema);
@@ -642,6 +656,7 @@ public final class SetSchemaRequest {
         @ExperimentalAppSearchApi
         @FlaggedApi(Flags.FLAG_ENABLE_ADDITIONAL_BUILDER_COPY_CONSTRUCTORS)
         @CanIgnoreReturnValue
+        @SdkExtensionApi(Build.VERSION_CODES.TIRAMISU)
         public @NonNull Builder clearSchemas() {
             resetIfBuilt();
             mSchemas.clear();
@@ -728,6 +743,7 @@ public final class SetSchemaRequest {
                 enforcement = "androidx.appsearch.app.Features#isFeatureSupported",
                 name = Features.ADD_PERMISSIONS_AND_GET_VISIBILITY)
         @OptIn(markerClass = ExperimentalAppSearchApi.class)
+        @SdkExtensionApi(Build.VERSION_CODES.TIRAMISU)
         public @NonNull Builder addRequiredPermissionsForSchemaTypeVisibility(
                 @NonNull String schemaType,
                 @AppSearchSupportedPermission @NonNull Set<Integer> permissions) {
@@ -767,6 +783,7 @@ public final class SetSchemaRequest {
         @RequiresFeature(
                 enforcement = "androidx.appsearch.app.Features#isFeatureSupported",
                 name = Features.ADD_PERMISSIONS_AND_GET_VISIBILITY)
+        @SdkExtensionApi(Build.VERSION_CODES.TIRAMISU)
         public @NonNull Builder clearRequiredPermissionsForSchemaTypeVisibility(
                 @NonNull String schemaType) {
             Preconditions.checkNotNull(schemaType);
@@ -863,6 +880,7 @@ public final class SetSchemaRequest {
                 enforcement = "androidx.appsearch.app.Features#isFeatureSupported",
                 name = Features.SET_SCHEMA_REQUEST_SET_PUBLICLY_VISIBLE)
         @FlaggedApi(Flags.FLAG_ENABLE_SET_PUBLICLY_VISIBLE_SCHEMA)
+        @SdkExtensionApi(Build.VERSION_CODES.TIRAMISU)
         public @NonNull Builder setPubliclyVisibleSchema(@NonNull String schema,
                 @Nullable PackageIdentifier packageIdentifier) {
             Preconditions.checkNotNull(schema);
@@ -953,6 +971,7 @@ public final class SetSchemaRequest {
         @RequiresFeature(
                 enforcement = "androidx.appsearch.app.Features#isFeatureSupported",
                 name = Features.SET_SCHEMA_REQUEST_ADD_SCHEMA_TYPE_VISIBLE_TO_CONFIG)
+        @SdkExtensionApi(Build.VERSION_CODES.TIRAMISU)
         public @NonNull Builder addSchemaTypeVisibleToConfig(@NonNull String schemaType,
                 @NonNull SchemaVisibilityConfig schemaVisibilityConfig) {
             Preconditions.checkNotNull(schemaType);
@@ -973,6 +992,7 @@ public final class SetSchemaRequest {
         @RequiresFeature(
                 enforcement = "androidx.appsearch.app.Features#isFeatureSupported",
                 name = Features.SET_SCHEMA_REQUEST_ADD_SCHEMA_TYPE_VISIBLE_TO_CONFIG)
+        @SdkExtensionApi(Build.VERSION_CODES.TIRAMISU)
         public @NonNull Builder clearSchemaTypeVisibleToConfigs(@NonNull String schemaType) {
             Preconditions.checkNotNull(schemaType);
             resetIfBuilt();
@@ -1025,6 +1045,7 @@ public final class SetSchemaRequest {
                 name = Features.SET_SCHEMA_REQUEST_SET_WIPEOUT_ACCOUNT)
         @FlaggedApi(Flags.FLAG_ENABLE_SCHEMAS_WIPEOUT_ACCOUNT_PROPERTY_PATHS)
         @ExperimentalAppSearchApi
+        @SdkExtensionApi(Build.VERSION_CODES.TIRAMISU)
         public @NonNull Builder setSchemaTypeWipeoutAccountPropertyPaths(
                 @NonNull String schemaType, @NonNull Set<PropertyPath> accountPropertyPaths,
                 boolean autoWipeout) {
@@ -1173,6 +1194,7 @@ public final class SetSchemaRequest {
         @ExperimentalAppSearchApi
         @FlaggedApi(Flags.FLAG_ENABLE_ADDITIONAL_BUILDER_COPY_CONSTRUCTORS)
         @CanIgnoreReturnValue
+        @SdkExtensionApi(Build.VERSION_CODES.TIRAMISU)
         public @NonNull Builder clearMigrators() {
             resetIfBuilt();
             mMigrators.clear();

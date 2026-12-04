@@ -16,6 +16,9 @@
 
 package androidx.appsearch.observer;
 
+import android.os.Build;
+
+import androidx.appsearch.annotation.SdkExtensionApi;
 import androidx.core.util.ObjectsCompat;
 import androidx.core.util.Preconditions;
 
@@ -37,6 +40,7 @@ import java.util.Set;
  * notification will be of the schema type change via {@link SchemaChangeInfo}. Depending on your
  * use case, you may need to re-query the whole schema type when this happens.
  */
+@SdkExtensionApi(Build.VERSION_CODES.TIRAMISU)
 public final class SchemaChangeInfo {
     private final String mPackageName;
     private final String mDatabaseName;

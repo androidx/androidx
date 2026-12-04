@@ -16,6 +16,7 @@
 
 package androidx.appsearch.app;
 
+import android.os.Build;
 import android.os.Parcel;
 import android.os.Parcelable;
 
@@ -23,6 +24,7 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.annotation.RestrictTo;
 import androidx.appsearch.annotation.CanIgnoreReturnValue;
+import androidx.appsearch.annotation.SdkExtensionApi;
 import androidx.appsearch.flags.FlaggedApi;
 import androidx.appsearch.flags.Flags;
 import androidx.appsearch.safeparcel.AbstractSafeParcelable;
@@ -49,6 +51,7 @@ import java.util.Set;
 // TODO(b/384721898): Switching to JSpecify annotations changes APIs once synced to platform.
 //  Do not switch unless you've checked that no APIs are affected.
 @SuppressWarnings({"HiddenSuperclass", "JSpecifyNullness"})
+@SdkExtensionApi(Build.VERSION_CODES.TIRAMISU)
 public final class RemoveByDocumentIdRequest extends AbstractSafeParcelable {
     /** Creator class for {@link android.app.appsearch.RemoveByDocumentIdRequest}. */
     @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)

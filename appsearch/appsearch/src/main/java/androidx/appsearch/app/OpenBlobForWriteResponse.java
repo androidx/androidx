@@ -15,10 +15,12 @@
  */
 package androidx.appsearch.app;
 
+import android.os.Build;
 import android.os.Parcel;
 import android.os.ParcelFileDescriptor;
 import android.os.Parcelable.Creator;
 
+import androidx.appsearch.annotation.SdkExtensionApi;
 import androidx.appsearch.app.aidl.AppSearchBatchResultParcelV2;
 import androidx.appsearch.safeparcel.AbstractSafeParcelable;
 import androidx.appsearch.safeparcel.SafeParcelable;
@@ -45,6 +47,7 @@ import java.io.IOException;
  */
 @SuppressWarnings("HiddenSuperclass")
 @SafeParcelable.Class(creator = "OpenBlobForWriteResponseCreator")
+@SdkExtensionApi(Build.VERSION_CODES.TIRAMISU)
 public final class OpenBlobForWriteResponse extends AbstractSafeParcelable implements
         Closeable {
 

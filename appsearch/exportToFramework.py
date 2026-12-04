@@ -180,6 +180,9 @@ class ExportToFramework:
                     'android.annotation.Hide')
             .replace('@HideInPlatform', '@Hide')
             .replace(
+                    'androidx.appsearch.annotation.SdkExtensionApi',
+                    'android.annotation.SdkExtensionApi')
+            .replace(
                     'androidx.appsearch.flags.appfunctions.Flags.',
                     'android.app.appfunctions.flags.Flags.')
             .replace('androidx.appsearch', 'android.app.appsearch')

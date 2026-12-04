@@ -15,11 +15,13 @@
  */
 package androidx.appsearch.app;
 
+import android.os.Build;
 import android.os.Parcel;
 import android.os.Parcelable.Creator;
 
 import androidx.annotation.RestrictTo;
 import androidx.appsearch.annotation.HideInPlatform;
+import androidx.appsearch.annotation.SdkExtensionApi;
 import androidx.appsearch.app.aidl.AppSearchBatchResultParcelV2;
 import androidx.appsearch.safeparcel.AbstractSafeParcelable;
 import androidx.appsearch.safeparcel.SafeParcelable;
@@ -37,6 +39,7 @@ import org.jspecify.annotations.NonNull;
  */
 @SuppressWarnings("HiddenSuperclass")
 @SafeParcelable.Class(creator = "RemoveBlobResponseCreator")
+@SdkExtensionApi(Build.VERSION_CODES.TIRAMISU)
 public final class RemoveBlobResponse extends AbstractSafeParcelable {
 
     public static final @NonNull Creator<RemoveBlobResponse> CREATOR =

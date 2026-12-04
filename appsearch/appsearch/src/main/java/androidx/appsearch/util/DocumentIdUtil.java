@@ -16,6 +16,9 @@
 
 package androidx.appsearch.util;
 
+import android.os.Build;
+
+import androidx.appsearch.annotation.SdkExtensionApi;
 import androidx.appsearch.app.GenericDocument;
 import androidx.appsearch.app.JoinSpec;
 import androidx.core.util.Preconditions;
@@ -25,6 +28,7 @@ import org.jspecify.annotations.NonNull;
 /**
  * A util class with methods for working with document ids.
  */
+@SdkExtensionApi(Build.VERSION_CODES.TIRAMISU)
 public class DocumentIdUtil {
     private DocumentIdUtil() {}
 
