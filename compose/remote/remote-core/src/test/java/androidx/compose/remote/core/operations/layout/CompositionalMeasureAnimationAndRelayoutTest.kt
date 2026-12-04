@@ -787,35 +787,39 @@ class CompositionalMeasureAnimationAndRelayoutTest {
         assertThat(env.floats[600]).isWithin(0.05f).of(0.5f)
     }
 
-    @Test
-    fun layoutCompositional_goneChildFlushesDirtyComponentData() {
-        val env = TestEnv()
-        env.ints[45] = 180
-        val bundle = PropertyBundleModifierOperation(11, 0, intArrayOf(2), intArrayOf(45))
-        val lookup = PropertyBundleLookupOperation(42, 81, 2, 50)
-        lookup.markDirty()
-
-        val goneChild = buildBox(81, listOf(bundle))
-        goneChild.mList.add(0, lookup)
-        goneChild.setVisibility(Component.Visibility.GONE)
-
-        val col =
-            ColumnLayout(null, 80, -1, 0f, 0f, 0f, 0f, ColumnLayout.START, ColumnLayout.TOP, 0f)
-        goneChild.setParent(col)
-        col.mList.add(goneChild)
-        col.inflate()
-
-        val root = RootLayoutComponent(-1)
-        root.setDocument(env.doc)
-        col.setParent(root)
-        root.mList.add(col)
-
-        root.layout(env.rc)
-
-        assertThat(goneChild.isGone).isTrue()
-        assertThat(env.ints[42]).isEqualTo(180)
-        assertThat(lookup.isDirty).isFalse()
-    }
+    // TODO(b/590011163): enable this test again when the new implementation of the property
+    //  bundle lands. It is commented out, and not ignored, because it uses
+    //  PropertyBundleModifierOperation and PropertyBundleLookupOperation, which the following
+    //  changes revert, so it would not compile.
+    // @Test
+    // fun layoutCompositional_goneChildFlushesDirtyComponentData() {
+    //     val env = TestEnv()
+    //     env.ints[45] = 180
+    //     val bundle = PropertyBundleModifierOperation(11, 0, intArrayOf(2), intArrayOf(45))
+    //     val lookup = PropertyBundleLookupOperation(42, 81, 2, 50)
+    //     lookup.markDirty()
+    //
+    //     val goneChild = buildBox(81, listOf(bundle))
+    //     goneChild.mList.add(0, lookup)
+    //     goneChild.setVisibility(Component.Visibility.GONE)
+    //
+    //     val col =
+    //         ColumnLayout(null, 80, -1, 0f, 0f, 0f, 0f, ColumnLayout.START, ColumnLayout.TOP, 0f)
+    //     goneChild.setParent(col)
+    //     col.mList.add(goneChild)
+    //     col.inflate()
+    //
+    //     val root = RootLayoutComponent(-1)
+    //     root.setDocument(env.doc)
+    //     col.setParent(root)
+    //     root.mList.add(col)
+    //
+    //     root.layout(env.rc)
+    //
+    //     assertThat(goneChild.isGone).isTrue()
+    //     assertThat(env.ints[42]).isEqualTo(180)
+    //     assertThat(lookup.isDirty).isFalse()
+    // }
 
     @Test
     fun stateLayout_firstTransitionAnimatesFromPreviousBoundsNotZero() {
