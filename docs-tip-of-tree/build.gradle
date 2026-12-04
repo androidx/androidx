@@ -114,6 +114,7 @@ dependencies {
     docs(project(":people:people"))
     docs(project(":people:people-play-services"))
     docs(project(":people:people-client"))
+    docs(project(":people:people-testing"))
     docs(project(":wear:compose:remote:remote-material3"))
     kmpDocs(project(":compose:runtime:runtime"))
     kmpDocs(project(":compose:runtime:runtime-annotation"))
