@@ -38,13 +38,14 @@ import java.io.File
 import org.gradle.api.DefaultTask
 import org.gradle.api.Project
 import org.gradle.api.Task
-import org.gradle.api.artifacts.Configuration
 import org.gradle.api.artifacts.Dependency
 import org.gradle.api.artifacts.DependencyConstraint
 import org.gradle.api.artifacts.ModuleVersionIdentifier
 import org.gradle.api.artifacts.ProjectDependency
 import org.gradle.api.artifacts.component.ModuleComponentIdentifier
 import org.gradle.api.artifacts.component.ProjectComponentIdentifier
+import org.gradle.api.artifacts.result.ResolvedComponentResult
+import org.gradle.api.artifacts.result.ResolvedDependencyResult
 import org.gradle.api.component.ComponentWithCoordinates
 import org.gradle.api.component.ComponentWithVariants
 import org.gradle.api.file.RegularFileProperty
@@ -115,8 +116,7 @@ abstract class CreateLibraryBuildInfoFileTask : DefaultTask() {
     @get:[Input Optional]
     abstract val dependencyList: ListProperty<LibraryBuildInfoFile.Dependency>
 
-    @get:[Input Optional]
-    abstract val allDependencies: ListProperty<LibraryBuildInfoFile.Dependency>
+    @get:Input abstract val runtimeClasspaths: ListProperty<ResolvedComponentResult>
 
     @get:[Input Optional]
     abstract val dependencyConstraintList: ListProperty<LibraryBuildInfoFile.Dependency>
@@ -180,7 +180,12 @@ abstract class CreateLibraryBuildInfoFileTask : DefaultTask() {
         libraryBuildInfoFile.dependencies =
             if (dependencyList.isPresent) ArrayList(dependencyList.get()) else ArrayList()
         libraryBuildInfoFile.allDependencies =
-            if (allDependencies.isPresent) ArrayList(allDependencies.get()) else ArrayList()
+            ArrayList(
+                runtimeClasspaths
+                    .get()
+                    .flatMapTo(LinkedHashSet()) { collectResolvedModules(it) }
+                    .sortedWith(compareBy({ it.groupId }, { it.artifactId }, { it.version }))
+            )
         libraryBuildInfoFile.dependencyConstraints =
             if (dependencyConstraintList.isPresent) ArrayList(dependencyConstraintList.get())
             else ArrayList()
@@ -264,19 +269,13 @@ abstract class CreateLibraryBuildInfoFileTask : DefaultTask() {
                 task.dependencyConstraintList.set(
                     variant.dependencyConstraints.map { it.asBuildInfoDependencies(project) }
                 )
-                task.allDependencies.set(
-                    variant.runtimeConfigurationNames.map { configList ->
-                        val deps = LinkedHashSet<LibraryBuildInfoFile.Dependency>()
-                        configList.forEach { config ->
-                            project.configurations.named(config).configure {
-                                deps += collectResolvedModules(it)
-                            }
+                project.resolveRuntimeConfigurationNames(variant.name).forEach { name ->
+                    task.runtimeClasspaths.add(
+                        project.configurations.named(name).flatMap {
+                            it.incoming.resolutionResult.rootComponent
                         }
-                        deps.sortedWith(
-                            compareBy({ it.groupId }, { it.artifactId }, { it.version })
-                        )
-                    }
-                )
+                    )
+                }
                 task.shouldPublishDocs.set(shouldPublishDocs)
                 task.kmp.set(isKmp)
                 task.target.set(target)
@@ -345,11 +344,10 @@ abstract class CreateLibraryBuildInfoFileTask : DefaultTask() {
                 !startsWith("androidx.media3")
 
         private fun collectResolvedModules(
-            conf: Configuration
+            rootComponent: ResolvedComponentResult
         ): Set<LibraryBuildInfoFile.Dependency> {
             val deps = LinkedHashSet<LibraryBuildInfoFile.Dependency>()
-            val rootComponent = conf.incoming.resolutionResult.root
-            conf.incoming.resolutionResult.allComponents.forEach { comp ->
+            rootComponent.allComponents().forEach { comp ->
                 // Skip the current project itself
                 if (comp == rootComponent) return@forEach
                 when (val id = comp.id) {
@@ -376,6 +374,21 @@ abstract class CreateLibraryBuildInfoFileTask : DefaultTask() {
                 }
             }
             return deps
+        }
+
+        private fun ResolvedComponentResult.allComponents(): Set<ResolvedComponentResult> {
+            val seen = linkedSetOf(this)
+            val queue = ArrayDeque(seen)
+            while (queue.isNotEmpty()) {
+                queue
+                    .removeFirst()
+                    .dependencies
+                    .filterIsInstance<ResolvedDependencyResult>()
+                    .forEach {
+                        if (seen.add(it.selected)) queue.addLast(it.selected)
+                    }
+            }
+            return seen
         }
     }
 }
@@ -503,13 +516,12 @@ private fun Project.createBuildInfoTask(
 ): TaskProvider<CreateLibraryBuildInfoFileTask> {
     val kmpTaskSuffix = computeTaskSuffix(variantName, isKmp)
 
-    val runtimeConfigs = resolveRuntimeConfigurationNames(variantName)
-
     return CreateLibraryBuildInfoFileTask.setup(
         project = project,
         groupIdRequiresSameVersion = groupIdRequiresSameVersion,
         variant =
             VariantPublishPlan(
+                name = variantName,
                 artifactId = artifactId,
                 taskSuffix = kmpTaskSuffix,
                 dependencies =
@@ -522,8 +534,6 @@ private fun Project.createBuildInfoTask(
                     pub.component.map { component ->
                         component.usages.orEmpty().flatMap { it.dependencyConstraints }
                     },
-                runtimeConfigurationNames =
-                    objects.listProperty(String::class.java).value(runtimeConfigs),
             ),
         shaProvider = shaProvider,
         // There's a build_info file for each KMP platform, but only the artifact without a platform
