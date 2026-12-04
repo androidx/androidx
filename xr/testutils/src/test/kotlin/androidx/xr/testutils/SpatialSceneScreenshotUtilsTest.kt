@@ -99,7 +99,6 @@ class SpatialSceneScreenshotUtilsTest {
         assertEquals(Color.BLUE, settled.getPixel(32, 32))
         assertFalse(settled.isRecycled)
         assertTrue(produced.dropLast(1).all { it.isRecycled })
-        settled.recycle()
     }
 
     @Test
@@ -131,7 +130,6 @@ class SpatialSceneScreenshotUtilsTest {
         assertEquals(Color.RED, settled.getPixel(32, 32))
         assertFalse(settled.isRecycled)
         assertTrue(produced.dropLast(1).all { it.isRecycled })
-        settled.recycle()
     }
 
     @Test
@@ -160,7 +158,6 @@ class SpatialSceneScreenshotUtilsTest {
         assertEquals(6, index)
         assertEquals(Color.BLUE, settled.getPixel(32, 32))
         assertFalse(settled.isRecycled)
-        settled.recycle()
     }
 
     @Test
@@ -183,7 +180,6 @@ class SpatialSceneScreenshotUtilsTest {
         assertEquals(4, calls)
         assertEquals(Color.BLACK, result.getPixel(32, 32))
         assertFalse(result.isRecycled)
-        result.recycle()
     }
 
     @Test
@@ -207,7 +203,6 @@ class SpatialSceneScreenshotUtilsTest {
         assertEquals(4, calls)
         assertEquals(Color.RED, result.getPixel(32, 32))
         assertFalse(result.isRecycled)
-        result.recycle()
     }
 
     @Test

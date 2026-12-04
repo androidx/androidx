@@ -236,31 +236,27 @@ class ProjectedScreenshotTestRuleTest {
     @Test
     fun assertBitmapAgainstGolden_usesHostIndependentProjectedSuffix() {
         val bitmap = createSolidBitmap(Color.BLUE)
-        try {
-            for (hostModel in listOf("Cuttlefish GMS x86_64", "Pixel 9")) {
-                ShadowBuild.setModel(hostModel)
-                val rule =
-                    ProjectedScreenshotTestRule(
-                        moduleDirectory = "xr/testutils",
-                        updateGoldens = true,
-                        requireProjectedDevice = false,
-                        isProjectedDeviceAvailable = { true },
-                    )
-                runWithRule(rule) {
-                    bitmap.assertAgainstGolden(rule, "host_independent", PixelPerfectMatcher())
-                }
-                val expectedStagedFile =
-                    File(
-                        rule.stagedGoldensDirectory,
-                        "xr/testutils/host_independent_$PROJECTED_DEVICE_MODEL.png",
-                    )
-                assertTrue(
-                    expectedStagedFile.exists(),
-                    "Expected staged golden at $expectedStagedFile for host model '$hostModel'",
+        for (hostModel in listOf("Cuttlefish GMS x86_64", "Pixel 9")) {
+            ShadowBuild.setModel(hostModel)
+            val rule =
+                ProjectedScreenshotTestRule(
+                    moduleDirectory = "xr/testutils",
+                    updateGoldens = true,
+                    requireProjectedDevice = false,
+                    isProjectedDeviceAvailable = { true },
                 )
+            runWithRule(rule) {
+                bitmap.assertAgainstGolden(rule, "host_independent", PixelPerfectMatcher())
             }
-        } finally {
-            bitmap.recycle()
+            val expectedStagedFile =
+                File(
+                    rule.stagedGoldensDirectory,
+                    "xr/testutils/host_independent_$PROJECTED_DEVICE_MODEL.png",
+                )
+            assertTrue(
+                expectedStagedFile.exists(),
+                "Expected staged golden at $expectedStagedFile for host model '$hostModel'",
+            )
         }
     }
 
@@ -284,25 +280,20 @@ class ProjectedScreenshotTestRuleTest {
 
         val matchingBitmap = createSolidBitmap(Color.RED)
         val mismatchedBitmap = createSolidBitmap(Color.BLUE)
-        try {
-            runWithRule(rule) {
-                matchingBitmap.assertAgainstGolden(rule, "test_golden")
-                assertFalse(stagedFile.exists())
+        runWithRule(rule) {
+            matchingBitmap.assertAgainstGolden(rule, "test_golden")
+            assertFalse(stagedFile.exists())
 
-                val error =
-                    assertFailsWith<AssertionError> {
-                        mismatchedBitmap.assertAgainstGolden(rule, "test_golden")
-                    }
-                assertTrue(stagedFile.exists())
-                assertTrue(
-                    error.message
-                        .orEmpty()
-                        .contains("xr/testutils/test_golden_$PROJECTED_DEVICE_MODEL.png")
-                )
-            }
-        } finally {
-            matchingBitmap.recycle()
-            mismatchedBitmap.recycle()
+            val error =
+                assertFailsWith<AssertionError> {
+                    mismatchedBitmap.assertAgainstGolden(rule, "test_golden")
+                }
+            assertTrue(stagedFile.exists())
+            assertTrue(
+                error.message
+                    .orEmpty()
+                    .contains("xr/testutils/test_golden_$PROJECTED_DEVICE_MODEL.png")
+            )
         }
     }
 
@@ -399,23 +390,19 @@ class ProjectedScreenshotTestRuleTest {
                 sleeper = { ms -> timeSource += ms.milliseconds },
                 timeSource = timeSource,
             )
-        try {
-            assertEquals(1, dumpQueries)
-            assertEquals(
-                listOf(
-                    "11529215047487655091",
-                    "11529215047487655091",
-                    "11529215047487655091",
-                    "11529215047487655091",
-                ),
-                requestedIds,
-            )
-            assertEquals(16, result.width)
-            assertEquals(16, result.height)
-            assertEquals(Color.GREEN, result.getPixel(8, 8))
-        } finally {
-            result.recycle()
-        }
+        assertEquals(1, dumpQueries)
+        assertEquals(
+            listOf(
+                "11529215047487655091",
+                "11529215047487655091",
+                "11529215047487655091",
+                "11529215047487655091",
+            ),
+            requestedIds,
+        )
+        assertEquals(16, result.width)
+        assertEquals(16, result.height)
+        assertEquals(Color.GREEN, result.getPixel(8, 8))
     }
 
     @Test
@@ -444,13 +431,9 @@ class ProjectedScreenshotTestRuleTest {
                 sleeper = { ms -> timeSource += ms.milliseconds },
                 timeSource = timeSource,
             )
-        try {
-            assertEquals(2, dumpQueries)
-            assertEquals(listOf("1001", "2002", "2002", "2002"), requestedIds)
-            assertEquals(Color.CYAN, result.getPixel(8, 8))
-        } finally {
-            result.recycle()
-        }
+        assertEquals(2, dumpQueries)
+        assertEquals(listOf("1001", "2002", "2002", "2002"), requestedIds)
+        assertEquals(Color.CYAN, result.getPixel(8, 8))
     }
 
     @Test
@@ -487,18 +470,13 @@ class ProjectedScreenshotTestRuleTest {
                 sleeper = { ms -> timeSource += ms.milliseconds },
                 timeSource = timeSource,
             )
-        try {
-            assertEquals(14, autoCropped.width)
-            assertEquals(14, autoCropped.height)
-            assertEquals(Color.YELLOW, autoCropped.getPixel(7, 7))
+        assertEquals(14, autoCropped.width)
+        assertEquals(14, autoCropped.height)
+        assertEquals(Color.YELLOW, autoCropped.getPixel(7, 7))
 
-            assertEquals(10, explicitCropped.width)
-            assertEquals(10, explicitCropped.height)
-            assertEquals(Color.YELLOW, explicitCropped.getPixel(5, 5))
-        } finally {
-            autoCropped.recycle()
-            explicitCropped.recycle()
-        }
+        assertEquals(10, explicitCropped.width)
+        assertEquals(10, explicitCropped.height)
+        assertEquals(Color.YELLOW, explicitCropped.getPixel(5, 5))
     }
 
     @Test

@@ -166,13 +166,9 @@ class XrSsimMatcherTest {
             "Expected missing object on black background to fail: ${result.comparisonStatistics}",
         )
         val diff = assertNotNull(result.diff)
-        try {
-            // Missing region is highlighted; intact left object stays transparent.
-            assertEquals(Color.MAGENTA, diff.getPixel(200, 130))
-            assertEquals(Color.TRANSPARENT, diff.getPixel(60, 120))
-        } finally {
-            diff.recycle()
-        }
+        // Missing region is highlighted; intact left object stays transparent.
+        assertEquals(Color.MAGENTA, diff.getPixel(200, 130))
+        assertEquals(Color.TRANSPARENT, diff.getPixel(60, 120))
     }
 
     @Test
@@ -200,7 +196,6 @@ class XrSsimMatcherTest {
             result.matches,
             "Expected missing object on white background to fail: ${result.comparisonStatistics}",
         )
-        result.diff?.recycle()
     }
 
     @Test
@@ -222,7 +217,6 @@ class XrSsimMatcherTest {
             result.matches,
             "Expected dimmed lighting to fail: ${result.comparisonStatistics}",
         )
-        result.diff?.recycle()
     }
 
     @Test
@@ -256,7 +250,6 @@ class XrSsimMatcherTest {
             defaultResult.matches,
             "Expected localized regression to fail p2 floor: ${defaultResult.comparisonStatistics}",
         )
-        defaultResult.diff?.recycle()
     }
 
     @Test
@@ -291,7 +284,6 @@ class XrSsimMatcherTest {
             "Expected ~2.5%-window localized regression to fail p2 floor: " +
                 result.comparisonStatistics,
         )
-        result.diff?.recycle()
     }
 
     @Test
@@ -332,7 +324,6 @@ class XrSsimMatcherTest {
             "Expected 2px shift of sharp depth-aligned panels to fail: " +
                 result.comparisonStatistics,
         )
-        result.diff?.recycle()
     }
 
     @Test
@@ -365,7 +356,6 @@ class XrSsimMatcherTest {
             "Expected missing panel on white background to fail: " +
                 missingResult.comparisonStatistics,
         )
-        missingResult.diff?.recycle()
     }
 
     @Test
@@ -435,7 +425,6 @@ class XrSsimMatcherTest {
             "Expected dimmed UI badge contrast regression to fail: " +
                 badgeResult.comparisonStatistics,
         )
-        badgeResult.diff?.recycle()
     }
 
     @Test
@@ -459,7 +448,6 @@ class XrSsimMatcherTest {
             "Tiny foreground dot must fail against blank black canvas: " +
                 dotVsBlackResult.comparisonStatistics,
         )
-        dotVsBlackResult.diff?.recycle()
 
         val dotMatchResult = matcher.compareBitmaps(tinyWhiteDot, tinyWhiteDot.copyOf(), w, h)
         assertTrue(dotMatchResult.matches, dotMatchResult.comparisonStatistics)
@@ -481,7 +469,6 @@ class XrSsimMatcherTest {
             "Tiny foreground dot must fail against blank white canvas: " +
                 dotVsWhiteResult.comparisonStatistics,
         )
-        dotVsWhiteResult.diff?.recycle()
     }
 
     @Test
@@ -513,12 +500,8 @@ class XrSsimMatcherTest {
         val result = strictMatcher.compareBitmaps(expected, given, w, h)
         assertFalse(result.matches, result.comparisonStatistics)
         val diff = assertNotNull(result.diff)
-        try {
-            assertEquals(Color.MAGENTA, diff.getPixel(0, 0))
-            assertTrue(diff.getPixel(0, 4) != Color.MAGENTA)
-        } finally {
-            diff.recycle()
-        }
+        assertEquals(Color.MAGENTA, diff.getPixel(0, 0))
+        assertTrue(diff.getPixel(0, 4) != Color.MAGENTA)
     }
 
     @Test
@@ -576,7 +559,6 @@ class XrSsimMatcherTest {
         )
         val (_, p2) = parseMeanAndP2(result.comparisonStatistics)
         assertTrue(p2 < 0.900, "Expected p2 < 0.900: ${result.comparisonStatistics}")
-        result.diff?.recycle()
     }
 
     @Test
@@ -655,7 +637,6 @@ class XrSsimMatcherTest {
         )
         val (_, p2) = parseMeanAndP2(result.comparisonStatistics)
         assertTrue(p2 < 0.900, "Expected p2 < 0.900: ${result.comparisonStatistics}")
-        result.diff?.recycle()
     }
 
     @Test
@@ -672,7 +653,6 @@ class XrSsimMatcherTest {
         )
         val (_, p2) = parseMeanAndP2(result.comparisonStatistics)
         assertTrue(p2 < 0.900, "Expected p2 < 0.900: ${result.comparisonStatistics}")
-        result.diff?.recycle()
     }
 
     @Test
@@ -712,7 +692,6 @@ class XrSsimMatcherTest {
         )
         val (_, p2) = parseMeanAndP2(result.comparisonStatistics)
         assertTrue(p2 < 0.900, "Expected p2 < 0.900: ${result.comparisonStatistics}")
-        result.diff?.recycle()
     }
 
     @Test
