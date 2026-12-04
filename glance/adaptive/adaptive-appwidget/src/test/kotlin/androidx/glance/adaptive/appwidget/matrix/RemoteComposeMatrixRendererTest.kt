@@ -32,6 +32,8 @@ import androidx.glance.adaptive.appwidget.components.TEST_VECTOR_GLYPH
 import androidx.glance.adaptive.appwidget.components.captureAndRender
 import androidx.glance.adaptive.appwidget.components.dpToPx
 import androidx.glance.adaptive.appwidget.components.layoutChildren
+import androidx.glance.adaptive.appwidget.components.list.checkboxListItem
+import androidx.glance.adaptive.appwidget.components.list.compactListItem
 import androidx.glance.adaptive.appwidget.matrix.remotecompose.RemoteComposeMatrixRenderer
 import androidx.glance.adaptive.appwidget.renderer.AppWidgetRenderOutput
 import androidx.glance.adaptive.appwidget.renderer.RemoteComposeRenderOutput
@@ -47,9 +49,11 @@ import androidx.glance.adaptive.core.slots.ContainedRing
 import androidx.glance.adaptive.core.slots.Graph
 import androidx.glance.adaptive.core.slots.Icon
 import androidx.glance.adaptive.core.slots.IconButton
+import androidx.glance.adaptive.core.slots.ItemList
 import androidx.glance.adaptive.core.slots.Ring
 import androidx.glance.adaptive.core.slots.TemplateText
 import androidx.glance.adaptive.core.templates.GlanceAdaptiveTemplate
+import androidx.glance.adaptive.core.templates.list.ListItemStyle
 import androidx.glance.adaptive.core.templates.track.TrackTemplate
 import androidx.test.core.app.ApplicationProvider
 import com.google.common.truth.Truth.assertThat
@@ -505,6 +509,46 @@ class RemoteComposeMatrixRendererTest {
         assertThat(visualPill.width).isWithin(1f).of(52.dpToPx(context))
         assertThat(visualPill.height).isWithin(1f).of(32.dpToPx(context))
         assertThat(rendered.captured.pendingIntents.size).isEqualTo(1)
+    }
+
+    @Test
+    fun listCard_rendersItemListHeroWithHeaderAndActions() = runTest {
+        val openAction = GlanceAdaptiveAction.DeeplinkAction(Uri.parse("calendar://event/1"))
+        val toggleAction = GlanceAdaptiveAction.CallbackAction<NoOpCallback>()
+        val content =
+            MatrixCardContent(
+                primary = TemplateText("Today"),
+                hero =
+                    ItemList(
+                        items =
+                            listOf(
+                                compactListItem(
+                                    "Team Sync",
+                                    subtitle = "10:00",
+                                    action = openAction,
+                                    style = ListItemStyle.Focused,
+                                ),
+                                checkboxListItem(
+                                    "Send notes",
+                                    isChecked = true,
+                                    isStruckThrough = true,
+                                    action = toggleAction,
+                                ),
+                            ),
+                        isScrollable = false,
+                    ),
+            )
+
+        val rendered =
+            render(
+                content,
+                Dimensions(264, 220),
+                renderer = RemoteComposeMatrixRenderer.forWidget("list_widget"),
+            )
+        assertThat(rendered.texts()).containsAtLeast("Today", "Team Sync", "10:00", "Send notes")
+        assertThat(rendered.struckThroughTexts()).containsExactly("Send notes")
+        assertThat(rendered.operationsOfType<HostActionOperation>()).hasSize(2)
+        assertThat(rendered.captured.pendingIntents.size).isEqualTo(2)
     }
 
     private suspend fun render(

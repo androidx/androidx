@@ -56,6 +56,8 @@ import androidx.glance.adaptive.appwidget.components.icon.Content
 import androidx.glance.adaptive.appwidget.components.iconbutton.CompactHeaderPillContent
 import androidx.glance.adaptive.appwidget.components.iconbutton.Content
 import androidx.glance.adaptive.appwidget.components.iconbutton.IconButtonDefaults
+import androidx.glance.adaptive.appwidget.components.list.Content
+import androidx.glance.adaptive.appwidget.components.remoteTextDecoration
 import androidx.glance.adaptive.appwidget.components.ring.Content
 import androidx.glance.adaptive.appwidget.components.text.SupportingContent
 import androidx.glance.adaptive.appwidget.matrix.MatrixBulbContent
@@ -222,7 +224,7 @@ private fun MatrixCard(taps: RemoteComposeActions, card: ResolvedMatrixCard) {
                             ),
                     contentAlignment = RemoteAlignment.Center,
                 ) {
-                    hero.Content(card.tiers)
+                    hero.Content(taps, card.tiers)
                 }
             } else if (hasActions) {
                 RemoteBox(modifier = RemoteModifier.weight(1f.rf).fillMaxWidth())
@@ -461,6 +463,7 @@ private fun PrimaryComponent.PrimaryContent(
                 fontSize = fontSize,
                 fontWeight = fontWeight,
                 color = color,
+                textDecoration = remoteTextDecoration(),
             )
     }
 }
@@ -485,6 +488,7 @@ private fun SecondaryComponent.SecondaryContent(
                 fontWeight = RemoteComposeFonts.Medium,
                 color = color,
                 modifier = modifier,
+                textDecoration = remoteTextDecoration(),
             )
         }
     }
@@ -529,15 +533,13 @@ private fun TrailingComponent.Content(
 
 @RemoteComposable
 @Composable
-private fun HeroComponent.Content(tiers: SizeTiers) {
+private fun HeroComponent.Content(taps: RemoteComposeActions, tiers: SizeTiers) {
     when (this) {
         is Graph -> Content(GraphDefaults.barSpacing(tiers))
         is IconGrid -> {
             // Drawn in QuickActionsTemplate follow-up (b/580007927).
         }
-        is ItemList -> {
-            // Drawn in ListTemplate follow-up (b/586433578).
-        }
+        is ItemList -> Content(taps, tiers)
     }
 }
 

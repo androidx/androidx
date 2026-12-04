@@ -21,6 +21,7 @@ import androidx.compose.runtime.Composable
 import androidx.glance.adaptive.appwidget.components.RemoteComposeFonts
 import androidx.glance.adaptive.appwidget.components.RemoteComposePalette
 import androidx.glance.adaptive.appwidget.components.SlotText
+import androidx.glance.adaptive.appwidget.components.remoteTextDecoration
 import androidx.glance.adaptive.core.slots.TemplateText
 
 /**
@@ -36,5 +37,6 @@ internal fun TemplateText.SupportingContent() {
         fontSize = TemplateTextDefaults.SupportingTextSize,
         fontWeight = RemoteComposeFonts.SemiBold,
         color = RemoteComposePalette.supportingText,
+        textDecoration = remoteTextDecoration(),
     )
 }
