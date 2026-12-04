@@ -84,7 +84,8 @@ import kotlinx.serialization.json.Json
  * Recommended pattern of usage:
  * - call [createVulnerabilityReportUrl] and make a request to download the JSON file containing
  *   vulnerability report data
- * - create SecurityPatchState object, passing in the downloaded JSON as a [String]
+ * - create SecurityPatchState object, passing in the downloaded JSON as a [String] (see
+ *   [loadVulnerabilityReport] for caching, refresh cadence, and background-threading guidance)
  * - call [getPublishedSecurityPatchLevel] or other APIs
  *
  * @param context Application context used for accessing shared preferences, resources, and other
@@ -99,7 +100,9 @@ import kotlinx.serialization.json.Json
  *
  *   If you only care about the Device SPL, this parameter is optional. If you need access to
  *   Published SPL and Available SPL, you must provide this JSON string, either here in the
- *   constructor, or later using [loadVulnerabilityReport].
+ *   constructor, or later using [loadVulnerabilityReport]. When non-null, the constructor invokes
+ *   [loadVulnerabilityReport] directly; see its documentation for caching, refresh cadence, and
+ *   background-threading guidance.
  *
  * @constructor Creates an instance of SecurityPatchState.
  */
@@ -575,6 +578,17 @@ constructor(
      * Parses a JSON string to extract vulnerability report data. This method validates the format
      * of the input JSON and constructs a [VulnerabilityReport] object, preparing the class to
      * provide published and available security state information.
+     *
+     * **Local Caching & Refresh Frequency:** Cache the downloaded JSON in app-private internal
+     * storage and schedule a periodic background task with `WorkManager` (for example, every 24-48
+     * hours) to refresh it. Although Android Security Bulletins are published monthly, the values
+     * this class returns are only as current as the loaded report, so a 24-48 hour refresh picks up
+     * new bulletins promptly without downloading on every launch. On app launch, load the report
+     * from the local cache on a background thread rather than waiting on the network.
+     *
+     * **Background Threading:** Invoke this method on a background thread (`Dispatchers.IO` in
+     * Kotlin or an `Executor` in Java) to avoid blocking the main UI thread while parsing CVE
+     * records.
      *
      * @param jsonString The JSON string containing the vulnerability data.
      * @throws IllegalArgumentException if the JSON input is malformed or contains invalid data.
