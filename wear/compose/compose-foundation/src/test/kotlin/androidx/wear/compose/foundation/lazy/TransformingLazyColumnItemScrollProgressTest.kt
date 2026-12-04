@@ -16,15 +16,13 @@
 
 package androidx.wear.compose.foundation.lazy
 
-import androidx.test.ext.junit.runners.AndroidJUnit4
-import androidx.test.filters.SmallTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.junit.runners.JUnit4
 
-@SmallTest
-@RunWith(AndroidJUnit4::class)
+@RunWith(JUnit4::class)
 class TransformingLazyColumnScrollProgressTest {
     @Test
     fun negativeValuesPackedCorrectly() {
