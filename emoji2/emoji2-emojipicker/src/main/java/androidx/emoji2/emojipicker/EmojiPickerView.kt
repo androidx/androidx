@@ -46,6 +46,24 @@ constructor(context: Context, attrs: AttributeSet? = null, defStyleAttr: Int = 0
 
     internal companion object {
         internal var emojiCompatLoaded: Boolean = false
+
+        internal fun buildCategoryItemGroups(
+            categorizedEmojiData: List<BundledEmojiListLoader.EmojiDataCategory>,
+            stickyVariantProvider: StickyVariantProvider,
+        ): List<ItemGroup> = categorizedEmojiData.mapIndexed { i, category ->
+            ItemGroup(
+                category.headerIconId,
+                CategoryTitle(category.categoryName),
+                category.emojiDataList.mapIndexed { j, emojiData ->
+                    EmojiViewData(
+                        stickyVariantProvider[emojiData.emoji].takeIf {
+                            it in emojiData.variants
+                        } ?: emojiData.emoji,
+                        dataIndex = i + j,
+                    )
+                },
+            )
+        }
     }
 
     private var _emojiGridRows: Float? = null
@@ -179,21 +197,12 @@ constructor(context: Context, attrs: AttributeSet? = null, defStyleAttr: Int = 0
                         .also { recentItemGroup = it }
                 )
 
-                for ((i, category) in
-                    BundledEmojiListLoader.getCategorizedEmojiData().withIndex()) {
-                    add(
-                        ItemGroup(
-                            category.headerIconId,
-                            CategoryTitle(category.categoryName),
-                            category.emojiDataList.mapIndexed { j, emojiData ->
-                                EmojiViewData(
-                                    stickyVariantProvider[emojiData.emoji],
-                                    dataIndex = i + j,
-                                )
-                            },
-                        )
+                addAll(
+                    buildCategoryItemGroups(
+                        BundledEmojiListLoader.getCategorizedEmojiData(),
+                        stickyVariantProvider,
                     )
-                }
+                )
             }
         )
 

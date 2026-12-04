@@ -205,6 +205,33 @@ class EmojiPickerViewTest {
     }
 
     @Test
+    @SdkSuppress(minSdkVersion = 24)
+    fun testStickyVariant_staleMappingFallsBackToBaseEmoji() {
+        val categorizedEmojiData = BundledEmojiListLoader.getCategorizedEmojiData()
+        val stickyVariantProvider = StickyVariantProvider(context)
+        fun currentEmojis(): List<String> =
+            EmojiPickerView.buildCategoryItemGroups(categorizedEmojiData, stickyVariantProvider)
+                .flatMap { it.getAll() }
+                .filterIsInstance<EmojiViewData>()
+                .map { it.emoji }
+        try {
+            // Persist a stale mapping where the saved variant is not in NOSE_EMOJI's variants
+            stickyVariantProvider.update(NOSE_EMOJI, BAT)
+            val staleItems = currentEmojis()
+            assertTrue(NOSE_EMOJI in staleItems)
+            assertEquals(1, staleItems.count { it == BAT })
+
+            // Valid variant mapping should still be honored
+            stickyVariantProvider.update(NOSE_EMOJI, NOSE_EMOJI_DARK)
+            val validItems = currentEmojis()
+            assertTrue(NOSE_EMOJI_DARK in validItems)
+            assertFalse(NOSE_EMOJI in validItems)
+        } finally {
+            stickyVariantProvider.update(NOSE_EMOJI, NOSE_EMOJI)
+        }
+    }
+
+    @Test
     fun testHeader_highlightCurrentCategory() {
         disableRecent()
         assertSelectedHeaderIndex(0)
