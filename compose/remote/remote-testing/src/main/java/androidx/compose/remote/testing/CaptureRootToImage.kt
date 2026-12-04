@@ -23,6 +23,8 @@ import android.os.Build
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.ViewRootForTest
+import androidx.compose.ui.test.ComposeUiTest
+import androidx.compose.ui.test.SemanticsNodeInteractionsProvider
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.ComposeContentTestRule
 import androidx.compose.ui.test.onRoot
@@ -30,7 +32,20 @@ import kotlin.math.roundToInt
 
 internal fun ComposeContentTestRule.captureRootNodeToImage(): ImageBitmap {
     if (shouldUseRobolectricFallback()) {
-        return captureRootToImageOnRobolectric(this)
+        return captureRootToImageOnRobolectric(
+            semanticsProvider = this,
+            runOnUiThread = ::runOnUiThread,
+        )
+    }
+    return onRoot().captureToImage()
+}
+
+internal fun ComposeUiTest.captureRootNodeToImage(): ImageBitmap {
+    if (shouldUseRobolectricFallback()) {
+        return captureRootToImageOnRobolectric(
+            semanticsProvider = this,
+            runOnUiThread = ::runOnUiThread,
+        )
     }
     return onRoot().captureToImage()
 }
@@ -47,9 +62,12 @@ private fun shouldUseRobolectricFallback(): Boolean =
 // RemoteModifier.graphicsLayer / RenderNode subtrees are skipped by AndroidPaintContext on
 // Robolectric SDK 37+, and only a single semantics root is captured.
 @SuppressLint("VisibleForTests")
-private fun captureRootToImageOnRobolectric(composeTestRule: ComposeContentTestRule): ImageBitmap {
-    val rootNode = composeTestRule.onRoot().fetchSemanticsNode()
-    return composeTestRule.runOnUiThread {
+private fun captureRootToImageOnRobolectric(
+    semanticsProvider: SemanticsNodeInteractionsProvider,
+    runOnUiThread: (() -> ImageBitmap) -> ImageBitmap,
+): ImageBitmap {
+    val rootNode = semanticsProvider.onRoot().fetchSemanticsNode()
+    return runOnUiThread {
         val bounds = rootNode.boundsInWindow
         val width = bounds.width.roundToInt()
         val height = bounds.height.roundToInt()

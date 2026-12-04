@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.remote.core.CoreDocument
 import androidx.compose.remote.player.compose.RemoteDocumentPlayer
 import androidx.compose.remote.testing.RemoteBaseDocContentTestRule
+import androidx.compose.remote.testing.RemoteBaseDocContentTester
 import androidx.compose.remote.testing.RemoteContentTestRule
 import androidx.compose.runtime.Composable
 import androidx.compose.testutils.assertAgainstGolden
@@ -128,7 +129,7 @@ class RemoteDocScreenshotTestRule(moduleDirectory: String, val matcher: BitmapMa
     }
 
     private class PlayerImpl(private val composableWrapper: ComposableWrapper) :
-        RemoteBaseDocContentTestRule.Player {
+        RemoteBaseDocContentTester.Player {
         @Composable
         override fun Play(coreDocument: CoreDocument, size: Size) {
             Box(

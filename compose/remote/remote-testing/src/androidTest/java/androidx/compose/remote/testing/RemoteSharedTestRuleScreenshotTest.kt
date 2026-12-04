@@ -45,7 +45,7 @@ import org.junit.rules.RuleChain
 import org.junit.runner.RunWith
 
 /**
- * Verify that a [RemoteContentTestRule] and [RemoteDocContentTestRule] can be used together in the
+ * Verify that a [RemoteContentTestRule] and [RemoteDocContentTester] can be used together in the
  * same test, sharing the same instance of [ComposeContentTestRule].
  */
 @MediumTest
@@ -54,16 +54,13 @@ import org.junit.runner.RunWith
 class RemoteSharedTestRuleScreenshotTest {
     private val composeTestRule: ComposeContentTestRule = createComposeRule()
     private val remoteContentTestRule = RemoteContentTestRule(composeTestRule)
-    private val remoteDocContentTestRule = RemoteDocContentTestRule(composeTestRule)
+    private val remoteDocContentTester = RemoteDocContentTester(composeTestRule)
 
     @get:Rule val screenshotRule = AndroidXScreenshotTestRule(SCREENSHOT_GOLDEN_DIRECTORY)
     @get:Rule val goldenScreenshotNameTestRule = GoldenScreenshotNameTestRule()
 
     @get:Rule
-    val ruleChain: RuleChain =
-        RuleChain.outerRule(remoteContentTestRule)
-            .around(remoteDocContentTestRule)
-            .around(composeTestRule)
+    val ruleChain: RuleChain = RuleChain.outerRule(remoteContentTestRule).around(composeTestRule)
 
     private val context = InstrumentationRegistry.getInstrumentation().targetContext
 
@@ -91,9 +88,9 @@ class RemoteSharedTestRuleScreenshotTest {
         val buffer = RemoteComposeBuffer.fromInputStream(documentStream)
         doc.initFromBuffer(buffer)
 
-        remoteDocContentTestRule.setContent(coreDocument = doc, size = Size(100f, 100f))
+        remoteDocContentTester.setContent(coreDocument = doc, size = Size(100f, 100f))
 
-        val screenshotBefore = remoteDocContentTestRule.captureRootToImage()
+        val screenshotBefore = remoteDocContentTester.captureRootToImage()
         screenshotBefore.assertAgainstGolden(screenshotRule, goldenScreenshotNameTestRule.getName())
     }
 }
