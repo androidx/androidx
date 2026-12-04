@@ -2,6 +2,21 @@
 // - surface=restricted-atomic-group
 package androidx.appfunctions.evaluation.model {
 
+  @kotlin.jvm.JvmInline public final value class LlmErrorType {
+    method @BytecodeOnly public static androidx.appfunctions.evaluation.model.LlmErrorType! box-impl(int);
+    method @BytecodeOnly public int unbox-impl();
+    field public static final androidx.appfunctions.evaluation.model.LlmErrorType.Companion Companion;
+  }
+
+  public static final class LlmErrorType.Companion {
+    method @BytecodeOnly public int getInvalidAppFunctionRequest-zRFyb2c();
+    method @BytecodeOnly public int getRequestFailed-zRFyb2c();
+    method @BytecodeOnly public int getUnknown-zRFyb2c();
+    property public androidx.appfunctions.evaluation.model.LlmErrorType InvalidAppFunctionRequest;
+    property public androidx.appfunctions.evaluation.model.LlmErrorType RequestFailed;
+    property public androidx.appfunctions.evaluation.model.LlmErrorType Unknown;
+  }
+
   public abstract class LlmPart {
   }
 
@@ -23,6 +38,33 @@ package androidx.appfunctions.evaluation.model {
     ctor public LlmPart.TextPart(String text);
     method @InaccessibleFromKotlin public String getText();
     property public String text;
+  }
+
+  public abstract class LlmResponse {
+  }
+
+  public static final class LlmResponse.Error extends androidx.appfunctions.evaluation.model.LlmResponse {
+    ctor public LlmResponse.Error(String errorMessage);
+    ctor @KotlinOnly public LlmResponse.Error(String errorMessage, optional androidx.appfunctions.evaluation.model.LlmErrorType errorType);
+    ctor @BytecodeOnly public LlmResponse.Error(String!, int, int, kotlin.jvm.internal.DefaultConstructorMarker!);
+    ctor @BytecodeOnly public LlmResponse.Error(String!, int, kotlin.jvm.internal.DefaultConstructorMarker!);
+    method @InaccessibleFromKotlin public String getErrorMessage();
+    method @BytecodeOnly public int getErrorType-zRFyb2c();
+    property public String errorMessage;
+    property public androidx.appfunctions.evaluation.model.LlmErrorType errorType;
+  }
+
+  public static final class LlmResponse.Success extends androidx.appfunctions.evaluation.model.LlmResponse {
+    ctor @BytecodeOnly public LlmResponse.Success(java.util.List!, int, int, int, kotlin.jvm.internal.DefaultConstructorMarker!);
+    ctor public LlmResponse.Success(java.util.List<? extends androidx.appfunctions.evaluation.model.LlmPart> parts);
+    ctor public LlmResponse.Success(java.util.List<? extends androidx.appfunctions.evaluation.model.LlmPart> parts, optional @IntRange(from=-1L) int inputTokens);
+    ctor public LlmResponse.Success(java.util.List<? extends androidx.appfunctions.evaluation.model.LlmPart> parts, optional @IntRange(from=-1L) int inputTokens, optional @IntRange(from=-1L) int outputTokens);
+    method @InaccessibleFromKotlin @IntRange(from=-1L) public int getInputTokens();
+    method @InaccessibleFromKotlin @IntRange(from=-1L) public int getOutputTokens();
+    method @InaccessibleFromKotlin public java.util.List<androidx.appfunctions.evaluation.model.LlmPart> getParts();
+    property @IntRange(from=-1L) public int inputTokens;
+    property @IntRange(from=-1L) public int outputTokens;
+    property public java.util.List<androidx.appfunctions.evaluation.model.LlmPart> parts;
   }
 
   public abstract class LlmTurn {
