@@ -18,6 +18,11 @@ package androidx.compose.ui.scrollcapture
 
 import android.content.Context
 import android.graphics.Rect
+import android.os.CancellationSignal
+import android.view.ScrollCaptureCallback
+import android.view.ScrollCaptureSession
+import android.view.ScrollCaptureTarget
+import android.view.Surface
 import android.widget.FrameLayout
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -549,6 +554,45 @@ class ScrollCaptureTest {
         }
         rule.awaitIdle()
         assertThat(isScrollCaptureInProgressValue).isFalse()
+    }
+
+    @Test
+    fun captureSession_keepsSurfaceValid_untilSessionEnds() = captureTester.runTest {
+        captureTester.setContent { TestVerticalScrollable(size = 10) }
+        val realTarget = captureTester.findCaptureTargets().single()
+        val realCallback = realTarget.callback
+        lateinit var surface: Surface
+        var validAtEnd = false
+        val spyCallback =
+            object : ScrollCaptureCallback by realCallback {
+                override fun onScrollCaptureStart(
+                    session: ScrollCaptureSession,
+                    signal: CancellationSignal,
+                    onReady: Runnable,
+                ) {
+                    surface = session.surface
+                    realCallback.onScrollCaptureStart(session, signal, onReady)
+                }
+
+                override fun onScrollCaptureEnd(onReady: Runnable) {
+                    realCallback.onScrollCaptureEnd {
+                        validAtEnd = surface.isValid
+                        onReady.run()
+                    }
+                }
+            }
+        val spyTarget =
+            ScrollCaptureTarget(
+                realTarget.containingView,
+                realTarget.localVisibleRect,
+                realTarget.positionInWindow,
+                spyCallback,
+            )
+
+        captureTester.capture(spyTarget, captureWindowHeight = 5) {}
+
+        assertThat(validAtEnd).isTrue()
+        assertThat(surface.isValid).isFalse()
     }
 
     @OptIn(ExperimentalComposeUiHostApi::class)
