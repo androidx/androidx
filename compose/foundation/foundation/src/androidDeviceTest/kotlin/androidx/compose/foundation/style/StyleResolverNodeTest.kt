@@ -29,11 +29,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.test.assertHeightIsEqualTo
 import androidx.compose.ui.test.assertLeftPositionInRootIsEqualTo
 import androidx.compose.ui.test.assertWidthIsEqualTo
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.MediumTest
@@ -84,6 +84,28 @@ class StyleResolverNodeTest {
 
             // resolverA should have been disposed and unbound
             assertFailsWith<IllegalStateException> { resolverA.resolve { customColor.value } }
+        }
+    }
+
+    @Test
+    @Suppress("DEPRECATION")
+    fun nodeReuse_styleableModifierUpdatesLayout() {
+        val resolverA = StyleResolver(Style { size(50.dp) }.toCommonStyle())
+        val resolverB = StyleResolver(Style { size(100.dp) }.toCommonStyle())
+
+        var resolver by mutableStateOf(resolverA)
+
+        rule.setContent { Box(Modifier.testTag("box").styleable(resolver)) }
+
+        rule.onNodeWithTag("box").assertWidthIsEqualTo(50.dp).assertHeightIsEqualTo(50.dp)
+
+        // Update to resolverB
+        resolver = resolverB
+
+        rule.onNodeWithTag("box").assertWidthIsEqualTo(100.dp).assertHeightIsEqualTo(100.dp)
+        rule.runOnIdle {
+            // resolverA should be disposed
+            assertFailsWith<IllegalStateException> { resolverA.resolve {} }
         }
     }
 
@@ -199,6 +221,7 @@ class StyleResolverNodeTest {
     }
 
     @Test
+    @Suppress("DEPRECATION")
     fun nodeReuse_conditionalRememberedStyleSwap_resolvesNewStyle() {
         var resolvedInNewStyle = false
         var useLargeStyle by mutableStateOf(false)
@@ -206,21 +229,15 @@ class StyleResolverNodeTest {
         rule.setContent {
             val style =
                 if (!useLargeStyle) {
-                    CommonStyle { widthProperty.provide(50.dp) }
+                    Style { size(50.dp) }
                 } else {
-                    CommonStyle {
+                    Style {
                         resolvedInNewStyle = true
-                        widthProperty.provide(100.dp)
+                        size(100.dp)
                     }
                 }
-            val resolver = remember(style) { StyleResolver(style) }
-            Box(
-                Modifier.testTag("box").styleResolver(resolver).placement {
-                    resolver.resolve {
-                        width = Breadth(widthProperty.value)
-                    }
-                }
-            )
+            val resolver = remember(style) { StyleResolver(style.toCommonStyle()) }
+            Box(Modifier.testTag("box").styleable(resolver))
         }
 
         rule.onNodeWithTag("box").assertWidthIsEqualTo(50.dp)
@@ -296,6 +313,7 @@ class StyleResolverNodeTest {
     }
 
     @Test
+    @Suppress("DEPRECATION")
     fun parentResolverSwap_childApplyingNestedStyle_updates() {
         val key = NestedStyleKey("child")
         var useLarge by mutableStateOf(false)
@@ -305,21 +323,12 @@ class StyleResolverNodeTest {
                 remember(useLarge) {
                     val size = if (useLarge) 100.dp else 50.dp
                     StyleResolver({
-                        provideNestedStyle(
-                            key,
-                            CommonStyle { widthProperty.provide(size) },
-                        )
+                        provideNestedStyle(key, Style { size(size) }.toCommonStyle())
                     })
                 }
             val childResolver = rememberStyleResolver({ applyNestedStyle(key) })
             Box(Modifier.styleResolver(parentResolver)) {
-                Box(
-                    Modifier.testTag("child").styleResolver(childResolver).placement {
-                        childResolver.resolve {
-                            width = Breadth(widthProperty.value)
-                        }
-                    }
-                )
+                Box(Modifier.testTag("child").styleable(childResolver))
             }
         }
 
@@ -330,5 +339,3 @@ class StyleResolverNodeTest {
         rule.onNodeWithTag("child").assertWidthIsEqualTo(100.dp)
     }
 }
-
-private val widthProperty = stylePropertyOf("width") { Dp.Unspecified }

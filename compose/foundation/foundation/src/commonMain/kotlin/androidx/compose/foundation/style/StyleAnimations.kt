@@ -32,11 +32,11 @@ import kotlinx.coroutines.launch
 internal val DefaultSpringSpec = spring<Float>()
 
 /**
- * This is a class that is specifically made to handle animated transitions between style properties
- * on a [StyleResolver] which are using the [AnimateStyleScope.animate] API.
+ * This is a class that is specifically made to handle animated transitions between [Style]
+ * properties on a [StyleResolver] which are using the StyleScope::animate API.
  *
  * These animations are declarative in the sense that the developer is just specifying the styles
- * they want in specific states. The Style system is figuring out how to animate it from the current
+ * they want in specific states.The Style system is figuring out how to animate it from the current
  * style to the desired one.
  */
 @ExperimentalFoundationStyleApi
