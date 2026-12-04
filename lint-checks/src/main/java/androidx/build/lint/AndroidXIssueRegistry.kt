@@ -88,6 +88,7 @@ class AndroidXIssueRegistry : IssueRegistry() {
                     BanNullMarked.ISSUE,
                     AutoValueNullnessOverride.ISSUE,
                     FlaggedApiDetector.ISSUE,
+                    FlaggedApiDetector.MISSING_DONTWARN_ISSUE,
                     ClassVerificationFailureDetector.METHOD_CALL_ISSUE,
                     ClassVerificationFailureDetector.IMPLICIT_CAST_ISSUE,
                     ScreenshotTestSdkSuppressAnnotationEnforcer.ISSUE,
