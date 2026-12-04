@@ -41,6 +41,9 @@ public interface ImageWriterWrapper : UnsafeWrapper, AutoCloseable {
     /**
      * Queue an input Image back to ImageWriter for the downstream consumer to access.
      *
+     * Ownership of [image] is transferred to this [ImageWriterWrapper]; [image] will always be
+     * closed before this method returns, regardless of whether queueing succeeds or fails.
+     *
      * @see [ImageWriter.queueInputImage]
      */
     public fun queueInputImage(image: ImageWrapper): Boolean

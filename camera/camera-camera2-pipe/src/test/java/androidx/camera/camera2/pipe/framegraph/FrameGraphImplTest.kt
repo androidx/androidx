@@ -33,6 +33,8 @@ import androidx.camera.camera2.pipe.FrameReference.Companion.acquire
 import androidx.camera.camera2.pipe.GraphState.GraphStateStarting
 import androidx.camera.camera2.pipe.GraphState.GraphStateStopped
 import androidx.camera.camera2.pipe.GraphState.GraphStateStopping
+import androidx.camera.camera2.pipe.InputRequest
+import androidx.camera.camera2.pipe.InputStream
 import androidx.camera.camera2.pipe.Lock3ABehavior
 import androidx.camera.camera2.pipe.OutputStatus
 import androidx.camera.camera2.pipe.Request
@@ -50,6 +52,8 @@ import androidx.camera.camera2.pipe.testing.FakeCaptureSequenceProcessor.Compani
 import androidx.camera.camera2.pipe.testing.FakeCaptureSequenceProcessor.Companion.isStopRepeating
 import androidx.camera.camera2.pipe.testing.FakeCaptureSequenceProcessor.Companion.requests
 import androidx.camera.camera2.pipe.testing.FakeCaptureSequenceProcessor.Companion.requiredParameters
+import androidx.camera.camera2.pipe.testing.FakeFrameInfo
+import androidx.camera.camera2.pipe.testing.FakeImage
 import androidx.camera.camera2.pipe.testing.FakeMetadata.Companion.TEST_KEY
 import androidx.camera.camera2.pipe.testing.FrameGraphSimulator
 import androidx.camera.camera2.pipe.testing.HighEndDeviceTemplate
@@ -1546,6 +1550,114 @@ class FrameGraphImplTest {
         nextSession!!.close()
         buffer.close()
     }
+
+    @Test
+    fun captureReprocessingRequest_succeeds_closesInputImageOnce() = testScope.runTest {
+        val reprocGraphConfig =
+            CameraGraph.Config(
+                camera = metadata.camera,
+                streams = listOf(streamConfig1, streamConfig2),
+                input = listOf(InputStream.Config(streamConfig1, 2, StreamFormat.YUV_420_888)),
+            )
+        val reprocFrameGraph =
+            cameraPipeSimulator.createFrameGraph(FrameGraph.Config(reprocGraphConfig))
+        try {
+            reprocFrameGraph.start()
+            reprocFrameGraph.initializeSurfaces()
+            reprocFrameGraph.simulateCameraStarted()
+            advanceUntilIdle()
+
+            val stream = reprocFrameGraph.streams[streamConfig2]!!.id
+            val fakeImage = FakeImage(640, 480, StreamFormat.YUV_420_888.value, 1234L)
+            val request =
+                Request(
+                    streams = listOf(stream),
+                    inputRequest = InputRequest(fakeImage, FakeFrameInfo()),
+                )
+
+            val capture = reprocFrameGraph.capture(request)
+            val frame = reprocFrameGraph.simulateNextFrame()
+            frame.simulateComplete(emptyMap())
+            advanceUntilIdle()
+
+            assertThat(frame.request).isSameInstanceAs(request)
+            assertThat(fakeImage.isClosed).isTrue()
+            assertThat(fakeImage.numberOfTimesClosed).isEqualTo(1)
+            capture.close()
+        } finally {
+            reprocFrameGraph.close()
+        }
+    }
+
+    @Test
+    fun captureReprocessingRequest_closedBeforeFlush_closesInputImageOnce() = testScope.runTest {
+        val reprocGraphConfig =
+            CameraGraph.Config(
+                camera = metadata.camera,
+                streams = listOf(streamConfig1, streamConfig2),
+                input = listOf(InputStream.Config(streamConfig1, 2, StreamFormat.YUV_420_888)),
+            )
+        val reprocFrameGraph =
+            cameraPipeSimulator.createFrameGraph(FrameGraph.Config(reprocGraphConfig))
+        val stream = reprocFrameGraph.streams[streamConfig2]!!.id
+        val fakeImage = FakeImage(640, 480, StreamFormat.YUV_420_888.value, 1234L)
+        val request =
+            Request(
+                streams = listOf(stream),
+                inputRequest = InputRequest(fakeImage, FakeFrameInfo()),
+            )
+
+        // Hold the session lock so FrameGraph.capture buffers the request without flushing.
+        val session = reprocFrameGraph.acquireSession()
+        val capture = reprocFrameGraph.capture(request)
+        assertThat(fakeImage.isClosed).isFalse()
+
+        reprocFrameGraph.close()
+        session.close()
+        advanceUntilIdle()
+
+        assertThat(capture.status).isEqualTo(OutputStatus.ERROR_OUTPUT_ABORTED)
+        assertThat(fakeImage.isClosed).isTrue()
+        assertThat(fakeImage.numberOfTimesClosed).isEqualTo(1)
+        capture.close()
+    }
+
+    @Test
+    fun captureReprocessingRequest_afterClose_closesInputImageOnce() = testScope.runTest {
+        val stream = frameGraph.streams[streamConfig1]!!.id
+        val fakeImage = FakeImage(640, 480, StreamFormat.YUV_420_888.value, 1234L)
+        val request =
+            Request(
+                streams = listOf(stream),
+                inputRequest = InputRequest(fakeImage, FakeFrameInfo()),
+            )
+
+        frameGraph.close()
+        val capture = frameGraph.capture(request)
+
+        assertThat(capture.status).isEqualTo(OutputStatus.ERROR_OUTPUT_ABORTED)
+        assertThat(fakeImage.isClosed).isTrue()
+        assertThat(fakeImage.numberOfTimesClosed).isEqualTo(1)
+        capture.close()
+    }
+
+    @Test
+    fun captureReprocessingRequest_onClosedSession_throwsAndDoesNotCloseInputImage() =
+        testScope.runTest {
+            val stream = frameGraph.streams[streamConfig1]!!.id
+            val fakeImage = FakeImage(640, 480, StreamFormat.YUV_420_888.value, 1234L)
+            val request =
+                Request(
+                    streams = listOf(stream),
+                    inputRequest = InputRequest(fakeImage, FakeFrameInfo()),
+                )
+
+            val session = frameGraph.acquireSession()
+            session.close()
+
+            assertThrows<IllegalStateException> { session.capture(request) }
+            assertThat(fakeImage.isClosed).isFalse()
+        }
 
     /** Simulates frames until a frame of [request] is produced, and returns all of them. */
     private fun simulateFramesUntil(request: Request): List<FrameSimulator> = buildList {

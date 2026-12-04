@@ -18,8 +18,10 @@ package androidx.camera.camera2.pipe.graph
 
 import android.hardware.camera2.CaptureRequest
 import androidx.camera.camera2.pipe.CameraGraphId
+import androidx.camera.camera2.pipe.InputRequest
 import androidx.camera.camera2.pipe.Request
 import androidx.camera.camera2.pipe.Result3A
+import androidx.camera.camera2.pipe.StreamFormat
 import androidx.camera.camera2.pipe.StreamId
 import androidx.camera.camera2.pipe.testing.FakeCameraMetadata
 import androidx.camera.camera2.pipe.testing.FakeCaptureSequenceProcessor
@@ -35,6 +37,8 @@ import androidx.camera.camera2.pipe.testing.FakeCaptureSequenceProcessor.Compani
 import androidx.camera.camera2.pipe.testing.FakeCaptureSequenceProcessor.Companion.listeners
 import androidx.camera.camera2.pipe.testing.FakeCaptureSequenceProcessor.Companion.requests
 import androidx.camera.camera2.pipe.testing.FakeCaptureSequenceProcessor.Companion.requiredParameters
+import androidx.camera.camera2.pipe.testing.FakeFrameInfo
+import androidx.camera.camera2.pipe.testing.FakeImage
 import androidx.camera.camera2.pipe.testing.FakeMetadata.Companion.TEST_KEY
 import androidx.camera.camera2.pipe.testing.FakeSurfaces
 import androidx.camera.camera2.pipe.testing.HighEndDeviceTemplate
@@ -1401,4 +1405,225 @@ class GraphLoopTest {
             assertThat(csp1.events[0].requests).containsExactly(request1)
             assertThat(csp1.events[0].listeners).containsExactly(mockListener, requestListener1)
         }
+
+    @Test
+    fun reprocessingRequest_submittedSuccessfully_closesInputImageOnce() = testScope.runTest {
+        val fakeImage = FakeImage(640, 480, StreamFormat.YUV_420_888.value, 1234L)
+        val reprocessingRequest =
+            Request(
+                streams = listOf(stream1),
+                listeners = listOf(requestListener1),
+                inputRequest = InputRequest(fakeImage, FakeFrameInfo()),
+            )
+        graphLoop.requestProcessor = grp1
+        graphLoop.submit(listOf(reprocessingRequest))
+        advanceUntilIdle()
+
+        assertThat(csp1.events.size).isEqualTo(1)
+        assertThat(csp1.events[0].isCapture).isTrue()
+        assertThat(csp1.events[0].requests).containsExactly(reprocessingRequest)
+        assertThat(fakeImage.isClosed).isTrue()
+        assertThat(fakeImage.numberOfTimesClosed).isEqualTo(1)
+    }
+
+    @Test
+    fun reprocessingRequest_abortedBeforeSubmission_closesInputImageOnce() = testScope.runTest {
+        val fakeImage = FakeImage(640, 480, StreamFormat.YUV_420_888.value, 1234L)
+        val reprocessingRequest =
+            Request(
+                streams = listOf(stream1),
+                listeners = listOf(requestListener1),
+                inputRequest = InputRequest(fakeImage, FakeFrameInfo()),
+            )
+        graphLoop.submit(listOf(reprocessingRequest))
+        graphLoop.abort()
+        advanceUntilIdle()
+
+        assertThat(fakeImage.isClosed).isTrue()
+        assertThat(fakeImage.numberOfTimesClosed).isEqualTo(1)
+        verify(mockListener).onAborted(reprocessingRequest)
+        verify(requestListener1).onAborted(reprocessingRequest)
+    }
+
+    @Test
+    fun reprocessingRequest_pendingOnClose_closesInputImageOnce() = testScope.runTest {
+        val fakeImage = FakeImage(640, 480, StreamFormat.YUV_420_888.value, 1234L)
+        val reprocessingRequest =
+            Request(
+                streams = listOf(stream1),
+                listeners = listOf(requestListener1),
+                inputRequest = InputRequest(fakeImage, FakeFrameInfo()),
+            )
+        graphLoop.submit(listOf(reprocessingRequest))
+        graphLoop.close()
+        advanceUntilIdle()
+
+        assertThat(fakeImage.isClosed).isTrue()
+        assertThat(fakeImage.numberOfTimesClosed).isEqualTo(1)
+        verify(mockListener).onAborted(reprocessingRequest)
+        verify(requestListener1).onAborted(reprocessingRequest)
+    }
+
+    @Test
+    fun reprocessingRequest_submittedAfterClose_closesInputImageOnce() = testScope.runTest {
+        graphLoop.close()
+        advanceUntilIdle()
+
+        val fakeImage = FakeImage(640, 480, StreamFormat.YUV_420_888.value, 1234L)
+        val reprocessingRequest =
+            Request(
+                streams = listOf(stream1),
+                listeners = listOf(requestListener1),
+                inputRequest = InputRequest(fakeImage, FakeFrameInfo()),
+            )
+        val accepted = graphLoop.submit(listOf(reprocessingRequest))
+
+        assertThat(accepted).isFalse()
+        assertThat(fakeImage.isClosed).isTrue()
+        assertThat(fakeImage.numberOfTimesClosed).isEqualTo(1)
+        verify(mockListener).onAborted(reprocessingRequest)
+        verify(requestListener1).onAborted(reprocessingRequest)
+    }
+
+    @Test
+    fun reprocessingRequest_buildRejected_closesInputImageOnce() = testScope.runTest {
+        csp1.rejectBuild = true
+        val fakeImage = FakeImage(640, 480, StreamFormat.YUV_420_888.value, 1234L)
+        val reprocessingRequest =
+            Request(
+                streams = listOf(stream1),
+                listeners = listOf(requestListener1),
+                inputRequest = InputRequest(fakeImage, FakeFrameInfo()),
+            )
+        graphLoop.requestProcessor = grp1
+        graphLoop.submit(listOf(reprocessingRequest))
+        advanceUntilIdle()
+
+        assertThat(fakeImage.isClosed).isTrue()
+        assertThat(fakeImage.numberOfTimesClosed).isEqualTo(1)
+        verify(requestListener1).onAborted(reprocessingRequest)
+    }
+
+    @Test
+    fun reprocessingRequest_transientRetryBeforeSubmit_doesNotCloseUntilSubmitted() =
+        testScope.runTest {
+            val fakeImage = FakeImage(640, 480, StreamFormat.YUV_420_888.value, 1234L)
+            val reprocessingRequest =
+                Request(
+                    streams = listOf(stream1),
+                    listeners = listOf(requestListener1),
+                    inputRequest = InputRequest(fakeImage, FakeFrameInfo()),
+                )
+
+            // 1. Queued while no requestProcessor is attached.
+            graphLoop.submit(listOf(reprocessingRequest))
+            advanceUntilIdle()
+            assertThat(fakeImage.isClosed).isFalse()
+
+            // 2. Capture processing disabled.
+            graphLoop.captureProcessingEnabled = false
+            graphLoop.requestProcessor = grp1
+            advanceUntilIdle()
+            assertThat(fakeImage.isClosed).isFalse()
+
+            // 3. Transient submit rejection on grp1.
+            csp1.rejectSubmit = true
+            graphLoop.captureProcessingEnabled = true
+            advanceUntilIdle()
+            assertThat(csp1.events.size).isEqualTo(1)
+            assertThat(csp1.events[0].isRejected).isTrue()
+            assertThat(fakeImage.isClosed).isFalse()
+
+            // 4. Retry on grp2 succeeds and closes image exactly once.
+            graphLoop.requestProcessor = grp2
+            advanceUntilIdle()
+            assertThat(csp2.events.size).isEqualTo(1)
+            assertThat(csp2.events[0].isCapture).isTrue()
+            assertThat(csp2.events[0].requests).containsExactly(reprocessingRequest)
+            assertThat(fakeImage.isClosed).isTrue()
+            assertThat(fakeImage.numberOfTimesClosed).isEqualTo(1)
+        }
+
+    @Test
+    fun reprocessingRequest_closedRequestProcessorRetry_doesNotCloseUntilSubmitted() =
+        testScope.runTest {
+            val fakeImage = FakeImage(640, 480, StreamFormat.YUV_420_888.value, 1234L)
+            val reprocessingRequest =
+                Request(
+                    streams = listOf(stream1),
+                    listeners = listOf(requestListener1),
+                    inputRequest = InputRequest(fakeImage, FakeFrameInfo()),
+                )
+
+            graphLoop.requestProcessor = grp1
+            grp1.shutdown()
+            graphLoop.submit(listOf(reprocessingRequest))
+            advanceUntilIdle()
+            assertThat(fakeImage.isClosed).isFalse()
+
+            graphLoop.requestProcessor = grp2
+            advanceUntilIdle()
+            assertThat(csp2.events.size).isEqualTo(1)
+            assertThat(csp2.events[0].isCapture).isTrue()
+            assertThat(fakeImage.isClosed).isTrue()
+            assertThat(fakeImage.numberOfTimesClosed).isEqualTo(1)
+        }
+
+    @Test
+    fun reprocessingRequest_transientRetryThenAbort_closesInputImageOnce() = testScope.runTest {
+        val fakeImage = FakeImage(640, 480, StreamFormat.YUV_420_888.value, 1234L)
+        val reprocessingRequest =
+            Request(
+                streams = listOf(stream1),
+                listeners = listOf(requestListener1),
+                inputRequest = InputRequest(fakeImage, FakeFrameInfo()),
+            )
+        graphLoop.requestProcessor = grp1
+        grp1.shutdown()
+        graphLoop.submit(listOf(reprocessingRequest))
+        advanceUntilIdle()
+        assertThat(fakeImage.isClosed).isFalse()
+
+        graphLoop.abort()
+        advanceUntilIdle()
+
+        assertThat(fakeImage.isClosed).isTrue()
+        assertThat(fakeImage.numberOfTimesClosed).isEqualTo(1)
+        verify(requestListener1).onAborted(reprocessingRequest)
+    }
+
+    @Test
+    fun reprocessingRequest_submitRejectedThenAbort_closesInputImageOnce() = testScope.runTest {
+        val fakeImage = FakeImage(640, 480, StreamFormat.YUV_420_888.value, 1234L)
+        val reprocessingRequest =
+            Request(
+                streams = listOf(stream1),
+                listeners = listOf(requestListener1),
+                inputRequest = InputRequest(fakeImage, FakeFrameInfo()),
+            )
+        csp1.rejectSubmit = true
+        graphLoop.requestProcessor = grp1
+        graphLoop.submit(listOf(reprocessingRequest))
+        advanceUntilIdle()
+        assertThat(fakeImage.isClosed).isFalse()
+
+        graphLoop.abort()
+        advanceUntilIdle()
+
+        assertThat(fakeImage.isClosed).isTrue()
+        assertThat(fakeImage.numberOfTimesClosed).isEqualTo(1)
+    }
+
+    @Test
+    fun repeatingRequest_withInputRequest_throwsAndDoesNotCloseInputImage() {
+        val fakeImage = FakeImage(640, 480, StreamFormat.YUV_420_888.value, 1234L)
+        val reprocessingRequest =
+            Request(
+                streams = listOf(stream1),
+                inputRequest = InputRequest(fakeImage, FakeFrameInfo()),
+            )
+
+        assertThrows<IllegalArgumentException> { graphLoop.repeatingRequest = reprocessingRequest }
+        assertThat(fakeImage.isClosed).isFalse()
+    }
 }

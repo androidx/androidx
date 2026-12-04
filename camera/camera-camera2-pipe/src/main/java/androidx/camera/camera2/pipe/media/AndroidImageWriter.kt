@@ -32,7 +32,7 @@ import kotlinx.atomicfu.atomic
 
 /** Implements an [ImageWriterWrapper] using an [ImageWriter]. */
 public class AndroidImageWriter
-private constructor(
+internal constructor(
     private val imageWriter: ImageWriter,
     private val inputStreamId: InputStreamId,
 ) : ImageWriterWrapper, ImageWriter.OnImageReleasedListener {
@@ -42,21 +42,29 @@ private constructor(
     override val format: Int = imageWriter.format
 
     override fun queueInputImage(image: ImageWrapper): Boolean {
-        return try {
-            val unwrappedImage = image.unwrapAs<Image>()
-            if (unwrappedImage == null) {
-                Log.warn { "Failed to unwrap image wrapper $image" }
-                return false
+        // Always close the ImageWrapper via use {} so wrapper-level accounting (such as
+        // TrackedOutputImage, ImageReaderImageSource, and MemoryEstimator) is released.
+        // On success, Android's ImageWriter.queueInputImage has already detached/closed an
+        // ImageReader-backed Image or invalidated a dequeued WriterSurfaceImage, so closing
+        // the underlying android.media.Image again is an idempotent no-op and does not
+        // release the buffer queued to ImageWriter.
+        return image.use {
+            try {
+                val unwrappedImage = image.unwrapAs<Image>()
+                if (unwrappedImage == null) {
+                    Log.warn { "Failed to unwrap image wrapper $image. Closing $image" }
+                    false
+                } else {
+                    imageWriter.queueInputImage(unwrappedImage)
+                    true
+                }
+            } catch (e: Throwable) {
+                Log.warn {
+                    "Failed to queue image to $this due to error ${e.message}. " +
+                        "Ignoring failure and closing $image"
+                }
+                false
             }
-            imageWriter.queueInputImage(unwrappedImage)
-            true
-        } catch (e: Throwable) {
-            Log.warn {
-                "Failed to queue image to $this due to error ${e.message}. " +
-                    "Ignoring failure and closing $image"
-            }
-            image.close()
-            false
         }
     }
 

@@ -160,6 +160,7 @@ constructor(
                 pendingFrameCaptures[i].setFrameCapture(frameCaptures[i])
             } else {
                 frameCaptures[i].close()
+                pendingFrameCaptures[i].request.close()
                 pendingFrameCaptures[i].abort()
             }
         }
@@ -172,6 +173,7 @@ constructor(
 
     private fun List<PendingFrameCapture>.abortAll() {
         for (pendingFrameCapture in this) {
+            pendingFrameCapture.request.close()
             pendingFrameCapture.abort()
         }
     }
