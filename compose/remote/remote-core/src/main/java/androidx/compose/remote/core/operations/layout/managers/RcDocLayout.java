@@ -617,9 +617,10 @@ public class RcDocLayout extends LayoutManager implements VariableSupport, Touch
         }
         if (mGraphicsLayerModifier != null) {
             context.startGraphicsLayer((int) getWidth(), (int) getHeight());
-            mCachedAttributes.clear();
-            mGraphicsLayerModifier.fillInAttributes(mCachedAttributes);
-            context.setGraphicsLayer(mCachedAttributes);
+            HashMap<Integer, Object> attributes = cachedAttributes();
+            attributes.clear();
+            mGraphicsLayerModifier.fillInAttributes(attributes);
+            context.setGraphicsLayer(attributes);
         }
 
         mComponentModifiers.paint(context);

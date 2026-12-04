@@ -51,6 +51,7 @@ import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 
 @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
@@ -507,9 +508,10 @@ public class CoreText extends LayoutManager implements VariableSupport, Accessib
                 mGraphicsLayerModifier.paint(context);
             }
             context.startGraphicsLayer((int) getWidth(), (int) getHeight());
-            mCachedAttributes.clear();
-            mGraphicsLayerModifier.fillInAttributes(mCachedAttributes);
-            context.setGraphicsLayer(mCachedAttributes);
+            HashMap<Integer, Object> attributes = cachedAttributes();
+            attributes.clear();
+            mGraphicsLayerModifier.fillInAttributes(attributes);
+            context.setGraphicsLayer(attributes);
         }
         mComponentModifiers.paint(context);
         float[] contentFrame = resolveContentFrame(remoteContext);

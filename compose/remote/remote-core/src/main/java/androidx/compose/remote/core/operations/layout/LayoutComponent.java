@@ -733,7 +733,16 @@ public class LayoutComponent extends Component {
         context.restore();
     }
 
-    protected final HashMap<Integer, Object> mCachedAttributes = new HashMap<>();
+    /** Scratch map for graphics-layer attributes; allocated on first use. */
+    @Nullable private HashMap<Integer, Object> mCachedAttributes;
+
+    /** Returns the (lazily created) scratch map used to pass graphics-layer attributes. */
+    protected final @NonNull HashMap<Integer, Object> cachedAttributes() {
+        if (mCachedAttributes == null) {
+            mCachedAttributes = new HashMap<>();
+        }
+        return mCachedAttributes;
+    }
 
     /** This allow subclasses to handle the list of operations differently */
     protected void handleOperations(
@@ -780,9 +789,10 @@ public class LayoutComponent extends Component {
                 mGraphicsLayerModifier.paint(context);
             }
             context.startGraphicsLayer((int) getWidth(), (int) getHeight());
-            mCachedAttributes.clear();
-            mGraphicsLayerModifier.fillInAttributes(mCachedAttributes);
-            context.setGraphicsLayer(mCachedAttributes);
+            HashMap<Integer, Object> attributes = cachedAttributes();
+            attributes.clear();
+            mGraphicsLayerModifier.fillInAttributes(attributes);
+            context.setGraphicsLayer(attributes);
         }
         mComponentModifiers.layout(remoteContext, this, getWidth(), getHeight());
         // Canvas already does its own handling of internal operations

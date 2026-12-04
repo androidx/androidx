@@ -197,8 +197,14 @@ public class Component extends PaintOperation
     public float getLastMaxH() {
         return mLastMaxH;
     }
-    @NonNull PaintBundle mPaint = new PaintBundle();
-    @NonNull protected HashSet<ComponentValue> mComponentValues = new HashSet<>();
+    /** Paint used by the visual-debug outlines only; allocated on first use. */
+    @Nullable private PaintBundle mDebugPaint;
+
+    /**
+     * {@link ComponentValue} observers of this component's dimensions, {@code null} until the
+     * first one is added (most components never get one).
+     */
+    @Nullable protected HashSet<ComponentValue> mComponentValues;
 
     @Nullable protected PropertyBundleModifierOperation mPropertyBundle;
 
@@ -373,7 +379,7 @@ public class Component extends PaintOperation
      */
     protected void updateComponentValues(
             @NonNull RemoteContext context, float width, float height) {
-        if (mComponentValues.isEmpty()) {
+        if (mComponentValues == null || mComponentValues.isEmpty()) {
             return;
         }
         if (DEBUG) {
@@ -591,7 +597,7 @@ public class Component extends PaintOperation
         Component prev = context.mLastComponent;
         context.mLastComponent = this;
 
-        if (!mComponentValues.isEmpty()) {
+        if (hasComponentValues()) {
             updateComponentValues(context, mWidth, mHeight);
         }
         context.mLastComponent = prev;
@@ -599,12 +605,15 @@ public class Component extends PaintOperation
 
     /** Add a component value to the component */
     public void addComponentValue(@NonNull ComponentValue v) {
+        if (mComponentValues == null) {
+            mComponentValues = new HashSet<>();
+        }
         mComponentValues.add(v);
     }
 
     /** Returns true if any {@link ComponentValue} observers are attached to this component. */
     public boolean hasComponentValues() {
-        return !mComponentValues.isEmpty();
+        return mComponentValues != null && !mComponentValues.isEmpty();
     }
 
     /**
@@ -1361,7 +1370,7 @@ public class Component extends PaintOperation
             if (op instanceof Component) {
                 Component child = (Component) op;
                 child.flushDirtyComponentData(context);
-                if (!child.mComponentValues.isEmpty()) {
+                if (child.hasComponentValues()) {
                     child.updateComponentValues(context, child.mWidth, child.mHeight);
                 }
                 child.flushDirtyComponentDataSubtree(context);
@@ -1430,7 +1439,7 @@ public class Component extends PaintOperation
             if (mParent != null) {
                 clearNeedsBoundsAnimation();
             }
-            if (ancestorMoved && !mComponentValues.isEmpty()) {
+            if (ancestorMoved && hasComponentValues()) {
                 updateComponentValues(context, mWidth, mHeight);
             }
         }
@@ -2370,15 +2379,23 @@ public class Component extends PaintOperation
         return builder.toString();
     }
 
+    private @NonNull PaintBundle debugPaint() {
+        if (mDebugPaint == null) {
+            mDebugPaint = new PaintBundle();
+        }
+        return mDebugPaint;
+    }
+
     /** Utility debug function */
     public void debugBox(@NonNull Component component, @NonNull PaintContext context) {
         float width = component.mWidth;
         float height = component.mHeight;
 
         context.savePaint();
-        mPaint.reset();
-        mPaint.setColor(0, 0, 255, 255); // Blue color
-        context.applyPaint(mPaint);
+        PaintBundle paint = debugPaint();
+        paint.reset();
+        paint.setColor(0, 0, 255, 255); // Blue color
+        context.applyPaint(paint);
         context.drawLine(0f, 0f, width, 0f);
         context.drawLine(width, 0f, width, height);
         context.drawLine(width, height, 0f, height);
@@ -2522,15 +2539,16 @@ public class Component extends PaintOperation
             context.save();
             context.translate(mX, mY);
             context.savePaint();
-            mPaint.reset();
-            mPaint.setColor(0, 255, 0, 255); // Green
-            context.applyPaint(mPaint);
+            PaintBundle paint = debugPaint();
+            paint.reset();
+            paint.setColor(0, 255, 0, 255); // Green
+            context.applyPaint(paint);
             context.drawLine(0f, 0f, mWidth, 0f);
             context.drawLine(mWidth, 0f, mWidth, mHeight);
             context.drawLine(mWidth, mHeight, 0f, mHeight);
             context.drawLine(0f, mHeight, 0f, 0f);
-            mPaint.setColor(255, 0, 0, 255); // Red
-            context.applyPaint(mPaint);
+            paint.setColor(255, 0, 0, 255); // Red
+            context.applyPaint(paint);
             context.drawLine(0f, 0f, mWidth, mHeight);
             context.drawLine(0f, mHeight, mWidth, 0f);
             context.restorePaint();

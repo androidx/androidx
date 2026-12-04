@@ -42,6 +42,7 @@ import androidx.compose.remote.core.serialize.MapSerializer;
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 
+import java.util.HashMap;
 import java.util.List;
 
 /** Text component, referencing a text id */
@@ -323,9 +324,10 @@ public class TextLayout extends LayoutManager implements VariableSupport, Access
                 mGraphicsLayerModifier.paint(context);
             }
             context.startGraphicsLayer((int) getWidth(), (int) getHeight());
-            mCachedAttributes.clear();
-            mGraphicsLayerModifier.fillInAttributes(mCachedAttributes);
-            context.setGraphicsLayer(mCachedAttributes);
+            HashMap<Integer, Object> attributes = cachedAttributes();
+            attributes.clear();
+            mGraphicsLayerModifier.fillInAttributes(attributes);
+            context.setGraphicsLayer(attributes);
         }
         mComponentModifiers.paint(context);
         float tx = mPaddingLeft;
