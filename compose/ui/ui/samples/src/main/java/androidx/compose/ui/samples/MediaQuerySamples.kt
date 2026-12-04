@@ -21,6 +21,8 @@ package androidx.compose.ui.samples
 
 import androidx.annotation.Sampled
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -32,11 +34,19 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.style.ExperimentalFoundationStyleApi
+import androidx.compose.foundation.style.MutableStyleState
+import androidx.compose.foundation.style.Style
+import androidx.compose.foundation.style.hovered
+import androidx.compose.foundation.style.pressed
+import androidx.compose.foundation.style.size
+import androidx.compose.foundation.style.styleable
 import androidx.compose.material3.Button
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalMediaQueryApi
 import androidx.compose.ui.Modifier
@@ -210,6 +220,48 @@ fun AdaptiveButtonSample() {
             Text(text = adaptiveLabel, color = Color.White, style = TextStyle())
         }
     }
+}
+
+@OptIn(ExperimentalFoundationStyleApi::class)
+@Sampled
+@Composable
+fun AdaptiveStylesSample() {
+    // Create a styleable clickable box
+    @Composable
+    fun ClickableStyleableBox(
+        onClick: () -> Unit,
+        modifier: Modifier = Modifier,
+        style: Style = Style,
+    ) {
+        val interactionSource = remember { MutableInteractionSource() }
+        val styleState = remember { MutableStyleState(interactionSource) }
+        Box(
+            modifier =
+                modifier
+                    .clickable(interactionSource = interactionSource, onClick = onClick)
+                    .styleable(styleState, style)
+        )
+    }
+
+    ClickableStyleableBox(
+        onClick = {},
+        style = {
+            background(Color.Green)
+
+            // Dynamic size based on window Size
+            if (mediaQuery { windowWidth > 600.dp && windowHeight > 400.dp }) {
+                size(200.dp)
+            } else {
+                size(150.dp)
+            }
+
+            // Hover state for fine pointer input
+            if (mediaQuery { pointerPrecision == PointerPrecision.Fine }) {
+                hovered { background(Color.Yellow) }
+            }
+            pressed { background(Color.Red) }
+        },
+    )
 }
 
 @Sampled

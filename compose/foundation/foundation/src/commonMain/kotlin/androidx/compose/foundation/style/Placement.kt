@@ -303,3 +303,29 @@ private inline fun addMaxWithMinimum(max: Int, value: Int): Int {
         (max + value).fastCoerceAtLeast(0)
     }
 }
+
+/**
+ * Maps properties set in a style and resolved by [styleResolver] to values passed to the
+ * [Modifier.placement] modifier.
+ *
+ * NOTE: [stylePlacement] is a transitionary modifier that will be removed before styles becomes
+ * stable. It helps transition away from the experimental version of styles in 1.11 and 1.12.
+ *
+ * The properties used by this modifier are being replace by design-system specific properties
+ * defined in design system layers above foundation, such as Material.
+ */
+@ExperimentalFoundationStyleApi
+public fun Modifier.stylePlacement(styleResolver: StyleResolver): Modifier = placement {
+    styleResolver.resolve {
+        ifSet(topProperty) { top = it }
+        ifSet(bottomProperty) { bottom = it }
+        ifSet(leftProperty) { left = it }
+        ifSet(rightProperty) { right = it }
+        ifSet(minHeightProperty) { minHeight = it }
+        ifSet(maxHeightProperty) { maxHeight = it }
+        ifSet(minWidthProperty) { minWidth = it }
+        ifSet(maxWidthProperty) { maxWidth = it }
+        ifSet(widthProperty) { width = it }
+        ifSet(heightProperty) { height = it }
+    }
+}

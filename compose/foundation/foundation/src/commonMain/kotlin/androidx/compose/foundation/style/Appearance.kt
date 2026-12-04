@@ -440,3 +440,28 @@ internal class AppearanceNode(var block: AppearanceScope.() -> Unit) :
         }
     }
 }
+
+/**
+ * Transitionary modifier. Do not use. This will be removed before the Styles API is stable.
+ *
+ * This modifier is to help enable transition between the old [Style] based API and the new
+ * [CustomStyle] based API. This duplicates the behavior of the properties from [BorderScope],
+ * [BackgroundScope], [ForegroundScope], [ShadowScope] of [Style].
+ *
+ * This will be moved to be an example of how to use [appearance] to implement the style properties
+ * similar to those provided in [Style].
+ */
+@ExperimentalFoundationStyleApi
+public fun Modifier.styleAppearance(styleResolver: StyleResolver): Modifier =
+    this then
+        AppearanceElement {
+            styleResolver.resolve {
+                ifSet(shapeProperty) { shape = it }
+                ifSet(backgroundProperty) { background = it }
+                ifSet(foregroundProperty) { foreground = it }
+                ifSet(borderFillProperty) { border = it }
+                ifSet(borderWidthProperty) { borderWidth = it }
+                ifSet(dropShadowProperty) { dropShadow = it }
+                ifSet(innerShadowProperty) { innerShadow = it }
+            }
+        }
