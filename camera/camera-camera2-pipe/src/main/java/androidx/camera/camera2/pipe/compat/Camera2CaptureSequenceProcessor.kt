@@ -74,6 +74,7 @@ constructor(
         streamToSurfaceMap: Map<StreamId, Surface>,
         outputToSurfaceMap: Map<OutputId, Surface>,
     ): CaptureSequenceProcessor<*, CaptureSequence<Any>> {
+        val imageWriter = createImageWriter(session)
         return Camera2CaptureSequenceProcessor(
             session,
             threads,
@@ -83,8 +84,44 @@ constructor(
             streamGraph,
             strictMode,
             quirks.shouldWaitForRepeatingRequestStartOnDisconnect(graphConfig),
+            imageWriter,
         )
             as CaptureSequenceProcessor<Any, CaptureSequence<Any>>
+    }
+
+    /**
+     * Creates an [ImageWriterWrapper] once per capture session when the capture session is created,
+     * assuming it's a reprocessing session.
+     */
+    private fun createImageWriter(session: CameraCaptureSessionWrapper): ImageWriterWrapper? {
+        if (streamGraph.inputs.isEmpty()) {
+            return null
+        }
+        val inputStream = streamGraph.inputs.first()
+        val sessionInputSurface = session.inputSurface
+        checkNotNull(sessionInputSurface) {
+            "inputSurface is required to create instance of imageWriter."
+        }
+        val androidImageWriter =
+            try {
+                AndroidImageWriter.create(
+                    sessionInputSurface,
+                    inputStream.id,
+                    inputStream.maxImages,
+                    inputStream.format,
+                    threads.camera2Handler,
+                )
+            } catch (e: RuntimeException) {
+                Log.error(e) {
+                    "Failed to create ImageWriter for session $session! " +
+                        "Reprocessing will not be supported!"
+                }
+                null
+            }
+        if (androidImageWriter != null) {
+            Log.debug { "Created ImageWriter $androidImageWriter for session $session" }
+        }
+        return androidImageWriter
     }
 }
 
@@ -106,6 +143,7 @@ internal class Camera2CaptureSequenceProcessor(
     private val streamGraph: StreamGraph,
     private val strictMode: StrictMode,
     private val awaitRepeatingRequestOnDisconnect: Boolean = false,
+    private val imageWriter: ImageWriterWrapper? = null,
 ) : CaptureSequenceProcessor<CaptureRequest, Camera2CaptureSequence> {
     private val debugId = captureSequenceProcessorDebugIds.incrementAndGet()
     private val lock = Any()
@@ -174,12 +212,22 @@ internal class Camera2CaptureSequenceProcessor(
                     }
                     return null
                 }
-                val image = request.inputRequest.image
                 synchronized(lock) {
                     if (disconnected) {
-                        Log.warn { "$this disconnected. $image can't be queued to $imageWriter" }
+                        Log.warn {
+                            "$this disconnected. ${request.inputRequest.image} can't be queued to " +
+                                "$imageWriter"
+                        }
                         return null
                     }
+                }
+                val image = request.inputRequest.removeImage()
+                if (image == null) {
+                    Log.warn {
+                        "Failed to queue image ${request.inputRequest.image} for reprocessing: " +
+                            "image has already been removed."
+                    }
+                    return null
                 }
                 Log.debug { "Queuing image $image for reprocessing to ImageWriter $imageWriter" }
                 // TODO(b/321603591): Queue image closer to when capture request is submitted
@@ -412,41 +460,6 @@ internal class Camera2CaptureSequenceProcessor(
                     ", lastSingleRepeatingRequestSequence = $captureSequence"
             }
     }
-
-    /**
-     * The [ImageWriterWrapper] is created once per capture session when the capture session is
-     * created, assuming it's a reprocessing session.
-     */
-    private val imageWriter =
-        if (streamGraph.inputs.isNotEmpty()) {
-            val inputStream = streamGraph.inputs.first()
-            val sessionInputSurface = session.inputSurface
-            checkNotNull(sessionInputSurface) {
-                "inputSurface is required to create instance of imageWriter."
-            }
-            val androidImageWriter =
-                try {
-                    AndroidImageWriter.create(
-                        sessionInputSurface,
-                        inputStream.id,
-                        inputStream.maxImages,
-                        inputStream.format,
-                        threads.camera2Handler,
-                    )
-                } catch (e: RuntimeException) {
-                    Log.error(e) {
-                        "Failed to create ImageWriter for session $session! " +
-                            "Reprocessing will not be supported!"
-                    }
-                    null
-                }
-            if (androidImageWriter != null) {
-                Log.debug { "Created ImageWriter $androidImageWriter for session $session" }
-            }
-            androidImageWriter
-        } else {
-            null
-        }
 
     private fun validateRequestList(
         requests: List<Request>,

@@ -31,6 +31,7 @@ import androidx.camera.common.CaptureRequestWrapper
 import androidx.camera.common.ImageWrapper
 import androidx.camera.common.Metadata
 import androidx.camera.common.UnsafeWrapper
+import kotlinx.atomicfu.atomic
 
 /**
  * A [RequestNumber] is an artificial identifier that is created for each request that is submitted
@@ -297,6 +298,11 @@ public class Request(
 
     public fun toStringVerbose(): String = toStringInternal(verbose = true)
 
+    /** Closes any owned resources associated with this request (such as [inputRequest]). */
+    internal fun close() {
+        inputRequest?.close()
+    }
+
     private fun toStringInternal(verbose: Boolean): String {
         val templateString = if (template == null) "" else ", template=$template"
         // Ignore listener count, always include stream list (required).
@@ -367,9 +373,34 @@ public value class RequestTemplate(public val value: Int) {
  * The intended use for this class is to submit the input needed for a reprocessing request, the
  * [ImageWrapper] and [FrameInfo]. Both values are non-nullable because both values are needed for
  * reprocessing.
+ *
+ * Once a [Request] containing this [InputRequest] is accepted for submission (for example, via
+ * [CameraGraph.Session.submit], [FrameGraph.capture], or [FrameGraph.Session.capture]), CameraPipe
+ * takes ownership of [image] and closes it once after queueing it for reprocessing or if the
+ * request fails or is aborted. Callers must provide an exclusively-owned [ImageWrapper] that can be
+ * unwrapped to [android.media.Image] (for a [androidx.camera.camera2.pipe.media.SharedOutputImage],
+ * obtain exclusive ownership via
+ * [androidx.camera.camera2.pipe.media.SharedOutputImage.setFinalizer] first) and must not access
+ * [image] after submitting the request. If submission throws synchronously (such as on a closed
+ * session or a graph not configured for reprocessing), ownership remains with the caller.
  */
 @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
-public data class InputRequest(val image: ImageWrapper, val frameInfo: FrameInfo)
+public data class InputRequest(val image: ImageWrapper, val frameInfo: FrameInfo) {
+    private val pendingImage = atomic<ImageWrapper?>(image)
+
+    /**
+     * Atomically transfers ownership of [image] to the caller, which becomes responsible for
+     * closing it (either directly or by passing it to a consumer such as
+     * [androidx.camera.camera2.pipe.media.ImageWriterWrapper.queueInputImage] that closes it).
+     * Returns [image] on the first removal, or `null` if it has already been removed.
+     */
+    internal fun removeImage(): ImageWrapper? = pendingImage.getAndSet(null)
+
+    /** Closes [image] if it has not already been removed. */
+    internal fun close() {
+        removeImage()?.close()
+    }
+}
 
 /**
  * RequestMetadata wraps together all of the information about a specific CaptureRequest that was

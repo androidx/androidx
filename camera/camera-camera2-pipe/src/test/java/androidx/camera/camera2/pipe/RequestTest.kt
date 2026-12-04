@@ -17,6 +17,8 @@
 package androidx.camera.camera2.pipe
 
 import android.hardware.camera2.CaptureRequest
+import androidx.camera.camera2.pipe.testing.FakeFrameInfo
+import androidx.camera.camera2.pipe.testing.FakeImage
 import androidx.camera.camera2.pipe.testing.FakeMetadata
 import androidx.camera.camera2.pipe.testing.RobolectricCameraPipeTestRunner
 import com.google.common.truth.Truth.assertThat
@@ -104,5 +106,49 @@ internal class RequestTest {
                 )
             )
             .isEqualTo(CaptureRequest.CONTROL_AE_MODE_ON)
+    }
+
+    @Test
+    fun inputRequest_removeImage_returnsImageOnlyOnce() {
+        val fakeImage = FakeImage(640, 480, StreamFormat.YUV_420_888.value, 1234L)
+        val inputRequest = InputRequest(fakeImage, FakeFrameInfo())
+
+        val removedImage = inputRequest.removeImage()
+        assertThat(removedImage).isSameInstanceAs(fakeImage)
+        assertThat(fakeImage.isClosed).isFalse()
+        assertThat(inputRequest.removeImage()).isNull()
+
+        removedImage?.close()
+        inputRequest.close()
+        assertThat(fakeImage.numberOfTimesClosed).isEqualTo(1)
+    }
+
+    @Test
+    fun inputRequest_close_closesImageOnce() {
+        val fakeImage = FakeImage(640, 480, StreamFormat.YUV_420_888.value, 1234L)
+        val inputRequest = InputRequest(fakeImage, FakeFrameInfo())
+
+        inputRequest.close()
+        inputRequest.close()
+
+        assertThat(fakeImage.isClosed).isTrue()
+        assertThat(fakeImage.numberOfTimesClosed).isEqualTo(1)
+        assertThat(inputRequest.removeImage()).isNull()
+    }
+
+    @Test
+    fun request_close_closesInputRequestImageOnce() {
+        val fakeImage = FakeImage(640, 480, StreamFormat.YUV_420_888.value, 1234L)
+        val request =
+            Request(
+                streams = listOf(StreamId(1)),
+                inputRequest = InputRequest(fakeImage, FakeFrameInfo()),
+            )
+
+        request.close()
+        request.close()
+
+        assertThat(fakeImage.isClosed).isTrue()
+        assertThat(fakeImage.numberOfTimesClosed).isEqualTo(1)
     }
 }

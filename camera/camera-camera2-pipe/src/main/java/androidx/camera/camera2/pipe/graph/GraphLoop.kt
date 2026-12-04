@@ -102,6 +102,9 @@ internal class GraphLoop(
     var repeatingRequest: Request?
         get() = synchronized(lock) { _repeatingRequest }
         set(value) {
+            require(value?.inputRequest == null) {
+                "Cannot set repeating request $value with an inputRequest!"
+            }
             synchronized(lock) {
                 val previous = _repeatingRequest
                 _repeatingRequest = value
@@ -607,6 +610,11 @@ internal class GraphLoop(
      * request-specific listeners.
      */
     private fun abortRequests(requests: List<Request>) {
+        // Close any reprocessing input images owned by aborted requests before invoking listeners.
+        for (rIdx in requests.indices) {
+            requests[rIdx].close()
+        }
+
         // Internal listeners
         for (rIdx in requests.indices) {
             val request = requests[rIdx]

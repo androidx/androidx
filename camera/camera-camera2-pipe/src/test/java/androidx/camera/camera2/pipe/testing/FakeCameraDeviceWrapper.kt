@@ -71,7 +71,7 @@ internal class FakeCameraDeviceWrapper(
     override fun createReprocessCaptureRequest(
         inputResult: TotalCaptureResult
     ): CaptureRequest.Builder {
-        return fakeCamera.cameraDevice.createReprocessCaptureRequest(inputResult)
+        return fakeCamera.cameraDevice.createCaptureRequest(CameraDevice.TEMPLATE_STILL_CAPTURE)
     }
 
     override fun createCaptureSession(
