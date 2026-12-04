@@ -198,13 +198,18 @@ public final class PlatformStorage {
         @OptIn(markerClass = androidx.appsearch.app.ExperimentalAppSearchApi.class)
         @NonNull
         final PlatformConversionAdapter mAdapter;
+        @OptIn(markerClass = androidx.appsearch.app.ExperimentalAppSearchApi.class)
+        @NonNull
+        final PlatformApiAdapter mPlatformApiAdapter;
 
         @OptIn(markerClass = androidx.appsearch.app.ExperimentalAppSearchApi.class)
         GlobalSearchContext(@NonNull Context context, @NonNull Executor executor,
-                @NonNull PlatformConversionAdapter adapter) {
+                @NonNull PlatformConversionAdapter adapter,
+                @NonNull PlatformApiAdapter platformApiAdapter) {
             mContext = Preconditions.checkNotNull(context);
             mExecutor = Preconditions.checkNotNull(executor);
             mAdapter = Preconditions.checkNotNull(adapter);
+            mPlatformApiAdapter = Preconditions.checkNotNull(platformApiAdapter);
         }
 
         /**
@@ -238,6 +243,15 @@ public final class PlatformStorage {
             return mAdapter;
         }
 
+        /**
+         * Returns the {@link PlatformApiAdapter} associated with {@link GlobalSearchSession}.
+         */
+        @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
+        @ExperimentalAppSearchApi
+        public @NonNull PlatformApiAdapter getPlatformApiAdapter() {
+            return mPlatformApiAdapter;
+        }
+
         /** Builder for {@link GlobalSearchContext} objects. */
         public static final class Builder {
             private final Context mContext;
@@ -245,6 +259,9 @@ public final class PlatformStorage {
             @OptIn(markerClass = androidx.appsearch.app.ExperimentalAppSearchApi.class)
             @NonNull
             private PlatformConversionAdapter mAdapter;
+            @OptIn(markerClass = androidx.appsearch.app.ExperimentalAppSearchApi.class)
+            @NonNull
+            private PlatformApiAdapter mPlatformApiAdapter;
 
             /**
              * Creates a {@link GlobalSearchContext.Builder} instance.
@@ -260,6 +277,7 @@ public final class PlatformStorage {
             public Builder(@NonNull Context context) {
                 mContext = Preconditions.checkNotNull(context);
                 mAdapter = new UnsupportedPlatformConversionAdapter();
+                mPlatformApiAdapter = new UnsupportedPlatformApiAdapter();
             }
 
             /**
@@ -288,12 +306,24 @@ public final class PlatformStorage {
                 return this;
             }
 
+            /**
+             * Sets the {@link PlatformApiAdapter} associated with {@link GlobalSearchSession}.
+             */
+            @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
+            @ExperimentalAppSearchApi
+            public @NonNull Builder setPlatformApiAdapter(
+                    @NonNull PlatformApiAdapter platformApiAdapter) {
+                mPlatformApiAdapter = Preconditions.checkNotNull(platformApiAdapter);
+                return this;
+            }
+
             /** Builds a {@link GlobalSearchContext} instance. */
+            @OptIn(markerClass = androidx.appsearch.app.ExperimentalAppSearchApi.class)
             public @NonNull GlobalSearchContext build() {
                 if (mExecutor == null) {
                     mExecutor = EXECUTOR;
                 }
-                return new GlobalSearchContext(mContext, mExecutor, mAdapter);
+                return new GlobalSearchContext(mContext, mExecutor, mAdapter, mPlatformApiAdapter);
             }
         }
     }
@@ -356,7 +386,8 @@ public final class PlatformStorage {
                                 result.getResultValue(),
                                 context.mExecutor,
                                 context.mContext,
-                                context.mAdapter));
+                                context.mAdapter,
+                                context.mPlatformApiAdapter));
                     } else {
                         // Without the SuppressLint annotation on the method, this line causes a
                         // lint error because getResultCode isn't defined as returning a value from

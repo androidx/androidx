@@ -29,6 +29,7 @@ dependencies {
     implementation(project(":appsearch:appsearch-local-storage"))
     implementation(project(":appsearch:appsearch-platform-storage"))
     implementation("androidx.collection:collection:1.4.2")
+    implementation("androidx.concurrent:concurrent-futures:1.0.0")
     implementation(libs.truth)
 
     androidTestImplementation(libs.testCore)
