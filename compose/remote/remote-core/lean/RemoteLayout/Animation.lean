@@ -476,6 +476,151 @@ def IdealComponent.applyLayout (c : IdealComponent) (next : LayoutSnapshot)
     { layout := next, geomAnim := nextGeom, presence := nextPres,
       exitBox? := nextExitBox, firstLayout := false }
 
+/-- Computes the frozen presence delay for a `VisSequence` mode
+    (`ComponentAnimation.onLayoutChanged`):
+    - `.concurrent` and `.before` return `0`.
+    - `.after` waits for the remaining duration of an *active* (`!tr.isDone now`) geometry track,
+      or falls back to `max 0 motionDur` when there is no geometry track or the track has already
+      completed (`tr.isDone now = true`). -/
+def computeSequenceDelay (seq : VisSequence) (geom : Option (Track Rect))
+    (motionDur now : Rat) : Rat :=
+  match seq with
+  | .after =>
+    match geom with
+    | some tr =>
+      if tr.isDone now then max 0 motionDur
+      else max 0 (max 0 tr.duration - max 0 (now - tr.startTime))
+    | none => max 0 motionDur
+  | .concurrent | .before => 0
+
+/-- **Universal Sequence-Delay Non-Negativity**: `computeSequenceDelay` is always `≥ 0`. -/
+theorem ideal_sequence_delay_nonneg (seq : VisSequence) (geom : Option (Track Rect))
+    (motionDur now : Rat) :
+    0 ≤ computeSequenceDelay seq geom motionDur now := by
+  cases seq with
+  | concurrent | before => simp [computeSequenceDelay]
+  | after =>
+    cases geom with
+    | none => unfold computeSequenceDelay; grind
+    | some tr =>
+      unfold computeSequenceDelay
+      split <;> grind
+
+/-- **Universal `SEQUENCE.AFTER` Completed-Geometry Ignore Law**:
+    once a prior geometry track has completed (`tr.isDone now = true`), `.after` ignores the
+    stale track and falls back to `max 0 motionDur` (never computing a `0` remaining delay). -/
+theorem ideal_sequence_delay_after_ignores_done_geom (tr : Track Rect) (motionDur now : Rat)
+    (hDone : tr.isDone now = true) :
+    computeSequenceDelay .after (some tr) motionDur now = max 0 motionDur := by
+  simp [computeSequenceDelay, hDone]
+
+/-- **Universal `SEQUENCE.AFTER` Active-Geometry Remaining-Duration Law**:
+    while a geometry track is actively running (`0 < tr.duration`, `tr.startTime ≤ now`,
+    `now - tr.startTime < tr.duration`), `.after` freezes presence for the exact remaining
+    geometry time `tr.duration - (now - tr.startTime)`. -/
+theorem ideal_sequence_delay_after_active_geom_remaining (tr : Track Rect) (motionDur now : Rat)
+    (hDur : 0 < tr.duration) (hStart : tr.startTime ≤ now) (hLt : now - tr.startTime < tr.duration) :
+    computeSequenceDelay .after (some tr) motionDur now = tr.duration - (now - tr.startTime) := by
+  have hNotDone : tr.isDone now = false := ideal_track_not_premature tr now hLt
+  unfold computeSequenceDelay
+  simp only [hNotDone, Bool.false_eq_true, ↓reduceIte]
+  grind
+
+/-- Dual-box layout update with automatic `VisSequence` frozen-delay computation
+    (matching Java `ComponentAnimation.onLayoutChanged` step 1 + step 2):
+    first updates `geomAnim`, then computes `visDelay` from `enterSeq`/`exitSeq` and the
+    updated `nextGeom` (ignoring a completed geometry track). -/
+def IdealComponent.applyLayoutSequenced (c : IdealComponent) (next : LayoutSnapshot)
+    (animEnabled : Bool) (dur visDur : Rat) (eas : EasingFn) (now : Rat)
+    (enterSeq exitSeq : VisSequence) : IdealComponent :=
+  if c.firstLayout || !animEnabled then
+    { layout := next, geomAnim := none, presence := .steady next.vis,
+      exitBox? := none, firstLayout := false }
+  else
+    let nextGeom : Option (Track Rect) :=
+      match c.layout.box?, next.box? with
+      | some oldB, some newB =>
+        if oldB == newB then c.geomAnim
+        else
+          match c.geomAnim with
+          | some tr => some (tr.retarget rectLerp newB now)
+          | none => some ⟨oldB, newB, now, max 0 dur, eas⟩
+      | _, _ => none
+    let entering := decide (c.presence.alpha now < visTargetAlpha next.vis)
+    let seq := if entering then enterSeq else exitSeq
+    let visDelay := computeSequenceDelay seq nextGeom dur now
+    c.applyLayout next true dur visDur eas now visDelay
+
+/-- **Universal Sequenced-Layout $C^0$ Opacity Continuity**:
+    applying `applyLayoutSequenced` with any `(enterSeq, exitSeq)` and positive `visDur`
+    preserves exact presented opacity at `now` (`c'.presence.alpha now = c.presence.alpha now`)
+    and records `c'.layout = next`. -/
+theorem ideal_applyLayoutSequenced_c0_continuous (c : IdealComponent) (next : LayoutSnapshot)
+    (dur visDur : Rat) (eas : EasingFn) (now : Rat) (enterSeq exitSeq : VisSequence)
+    (hLaidOut : c.firstLayout = false) (hVisDur : 0 < visDur) :
+    let c' := c.applyLayoutSequenced next true dur visDur eas now enterSeq exitSeq
+    c'.layout = next ∧ c'.presence.alpha now = c.presence.alpha now := by
+  dsimp only
+  unfold IdealComponent.applyLayoutSequenced
+  simp only [hLaidOut, Bool.false_or, Bool.not_true]
+  unfold IdealComponent.applyLayout
+  simp only [hLaidOut, Bool.false_or, Bool.not_true]
+  refine ⟨rfl, ?_⟩
+  by_cases hSame : (visTargetAlpha c.layout.vis == visTargetAlpha next.vis) = true
+  · simp [hSame]
+  · simp only [hSame]
+    exact ideal_presence_retarget_c0_continuous c.presence next.vis _ visDur eas now
+      (Or.inr hVisDur)
+
+/-- **Universal Stale-Geometry `AFTER` Delay Soundness**:
+    if an already-laid-out component has a completed geometry track (`tr.isDone now = true`)
+    and toggles visibility on unchanged bounds with `enterSeq = .after` and `exitSeq = .after`
+    (`0 < dur`), the new presence track freezes at `c.presence.alpha now` (`inFrozenDelay = true`)
+    for the full `dur`. -/
+theorem ideal_applyLayoutSequenced_done_geom_freezes_after (c : IdealComponent)
+    (b : Rect) (tr : Track Rect) (nextVis : Visibility)
+    (dur visDur : Rat) (eas : EasingFn) (now : Rat)
+    (hLaidOut : c.firstLayout = false)
+    (hBox : c.layout.box? = some b)
+    (hGeom : c.geomAnim = some tr)
+    (hDone : tr.isDone now = true)
+    (hVisChg : visTargetAlpha c.layout.vis ≠ visTargetAlpha nextVis)
+    (hAlphaNe : c.presence.alpha now ≠ visTargetAlpha nextVis)
+    (hDur : 0 < dur) :
+    let c' := c.applyLayoutSequenced ⟨some b, nextVis⟩ true dur visDur eas now .after .after
+    c'.presence.inFrozenDelay now = true ∧ c'.presence.alpha now = c.presence.alpha now := by
+  dsimp only
+  have hBeqVis : (visTargetAlpha c.layout.vis == visTargetAlpha nextVis) = false :=
+    beq_false_of_ne hVisChg
+  have hBeqAlpha : (c.presence.alpha now == visTargetAlpha nextVis) = false :=
+    beq_false_of_ne hAlphaNe
+  have hSeqIf : ∀ cond : Bool, (if cond then VisSequence.after else VisSequence.after) = .after :=
+    fun cond => by cases cond <;> rfl
+  have hDelay : computeSequenceDelay .after (some tr) dur now = max 0 dur :=
+    ideal_sequence_delay_after_ignores_done_geom tr dur now hDone
+  have hPosMax : 0 < max 0 (max 0 dur) := by grind
+  have hNotLt : now - now < max 0 (max 0 dur) := by grind
+  have hPres :
+      (c.applyLayoutSequenced ⟨some b, nextVis⟩ true dur visDur eas now .after .after).presence =
+      .fading (c.presence.alpha now) (visTargetAlpha nextVis) now (max 0 dur) (max 0 visDur) eas := by
+    unfold IdealComponent.applyLayoutSequenced
+    simp only [hLaidOut, Bool.false_or, Bool.not_true, ↓reduceIte, hBox, beq_self_eq_true,
+      hGeom, hSeqIf, hDelay]
+    unfold IdealComponent.applyLayout
+    simp only [hLaidOut, Bool.false_or, Bool.not_true, hBeqVis]
+    unfold PresenceTrack.retarget
+    simp only [hBeqAlpha, Bool.false_eq_true, ↓reduceIte]
+    have hIdem : max 0 (max 0 dur) = max 0 dur := by grind
+    rw [hIdem]
+  rw [hPres]
+  have hUnit := ideal_presence_alpha_in_unit_interval c.presence now
+  generalize c.presence.alpha now = curA at hUnit ⊢
+  refine ⟨?_, ?_⟩
+  · unfold PresenceTrack.inFrozenDelay
+    simp [hPosMax, hNotLt]
+  · unfold PresenceTrack.alpha
+    simp [hPosMax, hNotLt, clamp_of_bounds hUnit.1 hUnit.2]
+
 /-- **Structural Immunity Theorem**:
     1. `applyLayout` always records exact `next` in `layout`.
     2. Disabling animation clears `geomAnim` and snaps `presence`.

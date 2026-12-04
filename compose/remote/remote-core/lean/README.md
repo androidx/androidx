@@ -9,7 +9,7 @@ relayout boundaries).
 
 All library modules compile offline with zero `sorry`, zero `partial def`, zero
 `native_decide`, zero warnings, and standard Lean 4 axioms only (`propext`,
-`Classical.choice`, `Quot.sound`), totaling **83 public machine-checked theorems**:
+`Classical.choice`, `Quot.sound`), totaling **90 public machine-checked theorems**:
 
 - `RemoteLayout/Arith.lean`: Exact rational (`Rat`) clamping, non-negativity, division,
   and linear interpolation (`ratLerp`) lemmas.
@@ -34,12 +34,14 @@ All library modules compile offline with zero `sorry`, zero `partial def`, zero
   `Collapsible` (`collapsibleSelectTree` + `collapsibleSelect`, proven budget-sound,
   `INVISIBLE`-preserving, and overflow self-hiding), `FitBox` (`fitBoxSelect`, proven
   empty/no-fit self-hiding and selection soundness), `BoxLayout` (`measureBox`, 9-way
-  alignment + fractional `fillMax*`), `FlowLayout` (`measureFlow`, `maxItemsInEachRow`
-  and `maxLines` bounds), `StateLayout` (`selectStateIndex` bounds safety), and
-  `zOrderPaintOrder` / `zOrderHitTest` (proven soundness and last-painted-first-hit).
+  alignment + fractional `fillMax*`), `FlowLayout` (`measureFlow`, per-row `alignBy`
+  baseline preservation via `placeFlowRow`, `maxItemsInEachRow` and `maxLines` bounds),
+  `StateLayout` (`selectStateIndex` bounds safety), and `zOrderPaintOrder` /
+  `zOrderHitTest` (proven soundness and last-painted-first-hit).
 - `RemoteLayout/Animation.lean`: Exact rational `BounceCurve` (with 3 knot-continuity
   theorems) and `CubicEasing(CUBIC_OVERSHOOT)`, stateless `Track`, `C^0`-continuous
-  `PresenceTrack` (with frozen-delay `AFTER` sequencing, hidden-to-hidden silence,
+  `PresenceTrack` (with frozen-delay `AFTER` sequencing, `computeSequenceDelay` /
+  `applyLayoutSequenced` ignoring completed geometry tracks, hidden-to-hidden silence,
   linear midpoint, and `0 ≤ dur` completion snap), dual-box `IdealComponent` layout/render
   separation, `StateLayoutDriver` cross-state handoff (`seedTransitionOrigin`), generic
   rose-tree `IdealTree` (`applyLayoutTree`, `paintVisibleIds`, `tickTree`), arbitrary-depth
