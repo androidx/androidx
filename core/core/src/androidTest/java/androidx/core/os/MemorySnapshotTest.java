@@ -549,6 +549,37 @@ public class MemorySnapshotTest {
         assertEquals(43, invokeFindCgroupFd(rootUidDir));
     }
 
+    @Test
+    public void testCgroupFdHolder_cachesNotFound() throws Exception {
+        Class<?> holderClass = Class.forName("androidx.core.os.MemorySnapshot$CgroupFdHolder");
+        Field instanceField = holderClass.getDeclaredField("INSTANCE");
+        instanceField.setAccessible(true);
+        Object instance = instanceField.get(null);
+
+        Field cachedFdField = holderClass.getDeclaredField("cachedFd");
+        cachedFdField.setAccessible(true);
+        Method getFdMethod = holderClass.getDeclaredMethod("getFD");
+        getFdMethod.setAccessible(true);
+
+        int originalCachedFd = cachedFdField.getInt(null);
+        try {
+            // Reset to CGROUP_FD_UNINITIALIZED (-2); first lookup must transition to >= -1.
+            cachedFdField.setInt(null, -2);
+            int resolvedFd = (int) getFdMethod.invoke(instance);
+            assertTrue("Resolved FD must not stay uninitialized (-2)", resolvedFd >= -1);
+            assertEquals(resolvedFd, cachedFdField.getInt(null));
+
+            // When cachedFd is INVALID_C_GROUP_FD (-1), subsequent lookups/captures must keep -1
+            // without rescanning /proc/self/fd.
+            cachedFdField.setInt(null, -1);
+            assertEquals(-1, (int) getFdMethod.invoke(instance));
+            assertNotNull(MemorySnapshot.capture());
+            assertEquals(-1, cachedFdField.getInt(null));
+        } finally {
+            cachedFdField.setInt(null, originalCachedFd);
+        }
+    }
+
     private static int getValidNonSelfPid() {
         int myPid = Process.myPid();
         int myTid = Process.myTid();

@@ -51,6 +51,7 @@ import java.io.FileReader
  */
 public class MemorySnapshot private constructor(private val procStatus: ProcStatus?) {
     public companion object {
+        private const val CGROUP_FD_UNINITIALIZED: Int = -2
         private const val INVALID_C_GROUP_FD: Int = -1
 
         /**
@@ -329,17 +330,20 @@ public class MemorySnapshot private constructor(private val procStatus: ProcStat
                 val status = ProcStatus()
                 val procRead = readProcStatus(procStatusPath, status)
 
-                if (CgroupFdHolder.FD != INVALID_C_GROUP_FD) {
+                val cgroupFd = CgroupFdHolder.FD
+                if (cgroupFd >= 0) {
                     status.processMemoryUsageBytes =
-                        readLongFromFile(CgroupFdHolder.getPath(targetPid, "memory.current"))
+                        readLongFromFile(
+                            CgroupFdHolder.getPath(cgroupFd, targetPid, "memory.current")
+                        )
                     status.packageMemoryUsageBytes =
-                        readLongFromFile(CgroupFdHolder.getPath("memory.current"))
+                        readLongFromFile(CgroupFdHolder.getPath(cgroupFd, "memory.current"))
 
                     if (!procRead && !isSelf) {
                         // Secondary process fallback: read memory metrics directly from UID-scoped
                         // cgroup v2 when /proc/<pid>/status is inaccessible
                         parseCgroupMemoryStat(
-                            CgroupFdHolder.getPath(targetPid, "memory.stat"),
+                            CgroupFdHolder.getPath(cgroupFd, targetPid, "memory.stat"),
                             status,
                         )
                         // Any field remaining < 0 indicates reading/parsing memory.stat failed.
@@ -348,10 +352,12 @@ public class MemorySnapshot private constructor(private val procStatus: ProcStat
                         }
                         status.swapBytes =
                             readLongFromFile(
-                                CgroupFdHolder.getPath(targetPid, "memory.swap.current")
+                                CgroupFdHolder.getPath(cgroupFd, targetPid, "memory.swap.current")
                             )
                         val peak =
-                            readLongFromFile(CgroupFdHolder.getPath(targetPid, "memory.peak"))
+                            readLongFromFile(
+                                CgroupFdHolder.getPath(cgroupFd, targetPid, "memory.peak")
+                            )
                         val rssSum =
                             saturatingAdd(
                                 saturatingAdd(status.anonRssBytes, status.fileRssBytes),
@@ -473,22 +479,29 @@ public class MemorySnapshot private constructor(private val procStatus: ProcStat
     }
 
     private object CgroupFdHolder {
-        @Volatile private var cachedFd: Int = INVALID_C_GROUP_FD
+        @Volatile private var cachedFd: Int = CGROUP_FD_UNINITIALIZED
 
         val FD: Int
-            get() =
-                if (cachedFd == INVALID_C_GROUP_FD) {
-                    findCgroupFd(File("/proc/self/fd")).also { cachedFd = it }
-                } else {
-                    cachedFd
+            get() {
+                val fd = cachedFd
+                if (fd != CGROUP_FD_UNINITIALIZED) {
+                    return fd
                 }
+                return synchronized(this) {
+                    if (cachedFd == CGROUP_FD_UNINITIALIZED) {
+                        findCgroupFd(File("/proc/self/fd")).also { cachedFd = it }
+                    } else {
+                        cachedFd
+                    }
+                }
+            }
 
-        fun getPath(attribute: String): String {
-            return "/proc/self/fd/$FD/$attribute"
+        fun getPath(fd: Int, attribute: String): String {
+            return "/proc/self/fd/$fd/$attribute"
         }
 
-        fun getPath(pid: Int, attribute: String): String {
-            return "/proc/self/fd/$FD/pid_$pid/$attribute"
+        fun getPath(fd: Int, pid: Int, attribute: String): String {
+            return "/proc/self/fd/$fd/pid_$pid/$attribute"
         }
 
         fun findCgroupFd(fdDir: File): Int {
