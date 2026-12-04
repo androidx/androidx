@@ -20,7 +20,9 @@ package androidx.camera.camera2.impl
 import android.hardware.camera2.CameraCaptureSession
 import android.hardware.camera2.CameraCaptureSession.CaptureCallback
 import android.hardware.camera2.CameraDevice
+import android.hardware.camera2.CameraMetadata
 import android.hardware.camera2.CaptureRequest
+import android.os.Build
 import androidx.annotation.OptIn
 import androidx.annotation.RestrictTo
 import androidx.camera.camera2.impl.Camera2ImplConfig.Companion.CAPTURE_REQUEST_ID_STEM
@@ -476,6 +478,22 @@ public fun Config.toParameters(): Map<CaptureRequest.Key<*>, Any> {
     }
 
     return parameters
+}
+
+/**
+ * Returns `true` if this [Config] explicitly configures
+ * [CameraMetadata.SENSOR_PIXEL_MODE_MAXIMUM_RESOLUTION] as its sole sensor pixel mode (i.e., a
+ * maximum-resolution-only stream, excluding dual-mode `{DEFAULT, MAXIMUM_RESOLUTION}` interop
+ * streams).
+ */
+internal fun Config?.usesMaximumResolutionPixelModeOnly(): Boolean {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S || this == null) {
+        return false
+    }
+    val modes = Camera2ImplConfig(this).getSensorPixelModesUsed()
+    return modes != null &&
+        modes.size == 1 &&
+        modes.contains(CameraMetadata.SENSOR_PIXEL_MODE_MAXIMUM_RESOLUTION)
 }
 
 /** Convert the Config to the session parameters key-value map. */

@@ -146,5 +146,10 @@
         android:checkable="true"
         android:title="@string/tap_to_focus_ae_awb_lock"
         app:showAsAction="never" />
+    <item
+        android:id="@+id/ultra_high_resolution_capture"
+        android:checkable="true"
+        android:title="@string/enable_ultra_high_resolution_capture"
+        app:showAsAction="never" />
 
 </menu>

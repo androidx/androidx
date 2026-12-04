@@ -134,7 +134,7 @@ object FakeCameraInfoAdapterCreator {
                     characteristicsOverrides =
                         mapOf(
                             CameraCharacteristics.SCALER_STREAM_CONFIGURATION_MAP to
-                                streamConfigurationMap
+                                this.streamConfigurationMap
                         ),
                 ),
                 cameraId,
@@ -160,6 +160,7 @@ object FakeCameraInfoAdapterCreator {
         displayInfoManager: DisplayInfoManager =
             DisplayInfoManager.getInstance(ApplicationProvider.getApplicationContext()),
         cameraXConfig: CameraXConfig = CameraXConfig.Builder().build(),
+        streamConfigurationMap: StreamConfigurationMap = this.streamConfigurationMap,
     ): CameraInfoAdapter {
         val fakeRequestControl = FakeUseCaseCameraRequestControl()
         val fakeStreamConfigurationMap =

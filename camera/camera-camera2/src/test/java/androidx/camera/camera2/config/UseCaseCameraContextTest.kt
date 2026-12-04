@@ -16,7 +16,12 @@
 
 package androidx.camera.camera2.config
 
+import android.graphics.Rect
 import android.hardware.camera2.CameraDevice
+import android.hardware.camera2.CaptureRequest
+import android.hardware.camera2.params.MeteringRectangle
+import android.os.Build
+import android.util.Size
 import androidx.camera.camera2.adapter.CameraSessionLifecycleAdapter
 import androidx.camera.camera2.adapter.CameraStateAdapter
 import androidx.camera.camera2.adapter.GraphStateToCameraStateAdapter
@@ -30,6 +35,9 @@ import androidx.camera.camera2.impl.CameraCallbackMap
 import androidx.camera.camera2.impl.CameraGraphConfigProvider
 import androidx.camera.camera2.impl.ComboRequestListener
 import androidx.camera.camera2.pipe.CameraGraph
+import androidx.camera.camera2.pipe.CameraStream
+import androidx.camera.camera2.pipe.OutputStream
+import androidx.camera.camera2.pipe.StreamFormat
 import androidx.camera.camera2.pipe.StreamId
 import androidx.camera.camera2.pipe.testing.CameraGraphSimulator
 import androidx.camera.camera2.pipe.testing.FakeCameraMetadata
@@ -96,6 +104,72 @@ class UseCaseCameraContextTest {
         assertThat(context.surfaceToStreamMap).isEmpty()
         assertThat(surfaceRef.get()).isNull()
         assertThat(useCaseRef.get()).isNull()
+    }
+
+    @Config(minSdk = Build.VERSION_CODES.S)
+    @Test
+    fun maximumResolutionSurfaces_includesOnlyMaxResOnlySurfaces_andClearedOnCloseGraph() {
+        val maxResOnlySurface = FakeSurface()
+        val dualModeSurface = FakeSurface()
+        val defaultSurface = FakeSurface()
+        val maxResOnlyStream =
+            CameraStream.Config.create(
+                size = Size(8000, 6000),
+                format = StreamFormat.UNKNOWN,
+                sensorPixelModes = listOf(OutputStream.SensorPixelMode.MAXIMUM_RESOLUTION),
+            )
+        val dualModeStream =
+            CameraStream.Config.create(
+                size = Size(4000, 3000),
+                format = StreamFormat.UNKNOWN,
+                sensorPixelModes =
+                    listOf(
+                        OutputStream.SensorPixelMode.DEFAULT,
+                        OutputStream.SensorPixelMode.MAXIMUM_RESOLUTION,
+                    ),
+            )
+        val defaultStream =
+            CameraStream.Config.create(
+                size = Size(1920, 1080),
+                format = StreamFormat.UNKNOWN,
+                sensorPixelModes = listOf(OutputStream.SensorPixelMode.DEFAULT),
+            )
+        val context =
+            UseCaseCameraContext(
+                cameraGraphProvider = { FakeCameraGraph() },
+                cameraStateAdapter = cameraStateAdapter,
+                graphStateToCameraStateAdapter = GraphStateToCameraStateAdapter(cameraStateAdapter),
+                streamConfigMapProvider = {
+                    mapOf(
+                        maxResOnlyStream to maxResOnlySurface,
+                        dualModeStream to dualModeSurface,
+                        defaultStream to defaultSurface,
+                    )
+                },
+                defaultSurfaceToStreamMap =
+                    mapOf(
+                        maxResOnlySurface to StreamId(0),
+                        dualModeSurface to StreamId(1),
+                        defaultSurface to StreamId(2),
+                    ),
+            )
+
+        assertThat(context.maximumResolutionSurfaces).containsExactly(maxResOnlySurface)
+        val aeRegion = listOf(MeteringRectangle(Rect(0, 0, 100, 100), 1000))
+        context.updateActive3aRegions(aeRegions = aeRegion)
+        assertThat(context.getActive3aRegions(CaptureRequest.CONTROL_AE_REGIONS))
+            .isEqualTo(aeRegion)
+        context.updateActive3aRegions(aeRegions = emptyList())
+        assertThat(context.getActive3aRegions(CaptureRequest.CONTROL_AE_REGIONS))
+            .isEqualTo(aeRegion)
+
+        context.closeGraph()
+        maxResOnlySurface.close()
+        dualModeSurface.close()
+        defaultSurface.close()
+
+        assertThat(context.maximumResolutionSurfaces).isEmpty()
+        assertThat(context.getActive3aRegions(CaptureRequest.CONTROL_AE_REGIONS)).isNull()
     }
 
     private fun createProductionContextWithWeakRefs(

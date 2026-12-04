@@ -24,7 +24,9 @@ import android.graphics.Rect
 import android.hardware.camera2.CameraCaptureSession
 import android.hardware.camera2.CameraCaptureSession.CaptureCallback
 import android.hardware.camera2.CameraCharacteristics
+import android.hardware.camera2.CameraMetadata
 import android.hardware.camera2.CaptureRequest
+import android.hardware.camera2.CaptureResult
 import android.hardware.camera2.TotalCaptureResult
 import android.location.Location
 import android.location.LocationManager
@@ -46,6 +48,7 @@ import androidx.camera.core.Camera
 import androidx.camera.core.CameraEffect.IMAGE_CAPTURE
 import androidx.camera.core.CameraSelector
 import androidx.camera.core.CameraXConfig
+import androidx.camera.core.FocusMeteringAction
 import androidx.camera.core.ImageAnalysis
 import androidx.camera.core.ImageCapture
 import androidx.camera.core.ImageCapture.OUTPUT_FORMAT_JPEG
@@ -54,6 +57,7 @@ import androidx.camera.core.ImageCaptureException
 import androidx.camera.core.ImageCaptureLatencyEstimate
 import androidx.camera.core.ImageProxy
 import androidx.camera.core.Preview
+import androidx.camera.core.SurfaceOrientedMeteringPointFactory
 import androidx.camera.core.UseCase
 import androidx.camera.core.UseCaseGroup
 import androidx.camera.core.ViewPort
@@ -1937,6 +1941,49 @@ class ImageCaptureTest(private val implName: String, private val cameraXConfig: 
         capturedImage_withHighResolutionEnabled(preview, imageAnalysis)
     }
 
+    @SdkSuppress(minSdkVersion = 31)
+    @Test
+    fun capturedImage_withUltraHighResolutionEnabled_imageCaptureOnly() = runBlocking {
+        capturedImage_withUltraHighResolutionEnabled()
+    }
+
+    @SdkSuppress(minSdkVersion = 31)
+    @Test
+    fun capturedImage_withUltraHighResolutionEnabled_imageCaptureAndPreview() = runBlocking {
+        val preview =
+            Preview.Builder().build().also {
+                withContext(Dispatchers.Main) {
+                    it.setSurfaceProvider(SurfaceTextureProvider.createSurfaceTextureProvider())
+                }
+            }
+        capturedImage_withUltraHighResolutionEnabled(preview)
+    }
+
+    @SdkSuppress(minSdkVersion = 31)
+    @Test
+    fun capturedImage_withUltraHighResolutionEnabled_previewAndVideoCapture() = runBlocking {
+        val preview =
+            Preview.Builder().build().also {
+                withContext(Dispatchers.Main) {
+                    it.setSurfaceProvider(SurfaceTextureProvider.createSurfaceTextureProvider())
+                }
+            }
+        val videoCapture = VideoCapture.withOutput(Recorder.Builder().build())
+        capturedImage_withUltraHighResolutionEnabled(preview = preview, videoCapture = videoCapture)
+    }
+
+    @SdkSuppress(minSdkVersion = 31)
+    @Test
+    fun capturedImage_withUltraHighResolutionEnabled_afterFocusAndMetering() = runBlocking {
+        val preview =
+            Preview.Builder().build().also {
+                withContext(Dispatchers.Main) {
+                    it.setSurfaceProvider(SurfaceTextureProvider.createSurfaceTextureProvider())
+                }
+            }
+        capturedImage_withUltraHighResolutionEnabled(preview = preview, runFocusAndMetering = true)
+    }
+
     @Test
     @SdkSuppress(minSdkVersion = 28)
     fun getRealtimeCaptureLatencyEstimate_whenSessionProcessorSupportsRealtimeLatencyEstimate() =
@@ -2112,6 +2159,107 @@ class ImageCaptureTest(private val implName: String, private val cameraXConfig: 
 
         val imageProperties = callback.results.first().properties
         assertThat(imageProperties.size).isEqualTo(maxHighResolutionOutputSize)
+    }
+
+    private suspend fun capturedImage_withUltraHighResolutionEnabled(
+        preview: Preview? = null,
+        videoCapture: VideoCapture<*>? = null,
+        runFocusAndMetering: Boolean = false,
+    ) {
+        val cameraInfo =
+            withContext(Dispatchers.Main) {
+                cameraProvider.availableCameraInfos.firstOrNull {
+                    ImageCapture.getImageCaptureCapabilities(it)
+                        .isUltraHighResolutionSensorSupported &&
+                        (it as CameraInfoInternal)
+                            .getSupportedUltraHighResolutions(ImageFormat.JPEG)
+                            .isNotEmpty()
+                }
+            }
+        assumeTrue("No camera supports ultra-high-resolution JPEG capture", cameraInfo != null)
+        val uhrCameraInfo = requireNotNull(cameraInfo)
+        val cameraSelector = uhrCameraInfo.cameraSelector
+        val ultraHighSizes =
+            (uhrCameraInfo as CameraInfoInternal).getSupportedUltraHighResolutions(ImageFormat.JPEG)
+        val maxUltraHighSize = ultraHighSizes.maxBy { it.width.toLong() * it.height.toLong() }
+
+        val resolutionSelector =
+            ResolutionSelector.Builder()
+                .setResolutionFilter { _, _ -> listOf(maxUltraHighSize) }
+                .build()
+        val sensorOrientation = uhrCameraInfo.sensorRotationDegrees
+        val targetRotation =
+            if (sensorOrientation % 180 == 0) {
+                Surface.ROTATION_0
+            } else {
+                Surface.ROTATION_90
+            }
+        val maxResCaptureResultReceived = CompletableDeferred<Boolean>()
+        val imageCaptureBuilder =
+            ImageCapture.Builder()
+                .setUltraHighResolutionSensorEnabled(true)
+                .setResolutionSelector(resolutionSelector)
+                .setTargetRotation(targetRotation)
+        Camera2InteropUtil.setCameraCaptureSessionCallback(
+            implName,
+            imageCaptureBuilder,
+            object : CaptureCallback() {
+                override fun onCaptureCompleted(
+                    session: CameraCaptureSession,
+                    request: CaptureRequest,
+                    result: TotalCaptureResult,
+                ) {
+                    if (
+                        Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+                            result.get(CaptureResult.SENSOR_PIXEL_MODE) ==
+                                CameraMetadata.SENSOR_PIXEL_MODE_MAXIMUM_RESOLUTION
+                    ) {
+                        maxResCaptureResultReceived.complete(true)
+                    }
+                }
+            },
+        )
+        val imageCapture = imageCaptureBuilder.build()
+
+        val useCases = arrayListOf<UseCase>(imageCapture)
+        preview?.let { useCases.add(it) }
+        videoCapture?.let { useCases.add(it) }
+
+        val camera =
+            withContext(Dispatchers.Main) {
+                cameraProvider.bindToLifecycle(
+                    fakeLifecycleOwner,
+                    cameraSelector,
+                    *useCases.toTypedArray(),
+                )
+            }
+
+        assertThat(requireNotNull(imageCapture.resolutionInfo).resolution)
+            .isEqualTo(maxUltraHighSize)
+
+        if (runFocusAndMetering) {
+            val point = SurfaceOrientedMeteringPointFactory(1f, 1f).createPoint(0.5f, 0.5f)
+            val action = FocusMeteringAction.Builder(point).build()
+            assumeTrue(
+                "Camera does not support focus and metering",
+                camera.cameraInfo.isFocusMeteringSupported(action),
+            )
+            // Submit 3A metering regions so the subsequent MAX_RES capture exercises active-array
+            // region rescaling on device; ignore convergence timeout on fixed/emulated sensors.
+            runCatching {
+                camera.cameraControl.startFocusAndMetering(action).get(5, TimeUnit.SECONDS)
+            }
+        }
+
+        val callback = FakeOnImageCapturedCallback(captureCount = 1)
+        imageCapture.takePicture(mainExecutor, callback)
+
+        callback.awaitCapturesAndAssert(capturedImagesCount = 1)
+
+        val imageProperties = callback.results.first().properties
+        assertThat(imageProperties.size).isEqualTo(maxUltraHighSize)
+        assertThat(withTimeoutOrNull(CAPTURE_TIMEOUT) { maxResCaptureResultReceived.await() })
+            .isTrue()
     }
 
     /** See b/288828159 for the detailed info of the issue */

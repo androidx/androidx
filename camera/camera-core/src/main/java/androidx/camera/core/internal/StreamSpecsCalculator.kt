@@ -28,6 +28,7 @@ import androidx.camera.core.impl.CameraDeviceSurfaceManager
 import androidx.camera.core.impl.CameraInfoInternal
 import androidx.camera.core.impl.CameraMode
 import androidx.camera.core.impl.ColorSpaceResolver
+import androidx.camera.core.impl.ImageCaptureConfig
 import androidx.camera.core.impl.SessionConfig.SESSION_TYPE_REGULAR
 import androidx.camera.core.impl.StreamSpec
 import androidx.camera.core.impl.StreamSpec.FRAME_RATE_RANGE_UNSPECIFIED
@@ -303,6 +304,9 @@ public class StreamSpecsCalculatorImpl(
                             "Attached surface resolution cannot be null for already attached use cases."
                         },
                         useCase.currentConfig.streamUseCase,
+                        ImageCaptureConfig.isUltraHighResolutionSensorEnabled(
+                            useCase.currentConfig
+                        ),
                     )
 
             val attachedSurfaceInfo =

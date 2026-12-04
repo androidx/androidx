@@ -183,7 +183,10 @@ public data class SurfaceConfig(
      * A surface configuration is considered "supported" if its properties (size, type, and stream
      * use case) are compatible with this `SurfaceConfig`. Specifically, for `other` to be
      * supported:
-     * * The `other` surface's config size must be smaller than this SurfaceConfig's configSize.
+     * * The `other` surface's config size must be smaller than or equal to this SurfaceConfig's
+     *   configSize, except that a [ConfigSize.ULTRA_MAXIMUM] slot only accepts
+     *   [ConfigSize.ULTRA_MAXIMUM] surfaces (default-pixel-mode surfaces must be validated against
+     *   default-mode tables).
      * * The `other` surface's configType must match this SurfaceConfig.
      * * If both SurfaceConfig have a [StreamUseCase] other than [StreamUseCase.DEFAULT], then the
      *   [StreamUseCase] must match.
@@ -193,6 +196,13 @@ public data class SurfaceConfig(
      */
     public fun isSupported(other: SurfaceConfig): Boolean {
         if (other.configSize.id > configSize.id) {
+            return false
+        } else if (
+            // An ULTRA_MAXIMUM slot describes a SENSOR_PIXEL_MODE_MAXIMUM_RESOLUTION stream and
+            // can only be satisfied by a maximum-resolution surface. Default-pixel-mode surfaces
+            // must be validated against the default-mode guaranteed tables.
+            configSize == ConfigSize.ULTRA_MAXIMUM && other.configSize != ConfigSize.ULTRA_MAXIMUM
+        ) {
             return false
         } else if (other.configType != configType) {
             return false

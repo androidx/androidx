@@ -18,6 +18,7 @@ package androidx.camera.camera2.compat
 
 import android.graphics.ImageFormat
 import android.graphics.PixelFormat
+import android.graphics.SurfaceTexture
 import android.hardware.camera2.CameraCharacteristics
 import android.hardware.camera2.params.StreamConfigurationMap
 import android.os.Build
@@ -30,8 +31,11 @@ import androidx.camera.camera2.compat.workaround.OutputSizesCorrector
 import androidx.camera.camera2.config.CameraScope
 import androidx.camera.camera2.impl.Camera2Logger
 import androidx.camera.camera2.pipe.CameraMetadata
+import androidx.camera.camera2.pipe.CameraMetadata.Companion.supportsUltraHighResolutionSensor
 import androidx.camera.core.Logger
 import androidx.camera.core.impl.FrameRates.FRAME_RATE_UNLIMITED
+import androidx.camera.core.impl.ImageFormatConstants
+import java.util.Collections
 import javax.inject.Inject
 
 /**
@@ -42,9 +46,19 @@ import javax.inject.Inject
  */
 @CameraScope
 public class StreamConfigurationMapCompat
-@Inject
-constructor(map: StreamConfigurationMap?, private val cameraMetadata: CameraMetadata? = null) {
-    private val outputSizesCorrector = OutputSizesCorrector(cameraMetadata, map)
+internal constructor(
+    map: StreamConfigurationMap?,
+    private val cameraMetadata: CameraMetadata?,
+    applyOutputSizesCorrector: Boolean,
+) {
+    @Inject
+    public constructor(
+        map: StreamConfigurationMap?,
+        cameraMetadata: CameraMetadata? = null,
+    ) : this(map, cameraMetadata, applyOutputSizesCorrector = true)
+
+    private val outputSizesCorrector =
+        if (applyOutputSizesCorrector) OutputSizesCorrector(cameraMetadata, map) else null
     private val tag = "StreamConfigurationMapCompat"
     private val lock = Any()
     @GuardedBy("lock") private val cachedFormatOutputSizes = mutableMapOf<Int, Array<Size>>()
@@ -110,7 +124,7 @@ constructor(map: StreamConfigurationMap?, private val cameraMetadata: CameraMeta
             return outputSizes
         }
 
-        val correctedSizes = outputSizesCorrector.applyQuirks(outputSizes, format)
+        val correctedSizes = outputSizesCorrector?.applyQuirks(outputSizes, format) ?: outputSizes
         return synchronized(lock) {
             cachedFormatOutputSizes.getOrPut(format) { correctedSizes }.clone()
         }
@@ -147,7 +161,7 @@ constructor(map: StreamConfigurationMap?, private val cameraMetadata: CameraMeta
             return outputSizes
         }
 
-        val correctedSizes = outputSizesCorrector.applyQuirks(outputSizes, klass)
+        val correctedSizes = outputSizesCorrector?.applyQuirks(outputSizes, klass) ?: outputSizes
         return synchronized(lock) {
             cachedClassOutputSizes.getOrPut(klass) { correctedSizes }.clone()
         }
@@ -172,11 +186,19 @@ constructor(map: StreamConfigurationMap?, private val cameraMetadata: CameraMeta
             }
         }
 
-        var outputSizes = impl.getHighResolutionOutputSizes(format)
+        var outputSizes =
+            try {
+                // b/378508360: try-catch to workaround the exception when using
+                // StreamConfigurationMap provided by Robolectric.
+                impl.getHighResolutionOutputSizes(format)
+            } catch (t: Throwable) {
+                Logger.w(tag, "Failed to get high-resolution output sizes for $format", t)
+                null
+            }
 
         // High resolution output sizes can be null.
         if (!outputSizes.isNullOrEmpty()) {
-            outputSizes = outputSizesCorrector.applyQuirks(outputSizes, format)
+            outputSizes = outputSizesCorrector?.applyQuirks(outputSizes, format) ?: outputSizes
         }
 
         return synchronized(lock) {
@@ -234,6 +256,27 @@ constructor(map: StreamConfigurationMap?, private val cameraMetadata: CameraMeta
         return impl.unwrap()
     }
 
+    /**
+     * Returns all distinct output sizes (normal and high-resolution) reported by this map for
+     * [format].
+     */
+    internal fun getAllOutputSizes(format: Int): List<Size> {
+        val outputSizes =
+            if (format == ImageFormatConstants.INTERNAL_DEFINED_IMAGE_FORMAT_PRIVATE) {
+                getOutputSizes(SurfaceTexture::class.java)
+            } else {
+                getOutputSizes(format)
+            }
+        val highResSizes = getHighResolutionOutputSizes(format)
+        return Collections.unmodifiableList(
+            buildList {
+                outputSizes?.let(::addAll)
+                highResSizes?.let(::addAll)
+            }
+                .distinct()
+        )
+    }
+
     internal interface StreamConfigurationMapCompatImpl {
         fun getOutputFormats(): Array<Int>?
 
@@ -285,3 +328,26 @@ internal fun StreamConfigurationMapCompat.getMaxFrameRate(
     }
     return (1_000_000_000.0 / minFrameDuration + 0.5).toInt()
 }
+
+/**
+ * Returns a [StreamConfigurationMapCompat] wrapping
+ * [CameraCharacteristics.SCALER_STREAM_CONFIGURATION_MAP_MAXIMUM_RESOLUTION] if the device runs
+ * Android 12+ and advertises the ultra-high-resolution sensor capability, or `null` otherwise.
+ *
+ * Default-mode [OutputSizesCorrector] quirks are disabled because `ExtraSupportedOutputSizeQuirk`
+ * injects default-mode sizes and `DngCreatorSizeMismatch` compares RAW sizes against the default
+ * `SENSOR_INFO_PIXEL_ARRAY_SIZE`.
+ */
+internal fun CameraMetadata.getMaximumResolutionStreamConfigurationMapCompat():
+    StreamConfigurationMapCompat? =
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && supportsUltraHighResolutionSensor) {
+        this[CameraCharacteristics.SCALER_STREAM_CONFIGURATION_MAP_MAXIMUM_RESOLUTION]?.let {
+            StreamConfigurationMapCompat(
+                it,
+                cameraMetadata = this,
+                applyOutputSizesCorrector = false,
+            )
+        }
+    } else {
+        null
+    }

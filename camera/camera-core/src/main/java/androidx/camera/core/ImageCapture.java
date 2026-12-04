@@ -44,6 +44,7 @@ import static androidx.camera.core.impl.ImageCaptureConfig.OPTION_TARGET_CLASS;
 import static androidx.camera.core.impl.ImageCaptureConfig.OPTION_TARGET_NAME;
 import static androidx.camera.core.impl.ImageCaptureConfig.OPTION_TARGET_RESOLUTION;
 import static androidx.camera.core.impl.ImageCaptureConfig.OPTION_TARGET_ROTATION;
+import static androidx.camera.core.impl.ImageCaptureConfig.OPTION_ULTRA_HIGH_RESOLUTION_SENSOR_ENABLED;
 import static androidx.camera.core.impl.ImageCaptureConfig.OPTION_USE_SOFTWARE_JPEG_ENCODER;
 import static androidx.camera.core.impl.ImageInputConfig.OPTION_INPUT_DYNAMIC_RANGE;
 import static androidx.camera.core.impl.ImageInputConfig.OPTION_INPUT_FORMAT;
@@ -519,6 +520,13 @@ public final class ImageCapture extends UseCase {
                     }
                 }
             }
+        }
+
+        // Disable ZSL when ultra-high-resolution sensor mode is enabled (default-mode ZSL ring
+        // buffers cannot reprocess into maximum-resolution streams).
+        if (Boolean.TRUE.equals(builder.getMutableConfig().retrieveOption(
+                OPTION_ULTRA_HIGH_RESOLUTION_SENSOR_ENABLED, false))) {
+            builder.getMutableConfig().insertOption(OPTION_ZSL_DISABLED, true);
         }
 
         // Disable ZSL if it's not supported by the camera with the given UseCaseConfig.
@@ -1104,6 +1112,14 @@ public final class ImageCapture extends UseCase {
         }
 
         @Override
+        public boolean isUltraHighResolutionSensorSupported() {
+            if (mCameraInfo instanceof CameraInfoInternal) {
+                return ((CameraInfoInternal) mCameraInfo).isUltraHighResolutionSensorSupported();
+            }
+            return false;
+        }
+
+        @Override
         public @NonNull Set<@OutputFormat Integer> getSupportedOutputFormats() {
             Set<Integer> outputFormatsFromAdapterCameraInfo =
                     getSupportedOutputFormatsFromAdapterCameraInfo();
@@ -1489,7 +1505,8 @@ public final class ImageCapture extends UseCase {
         sessionConfigBuilder.setSessionType(streamSpec.getSessionType());
         if (Build.VERSION.SDK_INT >= 23
                 && getCaptureMode() == CAPTURE_MODE_ZERO_SHUTTER_LAG
-                && !streamSpec.getZslDisabled()) {
+                && !streamSpec.getZslDisabled()
+                && !config.isUltraHighResolutionSensorEnabled()) {
             getCameraControl().addZslConfig(sessionConfigBuilder);
         }
         if (streamSpec.getImplementationOptions() != null) {
@@ -1790,6 +1807,16 @@ public final class ImageCapture extends UseCase {
      */
     public boolean isPostviewEnabled() {
         return getCurrentConfig().retrieveOption(OPTION_POSTVIEW_ENABLED, false);
+    }
+
+    /**
+     * Returns whether ultra-high-resolution sensor mode is enabled.
+     *
+     * @see Builder#setUltraHighResolutionSensorEnabled(boolean)
+     */
+    public boolean isUltraHighResolutionSensorEnabled() {
+        return getCurrentConfig().retrieveOption(
+                OPTION_ULTRA_HIGH_RESOLUTION_SENSOR_ENABLED, false);
     }
 
     /**
@@ -2990,6 +3017,46 @@ public final class ImageCapture extends UseCase {
         public @NonNull Builder setPostviewEnabled(boolean postviewEnabled) {
             getMutableConfig().insertOption(OPTION_POSTVIEW_ENABLED,
                     postviewEnabled);
+            return this;
+        }
+
+        /**
+         * Enables or disables ultra-high-resolution sensor mode for still image capture.
+         *
+         * <p>When enabled, {@link ImageCapture} queries all output sizes (both normal and
+         * high-resolution) exclusively from
+         * {@link CameraCharacteristics#SCALER_STREAM_CONFIGURATION_MAP_MAXIMUM_RESOLUTION} and
+         * captures using maximum-resolution sensor pixel mode on Android 12 (API level 31) and
+         * above. Because all maximum-resolution output sizes are queried,
+         * {@link ResolutionSelector#getAllowedResolutionMode()} has no effect while this mode is
+         * enabled. Enabling this mode might result in slower capture times or higher processing
+         * latency, and switching the sensor pixel mode for a capture might cause concurrent
+         * repeating streams (such as {@link Preview} or video capture) to temporarily stall or drop
+         * frames. Zero-shutter lag ({@link #CAPTURE_MODE_ZERO_SHUTTER_LAG}) is automatically
+         * disabled when this mode is enabled.
+         *
+         * <p>Applications should check whether the camera supports an ultra-high-resolution sensor
+         * by calling {@link #getImageCaptureCapabilities(CameraInfo)} and inspecting
+         * {@link ImageCaptureCapabilities#isUltraHighResolutionSensorSupported()}.
+         *
+         * <p>An {@link IllegalArgumentException} will be thrown when binding the UseCase if the
+         * device or camera does not support ultra-high-resolution sensors, on Android versions
+         * prior to Android 12, when combined with incompatible features or camera modes (such as
+         * 10-bit or HDR dynamic range, Ultra HDR output, simultaneous RAW+JPEG output, preview
+         * stabilization, feature groups, Camera Extensions, concurrent camera, dual camera,
+         * high-speed sessions, physical cameras, or stream sharing on this {@link ImageCapture}),
+         * or when the bound stream combination cannot be supported in maximum-resolution mode.
+         *
+         * <p>If not set, ultra-high-resolution sensor mode defaults to {@code false}.
+         *
+         * @param enabled {@code true} to enable ultra-high-resolution sensor mode, {@code false}
+         *                to use default sensor pixel mode.
+         * @return the current Builder.
+         * @see ImageCaptureCapabilities#isUltraHighResolutionSensorSupported()
+         */
+        public @NonNull Builder setUltraHighResolutionSensorEnabled(boolean enabled) {
+            getMutableConfig().insertOption(
+                    OPTION_ULTRA_HIGH_RESOLUTION_SENSOR_ENABLED, enabled);
             return this;
         }
 

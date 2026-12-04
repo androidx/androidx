@@ -22,6 +22,7 @@ import android.util.Size
 import androidx.camera.core.AspectRatio
 import androidx.camera.core.CameraEffect
 import androidx.camera.core.CameraEffect.PREVIEW
+import androidx.camera.core.impl.ImageCaptureConfig
 import androidx.camera.core.impl.UseCaseConfig
 import androidx.camera.core.impl.UseCaseConfigFactory.CaptureType
 import androidx.camera.core.impl.utils.AspectRatioUtil
@@ -67,6 +68,7 @@ private val DEFAULT_SUPPORTED_SIZES =
         Size(256, 144), // 16:9
     )
 private val HIGH_RESOLUTION_SUPPORTED_SIZES = listOf(Size(8000, 6000), Size(8000, 4500))
+private val ULTRA_HIGH_RESOLUTION_SUPPORTED_SIZES = listOf(Size(12000, 9000), Size(12000, 6750))
 private val CUSTOM_SUPPORTED_SIZES = listOf(Size(1920, 1080), Size(720, 480), Size(640, 480))
 private val VALIDATOR_UP_TO_2000 =
     Predicate<Size> { size ->
@@ -96,6 +98,10 @@ class SupportedOutputSizesSorterTest {
         FakeCameraInfoInternal().apply {
             setSupportedResolutions(ImageFormat.JPEG, DEFAULT_SUPPORTED_SIZES)
             setSupportedHighResolutions(ImageFormat.JPEG, HIGH_RESOLUTION_SUPPORTED_SIZES)
+            setSupportedUltraHighResolutions(
+                ImageFormat.JPEG,
+                ULTRA_HIGH_RESOLUTION_SUPPORTED_SIZES,
+            )
         }
     private val supportedOutputSizesSorter =
         SupportedOutputSizesSorter(cameraInfoInternal, LANDSCAPE_ACTIVE_ARRAY_SIZE)
@@ -640,6 +646,102 @@ class SupportedOutputSizesSorterTest {
     }
 
     @Test
+    fun getSupportedOutputSizes_whenUltraHighResolutionIsEnabled_returnsOnlyMaxResSizes16x9() {
+        verifySupportedOutputSizesWithResolutionSelectorSettings(
+            preferredAspectRatio = AspectRatio.RATIO_16_9,
+            allowedResolutionMode = PREFER_HIGHER_RESOLUTION_OVER_CAPTURE_RATE,
+            isUltraHighResolutionSensorEnabled = true,
+            expectedList =
+                listOf(
+                    // Only sizes from getSupportedUltraHighResolutions, ordered by aspect ratio.
+                    Size(12000, 6750), // 16:9 ultra high resolution size
+                    Size(12000, 9000), // 4:3 ultra high resolution size
+                ),
+        )
+    }
+
+    @Test
+    fun getSupportedOutputSizes_whenUltraHighResolutionIsEnabled_returnsOnlyMaxResSizes4x3() {
+        verifySupportedOutputSizesWithResolutionSelectorSettings(
+            preferredAspectRatio = AspectRatio.RATIO_4_3,
+            isUltraHighResolutionSensorEnabled = true,
+            expectedList =
+                listOf(
+                    Size(12000, 9000), // 4:3 ultra high resolution size
+                    Size(12000, 6750), // 16:9 ultra high resolution size
+                ),
+        )
+    }
+
+    @Test
+    fun getSupportedOutputSizes_whenUltraHighResolutionIsEnabled_includesSharedSizesFromMaxResMap() {
+        val sharedSize = Size(4032, 3024)
+        val cameraInfo =
+            FakeCameraInfoInternal().apply {
+                setSupportedResolutions(ImageFormat.JPEG, DEFAULT_SUPPORTED_SIZES)
+                setSupportedHighResolutions(ImageFormat.JPEG, HIGH_RESOLUTION_SUPPORTED_SIZES)
+                // Maximum-resolution map reports both an exclusive size and a shared default size.
+                setSupportedUltraHighResolutions(
+                    ImageFormat.JPEG,
+                    listOf(Size(12000, 9000), sharedSize),
+                )
+            }
+        val sorter = SupportedOutputSizesSorter(cameraInfo, LANDSCAPE_ACTIVE_ARRAY_SIZE)
+        verifySupportedOutputSizesWithResolutionSelectorSettings(
+            outputSizesSorter = sorter,
+            preferredAspectRatio = AspectRatio.RATIO_4_3,
+            allowedResolutionMode = PREFER_HIGHER_RESOLUTION_OVER_CAPTURE_RATE,
+            isUltraHighResolutionSensorEnabled = true,
+            expectedList = listOf(Size(12000, 9000), sharedSize),
+        )
+    }
+
+    @Test
+    fun getSupportedOutputSizes_whenUltraHighResolutionIsEnabled_legacyPath_returnsOnlyMaxResSizes() {
+        val useCaseConfig =
+            FakeUseCaseConfig.Builder(CaptureType.IMAGE_CAPTURE, ImageFormat.JPEG)
+                .apply {
+                    mutableConfig.insertOption(
+                        ImageCaptureConfig.OPTION_ULTRA_HIGH_RESOLUTION_SENSOR_ENABLED,
+                        true,
+                    )
+                }
+                .useCaseConfig
+
+        val resultList = supportedOutputSizesSorter.getSortedSupportedOutputSizes(useCaseConfig)
+        assertThat(resultList).containsExactly(Size(12000, 9000), Size(12000, 6750)).inOrder()
+    }
+
+    @Test
+    fun getSupportedOutputSizes_whenUltraHighResolutionIsDisabled_excludesUltraHighSizes() {
+        verifySupportedOutputSizesWithResolutionSelectorSettings(
+            preferredAspectRatio = AspectRatio.RATIO_4_3,
+            allowedResolutionMode = PREFER_HIGHER_RESOLUTION_OVER_CAPTURE_RATE,
+            isUltraHighResolutionSensorEnabled = false,
+            expectedList =
+                listOf(
+                    // Matched preferred AspectRatio items: HR included, UHR excluded.
+                    Size(8000, 6000), // 4:3 high resolution size
+                    Size(4032, 3024),
+                    Size(1920, 1440),
+                    Size(1280, 960),
+                    Size(640, 480),
+                    Size(320, 240),
+                    // Mismatched preferred AspectRatio items, sorted by area size.
+                    Size(960, 960), // 1:1
+                    Size(8000, 4500), // 16:9 high resolution size
+                    Size(3840, 2160),
+                    Size(1920, 1080),
+                    Size(1280, 720),
+                    Size(960, 544),
+                    Size(800, 450),
+                    Size(320, 180),
+                    Size(256, 144),
+                ),
+        )
+    }
+
+    @Test
     fun highResolutionCanNotBeSelected_whenHighResolutionForceDisabled() {
         verifySupportedOutputSizesWithResolutionSelectorSettings(
             preferredAspectRatio = AspectRatio.RATIO_16_9,
@@ -789,6 +891,7 @@ class SupportedOutputSizesSorterTest {
         allowedResolutionMode: Int = ResolutionSelector.PREFER_CAPTURE_RATE_OVER_HIGHER_RESOLUTION,
         highResolutionForceDisabled: Boolean = false,
         maxResolution: Size? = null,
+        isUltraHighResolutionSensorEnabled: Boolean = false,
         expectedList: List<Size> = Collections.emptyList(),
     ) {
         val useCaseConfig =
@@ -803,6 +906,7 @@ class SupportedOutputSizesSorterTest {
                 allowedResolutionMode,
                 highResolutionForceDisabled,
                 maxResolution,
+                isUltraHighResolutionSensorEnabled,
             )
         val resultList = outputSizesSorter.getSortedSupportedOutputSizes(useCaseConfig)
         assertThat(resultList).containsExactlyElementsIn(expectedList).inOrder()
@@ -819,6 +923,7 @@ class SupportedOutputSizesSorterTest {
         allowedResolutionMode: Int = ResolutionSelector.PREFER_CAPTURE_RATE_OVER_HIGHER_RESOLUTION,
         highResolutionForceDisabled: Boolean = false,
         maxResolution: Size? = null,
+        isUltraHighResolutionSensorEnabled: Boolean = false,
     ): UseCaseConfig<*> {
         val useCaseConfigBuilder = FakeUseCaseConfig.Builder(captureType, ImageFormat.JPEG)
         val resolutionSelectorBuilder = ResolutionSelector.Builder()
@@ -857,6 +962,13 @@ class SupportedOutputSizesSorterTest {
 
         // Sets the max resolution setting
         maxResolution?.let { useCaseConfigBuilder.setMaxResolution(it) }
+
+        if (isUltraHighResolutionSensorEnabled) {
+            useCaseConfigBuilder.mutableConfig.insertOption(
+                ImageCaptureConfig.OPTION_ULTRA_HIGH_RESOLUTION_SENSOR_ENABLED,
+                true,
+            )
+        }
 
         return useCaseConfigBuilder.useCaseConfig
     }

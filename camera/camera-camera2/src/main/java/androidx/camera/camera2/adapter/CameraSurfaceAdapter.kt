@@ -193,6 +193,23 @@ public class CameraSurfaceAdapter(
         imageFormat: Int,
         size: Size,
         streamUseCase: StreamUseCase,
+    ): SurfaceConfig =
+        transformSurfaceConfig(
+            cameraMode,
+            cameraId,
+            imageFormat,
+            size,
+            streamUseCase,
+            isUltraHighResolution = false,
+        )
+
+    override fun transformSurfaceConfig(
+        cameraMode: Int,
+        cameraId: String,
+        imageFormat: Int,
+        size: Size,
+        streamUseCase: StreamUseCase,
+        isUltraHighResolution: Boolean,
     ): SurfaceConfig {
         Preconditions.checkArgument(
             checkIfSupportedCombinationExist(cameraId),
@@ -205,7 +222,13 @@ public class CameraSurfaceAdapter(
                     "No such camera id in supported combination list: $cameraId"
                 )
 
-        return combination.transformSurfaceConfig(cameraMode, imageFormat, size, streamUseCase)
+        return combination.transformSurfaceConfig(
+            cameraMode,
+            imageFormat,
+            size,
+            streamUseCase,
+            isUltraHighResolution = isUltraHighResolution,
+        )
     }
 
     /**

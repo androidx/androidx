@@ -548,6 +548,87 @@ internal class CameraInfoInternalTest {
         assertThat(env.cameraInfo.isSessionConfigSupported(srgbWithFilter)).isTrue()
     }
 
+    @Test
+    fun isSessionConfigSupported_uhrWithExtensionCameraInfo_returnsFalse() {
+        val env = createSimulationEnvironment()
+        env.cameraInfo.isUltraHighResolutionSensorSupported = true
+        env.cameraInfo.setSupportedUltraHighResolutions(JPEG, listOf(Size(8000, 6000)))
+        val uhrImageCapture =
+            ImageCapture.Builder().setUltraHighResolutionSensorEnabled(true).build()
+        val sessionConfig = SessionConfig(listOf(uhrImageCapture))
+
+        val plainAdapterCameraInfo = AdapterCameraInfo(env.cameraInfo, FakeCameraConfig())
+        val extensionAdapterCameraInfo =
+            AdapterCameraInfo(env.cameraInfo, FakeCameraConfig(FakeSessionProcessor()))
+
+        assertThat(plainAdapterCameraInfo.isSessionConfigSupported(sessionConfig)).isTrue()
+        assertThat(extensionAdapterCameraInfo.isSessionConfigSupported(sessionConfig)).isFalse()
+        assertThat(extensionAdapterCameraInfo.getSupportedFrameRateRanges(sessionConfig)).isEmpty()
+    }
+
+    @Test
+    fun isSessionConfigSupported_uhrWithExtendedCameraConfigFilter_returnsFalse() {
+        val env = createSimulationEnvironment()
+        env.cameraInfo.isUltraHighResolutionSensorSupported = true
+        env.cameraInfo.setSupportedUltraHighResolutions(JPEG, listOf(Size(8000, 6000)))
+        val uhrImageCapture =
+            ImageCapture.Builder().setUltraHighResolutionSensorEnabled(true).build()
+        val filterId = Identifier.create("test-extension-config")
+        val extConfig = FakeCameraConfig(FakeSessionProcessor(), compatibilityId = filterId)
+        ExtendedCameraConfigProviderStore.addConfig(filterId) { _, _ -> extConfig }
+        val extensionFilter = FakeCameraFilter(filterId)
+        val plainFilter = CameraFilter { cameraInfos -> cameraInfos }
+
+        val uhrWithExtensionFilter =
+            SessionConfig(listOf(uhrImageCapture), cameraFilter = extensionFilter)
+        val uhrWithPlainFilter = SessionConfig(listOf(uhrImageCapture), cameraFilter = plainFilter)
+
+        assertThat(env.cameraInfo.isSessionConfigSupported(uhrWithExtensionFilter)).isFalse()
+        assertThat(env.cameraInfo.getSupportedFrameRateRanges(uhrWithExtensionFilter)).isEmpty()
+        assertThat(env.cameraInfo.isSessionConfigSupported(uhrWithPlainFilter)).isTrue()
+    }
+
+    @Test
+    fun resolveRepeatingStream_usesCameraModeFromCalculatedUseCaseInfo() {
+        var observedCameraMode: Int? = null
+        val cameraInfo =
+            object : CameraInfoInternal by FakeCameraInfoInternal(CAMERA_ID) {
+                override fun isUseCaseCombinationSupported(
+                    useCases: List<UseCase>,
+                    cameraMode: Int,
+                    isFeatureComboInvocation: Boolean,
+                    cameraConfig: CameraConfig,
+                ): Boolean {
+                    observedCameraMode = cameraMode
+                    return true
+                }
+
+                override fun resolveRepeatingStream(
+                    unionInfo: androidx.camera.core.internal.CalculatedUseCaseInfo,
+                    streams: List<ResolvedStreamInfo>,
+                ): ResolvedStreamInfo? =
+                    super<CameraInfoInternal>.resolveRepeatingStream(unionInfo, streams)
+            }
+        val imageCapture = ImageCapture.Builder().setUltraHighResolutionSensorEnabled(true).build()
+        val unionInfo =
+            androidx.camera.core.internal.CalculatedUseCaseInfo(
+                appUseCases = listOf(imageCapture),
+                cameraUseCases = listOf(imageCapture),
+                cameraUseCasesToAttach = listOf(imageCapture),
+                cameraUseCasesToKeep = emptyList(),
+                cameraUseCasesToDetach = emptyList(),
+                streamSharing = null,
+                placeholderForExtensions = null,
+                useCaseConfigs = emptyMap(),
+                primaryStreamSpecResult = StreamSpecQueryResult(),
+                secondaryStreamSpecResult = null,
+                cameraMode = CameraMode.ULTRA_HIGH_RESOLUTION_CAMERA,
+            )
+
+        assertThat(cameraInfo.resolveRepeatingStream(unionInfo, emptyList())).isNotNull()
+        assertThat(observedCameraMode).isEqualTo(CameraMode.ULTRA_HIGH_RESOLUTION_CAMERA)
+    }
+
     private class SimulationEnvironment(
         val camera: FakeCamera,
         val cameraInfo: FakeCameraInfoInternal,
@@ -636,11 +717,12 @@ internal class CameraInfoInternalTest {
     }
 
     private fun createFakeCameraUseCaseAdapterProvider(
-        streamSpecsCalculator: StreamSpecsCalculator = FakeStreamSpecsCalculator()
+        streamSpecsCalculator: StreamSpecsCalculator = FakeStreamSpecsCalculator(),
+        cameraInfo: FakeCameraInfoInternal = FakeCameraInfoInternal(),
     ): CameraUseCaseAdapterProvider {
         val cameraUseCaseAdapter =
             CameraUseCaseAdapter(
-                FakeCamera(),
+                FakeCamera(cameraInfo.cameraId, null, cameraInfo),
                 FakeCameraCoordinator(),
                 streamSpecsCalculator,
                 FakeUseCaseConfigFactory(),

@@ -198,6 +198,11 @@ public class ForwardingCameraInfo implements CameraInfoInternal {
     }
 
     @Override
+    public boolean isUltraHighResolutionSensorSupported() {
+        return mCameraInfoInternal.isUltraHighResolutionSensorSupported();
+    }
+
+    @Override
     public @NonNull String getCameraId() {
         return mCameraInfoInternal.getCameraId();
     }
@@ -252,6 +257,11 @@ public class ForwardingCameraInfo implements CameraInfoInternal {
     @Override
     public @NonNull List<Size> getSupportedHighResolutions(int format) {
         return mCameraInfoInternal.getSupportedHighResolutions(format);
+    }
+
+    @Override
+    public @NonNull List<Size> getSupportedUltraHighResolutions(int format) {
+        return mCameraInfoInternal.getSupportedUltraHighResolutions(format);
     }
 
     @Override

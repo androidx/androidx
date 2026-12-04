@@ -77,6 +77,20 @@ public interface CameraDeviceSurfaceManager extends InternalCameraPresenceListen
             @NonNull StreamUseCase streamUseCase);
 
     /**
+     * Transform to a SurfaceConfig object with cameraId, image format, size, and whether the
+     * surface targets maximum-resolution sensor pixel mode.
+     */
+    default @NonNull SurfaceConfig transformSurfaceConfig(
+            @CameraMode.Mode int cameraMode,
+            @NonNull String cameraId,
+            int imageFormat,
+            @NonNull Size size,
+            @NonNull StreamUseCase streamUseCase,
+            boolean isUltraHighResolution) {
+        return transformSurfaceConfig(cameraMode, cameraId, imageFormat, size, streamUseCase);
+    }
+
+    /**
      * Retrieves a map of suggested stream specifications for the given list of use cases.
      *
      * @param cameraMode                         the working camera mode.

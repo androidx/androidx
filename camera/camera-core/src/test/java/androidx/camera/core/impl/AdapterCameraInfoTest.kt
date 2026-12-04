@@ -16,10 +16,13 @@
 
 package androidx.camera.core.impl
 
+import android.graphics.ImageFormat
+import android.util.Size
 import androidx.camera.core.CameraInfo
 import androidx.camera.core.CameraSelector
 import androidx.camera.core.ColorSpace
 import androidx.camera.core.DynamicRange
+import androidx.camera.core.ImageCapture
 import androidx.camera.testing.fakes.FakeCameraInfoInternal
 import androidx.camera.testing.impl.fakes.FakeCameraConfig
 import androidx.camera.testing.impl.fakes.FakeCameraExtensionCapabilities
@@ -270,6 +273,136 @@ class AdapterCameraInfoTest {
         assertThat(defaultCameraInfo.getSupportedColorSpaces(DynamicRange.HLG_10_BIT)).isEmpty()
         assertThat(defaultCameraInfo.getSupportedColorSpaces(DynamicRange.HDR_UNSPECIFIED_10_BIT))
             .isEmpty()
+    }
+
+    @Test
+    fun isUltraHighResolutionSensorSupported_returnsFalse_whenSessionProcessorConfigured() {
+        val cameraInfo =
+            FakeCameraInfoInternal().apply {
+                setUltraHighResolutionSensorSupported(true)
+                setSupportedUltraHighResolutions(
+                    ImageFormat.JPEG,
+                    listOf(Size(8000, 6000)),
+                )
+            }
+        val adapterCameraInfoWithSessionProcessor =
+            AdapterCameraInfo(
+                cameraInfo,
+                FakeCameraConfig(sessionProcessor = FakeSessionProcessor()),
+            )
+
+        assertThat(adapterCameraInfoWithSessionProcessor.isUltraHighResolutionSensorSupported)
+            .isFalse()
+        assertThat(
+                adapterCameraInfoWithSessionProcessor.getSupportedUltraHighResolutions(
+                    ImageFormat.JPEG
+                )
+            )
+            .isEmpty()
+
+        val adapterCameraInfoWithoutSessionProcessor =
+            AdapterCameraInfo(cameraInfo, FakeCameraConfig())
+        assertThat(adapterCameraInfoWithoutSessionProcessor.isUltraHighResolutionSensorSupported)
+            .isTrue()
+        assertThat(
+                adapterCameraInfoWithoutSessionProcessor.getSupportedUltraHighResolutions(
+                    ImageFormat.JPEG
+                )
+            )
+            .containsExactly(Size(8000, 6000))
+    }
+
+    @Test
+    fun isUseCaseCombinationSupported_ultraHighResolutionWithSessionProcessor_returnsFalse() {
+        val cameraInfo =
+            object : ForwardingCameraInfo(FakeCameraInfoInternal()) {
+                override fun isUseCaseCombinationSupported(
+                    useCases: List<androidx.camera.core.UseCase>,
+                    cameraMode: Int,
+                    isFeatureComboInvocation: Boolean,
+                    cameraConfig: CameraConfig,
+                ): Boolean = true
+            }
+        val adapterCameraInfo =
+            AdapterCameraInfo(
+                cameraInfo,
+                FakeCameraConfig(sessionProcessor = FakeSessionProcessor()),
+            )
+        val imageCapture = ImageCapture.Builder().build()
+
+        assertThat(
+                adapterCameraInfo.isUseCaseCombinationSupported(
+                    listOf(imageCapture),
+                    CameraMode.ULTRA_HIGH_RESOLUTION_CAMERA,
+                    false,
+                )
+            )
+            .isFalse()
+        assertThat(
+                adapterCameraInfo.isUseCaseCombinationSupported(
+                    listOf(imageCapture),
+                    CameraMode.ULTRA_HIGH_RESOLUTION_CAMERA,
+                    false,
+                    CameraConfigs.defaultConfig(),
+                )
+            )
+            .isFalse()
+        val forwardingWrapper = object : ForwardingCameraInfo(adapterCameraInfo) {}
+        assertThat(
+                forwardingWrapper.isUseCaseCombinationSupported(
+                    listOf(imageCapture),
+                    CameraMode.ULTRA_HIGH_RESOLUTION_CAMERA,
+                    false,
+                    CameraConfigs.defaultConfig(),
+                )
+            )
+            .isFalse()
+    }
+
+    @Test
+    fun ultraHighResolution_withPhysicalCameraId_isUnsupported() {
+        val physicalCameraId = "2"
+        val physicalCameraInfo =
+            FakePhysicalCameraInfo(cameraId = "0", physicalCameraId = physicalCameraId)
+        val logicalBase =
+            FakeCameraInfoInternal("0").apply {
+                isUltraHighResolutionSensorSupported = true
+                setSupportedUltraHighResolutions(ImageFormat.JPEG, listOf(Size(8000, 6000)))
+            }
+        val logicalCameraInfo =
+            object : ForwardingCameraInfo(logicalBase) {
+                override fun getPhysicalCameraInfos(): Set<CameraInfo> = setOf(physicalCameraInfo)
+
+                override fun isUseCaseCombinationSupported(
+                    useCases: List<androidx.camera.core.UseCase>,
+                    cameraMode: Int,
+                    isFeatureComboInvocation: Boolean,
+                    cameraConfig: CameraConfig,
+                ): Boolean = true
+            }
+        val adapterCameraInfo =
+            AdapterCameraInfo(logicalCameraInfo, physicalCameraId, CameraConfigs.defaultConfig())
+        val imageCapture = ImageCapture.Builder().build()
+
+        assertThat(adapterCameraInfo.isUltraHighResolutionSensorSupported).isFalse()
+        assertThat(adapterCameraInfo.getSupportedUltraHighResolutions(ImageFormat.JPEG)).isEmpty()
+        assertThat(
+                adapterCameraInfo.isUseCaseCombinationSupported(
+                    listOf(imageCapture),
+                    CameraMode.ULTRA_HIGH_RESOLUTION_CAMERA,
+                    false,
+                )
+            )
+            .isFalse()
+        assertThat(
+                adapterCameraInfo.isUseCaseCombinationSupported(
+                    listOf(imageCapture),
+                    CameraMode.ULTRA_HIGH_RESOLUTION_CAMERA,
+                    false,
+                    CameraConfigs.defaultConfig(),
+                )
+            )
+            .isFalse()
     }
 
     private class FakePhysicalCameraInfo(

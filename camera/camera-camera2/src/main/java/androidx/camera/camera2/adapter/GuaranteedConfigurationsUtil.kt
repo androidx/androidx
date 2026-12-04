@@ -359,12 +359,90 @@ public object GuaranteedConfigurationsUtil {
         return combinationList
     }
 
+    /**
+     * Returns the mandatory stream combinations for devices supporting
+     * [android.hardware.camera2.CameraMetadata.REQUEST_AVAILABLE_CAPABILITIES_ULTRA_HIGH_RESOLUTION_SENSOR]
+     * per [android.hardware.camera2.CameraDevice.createCaptureSession].
+     *
+     * Because [SurfaceCombination.getOrderedSupportedSurfaceConfigList] matches combinations with
+     * an exact stream count rather than subsets, CameraX includes 1-stream subset rows alongside
+     * the explicit 2-stream (`(YUV|JPEG|RAW, MAX_RES MAX) + (PRIV|YUV, DEFAULT PREVIEW)`) and
+     * 3-stream rows from the Camera2 table.
+     */
     @JvmStatic
     public fun getUltraHighResolutionSupportedCombinationList(): List<SurfaceCombination> {
         val combinationList: MutableList<SurfaceCombination> = ArrayList()
 
+        // (YUV, ULTRA_MAXIMUM)
+        SurfaceCombination()
+            .apply {
+                addSurfaceConfig(SurfaceConfig.create(ConfigType.YUV, ConfigSize.ULTRA_MAXIMUM))
+            }
+            .also { combinationList.add(it) }
+
+        // (JPEG, ULTRA_MAXIMUM)
+        SurfaceCombination()
+            .apply {
+                addSurfaceConfig(SurfaceConfig.create(ConfigType.JPEG, ConfigSize.ULTRA_MAXIMUM))
+            }
+            .also { combinationList.add(it) }
+
+        // (RAW, ULTRA_MAXIMUM)
+        SurfaceCombination()
+            .apply {
+                addSurfaceConfig(SurfaceConfig.create(ConfigType.RAW, ConfigSize.ULTRA_MAXIMUM))
+            }
+            .also { combinationList.add(it) }
+
+        // (YUV, ULTRA_MAXIMUM) + (PRIV, PREVIEW)
+        SurfaceCombination()
+            .apply {
+                addSurfaceConfig(SurfaceConfig.create(ConfigType.YUV, ConfigSize.ULTRA_MAXIMUM))
+                addSurfaceConfig(SurfaceConfig.create(ConfigType.PRIV, ConfigSize.PREVIEW))
+            }
+            .also { combinationList.add(it) }
+
+        // (YUV, ULTRA_MAXIMUM) + (YUV, PREVIEW)
+        SurfaceCombination()
+            .apply {
+                addSurfaceConfig(SurfaceConfig.create(ConfigType.YUV, ConfigSize.ULTRA_MAXIMUM))
+                addSurfaceConfig(SurfaceConfig.create(ConfigType.YUV, ConfigSize.PREVIEW))
+            }
+            .also { combinationList.add(it) }
+
+        // (JPEG, ULTRA_MAXIMUM) + (PRIV, PREVIEW)
+        SurfaceCombination()
+            .apply {
+                addSurfaceConfig(SurfaceConfig.create(ConfigType.JPEG, ConfigSize.ULTRA_MAXIMUM))
+                addSurfaceConfig(SurfaceConfig.create(ConfigType.PRIV, ConfigSize.PREVIEW))
+            }
+            .also { combinationList.add(it) }
+
+        // (JPEG, ULTRA_MAXIMUM) + (YUV, PREVIEW)
+        SurfaceCombination()
+            .apply {
+                addSurfaceConfig(SurfaceConfig.create(ConfigType.JPEG, ConfigSize.ULTRA_MAXIMUM))
+                addSurfaceConfig(SurfaceConfig.create(ConfigType.YUV, ConfigSize.PREVIEW))
+            }
+            .also { combinationList.add(it) }
+
+        // (RAW, ULTRA_MAXIMUM) + (PRIV, PREVIEW)
+        SurfaceCombination()
+            .apply {
+                addSurfaceConfig(SurfaceConfig.create(ConfigType.RAW, ConfigSize.ULTRA_MAXIMUM))
+                addSurfaceConfig(SurfaceConfig.create(ConfigType.PRIV, ConfigSize.PREVIEW))
+            }
+            .also { combinationList.add(it) }
+
+        // (RAW, ULTRA_MAXIMUM) + (YUV, PREVIEW)
+        SurfaceCombination()
+            .apply {
+                addSurfaceConfig(SurfaceConfig.create(ConfigType.RAW, ConfigSize.ULTRA_MAXIMUM))
+                addSurfaceConfig(SurfaceConfig.create(ConfigType.YUV, ConfigSize.PREVIEW))
+            }
+            .also { combinationList.add(it) }
+
         // (YUV, ULTRA_MAXIMUM) + (PRIV, PREVIEW) + (PRIV, RECORD)
-        // Covers (YUV, ULTRA_MAXIMUM) + (PRIV, PREVIEW) in the guaranteed table.
         SurfaceCombination()
             .apply {
                 addSurfaceConfig(SurfaceConfig.create(ConfigType.YUV, ConfigSize.ULTRA_MAXIMUM))
@@ -374,7 +452,6 @@ public object GuaranteedConfigurationsUtil {
             .also { combinationList.add(it) }
 
         // (JPEG, ULTRA_MAXIMUM) + (PRIV, PREVIEW) + (PRIV, RECORD)
-        // Covers (JPEG, ULTRA_MAXIMUM) + (PRIV, PREVIEW) in the guaranteed table.
         SurfaceCombination()
             .apply {
                 addSurfaceConfig(SurfaceConfig.create(ConfigType.JPEG, ConfigSize.ULTRA_MAXIMUM))
@@ -384,7 +461,6 @@ public object GuaranteedConfigurationsUtil {
             .also { combinationList.add(it) }
 
         // (RAW, ULTRA_MAXIMUM) + (PRIV, PREVIEW) + (PRIV, RECORD)
-        // Covers (RAW, ULTRA_MAXIMUM) + (PRIV, PREVIEW) in the guaranteed table.
         SurfaceCombination()
             .apply {
                 addSurfaceConfig(SurfaceConfig.create(ConfigType.RAW, ConfigSize.ULTRA_MAXIMUM))

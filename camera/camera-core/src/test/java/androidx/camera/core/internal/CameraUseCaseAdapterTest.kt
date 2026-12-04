@@ -32,8 +32,11 @@ import androidx.camera.camera2.impl.Camera2ImplConfig
 import androidx.camera.core.AspectRatio
 import androidx.camera.core.CameraControl
 import androidx.camera.core.CameraEffect
+import androidx.camera.core.CameraEffect.IMAGE_CAPTURE
 import androidx.camera.core.CameraEffect.PREVIEW
 import androidx.camera.core.CameraEffect.VIDEO_CAPTURE
+import androidx.camera.core.CameraInfo
+import androidx.camera.core.CameraSelector
 import androidx.camera.core.CompositionSettings
 import androidx.camera.core.DynamicRange
 import androidx.camera.core.DynamicRange.HDR_UNSPECIFIED_10_BIT
@@ -60,11 +63,15 @@ import androidx.camera.core.featuregroup.impl.ResolvedFeatureGroup
 import androidx.camera.core.impl.AdapterCameraControl
 import androidx.camera.core.impl.AdapterCameraInfo
 import androidx.camera.core.impl.AdapterCameraInternal
+import androidx.camera.core.impl.AttachedSurfaceInfo
 import androidx.camera.core.impl.CameraConfig
 import androidx.camera.core.impl.CameraConfigs
+import androidx.camera.core.impl.CameraDeviceSurfaceManager
 import androidx.camera.core.impl.CameraInfoInternal
 import androidx.camera.core.impl.CameraInternal
+import androidx.camera.core.impl.CameraMode
 import androidx.camera.core.impl.Config
+import androidx.camera.core.impl.ForwardingCameraInfo
 import androidx.camera.core.impl.Identifier
 import androidx.camera.core.impl.ImageFormatConstants.INTERNAL_DEFINED_IMAGE_FORMAT_PRIVATE
 import androidx.camera.core.impl.ImageOutputConfig
@@ -74,12 +81,16 @@ import androidx.camera.core.impl.PreviewConfig
 import androidx.camera.core.impl.SessionConfig.SESSION_TYPE_HIGH_SPEED
 import androidx.camera.core.impl.SessionProcessor
 import androidx.camera.core.impl.StreamSpec
+import androidx.camera.core.impl.StreamUseCase
+import androidx.camera.core.impl.SurfaceConfig
+import androidx.camera.core.impl.SurfaceStreamSpecQueryResult
 import androidx.camera.core.impl.UseCaseConfig
 import androidx.camera.core.impl.UseCaseConfig.OPTION_IS_STRICT_FRAME_RATE_REQUIRED
 import androidx.camera.core.impl.UseCaseConfig.OPTION_SESSION_TYPE
 import androidx.camera.core.impl.UseCaseConfig.OPTION_TARGET_FRAME_RATE
 import androidx.camera.core.impl.UseCaseConfigFactory
 import androidx.camera.core.impl.UseCaseConfigFactory.CaptureType
+import androidx.camera.core.impl.stabilization.VideoStabilization
 import androidx.camera.core.impl.utils.executor.CameraXExecutors.mainThreadExecutor
 import androidx.camera.core.internal.CameraUseCaseAdapter.CameraException
 import androidx.camera.core.internal.TargetConfig.OPTION_TARGET_NAME
@@ -3009,5 +3020,532 @@ class CameraUseCaseAdapterTest {
         assertThat(placeholderAfterRemove).isNotSameInstanceAs(preview2)
         assertThat(placeholderAfterRemove.surfaceProvider).isNotNull()
         adapter2.removeUseCases(listOf(image2))
+    }
+
+    @Test
+    fun addUseCases_ultraHighResolutionEnabled_onSupportedSensor_selectsMaxResSize() {
+        val defaultSize = Size(4000, 3000)
+        val ultraHighSize = Size(8000, 6000)
+        val observedModes = mutableListOf<Int>()
+        val surfaceManager =
+            object : CameraDeviceSurfaceManager by FakeCameraDeviceSurfaceManager() {
+                override fun getSuggestedStreamSpecs(
+                    cameraMode: Int,
+                    cameraId: String,
+                    existingSurfaces: List<AttachedSurfaceInfo>,
+                    newUseCaseConfigsSupportedSizeMap: Map<UseCaseConfig<*>, List<Size>>,
+                    videoStabilization: VideoStabilization,
+                    hasVideoCapture: Boolean,
+                    isFeatureComboInvocation: Boolean,
+                    findSupportedFrameRateRanges: Boolean,
+                ): SurfaceStreamSpecQueryResult {
+                    observedModes.add(cameraMode)
+                    val specs = newUseCaseConfigsSupportedSizeMap.mapValues { (_, sizes) ->
+                        StreamSpec.builder(sizes.first()).build()
+                    }
+                    return SurfaceStreamSpecQueryResult(specs, emptyMap())
+                }
+            }
+        val calculator = StreamSpecsCalculatorImpl(useCaseConfigFactory, surfaceManager)
+        val uhrCameraInfo =
+            FakeCameraInfoInternal(CAMERA_ID, calculator).apply {
+                isUltraHighResolutionSensorSupported = true
+                setSupportedResolutions(JPEG, listOf(defaultSize))
+                setSupportedUltraHighResolutions(JPEG, listOf(ultraHighSize))
+            }
+        val uhrCamera = FakeCamera(CAMERA_ID, fakeCameraControl, uhrCameraInfo)
+        val adapter =
+            CameraUseCaseAdapter(
+                uhrCamera,
+                null,
+                AdapterCameraInfo(uhrCameraInfo, CameraConfigs.defaultConfig()),
+                null,
+                CompositionSettings.DEFAULT,
+                CompositionSettings.DEFAULT,
+                cameraCoordinator,
+                calculator,
+                useCaseConfigFactory,
+            )
+        adaptersToDetach.add(adapter)
+        val imageCapture = ImageCapture.Builder().setUltraHighResolutionSensorEnabled(true).build()
+
+        adapter.addUseCases(listOf(imageCapture))
+
+        assertThat(observedModes).containsExactly(CameraMode.ULTRA_HIGH_RESOLUTION_CAMERA)
+        assertThat(imageCapture.attachedSurfaceResolution).isEqualTo(ultraHighSize)
+    }
+
+    @Test
+    fun addUseCases_ultraHighResolutionOnUnsupportedSensor_throws() {
+        val fakeCameraInfo =
+            FakeCameraInfoInternal().apply { isUltraHighResolutionSensorSupported = false }
+        val adapter = createCameraUseCaseAdapter(FakeCamera(null, fakeCameraInfo))
+        val imageCapture = ImageCapture.Builder().setUltraHighResolutionSensorEnabled(true).build()
+
+        assertThrows<CameraException> { adapter.addUseCases(listOf(imageCapture)) }
+            .hasCauseThat()
+            .apply {
+                isInstanceOf(IllegalArgumentException::class.java)
+                hasMessageThat().contains("not supported on this camera")
+            }
+    }
+
+    @Test
+    fun addUseCases_ultraHighResolutionInConcurrentMode_throws() {
+        val fakeCameraInfo =
+            FakeCameraInfoInternal().apply { isUltraHighResolutionSensorSupported = true }
+        cameraCoordinator.cameraOperatingMode = CameraCoordinator.CAMERA_OPERATING_MODE_CONCURRENT
+        val adapter = createCameraUseCaseAdapter(FakeCamera(null, fakeCameraInfo))
+        val imageCapture = ImageCapture.Builder().setUltraHighResolutionSensorEnabled(true).build()
+
+        assertThrows<CameraException> { adapter.addUseCases(listOf(imageCapture)) }
+            .hasCauseThat()
+            .apply {
+                isInstanceOf(IllegalArgumentException::class.java)
+                hasMessageThat().contains("concurrent camera mode")
+            }
+    }
+
+    @Test
+    fun addUseCases_ultraHighResolutionInDualCameraMode_throws() {
+        val fakeCameraInfo =
+            FakeCameraInfoInternal().apply { isUltraHighResolutionSensorSupported = true }
+        val primary = FakeCamera(CAMERA_ID, fakeCameraControl, fakeCameraInfo)
+        val secondary = FakeCamera(SECONDARY_CAMERA_ID, fakeCameraControl, fakeCameraInfo)
+        val adapter = createCameraUseCaseAdapter(primary, secondaryCamera = secondary)
+        val imageCapture = ImageCapture.Builder().setUltraHighResolutionSensorEnabled(true).build()
+
+        assertThrows<CameraException> { adapter.addUseCases(listOf(imageCapture)) }
+            .hasCauseThat()
+            .apply {
+                isInstanceOf(IllegalArgumentException::class.java)
+                hasMessageThat().contains("dual camera mode")
+            }
+    }
+
+    @Test
+    fun addUseCases_ultraHighResolutionWithHighSpeedSession_throws() {
+        val fakeCameraInfo =
+            FakeCameraInfoInternal().apply { isUltraHighResolutionSensorSupported = true }
+        val adapter =
+            createCameraUseCaseAdapter(FakeCamera(null, fakeCameraInfo)).apply {
+                setSessionType(SESSION_TYPE_HIGH_SPEED)
+            }
+        val imageCapture = ImageCapture.Builder().setUltraHighResolutionSensorEnabled(true).build()
+
+        assertThrows<CameraException> { adapter.addUseCases(listOf(imageCapture)) }
+            .hasCauseThat()
+            .apply {
+                isInstanceOf(IllegalArgumentException::class.java)
+                hasMessageThat().contains("high-speed sessions")
+            }
+    }
+
+    @Test
+    fun addUseCases_ultraHighResolutionWithExtensions_throws() {
+        val fakeCameraInfo =
+            FakeCameraInfoInternal().apply { isUltraHighResolutionSensorSupported = true }
+        val cameraConfig = FakeCameraConfig(sessionProcessor = FakeSessionProcessor())
+        val adapter = createCameraUseCaseAdapter(FakeCamera(null, fakeCameraInfo), cameraConfig)
+        val imageCapture = ImageCapture.Builder().setUltraHighResolutionSensorEnabled(true).build()
+
+        assertThrows<CameraException> { adapter.addUseCases(listOf(imageCapture)) }
+            .hasCauseThat()
+            .apply {
+                isInstanceOf(IllegalArgumentException::class.java)
+                hasMessageThat().contains("Camera Extensions")
+            }
+    }
+
+    @Test
+    fun addUseCases_ultraHighResolutionWithFeatureGroup_throws() {
+        val fakeCameraInfo =
+            FakeCameraInfoInternal().apply { isUltraHighResolutionSensorSupported = true }
+        val adapter = createCameraUseCaseAdapter(FakeCamera(null, fakeCameraInfo))
+        val imageCapture = ImageCapture.Builder().setUltraHighResolutionSensorEnabled(true).build()
+
+        assertThrows<CameraException> {
+                adapter.addUseCases(
+                    listOf(preview, imageCapture),
+                    ResolvedFeatureGroup(setOf(FPS_60)),
+                )
+            }
+            .hasCauseThat()
+            .apply {
+                isInstanceOf(IllegalArgumentException::class.java)
+                hasMessageThat().contains("feature groups")
+            }
+    }
+
+    @Test
+    fun addUseCases_ultraHighResolutionWithUltraHdr_throws() {
+        val fakeCameraInfo =
+            FakeCameraInfoInternal().apply {
+                isUltraHighResolutionSensorSupported = true
+                setSupportedResolutions(JPEG_R, listOf(Size(1920, 1080)))
+                setSupportedUltraHighResolutions(JPEG_R, listOf(Size(8000, 6000)))
+            }
+        val adapter = createCameraUseCaseAdapter(FakeCamera(null, fakeCameraInfo))
+        val imageCapture =
+            ImageCapture.Builder()
+                .setOutputFormat(ImageCapture.OUTPUT_FORMAT_JPEG_ULTRA_HDR)
+                .setUltraHighResolutionSensorEnabled(true)
+                .build()
+
+        assertThrows<CameraException> { adapter.addUseCases(listOf(imageCapture)) }
+            .hasCauseThat()
+            .apply {
+                isInstanceOf(IllegalArgumentException::class.java)
+                hasMessageThat().contains("Ultra HDR image capture")
+            }
+    }
+
+    @Test
+    fun addUseCases_ultraHighResolutionWithRawJpeg_throws() {
+        val fakeCameraInfo =
+            FakeCameraInfoInternal().apply {
+                isUltraHighResolutionSensorSupported = true
+                setSupportedResolutions(RAW_SENSOR, listOf(Size(4000, 3000)))
+                setSupportedResolutions(JPEG, listOf(Size(4000, 3000)))
+                setSupportedUltraHighResolutions(RAW_SENSOR, listOf(Size(8000, 6000)))
+                setSupportedUltraHighResolutions(JPEG, listOf(Size(8000, 6000)))
+            }
+        val adapter = createCameraUseCaseAdapter(FakeCamera(null, fakeCameraInfo))
+        val imageCapture =
+            ImageCapture.Builder()
+                .setOutputFormat(ImageCapture.OUTPUT_FORMAT_RAW_JPEG)
+                .setUltraHighResolutionSensorEnabled(true)
+                .build()
+
+        assertThrows<CameraException> { adapter.addUseCases(listOf(imageCapture)) }
+            .hasCauseThat()
+            .apply {
+                isInstanceOf(IllegalArgumentException::class.java)
+                hasMessageThat().contains("simultaneous RAW and JPEG")
+            }
+    }
+
+    @Test
+    fun addUseCases_ultraHighResolutionWithPreviewStabilization_throws() {
+        val fakeCameraInfo =
+            FakeCameraInfoInternal().apply { isUltraHighResolutionSensorSupported = true }
+        val adapter = createCameraUseCaseAdapter(FakeCamera(null, fakeCameraInfo))
+        val stabilizedPreview = Preview.Builder().setPreviewStabilizationEnabled(true).build()
+        val imageCapture = ImageCapture.Builder().setUltraHighResolutionSensorEnabled(true).build()
+
+        assertThrows<CameraException> {
+                adapter.addUseCases(listOf(stabilizedPreview, imageCapture))
+            }
+            .hasCauseThat()
+            .apply {
+                isInstanceOf(IllegalArgumentException::class.java)
+                hasMessageThat().contains("preview stabilization")
+            }
+    }
+
+    @Test
+    fun addUseCases_ultraHighResolutionWith10BitDynamicRange_throws() {
+        val fakeCameraInfo =
+            FakeCameraInfoInternal().apply { isUltraHighResolutionSensorSupported = true }
+        val adapter = createCameraUseCaseAdapter(FakeCamera(null, fakeCameraInfo))
+        val preview10Bit = Preview.Builder().setDynamicRange(HDR_UNSPECIFIED_10_BIT).build()
+        val imageCapture = ImageCapture.Builder().setUltraHighResolutionSensorEnabled(true).build()
+
+        assertThrows<CameraException> { adapter.addUseCases(listOf(preview10Bit, imageCapture)) }
+            .hasCauseThat()
+            .apply {
+                isInstanceOf(IllegalArgumentException::class.java)
+                hasMessageThat().contains("standard dynamic range")
+            }
+    }
+
+    @Test
+    fun addUseCases_ultraHighResolutionWithStreamSharingWrappingImageCapture_throws() {
+        val fakeCameraInfo =
+            FakeCameraInfoInternal().apply { isUltraHighResolutionSensorSupported = true }
+        val adapter = createCameraUseCaseAdapter(FakeCamera(null, fakeCameraInfo))
+        val sharingEffect =
+            FakeSurfaceEffect(
+                PREVIEW or VIDEO_CAPTURE or IMAGE_CAPTURE,
+                FakeSurfaceProcessorInternal(mainThreadExecutor()),
+            )
+        adapter.setEffects(listOf(sharingEffect))
+        val imageCapture = ImageCapture.Builder().setUltraHighResolutionSensorEnabled(true).build()
+
+        assertThrows<CameraException> { adapter.addUseCases(listOf(preview, imageCapture)) }
+            .hasCauseThat()
+            .apply {
+                isInstanceOf(IllegalArgumentException::class.java)
+                hasMessageThat().contains("StreamSharing")
+            }
+    }
+
+    @Test
+    fun addUseCases_ultraHighResolutionFailsInUhrMode_throwsWithoutFallbackToDefault() {
+        val defaultSize = Size(4000, 3000)
+        val ultraHighSize = Size(8000, 6000)
+        val observedModes = mutableListOf<Int>()
+
+        val surfaceManager =
+            object : CameraDeviceSurfaceManager by FakeCameraDeviceSurfaceManager() {
+                override fun getSuggestedStreamSpecs(
+                    cameraMode: Int,
+                    cameraId: String,
+                    existingSurfaces: List<AttachedSurfaceInfo>,
+                    newUseCaseConfigsSupportedSizeMap: Map<UseCaseConfig<*>, List<Size>>,
+                    videoStabilization: VideoStabilization,
+                    hasVideoCapture: Boolean,
+                    isFeatureComboInvocation: Boolean,
+                    findSupportedFrameRateRanges: Boolean,
+                ): SurfaceStreamSpecQueryResult {
+                    observedModes.add(cameraMode)
+                    if (cameraMode == CameraMode.ULTRA_HIGH_RESOLUTION_CAMERA) {
+                        throw IllegalArgumentException("UHR combination not supported")
+                    }
+                    val specs = newUseCaseConfigsSupportedSizeMap.mapValues { (_, sizes) ->
+                        StreamSpec.builder(sizes.first()).build()
+                    }
+                    return SurfaceStreamSpecQueryResult(specs, emptyMap())
+                }
+            }
+        val calculator = StreamSpecsCalculatorImpl(useCaseConfigFactory, surfaceManager)
+        val uhrCameraInfo =
+            FakeCameraInfoInternal(CAMERA_ID, calculator).apply {
+                isUltraHighResolutionSensorSupported = true
+                setSupportedResolutions(JPEG, listOf(defaultSize))
+                setSupportedUltraHighResolutions(JPEG, listOf(ultraHighSize))
+            }
+        val uhrCamera = FakeCamera(CAMERA_ID, fakeCameraControl, uhrCameraInfo)
+        val adapter =
+            CameraUseCaseAdapter(
+                uhrCamera,
+                null,
+                AdapterCameraInfo(uhrCameraInfo, CameraConfigs.defaultConfig()),
+                null,
+                CompositionSettings.DEFAULT,
+                CompositionSettings.DEFAULT,
+                cameraCoordinator,
+                calculator,
+                useCaseConfigFactory,
+            )
+        adaptersToDetach.add(adapter)
+        val imageCapture = ImageCapture.Builder().setUltraHighResolutionSensorEnabled(true).build()
+
+        assertThrows<CameraException> { adapter.addUseCases(listOf(imageCapture)) }
+            .hasCauseThat()
+            .apply {
+                isInstanceOf(IllegalArgumentException::class.java)
+                hasMessageThat().contains("UHR combination not supported")
+            }
+        assertThat(observedModes.toSet()).containsExactly(CameraMode.ULTRA_HIGH_RESOLUTION_CAMERA)
+    }
+
+    @Test
+    fun addUseCases_partialRebindAddingPreviewToUhrImageCapture_preservesUhrSurfaceClassification() {
+        // Shared size exists in both default and max-res maps; partial re-bind must still forward
+        // isUltraHighResolution = true when transforming the attached ImageCapture surface.
+        val sharedSize = Size(4000, 3000)
+        val previewSize = Size(1920, 1080)
+        val observedTransformFlags = mutableListOf<Pair<Int, Boolean>>()
+        val delegateManager = FakeCameraDeviceSurfaceManager()
+        val surfaceManager =
+            object : CameraDeviceSurfaceManager by delegateManager {
+                override fun transformSurfaceConfig(
+                    cameraMode: Int,
+                    cameraId: String,
+                    imageFormat: Int,
+                    size: Size,
+                    streamUseCase: StreamUseCase,
+                    isUltraHighResolution: Boolean,
+                ): SurfaceConfig {
+                    observedTransformFlags.add(imageFormat to isUltraHighResolution)
+                    return if (isUltraHighResolution) {
+                        SurfaceConfig.create(
+                            SurfaceConfig.getConfigType(imageFormat),
+                            SurfaceConfig.ConfigSize.ULTRA_MAXIMUM,
+                            streamUseCase,
+                        )
+                    } else {
+                        delegateManager.transformSurfaceConfig(
+                            cameraMode,
+                            cameraId,
+                            imageFormat,
+                            size,
+                            streamUseCase,
+                        )
+                    }
+                }
+
+                override fun getSuggestedStreamSpecs(
+                    cameraMode: Int,
+                    cameraId: String,
+                    existingSurfaces: List<AttachedSurfaceInfo>,
+                    newUseCaseConfigsSupportedSizeMap: Map<UseCaseConfig<*>, List<Size>>,
+                    videoStabilization: VideoStabilization,
+                    hasVideoCapture: Boolean,
+                    isFeatureComboInvocation: Boolean,
+                    findSupportedFrameRateRanges: Boolean,
+                ): SurfaceStreamSpecQueryResult {
+                    val newSpecs = newUseCaseConfigsSupportedSizeMap.mapValues { (_, sizes) ->
+                        StreamSpec.builder(sizes.first()).build()
+                    }
+                    val existingSpecs = existingSurfaces.associateWith {
+                        StreamSpec.builder(it.size).build()
+                    }
+                    return SurfaceStreamSpecQueryResult(newSpecs, existingSpecs)
+                }
+            }
+        val calculator = StreamSpecsCalculatorImpl(useCaseConfigFactory, surfaceManager)
+        val uhrCameraInfo =
+            FakeCameraInfoInternal(CAMERA_ID, calculator).apply {
+                isUltraHighResolutionSensorSupported = true
+                setSupportedResolutions(JPEG, listOf(sharedSize))
+                setSupportedUltraHighResolutions(JPEG, listOf(sharedSize))
+                setSupportedResolutions(INTERNAL_DEFINED_IMAGE_FORMAT_PRIVATE, listOf(previewSize))
+            }
+        val uhrCamera = FakeCamera(CAMERA_ID, fakeCameraControl, uhrCameraInfo)
+        val adapter =
+            CameraUseCaseAdapter(
+                uhrCamera,
+                null,
+                AdapterCameraInfo(uhrCameraInfo, CameraConfigs.defaultConfig()),
+                null,
+                CompositionSettings.DEFAULT,
+                CompositionSettings.DEFAULT,
+                cameraCoordinator,
+                calculator,
+                useCaseConfigFactory,
+            )
+        adaptersToDetach.add(adapter)
+        val imageCapture = ImageCapture.Builder().setUltraHighResolutionSensorEnabled(true).build()
+
+        adapter.addUseCases(listOf(imageCapture))
+        assertThat(imageCapture.attachedSurfaceResolution).isEqualTo(sharedSize)
+
+        adapter.addUseCases(listOf(preview))
+        assertThat(observedTransformFlags).containsExactly(JPEG to true)
+        assertThat(adapter.useCases).containsExactly(imageCapture, preview)
+
+        // Unbinding UHR ImageCapture cleanly leaves Preview attached in DEFAULT mode.
+        adapter.removeUseCases(listOf(imageCapture))
+        assertThat(adapter.useCases).containsExactly(preview)
+    }
+
+    @Test
+    fun isUseCasesCombinationSupported_ultraHighResolutionFails_doesNotFallbackToDefaultMode() {
+        val observedModes = mutableListOf<Int>()
+        val delegateCameraInfo =
+            FakeCameraInfoInternal(CAMERA_ID, streamSpecsCalculator).apply {
+                isUltraHighResolutionSensorSupported = true
+            }
+        val uhrCameraInfo =
+            object : CameraInfoInternal by delegateCameraInfo {
+                override fun isUltraHighResolutionSensorSupported(): Boolean = true
+
+                override fun isUseCaseCombinationSupported(
+                    useCases: List<UseCase>,
+                    cameraMode: Int,
+                    isFeatureComboInvocation: Boolean,
+                    cameraConfig: CameraConfig,
+                ): Boolean {
+                    observedModes.add(cameraMode)
+                    return cameraMode == CameraMode.DEFAULT
+                }
+            }
+        val uhrCamera = FakeCamera(CAMERA_ID, fakeCameraControl, uhrCameraInfo)
+        val adapter = createCameraUseCaseAdapter(uhrCamera)
+        val imageCapture = ImageCapture.Builder().setUltraHighResolutionSensorEnabled(true).build()
+
+        assertThat(adapter.isUseCasesCombinationSupported(false, imageCapture)).isFalse()
+        assertThat(observedModes).containsExactly(CameraMode.ULTRA_HIGH_RESOLUTION_CAMERA)
+    }
+
+    @Test
+    fun isUseCasesCombinationSupported_ultraHighResolutionWithIncompatibleFeature_returnsFalse() {
+        var queriedCameraInfo = false
+        val delegateCameraInfo =
+            FakeCameraInfoInternal(CAMERA_ID, streamSpecsCalculator).apply {
+                isUltraHighResolutionSensorSupported = true
+            }
+        val spyCameraInfo =
+            object : CameraInfoInternal by delegateCameraInfo {
+                override fun isUltraHighResolutionSensorSupported(): Boolean = true
+
+                override fun isUseCaseCombinationSupported(
+                    useCases: List<UseCase>,
+                    cameraMode: Int,
+                    isFeatureComboInvocation: Boolean,
+                    cameraConfig: CameraConfig,
+                ): Boolean {
+                    queriedCameraInfo = true
+                    return true
+                }
+            }
+        val adapter =
+            createCameraUseCaseAdapter(FakeCamera(CAMERA_ID, fakeCameraControl, spyCameraInfo))
+        val preview10Bit = Preview.Builder().setDynamicRange(HDR_UNSPECIFIED_10_BIT).build()
+        val imageCapture = ImageCapture.Builder().setUltraHighResolutionSensorEnabled(true).build()
+
+        assertThat(adapter.isUseCasesCombinationSupported(false, preview10Bit, imageCapture))
+            .isFalse()
+        assertThat(queriedCameraInfo).isFalse()
+    }
+
+    @Test
+    fun addUseCases_ultraHighResolutionEnabled_withPhysicalCameraAdapter_throws() {
+        val physicalCameraId = "2"
+        val physicalCameraInfo =
+            object : ForwardingCameraInfo(FakeCameraInfoInternal(CAMERA_ID)) {
+                override fun getCameraSelector(): CameraSelector =
+                    CameraSelector.Builder.fromSelector(super.getCameraSelector())
+                        .setPhysicalCameraId(physicalCameraId)
+                        .build()
+            }
+        val logicalBase =
+            FakeCameraInfoInternal(CAMERA_ID, streamSpecsCalculator).apply {
+                isUltraHighResolutionSensorSupported = true
+                setSupportedUltraHighResolutions(JPEG, listOf(Size(8000, 6000)))
+            }
+        val logicalCameraInfo =
+            object : ForwardingCameraInfo(logicalBase) {
+                override fun getPhysicalCameraInfos(): Set<CameraInfo> = setOf(physicalCameraInfo)
+            }
+        val camera = FakeCamera(CAMERA_ID, fakeCameraControl, logicalCameraInfo)
+        val adapter =
+            CameraUseCaseAdapter(
+                camera,
+                /* secondaryCamera= */ null,
+                AdapterCameraInfo(
+                    logicalCameraInfo,
+                    physicalCameraId,
+                    CameraConfigs.defaultConfig(),
+                ),
+                /* secondaryAdapterCameraInfo= */ null,
+                CompositionSettings.DEFAULT,
+                CompositionSettings.DEFAULT,
+                cameraCoordinator,
+                streamSpecsCalculator,
+                useCaseConfigFactory,
+            )
+        val imageCapture = ImageCapture.Builder().setUltraHighResolutionSensorEnabled(true).build()
+
+        assertThrows(CameraException::class.java) { adapter.addUseCases(listOf(imageCapture)) }
+    }
+
+    @Test
+    fun addUseCases_ultraHighResolutionEnabled_withPhysicalCameraIdOnImageCapture_throws() {
+        val cameraInfo =
+            FakeCameraInfoInternal(CAMERA_ID, streamSpecsCalculator).apply {
+                isUltraHighResolutionSensorSupported = true
+                setSupportedUltraHighResolutions(JPEG, listOf(Size(8000, 6000)))
+            }
+        val adapter =
+            createCameraUseCaseAdapter(FakeCamera(CAMERA_ID, fakeCameraControl, cameraInfo))
+        val imageCapture =
+            ImageCapture.Builder().setUltraHighResolutionSensorEnabled(true).build().apply {
+                setPhysicalCameraId("2")
+            }
+
+        assertThrows(CameraException::class.java) { adapter.addUseCases(listOf(imageCapture)) }
     }
 }

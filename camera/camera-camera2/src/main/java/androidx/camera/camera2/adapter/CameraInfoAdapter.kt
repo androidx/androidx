@@ -31,6 +31,7 @@ import androidx.annotation.OptIn
 import androidx.annotation.VisibleForTesting
 import androidx.camera.camera2.compat.DynamicRangeProfilesCompat
 import androidx.camera.camera2.compat.StreamConfigurationMapCompat
+import androidx.camera.camera2.compat.getMaximumResolutionStreamConfigurationMapCompat
 import androidx.camera.camera2.compat.quirk.CameraQuirks
 import androidx.camera.camera2.compat.quirk.DeviceQuirks
 import androidx.camera.camera2.compat.quirk.ExcludePhysicalCameraIdQuirk
@@ -330,6 +331,17 @@ constructor(
             ?: emptyList()
     }
 
+    private val maximumResolutionMapCompat: StreamConfigurationMapCompat? by
+        lazy(LazyThreadSafetyMode.PUBLICATION) {
+            cameraProperties.metadata.getMaximumResolutionStreamConfigurationMapCompat()
+        }
+
+    override fun isUltraHighResolutionSensorSupported(): Boolean =
+        maximumResolutionMapCompat != null
+
+    override fun getSupportedUltraHighResolutions(format: Int): List<Size> =
+        maximumResolutionMapCompat?.getAllOutputSizes(format) ?: emptyList()
+
     @Suppress("UNCHECKED_CAST")
     @OptIn(ExperimentalCamera2Interop::class)
     override fun <T : Any> unwrapAs(type: Class<T>): T? =
@@ -506,7 +518,11 @@ constructor(
         unionInfo: CalculatedUseCaseInfo,
         streams: List<ResolvedStreamInfo>,
     ): ResolvedStreamInfo? =
-        meteringRepeating.resolveStreamInfo(streams, supportedSurfaceCombination.get())
+        meteringRepeating.resolveStreamInfo(
+            streams,
+            supportedSurfaceCombination.get(),
+            unionInfo.cameraMode,
+        )
 
     override fun queryFastSwitchHardwareSupport(
         config: androidx.camera.core.SessionConfig,

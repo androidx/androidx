@@ -427,6 +427,7 @@ package androidx.camera.core {
     method public androidx.camera.core.ImageCapture.ScreenFlash? getScreenFlash();
     method public int getTargetRotation();
     method public boolean isPostviewEnabled();
+    method public boolean isUltraHighResolutionSensorEnabled();
     method public void setCropAspectRatio(android.util.Rational);
     method public void setFlashMode(int);
     method public void setScreenFlash(androidx.camera.core.ImageCapture.ScreenFlash?);
@@ -469,6 +470,7 @@ package androidx.camera.core {
     method public androidx.camera.core.ImageCapture.Builder setTargetName(String);
     method @Deprecated public androidx.camera.core.ImageCapture.Builder setTargetResolution(android.util.Size);
     method public androidx.camera.core.ImageCapture.Builder setTargetRotation(int);
+    method public androidx.camera.core.ImageCapture.Builder setUltraHighResolutionSensorEnabled(boolean);
   }
 
   public static final class ImageCapture.Metadata {
@@ -527,6 +529,7 @@ package androidx.camera.core {
     method public java.util.Set<java.lang.Integer!> getSupportedOutputFormats();
     method public boolean isCaptureProcessProgressSupported();
     method public boolean isPostviewSupported();
+    method public default boolean isUltraHighResolutionSensorSupported();
   }
 
   public class ImageCaptureException extends java.lang.Exception {
@@ -563,6 +566,7 @@ package androidx.camera.core {
     method @InaccessibleFromKotlin public String getTargetName();
     method @InaccessibleFromKotlin public int getTargetRotation();
     method @InaccessibleFromKotlin public boolean isPostviewEnabled();
+    method @InaccessibleFromKotlin public boolean isUltraHighResolutionSensorEnabled();
     method @InaccessibleFromKotlin public void setCaptureMode(int);
     method @InaccessibleFromKotlin public void setFlashMode(int);
     method @InaccessibleFromKotlin public void setIoExecutor(java.util.concurrent.Executor);
@@ -574,10 +578,12 @@ package androidx.camera.core {
     method @InaccessibleFromKotlin public void setScreenFlash(androidx.camera.core.ImageCapture.ScreenFlash?);
     method @InaccessibleFromKotlin public void setTargetName(String);
     method @InaccessibleFromKotlin public void setTargetRotation(int);
+    method @InaccessibleFromKotlin public void setUltraHighResolutionSensorEnabled(boolean);
     property public int captureMode;
     property public int flashMode;
     property public java.util.concurrent.Executor ioExecutor;
     property public boolean isPostviewEnabled;
+    property public boolean isUltraHighResolutionSensorEnabled;
     property @IntRange(from=1L, to=100L) public int jpegQuality;
     property public int outputFormat;
     property public androidx.camera.core.resolutionselector.ResolutionSelector postviewResolutionSelector;

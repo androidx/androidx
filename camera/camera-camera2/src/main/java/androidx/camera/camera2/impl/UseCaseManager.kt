@@ -832,7 +832,7 @@ constructor(
         forEnabledSubset: Boolean = enabledUseCases != null
     ): Boolean = resolveMeteringStreamInfo(forEnabledSubset) != null
 
-    private fun getCameraMode(): Int {
+    private fun Collection<UseCase>.getCameraMode(): Int {
         synchronized(lock) {
             if (
                 cameraCoordinator.cameraOperatingMode ==
@@ -842,8 +842,18 @@ constructor(
             }
         }
 
+        if (any { it.usesMaximumResolutionPixelModeOnly() }) {
+            return CameraMode.ULTRA_HIGH_RESOLUTION_CAMERA
+        }
+
         return CameraMode.DEFAULT
     }
+
+    // CameraX ultra-high-resolution ImageCapture stamps SENSOR_PIXEL_MODES_USED={MAX_RES} into its
+    // StreamSpec implementation options. Reading attachedStreamSpec avoids reclassifying
+    // Camera2Interop-only session configs whose output sizes were resolved in DEFAULT mode.
+    private fun UseCase.usesMaximumResolutionPixelModeOnly(): Boolean =
+        attachedStreamSpec?.implementationOptions.usesMaximumResolutionPixelModeOnly()
 
     private fun Collection<UseCase>.toResolvedStreamInfos(): List<ResolvedStreamInfo> = buildList {
         for (useCase in this@toResolvedStreamInfos) {
@@ -888,17 +898,20 @@ constructor(
         featureSettings: SupportedSurfaceCombination.FeatureSettings
     ): List<SurfaceConfig> =
         mutableListOf<SurfaceConfig>().apply {
+            val cameraMode = getCameraMode()
             this@getSessionSurfacesConfigs.forEach { useCase ->
                 val inputFormats = useCase.inputFormats
+                val isUltraHighResolution = useCase.usesMaximumResolutionPixelModeOnly()
                 useCase.sessionConfig.surfaces.forEachIndexed { index, deferrableSurface ->
                     val format = inputFormats.getOrElse(index) { inputFormats.first() }
                     add(
                         supportedSurfaceCombination.transformSurfaceConfig(
-                            getCameraMode(),
+                            cameraMode,
                             format,
                             deferrableSurface.prescribedSize,
                             useCase.currentConfig.streamUseCase,
                             featureSettings,
+                            isUltraHighResolution = isUltraHighResolution,
                         )
                     )
                 }

@@ -468,6 +468,30 @@ class SurfaceConfigTest {
         assertThat(surfaceConfig.configSize).isEqualTo(ConfigSize.MAXIMUM)
     }
 
+    @Test
+    fun isSupported_ultraMaximumSlot_onlyAcceptsUltraMaximum() {
+        val ultraMaxSlot = SurfaceConfig.create(ConfigType.JPEG, ConfigSize.ULTRA_MAXIMUM)
+
+        assertThat(
+                ultraMaxSlot.isSupported(
+                    SurfaceConfig.create(ConfigType.JPEG, ConfigSize.ULTRA_MAXIMUM)
+                )
+            )
+            .isTrue()
+        assertThat(
+                ultraMaxSlot.isSupported(SurfaceConfig.create(ConfigType.JPEG, ConfigSize.MAXIMUM))
+            )
+            .isFalse()
+        assertThat(
+                ultraMaxSlot.isSupported(SurfaceConfig.create(ConfigType.JPEG, ConfigSize.RECORD))
+            )
+            .isFalse()
+        assertThat(
+                ultraMaxSlot.isSupported(SurfaceConfig.create(ConfigType.JPEG, ConfigSize.PREVIEW))
+            )
+            .isFalse()
+    }
+
     private fun transformWithPreviewStabilizationTable(
         size: Size,
         sizeDefinition: SurfaceSizeDefinition = surfaceSizeDefinition,
