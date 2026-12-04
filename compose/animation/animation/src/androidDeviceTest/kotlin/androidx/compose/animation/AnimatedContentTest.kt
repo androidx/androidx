@@ -19,9 +19,13 @@
 package androidx.compose.animation
 
 import android.annotation.SuppressLint
+import androidx.compose.animation.core.FiniteAnimationSpec
 import androidx.compose.animation.core.InternalAnimationApi
+import androidx.compose.animation.core.InterruptionAwareAnimationSpec
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.MutableTransitionState
+import androidx.compose.animation.core.SeekableTransitionState
+import androidx.compose.animation.core.SpringSpec
 import androidx.compose.animation.core.Transition
 import androidx.compose.animation.core.keyframes
 import androidx.compose.animation.core.rememberTransition
@@ -41,11 +45,13 @@ import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SecondaryTabRow
 import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
@@ -1277,6 +1283,242 @@ class AnimatedContentTest {
         assertTrue("Visible items ($size) should be cleaned up and not exceed 2", size <= 2)
     }
 
+    @Test
+    fun testPredictiveBackDuringOngoingTransitionUsesUpdatedTransitionSpec() {
+        val result = runPredictiveBackDuringForwardTransition()
+
+        // B is exiting during predictive back: it should use the predictive back (interruption)
+        // spec sliding out to the right (+200), NOT the stale forward slideOutOfContainer spec
+        // sliding out to the left (-200).
+        assertEquals(
+            "Expected exiting content B to use predictiveBackAnimSpec instead of stale " +
+                "forwardAnimSpec. ${result.diagnostics}",
+            result.predictiveBackAnimSpec,
+            result.bSlideAnim.animationSpec,
+        )
+        assertEquals(
+            "Expected exiting content B to slide out toward End (+200) per predictive back spec, " +
+                "not Start (-200) per stale forward spec. ${result.diagnostics}",
+            IntOffset(200, 0),
+            result.bSlideAnim.animation.targetValue,
+        )
+        assertTrue(
+            "Expected B to slide right (x > ${result.bPositionMidForward.x}) during predictive " +
+                "back, not left via stale forward slideOutOfContainer. ${result.diagnostics}",
+            result.bPosition.x > result.bPositionMidForward.x,
+        )
+    }
+
+    @Test
+    fun testPredictiveBackDuringOngoingTransitionReenteringContentUsesUpdatedEnterSpec() {
+        val result = runPredictiveBackDuringForwardTransition()
+
+        // A was exiting during the forward transition and re-enters during predictive back. It
+        // should animate with the predictive back enter spec (slideIntoContainer(End,
+        // predictiveBackAnimSpec)), NOT the stale forward enter spec or the default spring
+        // fallback.
+        assertEquals(
+            "Expected re-entering content A to use predictiveBackAnimSpec instead of the stale " +
+                "forwardAnimSpec or the default spring. ${result.diagnostics}",
+            result.predictiveBackAnimSpec,
+            result.aSlideAnim.seekingAnimationSpec,
+        )
+        assertEquals(
+            "Expected re-entering content A to settle at its resting offset. ${result.diagnostics}",
+            IntOffset.Zero,
+            result.aSlideAnim.animation.targetValue,
+        )
+        assertTrue(
+            "Expected re-entering content A to still be sliding in from the start (x < 0) while " +
+                "the predictive back gesture is in progress. ${result.diagnostics}",
+            result.aPosition.x < 0f,
+        )
+    }
+
+    /**
+     * Starts a forward A -> B transition driven by [SeekableTransitionState], then triggers a
+     * predictive back gesture (seeking back towards A) halfway through it, mirroring how Navigation
+     * Compose and Navigation3 1.2.x drive [AnimatedContent]. Regression scenario for b/553963040.
+     */
+    private fun runPredictiveBackDuringForwardTransition(): PredictiveBackScenarioResult {
+        val transitionState = SeekableTransitionState("A")
+        var targetState by mutableStateOf("A")
+        var inPredictiveBack by mutableStateOf(false)
+        var predictiveBackProgress by mutableFloatStateOf(0f)
+
+        val forwardAnimSpec = tween<IntOffset>(durationMillis = 1000, easing = LinearEasing)
+        val predictiveBackAnimSpec = tween<IntOffset>(durationMillis = 500, easing = LinearEasing)
+
+        lateinit var aTransition: Transition<EnterExitState>
+        lateinit var bTransition: Transition<EnterExitState>
+        var aPosition: Offset? = null
+        var bPosition: Offset? = null
+
+        rule.setContent {
+            CompositionLocalProvider(LocalDensity provides Density(1f, 1f)) {
+                PredictiveBackAnimatedContentHost(
+                    transitionState = transitionState,
+                    targetState = targetState,
+                    inPredictiveBack = inPredictiveBack,
+                    predictiveBackProgress = predictiveBackProgress,
+                    forwardAnimSpec = forwardAnimSpec,
+                    predictiveBackAnimSpec = predictiveBackAnimSpec,
+                ) { state ->
+                    if (state == "A") {
+                        aTransition = transition
+                    } else {
+                        bTransition = transition
+                    }
+                    Box(
+                        Modifier.requiredSize(200.dp).testTag(state).onGloballyPositioned {
+                            if (state == "A") {
+                                aPosition = it.positionInRoot()
+                            } else {
+                                bPosition = it.positionInRoot()
+                            }
+                        }
+                    )
+                }
+            }
+        }
+
+        rule.waitForIdle()
+        assertEquals(Offset.Zero, aPosition)
+        rule.mainClock.autoAdvance = false
+
+        // 1. Start forward transition A -> B
+        rule.runOnIdle { targetState = "B" }
+        rule.mainClock.advanceTimeByFrame()
+        rule.mainClock.advanceTimeByFrame()
+        // Advance halfway through the 1000ms forward transition
+        rule.mainClock.advanceTimeBy(500)
+        rule.waitForIdle()
+
+        assertEquals("A", transitionState.currentState)
+        assertEquals("B", transitionState.targetState)
+        val bPositionMidForward = bPosition!!
+        assertTrue(
+            "Expected B to be sliding in from the right during forward transition, " +
+                "but bPosition was $bPositionMidForward",
+            bPositionMidForward.x > 0f,
+        )
+        assertTrue(
+            "Expected A to be sliding out to the left during forward transition, " +
+                "but aPosition was $aPosition",
+            aPosition!!.x < 0f,
+        )
+
+        // 2. Trigger predictive back during the active A -> B transition
+        rule.runOnIdle {
+            inPredictiveBack = true
+            predictiveBackProgress = 0.9f
+        }
+        rule.mainClock.advanceTimeByFrame()
+        rule.mainClock.advanceTimeByFrame()
+        // Allow initial value animations from the interrupted forward transition to settle
+        rule.mainClock.advanceTimeBy(600)
+        rule.waitForIdle()
+
+        assertEquals("B", transitionState.currentState)
+        assertEquals("A", transitionState.targetState)
+
+        val bSlideAnim = bTransition.animations.first { it.label.contains("slide") }
+        val aSlideAnim = aTransition.animations.first { it.label.contains("slide") }
+        return PredictiveBackScenarioResult(
+            forwardAnimSpec = forwardAnimSpec,
+            predictiveBackAnimSpec = predictiveBackAnimSpec,
+            aSlideAnim = aSlideAnim,
+            bSlideAnim = bSlideAnim,
+            aSegment = "${aTransition.segment.initialState}->${aTransition.segment.targetState}",
+            bSegment = "${bTransition.segment.initialState}->${bTransition.segment.targetState}",
+            aPosition = aPosition!!,
+            bPosition = bPosition!!,
+            bPositionMidForward = bPositionMidForward,
+        )
+    }
+
+    private class PredictiveBackScenarioResult(
+        val forwardAnimSpec: FiniteAnimationSpec<IntOffset>,
+        val predictiveBackAnimSpec: FiniteAnimationSpec<IntOffset>,
+        val aSlideAnim: Transition<EnterExitState>.TransitionAnimationState<*, *>,
+        val bSlideAnim: Transition<EnterExitState>.TransitionAnimationState<*, *>,
+        val aSegment: String,
+        val bSegment: String,
+        val aPosition: Offset,
+        val bPosition: Offset,
+        val bPositionMidForward: Offset,
+    ) {
+        val diagnostics: String
+            get() =
+                "B=(segment=$bSegment, ${describe(bSlideAnim)}, pos=$bPosition, " +
+                    "midForwardPos=$bPositionMidForward), " +
+                    "A=(segment=$aSegment, ${describe(aSlideAnim)}, pos=$aPosition)"
+
+        private fun describe(anim: Transition<EnterExitState>.TransitionAnimationState<*, *>) =
+            "matchesForwardSpec=${anim.seekingAnimationSpec == forwardAnimSpec}, " +
+                "matchesPredictiveBackSpec=${anim.seekingAnimationSpec == predictiveBackAnimSpec}, " +
+                "isSpring=${anim.seekingAnimationSpec is SpringSpec<*>}, " +
+                "target=${anim.animation.targetValue}, value=${anim.value}"
+    }
+
+    @Composable
+    private fun PredictiveBackAnimatedContentHost(
+        transitionState: SeekableTransitionState<String>,
+        targetState: String,
+        inPredictiveBack: Boolean,
+        predictiveBackProgress: Float,
+        forwardAnimSpec: FiniteAnimationSpec<IntOffset>,
+        predictiveBackAnimSpec: FiniteAnimationSpec<IntOffset>,
+        content: @Composable AnimatedContentScope.(String) -> Unit,
+    ) {
+        val transition = rememberTransition(transitionState, label = "test")
+        if (inPredictiveBack) {
+            LaunchedEffect(predictiveBackProgress) {
+                transitionState.seekTo(predictiveBackProgress, targetState = "A")
+            }
+        } else {
+            LaunchedEffect(targetState) {
+                if (transitionState.currentState != targetState) {
+                    transitionState.animateTo(targetState)
+                }
+            }
+        }
+
+        transition.AnimatedContent(
+            transitionSpec = {
+                if (inPredictiveBack) {
+                    slideIntoContainer(
+                        AnimatedContentTransitionScope.SlideDirection.End,
+                        animationSpec = predictiveBackAnimSpec,
+                    ) togetherWith
+                        slideOutOfContainer(
+                            AnimatedContentTransitionScope.SlideDirection.End,
+                            animationSpec = predictiveBackAnimSpec,
+                        )
+                } else {
+                    slideIntoContainer(
+                        AnimatedContentTransitionScope.SlideDirection.Start,
+                        animationSpec = forwardAnimSpec,
+                    ) togetherWith
+                        slideOutOfContainer(
+                            AnimatedContentTransitionScope.SlideDirection.Start,
+                            animationSpec = forwardAnimSpec,
+                        )
+                }
+            },
+            content = content,
+        )
+    }
+
     private val Transition<*>.playTimeMillis
         get() = (playTimeNanos / 1_000_000L).toInt()
 }
+
+/**
+ * The spec that a seeking transition (e.g. predictive back) uses for this animation. Content
+ * returning to view wraps its enter spec in an [InterruptionAwareAnimationSpec] (so that
+ * non-seeking interruptions keep their default interruption behavior), and seeking transitions use
+ * its [InterruptionAwareAnimationSpec.animationSpec].
+ */
+private val Transition<EnterExitState>.TransitionAnimationState<*, *>.seekingAnimationSpec: Any
+    get() = (animationSpec as? InterruptionAwareAnimationSpec<*>)?.animationSpec ?: animationSpec

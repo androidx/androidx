@@ -44,6 +44,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
@@ -764,5 +765,182 @@ class NavDisplayPredictiveBackTest {
         composeTestRule.waitForIdle()
         assertThat(composeTestRule.onNodeWithText(second).isDisplayed()).isTrue()
         composeTestRule.onNodeWithText(first).assertDoesNotExist()
+    }
+
+    // Regression tests for b/553963040: a predictive back gesture started during an ongoing forward
+    // transition must use predictivePopTransitionSpec instead of the stale forward transitionSpec,
+    // both while the gesture is in progress and after it is cancelled or completed.
+    @Test
+    fun testPredictiveBackDuringForwardAnimationUsesPredictivePopTransitionSpec() {
+        val input = startPredictiveBackDuringForwardAnimation().input
+
+        // Cancel the gesture and verify it settles back on second.
+        composeTestRule.runOnIdle { input.backCancelled() }
+        composeTestRule.mainClock.autoAdvance = true
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithText(second).assertExists()
+        composeTestRule.onNodeWithText(first).assertDoesNotExist()
+    }
+
+    @Test
+    fun testPredictiveBackDuringForwardAnimationCompletedUsesPopTransitionSpec() {
+        val (input, secondDuringGesture) = startPredictiveBackDuringForwardAnimation()
+
+        // Complete the gesture. second should keep exiting along the pop transition (slide down),
+        // rather than snapping back or sliding out toward Start via the stale forward
+        // transitionSpec.
+        composeTestRule.runOnIdle { input.backCompleted() }
+        composeTestRule.mainClock.advanceTimeByFrame()
+        composeTestRule.mainClock.advanceTimeByFrame()
+        composeTestRule.mainClock.advanceTimeBy(100)
+        composeTestRule.waitForIdle()
+        val secondAfterCommit =
+            composeTestRule.onNodeWithText(second).fetchSemanticsNode().positionInRoot
+        assertWithMessage(
+                "second should not slide out toward Start via the stale forward transitionSpec " +
+                    "after the gesture completes (duringGesture=$secondDuringGesture, " +
+                    "afterCommit=$secondAfterCommit)"
+            )
+            .that(secondAfterCommit.x)
+            .isAtLeast(0f)
+        assertWithMessage(
+                "second should keep sliding down per the pop transition after the gesture " +
+                    "completes (duringGesture=$secondDuringGesture, afterCommit=$secondAfterCommit)"
+            )
+            .that(secondAfterCommit.y)
+            .isAtLeast(secondDuringGesture.y)
+
+        // first should settle back into place and second should be removed.
+        composeTestRule.mainClock.autoAdvance = true
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithText(second).assertDoesNotExist()
+        val firstSettled = composeTestRule.onNodeWithText(first).fetchSemanticsNode().positionInRoot
+        assertThat(firstSettled.x).isEqualTo(0f)
+        assertThat(firstSettled.y).isEqualTo(0f)
+    }
+
+    private data class PredictiveBackDuringForwardAnimation(
+        val input: DirectNavigationEventInput,
+        val secondDuringGesture: Offset,
+    )
+
+    /**
+     * Starts a forward navigation from first to second that slides horizontally, then starts a
+     * predictive back gesture (progress 0.9) halfway through it. The pop and predictive pop
+     * transitions slide vertically, so they're distinguishable from a stale forward
+     * slideOutOfContainer(Start), which would move content to negative x.
+     */
+    private fun startPredictiveBackDuringForwardAnimation(): PredictiveBackDuringForwardAnimation {
+        lateinit var navEventDispatcher: NavigationEventDispatcher
+        lateinit var input: DirectNavigationEventInput
+        lateinit var backStack: MutableList<Any>
+
+        composeTestRule.setContent {
+            navEventDispatcher =
+                LocalNavigationEventDispatcherOwner.current!!.navigationEventDispatcher
+            input = DirectNavigationEventInput()
+            navEventDispatcher.addInput(input)
+            backStack = remember { mutableStateListOf(first) }
+            NavDisplay(
+                backStack = backStack,
+                onBack = { backStack.removeAt(backStack.lastIndex) },
+                // Forward navigation slides horizontally.
+                transitionSpec = {
+                    slideIntoContainer(
+                        AnimatedContentTransitionScope.SlideDirection.Start,
+                        animationSpec = tween(1000, easing = LinearEasing),
+                    ) togetherWith
+                        slideOutOfContainer(
+                            AnimatedContentTransitionScope.SlideDirection.Start,
+                            animationSpec = tween(1000, easing = LinearEasing),
+                        )
+                },
+                popTransitionSpec = {
+                    slideIntoContainer(
+                        AnimatedContentTransitionScope.SlideDirection.Down,
+                        animationSpec = tween(1000, easing = LinearEasing),
+                    ) togetherWith
+                        slideOutOfContainer(
+                            AnimatedContentTransitionScope.SlideDirection.Down,
+                            animationSpec = tween(1000, easing = LinearEasing),
+                        )
+                },
+                // Predictive back slides vertically, so it's distinguishable from a stale forward
+                // slideOutOfContainer(Start), which would move content to negative x.
+                predictivePopTransitionSpec = {
+                    slideIntoContainer(
+                        AnimatedContentTransitionScope.SlideDirection.Down,
+                        animationSpec = tween(1000, easing = LinearEasing),
+                    ) togetherWith
+                        slideOutOfContainer(
+                            AnimatedContentTransitionScope.SlideDirection.Down,
+                            animationSpec = tween(1000, easing = LinearEasing),
+                        )
+                },
+            ) { key ->
+                NavEntry(key) { Box(modifier = Modifier.fillMaxSize()) { Text(key.toString()) } }
+            }
+        }
+
+        composeTestRule.onNodeWithText(first).assertExists()
+
+        // 1. Start forward navigation and advance halfway (500ms / 1000ms).
+        composeTestRule.mainClock.autoAdvance = false
+        composeTestRule.runOnIdle { backStack.add(second) }
+        composeTestRule.mainClock.advanceTimeByFrame()
+        composeTestRule.mainClock.advanceTimeByFrame()
+        composeTestRule.mainClock.advanceTimeBy(500)
+        composeTestRule.waitForIdle()
+
+        val secondMidForward =
+            composeTestRule.onNodeWithText(second).fetchSemanticsNode().positionInRoot
+        assertWithMessage("second should be sliding in from the end during forward navigation")
+            .that(secondMidForward.x)
+            .isGreaterThan(0f)
+
+        // 2. Start a predictive back gesture during the ongoing forward transition.
+        composeTestRule.runOnIdle {
+            input.backStarted(
+                NavigationEvent(
+                    swipeEdge = NavigationEvent.EDGE_LEFT,
+                    progress = 0.1f,
+                    touchX = 0.1f,
+                    touchY = 0.1f,
+                )
+            )
+            input.backProgressed(
+                NavigationEvent(
+                    swipeEdge = NavigationEvent.EDGE_LEFT,
+                    progress = 0.9f,
+                    touchX = 0.1f,
+                    touchY = 0.1f,
+                )
+            )
+        }
+        composeTestRule.mainClock.advanceTimeByFrame()
+        composeTestRule.mainClock.advanceTimeByFrame()
+        // Allow the interrupted forward animation to settle.
+        composeTestRule.mainClock.advanceTimeBy(600)
+        composeTestRule.waitForIdle()
+
+        val secondDuringGesture =
+            composeTestRule.onNodeWithText(second).fetchSemanticsNode().positionInRoot
+
+        // The exiting scene should follow predictivePopTransitionSpec (slide down), not the stale
+        // forward transitionSpec (slideOutOfContainer(Start), i.e. negative x).
+        assertWithMessage(
+                "second should not slide out toward Start via the stale forward transitionSpec " +
+                    "(midForward=$secondMidForward, duringGesture=$secondDuringGesture)"
+            )
+            .that(secondDuringGesture.x)
+            .isAtLeast(0f)
+        assertWithMessage(
+                "second should slide down per predictivePopTransitionSpec " +
+                    "(midForward=$secondMidForward, duringGesture=$secondDuringGesture)"
+            )
+            .that(secondDuringGesture.y)
+            .isGreaterThan(0f)
+
+        return PredictiveBackDuringForwardAnimation(input, secondDuringGesture)
     }
 }

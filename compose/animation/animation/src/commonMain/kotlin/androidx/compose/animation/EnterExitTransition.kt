@@ -21,6 +21,7 @@ package androidx.compose.animation
 import androidx.compose.animation.core.AnimationVector2D
 import androidx.compose.animation.core.AnimationVector4D
 import androidx.compose.animation.core.FiniteAnimationSpec
+import androidx.compose.animation.core.InterruptionAwareAnimationSpec
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.Transition
 import androidx.compose.animation.core.TwoWayConverter
@@ -1562,6 +1563,11 @@ private fun Transition<EnterExitState>.createGraphicsLayerBlock(
                     when {
                         EnterExitState.PreEnter isTransitioningTo EnterExitState.Visible ->
                             enter.config.fade?.animationSpec ?: DefaultAlphaSpring
+                        EnterExitState.PostExit isTransitioningTo EnterExitState.Visible ->
+                            resolveInterruptionSpec(
+                                enter.config.fade?.animationSpec,
+                                DefaultAlphaSpring,
+                            )
                         EnterExitState.Visible isTransitioningTo EnterExitState.PostExit ->
                             exit.config.fade?.animationSpec ?: DefaultAlphaSpring
                         else -> DefaultAlphaSpring
@@ -1582,6 +1588,11 @@ private fun Transition<EnterExitState>.createGraphicsLayerBlock(
                     when {
                         EnterExitState.PreEnter isTransitioningTo EnterExitState.Visible ->
                             enter.config.scale?.animationSpec ?: DefaultScaleSpring
+                        EnterExitState.PostExit isTransitioningTo EnterExitState.Visible ->
+                            resolveInterruptionSpec(
+                                enter.config.scale?.animationSpec,
+                                DefaultScaleSpring,
+                            )
                         EnterExitState.Visible isTransitioningTo EnterExitState.PostExit ->
                             exit.config.scale?.animationSpec ?: DefaultScaleSpring
                         else -> DefaultScaleSpring
@@ -1656,6 +1667,39 @@ internal val TransformOriginVectorConverter =
         convertToVector = { AnimationVector2D(it.pivotFractionX, it.pivotFractionY) },
         convertFromVector = { TransformOrigin(it.v1, it.v2) },
     )
+
+/**
+ * Resolves the spec to use for an animation that may either be seeking or interrupt an animation
+ * that is already in flight, e.g. content returning to view after it started exiting
+ * ([EnterExitState.PostExit] -> [EnterExitState.Visible]).
+ *
+ * - Seeking transitions use the returned spec as is, i.e. they follow [customSpec]. For example, a
+ *   predictive back gesture started while a navigation transition is still running seeks the
+ *   exiting destination back into view using its enter transition, such as the predictive pop
+ *   transition (b/553963040).
+ * - When a running, non-seeking animation is interrupted, [Transition] instead uses
+ *   [InterruptionAwareAnimationSpec.interruptionSpec], i.e. [defaultSpec]. This preserves the
+ *   in-flight momentum and the existing interruption behavior.
+ *
+ * If [customSpec] is null, [defaultSpec] is used for both. If [customSpec] is already an
+ * [InterruptionAwareAnimationSpec], it is used as is, so that its explicitly provided interruption
+ * spec is respected.
+ */
+private fun <T> resolveInterruptionSpec(
+    customSpec: FiniteAnimationSpec<T>?,
+    defaultSpec: FiniteAnimationSpec<T>,
+): FiniteAnimationSpec<T> =
+    when (customSpec) {
+        null -> defaultSpec
+        // Respect an interruption spec that was explicitly provided, consistent with
+        // PreEnter -> Visible.
+        is InterruptionAwareAnimationSpec<*> -> customSpec
+        else ->
+            InterruptionAwareAnimationSpec(
+                animationSpec = customSpec,
+                interruptionSpec = defaultSpec,
+            )
+    }
 
 private val DefaultAlphaSpring = spring<Float>(stiffness = Spring.StiffnessMediumLow)
 
@@ -1735,6 +1779,11 @@ private class EnterExitTransitionModifierNode(
             when {
                 EnterExitState.PreEnter isTransitioningTo EnterExitState.Visible ->
                     enter.config.changeSize?.animationSpec
+                EnterExitState.PostExit isTransitioningTo EnterExitState.Visible ->
+                    resolveInterruptionSpec(
+                        enter.config.changeSize?.animationSpec,
+                        DefaultSizeAnimationSpec,
+                    )
                 EnterExitState.Visible isTransitioningTo EnterExitState.PostExit ->
                     exit.config.changeSize?.animationSpec
                 else -> DefaultSizeAnimationSpec
@@ -1855,6 +1904,12 @@ private class EnterExitTransitionModifierNode(
         when {
             EnterExitState.PreEnter isTransitioningTo EnterExitState.Visible -> {
                 enter.config.slide?.animationSpec ?: DefaultOffsetAnimationSpec
+            }
+            EnterExitState.PostExit isTransitioningTo EnterExitState.Visible -> {
+                resolveInterruptionSpec(
+                    enter.config.slide?.animationSpec,
+                    DefaultOffsetAnimationSpec,
+                )
             }
             EnterExitState.Visible isTransitioningTo EnterExitState.PostExit -> {
                 exit.config.slide?.animationSpec ?: DefaultOffsetAnimationSpec
@@ -1993,6 +2048,11 @@ private class VeilModifierNode(
                     when {
                         EnterExitState.PreEnter isTransitioningTo EnterExitState.Visible ->
                             enter.config.veil?.animationSpec ?: DefaultColorAnimationSpec
+                        EnterExitState.PostExit isTransitioningTo EnterExitState.Visible ->
+                            resolveInterruptionSpec(
+                                enter.config.veil?.animationSpec,
+                                DefaultColorAnimationSpec,
+                            )
                         EnterExitState.Visible isTransitioningTo EnterExitState.PostExit ->
                             exit.config.veil?.animationSpec ?: DefaultColorAnimationSpec
                         else -> DefaultColorAnimationSpec
