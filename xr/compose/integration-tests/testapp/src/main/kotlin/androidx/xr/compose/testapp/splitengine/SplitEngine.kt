@@ -332,6 +332,11 @@ class SplitEngine : ComponentActivity() {
                                         session.scene.activitySpace,
                                     )
                             }
+                            glimmerEntity.value!!
+                                .getAnimations()
+                                .firstOrNull()
+                                ?.apply { loop = false }
+                                ?.start()
                         }
                     }
                 }
@@ -395,6 +400,39 @@ class SplitEngine : ComponentActivity() {
         }
 
         if (dragonEntity.value != null) {
+            Card(modifier = Modifier.fillMaxWidth().padding(8.dp)) {
+                Column(modifier = Modifier.padding(16.dp)) {
+                    ApiText(text = "Split-Engine APIs - Animation")
+
+                    Spacer(modifier = Modifier.height(8.dp))
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        val modifier = Modifier.weight(1F)
+                        ApiButton("Animate Dragon Entity", modifier) {
+                            dragonEntity.value!!
+                                .getAnimations()
+                                .find { it.name == "Fast_Flying" }
+                                ?.apply { loop = false }
+                                ?.start()
+                        }
+                        ApiButton("Loop Animate Dragon Entity", modifier) {
+                            dragonEntity.value!!
+                                .getAnimations()
+                                .find { it.name == "Fast_Flying" }
+                                ?.apply { loop = true }
+                                ?.start()
+                        }
+                        ApiButton("Stop Animate Dragon Entity", modifier) {
+                            dragonEntity.value!!.getAnimations().forEach { it.stop() }
+                        }
+                    }
+                }
+            }
+
             Card(modifier = Modifier.fillMaxWidth().padding(8.dp)) {
                 Column(modifier = Modifier.padding(16.dp)) {
                     ApiText(text = "Split Engine APIs - Settings")
