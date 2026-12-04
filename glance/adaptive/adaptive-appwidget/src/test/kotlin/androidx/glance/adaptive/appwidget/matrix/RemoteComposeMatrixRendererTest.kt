@@ -551,6 +551,152 @@ class RemoteComposeMatrixRendererTest {
         assertThat(rendered.captured.pendingIntents.size).isEqualTo(2)
     }
 
+    @Test
+    fun adaptiveRail_transitionsLiveBetweenRailAndHeaderPillAcrossTiersAndGrowBack() = runTest {
+        val actions =
+            List(4) { i ->
+                IconButton(
+                    icon = TEST_VECTOR_GLYPH,
+                    contentDescription = "Action $i",
+                    action = GlanceAdaptiveAction.DeeplinkAction(Uri.parse("keep://action/$i")),
+                    contained = i == 0,
+                )
+            }
+        val content =
+            MatrixCardContent(
+                primary = TemplateText("Keep"),
+                trailing = actions[0],
+                compactHeader = true,
+                compactTrailingPill = true,
+                hero =
+                    ItemList(
+                        items = listOf(compactListItem("Material Next")),
+                        isScrollable = false,
+                    ),
+                quickActions = CardQuickActions.AdaptiveRail(actions, hideHeader = true),
+                liveResize =
+                    LiveResizeSpec(
+                        collapseHeaderInCompactHeight = true,
+                        collapseHeaderTrailingBelowWidthDp = 132.dp,
+                    ),
+                padding = 12.dp,
+            )
+
+        // W3 x H4 (264 x 240): full 4-action rail is visible, header is hidden, and shared
+        // action[0] between rail and live-revealed header pill is deduplicated to 4 intents.
+        val rendered = render(content, Dimensions(264, 240))
+        assertThat(rendered.captured.pendingIntents.size).isEqualTo(4)
+        assertThat(rendered.texts()).contains("Material Next")
+        assertThat(rendered.texts()).doesNotContain("Keep")
+        assertThat(rendered.semanticsDescriptions())
+            .containsExactly("Action 0", "Action 1", "Action 2", "Action 3")
+
+        // Shrink vertically to W3 x H3 (264 x 176): rail truncates to 3 actions, header stays
+        // hidden.
+        rendered.resize(widthDp = 264, heightDp = 176)
+        assertThat(rendered.texts()).doesNotContain("Keep")
+        assertThat(rendered.semanticsDescriptions())
+            .containsExactly("Action 0", "Action 1", "Action 2")
+
+        // Shrink vertically to W3 x H2 (264 x 132): rail collapses and header + primary pill
+        // appear.
+        rendered.resize(widthDp = 264, heightDp = 132)
+        assertThat(rendered.texts()).containsAtLeast("Keep", "Material Next")
+        assertThat(rendered.semanticsDescriptions()).containsExactly("Action 0")
+
+        // Shrink vertically to W3 x H1 (264 x 88): both rail and header collapse.
+        rendered.resize(widthDp = 264, heightDp = 88)
+        assertThat(rendered.texts()).contains("Material Next")
+        assertThat(rendered.texts()).doesNotContain("Keep")
+        assertThat(rendered.semanticsDescriptions()).isEmpty()
+
+        // Grow back to W3 x H4 (264 x 240): full 4-action rail returns and header hides again.
+        rendered.resize(widthDp = 264, heightDp = 240)
+        assertThat(rendered.texts()).doesNotContain("Keep")
+        assertThat(rendered.semanticsDescriptions())
+            .containsExactly("Action 0", "Action 1", "Action 2", "Action 3")
+
+        // Shrink horizontally to W2 x H4 (176 x 240): rail collapses, header + pill appear.
+        rendered.resize(widthDp = 176, heightDp = 240)
+        assertThat(rendered.texts()).containsAtLeast("Keep", "Material Next")
+        assertThat(rendered.semanticsDescriptions()).containsExactly("Action 0")
+
+        // Shrink horizontally to W1 x H4 (110 x 240): header title stays, trailing pill collapses.
+        rendered.resize(widthDp = 110, heightDp = 240)
+        assertThat(rendered.texts()).containsAtLeast("Keep", "Material Next")
+        assertThat(rendered.semanticsDescriptions()).isEmpty()
+
+        // Grow back to W3 x H4: full 4-action rail returns cleanly.
+        rendered.resize(widthDp = 264, heightDp = 240)
+        assertThat(rendered.texts()).doesNotContain("Keep")
+        assertThat(rendered.semanticsDescriptions())
+            .containsExactly("Action 0", "Action 1", "Action 2", "Action 3")
+    }
+
+    @Test
+    fun liveResize_collapsesHeaderInCompactHeightAndTrailingInNarrowWidth() = runTest {
+        val refreshAction = GlanceAdaptiveAction.DeeplinkAction(Uri.parse("brief://refresh"))
+        val content =
+            MatrixCardContent(
+                primary = TemplateText("Morning Brief"),
+                trailing =
+                    IconButton(TEST_VECTOR_GLYPH, "Refresh", refreshAction, contained = true),
+                compactHeader = true,
+                compactTrailingPill = true,
+                hero = ItemList(items = listOf(compactListItem("Yosemite")), isScrollable = false),
+                liveResize =
+                    LiveResizeSpec(
+                        collapseHeaderInCompactHeight = true,
+                        collapseHeaderTrailingBelowWidthDp = 132.dp,
+                    ),
+                padding = 12.dp,
+            )
+
+        val rendered = render(content, Dimensions(176, 176))
+        assertThat(rendered.texts()).containsAtLeast("Morning Brief", "Yosemite")
+        assertThat(rendered.semanticsDescriptions()).containsExactly("Refresh")
+
+        // Narrow width (W1): header title stays while trailing button collapses.
+        rendered.resize(widthDp = 110, heightDp = 176)
+        assertThat(rendered.texts()).containsAtLeast("Morning Brief", "Yosemite")
+        assertThat(rendered.semanticsDescriptions()).isEmpty()
+
+        // Compact height (H1): entire header collapses.
+        rendered.resize(widthDp = 176, heightDp = 88)
+        assertThat(rendered.texts()).contains("Yosemite")
+        assertThat(rendered.texts()).doesNotContain("Morning Brief")
+        assertThat(rendered.semanticsDescriptions()).isEmpty()
+
+        // Grow back restores both header and trailing button.
+        rendered.resize(widthDp = 176, heightDp = 176)
+        assertThat(rendered.texts()).containsAtLeast("Morning Brief", "Yosemite")
+        assertThat(rendered.semanticsDescriptions()).containsExactly("Refresh")
+
+        // Trailing-only header collapses its entire header wrapper (including slotSpacing) at W1.
+        val trailingOnly =
+            MatrixCardContent(
+                trailing =
+                    IconButton(TEST_VECTOR_GLYPH, "Refresh", refreshAction, contained = true),
+                compactHeader = true,
+                compactTrailingPill = true,
+                hero = ItemList(items = listOf(compactListItem("Yosemite")), isScrollable = false),
+                liveResize =
+                    LiveResizeSpec(
+                        collapseHeaderInCompactHeight = true,
+                        collapseHeaderTrailingBelowWidthDp = 132.dp,
+                    ),
+                padding = 12.dp,
+                slotSpacing = 8.dp,
+            )
+        val trailingOnlyRendered = render(trailingOnly, Dimensions(176, 176))
+        val cardColumn = trailingOnlyRendered.firstLayoutChild().layoutChildren().single()
+        assertThat(trailingOnlyRendered.semanticsDescriptions()).containsExactly("Refresh")
+        assertThat(cardColumn.layoutChildren()).hasSize(2)
+        trailingOnlyRendered.resize(widthDp = 110, heightDp = 176)
+        assertThat(trailingOnlyRendered.semanticsDescriptions()).isEmpty()
+        assertThat(cardColumn.layoutChildren()).hasSize(1)
+    }
+
     private suspend fun render(
         content: MatrixContent,
         dimensions: Dimensions,

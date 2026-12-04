@@ -16,6 +16,7 @@
 
 package androidx.glance.adaptive.appwidget.components
 
+import android.app.Activity
 import android.content.Context
 import android.net.Uri
 import android.os.Bundle
@@ -204,6 +205,64 @@ class RemoteComposeIconAndActionComponentsTest {
         val containedBox = containedRendered.firstLayoutChild()
         assertThat(containedBox.width).isWithin(1f).of(40.dpToPx(context))
         assertThat(containedBox.height).isWithin(1f).of(40.dpToPx(context))
+    }
+
+    @Test
+    fun remoteComposeActions_deduplicatesEqualActionsAndSeparatesDistinctActions() = runTest {
+        val deeplink = GlanceAdaptiveAction.DeeplinkAction(Uri.parse("calendar://event/42"))
+        val button =
+            IconButton(
+                icon = TEST_VECTOR_GLYPH,
+                contentDescription = "Refresh",
+                action = deeplink,
+                contained = false,
+            )
+        val sharedTaps = RemoteComposeActions(widgetName = "calendar_list")
+
+        val portrait =
+            captureAndRender(context, widthDp = 176, heightDp = 264) {
+                button.Content(taps = sharedTaps, diameter = 40.dp, glyphSize = 24.dp)
+                button.Content(taps = sharedTaps, diameter = 40.dp, glyphSize = 24.dp)
+            }
+        val landscape =
+            captureAndRender(context, widthDp = 348, heightDp = 176) {
+                button.Content(taps = sharedTaps, diameter = 40.dp, glyphSize = 24.dp)
+            }
+
+        assertThat(portrait.captured.pendingIntents.size).isEqualTo(1)
+        val portraitIntent = checkNotNull(portrait.captured.pendingIntents[0])
+        assertThat(landscape.captured.pendingIntents[0]).isSameInstanceAs(portraitIntent)
+        val hostActions = portrait.operationsOfType<HostActionOperation>()
+        assertThat(hostActions).hasSize(2)
+        assertThat(hostActions.map { it.actionId })
+            .containsExactly(FIRST_PENDING_INTENT_ACTION_ID, FIRST_PENDING_INTENT_ACTION_ID)
+
+        // Distinct CallbackAction Bundle parameters, LaunchAction, and DeeplinkAction must not
+        // collide in pendingIntentCache.
+        val callbackA =
+            GlanceAdaptiveAction.CallbackAction<NoOpCallback>(
+                Bundle().apply { putString("id", "a") }
+            )
+        val callbackB =
+            GlanceAdaptiveAction.CallbackAction<NoOpCallback>(
+                Bundle().apply { putString("id", "b") }
+            )
+        val launch = GlanceAdaptiveAction.LaunchAction<Activity>()
+        val distinctTaps = RemoteComposeActions(widgetName = "calendar_list")
+        val distinct =
+            captureAndRender(context, widthDp = 240, heightDp = 120) {
+                for (action in listOf(callbackA, callbackB, launch, deeplink)) {
+                    IconButton(
+                            icon = TEST_VECTOR_GLYPH,
+                            contentDescription = "Act",
+                            action = action,
+                        )
+                        .Content(taps = distinctTaps, diameter = 40.dp, glyphSize = 24.dp)
+                }
+            }
+        assertThat(distinct.captured.pendingIntents.size).isEqualTo(4)
+        val intents = List(4) { i -> checkNotNull(distinct.captured.pendingIntents[i]) }
+        assertThat(intents.toSet()).hasSize(4)
     }
 
     private class NoOpCallback : GlanceAdaptiveActionCallback {
