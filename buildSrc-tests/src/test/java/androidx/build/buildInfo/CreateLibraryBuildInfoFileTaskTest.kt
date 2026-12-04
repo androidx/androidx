@@ -26,6 +26,7 @@ import java.io.File
 import net.saff.checkmark.Checkmark.Companion.check
 import org.gradle.api.artifacts.ModuleDependency
 import org.gradle.api.internal.artifacts.dependencies.DefaultExternalModuleDependency
+import org.gradle.testfixtures.ProjectBuilder
 import org.gradle.testkit.runner.GradleRunner
 import org.junit.Before
 import org.junit.Rule
@@ -34,6 +35,7 @@ import org.junit.rules.TemporaryFolder
 
 class CreateLibraryBuildInfoFileTaskTest {
     @get:Rule val distDir = TemporaryFolder()
+    @get:Rule val supportRoot = TemporaryFolder()
 
     @get:Rule val projectSetup = ProjectSetupRule()
     private lateinit var gradleRunner: GradleRunner
@@ -52,7 +54,7 @@ class CreateLibraryBuildInfoFileTaskTest {
         val deps: List<ModuleDependency> =
             listOf(DefaultExternalModuleDependency("androidx.group", "artifact", "version"))
         deps
-            .asBuildInfoDependencies()
+            .asBuildInfoDependencies(ProjectBuilder.builder().build())
             .single()
             .check { it.groupId == "androidx.group" }
             .check { it.artifactId == "artifact" }
@@ -61,13 +63,48 @@ class CreateLibraryBuildInfoFileTaskTest {
     }
 
     @Test
+    fun buildInfoDependencies_projectDependencyVersionComesFromBuildFile() {
+        val rootDir = supportRoot.root
+        rootDir.resolve("settings.gradle").writeText("""includeProject(":child:child")""")
+        rootDir
+            .resolve("libraryversions.toml")
+            .writeText(
+                """
+                [versions]
+                CHILD = "1.2.0-alpha01"
+                [groups]
+                CHILD = { group = "androidx.child" }
+                """
+                    .trimIndent()
+            )
+        rootDir.resolve("child/child").mkdirs()
+        rootDir
+            .resolve("child/child/build.gradle")
+            .writeText("androidx {\n    mavenVersion = LibraryVersions.CHILD\n}\n")
+        val root = ProjectBuilder.builder().withProjectDir(rootDir).build()
+        root.extensions.extraProperties["supportRootFolder"] = rootDir
+        // Not configured, so it still has Gradle's default group and version.
+        val parent = ProjectBuilder.builder().withName("child").withParent(root).build()
+        ProjectBuilder.builder().withName("child").withParent(parent).build()
+
+        listOf(root.dependencies.project(mapOf("path" to ":child:child")))
+            .asBuildInfoDependencies(root)
+            .single()
+            .check { it.groupId == "androidx.child" }
+            .check { it.artifactId == "child" }
+            .check { it.version == "1.2.0-alpha01" }
+            .check { it.isTipOfTree }
+    }
+
+    @Test
     fun buildInfoDependencies_includesAndroidXTestUiAutomator_andExcludesOtherAndroidXTestGroupsAndNonAndroidXGroups() {
+        val project = ProjectBuilder.builder().build()
         var deps: List<ModuleDependency> =
             listOf(
                 DefaultExternalModuleDependency("androidx.test.uiautomator", "artifact", "version")
             )
         deps
-            .asBuildInfoDependencies()
+            .asBuildInfoDependencies(project)
             .single()
             .check { it.groupId == "androidx.test.uiautomator" }
             .check { it.artifactId == "artifact" }
@@ -75,7 +112,7 @@ class CreateLibraryBuildInfoFileTaskTest {
             .check { !it.isTipOfTree }
 
         deps = listOf(DefaultExternalModuleDependency("androidx.test.ext", "artifact", "version"))
-        assertThat(deps.asBuildInfoDependencies()).isEmpty()
+        assertThat(deps.asBuildInfoDependencies(project)).isEmpty()
 
         deps =
             listOf(
@@ -85,23 +122,23 @@ class CreateLibraryBuildInfoFileTaskTest {
                     "version",
                 )
             )
-        assertThat(deps.asBuildInfoDependencies()).isEmpty()
+        assertThat(deps.asBuildInfoDependencies(project)).isEmpty()
 
         deps =
             listOf(
                 DefaultExternalModuleDependency("androidx.test.screenshot", "artifact", "version")
             )
-        assertThat(deps.asBuildInfoDependencies()).isEmpty()
+        assertThat(deps.asBuildInfoDependencies(project)).isEmpty()
 
         deps =
             listOf(DefaultExternalModuleDependency("androidx.databinding", "artifact", "version"))
-        assertThat(deps.asBuildInfoDependencies()).isEmpty()
+        assertThat(deps.asBuildInfoDependencies(project)).isEmpty()
 
         deps = listOf(DefaultExternalModuleDependency("androidx.media3", "artifact", "version"))
-        assertThat(deps.asBuildInfoDependencies()).isEmpty()
+        assertThat(deps.asBuildInfoDependencies(project)).isEmpty()
 
         deps = listOf(DefaultExternalModuleDependency("google.guava", "artifact", "version"))
-        assertThat(deps.asBuildInfoDependencies()).isEmpty()
+        assertThat(deps.asBuildInfoDependencies(project)).isEmpty()
     }
 
     @Test

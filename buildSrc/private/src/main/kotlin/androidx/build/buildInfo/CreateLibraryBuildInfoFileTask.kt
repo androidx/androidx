@@ -22,6 +22,7 @@ import androidx.build.PlatformGroup
 import androidx.build.PlatformIdentifier
 import androidx.build.addToBuildOnServer
 import androidx.build.buildInfo.CreateLibraryBuildInfoFileTask.Companion.TASK_NAME
+import androidx.build.coordinatesOf
 import androidx.build.docs.CheckTipOfTreeDocsTask.Companion.requiresDocs
 import androidx.build.getBuildInfoDirectory
 import androidx.build.getProjectZipPath
@@ -257,9 +258,11 @@ abstract class CreateLibraryBuildInfoFileTask : DefaultTask() {
                 )
 
                 // lazily compute the task dependency list based on the variant dependencies.
-                task.dependencyList.set(variant.dependencies.map { it.asBuildInfoDependencies() })
+                task.dependencyList.set(
+                    variant.dependencies.map { it.asBuildInfoDependencies(project) }
+                )
                 task.dependencyConstraintList.set(
-                    variant.dependencyConstraints.map { it.asBuildInfoDependencies() }
+                    variant.dependencyConstraints.map { it.asBuildInfoDependencies(project) }
                 )
                 task.allDependencies.set(
                     variant.runtimeConfigurationNames.map { configList ->
@@ -288,32 +291,46 @@ abstract class CreateLibraryBuildInfoFileTask : DefaultTask() {
             }
         }
 
-        fun List<Dependency>.asBuildInfoDependencies() = filter {
-            it.group.isAndroidXDependency()
-        }
-            .map {
-                LibraryBuildInfoFile.Dependency().apply {
-                    this.artifactId = it.name
-                    this.groupId = it.group!!
-                    this.version = it.version!!
-                    this.isTipOfTree = it is ProjectDependency || it is BuildInfoVariantDependency
+        fun List<Dependency>.asBuildInfoDependencies(project: Project) = mapNotNull {
+            val (group, version) =
+                if (it is ProjectDependency) {
+                    project.coordinatesOf(it.path).let { coordinates ->
+                        coordinates.group to coordinates.versionString
+                    }
+                } else {
+                    it.group to it.version
                 }
+            if (!group.isAndroidXDependency()) return@mapNotNull null
+            LibraryBuildInfoFile.Dependency().apply {
+                this.artifactId = it.name
+                this.groupId = group!!
+                this.version = version!!
+                this.isTipOfTree = it is ProjectDependency || it is BuildInfoVariantDependency
             }
+        }
             .toHashSet()
             .sortedWith(compareBy({ it.groupId }, { it.artifactId }, { it.version }))
 
         @JvmName("dependencyConstraintsasBuildInfoDependencies")
-        fun List<DependencyConstraint>.asBuildInfoDependencies() = filter {
-            it.group.isAndroidXDependency()
-        }
-            .map {
-                LibraryBuildInfoFile.Dependency().apply {
-                    this.artifactId = it.name
-                    this.groupId = it.group
-                    this.version = it.version!!
-                    this.isTipOfTree = it is DefaultProjectDependencyConstraint
+        fun List<DependencyConstraint>.asBuildInfoDependencies(project: Project) = mapNotNull {
+            val (group, version) =
+                if (it is DefaultProjectDependencyConstraint) {
+                    // Gradle has no public API for the project of a constraint:
+                    // https://github.com/gradle/gradle/issues/40060
+                    project.coordinatesOf(it.projectDependency.path).let { coordinates ->
+                        coordinates.group to coordinates.versionString
+                    }
+                } else {
+                    it.group to it.version
                 }
+            if (!group.isAndroidXDependency()) return@mapNotNull null
+            LibraryBuildInfoFile.Dependency().apply {
+                this.artifactId = it.name
+                this.groupId = group
+                this.version = version!!
+                this.isTipOfTree = it is DefaultProjectDependencyConstraint
             }
+        }
             .toHashSet()
             .sortedWith(compareBy({ it.groupId }, { it.artifactId }, { it.version }))
 
