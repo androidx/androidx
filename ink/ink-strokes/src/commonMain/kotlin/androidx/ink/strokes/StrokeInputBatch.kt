@@ -437,7 +437,6 @@ public class MutableStrokeInputBatch : StrokeInputBatch(StrokeInputBatchNative::
      * later loaded in a different environment with a different clock that uses a different zero
      * point, they will still maintain the same relative phases.
      */
-    @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP) // FutureJetpackApi
     @ExperimentalInkAnimationApi
     public fun setBasePaintAnimationPhase(
         @FloatRange(from = 0.0, to = 1.0, toInclusive = false) phase: Float
