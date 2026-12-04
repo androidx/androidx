@@ -70,9 +70,8 @@ import androidx.xr.testutils.XrSessionScope
 import androidx.xr.testutils.createXrSessionRule
 import androidx.xr.testutils.performSpatialInteraction
 import androidx.xr.testutils.resetSpatialInteraction
-import androidx.xr.testutils.waitForSpatialTask
+import androidx.xr.testutils.waitForSpatialScene
 import androidx.xr.testutils.waitUntil
-import androidx.xr.testutils.waitUntilSpatialTask
 import com.google.common.truth.Truth.assertThat
 import com.google.common.truth.Truth.assertWithMessage
 import java.nio.file.Paths
@@ -300,19 +299,23 @@ class ResizableComponentTest {
         assertThat(panel.getComponentsOfType(ResizableComponent::class.java)).isEmpty()
 
         val detachedNode =
-            waitForSpatialTask(
-                description = "CPM resize capability cleared after detach",
-                activity = sessionRule.activity,
-                timeout = SCENE_TIMEOUT,
-            ) { task ->
-                task.findNode {
-                    it.name == panelName &&
-                        it.isEmbeddedWindowLeash &&
-                        it.isRendered &&
-                        !it.isResizable &&
-                        it.resizeAffordanceNodes.isEmpty()
-                }
-            }
+            checkNotNull(
+                waitForSpatialScene(
+                    description = "CPM resize capability cleared after detach",
+                    timeout = SCENE_TIMEOUT,
+                    select = { scene ->
+                        scene.findTaskByActivity(sessionRule.activity)?.findNode {
+                            it.name == panelName &&
+                                it.isEmbeddedWindowLeash &&
+                                it.isVisible &&
+                                it.worldExtents != null &&
+                                !it.isResizable &&
+                                it.resizeAffordanceNodes.isEmpty()
+                        }
+                    },
+                    until = { it != null },
+                )
+            )
 
         // Attempt corner resize at the detached node's BottomRight corner.
         detachedNode.performSpatialInteraction {
@@ -657,26 +660,34 @@ class ResizableComponentTest {
                     alignment = SpatialAlignment.BottomRight,
                 )
             }
-            waitUntilSpatialTask(
+            waitForSpatialScene(
                 description = "Panel requestedAlpha drops near zero during active resize drag",
-                activity = sessionRule.activity,
                 timeout = SCENE_TIMEOUT,
-            ) { task ->
-                val node = task.findNode { it.name == panelName && it.isEmbeddedWindowLeash }
-                node != null && node.requestedAlphaOrDefault(1f) <= ALPHA_HIDDEN_THRESHOLD
-            }
+                select = { scene ->
+                    scene.findTaskByActivity(sessionRule.activity)?.findNode {
+                        it.name == panelName && it.isEmbeddedWindowLeash
+                    }
+                },
+                until = { node ->
+                    node != null && node.requestedAlphaOrDefault(1f) <= ALPHA_HIDDEN_THRESHOLD
+                },
+            )
             release()
         }
 
         waitUntil("Panel resize END received after release") { resizeListener.hasEnded() }
-        waitUntilSpatialTask(
+        waitForSpatialScene(
             description = "Panel requestedAlpha restored after release",
-            activity = sessionRule.activity,
             timeout = SCENE_TIMEOUT,
-        ) { task ->
-            val node = task.findNode { it.name == panelName && it.isEmbeddedWindowLeash }
-            node != null && node.requestedAlphaOrDefault(0f) >= ALPHA_VISIBLE_THRESHOLD
-        }
+            select = { scene ->
+                scene.findTaskByActivity(sessionRule.activity)?.findNode {
+                    it.name == panelName && it.isEmbeddedWindowLeash
+                }
+            },
+            until = { node ->
+                node != null && node.requestedAlphaOrDefault(0f) >= ALPHA_VISIBLE_THRESHOLD
+            },
+        )
         val phase1Size = panel.size
 
         // Phase 2: Disable autoHideContent and confirm alpha stays 1.0 throughout active drag.
@@ -702,14 +713,20 @@ class ResizableComponentTest {
         }
 
         waitUntil("Phase 2 resize END received") { resizeListener.hasEnded() }
-        waitUntilSpatialTask(
-            description = "Panel requestedAlpha visible after Phase 2 resize END",
-            activity = sessionRule.activity,
-            timeout = SCENE_TIMEOUT,
-        ) { task ->
-            val node = task.findNode { it.name == panelName && it.isEmbeddedWindowLeash }
-            node != null && node.requestedAlphaOrDefault(0f) >= ALPHA_VISIBLE_THRESHOLD
-        }
+        val finalNode =
+            waitForSpatialScene(
+                description = "Panel requestedAlpha visible after Phase 2 resize END",
+                timeout = SCENE_TIMEOUT,
+                select = { scene ->
+                    scene.findTaskByActivity(sessionRule.activity)?.findNode {
+                        it.name == panelName && it.isEmbeddedWindowLeash
+                    }
+                },
+                until = { node ->
+                    node != null && node.requestedAlphaOrDefault(0f) >= ALPHA_VISIBLE_THRESHOLD
+                },
+            )
+        assertThat(finalNode).isNotNull()
     }
 
     @OptIn(ExperimentalSurfaceEntityPixelDimensionsApi::class)
@@ -912,13 +929,18 @@ class ResizableComponentTest {
             .containsExactly(component)
 
         val subspaceNode =
-            waitForSpatialTask(
-                description = "GltfModelEntity SubspaceNode to appear in app task",
-                activity = sessionRule.activity,
-                timeout = SCENE_TIMEOUT,
-            ) { task ->
-                task.findNode { it.name.startsWith(GLTF_ENTITY_SUBSPACE_PREFIX) }
-            }
+            checkNotNull(
+                waitForSpatialScene(
+                    description = "GltfModelEntity SubspaceNode to appear in app task",
+                    timeout = SCENE_TIMEOUT,
+                    select = { scene ->
+                        scene.findTaskByActivity(sessionRule.activity)?.findNode {
+                            it.name.startsWith(GLTF_ENTITY_SUBSPACE_PREFIX)
+                        }
+                    },
+                    until = { it != null },
+                )
+            )
         assertThat(subspaceNode.hasSubspace).isTrue()
 
         // ResizableComponentImpl uses SplitEngine/Impress affordances rather than SysUI CPM
@@ -1232,14 +1254,16 @@ class ResizableComponentTest {
 
         // Hide the panel before spawning the 2:1 SurfaceEntity at SPATIAL_PANEL_POSE.
         panel.setEnabled(false)
-        waitUntilSpatialTask(
+        waitForSpatialScene(
             description = "Pre-attach 2:1 PanelEntity hidden before SurfaceEntity check",
-            activity = sessionRule.activity,
             timeout = SCENE_TIMEOUT,
-        ) { task ->
-            val node = task.findNode { it.name == panelName && it.isEmbeddedWindowLeash }
-            node == null || !node.isVisible
-        }
+            select = { scene ->
+                scene.findTaskByActivity(sessionRule.activity)?.findNode {
+                    it.name == panelName && it.isEmbeddedWindowLeash
+                }
+            },
+            until = { node -> node == null || !node.isVisible },
+        )
 
         // Part B: Enable isFixedAspectRatioEnabled BEFORE SurfaceEntity.addComponent on a 2:1 Quad.
         val surfaceListener = RecordingResizeListener(applyResizeToEntity = true)
@@ -1734,14 +1758,15 @@ class ResizableComponentTest {
         // Let pending layout and component transactions submit before polling CPM, so the caller
         // samples its "before" state after the UI has synced.
         InstrumentationRegistry.getInstrumentation().waitForIdleSync()
-        return waitForSpatialTask(
-            description = "a resizable $description",
-            activity = activity,
-            timeout = SCENE_TIMEOUT,
-            pollInterval = POLL_INTERVAL,
-        ) { task ->
-            selectNode(task)?.takeIf { it.isResizable && it.worldExtents != null }
-        }
+        val node =
+            waitForSpatialScene(
+                description = "a resizable $description",
+                timeout = SCENE_TIMEOUT,
+                pollInterval = POLL_INTERVAL,
+                select = { scene -> scene.findTaskByActivity(activity)?.let(selectNode) },
+                until = { it != null && it.isResizable && it.worldExtents != null },
+            )
+        return checkNotNull(node)
     }
 
     /**
@@ -1774,43 +1799,59 @@ class ResizableComponentTest {
 
     private fun waitForResizableMainPanelNode(expectedSize: FloatSize2d? = null): SnapshotXrSpace {
         InstrumentationRegistry.getInstrumentation().waitForIdleSync()
-        return waitForSpatialTask(
-            description = "Resizable MainPanelAndTaskWindowLeashNode ready",
-            activity = sessionRule.activity,
-            timeout = SCENE_TIMEOUT,
-        ) { task ->
-            val node =
-                task.mainWindowLeash?.takeIf { it.isRendered && it.isResizable }
-                    ?: return@waitForSpatialTask null
-            if (expectedSize == null) {
-                return@waitForSpatialTask node
-            }
-            val surfaceBounds = node.effectiveSurfaceBoundsInMeters
-            val boundsMatch =
-                if (surfaceBounds != null) {
-                    abs(surfaceBounds.x - expectedSize.width) <= EXTENTS_SETTLE_TOLERANCE &&
-                        abs(surfaceBounds.y - expectedSize.height) <= EXTENTS_SETTLE_TOLERANCE
-                } else {
-                    val extents = node.worldExtents ?: return@waitForSpatialTask null
-                    val sx = if (abs(node.scale.x) > 1e-6f) node.scale.x else 1f
-                    val sy = if (abs(node.scale.y) > 1e-6f) node.scale.y else 1f
-                    abs(extents.x - expectedSize.width * sx) <= EXTENTS_SETTLE_TOLERANCE &&
-                        abs(extents.y - expectedSize.height * sy) <= EXTENTS_SETTLE_TOLERANCE
-                }
-            val brAffordance =
-                node.resizeAffordanceNodes.firstOrNull {
-                    it.name.contains("BottomRight", ignoreCase = true)
-                }
-            val affordanceMatches =
-                if (brAffordance != null && brAffordance.worldExtents != null) {
-                    val localBr = node.transformPointFromWorld(brAffordance.position)
-                    abs(localBr.x - (expectedSize.width / 2f)) <= 0.12f &&
-                        abs(localBr.y + (expectedSize.height / 2f)) <= 0.12f
-                } else {
-                    true
-                }
-            if (boundsMatch && affordanceMatches) node else null
-        }
+        return checkNotNull(
+            waitForSpatialScene(
+                description = "Resizable MainPanelAndTaskWindowLeashNode ready",
+                timeout = SCENE_TIMEOUT,
+                select = { scene ->
+                    scene.findTaskByActivity(sessionRule.activity)?.findNode {
+                        it.name == MAIN_PANEL_NODE_NAME
+                    }
+                },
+                until = { node ->
+                    if (
+                        node == null ||
+                            !node.isVisible ||
+                            !node.isResizable ||
+                            node.worldExtents == null
+                    ) {
+                        false
+                    } else if (expectedSize == null) {
+                        true
+                    } else {
+                        val surfaceBounds = node.effectiveSurfaceBoundsInMeters
+                        val boundsMatch =
+                            if (surfaceBounds != null) {
+                                abs(surfaceBounds.x - expectedSize.width) <=
+                                    EXTENTS_SETTLE_TOLERANCE &&
+                                    abs(surfaceBounds.y - expectedSize.height) <=
+                                        EXTENTS_SETTLE_TOLERANCE
+                            } else {
+                                val extents = node.worldExtents ?: return@waitForSpatialScene false
+                                val sx = if (abs(node.scale.x) > 1e-6f) node.scale.x else 1f
+                                val sy = if (abs(node.scale.y) > 1e-6f) node.scale.y else 1f
+                                abs(extents.x - expectedSize.width * sx) <=
+                                    EXTENTS_SETTLE_TOLERANCE &&
+                                    abs(extents.y - expectedSize.height * sy) <=
+                                        EXTENTS_SETTLE_TOLERANCE
+                            }
+                        val brAffordance =
+                            node.resizeAffordanceNodes.firstOrNull {
+                                it.name.contains("BottomRight", ignoreCase = true)
+                            }
+                        val affordanceMatches =
+                            if (brAffordance != null && brAffordance.worldExtents != null) {
+                                val localBr = node.transformPointFromWorld(brAffordance.position)
+                                abs(localBr.x - (expectedSize.width / 2f)) <= 0.12f &&
+                                    abs(localBr.y + (expectedSize.height / 2f)) <= 0.12f
+                            } else {
+                                true
+                            }
+                        boundsMatch && affordanceMatches
+                    }
+                },
+            )
+        )
     }
 
     private fun assertAspectRatioPreserved(
@@ -1834,50 +1875,59 @@ class ResizableComponentTest {
         expectedSize: FloatSize2d? = null,
         predicate: (SnapshotXrSpace) -> Boolean = { true },
     ): SnapshotXrSpace =
-        waitForSpatialTask(
-            description = "Resizable panel SnapshotXrSpace '$panelName' ready",
-            activity = sessionRule.activity,
-            timeout = SCENE_TIMEOUT,
-        ) { task ->
-            val node =
-                task.findNode {
-                    it.name == panelName &&
-                        it.isEmbeddedWindowLeash &&
-                        it.isRendered &&
-                        it.isResizable
-                } ?: return@waitForSpatialTask null
-            if (!predicate(node)) return@waitForSpatialTask null
-            if (expectedSize == null) return@waitForSpatialTask node
-            val extents = node.worldExtents ?: return@waitForSpatialTask null
-            val sx = if (abs(node.scale.x) > 1e-6f) node.scale.x else 1f
-            val sy = if (abs(node.scale.y) > 1e-6f) node.scale.y else 1f
-            if (
-                abs(extents.x - expectedSize.width * sx) <= EXTENTS_SETTLE_TOLERANCE &&
-                    abs(extents.y - expectedSize.height * sy) <= EXTENTS_SETTLE_TOLERANCE
-            ) {
-                node
-            } else {
-                null
-            }
-        }
+        checkNotNull(
+            waitForSpatialScene(
+                description = "Resizable panel SnapshotXrSpace '$panelName' ready",
+                timeout = SCENE_TIMEOUT,
+                select = { scene ->
+                    scene.findTaskByActivity(sessionRule.activity)?.findNode {
+                        it.name == panelName &&
+                            it.isEmbeddedWindowLeash &&
+                            it.isVisible &&
+                            it.worldExtents != null &&
+                            it.isResizable
+                    }
+                },
+                until = { node ->
+                    if (node == null || !predicate(node)) {
+                        false
+                    } else if (expectedSize == null) {
+                        true
+                    } else {
+                        val extents = node.worldExtents ?: return@waitForSpatialScene false
+                        val sx = if (abs(node.scale.x) > 1e-6f) node.scale.x else 1f
+                        val sy = if (abs(node.scale.y) > 1e-6f) node.scale.y else 1f
+                        abs(extents.x - expectedSize.width * sx) <= EXTENTS_SETTLE_TOLERANCE &&
+                            abs(extents.y - expectedSize.height * sy) <= EXTENTS_SETTLE_TOLERANCE
+                    }
+                },
+            )
+        )
 
     private fun waitForResizableSurfaceNode(
         predicate: (SnapshotXrSpace) -> Boolean = { true }
     ): SnapshotXrSpace =
-        waitForSpatialTask(
-            description = "Resizable SurfaceEntity parent SnapshotXrSpace ready",
-            activity = sessionRule.activity,
-            timeout = SCENE_TIMEOUT,
-        ) { task ->
-            val subspace = task.findNode { it.name.startsWith(SURFACE_ENTITY_SUBSPACE_PREFIX) }
-            subspace?.parent?.takeIf { parentNode ->
-                parentNode.isVisible &&
-                    parentNode.isResizable &&
-                    (!isProtoSceneCaptureEnabled ||
-                        (parentNode.worldExtents?.let { it.x > 0f && it.y > 0f } == true)) &&
-                    predicate(parentNode)
-            }
-        }
+        checkNotNull(
+            waitForSpatialScene(
+                description = "Resizable SurfaceEntity parent SnapshotXrSpace ready",
+                timeout = SCENE_TIMEOUT,
+                select = { scene ->
+                    val task = scene.findTaskByActivity(sessionRule.activity)
+                    val subspace = task?.findNode {
+                        it.name.startsWith(SURFACE_ENTITY_SUBSPACE_PREFIX)
+                    }
+                    subspace?.parent
+                },
+                until = { parentNode ->
+                    parentNode != null &&
+                        parentNode.isVisible &&
+                        parentNode.isResizable &&
+                        (!isProtoSceneCaptureEnabled ||
+                            (parentNode.worldExtents?.let { it.x > 0f && it.y > 0f } == true)) &&
+                        predicate(parentNode)
+                },
+            )
+        )
 
     // Level 2 verification only: SDK entity properties and ResizeEvent callbacks across settle.
     private fun assertNoResizeAcrossSettleWindow(
@@ -1915,19 +1965,22 @@ class ResizableComponentTest {
         val deadline = TimeSource.Monotonic.markNow() + SETTLE_WINDOW
         var cleanPolls = 0
 
-        waitUntilSpatialTask(
+        waitForSpatialScene(
             description = "Panel requestedAlpha remains visible during active resize",
-            activity = sessionRule.activity,
             timeout = NO_OP_POLL_TIMEOUT,
             pollInterval = NO_OP_POLL_INTERVAL,
-        ) { task ->
-            val node =
-                task.findNode { it.name == panelName && it.isEmbeddedWindowLeash }
-                    ?: return@waitUntilSpatialTask false
-            assertThat(node.requestedAlphaOrDefault(0f)).isAtLeast(ALPHA_VISIBLE_THRESHOLD)
-            cleanPolls += 1
-            cleanPolls >= SETTLE_POLL_COUNT && TimeSource.Monotonic.markNow() >= deadline
-        }
+            select = { scene ->
+                scene.findTaskByActivity(sessionRule.activity)?.findNode {
+                    it.name == panelName && it.isEmbeddedWindowLeash
+                }
+            },
+            until = { node ->
+                if (node == null) return@waitForSpatialScene false
+                assertThat(node.requestedAlphaOrDefault(0f)).isAtLeast(ALPHA_VISIBLE_THRESHOLD)
+                cleanPolls += 1
+                cleanPolls >= SETTLE_POLL_COUNT && TimeSource.Monotonic.markNow() >= deadline
+            },
+        )
     }
 
     private fun SnapshotXrSpace.requestedAlphaOrDefault(defaultAlpha: Float): Float =

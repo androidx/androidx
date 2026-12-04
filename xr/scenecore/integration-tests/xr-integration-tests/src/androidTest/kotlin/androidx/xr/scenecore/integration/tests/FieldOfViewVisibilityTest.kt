@@ -426,11 +426,11 @@ class FieldOfViewVisibilityTest {
         waitForSpatialScene(
             description = "$ENVIRONMENT_GEOMETRY_NODE_NAME to be attached and visible",
             timeout = ENVIRONMENT_GEOMETRY_TIMEOUT,
-        ) { scene ->
-            findEnvironmentGeometryNodes(scene).firstOrNull {
-                it.id !in previousGeometryNodeIds && it.isVisible
-            }
-        }
+            select = { scene ->
+                findEnvironmentGeometryNodes(scene).filter { it.id !in previousGeometryNodeIds }
+            },
+            until = { nodes -> nodes.any { it.isVisible } },
+        )
     }
 
     private companion object {

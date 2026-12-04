@@ -75,7 +75,7 @@ import androidx.xr.testutils.XrDeviceTest
 import androidx.xr.testutils.filterSupportedPermissions
 import androidx.xr.testutils.performSpatialInteraction
 import androidx.xr.testutils.resetSpatialInteraction
-import androidx.xr.testutils.waitForSpatialTask
+import androidx.xr.testutils.waitForSpatialScene
 import com.google.common.truth.Truth.assertThat
 import kotlin.math.abs
 import kotlin.math.asin
@@ -615,12 +615,18 @@ class RotateToLookAtUserTest {
     }
 
     private fun waitForMovablePanelCpmNode(): SnapshotXrSpace =
-        waitForSpatialTask(
-            description = "movable embedded panel with bounds ready for interaction",
-            activity = composeTestRule.sessionRule.activity,
-        ) { task ->
-            task.embeddedWindowLeashes.firstOrNull { it.isRendered && it.isMovable }
-        }
+        checkNotNull(
+            waitForSpatialScene(
+                description = "movable embedded panel with bounds ready for interaction",
+                select = { scene ->
+                    scene
+                        .findTaskByActivity(composeTestRule.sessionRule.activity)
+                        ?.embeddedWindowLeashes
+                        ?.firstOrNull { it.isVisible && it.isMovable && it.worldExtents != null }
+                },
+                until = { it != null },
+            )
+        )
 
     private fun waitForNodeToFaceUser(tag: String) {
         var lastDiagnostic = "node not found"
