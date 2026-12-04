@@ -115,7 +115,15 @@ private constructor(
             // Otherwise, read it from the native object.
             ?: BrushBehaviorNative.getDeveloperComment(nativePointer)
 
-    /** Constructs a [BrushBehavior] with a list of [TerminalNode]s. */
+    /**
+     * Constructs a [BrushBehavior] with a list of [TerminalNode]s.
+     *
+     * @param terminalNodes An immutable list of the targets that this [BrushBehavior] affects.
+     * @param developerComment A multi-line, human-readable string with a description of this brush
+     *   behavior and its purpose within the brush, with the intended audience being
+     *   designers/developers who are editing the brush definition. This string is not generally
+     *   intended to be displayed to end users.
+     */
     @JvmOverloads
     public constructor(
         // The [terminalNodes] val above is a defensive copy of this parameter.
@@ -127,7 +135,14 @@ private constructor(
         developerComment,
     )
 
-    /** Constructs a [BrushBehavior] with a single [TerminalNode]. */
+    /**
+     * Constructs a [BrushBehavior] with a single [TerminalNode].
+     *
+     * @param developerComment A multi-line, human-readable string with a description of this brush
+     *   behavior and its purpose within the brush, with the intended audience being
+     *   designers/developers who are editing the brush definition. This string is not generally
+     *   intended to be displayed to end users.
+     */
     @JvmOverloads
     public constructor(
         terminalNode: TerminalNode,

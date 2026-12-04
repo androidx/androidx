@@ -531,7 +531,14 @@ private constructor(
             public constructor() :
                 this({ InputModelNative.createSlidingWindowModelWithDefaultParameters() })
 
-            /** Constructs a `SlidingWindowModel` with the given parameters. */
+            /**
+             * Constructs a `SlidingWindowModel` with the given parameters.
+             *
+             * @param windowDurationMillis The duration over which to average together nearby raw
+             *   inputs. Typically this should be somewhere in the 1 ms to 100 ms range.
+             * @param upsamplingFrequencyHz The minimum frequency at which modeled inputs should
+             *   occur, or zero to disable upsampling.
+             */
             public constructor(
                 windowDurationMillis: Long,
                 upsamplingFrequencyHz: Int,

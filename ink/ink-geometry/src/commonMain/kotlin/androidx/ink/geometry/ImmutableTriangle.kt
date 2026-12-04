@@ -19,6 +19,10 @@ package androidx.ink.geometry
 /**
  * An immutable triangle, defined by its three corners [p0], [p1] and [p2] in order. This object is
  * immutable, so it is inherently thread-safe. See [MutableTriangle] for the mutable version.
+ *
+ * @param p0 One of the three points that define the [Triangle].
+ * @param p1 One of the three points that define the [Triangle].
+ * @param p2 One of the three points that define the [Triangle].
  */
 public class ImmutableTriangle(p0: Vec, p1: Vec, p2: Vec) : Triangle() {
 

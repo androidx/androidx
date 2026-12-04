@@ -23,7 +23,11 @@ import androidx.ink.nativeloader.InkInternalOnlyApi
 public class ConstantNode private constructor(nativeAlloc: () -> Long) :
     ValueNode(nativeAlloc, emptyList()) {
 
-    /** Creates a [ConstantNode] that produces a constant output value. */
+    /**
+     * Creates a [ConstantNode] that produces a constant output value.
+     *
+     * @param value The constant value produced by this node.
+     */
     public constructor(value: Float) : this({ ConstantNodeNative.create(value) })
 
     internal companion object {

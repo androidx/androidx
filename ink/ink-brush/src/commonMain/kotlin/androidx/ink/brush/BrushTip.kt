@@ -77,7 +77,28 @@ private constructor(
                 }
         )
 
-    /** Constructs a new [BrushTip] with the given attributes. */
+    /**
+     * Constructs a new [BrushTip] with the given attributes.
+     *
+     * @param scaleX 2D scale used to calculate the initial width of the tip shape relative to the
+     *   brush size prior to applying [slantDegrees] and [rotationDegrees].
+     * @param scaleY 2D scale used to calculate the initial height of the tip shape relative to the
+     *   brush size prior to applying [slantDegrees] and [rotationDegrees].
+     * @param cornerRounding A normalized value in the range [0, 1] that is used to calculate the
+     *   initial radius of curvature for the tip's corners.
+     * @param slantDegrees Angle in degrees used to calculate the initial slant of the tip shape
+     *   prior to applying [rotationDegrees].
+     * @param pinch A unitless parameter in the range [0, 1] that controls the separation between
+     *   two of the shape's corners prior to applying [rotationDegrees].
+     * @param rotationDegrees Angle in degrees specifying the initial rotation of the tip shape
+     *   after applying [scaleX], [scaleY], [pinch], and [slantDegrees].
+     * @param particleGapDistanceScale Parameter controlling emission of particles as a function of
+     *   distance traveled by the stroke inputs.
+     * @param particleGapDurationMillis Parameter controlling emission of particles as a function of
+     *   time elapsed along the stroke.
+     * @param behaviors An immutable list of [BrushBehavior]s that allow dynamic properties of each
+     *   input to augment the tip shape and color.
+     */
     public constructor(
         @FloatRange(from = 0.0, toInclusive = false) scaleX: Float = 1f,
         @FloatRange(from = 0.0, toInclusive = false) scaleY: Float = 1f,

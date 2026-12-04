@@ -29,6 +29,7 @@ private constructor(
     responseCurve: EasingFunction? = null,
 ) : ValueNode(nativeAlloc, listOf(input)) {
 
+    /** The response curve to apply to the input value. */
     public val responseCurve: EasingFunction =
         // If this was constructed in Kotlin, use the passed in EasingFunction.
         responseCurve
