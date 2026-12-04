@@ -51,6 +51,11 @@ public class ZIndexModifierOperation extends DecoratorModifierOperation {
         return mCurrentValue;
     }
 
+    /** Returns true if this z-index is backed by a dynamic variable rather than a constant. */
+    public boolean isVariable() {
+        return Utils.isVariable(mValue);
+    }
+
     /**
      * Evaluates and returns the current z-index (resolving dynamic variables immediately so
      * parent sorting sees the up-to-date value on Frame 1).

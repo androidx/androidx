@@ -41,6 +41,7 @@ import androidx.compose.remote.core.operations.layout.measure.ComponentMeasurePo
 import androidx.compose.remote.core.operations.layout.measure.FlatMeasurePass;
 import androidx.compose.remote.core.operations.layout.measure.Measurable;
 import androidx.compose.remote.core.operations.layout.measure.MeasurePass;
+import androidx.compose.remote.core.operations.layout.modifiers.AlignByModifierOperation;
 import androidx.compose.remote.core.operations.layout.modifiers.ComponentModifiers;
 import androidx.compose.remote.core.operations.layout.utils.DebugLog;
 import androidx.compose.remote.core.operations.utilities.StringSerializer;
@@ -207,23 +208,44 @@ public class RootLayoutComponent extends Component {
             float oldWidth = boundary.getLayoutWidth();
             float oldHeight = boundary.getLayoutHeight();
             boolean oldSelfHidden = boundary.isLayoutSelfHidden();
+            AlignByModifierOperation alignBy =
+                    boundary instanceof LayoutComponent
+                            ? ((LayoutComponent) boundary)
+                                    .getComponentModifiers()
+                                    .getAlignByModifier()
+                            : null;
+            float oldAlign =
+                    alignBy != null ? alignBy.getValue(context.getPaintContext()) : Float.NaN;
 
             // Clear only this boundary's cached constraints (dirty descendants already bypass the
             // cache via mNeedsMeasure == true, while clean siblings retain exact 4-tuple caches).
             measurePass.get(boundary).clearCache();
-            boundary.measure(
-                    context.getPaintContext(),
-                    boundary.getLastMinW(),
-                    boundary.getLastMaxW(),
-                    boundary.getLastMinH(),
-                    boundary.getLastMaxH(),
-                    measurePass);
-            boundary.layout(context, measurePass);
+            float savedViewportWidth = context.mViewportWidth;
+            float savedViewportHeight = context.mViewportHeight;
+            context.mViewportWidth = boundary.getLastViewportWidth();
+            context.mViewportHeight = boundary.getLastViewportHeight();
+            try {
+                boundary.measure(
+                        context.getPaintContext(),
+                        boundary.getLastMinW(),
+                        boundary.getLastMaxW(),
+                        boundary.getLastMinH(),
+                        boundary.getLastMaxH(),
+                        measurePass);
+                boundary.layout(context, measurePass);
+            } finally {
+                context.mViewportWidth = savedViewportWidth;
+                context.mViewportHeight = savedViewportHeight;
+            }
 
+            float newAlign =
+                    alignBy != null ? alignBy.getValue(context.getPaintContext()) : Float.NaN;
+            boolean alignChanged = alignBy != null && Float.compare(oldAlign, newAlign) != 0;
             boolean changed =
                     boundary.getLayoutWidth() != oldWidth
                             || boundary.getLayoutHeight() != oldHeight
-                            || boundary.isLayoutSelfHidden() != oldSelfHidden;
+                            || boundary.isLayoutSelfHidden() != oldSelfHidden
+                            || alignChanged;
             if (changed) {
                 Component p = boundary.getParent();
                 while (p != null && !(p instanceof RootLayoutComponent)) {

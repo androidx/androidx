@@ -112,6 +112,8 @@ public class Component extends PaintOperation
     protected float mLastMaxW = 0f;
     protected float mLastMinH = 0f;
     protected float mLastMaxH = 0f;
+    protected float mLastViewportWidth = 0f;
+    protected float mLastViewportHeight = 0f;
 
     /**
      * Returns true if either the compositional ({@link #mComponentAnimation}) or legacy ({@link
@@ -176,6 +178,20 @@ public class Component extends PaintOperation
 
     public float getLastMinH() {
         return mLastMinH;
+    }
+
+    /** Records the incoming scroll viewport dimensions active when measuring this component. */
+    public void recordLastViewport(float viewportWidth, float viewportHeight) {
+        mLastViewportWidth = viewportWidth;
+        mLastViewportHeight = viewportHeight;
+    }
+
+    public float getLastViewportWidth() {
+        return mLastViewportWidth;
+    }
+
+    public float getLastViewportHeight() {
+        return mLastViewportHeight;
     }
 
     public float getLastMaxH() {

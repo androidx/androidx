@@ -512,8 +512,11 @@ public class CoreText extends LayoutManager implements VariableSupport, Accessib
             context.setGraphicsLayer(mCachedAttributes);
         }
         mComponentModifiers.paint(context);
-        float tx = mPaddingLeft;
-        float ty = mPaddingTop;
+        float[] contentFrame = resolveContentFrame(remoteContext);
+        float tx = contentFrame[0];
+        float ty = contentFrame[1];
+        float contentW = contentFrame[2];
+        float contentH = contentFrame[3];
         context.translate(tx, ty);
 
         // -------------------------------------- //
@@ -549,7 +552,6 @@ public class CoreText extends LayoutManager implements VariableSupport, Accessib
             return;
         }
         int length = mCachedString.length();
-        float contentW = mWidth - mPaddingLeft - mPaddingRight;
         float px = 0f;
         switch (mTextAlignValue) {
             case TEXT_ALIGN_CENTER:
@@ -568,11 +570,7 @@ public class CoreText extends LayoutManager implements VariableSupport, Accessib
         if (mComputedTextLayout != null) {
             context.save();
             if (mOverflow != OVERFLOW_VISIBLE) {
-                context.clipRect(
-                        0f,
-                        0f,
-                        contentW,
-                        mHeight - mPaddingTop - mPaddingBottom);
+                context.clipRect(0f, 0f, contentW, contentH);
             }
             context.translate(getScrollX() + px, getScrollY());
             context.drawComplexText(mComputedTextLayout);
@@ -581,11 +579,7 @@ public class CoreText extends LayoutManager implements VariableSupport, Accessib
             px += mTextX;
             if (mOverflow != OVERFLOW_VISIBLE || mTextW > contentW) {
                 context.save();
-                context.clipRect(
-                        0f,
-                        0f,
-                        contentW,
-                        mHeight - mPaddingTop - mPaddingBottom);
+                context.clipRect(0f, 0f, contentW, contentH);
                 context.translate(getScrollX(), getScrollY());
                 context.drawTextRun(mTextId, 0, length, 0, 0, px, mTextY, false);
                 context.restore();
@@ -945,6 +939,13 @@ public class CoreText extends LayoutManager implements VariableSupport, Accessib
         }
         mPaint.setColor(mColorValue);
         context.replacePaint(mPaint);
+        if (horizontal && !isMax && mMaxLines > 1) {
+            float maxWordW = measureMaxWordWidth(context, bounds);
+            context.restorePaint();
+            mComputedTextLayout = savedLayout;
+            mBaseline = savedBaseline;
+            return maxWordW;
+        }
         float maxW = horizontal ? Float.MAX_VALUE : crossAvailable;
         float maxH = horizontal ? crossAvailable : Float.MAX_VALUE;
         textLayout(context, maxW, maxH, bounds);
@@ -953,6 +954,35 @@ public class CoreText extends LayoutManager implements VariableSupport, Accessib
         mBaseline = savedBaseline;
         float result = horizontal ? (bounds[2] - bounds[0]) : (bounds[3] - bounds[1]);
         return result > 0f && result <= Float.MAX_VALUE ? result : 0f;
+    }
+
+    /**
+     * Computes the widest whitespace-delimited word for {@code IntrinsicSize.Min} width on
+     * wrapping multi-line text, matching Compose's longest-unbreakable-word intrinsic width.
+     */
+    private float measureMaxWordWidth(
+            @NonNull PaintContext context, float @NonNull [] bounds) {
+        float maxWordW = 0f;
+        int len = mCachedString.length();
+        int i = 0;
+        int flags = PaintContext.TEXT_MEASURE_FONT_HEIGHT | PaintContext.TEXT_MEASURE_SPACES;
+        while (i < len) {
+            while (i < len && Character.isWhitespace(mCachedString.charAt(i))) {
+                i++;
+            }
+            int start = i;
+            while (i < len && !Character.isWhitespace(mCachedString.charAt(i))) {
+                i++;
+            }
+            if (i > start) {
+                context.getTextBounds(mTextId, start, i, flags, bounds);
+                float w = bounds[2] - bounds[0];
+                if (w > maxWordW && w <= Float.MAX_VALUE) {
+                    maxWordW = w;
+                }
+            }
+        }
+        return maxWordW;
     }
 
     @Override

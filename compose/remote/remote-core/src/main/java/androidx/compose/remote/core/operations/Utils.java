@@ -190,6 +190,14 @@ public class Utils {
     }
 
     /**
+     * Returns true if {@code v} is a NaN-encoded variable or system-global ID (non-zero payload),
+     * distinguishing encoded IDs from plain {@link Float#NaN}.
+     */
+    public static boolean isNanId(float v) {
+        return Float.isNaN(v) && idFromNan(v) != 0;
+    }
+
+    /**
      * Is a variable Allowed int calculation and references.
      *
      * @param v

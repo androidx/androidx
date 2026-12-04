@@ -61,15 +61,23 @@ public class PaddingModifierOperation extends Operation
         mParent = parent;
     }
 
+    private static float sanitizeValue(float v) {
+        return (v > 0f && v <= Float.MAX_VALUE) ? v : 0f;
+    }
+
+    private static float sanitizeRaw(float v) {
+        return Utils.isNanId(v) ? v : sanitizeValue(v);
+    }
+
     public PaddingModifierOperation(float left, float top, float right, float bottom) {
-        this.mLeft = left;
-        this.mTop = top;
-        this.mRight = right;
-        this.mBottom = bottom;
-        this.mLeftValue = left;
-        this.mTopValue = top;
-        this.mRightValue = right;
-        this.mBottomValue = bottom;
+        this.mLeft = sanitizeRaw(left);
+        this.mTop = sanitizeRaw(top);
+        this.mRight = sanitizeRaw(right);
+        this.mBottom = sanitizeRaw(bottom);
+        this.mLeftValue = sanitizeValue(this.mLeft);
+        this.mTopValue = sanitizeValue(this.mTop);
+        this.mRightValue = sanitizeValue(this.mRight);
+        this.mBottomValue = sanitizeValue(this.mBottom);
     }
 
     public float getLeft() {
@@ -109,19 +117,23 @@ public class PaddingModifierOperation extends Operation
     }
 
     public void setLeft(float left) {
-        this.mLeftValue = mLeft = left;
+        this.mLeft = sanitizeRaw(left);
+        this.mLeftValue = sanitizeValue(this.mLeft);
     }
 
     public void setTop(float top) {
-        this.mTopValue = mTop = top;
+        this.mTop = sanitizeRaw(top);
+        this.mTopValue = sanitizeValue(this.mTop);
     }
 
     public void setRight(float right) {
-        this.mRightValue = mRight = right;
+        this.mRight = sanitizeRaw(right);
+        this.mRightValue = sanitizeValue(this.mRight);
     }
 
     public void setBottom(float bottom) {
-        this.mBottomValue = mBottom = bottom;
+        this.mBottom = sanitizeRaw(bottom);
+        this.mBottomValue = sanitizeValue(this.mBottom);
     }
 
     @Override
@@ -198,10 +210,10 @@ public class PaddingModifierOperation extends Operation
     public static void apply(
             @NonNull WireBuffer buffer, float left, float top, float right, float bottom) {
         buffer.start(Operations.MODIFIER_PADDING);
-        buffer.writeFloat(left);
-        buffer.writeFloat(top);
-        buffer.writeFloat(right);
-        buffer.writeFloat(bottom);
+        buffer.writeFloat(sanitizeRaw(left));
+        buffer.writeFloat(sanitizeRaw(top));
+        buffer.writeFloat(sanitizeRaw(right));
+        buffer.writeFloat(sanitizeRaw(bottom));
     }
 
     /**
@@ -270,18 +282,22 @@ public class PaddingModifierOperation extends Operation
         float prevT = mTopValue;
         float prevR = mRightValue;
         float prevB = mBottomValue;
-        mLeftValue = Float.isNaN(mLeft) ? context.getFloat(Utils.idFromNan(mLeft)) : mLeft;
-        mTopValue = Float.isNaN(mTop) ? context.getFloat(Utils.idFromNan(mTop)) : mTop;
-        mRightValue = Float.isNaN(mRight) ? context.getFloat(Utils.idFromNan(mRight)) : mRight;
-        mBottomValue = Float.isNaN(mBottom) ? context.getFloat(Utils.idFromNan(mBottom)) : mBottom;
+        float left = Float.isNaN(mLeft) ? context.getFloat(Utils.idFromNan(mLeft)) : mLeft;
+        float top = Float.isNaN(mTop) ? context.getFloat(Utils.idFromNan(mTop)) : mTop;
+        float right = Float.isNaN(mRight) ? context.getFloat(Utils.idFromNan(mRight)) : mRight;
+        float bottom = Float.isNaN(mBottom) ? context.getFloat(Utils.idFromNan(mBottom)) : mBottom;
 
         if (context.getDensityBehavior() == CoreDocument.DENSITY_BEHAVIOR_DP) {
             float density = context.getDensity();
-            mLeftValue *= density;
-            mTopValue *= density;
-            mRightValue *= density;
-            mBottomValue *= density;
+            left *= density;
+            top *= density;
+            right *= density;
+            bottom *= density;
         }
+        mLeftValue = sanitizeValue(left);
+        mTopValue = sanitizeValue(top);
+        mRightValue = sanitizeValue(right);
+        mBottomValue = sanitizeValue(bottom);
         boolean compositional = LayoutManager.isCompositionalMeasure(context);
         if (compositional
                 && mParent != null

@@ -478,11 +478,15 @@ public class FlowLayout extends RowLayout {
             @NonNull MeasurePass measure,
             @Nullable Size outTotal) {
         int rowCount = segmentComponentsCompositional(context, maxRowWidth, maxRowHeight, measure);
+        if (mCompositionalRowHeights == null || mCompositionalRowHeights.length < rowCount) {
+            mCompositionalRowHeights = new float[rowCount];
+        }
         float totalW = 0f;
         float totalH = 0f;
         for (int i = 0; i < rowCount; i++) {
             ArrayList<Component> row = mCompositionalRowPool.get(i);
             if (row.isEmpty()) {
+                mCompositionalRowHeights[i] = 0f;
                 continue;
             }
             mCompositionalRowSize.clear();
@@ -500,8 +504,10 @@ public class FlowLayout extends RowLayout {
                     measure,
                     mCompositionalRowSize,
                     /* honorExistingOverride= */ true);
+            float rowH = mCompositionalRowSize.getHeight();
+            mCompositionalRowHeights[i] = rowH;
             totalW = Math.max(totalW, mCompositionalRowSize.getWidth());
-            totalH += mCompositionalRowSize.getHeight();
+            totalH += rowH;
         }
         if (outTotal != null) {
             outTotal.setWidth(totalW);
@@ -530,18 +536,6 @@ public class FlowLayout extends RowLayout {
         outSize.setHeight(finalH);
     }
 
-    private static float computeMeasuredRowHeight(
-            @NonNull ArrayList<Component> row, @NonNull MeasurePass measure) {
-        float h = 0f;
-        for (int i = 0; i < row.size(); i++) {
-            ComponentMeasure cm = measure.get(row.get(i));
-            if (!cm.isGone()) {
-                h = Math.max(h, cm.getH());
-            }
-        }
-        return h;
-    }
-
     @Override
     public void placeChildrenCompositional(
             @NonNull PaintContext context,
@@ -562,13 +556,8 @@ public class FlowLayout extends RowLayout {
                             context, innerWidth, innerWidth, innerHeight, measure, null);
         }
         float rowsHeight = 0f;
-        if (mCompositionalRowHeights == null || mCompositionalRowHeights.length < rowCount) {
-            mCompositionalRowHeights = new float[rowCount];
-        }
         for (int i = 0; i < rowCount; i++) {
-            float rowHeight = computeMeasuredRowHeight(mCompositionalRowPool.get(i), measure);
-            mCompositionalRowHeights[i] = rowHeight;
-            rowsHeight += rowHeight;
+            rowsHeight += mCompositionalRowHeights[i];
         }
         float posY = 0f;
         if (mVerticalPositioning == RowLayout.CENTER) {

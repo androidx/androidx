@@ -421,7 +421,9 @@ public class FitBoxLayout extends LayoutManager {
                                     || c.hasVerticalScroll()
                                     || childModifiers.getLayoutContentHeight() <= maxHeight;
                     boolean fits =
-                            (unboundedW || m.getW() <= maxWidth)
+                            !m.isSelfHidden()
+                                    && !m.isGone()
+                                    && (unboundedW || m.getW() <= maxWidth)
                                     && (unboundedH || m.getH() <= maxHeight)
                                     && contentFitsW
                                     && contentFitsH;
