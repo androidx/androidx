@@ -9,13 +9,11 @@ package androidx.glance.adaptive.core {
   }
 
   public final class WidgetInstanceInfo {
-    ctor @BytecodeOnly public WidgetInstanceInfo(String!, String!, android.os.Bundle!, androidx.collection.ObjectIntMap!, int, kotlin.jvm.internal.DefaultConstructorMarker!);
-    ctor public WidgetInstanceInfo(String widgetName, String widgetId, optional android.os.Bundle options, optional androidx.collection.ObjectIntMap<androidx.glance.adaptive.core.selection.GlanceSurface> placementsPerSurface);
-    method @InaccessibleFromKotlin public android.os.Bundle getOptions();
+    ctor @BytecodeOnly public WidgetInstanceInfo(String!, String!, androidx.collection.ObjectIntMap!, int, kotlin.jvm.internal.DefaultConstructorMarker!);
+    ctor public WidgetInstanceInfo(String widgetName, String widgetId, optional androidx.collection.ObjectIntMap<androidx.glance.adaptive.core.selection.GlanceSurface> placementsPerSurface);
     method @InaccessibleFromKotlin public androidx.collection.ObjectIntMap<androidx.glance.adaptive.core.selection.GlanceSurface> getPlacementsPerSurface();
     method @InaccessibleFromKotlin public String getWidgetId();
     method @InaccessibleFromKotlin public String getWidgetName();
-    property public android.os.Bundle options;
     property public androidx.collection.ObjectIntMap<androidx.glance.adaptive.core.selection.GlanceSurface> placementsPerSurface;
     property public String widgetId;
     property public String widgetName;

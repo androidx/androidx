@@ -16,12 +16,10 @@
 
 package androidx.glance.adaptive.core
 
-import android.os.Bundle
 import androidx.collection.MutableObjectIntMap
 import androidx.collection.ObjectIntMap
 import androidx.collection.emptyObjectIntMap
 import androidx.glance.adaptive.core.selection.GlanceSurface
-import androidx.glance.adaptive.core.util.BundleUtils
 
 /**
  * Information representing an active placed widget instance across host display surfaces.
@@ -39,16 +37,13 @@ import androidx.glance.adaptive.core.util.BundleUtils
  * @property widgetName Identifier of the widget definition.
  * @property widgetId Identifier for this logical widget instance, which may be shared across
  *   multiple placements.
- * @property options User configuration options and metadata stored for this widget instance.
  * @property placementsPerSurface Map of host [GlanceSurface] to active placement count.
  */
 public class WidgetInstanceInfo(
     public val widgetName: String,
     public val widgetId: String,
-    options: Bundle = Bundle(),
     placementsPerSurface: ObjectIntMap<GlanceSurface> = emptyObjectIntMap(),
 ) {
-    public val options: Bundle = Bundle(options)
     public val placementsPerSurface: ObjectIntMap<GlanceSurface> =
         if (placementsPerSurface is MutableObjectIntMap) {
             MutableObjectIntMap<GlanceSurface>(placementsPerSurface.size).apply {
@@ -65,7 +60,6 @@ public class WidgetInstanceInfo(
         if (widgetName != other.widgetName) return false
         if (widgetId != other.widgetId) return false
         if (!arePlacementsEqual(placementsPerSurface, other.placementsPerSurface)) return false
-        if (!BundleUtils.areBundlesEqual(options, other.options)) return false
 
         return true
     }
@@ -87,7 +81,6 @@ public class WidgetInstanceInfo(
     override fun hashCode(): Int {
         var result = widgetName.hashCode()
         result = 31 * result + widgetId.hashCode()
-        result = 31 * result + BundleUtils.bundleHashCode(options)
         result = 31 * result + placementsHashCode(placementsPerSurface)
         return result
     }
@@ -104,7 +97,6 @@ public class WidgetInstanceInfo(
         return "WidgetInstanceInfo(" +
             "widgetName='$widgetName', " +
             "widgetId='$widgetId', " +
-            "options=$options, " +
             "placementsPerSurface=$placementsPerSurface" +
             ")"
     }

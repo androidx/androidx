@@ -77,13 +77,13 @@ class RequestPinCallbackReceiverTest {
                 /* flags= */ 0,
             )
 
-        // Otherwise other apps could change the options of this app's widgets through it.
+        // Otherwise other apps could change the widgetId of this app's widgets through it.
         assertThat(receiverInfo.exported).isFalse()
     }
 
     @Test
     fun createCallback_createsMutableBroadcastToReceiver() {
-        val callback = RequestPinCallbackReceiver.createCallback(context, widgetIdOptions("id"))
+        val callback = RequestPinCallbackReceiver.createCallback(context, "id")
 
         val shadowCallback = shadowOf(callback)
         assertThat(shadowCallback.isBroadcast).isTrue()
@@ -97,8 +97,8 @@ class RequestPinCallbackReceiverTest {
     fun createCallback_keepsConcurrentRequestsApart() {
         bindWidget(appWidgetId = 701)
         bindWidget(appWidgetId = 702)
-        val first = RequestPinCallbackReceiver.createCallback(context, widgetIdOptions("first"))
-        val second = RequestPinCallbackReceiver.createCallback(context, widgetIdOptions("second"))
+        val first = RequestPinCallbackReceiver.createCallback(context, "first")
+        val second = RequestPinCallbackReceiver.createCallback(context, "second")
 
         deliver(first, appWidgetId = 701)
         deliver(second, appWidgetId = 702)
@@ -108,15 +108,13 @@ class RequestPinCallbackReceiverTest {
     }
 
     @Test
-    fun onReceive_storesRequestedOptionsForRerender() {
+    fun onReceive_storesRequestedWidgetIdForRerender() {
         bindWidget(appWidgetId = 711)
-        val options = widgetIdOptions("instance_1").apply { putString("config_key", "value") }
 
-        deliver(RequestPinCallbackReceiver.createCallback(context, options), appWidgetId = 711)
+        deliver(RequestPinCallbackReceiver.createCallback(context, "instance_1"), appWidgetId = 711)
 
         val stored = storedOptions(appWidgetId = 711)
         assertThat(stored.widgetId).isEqualTo("instance_1")
-        assertThat(stored.getString("config_key")).isEqualTo("value")
         // Lookups see the requested widgetId immediately, and the widget is updated by an
         // explicit update carrying the pending token.
         assertThat(WidgetOptionsCache.getCachedWidgetId(711)).isEqualTo("instance_1")
@@ -132,7 +130,7 @@ class RequestPinCallbackReceiverTest {
     @Test
     fun onReceive_withoutAppWidgetId_logsErrorAndStoresNothing() {
         deliver(
-            RequestPinCallbackReceiver.createCallback(context, widgetIdOptions("instance_1")),
+            RequestPinCallbackReceiver.createCallback(context, "instance_1"),
             appWidgetId = null,
         )
 
@@ -141,7 +139,7 @@ class RequestPinCallbackReceiverTest {
     }
 
     @Test
-    fun onReceive_whenWriteFailsTwiceThenSucceeds_storesOptionsAndSendsOneUpdate() {
+    fun onReceive_whenWriteFailsTwiceThenSucceeds_storesWidgetIdAndSendsOneUpdate() {
         bindWidget(appWidgetId = 721)
         val failure = RuntimeException("Simulated IPC failure")
         doThrow(failure)
@@ -151,7 +149,7 @@ class RequestPinCallbackReceiverTest {
             .updateAppWidgetOptions(eq(721), any())
 
         deliver(
-            RequestPinCallbackReceiver.createCallback(context, widgetIdOptions("instance_1")),
+            RequestPinCallbackReceiver.createCallback(context, "instance_1"),
             appWidgetId = 721,
         )
 
@@ -165,20 +163,18 @@ class RequestPinCallbackReceiverTest {
     }
 
     @Test
-    fun onReceive_whenWriteFailsOnceThenSucceeds_storesOptionsAndSendsUpdate() {
+    fun onReceive_whenWriteFailsOnceThenSucceeds_storesWidgetIdAndSendsUpdate() {
         bindWidget(appWidgetId = 722)
         doThrow(RuntimeException("Simulated IPC failure"))
             .doCallRealMethod()
             .whenever(appWidgetManager)
             .updateAppWidgetOptions(eq(722), any())
-        val options = widgetIdOptions("instance_1").apply { putString("config_key", "value") }
 
-        deliver(RequestPinCallbackReceiver.createCallback(context, options), appWidgetId = 722)
+        deliver(RequestPinCallbackReceiver.createCallback(context, "instance_1"), appWidgetId = 722)
 
         verify(appWidgetManager, times(2)).updateAppWidgetOptions(eq(722), any())
         val stored = storedOptions(appWidgetId = 722)
         assertThat(stored.widgetId).isEqualTo("instance_1")
-        assertThat(stored.getString("config_key")).isEqualTo("value")
         assertThat(WidgetOptionsCache.getCachedWidgetId(722)).isEqualTo("instance_1")
         assertThat(sentUpdates()).hasSize(1)
         assertThat(errorLogs()).isEmpty()
@@ -193,7 +189,7 @@ class RequestPinCallbackReceiverTest {
             .updateAppWidgetOptions(eq(731), any())
 
         deliver(
-            RequestPinCallbackReceiver.createCallback(context, widgetIdOptions("instance_1")),
+            RequestPinCallbackReceiver.createCallback(context, "instance_1"),
             appWidgetId = 731,
         )
 
@@ -219,7 +215,7 @@ class RequestPinCallbackReceiverTest {
         doCallRealMethod().doReturn(null).whenever(appWidgetManager).getAppWidgetInfo(741)
 
         deliver(
-            RequestPinCallbackReceiver.createCallback(context, widgetIdOptions("instance_1")),
+            RequestPinCallbackReceiver.createCallback(context, "instance_1"),
             appWidgetId = 741,
         )
 
@@ -233,7 +229,7 @@ class RequestPinCallbackReceiverTest {
     fun onReceive_whenWidgetRemovedBeforeCallback_storesNothingAndSetsNoMarker() {
         // appWidgetId 742 is not bound.
         deliver(
-            RequestPinCallbackReceiver.createCallback(context, widgetIdOptions("instance_1")),
+            RequestPinCallbackReceiver.createCallback(context, "instance_1"),
             appWidgetId = 742,
         )
 
@@ -243,7 +239,7 @@ class RequestPinCallbackReceiverTest {
     }
 
     @Test
-    fun onReceive_withoutOptions_logsErrorAndStoresNothing() {
+    fun onReceive_withoutWidgetId_logsErrorAndStoresNothing() {
         bindWidget(appWidgetId = 751)
 
         RequestPinCallbackReceiver(
@@ -273,7 +269,7 @@ class RequestPinCallbackReceiverTest {
 
         val receiver =
             deliverAsBroadcast(
-                RequestPinCallbackReceiver.createCallback(context, widgetIdOptions("instance_1")),
+                RequestPinCallbackReceiver.createCallback(context, "instance_1"),
                 appWidgetId = 761,
             )
 
@@ -291,7 +287,7 @@ class RequestPinCallbackReceiverTest {
 
         val receiver =
             deliverAsBroadcast(
-                RequestPinCallbackReceiver.createCallback(context, widgetIdOptions("instance_1")),
+                RequestPinCallbackReceiver.createCallback(context, "instance_1"),
                 appWidgetId = 762,
             )
 
@@ -310,7 +306,7 @@ class RequestPinCallbackReceiverTest {
 
         val receiver =
             deliverAsBroadcast(
-                RequestPinCallbackReceiver.createCallback(context, widgetIdOptions("instance_1")),
+                RequestPinCallbackReceiver.createCallback(context, "instance_1"),
                 appWidgetId = 763,
             )
 

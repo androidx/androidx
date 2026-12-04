@@ -17,7 +17,6 @@
 package androidx.glance.adaptive.appwidget
 
 import android.app.Activity
-import android.os.Bundle
 import androidx.glance.adaptive.core.GlanceAdaptiveWidgetDelegate
 import androidx.glance.adaptive.core.GlanceAdaptiveWidgetManager
 import androidx.glance.adaptive.core.templates.GlanceAdaptiveTemplate
@@ -52,7 +51,6 @@ internal interface GlanceAdaptiveAppWidgetDelegate : GlanceAdaptiveWidgetDelegat
      *   to use a generated one. It must not be blank.
      * @param initialData The declarative template data payload to render as the preview shown while
      *   the launcher asks the user to confirm, if any.
-     * @param options The configuration options to store in the options of the pinned widget.
      * @return true if the request was handed to the launcher, false otherwise.
      * @throws IllegalArgumentException if [widgetId] is blank, if [widgetName] cannot be resolved
      *   (see [GlanceAdaptiveWidgetReceiver.widgetName]), or if its provider cannot be placed on the
@@ -64,25 +62,23 @@ internal interface GlanceAdaptiveAppWidgetDelegate : GlanceAdaptiveWidgetDelegat
         widgetName: String,
         widgetId: String?,
         initialData: GlanceAdaptiveTemplate?,
-        options: Bundle,
     ): Boolean
 
     /**
      * Completes the configuration of the widget being configured by [activity], storing [widgetId]
-     * and [options] in its options, then setting the [Activity.RESULT_OK] result expected by the
-     * host. The result is not set if this throws. This is a blocking call that returns only once
-     * the options are stored and the result is set. The widget is then updated with them, and
-     * lookups see the new widgetId immediately.
+     * on it, then setting the [Activity.RESULT_OK] result expected by the host. The result is not
+     * set if this throws. This is a blocking call that returns only once the identifier is stored
+     * and the result is set. The widget is then updated, and lookups see the new widgetId
+     * immediately.
      *
      * @param activity The configuration [Activity] started with
      *   [android.appwidget.AppWidgetManager.ACTION_APPWIDGET_CONFIGURE].
      * @param widgetId The widget instance String identifier to assign to the configured widget, or
      *   null to keep the one already stored for the widget, or a generated one if there is none. It
      *   must not be blank.
-     * @param options The configuration options to store in the options of the configured widget.
      * @throws IllegalArgumentException if [activity]'s intent does not carry a valid
      *   [android.appwidget.AppWidgetManager.EXTRA_APPWIDGET_ID], if that widget is not a widget of
      *   one of this app's [GlanceAdaptiveWidgetReceiver]s, or if [widgetId] is blank.
      */
-    fun setConfigurationResult(activity: Activity, widgetId: String?, options: Bundle)
+    fun setConfigurationResult(activity: Activity, widgetId: String?)
 }

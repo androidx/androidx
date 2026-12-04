@@ -40,8 +40,8 @@ import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 
 /**
- * Tests the re-render protocol for library writes of a placement's options from outside
- * [GlanceAdaptiveWidgetReceiver]: [updateOptionsAndRerender], the widgetId kept by
+ * Tests the re-render protocol for library writes of a placement's widgetId from outside
+ * [GlanceAdaptiveWidgetReceiver]: [storeWidgetIdAndRerender], the widgetId kept by
  * [GlanceAdaptiveWidgetReceiver.onAppWidgetOptionsChanged] while a write is pending, and the token
  * check of the explicit update in [GlanceAdaptiveWidgetReceiver.onReceive].
  *
@@ -83,13 +83,12 @@ class RerenderProtocolTest {
     }
 
     @Test
-    fun updateOptionsAndRerender_storesOptionsCachesWidgetIdAndSendsUpdateWithToken() {
-        writeForRerender("requested", extra = "config")
+    fun storeWidgetIdAndRerender_storesAndCachesWidgetIdAndSendsUpdateWithToken() {
+        writeForRerender("requested")
 
         val stored = storedOptions()
         assertThat(stored.getString(GlanceAdaptiveWidgetReceiver.EXTRA_WIDGET_ID))
             .isEqualTo("requested")
-        assertThat(stored.getString(EXTRA_CONFIG)).isEqualTo("config")
         assertThat(stored.containsKey(WidgetOptionsCache.EXTRA_RENDER_TOKEN)).isFalse()
         assertThat(WidgetOptionsCache.getCachedWidgetId(APP_WIDGET_ID)).isEqualTo("requested")
 
@@ -141,9 +140,9 @@ class RerenderProtocolTest {
             }
         appWidgetManager.updateAppWidgetOptions(APP_WIDGET_ID, hostOptionsWithSizes)
 
-        writeForRerender("requested", extra = "config")
+        writeForRerender("requested")
 
-        // The broadcast of the write carries the host's sizes merged with the written options, and
+        // The broadcast of the write carries the host's sizes merged with the written widgetId, and
         // matches the cache populated from getAppWidgetOptions before the write.
         deliver(Bundle(hostOptionsWithSizes).apply { putAll(storedOptions()) })
         assertThat(receiver.updateCount).isEqualTo(0)
@@ -190,16 +189,15 @@ class RerenderProtocolTest {
     }
 
     @Test
-    fun staleBroadcastWithoutWidgetIdAfterWrite_doesNotOverwriteStoredOptions() {
+    fun staleBroadcastWithoutWidgetIdAfterWrite_doesNotOverwriteStoredWidgetId() {
         placeWithWidgetId("fallback")
-        writeForRerender("requested", extra = "config")
+        writeForRerender("requested")
 
         // An options broadcast queued at initial placement before any EXTRA_WIDGET_ID was set.
         deliver(Bundle().apply { putInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 200) })
 
         assertThat(storedOptions().getString(GlanceAdaptiveWidgetReceiver.EXTRA_WIDGET_ID))
             .isEqualTo("requested")
-        assertThat(storedOptions().getString(EXTRA_CONFIG)).isEqualTo("config")
         assertThat(WidgetOptionsCache.getCachedWidgetId(APP_WIDGET_ID)).isEqualTo("requested")
     }
 
@@ -305,7 +303,7 @@ class RerenderProtocolTest {
     }
 
     @Test
-    fun updateOptionsAndRerender_whenWriteFails_propagatesWithoutCachingOrSending() {
+    fun storeWidgetIdAndRerender_whenWriteFails_propagatesWithoutCachingOrSending() {
         placeWithWidgetId("fallback")
         val failingManager = spy(appWidgetManager)
         doThrow(RuntimeException("Simulated IPC failure"))
@@ -313,12 +311,7 @@ class RerenderProtocolTest {
             .updateAppWidgetOptions(eq(APP_WIDGET_ID), any())
 
         assertThrows(RuntimeException::class.java) {
-            failingManager.updateOptionsAndRerender(
-                context,
-                provider,
-                APP_WIDGET_ID,
-                widgetIdOptions("requested"),
-            )
+            failingManager.storeWidgetIdAndRerender(context, provider, APP_WIDGET_ID, "requested")
         }
 
         assertThat(WidgetOptionsCache.getCachedWidgetId(APP_WIDGET_ID)).isEqualTo("fallback")
@@ -362,10 +355,9 @@ class RerenderProtocolTest {
         WidgetOptionsCache.put(APP_WIDGET_ID, WidgetOptionsState.from(storedOptions()))
     }
 
-    /** Writes [widgetId] and an [extra] option with the protocol, as a library caller does. */
-    private fun writeForRerender(widgetId: String, extra: String? = null) {
-        val options = widgetIdOptions(widgetId).apply { putString(EXTRA_CONFIG, extra) }
-        appWidgetManager.updateOptionsAndRerender(context, provider, APP_WIDGET_ID, options)
+    /** Writes [widgetId] with the protocol, as a library caller does. */
+    private fun writeForRerender(widgetId: String) {
+        appWidgetManager.storeWidgetIdAndRerender(context, provider, APP_WIDGET_ID, widgetId)
     }
 
     private fun widgetIdOptions(widgetId: String) =
@@ -392,6 +384,5 @@ class RerenderProtocolTest {
     private companion object {
         const val APP_WIDGET_ID = 501
         const val RESTORED_APP_WIDGET_ID = 601
-        const val EXTRA_CONFIG = "androidx.glance.adaptive.appwidget.test.EXTRA_CONFIG"
     }
 }

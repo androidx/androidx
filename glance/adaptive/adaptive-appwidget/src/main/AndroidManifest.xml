@@ -33,7 +33,7 @@
     </queries>
 
     <application>
-        <!-- Stores the options requested when pinning a widget, once the launcher has pinned it. -->
+        <!-- Stores the widgetId requested when pinning a widget, once the launcher has pinned it. -->
         <receiver
             android:name=".RequestPinCallbackReceiver"
             android:exported="false"

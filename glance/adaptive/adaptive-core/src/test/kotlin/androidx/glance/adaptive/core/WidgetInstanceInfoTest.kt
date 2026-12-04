@@ -16,7 +16,6 @@
 
 package androidx.glance.adaptive.core
 
-import android.os.Bundle
 import androidx.collection.MutableObjectIntMap
 import androidx.collection.objectIntMapOf
 import androidx.glance.adaptive.core.selection.GlanceSurface
@@ -39,154 +38,47 @@ class WidgetInstanceInfoTest {
 
         assertThat(info.widgetName).isEqualTo("test_widget")
         assertThat(info.widgetId).isEqualTo("instance_123")
-        assertThat(info.options.isEmpty).isTrue()
         assertThat(info.placementsPerSurface.isEmpty()).isTrue()
         assertThat(info.placementsPerSurface.size).isEqualTo(0)
     }
 
     @Test
     fun customValues_areRetained() {
-        val bundle =
-            Bundle().apply {
-                putString("city", "Bucharest")
-                putInt("temp", 25)
-            }
         val placements = objectIntMapOf(surfaceHome, 2, surfaceLock, 1)
         val info =
             WidgetInstanceInfo(
                 widgetName = "weather_widget",
                 widgetId = "weather_bucharest",
-                options = bundle,
                 placementsPerSurface = placements,
             )
 
         assertThat(info.widgetName).isEqualTo("weather_widget")
         assertThat(info.widgetId).isEqualTo("weather_bucharest")
-        assertThat(info.options.getString("city")).isEqualTo("Bucharest")
-        assertThat(info.options.getInt("temp")).isEqualTo(25)
         assertThat(info.placementsPerSurface).isEqualTo(placements)
     }
 
     @Test
     fun equalsAndHashCode_behaveCorrectly() {
-        val bundle1 =
-            Bundle().apply {
-                putString("key", "val")
-                putIntArray("arr", intArrayOf(1, 2, 3))
-                putShortArray("shortArr", shortArrayOf(10, 20))
-                putCharArray("charArr", charArrayOf('a', 'b'))
-            }
-        val bundle2 =
-            Bundle().apply {
-                putString("key", "val")
-                putIntArray("arr", intArrayOf(1, 2, 3))
-                putShortArray("shortArr", shortArrayOf(10, 20))
-                putCharArray("charArr", charArrayOf('a', 'b'))
-            }
         val placements1 = objectIntMapOf(surfaceHome, 1)
         val placements2 = objectIntMapOf(surfaceHome, 1)
 
-        val info1 = WidgetInstanceInfo("name", "id", bundle1, placements1)
-        val info2 = WidgetInstanceInfo("name", "id", bundle2, placements2)
+        val info1 = WidgetInstanceInfo("name", "id", placements1)
+        val info2 = WidgetInstanceInfo("name", "id", placements2)
 
         assertThat(info1).isEqualTo(info2)
         assertThat(info1.hashCode()).isEqualTo(info2.hashCode())
 
         // Different widgetName
-        val diffName = WidgetInstanceInfo("other_name", "id", bundle1, placements1)
+        val diffName = WidgetInstanceInfo("other_name", "id", placements1)
         assertThat(info1).isNotEqualTo(diffName)
 
         // Different widgetId
-        val diffId = WidgetInstanceInfo("name", "other_id", bundle1, placements1)
+        val diffId = WidgetInstanceInfo("name", "other_id", placements1)
         assertThat(info1).isNotEqualTo(diffId)
 
-        // Different options
-        val diffBundle = Bundle().apply { putString("key", "different") }
-        val diffOptions = WidgetInstanceInfo("name", "id", diffBundle, placements1)
-        assertThat(info1).isNotEqualTo(diffOptions)
-
-        val diffShortBundle =
-            Bundle().apply {
-                putString("key", "val")
-                putIntArray("arr", intArrayOf(1, 2, 3))
-                putShortArray("shortArr", shortArrayOf(99, 99))
-                putCharArray("charArr", charArrayOf('a', 'b'))
-            }
-        assertThat(info1)
-            .isNotEqualTo(WidgetInstanceInfo("name", "id", diffShortBundle, placements1))
-
-        val diffCharBundle =
-            Bundle().apply {
-                putString("key", "val")
-                putIntArray("arr", intArrayOf(1, 2, 3))
-                putShortArray("shortArr", shortArrayOf(10, 20))
-                putCharArray("charArr", charArrayOf('x', 'y'))
-            }
-        assertThat(info1)
-            .isNotEqualTo(WidgetInstanceInfo("name", "id", diffCharBundle, placements1))
-
         // Different placementsPerSurface
-        val diffPlacements =
-            WidgetInstanceInfo("name", "id", bundle1, objectIntMapOf(surfaceLock, 1))
+        val diffPlacements = WidgetInstanceInfo("name", "id", objectIntMapOf(surfaceLock, 1))
         assertThat(info1).isNotEqualTo(diffPlacements)
-    }
-
-    @Test
-    fun equalsAndHashCode_handlesNestedBundlesAndLists() {
-        val inner1 = Bundle().apply { putString("inner", "value") }
-        val inner2 = Bundle().apply { putString("inner", "value") }
-        val bundle1 =
-            Bundle().apply {
-                putBundle("nested", inner1)
-                putParcelableArrayList("list", arrayListOf(inner1))
-            }
-        val bundle2 =
-            Bundle().apply {
-                putBundle("nested", inner2)
-                putParcelableArrayList("list", arrayListOf(inner2))
-            }
-
-        val info1 = WidgetInstanceInfo("name", "id", bundle1)
-        val info2 = WidgetInstanceInfo("name", "id", bundle2)
-
-        assertThat(info1).isEqualTo(info2)
-        assertThat(info1.hashCode()).isEqualTo(info2.hashCode())
-
-        val diffInner = Bundle().apply { putString("inner", "different") }
-        val diffBundle =
-            Bundle().apply {
-                putBundle("nested", inner1)
-                putParcelableArrayList("list", arrayListOf(diffInner))
-            }
-        assertThat(info1).isNotEqualTo(WidgetInstanceInfo("name", "id", diffBundle))
-    }
-
-    @Test
-    fun equalsAndHashCode_handlesNestedBundlesInArrays() {
-        val inner1 = Bundle().apply { putString("inner", "value") }
-        val inner2 = Bundle().apply { putString("inner", "value") }
-        val bundle1 = Bundle().apply { putParcelableArray("array", arrayOf(inner1)) }
-        val bundle2 = Bundle().apply { putParcelableArray("array", arrayOf(inner2)) }
-
-        val info1 = WidgetInstanceInfo("name", "id", bundle1)
-        val info2 = WidgetInstanceInfo("name", "id", bundle2)
-
-        assertThat(info1).isEqualTo(info2)
-        assertThat(info1.hashCode()).isEqualTo(info2.hashCode())
-
-        val diffInner = Bundle().apply { putString("inner", "different") }
-        val diffBundle = Bundle().apply { putParcelableArray("array", arrayOf(diffInner)) }
-        assertThat(info1).isNotEqualTo(WidgetInstanceInfo("name", "id", diffBundle))
-    }
-
-    @Test
-    fun defensiveCopy_optionsBundleIsNotAffectedByExternalMutation() {
-        val originalBundle = Bundle().apply { putString("key", "initial") }
-        val info =
-            WidgetInstanceInfo(widgetName = "widget", widgetId = "id", options = originalBundle)
-
-        originalBundle.putString("key", "mutated")
-        assertThat(info.options.getString("key")).isEqualTo("initial")
     }
 
     @Test

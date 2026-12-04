@@ -23,7 +23,6 @@ import android.appwidget.AppWidgetProvider
 import android.appwidget.AppWidgetProviderInfo
 import android.content.ComponentName
 import android.content.Intent
-import android.os.Bundle
 import androidx.glance.adaptive.appwidget.BaseWidgetDelegateTestRule.TestReceiver
 import androidx.glance.adaptive.appwidget.BaseWidgetDelegateTestRule.TestTemplate
 import com.google.common.truth.Truth.assertThat
@@ -35,7 +34,6 @@ import org.junit.runner.RunWith
 import org.mockito.kotlin.any
 import org.mockito.kotlin.doThrow
 import org.mockito.kotlin.eq
-import org.mockito.kotlin.isNull
 import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
@@ -64,13 +62,7 @@ class BaseWidgetDelegateConfigurationResultTest {
                 .get()
 
         assertThrows(IllegalArgumentException::class.java) {
-            rule
-                .delegate()
-                .setConfigurationResult(
-                    activity = activity,
-                    widgetId = "instance_1",
-                    options = Bundle().apply { putString("config_key", "config_value") },
-                )
+            rule.delegate().setConfigurationResult(activity = activity, widgetId = "instance_1")
         }
 
         verify(rule.appWidgetManager, never()).updateAppWidgetOptions(any(), any())
@@ -92,13 +84,7 @@ class BaseWidgetDelegateConfigurationResultTest {
                 .get()
 
         assertThrows(IllegalArgumentException::class.java) {
-            rule
-                .delegate()
-                .setConfigurationResult(
-                    activity = activity,
-                    widgetId = "instance_1",
-                    options = Bundle.EMPTY,
-                )
+            rule.delegate().setConfigurationResult(activity = activity, widgetId = "instance_1")
         }
 
         verify(rule.appWidgetManager, never()).updateAppWidgetOptions(any(), any())
@@ -107,7 +93,7 @@ class BaseWidgetDelegateConfigurationResultTest {
     }
 
     @Test
-    fun setConfigurationResult_withWidgetIdAndOptions_storesThemAndSetsResultOk() {
+    fun setConfigurationResult_withWidgetId_storesItAndSetsResultOk() {
         rule.setupBoundWidget(701, TestReceiver::class.java.name)
         val activity =
             Robolectric.buildActivity(
@@ -116,20 +102,12 @@ class BaseWidgetDelegateConfigurationResultTest {
                         .putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, 701),
                 )
                 .get()
-        val options = Bundle().apply { putString("meal_window", "lunch") }
 
-        rule
-            .delegate()
-            .setConfigurationResult(
-                activity = activity,
-                widgetId = "window_lunch",
-                options = options,
-            )
+        rule.delegate().setConfigurationResult(activity = activity, widgetId = "window_lunch")
 
         val storedOptions = rule.appWidgetManager.getAppWidgetOptions(701)
         assertThat(storedOptions.getString(GlanceAdaptiveWidgetReceiver.EXTRA_WIDGET_ID))
             .isEqualTo("window_lunch")
-        assertThat(storedOptions.getString("meal_window")).isEqualTo("lunch")
         assertThat(shadowOf(activity).resultCode).isEqualTo(Activity.RESULT_OK)
         assertThat(
                 shadowOf(activity)
@@ -143,7 +121,7 @@ class BaseWidgetDelegateConfigurationResultTest {
     }
 
     @Test
-    fun setConfigurationResult_withOnlyOptions_storesThemWithGeneratedWidgetIdAndSetsResultOk() {
+    fun setConfigurationResult_withoutWidgetId_generatesWidgetIdAndSetsResultOk() {
         rule.setupBoundWidget(702, TestReceiver::class.java.name)
         val activity =
             Robolectric.buildActivity(
@@ -152,16 +130,12 @@ class BaseWidgetDelegateConfigurationResultTest {
                         .putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, 702),
                 )
                 .get()
-        val options = Bundle().apply { putString("meal_window", "dinner") }
 
-        rule
-            .delegate()
-            .setConfigurationResult(activity = activity, widgetId = null, options = options)
+        rule.delegate().setConfigurationResult(activity = activity, widgetId = null)
 
         val storedOptions = rule.appWidgetManager.getAppWidgetOptions(702)
         assertThat(storedOptions.getString(GlanceAdaptiveWidgetReceiver.EXTRA_WIDGET_ID))
             .isNotEmpty()
-        assertThat(storedOptions.getString("meal_window")).isEqualTo("dinner")
         assertThat(shadowOf(activity).resultCode).isEqualTo(Activity.RESULT_OK)
     }
 
@@ -177,75 +151,11 @@ class BaseWidgetDelegateConfigurationResultTest {
                 .get()
 
         assertThrows(IllegalArgumentException::class.java) {
-            rule
-                .delegate()
-                .setConfigurationResult(
-                    activity = activity,
-                    widgetId = "   ",
-                    options = Bundle.EMPTY,
-                )
+            rule.delegate().setConfigurationResult(activity = activity, widgetId = "   ")
         }
 
         verify(rule.appWidgetManager, never()).updateAppWidgetOptions(eq(703), any())
         assertThat(shadowOf(activity).resultCode).isEqualTo(Activity.RESULT_CANCELED)
-    }
-
-    @Test
-    fun setConfigurationResult_withWidgetIdKeyInOptions_storesWidgetIdArgument() {
-        // EXTRA_WIDGET_ID is internal: only the widgetId argument requests an identifier.
-        rule.setupBoundWidget(704, TestReceiver::class.java.name)
-        val activity =
-            Robolectric.buildActivity(
-                    Activity::class.java,
-                    Intent(AppWidgetManager.ACTION_APPWIDGET_CONFIGURE)
-                        .putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, 704),
-                )
-                .get()
-        val options =
-            Bundle().apply {
-                putString(GlanceAdaptiveWidgetReceiver.EXTRA_WIDGET_ID, "from_options")
-            }
-
-        rule
-            .delegate()
-            .setConfigurationResult(
-                activity = activity,
-                widgetId = "from_argument",
-                options = options,
-            )
-
-        val storedOptions = rule.appWidgetManager.getAppWidgetOptions(704)
-        assertThat(storedOptions.getString(GlanceAdaptiveWidgetReceiver.EXTRA_WIDGET_ID))
-            .isEqualTo("from_argument")
-        assertThat(shadowOf(activity).resultCode).isEqualTo(Activity.RESULT_OK)
-    }
-
-    @Test
-    fun setConfigurationResult_withoutWidgetIdAndWithWidgetIdKeyInOptions_ignoresItAndGeneratesWidgetId() {
-        rule.setupBoundWidget(705, TestReceiver::class.java.name)
-        val activity =
-            Robolectric.buildActivity(
-                    Activity::class.java,
-                    Intent(AppWidgetManager.ACTION_APPWIDGET_CONFIGURE)
-                        .putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, 705),
-                )
-                .get()
-        val options =
-            Bundle().apply {
-                putString(GlanceAdaptiveWidgetReceiver.EXTRA_WIDGET_ID, "from_options")
-            }
-
-        rule
-            .delegate()
-            .setConfigurationResult(activity = activity, widgetId = null, options = options)
-
-        val storedWidgetId =
-            rule.appWidgetManager
-                .getAppWidgetOptions(705)
-                .getString(GlanceAdaptiveWidgetReceiver.EXTRA_WIDGET_ID)
-        assertThat(storedWidgetId).isNotEmpty()
-        assertThat(storedWidgetId).isNotEqualTo("from_options")
-        assertThat(shadowOf(activity).resultCode).isEqualTo(Activity.RESULT_OK)
     }
 
     @Test
@@ -258,16 +168,12 @@ class BaseWidgetDelegateConfigurationResultTest {
                         .putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, 706),
                 )
                 .get()
-        val options = Bundle().apply { putString("meal_window", "dinner") }
 
-        rule
-            .delegate()
-            .setConfigurationResult(activity = activity, widgetId = null, options = options)
+        rule.delegate().setConfigurationResult(activity = activity, widgetId = null)
 
         val storedOptions = rule.appWidgetManager.getAppWidgetOptions(706)
         assertThat(storedOptions.getString(GlanceAdaptiveWidgetReceiver.EXTRA_WIDGET_ID))
             .isEqualTo("existing_widget_id")
-        assertThat(storedOptions.getString("meal_window")).isEqualTo("dinner")
     }
 
     @Test
@@ -281,13 +187,7 @@ class BaseWidgetDelegateConfigurationResultTest {
                 )
                 .get()
 
-        rule
-            .delegate()
-            .setConfigurationResult(
-                activity = activity,
-                widgetId = "new_widget_id",
-                options = Bundle.EMPTY,
-            )
+        rule.delegate().setConfigurationResult(activity = activity, widgetId = "new_widget_id")
 
         val storedOptions = rule.appWidgetManager.getAppWidgetOptions(707)
         assertThat(storedOptions.getString(GlanceAdaptiveWidgetReceiver.EXTRA_WIDGET_ID))
@@ -311,11 +211,7 @@ class BaseWidgetDelegateConfigurationResultTest {
             assertThrows(RuntimeException::class.java) {
                 rule
                     .delegate()
-                    .setConfigurationResult(
-                        activity = activity,
-                        widgetId = "window_lunch",
-                        options = Bundle.EMPTY,
-                    )
+                    .setConfigurationResult(activity = activity, widgetId = "window_lunch")
             }
 
         assertThat(thrown).isSameInstanceAs(failure)
@@ -330,13 +226,7 @@ class BaseWidgetDelegateConfigurationResultTest {
         val activity = configurationActivity(711)
 
         assertThrows(IllegalArgumentException::class.java) {
-            rule
-                .delegate()
-                .setConfigurationResult(
-                    activity = activity,
-                    widgetId = null,
-                    options = Bundle().apply { putString("meal_window", "lunch") },
-                )
+            rule.delegate().setConfigurationResult(activity = activity, widgetId = null)
         }
 
         verify(rule.appWidgetManager, never()).getAppWidgetOptions(any())
@@ -352,13 +242,7 @@ class BaseWidgetDelegateConfigurationResultTest {
         val activity = configurationActivity(712)
 
         assertThrows(IllegalArgumentException::class.java) {
-            rule
-                .delegate()
-                .setConfigurationResult(
-                    activity = activity,
-                    widgetId = "window_lunch",
-                    options = Bundle.EMPTY,
-                )
+            rule.delegate().setConfigurationResult(activity = activity, widgetId = "window_lunch")
         }
 
         verify(rule.appWidgetManager, never()).updateAppWidgetOptions(any(), any())
@@ -372,13 +256,7 @@ class BaseWidgetDelegateConfigurationResultTest {
         val activity = configurationActivity(713)
 
         assertThrows(IllegalArgumentException::class.java) {
-            rule
-                .delegate()
-                .setConfigurationResult(
-                    activity = activity,
-                    widgetId = "window_lunch",
-                    options = Bundle.EMPTY,
-                )
+            rule.delegate().setConfigurationResult(activity = activity, widgetId = "window_lunch")
         }
 
         verify(rule.appWidgetManager, never()).updateAppWidgetOptions(any(), any())
@@ -391,13 +269,7 @@ class BaseWidgetDelegateConfigurationResultTest {
         val activity = configurationActivity(714)
 
         assertThrows(IllegalArgumentException::class.java) {
-            rule
-                .delegate()
-                .setConfigurationResult(
-                    activity = activity,
-                    widgetId = "window_lunch",
-                    options = Bundle.EMPTY,
-                )
+            rule.delegate().setConfigurationResult(activity = activity, widgetId = "window_lunch")
         }
 
         verify(rule.appWidgetManager, never()).updateAppWidgetOptions(any(), any())
@@ -410,13 +282,7 @@ class BaseWidgetDelegateConfigurationResultTest {
         rule.setupBoundWidget(715, TestReceiver::class.java.name)
         val activity = configurationActivity(715)
 
-        rule
-            .delegate()
-            .setConfigurationResult(
-                activity = activity,
-                widgetId = "window_lunch",
-                options = Bundle.EMPTY,
-            )
+        rule.delegate().setConfigurationResult(activity = activity, widgetId = "window_lunch")
 
         // So that the widget is updated, even if the platform sends no options change broadcast.
         val update = sentUpdates().single()
@@ -444,13 +310,7 @@ class BaseWidgetDelegateConfigurationResultTest {
         )
         val activity = configurationActivity(716)
 
-        rule
-            .delegate()
-            .setConfigurationResult(
-                activity = activity,
-                widgetId = "window_lunch",
-                options = Bundle.EMPTY,
-            )
+        rule.delegate().setConfigurationResult(activity = activity, widgetId = "window_lunch")
 
         // Seen by lookups before the options change broadcast is delivered.
         assertThat(WidgetOptionsCache.getCachedWidgetId(716)).isEqualTo("window_lunch")
@@ -465,13 +325,7 @@ class BaseWidgetDelegateConfigurationResultTest {
             .updateAppWidgetOptions(eq(717), any())
 
         assertThrows(RuntimeException::class.java) {
-            rule
-                .delegate()
-                .setConfigurationResult(
-                    activity = activity,
-                    widgetId = "window_lunch",
-                    options = Bundle.EMPTY,
-                )
+            rule.delegate().setConfigurationResult(activity = activity, widgetId = "window_lunch")
         }
 
         assertThat(WidgetOptionsCache.getCachedWidgetId(717)).isNull()
@@ -496,7 +350,6 @@ class BaseWidgetDelegateConfigurationResultTest {
             .setConfigurationResult(
                 activity = configurationActivity(718),
                 widgetId = "window_lunch",
-                options = Bundle.EMPTY,
             )
         rule
             .delegate()
@@ -519,13 +372,7 @@ class BaseWidgetDelegateConfigurationResultTest {
 
         val thrown =
             assertThrows(RuntimeException::class.java) {
-                rule
-                    .delegate()
-                    .setConfigurationResult(
-                        activity = activity,
-                        widgetId = null,
-                        options = Bundle.EMPTY,
-                    )
+                rule.delegate().setConfigurationResult(activity = activity, widgetId = null)
             }
 
         assertThat(thrown).isSameInstanceAs(failure)

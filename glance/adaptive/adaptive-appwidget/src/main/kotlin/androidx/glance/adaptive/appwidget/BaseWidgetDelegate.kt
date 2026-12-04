@@ -26,7 +26,6 @@ import android.content.Intent
 import android.os.Build
 import android.os.Bundle
 import android.util.Log
-import androidx.collection.MutableIntList
 import androidx.collection.MutableObjectIntMap
 import androidx.glance.adaptive.appwidget.selection.AppWidgetSurfaceDetector
 import androidx.glance.adaptive.core.WidgetInstanceInfo
@@ -141,9 +140,6 @@ internal class BaseWidgetDelegate(
      * are skipped: they cannot be targeted by [pushUpdate], so reporting them would describe an
      * instance the caller has no way to address.
      *
-     * The returned options do not contain [GlanceAdaptiveWidgetReceiver.EXTRA_WIDGET_ID], which is
-     * library-internal: the identifier is returned as [WidgetInstanceInfo.widgetId] instead.
-     *
      * @param widgetName Developer widget definition String identifier matching
      *   [GlanceAdaptiveWidgetReceiver.widgetName].
      * @return Active instances for [widgetName], or an empty list if none are placed.
@@ -159,49 +155,32 @@ internal class BaseWidgetDelegate(
                 repository.findAppWidgetIdsForWidgetName(widgetName, widgetIds = null)
             if (componentToAppWidgetIds.isEmpty()) return@withContext emptyList()
 
-            // Sorted so that the options bundle retained for an identifier placed more than
-            // once is always the lowest appWidgetId's, making the result deterministic.
-            val sortedAppWidgetIds = MutableIntList()
-            componentToAppWidgetIds.values.forEach { sortedAppWidgetIds.addAll(it) }
-            sortedAppWidgetIds.sort()
-
-            val accumulators = LinkedHashMap<String, InstanceAccumulator>()
-            for (i in 0 until sortedAppWidgetIds.size) {
-                val appWidgetId = sortedAppWidgetIds[i]
-                val options = appWidgetManager.getAppWidgetOptions(appWidgetId) ?: continue
-                // A blank identifier is treated as absent, matching how the receiver decides
-                // that an identifier still needs to be generated for a placement.
-                val widgetId =
-                    options.getString(GlanceAdaptiveWidgetReceiver.EXTRA_WIDGET_ID)?.takeIf {
-                        it.isNotBlank()
-                    } ?: continue
-                val surface = AppWidgetSurfaceDetector.fromAppWidgetOptions(options)
-                val accumulator =
-                    accumulators.getOrPut(widgetId) {
-                        InstanceAccumulator(
-                            Bundle(options).apply {
-                                remove(GlanceAdaptiveWidgetReceiver.EXTRA_WIDGET_ID)
-                            }
-                        )
-                    }
-                accumulator.placementsPerSurface[surface] =
-                    accumulator.placementsPerSurface.getOrDefault(surface, 0) + 1
+            val placementsByWidgetId = LinkedHashMap<String, MutableObjectIntMap<GlanceSurface>>()
+            for ((_, appWidgetIds) in componentToAppWidgetIds) {
+                for (appWidgetId in appWidgetIds) {
+                    val options = appWidgetManager.getAppWidgetOptions(appWidgetId) ?: continue
+                    // A blank identifier is treated as absent, matching how the receiver decides
+                    // that an identifier still needs to be generated for a placement.
+                    val widgetId =
+                        options.getString(GlanceAdaptiveWidgetReceiver.EXTRA_WIDGET_ID)?.takeIf {
+                            it.isNotBlank()
+                        } ?: continue
+                    val surface = AppWidgetSurfaceDetector.fromAppWidgetOptions(options)
+                    val placementsPerSurface =
+                        placementsByWidgetId.getOrPut(widgetId) { MutableObjectIntMap() }
+                    placementsPerSurface[surface] =
+                        placementsPerSurface.getOrDefault(surface, 0) + 1
+                }
             }
 
-            accumulators.map { (widgetId, accumulator) ->
+            placementsByWidgetId.map { (widgetId, placementsPerSurface) ->
                 WidgetInstanceInfo(
                     widgetName = widgetName,
                     widgetId = widgetId,
-                    options = accumulator.options,
-                    placementsPerSurface = accumulator.placementsPerSurface,
+                    placementsPerSurface = placementsPerSurface,
                 )
             }
         }
-
-    /** Collects the placements sharing one widget instance String identifier. */
-    private class InstanceAccumulator(val options: Bundle) {
-        val placementsPerSurface: MutableObjectIntMap<GlanceSurface> = MutableObjectIntMap()
-    }
 
     /**
      * Sets dynamic preview data rendered in host widget pickers for the specified widget
@@ -296,12 +275,11 @@ internal class BaseWidgetDelegate(
     /**
      * Requests that the launcher pin the receiver declaring [widgetName] to the home screen.
      *
-     * Mirrors `GlanceAppWidgetManager.requestPinGlanceAppWidget`, apart from [widgetId] and
-     * [options]. [AppWidgetManager.requestPinAppWidget] only hands its extras to the launcher, so
-     * they cannot reach the pinned widget that way. When either is set, the request is instead sent
-     * with a callback handled by [RequestPinCallbackReceiver], which stores them in the options of
-     * the pinned widget. A widgetId is generated here if only [options] are set, so that the
-     * callback always stores an explicit widgetId.
+     * Mirrors `GlanceAppWidgetManager.requestPinGlanceAppWidget`, apart from [widgetId].
+     * [AppWidgetManager.requestPinAppWidget] only hands its extras to the launcher, so [widgetId]
+     * cannot reach the pinned widget that way. When [widgetId] is set, the request is instead sent
+     * with a callback handled by [RequestPinCallbackReceiver], which stores it in the options of
+     * the pinned widget.
      *
      * There is no success or failure callback: once pinned, the widget is updated through
      * [GlanceAdaptiveWidgetReceiver] like a widget placed from the picker, and the platform reports
@@ -313,7 +291,6 @@ internal class BaseWidgetDelegate(
      *   one is generated.
      * @param initialData Declarative template data payload implementing [GlanceAdaptiveTemplate] to
      *   render as the preview shown while the launcher asks the user to confirm, if any.
-     * @param options Configuration options to store in the options of the pinned widget.
      * @return true if the request was handed to the launcher, false if pinning is not supported or
      *   the launcher refused the request.
      * @throws IllegalArgumentException if [widgetId] is blank, if [widgetName] cannot be resolved
@@ -325,7 +302,6 @@ internal class BaseWidgetDelegate(
         widgetName: String,
         widgetId: String?,
         initialData: GlanceAdaptiveTemplate?,
-        options: Bundle,
     ): Boolean =
         withContext(Dispatchers.IO) {
             // Validated before the API level and launcher checks, so that developer errors fail on
@@ -361,41 +337,39 @@ internal class BaseWidgetDelegate(
             appWidgetManager.requestPinAppWidget(
                 providerInfo.provider,
                 extras,
-                pinCallback(requestedWidgetId, options),
+                pinCallback(requestedWidgetId),
             )
         }
 
     /**
      * Completes the configuration of the widget identified by [AppWidgetManager.EXTRA_APPWIDGET_ID]
-     * in [activity]'s intent, storing [widgetId] and [options] in its options, then setting
-     * [Activity.RESULT_OK] with the widget's `appWidgetId`.
+     * in [activity]'s intent, storing [widgetId] in its options, then setting [Activity.RESULT_OK]
+     * with the widget's `appWidgetId`.
      *
-     * Failures to read or store the options of the widget are propagated rather than logged, so
-     * that the host does not keep a widget that is not configured as requested. The result is not
-     * set if this throws. Exceptions reach the caller in [activity], never the host: if [activity]
-     * then finishes without [Activity.RESULT_OK], the host removes a newly placed widget, or keeps
-     * the previous configuration of a reconfigured one.
+     * Failures to read or store the identifier are propagated rather than logged, so that the host
+     * does not keep a widget that is not configured as requested. The result is not set if this
+     * throws. Exceptions reach the caller in [activity], never the host: if [activity] then
+     * finishes without [Activity.RESULT_OK], the host removes a newly placed widget, or keeps the
+     * previous configuration of a reconfigured one.
      *
-     * This is a blocking call: it reads and stores the options of the widget through synchronous
-     * [AppWidgetManager] Binder calls, and returns only once they are stored and the result is set.
-     * It is not a suspend function so that the result is always set before the caller finishes
+     * This is a blocking call: it reads and stores the identifier through synchronous
+     * [AppWidgetManager] Binder calls, and returns only once it is stored and the result is set. It
+     * is not a suspend function so that the result is always set before the caller finishes
      * [activity].
      *
-     * The options are stored with [updateOptionsAndRerender]: lookups such as [pushUpdate] see the
-     * new widgetId as soon as this returns, and the widget is then updated through
-     * [GlanceAdaptiveWidgetReceiver], even if the host sends no update after configuration and even
-     * if only [options] changed.
+     * The identifier is stored with [storeWidgetIdAndRerender]: lookups such as [pushUpdate] see
+     * the new widgetId as soon as this returns, and the widget is then updated through
+     * [GlanceAdaptiveWidgetReceiver], even if the host sends no update after configuration.
      *
      * @param activity Configuration [Activity] started with
      *   [AppWidgetManager.ACTION_APPWIDGET_CONFIGURE].
      * @param widgetId Widget instance String identifier to assign to the configured widget. If
      *   null, the one already stored for the widget is kept, or one is generated if there is none.
-     * @param options Configuration options to store in the options of the configured widget.
      * @throws IllegalArgumentException if [activity]'s intent does not carry a valid
      *   [AppWidgetManager.EXTRA_APPWIDGET_ID], if that widget is not a widget of one of this app's
      *   [GlanceAdaptiveWidgetReceiver]s, or if [widgetId] is blank.
      */
-    override fun setConfigurationResult(activity: Activity, widgetId: String?, options: Bundle) {
+    override fun setConfigurationResult(activity: Activity, widgetId: String?) {
         val appWidgetId =
             activity.intent?.getIntExtra(
                 AppWidgetManager.EXTRA_APPWIDGET_ID,
@@ -417,39 +391,34 @@ internal class BaseWidgetDelegate(
                 "${context.packageName}, so it cannot be configured through setConfigurationResult"
         }
 
-        val requestedWidgetId =
+        val resolvedWidgetId =
             validRequestedWidgetId
                 ?: appWidgetManager
                     .getAppWidgetOptions(appWidgetId)
                     ?.getString(GlanceAdaptiveWidgetReceiver.EXTRA_WIDGET_ID)
                     ?.takeIf { it.isNotBlank() }
+                ?: WidgetOptionsCache.generateWidgetId()
         // Merged into the options the host placed the widget with. Stored before the result is
         // set, so that the result is not set if storing fails.
-        appWidgetManager.updateOptionsAndRerender(
-            context,
-            provider,
-            appWidgetId,
-            optionsWithWidgetId(requestedWidgetId, options),
-        )
+        appWidgetManager.storeWidgetIdAndRerender(context, provider, appWidgetId, resolvedWidgetId)
 
         val resultValue = Intent().putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, appWidgetId)
         activity.setResult(Activity.RESULT_OK, resultValue)
     }
 
     /**
-     * Returns the callback of a pin request, which stores [requestedWidgetId] and [options] in the
-     * options of the pinned widget, or null if there is nothing to store.
+     * Returns the callback of a pin request, which stores [requestedWidgetId] in the options of the
+     * pinned widget, or null if no identifier was requested.
      */
-    private fun pinCallback(requestedWidgetId: String?, options: Bundle): PendingIntent? {
-        if (requestedWidgetId == null && options.isEmpty) {
+    private fun pinCallback(requestedWidgetId: String?): PendingIntent? {
+        if (requestedWidgetId == null) {
             // Nothing to store: the widget keeps the widgetId that GlanceAdaptiveWidgetReceiver
-            // generates once it is placed. Otherwise, the widgetId is generated now, see
-            // optionsWithWidgetId.
+            // generates once it is placed.
             return null
         }
         return RequestPinCallbackReceiver.createCallback(
             context = context,
-            options = optionsWithWidgetId(requestedWidgetId, options),
+            widgetId = requestedWidgetId,
         )
     }
 
@@ -467,22 +436,6 @@ internal class BaseWidgetDelegate(
         }
         return widgetId
     }
-
-    /**
-     * Returns a copy of [options] with [GlanceAdaptiveWidgetReceiver.EXTRA_WIDGET_ID] set to
-     * [requestedWidgetId], or a newly generated identifier if [requestedWidgetId] is null.
-     *
-     * The identifier is generated now rather than left to the receiver once the widget is placed,
-     * so that the stored options always carry an explicit final widgetId and never depend on a
-     * fallback one the receiver may already have assigned.
-     */
-    private fun optionsWithWidgetId(requestedWidgetId: String?, options: Bundle): Bundle =
-        Bundle(options).apply {
-            putString(
-                GlanceAdaptiveWidgetReceiver.EXTRA_WIDGET_ID,
-                requestedWidgetId ?: WidgetOptionsCache.generateWidgetId(),
-            )
-        }
 
     /**
      * Returns the installed [AppWidgetProviderInfo] of the receiver [componentName], or null if it

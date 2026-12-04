@@ -205,12 +205,11 @@ class BaseWidgetDelegateRequestPinTest {
     }
 
     @Test
-    fun requestPin_withWidgetIdAndOptions_storesThemOnPinnedWidgetForRerender() = runTest {
+    fun requestPin_withWidgetId_storesItOnPinnedWidgetForRerender() = runTest {
         enablePinning()
         rule.registerReceiverInManifest(TestReceiver::class.java.name)
-        val options = Bundle().apply { putString("config_key", "config_value") }
 
-        val result = requestPin(widgetId = "instance_1", options = options)
+        val result = requestPin(widgetId = "instance_1")
         // Delivers the callback, which the platform sends once the widget is pinned.
         shadowOf(Looper.getMainLooper()).idle()
 
@@ -220,7 +219,6 @@ class BaseWidgetDelegateRequestPinTest {
             AppWidgetManager.getInstance(rule.context).getAppWidgetOptions(appWidgetId)
         assertThat(storedOptions.getString(GlanceAdaptiveWidgetReceiver.EXTRA_WIDGET_ID))
             .isEqualTo("instance_1")
-        assertThat(storedOptions.getString("config_key")).isEqualTo("config_value")
         // Stored with the re-render protocol: lookups see the widgetId immediately, and an
         // explicit update carrying the pending token updates the widget.
         assertThat(WidgetOptionsCache.getCachedWidgetId(appWidgetId)).isEqualTo("instance_1")
@@ -232,63 +230,6 @@ class BaseWidgetDelegateRequestPinTest {
         assertThat(WidgetOptionsCache.consumePendingRender(appWidgetId, token)).isTrue()
     }
 
-    @Test
-    fun requestPin_withOnlyOptions_storesThemWithGeneratedWidgetId() = runTest {
-        enablePinning()
-        rule.registerReceiverInManifest(TestReceiver::class.java.name)
-        val options = Bundle().apply { putString("config_key", "config_value") }
-
-        assertThat(requestPin(options = options)).isTrue()
-        shadowOf(Looper.getMainLooper()).idle()
-
-        val storedOptions =
-            AppWidgetManager.getInstance(rule.context).getAppWidgetOptions(pinnedAppWidgetId())
-        // Generated at request time, so that the callback stores an explicit final widgetId.
-        assertThat(storedOptions.getString(GlanceAdaptiveWidgetReceiver.EXTRA_WIDGET_ID))
-            .isNotEmpty()
-        assertThat(storedOptions.getString("config_key")).isEqualTo("config_value")
-    }
-
-    @Test
-    fun requestPin_withWidgetIdKeyInOptions_ignoresItAndGeneratesWidgetId() = runTest {
-        // EXTRA_WIDGET_ID is internal: only the widgetId argument requests an identifier.
-        enablePinning()
-        rule.registerReceiverInManifest(TestReceiver::class.java.name)
-        val options =
-            Bundle().apply {
-                putString(GlanceAdaptiveWidgetReceiver.EXTRA_WIDGET_ID, "from_options")
-            }
-
-        assertThat(requestPin(options = options)).isTrue()
-        shadowOf(Looper.getMainLooper()).idle()
-
-        val storedWidgetId =
-            AppWidgetManager.getInstance(rule.context)
-                .getAppWidgetOptions(pinnedAppWidgetId())
-                .getString(GlanceAdaptiveWidgetReceiver.EXTRA_WIDGET_ID)
-        assertThat(storedWidgetId).isNotEmpty()
-        assertThat(storedWidgetId).isNotEqualTo("from_options")
-    }
-
-    @Test
-    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.O)
-    fun requestPin_withWidgetIdArgumentAndWidgetIdKeyInOptions_storesWidgetIdArgument() = runTest {
-        enablePinning()
-        rule.registerReceiverInManifest(TestReceiver::class.java.name)
-        val options =
-            Bundle().apply {
-                putString(GlanceAdaptiveWidgetReceiver.EXTRA_WIDGET_ID, "from_options")
-            }
-
-        assertThat(requestPin(widgetId = "from_argument", options = options)).isTrue()
-        shadowOf(Looper.getMainLooper()).idle()
-
-        val storedOptions =
-            AppWidgetManager.getInstance(rule.context).getAppWidgetOptions(pinnedAppWidgetId())
-        assertThat(storedOptions.getString(GlanceAdaptiveWidgetReceiver.EXTRA_WIDGET_ID))
-            .isEqualTo("from_argument")
-    }
-
     /** Makes the launcher accept every pin request, as soon as it is made. */
     private fun enablePinning() {
         shadowOf(AppWidgetManager.getInstance(rule.context)).setRequestPinAppWidgetSupported(true)
@@ -298,16 +239,10 @@ class BaseWidgetDelegateRequestPinTest {
         widgetName: String = "test_widget",
         widgetId: String? = null,
         initialData: GlanceAdaptiveTemplate? = null,
-        options: Bundle = Bundle.EMPTY,
     ): Boolean =
         rule
             .delegate()
-            .requestPin(
-                widgetName = widgetName,
-                widgetId = widgetId,
-                initialData = initialData,
-                options = options,
-            )
+            .requestPin(widgetName = widgetName, widgetId = widgetId, initialData = initialData)
 
     /** The appWidgetId of the single widget pinned through [enablePinning]. */
     private fun pinnedAppWidgetId(): Int =

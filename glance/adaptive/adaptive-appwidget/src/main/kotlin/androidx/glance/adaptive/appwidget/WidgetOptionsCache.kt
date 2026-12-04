@@ -36,7 +36,7 @@ import java.util.UUID
 internal object WidgetOptionsCache {
     /**
      * Key of the re-render token in the [AppWidgetManager.ACTION_APPWIDGET_UPDATE] intent sent by
-     * [updateOptionsAndRerender], see [markPendingRender].
+     * [storeWidgetIdAndRerender], see [markPendingRender].
      */
     const val EXTRA_RENDER_TOKEN: String = "androidx.glance.adaptive.appwidget.extra.RENDER_TOKEN"
 
@@ -261,56 +261,51 @@ internal object WidgetOptionsCache {
 }
 
 /**
- * Stores [options] in the options of [appWidgetId], a widget of [provider], from outside
+ * Stores [widgetId] in the options of [appWidgetId], a widget of [provider], from outside
  * [GlanceAdaptiveWidgetReceiver], then sends an explicit [AppWidgetManager.ACTION_APPWIDGET_UPDATE]
- * for it to [provider], so that the widget is updated with them.
+ * for it to [provider], so that the widget is updated with it.
  *
  * The platform does not always send [AppWidgetManager.ACTION_APPWIDGET_OPTIONS_CHANGED] back to the
  * provider that wrote its own options, and when it does, the options may look unchanged by then
  * because a lookup already cached them. The update is therefore what updates the widget, on every
  * Android version.
  *
- * Before writing to [AppWidgetManager], the target widgetId is locked in [WidgetOptionsCache] with
- * [WidgetOptionsCache.lockPendingRender], so that lookups see it immediately and broadcasts queued
- * before or during the write cannot roll it back. If [AppWidgetManager.updateAppWidgetOptions]
- * throws, the cached state and marker are rolled back and the exception propagates without sending
- * an update. The update carries the marker's token and clears it. On older Android versions, the
- * options change broadcast of the write then matches the cache and does not update the widget
- * again.
+ * Before writing to [AppWidgetManager], the target [widgetId] is locked in [WidgetOptionsCache]
+ * with [WidgetOptionsCache.lockPendingRender], so that lookups see it immediately and broadcasts
+ * queued before or during the write cannot roll it back. If
+ * [AppWidgetManager.updateAppWidgetOptions] throws, the cached state and marker are rolled back and
+ * the exception propagates without sending an update. The update carries the marker's token and
+ * clears it. On older Android versions, the options change broadcast of the write then matches the
+ * cache and does not update the widget again.
  */
-internal fun AppWidgetManager.updateOptionsAndRerender(
+internal fun AppWidgetManager.storeWidgetIdAndRerender(
     context: Context,
     provider: ComponentName,
     appWidgetId: Int,
-    options: Bundle,
+    widgetId: String,
 ) {
-    val widgetId =
-        options.getString(GlanceAdaptiveWidgetReceiver.EXTRA_WIDGET_ID)?.takeIf { it.isNotBlank() }
     val initialState =
-        if (widgetId != null && !WidgetOptionsCache.contains(appWidgetId)) {
-            val mergedOptions =
-                Bundle().apply {
-                    runCatching { getAppWidgetOptions(appWidgetId) }.getOrNull()?.let(::putAll)
-                    putAll(options)
-                }
-            WidgetOptionsState.from(mergedOptions)
+        if (!WidgetOptionsCache.contains(appWidgetId)) {
+            runCatching { getAppWidgetOptions(appWidgetId) }
+                .getOrNull()
+                ?.let(WidgetOptionsState::from)
         } else {
             null
         }
-    val pendingLock = widgetId?.let {
-        WidgetOptionsCache.lockPendingRender(appWidgetId, it, initialState)
-    }
+    val pendingLock = WidgetOptionsCache.lockPendingRender(appWidgetId, widgetId, initialState)
     try {
+        val options =
+            Bundle().apply { putString(GlanceAdaptiveWidgetReceiver.EXTRA_WIDGET_ID, widgetId) }
         updateAppWidgetOptions(appWidgetId, options)
     } catch (t: Throwable) {
-        pendingLock?.rollback()
+        pendingLock.rollback()
         throw t
     }
     context.sendBroadcast(
         Intent(AppWidgetManager.ACTION_APPWIDGET_UPDATE)
             .setComponent(provider)
             .putExtra(AppWidgetManager.EXTRA_APPWIDGET_IDS, intArrayOf(appWidgetId))
-            .putExtra(WidgetOptionsCache.EXTRA_RENDER_TOKEN, pendingLock?.token)
+            .putExtra(WidgetOptionsCache.EXTRA_RENDER_TOKEN, pendingLock.token)
             // As prompt as the options change broadcasts of the platform: the user is waiting
             // for the widget, after pinning or configuring it.
             .addFlags(Intent.FLAG_RECEIVER_FOREGROUND)

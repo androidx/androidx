@@ -296,7 +296,7 @@ public abstract class GlanceAdaptiveWidgetReceiver : AppWidgetProvider() {
 
     /**
      * Clears the re-render markers that the update [intent] carries the token of, if it was sent
-     * after a library write from outside this receiver, see [updateOptionsAndRerender]. The widgets
+     * after a library write from outside this receiver, see [storeWidgetIdAndRerender]. The widgets
      * are updated by [onUpdate] either way.
      */
     private fun consumePendingRenders(intent: Intent) {
@@ -342,8 +342,7 @@ public abstract class GlanceAdaptiveWidgetReceiver : AppWidgetProvider() {
          * bundle.
          *
          * Callers set the identifier through the `widgetId` parameter of `requestPin` and
-         * `setConfigurationResult`, which always overwrite this key in the options they store.
-         * Otherwise, the library generates one for the placement.
+         * `setConfigurationResult`. Otherwise, the library generates one for the placement.
          */
         internal const val EXTRA_WIDGET_ID: String =
             "androidx.glance.adaptive.appwidget.extra.WIDGET_ID"
