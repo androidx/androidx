@@ -29,6 +29,7 @@ import androidx.compose.ui.node.Nodes
 import androidx.compose.ui.node.PointerInputModifierNode
 import androidx.compose.ui.node.SemanticsModifierNode
 import androidx.compose.ui.node.requireCoordinator
+import androidx.compose.ui.node.requireLayoutNode
 import androidx.compose.ui.node.requireOwner
 import androidx.compose.ui.platform.InspectorInfo
 import androidx.compose.ui.semantics.SemanticsNode
@@ -44,8 +45,14 @@ import androidx.compose.ui.unit.IntSize
  * Elements occluded behind this barrier that remain visible on screen continue to be reported to
  * content capture, and autofill structures report occluded fields as disabled, while
  * semantics-driven actions (such as live translation and autofill) are not triggered on them.
+ *
+ * @param enabled Whether the interaction barrier is active. Defaults to `true`. When `false`, this
+ *   modifier is a no-op and does not remove another active `interactionBarrier(true)` on the same
+ *   modifier chain (e.g. `interactionBarrier(true).interactionBarrier(false)`) or on an ancestor.
  */
-@Stable internal fun Modifier.interactionBarrier(): Modifier = this then InteractionBarrierElement
+@Stable
+internal fun Modifier.interactionBarrier(enabled: Boolean = true): Modifier =
+    if (enabled) this then InteractionBarrierElement else this
 
 private object InteractionBarrierElement : ModifierNodeElement<InteractionBarrierNode>() {
     override fun create(): InteractionBarrierNode = InteractionBarrierNode()
@@ -68,11 +75,18 @@ internal class InteractionBarrierNode :
 
     override fun onAttach() {
         super.onAttach()
-        requireOwner().focusOwner.registerInteractionBarrier(this)
+        val focusOwner = requireOwner().focusOwner
+        focusOwner.registerInteractionBarrier(this)
         rectChangedHandle =
             registerOnLayoutRectChanged(throttleMillis = 0, debounceMillis = 0) {
-                requireOwner().focusOwner.onBarrierPositionChanged()
+                focusOwner.onBarrierPositionChanged()
             }
+        if (focusOwner.activeFocusTargetNode != null) {
+            val layoutNode = requireLayoutNode()
+            if (layoutNode.isPlaced) {
+                layoutNode.requestRelayout()
+            }
+        }
     }
 
     override fun onDetach() {

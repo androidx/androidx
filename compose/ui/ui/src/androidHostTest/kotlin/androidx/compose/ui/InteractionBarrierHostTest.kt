@@ -39,6 +39,9 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.focusTarget
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.pointer.changedToDown
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.node.RootForTest
@@ -62,8 +65,10 @@ import androidx.compose.ui.semantics.setTextSubstitution
 import androidx.compose.ui.semantics.showTextSubstitution
 import androidx.compose.ui.semantics.testTag
 import androidx.compose.ui.semantics.text
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Density
@@ -771,6 +776,223 @@ class InteractionBarrierHostTest {
             hostView.autofill(values)
             assertThat(filledValue).isNull()
         }
+    }
+
+    @Test
+    fun interactionBarrier_enabledFalse_isNoOpModifier() {
+        assertThat(Modifier.interactionBarrier(enabled = false)).isSameInstanceAs(Modifier)
+        assertThat(Modifier.interactionBarrier())
+            .isEqualTo(Modifier.interactionBarrier(enabled = true))
+    }
+
+    @OptIn(ExperimentalComposeUiHostApi::class)
+    @Test
+    @Config(minSdk = Build.VERSION_CODES.S)
+    fun interactionBarrier_enabledToggle_controlsPointerFocusA11yAutofillAndTranslation() {
+        lateinit var hostView: View
+        lateinit var androidComposeView: AndroidComposeView
+        lateinit var semanticsOwner: SemanticsOwner
+        var barrierEnabled by mutableStateOf(false)
+        val requester = FocusRequester()
+        var behindFocused = false
+        var pointerDownCount = 0
+        var filledValue: String? = null
+
+        rule.setContent {
+            hostView = LocalView.current
+            androidComposeView = hostView as AndroidComposeView
+            semanticsOwner = (androidComposeView as RootForTest).semanticsOwner
+            CompositionLocalProvider(LocalDensity provides Density(1f, 1f)) {
+                SimpleBox(sizePx = 200, modifier = Modifier.semantics { testTag = "root" }) {
+                    // Focus sink outside the barrier bounds.
+                    SimpleBox(sizePx = 10, modifier = Modifier.pxOffset(180, 180).focusTarget())
+
+                    SimpleBox(
+                        sizePx = 50,
+                        modifier =
+                            Modifier.pointerInput(Unit) {
+                                    awaitPointerEventScope {
+                                        while (true) {
+                                            val event = awaitPointerEvent()
+                                            if (event.changes.any { it.changedToDown() }) {
+                                                pointerDownCount++
+                                            }
+                                        }
+                                    }
+                                }
+                                .focusRequester(requester)
+                                .onFocusChanged { behindFocused = it.isFocused }
+                                .focusTarget()
+                                .semantics {
+                                    testTag = "behindTarget"
+                                    contentDescription = "behindTarget"
+                                    text = AnnotatedString("Behind")
+                                    contentDataType = ContentDataType.Text
+                                    onFillData {
+                                        filledValue = it.textValue?.toString()
+                                        true
+                                    }
+                                },
+                    )
+
+                    SimpleBox(
+                        sizePx = 100,
+                        modifier = Modifier.interactionBarrier(enabled = barrierEnabled),
+                    )
+                }
+            }
+        }
+
+        val targetId = rule.onNodeWithTag("behindTarget").fetchSemanticsNode().id
+
+        // 1. Barrier disabled (enabled = false): all interactions pass through to behindTarget.
+        rule.onNodeWithTag("root").performTouchInput { click(Offset(25f, 25f)) }
+        rule.runOnIdle {
+            assertThat(pointerDownCount).isEqualTo(1)
+            assertThat(requester.requestFocus()).isTrue()
+            assertThat(behindFocused).isTrue()
+
+            val a11yNodes = semanticsOwner.getAllUncoveredSemanticsNodesToIntObjectMap(0) { false }
+            assertThat(a11yNodes.findByTag("behindTarget")).isNotNull()
+
+            val structure = RecordingViewStructure()
+            hostView.onProvideAutofillVirtualStructure(structure, 0)
+            assertThat(structure.findChildByVirtualId(targetId)?.isEnabled).isTrue()
+
+            val values =
+                SparseArray<AutofillValue>().apply {
+                    put(targetId, AutofillValue.forText("initial"))
+                }
+            hostView.autofill(values)
+            assertThat(filledValue).isEqualTo("initial")
+
+            val requests = mutableListOf<ViewTranslationRequest?>()
+            androidComposeView.onCreateVirtualViewTranslationRequests(
+                longArrayOf(targetId.toLong()),
+                intArrayOf(),
+                requests::add,
+            )
+            assertThat(requests.filterNotNull()).hasSize(1)
+        }
+
+        // 2. Enable barrier on the already-placed box: evicts focus and blocks behindTarget.
+        rule.runOnIdle { barrierEnabled = true }
+        rule.runOnIdle {
+            assertThat(behindFocused).isFalse()
+            assertThat(requester.requestFocus()).isFalse()
+        }
+        rule.onNodeWithTag("root").performTouchInput { click(Offset(25f, 25f)) }
+        rule.runOnIdle {
+            assertThat(pointerDownCount).isEqualTo(1)
+
+            val a11yNodes = semanticsOwner.getAllUncoveredSemanticsNodesToIntObjectMap(0) { false }
+            assertThat(a11yNodes.findByTag("behindTarget")).isNull()
+            assertThat(
+                    androidComposeView.contentCaptureManager.currentSemanticsNodes.findByTag(
+                        "behindTarget"
+                    )
+                )
+                .isNotNull()
+
+            val structure = RecordingViewStructure()
+            hostView.onProvideAutofillVirtualStructure(structure, 0)
+            assertThat(structure.findChildByVirtualId(targetId)?.isEnabled).isFalse()
+
+            val values =
+                SparseArray<AutofillValue>().apply {
+                    put(targetId, AutofillValue.forText("blocked"))
+                }
+            hostView.autofill(values)
+            assertThat(filledValue).isEqualTo("initial")
+
+            val requests = mutableListOf<ViewTranslationRequest?>()
+            androidComposeView.onCreateVirtualViewTranslationRequests(
+                longArrayOf(targetId.toLong()),
+                intArrayOf(),
+                requests::add,
+            )
+            assertThat(requests.filterNotNull()).isEmpty()
+        }
+
+        // 3. Disable barrier again: behindTarget becomes interactive again.
+        rule.runOnIdle { barrierEnabled = false }
+        rule.onNodeWithTag("root").performTouchInput { click(Offset(25f, 25f)) }
+        rule.runOnIdle {
+            assertThat(pointerDownCount).isEqualTo(2)
+            assertThat(requester.requestFocus()).isTrue()
+            assertThat(behindFocused).isTrue()
+
+            val a11yNodes = semanticsOwner.getAllUncoveredSemanticsNodesToIntObjectMap(0) { false }
+            assertThat(a11yNodes.findByTag("behindTarget")).isNotNull()
+
+            val structure = RecordingViewStructure()
+            hostView.onProvideAutofillVirtualStructure(structure, 0)
+            assertThat(structure.findChildByVirtualId(targetId)?.isEnabled).isTrue()
+
+            val values =
+                SparseArray<AutofillValue>().apply {
+                    put(targetId, AutofillValue.forText("restored"))
+                }
+            hostView.autofill(values)
+            assertThat(filledValue).isEqualTo("restored")
+
+            val requests = mutableListOf<ViewTranslationRequest?>()
+            androidComposeView.onCreateVirtualViewTranslationRequests(
+                longArrayOf(targetId.toLong()),
+                intArrayOf(),
+                requests::add,
+            )
+            assertThat(requests.filterNotNull()).hasSize(1)
+        }
+    }
+
+    @Test
+    fun interactionBarrier_enabledAndMovedAwaySimultaneously_preservesBehindFocus() {
+        var barrierEnabled by mutableStateOf(false)
+        var barrierOffsetPx by mutableStateOf(0)
+        val requester = FocusRequester()
+        var behindFocused = false
+
+        rule.setContent {
+            CompositionLocalProvider(LocalDensity provides Density(1f, 1f)) {
+                SimpleBox(sizePx = 200) {
+                    // Focus sink outside the barrier bounds.
+                    SimpleBox(sizePx = 10, modifier = Modifier.pxOffset(180, 180).focusTarget())
+
+                    SimpleBox(
+                        sizePx = 50,
+                        modifier =
+                            Modifier.focusRequester(requester)
+                                .onFocusChanged { behindFocused = it.isFocused }
+                                .focusTarget(),
+                    )
+
+                    SimpleBox(
+                        sizePx = 100,
+                        modifier =
+                            Modifier.pxOffset(barrierOffsetPx, barrierOffsetPx)
+                                .interactionBarrier(enabled = barrierEnabled),
+                    )
+                }
+            }
+        }
+
+        rule.runOnIdle {
+            assertThat(requester.requestFocus()).isTrue()
+            assertThat(behindFocused).isTrue()
+        }
+
+        // Enable the barrier and move it off behindTarget in the same recomposition:
+        // focus check must run post-layout and not falsely evict focus using stale bounds.
+        rule.runOnIdle {
+            barrierEnabled = true
+            barrierOffsetPx = 100
+        }
+        rule.runOnIdle { assertThat(behindFocused).isTrue() }
+
+        // Moving the now-active barrier back over behindTarget evicts focus.
+        rule.runOnIdle { barrierOffsetPx = 0 }
+        rule.runOnIdle { assertThat(behindFocused).isFalse() }
     }
 
     @OptIn(ExperimentalComposeUiHostApi::class)
