@@ -200,15 +200,8 @@ class BackHandlingSpatialPanelsScreenshotTest {
         composeTestRule.onNodeWithText("Spatial Dialog Content").assertIsDisplayed()
         awaitVisiblePanels(expectedCount = 3)
 
-        val openBitmap = captureSceneToBitmap(padding = 16, autoCrop = true)
-        try {
-            openBitmap.assertAgainstGolden(
-                screenshotRule,
-                "compose_back_handling_spatial_dialog_open",
-            )
-        } finally {
-            openBitmap.recycle()
-        }
+        captureSceneToBitmap(padding = 16, autoCrop = true)
+            .assertAgainstGolden(screenshotRule, "compose_back_handling_spatial_dialog_open")
 
         sendGNavBack()
 
@@ -222,15 +215,9 @@ class BackHandlingSpatialPanelsScreenshotTest {
         composeTestRule.onNodeWithText("Panel Top Right").assertIsDisplayed()
         awaitVisiblePanels(expectedCount = 2)
 
-        val dismissedBitmap = composeTestRule.captureToBitmap(padding = 16)
-        try {
-            dismissedBitmap.assertAgainstGolden(
-                screenshotRule,
-                "compose_back_handling_spatial_dialog_dismissed",
-            )
-        } finally {
-            dismissedBitmap.recycle()
-        }
+        composeTestRule
+            .captureToBitmap(padding = 16)
+            .assertAgainstGolden(screenshotRule, "compose_back_handling_spatial_dialog_dismissed")
     }
 
     @Test
@@ -307,15 +294,9 @@ class BackHandlingSpatialPanelsScreenshotTest {
             deltaXAccumulated > 50f
         }
 
-        val movedBitmap = composeTestRule.captureToBitmap(padding = 16)
-        try {
-            movedBitmap.assertAgainstGolden(
-                screenshotRule,
-                "compose_back_handling_moved_panel_before_back",
-            )
-        } finally {
-            movedBitmap.recycle()
-        }
+        composeTestRule
+            .captureToBitmap(padding = 16)
+            .assertAgainstGolden(screenshotRule, "compose_back_handling_moved_panel_before_back")
 
         sendGNavBack()
 
@@ -332,15 +313,9 @@ class BackHandlingSpatialPanelsScreenshotTest {
         assertThat(composeTestRule.activity.isFinishing).isFalse()
         awaitVisiblePanels(expectedCount = 1)
 
-        val closedBitmap = composeTestRule.captureToBitmap(padding = 16)
-        try {
-            closedBitmap.assertAgainstGolden(
-                screenshotRule,
-                "compose_back_handling_moved_panel_closed",
-            )
-        } finally {
-            closedBitmap.recycle()
-        }
+        composeTestRule
+            .captureToBitmap(padding = 16)
+            .assertAgainstGolden(screenshotRule, "compose_back_handling_moved_panel_closed")
     }
 
     @Test
@@ -428,15 +403,8 @@ class BackHandlingSpatialPanelsScreenshotTest {
                 panels.firstOrNull { it.isActivityWindowLeash }
                     ?: panels.maxByOrNull { it.position.x }!!
 
-            val visibleBitmap = captureSceneToBitmap(padding = 16, autoCrop = true)
-            try {
-                visibleBitmap.assertAgainstGolden(
-                    screenshotRule,
-                    "compose_back_handling_activity_panel_visible",
-                )
-            } finally {
-                visibleBitmap.recycle()
-            }
+            captureSceneToBitmap(padding = 16, autoCrop = true)
+                .assertAgainstGolden(screenshotRule, "compose_back_handling_activity_panel_visible")
 
             // Click the embedded Activity panel to move window focus to EmbeddedPanelTestActivity.
             performInteraction(activityPanelNode) {
@@ -464,15 +432,9 @@ class BackHandlingSpatialPanelsScreenshotTest {
             composeTestRule.onNodeWithText("Host Compose Panel").assertIsDisplayed()
             awaitVisiblePanels(expectedCount = 1)
 
-            val closedBitmap = composeTestRule.captureToBitmap(padding = 16)
-            try {
-                closedBitmap.assertAgainstGolden(
-                    screenshotRule,
-                    "compose_back_handling_activity_panel_closed",
-                )
-            } finally {
-                closedBitmap.recycle()
-            }
+            composeTestRule
+                .captureToBitmap(padding = 16)
+                .assertAgainstGolden(screenshotRule, "compose_back_handling_activity_panel_closed")
         } finally {
             application.unregisterActivityLifecycleCallbacks(lifecycleCallbacks)
         }
