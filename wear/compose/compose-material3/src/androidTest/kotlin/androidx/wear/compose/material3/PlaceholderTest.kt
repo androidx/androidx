@@ -34,7 +34,6 @@ import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.test.filters.SdkSuppress
 import com.google.common.truth.Truth.assertThat
-import org.junit.Ignore
 import org.junit.Rule
 import org.junit.Test
 
@@ -297,46 +296,6 @@ class PlaceholderTest {
 
         // No Modifiers using the state, transition in instant.
         assertThat(placeholderState.placeholderStage).isEqualTo(PlaceholderStage.HidePlaceholder)
-    }
-
-    @Ignore("New implementation for Material3") // TODO (b/399615860)
-    @Test
-    fun placeholder_background_has_correct_color() {
-        var expectedPlaceholderBackgroundColor = Color.Transparent
-        var expectedBackgroundColor = Color.Transparent
-        lateinit var visible: MutableState<Boolean>
-        lateinit var placeholderState: PlaceholderState
-        rule.setContentWithTheme {
-            visible = remember { mutableStateOf(true) }
-            placeholderState = rememberPlaceholderState(isVisible = visible.value)
-            expectedPlaceholderBackgroundColor = MaterialTheme.colorScheme.surfaceContainer
-            expectedBackgroundColor = MaterialTheme.colorScheme.primary
-            Button(
-                modifier =
-                    Modifier.testTag(TEST_TAG).fillMaxWidth().placeholderShimmer(placeholderState),
-                content = {},
-                onClick = {},
-            )
-        }
-
-        placeholderState.initializeTestFrameMillis()
-
-        rule
-            .onNodeWithTag(TEST_TAG)
-            .captureToImage()
-            .assertContainsColor(expectedPlaceholderBackgroundColor)
-
-        // Change visible and confirm that state is now WipeOff
-        visible.value = false
-        placeholderState.advanceFrameMillisAndCheckState(1L, PlaceholderStage.WipeOff)
-
-        placeholderState.advanceFrameMillisAndCheckState(
-            PLACEHOLDER_WIPE_OFF_PROGRESSION_DURATION_MS,
-            PlaceholderStage.HidePlaceholder,
-        )
-
-        // Check the placeholder background has gone and that we can see the buttons background
-        rule.onNodeWithTag(TEST_TAG).captureToImage().assertContainsColor(expectedBackgroundColor)
     }
 
     private fun PlaceholderState.advanceFrameMillisAndCheckState(
