@@ -132,6 +132,7 @@ import org.junit.runner.RunWith
  */
 @RunWith(AndroidJUnit4::class)
 @LargeTest
+@XrDeviceTest
 class SpatialExternalSurfaceTest {
 
     @get:Rule val composeTestRule = createAndroidComposeRule<ComponentActivity>()
@@ -212,7 +213,6 @@ class SpatialExternalSurfaceTest {
 
     /** Validates that SpatialExternalSurface renders in Mono mode with specified dimensions. */
     @Test
-    @XrDeviceTest
     fun spatialExternalSurface_mono_rendersWithConfiguredDimensions() {
         val videoSession = VideoPlaybackSession(appContext)
 
@@ -251,7 +251,6 @@ class SpatialExternalSurfaceTest {
 
     /** Validates StereoMode.TopBottom and StereoMode.SideBySide planar video surfaces. */
     @Test
-    @XrDeviceTest
     fun spatialExternalSurface_stereoModes_rendersTopBottomAndSideBySide() {
         val topBottomSession = VideoPlaybackSession(appContext)
         val sideBySideSession = VideoPlaybackSession(appContext)
@@ -311,7 +310,6 @@ class SpatialExternalSurfaceTest {
     // TODO(b/576448890): Add visual rendering verification for stereo mode UV mapping once
     // SplitEngine per-eye screenshot/pixel inspection is supported in integration tests.
     @Test
-    @XrDeviceTest
     fun spatialExternalSurface_dynamicStereoModeSwitching_updatesSuccessfully() {
         val videoSession = VideoPlaybackSession(appContext)
         var currentStereoMode by mutableStateOf(StereoMode.Mono)
@@ -371,7 +369,6 @@ class SpatialExternalSurfaceTest {
     // TODO(b/570945399): Replace sample_video.mp4 with a dedicated 180-degree stereo video asset
     // once uploaded to prebuilts/androidx/xr/assets.
     @Test
-    @XrDeviceTest
     fun spatialExternalSurfaceHemisphere_rendersSuccessfully() {
         val videoSession = VideoPlaybackSession(appContext)
 
@@ -406,7 +403,6 @@ class SpatialExternalSurfaceTest {
     // TODO(b/570945399): Replace sample_video.mp4 with a dedicated 360-degree stereo video asset
     // once uploaded to prebuilts/androidx/xr/assets.
     @Test
-    @XrDeviceTest
     fun spatialExternalSurfaceSphere_rendersSuccessfully() {
         val videoSession = VideoPlaybackSession(appContext)
 
@@ -439,7 +435,6 @@ class SpatialExternalSurfaceTest {
 
     /** Validates dynamic switching across Quad, Hemisphere, and Sphere surface geometries. */
     @Test
-    @XrDeviceTest
     fun spatialExternalSurface_dynamicSurfaceGeometrySwitching_recomposesCleanly() {
         var surfaceType by mutableStateOf("QUAD")
         val quadSession = VideoPlaybackSession(appContext)
@@ -541,7 +536,6 @@ class SpatialExternalSurfaceTest {
     // TODO(b/576448890): Add visual rendering verification for shader edge feathering once
     // SplitEngine pixel/screenshot inspection is supported in integration tests.
     @Test
-    @XrDeviceTest
     fun spatialExternalSurface_featheringEffect_appliesPercentAndDp() {
         val videoSession = VideoPlaybackSession(appContext)
         var feathering by
@@ -625,7 +619,6 @@ class SpatialExternalSurfaceTest {
      * onSurfaceDestroyed when removed from the composition.
      */
     @Test
-    @XrDeviceTest
     fun spatialExternalSurface_videoAssetPlayback_rendersVideoSuccessfully() {
         val videoSession = VideoPlaybackSession(appContext)
         var isVisible by mutableStateOf(true)
@@ -669,7 +662,6 @@ class SpatialExternalSurfaceTest {
      * removed from the composition.
      */
     @Test
-    @XrDeviceTest
     fun spatialExternalSurface_imageAssetRendering_rendersBitmapSuccessfully() {
         val imageSession = ImageRenderSession(appContext, activeSessionRef)
         var isVisible by mutableStateOf(true)
@@ -712,7 +704,6 @@ class SpatialExternalSurfaceTest {
 
     /** Validates SuperSamplingPattern configuration on SpatialExternalSurface. */
     @Test
-    @XrDeviceTest
     fun spatialExternalSurface_superSamplingPattern_configuresSuccessfully() {
         var pattern by mutableStateOf(SuperSamplingPattern.Pentagon)
         val videoSession = VideoPlaybackSession(appContext)
@@ -754,7 +745,6 @@ class SpatialExternalSurfaceTest {
 
     /** Validates that 2D Compose UI controls render on top of the surface and receive clicks. */
     @Test
-    @XrDeviceTest
     fun spatialExternalSurface_contentOverlay_rendersChildComposables() {
         var playClicked = false
         val videoSession = VideoPlaybackSession(appContext)
@@ -804,7 +794,6 @@ class SpatialExternalSurfaceTest {
 
     /** Validates positioning and spatial offset modifiers on SpatialExternalSurface. */
     @Test
-    @XrDeviceTest
     fun spatialExternalSurface_spatialModifiers_appliesOffsetAndPosition() {
         val videoSession = VideoPlaybackSession(appContext)
 
@@ -838,7 +827,6 @@ class SpatialExternalSurfaceTest {
 
     /** Validates attaching movable and resizable modifiers to SpatialExternalSurface. */
     @Test
-    @XrDeviceTest
     fun spatialExternalSurface_movableAndResizable_attachesPolicies() {
         val observedMoveEvents = AtomicInteger(0)
         val videoSession = VideoPlaybackSession(appContext)

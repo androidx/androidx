@@ -96,7 +96,6 @@ class VideoInSpatialPanelScreenshotTest {
     @get:Rule val screenshotRule = XrScreenshotTestRule(GOLDEN_PATH)
 
     @Test
-    @XrDeviceTest
     fun videoInSpatialPanel_startPauseOnFirstFrameVerifyScreenshotAndStop() {
         val exoSession = ExoPlayerPanelSession(composeTestRule.activity, composeTestRule)
 

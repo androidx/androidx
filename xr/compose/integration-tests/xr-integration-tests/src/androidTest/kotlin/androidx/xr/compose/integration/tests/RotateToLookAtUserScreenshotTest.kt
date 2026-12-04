@@ -107,7 +107,6 @@ class RotateToLookAtUserScreenshotTest {
     }
 
     @Test
-    @XrDeviceTest
     fun rotateToLookAtUser_standardAndBillboard_renderFacingUser() {
         composeTestRule.setXrScreenshotContent {
             SpatialBox {
@@ -190,7 +189,6 @@ class RotateToLookAtUserScreenshotTest {
     }
 
     @Test
-    @XrDeviceTest
     fun rotateToLookAtUser_underRolledParent_remainsUprightFacingUser() {
         composeTestRule.setXrScreenshotContent {
             SpatialBox {

@@ -69,7 +69,6 @@ class SpatialLayoutScreenshotTest {
     @get:Rule val screenshotRule = XrScreenshotTestRule(GOLDEN_PATH)
 
     @Test
-    @XrDeviceTest
     fun spatialRowAndColumn_multiPanelLayout_rendersInFullSpace() {
         composeTestRule.setXrScreenshotContent {
             SpatialRow(
@@ -123,7 +122,6 @@ class SpatialLayoutScreenshotTest {
     }
 
     @Test
-    @XrDeviceTest
     fun spatialBox_depthAlignedPanels_rendersInFullSpace() {
         composeTestRule.setXrScreenshotContent {
             SpatialBox(modifier = SubspaceModifier.width(560.dp).height(360.dp).depth(180.dp)) {
