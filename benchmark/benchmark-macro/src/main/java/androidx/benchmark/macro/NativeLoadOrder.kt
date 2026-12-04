@@ -108,12 +108,15 @@ internal fun extractNativeLoadOrder(
             outputFile.bufferedWriter().use { writer ->
                 // Unicode record separator
                 val separator = "\u001E"
+                writer.append("# format=v2 page_size=${NativeFileLoadOrder.pageSize}\n")
                 var iteration = 0
                 entryMap.forEach { (_, entries) ->
                     entries.forEach { entry ->
                         val file = entry.file.substringAfterLast("/").substringAfterLast("!")
-                        // Format is: iteration | so_name | build_id | rel_pc
-                        // The name tells you the iteration
+                        // Format is:
+                        // iteration | so_name | build_id | rel_pc | timestamp_ns | is_leaf |
+                        // parent_rel_pc
+                        // The file name tells you the iteration.
                         writer
                             .append(iteration.toString())
                             .append(separator)
@@ -123,6 +126,11 @@ internal fun extractNativeLoadOrder(
                             .append(separator)
                             .append(entry.relPc.toString())
                             .append(separator)
+                            .append(entry.ts.toString())
+                            .append(separator)
+                            .append(if (entry.isLeaf) "1" else "0")
+                            .append(separator)
+                            .append(entry.parentRelPc.toString())
                             .append("\n")
                     }
                     iteration += 1
@@ -263,7 +271,7 @@ internal class NativeFileLoadOrder(
         private const val DWARF_STACK_BYTES = 1024
 
         private val cpuCount = Os.sysconf(_SC_NPROCESSORS_CONF).coerceAtLeast(1L)
-        private val pageSize = Os.sysconf(_SC_PAGESIZE).coerceAtLeast(DEFAULT_PAGE_SIZE)
+        internal val pageSize = Os.sysconf(_SC_PAGESIZE).coerceAtLeast(DEFAULT_PAGE_SIZE)
         private val pageSizeKb = (pageSize / 1024L).coerceAtLeast(4L)
         private val mLockKb =
             maxOf(

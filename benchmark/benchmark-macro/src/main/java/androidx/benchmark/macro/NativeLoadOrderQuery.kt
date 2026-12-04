@@ -24,6 +24,8 @@ internal class LoadOrderEntry(
     val buildId: String,
     val relPc: Long,
     val ts: Long,
+    val isLeaf: Boolean = true,
+    val parentRelPc: Long = -1L,
 ) {
     override fun equals(other: Any?): Boolean {
         if (this === other) return true
@@ -46,7 +48,7 @@ internal class LoadOrderEntry(
     }
 
     override fun toString(): String {
-        return "LoadOrderEntry(file='$file', buildId='$buildId', relPc=$relPc, ts=$ts)"
+        return "LoadOrderEntry(file='$file', buildId='$buildId', relPc=$relPc, ts=$ts, isLeaf=$isLeaf, parentRelPc=$parentRelPc)"
     }
 }
 
@@ -131,11 +133,13 @@ internal object NativeLoadOrderQuery {
             WHERE EXISTS (SELECT 1 FROM _lo_initial_callsites);
 
             WITH RECURSIVE
-              callstack(parent_id, target_frame_id, ts) AS (
+              callstack(parent_id, target_frame_id, ts, is_leaf, parent_callsite_id) AS (
                 SELECT
                   c.parent_id,
                   c.target_frame_id,
-                  ic.ts
+                  ic.ts,
+                  1,
+                  c.parent_id
                 FROM _lo_initial_callsites ic
                 JOIN _lo_callsites c ON ic.callsite_id = c.id
 
@@ -144,14 +148,18 @@ internal object NativeLoadOrderQuery {
                 SELECT
                   p.parent_id,
                   p.target_frame_id,
-                  cs.ts
+                  cs.ts,
+                  0,
+                  p.parent_id
                 FROM callstack cs
                 JOIN _lo_callsites p ON cs.parent_id = p.id
               ),
               frame_ts AS (
                 SELECT
                   target_frame_id AS frame_id,
-                  MIN(ts) AS ts
+                  MIN(ts) AS ts,
+                  MAX(is_leaf) AS is_leaf,
+                  parent_callsite_id
                 FROM callstack
                 WHERE target_frame_id IS NOT NULL
                 GROUP BY target_frame_id
@@ -160,10 +168,14 @@ internal object NativeLoadOrderQuery {
               MIN(ft.ts) AS timestamp_ns,
               m.file_name AS file_name,
               m.build_id AS build_id,
-              f.rel_pc AS rel_pc
+              f.rel_pc AS rel_pc,
+              MAX(ft.is_leaf) AS is_leaf,
+              COALESCE(pf.rel_pc, -1) AS parent_rel_pc
             FROM frame_ts ft
             JOIN _lo_frames f USING (frame_id)
             JOIN _lo_mappings m ON f.mapping = m.id
+            LEFT JOIN _lo_callsites pc ON ft.parent_callsite_id = pc.id
+            LEFT JOIN _lo_frames pf ON pc.target_frame_id = pf.frame_id AND pf.mapping = f.mapping
             GROUP BY m.file_name, m.build_id, f.rel_pc
             ORDER BY timestamp_ns ASC;
         """
@@ -190,6 +202,8 @@ internal object NativeLoadOrderQuery {
                 buildId = row.string("build_id"),
                 relPc = row.long("rel_pc"),
                 ts = row.long("timestamp_ns"),
+                isLeaf = row.long("is_leaf") != 0L,
+                parentRelPc = row.long("parent_rel_pc"),
             )
         }
     }

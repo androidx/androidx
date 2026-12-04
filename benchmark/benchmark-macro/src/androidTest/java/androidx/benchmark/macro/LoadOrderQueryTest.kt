@@ -44,7 +44,12 @@ class LoadOrderQueryTest {
                     )
                     .toList()
             assertTrue { entries.isNotEmpty() }
-            assertTrue { entries.all { it.buildId.isNotEmpty() && it.relPc > 0L } }
+            assertTrue {
+                entries.all { it.buildId.isNotEmpty() && it.relPc > 0L && it.ts > 0L }
+            }
+            assertTrue { entries.any { it.isLeaf } }
+            assertTrue { entries.any { !it.isLeaf } }
+            assertTrue { entries.any { it.parentRelPc > 0L } }
         }
     }
 
@@ -60,14 +65,17 @@ class LoadOrderQueryTest {
                     targetPackageName = "com.google.android.youtube",
                 )
             assertNotNull(entries.firstOrNull())
-            var index = 0
+            var hasLeaf = false
+            var hasNonLeaf = false
+            var hasParentRelPc = false
             for (entry in entries) {
-                assertTrue { entry.buildId.isNotEmpty() && entry.relPc > 0L }
-                if (index > 100) {
-                    break
-                }
-                index += 1
+                assertTrue { entry.buildId.isNotEmpty() && entry.relPc > 0L && entry.ts > 0L }
+                if (entry.isLeaf) hasLeaf = true else hasNonLeaf = true
+                if (entry.parentRelPc > 0L) hasParentRelPc = true
             }
+            assertTrue { hasLeaf }
+            assertTrue { hasNonLeaf }
+            assertTrue { hasParentRelPc }
         }
     }
 
