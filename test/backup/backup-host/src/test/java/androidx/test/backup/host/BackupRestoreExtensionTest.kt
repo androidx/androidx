@@ -26,6 +26,7 @@ import com.android.adblib.ConnectedDeviceList
 import com.android.adblib.ConnectedDevicesTracker
 import com.android.adblib.DeviceInfo
 import com.android.adblib.DeviceState
+import com.android.adblib.ShellCommandOutput
 import com.android.adblib.StateFlowStatus
 import com.android.adblib.connectedDevicesTracker
 import java.io.File
@@ -1539,6 +1540,365 @@ class BackupRestoreExtensionTest {
     }
 
     @Test
+    fun resolveParameterFailsFastWhenCurrentUserIsNotSystemUser() = withDeviceProperties {
+        val lockManager = DeviceSerialLockManager()
+        device.stubOnlineDevices(FAKE_SERIAL to 34)
+        device.onShell { cmd ->
+            when (cmd) {
+                "am get-current-user" -> shellOutput("10\n")
+                else -> null
+            }
+        }
+        val published = LinkedHashMap<String, String>()
+        val extension = BackupRestoreExtension({ device.session }, deviceLockManager = lockManager)
+        val testClass = childContext(context, CLASS_ID)
+        val test =
+            createChildContext(
+                parent = testClass,
+                uniqueId = TEST_ID,
+                stores = stores,
+                reportSink = published,
+                testClass = AutomaticallyIsolatedConfiguredClass::class.java,
+            )
+        val method =
+            BackupRestoreExtensionTest::class
+                .java
+                .getDeclaredMethod(
+                    "dummyMethod",
+                    BackupRestoreController::class.java,
+                    String::class.java,
+                )
+        extension.beforeAll(testClass)
+        extension.beforeEach(test)
+
+        val err =
+            assertFailsWith<IllegalStateException> {
+                extension.resolveParameter(parameterContext(method, 0), test)
+            }
+
+        assertEquals(
+            "Backup tests run as user 10; only the system user (0) is supported. " +
+                "Switch to user 0 (adb shell am switch-user 0).",
+            err.message,
+        )
+        assertEquals(BackupErrorCode.UNKNOWN_ERROR.name, published[BackupReportKeys.ERROR_CODE])
+        assertEquals(
+            BackupExecutionStage.PRECONDITION.name,
+            published[BackupReportKeys.FAILURE_STAGE],
+        )
+        assertTrue(device.commands.none { it.startsWith("pm clear") })
+        assertFalse(lockManager.isLocked(FAKE_SERIAL))
+        extension.afterEach(test)
+        extension.afterAll(testClass)
+    }
+
+    @Test
+    fun resolveParameterPollsTransientUserUnlockStatesUntilUnlocked() = withSuiteSink { sink ->
+        val lockManager = DeviceSerialLockManager()
+        var statePolls = 0
+        device.stubOnlineDevices(FAKE_SERIAL to 34)
+        device.onShell { cmd ->
+            when (cmd) {
+                "am get-current-user" -> shellOutput("0\n")
+                "am get-started-user-state 0" ->
+                    when (++statePolls) {
+                        1 -> shellOutput("BOOTING\n")
+                        2 -> shellOutput("RUNNING_LOCKED\n")
+                        3 -> shellOutput("RUNNING_UNLOCKING\n")
+                        else -> shellOutput("RUNNING_UNLOCKED\n")
+                    }
+                "pm clear com.example.outer" -> shellOutput("Success\n")
+                else -> null
+            }
+        }
+        val infoLogs = mutableListOf<String>()
+        val extLogger = Logger.getLogger(BackupRestoreExtension::class.java.name)
+        val handler =
+            object : Handler() {
+                override fun publish(record: LogRecord) {
+                    if (record.level == Level.INFO) infoLogs += record.message.orEmpty()
+                }
+
+                override fun flush() {}
+
+                override fun close() {}
+            }
+        extLogger.addHandler(handler)
+        try {
+            val extension =
+                BackupRestoreExtension(
+                    adbSessionProvider = { device.session },
+                    fileAttachmentPublisher = sink,
+                    deviceLockManager = lockManager,
+                    userUnlockTimeoutMs = 2_000L,
+                    userUnlockPollIntervalMs = 15L,
+                )
+            val testClass = childContext(context, CLASS_ID, suiteSink = sink)
+            val test =
+                createChildContext(
+                    parent = testClass,
+                    uniqueId = TEST_ID,
+                    stores = stores,
+                    suiteSink = sink,
+                    testClass = AutomaticallyIsolatedConfiguredClass::class.java,
+                )
+            val method =
+                BackupRestoreExtensionTest::class
+                    .java
+                    .getDeclaredMethod(
+                        "dummyMethod",
+                        BackupRestoreController::class.java,
+                        String::class.java,
+                    )
+            extension.beforeAll(testClass)
+            extension.beforeEach(test)
+            extension.resolveParameter(parameterContext(method, 0), test)
+            extension.afterEach(test)
+            extension.afterAll(testClass)
+
+            assertEquals(4, statePolls)
+            assertTrue(
+                infoLogs.any {
+                    "Device preflight [$FAKE_SERIAL]:" in it && "userUnlocked=true" in it
+                },
+                "Expected preflight log with userUnlocked=true, got: $infoLogs",
+            )
+            assertEquals(true, sink.recordOf(test).actors.single().userUnlocked)
+            assertFalse(lockManager.isLocked(FAKE_SERIAL))
+        } finally {
+            extLogger.removeHandler(handler)
+        }
+    }
+
+    @Test
+    fun resolveParameterFailsWhenUser0RemainsLockedWithContextAwareMessage() =
+        withDeviceProperties {
+            val lockManager = DeviceSerialLockManager()
+            device.stubOnlineDevices(FAKE_SERIAL to 34)
+            val method =
+                BackupRestoreExtensionTest::class
+                    .java
+                    .getDeclaredMethod(
+                        "dummyMethod",
+                        BackupRestoreController::class.java,
+                        String::class.java,
+                    )
+            val extension =
+                BackupRestoreExtension(
+                    adbSessionProvider = { device.session },
+                    deviceLockManager = lockManager,
+                    userUnlockTimeoutMs = 60L,
+                    userUnlockPollIntervalMs = 15L,
+                )
+            val testClass = childContext(context, CLASS_ID)
+            extension.beforeAll(testClass)
+
+            fun runLockedCase(
+                testId: String,
+                userStateOutput: String,
+                lockSettingsHandler: () -> ShellCommandOutput,
+            ): Pair<IllegalStateException, Map<String, String>> {
+                device.onShell { cmd ->
+                    when (cmd) {
+                        "am get-current-user" -> shellOutput("0\n")
+                        "am get-started-user-state 0" -> shellOutput("$userStateOutput\n")
+                        "dumpsys lock_settings" -> lockSettingsHandler()
+                        else -> null
+                    }
+                }
+                val published = LinkedHashMap<String, String>()
+                val test =
+                    createChildContext(
+                        parent = testClass,
+                        uniqueId = "$CLASS_ID/[method:$testId()]",
+                        stores = stores,
+                        reportSink = published,
+                        testClass = AutomaticallyIsolatedConfiguredClass::class.java,
+                    )
+                extension.beforeEach(test)
+                val err =
+                    assertFailsWith<IllegalStateException> {
+                        extension.resolveParameter(parameterContext(method, 0), test)
+                    }
+                assertFalse(lockManager.isLocked(FAKE_SERIAL))
+                extension.afterEach(test)
+                return err to published
+            }
+
+            // 1. Locked with a secure screen lock set (PIN).
+            val (pinErr, pinPublished) =
+                runLockedCase("testOne", "RUNNING_LOCKED") {
+                    shellOutput("User State:\n  User 0\n    CredentialType: PIN\n")
+                }
+            assertEquals(
+                "Device $FAKE_SERIAL: user 0 is still locked (RUNNING_LOCKED) because a screen " +
+                    "lock is set. Unlock the device once after boot.",
+                pinErr.message,
+            )
+            assertEquals(
+                BackupErrorCode.UNKNOWN_ERROR.name,
+                pinPublished[BackupReportKeys.ERROR_CODE],
+            )
+            assertTrue(device.commands.none { it.startsWith("pm clear") })
+
+            // 2. Locked (RUNNING_UNLOCKING) with no secure screen lock (NONE).
+            val (noLockErr, _) =
+                runLockedCase("testTwo", "RUNNING_UNLOCKING") {
+                    shellOutput("User State:\n  User 0\n    CredentialType: NONE\n")
+                }
+            assertEquals(
+                "Device $FAKE_SERIAL: user 0 is still locked (RUNNING_UNLOCKING). Unlock the " +
+                    "device or wait for boot unlock to finish.",
+                noLockErr.message,
+            )
+            assertFalse("screen lock" in noLockErr.message.orEmpty())
+
+            // 3. Locked with unreadable lock_settings dump.
+            val (unreadableErr, _) =
+                runLockedCase("dummyMethod", "RUNNING_LOCKED") {
+                    throw IOException("lock_settings unavailable")
+                }
+            assertEquals(
+                "Device $FAKE_SERIAL: user 0 is still locked (RUNNING_LOCKED). Unlock the device " +
+                    "or wait for boot unlock to finish.",
+                unreadableErr.message,
+            )
+            assertFalse("screen lock" in unreadableErr.message.orEmpty())
+
+            extension.afterAll(testClass)
+        }
+
+    @Test
+    fun resolveParameterReleasesDeviceLockOnBootWaitAndIsolationFailuresAndPreservesSetupOrder() =
+        withDeviceProperties {
+            val lockManager = DeviceSerialLockManager()
+            device.stubOnlineDevices(FAKE_SERIAL to 34)
+            val extension =
+                BackupRestoreExtension({ device.session }, deviceLockManager = lockManager)
+            val testClass = childContext(context, CLASS_ID)
+            val method =
+                BackupRestoreExtensionTest::class
+                    .java
+                    .getDeclaredMethod(
+                        "dummyMethod",
+                        BackupRestoreController::class.java,
+                        String::class.java,
+                    )
+            extension.beforeAll(testClass)
+
+            // 1. Boot-wait failure releases lock immediately before user/preflight/isolation.
+            device.onShell { cmd ->
+                if (cmd == "getprop sys.boot_completed") throw IOException("device offline")
+                else null
+            }
+            val bootFailTest =
+                createChildContext(
+                    parent = testClass,
+                    uniqueId = "$CLASS_ID/[method:testOne()]",
+                    stores = stores,
+                    testClass = AutomaticallyIsolatedConfiguredClass::class.java,
+                )
+            extension.beforeEach(bootFailTest)
+            assertFailsWith<IOException> {
+                extension.resolveParameter(parameterContext(method, 0), bootFailTest)
+            }
+            assertFalse(lockManager.isLocked(FAKE_SERIAL))
+            assertTrue(device.commands.none { it == "am get-current-user" })
+            extension.afterEach(bootFailTest)
+
+            // 2. Isolation failure (pm clear fails) releases lock once afterEach finalizes.
+            device.onShell { cmd ->
+                when (cmd) {
+                    "am get-current-user" -> shellOutput("0\n")
+                    "am get-started-user-state 0" -> shellOutput("RUNNING_UNLOCKED\n")
+                    "pm clear com.example.outer" -> shellOutput(stderr = "Failed\n", exitCode = 1)
+                    else -> null
+                }
+            }
+            val isolationFailTest =
+                createChildContext(
+                    parent = testClass,
+                    uniqueId = "$CLASS_ID/[method:testTwo()]",
+                    stores = stores,
+                    testClass = AutomaticallyIsolatedConfiguredClass::class.java,
+                )
+            extension.beforeEach(isolationFailTest)
+            assertFailsWith<IOException> {
+                extension.resolveParameter(parameterContext(method, 0), isolationFailTest)
+            }
+            extension.afterEach(isolationFailTest)
+            assertFalse(lockManager.isLocked(FAKE_SERIAL))
+
+            // 3. Healthy resolution runs boot wait -> user/locked -> preflight -> isolation order.
+            val freshDevice = FakeAdbDevice(SERIAL_2)
+            freshDevice.stubOnlineDevices(SERIAL_2 to 34)
+            freshDevice.onShell { cmd ->
+                when (cmd) {
+                    "am get-current-user" -> shellOutput("0\n")
+                    "am get-started-user-state 0" -> shellOutput("RUNNING_UNLOCKED\n")
+                    "dumpsys account --checkin" -> shellOutput("User UserInfo{0:Owner:c13}:\n")
+                    "dumpsys lock_settings" ->
+                        shellOutput("User State:\n  User 0\n    CredentialType: PIN\n")
+                    "dumpsys package com.example.outer" ->
+                        shellOutput(
+                            packageDump(
+                                "com.example.outer",
+                                stopped = false,
+                                runtimePermissions =
+                                    listOf(
+                                        "android.permission.POST_NOTIFICATIONS: granted=true, flags=[ USER_SET ]"
+                                    ),
+                            )
+                        )
+                    "pm clear com.example.outer" -> shellOutput("Success\n")
+                    else -> null
+                }
+            }
+            val freshExt =
+                BackupRestoreExtension({ freshDevice.session }, deviceLockManager = lockManager)
+            val freshRoot = contextWithRootStore(FakeStore().also { stores += it })
+            val freshClass = childContext(freshRoot, "$CLASS_ID-fresh")
+            val freshTest =
+                createChildContext(
+                    parent = freshClass,
+                    uniqueId = "$CLASS_ID-fresh/[method:dummyMethod()]",
+                    stores = stores,
+                    testClass = AutomaticallyIsolatedConfiguredClass::class.java,
+                )
+            freshExt.beforeAll(freshClass)
+            freshExt.beforeEach(freshTest)
+            freshExt.resolveParameter(parameterContext(method, 0), freshTest)
+            assertTrue(lockManager.isLocked(SERIAL_2))
+            freshExt.afterEach(freshTest)
+            assertFalse(lockManager.isLocked(SERIAL_2))
+            freshExt.afterAll(freshClass)
+            extension.afterAll(testClass)
+
+            val cmds = freshDevice.commands
+            val bootIdx = cmds.indexOf("getprop sys.boot_completed")
+            val userIdx = cmds.indexOf("am get-current-user")
+            val stateIdx = cmds.indexOf("am get-started-user-state 0")
+            val acctIdx = cmds.indexOf("dumpsys account --checkin")
+            val permReadIdx = cmds.indexOf("dumpsys package com.example.outer")
+            val taskIdx = cmds.indexOf("am stack list")
+            val stopIdx = cmds.indexOf("am force-stop com.example.outer")
+            val clearIdx = cmds.indexOf("pm clear com.example.outer")
+            val grantIdx =
+                cmds.indexOf("pm grant com.example.outer android.permission.POST_NOTIFICATIONS")
+            assertTrue(
+                bootIdx in 0 until userIdx &&
+                    userIdx < stateIdx &&
+                    stateIdx < acctIdx &&
+                    acctIdx < permReadIdx &&
+                    permReadIdx < taskIdx &&
+                    taskIdx < stopIdx &&
+                    stopIdx < clearIdx &&
+                    clearIdx < grantIdx,
+                "Unexpected setup command order: $cmds",
+            )
+        }
+
+    @Test
     fun resolveParameterFailsOnUnboundDisconnectedAnnotationSerialInsteadOfFallingThrough() =
         withDeviceProperties("${SERIAL_PROPERTY}s" to FAKE_SERIAL) {
             device.stubOnlineDevices(FAKE_SERIAL to 34)
@@ -1611,6 +1971,110 @@ class BackupRestoreExtensionTest {
             assertContains(err.message.orEmpty(), "emulator-5556 (offline)")
             extension.afterEach(test)
             extension.afterAll(testClass)
+        }
+
+    @Test
+    fun resolveParameterLogsDeviceSourcePreflightSummaryAndWarningsOncePerDevice() =
+        withSuiteSink { sink ->
+            System.setProperty("$SERIAL_PROPERTY.source", FAKE_SERIAL)
+            device.stubOnlineDevices(FAKE_SERIAL to 34)
+            device.stubReadonlyProperties(mapOf("ro.product.model" to "Pixel 8"))
+            device.onShell { cmd ->
+                when (cmd) {
+                    "am get-current-user" -> shellOutput("0\n")
+                    "am get-started-user-state 0" -> shellOutput("RUNNING_UNLOCKED\n")
+                    "pm list packages --show-versioncode com.google.android.gms" ->
+                        shellOutput("package:com.google.android.gms versionCode:263933038\n")
+                    "pm path com.android.vending" -> shellOutput("package:/system/vending.apk\n")
+                    "dumpsys account --checkin" -> shellOutput("User UserInfo{0:Owner:c13}:\n")
+                    "dumpsys lock_settings" ->
+                        shellOutput("User State:\n  User 0\n    CredentialType: NONE\n")
+                    "pm clear com.example.outer" -> shellOutput("Success\n")
+                    else -> null
+                }
+            }
+            val infoLogs = mutableListOf<String>()
+            val warnLogs = mutableListOf<String>()
+            val extLogger = Logger.getLogger(BackupRestoreExtension::class.java.name)
+            val handler =
+                object : Handler() {
+                    override fun publish(record: LogRecord) {
+                        when (record.level) {
+                            Level.INFO -> infoLogs += record.message.orEmpty()
+                            Level.WARNING -> warnLogs += record.message.orEmpty()
+                        }
+                    }
+
+                    override fun flush() {}
+
+                    override fun close() {}
+                }
+            extLogger.addHandler(handler)
+            try {
+                val extension = BackupRestoreExtension({ device.session }, sink)
+                val testClass = childContext(context, CLASS_ID, suiteSink = sink)
+                val test1 =
+                    childContext(
+                        testClass,
+                        "$CLASS_ID/[method:testOne()]",
+                        suiteSink = sink,
+                        testClass = AutomaticallyIsolatedConfiguredClass::class.java,
+                    )
+                val test2 =
+                    childContext(
+                        testClass,
+                        "$CLASS_ID/[method:testTwo()]",
+                        suiteSink = sink,
+                        testClass = AutomaticallyIsolatedConfiguredClass::class.java,
+                    )
+                val method = controllerMethod("singleSourceRoleMethod", 1)
+
+                extension.beforeAll(testClass)
+                extension.beforeEach(test1)
+                extension.resolveParameter(parameterContext(method, 0), test1)
+                extension.afterEach(test1)
+
+                extension.beforeEach(test2)
+                extension.resolveParameter(parameterContext(method, 0), test2)
+                extension.afterEach(test2)
+                extension.afterAll(testClass)
+
+                assertTrue(
+                    infoLogs.any {
+                        "source -> $FAKE_SERIAL ($SERIAL_PROPERTY.source)" in it
+                    },
+                    "Expected resolution log, got: $infoLogs",
+                )
+                assertEquals(
+                    1,
+                    infoLogs.count {
+                        it ==
+                            "Device preflight [$FAKE_SERIAL]: api=34, playServices=26.39.33, " +
+                                "googleAccount=false, screenLock=false, e2eeAvailable=false, " +
+                                "currentUser=0, userUnlocked=true"
+                    },
+                    "Expected preflight log once per serial, got: $infoLogs",
+                )
+                assertTrue(
+                    warnLogs.any { "no Google account and no secure screen lock" in it },
+                    "Expected upfront E2EE warning, got: $warnLogs",
+                )
+
+                val record = sink.recordOf(test1)
+                val actor = record.actors.single()
+                assertEquals(false, actor.googleAccount)
+                assertEquals(false, actor.screenLock)
+                assertEquals(false, actor.e2eeAvailable)
+                assertEquals(0, actor.currentUser)
+                assertEquals(true, actor.userUnlocked)
+                val attrs = record.summaryAttributes.associateBy { it.key }
+                assertEquals(
+                    "user=0, unlocked=true, account=false, lock=false, e2ee=false",
+                    attrs["preflight"]?.value,
+                )
+            } finally {
+                extLogger.removeHandler(handler)
+            }
         }
 
     @Test

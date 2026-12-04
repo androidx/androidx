@@ -1150,6 +1150,11 @@ internal class TestExecutionCapture(
                     serial = serial,
                     image = facts.image,
                     playServices = facts.playServices,
+                    googleAccount = facts.hasGoogleAccount,
+                    screenLock = facts.hasScreenLock,
+                    e2eeAvailable = facts.isE2eeAvailable,
+                    currentUser = facts.currentUser,
+                    userUnlocked = facts.isUserUnlocked,
                 )
             if (explicitRole.isNotEmpty()) {
                 bySerialAndRole[serial to explicitRole] = uniqueId

@@ -63,6 +63,11 @@ internal data class TestDetailRecord(
         val serial: String,
         val image: String,
         val playServices: String? = null,
+        val googleAccount: Boolean? = null,
+        val screenLock: Boolean? = null,
+        val e2eeAvailable: Boolean? = null,
+        val currentUser: Int? = null,
+        val userUnlocked: Boolean? = null,
     )
 
     /** Records a single execution step in the test timeline. */
@@ -128,6 +133,11 @@ internal data class TestDetailRecord(
             putNonBlank(out, "$prefix.serial", actor.serial)
             putNonBlank(out, "$prefix.image", actor.image)
             putNonBlank(out, "$prefix.playServices", actor.playServices)
+            putNonBlank(out, "$prefix.googleAccount", actor.googleAccount?.toString())
+            putNonBlank(out, "$prefix.screenLock", actor.screenLock?.toString())
+            putNonBlank(out, "$prefix.e2eeAvailable", actor.e2eeAvailable?.toString())
+            putNonBlank(out, "$prefix.currentUser", actor.currentUser?.toString())
+            putNonBlank(out, "$prefix.userUnlocked", actor.userUnlocked?.toString())
         }
 
         var unnumberedIndex = 0

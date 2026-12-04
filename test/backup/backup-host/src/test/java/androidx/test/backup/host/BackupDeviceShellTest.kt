@@ -1096,6 +1096,350 @@ class BackupDeviceShellTest {
     }
 
     @Test
+    fun currentUserParsesForegroundUserId() = runBlocking {
+        device.onShell { shellOutput("0\n") }
+        assertEquals(0, shell.currentUser())
+
+        device.onShell { shellOutput("10\r\n") }
+        assertEquals(10, shell.currentUser())
+
+        assertEquals(listOf("am get-current-user", "am get-current-user"), device.commands)
+    }
+
+    @Test
+    fun currentUserReturnsNullOnErrorOrUnexpectedOutput() = runBlocking {
+        val outputs =
+            listOf(
+                shellOutput(""),
+                shellOutput("-1\n"),
+                shellOutput("Error: unknown user\n"),
+                shellOutput("0\n", exitCode = 1),
+            )
+        for (out in outputs) {
+            device.onShell { out }
+            assertNull(shell.currentUser(), "$out")
+        }
+    }
+
+    @Test
+    fun userStateParsesStartedUserLifecycleStates() = runBlocking {
+        device.onShell { shellOutput("BOOTING\n") }
+        assertEquals(BackupDeviceShell.USER_STATE_BOOTING, shell.userState(0))
+
+        device.onShell { shellOutput("RUNNING_UNLOCKED\n") }
+        assertEquals(BackupDeviceShell.USER_STATE_RUNNING_UNLOCKED, shell.userState(0))
+
+        device.onShell { shellOutput("RUNNING_LOCKED\n") }
+        assertEquals(BackupDeviceShell.USER_STATE_RUNNING_LOCKED, shell.userState(0))
+
+        device.onShell { shellOutput("User 0 is running: RUNNING_UNLOCKING\n") }
+        assertEquals(BackupDeviceShell.USER_STATE_RUNNING_UNLOCKING, shell.userState(0))
+
+        assertEquals(
+            listOf(
+                "am get-started-user-state 0",
+                "am get-started-user-state 0",
+                "am get-started-user-state 0",
+                "am get-started-user-state 0",
+            ),
+            device.commands,
+        )
+    }
+
+    @Test
+    fun userStateReturnsNullWhenNotStartedOrUnreadable(): Unit = runBlocking {
+        val outputs =
+            listOf(
+                shellOutput(""),
+                shellOutput("User is not started: 0\n"),
+                shellOutput("RUNNING_LOCKED\n", exitCode = 1),
+            )
+        for (out in outputs) {
+            device.onShell { out }
+            assertNull(shell.userState(0), "$out")
+        }
+        assertFailsWith<IllegalArgumentException> { runBlocking { shell.userState(-1) } }
+    }
+
+    @Test
+    fun waitForUserUnlockedPollsTransientLockedStatesUntilUnlocked() = runBlocking {
+        var polls = 0
+        device.onShell { cmd ->
+            if (cmd == "am get-started-user-state 0") {
+                when (++polls) {
+                    1 -> shellOutput("BOOTING\n")
+                    2 -> shellOutput("RUNNING_LOCKED\n")
+                    3 -> shellOutput("RUNNING_UNLOCKING\n")
+                    else -> shellOutput("RUNNING_UNLOCKED\n")
+                }
+            } else {
+                null
+            }
+        }
+
+        val state =
+            shell.waitForUserUnlocked(
+                userId = 0,
+                timeout = 5.seconds,
+                pollInterval = 15.milliseconds,
+            )
+
+        assertEquals(BackupDeviceShell.USER_STATE_RUNNING_UNLOCKED, state)
+        assertEquals(4, polls)
+    }
+
+    @Test
+    fun waitForUserUnlockedReturnsImmediatelyWhenUnlockedOrNull(): Unit = runBlocking {
+        device.onShell { shellOutput("RUNNING_UNLOCKED\n") }
+        assertEquals(
+            BackupDeviceShell.USER_STATE_RUNNING_UNLOCKED,
+            shell.waitForUserUnlocked(userId = 0, timeout = 5.seconds, pollInterval = 1.seconds),
+        )
+        assertEquals(listOf("am get-started-user-state 0"), device.commands)
+
+        device.onShell { shellOutput("User is not started: 0\n") }
+        assertNull(
+            shell.waitForUserUnlocked(userId = 0, timeout = 5.seconds, pollInterval = 1.seconds)
+        )
+        assertEquals(2, device.commands.size)
+
+        assertFailsWith<IllegalArgumentException> {
+            runBlocking { shell.waitForUserUnlocked(userId = -1) }
+        }
+    }
+
+    @Test
+    fun waitForUserUnlockedReturnsLastLockedStateOnTimeoutAndHangingPoll() = runBlocking {
+        device.onShell {
+            if (it == "am get-started-user-state 0") shellOutput("RUNNING_LOCKED\n") else null
+        }
+
+        val timedOutState =
+            shell.waitForUserUnlocked(
+                userId = 0,
+                timeout = 120.milliseconds,
+                pollInterval = 25.milliseconds,
+            )
+        assertEquals(BackupDeviceShell.USER_STATE_RUNNING_LOCKED, timedOutState)
+
+        var polls = 0
+        device.onShell { cmd ->
+            if (cmd == "am get-started-user-state 0") {
+                polls++
+                shellOutput("RUNNING_UNLOCKING\n")
+            } else {
+                null
+            }
+        }
+        device.hangOn { it == "am get-started-user-state 0" && polls >= 1 }
+        val boundedShell =
+            BackupDeviceShell(device.session, FAKE_SERIAL, defaultCommandTimeout = 5.seconds)
+
+        var hungState: String? = null
+        val elapsed = measureTime {
+            hungState =
+                boundedShell.waitForUserUnlocked(
+                    userId = 0,
+                    timeout = 120.milliseconds,
+                    pollInterval = 20.milliseconds,
+                )
+        }
+        assertEquals(BackupDeviceShell.USER_STATE_RUNNING_UNLOCKING, hungState)
+        assertTrue(elapsed < 2.seconds, "Hung for $elapsed instead of timing out near 120ms")
+    }
+
+    @Test
+    fun isKeyguardShowingParsesDisplayPolicyAndDelegateFallback() = runBlocking {
+        device.onShell {
+            shellOutput("    mNotificationShade=Window{...}\n    isKeyguardShowing=true\n")
+        }
+        assertEquals(true, shell.isKeyguardShowing())
+
+        device.onShell { shellOutput("    isKeyguardShowing=false\n") }
+        assertEquals(false, shell.isKeyguardShowing())
+
+        device.onShell {
+            shellOutput(
+                "    KeyguardServiceDelegate\n" + "      showing=true\n" + "      secure=true\n"
+            )
+        }
+        assertEquals(true, shell.isKeyguardShowing())
+
+        // Does not bleed past the KeyguardServiceDelegate block into another section.
+        device.onShell {
+            shellOutput(
+                "    KeyguardServiceDelegate\n" +
+                    "      secure=false\n" +
+                    "    OtherSection\n" +
+                    "      showing=true\n"
+            )
+        }
+        assertNull(shell.isKeyguardShowing())
+
+        device.onShell { shellOutput("    isKeyguardShowing=true\n", exitCode = 1) }
+        assertNull(shell.isKeyguardShowing())
+
+        assertTrue(device.commands.all { it == "dumpsys window" })
+    }
+
+    @Test
+    fun isKeyguardShowingFallbackHandlesBlankLinesWithoutBleedingIntoOtherSections() = runBlocking {
+        device.onShell {
+            shellOutput(
+                "    KeyguardServiceDelegate\n" +
+                    "\n" +
+                    "      secure=true\n" +
+                    "\n" +
+                    "      showing=true\n"
+            )
+        }
+        assertEquals(true, shell.isKeyguardShowing())
+
+        device.onShell {
+            shellOutput(
+                "    KeyguardServiceDelegate\n" +
+                    "      secure=false\n" +
+                    "\n" +
+                    "    OtherSection\n" +
+                    "      showing=true\n"
+            )
+        }
+        assertNull(shell.isKeyguardShowing())
+    }
+
+    @Test
+    fun hasGoogleAccountReadsCheckinForUser0Only() = runBlocking {
+        device.onShell {
+            shellOutput(
+                "User UserInfo{0:Owner:c13}:\n" + "  com.google,1\n" + "  com.example.other,2\n"
+            )
+        }
+        assertEquals(true, shell.hasGoogleAccount())
+
+        // Unindented checkin output is also parsed within User 0's block.
+        device.onShell {
+            shellOutput("User UserInfo{0:Owner:c13}:\n" + "com.google,2\n")
+        }
+        assertEquals(true, shell.hasGoogleAccount())
+
+        // Secondary user's Google account and non-com.google prefix types must not match user 0.
+        device.onShell {
+            shellOutput(
+                "User UserInfo{0:Owner:c13}:\n" +
+                    "  com.google.android.gm.legacyimap,1\n" +
+                    "  com.google,0\n" +
+                    "\n" +
+                    "User UserInfo{10:Secondary:10}:\n" +
+                    "  com.google,1\n"
+            )
+        }
+        assertEquals(false, shell.hasGoogleAccount())
+
+        // Fallback non-checkin format still detects Account entries without matching
+        // authenticators.
+        device.onShell {
+            shellOutput(
+                "User UserInfo{0:Owner:c13}:\n" +
+                    "  Accounts: 1\n" +
+                    "    Account {name=hidden@example.com, type=com.google}\n"
+            )
+        }
+        assertEquals(true, shell.hasGoogleAccount())
+
+        device.onShell {
+            shellOutput(
+                "User UserInfo{0:Owner:c13}:\n" +
+                    "  Accounts: 0\n" +
+                    "  RegisteredServicesCache: 1 services\n" +
+                    "    ServiceInfo: AuthenticatorDescription {type=com.google}\n"
+            )
+        }
+        assertEquals(false, shell.hasGoogleAccount())
+
+        device.onShell { shellOutput("") }
+        assertNull(shell.hasGoogleAccount())
+
+        device.onShell {
+            shellOutput("User UserInfo{0:Owner:c13}:\n  com.google,1\n", exitCode = 1)
+        }
+        assertNull(shell.hasGoogleAccount())
+
+        assertTrue(device.commands.all { it == "dumpsys account --checkin" })
+    }
+
+    @Test
+    fun hasSecureScreenLockReadsCredentialTypeForUser0Only() = runBlocking {
+        for (credType in listOf("PIN", "PATTERN", "PASSWORD", "PASSWORD_OR_PIN")) {
+            device.onShell {
+                shellOutput(
+                    "Current lock settings service state:\n\n" +
+                        "User State:\n" +
+                        "  User 0\n" +
+                        "    Quality: 131072\n" +
+                        "    CredentialType: $credType\n"
+                )
+            }
+            assertEquals(true, shell.hasSecureScreenLock(), credType)
+        }
+
+        // User 10's PIN must not mask User 0's NONE credential type.
+        device.onShell {
+            shellOutput(
+                "Current lock settings service state:\n\n" +
+                    "User State:\n" +
+                    "  User 0\n" +
+                    "    Quality: 0\n" +
+                    "    CredentialType: NONE\n" +
+                    "  User 10\n" +
+                    "    Quality: 131072\n" +
+                    "    CredentialType: PIN\n"
+            )
+        }
+        assertEquals(false, shell.hasSecureScreenLock())
+
+        for (unreadable in
+            listOf(
+                shellOutput(""),
+                shellOutput("User State:\n  User 0\n    CredentialType: UNKNOWN\n"),
+                shellOutput("User State:\n  User 0\n    CredentialType: PIN\n", exitCode = 1),
+            )) {
+            device.onShell { unreadable }
+            assertNull(shell.hasSecureScreenLock(), "$unreadable")
+        }
+
+        assertTrue(device.commands.all { it == "dumpsys lock_settings" })
+    }
+
+    @Test
+    fun hasSecureScreenLockHandlesBlankLinesWithoutBleedingIntoOtherUsers() = runBlocking {
+        device.onShell {
+            shellOutput(
+                "Current lock settings service state:\n\n" +
+                    "User State:\n" +
+                    "\n" +
+                    "  User 0\n" +
+                    "\n" +
+                    "    Quality: 131072\n" +
+                    "\n" +
+                    "    CredentialType: PIN\n"
+            )
+        }
+        assertEquals(true, shell.hasSecureScreenLock())
+
+        device.onShell {
+            shellOutput(
+                "User State:\n" +
+                    "  User 0\n" +
+                    "    Quality: 0\n" +
+                    "\n" +
+                    "  User 10\n" +
+                    "    CredentialType: PIN\n"
+            )
+        }
+        assertNull(shell.hasSecureScreenLock())
+    }
+
+    @Test
     fun clearPackageDataSucceedsWhenPmClearReportsSuccess() = runBlocking {
         device.onShell { shellOutput("Success\n") }
 

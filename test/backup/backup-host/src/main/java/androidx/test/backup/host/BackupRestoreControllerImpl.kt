@@ -1372,6 +1372,13 @@ internal class BackupRestoreControllerImpl(
         ) {
             // Keeps the launched app visible on the device screen.
             shell.wakeAndDismissKeyguard()
+            if (shell.isKeyguardShowing() == true) {
+                logger.warning(
+                    "Keyguard is still showing on $serialNumber after wake/dismiss; " +
+                        "$applicationId may remain behind the lock screen and not resume in the " +
+                        "foreground."
+                )
+            }
             val component =
                 when {
                     activityClass != null -> qualifyActivity(activityClass)

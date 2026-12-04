@@ -693,6 +693,171 @@ internal class BackupDeviceShell(
     data class BackupManagerState(val isEnabled: Boolean, val selectedTransport: String)
 
     /**
+     * Returns the foreground user ID reported by `am get-current-user`, or null if it cannot be
+     * read.
+     */
+    suspend fun currentUser(): Int? {
+        val output = exec("am get-current-user")
+        if (output.exitCode != 0) return null
+        return output.stdout.trim().toIntOrNull()?.takeIf { it >= 0 }
+    }
+
+    /**
+     * Returns the lifecycle state reported by `am get-started-user-state` for [userId] (for example
+     * [USER_STATE_RUNNING_UNLOCKED] or [USER_STATE_RUNNING_LOCKED]), or null if the user is not
+     * started or the output cannot be read.
+     */
+    suspend fun userState(
+        userId: Int = 0,
+        timeout: KotlinDuration = defaultCommandTimeout,
+    ): String? {
+        require(userId >= 0) { "userId must be non-negative: $userId" }
+        val output = exec("am get-started-user-state $userId", timeout)
+        if (output.exitCode != 0) return null
+        return output.stdout
+            .lineSequence()
+            .map { it.trim() }
+            .firstNotNullOfOrNull { line ->
+                USER_STATE_TOKEN.matchEntire(line)?.value
+                    ?: USER_STATE_SUFFIX.find(line)?.groupValues?.get(1)
+            }
+    }
+
+    /**
+     * Polls `am get-started-user-state` for [userId] while it reports a transient locked state in
+     * [LOCKED_USER_STATES], up to [timeout].
+     *
+     * Returns immediately once the user reports [USER_STATE_RUNNING_UNLOCKED], `null`, or any
+     * non-locked state. If [timeout] elapses while the user remains locked, returns the last
+     * observed locked state.
+     */
+    suspend fun waitForUserUnlocked(
+        userId: Int = 0,
+        timeout: KotlinDuration = USER_UNLOCK_TIMEOUT,
+        pollInterval: KotlinDuration = BOOT_POLL_INTERVAL,
+    ): String? {
+        require(userId >= 0) { "userId must be non-negative: $userId" }
+        val start = TimeSource.Monotonic.markNow()
+        var lastState: String? = null
+        while (true) {
+            val remainingBefore = timeout - start.elapsedNow()
+            if (remainingBefore <= KotlinDuration.ZERO) {
+                return lastState
+            }
+            val callTimeout = minOf(defaultCommandTimeout, remainingBefore)
+            val state =
+                try {
+                    userState(userId, callTimeout)
+                } catch (e: IOException) {
+                    val timedOutByCommand =
+                        e.message ==
+                            commandTimeoutMessage("am get-started-user-state $userId", callTimeout)
+                    if (
+                        lastState != null &&
+                            timedOutByCommand &&
+                            (callTimeout == remainingBefore ||
+                                timeout - start.elapsedNow() <= KotlinDuration.ZERO)
+                    ) {
+                        return lastState
+                    }
+                    throw e
+                }
+            if (state == null || state !in LOCKED_USER_STATES) {
+                return state
+            }
+            lastState = state
+            val remaining = timeout - start.elapsedNow()
+            if (remaining <= KotlinDuration.ZERO) {
+                return lastState
+            }
+            delay(minOf(pollInterval, remaining))
+        }
+    }
+
+    /**
+     * Returns whether the keyguard is currently showing according to `dumpsys window`, or null if
+     * the state cannot be read.
+     */
+    suspend fun isKeyguardShowing(): Boolean? {
+        val output = exec("dumpsys window")
+        if (output.exitCode != 0) return null
+        IS_KEYGUARD_SHOWING_PATTERN.find(output.stdout)
+            ?.groupValues
+            ?.get(1)
+            ?.toBooleanStrictOrNull()
+            ?.let {
+                return it
+            }
+        val lines = output.stdout.lines()
+        val headerIndex = lines.indexOfFirst { it.trim() == "KeyguardServiceDelegate" }
+        if (headerIndex < 0) return null
+        val headerIndent = leadingWhitespaceLength(lines[headerIndex])
+        return lines
+            .drop(headerIndex + 1)
+            .takeWhile { it.isBlank() || leadingWhitespaceLength(it) > headerIndent }
+            .firstNotNullOfOrNull {
+                KEYGUARD_SHOWING_LINE.matchEntire(it.trim())?.groupValues?.get(1)
+            }
+            ?.toBooleanStrictOrNull()
+    }
+
+    /**
+     * Returns whether user 0 has at least one Google (`com.google`) account registered, or null if
+     * the account state cannot be read.
+     *
+     * Uses `dumpsys account --checkin`, which prints only account types and counts without account
+     * names or email addresses.
+     */
+    suspend fun hasGoogleAccount(): Boolean? {
+        val output = exec("dumpsys account --checkin")
+        if (output.exitCode != 0) return null
+        val lines = output.stdout.lines()
+        val user0Index = lines.indexOfFirst { it.trim().startsWith("User UserInfo{0:") }
+        if (user0Index < 0) return null
+        val user0Lines =
+            lines.drop(user0Index + 1).takeWhile { !it.trimStart().startsWith("User UserInfo{") }
+        return user0Lines.any { line ->
+            val trimmed = line.trim()
+            val checkinCount =
+                GOOGLE_ACCOUNT_CHECKIN_LINE.matchEntire(trimmed)?.groupValues?.get(1)?.toIntOrNull()
+            (checkinCount != null && checkinCount > 0) ||
+                (trimmed.startsWith("Account {") && trimmed.endsWith("type=com.google}"))
+        }
+    }
+
+    /**
+     * Returns whether user 0 has a secure screen lock (PIN, pattern, or password) configured
+     * according to `dumpsys lock_settings`, or null if the state cannot be read.
+     */
+    suspend fun hasSecureScreenLock(): Boolean? {
+        val output = exec("dumpsys lock_settings")
+        if (output.exitCode != 0) return null
+        val lines = output.stdout.lines()
+        val userStateIndex = lines.indexOfFirst { it.trim() == "User State:" }
+        if (userStateIndex < 0) return null
+        val userStateIndent = leadingWhitespaceLength(lines[userStateIndex])
+        val userStateLines =
+            lines.drop(userStateIndex + 1).takeWhile {
+                it.isBlank() || leadingWhitespaceLength(it) > userStateIndent
+            }
+        val user0Index = userStateLines.indexOfFirst { it.trim() == "User 0" }
+        if (user0Index < 0) return null
+        val user0Indent = leadingWhitespaceLength(userStateLines[user0Index])
+        val credentialType =
+            userStateLines
+                .drop(user0Index + 1)
+                .takeWhile { it.isBlank() || leadingWhitespaceLength(it) > user0Indent }
+                .firstNotNullOfOrNull {
+                    CREDENTIAL_TYPE_LINE.matchEntire(it.trim())?.groupValues?.get(1)
+                } ?: return null
+        return when (credentialType.uppercase(Locale.ROOT)) {
+            "NONE" -> false
+            in SECURE_CREDENTIAL_TYPES -> true
+            else -> null
+        }
+    }
+
+    /**
      * Clears the data of [packageName]. Stops the app before clearing so background workers and
      * services cannot race with `pm clear`. If the app had a task before being stopped and cleared,
      * returns only once the device is done with removing it, so that it no longer kills processes
@@ -868,6 +1033,14 @@ internal class BackupDeviceShell(
         const val ACTION_MAIN = "android.intent.action.MAIN"
         const val CATEGORY_LAUNCHER = "android.intent.category.LAUNCHER"
 
+        const val USER_STATE_BOOTING = "BOOTING"
+        const val USER_STATE_RUNNING_LOCKED = "RUNNING_LOCKED"
+        const val USER_STATE_RUNNING_UNLOCKING = "RUNNING_UNLOCKING"
+        const val USER_STATE_RUNNING_UNLOCKED = "RUNNING_UNLOCKED"
+
+        val LOCKED_USER_STATES =
+            setOf(USER_STATE_BOOTING, USER_STATE_RUNNING_LOCKED, USER_STATE_RUNNING_UNLOCKING)
+
         /** Where APKs are pushed before they are installed, which the package manager can read. */
         private const val STAGING_DIR = "/data/local/tmp"
         private const val ACTIVITY_SETTLE_DELAY_MS = 500L
@@ -884,10 +1057,11 @@ internal class BackupDeviceShell(
         /** Default time limit to wait for `sys.boot_completed` to report `"1"`. */
         private val BOOT_COMPLETED_TIMEOUT = 60.seconds
 
-        /**
-         * Interval between `sys.boot_completed` polls while waiting for a device to finish boot.
-         */
-        private val BOOT_POLL_INTERVAL = 500.milliseconds
+        /** Default time limit to wait for user 0 to leave a locked state after boot. */
+        internal val USER_UNLOCK_TIMEOUT = 20.seconds
+
+        /** Interval between polls while waiting for a device to finish boot or user unlock. */
+        internal val BOOT_POLL_INTERVAL = 500.milliseconds
 
         private const val PROP_BOOT_COMPLETED = "sys.boot_completed"
         private const val SETTING_ENABLE_TESTING_FLOWS = "backup_enable_testing_flows"
@@ -954,6 +1128,29 @@ internal class BackupDeviceShell(
 
         /** The line of the selected transport among the transports of `dumpsys backup`. */
         private val SELECTED_TRANSPORT_LINE = Regex("""  \* (\S+)""")
+
+        /** Valid user lifecycle states printed by `am get-started-user-state`. */
+        private val USER_STATE_TOKEN =
+            Regex("BOOTING|RUNNING_LOCKED|RUNNING_UNLOCKING|RUNNING_UNLOCKED|STOPPING|SHUTDOWN")
+
+        private val USER_STATE_SUFFIX = Regex(""":\s*(${USER_STATE_TOKEN.pattern})$""")
+
+        /** Keyguard visibility field printed by `DisplayPolicy` in `dumpsys window`. */
+        private val IS_KEYGUARD_SHOWING_PATTERN = Regex("""\bisKeyguardShowing=(true|false)\b""")
+
+        /** Keyguard visibility field printed inside `KeyguardServiceDelegate`. */
+        private val KEYGUARD_SHOWING_LINE = Regex("""showing=(true|false)""")
+
+        /** Google account count line printed by `dumpsys account --checkin`. */
+        private val GOOGLE_ACCOUNT_CHECKIN_LINE = Regex("""com\.google,(\d+)""")
+
+        /** Credential type line printed for a user in `dumpsys lock_settings`. */
+        private val CREDENTIAL_TYPE_LINE = Regex("""CredentialType:\s*(\S+)""")
+
+        private val SECURE_CREDENTIAL_TYPES = setOf("PIN", "PATTERN", "PASSWORD", "PASSWORD_OR_PIN")
+
+        private fun leadingWhitespaceLength(line: String): Int =
+            line.indexOfFirst { !it.isWhitespace() }.let { if (it < 0) line.length else it }
 
         /**
          * Returns whether a package manager command succeeded: it exited with 0 and printed a

@@ -215,6 +215,161 @@ class BackupReportCaptureTest {
     }
 
     @Test
+    fun devicePreflightReportRoundTripsActorFieldsSummaryAttributeAndNeverLogsAccountNames() {
+        val secretEmail = "private.tester@example.com"
+        sourceDevice.stubReadonlyProperties(mapOf("ro.product.model" to "Pixel 8"))
+        sourceDevice.onShell { cmd ->
+            when (cmd) {
+                "pm list packages --show-versioncode com.google.android.gms" ->
+                    shellOutput("package:com.google.android.gms versionCode:263933038\n")
+                "pm path com.android.vending" -> shellOutput("package:/system/vending.apk\n")
+                "am get-current-user" -> shellOutput("0\n")
+                "am get-started-user-state 0" -> shellOutput("RUNNING_UNLOCKED\n")
+                "dumpsys account --checkin" ->
+                    // Even if a non-checkin fallback dump contains an email, it must never leak.
+                    shellOutput(
+                        "User UserInfo{0:Owner:c13}:\n" +
+                            "  Account {name=$secretEmail, type=com.google}\n"
+                    )
+                "dumpsys lock_settings" ->
+                    shellOutput(
+                        "User State:\n  User 0\n    Quality: 131072\n    CredentialType: PIN\n"
+                    )
+                else -> shellOutput()
+            }
+        }
+
+        val facts = runBlocking {
+            DeviceFactsReader.read(BackupDeviceShell(sourceDevice.session, SERIAL_SOURCE), 34)
+        }
+        assertEquals(true, facts.hasGoogleAccount)
+        assertEquals(true, facts.hasScreenLock)
+        assertEquals(true, facts.isE2eeAvailable)
+        assertEquals(0, facts.currentUser)
+        assertEquals(true, facts.isUserUnlocked)
+
+        val bootingFacts = runBlocking {
+            DeviceFactsReader.read(
+                BackupDeviceShell(sourceDevice.session, SERIAL_SOURCE),
+                34,
+                currentUser = 0,
+                userState = BackupDeviceShell.USER_STATE_BOOTING,
+            )
+        }
+        assertEquals(false, bootingFacts.isUserUnlocked)
+        assertEquals(false, bootingFacts.isE2eeAvailable)
+
+        val summaryLine = DeviceFactsReader.formatPreflightSummary(SERIAL_SOURCE, facts)
+        assertEquals(
+            "Device preflight [$SERIAL_SOURCE]: api=34, playServices=26.39.33, " +
+                "googleAccount=true, screenLock=true, e2eeAvailable=true, currentUser=0, " +
+                "userUnlocked=true",
+            summaryLine,
+        )
+        assertFalse(secretEmail in summaryLine)
+        assertEquals(emptyList(), DeviceFactsReader.preflightWarnings(SERIAL_SOURCE, facts))
+
+        val actor =
+            TestDetailRecord.ActorRecord(
+                id = "device",
+                role = "DEVICE",
+                name = facts.model,
+                api = facts.api,
+                serial = SERIAL_SOURCE,
+                image = facts.image,
+                playServices = facts.playServices,
+                googleAccount = facts.hasGoogleAccount,
+                screenLock = facts.hasScreenLock,
+                e2eeAvailable = facts.isE2eeAvailable,
+                currentUser = facts.currentUser,
+                userUnlocked = facts.isUserUnlocked,
+            )
+        val record =
+            TestDetailRecord(
+                summaryAttributes =
+                    DeviceFactsReader.buildSummaryAttributes(
+                        BackupTransportMode.CLOUD_ENCRYPTED,
+                        listOf(actor),
+                    ),
+                actors = listOf(actor),
+            )
+        val entries = record.toReportEntries()
+        assertEquals("true", entries["androidx.report.actor.device.googleAccount"])
+        assertEquals("true", entries["androidx.report.actor.device.screenLock"])
+        assertEquals("true", entries["androidx.report.actor.device.e2eeAvailable"])
+        assertEquals("0", entries["androidx.report.actor.device.currentUser"])
+        assertEquals("true", entries["androidx.report.actor.device.userUnlocked"])
+        assertEquals(
+            "user=0, unlocked=true, account=true, lock=true, e2ee=true",
+            entries["androidx.report.attr.preflight"],
+        )
+        assertNull(entries["androidx.report.attr.preflight.filterable"])
+        assertTrue(entries.values.none { secretEmail in it })
+        assertEquals(record, TestDetailRecord.fromReportEntries(entries))
+
+        // Unconfigured device produces actionable upfront warnings.
+        val unconfigured =
+            DeviceFacts(
+                model = "Pixel 8",
+                api = 34,
+                image = "Google APIs",
+                playServices = "26.39.33",
+                hasGoogleAccount = false,
+                hasScreenLock = false,
+                isE2eeAvailable = false,
+                currentUser = 0,
+                isUserUnlocked = true,
+            )
+        val warnings = DeviceFactsReader.preflightWarnings(SERIAL_SOURCE, unconfigured)
+        assertEquals(1, warnings.size)
+        assertContains(warnings.single(), "no Google account and no secure screen lock")
+        assertContains(warnings.single(), "lockscreen encryption (E2EE) is unavailable")
+
+        val aospFacts =
+            DeviceFacts(
+                model = "AOSP",
+                api = 34,
+                image = "AOSP",
+                playServices = null,
+                hasGoogleAccount = false,
+                hasScreenLock = false,
+                isE2eeAvailable = false,
+                currentUser = 0,
+                isUserUnlocked = true,
+            )
+        val aospWarnings = DeviceFactsReader.preflightWarnings(SERIAL_SOURCE, aospFacts)
+        assertEquals(1, aospWarnings.size)
+        assertContains(aospWarnings.single(), "no Google Play services installed")
+
+        val oldAuthBackupGms =
+            DeviceFacts(
+                model = "Pixel 8",
+                api = 34,
+                image = "Google Play",
+                playServices = "25.05.12",
+                hasGoogleAccount = true,
+                hasScreenLock = true,
+                isE2eeAvailable = true,
+                currentUser = 0,
+                isUserUnlocked = true,
+            )
+        val oldAuthWarnings = DeviceFactsReader.preflightWarnings(SERIAL_SOURCE, oldAuthBackupGms)
+        assertEquals(1, oldAuthWarnings.size)
+        assertContains(oldAuthWarnings.single(), "25.09.30")
+        assertContains(oldAuthWarnings.single(), "auth_backup")
+        assertContains(oldAuthWarnings.single(), "25.22.34")
+
+        val belowFloorGms = oldAuthBackupGms.copy(playServices = "25.16.30")
+        val belowFloorWarnings = DeviceFactsReader.preflightWarnings(SERIAL_SOURCE, belowFloorGms)
+        assertEquals(1, belowFloorWarnings.size)
+        assertContains(belowFloorWarnings.single(), "25.22.34")
+        assertFalse("25.09.30" in belowFloorWarnings.single())
+
+        val atFloorGms = oldAuthBackupGms.copy(playServices = "25.22.34")
+        assertEquals(emptyList(), DeviceFactsReader.preflightWarnings(SERIAL_SOURCE, atFloorGms))
+    }
+
+    @Test
     fun formatByteSizeFormatsHumanReadableUnits() {
         assertEquals("0 B", formatByteSize(0))
         assertEquals("412 B", formatByteSize(412))
@@ -2555,7 +2710,20 @@ internal fun TestDetailRecord.Companion.fromReportEntries(
                 )
             }
 
-    val actorFields = setOf("role", "name", "api", "serial", "image", "playServices")
+    val actorFields =
+        setOf(
+            "role",
+            "name",
+            "api",
+            "serial",
+            "image",
+            "playServices",
+            "googleAccount",
+            "screenLock",
+            "e2eeAvailable",
+            "currentUser",
+            "userUnlocked",
+        )
     val actorIds = LinkedHashSet<String>()
     for (key in entries.keys) {
         if (!key.startsWith(BackupReportKeys.ACTOR_PREFIX)) continue
@@ -2576,6 +2744,11 @@ internal fun TestDetailRecord.Companion.fromReportEntries(
             serial = entries["$p.serial"].orEmpty(),
             image = entries["$p.image"].orEmpty(),
             playServices = entries["$p.playServices"],
+            googleAccount = entries["$p.googleAccount"]?.toBooleanStrictOrNull(),
+            screenLock = entries["$p.screenLock"]?.toBooleanStrictOrNull(),
+            e2eeAvailable = entries["$p.e2eeAvailable"]?.toBooleanStrictOrNull(),
+            currentUser = entries["$p.currentUser"]?.toIntOrNull(),
+            userUnlocked = entries["$p.userUnlocked"]?.toBooleanStrictOrNull(),
         )
     }
 
