@@ -357,6 +357,9 @@ public class Component extends PaintOperation
      */
     protected void updateComponentValues(
             @NonNull RemoteContext context, float width, float height) {
+        if (mComponentValues.isEmpty()) {
+            return;
+        }
         if (DEBUG) {
             System.out.println(
                     "UPDATE COMPONENT VALUES ("
