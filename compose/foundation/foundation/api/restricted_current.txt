@@ -179,6 +179,7 @@ package androidx.compose.foundation {
     property public boolean isDraggableInitialPassConsumptionFixEnabled;
     property public boolean isDraggableVelocityTrackerFixEnabled;
     property public boolean isDraggableZeroDeltaConsumptionEnabled;
+    property public boolean isGenericShapeBorderAntiAliasingFixEnabled;
     property public boolean isIndirectPointerRtlScrollDirectionFixEnabled;
     property public boolean isInheritedTextStyleEnabled;
     property public boolean isKeepAroundDuringLookaheadDisabled;
@@ -219,6 +220,7 @@ package androidx.compose.foundation {
     field public static boolean isDraggableInitialPassConsumptionFixEnabled;
     field public static boolean isDraggableVelocityTrackerFixEnabled;
     field public static boolean isDraggableZeroDeltaConsumptionEnabled;
+    field public static boolean isGenericShapeBorderAntiAliasingFixEnabled;
     field public static boolean isIndirectPointerRtlScrollDirectionFixEnabled;
     field public static boolean isInheritedTextStyleEnabled;
     field public static boolean isKeepAroundDuringLookaheadDisabled;

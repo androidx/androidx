@@ -23,9 +23,12 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CornerRounding
 import androidx.compose.foundation.shape.GenericShape
+import androidx.compose.foundation.shape.PolygonShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -71,7 +74,10 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.MediumTest
 import androidx.test.filters.SdkSuppress
 import com.google.common.truth.Truth.assertThat
+import com.google.common.truth.Truth.assertWithMessage
+import kotlin.math.abs
 import kotlin.math.floor
+import kotlin.math.hypot
 import kotlin.math.roundToInt
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -2727,6 +2733,311 @@ class AdvancedBorderRendererTest {
                 shapeColor = Color.Blue,
                 antiAliasingGap = 3.0f,
             )
+    }
+
+    /**
+     * Regression test for b/581257485 and b/570069301: verifies integer-aligned offscreen bounds
+     * for [Outline.Generic] paths with non-zero fractional offsets on both axes (where
+     * `ceil(right) - floor(left) > ceil(width)` and `ceil(bottom) - floor(top) > ceil(height)`).
+     */
+    @OptIn(ExperimentalFoundationApi::class)
+    @Test
+    fun drawBorder_outlineGeneric_fractionalOffsetBounds() {
+        val fractionalGenericShape =
+            object : Shape {
+                override fun createOutline(
+                    size: Size,
+                    layoutDirection: LayoutDirection,
+                    density: Density,
+                ): Outline =
+                    Outline.Generic(
+                        Path().apply {
+                            addRoundRect(
+                                RoundRect(100.5f, 100.5f, 140.5f, 140.5f, CornerRadius(8f))
+                            )
+                        }
+                    )
+            }
+
+        val initialFixFlag = ComposeFoundationFlags.isGenericShapeBorderAntiAliasingFixEnabled
+        try {
+            ComposeFoundationFlags.isGenericShapeBorderAntiAliasingFixEnabled = true
+
+            rule.setContent {
+                val graphicsLayer = rememberGraphicsLayer()
+                val renderer = remember(graphicsLayer) { BorderRenderer { graphicsLayer } }
+                CompositionLocalProvider(LocalDensity provides Density(1f)) {
+                    SemanticParent {
+                        Box(
+                            Modifier.size(160.dp, 160.dp)
+                                .background(color = Color.Blue)
+                                .drawWithContent {
+                                    drawContent()
+                                    renderer.drawBorder(
+                                        drawScope = this,
+                                        width = 6.dp,
+                                        brush = SolidColor(Color.Red),
+                                        outline =
+                                            fractionalGenericShape.createOutline(
+                                                size,
+                                                layoutDirection,
+                                                this,
+                                            ),
+                                    )
+                                }
+                        ) {}
+                    }
+                }
+            }
+
+            val map = rule.onNodeWithTag(testTag).captureToImage().toPixelMap()
+            assertEquals(160, map.width)
+            assertEquals(160, map.height)
+
+            // Exterior beyond a 1px AA margin outside [100.5, 140.5] x [100.5, 140.5] must remain
+            // pure background, and the 1px boundary ring must have no stroke bleed.
+            for (y in 0 until 160) {
+                for (x in 0 until 160) {
+                    if (x <= 98 || x >= 142 || y <= 98 || y >= 142) {
+                        assertWithMessage("exterior at ($x, $y)")
+                            .that(map[x, y])
+                            .isEqualTo(Color.Blue)
+                    } else if (x == 99 || x == 141 || y == 99 || y == 141) {
+                        assertWithMessage("boundary exterior red at ($x, $y)")
+                            .that(map[x, y].red)
+                            .isLessThan(0.02f)
+                    }
+                }
+            }
+
+            // Exterior corners of the bounding box outside the r=8 corner arcs must remain pure
+            // background (catches off-center mask scaling bleed).
+            for ((x, y) in listOf(100 to 100, 140 to 100, 100 to 140, 140 to 140)) {
+                assertWithMessage("exterior corner at ($x, $y)")
+                    .that(map[x, y])
+                    .isEqualTo(Color.Blue)
+            }
+
+            // Corner border pixels along the 45-degree diagonals inside the 6px border must be
+            // solid Red (catches off-center mask shifts cutting into corners).
+            for ((x, y) in listOf(105 to 105, 135 to 105, 105 to 135, 135 to 135)) {
+                assertWithMessage("corner border at ($x, $y)").that(map[x, y]).isEqualTo(Color.Red)
+            }
+
+            // Interior inside [109, 132) x [109, 132) must remain pure background.
+            for (y in 109..131) {
+                for (x in 109..131) {
+                    assertWithMessage("interior at ($x, $y)").that(map[x, y]).isEqualTo(Color.Blue)
+                }
+            }
+
+            // Straight vertical and horizontal border cores must be pure Red.
+            for (c in listOf(102, 103, 104, 105, 135, 136, 137, 138)) {
+                assertWithMessage("solid border at ($c, 120)")
+                    .that(map[c, 120])
+                    .isEqualTo(Color.Red)
+                assertWithMessage("solid border at (120, $c)")
+                    .that(map[120, c])
+                    .isEqualTo(Color.Red)
+            }
+
+            // Left/right and top/bottom half-covered fractional edges must not be truncated and
+            // must be symmetric.
+            val leftEdge = map[100, 120]
+            val rightEdge = map[140, 120]
+            val topEdge = map[120, 100]
+            val bottomEdge = map[120, 140]
+            for ((label, edge) in
+                listOf(
+                    "left" to leftEdge,
+                    "right" to rightEdge,
+                    "top" to topEdge,
+                    "bottom" to bottomEdge,
+                )) {
+                assertWithMessage("$label fractional edge red").that(edge.red).isAtLeast(0.35f)
+                assertWithMessage("$label fractional edge red").that(edge.red).isAtMost(0.65f)
+            }
+            assertWithMessage("left/right fractional symmetry")
+                .that(abs(leftEdge.red - rightEdge.red))
+                .isLessThan(0.05f)
+            assertWithMessage("top/bottom fractional symmetry")
+                .that(abs(topEdge.red - bottomEdge.red))
+                .isLessThan(0.05f)
+        } finally {
+            ComposeFoundationFlags.isGenericShapeBorderAntiAliasingFixEnabled = initialFixFlag
+        }
+    }
+
+    /**
+     * Regression test for b/581257485 and b/570069301: verifies smooth multi-level analytic outer
+     * anti-aliasing and symmetry on a convex non-oval curved [Outline.Generic] path with
+     * integer-aligned bounds (isolating AA coverage from sub-pixel resampling).
+     */
+    @OptIn(ExperimentalFoundationApi::class)
+    @Test
+    fun drawBorder_outlineGeneric_curvedShape_smoothOuterAntiAliasing() {
+        // Symmetric convex cubic-Bezier shape (161x80, area = 12,880 <= 256^2) with integer bounds
+        // [10, 10, 171, 90]. Using cubic curves with k = 0.65 avoids Skia's oval/RRect fast path so
+        // Ganesh exercises AAConvexPathRenderer, while odd width centers the arc at x = 90.5f.
+        val curvedGenericShape =
+            object : Shape {
+                override fun createOutline(
+                    size: Size,
+                    layoutDirection: LayoutDirection,
+                    density: Density,
+                ): Outline =
+                    Outline.Generic(
+                        Path().apply {
+                            val left = 10f
+                            val top = 10f
+                            val right = 171f
+                            val bottom = 90f
+                            val cx = (left + right) / 2f
+                            val cy = (top + bottom) / 2f
+                            val kx = (right - left) / 2f * 0.65f
+                            val ky = (bottom - top) / 2f * 0.65f
+                            moveTo(cx, top)
+                            cubicTo(cx + kx, top, right, cy - ky, right, cy)
+                            cubicTo(right, cy + ky, cx + kx, bottom, cx, bottom)
+                            cubicTo(cx - kx, bottom, left, cy + ky, left, cy)
+                            cubicTo(left, cy - ky, cx - kx, top, cx, top)
+                            close()
+                        }
+                    )
+            }
+
+        val initialFixFlag = ComposeFoundationFlags.isGenericShapeBorderAntiAliasingFixEnabled
+        try {
+            ComposeFoundationFlags.isGenericShapeBorderAntiAliasingFixEnabled = true
+
+            rule.setContent {
+                val graphicsLayer = rememberGraphicsLayer()
+                val renderer = remember(graphicsLayer) { BorderRenderer { graphicsLayer } }
+                CompositionLocalProvider(LocalDensity provides Density(1f)) {
+                    SemanticParent {
+                        Box(
+                            Modifier.size(182.dp, 102.dp)
+                                .background(color = Color.Black)
+                                .drawWithContent {
+                                    drawContent()
+                                    renderer.drawBorder(
+                                        drawScope = this,
+                                        width = 12.dp,
+                                        brush = SolidColor(Color.White),
+                                        outline =
+                                            curvedGenericShape.createOutline(
+                                                size,
+                                                layoutDirection,
+                                                this,
+                                            ),
+                                    )
+                                }
+                        ) {}
+                    }
+                }
+            }
+
+            val map = rule.onNodeWithTag(testTag).captureToImage().toPixelMap()
+
+            // For x in 55..90, the outer top arc sits in y in [10, 14] while the inner edge of the
+            // 12px border starts at y >= 22, so y in 10..15 samples purely the outer edge.
+            val intermediateCoverageBuckets = mutableSetOf<Int>()
+            for (y in 10..15) {
+                for (x in 55..90) {
+                    val r = map[x, y].red
+                    if (r in 0.05f..0.95f) {
+                        intermediateCoverageBuckets.add((r * 32f).roundToInt())
+                    }
+                }
+                // Center is x = 90.5f (center of pixel column 90), so (90 - dx) mirrors (90 + dx).
+                for (dx in 1..35) {
+                    val leftVal = map[90 - dx, y].red
+                    val rightVal = map[90 + dx, y].red
+                    assertWithMessage("outer AA symmetry at dx=$dx, y=$y")
+                        .that(abs(leftVal - rightVal))
+                        .isLessThan(0.05f)
+                }
+            }
+
+            assertWithMessage(
+                    "distinct intermediate outer-edge AA coverage buckets: $intermediateCoverageBuckets"
+                )
+                .that(intermediateCoverageBuckets.size)
+                .isAtLeast(5)
+        } finally {
+            ComposeFoundationFlags.isGenericShapeBorderAntiAliasingFixEnabled = initialFixFlag
+        }
+    }
+
+    /**
+     * Regression test for b/581257485 and b/570069301: verifies a concave star [Outline.Generic]
+     * border has no exterior bounding-box stroke bleed and clears the unstroked interior.
+     */
+    @OptIn(ExperimentalFoundationApi::class)
+    @Test
+    fun drawBorder_outlineGeneric_complexStarShape_noExteriorArtifacts() {
+        val starShape =
+            PolygonShape.star(
+                numPoints = 9,
+                innerRadiusRatio = 0.9f,
+                outerRounding = CornerRounding.fraction(0.2f),
+            )
+
+        val initialFixFlag = ComposeFoundationFlags.isGenericShapeBorderAntiAliasingFixEnabled
+        try {
+            ComposeFoundationFlags.isGenericShapeBorderAntiAliasingFixEnabled = true
+
+            rule.setContent {
+                val graphicsLayer = rememberGraphicsLayer()
+                val renderer = remember(graphicsLayer) { BorderRenderer { graphicsLayer } }
+                CompositionLocalProvider(LocalDensity provides Density(1f)) {
+                    SemanticParent {
+                        Box(
+                            Modifier.size(160.dp, 160.dp)
+                                .background(color = Color.White)
+                                .padding(16.dp)
+                                .drawWithContent {
+                                    drawContent()
+                                    renderer.drawBorder(
+                                        drawScope = this,
+                                        width = 8.dp,
+                                        brush = SolidColor(Color.Red),
+                                        outline =
+                                            starShape.createOutline(size, layoutDirection, this),
+                                    )
+                                }
+                        ) {}
+                    }
+                }
+            }
+
+            val map = rule.onNodeWithTag(testTag).captureToImage().toPixelMap()
+
+            var solidRedPixels = 0
+            // The 128x128 star is centered at (80, 80) with rounded outer tips <= 63px and inner
+            // valleys at 57.6px (inner border edge >= 49.6px). Pixels strictly outside r = 64px
+            // and strictly inside r = 46px must be untouched White background.
+            for (y in 0 until 160) {
+                for (x in 0 until 160) {
+                    val pixel = map[x, y]
+                    val radius = hypot(x + 0.5f - 80f, y + 0.5f - 80f)
+                    if (radius > 64f) {
+                        assertWithMessage("exterior artifact at ($x, $y)")
+                            .that(pixel)
+                            .isEqualTo(Color.White)
+                    } else if (radius < 46f) {
+                        assertWithMessage("uncleared interior at ($x, $y)")
+                            .that(pixel)
+                            .isEqualTo(Color.White)
+                    } else if (pixel == Color.Red) {
+                        solidRedPixels++
+                    }
+                }
+            }
+            assertWithMessage("solid red border pixels").that(solidRedPixels).isGreaterThan(500)
+        } finally {
+            ComposeFoundationFlags.isGenericShapeBorderAntiAliasingFixEnabled = initialFixFlag
+        }
     }
 
     /**
