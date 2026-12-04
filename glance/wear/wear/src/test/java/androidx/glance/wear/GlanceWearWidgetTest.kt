@@ -59,6 +59,7 @@ class GlanceWearWidgetTest {
     }
 
     @Test
+    @Config(maxSdk = 37)
     fun triggerUpdate_debuggableAndDevSettings_sendsBroadcastAndPullsUpdate() = runTest {
         val mockUpdateClient = mock<WidgetUpdateClient>()
         val mockWidgetCache = mock<WearWidgetCache>()
@@ -101,6 +102,7 @@ class GlanceWearWidgetTest {
     }
 
     @Test
+    @Config(maxSdk = 37)
     fun triggerUpdate_debuggableAndEmulator_sendsBroadcastAndPullsUpdate() = runTest {
         val mockUpdateClient = mock<WidgetUpdateClient>()
         val widget = TestWidget(mockUpdateClient, activeWidgets = emptyList())
@@ -325,6 +327,7 @@ class GlanceWearWidgetTest {
     }
 
     @Test
+    @Config(maxSdk = 37)
     fun triggerUpdate_inDebugEnv_pullsUpdate() = runTest {
         val mockUpdateClient = mock<WidgetUpdateClient>()
         val mockWidgetCache = mock<WearWidgetCache>()
@@ -364,6 +367,7 @@ class GlanceWearWidgetTest {
     }
 
     @Test
+    @Config(maxSdk = 37)
     fun triggerUpdate_inDebugEnv_notActive_pullsUpdateUsingFallbackProvider() = runTest {
         val mockUpdateClient = mock<WidgetUpdateClient>()
         val widget = TestWidget(mockUpdateClient, activeWidgets = emptyList())
@@ -388,6 +392,7 @@ class GlanceWearWidgetTest {
     }
 
     @Test
+    @Config(maxSdk = 37)
     fun triggerUpdateAll_inDebugEnv_noActiveWidgets_pullsUpdateForProvider() = runTest {
         val mockUpdateClient = mock<WidgetUpdateClient>()
         val widget = TestWidget(mockUpdateClient, activeWidgets = emptyList())
@@ -412,6 +417,7 @@ class GlanceWearWidgetTest {
     }
 
     @Test
+    @Config(maxSdk = 37)
     fun triggerUpdateAll_debuggableAndDevSettings_sendsBroadcastAndPullsUpdate() = runTest {
         val mockUpdateClient = mock<WidgetUpdateClient>()
         val mockWidgetCache = mock<WearWidgetCache>()
@@ -454,6 +460,7 @@ class GlanceWearWidgetTest {
     }
 
     @Test
+    @Config(maxSdk = 37)
     fun triggerUpdateAll_debuggableAndEmulator_sendsBroadcastAndPullsUpdate() = runTest {
         val mockUpdateClient = mock<WidgetUpdateClient>()
         val widget = TestWidget(mockUpdateClient, activeWidgets = emptyList())
@@ -715,6 +722,134 @@ class GlanceWearWidgetTest {
             .isAtMost(WearWidgetContentTooLargeException.WARNING_CONTENT_SIZE_BYTES)
     }
 
+    @Test
+    fun triggerUpdateAll_onPreReleaseApi38InDevMode_sendsBroadcastAndPushesUpdate() = runTest {
+        val mockUpdateClient = mock<WidgetUpdateClient>()
+        val mockWidgetCache = mock<WearWidgetCache>()
+        val handle =
+            ActiveWearWidgetHandle(
+                provider = TEST_COMPONENT,
+                instanceId = TEST_INSTANCE_ID,
+                containerType = ContainerInfo.CONTAINER_TYPE_SMALL,
+            )
+        val widget = TestWidget(mockUpdateClient, mockWidgetCache, activeWidgets = listOf(handle))
+        val context = getApplicationContext<Context>()
+        val testComponent = setupCachedWidgetMapping(context, mockWidgetCache)
+
+        withSdkVersion(sdkInt = 37, codename = "Preview") {
+            withDebuggableBuild(context, debuggable = true) {
+                withDevelopmentSettingsEnabled(context, enabled = true) {
+                    widget.triggerUpdateAll(context)
+
+                    verify(mockUpdateClient).sendUpdateBroadcast(any(), eq(testComponent), eq(null))
+                    verify(mockUpdateClient)
+                        .pushUpdate(
+                            eq(context),
+                            argThat { instanceId == TEST_INSTANCE_ID },
+                            any(),
+                        )
+                    verify(mockUpdateClient, never()).requestUpdate(any(), any(), any())
+                }
+            }
+        }
+    }
+
+    @Test
+    fun triggerUpdate_onPreReleaseApi38InDevMode_pushesUpdate() = runTest {
+        val mockUpdateClient = mock<WidgetUpdateClient>()
+        val mockWidgetCache = mock<WearWidgetCache>()
+        val widget = TestWidget(mockUpdateClient, mockWidgetCache)
+        val context = getApplicationContext<Context>()
+        setupCachedWidgetMapping(context, mockWidgetCache)
+
+        withSdkVersion(sdkInt = 37, codename = "Preview") {
+            withDevelopmentSettingsEnabled(context, enabled = true) {
+                widget.triggerUpdate(context, TEST_INSTANCE_ID)
+
+                verify(mockUpdateClient)
+                    .pushUpdate(eq(context), argThat { instanceId == TEST_INSTANCE_ID }, any())
+                verify(mockUpdateClient, never()).requestUpdate(any(), any(), any())
+            }
+        }
+    }
+
+    @Test
+    fun triggerUpdateAll_onApi38Emulator_sendsBroadcastAndPushesUpdate() = runTest {
+        val mockUpdateClient = mock<WidgetUpdateClient>()
+        val mockWidgetCache = mock<WearWidgetCache>()
+        val handle =
+            ActiveWearWidgetHandle(
+                provider = TEST_COMPONENT,
+                instanceId = TEST_INSTANCE_ID,
+                containerType = ContainerInfo.CONTAINER_TYPE_SMALL,
+            )
+        val widget = TestWidget(mockUpdateClient, mockWidgetCache, activeWidgets = listOf(handle))
+        val context = getApplicationContext<Context>()
+        val testComponent = setupCachedWidgetMapping(context, mockWidgetCache)
+
+        withSdkVersion(sdkInt = 38, codename = "REL") {
+            withDebuggableBuild(context, debuggable = true) {
+                withDevelopmentSettingsEnabled(context, enabled = false) {
+                    withHardware("ranchu") {
+                        widget.triggerUpdateAll(context)
+
+                        verify(mockUpdateClient)
+                            .sendUpdateBroadcast(any(), eq(testComponent), eq(null))
+                        verify(mockUpdateClient)
+                            .pushUpdate(
+                                eq(context),
+                                argThat { instanceId == TEST_INSTANCE_ID },
+                                any(),
+                            )
+                        verify(mockUpdateClient, never()).requestUpdate(any(), any(), any())
+                    }
+                }
+            }
+        }
+    }
+
+    @Test
+    fun triggerUpdate_onApi38InDevMode_pushesUpdate() = runTest {
+        val mockUpdateClient = mock<WidgetUpdateClient>()
+        val mockWidgetCache = mock<WearWidgetCache>()
+        val widget = TestWidget(mockUpdateClient, mockWidgetCache)
+        val context = getApplicationContext<Context>()
+        setupCachedWidgetMapping(context, mockWidgetCache)
+
+        withSdkVersion(sdkInt = 38, codename = "REL") {
+            withDevelopmentSettingsEnabled(context, enabled = true) {
+                widget.triggerUpdate(context, TEST_INSTANCE_ID)
+
+                verify(mockUpdateClient)
+                    .pushUpdate(eq(context), argThat { instanceId == TEST_INSTANCE_ID }, any())
+                verify(mockUpdateClient, never()).requestUpdate(any(), any(), any())
+            }
+        }
+    }
+
+    private suspend fun setupCachedWidgetMapping(
+        context: Context,
+        mockWidgetCache: WearWidgetCache,
+    ): ComponentName {
+        whenever(mockWidgetCache.getContainerTypeForInstance(eq(TEST_INSTANCE_ID)))
+            .thenReturn(ContainerInfo.CONTAINER_TYPE_SMALL)
+        whenever(
+                mockWidgetCache.getWidgetParams(
+                    eq(ContainerInfo.CONTAINER_TYPE_SMALL),
+                    eq(TEST_INSTANCE_ID),
+                )
+            )
+            .thenReturn(testWidgetParams(TEST_INSTANCE_ID))
+        val testComponent = ComponentName(context, TEST_COMPONENT.className)
+        WearWidgetCache(context).update {
+            putServiceToWidgetMapping(
+                testComponent.className,
+                TestWidget::class.java.canonicalName!!,
+            )
+        }
+        return testComponent
+    }
+
     private suspend fun withDebuggableBuild(
         context: Context,
         debuggable: Boolean,
@@ -754,6 +889,39 @@ class GlanceWearWidgetTest {
                 contentResolver,
                 Settings.Global.DEVELOPMENT_SETTINGS_ENABLED,
                 originalValue,
+            )
+        }
+    }
+
+    private suspend fun withSdkVersion(
+        sdkInt: Int,
+        codename: String = "REL",
+        block: suspend () -> Unit,
+    ) {
+        val originalSdkInt = android.os.Build.VERSION.SDK_INT
+        val originalCodename = android.os.Build.VERSION.CODENAME
+        try {
+            org.robolectric.util.ReflectionHelpers.setStaticField(
+                android.os.Build.VERSION::class.java,
+                "SDK_INT",
+                sdkInt,
+            )
+            org.robolectric.util.ReflectionHelpers.setStaticField(
+                android.os.Build.VERSION::class.java,
+                "CODENAME",
+                codename,
+            )
+            block()
+        } finally {
+            org.robolectric.util.ReflectionHelpers.setStaticField(
+                android.os.Build.VERSION::class.java,
+                "SDK_INT",
+                originalSdkInt,
+            )
+            org.robolectric.util.ReflectionHelpers.setStaticField(
+                android.os.Build.VERSION::class.java,
+                "CODENAME",
+                originalCodename,
             )
         }
     }

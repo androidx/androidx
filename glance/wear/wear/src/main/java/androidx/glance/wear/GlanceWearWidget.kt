@@ -181,15 +181,15 @@ internal constructor(
     @SuppressLint("ListIterator") // Not running inside Compose code.
     public suspend fun triggerUpdateAll(context: Context) {
         val isDebuggable = context.isDebuggableBuild()
-        val isDeveloperMode = context.isDeveloperModeEnabled()
-        if (isDebuggable || isDeveloperMode) {
+        val useLegacyDevModePull = context.shouldUseLegacyDeveloperModePull()
+        if (isDebuggable || useLegacyDevModePull) {
             GlanceWearWidgetManager(context).getProviderForWidget(this::class)?.let { provider ->
                 if (isDebuggable) {
                     updateClient.sendUpdateBroadcast(context, provider = provider)
                 }
-                // In developer mode (such as Emulator), we would always trigger a pull update
-                // instead of trying to use push mechanism.
-                if (isDeveloperMode) {
+                // On API 37 and below, in developer mode (such as Emulator), we always trigger a
+                // pull update instead of trying to use the push mechanism.
+                if (useLegacyDevModePull) {
                     triggerPullUpdate(context, provider, instanceId = null)
                     return@triggerUpdateAll
                 }
@@ -234,7 +234,7 @@ internal constructor(
         instanceId: WidgetInstanceId,
         cachedHandle: ActiveWearWidgetHandle? = null,
     ) {
-        if (context.isDeveloperModeEnabled()) {
+        if (context.shouldUseLegacyDeveloperModePull()) {
             GlanceWearWidgetManager(context).getProviderForWidget(this::class)?.let {
                 triggerPullUpdate(context, it, instanceId)
                 return@triggerUpdateInternal
@@ -316,12 +316,27 @@ internal constructor(
             (this.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) != 0
 
         /**
+         * Returns whether to use the legacy developer-mode pull update workaround.
+         *
+         * Applies only on API 37 release builds and below; pre-release builds targeting API 38+ and
+         * finalized API 38+ builds use the standard active-widget push update path even in
+         * developer mode or on emulators.
+         */
+        private fun Context.shouldUseLegacyDeveloperModePull(): Boolean =
+            isAtMostApi37Release() && isDeveloperModeEnabled()
+
+        // TODO(b/546603582): Clean up the CODENAME check once API 38 is finalized.
+        private fun isAtMostApi37Release(): Boolean =
+            Build.VERSION.SDK_INT < 37 ||
+                (Build.VERSION.SDK_INT == 37 && Build.VERSION.CODENAME == "REL")
+
+        /**
          * Returns whether developer mode is enabled for the device.
          *
          * Developer mode is enabled if the device is an emulator or if the developer settings are
          * enabled.
          */
-        internal fun Context.isDeveloperModeEnabled(): Boolean =
+        private fun Context.isDeveloperModeEnabled(): Boolean =
             isEmulator() ||
                 Settings.Global.getInt(
                     contentResolver,
