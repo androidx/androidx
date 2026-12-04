@@ -372,7 +372,7 @@ class CreateLibraryBuildInfoFileTaskTest {
                                 project.provider { false }, // shouldPublishDocs
                                 true, // isKmp
                                 project.provider { "androidx" },
-                                ["linuxx64"].toSet(),
+                                project.provider { ["linuxx64"].toSet() },
                                 project.provider { [] },
                                 mavenPub.name,
                             )
@@ -441,7 +441,7 @@ class CreateLibraryBuildInfoFileTaskTest {
                                 project.provider { false },
                                 false,
                                 project.provider { "androidx" },
-                                ["android", "jvm", "jvmStubs", "linuxx64Stubs", "wasmJs"].toSet(),
+                                project.provider { ["android", "jvm", "jvmStubs", "linuxx64Stubs", "wasmJs"].toSet() },
                                 project.provider { ["test.xml"] },
                                 it.name,
                             )
@@ -506,7 +506,7 @@ class CreateLibraryBuildInfoFileTaskTest {
                                 project.provider { false },
                                 false,
                                 project.provider { "androidx" },
-                                ["android", "jvm", "jvmStubs", "linuxx64Stubs", "wasmJs"].toSet(),
+                                project.provider { ["android", "jvm", "jvmStubs", "linuxx64Stubs", "wasmJs"].toSet() },
                                 project.provider { ["test.xml"] },
                                 it.name
                             )
@@ -567,7 +567,7 @@ class CreateLibraryBuildInfoFileTaskTest {
                                 project.provider { false },
                                 false,
                                 project.provider { "androidx" },
-                                [].toSet(),
+                                project.provider { [].toSet() },
                                 project.provider { [] },
                                 it.name
                             )
@@ -634,7 +634,7 @@ class CreateLibraryBuildInfoFileTaskTest {
                                 project.provider { false }, // shouldPublishDocs
                                 true, // isKmp
                                 project.provider { "androidx" },
-                                ["android", "jvm"].toSet(),
+                                project.provider { ["android", "jvm"].toSet() },
                                 project.provider { ["test.xml"] },
                                 it.name,
                             )

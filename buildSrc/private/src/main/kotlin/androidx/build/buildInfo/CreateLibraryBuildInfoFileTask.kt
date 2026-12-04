@@ -37,7 +37,6 @@ import com.google.gson.GsonBuilder
 import java.io.File
 import org.gradle.api.DefaultTask
 import org.gradle.api.Project
-import org.gradle.api.Task
 import org.gradle.api.artifacts.Dependency
 import org.gradle.api.artifacts.DependencyConstraint
 import org.gradle.api.artifacts.ModuleVersionIdentifier
@@ -224,7 +223,7 @@ abstract class CreateLibraryBuildInfoFileTask : DefaultTask() {
             shouldPublishDocs: Provider<Boolean>,
             isKmp: Boolean,
             target: Provider<String>,
-            kmpChildren: Set<String>,
+            kmpChildren: Provider<Set<String>>,
             testModuleNames: Provider<Set<String>>,
             gradlePluginIds: Set<String>,
         ): TaskProvider<CreateLibraryBuildInfoFileTask> {
@@ -394,11 +393,9 @@ abstract class CreateLibraryBuildInfoFileTask : DefaultTask() {
 }
 
 private fun createBuildTargetProvider(
-    hasApplePlatform: Boolean,
+    hasApplePlatform: Provider<Boolean>,
     crossCompilationEnabled: Provider<Boolean>,
-): Provider<String> = crossCompilationEnabled.map { enabled ->
-    computeBuildTarget(hasApplePlatform, enabled)
-}
+): Provider<String> = hasApplePlatform.zip(crossCompilationEnabled, ::computeBuildTarget)
 
 /**
  * Selects the build target for a project based on whether it targets an Apple platform and whether
@@ -417,88 +414,65 @@ fun Project.addCreateLibraryBuildInfoFileTasks(
     androidXExtension: AndroidXExtension,
     androidXKmpExtension: AndroidXMultiplatformExtension,
 ) {
-    androidXExtension.ifReleasing {
-        val anchorTask = tasks.register("${TASK_NAME}Anchor")
-        addToBuildOnServer(anchorTask)
-        configure<PublishingExtension> {
+    val releasedBuildInfoTasks =
+        androidXExtension.shouldRelease.map { released ->
+            if (released) tasks.withType(CreateLibraryBuildInfoFileTask::class.java) else emptySet()
+        }
+    addToBuildOnServer(
+        tasks.register("${TASK_NAME}Anchor") { it.dependsOn(releasedBuildInfoTasks) }
+    )
+    configure<PublishingExtension> {
 
-            /**
-             * Select the appropriate target based on whether the project targets any Apple platform
-             * and whether its Apple targets can be cross-compiled on a non-Mac host.
-             *
-             * A project targeting an Apple platform can only be built on the 'androidx' target when
-             * it and all its dependencies do not use C-interop. For projects using C-interop, KLIB
-             * cross-compilation is disabled for it via
-             * `kotlin.native.enableKlibsCrossCompilation=false`
-             */
-            val hasApplePlatform = hasApplePlatform(androidXKmpExtension.supportedPlatforms.get())
-            val buildTarget =
-                createBuildTargetProvider(
-                    hasApplePlatform = hasApplePlatform,
-                    crossCompilationEnabled = project.isKlibCrossCompilationEnabled(),
-                )
+        /**
+         * Select the appropriate target based on whether the project targets any Apple platform and
+         * whether its Apple targets can be cross-compiled on a non-Mac host.
+         *
+         * A project targeting an Apple platform can only be built on the 'androidx' target when it
+         * and all its dependencies do not use C-interop. For projects using C-interop, KLIB
+         * cross-compilation is disabled for it via
+         * `kotlin.native.enableKlibsCrossCompilation=false`
+         */
+        val buildTarget =
+            createBuildTargetProvider(
+                hasApplePlatform = androidXKmpExtension.supportedPlatforms.map(::hasApplePlatform),
+                crossCompilationEnabled = project.isKlibCrossCompilationEnabled(),
+            )
 
-            // Unfortunately, dependency information is only available through internal API
-            // (See https://github.com/gradle/gradle/issues/21345).
-            publications.withType(MavenPublicationInternal::class.java).configureEach { mavenPub ->
-                // java-gradle-plugin creates marker publications that are aliases of the
-                // main publication.  We do not track these aliases.
-                if (!mavenPub.isAlias) {
-                    createTaskForComponent(
-                        anchorTask = anchorTask,
+        // Unfortunately, dependency information is only available through internal API
+        // (See https://github.com/gradle/gradle/issues/21345).
+        publications.withType(MavenPublicationInternal::class.java).configureEach { mavenPub ->
+            // java-gradle-plugin creates marker publications that are aliases of the
+            // main publication. We do not track these aliases. It sets isAlias only after adding
+            // the publication, so match the name it gives them instead
+            // (See https://github.com/gradle/gradle/issues/40091).
+            if (!mavenPub.name.endsWith("PluginMarkerMaven")) {
+                val task =
+                    createBuildInfoTask(
                         pub = mavenPub,
                         groupIdRequiresSameVersion =
                             androidXExtension.mavenVersion
                                 .map { false }
                                 .orElse(androidXExtension.mavenGroup?.requireSameVersion ?: false),
                         // `mavenPub.artifactId` is a var annotated @ToBeReplacedByLazyProperty
-                        // It may not yet be set to the right value at configuration time, so wrap
-                        // it in a provider.
+                        // It may not yet be set to the right value at configuration time, so
+                        // wrap it in a provider.
                         artifactId = project.provider { mavenPub.artifactId },
+                        shaProvider = getHeadShaProvider(),
                         shouldPublishDocs = androidXExtension.requiresDocs(),
-                        isKmp = androidXKmpExtension.supportedPlatforms.get().isNotEmpty(),
+                        isKmp = kotlinExtensionOrNull is KotlinMultiplatformExtension,
                         buildTarget = buildTarget,
                         kmpChildren =
-                            androidXKmpExtension.supportedPlatforms.get().map { it.id }.toSet(),
+                            androidXKmpExtension.supportedPlatforms.map { platforms ->
+                                platforms.map { it.id }.toSet()
+                            },
                         testModuleNames = androidXExtension.testModuleNames,
-                        isolatedProjectEnabled = androidXExtension.isIsolatedProjectsEnabled(),
                         variantName = mavenPub.name,
                     )
+                if (!androidXExtension.isIsolatedProjectsEnabled()) {
+                    addTaskToAggregateBuildInfoFileTask(task, androidXExtension.shouldRelease)
                 }
             }
         }
-    }
-}
-
-private fun Project.createTaskForComponent(
-    anchorTask: TaskProvider<Task>,
-    pub: ProjectComponentPublication,
-    groupIdRequiresSameVersion: Provider<Boolean>,
-    artifactId: Provider<String>,
-    shouldPublishDocs: Provider<Boolean>,
-    isKmp: Boolean,
-    buildTarget: Provider<String>,
-    kmpChildren: Set<String>,
-    testModuleNames: Provider<Set<String>>,
-    isolatedProjectEnabled: Boolean,
-    variantName: String,
-) {
-    val task =
-        createBuildInfoTask(
-            pub = pub,
-            groupIdRequiresSameVersion = groupIdRequiresSameVersion,
-            artifactId = artifactId,
-            shaProvider = getHeadShaProvider(),
-            shouldPublishDocs = shouldPublishDocs,
-            isKmp = isKmp,
-            buildTarget = buildTarget,
-            kmpChildren = kmpChildren,
-            testModuleNames = testModuleNames,
-            variantName = variantName,
-        )
-    anchorTask.configure { it.dependsOn(task) }
-    if (!isolatedProjectEnabled) {
-        addTaskToAggregateBuildInfoFileTask(task)
     }
 }
 
@@ -510,7 +484,7 @@ private fun Project.createBuildInfoTask(
     shouldPublishDocs: Provider<Boolean>,
     isKmp: Boolean,
     buildTarget: Provider<String>,
-    kmpChildren: Set<String>,
+    kmpChildren: Provider<Set<String>>,
     testModuleNames: Provider<Set<String>>,
     variantName: String,
 ): TaskProvider<CreateLibraryBuildInfoFileTask> {
@@ -541,7 +515,8 @@ private fun Project.createBuildInfoTask(
         shouldPublishDocs = shouldPublishDocs.map { it && kmpTaskSuffix == "" },
         isKmp = isKmp,
         target = buildTarget,
-        kmpChildren = kmpChildren.map { modifyKmpChildrenForBuildInfo(it) }.toSet(),
+        kmpChildren =
+            kmpChildren.map { children -> children.map(::modifyKmpChildrenForBuildInfo).toSet() },
         testModuleNames = testModuleNames,
         gradlePluginIds =
             project.extensions

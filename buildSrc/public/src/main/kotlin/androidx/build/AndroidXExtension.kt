@@ -127,14 +127,6 @@ abstract class AndroidXExtension(
     val shouldRelease: Provider<Boolean>
         get() = type.map { it.publish.shouldRelease() }
 
-    fun ifReleasing(action: () -> Unit) {
-        project.afterEvaluate {
-            if (shouldRelease.get()) {
-                action()
-            }
-        }
-    }
-
     fun shouldPublishSbom(): Provider<Boolean> {
         // IDE plugins are used by and ship inside Studio
         return type.map { type -> type.publish.shouldPublish() || type == SoftwareType.IDE_PLUGIN }

@@ -103,6 +103,7 @@ import org.gradle.api.file.DuplicatesStrategy
 import org.gradle.api.plugins.JavaPlugin
 import org.gradle.api.plugins.JavaPluginExtension
 import org.gradle.api.provider.Provider
+import org.gradle.api.publish.maven.plugins.MavenPublishPlugin
 import org.gradle.api.tasks.Copy
 import org.gradle.api.tasks.TaskProvider
 import org.gradle.api.tasks.bundling.Zip
@@ -187,6 +188,13 @@ abstract class AndroidXImplPlugin @Inject constructor() : Plugin<Project> {
                         androidXKmpExtension,
                     )
                 is ProtobufPlugin -> configureProtobufPlugin(project)
+                is MavenPublishPlugin ->
+                    if (!buildFeatures.isIsolatedProjectsEnabled()) {
+                        project.addCreateLibraryBuildInfoFileTasks(
+                            androidXExtension,
+                            androidXKmpExtension,
+                        )
+                    }
             }
         }
 
@@ -225,10 +233,7 @@ abstract class AndroidXImplPlugin @Inject constructor() : Plugin<Project> {
         }
 
         project.configureTaskTimeouts()
-        project.configureMavenArtifactUpload(androidXExtension, androidXKmpExtension) {
-            if (buildFeatures.isIsolatedProjectsEnabled()) return@configureMavenArtifactUpload
-            project.addCreateLibraryBuildInfoFileTasks(androidXExtension, androidXKmpExtension)
-        }
+        project.configureMavenArtifactUpload(androidXExtension, androidXKmpExtension)
         project.publishInspectionArtifacts()
         project.configureProjectStructureValidation(androidXExtension)
         project.configureProjectVersionValidation(androidXExtension)
