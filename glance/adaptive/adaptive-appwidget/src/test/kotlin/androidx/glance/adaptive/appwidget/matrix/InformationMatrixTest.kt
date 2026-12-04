@@ -662,7 +662,7 @@ class InformationMatrixTest {
                     ),
                 isScrollable = false,
                 showTertiaryText = true,
-                layoutMode = ItemListLayoutMode.ExpandFeatured,
+                layoutMode = ItemListLayoutMode.Default,
             )
         val content =
             MatrixCardContent(
@@ -691,7 +691,7 @@ class InformationMatrixTest {
         val lockedList = resolved.hero as ItemList
         assertThat(lockedList.isScrollable).isFalse()
         assertThat(lockedList.showTertiaryText).isTrue()
-        assertThat(lockedList.layoutMode).isEqualTo(ItemListLayoutMode.ExpandFeatured)
+        assertThat(lockedList.layoutMode).isEqualTo(ItemListLayoutMode.Default)
 
         val lockedFirst = lockedList.items[0] as ListItem.Compact
         assertThat(lockedFirst.title.value).isEqualTo("Busy")
@@ -865,62 +865,71 @@ class InformationMatrixTest {
         assertThrows(IllegalArgumentException::class.java) {
             MatrixCardContent(
                 actions = listOf(TemplateText("Goal")),
-                quickActions = CardQuickActions.Floating(primary),
+                quickActions = CardQuickActions.AdaptiveRail(listOf(primary)),
             )
         }
 
-        val railCard =
+        // When hideHeader = false, rail width + spacing is deducted from header budgets.
+        val railWithHeaderCard =
             MatrixCardContent(
                 primary = TemplateText("Notes"),
                 secondary = TemplateText("Updated"),
-                quickActions = CardQuickActions.AdaptiveRail(listOf(primary, secondary)),
-                padding = 10.dp,
+                quickActions =
+                    CardQuickActions.AdaptiveRail(listOf(primary, secondary), hideHeader = false),
+                padding = 12.dp,
             )
-        val unlockedRail = resolve(railCard, at(264, 229))
-        assertThat(unlockedRail.contentHeight).isEqualTo(209.dp)
-        assertThat(unlockedRail.quickActions).isSameInstanceAs(railCard.quickActions)
+        val unlockedRailWithHeader = resolve(railWithHeaderCard, at(264, 264))
+        assertThat(unlockedRailWithHeader.contentHeight).isEqualTo(240.dp)
+        assertThat(unlockedRailWithHeader.quickActions)
+            .isSameInstanceAs(railWithHeaderCard.quickActions)
 
         val noRail =
             resolve(
                 MatrixCardContent(
                     primary = TemplateText("Notes"),
                     secondary = TemplateText("Updated"),
-                    padding = 10.dp,
+                    padding = 12.dp,
                 ),
-                at(264, 229),
+                at(264, 264),
             )
-        assertThat(unlockedRail.secondaryMaxWidth!!.value)
+        assertThat(unlockedRailWithHeader.secondaryMaxWidth!!.value)
             .isLessThan(noRail.secondaryMaxWidth!!.value)
 
+        // When hideHeader = true (default), heroHeight gets full content height (no header
+        // deducted).
+        val railHidesHeaderCard =
+            MatrixCardContent(
+                primary = TemplateText("Keep"),
+                hero = ItemList(listOf(ListItem.Compact(TemplateText("Note")))),
+                quickActions = CardQuickActions.AdaptiveRail(listOf(primary, secondary)),
+                padding = 12.dp,
+            )
+        val resolvedHiddenHeader = resolve(railHidesHeaderCard, at(264, 264))
+        assertThat(resolvedHiddenHeader.heroHeight).isEqualTo(240.dp)
+
         val lockedRail =
-            resolve(railCard, at(264, 229, AppWidgetSurface.MOBILE_LOCK_SCREEN)).quickActions
-                as CardQuickActions.AdaptiveRail
+            resolve(railWithHeaderCard, at(264, 264, AppWidgetSurface.MOBILE_LOCK_SCREEN))
+                .quickActions as CardQuickActions.AdaptiveRail
         assertThat(lockedRail.actions[0].contentDescription).isEqualTo("Add")
         assertThat(lockedRail.actions[1]).isSameInstanceAs(secondary)
-
-        val floatingCard = MatrixCardContent(quickActions = CardQuickActions.Floating(primary))
-        val lockedFloating =
-            resolve(floatingCard, at(176, 132, AppWidgetSurface.MOBILE_LOCK_SCREEN)).quickActions
-                as CardQuickActions.Floating
-        assertThat(lockedFloating.action.contentDescription).isEqualTo("Add")
+        assertThat(lockedRail.hideHeader).isFalse()
 
         // Non-sensitive quickActions return the exact same instance on the lock screen, and
         // unsized containers leave contentHeight null.
-        val plainFloating = CardQuickActions.Floating(secondary)
         val plainRail = CardQuickActions.AdaptiveRail(listOf(secondary))
         assertThat(
                 resolve(
-                        MatrixCardContent(quickActions = plainFloating),
+                        MatrixCardContent(quickActions = plainRail),
                         at(0, 0, AppWidgetSurface.MOBILE_LOCK_SCREEN),
                     )
                     .also { assertThat(it.contentHeight).isNull() }
                     .quickActions
             )
-            .isSameInstanceAs(plainFloating)
+            .isSameInstanceAs(plainRail)
         assertThat(
                 resolve(
                         MatrixCardContent(quickActions = plainRail),
-                        at(264, 229, AppWidgetSurface.MOBILE_LOCK_SCREEN),
+                        at(264, 264, AppWidgetSurface.MOBILE_LOCK_SCREEN),
                     )
                     .quickActions
             )
@@ -928,27 +937,49 @@ class InformationMatrixTest {
     }
 
     @Test
-    fun liveResizeSpec_rejectsNegativePaddingOrSpacingAndNonPositiveWidthThreshold() {
-        assertThrows(IllegalArgumentException::class.java) {
-            LiveResizeSpec(compactHeightVerticalPadding = (-1).dp)
-        }
-        assertThrows(IllegalArgumentException::class.java) {
-            LiveResizeSpec(compactHeightSlotSpacing = (-1).dp)
-        }
+    fun card_compactTrailingPillBudgets52x48dpWithoutChangingClassicPill() {
+        val compactPillCard =
+            MatrixCardContent(
+                primary = TemplateText("Morning Brief"),
+                trailing = IconButton(GLYPH, "Refresh", ACTION, contained = true),
+                compactHeader = true,
+                compactTrailingPill = true,
+                padding = 12.dp,
+            )
+        val resolved = resolve(compactPillCard, at(176, 132))
+        assertThat(resolved.compactTrailingPill).isTrue()
+        assertThat(resolved.trailingSize).isEqualTo(MatrixDefaults.CompactTrailingPillTouchHeight)
+
+        // Uncontained trailing buttons ignore compactTrailingPill = true and stay uncontained.
+        val uncontainedCard =
+            MatrixCardContent(
+                primary = TemplateText("Morning Brief"),
+                trailing = IconButton(GLYPH, "Refresh", ACTION, contained = false),
+                compactHeader = true,
+                compactTrailingPill = true,
+                padding = 12.dp,
+            )
+        val resolvedUncontained = resolve(uncontainedCard, at(176, 132))
+        assertThat(resolvedUncontained.compactTrailingPill).isFalse()
+        assertThat(resolvedUncontained.trailingSize)
+            .isEqualTo(MatrixDefaults.uncontainedTrailingHeight(resolvedUncontained.tiers, true))
+    }
+
+    @Test
+    fun liveResizeSpec_rejectsNonPositiveWidthThreshold() {
         assertThrows(IllegalArgumentException::class.java) {
             LiveResizeSpec(collapseHeaderTrailingBelowWidthDp = 0.dp)
         }
         assertThrows(IllegalArgumentException::class.java) {
             LiveResizeSpec(collapseHeaderTrailingBelowWidthDp = (-10).dp)
         }
-        val zeroSpec =
+        val spec =
             LiveResizeSpec(
-                compactHeightVerticalPadding = 0.dp,
-                compactHeightSlotSpacing = 0.dp,
-                collapseHeaderTrailingBelowWidthDp = 160.dp,
+                collapseHeaderInCompactHeight = true,
+                collapseHeaderTrailingBelowWidthDp = 132.dp,
             )
-        assertThat(zeroSpec.compactHeightVerticalPadding).isEqualTo(0.dp)
-        assertThat(zeroSpec.compactHeightSlotSpacing).isEqualTo(0.dp)
+        assertThat(spec.collapseHeaderInCompactHeight).isTrue()
+        assertThat(spec.collapseHeaderTrailingBelowWidthDp).isEqualTo(132.dp)
     }
 
     @Test
@@ -975,12 +1006,12 @@ class InformationMatrixTest {
 
     @Test
     fun actionRailDefaults_maxFittingActionsPreventsCrushedIcons() {
-        assertThat(ActionRailDefaults.maxFittingActions(null, HeightTier.H3)).isEqualTo(4)
-        assertThat(ActionRailDefaults.maxFittingActions(null, HeightTier.H4)).isEqualTo(6)
-        assertThat(ActionRailDefaults.maxFittingActions(209f, HeightTier.H4)).isEqualTo(6)
-        assertThat(ActionRailDefaults.maxFittingActions(195f, HeightTier.H4)).isEqualTo(5)
-        assertThat(ActionRailDefaults.maxFittingActions(134f, HeightTier.H3)).isEqualTo(4)
-        assertThat(ActionRailDefaults.maxFittingActions(110f, HeightTier.H3)).isEqualTo(3)
+        assertThat(ActionRailDefaults.maxFittingActions(null, HeightTier.H3)).isEqualTo(3)
+        assertThat(ActionRailDefaults.maxFittingActions(null, HeightTier.H4)).isEqualTo(5)
+        assertThat(ActionRailDefaults.maxFittingActions(240f, HeightTier.H4)).isEqualTo(5)
+        assertThat(ActionRailDefaults.maxFittingActions(192f, HeightTier.H4)).isEqualTo(4)
+        assertThat(ActionRailDefaults.maxFittingActions(152f, HeightTier.H3)).isEqualTo(3)
+        assertThat(ActionRailDefaults.maxFittingActions(100f, HeightTier.H3)).isEqualTo(2)
         assertThat(ActionRailDefaults.maxFittingActions(20f, HeightTier.H3)).isEqualTo(1)
     }
 

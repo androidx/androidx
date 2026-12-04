@@ -23,6 +23,7 @@
 -->
 <resources>
     <color name="glance_adaptive_appwidget_remoteviews_primary">#ff6750a4</color>
+    <color name="glance_adaptive_appwidget_remoteviews_on_primary">#ffffffff</color>
     <color name="glance_adaptive_appwidget_remoteviews_secondary_container">#ffe8def8</color>
     <color name="glance_adaptive_appwidget_remoteviews_tertiary">#ff7d5260</color>
     <color name="glance_adaptive_appwidget_remoteviews_on_surface_variant">#ff49454f</color>

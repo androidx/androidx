@@ -53,6 +53,7 @@ import androidx.glance.adaptive.appwidget.components.badge.Content
 import androidx.glance.adaptive.appwidget.components.graph.Content
 import androidx.glance.adaptive.appwidget.components.graph.GraphDefaults
 import androidx.glance.adaptive.appwidget.components.icon.Content
+import androidx.glance.adaptive.appwidget.components.iconbutton.CompactHeaderPillContent
 import androidx.glance.adaptive.appwidget.components.iconbutton.Content
 import androidx.glance.adaptive.appwidget.components.iconbutton.IconButtonDefaults
 import androidx.glance.adaptive.appwidget.components.ring.Content
@@ -323,7 +324,7 @@ private fun CompactRowHeader(taps: RemoteComposeActions, card: ResolvedMatrixCar
         }
         card.trailing?.let { trailing ->
             RemoteBox(modifier = RemoteModifier.width(MatrixDefaults.HeaderSpacing.rdp))
-            trailing.Content(taps, card.trailingSize, card.tiers)
+            trailing.Content(taps, card.trailingSize, card.tiers, card.compactTrailingPill)
         }
     }
 }
@@ -366,7 +367,7 @@ private fun RowHeader(taps: RemoteComposeActions, card: ResolvedMatrixCard) {
         }
         card.trailing?.let { trailing ->
             RemoteBox(modifier = RemoteModifier.width(MatrixDefaults.HeaderSpacing.rdp))
-            trailing.Content(taps, card.trailingSize, card.tiers)
+            trailing.Content(taps, card.trailingSize, card.tiers, card.compactTrailingPill)
         }
     }
 }
@@ -495,23 +496,33 @@ private fun TrailingComponent.Content(
     taps: RemoteComposeActions,
     size: Dp,
     tiers: SizeTiers,
+    compactTrailingPill: Boolean = false,
 ) {
     when (this) {
         is IconButton ->
-            if (contained) {
-                Content(
-                    taps = taps,
-                    diameter = size,
-                    glyphSize = size * IconButtonDefaults.TrailingGlyphRatio,
-                    width = size + MatrixDefaults.TrailingExtraWidth,
-                )
-            } else {
-                Content(
-                    taps = taps,
-                    diameter = size,
-                    glyphSize = MatrixDefaults.uncontainedTrailingGlyphSize(tiers),
-                    width = MatrixDefaults.uncontainedTrailingWidth(tiers),
-                )
+            when {
+                compactTrailingPill && contained ->
+                    CompactHeaderPillContent(
+                        taps = taps,
+                        width = MatrixDefaults.CompactTrailingPillWidth,
+                        visualHeight = MatrixDefaults.CompactTrailingPillVisualHeight,
+                        touchHeight = MatrixDefaults.CompactTrailingPillTouchHeight,
+                        glyphSize = MatrixDefaults.CompactTrailingPillGlyphSize,
+                    )
+                contained ->
+                    Content(
+                        taps = taps,
+                        diameter = size,
+                        glyphSize = size * IconButtonDefaults.TrailingGlyphRatio,
+                        width = size + MatrixDefaults.TrailingExtraWidth,
+                    )
+                else ->
+                    Content(
+                        taps = taps,
+                        diameter = size,
+                        glyphSize = MatrixDefaults.uncontainedTrailingGlyphSize(tiers),
+                        width = MatrixDefaults.uncontainedTrailingWidth(tiers),
+                    )
             }
     }
 }

@@ -18,13 +18,13 @@
     android:id="@+id/glance_adaptive_appwidget_remoteviews_list_item"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:background="@drawable/glance_adaptive_appwidget_remoteviews_list_item_outlined_background"
+    android:background="@drawable/glance_adaptive_appwidget_remoteviews_list_divider_background"
     android:gravity="center_vertical"
     android:orientation="horizontal"
     android:paddingStart="12dp"
-    android:paddingTop="3dp"
+    android:paddingTop="2dp"
     android:paddingEnd="12dp"
-    android:paddingBottom="3dp">
+    android:paddingBottom="2dp">
 
     <TextView
         android:id="@+id/glance_adaptive_appwidget_remoteviews_list_item_title"

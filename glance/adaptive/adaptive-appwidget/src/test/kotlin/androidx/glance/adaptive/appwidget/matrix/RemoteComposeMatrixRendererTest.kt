@@ -483,6 +483,30 @@ class RemoteComposeMatrixRendererTest {
         assertThat(rendered.texts()).containsExactly("--")
     }
 
+    @Test
+    fun header_compactTrailingPillRenders52x48dpTouchTargetWith32dpVisualPill() = runTest {
+        val action = GlanceAdaptiveAction.DeeplinkAction(Uri.parse("app://refresh"))
+        val rendered =
+            render(
+                MatrixCardContent(
+                    primary = TemplateText("Morning Brief"),
+                    trailing = IconButton(TEST_VECTOR_GLYPH, "Refresh", action, contained = true),
+                    compactHeader = true,
+                    compactTrailingPill = true,
+                    padding = 12.dp,
+                ),
+                Dimensions(176, 132),
+            )
+        val headerRow = rendered.cardColumn().layoutChildren().single()
+        val trailingTarget = headerRow.layoutChildren().last()
+        assertThat(trailingTarget.width).isWithin(1f).of(52.dpToPx(context))
+        assertThat(trailingTarget.height).isWithin(1f).of(48.dpToPx(context))
+        val visualPill = trailingTarget.layoutChildren().single()
+        assertThat(visualPill.width).isWithin(1f).of(52.dpToPx(context))
+        assertThat(visualPill.height).isWithin(1f).of(32.dpToPx(context))
+        assertThat(rendered.captured.pendingIntents.size).isEqualTo(1)
+    }
+
     private suspend fun render(
         content: MatrixContent,
         dimensions: Dimensions,

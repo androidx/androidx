@@ -625,7 +625,7 @@ public abstract class ListItem private constructor() {
      *   [trailingIcon]).
      * @property action Optional tap action for this row.
      * @property style Container prominence style ([ListItemStyle.Default], [ListItemStyle.Focused],
-     *   [ListItemStyle.Neutral], or [ListItemStyle.Outlined]).
+     *   [ListItemStyle.Neutral], [ListItemStyle.Outlined], or [ListItemStyle.Uncontained]).
      * @throws IllegalArgumentException if [leadingIcon] is contained, both [trailingIcon] and
      *   [trailingChip] are set, or [tertiaryIcon] is set without [tertiaryText].
      */
@@ -731,7 +731,7 @@ public abstract class ListItem private constructor() {
      *   mutually exclusive with [body]), defensively copied.
      * @property action Optional tap action opening the detail item.
      * @property style Container prominence style ([ListItemStyle.Default], [ListItemStyle.Focused],
-     *   [ListItemStyle.Neutral], or [ListItemStyle.Outlined]).
+     *   [ListItemStyle.Neutral], [ListItemStyle.Outlined], or [ListItemStyle.Uncontained]).
      * @throws IllegalArgumentException if [body] is non-null and [checklistItems] is non-empty, or
      *   if [checklistItems] has more than 4 entries.
      */
@@ -847,31 +847,16 @@ public value class ItemListLayoutMode private constructor(private val value: Int
         when (this) {
             Default -> "Default"
             ExpandSingle -> "ExpandSingle"
-            UncontainedSingle -> "UncontainedSingle"
-            ExpandFeatured -> "ExpandFeatured"
             else -> "Unknown($value)"
         }
 
     @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
     public companion object {
-        /** Standard compact rows sized to their intrinsic content. */
+        /** Standard rows sized to their intrinsic content. */
         public val Default: ItemListLayoutMode = ItemListLayoutMode(0)
 
         /** Single item fills the hero slot height and wraps its title up to two lines. */
         public val ExpandSingle: ItemListLayoutMode = ItemListLayoutMode(1)
-
-        /**
-         * Single item fills the hero slot directly on the outer widget card without an inner
-         * container background or padding (e.g. a headerless `1×1` compact square), wrapping its
-         * title up to two lines.
-         */
-        public val UncontainedSingle: ItemListLayoutMode = ItemListLayoutMode(2)
-
-        /**
-         * Featured first content item absorbs available vertical slack in non-scrollable layouts
-         * while remaining items stay compact beneath it.
-         */
-        public val ExpandFeatured: ItemListLayoutMode = ItemListLayoutMode(3)
     }
 }
 
@@ -886,12 +871,10 @@ public value class ItemListLayoutMode private constructor(private val value: Int
  *   [ListItem.Compact.tertiaryText] when present.
  * @property layoutMode How rows are sized within the hero slot (must be
  *   [ItemListLayoutMode.Default] when [isScrollable] is `true`; [ItemListLayoutMode.ExpandSingle]
- *   and [ItemListLayoutMode.UncontainedSingle] require exactly one item, and
- *   [ItemListLayoutMode.UncontainedSingle] requires that item to be a [ListItem.Compact]).
+ *   requires exactly one item).
  * @throws IllegalArgumentException if [items] is empty or contains only dividers, if [isScrollable]
- *   is `true` with a non-default [layoutMode], if a single-item [layoutMode] is used with more than
- *   one item, or if [ItemListLayoutMode.UncontainedSingle] is used with a non-[ListItem.Compact]
- *   item.
+ *   is `true` with a non-default [layoutMode], or if [ItemListLayoutMode.ExpandSingle] is used with
+ *   more than one item.
  */
 @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
 public class ItemList(
@@ -917,16 +900,8 @@ public class ItemList(
         require(!isScrollable || layoutMode == ItemListLayoutMode.Default) {
             "A scrollable item list must use ItemListLayoutMode.Default, was $layoutMode."
         }
-        require(
-            (layoutMode != ItemListLayoutMode.ExpandSingle &&
-                layoutMode != ItemListLayoutMode.UncontainedSingle) || this.items.size == 1
-        ) {
+        require(layoutMode != ItemListLayoutMode.ExpandSingle || this.items.size == 1) {
             "Single-item layout mode $layoutMode requires exactly one item, had ${this.items.size}."
-        }
-        require(
-            layoutMode != ItemListLayoutMode.UncontainedSingle || this.items[0] is ListItem.Compact
-        ) {
-            "ItemListLayoutMode.UncontainedSingle requires a ListItem.Compact item."
         }
     }
 

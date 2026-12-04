@@ -371,6 +371,10 @@ class RemoteComposeTrackComponentsTest {
     private fun paletteEntries(): LinkedHashMap<String, @Composable () -> RemoteColor> =
         linkedMapOf(
             "glance_adaptive_appwidget_remoteviews_primary" to { RemoteComposePalette.primary },
+            "glance_adaptive_appwidget_remoteviews_on_primary" to
+                {
+                    RemoteComposePalette.onPrimary
+                },
             "glance_adaptive_appwidget_remoteviews_secondary_container" to
                 {
                     RemoteComposePalette.secondaryContainer

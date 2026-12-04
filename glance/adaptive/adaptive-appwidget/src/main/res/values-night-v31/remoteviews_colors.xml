@@ -18,6 +18,7 @@
 <!-- Material You dynamic palette (dark), copied from Glance 1.1.1's values-night-v31. -->
 <resources>
     <color name="glance_adaptive_appwidget_remoteviews_primary">@android:color/system_accent1_200</color>
+    <color name="glance_adaptive_appwidget_remoteviews_on_primary">@android:color/system_accent1_800</color>
     <color name="glance_adaptive_appwidget_remoteviews_secondary_container">@android:color/system_accent2_700</color>
     <color name="glance_adaptive_appwidget_remoteviews_tertiary">@android:color/system_accent3_200</color>
     <color name="glance_adaptive_appwidget_remoteviews_on_surface_variant">@android:color/system_neutral2_200</color>

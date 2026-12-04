@@ -44,6 +44,8 @@ import androidx.glance.adaptive.core.slots.Icon
  * @param uncontainedTintRes Color resource tint applied when [Icon.contained] is `false`.
  * @param containerBackgroundRes Optional drawable resource overriding the circular container
  *   background when [Icon.contained] is `true`, or `0` for the default container circle.
+ * @param glyphSize Edge length of the glyph inside a contained circle (defaults to `size *
+ *   IconDefaults.ContainedGlyphRatio`).
  * @return The icon's views.
  */
 internal fun Icon.buildRemoteViews(
@@ -51,6 +53,7 @@ internal fun Icon.buildRemoteViews(
     size: Dp,
     @ColorRes uncontainedTintRes: Int = R.color.glance_adaptive_appwidget_remoteviews_primary,
     @DrawableRes containerBackgroundRes: Int = 0,
+    glyphSize: Dp = size * IconDefaults.ContainedGlyphRatio,
 ): RemoteViews {
     val density = context.density
     val views =
@@ -86,7 +89,7 @@ internal fun Icon.buildRemoteViews(
             R.drawable.glance_adaptive_appwidget_remoteviews_icon_circle
         },
     )
-    val glyphPx = (size * IconDefaults.ContainedGlyphRatio).toPx(density)
+    val glyphPx = glyphSize.toPx(density)
     views.setMaxSize(iconId, glyphPx)
     // The two halves can differ by a pixel, which leaves the glyph where centering it would.
     val inset = (size.toPx(density) - glyphPx).coerceAtLeast(0)

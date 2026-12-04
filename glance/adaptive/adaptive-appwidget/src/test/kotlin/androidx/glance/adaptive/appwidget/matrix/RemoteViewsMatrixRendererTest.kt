@@ -1396,6 +1396,31 @@ class RemoteViewsMatrixRendererTest {
         assertThat(reappliedHeader.minimumHeight).isEqualTo(56f.dpToPx(density))
     }
 
+    @Test
+    fun header_compactTrailingPillRenders52x48dpTouchTargetWith32dpVisualPill() {
+        val root =
+            render(
+                MatrixCardContent(
+                    primary = TemplateText("Morning Brief"),
+                    trailing = IconButton(GLYPH, "Refresh", RUN, contained = true),
+                    compactHeader = true,
+                    compactTrailingPill = true,
+                    padding = 12.dp,
+                ),
+                Dimensions(176, 132),
+            )
+        val density = context.density
+        val button =
+            root.findViewById<ViewGroup>(R.id.glance_adaptive_appwidget_remoteviews_icon_button)
+        assertThat(button.width).isEqualTo(52f.dpToPx(density))
+        assertThat(button.height).isEqualTo(48f.dpToPx(density))
+        assertThat(button.contentDescription?.toString()).isEqualTo("Refresh")
+        assertThat(button.hasOnClickListeners()).isTrue()
+        val pillVisual = button.getChildAt(0)
+        assertThat(pillVisual.width).isEqualTo(52f.dpToPx(density))
+        assertThat(pillVisual.height).isEqualTo(32f.dpToPx(density))
+    }
+
     private fun tileLabel(tile: View): TextView =
         tile.findViewById(R.id.glance_adaptive_appwidget_remoteviews_icon_tile_label)
 
