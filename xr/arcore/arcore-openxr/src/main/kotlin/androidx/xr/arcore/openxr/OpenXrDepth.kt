@@ -55,18 +55,36 @@ internal class OpenXrDepth internal constructor(private val viewIndex: Int) : De
 
     private var resolution: IntSize2d = IntSize2d()
 
+    private val rawDepthRing = DirectByteBufferRing()
+    private val rawConfidenceRing = DirectByteBufferRing()
+    private val smoothDepthRing = DirectByteBufferRing()
+    private val smoothConfidenceRing = DirectByteBufferRing()
+
     internal var depthEstimationMode: DepthEstimationMode = DepthEstimationMode.DISABLED
 
     internal fun updateDepthEstimationMode(depthEstimationMode: DepthEstimationMode) {
         if (depthEstimationMode == DepthEstimationMode.DISABLED) {
             resolution = IntSize2d()
-            rawDepthMap = null
-            rawConfidenceMap = null
-            smoothDepthMap = null
-            smoothConfidenceMap = null
-        } else {
-            resolution = nativeGetDepthImageWidthAndHeight()
+            clearRawBuffers()
+            clearSmoothBuffers()
+            this.depthEstimationMode = depthEstimationMode
+            return
         }
+
+        val newResolution = nativeGetDepthImageWidthAndHeight()
+        when {
+            newResolution != resolution -> {
+                clearRawBuffers()
+                clearSmoothBuffers()
+            }
+            depthEstimationMode == DepthEstimationMode.RAW_ONLY -> clearSmoothBuffers()
+            depthEstimationMode == DepthEstimationMode.SMOOTH_ONLY -> clearRawBuffers()
+            else -> {
+                // SMOOTH_AND_RAW retains existing buffers until the next frame update when
+                // resolution is unchanged.
+            }
+        }
+        resolution = newResolution
         this.depthEstimationMode = depthEstimationMode
     }
 
@@ -77,16 +95,14 @@ internal class OpenXrDepth internal constructor(private val viewIndex: Int) : De
                     "Unexpected number of depth map buffers for ${depthEstimationMode.toString()} config: expected=${EXPECTED_RAW_BUFFER_COUNT}, actual=${depthMapBuffers.size}"
                 }
                 updateRawBuffers(depthMapBuffers)
-                smoothDepthMap = null
-                smoothConfidenceMap = null
+                clearSmoothBuffers()
             }
             DepthEstimationMode.SMOOTH_ONLY -> {
                 check(depthMapBuffers.size == EXPECTED_SMOOTH_BUFFER_COUNT) {
                     "Unexpected number of depth map buffers for ${depthEstimationMode.toString()} config: expected=${EXPECTED_SMOOTH_BUFFER_COUNT}, actual=${depthMapBuffers.size}"
                 }
                 updateSmoothBuffers(depthMapBuffers)
-                rawDepthMap = null
-                rawConfidenceMap = null
+                clearRawBuffers()
             }
             DepthEstimationMode.SMOOTH_AND_RAW -> {
                 check(
@@ -102,25 +118,69 @@ internal class OpenXrDepth internal constructor(private val viewIndex: Int) : De
 
     private fun updateRawBuffers(depthMapBuffers: Array<ByteBuffer>, startIndex: Int = 0) {
         rawDepthMap =
-            depthMapBuffers[startIndex + DEPTH_INDEX + viewIndex]
+            rawDepthRing
+                .copyFrom(depthMapBuffers[startIndex + DEPTH_INDEX + viewIndex])
                 .order(ByteOrder.nativeOrder())
                 .asFloatBuffer()
                 .asReadOnlyBuffer()
         rawConfidenceMap =
-            depthMapBuffers[startIndex + CONFIDENCE_INDEX + viewIndex].asReadOnlyBuffer()
+            rawConfidenceRing
+                .copyFrom(depthMapBuffers[startIndex + CONFIDENCE_INDEX + viewIndex])
+                .asReadOnlyBuffer()
     }
 
     private fun updateSmoothBuffers(depthMapBuffers: Array<ByteBuffer>, startIndex: Int = 0) {
         smoothDepthMap =
-            depthMapBuffers[startIndex + DEPTH_INDEX + viewIndex]
+            smoothDepthRing
+                .copyFrom(depthMapBuffers[startIndex + DEPTH_INDEX + viewIndex])
                 .order(ByteOrder.nativeOrder())
                 .asFloatBuffer()
                 .asReadOnlyBuffer()
         smoothConfidenceMap =
-            depthMapBuffers[startIndex + CONFIDENCE_INDEX + viewIndex].asReadOnlyBuffer()
+            smoothConfidenceRing
+                .copyFrom(depthMapBuffers[startIndex + CONFIDENCE_INDEX + viewIndex])
+                .asReadOnlyBuffer()
+    }
+
+    private fun clearRawBuffers() {
+        rawDepthMap = null
+        rawConfidenceMap = null
+        rawDepthRing.clear()
+        rawConfidenceRing.clear()
+    }
+
+    private fun clearSmoothBuffers() {
+        smoothDepthMap = null
+        smoothConfidenceMap = null
+        smoothDepthRing.clear()
+        smoothConfidenceRing.clear()
+    }
+
+    private class DirectByteBufferRing(private val slotCount: Int = BUFFER_RING_SIZE) {
+        private val slots = arrayOfNulls<ByteBuffer>(slotCount)
+        private var nextSlot = 0
+
+        fun copyFrom(source: ByteBuffer): ByteBuffer {
+            val snapshot = source.duplicate()
+            val byteCount = snapshot.remaining()
+            val slot =
+                slots[nextSlot]?.takeIf { it.capacity() == byteCount }
+                    ?: ByteBuffer.allocateDirect(byteCount).also { slots[nextSlot] = it }
+            nextSlot = (nextSlot + 1) % slotCount
+            slot.clear()
+            slot.put(snapshot)
+            slot.flip()
+            return slot.duplicate()
+        }
+
+        fun clear() {
+            slots.fill(null)
+            nextSlot = 0
+        }
     }
 
     private companion object {
+        const val BUFFER_RING_SIZE = 3
         const val DEPTH_INDEX = 0
         const val CONFIDENCE_INDEX = 2
         const val EXPECTED_RAW_BUFFER_COUNT = 4
