@@ -774,20 +774,29 @@ constructor(
                     )
                 }
 
-                synchronized(infoBundleMap) { infoBundleMap.merge() }
-                    .let { infoBundle ->
-                        Camera2Logger.debug {
-                            "UseCaseCameraRequestControl: Submitting still captures to capture pipeline"
+                // Resolve requestTemplate up front for pre-capture template checks (e.g.
+                // CapturePipelineTorchCorrection), while resolving sessionConfigOptions lazily
+                // right before still-request submission so pre-capture updates take effect.
+                val requestTemplate = synchronized(infoBundleMap) { infoBundleMap.mergeTemplate() }
+                Camera2Logger.debug {
+                    "UseCaseCameraRequestControl: Submitting still captures to capture pipeline"
+                }
+                capturePipeline.submitStillCaptures(
+                    configs = captureSequence,
+                    requestTemplate = requestTemplate,
+                    sessionConfigOptions = {
+                        synchronized(infoBundleMap) {
+                            if (closed || useCaseCameraContext.isGraphClosed) {
+                                null
+                            } else {
+                                infoBundleMap.mergeOptions()
+                            }
                         }
-                        capturePipeline.submitStillCaptures(
-                            configs = captureSequence,
-                            requestTemplate = infoBundle.template!!,
-                            sessionConfigOptions = infoBundle.options.build(),
-                            captureMode = captureMode,
-                            flashType = flashType,
-                            flashMode = flashMode,
-                        )
-                    }
+                    },
+                    captureMode = captureMode,
+                    flashType = flashType,
+                    flashMode = flashMode,
+                )
             }
         }
             ?: failedResults(
@@ -878,6 +887,20 @@ constructor(
         }
         return mergedBundle
     }
+
+    private fun Map<UseCaseCameraRequestControl.Type, InfoBundle>.mergeTemplate(): RequestTemplate =
+        UseCaseCameraRequestControl.Type.entries.asReversed().firstNotNullOfOrNull {
+            this[it]?.template
+        } ?: RequestTemplate(DEFAULT_REQUEST_TEMPLATE)
+
+    private fun Map<UseCaseCameraRequestControl.Type, InfoBundle>.mergeOptions(): Config =
+        Camera2ImplConfig.Builder()
+            .apply {
+                UseCaseCameraRequestControl.Type.entries.forEach { type ->
+                    this@mergeOptions[type]?.let { insertAllOptions(it.options.mutableConfig) }
+                }
+            }
+            .build()
 
     private fun InfoBundle.toTagBundle(): TagBundle =
         MutableTagBundle.create().also { tagBundle ->

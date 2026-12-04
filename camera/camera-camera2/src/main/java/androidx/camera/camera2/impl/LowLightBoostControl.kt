@@ -353,15 +353,6 @@ constructor(
         return CompletableDeferred(Unit)
     }
 
-    /**
-     * Returns the preferred AE mode to use when Low Light Boost is temporarily disabled for flash
-     * capture, sanitized by supported AE modes.
-     */
-    internal fun getFlashOverrideAeMode(): Int {
-        val calculatedMode = state3AControl.getFinalPreferredAeMode(preferredAeMode = null)
-        return cameraMetadata?.getSupportedAeMode(calculatedMode) ?: calculatedMode
-    }
-
     private fun stopRunningTaskInternal() {
         _updateSignal?.createFailureResult(
             CameraControl.OperationCanceledException("There is a new enableLowLightBoost being set")

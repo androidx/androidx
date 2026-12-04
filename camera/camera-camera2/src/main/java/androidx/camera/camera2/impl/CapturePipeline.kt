@@ -34,7 +34,6 @@ package androidx.camera.camera2.impl
 
 import android.hardware.camera2.CameraCharacteristics.CONTROL_AE_STATE_FLASH_REQUIRED
 import android.hardware.camera2.CameraDevice
-import android.hardware.camera2.CaptureRequest
 import android.hardware.camera2.CaptureResult
 import androidx.annotation.VisibleForTesting
 import androidx.camera.camera2.adapter.CaptureConfigAdapter
@@ -101,10 +100,20 @@ public interface CapturePipeline {
 
     public var template: Int
 
+    /**
+     * Submits still capture requests, running the pre-capture, main capture, and post-capture tasks
+     * required for [captureMode], [flashType], and [flashMode].
+     *
+     * @param sessionConfigOptions Supplies the merged repeating-request options for the still
+     *   capture request, or `null` if the request control or [CameraGraph] has been closed.
+     *   Implementations must invoke it at most once per call (in the caller's coroutine context)
+     *   after all pre-capture tasks complete and immediately before building the still requests, so
+     *   that 3A or session options updated during pre-capture are reflected in the still capture.
+     */
     public suspend fun submitStillCaptures(
         configs: List<CaptureConfig>,
         requestTemplate: RequestTemplate,
-        sessionConfigOptions: Config,
+        sessionConfigOptions: () -> Config?,
         @CaptureMode captureMode: Int,
         @FlashType flashType: Int,
         @FlashMode flashMode: Int,
@@ -144,7 +153,7 @@ constructor(
     private data class MainCaptureParams(
         val configs: List<CaptureConfig>,
         val requestTemplate: RequestTemplate,
-        var sessionConfigOptions: Config,
+        val sessionConfigOptions: () -> Config?,
     )
 
     // If there is no flash unit, skip the flash related task instead of failing the pipeline.
@@ -235,7 +244,7 @@ constructor(
     override suspend fun submitStillCaptures(
         configs: List<CaptureConfig>,
         requestTemplate: RequestTemplate,
-        sessionConfigOptions: Config,
+        sessionConfigOptions: () -> Config?,
         @CaptureMode captureMode: Int,
         @FlashType flashType: Int,
         @FlashMode flashMode: Int,
@@ -253,7 +262,7 @@ constructor(
     internal suspend fun submitStillCaptures(
         configs: List<CaptureConfig>,
         requestTemplate: RequestTemplate,
-        sessionConfigOptions: Config,
+        sessionConfigOptions: () -> Config?,
         @CaptureMode captureMode: Int,
         @FlashType flashType: Int,
         @FlashMode flashMode: Int,
@@ -580,17 +589,6 @@ constructor(
                         )
                         ?.join()
                     debug { "CapturePipeline#torchApplyCapture: Disabling LLB for flash done" }
-                    if (mainCaptureParams != null) {
-                        val overrideAeMode = lowLightBoostControl.getFlashOverrideAeMode()
-                        mainCaptureParams.sessionConfigOptions =
-                            Camera2ImplConfig.Builder()
-                                .insertAllOptions(mainCaptureParams.sessionConfigOptions)
-                                .setCaptureRequestOption(
-                                    CaptureRequest.CONTROL_AE_MODE,
-                                    overrideAeMode,
-                                )
-                                .build()
-                    }
                 }
 
                 if (torchOnRequired) {
@@ -713,17 +711,6 @@ constructor(
                         ?.join()
                     debug {
                         "CapturePipeline#aePreCaptureApplyCapture: Disabling LLB for flash done"
-                    }
-                    if (mainCaptureParams != null) {
-                        val overrideAeMode = lowLightBoostControl.getFlashOverrideAeMode()
-                        mainCaptureParams.sessionConfigOptions =
-                            Camera2ImplConfig.Builder()
-                                .insertAllOptions(mainCaptureParams.sessionConfigOptions)
-                                .setCaptureRequestOption(
-                                    CaptureRequest.CONTROL_AE_MODE,
-                                    overrideAeMode,
-                                )
-                                .build()
                     }
                 }
                 debug { "CapturePipeline#aePreCaptureApplyCapture: Locking 3A for capture" }
@@ -913,7 +900,9 @@ constructor(
         debug {
             "CapturePipeline#submitRequestInternal; Submitting ${params.configs} with CameraPipe"
         }
-        if (useCaseCameraContext.isGraphClosed) {
+        val sessionConfigOptions =
+            if (useCaseCameraContext.isGraphClosed) null else params.sessionConfigOptions()
+        if (sessionConfigOptions == null) {
             return Pair(
                 List(params.configs.size) {
                     CompletableDeferred<Void?>().apply {
@@ -938,7 +927,7 @@ constructor(
                     configAdapter.mapToRequest(
                         captureConfig,
                         params.requestTemplate,
-                        params.sessionConfigOptions,
+                        sessionConfigOptions,
                         listOf(
                             object : Request.Listener {
                                 override fun onAborted(request: Request) {

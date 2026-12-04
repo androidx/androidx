@@ -20,7 +20,11 @@ package androidx.camera.camera2.impl
 import android.graphics.SurfaceTexture
 import android.hardware.camera2.CameraCharacteristics
 import android.hardware.camera2.CameraDevice
+import android.hardware.camera2.CameraMetadata.CONTROL_AE_MODE_OFF
+import android.hardware.camera2.CameraMetadata.CONTROL_AE_MODE_ON
 import android.hardware.camera2.CameraMetadata.CONTROL_AE_MODE_ON_ALWAYS_FLASH
+import android.hardware.camera2.CameraMetadata.CONTROL_AE_MODE_ON_AUTO_FLASH
+import android.hardware.camera2.CameraMetadata.CONTROL_AE_MODE_ON_EXTERNAL_FLASH
 import android.hardware.camera2.CameraMetadata.CONTROL_AE_MODE_ON_LOW_LIGHT_BOOST_BRIGHTNESS_PRIORITY
 import android.hardware.camera2.CaptureRequest
 import android.hardware.camera2.CaptureRequest.CONTROL_AE_MODE
@@ -73,12 +77,14 @@ import androidx.camera.core.ImageCapture
 import androidx.camera.core.ImageCaptureException
 import androidx.camera.core.ImageProxy
 import androidx.camera.core.impl.CaptureConfig
+import androidx.camera.core.impl.Config.OptionPriority
 import androidx.camera.core.impl.DeferrableSurface
 import androidx.camera.core.impl.ImmediateSurface
 import androidx.camera.core.impl.MutableOptionsBundle
 import androidx.camera.core.impl.SessionConfig
 import androidx.camera.core.impl.utils.futures.Futures
 import androidx.camera.core.internal.CameraCaptureResultImageInfo
+import androidx.camera.testing.impl.fakes.FakeUseCase
 import androidx.camera.testing.impl.mocks.MockScreenFlash
 import androidx.testutils.MainDispatcherRule
 import com.google.common.truth.Truth.assertThat
@@ -301,14 +307,6 @@ class CapturePipelineTest {
                 return imageProxyToDequeue
             }
         }
-    private val fakeCaptureConfigAdapter =
-        CaptureConfigAdapter(
-            fakeCameraProperties,
-            fakeUseCaseCameraContext,
-            fakeZslControl,
-            fakeUseCaseThreads,
-            NoOpTemplateParamsOverride,
-        )
     private var runningRepeatingJob: Job? = null
         set(value) {
             runningRepeatingJob?.cancel()
@@ -2036,9 +2034,518 @@ class CapturePipelineTest {
         assertThat(exception.imageCaptureError).isEqualTo(ImageCapture.ERROR_CAMERA_CLOSED)
     }
 
-    private fun createRealRequestControl() =
+    @Test
+    @Config(sdk = [Config.TARGET_SDK])
+    fun issueSingleCapture_torchAsFlashWithFlashOn_submitsStillRequestWithAeModeOn() = runTest {
+        val realRequestControl = setupRealCaptureStack()
+        flashControl.setFlashAsync(ImageCapture.FLASH_MODE_ON).await()
+        advanceUntilIdle()
+        assertThat(fakeCameraGraphSession.repeatingRequests.last().parameters[CONTROL_AE_MODE])
+            .isEqualTo(CONTROL_AE_MODE_ON_ALWAYS_FLASH)
+
+        val requestList = mutableListOf<Request>()
+        fakeCameraGraphSession.requestHandler = { requests -> requestList.addAll(requests) }
+
+        val deferreds =
+            realRequestControl.issueSingleCaptureAsync(
+                captureSequence = listOf(singleConfig),
+                captureMode = ImageCapture.CAPTURE_MODE_MINIMIZE_LATENCY,
+                flashType = ImageCapture.FLASH_TYPE_USE_TORCH_AS_FLASH,
+                flashMode = ImageCapture.FLASH_MODE_ON,
+            )
+
+        assertThat(fakeCameraGraphSession.submitSemaphore.tryAcquire(this)).isTrue()
+        assertThat(requestList).hasSize(1)
+        assertThat(requestList.single().parameters[CONTROL_AE_MODE]).isEqualTo(CONTROL_AE_MODE_ON)
+
+        requestList.complete()
+        deferreds.awaitAllWithTimeout()
+        advanceUntilIdle()
+
+        assertThat(fakeCameraGraphSession.repeatingRequests.last().parameters[CONTROL_AE_MODE])
+            .isEqualTo(CONTROL_AE_MODE_ON_ALWAYS_FLASH)
+    }
+
+    @Test
+    @Config(sdk = [Config.TARGET_SDK])
+    fun issueSingleCapture_templateRecordWithFlashAutoRequired_submitsStillRequestWithAeModeOn() =
+        runTest {
+            val realRequestControl = setupRealCaptureStack()
+            val templateConfig =
+                Camera2ImplConfig.Builder()
+                    .apply {
+                        mutableConfig.insertOption(
+                            Camera2ImplConfig.TEMPLATE_TYPE_OPTION,
+                            CameraDevice.TEMPLATE_RECORD,
+                        )
+                    }
+                    .build()
+            realRequestControl.updateCamera2ConfigAsync(config = templateConfig).await()
+            flashControl.setFlashAsync(ImageCapture.FLASH_MODE_AUTO).await()
+            advanceUntilIdle()
+            assertThat(fakeCameraGraphSession.repeatingRequests.last().parameters[CONTROL_AE_MODE])
+                .isEqualTo(CONTROL_AE_MODE_ON_AUTO_FLASH)
+
+            comboRequestListener.simulateRepeatingResult(
+                resultParameters =
+                    mapOf(
+                        CaptureResult.CONTROL_AE_STATE to
+                            CaptureResult.CONTROL_AE_STATE_FLASH_REQUIRED
+                    )
+            )
+
+            val requestList = mutableListOf<Request>()
+            fakeCameraGraphSession.requestHandler = { requests -> requestList.addAll(requests) }
+
+            val deferreds =
+                realRequestControl.issueSingleCaptureAsync(
+                    captureSequence = listOf(singleConfig),
+                    captureMode = ImageCapture.CAPTURE_MODE_MINIMIZE_LATENCY,
+                    flashType = ImageCapture.FLASH_TYPE_ONE_SHOT_FLASH,
+                    flashMode = ImageCapture.FLASH_MODE_AUTO,
+                )
+
+            assertThat(fakeCameraGraphSession.submitSemaphore.tryAcquire(this)).isTrue()
+            assertThat(requestList).hasSize(1)
+            assertThat(requestList.single().parameters[CONTROL_AE_MODE])
+                .isEqualTo(CONTROL_AE_MODE_ON)
+
+            requestList.complete()
+            deferreds.awaitAllWithTimeout()
+            runningRepeatingJob = null
+            advanceUntilIdle()
+
+            assertThat(fakeCameraGraphSession.repeatingRequests.last().parameters[CONTROL_AE_MODE])
+                .isEqualTo(CONTROL_AE_MODE_ON_AUTO_FLASH)
+        }
+
+    @Test
+    @Config(sdk = [Config.TARGET_SDK])
+    fun issueSingleCapture_torchAsFlashWithCamera2AlwaysOverrideOff_preservesAeModeOff() = runTest {
+        verifyTorchAsFlashWithCamera2AlwaysOverride(CONTROL_AE_MODE_OFF)
+    }
+
+    @Test
+    @Config(sdk = [Config.TARGET_SDK])
+    fun issueSingleCapture_torchAsFlashWithCamera2AlwaysOverrideFlash_preservesAeModeFlash() =
+        runTest {
+            verifyTorchAsFlashWithCamera2AlwaysOverride(CONTROL_AE_MODE_ON_ALWAYS_FLASH)
+        }
+
+    @Test
+    @Config(sdk = [Config.TARGET_SDK])
+    fun issueSingleCapture_torchAsFlashWithSessionConfigAlwaysOverride_preservesAeModeOff() =
+        runTest {
+            val realRequestControl = setupRealCaptureStack()
+            val sessionConfig =
+                SessionConfig.Builder()
+                    .apply {
+                        setTemplateType(CameraDevice.TEMPLATE_PREVIEW)
+                        addSurface(fakeDeferrableSurface)
+                        addImplementationOptions(
+                            Camera2ImplConfig.Builder()
+                                .setCaptureRequestOptionWithPriority(
+                                    CONTROL_AE_MODE,
+                                    CONTROL_AE_MODE_OFF,
+                                    OptionPriority.ALWAYS_OVERRIDE,
+                                )
+                                .build()
+                        )
+                    }
+                    .build()
+            val fakeUseCase = FakeUseCase().apply { updateSessionConfigForTesting(sessionConfig) }
+            realRequestControl
+                .updateRepeatingRequestAsync(
+                    isPrimary = true,
+                    runningUseCases = listOf(fakeUseCase),
+                )
+                .await()
+            flashControl.setFlashAsync(ImageCapture.FLASH_MODE_ON).await()
+
+            val requestList = mutableListOf<Request>()
+            fakeCameraGraphSession.requestHandler = { requests -> requestList.addAll(requests) }
+
+            val deferreds =
+                realRequestControl.issueSingleCaptureAsync(
+                    captureSequence = listOf(singleConfig),
+                    captureMode = ImageCapture.CAPTURE_MODE_MINIMIZE_LATENCY,
+                    flashType = ImageCapture.FLASH_TYPE_USE_TORCH_AS_FLASH,
+                    flashMode = ImageCapture.FLASH_MODE_ON,
+                )
+
+            assertThat(fakeCameraGraphSession.submitSemaphore.tryAcquire(this)).isTrue()
+            assertThat(requestList).hasSize(1)
+            assertThat(requestList.single().parameters[CONTROL_AE_MODE])
+                .isEqualTo(CONTROL_AE_MODE_OFF)
+
+            requestList.complete()
+            deferreds.awaitAllWithTimeout()
+            advanceUntilIdle()
+        }
+
+    private suspend fun TestScope.verifyTorchAsFlashWithCamera2AlwaysOverride(overrideAeMode: Int) {
+        val realRequestControl = setupRealCaptureStack()
+        val overrideConfig =
+            Camera2ImplConfig.Builder()
+                .setCaptureRequestOptionWithPriority(
+                    CONTROL_AE_MODE,
+                    overrideAeMode,
+                    OptionPriority.ALWAYS_OVERRIDE,
+                )
+                .build()
+        realRequestControl.updateCamera2ConfigAsync(config = overrideConfig).await()
+        flashControl.setFlashAsync(ImageCapture.FLASH_MODE_ON).await()
+
+        val requestList = mutableListOf<Request>()
+        fakeCameraGraphSession.requestHandler = { requests -> requestList.addAll(requests) }
+
+        val deferreds =
+            realRequestControl.issueSingleCaptureAsync(
+                captureSequence = listOf(singleConfig),
+                captureMode = ImageCapture.CAPTURE_MODE_MINIMIZE_LATENCY,
+                flashType = ImageCapture.FLASH_TYPE_USE_TORCH_AS_FLASH,
+                flashMode = ImageCapture.FLASH_MODE_ON,
+            )
+
+        assertThat(fakeCameraGraphSession.submitSemaphore.tryAcquire(this)).isTrue()
+        assertThat(requestList).hasSize(1)
+        assertThat(requestList.single().parameters[CONTROL_AE_MODE]).isEqualTo(overrideAeMode)
+
+        requestList.complete()
+        deferreds.awaitAllWithTimeout()
+        advanceUntilIdle()
+    }
+
+    @Test
+    @Config(sdk = [Config.TARGET_SDK])
+    fun issueSingleCapture_lowLightBoostWithOneShotFlash_submitsStillRequestWithFlashAeMode() =
+        runTest {
+            val llbProperties = createLowLightBoostProperties()
+            val realRequestControl =
+                setupRealCaptureStack(cameraProperties = llbProperties, enableLowLightBoost = true)
+            flashControl.setFlashAsync(ImageCapture.FLASH_MODE_ON).await()
+            advanceUntilIdle()
+            assertThat(fakeCameraGraphSession.repeatingRequests.last().parameters[CONTROL_AE_MODE])
+                .isEqualTo(CONTROL_AE_MODE_ON_LOW_LIGHT_BOOST_BRIGHTNESS_PRIORITY)
+
+            val requestList = mutableListOf<Request>()
+            fakeCameraGraphSession.requestHandler = { requests -> requestList.addAll(requests) }
+
+            val deferreds =
+                realRequestControl.issueSingleCaptureAsync(
+                    captureSequence = listOf(singleConfig),
+                    captureMode = ImageCapture.CAPTURE_MODE_MINIMIZE_LATENCY,
+                    flashType = ImageCapture.FLASH_TYPE_ONE_SHOT_FLASH,
+                    flashMode = ImageCapture.FLASH_MODE_ON,
+                )
+
+            assertThat(fakeCameraGraphSession.submitSemaphore.tryAcquire(this)).isTrue()
+            assertThat(requestList).hasSize(1)
+            assertThat(requestList.single().parameters[CONTROL_AE_MODE])
+                .isEqualTo(CONTROL_AE_MODE_ON_ALWAYS_FLASH)
+
+            requestList.complete()
+            deferreds.awaitAllWithTimeout()
+            advanceUntilIdle()
+
+            assertThat(fakeCameraGraphSession.repeatingRequests.last().parameters[CONTROL_AE_MODE])
+                .isEqualTo(CONTROL_AE_MODE_ON_LOW_LIGHT_BOOST_BRIGHTNESS_PRIORITY)
+        }
+
+    @Test
+    @Config(sdk = [Config.TARGET_SDK])
+    fun issueSingleCapture_lowLightBoostWithOneShotFlashAuto_submitsStillWithAutoFlashAeMode() =
+        runTest {
+            val llbProperties = createLowLightBoostProperties()
+            val realRequestControl =
+                setupRealCaptureStack(cameraProperties = llbProperties, enableLowLightBoost = true)
+            flashControl.setFlashAsync(ImageCapture.FLASH_MODE_AUTO).await()
+            advanceUntilIdle()
+            assertThat(fakeCameraGraphSession.repeatingRequests.last().parameters[CONTROL_AE_MODE])
+                .isEqualTo(CONTROL_AE_MODE_ON_LOW_LIGHT_BOOST_BRIGHTNESS_PRIORITY)
+
+            comboRequestListener.simulateRepeatingResult(
+                resultParameters =
+                    mapOf(
+                        CaptureResult.CONTROL_AE_STATE to
+                            CaptureResult.CONTROL_AE_STATE_FLASH_REQUIRED
+                    )
+            )
+            val requestList = mutableListOf<Request>()
+            fakeCameraGraphSession.requestHandler = { requests -> requestList.addAll(requests) }
+
+            val deferreds =
+                realRequestControl.issueSingleCaptureAsync(
+                    captureSequence = listOf(singleConfig),
+                    captureMode = ImageCapture.CAPTURE_MODE_MINIMIZE_LATENCY,
+                    flashType = ImageCapture.FLASH_TYPE_ONE_SHOT_FLASH,
+                    flashMode = ImageCapture.FLASH_MODE_AUTO,
+                )
+
+            assertThat(fakeCameraGraphSession.submitSemaphore.tryAcquire(this)).isTrue()
+            assertThat(requestList).hasSize(1)
+            assertThat(requestList.single().parameters[CONTROL_AE_MODE])
+                .isEqualTo(CONTROL_AE_MODE_ON_AUTO_FLASH)
+
+            requestList.complete()
+            deferreds.awaitAllWithTimeout()
+            runningRepeatingJob = null
+            advanceUntilIdle()
+
+            assertThat(fakeCameraGraphSession.repeatingRequests.last().parameters[CONTROL_AE_MODE])
+                .isEqualTo(CONTROL_AE_MODE_ON_LOW_LIGHT_BOOST_BRIGHTNESS_PRIORITY)
+        }
+
+    @Test
+    @Config(sdk = [Config.TARGET_SDK])
+    fun issueSingleCapture_lowLightBoostWithTorchAsFlash_submitsStillRequestWithAeModeOn() =
+        runTest {
+            val llbProperties = createLowLightBoostProperties()
+            val realRequestControl =
+                setupRealCaptureStack(cameraProperties = llbProperties, enableLowLightBoost = true)
+            flashControl.setFlashAsync(ImageCapture.FLASH_MODE_ON).await()
+            advanceUntilIdle()
+            assertThat(fakeCameraGraphSession.repeatingRequests.last().parameters[CONTROL_AE_MODE])
+                .isEqualTo(CONTROL_AE_MODE_ON_LOW_LIGHT_BOOST_BRIGHTNESS_PRIORITY)
+
+            val requestList = mutableListOf<Request>()
+            fakeCameraGraphSession.requestHandler = { requests -> requestList.addAll(requests) }
+
+            val deferreds =
+                realRequestControl.issueSingleCaptureAsync(
+                    captureSequence = listOf(singleConfig),
+                    captureMode = ImageCapture.CAPTURE_MODE_MINIMIZE_LATENCY,
+                    flashType = ImageCapture.FLASH_TYPE_USE_TORCH_AS_FLASH,
+                    flashMode = ImageCapture.FLASH_MODE_ON,
+                )
+
+            assertThat(fakeCameraGraphSession.submitSemaphore.tryAcquire(this)).isTrue()
+            assertThat(requestList).hasSize(1)
+            assertThat(requestList.single().parameters[CONTROL_AE_MODE])
+                .isEqualTo(CONTROL_AE_MODE_ON)
+
+            requestList.complete()
+            deferreds.awaitAllWithTimeout()
+            advanceUntilIdle()
+
+            assertThat(fakeCameraGraphSession.repeatingRequests.last().parameters[CONTROL_AE_MODE])
+                .isEqualTo(CONTROL_AE_MODE_ON_LOW_LIGHT_BOOST_BRIGHTNESS_PRIORITY)
+        }
+
+    @Test
+    @Config(sdk = [Config.TARGET_SDK])
+    fun issueSingleCapture_screenFlashWhenExternalFlashSupported_submitsExternalFlashAeMode() =
+        runTest {
+            val externalFlashProperties =
+                FakeCameraProperties(
+                    FakeCameraMetadata.fromTemplate(
+                        template = HighEndDeviceTemplate,
+                        characteristicsOverrides =
+                            mapOf(
+                                CameraCharacteristics.CONTROL_AE_AVAILABLE_MODES to
+                                    intArrayOf(
+                                        CONTROL_AE_MODE_OFF,
+                                        CONTROL_AE_MODE_ON,
+                                        CONTROL_AE_MODE_ON_ALWAYS_FLASH,
+                                        CONTROL_AE_MODE_ON_EXTERNAL_FLASH,
+                                    )
+                            ),
+                    )
+                )
+            val realRequestControl =
+                setupRealCaptureStack(cameraProperties = externalFlashProperties)
+            flashControl.setFlashAsync(ImageCapture.FLASH_MODE_SCREEN).await()
+            advanceUntilIdle()
+            assertThat(fakeCameraGraphSession.repeatingRequests.last().parameters[CONTROL_AE_MODE])
+                .isEqualTo(CONTROL_AE_MODE_ON)
+
+            val requestList = mutableListOf<Request>()
+            fakeCameraGraphSession.requestHandler = { requests -> requestList.addAll(requests) }
+
+            val deferreds =
+                realRequestControl.issueSingleCaptureAsync(
+                    captureSequence = listOf(singleConfig),
+                    captureMode = ImageCapture.CAPTURE_MODE_MINIMIZE_LATENCY,
+                    flashType = ImageCapture.FLASH_TYPE_ONE_SHOT_FLASH,
+                    flashMode = ImageCapture.FLASH_MODE_SCREEN,
+                )
+
+            assertThat(fakeCameraGraphSession.submitSemaphore.tryAcquire(this)).isTrue()
+            assertThat(requestList).hasSize(1)
+            assertThat(requestList.single().parameters[CONTROL_AE_MODE])
+                .isEqualTo(CONTROL_AE_MODE_ON_EXTERNAL_FLASH)
+
+            requestList.complete()
+            deferreds.awaitAllWithTimeout()
+            advanceUntilIdle()
+
+            assertThat(fakeCameraGraphSession.repeatingRequests.last().parameters[CONTROL_AE_MODE])
+                .isEqualTo(CONTROL_AE_MODE_ON)
+        }
+
+    @Test
+    @Config(sdk = [Config.TARGET_SDK])
+    fun issueSingleCapture_closeRequestControlDuringPreCapture_failsWithCameraClosedError() =
+        runTest {
+            val realRequestControl = setupRealCaptureStack()
+            val lock3ADeferred = CompletableDeferred<Result3A>()
+            fakeCameraGraphSession.lock3AForCaptureResult = lock3ADeferred
+
+            val requestList = mutableListOf<Request>()
+            fakeCameraGraphSession.requestHandler = { requests -> requestList.addAll(requests) }
+
+            val deferreds =
+                realRequestControl.issueSingleCaptureAsync(
+                    captureSequence = listOf(singleConfig),
+                    captureMode = ImageCapture.CAPTURE_MODE_MINIMIZE_LATENCY,
+                    flashType = ImageCapture.FLASH_TYPE_ONE_SHOT_FLASH,
+                    flashMode = ImageCapture.FLASH_MODE_ON,
+                )
+
+            testScheduler.runCurrent()
+            assertThat(fakeCameraGraphSession.lock3AForCaptureSemaphore.tryAcquire()).isTrue()
+
+            realRequestControl.close()
+            lock3ADeferred.complete(Result3A(Result3A.Status.OK))
+            advanceUntilIdle()
+
+            val exception = assertFailsWith<ImageCaptureException> { deferreds.single().await() }
+            assertThat(exception.imageCaptureError).isEqualTo(ImageCapture.ERROR_CAMERA_CLOSED)
+            assertThat(requestList).isEmpty()
+        }
+
+    @Test
+    @Config(sdk = [Config.TARGET_SDK])
+    fun submitStillCaptures_multipleConfigs_invokesSessionConfigOptionsOnce() = runTest {
+        var invocations = 0
+        val requestList = mutableListOf<Request>()
+        fakeCameraGraphSession.requestHandler = { requests ->
+            requestList.addAll(requests)
+            requests.complete()
+        }
+
+        capturePipeline
+            .submitStillCaptures(
+                configs = listOf(singleConfig, singleConfig),
+                requestTemplate = RequestTemplate(CameraDevice.TEMPLATE_STILL_CAPTURE),
+                sessionConfigOptions = {
+                    invocations++
+                    MutableOptionsBundle.create()
+                },
+                captureMode = ImageCapture.CAPTURE_MODE_MINIMIZE_LATENCY,
+                flashType = ImageCapture.FLASH_TYPE_ONE_SHOT_FLASH,
+                flashMode = ImageCapture.FLASH_MODE_OFF,
+            )
+            .awaitAllWithTimeout()
+
+        assertThat(requestList).hasSize(2)
+        assertThat(invocations).isEqualTo(1)
+    }
+
+    @Test
+    @Config(sdk = [Config.TARGET_SDK])
+    fun submitStillCaptures_closeGraphDuringPreCapture_doesNotInvokeSessionConfigOptions() =
+        runTest {
+            var invocations = 0
+            val lock3ADeferred = CompletableDeferred<Result3A>()
+            fakeCameraGraphSession.lock3AForCaptureResult = lock3ADeferred
+
+            val submitDeferred = backgroundScope.async {
+                capturePipeline.submitStillCaptures(
+                    configs = listOf(singleConfig),
+                    requestTemplate = RequestTemplate(CameraDevice.TEMPLATE_STILL_CAPTURE),
+                    sessionConfigOptions = {
+                        invocations++
+                        MutableOptionsBundle.create()
+                    },
+                    captureMode = ImageCapture.CAPTURE_MODE_MINIMIZE_LATENCY,
+                    flashType = ImageCapture.FLASH_TYPE_ONE_SHOT_FLASH,
+                    flashMode = ImageCapture.FLASH_MODE_ON,
+                )
+            }
+
+            testScheduler.runCurrent()
+            assertThat(fakeCameraGraphSession.lock3AForCaptureSemaphore.tryAcquire()).isTrue()
+
+            fakeUseCaseCameraContext.closeGraph()
+            lock3ADeferred.complete(Result3A(Result3A.Status.SUBMIT_CANCELLED))
+            advanceUntilIdle()
+
+            val deferredList = submitDeferred.await()
+            val exception = assertFailsWith<ImageCaptureException> { deferredList.single().await() }
+            assertThat(exception.imageCaptureError).isEqualTo(ImageCapture.ERROR_CAMERA_CLOSED)
+            assertThat(invocations).isEqualTo(0)
+        }
+
+    private fun createLowLightBoostProperties() =
+        FakeCameraProperties(
+            FakeCameraMetadata.fromTemplate(
+                template = HighEndDeviceTemplate,
+                characteristicsOverrides =
+                    mapOf(
+                        CameraCharacteristics.CONTROL_AE_AVAILABLE_MODES to
+                            intArrayOf(
+                                CONTROL_AE_MODE_OFF,
+                                CONTROL_AE_MODE_ON,
+                                CONTROL_AE_MODE_ON_AUTO_FLASH,
+                                CONTROL_AE_MODE_ON_ALWAYS_FLASH,
+                                CONTROL_AE_MODE_ON_LOW_LIGHT_BOOST_BRIGHTNESS_PRIORITY,
+                            )
+                    ),
+            )
+        )
+
+    private suspend fun setupRealCaptureStack(
+        cameraProperties: CameraProperties = fakeCameraProperties,
+        enableLowLightBoost: Boolean = false,
+    ): UseCaseCameraRequestControlImpl {
+        state3AControl =
+            State3AControl(cameraProperties, NoOpAutoFlashAEModeDisabler, fakeUseCaseThreads)
+        torchControl = TorchControl(cameraProperties, state3AControl, fakeUseCaseThreads)
+        flashControl =
+            FlashControl(
+                    cameraProperties = cameraProperties,
+                    state3AControl = state3AControl,
+                    threads = fakeUseCaseThreads,
+                    torchControl = torchControl,
+                    useFlashModeTorchFor3aUpdate = NotUseFlashModeTorchFor3aUpdate,
+                )
+                .apply { setScreenFlash(this@CapturePipelineTest.screenFlash) }
+        val llbControl =
+            if (enableLowLightBoost) {
+                LowLightBoostControl(
+                    cameraProperties.metadata,
+                    state3AControl,
+                    fakeUseCaseThreads,
+                    comboRequestListener,
+                )
+            } else {
+                null
+            }
+        capturePipeline =
+            createCapturePipeline(
+                cameraProperties = cameraProperties,
+                useTorchAsFlash = NotUseTorchAsFlash,
+                lowLightBoostControl = llbControl,
+            )
+        return createRealRequestControl(pipeline = capturePipeline, state3A = state3AControl)
+            .also { realRequestControl ->
+                state3AControl.requestControl = realRequestControl
+                torchControl.requestControl = realRequestControl
+                flashControl.requestControl = realRequestControl
+                llbControl?.requestControl = realRequestControl
+                fakeUseCaseCameraState.updateAsync(streams = setOf(fakeStreamId)).await()
+                llbControl?.setLowLightBoostAsync(true)?.await()
+            }
+    }
+
+    private fun createRealRequestControl(
+        pipeline: CapturePipeline = capturePipeline,
+        state3A: State3AControl = state3AControl,
+    ) =
         UseCaseCameraRequestControlImpl(
-            capturePipelineProvider = { capturePipeline },
+            capturePipelineProvider = { pipeline },
+            state3AControlProvider = { state3A },
             useCaseCameraStateProvider = { fakeUseCaseCameraState },
             useCaseCameraContext = fakeUseCaseCameraContext,
             useCaseSurfaceManagerProvider = { mock() },
@@ -2046,12 +2553,20 @@ class CapturePipelineTest {
         )
 
     private fun createCapturePipeline(
+        cameraProperties: CameraProperties = fakeCameraProperties,
         useTorchAsFlash: UseTorchAsFlash = NotUseTorchAsFlash,
         lowLightBoostControl: LowLightBoostControl? = null,
     ) =
         CapturePipelineImpl(
-            configAdapter = fakeCaptureConfigAdapter,
-            cameraProperties = fakeCameraProperties,
+            configAdapter =
+                CaptureConfigAdapter(
+                    cameraProperties,
+                    fakeUseCaseCameraContext,
+                    fakeZslControl,
+                    fakeUseCaseThreads,
+                    NoOpTemplateParamsOverride,
+                ),
+            cameraProperties = cameraProperties,
             requestListener = comboRequestListener,
             threads = fakeUseCaseThreads,
             torchControl = torchControl,
@@ -2148,4 +2663,21 @@ class CapturePipelineTest {
         testScope.advanceUntilIdle()
         return tryAcquire()
     }
+
+    private suspend fun CapturePipeline.submitStillCaptures(
+        configs: List<CaptureConfig>,
+        requestTemplate: RequestTemplate,
+        sessionConfigOptions: androidx.camera.core.impl.Config,
+        @ImageCapture.CaptureMode captureMode: Int,
+        @ImageCapture.FlashType flashType: Int,
+        @ImageCapture.FlashMode flashMode: Int,
+    ): List<Deferred<Void?>> =
+        submitStillCaptures(
+            configs = configs,
+            requestTemplate = requestTemplate,
+            sessionConfigOptions = { sessionConfigOptions },
+            captureMode = captureMode,
+            flashType = flashType,
+            flashMode = flashMode,
+        )
 }
