@@ -32,6 +32,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
@@ -49,10 +50,13 @@ import androidx.compose.testutils.WithTouchSlop
 import androidx.compose.testutils.assertPixels
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.LocalPinnableContainer
@@ -84,6 +88,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.MediumTest
 import androidx.test.filters.SdkSuppress
 import androidx.wear.compose.foundation.ExperimentalWearFoundationApi
+import androidx.wear.compose.foundation.LocalReduceMotion
 import androidx.wear.compose.foundation.TEST_TAG
 import androidx.wear.compose.foundation.WearComposeFoundationFlags
 import androidx.wear.compose.foundation.isRoundDevice
@@ -3898,6 +3903,385 @@ class TransformingLazyColumnTest {
         rule.runOnIdle {
             assertThat(itemState.value).isEqualTo("loaded")
             assertThat(valueReadInPlacement).isEqualTo("loaded")
+        }
+    }
+
+    @Test
+    fun clippedTopEdgeItem_swipeStartingOnSliver_stillScrollsList() {
+        var clickedIndex = -1
+        val state = setUpClippedEdgeSwipeList { clickedIndex = it }
+        rule.runOnIdle { runBlocking { state.scrollBy(with(rule.density) { 40.dp.toPx() }) } }
+
+        verifySwipeOnClippedEdgeSliverScrolls(
+            state = state,
+            atTopEdge = true,
+            expectForwardScroll = false,
+            clickedIndexProvider = { clickedIndex },
+        )
+    }
+
+    @Test
+    fun clippedBottomEdgeItem_swipeStartingOnSliver_stillScrollsList() {
+        var clickedIndex = -1
+        val state = setUpClippedEdgeSwipeList { clickedIndex = it }
+        // Scroll forward by 10.dp so item 3 has a ~10.dp sliver visible at the bottom edge.
+        rule.runOnIdle { runBlocking { state.scrollBy(with(rule.density) { 10.dp.toPx() }) } }
+
+        verifySwipeOnClippedEdgeSliverScrolls(
+            state = state,
+            atTopEdge = false,
+            expectForwardScroll = true,
+            clickedIndexProvider = { clickedIndex },
+        )
+    }
+
+    @Test
+    fun reverseLayout_clippedEdgeItem_swipeStartingOnSliver_stillScrollsList() {
+        var clickedIndex = -1
+        val state = setUpClippedEdgeSwipeList(reverseLayout = true) { clickedIndex = it }
+        // Scroll forward 10.dp so item 3 has a 10.dp sliver at the physical top edge.
+        rule.runOnIdle { runBlocking { state.scrollBy(with(rule.density) { 10.dp.toPx() }) } }
+
+        verifySwipeOnClippedEdgeSliverScrolls(
+            state = state,
+            atTopEdge = true,
+            expectForwardScroll = true,
+            clickedIndexProvider = { clickedIndex },
+        )
+
+        // Reposition so item 0 has a 10.dp sliver at the physical bottom edge, then drag up.
+        rule.runOnIdle {
+            runBlocking {
+                state.scrollToItem(0)
+                state.scrollBy(with(rule.density) { 40.dp.toPx() })
+            }
+        }
+
+        verifySwipeOnClippedEdgeSliverScrolls(
+            state = state,
+            atTopEdge = false,
+            expectForwardScroll = false,
+            clickedIndexProvider = { clickedIndex },
+        )
+    }
+
+    private fun setUpClippedEdgeSwipeList(
+        reverseLayout: Boolean = false,
+        onItemClick: (Int) -> Unit,
+    ): TransformingLazyColumnState {
+        lateinit var state: TransformingLazyColumnState
+        val itemHeightPx = with(rule.density) { 50.dp.roundToPx() }
+        val itemHeight = with(rule.density) { itemHeightPx.toDp() }
+        val containerHeight = with(rule.density) { (itemHeightPx * 3).toDp() }
+        rule.setContent {
+            state = rememberTransformingLazyColumnState()
+            TransformingLazyColumn(
+                state = state,
+                modifier = Modifier.size(containerHeight).testTag(lazyListTag),
+                reverseLayout = reverseLayout,
+                verticalArrangement =
+                    if (reverseLayout) {
+                        Arrangement.spacedBy(space = 0.dp, alignment = Alignment.Bottom)
+                    } else {
+                        Arrangement.spacedBy(0.dp)
+                    },
+            ) {
+                items(15) { index ->
+                    Box(
+                        Modifier.fillMaxWidth()
+                            .height(itemHeight)
+                            .clickable(onClick = { onItemClick(index) })
+                    )
+                }
+            }
+        }
+        return state
+    }
+
+    private fun verifySwipeOnClippedEdgeSliverScrolls(
+        state: TransformingLazyColumnState,
+        atTopEdge: Boolean,
+        expectForwardScroll: Boolean,
+        clickedIndexProvider: () -> Int,
+    ) {
+        val anchorBefore = rule.runOnIdle { state.anchorItemIndex to state.anchorItemScrollOffset }
+        val touchStart = rule.runOnIdle {
+            val edgeMarginPx = with(rule.density) { 5.dp.toPx() }
+            val touchY =
+                if (atTopEdge) {
+                    edgeMarginPx
+                } else {
+                    state.layoutInfo.viewportSize.height - edgeMarginPx
+                }
+            val edgeItem =
+                if (atTopEdge xor state.layoutInfo.reverseLayout) {
+                    state.layoutInfo.visibleItems.first()
+                } else {
+                    state.layoutInfo.visibleItems.last()
+                }
+            assertTouchStartsOnClippedEdgeSliver(state.layoutInfo, edgeItem, touchY)
+            Offset(state.layoutInfo.viewportSize.width / 2f, touchY)
+        }
+        val stepPx = with(rule.density) { (if (atTopEdge) 10.dp else -10.dp).toPx() }
+
+        rule.onNodeWithTag(lazyListTag).performTouchInput {
+            down(touchStart)
+            repeat(6) { moveBy(Offset(0f, stepPx), delayMillis = 16L) }
+            up()
+        }
+        rule.waitForIdle()
+
+        rule.runOnIdle {
+            val scrolledInExpectedDirection =
+                if (expectForwardScroll) {
+                    state.anchorItemIndex > anchorBefore.first ||
+                        (state.anchorItemIndex == anchorBefore.first &&
+                            state.anchorItemScrollOffset > anchorBefore.second)
+                } else {
+                    state.anchorItemIndex < anchorBefore.first ||
+                        (state.anchorItemIndex == anchorBefore.first &&
+                            state.anchorItemScrollOffset < anchorBefore.second)
+                }
+            assertWithMessage(
+                    "Expected ${if (expectForwardScroll) "forward" else "backward"} scroll from " +
+                        "$anchorBefore, got (${state.anchorItemIndex}, ${state.anchorItemScrollOffset})"
+                )
+                .that(scrolledInExpectedDirection)
+                .isTrue()
+            assertThat(clickedIndexProvider()).isEqualTo(-1)
+        }
+    }
+
+    private fun assertTouchStartsOnClippedEdgeSliver(
+        layoutInfo: TransformingLazyColumnLayoutInfo,
+        item: TransformingLazyColumnVisibleItemInfo,
+        touchY: Float,
+    ) {
+        val viewportHeight = layoutInfo.viewportSize.height
+        val visualTop =
+            if (layoutInfo.reverseLayout) {
+                viewportHeight - (item.offset + item.transformedHeight)
+            } else {
+                item.offset
+            }
+        val visualBottom =
+            if (layoutInfo.reverseLayout) {
+                viewportHeight - item.offset
+            } else {
+                item.offset + item.transformedHeight
+            }
+        val visibleTop = maxOf(0, visualTop)
+        val visibleBottom = minOf(viewportHeight, visualBottom)
+        val visibleHeight = visibleBottom - visibleTop
+        assertThat(visibleHeight).isGreaterThan(0)
+        assertThat(visibleHeight).isLessThan(with(rule.density) { 20.dp.roundToPx() })
+        assertThat(touchY).isAtLeast(visibleTop.toFloat())
+        assertThat(touchY).isAtMost(visibleBottom.toFloat())
+    }
+
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.O)
+    @Test
+    fun overflowingContent_isNotClippedVerticallyByTransformingLazyColumn() {
+        val outerTag = "outer"
+        rule.setContent {
+            Box(
+                modifier = Modifier.size(160.dp).background(Color.Black).testTag(outerTag),
+                contentAlignment = Alignment.Center,
+            ) {
+                TransformingLazyColumn(
+                    modifier = Modifier.size(100.dp),
+                    verticalArrangement = Arrangement.spacedBy(0.dp),
+                ) {
+                    item {
+                        Box(
+                            Modifier.fillMaxWidth().height(100.dp).drawBehind {
+                                drawRect(
+                                    color = Color.Red,
+                                    topLeft = Offset(0f, -25.dp.toPx()),
+                                    size = Size(size.width, 25.dp.toPx()),
+                                )
+                                drawRect(
+                                    color = Color.Blue,
+                                    topLeft = Offset(0f, size.height),
+                                    size = Size(size.width, 25.dp.toPx()),
+                                )
+                            }
+                        )
+                    }
+                }
+            }
+        }
+
+        val pixels = rule.onNodeWithTag(outerTag).captureToImage().toPixelMap()
+        val tlcHeightPx = with(rule.density) { 100.dp.roundToPx() }
+        val tlcTopPx = (pixels.height - tlcHeightPx) / 2
+        val yAboveTlc = tlcTopPx - with(rule.density) { 12.dp.roundToPx() }
+        val yBelowTlc = tlcTopPx + tlcHeightPx + with(rule.density) { 12.dp.roundToPx() }
+
+        assertThat(pixels[pixels.width / 2, yAboveTlc]).isEqualTo(Color.Red)
+        assertThat(pixels[pixels.width / 2, yBelowTlc]).isEqualTo(Color.Blue)
+        assertThat(pixels[pixels.width / 2, 2]).isEqualTo(Color.Black)
+    }
+
+    @Test
+    fun zeroWidthConstraintsWithHorizontalPadding_doesNotCrash() {
+        var containerWidth by mutableStateOf(0.dp)
+        lateinit var state: TransformingLazyColumnState
+        rule.setContent {
+            state = rememberTransformingLazyColumnState()
+            Box(Modifier.width(containerWidth).height(200.dp)) {
+                TransformingLazyColumn(
+                    state = state,
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(horizontal = 24.dp, vertical = 16.dp),
+                ) {
+                    items(5) {
+                        Box(Modifier.fillMaxWidth().height(40.dp).testTag("item_$it"))
+                    }
+                }
+            }
+        }
+        rule.waitForIdle()
+        rule.runOnIdle { assertThat(state.layoutInfo.viewportSize.width).isEqualTo(0) }
+
+        rule.runOnIdle { containerWidth = 200.dp }
+        rule.waitForIdle()
+
+        rule.runOnIdle { assertThat(state.layoutInfo.visibleItems).isNotEmpty() }
+        rule.onNodeWithTag("item_0").assertIsDisplayed()
+    }
+
+    @Test
+    fun scrolling_doesNotRecomposeItems_whileUpdatingScrollProgress() {
+        lateinit var state: TransformingLazyColumnState
+        val compositionCounts = mutableMapOf<Int, Int>()
+        var layerProgress = TransformingLazyColumnItemScrollProgress.Unspecified
+        var drawProgress = TransformingLazyColumnItemScrollProgress.Unspecified
+        rule.setContent {
+            state = rememberTransformingLazyColumnState()
+            TransformingLazyColumn(
+                state = state,
+                modifier = Modifier.size(200.dp),
+                verticalArrangement = Arrangement.spacedBy(0.dp),
+            ) {
+                items(20) { index ->
+                    compositionCounts[index] = (compositionCounts[index] ?: 0) + 1
+                    Box(
+                        Modifier.fillMaxWidth()
+                            .height(50.dp)
+                            .graphicsLayer {
+                                if (index == 1) {
+                                    layerProgress = scrollProgress
+                                }
+                            }
+                            .drawBehind {
+                                if (index == 1) {
+                                    drawProgress = scrollProgress
+                                }
+                            }
+                    )
+                }
+            }
+        }
+        fun assertNoItemRecomposed(initiallyVisibleIndices: List<Int>) {
+            assertThat(compositionCounts[1]).isEqualTo(1)
+            for (index in initiallyVisibleIndices) {
+                assertWithMessage("initially visible index $index")
+                    .that(compositionCounts[index] ?: 0)
+                    .isAtMost(1)
+            }
+            for ((index, count) in compositionCounts) {
+                assertWithMessage("index $index").that(count).isAtMost(1)
+            }
+        }
+
+        val (initiallyVisibleIndices, initialProgress) =
+            rule.runOnIdle {
+                val visibleIndices = state.layoutInfo.visibleItems.map { it.index }
+                assertNoItemRecomposed(visibleIndices)
+                val item1Progress =
+                    state.layoutInfo.visibleItems.first { it.index == 1 }.scrollProgress
+                assertThat(item1Progress.isSpecified).isTrue()
+                assertThat(layerProgress).isEqualTo(item1Progress)
+                assertThat(drawProgress).isEqualTo(item1Progress)
+                visibleIndices to item1Progress
+            }
+
+        val stepPx = with(rule.density) { 10.dp.toPx() }
+        repeat(2) {
+            rule.runOnIdle { state.dispatchRawDelta(stepPx) }
+            rule.waitForIdle()
+        }
+        val afterRawDeltaProgress = rule.runOnIdle {
+            assertNoItemRecomposed(initiallyVisibleIndices)
+            val progress = state.layoutInfo.visibleItems.first { it.index == 1 }.scrollProgress
+            assertThat(progress).isNotEqualTo(initialProgress)
+            assertThat(layerProgress).isEqualTo(progress)
+            assertThat(drawProgress).isEqualTo(progress)
+            progress
+        }
+
+        repeat(2) {
+            rule.runOnIdle { runBlocking { state.scrollBy(stepPx) } }
+            rule.waitForIdle()
+        }
+
+        rule.runOnIdle {
+            assertNoItemRecomposed(initiallyVisibleIndices)
+            val finalProgress = state.layoutInfo.visibleItems.first { it.index == 1 }.scrollProgress
+            assertThat(finalProgress).isNotEqualTo(afterRawDeltaProgress)
+            assertThat(layerProgress).isEqualTo(finalProgress)
+            assertThat(drawProgress).isEqualTo(finalProgress)
+        }
+    }
+
+    @Test
+    fun localReduceMotion_disablesTransformedHeightAndUpdatesWhenToggled() {
+        var reduceMotion by mutableStateOf(true)
+        lateinit var state: TransformingLazyColumnState
+        rule.setContent {
+            CompositionLocalProvider(LocalReduceMotion provides reduceMotion) {
+                state = rememberTransformingLazyColumnState()
+                TransformingLazyColumn(state = state, modifier = Modifier.size(200.dp)) {
+                    items(5) {
+                        Box(
+                            Modifier.fillMaxWidth().height(60.dp).transformedHeight {
+                                measuredHeight,
+                                _ ->
+                                measuredHeight / 2
+                            }
+                        )
+                    }
+                }
+            }
+        }
+
+        rule.runOnIdle {
+            val items = state.layoutInfo.visibleItems
+            assertThat(items).isNotEmpty()
+            for (i in items.indices) {
+                assertThat(items[i].transformedHeight).isEqualTo(items[i].measuredHeight)
+            }
+        }
+
+        rule.runOnIdle { reduceMotion = false }
+
+        rule.runOnIdle {
+            val items = state.layoutInfo.visibleItems
+            assertThat(items).isNotEmpty()
+            for (i in items.indices) {
+                assertThat(items[i].transformedHeight).isEqualTo(items[i].measuredHeight / 2)
+            }
+        }
+
+        rule.runOnIdle { reduceMotion = true }
+
+        rule.runOnIdle {
+            val items = state.layoutInfo.visibleItems
+            assertThat(items).isNotEmpty()
+            for (i in items.indices) {
+                assertThat(items[i].transformedHeight).isEqualTo(items[i].measuredHeight)
+            }
         }
     }
 }

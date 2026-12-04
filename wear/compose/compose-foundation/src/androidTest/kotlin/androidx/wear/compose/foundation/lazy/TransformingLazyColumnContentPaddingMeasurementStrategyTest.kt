@@ -42,6 +42,7 @@ import androidx.wear.compose.foundation.lazy.layout.LazyLayoutKeyIndexMap
 import com.google.common.truth.Truth.assertThat
 import com.google.common.truth.Truth.assertWithMessage
 import kotlin.coroutines.EmptyCoroutineContext
+import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlin.test.Test
 import kotlinx.coroutines.CoroutineScope
@@ -1941,6 +1942,399 @@ class TransformingLazyColumnContentPaddingMeasurementStrategyTest {
             )
         val replacementItem = result.visibleItems.first { it.index == 2 }
         assertThat(replacementItem.offset).isEqualTo(0)
+    }
+
+    @Test
+    fun scrollProgress_upwardAndDownwardHemispheres_matchAnchorDirectionContract() {
+        val spacing = 4.dp
+        val spacingPx = with(density) { spacing.roundToPx() }
+        val itemHeights = List(5) { 30 }
+        val transformedHeight: (Int, TransformingLazyColumnItemScrollProgress) -> Int =
+            { measuredHeight, progress ->
+                val center = (progress.topOffsetFraction + progress.bottomOffsetFraction) / 2f
+                val scale = (1f - abs(center - 0.5f)).coerceIn(0.4f, 1f)
+                (measuredHeight * scale).roundToInt()
+            }
+
+        val result =
+            strategy.measure(
+                itemHeights = itemHeights,
+                transformedHeight = transformedHeight,
+                verticalArrangement = Arrangement.spacedBy(spacing),
+                anchorItemIndex = 2,
+            )
+
+        assertThat(result.visibleItems.map { it.index }).isEqualTo(listOf(0, 1, 2, 3, 4))
+        result.assertContiguousVisibleItems(spacingPx)
+        for (i in result.visibleItems.indices) {
+            val item = result.visibleItems[i]
+            val progressSpan =
+                item.scrollProgress.bottomOffsetFraction - item.scrollProgress.topOffsetFraction
+            assertThat(progressSpan)
+                .isWithin(0.001f)
+                .of(item.measuredHeight / screenHeight.toFloat())
+            if (item.index != 2) {
+                assertThat(item.transformedHeight).isLessThan(item.measuredHeight)
+            }
+            if (item.index < 2) {
+                val nextItem = result.visibleItems[i + 1]
+                assertThat(item.scrollProgress.bottomOffsetFraction)
+                    .isWithin(0.001f)
+                    .of((nextItem.offset - spacingPx) / screenHeight.toFloat())
+            } else if (item.index > 2) {
+                val prevItem = result.visibleItems[i - 1]
+                assertThat(item.scrollProgress.topOffsetFraction)
+                    .isWithin(0.001f)
+                    .of(
+                        (prevItem.offset + prevItem.transformedHeight + spacingPx) /
+                            screenHeight.toFloat()
+                    )
+            } else {
+                assertThat(item.scrollProgress.topOffsetFraction)
+                    .isWithin(0.001f)
+                    .of(item.offset / screenHeight.toFloat())
+            }
+        }
+        result.checkLayoutIsCorrect()
+    }
+
+    @Test
+    fun fixedTopOffsetSolver_steepNonLinearTransformationInTopHalf_convergesWithoutOverlap() {
+        val provider = TransformingLazyColumnFirstLayoutItemProvider { _ ->
+            TransformingLazyColumnFirstLayoutItemProvider.ItemInfo(
+                index = 2,
+                itemEdge = TransformingLazyColumnFirstLayoutItemProvider.ItemEdge.Start,
+                offset = 10,
+            )
+        }
+        val strategyWithProvider =
+            measurementStrategy(
+                contentPadding = PaddingValues(),
+                firstLayoutItemProvider = provider,
+            )
+        val transformedHeight: (Int, TransformingLazyColumnItemScrollProgress) -> Int =
+            { measuredHeight, progress ->
+                val t = (progress.bottomOffsetFraction / 0.5f).coerceIn(0f, 1f)
+                val scale = 0.3f + 0.7f * t * t
+                (measuredHeight * scale).roundToInt()
+            }
+
+        val result =
+            strategyWithProvider.measure(
+                itemHeights = List(10) { 30 },
+                transformedHeight = transformedHeight,
+            )
+
+        assertThat(result.canScrollBackward).isTrue()
+        assertThat(result.canScrollForward).isTrue()
+        val item2 = result.visibleItems.first { it.index == 2 }
+        assertThat(item2.transformedHeight).isLessThan(item2.measuredHeight)
+        assertThat(abs(item2.offset - 10)).isAtMost(1)
+        result.assertContiguousVisibleItems()
+        result.checkLayoutIsCorrect()
+    }
+
+    @Test
+    fun fixedBottomOffsetSolver_steepNonLinearTransformationInBottomHalf_convergesWithoutOverlap() {
+        val provider = TransformingLazyColumnFirstLayoutItemProvider { _ ->
+            TransformingLazyColumnFirstLayoutItemProvider.ItemInfo(
+                index = 7,
+                itemEdge = TransformingLazyColumnFirstLayoutItemProvider.ItemEdge.End,
+                offset = screenHeight - 10,
+            )
+        }
+        val strategyWithProvider =
+            measurementStrategy(
+                contentPadding = PaddingValues(),
+                firstLayoutItemProvider = provider,
+            )
+        val transformedHeight: (Int, TransformingLazyColumnItemScrollProgress) -> Int =
+            { measuredHeight, progress ->
+                val t = ((1f - progress.topOffsetFraction) / 0.5f).coerceIn(0f, 1f)
+                val scale = 0.3f + 0.7f * t * t
+                (measuredHeight * scale).roundToInt()
+            }
+
+        val result =
+            strategyWithProvider.measure(
+                itemHeights = List(10) { 30 },
+                transformedHeight = transformedHeight,
+            )
+
+        assertThat(result.canScrollBackward).isTrue()
+        assertThat(result.canScrollForward).isTrue()
+        val item7 = result.visibleItems.first { it.index == 7 }
+        assertThat(item7.transformedHeight).isLessThan(item7.measuredHeight)
+        assertThat(abs(item7.offset + item7.transformedHeight - (screenHeight - 10))).isAtMost(1)
+        result.assertContiguousVisibleItems()
+        result.checkLayoutIsCorrect()
+    }
+
+    @Test
+    fun extremeForwardFling_withTransformedHeights_pinsToEndWithoutLosingItems() {
+        val transformedHeight: (Int, TransformingLazyColumnItemScrollProgress) -> Int =
+            { measuredHeight, progress ->
+                val center = (progress.topOffsetFraction + progress.bottomOffsetFraction) / 2f
+                val scale = (1f - abs(center - 0.5f) * 0.8f).coerceIn(0.4f, 1f)
+                (measuredHeight * scale).roundToInt().coerceAtLeast(1)
+            }
+
+        val result =
+            strategy.measure(
+                itemHeights = List(10) { 30 },
+                transformedHeight = transformedHeight,
+                anchorItemIndex = 0,
+                scrollToBeConsumed = -5000f,
+            )
+
+        assertThat(result.canScrollForward).isFalse()
+        assertThat(result.canScrollBackward).isTrue()
+        assertThat(result.visibleItems.first().offset).isAtMost(0)
+        val lastItem = result.visibleItems.last()
+        assertThat(lastItem.index).isEqualTo(9)
+        assertThat(abs(lastItem.offset + lastItem.transformedHeight - screenHeight)).isAtMost(1)
+        result.assertContiguousVisibleItems()
+        result.checkLayoutIsCorrect()
+    }
+
+    @Test
+    fun extremeBackwardFling_withTransformedHeights_pinsToStartWithoutLosingItems() {
+        val transformedHeight: (Int, TransformingLazyColumnItemScrollProgress) -> Int =
+            { measuredHeight, progress ->
+                val center = (progress.topOffsetFraction + progress.bottomOffsetFraction) / 2f
+                val scale = (1f - abs(center - 0.5f) * 0.8f).coerceIn(0.4f, 1f)
+                (measuredHeight * scale).roundToInt().coerceAtLeast(1)
+            }
+
+        val result =
+            strategy.measure(
+                itemHeights = List(10) { 30 },
+                transformedHeight = transformedHeight,
+                anchorItemIndex = 9,
+                scrollToBeConsumed = 5000f,
+            )
+
+        assertThat(result.canScrollBackward).isFalse()
+        assertThat(result.canScrollForward).isTrue()
+        val firstItem = result.visibleItems.first()
+        assertThat(firstItem.index).isEqualTo(0)
+        assertThat(abs(firstItem.offset)).isAtMost(1)
+        assertThat(result.visibleItems.last().let { it.offset + it.transformedHeight })
+            .isAtLeast(screenHeight)
+        result.assertContiguousVisibleItems()
+        result.checkLayoutIsCorrect()
+    }
+
+    @Test
+    fun fitsScreen_supportedArrangements_standardAndReverseLayout() {
+        val itemHeights = listOf(20, 20)
+        val cases =
+            listOf(
+                Triple(Arrangement.Top, false, listOf(0, 20)),
+                Triple(Arrangement.Top, true, listOf(60, 80)),
+                Triple(Arrangement.spacedBy(4.dp, Alignment.Top), false, listOf(0, 24)),
+                Triple(Arrangement.spacedBy(4.dp, Alignment.Top), true, listOf(56, 80)),
+                Triple(Arrangement.Bottom, false, listOf(60, 80)),
+                Triple(Arrangement.Bottom, true, listOf(0, 20)),
+                Triple(Arrangement.spacedBy(4.dp, Alignment.Bottom), false, listOf(56, 80)),
+                Triple(Arrangement.spacedBy(4.dp, Alignment.Bottom), true, listOf(0, 24)),
+                Triple(Arrangement.Center, false, listOf(30, 50)),
+                Triple(Arrangement.Center, true, listOf(30, 50)),
+                Triple(
+                    Arrangement.spacedBy(4.dp, Alignment.CenterVertically),
+                    false,
+                    listOf(28, 52),
+                ),
+                Triple(
+                    Arrangement.spacedBy(4.dp, Alignment.CenterVertically),
+                    true,
+                    listOf(28, 52),
+                ),
+            )
+
+        for (i in cases.indices) {
+            val (arrangement, reverseLayout, expectedOffsets) = cases[i]
+            val currentStrategy = measurementStrategy(reverseLayout = reverseLayout)
+
+            val result =
+                currentStrategy.measure(
+                    itemHeights = itemHeights,
+                    verticalArrangement = arrangement,
+                    reverseLayout = reverseLayout,
+                )
+
+            val message = "case $i: arrangement=$arrangement reverseLayout=$reverseLayout"
+            assertWithMessage(message)
+                .that(result.visibleItems.map { it.offset })
+                .isEqualTo(expectedOffsets)
+            assertWithMessage(message).that(result.canScrollForward).isFalse()
+            assertWithMessage(message).that(result.canScrollBackward).isFalse()
+        }
+    }
+
+    @Test
+    fun fitsScreen_customUnsupportedArrangement_fallsBackToTopToBottom() {
+        val itemHeights = listOf(20, 20)
+        val cases = listOf(false to listOf(0, 20), true to listOf(60, 80))
+
+        for ((reverseLayout, expectedOffsets) in cases) {
+            val currentStrategy = measurementStrategy(reverseLayout = reverseLayout)
+            val result =
+                currentStrategy.measure(
+                    itemHeights = itemHeights,
+                    verticalArrangement = Arrangement.SpaceBetween,
+                    reverseLayout = reverseLayout,
+                )
+
+            val message = "reverseLayout=$reverseLayout"
+            assertWithMessage(message)
+                .that(result.visibleItems.map { it.offset })
+                .isEqualTo(expectedOffsets)
+            assertWithMessage(message).that(result.canScrollForward).isFalse()
+            assertWithMessage(message).that(result.canScrollBackward).isFalse()
+        }
+    }
+
+    @Test
+    fun manyZeroHeightItems_terminatesAtOutlierLimitWithoutHanging() {
+        val itemHeights = List(100) { 20 }
+        val anchorIndex = 50
+        val measuredIndices = mutableSetOf<Int>()
+
+        val result =
+            strategy.measure(
+                itemHeights = itemHeights,
+                transformedHeight = { _, _ -> 0 },
+                verticalArrangement = Arrangement.Top,
+                anchorItemKey = anchorIndex,
+                anchorItemIndex = anchorIndex,
+                onItemMeasured = { index, _ -> measuredIndices.add(index) },
+            )
+
+        assertThat(result.visibleItems).isNotEmpty()
+        assertThat(result.visibleItems.first().index).isGreaterThan(0)
+        assertThat(result.visibleItems.first().index).isLessThan(anchorIndex)
+        assertThat(result.visibleItems.last().index).isGreaterThan(anchorIndex)
+        assertThat(result.visibleItems.last().index).isLessThan(itemHeights.lastIndex)
+        assertThat(measuredIndices).doesNotContain(0)
+        assertThat(measuredIndices).doesNotContain(itemHeights.lastIndex)
+    }
+
+    @Test
+    fun negativeSpacingExceedingItemHeight_terminatesCleanly() {
+        val itemHeights = List(100) { 10 }
+        val anchorIndex = 50
+        val measuredIndices = mutableSetOf<Int>()
+
+        val result =
+            strategy.measure(
+                itemHeights = itemHeights,
+                verticalArrangement = Arrangement.spacedBy((-12).dp),
+                anchorItemKey = anchorIndex,
+                anchorItemIndex = anchorIndex,
+                onItemMeasured = { index, _ -> measuredIndices.add(index) },
+            )
+
+        assertThat(result.visibleItems).isNotEmpty()
+        assertThat(result.visibleItems.first().index).isGreaterThan(0)
+        assertThat(result.visibleItems.first().index).isLessThan(anchorIndex)
+        assertThat(result.visibleItems.last().index).isGreaterThan(anchorIndex)
+        assertThat(result.visibleItems.last().index).isLessThan(itemHeights.lastIndex)
+        assertThat(measuredIndices).doesNotContain(0)
+        assertThat(measuredIndices).doesNotContain(itemHeights.lastIndex)
+    }
+
+    @Test
+    fun layoutCorrectnessCheck_holdsAcrossScrollSequenceAndReverseLayout() {
+        val transformedHeight: (Int, TransformingLazyColumnItemScrollProgress) -> Int =
+            { measuredHeight, progress ->
+                val center = (progress.topOffsetFraction + progress.bottomOffsetFraction) / 2f
+                val scale = (1f - abs(center - 0.5f) * 0.6f).coerceIn(0.5f, 1f)
+                (measuredHeight * scale).roundToInt().coerceAtLeast(1)
+            }
+        val itemHeights = List(10) { 30 }
+        val minimumPaddings =
+            List(10) { index ->
+                if (index == 0 || index == 9) {
+                    MinimumVerticalContentPadding(top = 18.dp, bottom = 14.dp)
+                } else {
+                    null
+                }
+            }
+        val maxSteps = 50
+
+        for (reverseLayout in listOf(false, true)) {
+            val currentStrategy =
+                measurementStrategy(
+                    contentPadding = PaddingValues(vertical = 12.dp),
+                    reverseLayout = reverseLayout,
+                )
+
+            var result =
+                currentStrategy.measure(
+                    itemHeights = itemHeights,
+                    transformedHeight = transformedHeight,
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                    anchorItemIndex = 0,
+                    reverseLayout = reverseLayout,
+                    minimumVerticalContentPaddings = minimumPaddings,
+                )
+            result.checkLayoutIsCorrect()
+
+            fun measureScrollStep(scrollToBeConsumed: Float) {
+                result =
+                    currentStrategy.measure(
+                        itemHeights = itemHeights,
+                        transformedHeight = transformedHeight,
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                        anchorItemKey = result.anchorItemKey,
+                        anchorItemIndex = result.anchorItemIndex,
+                        anchorItemScrollOffset = result.anchorItemScrollOffset,
+                        lastMeasuredAnchorItemHeight = result.lastMeasuredItemHeight,
+                        scrollToBeConsumed = scrollToBeConsumed,
+                        reverseLayout = reverseLayout,
+                        minimumVerticalContentPaddings = minimumPaddings,
+                    )
+                result.checkLayoutIsCorrect()
+            }
+
+            val message = "reverseLayout=$reverseLayout"
+            var forwardSteps = 0
+            while (result.canScrollForward && forwardSteps < maxSteps) {
+                measureScrollStep(-15f)
+                forwardSteps++
+            }
+            assertWithMessage(message).that(forwardSteps).isLessThan(maxSteps)
+            repeat(2) { measureScrollStep(-15f) }
+            assertWithMessage(message).that(result.canScrollForward).isFalse()
+            assertWithMessage(message).that(result.canScrollBackward).isTrue()
+            assertWithMessage(message)
+                .that(result.visibleItems.last().index)
+                .isEqualTo(itemHeights.lastIndex)
+
+            var backwardSteps = 0
+            while (result.canScrollBackward && backwardSteps < maxSteps) {
+                measureScrollStep(15f)
+                backwardSteps++
+            }
+            assertWithMessage(message).that(backwardSteps).isLessThan(maxSteps)
+            repeat(2) { measureScrollStep(15f) }
+            assertWithMessage(message).that(result.canScrollBackward).isFalse()
+            assertWithMessage(message).that(result.canScrollForward).isTrue()
+            assertWithMessage(message).that(result.visibleItems.first().index).isEqualTo(0)
+        }
+    }
+
+    private fun TransformingLazyColumnMeasureResult.assertContiguousVisibleItems(
+        spacingPx: Int = 0
+    ) {
+        for (i in 0 until visibleItems.size - 1) {
+            val current = visibleItems[i]
+            val next = visibleItems[i + 1]
+            assertThat(next.index).isEqualTo(current.index + 1)
+            assertThat(next.offset)
+                .isEqualTo(current.offset + current.transformedHeight + spacingPx)
+        }
     }
 
     private val mockGraphicContext =

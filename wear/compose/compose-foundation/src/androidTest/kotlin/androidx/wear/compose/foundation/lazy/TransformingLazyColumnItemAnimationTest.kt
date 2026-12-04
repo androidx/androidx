@@ -26,14 +26,20 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toPixelMap
+import androidx.compose.ui.layout.LocalPinnableContainer
+import androidx.compose.ui.layout.PinnableContainer
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTopPositionInRootIsEqualTo
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.v2.createComposeRule
@@ -45,6 +51,7 @@ import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.MediumTest
 import androidx.test.filters.SdkSuppress
+import androidx.wear.compose.foundation.LocalReduceMotion
 import com.google.common.truth.Truth.assertThat
 import com.google.common.truth.Truth.assertWithMessage
 import kotlin.math.abs
@@ -721,17 +728,482 @@ class TransformingLazyColumnItemAnimationTest {
         assertPositionsDoNotChangeOverAnimation()
     }
 
-    @Composable
-    private fun TransformedItemsList(state: TransformingLazyColumnState) {
-        val heightProvider: (Int, TransformingLazyColumnItemScrollProgress) -> Int =
-            { height, progress ->
-                val fraction = progress.topOffsetFraction
-                if (fraction.isNaN()) height
-                else {
-                    val scale = 0.6f + 0.4f * (1f - 2f * abs(fraction - 0.5f)).coerceIn(0f, 1f)
-                    (height * scale).roundToInt()
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.O)
+    @Test
+    fun fadeInSpec_animatesInsertedItemAlphaProgressively() {
+        var list by mutableStateOf(listOf(1, 2, 3))
+        // Without a key, firstLayoutItemProvider anchors newly inserted index 0 at the top of
+        // the viewport on every layout pass instead of matching existing key 1 and pushing index 0
+        // off-screen above.
+        val firstLayoutItemProvider = TransformingLazyColumnFirstLayoutItemProvider { _ ->
+            TransformingLazyColumnFirstLayoutItemProvider.ItemInfo(
+                index = 0,
+                itemEdge = TransformingLazyColumnFirstLayoutItemProvider.ItemEdge.Start,
+                offset = 0,
+            )
+        }
+        val topItemCenterY = itemSize / 2
+        rule.setContent {
+            TransformingLazyColumn(
+                modifier =
+                    Modifier.requiredSize(containerSize).background(Color.White).testTag(listTag),
+                verticalArrangement = Arrangement.spacedBy(0.dp),
+                firstLayoutItemProvider = firstLayoutItemProvider,
+            ) {
+                items(list, key = { it }) { key ->
+                    Box(
+                        Modifier.requiredSize(width = containerSize, height = itemSize)
+                            .animateItem(
+                                fadeInSpec =
+                                    tween(
+                                        durationMillis = animationDuration.toInt(),
+                                        easing = LinearEasing,
+                                    ),
+                                placementSpec = null,
+                                fadeOutSpec = null,
+                            )
+                            .background(if (key == 0) Color.Red else Color.Blue)
+                    )
                 }
             }
+        }
+        rule.waitForIdle()
+        assertThat(colorAt(topItemCenterY)).isEqualTo(Color.Blue)
+
+        rule.runOnUiThread { list = listOf(0, 1, 2, 3) }
+        rule.waitForIdle()
+        assertThat(colorAt(topItemCenterY)).isEqualTo(Color.White)
+
+        rule.mainClock.advanceTimeByFrame()
+        rule.mainClock.advanceTimeBy(animationDuration / 2)
+        rule.waitForIdle()
+
+        val midColor = colorAt(topItemCenterY)
+        assertThat(midColor).isNotEqualTo(Color.White)
+        assertThat(midColor).isNotEqualTo(Color.Red)
+        assertThat(midColor).isNotEqualTo(Color.Blue)
+        assertThat(midColor.red).isWithin(0.05f).of(1f)
+        assertThat(midColor.green).isWithin(0.15f).of(0.5f)
+        assertThat(midColor.blue).isWithin(0.15f).of(0.5f)
+
+        rule.mainClock.advanceTimeBy(animationDuration)
+        rule.waitForIdle()
+
+        assertThat(colorAt(topItemCenterY)).isEqualTo(Color.Red)
+    }
+
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.O)
+    @Test
+    fun fadeOutSpec_reverseLayout_drawsDisappearingItemAtMirroredVisualYAndCleansUp() {
+        val state = TransformingLazyColumnState()
+        var list by mutableStateOf(listOf(0, 1, 2))
+        val localItemSize = 60.dp
+        val item0ProbeY = containerSize - localItemSize / 2
+        val item1LowerProbeY = containerSize - localItemSize - localItemSize / 6
+        val item2ProbeY = containerSize - localItemSize * 2 - localItemSize / 2
+        val topBackgroundProbeY = (containerSize - localItemSize * 3) / 2
+        rule.setContent {
+            TransformingLazyColumn(
+                state = state,
+                modifier =
+                    Modifier.requiredSize(containerSize).background(Color.Black).testTag(listTag),
+                reverseLayout = true,
+                verticalArrangement =
+                    Arrangement.spacedBy(space = 0.dp, alignment = Alignment.Bottom),
+            ) {
+                items(list, key = { it }) { key ->
+                    val itemColor =
+                        when (key) {
+                            0 -> Color.Green
+                            1 -> Color.Red
+                            else -> Color.Blue
+                        }
+                    Box(
+                        Modifier.requiredSize(width = containerSize, height = localItemSize)
+                            .animateItem(
+                                fadeInSpec = null,
+                                placementSpec = null,
+                                fadeOutSpec =
+                                    tween(
+                                        durationMillis = animationDuration.toInt(),
+                                        easing = LinearEasing,
+                                    ),
+                            )
+                            .background(itemColor)
+                    )
+                }
+            }
+        }
+        rule.waitForIdle()
+        assertThat(colorAt(item0ProbeY)).isEqualTo(Color.Green)
+        assertThat(colorAt(item1LowerProbeY)).isEqualTo(Color.Red)
+        assertThat(colorAt(item2ProbeY)).isEqualTo(Color.Blue)
+        assertThat(colorAt(topBackgroundProbeY)).isEqualTo(Color.Black)
+
+        // Delete key 1: with placementSpec = null, key 2 (Blue) immediately moves into [80, 140]
+        // while key 1 (Red) fades out over [80, 140].
+        rule.runOnUiThread { list = listOf(0, 2) }
+        rule.waitForIdle()
+        rule.mainClock.advanceTimeByFrame()
+        rule.mainClock.advanceTimeBy(animationDuration / 2)
+        rule.waitForIdle()
+
+        val midColor = colorAt(item1LowerProbeY)
+        assertThat(midColor).isNotEqualTo(Color.Red)
+        assertThat(midColor).isNotEqualTo(Color.Blue)
+        assertThat(midColor).isNotEqualTo(Color.Green)
+        assertThat(midColor).isNotEqualTo(Color.Black)
+        assertThat(midColor.red).isWithin(0.15f).of(0.5f)
+        assertThat(midColor.blue).isWithin(0.15f).of(0.5f)
+        assertThat(midColor.green).isWithin(0.05f).of(0f)
+        assertThat(colorAt(item0ProbeY)).isEqualTo(Color.Green)
+        assertThat(colorAt(item2ProbeY)).isEqualTo(Color.Black)
+        assertThat(colorAt(topBackgroundProbeY)).isEqualTo(Color.Black)
+
+        rule.mainClock.advanceTimeBy(animationDuration)
+        rule.waitForIdle()
+
+        assertThat(colorAt(item1LowerProbeY)).isEqualTo(Color.Blue)
+        assertThat(colorAt(item0ProbeY)).isEqualTo(Color.Green)
+        assertThat(colorAt(item2ProbeY)).isEqualTo(Color.Black)
+
+        rule.runOnIdle { requireNotNull(state.remeasurement).forceRemeasure() }
+        rule.waitForIdle()
+        rule.runOnIdle { assertThat(state.animator.getAnimation(1)).isNull() }
+    }
+
+    @Test
+    fun nullAnimationSpecs_skipsPlacementAndFadeAnimationsImmediately() {
+        val state = TransformingLazyColumnState()
+        var list by mutableStateOf(listOf(0, 1, 2, 3))
+        rule.setContent {
+            TransformingLazyColumn(
+                state = state,
+                modifier = Modifier.requiredSize(containerSize),
+                verticalArrangement = Arrangement.spacedBy(0.dp),
+            ) {
+                items(list, key = { it }) { key ->
+                    Box(
+                        Modifier.requiredSize(itemSize)
+                            .animateItem(
+                                fadeInSpec = null,
+                                placementSpec = null,
+                                fadeOutSpec = null,
+                            )
+                            .testTag("item_$key")
+                    )
+                }
+            }
+        }
+        rule.onNodeWithTag("item_1").assertTopPositionInRootIsEqualTo(itemSize, tolerance)
+
+        rule.runOnUiThread { list = listOf(1, 2, 3) }
+        rule.waitForIdle()
+        rule.mainClock.advanceTimeByFrame()
+
+        rule.onNodeWithTag("item_1").assertTopPositionInRootIsEqualTo(0.dp, tolerance)
+        rule.runOnIdle {
+            assertThat(state.animator.getAnimation(0)).isNull()
+            assertThat(state.animator.getAnimation(1)).isNull()
+        }
+
+        rule.runOnUiThread { list = listOf(1, 99, 2, 3) }
+        rule.waitForIdle()
+        rule.mainClock.advanceTimeByFrame()
+
+        // After deleting 0, item_2 became the center anchor at itemSize (80.dp), so inserting 99
+        // before it places item_99 at 0.dp and pushes item_1 off-screen above.
+        rule.onNodeWithTag("item_99").assertTopPositionInRootIsEqualTo(0.dp, tolerance)
+        rule.onNodeWithTag("item_2").assertTopPositionInRootIsEqualTo(itemSize, tolerance)
+        rule.runOnIdle {
+            assertThat(state.animator.getAnimation(99)).isNull()
+            assertThat(state.animator.getAnimation(2)).isNull()
+        }
+    }
+
+    @Test
+    fun deletion_middleItem_neighborAboveDoesNotJump() {
+        var list by mutableStateOf(listOf(0, 1, 2, 3, 4))
+        val localItemSize = 60.dp
+        rule.setContent {
+            TransformingLazyColumn(
+                modifier = Modifier.requiredSize(containerSize),
+                verticalArrangement = Arrangement.spacedBy(0.dp),
+            ) {
+                items(list, key = { it }) { key ->
+                    Box(
+                        Modifier.requiredSize(localItemSize)
+                            .animateItem(placementSpec = animationSpec)
+                            .testTag("item_$key")
+                    )
+                }
+            }
+        }
+        rule.onNodeWithTag("item_0").assertTopPositionInRootIsEqualTo(0.dp, tolerance)
+        rule.onNodeWithTag("item_1").assertTopPositionInRootIsEqualTo(60.dp, tolerance)
+        rule.onNodeWithTag("item_2").assertTopPositionInRootIsEqualTo(120.dp, tolerance)
+
+        rule.runOnUiThread { list = listOf(0, 2, 3, 4) }
+
+        onAnimationFrame { fraction ->
+            rule.onNodeWithTag("item_0").assertTopPositionInRootIsEqualTo(0.dp, tolerance)
+            val expectedY2 = 120.dp - (60.dp * fraction)
+            rule.onNodeWithTag("item_2").assertTopPositionInRootIsEqualTo(expectedY2, tolerance)
+        }
+    }
+
+    @Test
+    fun deletion_bottomItem_withTransformedHeights_animatesSmoothly() {
+        val state = TransformingLazyColumnState()
+        var list by mutableStateOf((0 until 6).toList())
+        rule.setContent {
+            TransformingLazyColumn(
+                state = state,
+                modifier =
+                    Modifier.requiredSize(width = 100.dp, height = containerSize).testTag(listTag),
+                verticalArrangement = Arrangement.spacedBy(0.dp),
+            ) {
+                items(list, key = { it }) { key ->
+                    Box(
+                        Modifier.transformedHeight(transformedHeightProvider)
+                            .requiredSize(width = 100.dp, height = 60.dp)
+                            .animateItem(placementSpec = animationSpec)
+                            .testTag("item_$key")
+                    )
+                }
+            }
+        }
+        rule.waitForIdle()
+        rule.runOnIdle { runBlocking { state.scrollToItem(5) } }
+        rule.waitForIdle()
+        rule.mainClock.advanceTimeByFrame()
+        rule.waitForIdle()
+        rule.onNodeWithTag("item_5").assertIsDisplayed()
+        val listTopY = rule.onNodeWithTag(listTag).fetchSemanticsNode().positionInRoot.y
+        val initialY4 = rule.onNodeWithTag("item_4").fetchSemanticsNode().positionInRoot.y
+
+        rule.runOnUiThread { list = (0 until 5).toList() }
+        // rule.mainClock.autoAdvance is false (from @Before), so layoutInfo already exposes the
+        // post-deletion target offset while the placement animation is still at frame 0.
+        val targetY4 = rule.runOnIdle {
+            listTopY + state.layoutInfo.visibleItems.first { it.key == 4 }.offset.toFloat()
+        }
+        assertThat(targetY4).isGreaterThan(initialY4)
+
+        onAnimationFrame { fraction ->
+            val y4 = rule.onNodeWithTag("item_4").fetchSemanticsNode().positionInRoot.y
+            val expectedY4 = initialY4 + (targetY4 - initialY4) * fraction
+            assertWithMessage("item_4 deviated from linear path at fraction $fraction")
+                .that(abs(y4 - expectedY4))
+                .isAtMost(tolerancePx)
+        }
+        rule.runOnIdle {
+            val lastItem = state.layoutInfo.visibleItems.last()
+            assertThat(lastItem.key).isEqualTo(4)
+            assertThat(
+                    abs(
+                        lastItem.offset + lastItem.transformedHeight -
+                            state.layoutInfo.viewportSize.height
+                    )
+                )
+                .isAtMost(1)
+        }
+    }
+
+    @Test
+    fun animateItem_withFirstLayoutItemProvider_pinsTopItemWhileDisplacedItemAnimatesBelow() {
+        var list by mutableStateOf(listOf(0, 1, 2, 3))
+        val firstLayoutItemProvider = TransformingLazyColumnFirstLayoutItemProvider { _ ->
+            TransformingLazyColumnFirstLayoutItemProvider.ItemInfo(
+                index = 0,
+                itemEdge = TransformingLazyColumnFirstLayoutItemProvider.ItemEdge.Start,
+                offset = 0,
+                key = 0,
+            )
+        }
+        rule.setContent {
+            TransformingLazyColumn(
+                modifier = Modifier.requiredSize(containerSize),
+                verticalArrangement = Arrangement.spacedBy(0.dp),
+                firstLayoutItemProvider = firstLayoutItemProvider,
+            ) {
+                items(list, key = { it }) { key ->
+                    Box(
+                        Modifier.requiredSize(itemSize)
+                            .animateItem(placementSpec = animationSpec)
+                            .testTag("item_$key")
+                    )
+                }
+            }
+        }
+        rule.onNodeWithTag("item_0").assertTopPositionInRootIsEqualTo(0.dp, tolerance)
+        rule.onNodeWithTag("item_1").assertTopPositionInRootIsEqualTo(80.dp, tolerance)
+
+        rule.runOnUiThread { list = listOf(0, 99, 1, 2, 3) }
+
+        onAnimationFrame { fraction ->
+            rule.onNodeWithTag("item_0").assertTopPositionInRootIsEqualTo(0.dp, tolerance)
+            rule.onNodeWithTag("item_99").assertTopPositionInRootIsEqualTo(80.dp, tolerance)
+            val expectedY1 = 80.dp + (80.dp * fraction)
+            rule.onNodeWithTag("item_1").assertTopPositionInRootIsEqualTo(expectedY1, tolerance)
+        }
+    }
+
+    @Test
+    fun animateItem_withPinnableContainer_pinnedOffscreenItemDeleted_doesNotCrash() {
+        val state = TransformingLazyColumnState()
+        var list by mutableStateOf((0 until 10).toList())
+        var pinnableContainer: PinnableContainer? = null
+        val composedKeys = mutableSetOf<Int>()
+        rule.setContent {
+            TransformingLazyColumn(
+                state = state,
+                modifier = Modifier.requiredSize(containerSize),
+                verticalArrangement = Arrangement.spacedBy(0.dp),
+            ) {
+                items(list, key = { it }) { key ->
+                    if (key == 0) {
+                        pinnableContainer = LocalPinnableContainer.current
+                    }
+                    DisposableEffect(key) {
+                        composedKeys.add(key)
+                        onDispose { composedKeys.remove(key) }
+                    }
+                    Box(
+                        Modifier.requiredSize(width = containerSize, height = itemSize)
+                            .animateItem(
+                                placementSpec = animationSpec,
+                                fadeOutSpec =
+                                    tween(
+                                        durationMillis = animationDuration.toInt(),
+                                        easing = LinearEasing,
+                                    ),
+                            )
+                            .testTag("item_$key")
+                    )
+                }
+            }
+        }
+        rule.runOnIdle { requireNotNull(pinnableContainer).pin() }
+        rule.runOnIdle { runBlocking { state.scrollToItem(5) } }
+        rule.waitForIdle()
+        rule.mainClock.advanceTimeByFrame()
+        rule.waitForIdle()
+        rule.runOnIdle {
+            assertThat(composedKeys).contains(0)
+            assertThat(state.layoutInfo.visibleItems.map { it.key }).doesNotContain(0)
+            assertThat(state.animator.getAnimation(0)).isNotNull()
+        }
+
+        rule.runOnUiThread { list = (1 until 10).toList() }
+        rule.waitForIdle()
+        rule.mainClock.advanceTimeByFrame()
+        rule.mainClock.advanceTimeBy(animationDuration * 3)
+        rule.waitForIdle()
+        rule.runOnIdle { requireNotNull(state.remeasurement).forceRemeasure() }
+        rule.waitForIdle()
+
+        rule.runOnIdle {
+            assertThat(composedKeys).doesNotContain(0)
+            assertThat(state.animator.getAnimation(0)).isNull()
+            val visibleItems = state.layoutInfo.visibleItems
+            assertThat(visibleItems).isNotEmpty()
+            for (i in 0 until visibleItems.size - 1) {
+                assertThat(visibleItems[i + 1].index).isEqualTo(visibleItems[i].index + 1)
+                assertThat(visibleItems[i + 1].offset)
+                    .isEqualTo(visibleItems[i].offset + visibleItems[i].transformedHeight)
+            }
+        }
+        rule.onNodeWithTag("item_5").assertIsDisplayed()
+    }
+
+    @Test
+    fun localReduceMotion_disablesAnimateItemAndUpdatesWhenToggled() {
+        val state = TransformingLazyColumnState()
+        var reduceMotion by mutableStateOf(true)
+        var list by mutableStateOf(listOf(0, 1, 2, 3, 4))
+        rule.setContent {
+            CompositionLocalProvider(LocalReduceMotion provides reduceMotion) {
+                TransformingLazyColumn(
+                    state = state,
+                    modifier = Modifier.requiredSize(containerSize),
+                    verticalArrangement = Arrangement.spacedBy(0.dp),
+                ) {
+                    items(list, key = { it }) { key ->
+                        Box(
+                            Modifier.requiredSize(itemSize)
+                                .animateItem(
+                                    fadeInSpec =
+                                        tween(
+                                            durationMillis = animationDuration.toInt(),
+                                            easing = LinearEasing,
+                                        ),
+                                    placementSpec = animationSpec,
+                                    fadeOutSpec =
+                                        tween(
+                                            durationMillis = animationDuration.toInt(),
+                                            easing = LinearEasing,
+                                        ),
+                                )
+                                .testTag("item_$key")
+                        )
+                    }
+                }
+            }
+        }
+        rule.waitForIdle()
+        rule.onNodeWithTag("item_1").assertTopPositionInRootIsEqualTo(itemSize, tolerance)
+
+        rule.runOnUiThread { list = listOf(1, 2, 3, 4) }
+        rule.waitForIdle()
+        rule.mainClock.advanceTimeByFrame()
+
+        rule.onNodeWithTag("item_1").assertTopPositionInRootIsEqualTo(0.dp, tolerance)
+        rule.runOnIdle {
+            assertThat(state.animator.getAnimation(0)).isNull()
+            assertThat(state.animator.getAnimation(1)).isNull()
+        }
+
+        rule.runOnUiThread { reduceMotion = false }
+        rule.waitForIdle()
+        rule.mainClock.advanceTimeByFrame()
+        rule.waitForIdle()
+
+        rule.runOnUiThread { list = listOf(2, 3, 4) }
+
+        onAnimationFrame { fraction ->
+            val expectedY2 = itemSize - (itemSize * fraction)
+            rule.onNodeWithTag("item_2").assertTopPositionInRootIsEqualTo(expectedY2, tolerance)
+        }
+
+        rule.runOnUiThread { reduceMotion = true }
+        rule.waitForIdle()
+        rule.mainClock.advanceTimeByFrame()
+        rule.waitForIdle()
+
+        rule.runOnUiThread { list = listOf(3, 4) }
+        rule.waitForIdle()
+        rule.mainClock.advanceTimeByFrame()
+
+        rule.onNodeWithTag("item_3").assertTopPositionInRootIsEqualTo(0.dp, tolerance)
+        rule.runOnIdle {
+            assertThat(state.animator.getAnimation(2)).isNull()
+            assertThat(state.animator.getAnimation(3)).isNull()
+        }
+    }
+
+    private val transformedHeightProvider: (Int, TransformingLazyColumnItemScrollProgress) -> Int =
+        { height, progress ->
+            val fraction = progress.topOffsetFraction
+            if (fraction.isNaN()) height
+            else {
+                val scale = 0.6f + 0.4f * (1f - 2f * abs(fraction - 0.5f)).coerceIn(0f, 1f)
+                (height * scale).roundToInt()
+            }
+        }
+
+    @Composable
+    private fun TransformedItemsList(state: TransformingLazyColumnState) {
         TransformingLazyColumn(
             state = state,
             modifier = Modifier.requiredSize(width = 100.dp, height = containerSize),
@@ -739,7 +1211,7 @@ class TransformingLazyColumnItemAnimationTest {
         ) {
             items(10, key = { it }) { key ->
                 Box(
-                    Modifier.transformedHeight(heightProvider)
+                    Modifier.transformedHeight(transformedHeightProvider)
                         .requiredSize(width = 100.dp, height = 60.dp)
                         .animateItem(placementSpec = animationSpec)
                         .testTag("item_$key")
