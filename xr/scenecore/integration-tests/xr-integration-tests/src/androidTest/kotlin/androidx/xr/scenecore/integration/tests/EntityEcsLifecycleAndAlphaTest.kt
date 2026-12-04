@@ -35,9 +35,8 @@ import androidx.xr.scenecore.scene
 import androidx.xr.testutils.SnapshotXrSpace
 import androidx.xr.testutils.XrDeviceTest
 import androidx.xr.testutils.createXrSessionRule
-import androidx.xr.testutils.waitForSpatialTask
+import androidx.xr.testutils.waitForSpatialScene
 import androidx.xr.testutils.waitUntil
-import androidx.xr.testutils.waitUntilSpatialTask
 import com.google.common.truth.Truth.assertThat
 import java.nio.file.Paths
 import kotlin.math.abs
@@ -113,13 +112,14 @@ class EntityEcsLifecycleAndAlphaTest {
         assertThat(childPanel.getAlpha(Space.ACTIVITY)).isWithin(FLOAT_TOLERANCE).of(0.2f)
         assertThat(childGltf.getAlpha(Space.ACTIVITY)).isWithin(FLOAT_TOLERANCE).of(0.2f)
 
-        waitUntilSpatialTask(
+        waitForSpatialScene(
             description = "3-level alpha hierarchy propagates computedAlpha ~= 0.2 to CPM leaves",
-            activity = sessionRule.activity,
             timeout = 5.seconds,
-        ) { task ->
-            hasComputedAlpha(task, ALPHA_PANEL_NAME, expectedAlpha = 0.2f)
-        }
+            select = { scene -> scene.findTaskByActivity(sessionRule.activity) },
+            until = { task ->
+                task != null && hasComputedAlpha(task, ALPHA_PANEL_NAME, expectedAlpha = 0.2f)
+            },
+        )
 
         // Updating root ancestor alpha to 1.0 updates effective child alpha: 1.0 * 0.5 * 0.5 =
         // 0.25.
@@ -127,13 +127,14 @@ class EntityEcsLifecycleAndAlphaTest {
         assertThat(childPanel.getAlpha(Space.ACTIVITY)).isWithin(FLOAT_TOLERANCE).of(0.25f)
         assertThat(childGltf.getAlpha(Space.ACTIVITY)).isWithin(FLOAT_TOLERANCE).of(0.25f)
 
-        waitUntilSpatialTask(
+        waitForSpatialScene(
             description = "ancestor alpha update propagates computedAlpha ~= 0.25 to CPM leaves",
-            activity = sessionRule.activity,
             timeout = 5.seconds,
-        ) { task ->
-            hasComputedAlpha(task, ALPHA_PANEL_NAME, expectedAlpha = 0.25f)
-        }
+            select = { scene -> scene.findTaskByActivity(sessionRule.activity) },
+            until = { task ->
+                task != null && hasComputedAlpha(task, ALPHA_PANEL_NAME, expectedAlpha = 0.25f)
+            },
+        )
     }
 
     @Test
@@ -164,13 +165,17 @@ class EntityEcsLifecycleAndAlphaTest {
                 Triple(view, panel, gltf)
             }
 
-        waitUntilSpatialTask(
+        waitForSpatialScene(
             description = "accessibility target panel becomes visible in CPM",
-            activity = sessionRule.activity,
             timeout = 10.seconds,
-        ) { task ->
-            task.embeddedWindowLeashes.any { it.name.contains("cd_target_panel") && it.isVisible }
-        }
+            select = { scene -> scene.findTaskByActivity(sessionRule.activity) },
+            until = { task ->
+                task != null &&
+                    task.embeddedWindowLeashes.any {
+                        it.name.contains("cd_target_panel") && it.isVisible
+                    }
+            },
+        )
 
         configureMultiWindowUiAutomation()
 
@@ -310,21 +315,30 @@ class EntityEcsLifecycleAndAlphaTest {
         assertThat(gltfEntity.getScale(Space.ACTIVITY)).isWithin(FLOAT_TOLERANCE).of(1.5f)
 
         val snapshot =
-            waitForSpatialTask(
-                description = "panel and glTF children visible in CPM with inherited state",
-                activity = sessionRule.activity,
-                timeout = 5.seconds,
-            ) { task ->
-                val spaceRoot =
-                    task.findNodeByName(ACTIVITY_SPACE_NODE_NAME) ?: return@waitForSpatialTask null
-                val panelNode =
-                    task.embeddedWindowLeashes.firstOrNull {
-                        it.name.contains(VISUAL_PANEL_NAME) && it.isRendered
-                    } ?: return@waitForSpatialTask null
-                val gltfPair =
-                    findVisibleGltfNodeAndSubspace(task) ?: return@waitForSpatialTask null
-                Triple(spaceRoot, panelNode, gltfPair)
-            }
+            checkNotNull(
+                waitForSpatialScene(
+                    description = "panel and glTF children visible in CPM with inherited state",
+                    timeout = 5.seconds,
+                    select = { scene ->
+                        val task =
+                            scene.findTaskByActivity(sessionRule.activity)
+                                ?: return@waitForSpatialScene null
+                        val spaceRoot =
+                            task.findNodeByName(ACTIVITY_SPACE_NODE_NAME)
+                                ?: return@waitForSpatialScene null
+                        val panelNode =
+                            task.embeddedWindowLeashes.firstOrNull {
+                                it.name.contains(VISUAL_PANEL_NAME) &&
+                                    it.isVisible &&
+                                    it.worldExtents != null
+                            } ?: return@waitForSpatialScene null
+                        val gltfPair =
+                            findVisibleGltfNodeAndSubspace(task) ?: return@waitForSpatialScene null
+                        Triple(spaceRoot, panelNode, gltfPair)
+                    },
+                    until = { it != null },
+                )
+            )
 
         val (activitySpaceNode, panelNode, gltfPair) = snapshot
         val (gltfNode, gltfSubspace) = gltfPair
@@ -357,26 +371,32 @@ class EntityEcsLifecycleAndAlphaTest {
 
         // Toggling container enabled state hides and restores both CPM children.
         container.setEnabled(false)
-        waitUntilSpatialTask(
+        waitForSpatialScene(
             description = "disabling container hides both panel and glTF children in CPM",
-            activity = sessionRule.activity,
             timeout = 5.seconds,
-        ) { task ->
-            task.embeddedWindowLeashes.none {
-                it.name.contains(VISUAL_PANEL_NAME) && it.isVisible
-            } && findVisibleGltfNodeAndSubspace(task) == null
-        }
+            select = { scene -> scene.findTaskByActivity(sessionRule.activity) },
+            until = { task ->
+                task != null &&
+                    task.embeddedWindowLeashes.none {
+                        it.name.contains(VISUAL_PANEL_NAME) && it.isVisible
+                    } &&
+                    findVisibleGltfNodeAndSubspace(task) == null
+            },
+        )
 
         container.setEnabled(true)
-        waitUntilSpatialTask(
+        waitForSpatialScene(
             description = "re-enabling container restores panel and glTF visibility in CPM",
-            activity = sessionRule.activity,
             timeout = 5.seconds,
-        ) { task ->
-            task.embeddedWindowLeashes.any {
-                it.name.contains(VISUAL_PANEL_NAME) && it.isVisible
-            } && findVisibleGltfNodeAndSubspace(task) != null
-        }
+            select = { scene -> scene.findTaskByActivity(sessionRule.activity) },
+            until = { task ->
+                task != null &&
+                    task.embeddedWindowLeashes.any {
+                        it.name.contains(VISUAL_PANEL_NAME) && it.isVisible
+                    } &&
+                    findVisibleGltfNodeAndSubspace(task) != null
+            },
+        )
 
         // Detaching both children removes them from the scene graph and visible CPM hierarchy.
         panel.parent = null
@@ -387,15 +407,18 @@ class EntityEcsLifecycleAndAlphaTest {
         assertThat(container.parent).isNull()
         assertThrows(IllegalStateException::class.java) { gltfEntity.getPose(Space.ACTIVITY) }
 
-        waitUntilSpatialTask(
+        waitForSpatialScene(
             description = "detaching visual children removes panel and glTF nodes from CPM",
-            activity = sessionRule.activity,
             timeout = 5.seconds,
-        ) { task ->
-            task.embeddedWindowLeashes.none {
-                it.name.contains(VISUAL_PANEL_NAME) && it.isVisible
-            } && findVisibleGltfNodeAndSubspace(task) == null
-        }
+            select = { scene -> scene.findTaskByActivity(sessionRule.activity) },
+            until = { task ->
+                task != null &&
+                    task.embeddedWindowLeashes.none {
+                        it.name.contains(VISUAL_PANEL_NAME) && it.isVisible
+                    } &&
+                    findVisibleGltfNodeAndSubspace(task) == null
+            },
+        )
     }
 
     private fun hasComputedAlpha(

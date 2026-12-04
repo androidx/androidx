@@ -42,7 +42,7 @@ import androidx.xr.testutils.XrDeviceTest
 import androidx.xr.testutils.createXrSessionRule
 import androidx.xr.testutils.performSpatialInteraction
 import androidx.xr.testutils.resetSpatialInteraction
-import androidx.xr.testutils.waitForSpatialTask
+import androidx.xr.testutils.waitForSpatialScene
 import com.google.common.truth.Truth.assertThat
 import com.google.common.truth.Truth.assertWithMessage
 import java.util.Collections
@@ -120,20 +120,25 @@ class SurfaceEntityInteractionAndReformTest {
         assertThat(initialSubspace.isVisible).isTrue()
         if (isProtoSceneCaptureEnabled) {
             val settledSubspace =
-                waitForSpatialTask(
-                    description = "Quad(1.6, 0.9) SurfaceEntity subspace worldExtents populated",
-                    activity = sessionRule.activity,
-                    timeout = SCENE_TIMEOUT,
-                ) { task ->
-                    task.subspaceNodes.firstOrNull { node ->
-                        val extents = node.worldExtents
-                        node.name.startsWith(SURFACE_SUBSPACE_PREFIX) &&
-                            node.isVisible &&
-                            extents != null &&
-                            extents.x > 0f &&
-                            extents.y > 0f
-                    }
-                }
+                checkNotNull(
+                    waitForSpatialScene(
+                        description =
+                            "Quad(1.6, 0.9) SurfaceEntity subspace worldExtents populated",
+                        timeout = SCENE_TIMEOUT,
+                        select = { scene ->
+                            scene
+                                .findTaskByActivity(sessionRule.activity)
+                                ?.subspaceNodes
+                                ?.firstOrNull {
+                                    it.name.startsWith(SURFACE_SUBSPACE_PREFIX) && it.isVisible
+                                }
+                        },
+                        until = { node ->
+                            val extents = node?.worldExtents
+                            extents != null && extents.x > 0f && extents.y > 0f
+                        },
+                    )
+                )
             val extents = checkNotNull(settledSubspace.worldExtents)
             assertWithMessage(
                     "Expected Quad(1.6, 0.9) worldExtents aspect ratio, got $extents " +
@@ -187,29 +192,33 @@ class SurfaceEntityInteractionAndReformTest {
         )
         assertThat(created.getAlpha()).isWithin(FLOAT_TOLERANCE).of(0.5f)
 
+        val updatedTask =
+            checkNotNull(
+                waitForSpatialScene(
+                    description = "SurfaceEntity CPM subspace node pose and alpha settled",
+                    timeout = SCENE_TIMEOUT,
+                    select = { scene -> scene.findTaskByActivity(sessionRule.activity) },
+                    until = { task ->
+                        val activityNode = task?.findNodeByName(ACTIVITY_SPACE_NODE_NAME)
+                        val subspace =
+                            task?.subspaceNodes?.firstOrNull {
+                                it.name.startsWith(SURFACE_SUBSPACE_PREFIX) && it.isVisible
+                            }
+                        if (activityNode == null || subspace == null) {
+                            false
+                        } else {
+                            val localPos = activityNode.transformPointFromWorld(subspace.position)
+                            val computedAlpha = readSubspaceAlpha(subspace)
+                            (localPos - updatedPose.translation).length < CPM_POSE_TOLERANCE &&
+                                computedAlpha != null &&
+                                abs(computedAlpha - 0.5f) <= CPM_ALPHA_TOLERANCE
+                        }
+                    },
+                )
+            )
         val settledSubspace =
-            waitForSpatialTask(
-                description = "SurfaceEntity CPM subspace node pose and alpha settled",
-                activity = sessionRule.activity,
-                timeout = SCENE_TIMEOUT,
-            ) { task ->
-                val activityNode =
-                    task.findNodeByName(ACTIVITY_SPACE_NODE_NAME) ?: return@waitForSpatialTask null
-                val subspace =
-                    task.subspaceNodes.firstOrNull {
-                        it.name.startsWith(SURFACE_SUBSPACE_PREFIX) && it.isVisible
-                    } ?: return@waitForSpatialTask null
-                val localPos = activityNode.transformPointFromWorld(subspace.position)
-                val computedAlpha = readSubspaceAlpha(subspace)
-                if (
-                    (localPos - updatedPose.translation).length < CPM_POSE_TOLERANCE &&
-                        computedAlpha != null &&
-                        abs(computedAlpha - 0.5f) <= CPM_ALPHA_TOLERANCE
-                ) {
-                    subspace
-                } else {
-                    null
-                }
+            updatedTask.subspaceNodes.first {
+                it.name.startsWith(SURFACE_SUBSPACE_PREFIX) && it.isVisible
             }
         assertThat(readSubspaceAlpha(settledSubspace)).isWithin(CPM_ALPHA_TOLERANCE).of(0.5f)
 
@@ -810,40 +819,54 @@ class SurfaceEntityInteractionAndReformTest {
     }
 
     private fun awaitSurfaceSubspaceCount(expectedCount: Int): SnapshotXrSpace =
-        waitForSpatialTask(
-            description = "SurfaceEntity subspace node count == $expectedCount",
-            activity = sessionRule.activity,
-            timeout = SCENE_TIMEOUT,
-        ) { task ->
-            task.takeIf {
-                it.subspaceNodes.count { node ->
-                    node.name.startsWith(SURFACE_SUBSPACE_PREFIX) && node.isVisible
-                } == expectedCount
-            }
-        }
+        checkNotNull(
+            waitForSpatialScene(
+                description = "SurfaceEntity subspace node count == $expectedCount",
+                timeout = SCENE_TIMEOUT,
+                select = { scene -> scene.findTaskByActivity(sessionRule.activity) },
+                until = { task ->
+                    task != null &&
+                        task.subspaceNodes.count {
+                            it.name.startsWith(SURFACE_SUBSPACE_PREFIX) && it.isVisible
+                        } == expectedCount
+                },
+            )
+        )
 
-    private fun awaitSurfaceParentNode(predicate: (SnapshotXrSpace) -> Boolean): SnapshotXrSpace =
-        waitForSpatialTask(
-            description = "SurfaceEntity parent reform node",
-            activity = sessionRule.activity,
-            timeout = SCENE_TIMEOUT,
-        ) { task ->
-            task.subspaceNodes.firstNotNullOfOrNull { subspace ->
-                if (subspace.name.startsWith(SURFACE_SUBSPACE_PREFIX)) {
-                    subspace.parent?.takeIf(predicate)
-                } else {
-                    null
-                }
+    private fun awaitSurfaceParentNode(predicate: (SnapshotXrSpace) -> Boolean): SnapshotXrSpace {
+        val task =
+            checkNotNull(
+                waitForSpatialScene(
+                    description = "SurfaceEntity parent reform node",
+                    timeout = SCENE_TIMEOUT,
+                    select = { scene -> scene.findTaskByActivity(sessionRule.activity) },
+                    until = { candidateTask ->
+                        candidateTask?.subspaceNodes?.any { subspace ->
+                            subspace.name.startsWith(SURFACE_SUBSPACE_PREFIX) &&
+                                subspace.parent?.let(predicate) == true
+                        } == true
+                    },
+                )
+            )
+        return task.subspaceNodes.firstNotNullOf { subspace ->
+            if (subspace.name.startsWith(SURFACE_SUBSPACE_PREFIX)) {
+                subspace.parent?.takeIf(predicate)
+            } else {
+                null
             }
         }
+    }
 
     private fun findHostTask(): SnapshotXrSpace =
-        waitForSpatialTask(
-            description = "active task space for ${sessionRule.activity}",
-            activity = sessionRule.activity,
-            timeout = SCENE_TIMEOUT,
-        ) { task ->
-            task
+        checkNotNull(
+            waitForSpatialScene(
+                description = "active task space for ${sessionRule.activity}",
+                timeout = SCENE_TIMEOUT,
+                select = { scene -> scene.findTaskByActivity(sessionRule.activity) },
+                until = { it != null },
+            )
+        ) {
+            "Expected active task space for ${sessionRule.activity}"
         }
 
     private fun findActivitySpaceNode(task: SnapshotXrSpace): SnapshotXrSpace =

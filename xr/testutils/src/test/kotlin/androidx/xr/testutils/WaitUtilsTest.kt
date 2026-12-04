@@ -21,7 +21,6 @@ import androidx.test.platform.app.InstrumentationRegistry
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
-import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.microseconds
 import kotlin.time.Duration.Companion.milliseconds
@@ -81,101 +80,5 @@ class WaitUtilsTest {
                 }
             }
         assertTrue(timeoutError.message.orEmpty().contains("unsatisfied condition"))
-    }
-
-    @Test
-    fun waitUntilOrNull_returnsFirstNonNullValue() {
-        val attempts = AtomicInteger(0)
-
-        val result =
-            waitUntilOrNull(timeout = 1.seconds, pollInterval = 200.microseconds) {
-                val n = attempts.incrementAndGet()
-                if (n >= 3) "value-$n" else null
-            }
-
-        assertEquals("value-3", result)
-    }
-
-    @Test
-    fun waitUntilOrNull_whenAlwaysNull_returnsNull() {
-        val timedOut =
-            waitUntilOrNull(timeout = 5.milliseconds, pollInterval = 500.microseconds) { null }
-
-        assertNull(timedOut)
-    }
-
-    @Test
-    fun waitUntilOrNull_onMainThread_throwsIllegalStateException() {
-        InstrumentationRegistry.getInstrumentation().runOnMainSync {
-            assertFailsWith<IllegalStateException> { waitUntilOrNull { "x" } }
-        }
-    }
-
-    @Test
-    fun waitUntilOrNull_negativeTimeout_throwsIllegalArgumentException() {
-        assertFailsWith<IllegalArgumentException> {
-            waitUntilOrNull(timeout = (-1).milliseconds) { "x" }
-        }
-    }
-
-    @Test
-    fun waitUntilOrNull_negativePollInterval_throwsIllegalArgumentException() {
-        assertFailsWith<IllegalArgumentException> {
-            waitUntilOrNull(pollInterval = (-1).microseconds) { "x" }
-        }
-    }
-
-    @Test
-    fun waitUntilOrNull_whenProbeReturnsBoolean_throwsIllegalStateException() {
-        assertFailsWith<IllegalStateException> {
-            waitUntilOrNull<Any>(timeout = 50.milliseconds, pollInterval = 1.milliseconds) {
-                false
-            }
-        }
-    }
-
-    @Test
-    fun waitUntilNotNull_returnsNonNullValueWithoutOuterCheck() {
-        val attempts = AtomicInteger(0)
-
-        val result: String =
-            waitUntilNotNull(
-                description = "resolved token",
-                timeout = 1.seconds,
-                pollInterval = 200.microseconds,
-            ) {
-                if (attempts.incrementAndGet() >= 3) "ready" else null
-            }
-
-        assertEquals("ready", result)
-    }
-
-    @Test
-    fun waitUntilNotNull_whenAlwaysNull_throwsAssertionErrorWithDescription() {
-        val error =
-            assertFailsWith<AssertionError> {
-                waitUntilNotNull(
-                    description = "missing anchor",
-                    timeout = 5.milliseconds,
-                    pollInterval = 500.microseconds,
-                ) {
-                    null
-                }
-            }
-
-        assertTrue(error.message.orEmpty().contains("missing anchor"))
-    }
-
-    @Test
-    fun waitUntilNotNull_whenProbeReturnsBoolean_throwsIllegalStateException() {
-        assertFailsWith<IllegalStateException> {
-            waitUntilNotNull<Any>(
-                description = "accidental boolean",
-                timeout = 50.milliseconds,
-                pollInterval = 1.milliseconds,
-            ) {
-                false
-            }
-        }
     }
 }

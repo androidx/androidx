@@ -45,7 +45,7 @@ import androidx.xr.testutils.createXrSessionRule
 import androidx.xr.testutils.performSpatialInteraction
 import androidx.xr.testutils.resetSpatialInteraction
 import androidx.xr.testutils.waitForSettledSpatialTask
-import androidx.xr.testutils.waitForSpatialTask
+import androidx.xr.testutils.waitForSpatialScene
 import androidx.xr.testutils.waitUntil
 import com.google.common.truth.Truth.assertThat
 import com.google.common.truth.Truth.assertWithMessage
@@ -443,20 +443,25 @@ class SpatialContinuityTest {
             }
 
             val inheritedNode =
-                waitForSpatialTask(
-                    description = "Launched activity B window inherits keyEntity continuity",
-                    activity = activityB,
-                    timeout = SCENE_TIMEOUT,
-                ) { task ->
-                    val candidate =
-                        task.mainWindowLeash?.takeIf { it.isRendered }
-                            ?: return@waitForSpatialTask null
-                    if ((candidate.position - shiftedKeyWorldPos).length < 0.25f) {
-                        candidate
-                    } else {
-                        null
-                    }
-                }
+                checkNotNull(
+                    waitForSpatialScene(
+                        description = "Launched activity B window inherits keyEntity continuity",
+                        timeout = SCENE_TIMEOUT,
+                        select = { currentScene ->
+                            val task = currentScene.findTaskByActivity(activityB)
+                            val candidate = task?.let { resolveTaskWindowNode(it) }
+                            if (
+                                candidate != null &&
+                                    (candidate.position - shiftedKeyWorldPos).length < 0.25f
+                            ) {
+                                candidate
+                            } else {
+                                null
+                            }
+                        },
+                        until = { it != null },
+                    )
+                )
             assertWithMessage(
                     "Activity B window (${inheritedNode.position}) should shift away from " +
                         "baseline (${baselineNode.position}) to inherit A's keyEntity ($shiftedKeyWorldPos)"
@@ -592,93 +597,150 @@ class SpatialContinuityTest {
         }
     }
 
-    private fun waitForMainPanelNode(hostActivity: Activity): SnapshotXrSpace =
-        waitForSpatialTask(
-            description = "Main panel task window node present and visible",
-            activity = hostActivity,
-            timeout = SCENE_TIMEOUT,
-        ) { task ->
-            task.mainWindowLeash?.takeIf { it.isRendered }
-        }
+    private fun waitForMainPanelNode(hostActivity: Activity): SnapshotXrSpace {
+        return checkNotNull(
+            waitForSpatialScene(
+                description = "Main panel task window node present and visible",
+                timeout = SCENE_TIMEOUT,
+                select = { scene ->
+                    val task =
+                        scene.findTaskByActivity(hostActivity) ?: return@waitForSpatialScene null
+                    resolveTaskWindowNode(task)
+                },
+                until = { it != null },
+            )
+        )
+    }
 
     private fun waitForMainPanelShiftedFromActivityOrigin(
         hostActivity: Activity,
         minDistanceMeters: Float,
-    ): SnapshotXrSpace =
-        waitForSpatialTask(
-            description =
-                "Main panel world node shifted at least ${minDistanceMeters}m from ActivitySpace origin",
-            activity = hostActivity,
-            timeout = SCENE_TIMEOUT,
-        ) { task ->
-            val originNode =
-                task.findNodeByName(ACTIVITY_SPACE_NODE_NAME) ?: return@waitForSpatialTask null
-            val panelNode =
-                task.mainWindowLeash?.takeIf { it.isRendered } ?: return@waitForSpatialTask null
-            if ((panelNode.position - originNode.position).length >= minDistanceMeters) {
-                panelNode
-            } else {
-                null
-            }
-        }
+    ): SnapshotXrSpace {
+        return checkNotNull(
+            waitForSpatialScene(
+                description =
+                    "Main panel world node shifted at least ${minDistanceMeters}m from ActivitySpace origin",
+                timeout = SCENE_TIMEOUT,
+                select = { scene ->
+                    val task =
+                        scene.findTaskByActivity(hostActivity) ?: return@waitForSpatialScene null
+                    val originNode =
+                        task.findNodeByName(ACTIVITY_SPACE_NODE_NAME)
+                            ?: return@waitForSpatialScene null
+                    val panelNode = resolveTaskWindowNode(task) ?: return@waitForSpatialScene null
+                    if ((panelNode.position - originNode.position).length >= minDistanceMeters) {
+                        panelNode
+                    } else {
+                        null
+                    }
+                },
+                until = { it != null },
+            )
+        )
+    }
 
-    private fun waitForMovableMainPanelNode(hostActivity: Activity): SnapshotXrSpace =
-        waitForSpatialTask(
-            description = "Main panel node becomes movable in CPM",
-            activity = hostActivity,
-            timeout = SCENE_TIMEOUT,
-        ) { task ->
-            task.mainWindowLeash?.takeIf { it.isRendered && it.isMovable }
-        }
+    private fun waitForMovableMainPanelNode(hostActivity: Activity): SnapshotXrSpace {
+        return checkNotNull(
+            waitForSpatialScene(
+                description = "Main panel node becomes movable in CPM",
+                timeout = SCENE_TIMEOUT,
+                select = { scene ->
+                    val task =
+                        scene.findTaskByActivity(hostActivity) ?: return@waitForSpatialScene null
+                    val node = resolveTaskWindowNode(task) ?: return@waitForSpatialScene null
+                    if (node.isMovable) node else null
+                },
+                until = { it != null },
+            )
+        )
+    }
 
     private fun waitForSeparatedPanelsInSingleSnapshot(
         hostActivity: Activity,
         customPanelName: String,
         minDistanceMeters: Float,
-    ): Pair<SnapshotXrSpace, SnapshotXrSpace> =
-        waitForSpatialTask(
-            description = "Main panel and $customPanelName separated in CPM",
-            activity = hostActivity,
-            timeout = SCENE_TIMEOUT,
-        ) { task ->
-            val mainNode =
-                task.mainWindowLeash?.takeIf { it.isRendered } ?: return@waitForSpatialTask null
-            val customNode =
-                task.embeddedWindowLeashes.firstOrNull {
-                    it.isRendered && it.name.contains(customPanelName)
-                } ?: return@waitForSpatialTask null
-            if ((customNode.position - mainNode.position).length >= minDistanceMeters) {
-                Pair(mainNode, customNode)
-            } else {
-                null
-            }
-        }
+    ): Pair<SnapshotXrSpace, SnapshotXrSpace> {
+        return checkNotNull(
+            waitForSpatialScene(
+                description = "Main panel and $customPanelName separated in CPM",
+                timeout = SCENE_TIMEOUT,
+                select = { scene ->
+                    val task =
+                        scene.findTaskByActivity(hostActivity) ?: return@waitForSpatialScene null
+                    val mainNode = resolveTaskWindowNode(task) ?: return@waitForSpatialScene null
+                    val customNode =
+                        task.embeddedWindowLeashes.firstOrNull {
+                            it.isVisible &&
+                                it.worldExtents != null &&
+                                it.name.contains(customPanelName)
+                        } ?: return@waitForSpatialScene null
+                    if ((customNode.position - mainNode.position).length >= minDistanceMeters) {
+                        Pair(mainNode, customNode)
+                    } else {
+                        null
+                    }
+                },
+                until = { it != null },
+            )
+        )
+    }
 
     private fun waitForGltfSubspaceParentNode(
         hostActivity: Activity,
         minOffsetFromActivityOriginMeters: Float,
-    ): SnapshotXrSpace =
-        waitForSpatialTask(
-            description = "glTF entity CPM parent node settled at key offset",
-            activity = hostActivity,
+    ): SnapshotXrSpace {
+        return checkNotNull(
+            waitForSpatialScene(
+                description = "glTF entity CPM parent node settled at key offset",
+                timeout = SCENE_TIMEOUT,
+                select = { scene ->
+                    val task =
+                        scene.findTaskByActivity(hostActivity) ?: return@waitForSpatialScene null
+                    val originNode =
+                        task.findNodeByName(ACTIVITY_SPACE_NODE_NAME)
+                            ?: return@waitForSpatialScene null
+                    (task.activitySpaceRoot ?: task)
+                        .findNodes { node ->
+                            node.isVisible &&
+                                node.name != ACTIVITY_SPACE_NODE_NAME &&
+                                node.children.any { child ->
+                                    child.isVisible &&
+                                        child.hasSubspace &&
+                                        child.name.startsWith("gltf_entity_subspace_")
+                                } &&
+                                (node.position - originNode.position).length >=
+                                    minOffsetFromActivityOriginMeters
+                        }
+                        .firstOrNull()
+                },
+                until = { it != null },
+            )
+        )
+    }
+
+    private fun waitForHomeSpaceTaskNode(hostActivity: Activity): SnapshotXrSpace {
+        waitForSpatialScene(
+            description = "Activity transitions into Home Space with visible task node",
             timeout = SCENE_TIMEOUT,
-        ) { task ->
-            val originNode =
-                task.findNodeByName(ACTIVITY_SPACE_NODE_NAME) ?: return@waitForSpatialTask null
-            (task.activitySpaceRoot ?: task)
-                .findNodes { node ->
-                    node.isVisible &&
-                        node.name != ACTIVITY_SPACE_NODE_NAME &&
-                        node.children.any { child ->
-                            child.isVisible &&
-                                child.hasSubspace &&
-                                child.name.startsWith("gltf_entity_subspace_")
-                        } &&
-                        (node.position - originNode.position).length >=
-                            minOffsetFromActivityOriginMeters
-                }
-                .firstOrNull()
-        }
+            select = { scene ->
+                val task = scene.findTaskByActivity(hostActivity) ?: return@waitForSpatialScene null
+                if (!task.isFullSpace && resolveTaskWindowNode(task) != null) task else null
+            },
+            until = { it != null },
+        )
+        val settled =
+            waitForSettledSpatialTask(
+                activity = hostActivity,
+                requireFullSpace = false,
+                expectedMainPanelVisible = true,
+                timeout = SCENE_TIMEOUT,
+            )
+        return checkNotNull(resolveTaskWindowNode(settled))
+    }
+
+    private fun resolveTaskWindowNode(task: SnapshotXrSpace): SnapshotXrSpace? =
+        task.taskWindowLeash?.takeIf { it.isVisible && it.worldExtents != null }
+            ?: task.topLevelWindowLeashes.firstOrNull { it.isVisible && it.worldExtents != null }
 
     private fun assertFiniteUnitQuaternion(rotation: Quaternion) {
         assertThat(rotation.x.isFinite()).isTrue()

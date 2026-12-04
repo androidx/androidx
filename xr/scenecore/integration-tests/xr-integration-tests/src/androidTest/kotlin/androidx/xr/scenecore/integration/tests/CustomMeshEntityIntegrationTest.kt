@@ -57,7 +57,7 @@ import androidx.xr.testutils.XrDeviceTest
 import androidx.xr.testutils.createXrSessionRule
 import androidx.xr.testutils.performSpatialInteraction
 import androidx.xr.testutils.resetSpatialInteraction
-import androidx.xr.testutils.waitForSpatialTask
+import androidx.xr.testutils.waitForSpatialScene
 import com.google.common.truth.Truth.assertThat
 import com.google.common.truth.Truth.assertWithMessage
 import java.nio.ByteBuffer
@@ -399,27 +399,32 @@ class CustomMeshEntityIntegrationTest {
         val task =
             if (isProtoSceneCaptureEnabled) {
                 val (settledTask, meshSubspaces) =
-                    waitForSpatialTask(
-                        description = "interactable MeshEntity BoxCollider worldExtents populated",
-                        activity = sessionRule.activity,
-                        timeout = SCENE_TIMEOUT,
-                    ) { task ->
-                        val subspaces =
-                            task.subspaceNodes.filter {
-                                it.name.startsWith(MESH_SUBSPACE_PREFIX) && it.isVisible
-                            }
-                        if (
-                            subspaces.size == 2 &&
-                                subspaces.all { subspace ->
-                                    val extents = subspace.worldExtents
-                                    extents != null && extents.x > 0f && extents.y > 0f
-                                }
-                        ) {
-                            task to subspaces
-                        } else {
-                            null
-                        }
-                    }
+                    checkNotNull(
+                        waitForSpatialScene(
+                            description =
+                                "interactable MeshEntity BoxCollider worldExtents populated",
+                            timeout = SCENE_TIMEOUT,
+                            select = { scene ->
+                                val candidateTask = scene.findTaskByActivity(sessionRule.activity)
+                                val subspaces =
+                                    candidateTask
+                                        ?.subspaceNodes
+                                        ?.filter {
+                                            it.name.startsWith(MESH_SUBSPACE_PREFIX) && it.isVisible
+                                        }
+                                        .orEmpty()
+                                candidateTask?.let { it to subspaces }
+                            },
+                            until = { pair ->
+                                pair != null &&
+                                    pair.second.size == 2 &&
+                                    pair.second.all { subspace ->
+                                        val extents = subspace.worldExtents
+                                        extents != null && extents.x > 0f && extents.y > 0f
+                                    }
+                            },
+                        )
+                    )
                 for (sub in meshSubspaces) {
                     val extents = checkNotNull(sub.worldExtents)
                     assertWithMessage(
@@ -609,23 +614,28 @@ class CustomMeshEntityIntegrationTest {
         InstrumentationRegistry.getInstrumentation().waitForIdleSync()
 
         val (postDetachTask, postDetachSubspace) =
-            waitForSpatialTask(
-                description = "MeshEntity subspace settled after detaching reform components",
-                activity = sessionRule.activity,
-                timeout = SCENE_TIMEOUT,
-            ) { candidateTask ->
-                val subspace = findSingleVisibleMeshSubspaceOrNull(candidateTask)
-                if (
-                    subspace != null &&
-                        !subspace.isMovable &&
-                        !subspace.isResizable &&
-                        (!isProtoSceneCaptureEnabled || subspace.subspaceBoundsInMeters == null)
-                ) {
-                    candidateTask to subspace
-                } else {
-                    null
-                }
-            }
+            checkNotNull(
+                waitForSpatialScene(
+                    description = "MeshEntity subspace settled after detaching reform components",
+                    timeout = SCENE_TIMEOUT,
+                    select = { scene ->
+                        val candidateTask = scene.findTaskByActivity(sessionRule.activity)
+                        val subspace = candidateTask?.let(::findSingleVisibleMeshSubspaceOrNull)
+                        if (candidateTask != null && subspace != null) {
+                            candidateTask to subspace
+                        } else {
+                            null
+                        }
+                    },
+                    until = { pair ->
+                        pair != null &&
+                            !pair.second.isMovable &&
+                            !pair.second.isResizable &&
+                            (!isProtoSceneCaptureEnabled ||
+                                pair.second.subspaceBoundsInMeters == null)
+                    },
+                )
+            )
         assertThat(postDetachSubspace.isVisible).isTrue()
         assertThat(postDetachSubspace.isMovable).isFalse()
         assertThat(postDetachSubspace.isResizable).isFalse()
@@ -647,22 +657,27 @@ class CustomMeshEntityIntegrationTest {
         val targetTask =
             if (isProtoSceneCaptureEnabled) {
                 val (settledTask, interactableSubspace) =
-                    waitForSpatialTask(
-                        description =
-                            "post-detach InteractableComponent BoxCollider worldExtents populated",
-                        activity = sessionRule.activity,
-                        timeout = SCENE_TIMEOUT,
-                    ) { candidateTask ->
-                        val subspace = findSingleVisibleMeshSubspaceOrNull(candidateTask)
-                        val extents = subspace?.worldExtents
-                        if (
-                            subspace != null && extents != null && extents.x > 0f && extents.y > 0f
-                        ) {
-                            candidateTask to subspace
-                        } else {
-                            null
-                        }
-                    }
+                    checkNotNull(
+                        waitForSpatialScene(
+                            description =
+                                "post-detach InteractableComponent BoxCollider worldExtents populated",
+                            timeout = SCENE_TIMEOUT,
+                            select = { scene ->
+                                val candidateTask = scene.findTaskByActivity(sessionRule.activity)
+                                val subspace =
+                                    candidateTask?.let(::findSingleVisibleMeshSubspaceOrNull)
+                                if (candidateTask != null && subspace != null) {
+                                    candidateTask to subspace
+                                } else {
+                                    null
+                                }
+                            },
+                            until = { pair ->
+                                val extents = pair?.second?.worldExtents
+                                extents != null && extents.x > 0f && extents.y > 0f
+                            },
+                        )
+                    )
                 val extents = checkNotNull(interactableSubspace.worldExtents)
                 assertWithMessage(
                         "Expected square BoxCollider worldExtents on " +
@@ -995,17 +1010,19 @@ class CustomMeshEntityIntegrationTest {
     }
 
     private fun awaitVisibleMeshSubspaceCount(expectedCount: Int): SnapshotXrSpace =
-        waitForSpatialTask(
-            description = "visible MeshEntity subspace node count == $expectedCount",
-            activity = sessionRule.activity,
-            timeout = SCENE_TIMEOUT,
-        ) { task ->
-            task.takeIf {
-                it.subspaceNodes.count { node ->
-                    node.name.startsWith(MESH_SUBSPACE_PREFIX) && node.isVisible
-                } == expectedCount
-            }
-        }
+        checkNotNull(
+            waitForSpatialScene(
+                description = "visible MeshEntity subspace node count == $expectedCount",
+                timeout = SCENE_TIMEOUT,
+                select = { scene -> scene.findTaskByActivity(sessionRule.activity) },
+                until = { task ->
+                    task != null &&
+                        task.subspaceNodes.count {
+                            it.name.startsWith(MESH_SUBSPACE_PREFIX) && it.isVisible
+                        } == expectedCount
+                },
+            )
+        )
 
     private fun findSingleVisibleMeshSubspace(task: SnapshotXrSpace): SnapshotXrSpace =
         checkNotNull(findSingleVisibleMeshSubspaceOrNull(task)) {

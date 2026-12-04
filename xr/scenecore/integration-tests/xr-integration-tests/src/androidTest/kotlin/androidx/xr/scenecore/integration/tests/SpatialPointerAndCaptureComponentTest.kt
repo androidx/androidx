@@ -34,7 +34,7 @@ import androidx.xr.testutils.XrDeviceTest
 import androidx.xr.testutils.createXrSessionRule
 import androidx.xr.testutils.performSpatialInteraction
 import androidx.xr.testutils.resetSpatialInteraction
-import androidx.xr.testutils.waitForSpatialTask
+import androidx.xr.testutils.waitForSpatialScene
 import androidx.xr.testutils.waitUntil
 import com.google.common.truth.Truth.assertThat
 import com.google.common.truth.Truth.assertWithMessage
@@ -179,15 +179,21 @@ class SpatialPointerAndCaptureComponentTest {
         InstrumentationRegistry.getInstrumentation().waitForIdleSync()
 
         val (mainPanelNode, activitySpaceNode) =
-            waitForSpatialTask(
-                description = "visible main panel and activity space root SpatialNodes",
-                activity = sessionRule.activity,
-            ) { task ->
-                val panel =
-                    task.mainWindowLeash?.takeIf { it.isRendered } ?: return@waitForSpatialTask null
-                val spaceRoot =
-                    task.findNodeByName(ACTIVITY_SPACE_NODE_NAME) ?: return@waitForSpatialTask null
-                panel to spaceRoot
+            checkNotNull(
+                waitForSpatialScene(
+                    description = "visible main panel and activity space root SpatialNodes",
+                    select = { scene ->
+                        val task = scene.findTaskByActivity(sessionRule.activity)
+                        val panel =
+                            (task?.findNodeByName(MAIN_PANEL_NODE_NAME) ?: task?.taskWindowLeash)
+                                ?.takeIf { it.isVisible && it.worldExtents != null }
+                        val spaceRoot = task?.findNodeByName(ACTIVITY_SPACE_NODE_NAME)
+                        if (panel != null && spaceRoot != null) panel to spaceRoot else null
+                    },
+                    until = { it != null },
+                )
+            ) {
+                "Expected visible main panel and activity space root SpatialNodes"
             }
 
         val observedStates = CopyOnWriteArrayList<PointerCaptureComponent.PointerCaptureState>()

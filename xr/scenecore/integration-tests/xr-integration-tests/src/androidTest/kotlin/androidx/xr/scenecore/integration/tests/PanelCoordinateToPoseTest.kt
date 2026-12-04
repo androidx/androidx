@@ -47,7 +47,7 @@ import androidx.xr.testutils.XrSessionRule
 import androidx.xr.testutils.createXrSessionRule
 import androidx.xr.testutils.performSpatialInteraction
 import androidx.xr.testutils.resetSpatialInteraction
-import androidx.xr.testutils.waitForSpatialTask
+import androidx.xr.testutils.waitForSpatialScene
 import androidx.xr.testutils.waitUntil
 import com.google.common.truth.Truth.assertThat
 import java.nio.file.Paths
@@ -889,21 +889,26 @@ class PanelCoordinateToPoseTest {
         activity: ComponentActivity,
         panelName: String,
     ): SnapshotXrSpace =
-        waitForSpatialTask(
-            description = "resizable spatial panel '$panelName' with settled extents",
-            activity = activity,
-            timeout = SCENE_TIMEOUT,
-            pollInterval = POLL_INTERVAL,
-        ) { task ->
-            task.embeddedWindowLeashes.firstOrNull { node ->
-                // A new panel fades in, so also wait until it and its surface are visible.
-                node.name == panelName &&
-                    node.isResizable &&
-                    node.worldExtents != null &&
-                    node.hasVisibleAlpha() &&
-                    node.primarySurfaceNode?.hasVisibleAlpha() != false
-            }
-        }
+        checkNotNull(
+            waitForSpatialScene(
+                description = "resizable spatial panel '$panelName' with settled extents",
+                timeout = SCENE_TIMEOUT,
+                pollInterval = POLL_INTERVAL,
+                select = { spatialScene ->
+                    spatialScene.findTaskByActivity(activity)?.embeddedWindowLeashes?.firstOrNull {
+                        it.name == panelName
+                    }
+                },
+                until = { node ->
+                    // A new panel fades in, so also wait until it and its surface are visible.
+                    node != null &&
+                        node.isResizable &&
+                        node.worldExtents != null &&
+                        node.hasVisibleAlpha() &&
+                        node.primarySurfaceNode?.hasVisibleAlpha() != false
+                },
+            )
+        )
 
     /** Whether this node's `computedAlpha` is above zero, treating a missing value as visible. */
     private fun SnapshotXrSpace.hasVisibleAlpha(): Boolean =

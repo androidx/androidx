@@ -54,7 +54,7 @@ import androidx.xr.testutils.createXrSessionRule
 import androidx.xr.testutils.filterSupportedPermissions
 import androidx.xr.testutils.performSpatialInteraction
 import androidx.xr.testutils.resetSpatialInteraction
-import androidx.xr.testutils.waitForSpatialTask
+import androidx.xr.testutils.waitForSpatialScene
 import androidx.xr.testutils.waitUntil
 import com.google.common.truth.Truth.assertThat
 import com.google.common.truth.Truth.assertWithMessage
@@ -616,40 +616,40 @@ class PerceivedResolutionTest {
         requireResizable: Boolean,
         movedFromPosition: Vector3? = null,
     ): SnapshotXrSpace =
-        waitForSpatialTask(
-            description = "settled interactive spatial panel '$panelName'",
-            activity = sessionRule.activity,
-            timeout = POLL_TIMEOUT,
-        ) { task ->
-            val settled =
-                task.isSettled(
-                    expectedEmbeddedPanelCount = 1,
-                    expectedMainPanelVisible = false,
-                    requireFullSpace = true,
-                )
-            if (!settled) return@waitForSpatialTask null
-            val candidate =
-                task.findNode { it.name == panelName && it.isEmbeddedWindowLeash }
-                    ?: return@waitForSpatialTask null
-            val alphaRestored =
-                candidate.hasVisibleComputedAlpha() &&
-                    candidate.primarySurfaceNode?.hasVisibleComputedAlpha() != false
-            val moved =
-                movedFromPosition == null ||
-                    (candidate.position - movedFromPosition).length > MIN_COMMITTED_MOVE_SHIFT_M
-            if (
-                alphaRestored &&
-                    candidate.effectiveBufferSize != null &&
-                    candidate.worldExtents != null &&
-                    (!requireMovable || candidate.isMovable) &&
-                    (!requireResizable || candidate.isResizable) &&
-                    moved
-            ) {
-                candidate
-            } else {
-                null
-            }
-        }
+        checkNotNull(
+            waitForSpatialScene(
+                description = "settled interactive spatial panel '$panelName'",
+                timeout = POLL_TIMEOUT,
+                select = { scene ->
+                    val task = scene.findTaskByActivity(sessionRule.activity)
+                    val settled =
+                        task?.isSettled(
+                            expectedEmbeddedPanelCount = 1,
+                            expectedMainPanelVisible = false,
+                            requireFullSpace = true,
+                        ) == true
+                    if (settled) {
+                        task?.findNode { it.name == panelName && it.isEmbeddedWindowLeash }
+                    } else {
+                        null
+                    }
+                },
+                until = { candidate ->
+                    val alphaRestored =
+                        candidate != null &&
+                            candidate.hasVisibleComputedAlpha() &&
+                            candidate.primarySurfaceNode?.hasVisibleComputedAlpha() != false
+                    alphaRestored &&
+                        candidate.effectiveBufferSize != null &&
+                        candidate.worldExtents != null &&
+                        (!requireMovable || candidate.isMovable) &&
+                        (!requireResizable || candidate.isResizable) &&
+                        (movedFromPosition == null ||
+                            (candidate.position - movedFromPosition).length >
+                                MIN_COMMITTED_MOVE_SHIFT_M)
+                },
+            )
+        )
 
     private fun SnapshotXrSpace.hasVisibleComputedAlpha(): Boolean =
         properties["computedAlpha"]?.toFloatOrNull()?.let { it > 0f } ?: true
