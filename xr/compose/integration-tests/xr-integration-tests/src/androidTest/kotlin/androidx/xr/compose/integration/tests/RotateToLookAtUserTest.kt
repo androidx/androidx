@@ -61,9 +61,7 @@ import androidx.xr.compose.testing.assertRotationIsEqualTo
 import androidx.xr.compose.testing.onSubspaceNodeWithTag
 import androidx.xr.runtime.Config
 import androidx.xr.runtime.DeviceTrackingMode
-import androidx.xr.runtime.RequiresSpatialApi
 import androidx.xr.runtime.SessionConfigureSuccess
-import androidx.xr.runtime.SpatialApiVersions
 import androidx.xr.runtime.math.Pose
 import androidx.xr.runtime.math.Quaternion
 import androidx.xr.runtime.math.Vector3
@@ -447,7 +445,6 @@ class RotateToLookAtUserTest {
     }
 
     @Test
-    @RequiresSpatialApi(SpatialApiVersions.SPATIAL_API_V2)
     fun movableSystemPanel_afterDrag_reorientsToFaceHeadPose() {
         composeTestRule.setContent {
             Subspace {
@@ -498,7 +495,6 @@ class RotateToLookAtUserTest {
     }
 
     @Test
-    @RequiresSpatialApi(SpatialApiVersions.SPATIAL_API_V2)
     fun movableCustomPanel_afterDrag_reorientsToFaceHeadPose() {
         var moveEventCount by mutableIntStateOf(0)
 

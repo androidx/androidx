@@ -67,8 +67,6 @@ import androidx.xr.compose.subspace.layout.width
 import androidx.xr.compose.subspace.rememberSpatialActivityPanelController
 import androidx.xr.compose.subspace.semantics.testTag
 import androidx.xr.compose.testing.onSubspaceNodeWithTag
-import androidx.xr.runtime.RequiresSpatialApi
-import androidx.xr.runtime.SpatialApiVersions
 import androidx.xr.runtime.math.Vector3
 import androidx.xr.testutils.SnapshotXrSpace
 import androidx.xr.testutils.XrDeviceTest
@@ -122,8 +120,6 @@ class BackHandlingSpatialPanelsScreenshotTest {
     }
 
     @Test
-    @XrDeviceTest
-    @RequiresSpatialApi(SpatialApiVersions.SPATIAL_API_V2)
     fun backPress_afterClickingPanelButtonToOpenSpatialDialog_dismissesDialog() {
         var showDialog by mutableStateOf(false)
         var dismissCount by mutableIntStateOf(0)
@@ -238,8 +234,6 @@ class BackHandlingSpatialPanelsScreenshotTest {
     }
 
     @Test
-    @XrDeviceTest
-    @RequiresSpatialApi(SpatialApiVersions.SPATIAL_API_V2)
     fun backPress_movableSpatialPanelWithBackHandler_closesMovedPanel() {
         var isSecondaryPanelOpen by mutableStateOf(true)
         var panelBackCount by mutableIntStateOf(0)
@@ -350,8 +344,6 @@ class BackHandlingSpatialPanelsScreenshotTest {
     }
 
     @Test
-    @XrDeviceTest
-    @RequiresSpatialApi(SpatialApiVersions.SPATIAL_API_V2)
     fun backPress_afterFocusingSpatialActivityPanel_finishesEmbeddedActivityThenHost() {
         val embeddedActivityRef = AtomicReference<EmbeddedPanelTestActivity?>()
         val embeddedDestroyed = CountDownLatch(1)

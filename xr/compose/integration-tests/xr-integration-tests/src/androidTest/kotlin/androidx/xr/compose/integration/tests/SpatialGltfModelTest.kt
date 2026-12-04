@@ -75,6 +75,7 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 @LargeTest
 @XrDeviceTest
+@RequiresSpatialApi(SpatialApiVersions.SPATIAL_API_V4)
 class SpatialGltfModelTest {
     @get:Rule val composeTestRule = createAndroidComposeRule<ComponentActivity>()
 
@@ -136,8 +137,6 @@ class SpatialGltfModelTest {
      * TODO: b/519600136 - Look into testing Session initialization directly.
      */
     @Test
-    @XrDeviceTest
-    @RequiresSpatialApi(SpatialApiVersions.SPATIAL_API_V4)
     fun spatialGltfModel_fromPath_loadsSuccessfully() {
         val state = setGltfModelContentAndWait()
         assertThat(state.status).isEqualTo(SpatialGltfModelStatus.Loaded)
@@ -145,8 +144,6 @@ class SpatialGltfModelTest {
 
     /** Verifies that a binary glTF (.glb) model loads successfully from a [Uri]. */
     @Test
-    @XrDeviceTest
-    @RequiresSpatialApi(SpatialApiVersions.SPATIAL_API_V4)
     fun spatialGltfModel_fromUri_loadsSuccessfully() {
         val state =
             setGltfModelContentAndWait(
@@ -157,8 +154,6 @@ class SpatialGltfModelTest {
 
     /** Verifies that loading from a non-existent [Uri] transitions gracefully to Failed. */
     @Test
-    @XrDeviceTest
-    @RequiresSpatialApi(SpatialApiVersions.SPATIAL_API_V4)
     fun spatialGltfModel_fromNonExistentUri_failsGracefully() {
         val state =
             setGltfModelContentAndWait(
@@ -172,8 +167,6 @@ class SpatialGltfModelTest {
      * [SpatialGltfModelStatus.Failed].
      */
     @Test
-    @XrDeviceTest
-    @RequiresSpatialApi(SpatialApiVersions.SPATIAL_API_V4)
     fun spatialGltfModel_fromResource_failsGracefully() {
         val state =
             setGltfModelContentAndWait(
@@ -188,8 +181,6 @@ class SpatialGltfModelTest {
 
     /** Verifies that glTF nodes can be inspected once the asset is loaded. */
     @Test
-    @XrDeviceTest
-    @RequiresSpatialApi(SpatialApiVersions.SPATIAL_API_V4)
     fun spatialGltfModel_nodesAreAccessible() {
         val state = setGltfModelContentAndWait()
         assertThat(state.status).isEqualTo(SpatialGltfModelStatus.Loaded)
@@ -203,8 +194,6 @@ class SpatialGltfModelTest {
 
     /** Verifies that a node's local transform and scale can be updated programmatically. */
     @Test
-    @XrDeviceTest
-    @RequiresSpatialApi(SpatialApiVersions.SPATIAL_API_V4)
     fun spatialGltfModel_nodeTransformCanBeModified() {
         val state = setGltfModelContentAndWait()
         assertThat(state.status).isEqualTo(SpatialGltfModelStatus.Loaded)
@@ -240,8 +229,6 @@ class SpatialGltfModelTest {
 
     /** Verifies applying and clearing material overrides on a mesh node. */
     @Test
-    @XrDeviceTest
-    @RequiresSpatialApi(SpatialApiVersions.SPATIAL_API_V4)
     fun spatialGltfModel_materialOverrideCanBeAppliedAndCleared() {
         var material: KhronosPbrMaterial? = null
         var isCreated by mutableStateOf(false)
@@ -282,8 +269,6 @@ class SpatialGltfModelTest {
 
     /** Verifies that child spatial content placed inside SpatialGltfModel is mounted. */
     @Test
-    @XrDeviceTest
-    @RequiresSpatialApi(SpatialApiVersions.SPATIAL_API_V4)
     fun spatialGltfModel_rendersChildSpatialContent() {
         val state =
             setGltfModelContentAndWait(
