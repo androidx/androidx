@@ -33,25 +33,36 @@ internal class SpatialPointerComponentImpl(private val xrExtensions: XrExtension
         if (entity !is AndroidXrEntity) {
             return false
         }
+        applySpatialPointerIcon(entity, spatialPointerIcon)
         xrEntity = entity
-        spatialPointerIcon = SpatialPointerIcon.TYPE_DEFAULT
         return true
     }
 
     override fun onDetach(entity: Entity) {
-        spatialPointerIcon = SpatialPointerIcon.TYPE_DEFAULT
-        xrEntity = null
+        if (xrEntity == entity) {
+            try {
+                spatialPointerIcon = SpatialPointerIcon.TYPE_DEFAULT
+            } finally {
+                xrEntity = null
+            }
+        }
     }
 
     @SpatialPointerIconType
-    override var spatialPointerIcon = SpatialPointerIcon.TYPE_DEFAULT
+    override var spatialPointerIcon: Int = SpatialPointerIcon.TYPE_DEFAULT
         set(value) {
             field = value
-
-            xrExtensions.createNodeTransaction().use { transaction ->
-                transaction
-                    .setPointerIcon(xrEntity!!.getNode(), convertSpatialPointerIconType(value))
-                    .apply()
-            }
+            xrEntity?.let { applySpatialPointerIcon(it, value) }
         }
+
+    private fun applySpatialPointerIcon(
+        entity: AndroidXrEntity,
+        @SpatialPointerIconType icon: Int,
+    ) {
+        xrExtensions.createNodeTransaction().use { transaction ->
+            transaction
+                .setPointerIcon(entity.getNode(), convertSpatialPointerIconType(icon))
+                .apply()
+        }
+    }
 }

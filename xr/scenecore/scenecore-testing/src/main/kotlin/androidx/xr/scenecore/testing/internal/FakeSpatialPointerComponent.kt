@@ -23,10 +23,23 @@ import androidx.xr.scenecore.runtime.SpatialPointerIconType
 
 /** Test-only implementation of [FakeSpatialPointerComponent] */
 internal class FakeSpatialPointerComponent : FakeComponent(), SpatialPointerComponent {
+    private var attachedEntity: Entity? = null
 
-    @SpatialPointerIconType override var spatialPointerIcon: Int = SpatialPointerIcon.TYPE_NONE
+    @SpatialPointerIconType override var spatialPointerIcon: Int = SpatialPointerIcon.TYPE_DEFAULT
 
     override fun onAttach(entity: Entity): Boolean {
-        return (entity is FakePanelEntity)
+        if (attachedEntity != null || entity !is FakePanelEntity) {
+            return false
+        }
+        attachedEntity = entity
+        return true
+    }
+
+    override fun onDetach(entity: Entity) {
+        if (attachedEntity == entity) {
+            spatialPointerIcon = SpatialPointerIcon.TYPE_DEFAULT
+            attachedEntity = null
+            super.onDetach(entity)
+        }
     }
 }

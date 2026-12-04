@@ -123,4 +123,110 @@ class SpatialPointerComponentTest {
         entity.removeComponent(pointerComponent)
         assertThat(pointerComponent.spatialPointerIcon).isEqualTo(SpatialPointerIcon.DEFAULT)
     }
+
+    @Test
+    fun getSpatialPointerIcon_beforeAddComponent_defaultsToDefault() {
+        val pointerComponent = SpatialPointerComponent.create(session)
+
+        assertThat(pointerComponent.spatialPointerIcon).isEqualTo(SpatialPointerIcon.DEFAULT)
+    }
+
+    @Test
+    fun setSpatialPointerIcon_beforeAddComponent_preservesIconOnAttach() {
+        val entity =
+            PanelEntity.create(
+                session,
+                TextView(activity),
+                IntSize2d(720, 480),
+                "test",
+                parent = session.scene.activitySpace,
+            )
+        val pointerComponent = SpatialPointerComponent.create(session)
+
+        pointerComponent.spatialPointerIcon = SpatialPointerIcon.CIRCLE
+        assertThat(pointerComponent.spatialPointerIcon).isEqualTo(SpatialPointerIcon.CIRCLE)
+
+        assertThat(entity.addComponent(pointerComponent)).isTrue()
+        assertThat(pointerComponent.spatialPointerIcon).isEqualTo(SpatialPointerIcon.CIRCLE)
+    }
+
+    @Test
+    fun setSpatialPointerIcon_beforeRejectedAddComponent_preservedForValidAttach() {
+        val nonPanelEntity = Entity.create(session, "nonPanel")
+        val panelEntity =
+            PanelEntity.create(
+                session,
+                TextView(activity),
+                IntSize2d(720, 480),
+                "panel",
+                parent = session.scene.activitySpace,
+            )
+        val pointerComponent = SpatialPointerComponent.create(session)
+
+        pointerComponent.spatialPointerIcon = SpatialPointerIcon.CIRCLE
+        assertThat(nonPanelEntity.addComponent(pointerComponent)).isFalse()
+        assertThat(pointerComponent.spatialPointerIcon).isEqualTo(SpatialPointerIcon.CIRCLE)
+
+        assertThat(panelEntity.addComponent(pointerComponent)).isTrue()
+        assertThat(pointerComponent.spatialPointerIcon).isEqualTo(SpatialPointerIcon.CIRCLE)
+    }
+
+    @Test
+    fun setSpatialPointerIcon_afterRemoveComponent_preservesIconOnReattach() {
+        val entity1 =
+            PanelEntity.create(
+                session,
+                TextView(activity),
+                IntSize2d(720, 480),
+                "panel1",
+                parent = session.scene.activitySpace,
+            )
+        val entity2 =
+            PanelEntity.create(
+                session,
+                TextView(activity),
+                IntSize2d(720, 480),
+                "panel2",
+                parent = session.scene.activitySpace,
+            )
+        val pointerComponent = SpatialPointerComponent.create(session)
+
+        assertThat(entity1.addComponent(pointerComponent)).isTrue()
+        pointerComponent.spatialPointerIcon = SpatialPointerIcon.CIRCLE
+        entity1.removeComponent(pointerComponent)
+        assertThat(pointerComponent.spatialPointerIcon).isEqualTo(SpatialPointerIcon.DEFAULT)
+
+        pointerComponent.spatialPointerIcon = SpatialPointerIcon.NONE
+        assertThat(entity2.addComponent(pointerComponent)).isTrue()
+        assertThat(pointerComponent.spatialPointerIcon).isEqualTo(SpatialPointerIcon.NONE)
+    }
+
+    @Test
+    fun onDetach_withDifferentEntity_preservesAttachedIcon() {
+        val entity1 =
+            PanelEntity.create(
+                session,
+                TextView(activity),
+                IntSize2d(720, 480),
+                "panel1",
+                parent = session.scene.activitySpace,
+            )
+        val entity2 =
+            PanelEntity.create(
+                session,
+                TextView(activity),
+                IntSize2d(720, 480),
+                "panel2",
+                parent = session.scene.activitySpace,
+            )
+        val pointerComponent = SpatialPointerComponent.create(session)
+
+        assertThat(entity1.addComponent(pointerComponent)).isTrue()
+        pointerComponent.spatialPointerIcon = SpatialPointerIcon.CIRCLE
+
+        entity2.removeComponent(pointerComponent)
+        pointerComponent.handleDetachInternal(entity2)
+
+        assertThat(pointerComponent.spatialPointerIcon).isEqualTo(SpatialPointerIcon.CIRCLE)
+    }
 }
