@@ -28,6 +28,7 @@ import org.junit.runner.Description
 import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
+@XrDeviceTest
 class XrDeviceFilterTest {
 
     private class SampleTestClass {
@@ -134,14 +135,12 @@ class XrDeviceFilterTest {
         )
 
     @Test
-    @XrDeviceTest
     fun evaluateTest_passesWhenDeviceMeetsMinSpatialApiVersion() {
         val desc = createDescription("baselineMethod")
         assertTrue(filter.shouldRun(desc))
     }
 
     @Test
-    @XrDeviceTest
     fun evaluateTest_defaultsToSpatialApiV2WhenRequiresSpatialApiIsAbsent() {
         val v1Filter = XrDeviceFilter { SpatialApiVersions.SPATIAL_API_V1 }
         val v2Filter = XrDeviceFilter { SpatialApiVersions.SPATIAL_API_V2 }
@@ -155,7 +154,6 @@ class XrDeviceFilterTest {
     }
 
     @Test
-    @XrDeviceTest
     fun evaluateTest_explicitSpatialApiV1RunsOnV1Device() {
         val v1Filter = XrDeviceFilter { SpatialApiVersions.SPATIAL_API_V1 }
         val methodLevelV1Desc = createDescription("baselineMethod")
@@ -170,14 +168,12 @@ class XrDeviceFilterTest {
     }
 
     @Test
-    @XrDeviceTest
     fun evaluateTest_skipsWhenMethodRequiresHigherSpatialApiVersion() {
         val desc = createDescription("futureApiMethod")
         assertFalse(filter.shouldRun(desc))
     }
 
     @Test
-    @XrDeviceTest
     fun evaluateTest_respectsIncludeConfig() {
         val emulatorDesc = createDescription("emulatorOnlyMethod")
         val physicalDesc = createDescription("physicalDeviceOnlyMethod")
@@ -186,7 +182,6 @@ class XrDeviceFilterTest {
     }
 
     @Test
-    @XrDeviceTest
     fun evaluateTest_respectsExcludeConfig() {
         val excludeEmulatorDesc = createDescription("excludeEmulatorMethod")
         val excludePhysicalDesc = createDescription("excludePhysicalDeviceMethod")
@@ -198,14 +193,12 @@ class XrDeviceFilterTest {
     }
 
     @Test
-    @XrDeviceTest
     fun evaluateTest_passesWhenUnannotated() {
         val unannotatedDesc = createDescription("unannotatedMethod")
         assertTrue(filter.shouldRun(unannotatedDesc))
     }
 
     @Test
-    @XrDeviceTest
     fun evaluateTest_respectsClassLevelIncludeConfig() {
         val emulatorDesc = createDescription("unannotatedMethod", EmulatorOnlyTestClass::class.java)
         val physicalDesc =
@@ -215,7 +208,6 @@ class XrDeviceFilterTest {
     }
 
     @Test
-    @XrDeviceTest
     fun evaluateTest_respectsClassLevelExcludeConfig() {
         val excludeEmulatorDesc =
             createDescription("unannotatedMethod", ExcludeEmulatorTestClass::class.java)
@@ -232,7 +224,6 @@ class XrDeviceFilterTest {
     }
 
     @Test
-    @XrDeviceTest
     fun evaluateTest_methodLevelXrDeviceTestOverridesClassLevel() {
         val allDevicesDesc =
             createDescription("allDevicesMethod", ExcludeAllDevicesTestClass::class.java)
@@ -246,7 +237,6 @@ class XrDeviceFilterTest {
     }
 
     @Test
-    @XrDeviceTest
     fun evaluateTest_respectsMethodLevelRequiresSpatialApiWithClassLevelXrDeviceTest() {
         val futureDesc = createDescription("futureApiMethod", PlainXrDeviceTestClass::class.java)
         val baselineDesc = createDescription("baselineMethod", PlainXrDeviceTestClass::class.java)
@@ -255,14 +245,12 @@ class XrDeviceFilterTest {
     }
 
     @Test
-    @XrDeviceTest
     fun evaluateTest_skipsWhenClassRequiresHigherSpatialApiVersion() {
         val desc = createDescription("unannotatedMethod", FutureApiTestClass::class.java)
         assertFalse(filter.shouldRun(desc))
     }
 
     @Test
-    @XrDeviceTest
     fun evaluateTest_methodLevelRequiresSpatialApiOverridesClassLevel() {
         val classBothDesc = createDescription("baselineMethod", FutureApiTestClass::class.java)
         val classRequiresOnlyDesc =
@@ -272,7 +260,6 @@ class XrDeviceFilterTest {
     }
 
     @Test
-    @XrDeviceTest
     fun evaluateTest_respectsClassLevelRequiresSpatialApiWithMethodLevelXrDeviceTest() {
         val classBothDesc = createDescription("xrDeviceTestMethod", FutureApiTestClass::class.java)
         val classRequiresOnlyDesc =
@@ -282,7 +269,6 @@ class XrDeviceFilterTest {
     }
 
     @Test
-    @XrDeviceTest
     fun evaluateTest_passesWhenOnlyRequiresSpatialApiIsPresent() {
         // Without @XrDeviceTest on either the method or the class, the filter does not apply.
         val desc =
@@ -291,7 +277,6 @@ class XrDeviceFilterTest {
     }
 
     @Test
-    @XrDeviceTest
     fun evaluateTest_handlesDescriptionWithNullTestClass() {
         val unannotatedDesc =
             Description.createTestDescription(NON_EXISTENT_TEST_CLASS_NAME, "someMethod")
