@@ -124,12 +124,12 @@ internal class TrackedOutputImage(
         if (isEvictable) {
             imageReaderImageSource.incrementEvictableImages()
             if (bytesPerImage > 0) {
-                memoryEstimator.incrementEvictableBytes(bytesPerImage)
+                memoryEstimator.markEvictable(bytesPerImage)
             }
         } else {
             imageReaderImageSource.decrementEvictableImages()
             if (bytesPerImage > 0) {
-                memoryEstimator.decrementEvictableBytes(bytesPerImage)
+                memoryEstimator.markNonEvictable(bytesPerImage)
             }
         }
     }
