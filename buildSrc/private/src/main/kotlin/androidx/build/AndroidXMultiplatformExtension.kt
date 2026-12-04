@@ -35,6 +35,7 @@ import org.gradle.api.Project
 import org.gradle.api.artifacts.Configuration
 import org.gradle.api.configuration.BuildFeatures
 import org.gradle.api.plugins.ExtensionAware
+import org.gradle.api.provider.SetProperty
 import org.gradle.api.tasks.PathSensitivity
 import org.gradle.api.tasks.testing.Test
 import org.gradle.kotlin.dsl.the
@@ -125,7 +126,8 @@ abstract class AndroidXMultiplatformExtension(val project: Project) {
      *
      * This may be a superset of the currently enabled platforms in [targetPlatforms].
      */
-    val supportedPlatforms: MutableSet<PlatformIdentifier> = mutableSetOf()
+    val supportedPlatforms: SetProperty<PlatformIdentifier> =
+        project.objects.setProperty(PlatformIdentifier::class.java)
 
     /**
      * The list of platforms that are currently enabled.
@@ -160,14 +162,14 @@ abstract class AndroidXMultiplatformExtension(val project: Project) {
      * identifier for that platform.
      */
     var defaultPlatform: String? = null
-        get() = field ?: supportedPlatforms.singleOrNull()?.id
+        get() = field ?: supportedPlatforms.get().singleOrNull()?.id
         set(value) {
             if (value != null) {
-                if (supportedPlatforms.none { it.id == value }) {
+                if (supportedPlatforms.get().none { it.id == value }) {
                     throw GradleException(
                         "Platform $value has not been requested as a target. " +
                             "Available platforms are: " +
-                            supportedPlatforms.joinToString(", ") { it.id }
+                            supportedPlatforms.get().joinToString(", ") { it.id }
                     )
                 }
                 if (targetPlatforms.none { it == value }) {
@@ -839,7 +841,7 @@ private fun Project.configureKotlinJsTests() {
 
 fun Project.validatePublishedMultiplatformHasDefault() {
     val extension = project.extensions.getByType(AndroidXMultiplatformExtension::class.java)
-    if (extension.defaultPlatform == null && extension.supportedPlatforms.isNotEmpty()) {
+    if (extension.defaultPlatform == null && extension.supportedPlatforms.get().isNotEmpty()) {
         throw GradleException(
             "Project is published and multiple platforms are requested. You " +
                 "must explicitly specify androidXMultiplatform.defaultPlatform as one of: " +

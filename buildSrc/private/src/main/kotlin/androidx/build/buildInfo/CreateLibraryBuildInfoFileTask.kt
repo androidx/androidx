@@ -418,7 +418,7 @@ fun Project.addCreateLibraryBuildInfoFileTasks(
              * cross-compilation is disabled for it via
              * `kotlin.native.enableKlibsCrossCompilation=false`
              */
-            val hasApplePlatform = hasApplePlatform(androidXKmpExtension.supportedPlatforms)
+            val hasApplePlatform = hasApplePlatform(androidXKmpExtension.supportedPlatforms.get())
             val buildTarget =
                 createBuildTargetProvider(
                     hasApplePlatform = hasApplePlatform,
@@ -443,9 +443,10 @@ fun Project.addCreateLibraryBuildInfoFileTasks(
                         // it in a provider.
                         artifactId = project.provider { mavenPub.artifactId },
                         shouldPublishDocs = androidXExtension.requiresDocs(),
-                        isKmp = androidXKmpExtension.supportedPlatforms.isNotEmpty(),
+                        isKmp = androidXKmpExtension.supportedPlatforms.get().isNotEmpty(),
                         buildTarget = buildTarget,
-                        kmpChildren = androidXKmpExtension.supportedPlatforms.map { it.id }.toSet(),
+                        kmpChildren =
+                            androidXKmpExtension.supportedPlatforms.get().map { it.id }.toSet(),
                         testModuleNames = androidXExtension.testModuleNames,
                         isolatedProjectEnabled = androidXExtension.isIsolatedProjectsEnabled(),
                         variantName = mavenPub.name,
