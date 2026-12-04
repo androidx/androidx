@@ -24,6 +24,7 @@ import androidx.annotation.RestrictTo
 import androidx.compose.ui.unit.Dp
 import androidx.glance.adaptive.appwidget.R
 import androidx.glance.adaptive.appwidget.components.RemoteViewsActions
+import androidx.glance.adaptive.appwidget.components.actionrail.buildActionRailRemoteViews
 import androidx.glance.adaptive.appwidget.components.badge.buildRemoteViews
 import androidx.glance.adaptive.appwidget.components.density
 import androidx.glance.adaptive.appwidget.components.graph.GraphDefaults
@@ -45,6 +46,7 @@ import androidx.glance.adaptive.appwidget.components.styledText
 import androidx.glance.adaptive.appwidget.components.text.buildSupportingRemoteViews
 import androidx.glance.adaptive.appwidget.components.toPx
 import androidx.glance.adaptive.appwidget.components.visibility
+import androidx.glance.adaptive.appwidget.matrix.CardQuickActions
 import androidx.glance.adaptive.appwidget.matrix.MatrixBulbContent
 import androidx.glance.adaptive.appwidget.matrix.MatrixCardContent
 import androidx.glance.adaptive.appwidget.matrix.MatrixContent
@@ -160,11 +162,15 @@ private fun matrixCard(taps: RemoteViewsActions, card: ResolvedMatrixCard): Remo
     val density = context.density
     val hero = card.hero
     val scrollableList = (hero as? ItemList)?.takeIf { it.isScrollable }
+    val rail = card.quickActions as? CardQuickActions.AdaptiveRail
     val cardLayout =
-        if (scrollableList != null) {
-            R.layout.glance_adaptive_appwidget_remoteviews_matrix_card_list
-        } else {
-            R.layout.glance_adaptive_appwidget_remoteviews_matrix_card
+        when {
+            rail != null && scrollableList != null ->
+                R.layout.glance_adaptive_appwidget_remoteviews_matrix_card_list_with_actions
+            rail != null -> R.layout.glance_adaptive_appwidget_remoteviews_matrix_card_with_actions
+            scrollableList != null ->
+                R.layout.glance_adaptive_appwidget_remoteviews_matrix_card_list
+            else -> R.layout.glance_adaptive_appwidget_remoteviews_matrix_card
         }
     val views = RemoteViews(context.packageName, cardLayout)
 
@@ -173,10 +179,11 @@ private fun matrixCard(taps: RemoteViewsActions, card: ResolvedMatrixCard): Remo
     card.cornerRadius?.let { views.setCornerRadius(android.R.id.background, it) }
 
     val hasHeader =
-        card.leading != null ||
-            card.primary != null ||
-            card.secondary != null ||
-            card.trailing != null
+        !(rail != null && rail.hideHeader) &&
+            (card.leading != null ||
+                card.primary != null ||
+                card.secondary != null ||
+                card.trailing != null)
     views.setSlot(
         R.id.glance_adaptive_appwidget_remoteviews_slot_header,
         if (hasHeader) header(taps, card) else null,
@@ -206,6 +213,13 @@ private fun matrixCard(taps: RemoteViewsActions, card: ResolvedMatrixCard): Remo
             if (hasHeader) spacing else 0,
             0,
             if (hasActions) spacing else 0,
+        )
+    }
+
+    if (rail != null) {
+        views.setSlot(
+            R.id.glance_adaptive_appwidget_remoteviews_slot_action_rail,
+            buildActionRailRemoteViews(rail.actions, taps, card.tiers, card.contentHeight),
         )
     }
 
