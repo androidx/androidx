@@ -47,6 +47,7 @@ import androidx.compose.remote.integration.demos.modifier.scroll.VerticalScrollD
 import androidx.compose.remote.integration.demos.modifier.scroll.VerticalSnapScrollDemo
 import androidx.compose.remote.integration.demos.player.BitmapLoaderDemo
 import androidx.compose.remote.integration.demos.player.RemoteAnnotatedStringDemo
+import androidx.compose.remote.integration.demos.property.PropertyFocusDemo
 import androidx.compose.remote.integration.demos.settings.SettingsScreen
 import androidx.compose.remote.integration.demos.style.standardvsremote.StandardVsRemoteDemo
 import androidx.compose.runtime.Composable
@@ -73,6 +74,7 @@ private object ScreenKeys {
     const val NESTED_SNAP_SCROLL = "NESTED_SNAP_SCROLL"
     const val TOUCH_ACTION = "TOUCH_ACTION"
     const val COMPONENT_ID = "COMPONENT_ID"
+    const val PROPERTY_FOCUS = "PROPERTY_FOCUS"
     const val BITMAP_LOADER = "BITMAP_LOADER"
     const val REMOTE_ANNOTATED_STRING = "REMOTE_ANNOTATED_STRING"
     const val GESTURE_PROPAGATION = "GESTURE_PROPAGATION"
@@ -115,6 +117,7 @@ internal fun ComposableScreenNavigation(
         ScreenKeys.COMBINED_CLICKABLE -> CombinedClickableDemo(onDocument)
         ScreenKeys.TOUCH_ACTION -> TouchActionDemo(onDocument)
         ScreenKeys.COMPONENT_ID -> ComponentIdDemo(onDocument)
+        ScreenKeys.PROPERTY_FOCUS -> PropertyFocusDemo(onDocument)
         ScreenKeys.BITMAP_LOADER -> BitmapLoaderDemo(onDocument)
         ScreenKeys.REMOTE_ANNOTATED_STRING -> RemoteAnnotatedStringDemo(onDocument)
         ScreenKeys.GESTURE_PROPAGATION -> GesturePropagationDemo(onDocument)
@@ -209,6 +212,17 @@ val Screens =
                             ),
                             ComposableScreen(key = ScreenKeys.TOUCH_ACTION, title = "TouchAction"),
                             ComposableScreen(key = ScreenKeys.COMPONENT_ID, title = "ComponentId"),
+                        ),
+                ),
+                Category(
+                    key = "property_category",
+                    title = "Properties",
+                    screens =
+                        listOf(
+                            ComposableScreen(
+                                key = ScreenKeys.PROPERTY_FOCUS,
+                                title = "Property focus",
+                            )
                         ),
                 ),
                 Category(
