@@ -35,14 +35,12 @@ import java.time.Instant
  * [com.google.wear.services.tiles.TilesManager.getActiveTiles] is not available.
  *
  * This store must only be used on API < 34.
- */
-internal class ActiveWidgetStore
-/**
- * Creates a new [ActiveWidgetStore].
  *
  * @param context The application context.
  * @param getCurrentTimeInstant The function that returns the current time instant.
+ * @constructor Creates a new [ActiveWidgetStore].
  */
+internal class ActiveWidgetStore
 @VisibleForTesting
 internal constructor(
     private val context: Context,

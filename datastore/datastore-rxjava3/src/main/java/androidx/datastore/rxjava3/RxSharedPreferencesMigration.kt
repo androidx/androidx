@@ -58,17 +58,16 @@ public interface RxSharedPreferencesMigration<T> {
     ): Single<T & Any>
 }
 
-/** RxSharedPreferencesMigrationBuilder for the RxSharedPreferencesMigration. */
-@SuppressLint("TopLevelBuilder")
-public class RxSharedPreferencesMigrationBuilder<T>
 /**
- * Construct a RxSharedPreferencesMigrationBuilder.
+ * RxSharedPreferencesMigrationBuilder for the RxSharedPreferencesMigration.
  *
  * @param context the Context used for getting the SharedPreferences.
  * @param sharedPreferencesName the name of the SharedPreference from which to migrate.
  * @param rxSharedPreferencesMigration the user implemented migration for this SharedPreference.
+ * @constructor Construct a RxSharedPreferencesMigrationBuilder.
  */
-constructor(
+@SuppressLint("TopLevelBuilder")
+public class RxSharedPreferencesMigrationBuilder<T>(
     private val context: Context,
     private val sharedPreferencesName: String,
     private val rxSharedPreferencesMigration: RxSharedPreferencesMigration<T>,

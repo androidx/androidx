@@ -133,24 +133,6 @@ import kotlin.math.pow
  *
  * To learn more about the white point adaptation process, refer to the documentation of
  * [Adaptation].
- */
-@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP) // NonPublicApi
-@InkInternalOnlyApi
-public class Rgb
-/**
- * Creates a new RGB color space using a specified set of primaries and a specified white point.
- *
- * The primaries and white point can be specified in the CIE xyY space or in CIE XYZ. The length of
- * the arrays depends on the chosen space:
- * ```
- * | Spaces | Primaries length | White point length |
- * |--------|------------------|--------------------|
- * | xyY    | 6                | 2                  |
- * | XYZ    | 9                | 3                  |
- * ```
- *
- * When the primaries and/or white point are specified in xyY, the Y component does not need to be
- * specified and is assumed to be 1.0. Only the xy components are required.
  *
  * @param name Name of the color space, cannot be null, its length must be >= 1
  * @param primaries RGB primaries as an array of 6 (xy) or 9 (XYZ) floats
@@ -164,7 +146,22 @@ public class Rgb
  * @param transferParameters Parameters for the transfer functions
  * @param id ID of this color space as an integer between [ColorSpace.MIN_ID] and
  *   [ColorSpace.MAX_ID]
- * @throws IllegalArgumentException If any of the following conditions is met:
+ * @constructor Creates a new RGB color space using a specified set of primaries and a specified
+ *   white point.
+ *
+ *   The primaries and white point can be specified in the CIE xyY space or in CIE XYZ. The length
+ *   of the arrays depends on the chosen space:
+ *   ```
+ *   | Spaces | Primaries length | White point length |
+ *   |--------|------------------|--------------------|
+ *   | xyY    | 6                | 2                  |
+ *   | XYZ    | 9                | 3                  |
+ *   ```
+ *
+ *   When the primaries and/or white point are specified in xyY, the Y component does not need to be
+ *   specified and is assumed to be 1.0. Only the xy components are required.
+ *
+ *   Throws [IllegalArgumentException] if any of the following conditions is met:
  *     * The name is null or has a length of 0.
  *     * The primaries array is null or has a length that is neither 6 or 9.
  *     * The white point array is null or has a length that is neither 2 or 3.
@@ -172,7 +169,9 @@ public class Rgb
  *     * The minimum valid value is >= the maximum valid value.
  *     * The ID is not between [ColorSpace.MIN_ID] and [ColorSpace.MAX_ID].
  */
-public constructor(
+@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP) // NonPublicApi
+@InkInternalOnlyApi
+public class Rgb(
     name: String,
     primaries: FloatArray,
     public val whitePoint: WhitePoint,

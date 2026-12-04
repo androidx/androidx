@@ -51,10 +51,6 @@ import kotlinx.coroutines.yield
  * For simplicity, [PagingDataAdapter] can often be used in place of this class.
  * [AsyncPagingDataDiffer] is exposed for complex cases, and where overriding [PagingDataAdapter] to
  * support paging isn't convenient.
- */
-public class AsyncPagingDataDiffer<T : Any>
-/**
- * Construct an [AsyncPagingDataDiffer].
  *
  * @param diffCallback Callback for calculating the diff between two non-disjoint lists on
  *   [REFRESH]. Used as a fallback for item-level diffing when Paging is unable to find a faster
@@ -66,7 +62,9 @@ public class AsyncPagingDataDiffer<T : Any>
  * @param workerDispatcher [CoroutineContext] where the work to generate UI events is dispatched,
  *   for example when diffing lists on [REFRESH]. Typically, this should dispatch on a background
  *   thread; [Dispatchers.Default] by default.
+ * @constructor Construct an [AsyncPagingDataDiffer].
  */
+public class AsyncPagingDataDiffer<T : Any>
 @JvmOverloads
 constructor(
     private val diffCallback: DiffUtil.ItemCallback<T>,

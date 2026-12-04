@@ -23,14 +23,11 @@ import java.util.Objects
  * real-time data from the platform.
  *
  * @param T The data type of the dynamic values that this key is bound to.
- */
-public abstract class DynamicDataKey<T : DynamicType>
-/**
- * Create a [DynamicDataKey] with the specified key in the given namespace.
- *
  * @property namespace The namespace of the key for the dynamic data source.
  * @property key The key that references the dynamic data source.
+ * @constructor Create a [DynamicDataKey] with the specified key in the given namespace.
  */
+public abstract class DynamicDataKey<T : DynamicType>
 internal constructor(public val namespace: String, public val key: String) {
 
     override fun equals(other: Any?): Boolean {

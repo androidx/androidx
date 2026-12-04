@@ -31,16 +31,13 @@ import java.util.concurrent.atomic.AtomicBoolean
  * This is an internal class for now, might be public if we see the necessity.
  *
  * @param <T> The type of the live data
+ * @param executor Executor that is used to compute new LiveData values.
+ * @constructor Creates a computable live data that computes values on the specified executor or the
+ *   arch IO thread executor by default.
  */
 @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX)
 public abstract class ComputableLiveData<T>
 @JvmOverloads
-/**
- * Creates a computable live data that computes values on the specified executor or the arch IO
- * thread executor by default.
- *
- * @param executor Executor that is used to compute new LiveData values.
- */
 constructor(internal val executor: Executor = ArchTaskExecutor.getIOThreadExecutor()) {
 
     private val _liveData: LiveData<T?> =

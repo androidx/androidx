@@ -17,12 +17,13 @@ package androidx.wear.protolayout.material3
 
 import java.util.function.Consumer
 
-/** Adds elements to the container with corresponding spacing between when needed. */
-internal class ContainerWithSpacersBuilder<T>
 /**
- * Creates an object with the given function that should be called for adding new elements in the
- * given container, and the first element that should be added if it exists.
+ * Adds elements to the container with corresponding spacing between when needed.
+ *
+ * @constructor Creates an object with the given function that should be called for adding new
+ *   elements in the given container, and the first element that should be added if it exists.
  */
+internal class ContainerWithSpacersBuilder<T>
 internal constructor(private val add: Consumer<T>, firstElement: T?) {
     /** Returns whether this container is empty or it has any elements inside. */
     var isEmpty: Boolean = firstElement == null

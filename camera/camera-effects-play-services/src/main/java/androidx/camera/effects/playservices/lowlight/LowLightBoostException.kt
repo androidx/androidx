@@ -27,18 +27,14 @@ import androidx.annotation.RestrictTo
  *   [ERROR_NOT_SUPPORTED], [ERROR_UNSUPPORTED_STREAM], [ERROR_MODULE_INSTALL_FAILED], or
  *   [ERROR_SESSION_FAILED]. New error codes may be added in future releases; unrecognized codes
  *   should be treated like [ERROR_UNKNOWN].
- * @see LowLightBoostEffect.error
- * @see LowLightBoostEffect.Listener.onErrorChanged
- */
-public class LowLightBoostException
-/**
- * Creates a [LowLightBoostException] with an error code, message, and cause.
- *
  * @param errorCode The error code describing the failure.
  * @param message A detail message describing the failure, or `null`.
  * @param cause The underlying cause of the failure, or `null`.
+ * @constructor Creates a [LowLightBoostException] with an error code, message, and cause.
+ * @see LowLightBoostEffect.error
+ * @see LowLightBoostEffect.Listener.onErrorChanged
  */
-public constructor(
+public class LowLightBoostException(
     @param:ErrorCode @get:ErrorCode public val errorCode: Int,
     message: String?,
     cause: Throwable?,

@@ -58,12 +58,6 @@ import kotlinx.coroutines.flow.Flow
  * [RecyclerView.Adapter.setStateRestorationPolicy] by the application will disable this logic and
  * will rely on the user set value.
  *
- * @sample androidx.paging.samples.pagingDataAdapterSample
- */
-public abstract class PagingDataAdapter<T : Any, VH : RecyclerView.ViewHolder>
-/**
- * Construct a [PagingDataAdapter].
- *
  * @param mainDispatcher [CoroutineContext] where UI events are dispatched. Typically, this should
  *   be [Dispatchers.Main].
  * @param workerDispatcher [CoroutineContext] where the work to generate UI events is dispatched,
@@ -72,7 +66,10 @@ public abstract class PagingDataAdapter<T : Any, VH : RecyclerView.ViewHolder>
  * @param diffCallback Callback for calculating the diff between two non-disjoint lists on
  *   [REFRESH]. Used as a fallback for item-level diffing when Paging is unable to find a faster
  *   path for generating the UI events required to display the new list.
+ * @constructor Construct a [PagingDataAdapter].
+ * @sample androidx.paging.samples.pagingDataAdapterSample
  */
+public abstract class PagingDataAdapter<T : Any, VH : RecyclerView.ViewHolder>
 @JvmOverloads
 constructor(
     diffCallback: DiffUtil.ItemCallback<T>,

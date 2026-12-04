@@ -88,14 +88,12 @@ public abstract class CreationExtras internal constructor() {
  *
  * Each key in [CreationExtras] is unique, storing only one value per key.
  *
+ * @constructor Constructs a [MutableCreationExtras] containing the elements of the specified
+ *   `initialExtras`, in the order they are returned by the [Map]'s iterator.
  * @see [CreationExtras]
  */
-public class MutableCreationExtras
-/**
- * Constructs a [MutableCreationExtras] containing the elements of the specified `initialExtras`, in
- * the order they are returned by the [Map]'s iterator.
- */
-internal constructor(initialExtras: Map<Key<*>, Any?>) : CreationExtras() {
+public class MutableCreationExtras internal constructor(initialExtras: Map<Key<*>, Any?>) :
+    CreationExtras() {
 
     /**
      * Constructs a [MutableCreationExtras] containing the elements of the specified
