@@ -59,7 +59,7 @@ class ProjectedTestRuleTest {
     }
 
     @Test
-    fun apply_connectsDeviceDuringTestAndDisconnectsAfter() {
+    fun connectsDeviceDuringTestAndDisconnectsAfter() {
         val rule = ProjectedTestRule()
         check(!rule.isDeviceConnected)
         var connectedDuringTest = false
@@ -108,7 +108,7 @@ class ProjectedTestRuleTest {
     }
 
     @Test
-    fun apply_whenTestThrows_rethrowsTestFailureAndDisconnectsDevice() {
+    fun whenTestThrows_rethrowsTestFailureAndDisconnectsDevice() {
         val rule = ProjectedTestRule()
         val testFailure = AssertionError("primary test failure")
 
@@ -121,7 +121,7 @@ class ProjectedTestRuleTest {
     }
 
     @Test
-    fun apply_whenTestAndTeardownBothThrow_reportsBothFailures() {
+    fun whenTestAndTeardownBothThrow_reportsBothFailures() {
         val rule = ProjectedTestRule()
         val testFailure = AssertionError("primary test failure")
         val teardownFailure = RejectedExecutionException("display release failed")
@@ -138,7 +138,7 @@ class ProjectedTestRuleTest {
     }
 
     @Test
-    fun apply_whenTestAndTeardownThrowSameException_rethrowsSingleException() {
+    fun whenTestAndTeardownThrowSameException_rethrowsSingleException() {
         val rule = ProjectedTestRule()
         val failure = RejectedExecutionException("executor shut down")
         failOnDisplayRelease(failure)
@@ -152,7 +152,7 @@ class ProjectedTestRuleTest {
     }
 
     @Test
-    fun apply_whenAssumptionFailsAndTeardownThrows_reportsTestCouldNotBeSkippedAndTeardownFailure() {
+    fun whenAssumptionFailsAndTeardownThrows_reportsTestCouldNotBeSkippedAndTeardownFailure() {
         val rule = ProjectedTestRule()
         val teardownFailure = RejectedExecutionException("display release failed")
         failOnDisplayRelease(teardownFailure)
@@ -170,7 +170,7 @@ class ProjectedTestRuleTest {
     }
 
     @Test
-    fun apply_whenDisplayReleaseAndDeviceCloseThrow_reportsBothFailures() {
+    fun whenDisplayReleaseAndDeviceCloseThrow_reportsBothFailures() {
         val rule = ProjectedTestRule()
         val displayReleaseFailure = RejectedExecutionException("display release failed")
         val deviceCloseFailure = RejectedExecutionException("device close failed")
@@ -184,6 +184,34 @@ class ProjectedTestRuleTest {
         assertThat(thrown.failures)
             .containsExactly(displayReleaseFailure, deviceCloseFailure)
             .inOrder()
+        assertThat(rule.isDeviceConnected).isFalse()
+        assertThat(virtualDeviceManager.virtualDevices).isEmpty()
+    }
+
+    @Test
+    fun whenTestAndDisplayReleaseAndDeviceCloseThrow_reportsAllFailures() {
+        val rule = ProjectedTestRule()
+        val testFailure = AssertionError("primary test failure")
+        val displayReleaseFailure = RejectedExecutionException("display release failed")
+        val deviceCloseFailure = RejectedExecutionException("device close failed")
+        failOnDisplayRelease(displayReleaseFailure)
+        failOnDeviceClose(deviceCloseFailure)
+
+        // Test body throws, both teardown steps throw.
+        val thrown =
+            assertThrows(MultipleFailureException::class.java) {
+                rule.runTest { throw testFailure }
+            }
+
+        assertThat(thrown.failures).hasSize(2)
+        assertThat(thrown.failures[0]).isSameInstanceAs(testFailure)
+        assertThat(thrown.failures[1]).isInstanceOf(MultipleFailureException::class.java)
+
+        val internalThrown = thrown.failures[1] as MultipleFailureException
+        assertThat(internalThrown.failures)
+            .containsExactly(displayReleaseFailure, deviceCloseFailure)
+            .inOrder()
+
         assertThat(rule.isDeviceConnected).isFalse()
         assertThat(virtualDeviceManager.virtualDevices).isEmpty()
     }
