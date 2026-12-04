@@ -480,19 +480,20 @@ def segmentFlow (maxW maxH : Option Rat) (hArr : Arrange) (maxItems maxLines : N
   (segmentFlowLoop maxW maxH hArr.measureSpacing maxItems maxLines [] [] 0 0 0 false items).filter
     fun row => !row.isEmpty
 
-/-- Place one already-measured row of `FlowLayout` children across `selfW` at vertical offset `posY`. -/
-def placeFlowRow (hArr : Arrange) (vAlign : Align) (selfW rowH posY : Rat)
+private def placeFlowRowGo (posY stepGap curX : Rat) : List PlacedChild → List PlacedChild
+  | [] => []
+  | ch :: rest =>
+    { ch with rect := ⟨curX, posY + ch.rect.y, ch.rect.w, ch.rect.h⟩ } ::
+      placeFlowRowGo posY stepGap (curX + ch.rect.w + stepGap) rest
+
+/-- Place one already-measured row of `FlowLayout` children across `selfW` at vertical offset
+    `posY`, preserving each child's within-row cross-axis `y` offset computed by `measureLinear`
+    (so both standard `vAlign` and `alignBy` baseline offsets survive row placement). -/
+def placeFlowRow (hArr : Arrange) (selfW posY : Rat)
     (chs : List PlacedChild) : List PlacedChild :=
   let sumW := chs.foldl (fun acc ch => acc + ch.rect.w) (0 : Rat)
   let (startX, stepGap) := hArr.params selfW sumW chs.length
-  let rec go (curX : Rat) : List PlacedChild → List PlacedChild
-    | [] => []
-    | ch :: rest =>
-      let py := posY + Align.offset vAlign rowH ch.rect.h
-      let placed : PlacedChild :=
-        { ch with rect := ⟨curX, py, ch.rect.w, ch.rect.h⟩ }
-      placed :: go (curX + ch.rect.w + stepGap) rest
-  go startX chs
+  placeFlowRowGo posY stepGap startX chs
 
 /-- Unified `FlowLayout` measurement & multi-row placement. -/
 def measureFlow (hArr : Arrange) (vAlign : Align) (maxItems maxLines : Nat)
@@ -507,7 +508,7 @@ def measureFlow (hArr : Arrange) (vAlign : Align) (maxItems maxLines : Nat)
   let startY := Align.offset vAlign selfH totalH
   let rec placeAll (curY : Rat) : List PlaceResult → List PlacedChild
     | [] => []
-    | r :: rs => placeFlowRow hArr vAlign selfW r.h curY r.children ++ placeAll (curY + r.h) rs
+    | r :: rs => placeFlowRow hArr selfW curY r.children ++ placeAll (curY + r.h) rs
   { w := selfW, h := selfH, contentW := selfW, contentH := selfH,
     children := placeAll startY rowMeasures }
 
@@ -676,6 +677,148 @@ theorem ideal_flow_respects_maxItems (maxW maxH : Option Rat) (hArr : Arrange)
   have hIn := (List.mem_filter.mp hMem).1
   exact segmentFlowLoop_row_len_le maxW maxH hArr.measureSpacing maxItems maxLines items
     [] [] 0 0 0 false (fun _ h => by cases h) (by simp) row hIn
+
+private theorem placeFlowRowGo_mem (posY stepGap curX : Rat) (chs : List PlacedChild)
+    (p : PlacedChild) (hMem : p ∈ placeFlowRowGo posY stepGap curX chs) :
+    ∃ ch ∈ chs, p.id = ch.id ∧ p.rect.y = posY + ch.rect.y ∧
+      p.rect.w = ch.rect.w ∧ p.rect.h = ch.rect.h ∧ p.vis = ch.vis := by
+  induction chs generalizing curX with
+  | nil => simp [placeFlowRowGo] at hMem
+  | cons ch rest ih =>
+    simp only [placeFlowRowGo, List.mem_cons] at hMem
+    rcases hMem with rfl | hTail
+    · exact ⟨ch, List.mem_cons_self, rfl, rfl, rfl, rfl, rfl⟩
+    · rcases ih (curX + ch.rect.w + stepGap) hTail with ⟨c', hIn, hid, hy, hw, hh, hvis⟩
+      exact ⟨c', List.mem_cons_of_mem _ hIn, hid, hy, hw, hh, hvis⟩
+
+/-- **Universal `FlowLayout` Row Y-Shift Preservation**: `placeFlowRow` shifts each child's
+    within-row cross-axis `y` offset by `posY` without altering its `id`, size, or visibility. -/
+theorem ideal_flow_row_preserves_y_shift (hArr : Arrange) (selfW posY : Rat)
+    (chs : List PlacedChild) (p : PlacedChild)
+    (hMem : p ∈ placeFlowRow hArr selfW posY chs) :
+    ∃ ch ∈ chs, p.id = ch.id ∧ p.rect.y = posY + ch.rect.y ∧
+      p.rect.w = ch.rect.w ∧ p.rect.h = ch.rect.h ∧ p.vis = ch.vis := by
+  unfold placeFlowRow at hMem
+  exact placeFlowRowGo_mem posY _ _ chs p hMem
+
+private theorem placeLinearMeasured_input_mem (alignedBefore finalCross stepGap : Rat)
+    (crossAlign : Align) (curM : Rat) (ms : List (LinearInput × Rat × Rat))
+    (it : LinearInput) (pM pC m cr : Rat)
+    (hMem : (it, pM, pC, m, cr) ∈
+      placeLinearMeasured alignedBefore finalCross stepGap crossAlign curM ms) :
+    ∃ m' cr', (it, m', cr') ∈ ms := by
+  induction ms generalizing curM with
+  | nil => simp [placeLinearMeasured] at hMem
+  | cons x xs ih =>
+    rcases x with ⟨it', m', cr'⟩
+    unfold placeLinearMeasured at hMem
+    by_cases hg : it'.vis.isGone = true
+    · simp only [hg, ↓reduceIte] at hMem
+      rcases ih curM hMem with ⟨a, b, hIn⟩
+      exact ⟨a, b, List.mem_cons_of_mem _ hIn⟩
+    · simp only [hg, Bool.false_eq_true, ↓reduceIte, List.mem_cons] at hMem
+      rcases hMem with hEq | hTail
+      · rcases hEq with ⟨rfl, rfl, rfl, rfl, rfl⟩
+        exact ⟨m, cr, List.mem_cons_self⟩
+      · rcases ih (curM + m' + stepGap) hTail with ⟨a, b, hIn⟩
+        exact ⟨a, b, List.mem_cons_of_mem _ hIn⟩
+
+private theorem measureLinearFixedPass_input_mem (crossMax : Option Rat) (sp : Rat)
+    (rem : Option Rat) (inputs : List LinearInput) (x : LinearInput × Option (Rat × Rat))
+    (hMem : x ∈ (measureLinearFixedPass crossMax sp rem inputs).2) :
+    x.1 ∈ inputs := by
+  induction inputs generalizing rem with
+  | nil => simp [measureLinearFixedPass] at hMem
+  | cons it rest ih =>
+    unfold measureLinearFixedPass at hMem
+    by_cases hg : it.vis.isGone = true
+    · simp only [hg, ↓reduceIte, List.mem_cons] at hMem
+      rcases hMem with rfl | hTail
+      · exact List.mem_cons_self
+      · exact List.mem_cons_of_mem _ (ih rem hTail)
+    · simp only [hg, Bool.false_eq_true, ↓reduceIte] at hMem
+      by_cases hw : it.weight.isSome = true
+      · simp only [hw, ↓reduceIte, List.mem_cons] at hMem
+        rcases hMem with rfl | hTail
+        · exact List.mem_cons_self
+        · exact List.mem_cons_of_mem _ (ih rem hTail)
+      · simp only [hw, Bool.false_eq_true, ↓reduceIte, List.mem_cons] at hMem
+        rcases hMem with rfl | hTail
+        · exact List.mem_cons_self
+        · exact List.mem_cons_of_mem _ (ih _ hTail)
+
+private theorem measureLinearCore_input_mem (mainB crossB : AxisBounds) (arr : Arrange)
+    (crossAlign : Align) (inputs : List LinearInput)
+    (it : LinearInput) (pM pC m cr : Rat)
+    (hMem : (it, pM, pC, m, cr) ∈ (measureLinearCore mainB crossB arr crossAlign inputs).2.2) :
+    it ∈ inputs := by
+  unfold measureLinearCore at hMem
+  dsimp only at hMem
+  rcases placeLinearMeasured_input_mem _ _ _ _ _ _ _ _ _ _ _ hMem with ⟨m', cr', hIn⟩
+  rw [List.mem_map] at hIn
+  rcases hIn with ⟨⟨itx, opt⟩, hx, hEq⟩
+  have hIt : itx = it := by
+    cases opt with
+    | some p =>
+      rcases p with ⟨pm, pcr⟩
+      have hFst := congrArg Prod.fst hEq
+      exact hFst
+    | none =>
+      cases hw : itx.weight with
+      | none =>
+        simp only [hw] at hEq
+        exact congrArg Prod.fst hEq
+      | some w =>
+        rcases w with ⟨wt, fill⟩
+        simp only [hw] at hEq
+        exact congrArg Prod.fst hEq
+  subst hIt
+  exact measureLinearFixedPass_input_mem _ _ _ _ _ hx
+
+/-- **Universal `FlowLayout` Row `alignBy` Baseline Equality Law**:
+    for any flow row `row` measured by `measureLinear .horizontal` and placed at vertical offset
+    `posY` via `placeFlowRow`, any two placed children `p1, p2` whose `row` entries specify
+    `alignBy = some b1` and `alignBy = some b2` align to the exact same y-coordinate
+    (`p1.rect.y + b1 = p2.rect.y + b2`). -/
+theorem ideal_flow_alignBy_row_baselines_equal (hArr : Arrange) (vAlign : Align)
+    (selfW posY : Rat) (row : List IdealItem) (rowC : IdealConstraints)
+    (p1 p2 : PlacedChild) (b1 b2 : Rat)
+    (hMem1 : p1 ∈ placeFlowRow hArr selfW posY
+      (measureLinear .horizontal hArr vAlign row rowC).children)
+    (hMem2 : p2 ∈ placeFlowRow hArr selfW posY
+      (measureLinear .horizontal hArr vAlign row rowC).children)
+    (hb1 : ∀ it ∈ row, it.id = p1.id → it.alignBy = some b1)
+    (hb2 : ∀ it ∈ row, it.id = p2.id → it.alignBy = some b2) :
+    p1.rect.y + b1 = p2.rect.y + b2 := by
+  rcases ideal_flow_row_preserves_y_shift hArr selfW posY _ p1 hMem1 with
+    ⟨ch1, hCh1, hid1, hy1, _, _, _⟩
+  rcases ideal_flow_row_preserves_y_shift hArr selfW posY _ p2 hMem2 with
+    ⟨ch2, hCh2, hid2, hy2, _, _, _⟩
+  unfold measureLinear at hCh1 hCh2
+  dsimp only at hCh1 hCh2
+  rw [List.mem_map] at hCh1 hCh2
+  rcases hCh1 with ⟨⟨it1, pM1, pC1, m1, c1⟩, hCore1, hEq1⟩
+  rcases hCh2 with ⟨⟨it2, pM2, pC2, m2, c2⟩, hCore2, hEq2⟩
+  have hIn1 := measureLinearCore_input_mem _ _ _ _ _ _ _ _ _ _ hCore1
+  have hIn2 := measureLinearCore_input_mem _ _ _ _ _ _ _ _ _ _ hCore2
+  rw [List.mem_map] at hIn1 hIn2
+  rcases hIn1 with ⟨orig1, hOrig1, rfl⟩
+  rcases hIn2 with ⟨orig2, hOrig2, rfl⟩
+  have hId1 : orig1.id = p1.id := by
+    rw [hid1, ← hEq1]; rfl
+  have hId2 : orig2.id = p2.id := by
+    rw [hid2, ← hEq2]; rfl
+  have hA1 : (LinearInput.ofItem .horizontal orig1).alignBy = some b1 := by
+    simp [LinearInput.ofItem, hb1 orig1 hOrig1 hId1]
+  have hA2 : (LinearInput.ofItem .horizontal orig2).alignBy = some b2 := by
+    simp [LinearInput.ofItem, hb2 orig2 hOrig2 hId2]
+  have hEqBase := ideal_alignBy_baselines_equal _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+    hCore1 hCore2 hA1 hA2
+  have hY1 : ch1.rect.y = pC1 := by
+    rw [← hEq1]; rfl
+  have hY2 : ch2.rect.y = pC2 := by
+    rw [← hEq2]; rfl
+  grind
 
 /-! ## `StateLayout` Index Normalization & Z-Order Hit-Testing -/
 
