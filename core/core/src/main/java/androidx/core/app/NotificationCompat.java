@@ -1248,6 +1248,10 @@ public class NotificationCompat {
          * Creates a NotificationCompat.Builder which can be used to build a notification that is
          * equivalent to the given one, such that updates can be made to an existing notification
          * with the NotificationCompat.Builder API.
+         *
+         * @param context A {@link Context} that will be used to construct the
+         *      RemoteViews. The Context will not be held past the lifetime of this
+         *      Builder object.
          */
         @SuppressWarnings("deprecation")
         public Builder(@NonNull Context context,
@@ -6153,6 +6157,8 @@ public class NotificationCompat {
             /**
              * Creates a {@link FixedInt} instance with the specified integer value, and no unit
              * text.
+             *
+             * @param value integer value
              */
             public FixedInt(int value) {
                 this(value, /* unit= */ null);
@@ -6243,6 +6249,8 @@ public class NotificationCompat {
             /**
              * Creates a {@link FixedFloat} instance with no unit and 0 minimum and 3 maximum
              * fractional digits.
+             *
+             * @param value numeric value
              */
             public FixedFloat(float value) {
                 this(value, /* unit= */ null);
@@ -6376,6 +6384,8 @@ public class NotificationCompat {
 
             /**
              * Creates a {@link FixedText} instance with the specified text.
+             *
+             * @param value text value
              */
             public FixedText(@NonNull CharSequence value) {
                 this(value, null);
@@ -7925,6 +7935,10 @@ public class NotificationCompat {
 
         private boolean mAuthenticationRequired;
 
+        /**
+         * @param icon Small icon representing the action.
+         * @param title Title of the action.
+         */
         public Action(int icon, @Nullable CharSequence title, @Nullable PendingIntent intent) {
             this(icon == 0 ? null : IconCompat.createWithResource(null, "", icon), title, intent);
         }
@@ -7932,6 +7946,9 @@ public class NotificationCompat {
         /**
          * <strong>Note:</strong> For devices running an Android version strictly lower than API
          * level 23 this constructor only supports resource-ID based IconCompat objects.
+         *
+         * @param icon Small icon representing the action.
+         * @param title Title of the action.
          */
         public Action(@Nullable IconCompat icon, @Nullable CharSequence title,
                 @Nullable PendingIntent intent) {

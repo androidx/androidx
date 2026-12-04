@@ -24,7 +24,14 @@ import org.jspecify.annotations.NonNull;
  * objects.
  */
 public class Pair<F, S> {
+    /**
+     * The first object in the Pair
+     */
     public final F first;
+
+    /**
+     * The second object in the pair
+     */
     public final S second;
 
     /**

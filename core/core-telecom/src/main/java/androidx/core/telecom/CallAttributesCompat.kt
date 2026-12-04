@@ -75,6 +75,21 @@ public class CallAttributesCompat(
      * Constructs a [CallAttributesCompat] instance with [contactUri] set to `null` and
      * [isGroupCall] set to `false`.
      *
+     * @param displayName Display name of the person on the other end of the call
+     * @param address Address of the call. Note, this can be extended to a meeting link or a custom
+     *   scheme. On sdks 26 & 27, the address should start with the "sip:" prefix (e.g
+     *   Uri.parse("sip:")), otherwise the address will be replaced with "sip:" + packageName.
+     * @param direction The direction (Outgoing/Incoming) of the new Call
+     * @param callType Information related to data being transmitted (voice, video, etc. )
+     * @param callCapabilities Allows a package to opt into capabilities on the telecom side, on a
+     *   per-call basis
+     * @param preferredStartingCallEndpoint allows clients to specify a [CallEndpointCompat] to
+     *   start a new call on. The [preferredStartingCallEndpoint] should be a value returned from
+     *   [CallsManager.getAvailableStartingCallEndpoints]. Once the call is started, Core-Telecom
+     *   will switch to the [preferredStartingCallEndpoint] before running the [CallControlScope].
+     * @param isLogExcluded Whether this call should be excluded from the call log. This is only
+     *   applicable on sdks 36.1+. Pass null if the default platform behavior is desired or when
+     *   running on older versions.
      * @see CallAttributesCompat
      */
     @JvmOverloads
@@ -101,6 +116,30 @@ public class CallAttributesCompat(
     /**
      * Constructs a [CallAttributesCompat] instance with [isGroupCall] set to `false`.
      *
+     * @param displayName Display name of the person on the other end of the call
+     * @param address Address of the call. Note, this can be extended to a meeting link or a custom
+     *   scheme. On sdks 26 & 27, the address should start with the "sip:" prefix (e.g
+     *   Uri.parse("sip:")), otherwise the address will be replaced with "sip:" + packageName.
+     * @param direction The direction (Outgoing/Incoming) of the new Call
+     * @param callType Information related to data being transmitted (voice, video, etc. )
+     * @param callCapabilities Allows a package to opt into capabilities on the telecom side, on a
+     *   per-call basis
+     * @param preferredStartingCallEndpoint allows clients to specify a [CallEndpointCompat] to
+     *   start a new call on. The [preferredStartingCallEndpoint] should be a value returned from
+     *   [CallsManager.getAvailableStartingCallEndpoints]. Once the call is started, Core-Telecom
+     *   will switch to the [preferredStartingCallEndpoint] before running the [CallControlScope].
+     * @param isLogExcluded Whether this call should be excluded from the call log. This is only
+     *   applicable on sdks 36.1+. Pass null if the default platform behavior is desired or when
+     *   running on older versions.
+     * @param contactUri Contacts provider
+     *   ([android.provider.ContactsContract.Contacts.CONTENT_LOOKUP_URI]) or VoIP contact directory
+     *   URI used by the system dialer to look up enriched contact information. This is only
+     *   applicable on SDKs 37+ ([Build.VERSION_CODES.CINNAMON_BUN]). When non-null, the URI must
+     *   use the `content://` scheme ([android.content.ContentResolver.SCHEME_CONTENT]) with
+     *   authority `com.android.contacts` ([android.provider.ContactsContract.AUTHORITY]) for the
+     *   calling user; otherwise [CallsManager.addCall] throws an [IllegalArgumentException] on SDKs
+     *   37+. Pass null if no contact URI is associated with the call or when running on older
+     *   versions.
      * @see CallAttributesCompat
      */
     public constructor(
