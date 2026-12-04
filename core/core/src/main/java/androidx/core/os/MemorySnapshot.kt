@@ -504,18 +504,25 @@ public class MemorySnapshot private constructor(private val procStatus: ProcStat
             return "/proc/self/fd/$fd/pid_$pid/$attribute"
         }
 
-        fun findCgroupFd(fdDir: File): Int {
+        @JvmOverloads
+        fun findCgroupFd(
+            fdDir: File,
+            uid: Int = Os.getuid(),
+            cgroupRoot: String = "/sys/fs/cgroup",
+        ): Int {
             val fds = fdDir.listFiles() ?: return INVALID_C_GROUP_FD
+            val appsUidPath = "$cgroupRoot/apps/uid_$uid"
+            val systemUidPath = "$cgroupRoot/system/uid_$uid"
+            val rootUidPath = "$cgroupRoot/uid_$uid"
 
             for (fdFile in fds) {
+                val fd = fdFile.name.toIntOrNull()?.takeIf { it >= 0 } ?: continue
                 try {
-                    val target = Os.readlink(fdFile.absolutePath)
-                    if (
-                        target.startsWith("/sys/fs/cgroup/apps/uid_") ||
-                            target.startsWith("/sys/fs/cgroup/system/uid_") ||
-                            target.startsWith("/sys/fs/cgroup/uid_")
-                    ) {
-                        return fdFile.name.toInt()
+                    val target = Os.readlink(fdFile.absolutePath).trimEnd('/')
+                    if (target == appsUidPath || target == systemUidPath || target == rootUidPath) {
+                        if (OsConstants.S_ISDIR(Os.stat(fdFile.absolutePath).st_mode)) {
+                            return fd
+                        }
                     }
                 } catch (e: Exception) {
                     // Ignore
