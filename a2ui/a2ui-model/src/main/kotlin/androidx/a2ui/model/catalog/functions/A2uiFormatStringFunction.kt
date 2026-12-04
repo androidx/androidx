@@ -27,6 +27,7 @@ import androidx.a2ui.model.protocol.A2uiExecutionContext
 import androidx.a2ui.model.schema.A2uiObjectSchema
 import androidx.a2ui.model.schema.A2uiSchema
 import androidx.a2ui.model.schema.commontypes.A2uiDynamicStringSchema
+import androidx.a2ui.model.schema.internal.toJsonElement
 import androidx.annotation.RestrictTo
 import java.util.concurrent.ConcurrentHashMap
 
@@ -88,8 +89,13 @@ public class A2uiFormatStringFunction private constructor() : A2uiFunction {
                 when (part) {
                     is TemplatePart.Literal -> append(part.text)
                     is TemplatePart.Expression -> {
-                        val evaluated = executionContext.evaluatePayload(part.expressionAst) ?: ""
-                        append(evaluated.toString())
+                        val evaluated = executionContext.evaluatePayload(part.expressionAst)
+                        when (evaluated) {
+                            is Map<*, *>,
+                            is List<*>,
+                            is Array<*> -> append(evaluated.toJsonElement().toString())
+                            else -> append(evaluated?.toString().orEmpty())
+                        }
                     }
                 }
             }
