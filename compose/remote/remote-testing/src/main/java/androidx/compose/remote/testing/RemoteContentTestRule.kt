@@ -24,13 +24,10 @@ import androidx.compose.remote.creation.compose.capture.RemoteWriterEvents
 import androidx.compose.remote.creation.compose.layout.RemoteComposable
 import androidx.compose.remote.creation.profile.Profile
 import androidx.compose.remote.creation.profile.RcPlatformProfiles
-import androidx.compose.remote.player.compose.RemoteDocumentPlayer
-import androidx.compose.remote.testing.RemoteBaseContentTestRule.Creation
-import androidx.compose.remote.testing.RemoteBaseContentTestRule.Player
+import androidx.compose.remote.testing.RemoteBaseContentTester.Player
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.MutableState
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.test.ComposeUiTestConfig
 import androidx.compose.ui.test.junit4.ComposeContentTestRule
 import org.junit.rules.TestRule
 import org.junit.runner.Description
@@ -39,18 +36,24 @@ import org.junit.runners.model.Statement
 /**
  * A [TestRule] that allows you to set a Remote Compose content without the necessity to provide a
  * host for the content. The host, such as an Activity, will be created by the test rule.
- *
- * @param _composeTestRule [ComposeContentTestRule] to be used by this [TestRule].
  */
 @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
-public class RemoteContentTestRule(private val _composeTestRule: ComposeContentTestRule? = null) :
-    TestRule {
+public class RemoteContentTestRule
+private constructor(internal val remoteBaseContentTestRule: RemoteBaseContentTestRule) : TestRule {
 
-    internal val remoteBaseContentTestRule: RemoteBaseContentTestRule =
-        RemoteBaseContentTestRule(_composeTestRule)
+    public constructor() : this(RemoteBaseContentTestRule())
+
+    /**
+     * Creates a [RemoteContentTestRule] configured via [config].
+     *
+     * @param config configuration for the underlying Compose test rule
+     */
+    public constructor(config: ComposeUiTestConfig) : this(RemoteBaseContentTestRule(config))
 
     /** [ComposeContentTestRule] used by this [TestRule]. */
     public val composeTestRule: ComposeContentTestRule = remoteBaseContentTestRule.composeTestRule
+
+    internal val tester: RemoteContentTester = RemoteContentTester(composeTestRule)
 
     override fun apply(base: Statement, description: Description): Statement =
         remoteBaseContentTestRule.apply(base, description)
@@ -64,61 +67,23 @@ public class RemoteContentTestRule(private val _composeTestRule: ComposeContentT
             it()
         },
         onCoreDocumentCreated: ((CoreDocument) -> Unit)? = null,
-        player: Player = PlayerImpl,
+        player: Player = DefaultContentPlayer,
         playComposableWrapper: (@Composable (composable: @Composable () -> Unit) -> Unit) = {
             it()
         },
         composable: @RemoteComposable @Composable () -> Unit,
     ) {
-        remoteBaseContentTestRule.setContent(
-            creation =
-                CreationImpl(
-                    remoteCreationDisplayInfo = remoteCreationDisplayInfo,
-                    profile = profile,
-                    writerEvents = writerEvents,
-                    clock = clock,
-                ),
+        tester.setContent(
+            remoteCreationDisplayInfo = remoteCreationDisplayInfo,
+            profile = profile,
+            writerEvents = writerEvents,
+            clock = clock,
             creationComposableWrapper = creationComposableWrapper,
             onCoreDocumentCreated = onCoreDocumentCreated,
             player = player,
-            size =
-                Size(
-                    remoteCreationDisplayInfo.width.toFloat(),
-                    remoteCreationDisplayInfo.height.toFloat(),
-                ),
             playComposableWrapper = playComposableWrapper,
             composable = composable,
         )
-    }
-
-    private class CreationImpl(
-        private val remoteCreationDisplayInfo: RemoteCreationDisplayInfo,
-        private val profile: Profile,
-        private val writerEvents: RemoteWriterEvents,
-        private val clock: RemoteClock,
-    ) : Creation {
-        @Composable
-        override fun rememberRemoteDocument(
-            composable: @RemoteComposable @Composable (() -> Unit)
-        ): MutableState<RecordedDocument?> =
-            rememberRecordedDocument(
-                creationDisplayInfo = remoteCreationDisplayInfo,
-                profile = profile,
-                writerEvents = writerEvents,
-                clock = clock,
-                content = composable,
-            )
-    }
-
-    private object PlayerImpl : Player {
-        @Composable
-        override fun Play(document: RecordedDocument, size: Size) {
-            RemoteDocumentPlayer(
-                document = document.coreDocument,
-                documentWidth = size.width.toInt(),
-                documentHeight = size.height.toInt(),
-            )
-        }
     }
 }
 
@@ -128,5 +93,4 @@ public class RemoteContentTestRule(private val _composeTestRule: ComposeContentT
  * @return The captured hierarchy rendering as an image.
  */
 @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
-public fun RemoteContentTestRule.captureRootToImage(): ImageBitmap =
-    remoteBaseContentTestRule.captureRootToImage()
+public fun RemoteContentTestRule.captureRootToImage(): ImageBitmap = tester.captureRootToImage()

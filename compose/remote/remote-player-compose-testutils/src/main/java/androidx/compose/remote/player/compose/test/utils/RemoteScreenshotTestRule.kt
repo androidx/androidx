@@ -29,7 +29,7 @@ import androidx.compose.remote.player.core.platform.BitmapLoader
 import androidx.compose.remote.player.core.platform.TypefaceResolver
 import androidx.compose.remote.player.view.RemoteComposePlayer
 import androidx.compose.remote.testing.RecordedDocument
-import androidx.compose.remote.testing.RemoteBaseContentTestRule.Player
+import androidx.compose.remote.testing.RemoteBaseContentTester.Player
 import androidx.compose.remote.testing.RemoteContentTestRule
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.geometry.Size

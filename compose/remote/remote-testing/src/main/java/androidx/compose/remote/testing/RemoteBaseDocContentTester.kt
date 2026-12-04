@@ -35,7 +35,7 @@ import androidx.compose.ui.test.junit4.ComposeContentTestRule
 public class RemoteBaseDocContentTester
 private constructor(
     private val setHostContent: (@Composable () -> Unit) -> Unit,
-    private val captureRootNode: () -> ImageBitmap,
+    internal val captureRootNode: () -> ImageBitmap,
 ) {
 
     @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
@@ -68,14 +68,15 @@ private constructor(
         setHostContent { player.Play(coreDocument = coreDocument, size = size) }
     }
 
-    /**
-     * Captures the visual content of the root Compose node as an [ImageBitmap].
-     *
-     * @return The captured hierarchy rendering as an image.
-     */
-    public fun captureRootToImage(): ImageBitmap = captureRootNode()
-
     public interface Player {
         @Composable public fun Play(coreDocument: CoreDocument, size: Size)
     }
 }
+
+/**
+ * Captures the visual content of the root Compose node as an [ImageBitmap].
+ *
+ * @return captured hierarchy rendering as an image
+ */
+@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
+public fun RemoteBaseDocContentTester.captureRootToImage(): ImageBitmap = captureRootNode()

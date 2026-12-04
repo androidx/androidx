@@ -41,32 +41,28 @@ import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.screenshot.AndroidXScreenshotTestRule
 import org.junit.Rule
 import org.junit.Test
-import org.junit.rules.RuleChain
 import org.junit.runner.RunWith
 
 /**
- * Verify that a [RemoteContentTestRule] and [RemoteDocContentTester] can be used together in the
- * same test, sharing the same instance of [ComposeContentTestRule].
+ * Verify that [RemoteContentTester] and [RemoteDocContentTester] can be used together in the same
+ * test, sharing the same instance of [ComposeContentTestRule].
  */
 @MediumTest
 @SdkSuppress(minSdkVersion = 35, maxSdkVersion = 35)
 @RunWith(AndroidJUnit4::class)
 class RemoteSharedTestRuleScreenshotTest {
-    private val composeTestRule: ComposeContentTestRule = createComposeRule()
-    private val remoteContentTestRule = RemoteContentTestRule(composeTestRule)
+    @get:Rule val composeTestRule: ComposeContentTestRule = createComposeRule()
+    private val remoteContentTester = RemoteContentTester(composeTestRule)
     private val remoteDocContentTester = RemoteDocContentTester(composeTestRule)
 
     @get:Rule val screenshotRule = AndroidXScreenshotTestRule(SCREENSHOT_GOLDEN_DIRECTORY)
     @get:Rule val goldenScreenshotNameTestRule = GoldenScreenshotNameTestRule()
 
-    @get:Rule
-    val ruleChain: RuleChain = RuleChain.outerRule(remoteContentTestRule).around(composeTestRule)
-
     private val context = InstrumentationRegistry.getInstrumentation().targetContext
 
     @Test
     fun content() {
-        remoteContentTestRule.setContent(createRemoteCreationDisplayInfo(context)) {
+        remoteContentTester.setContent(createRemoteCreationDisplayInfo(context)) {
             val text = remember { MutableRemoteString("Initial") }
             RemoteBox(
                 modifier = RemoteModifier.fillMaxSize().background(Color.White.rc),
@@ -76,7 +72,7 @@ class RemoteSharedTestRuleScreenshotTest {
             }
         }
 
-        val screenshotBefore = remoteContentTestRule.captureRootToImage()
+        val screenshotBefore = remoteContentTester.captureRootToImage()
         screenshotBefore.assertAgainstGolden(screenshotRule, goldenScreenshotNameTestRule.getName())
     }
 

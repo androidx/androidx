@@ -38,9 +38,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 
 /**
- * A Remote Compose document recorded by a [RemoteBaseContentTestRule.Creation] and played by a
- * [RemoteBaseContentTestRule.Player], or captured by
- * [RemoteCaptureTestRule.captureRecordedDocument].
+ * A Remote Compose document recorded by a [RemoteBaseContentTester.Creation] and played by a
+ * [RemoteBaseContentTester.Player], or captured by [RemoteCaptureTestRule.captureRecordedDocument].
  *
  * [CoreDocument] does not retain its serialized bytes, and re-serializing its inflated operations
  * does not round-trip, so players that render from the serialized document should use [bytes].
@@ -63,7 +62,7 @@ public class RecordedDocument(
 }
 
 /**
- * Captures [content] into a [RecordedDocument], for use by [RemoteBaseContentTestRule.Creation]
+ * Captures [content] into a [RecordedDocument], for use by [RemoteBaseContentTester.Creation]
  * implementations.
  *
  * @param onCreate Called with the recorded document before it is set on the returned state.

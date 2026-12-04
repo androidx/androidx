@@ -34,6 +34,7 @@ import androidx.compose.remote.player.compose.test.utils.ComposableWrappers
 import androidx.compose.remote.player.core.state.StateUpdater
 import androidx.compose.remote.testing.RecordedDocument
 import androidx.compose.remote.testing.RemoteBaseContentTestRule
+import androidx.compose.remote.testing.RemoteBaseContentTester
 import androidx.compose.remote.testing.rememberRecordedDocument
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.MutableState
@@ -115,7 +116,7 @@ class RcPlayerTestRule(val baseRule: RemoteBaseContentTestRule = RemoteBaseConte
 
         baseRule.setContent(
             creation =
-                object : RemoteBaseContentTestRule.Creation {
+                object : RemoteBaseContentTester.Creation {
                     @Composable
                     override fun rememberRemoteDocument(
                         composable: @RemoteComposable @Composable () -> Unit
@@ -128,7 +129,7 @@ class RcPlayerTestRule(val baseRule: RemoteBaseContentTestRule = RemoteBaseConte
                     }
                 },
             player =
-                object : RemoteBaseContentTestRule.Player {
+                object : RemoteBaseContentTester.Player {
                     @Composable
                     override fun Play(document: RecordedDocument, size: Size) {
                         RcPlayer(
