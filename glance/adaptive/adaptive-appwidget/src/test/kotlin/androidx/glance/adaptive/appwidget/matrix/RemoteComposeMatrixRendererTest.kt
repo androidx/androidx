@@ -27,6 +27,7 @@ import androidx.compose.remote.core.operations.ColorTheme
 import androidx.compose.remote.core.operations.layout.modifiers.HostActionOperation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.glance.adaptive.appwidget.R
 import androidx.glance.adaptive.appwidget.components.RenderedDocument
 import androidx.glance.adaptive.appwidget.components.TEST_VECTOR_GLYPH
 import androidx.glance.adaptive.appwidget.components.captureAndRender
@@ -695,6 +696,21 @@ class RemoteComposeMatrixRendererTest {
         trailingOnlyRendered.resize(widthDp = 110, heightDp = 176)
         assertThat(trailingOnlyRendered.semanticsDescriptions()).isEmpty()
         assertThat(cardColumn.layoutChildren()).hasSize(1)
+    }
+
+    @Test
+    fun bulb_listFallbackVector_rendersInRemoteCompose() = runTest {
+        val bulb =
+            MatrixBulbContent(
+                component =
+                    IconButton(
+                        icon = R.drawable.glance_adaptive_appwidget_ic_list_fallback,
+                        contentDescription = "Standup",
+                    )
+            )
+        val rendered =
+            render(bulb, Dimensions(56, 56), surface = AppWidgetSurface.MOBILE_LOCK_SCREEN)
+        assertThat(rendered.captured.bytes).isNotEmpty()
     }
 
     private suspend fun render(
