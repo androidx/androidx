@@ -18,7 +18,6 @@ package androidx.build.buildInfo
 
 import androidx.build.AndroidXExtension
 import androidx.build.AndroidXMultiplatformExtension
-import androidx.build.LibraryGroup
 import androidx.build.PlatformGroup
 import androidx.build.PlatformIdentifier
 import androidx.build.addToBuildOnServer
@@ -213,7 +212,7 @@ abstract class CreateLibraryBuildInfoFileTask : DefaultTask() {
 
         fun setup(
             project: Project,
-            mavenGroup: LibraryGroup?,
+            groupIdRequiresSameVersion: Provider<Boolean>,
             variant: VariantPublishPlan,
             shaProvider: Provider<String>,
             shouldPublishDocs: Provider<Boolean>,
@@ -244,7 +243,7 @@ abstract class CreateLibraryBuildInfoFileTask : DefaultTask() {
                     )
                 )
                 task.commit.set(shaProvider)
-                task.groupIdRequiresSameVersion.set(mavenGroup?.requireSameVersion ?: false)
+                task.groupIdRequiresSameVersion.set(groupIdRequiresSameVersion)
                 task.projectZipPath.set(project.getProjectZipPath())
 
                 // Note:
@@ -418,12 +417,10 @@ fun Project.addCreateLibraryBuildInfoFileTasks(
                     createTaskForComponent(
                         anchorTask = anchorTask,
                         pub = mavenPub,
-                        libraryGroup =
-                            if (androidXExtension.projectDirectlySpecifiesMavenVersion) {
-                                androidXExtension.mavenGroup?.copy(requireSameVersion = false)
-                            } else {
-                                androidXExtension.mavenGroup
-                            },
+                        groupIdRequiresSameVersion =
+                            androidXExtension.mavenVersion
+                                .map { false }
+                                .orElse(androidXExtension.mavenGroup?.requireSameVersion ?: false),
                         // `mavenPub.artifactId` is a var annotated @ToBeReplacedByLazyProperty
                         // It may not yet be set to the right value at configuration time, so wrap
                         // it in a provider.
@@ -445,7 +442,7 @@ fun Project.addCreateLibraryBuildInfoFileTasks(
 private fun Project.createTaskForComponent(
     anchorTask: TaskProvider<Task>,
     pub: ProjectComponentPublication,
-    libraryGroup: LibraryGroup?,
+    groupIdRequiresSameVersion: Provider<Boolean>,
     artifactId: Provider<String>,
     shouldPublishDocs: Provider<Boolean>,
     isKmp: Boolean,
@@ -458,7 +455,7 @@ private fun Project.createTaskForComponent(
     val task =
         createBuildInfoTask(
             pub = pub,
-            libraryGroup = libraryGroup,
+            groupIdRequiresSameVersion = groupIdRequiresSameVersion,
             artifactId = artifactId,
             shaProvider = getHeadShaProvider(),
             shouldPublishDocs = shouldPublishDocs,
@@ -476,7 +473,7 @@ private fun Project.createTaskForComponent(
 
 private fun Project.createBuildInfoTask(
     pub: ProjectComponentPublication,
-    libraryGroup: LibraryGroup?,
+    groupIdRequiresSameVersion: Provider<Boolean>,
     artifactId: Provider<String>,
     shaProvider: Provider<String>,
     shouldPublishDocs: Provider<Boolean>,
@@ -492,7 +489,7 @@ private fun Project.createBuildInfoTask(
 
     return CreateLibraryBuildInfoFileTask.setup(
         project = project,
-        mavenGroup = libraryGroup,
+        groupIdRequiresSameVersion = groupIdRequiresSameVersion,
         variant =
             VariantPublishPlan(
                 artifactId = artifactId,

@@ -21,7 +21,6 @@ import com.android.build.api.variant.HasAndroidTest
 import groovy.lang.Closure
 import java.io.File
 import javax.inject.Inject
-import org.gradle.api.GradleException
 import org.gradle.api.Project
 import org.gradle.api.attributes.plugin.GradlePluginApiVersion
 import org.gradle.api.configuration.BuildFeatures
@@ -50,15 +49,16 @@ abstract class AndroidXExtension(
     private val headShaProvider: () -> Provider<String>,
     private val configureAarAsJarForConfigurationDelegate: (String) -> Unit,
     private val libraryGroupFromPathProvider: (String, MutableList<String>?) -> LibraryGroup?,
+    private val coordinates: ProjectCoordinates,
 ) : ExtensionAware, AndroidXConfiguration {
     val mavenGroup: LibraryGroup?
+        get() = coordinates.libraryGroup
+
     val deviceTests = DeviceTests.register(project.extensions)
 
     init {
-        // Always set a known default based on project path. see: b/302183954
-        project.group = defaultGroupOf(project.path)
-        mavenGroup = chooseLibraryGroup()
-        chooseProjectVersion()
+        project.group = coordinates.group
+        coordinates.publishedVersion?.let { project.version = it }
     }
 
     @get:Inject abstract val buildFeatures: BuildFeatures
@@ -77,19 +77,14 @@ abstract class AndroidXExtension(
     /**
      * Maven version of the library.
      *
-     * Note that, setting this is an error if the library group sets an atomic version.
+     * - Set it in build.gradle as `mavenVersion = LibraryVersions.X`. Other projects read it from
+     *   there without configuring this one.
+     * - Setting it is an error if [mavenGroup] has an atomic version, except for 1.0.0 alphas.
      */
-    var mavenVersion: Version? = null
-        set(value) {
-            field = value
-            chooseProjectVersion()
-        }
-
-    var projectDirectlySpecifiesMavenVersion: Boolean = false
-        private set
+    abstract val mavenVersion: Property<Version>
 
     fun getOtherProjectsInSameGroup(): List<IncludedProject> {
-        val ourGroup = chooseLibraryGroup() ?: return listOf()
+        val ourGroup = mavenGroup ?: return listOf()
         val otherProjectsInSameGroup =
             allPossibleProjects.get().filter { otherProject ->
                 if (otherProject.gradlePath == project.path) {
@@ -104,54 +99,13 @@ abstract class AndroidXExtension(
     /** Returns a string explaining the value of mavenGroup */
     fun explainMavenGroup(): List<String> {
         val explanationBuilder = mutableListOf<String>()
-        chooseLibraryGroup(explanationBuilder)
+        libraryGroupFromPathProvider(project.path, explanationBuilder)
         return explanationBuilder
     }
 
-    private fun chooseLibraryGroup(explanationBuilder: MutableList<String>? = null): LibraryGroup? {
-        return libraryGroupFromPathProvider(project.path, explanationBuilder)
-    }
-
-    private fun chooseProjectVersion() {
-        val version: Version
-        val group: String? = mavenGroup?.group
-        val groupVersion: Version? = mavenGroup?.atomicGroupVersion
-        val mavenVersion: Version? = mavenVersion
-        if (mavenVersion != null) {
-            projectDirectlySpecifiesMavenVersion = true
-            if (groupVersion != null && !isGroupVersionOverrideAllowed(mavenVersion)) {
-                throw GradleException(
-                    "Cannot set mavenVersion (" +
-                        mavenVersion +
-                        ") for a project (" +
-                        project +
-                        ") whose mavenGroup already specifies forcedVersion (" +
-                        groupVersion +
-                        ")"
-                )
-            } else {
-                verifyVersionFormat(mavenVersion)
-                version = mavenVersion
-            }
-        } else {
-            projectDirectlySpecifiesMavenVersion = false
-            if (groupVersion != null) {
-                verifyVersionFormat(groupVersion)
-                version = groupVersion
-            } else {
-                return
-            }
-        }
-        if (group != null) {
-            project.group = group
-        }
-        project.version = if (isSnapshotBuild()) version.copy(preRelease = "SNAPSHOT") else version
-        versionIsSet = true
-    }
-
     /** Whether the version for this artifact has been set */
-    var versionIsSet = false
-        private set
+    val versionIsSet: Boolean
+        get() = coordinates !is ProjectCoordinates.Unversioned
 
     /** Description for this artifact to use in .pom files */
     abstract val description: Property<String>

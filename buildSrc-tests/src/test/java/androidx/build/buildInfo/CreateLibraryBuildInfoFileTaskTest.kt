@@ -329,7 +329,7 @@ class CreateLibraryBuildInfoFileTaskTest {
                             CreateLibraryBuildInfoFileTaskKt.createBuildInfoTask(
                                 project,
                                 mavenPub,
-                                null,
+                                project.provider { false },
                                 project.provider { mavenPub.artifactId },
                                 project.provider { "fakeSha" },
                                 project.provider { false }, // shouldPublishDocs
@@ -398,7 +398,7 @@ class CreateLibraryBuildInfoFileTaskTest {
                             CreateLibraryBuildInfoFileTaskKt.createBuildInfoTask(
                                 project,
                                 it,
-                                null,
+                                project.provider { false },
                                 project.provider { artifactId },
                                 project.provider { "fakeSha" },
                                 project.provider { false },
@@ -463,7 +463,7 @@ class CreateLibraryBuildInfoFileTaskTest {
                             CreateLibraryBuildInfoFileTaskKt.createBuildInfoTask(
                                 project,
                                 it,
-                                null,
+                                project.provider { false },
                                 project.provider { artifactId },
                                 project.provider { "fakeSha" },
                                 project.provider { false },
@@ -524,7 +524,7 @@ class CreateLibraryBuildInfoFileTaskTest {
                             CreateLibraryBuildInfoFileTaskKt.createBuildInfoTask(
                                 project,
                                 it,
-                                null,
+                                project.provider { false },
                                 project.provider { artifactId },
                                 project.provider { "fakeSha" },
                                 project.provider { false },
@@ -591,7 +591,7 @@ class CreateLibraryBuildInfoFileTaskTest {
                             CreateLibraryBuildInfoFileTaskKt.createBuildInfoTask(
                                 project,
                                 it,
-                                null,
+                                project.provider { false },
                                 project.provider { artifactId },
                                 project.provider { "fakeSha" },
                                 project.provider { false }, // shouldPublishDocs
