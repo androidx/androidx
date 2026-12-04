@@ -750,41 +750,35 @@ class BackHandlingSpatialPanelsTest {
         InstrumentationRegistry.getInstrumentation().waitForIdleSync()
         val packageName = InstrumentationRegistry.getInstrumentation().targetContext.packageName
         val taskId = composeTestRule.activity.taskId
-        return checkNotNull(
-            waitForSpatialScene(
-                description = "$expectedCount visible panel nodes in CPM spatial scene",
-                timeout = 10.seconds,
-                select = { scene ->
-                    val task =
-                        scene.findTaskById(taskId)
-                            ?: scene.tasks
-                                .filter { it.packageName == packageName }
-                                .maxByOrNull { it.taskId }
-                    task?.let(::visiblePanelsForTask)
-                },
-                until = { panels ->
-                    panels != null &&
-                        panels.size == expectedCount &&
-                        (!requireMovable || panels.any { it.isMovable })
-                },
-            )
-        )
+        return waitForSpatialScene(
+            description = "$expectedCount visible panel nodes in CPM spatial scene",
+            timeout = 10.seconds,
+        ) { scene ->
+            val task =
+                scene.findTaskById(taskId)
+                    ?: scene.tasks
+                        .filter { it.packageName == packageName }
+                        .maxByOrNull { it.taskId }
+                    ?: return@waitForSpatialScene null
+            val panels = visiblePanelsForTask(task)
+            panels.takeIf {
+                it.size == expectedCount && (!requireMovable || it.any { node -> node.isMovable })
+            }
+        }
     }
 
     private fun visiblePanelsForTask(task: SnapshotXrSpace): List<SnapshotXrSpace> =
         task.windowLeashes
             .filter {
                 (it.isEmbeddedWindowLeash || it.isActivityWindowLeash) &&
-                    it.isVisible &&
-                    it.effectiveSurfaceBoundsInMeters != null &&
-                    it.worldExtents != null
+                    it.isRendered &&
+                    it.effectiveSurfaceBoundsInMeters != null
             }
             .ifEmpty {
                 task.findNodes {
                     it.name.startsWith("ViewPanel") &&
-                        it.isVisible &&
-                        it.effectiveSurfaceBoundsInMeters != null &&
-                        it.worldExtents != null
+                        it.isRendered &&
+                        it.effectiveSurfaceBoundsInMeters != null
                 }
             }
 

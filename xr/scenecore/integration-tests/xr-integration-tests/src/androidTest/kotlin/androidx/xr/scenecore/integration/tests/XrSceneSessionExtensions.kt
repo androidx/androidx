@@ -48,7 +48,9 @@ import androidx.xr.scenecore.SpatialCapability
 import androidx.xr.scenecore.SpatialEnvironment
 import androidx.xr.scenecore.SurfaceEntity
 import androidx.xr.scenecore.scene
+import androidx.xr.testutils.SnapshotXrSpace
 import androidx.xr.testutils.XrSessionRule
+import androidx.xr.testutils.waitForSpatialTask
 import androidx.xr.testutils.waitUntil
 import com.google.common.truth.Truth.assertThat
 import com.google.common.truth.Truth.assertWithMessage
@@ -289,3 +291,23 @@ internal fun SurfaceEntity.renderSolidColorFrame(
         surface.unlockCanvasAndPost(canvas)
     }
 }
+
+/**
+ * Waits until [hostActivity] transitions into Home Space and settles with a rendered main window
+ * leash, returning that rendered [SnapshotXrSpace].
+ */
+internal fun waitForHomeSpaceTaskNode(
+    hostActivity: Activity,
+    timeout: Duration = SPACE_MODE_TIMEOUT,
+): SnapshotXrSpace =
+    waitForSpatialTask(
+        description = "settled Home Space task with rendered main window leash for $hostActivity",
+        activity = hostActivity,
+        timeout = timeout,
+    ) { task ->
+        if (!task.isFullSpace && task.isSettled(requireFullSpace = false)) {
+            task.mainWindowLeash?.takeIf { it.isRendered }
+        } else {
+            null
+        }
+    }

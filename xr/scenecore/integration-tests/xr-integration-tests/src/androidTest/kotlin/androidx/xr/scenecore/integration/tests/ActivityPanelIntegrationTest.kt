@@ -62,12 +62,12 @@ import androidx.xr.scenecore.SpatialCapability
 import androidx.xr.scenecore.scene
 import androidx.xr.testutils.SnapshotXrSpace
 import androidx.xr.testutils.XrDeviceTest
-import androidx.xr.testutils.captureSpatialScene
 import androidx.xr.testutils.createXrSessionRule
 import androidx.xr.testutils.performSpatialInteraction
 import androidx.xr.testutils.resetSpatialInteraction
-import androidx.xr.testutils.waitForSpatialScene
+import androidx.xr.testutils.waitForSpatialTask
 import androidx.xr.testutils.waitUntil
+import androidx.xr.testutils.waitUntilSpatialTask
 import com.google.common.truth.Truth.assertThat
 import com.google.common.truth.Truth.assertWithMessage
 import java.util.concurrent.atomic.AtomicInteger
@@ -204,14 +204,14 @@ class ActivityPanelIntegrationTest {
 
             panel.setEnabled(false)
             assertThat(panel.isEnabled(includeParents = false)).isFalse()
-            waitForSpatialScene(
+            waitUntilSpatialTask(
                 description = "disabled ActivityPanel hidden in CPM",
+                activity = hostActivity,
                 timeout = SCENE_TIMEOUT,
-                select = { scene ->
-                    scene.findTaskByActivity(hostActivity)?.findNode { it.name == TEST_PANEL_NAME }
-                },
-                until = { node -> node == null || !node.isVisible },
-            )
+            ) { task ->
+                val node = task.findNode { it.name == TEST_PANEL_NAME }
+                node == null || !node.isVisible
+            }
 
             panel.setEnabled(true)
             assertThat(panel.isEnabled(includeParents = false)).isTrue()
@@ -228,55 +228,40 @@ class ActivityPanelIntegrationTest {
             assertThat(panel.addComponent(resizable)).isTrue()
 
             val expectedLocalDelta = UPDATED_POSE.translation - INITIAL_POSE.translation
-            var configuredNodeRef: SnapshotXrSpace? = null
-            var configuredActivitySpaceRef: SnapshotXrSpace? = null
-            waitUntil(
-                "CPM reflects configured ActivityPanel visibility, capabilities, bounds, and pose",
-                timeout = SCENE_TIMEOUT,
-            ) {
-                val scene = captureSpatialScene()
-                val task = scene.findTaskByActivity(hostActivity)
-                val candidate = task?.findNode {
-                    it.name == TEST_PANEL_NAME &&
-                        it.isVisible &&
-                        it.isActivityWindowLeash &&
-                        it.isMovable &&
-                        it.isResizable &&
-                        it.worldExtents != null
-                }
-                val activitySpaceCandidate = task?.findNodeByName(ACTIVITY_SPACE_NODE_NAME)
-                val boundsMeters = candidate?.effectiveSurfaceBoundsInMeters
-                val boundsMatches =
-                    boundsMeters != null &&
+            val (configuredNode, configuredActivitySpace) =
+                waitForSpatialTask(
+                    description =
+                        "CPM reflects configured ActivityPanel visibility, capabilities, bounds, and pose",
+                    activity = hostActivity,
+                    timeout = SCENE_TIMEOUT,
+                ) { task ->
+                    val candidate =
+                        task.findNode {
+                            it.name == TEST_PANEL_NAME &&
+                                it.isActivityWindowLeash &&
+                                it.isMovable &&
+                                it.isResizable &&
+                                it.isRendered
+                        } ?: return@waitForSpatialTask null
+                    val activitySpaceCandidate =
+                        task.findNodeByName(ACTIVITY_SPACE_NODE_NAME)
+                            ?: return@waitForSpatialTask null
+                    val boundsMeters =
+                        candidate.effectiveSurfaceBoundsInMeters ?: return@waitForSpatialTask null
+                    val boundsMatches =
                         abs(boundsMeters.x - UPDATED_METRIC_SIZE.width) <= WORLD_DELTA_TOLERANCE &&
-                        abs(boundsMeters.y - UPDATED_METRIC_SIZE.height) <= WORLD_DELTA_TOLERANCE
-                val positionSettled =
-                    if (candidate != null && activitySpaceCandidate != null) {
-                        val candidateDelta =
-                            activitySpaceCandidate.transformPointFromWorld(candidate.position) -
-                                initialLocalPos
+                            abs(boundsMeters.y - UPDATED_METRIC_SIZE.height) <=
+                                WORLD_DELTA_TOLERANCE
+                    if (!boundsMatches) return@waitForSpatialTask null
+                    val candidateDelta =
+                        activitySpaceCandidate.transformPointFromWorld(candidate.position) -
+                            initialLocalPos
+                    val positionSettled =
                         abs(candidateDelta.x - expectedLocalDelta.x) <= WORLD_DELTA_TOLERANCE &&
                             abs(candidateDelta.y - expectedLocalDelta.y) <= WORLD_DELTA_TOLERANCE &&
                             abs(candidateDelta.z - expectedLocalDelta.z) <= WORLD_DELTA_TOLERANCE
-                    } else {
-                        false
-                    }
-                if (
-                    candidate != null &&
-                        activitySpaceCandidate != null &&
-                        boundsMatches &&
-                        positionSettled
-                ) {
-                    configuredNodeRef = candidate
-                    configuredActivitySpaceRef = activitySpaceCandidate
-                    true
-                } else {
-                    false
+                    if (positionSettled) candidate to activitySpaceCandidate else null
                 }
-            }
-
-            val configuredNode = checkNotNull(configuredNodeRef)
-            val configuredActivitySpace = checkNotNull(configuredActivitySpaceRef)
             assertThat(configuredNode.isVisible).isTrue()
             assertThat(configuredNode.isMovable).isTrue()
             assertThat(configuredNode.isResizable).isTrue()
@@ -370,21 +355,21 @@ class ActivityPanelIntegrationTest {
             assertThat(homeCapabilities).doesNotContain(SpatialCapability.EMBED_ACTIVITY)
 
             val homeTask =
-                checkNotNull(
-                    waitForSpatialScene(
-                        description =
-                            "Home Space hides embedded ActivityPanel and embedded window leashes",
-                        timeout = SCENE_TIMEOUT,
-                        select = { scene -> scene.findTaskByActivity(hostActivity) },
-                        until = { task ->
-                            task != null &&
-                                !task.isFullSpace &&
-                                task.activityWindowLeashes.none { it.isVisible } &&
-                                task.embeddedWindowLeashes.none { it.isVisible } &&
-                                task.findNode { it.name == TEST_PANEL_NAME && it.isVisible } == null
-                        },
-                    )
-                )
+                waitForSpatialTask(
+                    description =
+                        "Home Space hides embedded ActivityPanel and embedded window leashes",
+                    activity = hostActivity,
+                    timeout = SCENE_TIMEOUT,
+                ) { task ->
+                    task.takeIf {
+                        !it.isFullSpace &&
+                            it.activityWindowLeashes.none { leash -> leash.isVisible } &&
+                            it.embeddedWindowLeashes.none { leash -> leash.isVisible } &&
+                            it.findNode { node ->
+                                node.name == TEST_PANEL_NAME && node.isVisible
+                            } == null
+                    }
+                }
             assertThat(homeTask.activityWindowLeashes.none { it.isVisible }).isTrue()
             assertThat(homeTask.embeddedWindowLeashes.none { it.isVisible }).isTrue()
 
@@ -502,46 +487,38 @@ class ActivityPanelIntegrationTest {
                 )
                 .isNotNull()
 
-            var destNodeRef: SnapshotXrSpace? = null
-            var destActivitySpaceRef: SnapshotXrSpace? = null
-            var sourceNodeAfterRef: SnapshotXrSpace? = null
-            waitUntil(
-                "Destination ActivityPanel receives embedded activity surface and source releases it",
-                timeout = SCENE_TIMEOUT,
-            ) {
-                val scene = captureSpatialScene()
-                val task = scene.findTaskByActivity(hostActivity)
-                val destCandidate = task?.findNode {
-                    it.name == "${TEST_PANEL_NAME}_destination" &&
-                        it.isVisible &&
-                        it.worldExtents != null &&
-                        it.isActivityWindowLeash &&
-                        it.primarySurfaceNode != null
+            val (destNode, destActivitySpace, sourceNodeAfter) =
+                waitForSpatialTask(
+                    description =
+                        "Destination ActivityPanel receives embedded activity surface and source releases it",
+                    activity = hostActivity,
+                    timeout = SCENE_TIMEOUT,
+                ) { task ->
+                    val destCandidate =
+                        task.findNode {
+                            it.name == "${TEST_PANEL_NAME}_destination" &&
+                                it.isRendered &&
+                                it.isActivityWindowLeash &&
+                                it.primarySurfaceNode != null
+                        } ?: return@waitForSpatialTask null
+                    val sourceAfterCandidate =
+                        task.findNode { it.name == "${TEST_PANEL_NAME}_source" }
+                            ?: return@waitForSpatialTask null
+                    val activitySpaceCandidate =
+                        task.findNodeByName(ACTIVITY_SPACE_NODE_NAME)
+                            ?: return@waitForSpatialTask null
+                    if (sourceAfterCandidate.primarySurfaceNode == null) {
+                        Triple(destCandidate, activitySpaceCandidate, sourceAfterCandidate)
+                    } else {
+                        null
+                    }
                 }
-                val sourceAfterCandidate = task?.findNode { it.name == "${TEST_PANEL_NAME}_source" }
-                val activitySpaceCandidate = task?.findNodeByName(ACTIVITY_SPACE_NODE_NAME)
-                if (
-                    destCandidate != null &&
-                        activitySpaceCandidate != null &&
-                        sourceAfterCandidate != null &&
-                        sourceAfterCandidate.primarySurfaceNode == null
-                ) {
-                    destNodeRef = destCandidate
-                    destActivitySpaceRef = activitySpaceCandidate
-                    sourceNodeAfterRef = sourceAfterCandidate
-                    true
-                } else {
-                    false
-                }
-            }
 
-            val destNode = checkNotNull(destNodeRef)
-            val destActivitySpace = checkNotNull(destActivitySpaceRef)
             assertThat(destNode.isVisible).isTrue()
             assertThat(destNode.isActivityWindowLeash).isTrue()
             assertThat(destNode.primarySurfaceNode).isNotNull()
             assertWithMessage("Source ActivityPanel must release its embedded activity surface")
-                .that(sourceNodeAfterRef?.primarySurfaceNode)
+                .that(sourceNodeAfter.primarySurfaceNode)
                 .isNull()
             val destLocalPos = destActivitySpace.transformPointFromWorld(destNode.position)
             assertVector3(
@@ -775,54 +752,42 @@ class ActivityPanelIntegrationTest {
             activityPanel.setPose(UPDATED_POSE, Space.PARENT)
 
             val expectedLocalDelta = UPDATED_POSE.translation - INITIAL_POSE.translation
-            var updatedNode: SnapshotXrSpace? = null
-            var updatedActivitySpace: SnapshotXrSpace? = null
-            waitUntil(
-                "CPM scene node reflects updated ActivityPanel sizeInPixels and pose",
-                timeout = SCENE_TIMEOUT,
-            ) {
-                val scene = captureSpatialScene()
-                val task = scene.findTaskByActivity(hostActivity)
-                val candidate = task?.findNode { it.name == TEST_PANEL_NAME && it.isVisible }
-                val candidateBounds = candidate?.effectiveSurfaceBoundsInPixels
-                val candidateExtents = candidate?.worldExtents
-                val activitySpaceCandidate = task?.findNodeByName(ACTIVITY_SPACE_NODE_NAME)
-                val boundsMatches =
-                    candidateBounds != null &&
-                        abs(candidateBounds.x - UPDATED_PIXEL_SIZE.width) <= PIXEL_TOLERANCE &&
-                        abs(candidateBounds.y - UPDATED_PIXEL_SIZE.height) <= PIXEL_TOLERANCE
-                val extentsGrew =
-                    candidateExtents != null &&
-                        candidateExtents.x > initialExtents.x &&
-                        candidateExtents.y > initialExtents.y
-                val positionSettled =
-                    if (candidate != null && activitySpaceCandidate != null) {
-                        val candidateDelta =
-                            activitySpaceCandidate.transformPointFromWorld(candidate.position) -
-                                initialLocalPos
+            val (settledUpdatedNode, settledActivitySpace) =
+                waitForSpatialTask(
+                    description =
+                        "CPM scene node reflects updated ActivityPanel sizeInPixels and pose",
+                    activity = hostActivity,
+                    timeout = SCENE_TIMEOUT,
+                ) { task ->
+                    val candidate =
+                        task.findNode { it.name == TEST_PANEL_NAME && it.isVisible }
+                            ?: return@waitForSpatialTask null
+                    val candidateBounds = candidate.effectiveSurfaceBoundsInPixels
+                    val candidateExtents = candidate.worldExtents
+                    val activitySpaceCandidate =
+                        task.findNodeByName(ACTIVITY_SPACE_NODE_NAME)
+                            ?: return@waitForSpatialTask null
+                    val boundsMatches =
+                        candidateBounds != null &&
+                            abs(candidateBounds.x - UPDATED_PIXEL_SIZE.width) <= PIXEL_TOLERANCE &&
+                            abs(candidateBounds.y - UPDATED_PIXEL_SIZE.height) <= PIXEL_TOLERANCE
+                    val extentsGrew =
+                        candidateExtents != null &&
+                            candidateExtents.x > initialExtents.x &&
+                            candidateExtents.y > initialExtents.y
+                    val candidateDelta =
+                        activitySpaceCandidate.transformPointFromWorld(candidate.position) -
+                            initialLocalPos
+                    val positionSettled =
                         abs(candidateDelta.x - expectedLocalDelta.x) <= WORLD_DELTA_TOLERANCE &&
                             abs(candidateDelta.y - expectedLocalDelta.y) <= WORLD_DELTA_TOLERANCE &&
                             abs(candidateDelta.z - expectedLocalDelta.z) <= WORLD_DELTA_TOLERANCE
+                    if (boundsMatches && extentsGrew && positionSettled) {
+                        candidate to activitySpaceCandidate
                     } else {
-                        false
+                        null
                     }
-                if (
-                    candidate != null &&
-                        activitySpaceCandidate != null &&
-                        boundsMatches &&
-                        extentsGrew &&
-                        positionSettled
-                ) {
-                    updatedNode = candidate
-                    updatedActivitySpace = activitySpaceCandidate
-                    true
-                } else {
-                    false
                 }
-            }
-
-            val settledUpdatedNode = checkNotNull(updatedNode)
-            val settledActivitySpace = checkNotNull(updatedActivitySpace)
             val updatedBoundsPx = checkNotNull(settledUpdatedNode.effectiveSurfaceBoundsInPixels)
             assertThat(updatedBoundsPx.x)
                 .isWithin(PIXEL_TOLERANCE)
@@ -873,56 +838,37 @@ class ActivityPanelIntegrationTest {
         return embedded
     }
 
-    private fun waitForMainPanelNode(hostActivity: ComponentActivity): SnapshotXrSpace {
-        var found: SnapshotXrSpace? = null
-        waitUntil("Main panel SpatialNode is visible with extents", timeout = SCENE_TIMEOUT) {
-            val scene = captureSpatialScene()
-            val task = scene.findTaskByActivity(hostActivity)
-            val candidate =
-                task?.taskWindowLeash?.takeIf { it.isVisible && it.worldExtents != null }
-                    ?: task?.topLevelWindowLeashes?.firstOrNull {
-                        it.isVisible && it.worldExtents != null
-                    }
-            if (candidate != null) {
-                found = candidate
-                true
-            } else {
-                false
-            }
+    private fun waitForMainPanelNode(hostActivity: ComponentActivity): SnapshotXrSpace =
+        waitForSpatialTask(
+            description = "Main panel SpatialNode is visible with extents",
+            activity = hostActivity,
+            timeout = SCENE_TIMEOUT,
+        ) { task ->
+            task.mainWindowLeash?.takeIf { it.isRendered }
         }
-        return checkNotNull(found)
-    }
 
     private fun waitForActivityPanelNodeWithActivitySpace(
         hostActivity: ComponentActivity,
         panelName: String,
         requireActivityWindowLeash: Boolean = false,
         requireSurfaceBoundsInPixels: Boolean = false,
-    ): Pair<SnapshotXrSpace, SnapshotXrSpace> {
-        var found: Pair<SnapshotXrSpace, SnapshotXrSpace>? = null
-        waitUntil(
-            "ActivityPanel SpatialNode '$panelName' is visible with extents",
+    ): Pair<SnapshotXrSpace, SnapshotXrSpace> =
+        waitForSpatialTask(
+            description = "ActivityPanel SpatialNode '$panelName' is visible with extents",
+            activity = hostActivity,
             timeout = SCENE_TIMEOUT,
-        ) {
-            val scene = captureSpatialScene()
-            val task = scene.findTaskByActivity(hostActivity)
-            val candidate = task?.findNode {
-                it.name == panelName &&
-                    it.isVisible &&
-                    it.worldExtents != null &&
-                    (!requireActivityWindowLeash || it.isActivityWindowLeash) &&
-                    (!requireSurfaceBoundsInPixels || it.effectiveSurfaceBoundsInPixels != null)
-            }
-            val activitySpaceNode = task?.findNodeByName(ACTIVITY_SPACE_NODE_NAME)
-            if (candidate != null && activitySpaceNode != null) {
-                found = candidate to activitySpaceNode
-                true
-            } else {
-                false
-            }
+        ) { task ->
+            val candidate =
+                task.findNode {
+                    it.name == panelName &&
+                        it.isRendered &&
+                        (!requireActivityWindowLeash || it.isActivityWindowLeash) &&
+                        (!requireSurfaceBoundsInPixels || it.effectiveSurfaceBoundsInPixels != null)
+                } ?: return@waitForSpatialTask null
+            val activitySpaceNode =
+                task.findNodeByName(ACTIVITY_SPACE_NODE_NAME) ?: return@waitForSpatialTask null
+            candidate to activitySpaceNode
         }
-        return checkNotNull(found)
-    }
 
     private fun cleanUpEmbeddedActivities(
         hostActivity: ComponentActivity,

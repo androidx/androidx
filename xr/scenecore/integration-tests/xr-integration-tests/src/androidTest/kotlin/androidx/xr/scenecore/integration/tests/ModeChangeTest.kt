@@ -56,7 +56,9 @@ import androidx.xr.testutils.resetSpatialInteraction
 import androidx.xr.testutils.toPixelArray
 import androidx.xr.testutils.toSoftwareBitmap
 import androidx.xr.testutils.waitForSpatialScene
+import androidx.xr.testutils.waitForSpatialTask
 import androidx.xr.testutils.waitUntil
+import androidx.xr.testutils.waitUntilSpatialTask
 import com.google.common.truth.Truth.assertThat
 import com.google.common.truth.Truth.assertWithMessage
 import java.nio.file.Paths
@@ -332,11 +334,12 @@ class ModeChangeTest {
     private fun awaitSystemCaptionBarVisible(visible: Boolean) {
         val activity = sessionRule.activity
         InstrumentationRegistry.getInstrumentation().waitForIdleSync()
-        waitForSpatialScene(
+        waitUntilSpatialTask(
             description = "system caption bar to be ${if (visible) "shown" else "hidden"}",
-            select = { it.findTaskByActivity(activity)?.hasVisibleCaptionBar() },
-            until = { it == visible },
-        )
+            activity = activity,
+        ) { task ->
+            task.hasVisibleCaptionBar() == visible
+        }
     }
 
     /**
@@ -345,13 +348,11 @@ class ModeChangeTest {
      * the system scene graph.
      */
     private fun awaitSettingsWindowWithoutSystemCaptionBar() {
-        waitForSpatialScene(
-            description = "Settings window without a system caption bar",
-            select = { scene ->
-                scene.findTasksByPackageName(SETTINGS_PACKAGE).firstOrNull { it.isActive }
-            },
-            until = { it?.taskWindowLeash?.isVisible == true && !it.hasVisibleCaptionBar() },
-        )
+        waitForSpatialScene(description = "Settings window without a system caption bar") { scene ->
+            scene.findTasksByPackageName(SETTINGS_PACKAGE).firstOrNull {
+                it.isActive && it.taskWindowLeash?.isVisible == true && !it.hasVisibleCaptionBar()
+            }
+        }
     }
 
     /**
@@ -361,17 +362,12 @@ class ModeChangeTest {
     private fun awaitMainPanelNode(isReady: (SnapshotXrSpace) -> Boolean): SnapshotXrSpace {
         val activity = sessionRule.activity
         InstrumentationRegistry.getInstrumentation().waitForIdleSync()
-        return checkNotNull(
-            waitForSpatialScene(
-                description = "main panel ready for interaction",
-                select = { scene ->
-                    scene.findTaskByActivity(activity)?.let { task ->
-                        task.findNode { it.name == MAIN_PANEL_NODE_NAME } ?: task.taskWindowLeash
-                    }
-                },
-                until = { it != null && isReady(it) && it.worldExtents != null },
-            )
-        )
+        return waitForSpatialTask(
+            description = "main panel ready for interaction",
+            activity = activity,
+        ) { task ->
+            task.mainWindowLeash?.takeIf { isReady(it) && it.worldExtents != null }
+        }
     }
 
     /**
