@@ -487,3 +487,21 @@ interface is `@RequiresOptIn` or was never released in a stable library version.
 One way to handle this task is to search the API `.txt` file from the latest
 release for `default` or `optional` and add the annotation by hand, then look
 for public sub-interfaces and add the annotation there as well.
+
+### Context parameters {#kotlin-context-parameters}
+
+Do not use Kotlin context parameters in AndroidX public APIs.
+
+Context parameters are useful in application code and architectures where the
+caller controls execution entry points and scopes. AndroidX public APIs have
+different constraints, including long-term source and binary compatibility
+commitments, and avoid them in favor of more explicit and discoverable Jetpack
+patterns:
+
+*   **Prefer explicit parameters** to keep dependencies and scoping visible at
+    the call site.
+*   **Prefer member functions (or member extensions) on owned types** for better
+    discoverability when the library already owns the context type.
+
+Any exception requires prior API Council approval and must be documented in
+these guidelines to inform future use cases.
