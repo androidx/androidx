@@ -15,13 +15,19 @@
  */
 package androidx.compose.material3
 
+import androidx.annotation.IntRange
+import androidx.compose.animation.core.AnimationSpec
+import androidx.compose.animation.core.DecayAnimationSpec
 import androidx.compose.animation.core.FiniteAnimationSpec
 import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.VisibilityThreshold
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.rememberSplineBasedDecay
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
+import androidx.compose.foundation.gestures.TargetedFlingBehavior
 import androidx.compose.foundation.gestures.snapping.SnapPosition
 import androidx.compose.foundation.indication
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -29,6 +35,8 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.pager.PageSize
+import androidx.compose.foundation.pager.PagerDefaults
+import androidx.compose.foundation.pager.PagerSnapDistance
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.VerticalPager
 import androidx.compose.foundation.pager.rememberPagerState
@@ -182,6 +190,10 @@ public fun rememberScrollFieldState(itemCount: Int, index: Int = 0): ScrollField
  * ScrollField with overshoot selection animation spec:
  *
  * @sample androidx.compose.material3.samples.OvershootScrollFieldSample
+ *
+ * ScrollField with custom fling behavior:
+ *
+ * @sample androidx.compose.material3.samples.FlingScrollFieldSample
  * @param state the state object to be used to control or observe the pager's state.
  * @param contentDescription text used by accessibility services to describe what this field
  *   selects. This should include the available range when it is not obvious from context (e.g.,
@@ -197,6 +209,9 @@ public fun rememberScrollFieldState(itemCount: Int, index: Int = 0): ScrollField
  * @param interactionSource [MutableInteractionSource] for observing and controlling the
  *   interactions with the scroll field.
  * @param selectionAnimationSpec the [FiniteAnimationSpec] used for the item selection animation.
+ * @param flingBehavior the [TargetedFlingBehavior] to use for the scroll field's fling motion. See
+ *   [ScrollFieldDefaults.flingBehavior] for creating a fling behavior configured for a
+ *   [ScrollFieldState].
  * @param field the composable used to render each item in the wheel. Each item is centered in its
  *   slot. Content taller than the slot isn't clipped and overlaps the neighboring items.
  *
@@ -212,6 +227,7 @@ public fun ScrollField(
     fieldAccessibilityDescription: (index: Int) -> String = { index -> index.toLocalString() },
     interactionSource: MutableInteractionSource? = null,
     selectionAnimationSpec: FiniteAnimationSpec<Float> = ScrollFieldDefaults.selectionAnimationSpec,
+    flingBehavior: TargetedFlingBehavior = ScrollFieldDefaults.flingBehavior(state = state),
     field: @Composable (index: Int, selected: Boolean, enabled: Boolean) -> Unit =
         { index, selected, enabled ->
             ScrollFieldDefaults.Item(
@@ -232,6 +248,7 @@ public fun ScrollField(
         fieldAccessibilityDescription = fieldAccessibilityDescription,
         interactionSource = interactionSource,
         selectionAnimationSpec = selectionAnimationSpec,
+        flingBehavior = flingBehavior,
         field = field,
     )
 }
@@ -269,6 +286,7 @@ public fun ScrollField(
         fieldAccessibilityDescription = fieldAccessibilityDescription,
         interactionSource = interactionSource,
         selectionAnimationSpec = ScrollFieldDefaults.selectionAnimationSpec,
+        flingBehavior = ScrollFieldDefaults.flingBehavior(state = state),
         field = field,
     )
 
@@ -287,6 +305,7 @@ internal fun ScrollFieldImpl(
     itemHeight: Dp = ScrollFieldDefaults.ItemHeight,
     interactionSource: MutableInteractionSource? = null,
     selectionAnimationSpec: FiniteAnimationSpec<Float> = ScrollFieldDefaults.selectionAnimationSpec,
+    flingBehavior: TargetedFlingBehavior = ScrollFieldDefaults.flingBehavior(state = state),
     field: @Composable (index: Int, selected: Boolean, enabled: Boolean) -> Unit =
         { index, selected, enabled ->
             ScrollFieldDefaults.Item(
@@ -305,6 +324,7 @@ internal fun ScrollFieldImpl(
         VerticalPager(
             state = state.pagerState,
             userScrollEnabled = enabled,
+            flingBehavior = flingBehavior,
             modifier =
                 modifier
                     .clip(ScrollFieldDefaults.shape)
@@ -534,6 +554,41 @@ public object ScrollFieldDefaults {
     @get:Composable
     public val overshootSelectionAnimationSpec: FiniteAnimationSpec<Float>
         get() = spring(dampingRatio = 0.4f, stiffness = Spring.StiffnessMediumLow)
+
+    /**
+     * Creates a [TargetedFlingBehavior] to be used in [ScrollField].
+     *
+     * @sample androidx.compose.material3.samples.FlingScrollFieldSample
+     * @param state the [ScrollFieldState] to create the fling behavior for. Must be the same
+     *   [ScrollFieldState] instance passed to [ScrollField].
+     * @param maxFlingItems the maximum number of items to fling during a gesture. Must be greater
+     *   than or equal to 1.
+     * @param decayAnimationSpec the decay animation spec to be used for initial fling deceleration.
+     * @param snapAnimationSpec the snap animation spec to be used when settling and snapping to an
+     *   item.
+     * @return a [TargetedFlingBehavior] to be used in [ScrollField].
+     */
+    @Composable
+    public fun flingBehavior(
+        state: ScrollFieldState,
+        @IntRange(from = 1) maxFlingItems: Int = 1,
+        decayAnimationSpec: DecayAnimationSpec<Float> = rememberSplineBasedDecay(),
+        snapAnimationSpec: AnimationSpec<Float> =
+            spring(
+                stiffness = Spring.StiffnessMediumLow,
+                visibilityThreshold = Int.VisibilityThreshold.toFloat(),
+            ),
+    ): TargetedFlingBehavior {
+        require(maxFlingItems >= 1) {
+            "maxFlingItems must be greater than or equal to 1. You have used $maxFlingItems."
+        }
+        return PagerDefaults.flingBehavior(
+            state = state.pagerState,
+            pagerSnapDistance = PagerSnapDistance.atMost(maxFlingItems),
+            decayAnimationSpec = decayAnimationSpec,
+            snapAnimationSpec = snapAnimationSpec,
+        )
+    }
 
     /**
      * The default item implementation for [ScrollField].

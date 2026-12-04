@@ -17,6 +17,10 @@
 package androidx.compose.material3.samples
 
 import androidx.annotation.Sampled
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.VisibilityThreshold
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.rememberSplineBasedDecay
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -254,6 +258,42 @@ fun OvershootScrollFieldSample() {
             modifier = Modifier.size(width = 100.dp, height = 120.dp),
             contentDescription = "Overshoot scroll field",
             selectionAnimationSpec = ScrollFieldDefaults.overshootSelectionAnimationSpec,
+        )
+    }
+}
+
+@Sampled
+@Composable
+@Preview
+fun FlingScrollFieldSample() {
+    val state = rememberScrollFieldState(itemCount = 100)
+
+    Row(
+        modifier =
+            Modifier.background(
+                    MaterialTheme.colorScheme.surfaceContainerHighest,
+                    RoundedCornerShape(28.dp),
+                )
+                .padding(12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        ScrollField(
+            state = state,
+            modifier =
+                Modifier.size(width = 100.dp, height = ScrollFieldDefaults.ScrollFieldHeight),
+            contentDescription = "Select value between 0 and 99",
+            flingBehavior =
+                ScrollFieldDefaults.flingBehavior(
+                    state = state,
+                    maxFlingItems = 25,
+                    decayAnimationSpec = rememberSplineBasedDecay(),
+                    snapAnimationSpec =
+                        spring(
+                            stiffness = Spring.StiffnessLow,
+                            visibilityThreshold = Int.VisibilityThreshold.toFloat(),
+                        ),
+                ),
         )
     }
 }

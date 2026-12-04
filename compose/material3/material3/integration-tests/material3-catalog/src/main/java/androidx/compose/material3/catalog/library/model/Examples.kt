@@ -139,6 +139,7 @@ import androidx.compose.material3.samples.FilterChipWithCornerMorphingSample
 import androidx.compose.material3.samples.FilterChipWithCustomSpacingSample
 import androidx.compose.material3.samples.FilterChipWithLeadingIconSample
 import androidx.compose.material3.samples.FilterChipWithTrailingIconSample
+import androidx.compose.material3.samples.FlingScrollFieldSample
 import androidx.compose.material3.samples.FloatingActionButtonMenuSample
 import androidx.compose.material3.samples.FloatingActionButtonSample
 import androidx.compose.material3.samples.FullScreenSearchBarScaffoldSample
@@ -2349,6 +2350,14 @@ val ScrollFieldExamples =
             isExpressive = true,
         ) {
             OvershootScrollFieldSample()
+        },
+        Example(
+            name = "FlingScrollFieldSample",
+            description = ScrollFieldDescription,
+            sourceUrl = ScrollFieldSourceUrl,
+            isExpressive = true,
+        ) {
+            FlingScrollFieldSample()
         },
     )
 
