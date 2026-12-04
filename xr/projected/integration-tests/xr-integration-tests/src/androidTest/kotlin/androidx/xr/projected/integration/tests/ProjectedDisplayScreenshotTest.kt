@@ -73,13 +73,9 @@ class ProjectedDisplayScreenshotTest {
 
                 val screenshot = captureProjectedDisplayToBitmap()
 
-                try {
-                    assertThat(screenshot.width).isEqualTo(expectedWidth)
-                    assertThat(screenshot.height).isEqualTo(expectedHeight)
-                    screenshot.assertAgainstGolden(screenshotRule, "projected_display_basic")
-                } finally {
-                    screenshot.recycle()
-                }
+                assertThat(screenshot.width).isEqualTo(expectedWidth)
+                assertThat(screenshot.height).isEqualTo(expectedHeight)
+                screenshot.assertAgainstGolden(screenshotRule, "projected_display_basic")
             }
     }
 
