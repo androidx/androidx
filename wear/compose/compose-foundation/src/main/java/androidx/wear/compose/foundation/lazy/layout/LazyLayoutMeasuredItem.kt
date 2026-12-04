@@ -19,6 +19,7 @@ package androidx.wear.compose.foundation.lazy.layout
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.IntOffset
 import androidx.wear.compose.foundation.lazy.MeasurementDirection
+import androidx.wear.compose.foundation.lazy.TransformingLazyColumnItemScrollProgress
 import androidx.wear.compose.foundation.lazy.TransformingLazyColumnParentData
 
 internal interface LazyLayoutMeasuredItem {
@@ -29,6 +30,8 @@ internal interface LazyLayoutMeasuredItem {
     val transformedHeight: Int
     val measurementDirection: MeasurementDirection
     val constraints: Constraints
+
+    fun transformedHeight(progress: TransformingLazyColumnItemScrollProgress): Int
 
     val mainAxisOffset: Int
     val crossAxisOffset: Int

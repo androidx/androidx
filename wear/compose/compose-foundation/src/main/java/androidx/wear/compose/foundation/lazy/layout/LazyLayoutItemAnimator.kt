@@ -32,6 +32,9 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.util.fastAny
 import androidx.compose.ui.util.fastFirstOrNull
 import androidx.compose.ui.util.fastForEach
+import androidx.wear.compose.foundation.lazy.MeasurementDirection
+import androidx.wear.compose.foundation.lazy.TransformingLazyColumnItemScrollProgress
+import kotlin.math.abs
 import kotlinx.coroutines.CoroutineScope
 
 /**
@@ -113,20 +116,6 @@ internal class LazyLayoutItemAnimator<T : LazyLayoutMeasuredItem> {
         // animations and don't start new ones for position changes caused by the scroll.
         val hasScrollDelta = appliedScrollDelta != 0
 
-        positionedItems.fastForEach { item ->
-            getAnimation(item.key)?.let {
-                it.transformedHeight = item.transformedHeight
-                it.measuredHeight = item.measuredHeight
-                it.measurementDirection = item.measurementDirection
-                // Snap to the scrolled position, so no new placement animation is started below.
-                // With position dependent transformed heights, items don't move by exactly
-                // [appliedScrollDelta], so the new offset is used instead of shifting by it.
-                if (hasScrollDelta && it.rawOffset != LazyLayoutItemAnimation.NotInitialized) {
-                    it.rawOffset = item.getOffset()
-                }
-            }
-        }
-
         // first add all items we had in the previous run
         keyToItemInfoMap.forEachKey { movingAwayKeys.add(it) }
 
@@ -191,7 +180,10 @@ internal class LazyLayoutItemAnimator<T : LazyLayoutMeasuredItem> {
                             it.animateAppearance()
                         }
                     }
-                    startPlacementAnimationsIfNeeded(item)
+                    // Snap to the scrolled position when hasScrollDelta is true so no new placement
+                    // animation starts. With position-dependent transformed heights, items don't
+                    // move by exactly [appliedScrollDelta], so use the new offset directly.
+                    startPlacementAnimationsIfNeeded(item, shouldAnimate = !hasScrollDelta)
                 }
             } else {
                 removeInfoForKey(item.key)
@@ -406,16 +398,60 @@ internal class LazyLayoutItemAnimator<T : LazyLayoutMeasuredItem> {
         }
     }
 
-    private fun startPlacementAnimationsIfNeeded(item: T, isMovingAway: Boolean = false) {
+    private fun startPlacementAnimationsIfNeeded(
+        item: T,
+        isMovingAway: Boolean = false,
+        shouldAnimate: Boolean = true,
+    ) {
         val itemInfo = keyToItemInfoMap[item.key]!!
         itemInfo.animation?.let { animation ->
             val newTarget = item.getOffset()
             val currentTarget = animation.rawOffset
+            val previousTargetTransformedHeight = animation.targetTransformedHeight
+            val previousMeasuredHeight = animation.measuredHeight
+            val previousMeasurementDirection = animation.measurementDirection
+
+            animation.transformedHeight = item.transformedHeight
+            animation.targetTransformedHeight = item.transformedHeight
+            animation.measuredHeight = item.measuredHeight
+            animation.measurementDirection = item.measurementDirection
+
             if (
-                currentTarget != LazyLayoutItemAnimation.NotInitialized &&
+                shouldAnimate &&
+                    currentTarget != LazyLayoutItemAnimation.NotInitialized &&
                     currentTarget != newTarget
             ) {
-                animation.animatePlacementDelta(newTarget - currentTarget, isMovingAway)
+                var delta = newTarget - currentTarget
+                // Upward-measured items are anchored by their bottom edge, so a size change shifts
+                // their top offset by -(newTransformedHeight - oldTransformedHeight) even when
+                // their bottom edge did not move (including when growing promotes the item to the
+                // downward-measured anchor in a centered layout). Compensate by the height change
+                // evaluated at the previous bottom edge so resizing in place starts no false
+                // placement animation and simultaneous move + resize excludes position-based
+                // scaling changes. Only apply when compensation does not enlarge the delta (e.g.
+                // skipping cross-axis-only changes and top-pinned pinning residuals).
+                if (
+                    delta.y != 0 &&
+                        previousMeasurementDirection == MeasurementDirection.UPWARD &&
+                        item.measuredHeight != previousMeasuredHeight
+                ) {
+                    val previousProgress =
+                        TransformingLazyColumnItemScrollProgress.upwardMeasuredItemScrollProgress(
+                            offset = currentTarget.y + previousTargetTransformedHeight,
+                            height = item.measuredHeight,
+                            containerHeight = itemInfo.layoutMaxOffset - itemInfo.layoutMinOffset,
+                        )
+                    val compensatedDeltaY =
+                        delta.y +
+                            (item.transformedHeight(previousProgress) -
+                                previousTargetTransformedHeight)
+                    if (abs(compensatedDeltaY) <= abs(delta.y)) {
+                        delta = IntOffset(x = delta.x, y = compensatedDeltaY)
+                    }
+                }
+                if (delta != IntOffset.Zero) {
+                    animation.animatePlacementDelta(delta, isMovingAway)
+                }
             }
             animation.rawOffset = newTarget
         }

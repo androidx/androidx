@@ -87,6 +87,13 @@ internal class LazyLayoutItemAnimation(
     var rawOffset: IntOffset = NotInitialized
 
     /**
+     * The static transformed height from the last measure pass, matching [rawOffset]. Unlike
+     * [transformedHeight], this is not updated per animation frame during placement and is managed
+     * by [LazyLayoutItemAnimator] to compensate for height changes on upward-measured items.
+     */
+    var targetTransformedHeight: Int = transformedHeight
+
+    /**
      * The final offset the placeable associated with this animation was placed at. Unlike
      * [rawOffset] it takes into account things like reverse layout and content padding.
      */

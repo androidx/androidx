@@ -133,7 +133,7 @@ internal data class TransformingLazyColumnMeasuredItem(
 
     private var lastMeasuredTransformedHeight = placeable?.height ?: 0
 
-    internal fun transformedHeight(progress: TransformingLazyColumnItemScrollProgress): Int =
+    override fun transformedHeight(progress: TransformingLazyColumnItemScrollProgress): Int =
         placeable?.let { p ->
             heightProvider?.invoke(p.height, progress)?.coerceAtLeast(0) ?: p.height
         } ?: 0
