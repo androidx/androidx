@@ -177,23 +177,14 @@ internal class CalendarModelTest(private val model: CalendarModel) {
     fun formatWithSkeletonProducingEqualPattern() {
         // Format twice to check that the formatter is outputting the right values, and that it's
         // not failing due to cache issues.
+        val cache = mutableMapOf<String, Any>()
         var formatted =
-            formatWithSkeleton(
-                January2022Millis,
-                skeleton = "YY",
-                Locale.US,
-                cache = mutableMapOf(),
-            )
-        assertThat(formatted).isEqualTo("22")
+            formatWithSkeleton(January2022Millis, skeleton = "y", Locale.US, cache = cache)
+        assertThat(formatted).isEqualTo("2022")
 
         formatted =
-            formatWithSkeleton(
-                January2022Millis - 1000000000,
-                "YY",
-                Locale.US,
-                cache = mutableMapOf(),
-            )
-        assertThat(formatted).isEqualTo("21")
+            formatWithSkeleton(January2022Millis - 1000000000, "y", Locale.US, cache = cache)
+        assertThat(formatted).isEqualTo("2021")
     }
 
     @SdkSuppress(minSdkVersion = Build.VERSION_CODES.N)
