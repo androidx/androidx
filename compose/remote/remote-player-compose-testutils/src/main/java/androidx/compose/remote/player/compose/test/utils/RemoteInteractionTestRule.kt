@@ -26,7 +26,7 @@ import androidx.compose.remote.creation.profile.RcPlatformProfiles
 import androidx.compose.remote.player.compose.RemoteDocumentPlayer
 import androidx.compose.remote.player.core.state.StateUpdater
 import androidx.compose.remote.testing.RecordedDocument
-import androidx.compose.remote.testing.RemoteBaseContentTestRule
+import androidx.compose.remote.testing.RemoteBaseContentTester
 import androidx.compose.remote.testing.RemoteContentTestRule
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.geometry.Size
@@ -77,7 +77,7 @@ class RemoteInteractionTestRule(private val remoteCreationDisplayInfo: RemoteCre
     }
 
     private class PlayerImpl(private val clickEvents: MutableList<Pair<String, Any?>>) :
-        RemoteBaseContentTestRule.Player {
+        RemoteBaseContentTester.Player {
         @Composable
         override fun Play(document: RecordedDocument, size: Size) {
             RemoteDocumentPlayer(

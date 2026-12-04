@@ -45,7 +45,7 @@ import androidx.compose.remote.player.compose.RemoteDocumentPlayer
 import androidx.compose.remote.player.core.platform.AndroidComponentSupport
 import androidx.compose.remote.player.core.platform.AndroidRemoteContext
 import androidx.compose.remote.testing.RecordedDocument
-import androidx.compose.remote.testing.RemoteBaseContentTestRule
+import androidx.compose.remote.testing.RemoteBaseContentTester
 import androidx.compose.remote.testing.RemoteContentTestRule
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -571,7 +571,7 @@ class RemoteCustomComponentTest {
             profile = profile,
             onCoreDocumentCreated = { capturedDoc = it },
             player =
-                object : RemoteBaseContentTestRule.Player {
+                object : RemoteBaseContentTester.Player {
                     @Composable
                     override fun Play(document: RecordedDocument, size: Size) {
                         RemoteDocumentPlayer(

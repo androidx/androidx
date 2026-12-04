@@ -30,8 +30,8 @@ import androidx.compose.remote.creation.compose.layout.RemoteComposable
 import androidx.compose.remote.creation.profile.Profile
 import androidx.compose.remote.testing.RecordedDocument
 import androidx.compose.remote.testing.RemoteBaseContentTestRule
-import androidx.compose.remote.testing.RemoteBaseContentTestRule.Creation
-import androidx.compose.remote.testing.RemoteBaseContentTestRule.Player
+import androidx.compose.remote.testing.RemoteBaseContentTester.Creation
+import androidx.compose.remote.testing.RemoteBaseContentTester.Player
 import androidx.compose.remote.testing.rememberRecordedDocument
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.MutableState

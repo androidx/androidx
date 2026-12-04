@@ -52,7 +52,7 @@ import androidx.compose.remote.player.compose.ExperimentalRemotePlayerApi
 import androidx.compose.remote.player.compose.RcPlayerTestRule
 import androidx.compose.remote.player.compose.embedded.RcPlayer
 import androidx.compose.remote.testing.RecordedDocument
-import androidx.compose.remote.testing.RemoteBaseContentTestRule
+import androidx.compose.remote.testing.RemoteBaseContentTester
 import androidx.compose.remote.testing.RemoteCaptureTestRule
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.MutableState
@@ -891,14 +891,14 @@ class RemoteButtonGroupAnimationTest {
         val document = RecordedDocument(bytes, RcPlatformProfiles.ANDROIDX)
         playerRule.baseRule.setContent(
             creation =
-                object : RemoteBaseContentTestRule.Creation {
+                object : RemoteBaseContentTester.Creation {
                     @Composable
                     override fun rememberRemoteDocument(
                         composable: @RemoteComposable @Composable () -> Unit
                     ): MutableState<RecordedDocument?> = remember { mutableStateOf(document) }
                 },
             player =
-                object : RemoteBaseContentTestRule.Player {
+                object : RemoteBaseContentTester.Player {
                     @Composable
                     override fun Play(document: RecordedDocument, size: Size) {
                         RcPlayer(document = document.coreDocument)
