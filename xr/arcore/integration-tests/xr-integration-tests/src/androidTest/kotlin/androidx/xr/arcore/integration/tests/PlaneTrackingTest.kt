@@ -63,6 +63,7 @@ import org.junit.runner.RunWith
 // timeout-based skips.
 @RunWith(AndroidJUnit4::class)
 @LargeTest
+@XrDeviceTest
 class PlaneTrackingTest {
 
     @get:Rule
@@ -124,7 +125,6 @@ class PlaneTrackingTest {
     }
 
     @Test
-    @XrDeviceTest
     fun planeTracking_validatesOpenXrPlaneGeometryAndPerceptionState() {
         runBlocking {
             ActivityScenario.launch(ComponentActivity::class.java).use { scenario ->
@@ -197,7 +197,6 @@ class PlaneTrackingTest {
         "b/572570652 - Previously tracked planes transition to PAUSED instead of STOPPED when PlaneTrackingMode.DISABLED is configured."
     )
     @Test
-    @XrDeviceTest
     fun planeTracking_dynamicModeSwitching_stopsTrackedPlanesWhenDisabled() {
         runBlocking {
             ActivityScenario.launch(ComponentActivity::class.java).use { scenario ->
@@ -290,7 +289,6 @@ class PlaneTrackingTest {
     }
 
     @Test
-    @XrDeviceTest
     fun planeTracking_createAnchorOnPlane_composesWorldPoseAndDetachesCleanly() {
         runBlocking {
             ActivityScenario.launch(ComponentActivity::class.java).use { scenario ->
@@ -339,7 +337,6 @@ class PlaneTrackingTest {
     }
 
     @Test
-    @XrDeviceTest
     fun planeTracking_activityRecreation_reinitializesSessionAndPlanePipeline() {
         runBlocking {
             ActivityScenario.launch(ComponentActivity::class.java).use { scenario ->

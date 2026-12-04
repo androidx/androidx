@@ -54,6 +54,7 @@ import org.junit.runners.MethodSorters
 @RunWith(AndroidJUnit4::class)
 @LargeTest
 @FixMethodOrder(MethodSorters.NAME_ASCENDING)
+@XrDeviceTest
 class NativeDataTest {
 
     private sealed interface PreInitExtensionOutcome {
@@ -146,7 +147,6 @@ class NativeDataTest {
     }
 
     @Test
-    @XrDeviceTest
     fun getCurrentDevice_beforeSessionCreate_rejectsInvalidThenAllowsValidExtensions() {
         ActivityScenario.launch(ComponentActivity::class.java).use { scenario ->
             runWithActivity(scenario) { activity ->
@@ -169,7 +169,6 @@ class NativeDataTest {
     }
 
     @Test
-    @XrDeviceTest
     fun getNativeInstanceData_calledRepeatedly_returnsConsistentHandles() {
         ActivityScenario.launch(ComponentActivity::class.java).use { scenario ->
             initSessionAndRunTest(scenario) { session ->
@@ -192,7 +191,6 @@ class NativeDataTest {
     }
 
     @Test
-    @XrDeviceTest
     fun getNativeInstanceData_whenSessionCreated_returnsNonZeroPointers() {
         ActivityScenario.launch(ComponentActivity::class.java).use { scenario ->
             initSessionAndRunTest(scenario) { session ->
@@ -210,7 +208,6 @@ class NativeDataTest {
 
     @Suppress("RestrictedApiAndroidX")
     @Test
-    @XrDeviceTest
     fun getCurrentDevice_whenSessionCreated_throwsIllegalStateException() {
         ActivityScenario.launch(ComponentActivity::class.java).use { scenario ->
             initSessionAndRunTest(scenario) { session ->

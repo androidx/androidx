@@ -92,6 +92,7 @@ import org.junit.runner.RunWith
  */
 @RunWith(AndroidJUnit4::class)
 @LargeTest
+@XrDeviceTest
 class SessionLifecycleTest {
 
     @get:Rule
@@ -112,7 +113,6 @@ class SessionLifecycleTest {
         )
 
     @Test
-    @XrDeviceTest
     fun createSession_withDefaultConfig_returnsSuccess() {
         ActivityScenario.launch(ComponentActivity::class.java).use { scenario ->
             lateinit var activity: ComponentActivity
@@ -138,7 +138,6 @@ class SessionLifecycleTest {
     }
 
     @Test
-    @XrDeviceTest
     fun createSession_sameContext_returnsCachedInstance() {
         ActivityScenario.launch(ComponentActivity::class.java).use { scenario ->
             lateinit var activity: ComponentActivity
@@ -165,7 +164,6 @@ class SessionLifecycleTest {
      * configurations on live hardware without crashing or leaving session in invalid state.
      */
     @Test
-    @XrDeviceTest
     fun configure_combinatorialAndDeterministicRandomConfigs_maintainsValidState() {
         val configs =
             generateCombinatorialConfigs() +
@@ -210,7 +208,6 @@ class SessionLifecycleTest {
     }
 
     @Test
-    @XrDeviceTest
     fun sessionLifecycle_rapidPauseAndResumeCycling_maintainsHealthySession() {
         runBlocking {
             ActivityScenario.launch(ComponentActivity::class.java).use { scenario ->
@@ -239,7 +236,6 @@ class SessionLifecycleTest {
     }
 
     @Test
-    @XrDeviceTest
     fun sessionLifecycle_activityPausedToStartedAndResumed_haltsAndResumesStateUpdates() {
         runBlocking {
             ActivityScenario.launch(ComponentActivity::class.java).use { scenario ->
@@ -260,7 +256,6 @@ class SessionLifecycleTest {
     }
 
     @Test
-    @XrDeviceTest
     fun sessionLifecycle_activityStoppedToCreatedAndResumed_haltsAndResumesStateUpdates() {
         runBlocking {
             ActivityScenario.launch(ComponentActivity::class.java).use { scenario ->
@@ -281,7 +276,6 @@ class SessionLifecycleTest {
     }
 
     @Test
-    @XrDeviceTest
     fun sessionLifecycle_planeTrackingAcrossPauseAndResume_maintainsPlaneContinuity() {
         runBlocking {
             ActivityScenario.launch(ComponentActivity::class.java).use { scenario ->
@@ -318,7 +312,6 @@ class SessionLifecycleTest {
     }
 
     @Test
-    @XrDeviceTest
     fun sessionLifecycle_activityRecreateWithPlaneTracking_detectsTrackingPlanes() {
         runBlocking {
             ActivityScenario.launch(ComponentActivity::class.java).use { scenario ->
@@ -352,7 +345,6 @@ class SessionLifecycleTest {
     }
 
     @Test
-    @XrDeviceTest
     fun sessionLifecycle_configureInFlightDuringRapidPauseAndResume_maintainsHealthySession() {
         runBlocking {
             ActivityScenario.launch(ComponentActivity::class.java).use { scenario ->
@@ -382,7 +374,6 @@ class SessionLifecycleTest {
     }
 
     @Test
-    @XrDeviceTest
     fun sessionLifecycle_activityRecreate_reinitializesSession() {
         runBlocking {
             ActivityScenario.launch(ComponentActivity::class.java).use { scenario ->
@@ -413,7 +404,6 @@ class SessionLifecycleTest {
      * emitting advancing state updates.
      */
     @Test
-    @XrDeviceTest
     fun sessionLifecycle_repeatedRecreationChurn_maintainsFunctionalSession() {
         runBlocking {
             ActivityScenario.launch(ComponentActivity::class.java).use { scenario ->
@@ -443,7 +433,6 @@ class SessionLifecycleTest {
     }
 
     @Test
-    @XrDeviceTest
     fun sessionLifecycle_destroyedLifecycleOwner_cannotCreateSession() {
         ActivityScenario.launch(ComponentActivity::class.java).use { scenario ->
             val activity = getActivity(scenario)
@@ -458,7 +447,6 @@ class SessionLifecycleTest {
     }
 
     @Test
-    @XrDeviceTest
     fun sessionLifecycle_destroyedSession_cannotConfigure() {
         ActivityScenario.launch(ComponentActivity::class.java).use { scenario ->
             val handle = createManualLifecycle(scenario, Lifecycle.State.RESUMED)
@@ -475,7 +463,6 @@ class SessionLifecycleTest {
     }
 
     @Test
-    @XrDeviceTest
     fun session_stateFlow_emitsValidState() {
         runBlocking {
             ActivityScenario.launch(ComponentActivity::class.java).use { scenario ->

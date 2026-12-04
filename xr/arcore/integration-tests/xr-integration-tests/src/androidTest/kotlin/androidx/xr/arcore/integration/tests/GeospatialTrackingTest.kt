@@ -70,6 +70,7 @@ import org.junit.runner.RunWith
 // before assertions or recreate() can run.
 @RunWith(AndroidJUnit4::class)
 @LargeTest
+@XrDeviceTest
 class GeospatialTrackingTest {
 
     @get:Rule(order = 0)
@@ -306,7 +307,6 @@ class GeospatialTrackingTest {
     }
 
     @Test
-    @XrDeviceTest
     fun configure_whenGeospatialUnsupported_throwsUnsupportedOperationException() {
         val session = sessionRule.session
         val xrDevice = XrDevice.getCurrentDevice(session.context)
@@ -321,7 +321,6 @@ class GeospatialTrackingTest {
     }
 
     @Test
-    @XrDeviceTest
     fun checkVpsAvailability_whenGeospatialSupported_returnsAvailable() {
         runBlocking {
             assumeSpatialGeospatialSupported()
@@ -345,7 +344,6 @@ class GeospatialTrackingTest {
     }
 
     @Test
-    @XrDeviceTest
     fun geospatial_whenSpatialModeRunning_emitsRunningStateAndPositiveAccuracies() {
         runBlocking {
             val session = sessionRule.session
@@ -362,7 +360,6 @@ class GeospatialTrackingTest {
     }
 
     @Test
-    @XrDeviceTest
     fun geospatial_whenSpatialModeRunning_roundTripsDevicePoseAndCreatesWgs84Anchor() {
         runBlocking {
             val localizedState = configureSpatialGeospatialAndAwaitLocalized()
@@ -405,7 +402,6 @@ class GeospatialTrackingTest {
     }
 
     @Test
-    @XrDeviceTest
     fun createAnchorOnSurface_whenSpatialModeRunning_createsTrackedTerrainAnchor() {
         runBlocking {
             val runningState = configureSpatialGeospatialAndAwaitRunning()
@@ -427,7 +423,6 @@ class GeospatialTrackingTest {
     }
 
     @Test
-    @XrDeviceTest
     fun createAnchor_atPolarLatitude_throwsIllegalArgumentException() {
         runBlocking {
             val runningState = configureSpatialGeospatialAndAwaitRunning()
@@ -453,7 +448,6 @@ class GeospatialTrackingTest {
     }
 
     @Test
-    @XrDeviceTest
     fun createPoseFromGeospatialPose_atPolarLatitude_throwsIllegalArgumentException() {
         runBlocking {
             val runningState = configureSpatialGeospatialAndAwaitRunning()
@@ -483,7 +477,6 @@ class GeospatialTrackingTest {
     }
 
     @Test
-    @XrDeviceTest
     fun createAnchorOnSurface_whenDisabled_throwsIllegalStateException() {
         runBlocking {
             val session = sessionRule.session
@@ -515,7 +508,6 @@ class GeospatialTrackingTest {
     }
 
     @Test
-    @XrDeviceTest
     fun geospatial_poseConversionsAndAnchorWhenDisabled_throwIllegalStateException() {
         val session = sessionRule.session
         val geospatial = Geospatial.getInstance(session)

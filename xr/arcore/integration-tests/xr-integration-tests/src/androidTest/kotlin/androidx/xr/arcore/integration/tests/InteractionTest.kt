@@ -55,6 +55,7 @@ import org.junit.runner.RunWith
  */
 @RunWith(AndroidJUnit4::class)
 @LargeTest
+@XrDeviceTest
 class InteractionTest {
 
     @get:Rule
@@ -217,7 +218,6 @@ class InteractionTest {
     }
 
     @Test
-    @XrDeviceTest
     fun hitTest_rayAgainstTrackedPlane_validatesHitResultGeometryAndSorting() {
         ActivityScenario.launch(ComponentActivity::class.java).use { scenario ->
             initPlaneTrackingSessionAndRunTest(
@@ -248,7 +248,6 @@ class InteractionTest {
     }
 
     @Test
-    @XrDeviceTest
     fun hitTest_createAnchorAtHitPose_tracksWorldPoseAndDetachesCleanly() {
         ActivityScenario.launch(ComponentActivity::class.java).use { scenario ->
             initPlaneTrackingSessionAndRunTest(
@@ -284,7 +283,6 @@ class InteractionTest {
     }
 
     @Test
-    @XrDeviceTest
     fun hitTest_multipleAnchorsOnTrackedPlane_trackIndependentWorldPoses() {
         ActivityScenario.launch(ComponentActivity::class.java).use { scenario ->
             initPlaneTrackingSessionAndRunTest(scenario) { session ->
@@ -311,7 +309,6 @@ class InteractionTest {
     }
 
     @Test
-    @XrDeviceTest
     fun hitTest_dynamicModeSwitching_throwsWhenPlaneTrackingDisabledAndRecovers() {
         ActivityScenario.launch(ComponentActivity::class.java).use { scenario ->
             initPlaneTrackingSessionAndRunTest(
@@ -368,7 +365,6 @@ class InteractionTest {
     }
 
     @Test
-    @XrDeviceTest
     fun hitTest_activityRecreation_reinitializesSessionAndHitTestPipeline() {
         ActivityScenario.launch(ComponentActivity::class.java).use { scenario ->
             initPlaneTrackingSessionAndRunTest(

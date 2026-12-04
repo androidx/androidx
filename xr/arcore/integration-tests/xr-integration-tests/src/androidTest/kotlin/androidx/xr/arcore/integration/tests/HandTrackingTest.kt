@@ -66,6 +66,7 @@ import org.junit.runner.RunWith
 // timeout-based skips.
 @RunWith(AndroidJUnit4::class)
 @LargeTest
+@XrDeviceTest
 class HandTrackingTest {
 
     @get:Rule
@@ -137,7 +138,6 @@ class HandTrackingTest {
     }
 
     @Test
-    @XrDeviceTest
     fun handTracking_leftAndRightHands_synchronizeWithPerceptionStateAndSystemHandedness() {
         runBlocking {
             ActivityScenario.launch(ComponentActivity::class.java).use { scenario ->
@@ -170,7 +170,6 @@ class HandTrackingTest {
     }
 
     @Test
-    @XrDeviceTest
     fun handTracking_whenHandIsTracked_validatesJointBufferAndSkeletonGeometry() {
         runBlocking {
             ActivityScenario.launch(ComponentActivity::class.java).use { scenario ->
@@ -250,7 +249,6 @@ class HandTrackingTest {
     }
 
     @Test
-    @XrDeviceTest
     fun handTracking_dynamicModeSwitching_enablesAndDisablesCleanly() {
         runBlocking {
             ActivityScenario.launch(ComponentActivity::class.java).use { scenario ->
@@ -305,7 +303,6 @@ class HandTrackingTest {
     }
 
     @Test
-    @XrDeviceTest
     fun handTracking_activityRecreation_reinitializesSessionAndHandPipeline() {
         runBlocking {
             ActivityScenario.launch(ComponentActivity::class.java).use { scenario ->

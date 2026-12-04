@@ -86,6 +86,7 @@ import org.junit.runner.RunWith
  */
 @RunWith(AndroidJUnit4::class)
 @LargeTest
+@XrDeviceTest
 class ViewCameraFovTest {
 
     @get:Rule(order = 0)
@@ -538,7 +539,6 @@ class ViewCameraFovTest {
     }
 
     @Test
-    @XrDeviceTest
     fun renderViewpoint_leftAndRightStereoViews_emitValidFieldOfViewAndOwnerIdentity() {
         runBlocking {
             ActivityScenario.launch(ComponentActivity::class.java).use { scenario ->
@@ -565,7 +565,6 @@ class ViewCameraFovTest {
     }
 
     @Test
-    @XrDeviceTest
     fun renderViewpoint_stereoViewSpaceRig_satisfiesIpdCenteringFovMirrorAndWorldPoseComposition() {
         runBlocking {
             ActivityScenario.launch(ComponentActivity::class.java).use { scenario ->
@@ -612,7 +611,6 @@ class ViewCameraFovTest {
     }
 
     @Test
-    @XrDeviceTest
     fun renderViewpoint_cujFrustumVisibilityClassifier_distinguishesAllFourStereoViewStates() {
         runBlocking {
             ActivityScenario.launch(ComponentActivity::class.java).use { scenario ->
@@ -652,7 +650,6 @@ class ViewCameraFovTest {
     }
 
     @Test
-    @XrDeviceTest
     fun renderViewpoint_cujFrustumVisibilityClassifier_clipsPanelStraddlingRightFrustumEdge() {
         runBlocking {
             ActivityScenario.launch(ComponentActivity::class.java).use { scenario ->
@@ -691,7 +688,6 @@ class ViewCameraFovTest {
     }
 
     @Test
-    @XrDeviceTest
     fun renderViewpoint_duringHeadRotation_updatesWorldPosesWhileKeepingLocalRigFixed() {
         runBlocking {
             ActivityScenario.launch(ComponentActivity::class.java).use { scenario ->
@@ -762,7 +758,6 @@ class ViewCameraFovTest {
     }
 
     @Test
-    @XrDeviceTest
     fun renderViewpoint_forwardAnchorAtOneMeter_tracksInBothStereoFrustums() {
         runBlocking {
             ActivityScenario.launch(ComponentActivity::class.java).use { scenario ->
@@ -797,7 +792,6 @@ class ViewCameraFovTest {
     }
 
     @Test
-    @XrDeviceTest
     fun renderViewpoint_monoWhenUnsupported_throwsIllegalStateException() {
         runBlocking {
             ActivityScenario.launch(ComponentActivity::class.java).use { scenario ->

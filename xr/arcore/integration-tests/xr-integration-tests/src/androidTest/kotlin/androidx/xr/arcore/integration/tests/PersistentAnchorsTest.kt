@@ -65,6 +65,7 @@ import org.junit.runner.RunWith
  */
 @RunWith(AndroidJUnit4::class)
 @LargeTest
+@XrDeviceTest
 class PersistentAnchorsTest {
 
     @get:Rule
@@ -452,7 +453,6 @@ class PersistentAnchorsTest {
     }
 
     @Test
-    @XrDeviceTest
     fun createAnchor_withValidPose_returnsAnchorCreateSuccess() {
         runWithTrackedSession { _, _, session ->
             val result = Anchor.create(session, VALID_ANCHOR_POSE)
@@ -473,7 +473,6 @@ class PersistentAnchorsTest {
     }
 
     @Test
-    @XrDeviceTest
     fun persistAnchor_whenAnchorPersistenceEnabled_returnsValidUuid() {
         runWithPersistenceSession { scope ->
             val trackedAnchor = scope.createAndTrackAnchor(VALID_ANCHOR_POSE)
@@ -486,7 +485,6 @@ class PersistentAnchorsTest {
     }
 
     @Test
-    @XrDeviceTest
     fun getPersistedAnchorUuids_whenPersistenceDisabled_throwsIllegalStateException() {
         runWithConfiguredSession(AnchorPersistenceMode.DISABLED) { session ->
             assertFailsWith<IllegalStateException> { Anchor.getPersistedAnchorUuids(session) }
@@ -494,7 +492,6 @@ class PersistentAnchorsTest {
     }
 
     @Test
-    @XrDeviceTest
     fun persistAnchor_whenPersistenceDisabled_throwsIllegalStateException() {
         runWithTrackedSession(AnchorPersistenceMode.DISABLED) { _, _, session ->
             val result = Anchor.create(session, VALID_ANCHOR_POSE)
@@ -516,7 +513,6 @@ class PersistentAnchorsTest {
     }
 
     @Test
-    @XrDeviceTest
     fun loadAnchor_withPersistedUuid_returnsAnchorCreateSuccess() {
         runWithPersistenceSession { scope ->
             val trackedAnchor = scope.createAndTrackAnchor(VALID_ANCHOR_POSE)
@@ -537,7 +533,6 @@ class PersistentAnchorsTest {
     }
 
     @Test
-    @XrDeviceTest
     fun loadAnchor_acrossRecreatedSessions_preservesPose() {
         runWithRecreatedPersistedAnchor(CROSS_SESSION_ANCHOR_POSE) { scope ->
             val loadResult = scope.loadAnchor()
@@ -554,7 +549,6 @@ class PersistentAnchorsTest {
     }
 
     @Test
-    @XrDeviceTest
     fun loadAnchor_withInvalidUuid_throwsAnchorInvalidUuidException() {
         runWithPersistenceSession { scope ->
             val sentinelAnchor = scope.createAndTrackAnchor(VALID_ANCHOR_POSE)
@@ -566,7 +560,6 @@ class PersistentAnchorsTest {
     }
 
     @Test
-    @XrDeviceTest
     fun loadAnchor_whenPersistenceDisabled_throwsIllegalStateException() {
         runWithConfiguredSession(AnchorPersistenceMode.DISABLED) { session ->
             assertFailsWith<IllegalStateException> { Anchor.load(session, UUID.randomUUID()) }
@@ -574,7 +567,6 @@ class PersistentAnchorsTest {
     }
 
     @Test
-    @XrDeviceTest
     fun unpersistAnchor_removesUuidFromPersistedList() {
         runWithPersistenceSession { scope ->
             val trackedAnchor = scope.createAndTrackAnchor(VALID_ANCHOR_POSE)
@@ -587,7 +579,6 @@ class PersistentAnchorsTest {
     }
 
     @Test
-    @XrDeviceTest
     fun unpersistAnchor_whenAnchorLoaded_keepsLoadedAnchorTracking() {
         runWithRecreatedPersistedAnchor(VALID_ANCHOR_POSE) { scope ->
             val loadResult = scope.loadAnchor()
@@ -608,7 +599,6 @@ class PersistentAnchorsTest {
     }
 
     @Test
-    @XrDeviceTest
     fun unpersistAnchor_withInvalidUuid_throwsAnchorInvalidUuidException() {
         runWithPersistenceSession { scope ->
             val sentinelAnchor = scope.createAndTrackAnchor(VALID_ANCHOR_POSE)
@@ -622,7 +612,6 @@ class PersistentAnchorsTest {
     }
 
     @Test
-    @XrDeviceTest
     fun unpersistAnchor_whenPersistenceDisabled_throwsIllegalStateException() {
         runWithConfiguredSession(AnchorPersistenceMode.DISABLED) { session ->
             assertFailsWith<IllegalStateException> { Anchor.unpersist(session, UUID.randomUUID()) }
@@ -631,7 +620,6 @@ class PersistentAnchorsTest {
 
     @Suppress("RestrictedApiAndroidX")
     @Test
-    @XrDeviceTest
     fun detachAnchor_completesSuccessfully() {
         runWithTrackedSession(AnchorPersistenceMode.DISABLED) { _, _, session ->
             val anchor = createTrackedAnchor(session, VALID_ANCHOR_POSE)
@@ -655,7 +643,6 @@ class PersistentAnchorsTest {
     }
 
     @Test
-    @XrDeviceTest
     fun detachAnchor_preservesPersistedUuid() {
         runWithPersistenceSession { scope ->
             val trackedAnchor = scope.createAndTrackAnchor(VALID_ANCHOR_POSE)

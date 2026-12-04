@@ -54,6 +54,7 @@ import org.junit.runner.RunWith
 // of timing out and skipping when no physical target is in the camera view.
 @RunWith(AndroidJUnit4::class)
 @LargeTest
+@XrDeviceTest
 class AugmentedImageTrackingTest {
 
     @get:Rule(order = 0)
@@ -148,7 +149,6 @@ class AugmentedImageTrackingTest {
     }
 
     @Test
-    @XrDeviceTest
     fun configureAndSubscribe_withImageDatabase_succeedsAndSubscribes() {
         assumeAugmentedImageSupported()
         val config = createImageDatabaseConfig(bitmap = loadTargetBitmap())
@@ -171,7 +171,6 @@ class AugmentedImageTrackingTest {
     }
 
     @Test
-    @XrDeviceTest
     fun subscribe_whenTargetDetectedWithoutSizeEstimation_emitsConfiguredExtents() {
         val perceptionManager = assumeAugmentedImageSupported()
         assumePhysicalSizeEstimationUnsupported(perceptionManager)
@@ -191,7 +190,6 @@ class AugmentedImageTrackingTest {
     }
 
     @Test
-    @XrDeviceTest
     fun subscribe_whenTargetDetectedWithSizeEstimation_emitsPositiveExtents() {
         val perceptionManager = assumeAugmentedImageSupported()
         assumePhysicalSizeEstimationSupported(perceptionManager)
@@ -209,7 +207,6 @@ class AugmentedImageTrackingTest {
     }
 
     @Test
-    @XrDeviceTest
     fun subscribe_withoutDatabaseConfigured_throwsIllegalStateException() {
         check(sessionRule.session.config.augmentedImageDatabase == null)
 
@@ -222,7 +219,6 @@ class AugmentedImageTrackingTest {
     }
 
     @Test
-    @XrDeviceTest
     fun configure_withEmptyDatabase_throwsIllegalArgumentException() {
         assumeAugmentedImageSupported()
         val config = Config.Builder().setAugmentedImageDatabase(AugmentedImageDatabase()).build()
@@ -234,7 +230,6 @@ class AugmentedImageTrackingTest {
     }
 
     @Test
-    @XrDeviceTest
     fun configure_withZeroWidthWhenSizeEstimationUnsupported_throwsIllegalArgumentException() {
         val perceptionManager = assumeAugmentedImageSupported()
         assumePhysicalSizeEstimationUnsupported(perceptionManager)
@@ -247,7 +242,6 @@ class AugmentedImageTrackingTest {
     }
 
     @Test
-    @XrDeviceTest
     fun configure_withNegativeWidthWhenSizeEstimationUnsupported_throwsIllegalArgumentException() {
         val perceptionManager = assumeAugmentedImageSupported()
         assumePhysicalSizeEstimationUnsupported(perceptionManager)
@@ -260,7 +254,6 @@ class AugmentedImageTrackingTest {
     }
 
     @Test
-    @XrDeviceTest
     fun subscribe_afterReconfiguringNullDatabase_throwsIllegalStateException() {
         assumeAugmentedImageSupported()
         configureSessionAndWaitForPerception(
