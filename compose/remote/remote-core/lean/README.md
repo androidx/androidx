@@ -7,44 +7,69 @@ relayout boundaries).
 
 ## Contents
 
-- `RemoteLayout/Arith.lean`: Exact rational (`Rat`) clamping and interval arithmetic lemmas.
-- `RemoteLayout/Types.lean`: Core geometric types (`Visibility`, `Padding`, `Axis`, `Rect`, `Size`).
-- `RemoteLayout/IdealSpec.lean`: Self-contained compositional layout and animation specification
-  plus machine-checked theorems (zero `sorry`, zero `partial def`, zero `native_decide`,
-  standard Lean 4 axioms only):
-  1. Explicit length units (`Px | Dp | Sp`) and unbounded-aware `AxisBounds` (`Option Rat`).
-  2. Algebraic `EffectiveVis` and semilattice visibility fold (no override bitmask leakage).
-  3. Declaration-order compositional modifier chain (`padding`, `width`/`height`, `widthIn`/
-     `heightIn`, `requiredWidthIn`/`requiredHeightIn` coercion with `apparentToRealOffset`
-     centering, `fillMax*`, single-pass `scroll`, and order-sensitive `offset`/`clickable`).
-  4. Unified axis-polymorphic containers (`Box`, `Row`/`Column` Linear, `Collapsible`, `Flow`,
-     `FitBox`, `State`) with proven `Row <-> Column` transpose duality, `GONE` transparency,
-     `maxLines` bounds, `StateLayout` index safety, `alignBy`, and arbitrary-depth recursive
-     same-axis `Collapsible` priority-budgeted partial collapse (`collapsibleSelectTree`, proven
-     overflow-free for any nesting depth).
-  5. Dual-box layout-vs-render animation separation (`LayoutSnapshot` immutable during
-     animation), elapsed-time geometry `Track`, `C^0`-continuous `PresenceTrack` (with proven
-     frozen-delay `AFTER` sequencing, linear midpoint, and completion snap laws), cross-state
-     transition origin handoff (`IdealComponent.seedTransitionOrigin`, zero `(0, 0)` first-
-     transition regression and mid-flight `C^0` continuity), tree-recursive multi-frame layout
-     (`applyLayoutTree`, unmeasured `GONE` subtree preservation, arbitrary-depth first-mount &
-     ancestor `GONE -> VISIBLE` descendant snap, arbitrary-subtree exit-fade paint lifecycle),
-     mid-animation relayout stability, and top-down `ComponentValue` (`POS_ROOT_X/Y`) propagation.
-  6. Compose-style dynamic relayout boundary soundness.
-- `LeanCompositionalTestGen.lean`: Deterministic generator producing 2,000 exact rational
-  oracle vectors (`../src/test/resources/lean_compositional_oracles.txt`) consumed by
-  `CompositionalMeasureLeanOracleTest.kt` and `CompositionalMeasureWireAndBoundaryTest.kt`
-  across 17 categories: modifier chains, linear containers, collapsible/fit-box containers,
-  dual-box animations, hit-testing/z-order, DP density scaling, two-level nested containers,
-  `BoxLayout`, `FlowLayout`, paint-phase decorator frames, single-pass scroll, `StateLayout`
-  cross-state transitions, nested same-axis `Collapsible` & shrink-to-zero recovery,
-  multi-frame tree layout & live animated decorator tracking (via `evalModChain` at
-  `presentedBox`), custom visibility paint dispatch & sequencing (via `PresenceTrack`),
-  visibility edge cases / 3-level parent–child visibility composition & depth-3 2D
-  multi-ancestor `tickTree` / re-entry snap (`chainEffectiveVis`, `PresenceTrack`,
-  `applyLayoutTree`, `tickTree`), and depth-3 nested same-axis `Collapsible` with weighted
-  outer leaf + `CUBIC_OVERSHOOT`/`EASE_OUT_BOUNCE` non-linear easing timelines
-  (`collapsibleSelectTree`, `Track`).
+All library modules compile offline with zero `sorry`, zero `partial def`, zero
+`native_decide`, zero warnings, and standard Lean 4 axioms only (`propext`,
+`Classical.choice`, `Quot.sound`), totaling **83 public machine-checked theorems**:
+
+- `RemoteLayout/Arith.lean`: Exact rational (`Rat`) clamping, non-negativity, division,
+  and linear interpolation (`ratLerp`) lemmas.
+- `RemoteLayout/Types.lean`: Core geometric and algebraic types (`Visibility`, explicit
+  `Length` units `px | dp` via `Length.toPx`, `Axis` with involutive duality, `Vec2`,
+  `Rect`, unbounded-aware `AxisBounds` (`Option Rat`), `IdealConstraints` with viewport
+  propagation, `EffectiveVis`, and commutative/associative/idempotent `visCombine` +
+  `chainEffectiveVis` semilattice laws).
+- `RemoteLayout/ModChain.lean`: Declaration-order compositional modifier chain
+  (`padding`, `sizeIn` / `required*` coercion with `apparentToRealOffset` centering,
+  `fill`, `fillParentMax` viewport resolution, `intrinsic` (`INTRINSIC_MIN`/`MAX`) via
+  `evalIntrinsicChain`, single-pass `scroll`, `offset`, `draw`, `clickable`), with
+  universal theorems for constraint preservation, padding-vs-exact ordering, required
+  overflow centering, offset/clickable order sensitivity, scroll-viewport `fillParentMax`,
+  and intrinsic non-negativity/padding additivity.
+- `RemoteLayout/Linear.lean`: Unified axis-polymorphic `Row`/`Column` measurement
+  (`measureLinear`), `Arrange` (`aligned`, `spaceBetween`, `spaceEvenly`, `spaceAround`),
+  weights, `alignBy` baseline alignment, `computeLinearIntrinsic`, and proven `Row ↔ Column`
+  transpose duality, `GONE` transparency, unbounded-scroll weight-zero guard, `alignBy`
+  equal-baseline law, and dynamic relayout boundary soundness.
+- `RemoteLayout/Containers.lean`: `stableSortBy`, arbitrary-depth same-axis
+  `Collapsible` (`collapsibleSelectTree` + `collapsibleSelect`, proven budget-sound,
+  `INVISIBLE`-preserving, and overflow self-hiding), `FitBox` (`fitBoxSelect`, proven
+  empty/no-fit self-hiding and selection soundness), `BoxLayout` (`measureBox`, 9-way
+  alignment + fractional `fillMax*`), `FlowLayout` (`measureFlow`, `maxItemsInEachRow`
+  and `maxLines` bounds), `StateLayout` (`selectStateIndex` bounds safety), and
+  `zOrderPaintOrder` / `zOrderHitTest` (proven soundness and last-painted-first-hit).
+- `RemoteLayout/Animation.lean`: Exact rational `BounceCurve` (with 3 knot-continuity
+  theorems) and `CubicEasing(CUBIC_OVERSHOOT)`, stateless `Track`, `C^0`-continuous
+  `PresenceTrack` (with frozen-delay `AFTER` sequencing, hidden-to-hidden silence,
+  linear midpoint, and `0 ≤ dur` completion snap), dual-box `IdealComponent` layout/render
+  separation, `StateLayoutDriver` cross-state handoff (`seedTransitionOrigin`), generic
+  rose-tree `IdealTree` (`applyLayoutTree`, `paintVisibleIds`, `tickTree`), arbitrary-depth
+  first-mount & ancestor `GONE → VISIBLE` descendant snap, mid-animation relayout
+  stability, and top-down `POS_ROOT_X/Y` ancestor propagation.
+- `RemoteLayout/IdealSpec.lean`: Umbrella module re-exporting all 6 submodules under
+  `RemoteLayout.IdealSpec`.
+- `LeanCompositionalTestGen.lean`: Deterministic generator producing **2,100** exact
+  rational oracle vectors (`../src/test/resources/lean_compositional_oracles.txt`) consumed
+  by `CompositionalMeasureLeanOracleTest.kt` and `CompositionalMeasureWireAndBoundaryTest.kt`
+  across **19 categories**:
+  1. `MOD_CHAIN` (250)
+  2. `LINEAR` (250)
+  3. `COLLAPSIBLE_FITBOX` (150)
+  4. `ANIMATION` (100)
+  5. `HIT_TEST` (100)
+  6. `DENSITY` (80)
+  7. `NESTED` (70)
+  8. `BOX` (100)
+  9. `FLOW` (150)
+  10. `DRAW_FRAMES` (100)
+  11. `SCROLL` (50)
+  12. `STATE_TRANSITION` (100)
+  13. `NESTED_COLLAPSIBLE` (100)
+  14. `MULTI_FRAME_TREE` (100)
+  15. `CUSTOM_VISIBILITY` (100)
+  16. `VISIBILITY_AND_HIERARCHY` (100)
+  17. `DEEP_COLLAPSIBLE_AND_EASING` (100)
+  18. `INTRINSIC` (50)
+  19. `FILL_PARENT_MAX` (50)
 
 ## Building & Running
 

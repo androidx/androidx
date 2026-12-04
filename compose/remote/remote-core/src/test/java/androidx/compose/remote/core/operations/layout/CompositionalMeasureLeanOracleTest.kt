@@ -37,6 +37,7 @@ import androidx.compose.remote.core.operations.layout.managers.FlowLayout
 import androidx.compose.remote.core.operations.layout.managers.LayoutManager
 import androidx.compose.remote.core.operations.layout.managers.RowLayout
 import androidx.compose.remote.core.operations.layout.managers.StateLayout
+import androidx.compose.remote.core.operations.layout.managers.policies.CompositionalMeasurePolicy
 import androidx.compose.remote.core.operations.layout.measure.ComponentMeasurePool
 import androidx.compose.remote.core.operations.layout.measure.MeasurePass
 import androidx.compose.remote.core.operations.layout.modifiers.AlignByModifierOperation
@@ -69,8 +70,8 @@ import org.mockito.kotlin.whenever
  *
  * Every {@link OracleCase} vector is generated directly by compiling and executing
  * `RemoteLayout/IdealSpec.lean` via `LeanCompositionalTestGen.lean` over exact rational (`Rat`)
- * arithmetic into `src/test/resources/lean_compositional_oracles.txt`. The suite verifies 2,000
- * targeted and seeded-generated cases across seventeen categories:
+ * arithmetic into `src/test/resources/lean_compositional_oracles.txt`. The suite verifies 2,100
+ * targeted and seeded-generated cases across nineteen categories:
  * 1. Compositional modifier chains (`evalModChain`: 250 vectors).
  * 2. Unified axis-polymorphic `RowLayout` / `ColumnLayout` (`measureLinear`: 250 vectors).
  * 3. `CollapsibleRowLayout`, `CollapsibleColumnLayout`, and `FitBoxLayout` (150 vectors).
@@ -100,6 +101,10 @@ import org.mockito.kotlin.whenever
  * 17. Depth-3 nested same-axis `Collapsible` with priority reordering & weighted outer leaf
  *     (`collapsibleSelectTree`), plus `CUBIC_OVERSHOOT` & `EASE_OUT_BOUNCE` non-linear easing
  *     timelines (`DEEP_COLLAPSIBLE_AND_EASING`: 100 vectors).
+ * 18. Intrinsic size queries & `.intrinsic` modifier chains (`evalIntrinsicChain`,
+ *     `computeLinearIntrinsic`, `evalModChainWithIntrinsic`: 50 vectors).
+ * 19. Scroll viewport `FILL_PARENT_MAX_*` propagation (`evalModChain` viewport tracking: 50
+ *     vectors).
  */
 @RunWith(JUnit4::class)
 class CompositionalMeasureLeanOracleTest {
@@ -186,7 +191,10 @@ class CompositionalMeasureLeanOracleTest {
             else -> error("Unknown arrange: $s")
         }
 
-    private fun parseMod(tok: String): ModifierOperation {
+    private fun parseMod(
+        tok: String,
+        onDrawTag: ((Int) -> Unit)? = null,
+    ): ModifierOperation {
         val parts = tok.split(":")
         return when (parts[0]) {
             "P" -> {
@@ -229,13 +237,52 @@ class CompositionalMeasureLeanOracleTest {
                     HeightModifierOperation(DimensionModifierOperation.Type.FILL, frac)
                 }
             }
+            "FP" -> {
+                val horiz = parts[1] == "H"
+                val frac = parts[2].toFloat()
+                if (horiz) {
+                    WidthModifierOperation(
+                        DimensionModifierOperation.Type.FILL_PARENT_MAX_WIDTH,
+                        frac,
+                    )
+                } else {
+                    HeightModifierOperation(
+                        DimensionModifierOperation.Type.FILL_PARENT_MAX_HEIGHT,
+                        frac,
+                    )
+                }
+            }
+            "IN" -> {
+                val horiz = parts[1] == "H"
+                val isMax = parts[2] == "1"
+                val type =
+                    if (isMax) {
+                        DimensionModifierOperation.Type.INTRINSIC_MAX
+                    } else {
+                        DimensionModifierOperation.Type.INTRINSIC_MIN
+                    }
+                if (horiz) {
+                    WidthModifierOperation(type, 0f)
+                } else {
+                    HeightModifierOperation(type, 0f)
+                }
+            }
             "O" -> {
                 val os = parts[1].split(",").map { it.toFloat() }
                 OffsetModifierOperation(os[0], os[1])
             }
             "D" -> {
                 val tag = parts[1].toInt()
-                BackgroundModifierOperation(0, 0, 0, 0, tag / 10f, 0f, 0f, 1f, 0)
+                if (onDrawTag != null) {
+                    object : BackgroundModifierOperation(0, 0, 0, 0, tag / 10f, 0f, 0f, 1f, 0) {
+                        override fun paint(context: PaintContext) {
+                            onDrawTag(tag)
+                            super.paint(context)
+                        }
+                    }
+                } else {
+                    BackgroundModifierOperation(0, 0, 0, 0, tag / 10f, 0f, 0f, 1f, 0)
+                }
             }
             "K" -> ClickModifierOperation()
             "SC" -> {
@@ -1389,7 +1436,8 @@ class CompositionalMeasureLeanOracleTest {
             var ty = 0f
             var saveDepth = 0
             var savePaintDepth = 0
-            val recordedRects = ArrayList<FloatArray>()
+            var currentTag = -1
+            val recordedRects = ArrayList<Pair<Int, FloatArray>>()
             whenever(env.pc.translate(any(), any())).thenAnswer { inv ->
                 tx += inv.getArgument<Float>(0)
                 ty += inv.getArgument<Float>(1)
@@ -1416,14 +1464,14 @@ class CompositionalMeasureLeanOracleTest {
                 val t = inv.getArgument<Float>(1)
                 val r = inv.getArgument<Float>(2)
                 val b = inv.getArgument<Float>(3)
-                recordedRects.add(floatArrayOf(tx + l, ty + t, r - l, b - t))
+                recordedRects.add(currentTag to floatArrayOf(tx + l, ty + t, r - l, b - t))
                 Unit
             }
 
             val parts = tc.spec.split("|")
             val maxDims = parts[0].split(",").map { it.toFloat() }
             val childDims = parts[1].split(",").map { it.toFloat() }
-            val mods = parts[2].split(";").map { parseMod(it) }
+            val mods = parts[2].split(";").map { parseMod(it) { tag -> currentTag = tag } }
             val children =
                 if (childDims[0] > 0f || childDims[1] > 0f) {
                     listOf(
@@ -1461,15 +1509,17 @@ class CompositionalMeasureLeanOracleTest {
                     emptyList()
                 } else {
                     expParts[1].split(";").map { entry ->
-                        entry.split(":")[1].split(",").map { it.toFloat() }
+                        val kv = entry.split(":")
+                        kv[0].toInt() to kv[1].split(",").map { it.toFloat() }
                     }
                 }
             assertWithMessage("$ctx drawRect count")
                 .that(recordedRects.size)
                 .isEqualTo(expRects.size)
             for (i in expRects.indices) {
-                val actual = recordedRects[i]
-                val exp = expRects[i]
+                val (actualTag, actual) = recordedRects[i]
+                val (expTag, exp) = expRects[i]
+                assertWithMessage("$ctx rect#$i tag").that(actualTag).isEqualTo(expTag)
                 assertWithMessage("$ctx rect#$i x").that(actual[0]).isWithin(TOL).of(exp[0])
                 assertWithMessage("$ctx rect#$i y").that(actual[1]).isWithin(TOL).of(exp[1])
                 assertWithMessage("$ctx rect#$i w").that(actual[2]).isWithin(TOL).of(exp[2])
@@ -2059,12 +2109,22 @@ class CompositionalMeasureLeanOracleTest {
                 val tDone = times[4].toLong()
                 val t2 = times[5].toLong()
 
+                val paintedIds = ArrayList<Int>()
+                fun paintTracker(id: Int): BackgroundModifierOperation =
+                    object : BackgroundModifierOperation(0, 0, 0, 0, 0f, 0f, 0f, 1f, 0) {
+                        override fun paint(context: PaintContext) {
+                            paintedIds.add(id)
+                            super.paint(context)
+                        }
+                    }
+
                 val wideChild =
                     buildBox(
                         20,
                         listOf(
                             WidthModifierOperation(DimensionModifierOperation.Type.EXACT, cwWide),
                             HeightModifierOperation(DimensionModifierOperation.Type.EXACT, chWide),
+                            paintTracker(20),
                         ),
                     )
                 wideChild.setAnimationSpec(linearSpec(dur, visDur))
@@ -2077,6 +2137,7 @@ class CompositionalMeasureLeanOracleTest {
                         mList.add(
                             HeightModifierOperation(DimensionModifierOperation.Type.EXACT, hWide)
                         )
+                        mList.add(paintTracker(2))
                         wideChild.setParent(this)
                         mList.add(wideChild)
                         inflate()
@@ -2091,6 +2152,7 @@ class CompositionalMeasureLeanOracleTest {
                                 DimensionModifierOperation.Type.EXACT,
                                 chNarrow,
                             ),
+                            paintTracker(30),
                         ),
                     )
                 narrowChild.setAnimationSpec(linearSpec(dur, visDur))
@@ -2106,6 +2168,7 @@ class CompositionalMeasureLeanOracleTest {
                                     hNarrow,
                                 )
                             )
+                            mList.add(paintTracker(3))
                             narrowChild.setParent(this)
                             mList.add(narrowChild)
                             inflate()
@@ -2115,6 +2178,7 @@ class CompositionalMeasureLeanOracleTest {
                     FitBoxLayout(null, 1, -1, 0f, 0f, 0f, 0f, FitBoxLayout.START, FitBoxLayout.TOP)
                         .apply {
                             mList.add(WidthModifierOperation(DimensionModifierOperation.Type.FILL))
+                            mList.add(paintTracker(1))
                             wide.setParent(this)
                             narrow.setParent(this)
                             mList.add(wide)
@@ -2128,19 +2192,9 @@ class CompositionalMeasureLeanOracleTest {
                 root.mList.add(fitBox)
 
                 fun collectPaintedIds(): List<Int> {
-                    val ids = ArrayList<Int>()
-                    if (fitBox.isVisible) {
-                        ids.add(fitBox.componentId)
-                        if (wide.isVisible) {
-                            ids.add(wide.componentId)
-                            if (wideChild.isVisible) ids.add(wideChild.componentId)
-                        }
-                        if (narrow.isVisible) {
-                            ids.add(narrow.componentId)
-                            if (narrowChild.isVisible) ids.add(narrowChild.componentId)
-                        }
-                    }
-                    return ids
+                    paintedIds.clear()
+                    fitBox.paint(env.pc)
+                    return paintedIds.toList()
                 }
 
                 val expParts = tc.expected.split(";")
@@ -2744,6 +2798,11 @@ class CompositionalMeasureLeanOracleTest {
                     assertWithMessage("$ctx step1 silent (no ComponentAnimation)")
                         .that(card.mComponentAnimation == null)
                         .isEqualTo(expSteps[0][0] == "1")
+                    val alpha1 = card.mComponentAnimation?.presentedAlpha ?: 0f
+                    assertWithMessage("$ctx step1 alpha")
+                        .that(alpha1)
+                        .isWithin(TOL)
+                        .of(expSteps[0][1].toFloat())
                     assertWithMessage("$ctx step1 saveLayer == 0").that(saveLayerCalls).isEqualTo(0)
                     assertWithMessage("$ctx step1 drawRect == 0").that(drawRectCalls).isEqualTo(0)
                     assertWithMessage("$ctx step1 sibling.layoutY")
@@ -2766,6 +2825,11 @@ class CompositionalMeasureLeanOracleTest {
                     assertWithMessage("$ctx step2 silent (no ComponentAnimation)")
                         .that(card.mComponentAnimation == null)
                         .isEqualTo(expSteps[1][0] == "1")
+                    val alpha2 = card.mComponentAnimation?.presentedAlpha ?: 0f
+                    assertWithMessage("$ctx step2 alpha")
+                        .that(alpha2)
+                        .isWithin(TOL)
+                        .of(expSteps[1][1].toFloat())
                     assertWithMessage("$ctx step2 saveLayer == 0").that(saveLayerCalls).isEqualTo(0)
                     assertWithMessage("$ctx step2 drawRect == 0").that(drawRectCalls).isEqualTo(0)
                     assertWithMessage("$ctx step2 sibling.layoutY")
@@ -3745,6 +3809,201 @@ class CompositionalMeasureLeanOracleTest {
         }
     }
 
+    @Test
+    fun leanOracle_intrinsicSizeQueriesAndChains_50Vectors() {
+        val cases = section("INTRINSIC", 50)
+        val env = TestEnv()
+
+        fun buildLinearChild(
+            itemSpec: String,
+            contHoriz: Boolean,
+        ): BoxLayout {
+            val f = itemSpec.split(",")
+            val id = f[0].toInt()
+            val iw = f[1].toFloat()
+            val ih = f[2].toFloat()
+            val wt = if (f[3] == "-") null else f[3].toFloat()
+            val vis = parseVis(f[4])
+            return if (wt != null) {
+                val innerLeaf =
+                    buildBox(
+                        id * 100,
+                        listOf(
+                            WidthModifierOperation(DimensionModifierOperation.Type.EXACT, iw),
+                            HeightModifierOperation(DimensionModifierOperation.Type.EXACT, ih),
+                        ),
+                    )
+                val mods =
+                    if (contHoriz) {
+                        listOf(
+                            WidthModifierOperation(DimensionModifierOperation.Type.WEIGHT, wt),
+                            HeightModifierOperation(DimensionModifierOperation.Type.EXACT, ih),
+                        )
+                    } else {
+                        listOf(
+                            WidthModifierOperation(DimensionModifierOperation.Type.EXACT, iw),
+                            HeightModifierOperation(DimensionModifierOperation.Type.WEIGHT, wt),
+                        )
+                    }
+                buildBox(id, mods, children = listOf(innerLeaf), vis = vis)
+            } else {
+                buildBox(
+                    id,
+                    listOf(
+                        WidthModifierOperation(DimensionModifierOperation.Type.EXACT, iw),
+                        HeightModifierOperation(DimensionModifierOperation.Type.EXACT, ih),
+                    ),
+                    vis = vis,
+                )
+            }
+        }
+
+        for (tc in cases) {
+            val parts = tc.spec.split("|")
+            val ctx = "${tc.name} [${tc.spec}]"
+            if (parts[0] == "IL") {
+                val cfg = parts[1].split(",")
+                val contHoriz = cfg[0] == "H"
+                val queryHoriz = cfg[1] == "H"
+                val isMax = cfg[2] == "1"
+                val spPad = parts[2].split(",").map { it.toFloat() }
+                val sp = spPad[0]
+                val pad = spPad[1]
+                val children = parts[3].split(";").map { buildLinearChild(it, contHoriz) }
+                val container: LayoutManager =
+                    if (contHoriz) {
+                        RowLayout(null, 1, -1, 0f, 0f, 0f, 0f, RowLayout.START, RowLayout.TOP, sp)
+                    } else {
+                        ColumnLayout(
+                            null,
+                            1,
+                            -1,
+                            0f,
+                            0f,
+                            0f,
+                            0f,
+                            ColumnLayout.START,
+                            ColumnLayout.TOP,
+                            sp,
+                        )
+                    }
+                if (pad > 0f) {
+                    container.mList.add(PaddingModifierOperation(pad, pad, pad, pad))
+                }
+                for (c in children) {
+                    c.setParent(container)
+                    container.mList.add(c)
+                }
+                container.inflate()
+
+                val actual =
+                    CompositionalMeasurePolicy.computeIntrinsic(
+                        container,
+                        env.pc,
+                        queryHoriz,
+                        isMax,
+                        Float.MAX_VALUE,
+                    )
+                assertWithMessage("$ctx intrinsic")
+                    .that(actual)
+                    .isWithin(TOL)
+                    .of(tc.expected.toFloat())
+            } else {
+                // IM: Full evalModChainWithIntrinsic with INTRINSIC_MIN/MAX + padding
+                val contHoriz = parts[1] == "H"
+                val maxDims = parts[2].split(",").map { it.toFloat() }
+                val sp = parts[3].toFloat()
+                val mods = parts[4].split(";").map { parseMod(it) }
+                val children = parts[5].split(";").map { buildLinearChild(it, contHoriz) }
+                val container: LayoutManager =
+                    if (contHoriz) {
+                        RowLayout(null, 1, -1, 0f, 0f, 0f, 0f, RowLayout.START, RowLayout.TOP, sp)
+                    } else {
+                        ColumnLayout(
+                            null,
+                            1,
+                            -1,
+                            0f,
+                            0f,
+                            0f,
+                            0f,
+                            ColumnLayout.START,
+                            ColumnLayout.TOP,
+                            sp,
+                        )
+                    }
+                for (m in mods) {
+                    container.mList.add(m as Operation)
+                }
+                for (c in children) {
+                    c.setParent(container)
+                    container.mList.add(c)
+                }
+                container.inflate()
+
+                val mp = MeasurePass()
+                container.measure(env.pc, 0f, maxDims[0], 0f, maxDims[1], mp)
+                val cm = mp.get(container)
+                val exp = tc.expected.split(",").map { it.toFloat() }
+                assertWithMessage("$ctx w").that(cm.w).isWithin(TOL).of(exp[0])
+                assertWithMessage("$ctx h").that(cm.h).isWithin(TOL).of(exp[1])
+                assertWithMessage("$ctx contentW")
+                    .that(container.componentModifiers.layoutContentWidth)
+                    .isWithin(TOL)
+                    .of(exp[2])
+                assertWithMessage("$ctx contentH")
+                    .that(container.componentModifiers.layoutContentHeight)
+                    .isWithin(TOL)
+                    .of(exp[3])
+            }
+        }
+    }
+
+    @Test
+    fun leanOracle_scrollViewportFillParentMax_50Vectors() {
+        val cases = section("FILL_PARENT_MAX", 50)
+        for (tc in cases) {
+            val env = TestEnv()
+            val parts = tc.spec.split("|")
+            val ctx = "${tc.name} [${tc.spec}]"
+            val maxDims = parts[2].split(",").map { it.toFloat() }
+            if (parts[0] == "FP_SELF") {
+                val mods = parts[3].split(";").map { parseMod(it) }
+                val box = buildBox(1, mods)
+                val mp = MeasurePass()
+                box.measure(env.pc, 0f, maxDims[0], 0f, maxDims[1], mp)
+                val cm = mp.get(box)
+                val exp = tc.expected.split(",").map { it.toFloat() }
+                assertWithMessage("$ctx w").that(cm.w).isWithin(TOL).of(exp[0])
+                assertWithMessage("$ctx h").that(cm.h).isWithin(TOL).of(exp[1])
+                assertWithMessage("$ctx contentW")
+                    .that(box.componentModifiers.layoutContentWidth)
+                    .isWithin(TOL)
+                    .of(exp[2])
+                assertWithMessage("$ctx contentH")
+                    .that(box.componentModifiers.layoutContentHeight)
+                    .isWithin(TOL)
+                    .of(exp[3])
+            } else {
+                val hostMods = parts[3].split(";").map { parseMod(it) }
+                val childMods = parts[4].split(";").map { parseMod(it) }
+                val child = buildBox(2, childMods)
+                val host = buildBox(1, hostMods, children = listOf(child))
+                val mp = MeasurePass()
+                host.measure(env.pc, 0f, maxDims[0], 0f, maxDims[1], mp)
+                val hostM = mp.get(host)
+                val childM = mp.get(child)
+                val expParts = tc.expected.split("|")
+                val expHost = expParts[0].split(",").map { it.toFloat() }
+                val expChild = expParts[1].split(",").map { it.toFloat() }
+                assertWithMessage("$ctx host.w").that(hostM.w).isWithin(TOL).of(expHost[0])
+                assertWithMessage("$ctx host.h").that(hostM.h).isWithin(TOL).of(expHost[1])
+                assertWithMessage("$ctx child.w").that(childM.w).isWithin(TOL).of(expChild[0])
+                assertWithMessage("$ctx child.h").that(childM.h).isWithin(TOL).of(expChild[1])
+            }
+        }
+    }
+
     companion object {
         private const val TOL = 1e-2f
         private const val ORACLE_RESOURCE = "lean_compositional_oracles.txt"
@@ -3798,7 +4057,7 @@ class CompositionalMeasureLeanOracleTest {
                 }
             }
             val total = result.values.sumOf { it.size }
-            check(total == 2000) { "Expected 2000 Lean oracle vectors, loaded $total" }
+            check(total == 2100) { "Expected 2100 Lean oracle vectors, loaded $total" }
             return result
         }
     }

@@ -15,13 +15,11 @@
 -/
 
 /-
-  Core AST and geometric types for the RemoteCompose layout engine (`remote-core`).
-  Pass 1 + Pass 2: Box, Row, Column, Leaf Component, ordered Modifier chain
-  (Padding, Width/Height, WidthIn/HeightIn, RequiredWidthIn/RequiredHeightIn,
-  Decorator, ClickHandler, TouchHandler), Alignment, Arrangement, spacedBy,
-  and Visibility.
-  All coordinates and dimensions use exact rationals (`Rat`) to eliminate floating-point noise.
+  Core geometric, constraint, unit, and algebraic visibility primitives for
+  RemoteCompose's compositional layout engine (`LayoutManager.COMPOSITIONAL_MEASURE`).
+  All coordinates and dimensions use exact rationals (`Rat`).
 -/
+import RemoteLayout.Arith
 
 namespace RemoteLayout
 
@@ -37,400 +35,272 @@ def Visibility.isGone : Visibility → Bool
   | .invisible => false
   | .gone => true
 
-/-- Four-sided padding (`PaddingModifierOperation`). -/
-structure Padding where
-  left : Rat
-  top : Rat
-  right : Rat
-  bottom : Rat
+namespace IdealSpec
+
+/-- Unit-tagged length matching RemoteCompose's `DENSITY_BEHAVIOR_PIXELS` / `DENSITY_BEHAVIOR_DP`. -/
+inductive Length where
+  | px (v : Rat)
+  | dp (v : Rat)
 deriving Repr, DecidableEq, Inhabited
 
-def Padding.zero : Padding := ⟨0, 0, 0, 0⟩
-def Padding.horiz (p : Padding) : Rat := p.left + p.right
-def Padding.vert (p : Padding) : Rat := p.top + p.bottom
-def Padding.add (a b : Padding) : Padding :=
-  ⟨a.left + b.left, a.top + b.top, a.right + b.right, a.bottom + b.bottom⟩
-def Padding.nonNeg (p : Padding) : Prop :=
-  0 ≤ p.left ∧ 0 ≤ p.top ∧ 0 ≤ p.right ∧ 0 ≤ p.bottom
+/-- Resolve a `Length` to physical pixels under display density `density`. -/
+def Length.toPx (density : Rat) : Length → Rat
+  | .px v => v
+  | .dp v => v * density
 
-/-- Dimension modifier types (`DimensionModifierOperation.Type`, core v1).
-    - `wrap` : `WRAP` (default when no width/height modifier is present)
-    - `exact v` : `EXACT` (pixel value `v`)
-    - `fill none` : `FILL` with `NaN` fraction (fill 100% of max)
-    - `fill (some f)` : `FILL` with explicit fraction `f` (e.g. `fillMaxWidth(0.5)`) -/
-inductive DimMod where
-  | wrap
-  | exact (value : Rat)
-  | fill (fraction : Option Rat := none)
+/-- Layout axis: parameterizing linear containers by `Axis` eliminates `Row`/`Column`
+    duplication and gives transpose duality by construction. -/
+inductive Axis where
+  | horizontal
+  | vertical
 deriving Repr, DecidableEq, Inhabited
 
-def DimMod.isWrap : DimMod → Bool
-  | .wrap => true
-  | _ => false
+def Axis.other : Axis → Axis
+  | .horizontal => .vertical
+  | .vertical => .horizontal
 
-/-- Min/max dimension constraint (`WidthInModifierOperation`, `HeightInModifierOperation`,
-    and `DimensionConstraintsModifierOperation`).
-    - `minVal = none` / `maxVal = none` represents an omitted bound (wire sentinel `-1` in Java,
-      per `WidthInModifierOperation.java:86-87` and `DimensionConstraintsModifierOperation.java:116-120`).
-    - `required = false`: non-required constraint (`widthIn`, `heightIn`, `HORIZONTAL_CONSTRAINTS`,
-      `VERTICAL_CONSTRAINTS`).
-    - `required = true`: required constraint (`requiredWidthIn`, `requiredHeightIn`,
-      `REQUIRED_HORIZONTAL_CONSTRAINTS`, `REQUIRED_VERTICAL_CONSTRAINTS`). -/
-structure DimConstraint where
-  minVal : Option Rat := none
-  maxVal : Option Rat := none
-  required : Bool := false
+theorem axis_other_involutive (a : Axis) : a.other.other = a := by
+  cases a <;> rfl
+
+/-- 2D vector / size / point with axis-polymorphic projections. -/
+structure Vec2 where
+  x : Rat
+  y : Rat
 deriving Repr, DecidableEq, Inhabited
 
-/-- Raw wire value read by Java (`-1` when the bound is not applied). -/
-def DimConstraint.javaRawMin (dc : DimConstraint) : Rat := dc.minVal.getD (-1)
-def DimConstraint.javaRawMax (dc : DimConstraint) : Rat := dc.maxVal.getD (-1)
+def Vec2.zero : Vec2 := ⟨0, 0⟩
 
-/-- Ordered modifier operations attached to a `LayoutComponent` (`ComponentModifiers`).
-    Order matters:
-    - Paddings before the first width/height modifier expand the outer size; paddings after
-      shrink only the inner content box (`LayoutComponent.java:659-784`).
-    - Paddings before a `decorator` shrink its laid-out bounds and translate its paint origin
-      (`ComponentModifiers.java:146-205`).
-    - Paddings before a `clickHandler`/`touchHandler` are subtracted from dispatched gesture
-      coordinates (`ComponentModifiers.java:227-400`).
-    - Dimension constraints (`widthIn`, `heightIn`) constrain min/max bounds (`BaseModernMeasurePolicy.java:70-79`). -/
-inductive LayoutMod where
-  | padding (p : Padding)
-  | width (d : DimMod)
-  | height (d : DimMod)
-  | widthIn (c : DimConstraint)
-  | heightIn (c : DimConstraint)
-  | decorator (tag : Nat)
-  | clickHandler (tag : Nat)
-  | touchHandler (tag : Nat)
-deriving Repr, DecidableEq
+def Vec2.main (a : Axis) (v : Vec2) : Rat :=
+  match a with | .horizontal => v.x | .vertical => v.y
 
-/-- Horizontal alignment (used by `BoxLayout` and cross-axis of `ColumnLayout`). -/
-inductive HAlign where
-  | start
-  | center
-  | end_
-deriving Repr, DecidableEq, Inhabited
+def Vec2.cross (a : Axis) (v : Vec2) : Rat :=
+  match a with | .horizontal => v.y | .vertical => v.x
 
-/-- Vertical alignment (used by `BoxLayout` and cross-axis of `RowLayout`). -/
-inductive VAlign where
-  | top
-  | center
-  | bottom
-deriving Repr, DecidableEq, Inhabited
+def Vec2.ofAxis (a : Axis) (m c : Rat) : Vec2 :=
+  match a with | .horizontal => ⟨m, c⟩ | .vertical => ⟨c, m⟩
 
-/-- Horizontal main-axis arrangement (used by `RowLayout`). -/
-inductive HArrange where
-  | start
-  | center
-  | end_
-  | spaceBetween
-  | spaceEvenly
-  | spaceAround
-deriving Repr, DecidableEq, Inhabited
+def Vec2.transpose (v : Vec2) : Vec2 := ⟨v.y, v.x⟩
 
-/-- Vertical main-axis arrangement (used by `ColumnLayout`). -/
-inductive VArrange where
-  | top
-  | center
-  | bottom
-  | spaceBetween
-  | spaceEvenly
-  | spaceAround
-deriving Repr, DecidableEq, Inhabited
+theorem vec2_transpose_ofAxis (a : Axis) (m c : Rat) :
+    (Vec2.ofAxis a m c).transpose = Vec2.ofAxis a.other m c := by
+  cases a <;> rfl
 
-/-- Measurement constraints `(minW, maxW, minH, maxH)` passed top-down to `measure`. -/
-structure Constraints where
-  minW : Rat
-  maxW : Rat
-  minH : Rat
-  maxH : Rat
-deriving Repr, DecidableEq, Inhabited
-
-def Constraints.valid (c : Constraints) : Prop :=
-  0 ≤ c.minW ∧ c.minW ≤ c.maxW ∧ 0 ≤ c.minH ∧ c.minH ≤ c.maxH
-
-/-- Component tree AST (Pass 1 + Pass 2). -/
-inductive Node where
-  | leaf (id : Nat) (w h : Rat) (vis : Visibility)
-  | box (id : Nat) (mods : List LayoutMod) (hAlign : HAlign) (vAlign : VAlign)
-      (vis : Visibility) (children : List Node)
-  | row (id : Nat) (mods : List LayoutMod) (hArrange : HArrange) (vAlign : VAlign)
-      (spacedBy : Rat) (vis : Visibility) (children : List Node)
-  | column (id : Nat) (mods : List LayoutMod) (hAlign : HAlign) (vArrange : VArrange)
-      (spacedBy : Rat) (vis : Visibility) (children : List Node)
-deriving Repr
-
-def Node.id : Node → Nat
-  | .leaf i _ _ _ => i
-  | .box i _ _ _ _ _ => i
-  | .row i _ _ _ _ _ _ => i
-  | .column i _ _ _ _ _ _ => i
-
-def Node.vis : Node → Visibility
-  | .leaf _ _ _ v => v
-  | .box _ _ _ _ v _ => v
-  | .row _ _ _ _ _ v _ => v
-  | .column _ _ _ _ _ v _ => v
-
-def Node.mods : Node → List LayoutMod
-  | .leaf _ _ _ _ => []
-  | .box _ ms _ _ _ _ => ms
-  | .row _ ms _ _ _ _ _ => ms
-  | .column _ ms _ _ _ _ _ => ms
-
-def Node.isLayoutManager : Node → Bool
-  | .leaf _ _ _ _ => false
-  | _ => true
-
-/-- Measured position (relative to parent's padded content origin) and size of one node. -/
-structure MeasuredBox where
-  id : Nat
+/-- Canonical axis-aligned rectangle shared across layout, draw frames, hit-testing, and animation. -/
+structure Rect where
   x : Rat
   y : Rat
   w : Rat
   h : Rat
-  vis : Visibility
 deriving Repr, DecidableEq, Inhabited
 
-/-- Complete layout output tree mirroring the input `Node` structure. -/
-inductive LayoutTree where
-  | mk (box : MeasuredBox) (children : List LayoutTree)
-deriving Repr
+def Rect.translate (dx dy : Rat) (r : Rect) : Rect :=
+  { r with x := r.x + dx, y := r.y + dy }
 
-def LayoutTree.box : LayoutTree → MeasuredBox
-  | .mk b _ => b
+def Rect.transpose (r : Rect) : Rect :=
+  ⟨r.y, r.x, r.h, r.w⟩
 
-def LayoutTree.children : LayoutTree → List LayoutTree
-  | .mk _ cs => cs
+def Rect.contains (r : Rect) (px py : Rat) : Bool :=
+  decide (r.x ≤ px && px < r.x + r.w && r.y ≤ py && py < r.y + r.h)
 
-def LayoutTree.withPos (t : LayoutTree) (nx ny : Rat) : LayoutTree :=
-  match t with
-  | .mk b cs => .mk { b with x := nx, y := ny } cs
+/-- Single-axis constraint interval `[lo, hi]` where `hi = none` denotes `Constraints.Infinity`
+    (unbounded, e.g., inside a `Scroll` container). -/
+structure AxisBounds where
+  lo : Rat
+  hi : Option Rat
+deriving Repr, DecidableEq, Inhabited
 
-mutual
-private def LayoutTree.decEq : (a b : LayoutTree) → Decidable (a = b)
-  | .mk ba ca, .mk bb cb =>
-    match _root_.decEq ba bb, LayoutTree.decEqList ca cb with
-    | isTrue hb, isTrue hc => isTrue (by subst hb; subst hc; rfl)
-    | isFalse hb, _ => isFalse (by intro h; cases h; exact hb rfl)
-    | _, isFalse hc => isFalse (by intro h; cases h; exact hc rfl)
+def AxisBounds.valid (b : AxisBounds) : Prop :=
+  0 ≤ b.lo ∧ match b.hi with | none => True | some mx => b.lo ≤ mx
 
-private def LayoutTree.decEqList : (a b : List LayoutTree) → Decidable (a = b)
-  | [], [] => isTrue rfl
-  | [], _ :: _ => isFalse (by intro h; cases h)
-  | _ :: _, [] => isFalse (by intro h; cases h)
-  | a :: as, b :: bs =>
-    match LayoutTree.decEq a b, LayoutTree.decEqList as bs with
-    | isTrue hab, isTrue habs => isTrue (by subst hab; subst habs; rfl)
-    | isFalse hab, _ => isFalse (by intro h; cases h; exact hab rfl)
-    | _, isFalse habs => isFalse (by intro h; cases h; exact habs rfl)
-end
+def AxisBounds.fixed (v : Rat) : AxisBounds :=
+  let v' := max 0 v
+  ⟨v', some v'⟩
 
-instance : DecidableEq LayoutTree := LayoutTree.decEq
+def AxisBounds.unbounded (minV : Rat := 0) : AxisBounds :=
+  ⟨max 0 minV, none⟩
 
-/-! ## Modifier-list extraction helpers (`LayoutComponent.inflate` & `computeModifierDefined*`) -/
+def AxisBounds.clampVal (b : AxisBounds) (v : Rat) : Rat :=
+  let v1 := max b.lo v
+  match b.hi with
+  | none => v1
+  | some mx => min mx v1
 
-/-- Sum of all `Padding` modifiers in the list (`LayoutComponent.java:380-391`). -/
-def totalPadding : List LayoutMod → Padding
-  | [] => Padding.zero
-  | .padding p :: rest => Padding.add p (totalPadding rest)
-  | _ :: rest => totalPadding rest
+/-- Exact model of Jetpack Compose `Constraints.offset(-delta)` (`Constraints.kt:548-562`):
+    subtracts `delta` clamped at `0`, preserving `none` (`Infinity`) and `lo ≤ hi`. -/
+def AxisBounds.shrink (b : AxisBounds) (delta : Rat) : AxisBounds :=
+  let mn' := max 0 (b.lo - delta)
+  match b.hi with
+  | none => ⟨mn', none⟩
+  | some mx =>
+    let mx' := max 0 (mx - delta)
+    ⟨min mn' mx', some mx'⟩
 
-/-- First `Width` modifier in the list, defaulting to `.wrap` (`LayoutComponent.java:392, 427`). -/
-def firstWidthMod : List LayoutMod → DimMod
-  | [] => .wrap
-  | .width d :: _ => d
-  | _ :: rest => firstWidthMod rest
+/-- Exact model of Jetpack Compose `Constraints.constrain(target)` (`Constraints.kt:511-522`)
+    for non-required constraints, and `SizeNode(enforceIncoming = false)` (`Size.kt:893-924`)
+    for `required = true`. -/
+def AxisBounds.applyConstraint (b : AxisBounds) (minOpt maxOpt : Option Rat)
+    (required : Bool) : AxisBounds :=
+  if required then
+    match minOpt, maxOpt with
+    | none, none => b
+    | some mn, none =>
+      let mn' := max 0 mn
+      ⟨mn', b.hi.map (fun mx => max mn' mx)⟩
+    | none, some mx =>
+      let mx' := max 0 mx
+      ⟨min b.lo mx', some mx'⟩
+    | some mn, some mx =>
+      let mx' := max 0 mx
+      ⟨min (max 0 mn) mx', some mx'⟩
+  else
+    let mn' := match minOpt with
+      | none => b.lo
+      | some mn => b.clampVal mn
+    let mx' := match maxOpt with
+      | none => b.hi
+      | some mx =>
+        let clamped := b.clampVal mx
+        some (max mn' clamped)
+    ⟨mn', mx'⟩
 
-/-- First `Height` modifier in the list, defaulting to `.wrap` (`LayoutComponent.java:394, 430`). -/
-def firstHeightMod : List LayoutMod → DimMod
-  | [] => .wrap
-  | .height d :: _ => d
-  | _ :: rest => firstHeightMod rest
+theorem axisBounds_shrink_valid (b : AxisBounds) (delta : Rat) :
+    (b.shrink delta).valid := by
+  unfold AxisBounds.shrink AxisBounds.valid
+  cases h : b.hi with
+  | none => simp; grind
+  | some mx => simp; grind
 
-/-- Last horizontal dimension constraint in the list (`LayoutComponent.java:396-409`). -/
-def lastWidthInAux (acc : Option DimConstraint) : List LayoutMod → Option DimConstraint
-  | [] => acc
-  | .widthIn dc :: rest => lastWidthInAux (some dc) rest
-  | _ :: rest => lastWidthInAux acc rest
+theorem axisBounds_clampVal_in_bounds (b : AxisBounds) (v : Rat) (hv : b.valid) :
+    b.lo ≤ b.clampVal v ∧ match b.hi with | none => True | some mx => b.clampVal v ≤ mx := by
+  unfold AxisBounds.valid at hv
+  unfold AxisBounds.clampVal
+  cases h : b.hi with
+  | none => simp [h] at hv ⊢; grind
+  | some mx => simp [h] at hv ⊢; grind
 
-def lastWidthIn (mods : List LayoutMod) : Option DimConstraint :=
-  lastWidthInAux none mods
+theorem axisBounds_clampVal_le_hi (b : AxisBounds) (v mx : Rat)
+    (hb : b.valid) (hm : b.hi = some mx) : b.clampVal v ≤ mx := by
+  have h := (axisBounds_clampVal_in_bounds b v hb).2
+  rw [hm] at h
+  exact h
 
-/-- Last vertical dimension constraint in the list (`LayoutComponent.java:398-409`). -/
-def lastHeightInAux (acc : Option DimConstraint) : List LayoutMod → Option DimConstraint
-  | [] => acc
-  | .heightIn dc :: rest => lastHeightInAux (some dc) rest
-  | _ :: rest => lastHeightInAux acc rest
+theorem axisBounds_applyConstraint_valid (b : AxisBounds) (mn mx : Option Rat)
+    (req : Bool) (hv : b.valid) :
+    (b.applyConstraint mn mx req).valid := by
+  unfold AxisBounds.valid at hv ⊢
+  unfold AxisBounds.applyConstraint
+  by_cases hr : req = true
+  · simp only [hr, ↓reduceIte]
+    cases mn <;> cases mx <;> cases hb : b.hi <;> simp [hb] at hv ⊢ <;> grind
+  · simp only [hr, Bool.false_eq_true, ↓reduceIte]
+    cases mn <;> cases mx <;> cases hb : b.hi <;>
+      simp [hb, AxisBounds.clampVal] at hv ⊢ <;> grind
 
-def lastHeightIn (mods : List LayoutMod) : Option DimConstraint :=
-  lastHeightInAux none mods
+/-- 2D measurement constraints carrying a finite enclosing `viewport`
+    (populated by `.scroll` and consumed by `.fillParentMax`). -/
+structure IdealConstraints where
+  horiz : AxisBounds
+  vert : AxisBounds
+  viewport : Option Rat × Option Rat := (none, none)
+deriving Repr, DecidableEq, Inhabited
 
-/-- Predicate: does the modifier list contain any horizontal dimension constraint? -/
-def hasWidthIn : List LayoutMod → Bool
-  | [] => false
-  | .widthIn _ :: _ => true
-  | _ :: rest => hasWidthIn rest
+def IdealConstraints.valid (c : IdealConstraints) : Prop :=
+  c.horiz.valid ∧ c.vert.valid
 
-/-- Predicate: does the modifier list contain any vertical dimension constraint? -/
-def hasHeightIn : List LayoutMod → Bool
-  | [] => false
-  | .heightIn _ :: _ => true
-  | _ :: rest => hasHeightIn rest
+def IdealConstraints.axis (a : Axis) (c : IdealConstraints) : AxisBounds :=
+  match a with | .horizontal => c.horiz | .vertical => c.vert
 
-/-- Predicate: does the modifier list contain any `required` horizontal dimension constraint? -/
-def hasRequiredWidthIn : List LayoutMod → Bool
-  | [] => false
-  | .widthIn dc :: rest => dc.required || hasRequiredWidthIn rest
-  | _ :: rest => hasRequiredWidthIn rest
+def IdealConstraints.withAxis (a : Axis) (c : IdealConstraints) (b : AxisBounds) :
+    IdealConstraints :=
+  match a with
+  | .horizontal => { c with horiz := b }
+  | .vertical => { c with vert := b }
 
-/-- Predicate: does the modifier list contain any `required` vertical dimension constraint? -/
-def hasRequiredHeightIn : List LayoutMod → Bool
-  | [] => false
-  | .heightIn dc :: rest => dc.required || hasRequiredHeightIn rest
-  | _ :: rest => hasRequiredHeightIn rest
+def IdealConstraints.viewportAxis (a : Axis) (c : IdealConstraints) : Option Rat :=
+  match a with | .horizontal => c.viewport.1 | .vertical => c.viewport.2
 
-/-- Clean outer width defined by padding preceding the first `Width` modifier
-    (without `widthIn` injection inside the dimension loop). -/
-def modifierDefinedWidth (maxW : Rat) : List LayoutMod → Rat
-  | [] => 0
-  | .padding p :: rest => p.horiz + modifierDefinedWidth maxW rest
-  | .width (.exact v) :: _ => v
-  | .width (.fill _) :: _ => maxW
-  | .width .wrap :: _ => 0
-  | _ :: rest => modifierDefinedWidth maxW rest
+def IdealConstraints.withViewport (a : Axis) (c : IdealConstraints) (vp : Option Rat) :
+    IdealConstraints :=
+  match a with
+  | .horizontal => { c with viewport := (vp, c.viewport.2) }
+  | .vertical => { c with viewport := (c.viewport.1, vp) }
 
-/-- Clean outer height defined by padding preceding the first `Height` modifier. -/
-def modifierDefinedHeight (maxH : Rat) : List LayoutMod → Rat
-  | [] => 0
-  | .padding p :: rest => p.vert + modifierDefinedHeight maxH rest
-  | .height (.exact v) :: _ => v
-  | .height (.fill _) :: _ => maxH
-  | .height .wrap :: _ => 0
-  | _ :: rest => modifierDefinedHeight maxH rest
+def IdealConstraints.transpose (c : IdealConstraints) : IdealConstraints :=
+  ⟨c.vert, c.horiz, (c.viewport.2, c.viewport.1)⟩
 
-/-- Faithful Java `LayoutComponent.computeModifierDefinedWidth` (`LayoutComponent.java:659-695`):
-    accumulates horizontal padding before the first `WidthModifierOperation`; when it hits an
-    explicit `WidthModifierOperation`, applies `w = max(w, widthIn.getMin())` if `widthIn != null`
-    and breaks. If no explicit `WidthModifierOperation` exists in the list, `widthIn` is NOT
-    applied here (matching `LayoutComponent.java:427-438, 670-683`). -/
-def modifierDefinedWidthJavaAux (maxW : Rat) (wIn : Option DimConstraint) : List LayoutMod → Rat
-  | [] => 0
-  | .padding p :: rest => p.horiz + modifierDefinedWidthJavaAux maxW wIn rest
-  | .width d :: _ =>
-    let w0 := match d with
-      | .exact v => v
-      | .fill _ => maxW
-      | .wrap => 0
-    match wIn with
-    | none => w0
-    | some dc => max w0 dc.javaRawMin
-  | _ :: rest => modifierDefinedWidthJavaAux maxW wIn rest
+/-- Clean algebraic visibility replacing Java's 8-bit bitmask (`Component.Visibility`).
+    Conflicting override states are unrepresentable by type. -/
+structure EffectiveVis where
+  base : Visibility
+  override : Option Visibility := none
+deriving Repr, DecidableEq, Inhabited
 
-def modifierDefinedWidthJava (maxW : Rat) (mods : List LayoutMod) : Rat :=
-  modifierDefinedWidthJavaAux maxW (lastWidthIn mods) mods
+def EffectiveVis.effective (v : EffectiveVis) : Visibility :=
+  v.override.getD v.base
 
-/-- Faithful Java `LayoutComponent.computeModifierDefinedHeight` (`LayoutComponent.java:748-784`). -/
-def modifierDefinedHeightJavaAux (maxH : Rat) (hIn : Option DimConstraint) : List LayoutMod → Rat
-  | [] => 0
-  | .padding p :: rest => p.vert + modifierDefinedHeightJavaAux maxH hIn rest
-  | .height d :: _ =>
-    let h0 := match d with
-      | .exact v => v
-      | .fill _ => maxH
-      | .wrap => 0
-    match hIn with
-    | none => h0
-    | some dc => max h0 dc.javaRawMin
-  | _ :: rest => modifierDefinedHeightJavaAux maxH hIn rest
+/-- Join-semilattice parent-child visibility composition (`gone > invisible > visible`). -/
+def visCombine : Visibility → Visibility → Visibility
+  | .gone, _ => .gone
+  | _, .gone => .gone
+  | .invisible, _ => .invisible
+  | _, .invisible => .invisible
+  | .visible, .visible => .visible
 
-def modifierDefinedHeightJava (maxH : Rat) (mods : List LayoutMod) : Rat :=
-  modifierDefinedHeightJavaAux maxH (lastHeightIn mods) mods
+def chainEffectiveVis (chain : List EffectiveVis) : Visibility :=
+  chain.foldl (fun acc v => visCombine acc v.effective) .visible
 
-/-! ## Visibility aggregation helpers on measured children -/
+theorem visCombine_comm (a b : Visibility) : visCombine a b = visCombine b a := by
+  cases a <;> cases b <;> rfl
 
-def countVisible : List LayoutTree → Nat
-  | [] => 0
-  | t :: ts => (if t.box.vis.isGone then 0 else 1) + countVisible ts
+theorem visCombine_assoc (a b c : Visibility) :
+    visCombine (visCombine a b) c = visCombine a (visCombine b c) := by
+  cases a <;> cases b <;> cases c <;> rfl
 
-def sumVisibleWidth : List LayoutTree → Rat
-  | [] => 0
-  | t :: ts => (if t.box.vis.isGone then 0 else t.box.w) + sumVisibleWidth ts
+theorem visCombine_idem (v : Visibility) : visCombine v v = v := by
+  cases v <;> rfl
 
-def sumVisibleHeight : List LayoutTree → Rat
-  | [] => 0
-  | t :: ts => (if t.box.vis.isGone then 0 else t.box.h) + sumVisibleHeight ts
+theorem visCombine_absorb_gone (v : Visibility) :
+    visCombine .gone v = .gone ∧ visCombine v .gone = .gone := by
+  cases v <;> exact ⟨rfl, rfl⟩
 
-def maxVisibleWidth : List LayoutTree → Rat
-  | [] => 0
-  | t :: ts =>
-    if t.box.vis.isGone then maxVisibleWidth ts
-    else max t.box.w (maxVisibleWidth ts)
+theorem visCombine_id_visible (v : Visibility) :
+    visCombine .visible v = v ∧ visCombine v .visible = v := by
+  cases v <;> exact ⟨rfl, rfl⟩
 
-def maxVisibleHeight : List LayoutTree → Rat
-  | [] => 0
-  | t :: ts =>
-    if t.box.vis.isGone then maxVisibleHeight ts
-    else max t.box.h (maxVisibleHeight ts)
+private theorem foldl_visCombine_gone (init : Visibility) (chain : List EffectiveVis) :
+    chain.foldl (fun acc v => visCombine acc v.effective) init = .gone ↔
+      init = .gone ∨ ∃ v ∈ chain, v.effective = .gone := by
+  induction chain generalizing init with
+  | nil => simp
+  | cons x xs ih =>
+    simp only [List.foldl_cons, ih, List.mem_cons, exists_eq_or_imp]
+    cases init <;> cases x.effective <;> simp [visCombine]
 
-/-! ## Axis transposition (`Row` ↔ `Column` duality) -/
+/-- **Chain `GONE` Characterization**: a visibility chain resolves to `.gone` if and only if
+    some ancestor or self in the chain has effective visibility `.gone`. -/
+theorem chainEffectiveVis_gone_iff (chain : List EffectiveVis) :
+    chainEffectiveVis chain = .gone ↔ ∃ v ∈ chain, v.effective = .gone := by
+  unfold chainEffectiveVis
+  rw [foldl_visCombine_gone]
+  simp
 
-def transposePadding (p : Padding) : Padding := ⟨p.top, p.left, p.bottom, p.right⟩
+private theorem foldl_visCombine_visible (init : Visibility) (chain : List EffectiveVis) :
+    chain.foldl (fun acc v => visCombine acc v.effective) init = .visible ↔
+      init = .visible ∧ ∀ v ∈ chain, v.effective = .visible := by
+  induction chain generalizing init with
+  | nil => simp
+  | cons x xs ih =>
+    simp only [List.foldl_cons, ih, List.mem_cons, forall_eq_or_imp]
+    cases init <;> cases x.effective <;> simp [visCombine]
 
-def transposeMod : LayoutMod → LayoutMod
-  | .padding p => .padding (transposePadding p)
-  | .width d => .height d
-  | .height d => .width d
-  | .widthIn c => .heightIn c
-  | .heightIn c => .widthIn c
-  | .decorator tag => .decorator tag
-  | .clickHandler tag => .clickHandler tag
-  | .touchHandler tag => .touchHandler tag
+/-- **Chain `VISIBLE` Characterization**: a visibility chain resolves to `.visible` if and only if
+    EVERY element in the chain has effective visibility `.visible`. -/
+theorem chainEffectiveVis_visible_iff (chain : List EffectiveVis) :
+    chainEffectiveVis chain = .visible ↔ ∀ v ∈ chain, v.effective = .visible := by
+  unfold chainEffectiveVis
+  rw [foldl_visCombine_visible]
+  simp
 
-def transposeHAlign : HAlign → VAlign
-  | .start => .top
-  | .center => .center
-  | .end_ => .bottom
-
-def transposeVAlign : VAlign → HAlign
-  | .top => .start
-  | .center => .center
-  | .bottom => .end_
-
-def transposeHArrange : HArrange → VArrange
-  | .start => .top
-  | .center => .center
-  | .end_ => .bottom
-  | .spaceBetween => .spaceBetween
-  | .spaceEvenly => .spaceEvenly
-  | .spaceAround => .spaceAround
-
-def transposeVArrange : VArrange → HArrange
-  | .top => .start
-  | .center => .center
-  | .bottom => .end_
-  | .spaceBetween => .spaceBetween
-  | .spaceEvenly => .spaceEvenly
-  | .spaceAround => .spaceAround
-
-def transposeConstraints (c : Constraints) : Constraints :=
-  ⟨c.minH, c.maxH, c.minW, c.maxW⟩
-
-def transposeBox (b : MeasuredBox) : MeasuredBox :=
-  ⟨b.id, b.y, b.x, b.h, b.w, b.vis⟩
-
-def transposeNode : Node → Node
-  | .leaf i w h v => .leaf i h w v
-  | .box i ms ha va v cs =>
-    .box i (ms.map transposeMod) (transposeVAlign va) (transposeHAlign ha) v (cs.map transposeNode)
-  | .row i ms ha va sp v cs =>
-    .column i (ms.map transposeMod) (transposeVAlign va) (transposeHArrange ha) sp v (cs.map transposeNode)
-  | .column i ms ha va sp v cs =>
-    .row i (ms.map transposeMod) (transposeVArrange va) (transposeHAlign ha) sp v (cs.map transposeNode)
-
-def transposeTree : LayoutTree → LayoutTree
-  | .mk b cs => .mk (transposeBox b) (cs.map transposeTree)
+end IdealSpec
 
 end RemoteLayout

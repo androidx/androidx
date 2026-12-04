@@ -14,6 +14,4 @@
   limitations under the License.
 -/
 
-import RemoteLayout.Arith
-import RemoteLayout.Types
 import RemoteLayout.IdealSpec
