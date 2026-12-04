@@ -553,16 +553,25 @@ public class RemoteComposePlayer extends FrameLayout implements RemoteContextAct
 
     @Override
     public boolean dispatchKeyEvent(KeyEvent event) {
+        if (isFocusEnabled()) {
+            return super.dispatchKeyEvent(event);
+        }
         return RemoteComposeTouchHelper.REGISTRAR.dispatchKeyEvent(this, event)
                 || super.dispatchKeyEvent(event);
+    }
+
+    private boolean isFocusEnabled() {
+        return mInner != null && mInner.hasFocusableComponents();
     }
 
     @Override
     public void onFocusChanged(
             boolean gainFocus, int direction, @Nullable Rect previouslyFocusedRect) {
         super.onFocusChanged(gainFocus, direction, previouslyFocusedRect);
-        RemoteComposeTouchHelper.REGISTRAR.onFocusChanged(
-                this, gainFocus, direction, previouslyFocusedRect);
+        if (!isFocusEnabled()) {
+            RemoteComposeTouchHelper.REGISTRAR.onFocusChanged(
+                    this, gainFocus, direction, previouslyFocusedRect);
+        }
     }
 
     private boolean useDisallowInterceptTouch() {
@@ -608,7 +617,7 @@ public class RemoteComposePlayer extends FrameLayout implements RemoteContextAct
     @Override
     public void addFocusables(
             @NonNull ArrayList<View> views, int direction, int focusableMode) {
-        if (!useDisallowInterceptTouch()) {
+        if (!isFocusEnabled() && !useDisallowInterceptTouch()) {
             super.addFocusables(views, direction, focusableMode);
             return;
         }
@@ -623,7 +632,7 @@ public class RemoteComposePlayer extends FrameLayout implements RemoteContextAct
 
     @Override
     public boolean requestFocus(int direction, @Nullable Rect previouslyFocusedRect) {
-        if (!useDisallowInterceptTouch()) {
+        if (!isFocusEnabled() && !useDisallowInterceptTouch()) {
             return super.requestFocus(direction, previouslyFocusedRect);
         }
         return onRequestFocusInDescendants(direction, previouslyFocusedRect);

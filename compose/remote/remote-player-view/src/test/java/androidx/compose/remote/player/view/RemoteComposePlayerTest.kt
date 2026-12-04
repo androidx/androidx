@@ -21,7 +21,9 @@ import android.content.Context
 import android.content.ContextWrapper
 import android.graphics.Bitmap
 import android.graphics.Canvas
+import android.graphics.Color
 import android.os.SystemClock
+import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewConfiguration
@@ -29,22 +31,31 @@ import android.view.ViewGroup
 import android.widget.FrameLayout
 import android.widget.HorizontalScrollView
 import android.widget.LinearLayout
+import androidx.compose.remote.core.CoreDocument
+import androidx.compose.remote.core.RcProfiles
 import androidx.compose.remote.core.RemoteContext
+import androidx.compose.remote.core.focus.FocusManager
 import androidx.compose.remote.core.operations.Header
 import androidx.compose.remote.core.operations.RootContentBehavior
 import androidx.compose.remote.core.operations.Theme
 import androidx.compose.remote.core.operations.TouchExpression
+import androidx.compose.remote.core.operations.layout.PropertyKeys
 import androidx.compose.remote.core.operations.layout.managers.BoxLayout
 import androidx.compose.remote.core.operations.layout.managers.ColumnLayout
 import androidx.compose.remote.core.operations.layout.managers.RowLayout
+import androidx.compose.remote.core.operations.layout.managers.TextLayout
 import androidx.compose.remote.creation.Rc
 import androidx.compose.remote.creation.RemoteComposeWriter
+import androidx.compose.remote.creation.RemoteComposeWriterAndroid
 import androidx.compose.remote.creation.actions.HostAction
 import androidx.compose.remote.creation.modifiers.RecordingModifier
+import androidx.compose.remote.creation.platform.AndroidxRcPlatformServices
 import androidx.compose.remote.creation.profile.RcPlatformProfiles
+import androidx.compose.remote.player.core.RemoteDocument
 import androidx.compose.remote.player.view.platform.SoundSupport
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.google.common.truth.Truth.assertThat
 import java.time.Duration
 import kotlin.use
 import org.junit.Assert.assertEquals
@@ -1199,6 +1210,379 @@ class RemoteComposePlayerTest {
             assertTrue(player.isVerticallyScrollable)
             assertTrue(player.isHorizontallyScrollable)
         }
+    }
+
+    @Test
+    fun tabKeyTap_withTextVirtualViews_advancesFocusedPropertyOnSingleTap() {
+        val writer =
+            RemoteComposeWriterAndroid(
+                AndroidxRcPlatformServices(),
+                CoreDocument.DOCUMENT_API_LEVEL,
+                RemoteComposeWriter.hTag(Header.DOC_WIDTH, 300),
+                RemoteComposeWriter.hTag(Header.DOC_HEIGHT, 300),
+                RemoteComposeWriter.hTag(Header.DOC_CONTENT_DESCRIPTION, "FocusTest"),
+                RemoteComposeWriter.hTag(
+                    Header.DOC_PROFILES,
+                    RcProfiles.PROFILE_ANDROIDX or RcProfiles.PROFILE_EXPERIMENTAL,
+                ),
+            )
+        var lookup1 = 0
+        var lookup2 = 0
+        var lookup3 = 0
+        writer.root {
+            writer.column(RecordingModifier().fillMaxSize(), ColumnLayout.START, ColumnLayout.TOP) {
+                val titleId = writer.addText("Title virtual view")
+                writer.textComponent(
+                    RecordingModifier(),
+                    titleId,
+                    Color.BLACK,
+                    24f,
+                    0,
+                    400f,
+                    null,
+                    TextLayout.TEXT_ALIGN_START,
+                    0,
+                    1,
+                ) {}
+
+                val label1 = writer.addText("Box 1")
+                writer.box(
+                    RecordingModifier()
+                        .size(80, 80)
+                        .propertyBundle(
+                            1,
+                            0,
+                            intArrayOf(PropertyKeys.FOCUSED),
+                            intArrayOf(FocusManager.FOCUSED_TRUE),
+                        ),
+                    BoxLayout.CENTER,
+                    BoxLayout.CENTER,
+                ) {
+                    lookup1 =
+                        (writer.addPropertyBundleLookup(
+                                PropertyKeys.FOCUSED,
+                                FocusManager.FOCUSED_FALSE,
+                            ) - 0x100000000L)
+                            .toInt()
+                    writer.textComponent(
+                        RecordingModifier(),
+                        label1,
+                        Color.BLACK,
+                        18f,
+                        0,
+                        400f,
+                        null,
+                        TextLayout.TEXT_ALIGN_CENTER,
+                        0,
+                        1,
+                    ) {}
+                }
+
+                val label2 = writer.addText("Box 2")
+                writer.box(
+                    RecordingModifier()
+                        .size(80, 80)
+                        .propertyBundle(
+                            2,
+                            0,
+                            intArrayOf(PropertyKeys.FOCUSED),
+                            intArrayOf(FocusManager.FOCUSED_FALSE),
+                        ),
+                    BoxLayout.CENTER,
+                    BoxLayout.CENTER,
+                ) {
+                    lookup2 =
+                        (writer.addPropertyBundleLookup(
+                                PropertyKeys.FOCUSED,
+                                FocusManager.FOCUSED_FALSE,
+                            ) - 0x100000000L)
+                            .toInt()
+                    writer.textComponent(
+                        RecordingModifier(),
+                        label2,
+                        Color.BLACK,
+                        18f,
+                        0,
+                        400f,
+                        null,
+                        TextLayout.TEXT_ALIGN_CENTER,
+                        0,
+                        1,
+                    ) {}
+                }
+
+                val label3 = writer.addText("Box 3")
+                writer.box(
+                    RecordingModifier()
+                        .size(80, 80)
+                        .propertyBundle(
+                            3,
+                            0,
+                            intArrayOf(PropertyKeys.FOCUSED),
+                            intArrayOf(FocusManager.FOCUSED_FALSE),
+                        ),
+                    BoxLayout.CENTER,
+                    BoxLayout.CENTER,
+                ) {
+                    lookup3 =
+                        (writer.addPropertyBundleLookup(
+                                PropertyKeys.FOCUSED,
+                                FocusManager.FOCUSED_FALSE,
+                            ) - 0x100000000L)
+                            .toInt()
+                    writer.textComponent(
+                        RecordingModifier(),
+                        label3,
+                        Color.BLACK,
+                        18f,
+                        0,
+                        400f,
+                        null,
+                        TextLayout.TEXT_ALIGN_CENTER,
+                        0,
+                        1,
+                    ) {}
+                }
+            }
+        }
+
+        val activity = Robolectric.buildActivity(Activity::class.java).setup().get()
+        val parent = FrameLayout(activity)
+        val player = RemoteComposePlayer(activity)
+        val encoded = writer.encodeToByteArray()
+        player.setDocument(RemoteDocument(encoded))
+        parent.addView(player, FrameLayout.LayoutParams(300, 300))
+        activity.setContentView(parent)
+        parent.measure(
+            View.MeasureSpec.makeMeasureSpec(300, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(300, View.MeasureSpec.EXACTLY),
+        )
+        parent.layout(0, 0, 300, 300)
+        parent.draw(Canvas(Bitmap.createBitmap(300, 300, Bitmap.Config.ARGB_8888)))
+
+        assertThat(player.requestFocus()).isTrue()
+        val rc = player.mInner.remoteContext
+        assertThat(rc.getInteger(lookup1)).isEqualTo(1)
+        assertThat(rc.getInteger(lookup2)).isEqualTo(0)
+        assertThat(rc.getInteger(lookup3)).isEqualTo(0)
+
+        // 1st single TAB tap moves focus immediately from Box 1 -> Box 2 (not swallowed by a11y
+        // text virtual views)
+        assertThat(parent.dispatchKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_TAB)))
+            .isTrue()
+        assertThat(parent.dispatchKeyEvent(KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_TAB)))
+            .isFalse()
+        assertThat(rc.getInteger(lookup1)).isEqualTo(0)
+        assertThat(rc.getInteger(lookup2)).isEqualTo(1)
+        assertThat(rc.getInteger(lookup3)).isEqualTo(0)
+
+        // 2nd single TAB tap moves focus immediately from Box 2 -> Box 3
+        assertThat(parent.dispatchKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_TAB)))
+            .isTrue()
+        assertThat(parent.dispatchKeyEvent(KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_TAB)))
+            .isFalse()
+        assertThat(rc.getInteger(lookup1)).isEqualTo(0)
+        assertThat(rc.getInteger(lookup2)).isEqualTo(0)
+        assertThat(rc.getInteger(lookup3)).isEqualTo(1)
+
+        // 3rd single TAB tap wraps focus back from Box 3 -> Box 1
+        assertThat(parent.dispatchKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_TAB)))
+            .isTrue()
+        assertThat(parent.dispatchKeyEvent(KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_TAB)))
+            .isFalse()
+        assertThat(rc.getInteger(lookup1)).isEqualTo(1)
+        assertThat(rc.getInteger(lookup2)).isEqualTo(0)
+        assertThat(rc.getInteger(lookup3)).isEqualTo(0)
+
+        // Shift+TAB wraps focus backward from Box 1 -> Box 3
+        assertThat(
+                parent.dispatchKeyEvent(
+                    KeyEvent(
+                        0L,
+                        0L,
+                        KeyEvent.ACTION_DOWN,
+                        KeyEvent.KEYCODE_TAB,
+                        0,
+                        KeyEvent.META_SHIFT_ON,
+                    )
+                )
+            )
+            .isTrue()
+        assertThat(parent.dispatchKeyEvent(KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_TAB)))
+            .isFalse()
+        assertThat(rc.getInteger(lookup1)).isEqualTo(0)
+        assertThat(rc.getInteger(lookup2)).isEqualTo(0)
+        assertThat(rc.getInteger(lookup3)).isEqualTo(1)
+
+        // Arrow keys are ignored and must not fall through to a11y text virtual views
+        for (arrowKey in
+            intArrayOf(
+                KeyEvent.KEYCODE_DPAD_LEFT,
+                KeyEvent.KEYCODE_DPAD_RIGHT,
+                KeyEvent.KEYCODE_DPAD_UP,
+                KeyEvent.KEYCODE_DPAD_DOWN,
+            )) {
+            assertThat(parent.dispatchKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, arrowKey))).isFalse()
+            assertThat(parent.dispatchKeyEvent(KeyEvent(KeyEvent.ACTION_UP, arrowKey))).isFalse()
+        }
+        assertThat(rc.getInteger(lookup1)).isEqualTo(0)
+        assertThat(rc.getInteger(lookup2)).isEqualTo(0)
+        assertThat(rc.getInteger(lookup3)).isEqualTo(1)
+    }
+
+    @Test
+    fun documentWithoutPropertyBundle_keepsFocusSystemInactive() {
+        val writer =
+            RemoteComposeWriterAndroid(
+                AndroidxRcPlatformServices(),
+                CoreDocument.DOCUMENT_API_LEVEL,
+                RemoteComposeWriter.hTag(Header.DOC_WIDTH, 300),
+                RemoteComposeWriter.hTag(Header.DOC_HEIGHT, 300),
+                RemoteComposeWriter.hTag(Header.DOC_CONTENT_DESCRIPTION, "NoFocusTest"),
+                RemoteComposeWriter.hTag(
+                    Header.DOC_PROFILES,
+                    RcProfiles.PROFILE_ANDROIDX or RcProfiles.PROFILE_EXPERIMENTAL,
+                ),
+            )
+        writer.root {
+            writer.column(RecordingModifier().fillMaxSize(), ColumnLayout.START, ColumnLayout.TOP) {
+                writer.box(RecordingModifier().size(80, 80), BoxLayout.CENTER, BoxLayout.CENTER) {}
+                writer.box(RecordingModifier().size(80, 80), BoxLayout.CENTER, BoxLayout.CENTER) {}
+            }
+        }
+
+        val activity = Robolectric.buildActivity(Activity::class.java).setup().get()
+        val parent = FrameLayout(activity)
+        val player = RemoteComposePlayer(activity)
+        player.setDocument(RemoteDocument(writer.encodeToByteArray()))
+        parent.addView(player, FrameLayout.LayoutParams(300, 300))
+        activity.setContentView(parent)
+        parent.measure(
+            View.MeasureSpec.makeMeasureSpec(300, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(300, View.MeasureSpec.EXACTLY),
+        )
+        parent.layout(0, 0, 300, 300)
+        parent.draw(Canvas(Bitmap.createBitmap(300, 300, Bitmap.Config.ARGB_8888)))
+
+        assertThat(player.mInner.hasFocusableComponents()).isFalse()
+        assertThat(player.mInner.isFocusable).isFalse()
+        assertThat(player.mInner.defaultFocusHighlightEnabled).isTrue()
+    }
+
+    @Test
+    fun focusEntry_withInitiallyUnfocusedBoxes_focusesFirstBoxAndDisablesDefaultHighlight() {
+        val writer =
+            RemoteComposeWriterAndroid(
+                AndroidxRcPlatformServices(),
+                CoreDocument.DOCUMENT_API_LEVEL,
+                RemoteComposeWriter.hTag(Header.DOC_WIDTH, 300),
+                RemoteComposeWriter.hTag(Header.DOC_HEIGHT, 300),
+                RemoteComposeWriter.hTag(Header.DOC_CONTENT_DESCRIPTION, "FocusEntryTest"),
+                RemoteComposeWriter.hTag(
+                    Header.DOC_PROFILES,
+                    RcProfiles.PROFILE_ANDROIDX or RcProfiles.PROFILE_EXPERIMENTAL,
+                ),
+            )
+        val lookups = IntArray(3)
+        writer.root {
+            writer.column(RecordingModifier().fillMaxSize(), ColumnLayout.START, ColumnLayout.TOP) {
+                for (i in 0 until 3) {
+                    writer.box(
+                        RecordingModifier()
+                            .size(80, 80)
+                            .propertyBundle(
+                                i + 1,
+                                0,
+                                intArrayOf(PropertyKeys.FOCUSED),
+                                intArrayOf(FocusManager.FOCUSED_FALSE),
+                            ),
+                        BoxLayout.CENTER,
+                        BoxLayout.CENTER,
+                    ) {
+                        lookups[i] =
+                            (writer.addPropertyBundleLookup(
+                                    PropertyKeys.FOCUSED,
+                                    FocusManager.FOCUSED_FALSE,
+                                ) - 0x100000000L)
+                                .toInt()
+                    }
+                }
+            }
+        }
+
+        val activity = Robolectric.buildActivity(Activity::class.java).setup().get()
+        val parent = LinearLayout(activity).apply { orientation = LinearLayout.VERTICAL }
+        val externalSibling =
+            View(activity).apply {
+                isFocusable = true
+                isFocusableInTouchMode = true
+            }
+        val player = RemoteComposePlayer(activity)
+        player.setDocument(RemoteDocument(writer.encodeToByteArray()))
+        parent.addView(externalSibling, LinearLayout.LayoutParams(300, 50))
+        parent.addView(player, LinearLayout.LayoutParams(300, 300))
+        activity.setContentView(parent)
+        parent.measure(
+            View.MeasureSpec.makeMeasureSpec(300, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(350, View.MeasureSpec.EXACTLY),
+        )
+        parent.layout(0, 0, 300, 350)
+        parent.draw(Canvas(Bitmap.createBitmap(300, 350, Bitmap.Config.ARGB_8888)))
+
+        val rc = player.mInner.remoteContext
+        assertThat(player.mInner.defaultFocusHighlightEnabled).isFalse()
+
+        val focusables = ArrayList<View>()
+        player.addFocusables(focusables, View.FOCUS_FORWARD, View.FOCUSABLES_ALL)
+        assertThat(focusables).containsExactly(player.mInner)
+
+        // While external sibling holds focus, no box inside the player is focused.
+        assertThat(externalSibling.requestFocus()).isTrue()
+        assertThat(player.mInner.isFocused).isFalse()
+        assertThat(rc.getInteger(lookups[0])).isEqualTo(0)
+        assertThat(rc.getInteger(lookups[1])).isEqualTo(0)
+        assertThat(rc.getInteger(lookups[2])).isEqualTo(0)
+
+        // Focusing the player forward focuses Box 0 immediately on entry.
+        assertThat(player.requestFocus(View.FOCUS_FORWARD, null)).isTrue()
+        assertThat(player.mInner.isFocused).isTrue()
+        assertThat(rc.getInteger(lookups[0])).isEqualTo(1)
+        assertThat(rc.getInteger(lookups[1])).isEqualTo(0)
+        assertThat(rc.getInteger(lookups[2])).isEqualTo(0)
+
+        // TAB advances Box 0 -> Box 1 -> Box 2, then returns false at end to hand off focus.
+        assertThat(parent.dispatchKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_TAB)))
+            .isTrue()
+        assertThat(parent.dispatchKeyEvent(KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_TAB)))
+            .isFalse()
+        assertThat(rc.getInteger(lookups[0])).isEqualTo(0)
+        assertThat(rc.getInteger(lookups[1])).isEqualTo(1)
+        assertThat(rc.getInteger(lookups[2])).isEqualTo(0)
+
+        assertThat(parent.dispatchKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_TAB)))
+            .isTrue()
+        assertThat(parent.dispatchKeyEvent(KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_TAB)))
+            .isFalse()
+        assertThat(rc.getInteger(lookups[0])).isEqualTo(0)
+        assertThat(rc.getInteger(lookups[1])).isEqualTo(0)
+        assertThat(rc.getInteger(lookups[2])).isEqualTo(1)
+
+        assertThat(parent.dispatchKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_TAB)))
+            .isFalse()
+
+        // Moving focus back to the external sibling clears focus inside the document.
+        assertThat(externalSibling.requestFocus()).isTrue()
+        assertThat(player.mInner.isFocused).isFalse()
+        assertThat(rc.getInteger(lookups[0])).isEqualTo(0)
+        assertThat(rc.getInteger(lookups[1])).isEqualTo(0)
+        assertThat(rc.getInteger(lookups[2])).isEqualTo(0)
+
+        // Focusing the player backward focuses the last box (Box 2) immediately on entry.
+        assertThat(player.requestFocus(View.FOCUS_BACKWARD, null)).isTrue()
+        assertThat(player.mInner.isFocused).isTrue()
+        assertThat(rc.getInteger(lookups[0])).isEqualTo(0)
+        assertThat(rc.getInteger(lookups[1])).isEqualTo(0)
+        assertThat(rc.getInteger(lookups[2])).isEqualTo(1)
     }
 
     companion object {

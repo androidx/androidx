@@ -26,6 +26,7 @@ import android.graphics.Rect;
 import android.os.Build;
 import android.util.AttributeSet;
 import android.view.Choreographer;
+import android.view.KeyEvent;
 import android.view.MotionEvent;
 import android.view.VelocityTracker;
 import android.view.View;
@@ -343,6 +344,7 @@ public class RemoteComposeView extends FrameLayout
             mErrorMessage = e.getMessage();
             invalidate();
         }
+        mFocusSupport.onDocumentChanged(getActiveDocument(), mARContext);
         invalidate();
         Integer debug = (Integer) mDocument.getDocument().getProperty(Header.DEBUG);
         if (debug != null) {
@@ -902,6 +904,42 @@ public class RemoteComposeView extends FrameLayout
     }
 
     PointerInputManager mPointerInputManager = new PointerInputManager();
+    private final @NonNull FocusSupport mFocusSupport = new FocusSupport(this);
+
+    private @Nullable RemoteDocument getActiveDocument() {
+        return mDisable ? null : mDocument;
+    }
+
+    /**
+     * Returns {@code true} if the loaded document contains at least one visible focusable
+     * component.
+     */
+    public boolean hasFocusableComponents() {
+        return mFocusSupport.hasFocusableComponents(getActiveDocument());
+    }
+
+    @Override
+    protected void onFocusChanged(
+            boolean gainFocus, int direction, @Nullable Rect previouslyFocusedRect) {
+        super.onFocusChanged(gainFocus, direction, previouslyFocusedRect);
+        mFocusSupport.onFocusChanged(getActiveDocument(), mARContext, gainFocus, direction);
+    }
+
+    @Override
+    public void getFocusedRect(@NonNull Rect r) {
+        if (!mFocusSupport.getFocusedRect(getActiveDocument(), mARContext, r)) {
+            super.getFocusedRect(r);
+        }
+    }
+
+    @Override
+    public boolean dispatchKeyEvent(@NonNull KeyEvent event) {
+        int result = mFocusSupport.dispatchKeyEvent(getActiveDocument(), mARContext, event);
+        if (result != FocusSupport.KEY_EVENT_UNHANDLED) {
+            return result == FocusSupport.KEY_EVENT_CONSUMED;
+        }
+        return super.dispatchKeyEvent(event);
+    }
 
     /**
      * Dispatches touch events through the unified pointer input manager when enabled.
