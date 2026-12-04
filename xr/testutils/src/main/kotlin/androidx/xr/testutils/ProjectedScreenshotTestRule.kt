@@ -183,8 +183,7 @@ internal constructor(
  * `displayId = 0`), targeting `ProjectionDisplay`'s SurfaceFlinger display ID captures the full
  * projected display composition, including dialogs, popups, and `SurfaceView` layers.
  *
- * The caller owns the returned [Bitmap] and is responsible for calling [Bitmap.recycle] when
- * finished.
+ * The caller owns the returned [Bitmap] (call [Bitmap.recycle] if releasing eagerly).
  *
  * @param cropBounds Optional [Rect] in display pixel coordinates to crop from the captured frame.
  * @param padding Extra padding in pixels to preserve around cropped foreground bounds when

@@ -162,8 +162,7 @@ public fun waitForSettledSpatialTask(
  * is true and [cropBounds] is null), and returns the resulting [Bitmap] for assertion with
  * `androidx.test.screenshot.assertAgainstGolden`.
  *
- * The caller owns the returned [Bitmap] and is responsible for calling [Bitmap.recycle] when
- * finished (or letting higher-level test scopes manage its lifecycle).
+ * The caller owns the returned [Bitmap] (call [Bitmap.recycle] if releasing eagerly).
  *
  * Standard Android 2D `View.drawToBitmap()` or `SemanticsNodeInteraction.captureToImage()` only
  * captures flat 2D window surfaces and does not include 3D `GltfModelEntity`, `SurfaceEntity`,
