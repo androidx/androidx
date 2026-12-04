@@ -23,7 +23,11 @@ import android.text.SpannableString
 import android.text.TextPaint
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.SmallTest
+import androidx.text.vertical.PixelTestUtils.ANTIALIAS_MARGIN
+import androidx.text.vertical.PixelTestUtils.INVISIBLE_CHAR
+import androidx.text.vertical.PixelTestUtils.VISIBLE_CHAR
 import com.google.common.truth.Truth.assertThat
+import org.junit.After
 import org.junit.Test
 import org.junit.runner.RunWith
 
@@ -43,15 +47,6 @@ private const val BITMAP_H = 200
 
 /** Vertical padding, so glyphs are never clipped by the top edge of the bitmap. */
 private const val DRAW_Y = 50f
-
-/** Inset applied to "must be empty" bands so antialiased edges never straddle a boundary. */
-private const val ANTIALIAS_MARGIN = 2
-
-/** U+3000 IDEOGRAPHIC SPACE: advances a full em but draws no pixels. */
-private const val INVISIBLE_CHAR = "\u3000"
-
-/** U+3042 HIRAGANA LETTER A. */
-private const val VISIBLE_CHAR = "\u3042"
 
 // Expected pixel bands. The side offsets of an upright run are derived purely from paint.textSize
 // (see UprightLayoutRun), never from glyph outlines, so these boundaries are exact.
@@ -104,6 +99,14 @@ class RubyAnnotationPositionTest {
             color = Color.BLACK
             isAntiAlias = true
         }
+
+    private var canvasBitmap: Bitmap? = null
+
+    @After
+    fun recycleCanvasBitmap() {
+        canvasBitmap?.recycle()
+        canvasBitmap = null
+    }
 
     @Test
     fun positionBefore_rubyIsDrawnRightOfBaseText() {
@@ -210,6 +213,7 @@ class RubyAnnotationPositionTest {
         assertThat(layout.width).isEqualTo(LAYOUT_W.toFloat())
 
         return Bitmap.createBitmap(LAYOUT_W, BITMAP_H, Bitmap.Config.ARGB_8888).also {
+            canvasBitmap = it
             val canvas = Canvas(it)
             canvas.drawColor(Color.WHITE)
             // The drawing origin of a vertical layout is the top-RIGHT corner.
@@ -219,6 +223,9 @@ class RubyAnnotationPositionTest {
 
     /** Counts the non-background pixels in the vertical band of columns [band]. */
     private fun Bitmap.foregroundPixelsIn(band: IntRange): Int {
+        require(!band.isEmpty() && band.first >= 0 && band.last < width) {
+            "Invalid column band $band for bitmap width $width"
+        }
         var count = 0
         for (x in band) {
             for (y in 0 until height) {

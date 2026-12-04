@@ -27,6 +27,8 @@ import android.text.style.BackgroundColorSpan
 import android.text.style.CharacterStyle
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.SmallTest
+import androidx.text.vertical.PixelTestUtils.INVISIBLE_CHAR
+import androidx.text.vertical.PixelTestUtils.INVISIBLE_STRING
 import com.google.common.truth.Truth.assertThat
 import com.google.common.truth.Truth.assertWithMessage
 import org.junit.Test
@@ -55,7 +57,7 @@ class BackgroundPaintStateTest {
                 textSize = TEXT_SIZE
                 bgColor = Color.YELLOW
             }
-        val run = UprightLayoutRun(BLANK_TEXT, 0, BLANK_TEXT.length, bgPaint)
+        val run = UprightLayoutRun(INVISIBLE_STRING, 0, INVISIBLE_STRING.length, bgPaint)
         val bitmap = createBitmap()
         run.draw(Canvas(bitmap), ORIGIN_X, ORIGIN_Y, bgPaint)
 
@@ -68,9 +70,9 @@ class BackgroundPaintStateTest {
 
     @Test
     fun rubyLayoutRun_coveringStrokeSpan_fillsSliverBackground() {
-        val rubySpan = RubySpan(BLANK_RUBY_TEXT, orientation = TextOrientation.Upright)
+        val rubySpan = RubySpan(INVISIBLE_CHAR, orientation = TextOrientation.Upright)
         val text =
-            SpannableString(BLANK_TEXT).apply {
+            SpannableString(INVISIBLE_STRING).apply {
                 setSpan(BackgroundColorSpan(Color.YELLOW), 0, length, SPAN_FLAG)
                 setSpan(StrokeSpan(), 0, length, SPAN_FLAG)
                 setSpan(rubySpan, 0, length, SPAN_FLAG)
@@ -83,7 +85,7 @@ class BackgroundPaintStateTest {
         // The ruby text is shorter than the base text. draw() fills a sliver above and a sliver
         // below the ruby text.
         val rubyPaint = TextPaint().apply { textSize = TEXT_SIZE * rubySpan.textScale }
-        val rubyRun = UprightLayoutRun(BLANK_RUBY_TEXT, 0, BLANK_RUBY_TEXT.length, rubyPaint)
+        val rubyRun = UprightLayoutRun(INVISIBLE_CHAR, 0, INVISIBLE_CHAR.length, rubyPaint)
         val sliverHeight = (run.height - rubyRun.height) / 2
         assertWithMessage("Sliver height").that(sliverHeight).isAtLeast(MIN_SLIVER_HEIGHT)
         // The ruby column ends at rightSideOffset. Its center is half of the ruby width to the
@@ -115,10 +117,6 @@ private const val SPAN_FLAG = Spanned.SPAN_INCLUSIVE_EXCLUSIVE
 
 /** The center of a thinner sliver can touch the outline of the sliver. */
 private const val MIN_SLIVER_HEIGHT = 4f
-
-/** Ideographic spaces have an advance but draw no glyphs. */
-private const val BLANK_TEXT = "\u3000\u3000"
-private const val BLANK_RUBY_TEXT = "\u3000"
 
 private fun createBitmap(): Bitmap =
     Bitmap.createBitmap(BITMAP_SIZE, BITMAP_SIZE, Bitmap.Config.ARGB_8888)

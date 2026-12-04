@@ -24,11 +24,12 @@ import android.text.Spanned
 import android.text.StaticLayout
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.SmallTest
-import androidx.text.vertical.RubyPixel.BITMAP_SIZE
-import androidx.text.vertical.RubyPixel.INVISIBLE_CHAR
-import androidx.text.vertical.RubyPixel.RUBY_SCALE
-import androidx.text.vertical.RubyPixel.VISIBLE_CHAR
+import androidx.text.vertical.PixelTestUtils.BITMAP_SIZE
+import androidx.text.vertical.PixelTestUtils.INVISIBLE_CHAR
+import androidx.text.vertical.PixelTestUtils.RUBY_SCALE
+import androidx.text.vertical.PixelTestUtils.VISIBLE_CHAR
 import com.google.common.truth.Truth.assertThat
+import org.junit.After
 import org.junit.Test
 import org.junit.runner.RunWith
 
@@ -54,9 +55,9 @@ private const val ONE_SPAN_WIDTH = 150
  *
  * ## How a case proves placement
  *
- * Exactly one of the base text and the ruby text is set to [RubyPixel.INVISIBLE_CHAR], so there is
- * only a single source of pixels in the bitmap. That makes it possible to assert both that the
- * expected band is painted *and* that the opposite band is empty.
+ * Exactly one of the base text and the ruby text is set to [PixelTestUtils.INVISIBLE_CHAR], so
+ * there is only a single source of pixels in the bitmap. That makes it possible to assert both that
+ * the expected band is painted *and* that the opposite band is empty.
  *
  * ```
  *                    AP.Before                    AP.After
@@ -76,7 +77,14 @@ private const val ONE_SPAN_WIDTH = 150
 @SmallTest
 class HorizontalRubyAnnotationPositionTest {
 
-    private val paint = RubyPixel.newPaint()
+    private val paint = PixelTestUtils.newPaint()
+    private var canvasBitmap: Bitmap? = null
+
+    @After
+    fun recycleCanvasBitmap() {
+        canvasBitmap?.recycle()
+        canvasBitmap = null
+    }
 
     // ---------------------------------------------------------------------------------------
     // AnnotationPosition.Before: the ruby annotation belongs above the base text.
@@ -240,14 +248,15 @@ class HorizontalRubyAnnotationPositionTest {
         val layout = layoutOf(baseText, rubyText, position)
 
         val bitmap = Bitmap.createBitmap(BITMAP_SIZE, BITMAP_SIZE, Bitmap.Config.ARGB_8888)
+        canvasBitmap = bitmap
         Canvas(bitmap).apply {
             drawColor(Color.WHITE)
             translate(0f, DRAW_ORIGIN_Y.toFloat())
             layout.draw(this)
         }
 
-        val (bodyAscent, bodyDescent) = RubyPixel.lineMetrics(paint, baseText, 1f)
-        val (rubyAscent, rubyDescent) = RubyPixel.lineMetrics(paint, rubyText, RUBY_SCALE)
+        val (bodyAscent, bodyDescent) = PixelTestUtils.lineMetrics(paint, baseText, 1f)
+        val (rubyAscent, rubyDescent) = PixelTestUtils.lineMetrics(paint, rubyText, RUBY_SCALE)
 
         return RubyRender(
             bitmap = bitmap,

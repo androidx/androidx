@@ -47,6 +47,7 @@ class HorizontalRubySpanLayoutTest {
 
     @Before
     fun setup() {
+        workingPaintCache.remove()
         paint = TextPaint().apply { textSize = 20f }
     }
 

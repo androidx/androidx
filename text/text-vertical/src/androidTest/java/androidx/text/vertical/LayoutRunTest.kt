@@ -32,14 +32,15 @@ import android.text.style.StrikethroughSpan
 import android.text.style.UnderlineSpan
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.SmallTest
+import androidx.text.vertical.PixelTestUtils.INVISIBLE_STRING
 import androidx.text.vertical.ResolvedOrientation.Rotate
 import androidx.text.vertical.ResolvedOrientation.TateChuYoko
 import androidx.text.vertical.ResolvedOrientation.Upright
-import androidx.text.vertical.TestConstants.INVISIBLE_STRING
 import com.google.common.truth.Truth.assertThat
 import com.google.common.truth.Truth.assertWithMessage
 import kotlin.math.ceil
 import kotlin.math.floor
+import org.junit.After
 import org.junit.Test
 import org.junit.runner.RunWith
 
@@ -61,6 +62,14 @@ class LayoutRunTest {
     private val HALF_EM = ONE_EM / 2
 
     private val PAINT = TextPaint().apply { textSize = ONE_EM }
+
+    private var canvasBitmap: Bitmap? = null
+
+    @After
+    fun recycleCanvasBitmap() {
+        canvasBitmap?.recycle()
+        canvasBitmap = null
+    }
 
     private fun getVerticalAdvance(text: String): Float = PAINT.measureTextVertical(text)
 
@@ -350,6 +359,7 @@ class LayoutRunTest {
         val run = RubyLayoutRun("漢字", 0, 2, TextOrientation.Mixed, bgPaint, RubySpan("かな"))
         val bitmap =
             Bitmap.createBitmap(160, ceil(run.height).toInt() + 40, Bitmap.Config.ARGB_8888)
+        canvasBitmap = bitmap
         val canvas = Canvas(bitmap).apply { drawColor(Color.WHITE) }
 
         run.draw(canvas, ORIGIN_X, ORIGIN_Y, bgPaint)
@@ -453,6 +463,7 @@ class LayoutRunTest {
     private fun assertRunDrawsBackground(run: LayoutRun, bgPaint: TextPaint) {
         val bitmap =
             Bitmap.createBitmap(120, ceil(run.height).toInt() + 40, Bitmap.Config.ARGB_8888)
+        canvasBitmap = bitmap
         val canvas = Canvas(bitmap).apply { drawColor(Color.WHITE) }
 
         run.draw(canvas, ORIGIN_X, ORIGIN_Y, bgPaint)
@@ -493,6 +504,7 @@ class LayoutRunTest {
             }
         val run = createLayoutRun(text, 0, text.length, paint, Upright)
         val bitmap = Bitmap.createBitmap(200, 200, Bitmap.Config.ARGB_8888)
+        canvasBitmap = bitmap
         run.draw(Canvas(bitmap), DECO_ORIGIN_X, DECO_ORIGIN_Y, paint)
 
         val rightEdgeX = (DECO_ORIGIN_X + DECO_TEXT_SIZE * 0.5f).toInt() - 1
@@ -516,6 +528,7 @@ class LayoutRunTest {
             }
         val run = createLayoutRun(text, 0, text.length, paint, Upright)
         val bitmap = Bitmap.createBitmap(200, 200, Bitmap.Config.ARGB_8888)
+        canvasBitmap = bitmap
         run.draw(Canvas(bitmap), DECO_ORIGIN_X, DECO_ORIGIN_Y, paint)
 
         val centerX = DECO_ORIGIN_X.toInt()
@@ -540,6 +553,7 @@ class LayoutRunTest {
             }
         val run = createLayoutRun(text, 0, text.length, paint, Upright)
         val bitmap = Bitmap.createBitmap(200, 200, Bitmap.Config.ARGB_8888)
+        canvasBitmap = bitmap
         run.draw(Canvas(bitmap), DECO_ORIGIN_X, DECO_ORIGIN_Y, paint)
 
         val rightEdgeX = (DECO_ORIGIN_X + DECO_TEXT_SIZE * 0.5f).toInt() - 1
@@ -567,6 +581,7 @@ class LayoutRunTest {
         val text = INVISIBLE_STRING
         val run = createLayoutRun(text, 0, text.length, paint, Upright)
         val bitmap = Bitmap.createBitmap(200, 200, Bitmap.Config.ARGB_8888)
+        canvasBitmap = bitmap
         run.draw(Canvas(bitmap), DECO_ORIGIN_X, DECO_ORIGIN_Y, paint)
 
         assertThat(paint.isUnderlineText).isTrue()
