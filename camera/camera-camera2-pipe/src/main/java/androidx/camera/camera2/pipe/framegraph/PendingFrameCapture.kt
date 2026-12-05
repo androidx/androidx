@@ -43,18 +43,21 @@ internal class PendingFrameCapture(override val request: Request) : FrameCapture
 
     fun setFrameCapture(frameCapture: FrameCapture) {
         val listeners: List<Frame.Listener>?
+        val shouldClose: Boolean
         synchronized(lock) {
-            if (closed || aborted) {
-                frameCapture.close()
-                return
+            if (closed || aborted || !deferred.complete(frameCapture)) {
+                shouldClose = true
+                listeners = null
+            } else {
+                shouldClose = false
+                listeners = pendingListeners
+                pendingListeners = null
             }
+        }
 
-            if (!deferred.complete(frameCapture)) {
-                frameCapture.close()
-                return
-            }
-            listeners = pendingListeners
-            pendingListeners = null
+        if (shouldClose) {
+            frameCapture.close()
+            return
         }
 
         if (listeners != null) {
@@ -88,22 +91,22 @@ internal class PendingFrameCapture(override val request: Request) : FrameCapture
     }
 
     override fun addListener(listener: Frame.Listener) {
-        val frameCapture: FrameCapture?
-        synchronized(lock) {
-            if (closed || aborted) {
-                listener.onFrameComplete()
-                return
+        val frameCapture =
+            synchronized(lock) {
+                if (closed || aborted) {
+                    null
+                } else if (!deferred.isCompleted) {
+                    pendingListeners?.add(listener)
+                    return
+                } else {
+                    deferred.getCompleted()
+                }
             }
-            if (!deferred.isCompleted) {
-                pendingListeners?.add(listener)
-                return
-            }
-            frameCapture = deferred.getCompleted()
+        if (frameCapture != null) {
+            frameCapture.addListener(listener)
+        } else {
+            listener.onFrameComplete()
         }
-        // If deferred FrameCapture was completed, then attach the listener directly to the source.
-        // In case it is null, the (closed || aborted) state must be true and listener will be
-        // completed in the above.
-        frameCapture?.addListener(listener)
     }
 
     override fun close() {

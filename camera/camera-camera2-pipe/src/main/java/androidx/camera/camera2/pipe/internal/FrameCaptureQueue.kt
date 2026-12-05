@@ -107,26 +107,30 @@ internal class FrameCaptureQueue @Inject constructor() : AutoCloseable {
     @OptIn(ExperimentalCoroutinesApi::class)
     internal inner class FrameCaptureImpl(override val request: Request) : FrameCapture {
         private val closed = atomic(false)
-        private val result = CompletableDeferred<OutputResult<Frame>>()
+        private val result = CompletableDeferred<OutputResult<FrameImpl>>()
 
         @GuardedBy("this")
         private var frameListeners: MutableList<Frame.Listener>? = mutableListOf()
 
-        /** Complete this [FrameCapture] with the provide [Frame]. */
-        fun completeWith(frame: Frame) {
-            if (!result.completeWithOutput(frame)) {
-                // Close the frame if the result was non-null and we failed to complete this frame
-                frame.close()
-            } else {
-                val listeners: List<Frame.Listener>?
-                synchronized(this) {
-                    listeners = frameListeners
-                    frameListeners = null
-                }
+        /** Complete this [FrameCapture] with the provided [FrameImpl]. */
+        fun completeWith(frame: FrameImpl) {
+            val listeners: List<Frame.Listener>?
+            val accepted: Boolean
+            synchronized(this) {
+                accepted = result.completeWithOutput(frame)
+                listeners = if (accepted) frameListeners.also { frameListeners = null } else null
+            }
 
-                if (listeners != null) {
-                    for (i in listeners.indices) {
-                        frame.addListener(listeners[i])
+            if (!accepted) {
+                // Close the frame if this capture was already closed, failed, or completed.
+                frame.close()
+                return
+            }
+
+            if (listeners != null) {
+                for (i in listeners.indices) {
+                    if (!frame.tryAddListener(listeners[i])) {
+                        listeners[i].onFrameComplete()
                     }
                 }
             }
@@ -134,19 +138,19 @@ internal class FrameCaptureQueue @Inject constructor() : AutoCloseable {
 
         /** Cancel this [FrameCapture] with a specific [OutputStatus]. */
         fun completeWithFailure(failureStatus: OutputStatus) {
-            if (result.completeWithFailure(failureStatus)) {
-                val listeners: List<Frame.Listener>?
+            val listeners =
                 synchronized(this) {
-                    listeners = frameListeners
-                    frameListeners = null
+                    if (!result.completeWithFailure(failureStatus)) {
+                        return
+                    }
+                    frameListeners.also { frameListeners = null }
                 }
 
-                // Ensure listeners always receive the onFrameCompleted event, since it will not be
-                // attached to a real frame.
-                if (listeners != null) {
-                    for (i in listeners.indices) {
-                        listeners[i].onFrameComplete()
-                    }
+            // Ensure listeners always receive the onFrameComplete event, since it will not be
+            // attached to a real frame.
+            if (listeners != null) {
+                for (i in listeners.indices) {
+                    listeners[i].onFrameComplete()
                 }
             }
         }
@@ -168,28 +172,43 @@ internal class FrameCaptureQueue @Inject constructor() : AutoCloseable {
         }
 
         override fun addListener(listener: Frame.Listener) {
-            val success = synchronized(this) { frameListeners?.add(listener) == true }
-            // If the list of listeners is null, then we've already completed this deferred output
-            // frame.
-            if (!success) {
-                val frame = result.outputOrNull()
-                if (frame != null) {
-                    frame.addListener(listener)
-                } else {
-                    listener.onFrameComplete()
+            val frame =
+                synchronized(this) {
+                    val pendingListeners = frameListeners
+                    if (pendingListeners != null) {
+                        pendingListeners.add(listener)
+                        return
+                    }
+                    if (closed.value) null else result.outputOrNull()
                 }
+
+            if (frame == null || !frame.tryAddListener(listener)) {
+                listener.onFrameComplete()
             }
         }
 
         override fun close() {
-            if (closed.compareAndSet(expect = false, update = true)) {
-                completeWithFailure(OutputStatus.UNAVAILABLE)
-                result.outputOrNull()?.close()
-
-                // We should close all of the object if we successfully remove it from the list.
-                // Otherwise, this operation is a no-op.
-                synchronized(lock) { queue.remove(this) }
+            val listeners: List<Frame.Listener>?
+            val frameToClose: FrameImpl?
+            synchronized(this) {
+                if (!closed.compareAndSet(expect = false, update = true)) {
+                    return
+                }
+                listeners = frameListeners
+                frameListeners = null
+                result.completeWithFailure(OutputStatus.UNAVAILABLE)
+                frameToClose = result.outputOrNull()
             }
+
+            if (listeners != null) {
+                for (i in listeners.indices) {
+                    listeners[i].onFrameComplete()
+                }
+            }
+            frameToClose?.close()
+
+            // Remove this item from the queue if it is still present.
+            synchronized(lock) { queue.remove(this) }
         }
     }
 }

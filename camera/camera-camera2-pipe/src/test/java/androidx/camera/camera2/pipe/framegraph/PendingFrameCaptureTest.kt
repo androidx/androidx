@@ -16,14 +16,24 @@
 
 package androidx.camera.camera2.pipe.framegraph
 
+import androidx.camera.camera2.pipe.CameraTimestamp
 import androidx.camera.camera2.pipe.Frame
 import androidx.camera.camera2.pipe.FrameCapture
 import androidx.camera.camera2.pipe.OutputStatus
 import androidx.camera.camera2.pipe.Request
+import androidx.camera.camera2.pipe.internal.FrameCaptureQueue
+import androidx.camera.camera2.pipe.internal.FrameImpl
+import androidx.camera.camera2.pipe.internal.FrameState
+import androidx.camera.camera2.pipe.testing.FakeRequestMetadata
 import androidx.camera.camera2.pipe.testing.RobolectricCameraPipeTestRunner
+import androidx.camera.common.CameraFrameNumber
 import com.google.common.truth.Truth.assertThat
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import kotlinx.atomicfu.atomic
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import org.junit.Test
@@ -153,5 +163,106 @@ class PendingFrameCaptureTest {
 
         val frame = pendingFrameCapture.awaitFrame()
         assertThat(frame).isNull()
+    }
+
+    @Test
+    fun addListener_afterClose_invokesOnFrameCompleteWithoutHoldingLock() {
+        pendingFrameCapture.close()
+        val observedStatus = atomic<OutputStatus?>(null)
+        val workerCompleted = CountDownLatch(1)
+        val callbackInvoked = atomic(false)
+
+        pendingFrameCapture.addListener(
+            object : Frame.Listener {
+                override fun onFrameStarted(
+                    frameNumber: CameraFrameNumber,
+                    frameTimestamp: CameraTimestamp,
+                ) {}
+
+                override fun onFrameInfoAvailable() {}
+
+                override fun onImagesAvailable() {}
+
+                override fun onFrameComplete() {
+                    callbackInvoked.value = true
+                    val thread = Thread {
+                        observedStatus.value = pendingFrameCapture.status
+                        pendingFrameCapture.close()
+                        workerCompleted.countDown()
+                    }
+                    thread.start()
+                    assertThat(workerCompleted.await(5, TimeUnit.SECONDS)).isTrue()
+                    thread.join(5_000)
+                }
+            }
+        )
+
+        assertThat(callbackInvoked.value).isTrue()
+        assertThat(observedStatus.value).isEqualTo(OutputStatus.UNAVAILABLE)
+    }
+
+    @Test
+    fun setFrameCapture_afterClose_closesFrameCaptureWithoutHoldingLock() {
+        pendingFrameCapture.close()
+        val observedStatus = atomic<OutputStatus?>(null)
+        val workerCompleted = CountDownLatch(1)
+        val closeInvoked = atomic(false)
+        val lateCapture =
+            object : FrameCapture {
+                override val request: Request = this@PendingFrameCaptureTest.request
+                override val status: OutputStatus = OutputStatus.PENDING
+
+                override suspend fun awaitFrame(): Frame? = null
+
+                override fun getFrame(): Frame? = null
+
+                override fun addListener(listener: Frame.Listener) {}
+
+                override fun close() {
+                    closeInvoked.value = true
+                    val thread = Thread {
+                        observedStatus.value = pendingFrameCapture.status
+                        workerCompleted.countDown()
+                    }
+                    thread.start()
+                    assertThat(workerCompleted.await(5, TimeUnit.SECONDS)).isTrue()
+                    thread.join(5_000)
+                }
+            }
+
+        pendingFrameCapture.setFrameCapture(lateCapture)
+
+        assertThat(closeInvoked.value).isTrue()
+        assertThat(observedStatus.value).isEqualTo(OutputStatus.UNAVAILABLE)
+    }
+
+    @Test
+    fun addListener_afterCloseWithRealFrameCapture_invokesOnFrameCompleteWithoutThrowing() {
+        val captureQueue = FrameCaptureQueue()
+        val realCapture = captureQueue.enqueue(request)
+        val frameState =
+            FrameState(
+                requestMetadata = FakeRequestMetadata(),
+                frameNumber = CameraFrameNumber(1),
+                frameTimestamp = CameraTimestamp(100L),
+                imageStreams = emptySet(),
+                concurrentImageStreams = emptySet(),
+                listenerScope = TestScope(),
+            )
+        val frameImpl = FrameImpl(frameState)
+        val listener: Frame.Listener = mock()
+
+        try {
+            realCapture.completeWith(frameImpl)
+            pendingFrameCapture.setFrameCapture(realCapture)
+            pendingFrameCapture.close()
+
+            pendingFrameCapture.addListener(listener)
+
+            verify(listener).onFrameComplete()
+            assertThat(frameImpl.frameInfoStatus).isEqualTo(OutputStatus.UNAVAILABLE)
+        } finally {
+            frameImpl.close()
+        }
     }
 }

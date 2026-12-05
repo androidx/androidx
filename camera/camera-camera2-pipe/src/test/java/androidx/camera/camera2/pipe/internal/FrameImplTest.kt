@@ -19,6 +19,7 @@ package androidx.camera.camera2.pipe.internal
 import android.util.Size
 import androidx.camera.camera2.pipe.CameraStream
 import androidx.camera.camera2.pipe.CameraTimestamp
+import androidx.camera.camera2.pipe.Frame
 import androidx.camera.camera2.pipe.Frame.Companion.isFrameInfoAvailable
 import androidx.camera.camera2.pipe.Frame.Companion.isImageAvailable
 import androidx.camera.camera2.pipe.OutputId
@@ -37,14 +38,20 @@ import androidx.camera.common.CameraFrameNumber
 import androidx.camera.common.CameraId
 import androidx.testutils.assertThrows
 import com.google.common.truth.Truth.assertThat
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceUntilIdle
 import org.junit.After
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.mockito.kotlin.mock
+import org.mockito.kotlin.verify
+import org.mockito.kotlin.verifyNoInteractions
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 /** Tests for [FrameImpl] */
+@OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [Config.ALL_SDKS])
 class FrameImplTest {
@@ -145,6 +152,8 @@ class FrameImplTest {
     private val fakeRequestMetadata =
         FakeRequestMetadata.from(request, streamToSurfaceMap, repeating = false)
 
+    private val testScope = TestScope()
+
     private val frameState =
         FrameState(
             requestMetadata = fakeRequestMetadata,
@@ -152,7 +161,7 @@ class FrameImplTest {
             frameTimestamp = frameTimestamp,
             imageStreams = imageStreams,
             concurrentImageStreams = setOf(stream4Id),
-            listenerScope = TestScope(),
+            listenerScope = testScope,
         )
 
     private val frameInfoResult = frameState.frameInfoOutput
@@ -772,6 +781,42 @@ class FrameImplTest {
 
         // Now the base image is finally closed
         assertThat(stream1Image.isClosed).isTrue()
+    }
+
+    @Test
+    fun tryAddListener_whenOpen_returnsTrueAndAttachesListener() {
+        val listener: Frame.Listener = mock()
+
+        assertThat(sharedOutputFrame.tryAddListener(listener)).isTrue()
+        testScope.advanceUntilIdle()
+        verify(listener).onFrameStarted(frameNumber, frameTimestamp)
+
+        distributeAllOutputs()
+        testScope.advanceUntilIdle()
+        verify(listener).onFrameInfoAvailable()
+        verify(listener).onImagesAvailable()
+        verify(listener).onFrameComplete()
+    }
+
+    @Test
+    fun tryAddListener_whenClosed_returnsFalseWithoutAttachingListener() {
+        val listener: Frame.Listener = mock()
+        sharedOutputFrame.close()
+
+        assertThat(sharedOutputFrame.tryAddListener(listener)).isFalse()
+        distributeAllOutputs()
+        testScope.advanceUntilIdle()
+
+        verifyNoInteractions(listener)
+    }
+
+    @Test
+    fun addListener_whenClosed_throwsIllegalStateException() {
+        val listener: Frame.Listener = mock()
+        sharedOutputFrame.close()
+
+        assertThrows<IllegalStateException> { sharedOutputFrame.addListener(listener) }
+        verifyNoInteractions(listener)
     }
 
     private fun distributeAllOutputs() {
