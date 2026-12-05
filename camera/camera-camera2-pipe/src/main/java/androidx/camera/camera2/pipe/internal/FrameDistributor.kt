@@ -43,6 +43,7 @@ import androidx.camera.camera2.pipe.media.ImageSource
 import androidx.camera.camera2.pipe.media.NoOpFinalizer
 import androidx.camera.camera2.pipe.media.OutputImage
 import androidx.camera.common.CameraFrameNumber
+import kotlinx.coroutines.CoroutineScope
 
 /**
  * A FrameDistributor is responsible for listening to events from each [Request] as well as images
@@ -68,6 +69,7 @@ internal class FrameDistributor(
     private val frameCaptureQueue: FrameCaptureQueue,
     isCameraTimebaseRealtime: Boolean,
     realtimeToMonotonicOffsetNs: Long,
+    private val listenerScope: CoroutineScope,
 ) : AutoCloseable, Request.Listener {
     /**
      * Listener to observe new [FrameReferences][FrameReference] as they are started by the camera.
@@ -205,6 +207,7 @@ internal class FrameDistributor(
                 timestamp,
                 imageStreams,
                 concurrentImageStreams,
+                listenerScope,
             )
 
         // Tell the frameInfo distributor to expect FrameInfo at the provided CameraFrameNumber

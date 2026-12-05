@@ -19,14 +19,18 @@ package androidx.camera.camera2.pipe.internal
 import androidx.camera.camera2.pipe.CameraTimestamp
 import androidx.camera.camera2.pipe.Frame
 import androidx.camera.camera2.pipe.StreamId
+import androidx.camera.camera2.pipe.core.CoroutineMutex
+import androidx.camera.camera2.pipe.core.withLockLaunch
 import androidx.camera.common.CameraFrameNumber
-import kotlinx.atomicfu.atomic
+import kotlinx.coroutines.CoroutineScope
 
-internal class ListenerState(val listener: Frame.Listener) {
-    private val isStarted = atomic(false)
-    private val isImagesInvoked = atomic(false)
-    private val isFrameInfoInvoked = atomic(false)
-    private val isCompletedInvoked = atomic(false)
+internal class ListenerState(val listener: Frame.Listener, private val scope: CoroutineScope) {
+    private val coroutineMutex = CoroutineMutex()
+
+    private var isStarted = false
+    private var isImagesInvoked = false
+    private var isFrameInfoInvoked = false
+    private var isCompletedInvoked = false
 
     /**
      * Invokes [listener.onFrameStarted].
@@ -35,30 +39,25 @@ internal class ListenerState(val listener: Frame.Listener) {
      * @param frameTimestamp The [CameraTimestamp] associated with the frame.
      */
     fun invokeOnStarted(frameNumber: CameraFrameNumber, frameTimestamp: CameraTimestamp) {
-        if (isStarted.compareAndSet(false, true)) {
-            listener.onFrameStarted(frameNumber, frameTimestamp)
-        }
+        coroutineMutex.withLockLaunch(scope) { dispatchOnStarted(frameNumber, frameTimestamp) }
     }
 
     /**
      * Invokes [listener.onImagesAvailable]. This method ensures that [listener.onFrameStarted] is
-     * called before [listener.onImagesAvailable] is invoked by checking and potentially calling
-     * [invokeOnStarted].
+     * called before [listener.onImagesAvailable].
      *
      * @param frameNumber The [CameraFrameNumber] associated with the frame.
      * @param frameTimestamp The [CameraTimestamp] associated with the frame.
      */
     fun invokeOnImagesAvailable(frameNumber: CameraFrameNumber, frameTimestamp: CameraTimestamp) {
-        invokeOnStarted(frameNumber, frameTimestamp)
-        if (isImagesInvoked.compareAndSet(false, true)) {
-            listener.onImagesAvailable()
+        coroutineMutex.withLockLaunch(scope) {
+            dispatchOnImagesAvailable(frameNumber, frameTimestamp)
         }
     }
 
     /**
      * Invokes [listener.onFrameInfoAvailable]. This method ensures that [listener.onFrameStarted]
-     * is called before [listener.onFrameInfoAvailable] is invoked by checking and potentially
-     * calling [invokeOnStarted].
+     * is called before [listener.onFrameInfoAvailable].
      *
      * @param frameNumber The [CameraFrameNumber] associated with the frame.
      * @param frameTimestamp The [CameraTimestamp] associated with the frame.
@@ -67,33 +66,89 @@ internal class ListenerState(val listener: Frame.Listener) {
         frameNumber: CameraFrameNumber,
         frameTimestamp: CameraTimestamp,
     ) {
-        invokeOnStarted(frameNumber, frameTimestamp)
-        if (isFrameInfoInvoked.compareAndSet(false, true)) {
-            listener.onFrameInfoAvailable()
+        coroutineMutex.withLockLaunch(scope) {
+            dispatchOnFrameInfoAvailable(frameNumber, frameTimestamp)
         }
     }
 
     /**
      * Invokes [listener.onFrameComplete]. This method ensures that [listener.onFrameInfoAvailable]
-     * and [Listener.onImagesAvailable] is called before [listener.onFrameComplete]
+     * and [listener.onImagesAvailable] are called before [listener.onFrameComplete].
      *
      * @param frameNumber The [CameraFrameNumber] associated with the frame.
      * @param frameTimestamp The [CameraTimestamp] associated with the frame.
      */
     fun invokeOnFrameComplete(frameNumber: CameraFrameNumber, frameTimestamp: CameraTimestamp) {
-        invokeOnImagesAvailable(frameNumber, frameTimestamp)
-        invokeOnFrameInfoAvailable(frameNumber, frameTimestamp)
-        if (isCompletedInvoked.compareAndSet(false, true)) {
-            listener.onFrameComplete()
+        coroutineMutex.withLockLaunch(scope) {
+            dispatchOnFrameComplete(frameNumber, frameTimestamp)
         }
     }
 
     /**
-     * Invokes [listener.onImageAvailable(streamId)].
+     * Invokes [listener.onImageAvailable(streamId)]. This method ensures that
+     * [listener.onFrameStarted] is called before [listener.onImageAvailable].
      *
-     * @param streamId The [StreamId] that the image is available
+     * @param frameNumber The [CameraFrameNumber] associated with the frame.
+     * @param frameTimestamp The [CameraTimestamp] associated with the frame.
+     * @param streamId The [StreamId] that the image is available.
      */
-    fun invokeOnImageAvailable(streamId: StreamId) {
+    fun invokeOnImageAvailable(
+        frameNumber: CameraFrameNumber,
+        frameTimestamp: CameraTimestamp,
+        streamId: StreamId,
+    ) {
+        coroutineMutex.withLockLaunch(scope) {
+            dispatchOnImageAvailable(frameNumber, frameTimestamp, streamId)
+        }
+    }
+
+    private fun dispatchOnStarted(frameNumber: CameraFrameNumber, frameTimestamp: CameraTimestamp) {
+        if (!isStarted) {
+            isStarted = true
+            listener.onFrameStarted(frameNumber, frameTimestamp)
+        }
+    }
+
+    private fun dispatchOnImagesAvailable(
+        frameNumber: CameraFrameNumber,
+        frameTimestamp: CameraTimestamp,
+    ) {
+        dispatchOnStarted(frameNumber, frameTimestamp)
+        if (!isImagesInvoked) {
+            isImagesInvoked = true
+            listener.onImagesAvailable()
+        }
+    }
+
+    private fun dispatchOnFrameInfoAvailable(
+        frameNumber: CameraFrameNumber,
+        frameTimestamp: CameraTimestamp,
+    ) {
+        dispatchOnStarted(frameNumber, frameTimestamp)
+        if (!isFrameInfoInvoked) {
+            isFrameInfoInvoked = true
+            listener.onFrameInfoAvailable()
+        }
+    }
+
+    private fun dispatchOnFrameComplete(
+        frameNumber: CameraFrameNumber,
+        frameTimestamp: CameraTimestamp,
+    ) {
+        dispatchOnImagesAvailable(frameNumber, frameTimestamp)
+        dispatchOnFrameInfoAvailable(frameNumber, frameTimestamp)
+        if (!isCompletedInvoked) {
+            isCompletedInvoked = true
+            listener.onFrameComplete()
+        }
+    }
+
+    private fun dispatchOnImageAvailable(
+        frameNumber: CameraFrameNumber,
+        frameTimestamp: CameraTimestamp,
+        streamId: StreamId,
+    ) {
+        dispatchOnStarted(frameNumber, frameTimestamp)
         listener.onImageAvailable(streamId)
     }
 }

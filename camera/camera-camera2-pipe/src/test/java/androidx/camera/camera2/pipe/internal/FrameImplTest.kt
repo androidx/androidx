@@ -37,6 +37,7 @@ import androidx.camera.common.CameraFrameNumber
 import androidx.camera.common.CameraId
 import androidx.testutils.assertThrows
 import com.google.common.truth.Truth.assertThat
+import kotlinx.coroutines.test.TestScope
 import org.junit.After
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -151,6 +152,7 @@ class FrameImplTest {
             frameTimestamp = frameTimestamp,
             imageStreams = imageStreams,
             concurrentImageStreams = setOf(stream4Id),
+            listenerScope = TestScope(),
         )
 
     private val frameInfoResult = frameState.frameInfoOutput

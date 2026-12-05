@@ -43,6 +43,8 @@ import androidx.camera.camera2.pipe.testing.ImageSimulator
 import androidx.camera.common.CameraFrameNumber
 import androidx.testutils.assertThrows
 import com.google.common.truth.Truth.assertThat
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.TestScope
 import org.junit.After
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -50,6 +52,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 /** Tests for [FrameDistributor] */
+@OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [Config.NEWEST_SDK])
 class FrameDistributorTest {
@@ -117,10 +120,11 @@ class FrameDistributorTest {
             requestMetadata = fakeRequestMetadata,
         )
 
+    private val testScope = TestScope()
     private val fakeFrameBuffer = FakeFrameBuffer()
     private val frameCaptureQueue = FrameCaptureQueue()
     private val frameDistributor =
-        FrameDistributor(imageSimulator.streamGraph, frameCaptureQueue, true, 0L).also {
+        FrameDistributor(imageSimulator.streamGraph, frameCaptureQueue, true, 0L, testScope).also {
             it.frameStartedListener = fakeFrameBuffer
         }
 
@@ -698,6 +702,7 @@ class FrameDistributorTest {
                     FrameCaptureQueue(),
                     isCameraTimebaseRealtime = true,
                     realtimeToMonotonicOffsetNs = -100_000_000L,
+                    listenerScope = testScope,
                 )
                 .also { it.frameStartedListener = fakeFrameBuffer }
 
@@ -744,6 +749,7 @@ class FrameDistributorTest {
                     FrameCaptureQueue(),
                     isCameraTimebaseRealtime = true,
                     realtimeToMonotonicOffsetNs = -100_000_000L,
+                    listenerScope = testScope,
                 )
                 .also { it.frameStartedListener = fakeFrameBuffer }
 
@@ -1273,6 +1279,54 @@ class FrameDistributorTest {
             .isEqualTo("onReadoutStarted is not supported with API < 34")
     }
 
+    @Test
+    fun frameDistributor_close_deliversOnFrameCompleteAndAllowsPostCloseListener() {
+        frameDistributor.onStarted(fakeRequestMetadata, cameraFrameNumber, cameraTimestamp)
+        val frame = fakeFrameBuffer.frames[0]
+
+        val events = mutableListOf<String>()
+        frame.addListener(createRecordingListener(events))
+        testScope.testScheduler.advanceUntilIdle()
+        assertThat(events).containsExactly("started")
+
+        frameDistributor.close()
+        testScope.testScheduler.advanceUntilIdle()
+        assertThat(events).containsExactly("started", "frameInfo", "images", "complete")
+        assertThat(events.first()).isEqualTo("started")
+        assertThat(events.last()).isEqualTo("complete")
+
+        val lateEvents = mutableListOf<String>()
+        frame.addListener(createRecordingListener(lateEvents))
+        testScope.testScheduler.advanceUntilIdle()
+        assertThat(lateEvents).containsExactly("started", "frameInfo", "images", "complete")
+        assertThat(lateEvents.first()).isEqualTo("started")
+        assertThat(lateEvents.last()).isEqualTo("complete")
+
+        frame.close()
+    }
+
+    private fun createRecordingListener(events: MutableList<String>): Frame.Listener =
+        object : Frame.Listener {
+            override fun onFrameStarted(
+                frameNumber: CameraFrameNumber,
+                frameTimestamp: CameraTimestamp,
+            ) {
+                events.add("started")
+            }
+
+            override fun onFrameInfoAvailable() {
+                events.add("frameInfo")
+            }
+
+            override fun onImagesAvailable() {
+                events.add("images")
+            }
+
+            override fun onFrameComplete() {
+                events.add("complete")
+            }
+        }
+
     @After
     fun cleanup() {
         fakeFrameBuffer.close()
@@ -1316,6 +1370,7 @@ class FrameDistributorTest {
                     readoutFrameCaptureQueue,
                     isCameraTimebaseRealtime = false,
                     realtimeToMonotonicOffsetNs = 0L,
+                    listenerScope = testScope,
                 )
                 .also { it.frameStartedListener = readoutFakeFrameBuffer }
     }

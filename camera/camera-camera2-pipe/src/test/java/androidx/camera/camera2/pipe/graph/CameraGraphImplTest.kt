@@ -128,7 +128,8 @@ internal class CameraGraphImplTest {
             cameraControllerProvider,
             MemoryEstimator.create(),
         )
-    private val frameDistributor = FrameDistributor(streamGraph, frameCaptureQueue, true, 0L)
+    private val frameDistributor =
+        FrameDistributor(streamGraph, frameCaptureQueue, true, 0L, threads.cameraPipeScope)
     private val surfaceGraph =
         SurfaceGraph(streamGraph, cameraControllerProvider, cameraSurfaceManager, emptyMap())
     private val audioRestriction = FakeAudioRestrictionController()

@@ -42,6 +42,7 @@ import kotlinx.atomicfu.AtomicInt
 import kotlinx.atomicfu.atomic
 import kotlinx.atomicfu.updateAndGet
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
 
 /**
@@ -54,6 +55,7 @@ internal class FrameState(
     val frameTimestamp: CameraTimestamp,
     imageStreams: Set<CameraStream>,
     val concurrentImageStreams: Set<StreamId>?,
+    private val listenerScope: CoroutineScope,
 ) {
     val frameId = nextFrameId()
     val frameInfoOutput: FrameInfoOutput = FrameInfoOutput()
@@ -120,7 +122,7 @@ internal class FrameState(
     private val listenerStates = CopyOnWriteArrayList<ListenerState>()
 
     fun addListener(listener: Frame.Listener) {
-        val listenerState = ListenerState(listener)
+        val listenerState = ListenerState(listener, listenerScope)
         listenerStates.add(listenerState)
 
         val currentFrameState = state.value
@@ -345,7 +347,7 @@ internal class FrameState(
 
             if (remainingOutputResults.decrementAndGet() == 0) {
                 for (listenerState in listenerStates) {
-                    listenerState.invokeOnImageAvailable(streamId)
+                    listenerState.invokeOnImageAvailable(frameNumber, frameTimestamp, streamId)
                 }
 
                 onStreamResultComplete(streamId)
