@@ -26,6 +26,7 @@ import android.hardware.camera2.CameraDevice.TEMPLATE_MANUAL
 import android.hardware.camera2.CameraDevice.TEMPLATE_PREVIEW
 import android.hardware.camera2.CameraDevice.TEMPLATE_RECORD
 import android.hardware.camera2.CameraDevice.TEMPLATE_STILL_CAPTURE
+import android.hardware.camera2.CameraExtensionCharacteristics
 import android.hardware.camera2.CameraMetadata
 import android.hardware.camera2.CameraMetadata.CONTROL_AE_MODE_ON_LOW_LIGHT_BOOST_BRIGHTNESS_PRIORITY
 import android.hardware.camera2.CameraMetadata.CONTROL_CAPTURE_INTENT_PREVIEW
@@ -102,12 +103,14 @@ import androidx.camera.core.UseCase
 import androidx.camera.core.featuregroup.impl.FeatureCombinationQuery
 import androidx.camera.core.impl.AdapterCameraInfo
 import androidx.camera.core.impl.CameraConfigs
+import androidx.camera.core.impl.CameraExtensionMode
 import androidx.camera.core.impl.CaptureConfig
 import androidx.camera.core.impl.DeferrableSurface
 import androidx.camera.core.impl.ImageFormatConstants
 import androidx.camera.core.impl.ImmediateSurface
 import androidx.camera.core.impl.Quirks
 import androidx.camera.core.impl.SessionConfig
+import androidx.camera.core.impl.SessionProcessor
 import androidx.camera.core.impl.StreamSpec
 import androidx.camera.core.impl.UseCaseConfig
 import androidx.camera.core.impl.UseCaseConfigFactory
@@ -124,6 +127,7 @@ import androidx.camera.testing.impl.SurfaceTextureProvider
 import androidx.camera.testing.impl.fakes.FakeCameraCoordinator
 import androidx.camera.testing.impl.fakes.FakeCameraDeviceSurfaceManager
 import androidx.camera.testing.impl.fakes.FakeEncoderProfilesProvider
+import androidx.camera.testing.impl.fakes.FakeSessionProcessor
 import androidx.camera.testing.impl.fakes.FakeSurfaceProcessorInternal
 import androidx.camera.testing.impl.fakes.FakeUseCase
 import androidx.camera.testing.impl.fakes.FakeUseCaseConfig
@@ -3014,4 +3018,42 @@ class UseCaseManagerTest {
                 )
                 useCaseList.add(this)
             }
+
+    @Test
+    @Config(minSdk = Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
+    fun setExtensionStrength_matchesActiveUseCaseCameraExtensionModeAndClamps() = runTest {
+        initializeUseCaseThreads(this)
+        val createdBuilders = mutableListOf<FakeUseCaseCameraComponentBuilder>()
+        val useCaseManager =
+            createUseCaseManager(
+                useCaseCameraComponentBuilderProvider =
+                    Provider {
+                        FakeUseCaseCameraComponentBuilder().also { createdBuilders.add(it) }
+                    }
+            )
+        val delegate =
+            FakeSessionProcessor(sessionProcessorType = SessionProcessor.TYPE_CAMERA2_EXTENSION)
+        useCaseManager.sessionProcessor =
+            object : SessionProcessor by delegate {
+                override fun getImplementationType() =
+                    android.util.Pair.create(
+                        SessionProcessor.TYPE_CAMERA2_EXTENSION,
+                        CameraExtensionCharacteristics.EXTENSION_HDR,
+                    )
+            }
+
+        // Before attaching any UseCaseCamera, setExtensionStrength is ignored.
+        useCaseManager.setExtensionStrength(CameraExtensionMode.HDR, 50)
+
+        useCaseManager.attach(listOf(createPreview()))
+        val useCaseCamera = createdBuilders.last().fakeUseCaseCamera
+
+        useCaseManager.setExtensionStrength(CameraExtensionMode.BOKEH, 55)
+        useCaseManager.setExtensionStrength(CameraExtensionMode.NONE, 66)
+        useCaseManager.setExtensionStrength(CameraExtensionMode.HDR, 150)
+        useCaseManager.setExtensionStrength(CameraExtensionMode.HDR, -10)
+        useCaseManager.setExtensionStrength(CameraExtensionMode.HDR, 42)
+
+        assertThat(useCaseCamera.extensionStrengthCalls).containsExactly(100, 0, 42).inOrder()
+    }
 }

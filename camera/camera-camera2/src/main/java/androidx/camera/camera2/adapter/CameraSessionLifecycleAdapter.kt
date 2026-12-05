@@ -24,6 +24,7 @@ import androidx.camera.camera2.pipe.GraphState
 import androidx.camera.camera2.pipe.GraphState.GraphStateError
 import androidx.camera.camera2.pipe.GraphState.GraphStateStarted
 import androidx.camera.camera2.pipe.GraphState.GraphStateStopped
+import androidx.camera.core.impl.CameraExtensionMode
 import androidx.camera.core.impl.CameraSessionLifecycleCallback
 import java.util.concurrent.Executor
 import javax.inject.Inject
@@ -59,6 +60,14 @@ public class CameraSessionLifecycleAdapter @Inject constructor() {
 
     @GuardedBy("lock")
     private val sessionLifecycleCallbacks = mutableMapOf<CameraSessionLifecycleCallback, Executor>()
+
+    @Volatile
+    internal var activeExtensionMode: Int = CameraExtensionMode.NONE
+        private set
+
+    internal fun setActiveExtensionMode(extensionMode: Int) {
+        activeExtensionMode = extensionMode
+    }
 
     /**
      * Registers a [CameraSessionLifecycleCallback] to monitor logical camera session events. Uses

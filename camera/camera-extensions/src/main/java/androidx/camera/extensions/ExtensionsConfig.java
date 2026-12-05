@@ -29,12 +29,6 @@ import org.jspecify.annotations.NonNull;
  * Implementation of CameraConfig which provides the extensions capability.
  */
 class ExtensionsConfig implements CameraConfig {
-    // Option Declarations:
-    // *********************************************************************************************
-    public static final Option<Integer> OPTION_EXTENSION_MODE =
-            Option.create(
-                    "camerax.extensions.extensionMode", int.class);
-
     private final Config mConfig;
 
     ExtensionsConfig(Config config) {
@@ -44,10 +38,6 @@ class ExtensionsConfig implements CameraConfig {
     @Override
     public @NonNull Config getConfig() {
         return mConfig;
-    }
-
-    public int getExtensionMode() {
-        return retrieveOption(OPTION_EXTENSION_MODE);
     }
 
     @Override

@@ -16,9 +16,11 @@
 
 package androidx.camera.camera2.impl
 
+import android.hardware.camera2.CameraAccessException
 import android.hardware.camera2.CaptureRequest
 import android.os.Build
 import android.util.Pair
+import androidx.annotation.IntRange
 import androidx.camera.camera2.adapter.SessionConfigAdapter
 import androidx.camera.camera2.config.UseCaseCameraContext
 import androidx.camera.camera2.config.UseCaseCameraScope
@@ -62,6 +64,15 @@ public interface UseCaseCamera {
         runningUseCases: Collection<UseCase>,
     ): Job
 
+    /**
+     * Returns the estimated realtime still capture and processing latency pair in milliseconds, or
+     * `null` if unavailable or closed.
+     */
+    public fun getRealtimeStillCaptureLatency(): Pair<Long, Long>? = null
+
+    /** Sets the active extension strength in range `[0, 100]`. */
+    public fun setExtensionStrength(@IntRange(from = 0, to = 100) strength: Int) {}
+
     // Lifecycle
     public fun close(): Job
 }
@@ -81,8 +92,19 @@ constructor(
     private val sessionConfigAdapterProvider: Provider<SessionConfigAdapter>,
     private val capturePipelineProvider: Provider<CapturePipeline>,
 ) : UseCaseCamera {
+    private class RealtimeLatencyTarget(
+        val stillCaptureStreamId: StreamId,
+        val cameraGraph: CameraGraph,
+    )
+
     private val debugId = useCaseCameraIds.incrementAndGet()
     private val closed = atomic(false)
+    private val isExtensionRealtimeSupported: Boolean
+        get() =
+            (useCaseCameraContext.isExtensionSession || sessionProcessor != null) &&
+                Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE
+
+    @Volatile private var realtimeLatencyTarget: RealtimeLatencyTarget? = null
 
     init {
         Camera2Logger.debug { "Configured $this" }
@@ -110,8 +132,13 @@ constructor(
 
             val surfaces = useCaseCameraContext.surfaceToStreamMap
 
-            // Calculate stream ID for session processor
-            val stillCaptureStreamId = findStillCaptureStreamId()
+            // Calculate stream ID for extension realtime latency or session processor
+            val stillCaptureStreamId =
+                if (isExtensionRealtimeSupported) {
+                    findStillCaptureStreamId()
+                } else {
+                    null
+                }
 
             Camera2Logger.debug { "Setting up Surfaces with UseCaseSurfaceManager" }
             if (sessionConfigAdapter.isSessionConfigValid()) {
@@ -130,8 +157,16 @@ constructor(
                 }
             }
 
-            // Update Session Processor
-            setCaptureSessionRequestProcessor(stillCaptureStreamId, graph)
+            // Update Session Processor and native realtime latency target
+            if (!closed.value && stillCaptureStreamId != null) {
+                realtimeLatencyTarget = RealtimeLatencyTarget(stillCaptureStreamId, graph)
+                if (closed.value) {
+                    realtimeLatencyTarget = null
+                }
+            }
+            if (!closed.value) {
+                setCaptureSessionRequestProcessor()
+            }
         }
     }
 
@@ -149,36 +184,56 @@ constructor(
             .firstOrNull()
     }
 
-    private fun setCaptureSessionRequestProcessor(
-        stillCaptureStreamId: StreamId?,
-        cameraGraph: CameraGraph,
-    ) {
+    private fun setCaptureSessionRequestProcessor() {
         sessionProcessor?.setCaptureSessionRequestProcessor(
             object : SessionProcessor.CaptureSessionRequestProcessor {
-                override fun getRealtimeStillCaptureLatency(): Pair<Long, Long>? {
-                    if (stillCaptureStreamId == null) return null
-                    val outputLatency =
-                        cameraGraph.streams.getOutputLatency(stillCaptureStreamId) ?: return null
-                    val captureLatencyMs =
-                        TimeUnit.NANOSECONDS.toMillis(outputLatency.estimatedCaptureLatencyNs)
-                    val processingLatencyMs =
-                        TimeUnit.NANOSECONDS.toMillis(outputLatency.estimatedProcessingLatencyNs)
-                    return Pair.create(captureLatencyMs, processingLatencyMs)
-                }
+                override fun getRealtimeStillCaptureLatency(): Pair<Long, Long>? =
+                    this@UseCaseCameraImpl.getRealtimeStillCaptureLatency()
 
                 override fun setExtensionStrength(strength: Int) {
-                    if (Build.VERSION.SDK_INT >= 34) {
-                        requestControl.setParametersAsync(
-                            values = mutableMapOf(CaptureRequest.EXTENSION_STRENGTH to strength)
-                        )
-                    }
+                    this@UseCaseCameraImpl.setExtensionStrength(strength)
                 }
             }
         )
     }
 
+    override fun getRealtimeStillCaptureLatency(): Pair<Long, Long>? {
+        if (closed.value || !isExtensionRealtimeSupported) {
+            return null
+        }
+        val target = realtimeLatencyTarget ?: return null
+        val outputLatency =
+            try {
+                target.cameraGraph.streams.getOutputLatency(target.stillCaptureStreamId)
+            } catch (e: CameraAccessException) {
+                Camera2Logger.warn(e) { "Failed to retrieve realtime capture latency." }
+                return null
+            } catch (e: IllegalStateException) {
+                Camera2Logger.warn(e) { "Failed to retrieve realtime capture latency." }
+                return null
+            } ?: return null
+        val captureLatencyMs =
+            TimeUnit.NANOSECONDS.toMillis(outputLatency.estimatedCaptureLatencyNs)
+        val processingLatencyMs =
+            TimeUnit.NANOSECONDS.toMillis(outputLatency.estimatedProcessingLatencyNs)
+        return Pair.create(captureLatencyMs, processingLatencyMs)
+    }
+
+    override fun setExtensionStrength(@IntRange(from = 0, to = 100) strength: Int) {
+        if (closed.value || !isExtensionRealtimeSupported) {
+            return
+        }
+        if (Build.VERSION.SDK_INT >= 34) {
+            val clampedStrength = strength.coerceIn(0, 100)
+            requestControl.setParametersAsync(
+                values = mutableMapOf(CaptureRequest.EXTENSION_STRENGTH to clampedStrength)
+            )
+        }
+    }
+
     override fun close(): Job {
         return if (closed.compareAndSet(expect = false, update = true)) {
+            realtimeLatencyTarget = null
             useCaseCameraContext.onClose()
             requestControl.close()
             threads.confineLaunch {

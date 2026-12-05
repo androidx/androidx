@@ -607,4 +607,12 @@ public interface CameraInfoInternal extends CameraInfo {
             int extensionMode) {
         return null;
     }
+
+    /**
+     * Returns the active {@link CameraExtensionMode} of the camera session, or
+     * {@link CameraExtensionMode#NONE} when stopped or running in normal mode.
+     */
+    default int getActiveExtensionMode() {
+        return CameraExtensionMode.NONE;
+    }
 }

@@ -302,6 +302,8 @@ constructor(
         cameraSessionLifecycleAdapter.removeSessionLifecycleCallback(callback)
     }
 
+    override fun getActiveExtensionMode(): Int = cameraSessionLifecycleAdapter.activeExtensionMode
+
     override fun getImplementationType(): String =
         if (isLegacyDevice) CameraInfo.IMPLEMENTATION_TYPE_CAMERA2_LEGACY
         else CameraInfo.IMPLEMENTATION_TYPE_CAMERA2

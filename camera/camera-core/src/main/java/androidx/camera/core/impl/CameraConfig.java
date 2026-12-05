@@ -62,6 +62,9 @@ public interface CameraConfig extends ReadableConfig {
     Option<Boolean> OPTION_CAPTURE_PROCESS_PROGRESS_SUPPORTED =
             Option.create("camerax.core.camera.isCaptureProcessProgressSupported", Boolean.class);
 
+    Option<Integer> OPTION_EXTENSION_MODE =
+            Option.create("camerax.core.camera.extensionMode", Integer.class);
+
     /**
      * No rule is required when the camera is opened by the camera config.
      */
@@ -149,6 +152,19 @@ public interface CameraConfig extends ReadableConfig {
      */
     default boolean isCaptureProcessProgressSupported() {
         return retrieveOption(OPTION_CAPTURE_PROCESS_PROGRESS_SUPPORTED, false);
+    }
+
+    /**
+     * Returns the extension mode configured for the camera, or {@link CameraExtensionMode#NONE} if
+     * none is configured.
+     */
+    default int getExtensionMode() {
+        return retrieveOption(OPTION_EXTENSION_MODE, CameraExtensionMode.NONE);
+    }
+
+    /** Returns whether an extension mode is enabled in this camera config. */
+    default boolean isExtensionEnabled() {
+        return CameraExtensionMode.isExtensionEnabled(getExtensionMode());
     }
 
     /**

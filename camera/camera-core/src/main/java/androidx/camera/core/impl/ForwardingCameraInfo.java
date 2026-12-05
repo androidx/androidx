@@ -385,6 +385,11 @@ public class ForwardingCameraInfo implements CameraInfoInternal {
     }
 
     @Override
+    public int getActiveExtensionMode() {
+        return mCameraInfoInternal.getActiveExtensionMode();
+    }
+
+    @Override
     public boolean isRepeatingStreamForced() {
         return mCameraInfoInternal.isRepeatingStreamForced();
     }

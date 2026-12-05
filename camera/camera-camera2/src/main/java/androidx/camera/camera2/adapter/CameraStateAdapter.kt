@@ -29,6 +29,7 @@ import androidx.camera.camera2.pipe.GraphState.GraphStateStarting
 import androidx.camera.camera2.pipe.GraphState.GraphStateStopped
 import androidx.camera.camera2.pipe.GraphState.GraphStateStopping
 import androidx.camera.core.CameraState
+import androidx.camera.core.impl.CameraExtensionMode
 import androidx.camera.core.impl.CameraInternal
 import androidx.camera.core.impl.LiveDataObservable
 import androidx.core.util.Consumer
@@ -48,6 +49,8 @@ constructor(private val sessionLifecycleAdapter: CameraSessionLifecycleAdapter) 
     @GuardedBy("lock") private var currentGraph: CameraGraph? = null
 
     @GuardedBy("lock") private var closedGraph: CameraGraph? = null
+
+    @GuardedBy("lock") private var currentGraphExtensionMode: Int = CameraExtensionMode.NONE
 
     @GuardedBy("lock") private var currentCameraInternalState = CameraInternal.State.CLOSED
 
@@ -77,23 +80,30 @@ constructor(private val sessionLifecycleAdapter: CameraSessionLifecycleAdapter) 
             isRemoved = true
             currentCameraInternalState = CameraInternal.State.CLOSED
             currentCameraStateError = error
-            postCameraState(currentCameraInternalState, currentCameraStateError)
 
-            // Clear the graph reference as it's no longer valid.
+            // Clear graph state and extension mode before notifying synchronous state listeners.
             currentGraph = null
             closedGraph = null
+            currentGraphExtensionMode = CameraExtensionMode.NONE
+            sessionLifecycleAdapter.setActiveExtensionMode(CameraExtensionMode.NONE)
+            postCameraState(currentCameraInternalState, currentCameraStateError)
         }
     }
 
-    public fun onGraphUpdated(cameraGraph: CameraGraph): Unit =
+    public fun onGraphUpdated(
+        cameraGraph: CameraGraph,
+        extensionMode: Int = CameraExtensionMode.NONE,
+    ): Unit =
         synchronized(lock) {
             Camera2Logger.debug { "Camera graph updated from $currentGraph to $cameraGraph" }
+            currentGraph = cameraGraph
+            closedGraph = null
+            currentGraphExtensionMode = extensionMode
+            sessionLifecycleAdapter.setActiveExtensionMode(CameraExtensionMode.NONE)
             if (currentCameraInternalState != CameraInternal.State.CLOSED) {
                 postCameraState(CameraInternal.State.CLOSING)
                 postCameraState(CameraInternal.State.CLOSED)
             }
-            currentGraph = cameraGraph
-            closedGraph = null
             currentCameraInternalState = CameraInternal.State.CLOSED
             currentCameraStateError = null
         }
@@ -105,6 +115,7 @@ constructor(private val sessionLifecycleAdapter: CameraSessionLifecycleAdapter) 
     public fun onGraphClosed(cameraGraph: CameraGraph): Unit =
         synchronized(lock) {
             if (currentGraph == cameraGraph) {
+                sessionLifecycleAdapter.setActiveExtensionMode(CameraExtensionMode.NONE)
                 val wasClosed = currentCameraInternalState == CameraInternal.State.CLOSED
                 // If we are still in a non-closed state, force a transition to CLOSED.
                 if (!wasClosed) {
@@ -116,6 +127,7 @@ constructor(private val sessionLifecycleAdapter: CameraSessionLifecycleAdapter) 
                 if (wasClosed) {
                     currentGraph = null
                     closedGraph = null
+                    currentGraphExtensionMode = CameraExtensionMode.NONE
                 } else {
                     closedGraph = cameraGraph
                 }
@@ -132,6 +144,24 @@ constructor(private val sessionLifecycleAdapter: CameraSessionLifecycleAdapter) 
             }
 
             Camera2Logger.debug { "$cameraGraph state updated to $graphState" }
+            if (cameraGraph == currentGraph) {
+                when (graphState) {
+                    GraphStateStarted -> {
+                        val activeMode =
+                            if (closedGraph != cameraGraph) {
+                                currentGraphExtensionMode
+                            } else {
+                                CameraExtensionMode.NONE
+                            }
+                        sessionLifecycleAdapter.setActiveExtensionMode(activeMode)
+                    }
+                    GraphStateStopped,
+                    is GraphStateError -> {
+                        sessionLifecycleAdapter.setActiveExtensionMode(CameraExtensionMode.NONE)
+                    }
+                    else -> {}
+                }
+            }
             handleStateTransition(cameraGraph, graphState)
             if (cameraGraph == currentGraph) {
                 sessionLifecycleAdapter.dispatchSessionLifecycle(graphState)
@@ -142,6 +172,7 @@ constructor(private val sessionLifecycleAdapter: CameraSessionLifecycleAdapter) 
                 }
                 if (currentGraph == cameraGraph) {
                     currentGraph = null
+                    currentGraphExtensionMode = CameraExtensionMode.NONE
                 }
                 closedGraph = null
             }

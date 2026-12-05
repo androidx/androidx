@@ -18,6 +18,9 @@ package androidx.camera.core.impl;
 
 import static androidx.camera.core.ImageCapture.FLASH_MODE_OFF;
 
+import android.util.Pair;
+
+import androidx.annotation.IntRange;
 import androidx.annotation.VisibleForTesting;
 import androidx.camera.core.CameraControl;
 import androidx.camera.core.FocusMeteringAction;
@@ -185,6 +188,21 @@ public interface CameraControlInternal extends CameraControl {
     @VisibleForTesting
     default boolean isInVideoUsage() {
         return false;
+    }
+
+    /**
+     * Sets the active extension strength in range {@code [0, 100]} when the active session
+     * matches {@code extensionMode}.
+     */
+    default void setExtensionStrength(int extensionMode, @IntRange(from = 0, to = 100) int strength) {
+    }
+
+    /**
+     * Returns the estimated realtime capture latency pair (capture latency, processing latency)
+     * in milliseconds, or {@code null} if unavailable.
+     */
+    default @Nullable Pair<Long, Long> getRealtimeCaptureLatency() {
+        return null;
     }
 
     @NonNull CameraControlInternal DEFAULT_EMPTY_INSTANCE = new CameraControlInternal() {

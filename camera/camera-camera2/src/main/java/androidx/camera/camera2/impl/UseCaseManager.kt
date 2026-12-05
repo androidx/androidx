@@ -22,6 +22,7 @@ import android.content.Context
 import android.media.MediaCodec
 import android.util.Range
 import androidx.annotation.GuardedBy
+import androidx.annotation.IntRange
 import androidx.annotation.OptIn
 import androidx.annotation.VisibleForTesting
 import androidx.camera.camera2.adapter.CameraStateAdapter
@@ -41,6 +42,7 @@ import androidx.camera.core.CameraXConfig
 import androidx.camera.core.Preview
 import androidx.camera.core.UseCase
 import androidx.camera.core.concurrent.CameraCoordinator
+import androidx.camera.core.impl.CameraExtensionMode
 import androidx.camera.core.impl.CameraInfoInternal
 import androidx.camera.core.impl.CameraInternal
 import androidx.camera.core.impl.CameraMode
@@ -118,6 +120,22 @@ constructor(
                 return field
             }
         set(value) = synchronized(lock) { field = value }
+
+    internal fun setExtensionStrength(
+        extensionMode: Int,
+        @IntRange(from = 0, to = 100) strength: Int,
+    ) {
+        synchronized(lock) {
+            val activeComponent = _activeComponent ?: return
+            if (
+                !CameraExtensionMode.isExtensionEnabled(extensionMode) ||
+                    activeComponent.getUseCaseCameraContext().extensionMode != extensionMode
+            ) {
+                return
+            }
+            activeComponent.getUseCaseCamera().setExtensionStrength(strength.coerceIn(0, 100))
+        }
+    }
 
     @GuardedBy("lock") private val attachedUseCases = mutableSetOf<UseCase>()
 

@@ -20,9 +20,11 @@ import android.hardware.camera2.CaptureRequest
 import android.hardware.camera2.params.MeteringRectangle
 import android.hardware.camera2.params.SessionConfiguration.SESSION_HIGH_SPEED
 import android.hardware.camera2.params.SessionConfiguration.SESSION_REGULAR
+import android.os.Build
 import androidx.camera.camera2.adapter.CameraStateAdapter
 import androidx.camera.camera2.adapter.GraphStateToCameraStateAdapter
 import androidx.camera.camera2.adapter.SessionConfigAdapter
+import androidx.camera.camera2.compat.ExtensionModeConverter
 import androidx.camera.camera2.compat.workaround.CapturePipelineTorchCorrection
 import androidx.camera.camera2.impl.Camera2ImplConfig
 import androidx.camera.camera2.impl.Camera2Logger
@@ -39,6 +41,7 @@ import androidx.camera.camera2.pipe.CameraStream
 import androidx.camera.camera2.pipe.OutputStream
 import androidx.camera.camera2.pipe.StreamId
 import androidx.camera.core.UseCase
+import androidx.camera.core.impl.CameraExtensionMode
 import androidx.camera.core.impl.DeferrableSurface
 import androidx.camera.core.impl.SessionProcessor
 import dagger.Module
@@ -81,6 +84,7 @@ public data class UseCaseCameraConfig(
     private val sessionConfigAdapter: SessionConfigAdapter,
     private val sessionProcessor: SessionProcessor?,
     private val lazyGraphConfigBundle: Lazy<GraphConfigBundle>,
+    private val camera2ExtensionMode: Int? = null,
 ) {
     public val cameraGraphConfig: CameraGraph.Config
         get() = lazyGraphConfigBundle.value.graphConfig
@@ -107,11 +111,22 @@ public data class UseCaseCameraConfig(
         cameraStateAdapter: CameraStateAdapter
     ): UseCaseCameraContext {
         Camera2Logger.debug { "Prepared UseCaseCameraContext (Deferred)" }
+        val cameraXExtensionMode =
+            if (
+                Build.VERSION.SDK_INT >= CameraExtensionMode.MINIMUM_SUPPORTED_API_LEVEL &&
+                    camera2ExtensionMode != null
+            ) {
+                ExtensionModeConverter.fromCamera2Mode(camera2ExtensionMode)
+                    ?: CameraExtensionMode.NONE
+            } else {
+                CameraExtensionMode.NONE
+            }
         return UseCaseCameraContext(
             cameraGraphProvider = { cameraGraphFactory(cameraGraphConfig) },
             cameraStateAdapter = cameraStateAdapter,
             streamConfigMapProvider = { lazyGraphConfigBundle.value.streamToSurfaceMap },
             graphStateToCameraStateAdapter = graphStateToCameraStateAdapter,
+            extensionMode = cameraXExtensionMode,
         )
     }
 
@@ -131,6 +146,7 @@ public data class UseCaseCameraConfig(
         if (sessionConfigAdapter != other.sessionConfigAdapter) return false
         if (graphStateToCameraStateAdapter != other.graphStateToCameraStateAdapter) return false
         if (sessionProcessor != other.sessionProcessor) return false
+        if (camera2ExtensionMode != other.camera2ExtensionMode) return false
 
         // Intentionally exclude:
         // 1. lazyCreationResult: It is a stateful wrapper, not a configuration input.
@@ -142,6 +158,7 @@ public data class UseCaseCameraConfig(
         var result = sessionConfigAdapter.hashCode()
         result = 31 * result + graphStateToCameraStateAdapter.hashCode()
         result = 31 * result + (sessionProcessor?.hashCode() ?: 0)
+        result = 31 * result + (camera2ExtensionMode ?: 0)
         // Intentionally exclude lazyCreationResult and cameraGraphFactory from hash
         return result
     }
@@ -193,6 +210,7 @@ public data class UseCaseCameraConfig(
                 cameraGraphFactory = cameraGraphFactory,
                 sessionProcessor = sessionProcessor,
                 lazyGraphConfigBundle = lazyGraphConfigBundle,
+                camera2ExtensionMode = extensionMode,
             )
         }
     }
@@ -204,7 +222,11 @@ public class UseCaseCameraContext(
     private val graphStateToCameraStateAdapter: GraphStateToCameraStateAdapter,
     streamConfigMapProvider: Provider<Map<CameraStream.Config, DeferrableSurface>>,
     defaultSurfaceToStreamMap: Map<DeferrableSurface, StreamId>? = null,
+    public val extensionMode: Int = CameraExtensionMode.NONE,
 ) {
+    public val isExtensionSession: Boolean
+        get() = CameraExtensionMode.isExtensionEnabled(extensionMode)
+
     // Nulled out once _graph initializes or in closeGraph() so a closed context does not retain
     // UseCaseCameraConfig (or its DeferrableSurfaces and UseCases) via the provider lambda.
     @Volatile private var _cameraGraphProvider: Provider<CameraGraph>? = cameraGraphProvider
@@ -346,7 +368,7 @@ public class UseCaseCameraContext(
 
     public fun configureCameraStateListener() {
         graphStateToCameraStateAdapter.cameraGraph = graph
-        cameraStateAdapter.onGraphUpdated(graph)
+        cameraStateAdapter.onGraphUpdated(graph, extensionMode)
     }
 
     public suspend fun acquireSession(): CameraGraph.Session {

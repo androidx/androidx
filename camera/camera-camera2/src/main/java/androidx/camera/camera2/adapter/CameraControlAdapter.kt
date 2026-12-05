@@ -19,6 +19,8 @@
 package androidx.camera.camera2.adapter
 
 import android.annotation.SuppressLint
+import android.util.Pair
+import androidx.annotation.IntRange
 import androidx.camera.camera2.compat.workaround.isFlashAvailable
 import androidx.camera.camera2.config.CameraScope
 import androidx.camera.camera2.impl.Camera2Logger
@@ -249,4 +251,14 @@ constructor(
     }
 
     override fun isInVideoUsage(): Boolean = videoUsageControl.isInVideoUsage()
+
+    override fun setExtensionStrength(
+        extensionMode: Int,
+        @IntRange(from = 0, to = 100) strength: Int,
+    ) {
+        useCaseManager.setExtensionStrength(extensionMode, strength)
+    }
+
+    override fun getRealtimeCaptureLatency(): Pair<Long, Long>? =
+        useCaseManager.camera?.getRealtimeStillCaptureLatency()
 }
