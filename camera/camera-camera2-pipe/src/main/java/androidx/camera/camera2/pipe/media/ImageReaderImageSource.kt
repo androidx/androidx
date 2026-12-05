@@ -215,12 +215,13 @@ public class ImageReaderImageSource(
     private val _imageCountFlow = MutableStateFlow(0)
     override val openImages: StateFlow<Int> = _imageCountFlow.asStateFlow()
 
-    private val _nonEvictableImages = MutableStateFlow(0)
+    private val _evictableImages = MutableStateFlow(0)
 
     /**
-     * Flow of the count of open images that are currently held externally and cannot be evicted.
+     * Flow of the count of images that are not held externally, i.e. only being referenced inside
+     * CameraPipe. These can be evicted if needed.
      */
-    internal val nonEvictableImages: StateFlow<Int> = _nonEvictableImages.asStateFlow()
+    internal val evictableImageCountFlow: StateFlow<Int> = _evictableImages.asStateFlow()
 
     private val _primaryOutputIdFlow = MutableStateFlow<OutputId?>(null)
 
@@ -289,17 +290,9 @@ public class ImageReaderImageSource(
         imageReader.flush()
     }
 
-    internal fun incrementNonEvictableImages() = _nonEvictableImages.update { it + 1 }
+    internal fun incrementEvictableImages() = _evictableImages.update { it + 1 }
 
-    internal fun decrementNonEvictableImages() = _nonEvictableImages.update { it - 1 }
-
-    /**
-     * Returns true if at least one image delivered from this source is open and not held
-     * externally. Only call this from [onImage]: the open image count then includes the arriving
-     * image, which has not been delivered yet and so is excluded here.
-     */
-    private fun hasEvictableImages(): Boolean =
-        _imageCountFlow.value - 1 > _nonEvictableImages.value
+    internal fun decrementEvictableImages() = _evictableImages.update { it - 1 }
 
     private fun onImage(streamId: StreamId, outputId: OutputId, image: ImageWrapper) {
         // Always increment the imageCount before acquireNextImage
@@ -320,7 +313,7 @@ public class ImageReaderImageSource(
             while (
                 evict != null &&
                     _imageCountFlow.value > maxImages &&
-                    hasEvictableImages() &&
+                    _evictableImages.value > 0 &&
                     evict()
             ) {
                 // Evicted a buffered frame; re-check count.
