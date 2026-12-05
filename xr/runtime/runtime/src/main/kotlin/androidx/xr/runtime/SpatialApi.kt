@@ -27,6 +27,7 @@ import androidx.annotation.RestrictTo
     SpatialApiVersions.SPATIAL_API_V2,
     SpatialApiVersions.SPATIAL_API_V3,
     SpatialApiVersions.SPATIAL_API_V4,
+    SpatialApiVersions.SPATIAL_API_V5,
 )
 public annotation class SpatialApiVersion
 
@@ -47,10 +48,12 @@ public object SpatialApiVersions {
     public const val SPATIAL_API_V3: Int = 3
     /** API version 4. */
     public const val SPATIAL_API_V4: Int = 4
+    /** API version 5. */
+    public const val SPATIAL_API_V5: Int = 5
 
     /** The latest stable Spatial API version. */
     @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
-    public const val LATEST_STABLE_API_LEVEL: Int = SPATIAL_API_V4
+    public const val LATEST_STABLE_API_LEVEL: Int = SPATIAL_API_V5
 }
 
 /**
