@@ -26,10 +26,6 @@ import androidx.camera.camera2.pipe.testing.FakeImage
 import androidx.camera.camera2.pipe.testing.FakeImageReader
 import androidx.camera.common.ImageWrapper
 import com.google.common.truth.Truth.assertThat
-import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.test.UnconfinedTestDispatcher
-import kotlinx.coroutines.test.runTest
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -271,101 +267,36 @@ class TrackedOutputImageTest {
     }
 
     @Test
-    fun trackedImageUpdatesImageSourceNonEvictableImages() {
+    fun trackedImageUpdatesImageSourceEvictableFlow() {
         val memoryEstimator = MemoryEstimator.create(initialCapacity)
         val fakeImage =
             FakeImage(fakeImageSize.width, fakeImageSize.height, fakeImageFormat.value, 1234L)
         val (fakeImageReader, imageSource) = createTestImageSource(memoryEstimator)
 
         // Initial state
-        assertThat(imageSource.nonEvictableImages.value).isEqualTo(0)
+        assertThat(imageSource.evictableImageCountFlow.value).isEqualTo(0)
 
-        // 1. Create the image -> Evictable, so nonEvictableImages stays 0
+        // 1. Create the image -> Should become evictable
         val trackedImage = createTrackedImage(imageSource, fakeImage, memoryEstimator)
-        assertThat(imageSource.nonEvictableImages.value).isEqualTo(0)
+        assertThat(imageSource.evictableImageCountFlow.value).isEqualTo(1)
 
-        // 2. App acquires it -> Non-evictable count increases to 1
+        // 2. App acquires it -> Should no longer be evictable
         trackedImage.incrementExternalUse()
-        assertThat(imageSource.nonEvictableImages.value).isEqualTo(1)
+        assertThat(imageSource.evictableImageCountFlow.value).isEqualTo(0)
 
-        // 3. App drops it -> Becomes evictable again, nonEvictableImages drops to 0
+        // 3. App drops it -> Should be evictable again
         trackedImage.decrementExternalUse()
-        assertThat(imageSource.nonEvictableImages.value).isEqualTo(0)
+        assertThat(imageSource.evictableImageCountFlow.value).isEqualTo(1)
 
-        // 4. Image is closed while evictable -> Remains 0
+        // 4. Image is closed -> Should be removed from evictable count
         trackedImage.close()
-        assertThat(imageSource.nonEvictableImages.value).isEqualTo(0)
+        assertThat(imageSource.evictableImageCountFlow.value).isEqualTo(0)
 
         fakeImageReader.close()
     }
 
-    @OptIn(ExperimentalCoroutinesApi::class)
     @Test
-    fun evictableImageLifecycleDoesNotEmitOnNonEvictableFlows() = runTest {
-        val memoryEstimator = MemoryEstimator.create(initialCapacity)
-        val (fakeImageReader, imageSource) = createTestImageSource(memoryEstimator)
-        val observedNonEvictableImages = mutableListOf<Int>()
-        val observedAvailableMemory = mutableListOf<Long>()
-        val imageJob =
-            backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
-                imageSource.nonEvictableImages.collect { observedNonEvictableImages.add(it) }
-            }
-        val memoryJob =
-            backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
-                memoryEstimator.availableMemoryFlow.collect { observedAvailableMemory.add(it) }
-            }
-
-        // 1. Create and evict an image without external acquisition: zero extra emissions.
-        val evictableImage =
-            createTrackedImage(
-                imageSource,
-                FakeImage(fakeImageSize.width, fakeImageSize.height, fakeImageFormat.value, 1000L),
-                memoryEstimator,
-            )
-        evictableImage.close()
-        assertThat(observedNonEvictableImages).containsExactly(0)
-        assertThat(observedAvailableMemory).containsExactly(initialCapacity)
-
-        // 2. Acquire and release externally, then close.
-        val heldThenReleasedImage =
-            createTrackedImage(
-                imageSource,
-                FakeImage(fakeImageSize.width, fakeImageSize.height, fakeImageFormat.value, 2000L),
-                memoryEstimator,
-            )
-        heldThenReleasedImage.incrementExternalUse()
-        heldThenReleasedImage.decrementExternalUse()
-        heldThenReleasedImage.close()
-
-        // 3. Acquire externally and close while still held.
-        val closedWhileHeldImage =
-            createTrackedImage(
-                imageSource,
-                FakeImage(fakeImageSize.width, fakeImageSize.height, fakeImageFormat.value, 3000L),
-                memoryEstimator,
-            )
-        closedWhileHeldImage.incrementExternalUse()
-        closedWhileHeldImage.close()
-        closedWhileHeldImage.decrementExternalUse()
-
-        assertThat(observedNonEvictableImages).containsExactly(0, 1, 0, 1, 0).inOrder()
-        assertThat(observedAvailableMemory)
-            .containsExactly(
-                initialCapacity,
-                initialCapacity - expectedBytes,
-                initialCapacity,
-                initialCapacity - expectedBytes,
-                initialCapacity,
-            )
-            .inOrder()
-
-        imageJob.cancel()
-        memoryJob.cancel()
-        fakeImageReader.close()
-    }
-
-    @Test
-    fun zeroByteImageDoesNotAffectMemoryEstimatorButUpdatesNonEvictableImages() {
+    fun zeroByteImageDoesNotAffectMemoryEstimatorButUpdatesEvictableFlow() {
         val memoryEstimator = MemoryEstimator.create(initialCapacity)
 
         // UNKNOWN format typically evaluates to 0 bytes
@@ -387,14 +318,14 @@ class TrackedOutputImageTest {
         assertThat(memoryEstimator.memoryUsage.value).isEqualTo(0L)
         assertThat(memoryEstimator.evictableMemory.value).isEqualTo(0L)
 
-        // 2. The ImageSource tracks it once held externally and decrements on close.
-        assertThat(imageSource.nonEvictableImages.value).isEqualTo(0)
+        // 2. However, the ImageSource must still track it as an evictable physical slot.
+        assertThat(imageSource.evictableImageCountFlow.value).isEqualTo(1)
 
         trackedImage.incrementExternalUse()
-        assertThat(imageSource.nonEvictableImages.value).isEqualTo(1)
+        assertThat(imageSource.evictableImageCountFlow.value).isEqualTo(0)
 
         trackedImage.close()
-        assertThat(imageSource.nonEvictableImages.value).isEqualTo(0)
+        assertThat(imageSource.evictableImageCountFlow.value).isEqualTo(0)
 
         fakeImageReader.close()
     }
@@ -443,33 +374,28 @@ class TrackedOutputImageTest {
         // 1. Initial State
         var state = TrackedOutputImageState(0)
         assertThat(state.isEvictable).isTrue()
-        assertThat(state.isNonEvictable).isFalse()
         assertThat(state.isClosed).isFalse()
         assertThat(state.externalUseCount).isEqualTo(0)
 
         // 2. Incrementing shifts the use count but keeps closed = false
         state = state.withIncrementedUse(1)
         assertThat(state.isEvictable).isFalse()
-        assertThat(state.isNonEvictable).isTrue()
         assertThat(state.isClosed).isFalse()
         assertThat(state.externalUseCount).isEqualTo(1)
 
         // 3. Adding multiple uses works
         state = state.withIncrementedUse(4)
         assertThat(state.externalUseCount).isEqualTo(5)
-        assertThat(state.isNonEvictable).isTrue()
         assertThat(state.isClosed).isFalse()
 
         // 4. Closing the state sets the 0th bit, but preserves the use count
         state = state.withClosed()
         assertThat(state.isClosed).isTrue()
-        assertThat(state.isNonEvictable).isFalse()
         assertThat(state.externalUseCount).isEqualTo(5)
 
         // 5. Decrementing preserves the closed bit
         state = state.withDecrementedUse()
         assertThat(state.externalUseCount).isEqualTo(4)
-        assertThat(state.isNonEvictable).isFalse()
         assertThat(state.isClosed).isTrue() // Must still be true!
     }
 }
