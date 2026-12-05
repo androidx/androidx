@@ -102,20 +102,31 @@ constructor(@CameraPipeJob private val cameraPipeJob: Job) {
         shutdownThread()
     }
 
-    private fun shutdownCamera() =
+    private fun shutdownCamera() {
         synchronized(cameraLock) {
+            if (isCameraShutdown) {
+                return
+            }
+            isCameraShutdown = true
             Log.debug { "Shutting down cameras..." }
             for (shutdownAction in cameraShutdownActions) {
                 shutdownAction.run()
             }
+            cameraShutdownActions.clear()
         }
+    }
 
-    private fun shutdownScope() =
+    private fun shutdownScope() {
         synchronized(scopeLock) {
+            if (isScopeShutdown) {
+                return
+            }
+            isScopeShutdown = true
             Log.debug { "Shutting down scopes..." }
             for (shutdownAction in scopeShutdownActions) {
                 shutdownAction.run()
             }
+            scopeShutdownActions.clear()
             runBlocking {
                 withTimeoutOrNull(CAMERA_PIPE_JOB_CANCEL_TIMEOUT) {
                     Log.debug { "Cancelling CameraPipe root Job..." }
@@ -123,14 +134,21 @@ constructor(@CameraPipeJob private val cameraPipeJob: Job) {
                 }
             }
         }
+    }
 
-    private fun shutdownThread() =
+    private fun shutdownThread() {
         synchronized(threadLock) {
+            if (isThreadShutdown) {
+                return
+            }
+            isThreadShutdown = true
             Log.debug { "Shutting down threads..." }
             for (shutdownAction in threadShutdownActions) {
                 shutdownAction.run()
             }
+            threadShutdownActions.clear()
         }
+    }
 
     internal enum class ShutdownType {
         CAMERA,
