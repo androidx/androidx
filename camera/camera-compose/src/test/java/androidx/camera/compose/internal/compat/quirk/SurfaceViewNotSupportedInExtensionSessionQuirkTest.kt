@@ -17,6 +17,7 @@
 package androidx.camera.compose.internal.compat.quirk
 
 import android.os.Build
+import androidx.camera.core.impl.CameraExtensionMode
 import androidx.camera.core.impl.SessionProcessor
 import androidx.camera.testing.impl.fakes.FakeCameraConfig
 import androidx.camera.testing.impl.fakes.FakeSessionProcessor
@@ -80,5 +81,13 @@ class SurfaceViewNotSupportedInExtensionSessionQuirkTest {
         val cameraConfig = FakeCameraConfig()
 
         assertThat(quirk.isSurfaceViewNotSupported(cameraConfig)).isFalse()
+    }
+
+    @Test
+    fun isSurfaceViewNotSupported_returnsTrue_whenExtensionModeEnabled() {
+        val quirk = SurfaceViewNotSupportedInExtensionSessionQuirk()
+        val cameraConfig = FakeCameraConfig(extensionMode = CameraExtensionMode.BOKEH)
+
+        assertThat(quirk.isSurfaceViewNotSupported(cameraConfig)).isTrue()
     }
 }

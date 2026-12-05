@@ -49,6 +49,7 @@ import androidx.camera.core.concurrent.CameraCoordinator.CAMERA_OPERATING_MODE_U
 import androidx.camera.core.concurrent.CameraCoordinator.CameraOperatingMode
 import androidx.camera.core.impl.AdapterCameraInfo
 import androidx.camera.core.impl.CameraConfig
+import androidx.camera.core.impl.CameraConfigProviderFilter
 import androidx.camera.core.impl.CameraConfigs
 import androidx.camera.core.impl.CameraInfoInternal
 import androidx.camera.core.impl.CameraInternal
@@ -896,17 +897,19 @@ internal class LifecycleCameraProviderImpl : LifecycleCameraProvider, CameraPres
                     ),
                     cameraConfig.compatibilityId,
                 )
-            var adapterCameraInfo: AdapterCameraInfo?
-            synchronized(lock) {
-                adapterCameraInfo = cameraInfoMap[key]
-                if (adapterCameraInfo == null) {
-                    adapterCameraInfo =
-                        AdapterCameraInfo(cameraInfoInternal, physicalCameraId, cameraConfig)
-                    cameraInfoMap[key] = adapterCameraInfo
+            synchronized(lock) { cameraInfoMap[key] }
+                ?.let {
+                    return@trace it
+                }
+            val newAdapterCameraInfo =
+                AdapterCameraInfo(cameraInfoInternal, physicalCameraId, cameraConfig)
+            return@trace synchronized(lock) {
+                if (cameraX === currentCameraX) {
+                    cameraInfoMap.getOrPut(key) { newAdapterCameraInfo }
+                } else {
+                    newAdapterCameraInfo
                 }
             }
-
-            return@trace adapterCameraInfo!!
         }
 
     override fun getCameraInfo(
@@ -964,10 +967,17 @@ internal class LifecycleCameraProviderImpl : LifecycleCameraProvider, CameraPres
     ): CameraConfig {
         var cameraConfig: CameraConfig? = null
         for (cameraFilter: CameraFilter in cameraSelector.cameraFilterSet) {
-            if (cameraFilter.identifier != CameraFilter.DEFAULT_ID) {
+            if (
+                cameraFilter is CameraConfigProviderFilter ||
+                    cameraFilter.identifier != CameraFilter.DEFAULT_ID
+            ) {
                 val extendedCameraConfig =
-                    ExtendedCameraConfigProviderStore.getConfigProvider(cameraFilter.identifier)
-                        .getConfig(cameraInfo, requireContext())
+                    if (cameraFilter is CameraConfigProviderFilter) {
+                        cameraFilter.getCameraConfig(cameraInfo)
+                    } else {
+                        ExtendedCameraConfigProviderStore.getConfigProvider(cameraFilter.identifier)
+                            .getConfig(cameraInfo, requireContext())
+                    }
                 if (extendedCameraConfig == null) { // ignore IDs unrelated to camera configs.
                     continue
                 }

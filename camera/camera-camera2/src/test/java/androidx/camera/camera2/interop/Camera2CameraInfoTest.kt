@@ -28,15 +28,22 @@ import androidx.camera.camera2.pipe.testing.FakeCameraMetadata
 import androidx.camera.camera2.testing.FakeCameraInfoAdapterCreator.createCameraInfoAdapter
 import androidx.camera.camera2.testing.FakeCameraProperties
 import androidx.camera.common.CameraId
+import androidx.camera.common.UnsafeWrapper
 import androidx.camera.core.CameraState
 import androidx.camera.core.DynamicRange
 import androidx.camera.core.ExposureState
 import androidx.camera.core.ZoomState
+import androidx.camera.core.impl.AdapterCameraInfo
 import androidx.camera.core.impl.CameraCaptureCallback
+import androidx.camera.core.impl.CameraExtensionCapabilities
+import androidx.camera.core.impl.CameraExtensionMode
 import androidx.camera.core.impl.CameraInfoInternal
 import androidx.camera.core.impl.EncoderProfilesProvider
+import androidx.camera.core.impl.ForwardingCameraInfo
 import androidx.camera.core.impl.Quirks
 import androidx.camera.core.impl.Timebase
+import androidx.camera.testing.impl.fakes.FakeCameraConfig
+import androidx.camera.testing.impl.fakes.FakeCameraExtensionCapabilities
 import androidx.lifecycle.LiveData
 import com.google.common.truth.Truth
 import java.util.concurrent.Executor
@@ -234,6 +241,62 @@ class Camera2CameraInfoTest {
                 }
             }
         Camera2CameraInfo.from(wrongCameraInfo)
+    }
+
+    @Test
+    fun from_withNativeExtensionMode_returnsExtensionCharacteristicsWithFallback() {
+        val baseCameraInfoAdapter =
+            createCameraInfoAdapter(
+                cameraProperties =
+                    FakeCameraProperties(
+                        FakeCameraMetadata(
+                            characteristics =
+                                mapOf(
+                                    CameraCharacteristics.INFO_SUPPORTED_HARDWARE_LEVEL to
+                                        CameraCharacteristics.INFO_SUPPORTED_HARDWARE_LEVEL_FULL,
+                                    CameraCharacteristics.SENSOR_INFO_ACTIVE_ARRAY_SIZE to
+                                        Rect(0, 0, 640, 480),
+                                )
+                        )
+                    )
+            )
+        val capabilities =
+            FakeCameraExtensionCapabilities(
+                characteristicsKeys =
+                    mapOf(
+                        CameraCharacteristics.SENSOR_INFO_ACTIVE_ARRAY_SIZE to Rect(0, 0, 320, 240)
+                    )
+            )
+        val forwardingCameraInfo =
+            object : ForwardingCameraInfo(baseCameraInfoAdapter), UnsafeWrapper {
+                override fun <T : Any> unwrapAs(type: Class<T>): T? =
+                    baseCameraInfoAdapter.unwrapAs(type)
+
+                override fun getCameraExtensionCapabilities(
+                    extensionMode: Int
+                ): CameraExtensionCapabilities? =
+                    if (extensionMode == CameraExtensionMode.BOKEH) capabilities else null
+            }
+        val adapterCameraInfo =
+            AdapterCameraInfo(
+                forwardingCameraInfo,
+                FakeCameraConfig(extensionMode = CameraExtensionMode.BOKEH),
+            )
+
+        val camera2CameraInfo = Camera2CameraInfo.from(adapterCameraInfo)
+
+        Truth.assertThat(
+                camera2CameraInfo.getCameraCharacteristic(
+                    CameraCharacteristics.SENSOR_INFO_ACTIVE_ARRAY_SIZE
+                )
+            )
+            .isEqualTo(Rect(0, 0, 320, 240))
+        Truth.assertThat(
+                camera2CameraInfo.getCameraCharacteristic(
+                    CameraCharacteristics.INFO_SUPPORTED_HARDWARE_LEVEL
+                )
+            )
+            .isEqualTo(CameraCharacteristics.INFO_SUPPORTED_HARDWARE_LEVEL_FULL)
     }
 
     // TODO: Port https://android-review.googlesource.com/c/platform/frameworks/support/+/1757509

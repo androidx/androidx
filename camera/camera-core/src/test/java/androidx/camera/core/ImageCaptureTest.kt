@@ -20,6 +20,7 @@ import android.content.Context
 import android.graphics.ImageFormat
 import android.graphics.Rect
 import android.hardware.camera2.CameraCharacteristics
+import android.os.Build
 import android.os.Handler
 import android.os.HandlerThread
 import android.os.Looper.getMainLooper
@@ -39,6 +40,7 @@ import androidx.camera.core.MirrorMode.MIRROR_MODE_UNSPECIFIED
 import androidx.camera.core.featuregroup.GroupableFeature.Companion.IMAGE_ULTRA_HDR
 import androidx.camera.core.impl.AdapterCameraInfo
 import androidx.camera.core.impl.CameraConfig
+import androidx.camera.core.impl.CameraExtensionMode
 import androidx.camera.core.impl.CameraFactory
 import androidx.camera.core.impl.CaptureConfig
 import androidx.camera.core.impl.Identifier
@@ -71,6 +73,7 @@ import androidx.camera.testing.impl.CameraXUtil
 import androidx.camera.testing.impl.fakes.FakeCameraConfig
 import androidx.camera.testing.impl.fakes.FakeCameraCoordinator
 import androidx.camera.testing.impl.fakes.FakeCameraDeviceSurfaceManager
+import androidx.camera.testing.impl.fakes.FakeCameraExtensionCapabilities
 import androidx.camera.testing.impl.fakes.FakeCameraFactory
 import androidx.camera.testing.impl.fakes.FakeImageReaderProxy
 import androidx.camera.testing.impl.fakes.FakeSessionProcessor
@@ -1267,7 +1270,13 @@ class ImageCaptureTest {
         // Arrange.
         val imageCapture = createImageCapture(captureMode, bufferFormat, imageReaderProxyProvider)
 
-        val cameraConfig = FakeCameraConfig(sessionProcessor = sessionProcessor)
+        val cameraConfig =
+            FakeCameraConfig(
+                sessionProcessor = sessionProcessor,
+                extensionMode =
+                    if (sessionProcessor != null) CameraExtensionMode.BOKEH
+                    else CameraExtensionMode.NONE,
+            )
         cameraUseCaseAdapter =
             CameraUtil.createCameraUseCaseAdapter(
                 ApplicationProvider.getApplicationContext(),
@@ -1374,6 +1383,113 @@ class ImageCaptureTest {
         assertThat(imageCapture.isUltraHighResolutionSensorEnabled).isTrue()
         assertThat(imageCapture.currentConfig.isZslDisabled(false)).isTrue()
         assertThat(fakeCameraControl.isZslConfigAdded).isFalse()
+    }
+
+    @Test
+    @Config(minSdk = Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
+    fun postview_withNativeExtensionMode_usesCameraExtensionCapabilities() {
+        val cameraInfo = camera.cameraInfoInternal as FakeCameraInfoInternal
+        cameraInfo.setCameraExtensionCapabilities(
+            CameraExtensionMode.BOKEH,
+            FakeCameraExtensionCapabilities(
+                isPostviewSupported = true,
+                postviewSizes =
+                    mapOf(
+                        FakeCameraExtensionCapabilities.CaptureConfig(
+                            FakeCameraDeviceSurfaceManager.MAX_OUTPUT_SIZE,
+                            ImageFormat.JPEG,
+                        ) to setOf(Size(1920, 1080), Size(640, 480))
+                    ),
+            ),
+        )
+        val imageCapture = ImageCapture.Builder().setPostviewEnabled(true).build()
+        cameraUseCaseAdapter =
+            CameraUtil.createCameraUseCaseAdapter(
+                ApplicationProvider.getApplicationContext(),
+                CameraSelector.DEFAULT_BACK_CAMERA,
+                FakeCameraConfig(
+                    extensionMode = CameraExtensionMode.BOKEH,
+                    postviewSupported = true,
+                ),
+            )
+
+        cameraUseCaseAdapter.addUseCases(listOf(imageCapture))
+
+        assertThat(imageCapture.imagePipeline!!.postviewSettings!!.resolution)
+            .isEqualTo(Size(1920, 1080))
+    }
+
+    @Test
+    @Config(minSdk = Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
+    fun postview_withNativeExtensionMode_postviewNotSupported_returnsNull() {
+        val cameraInfo = camera.cameraInfoInternal as FakeCameraInfoInternal
+        cameraInfo.setCameraExtensionCapabilities(
+            CameraExtensionMode.BOKEH,
+            FakeCameraExtensionCapabilities(
+                isPostviewSupported = true,
+                postviewSizes =
+                    mapOf(
+                        FakeCameraExtensionCapabilities.CaptureConfig(
+                            FakeCameraDeviceSurfaceManager.MAX_OUTPUT_SIZE,
+                            ImageFormat.JPEG,
+                        ) to setOf(Size(1920, 1080))
+                    ),
+            ),
+        )
+        val rejectingSelector =
+            ResolutionSelector.Builder().setResolutionFilter { _, _ -> emptyList() }.build()
+        val imageCapture =
+            ImageCapture.Builder()
+                .setPostviewEnabled(true)
+                .setPostviewResolutionSelector(rejectingSelector)
+                .build()
+        cameraUseCaseAdapter =
+            CameraUtil.createCameraUseCaseAdapter(
+                ApplicationProvider.getApplicationContext(),
+                CameraSelector.DEFAULT_BACK_CAMERA,
+                FakeCameraConfig(
+                    extensionMode = CameraExtensionMode.BOKEH,
+                    postviewSupported = false,
+                ),
+            )
+
+        cameraUseCaseAdapter.addUseCases(listOf(imageCapture))
+
+        assertThat(imageCapture.imagePipeline!!.postviewSettings).isNull()
+    }
+
+    @Test
+    fun getRealtimeCaptureLatencyEstimate_withNativeExtensionMode_delegatesToCameraControl() {
+        val fakeControl = camera.cameraControlInternal as FakeCameraControl
+        fakeControl.realtimeCaptureLatency = Pair(150L, 300L)
+
+        val imageCapture = ImageCapture.Builder().build()
+        cameraUseCaseAdapter =
+            CameraUtil.createCameraUseCaseAdapter(
+                ApplicationProvider.getApplicationContext(),
+                CameraSelector.DEFAULT_BACK_CAMERA,
+                FakeCameraConfig(extensionMode = CameraExtensionMode.NIGHT),
+            )
+        cameraUseCaseAdapter.addUseCases(listOf(imageCapture))
+
+        val estimate = imageCapture.realtimeCaptureLatencyEstimate
+        assertThat(estimate.captureLatencyMillis).isEqualTo(150L)
+        assertThat(estimate.processingLatencyMillis).isEqualTo(300L)
+    }
+
+    @Test
+    fun bindImageCapture_withNativeExtensionMode_rejectsNonJpegBufferFormat() {
+        val imageCapture = createImageCapture(bufferFormat = ImageFormat.YUV_420_888)
+        cameraUseCaseAdapter =
+            CameraUtil.createCameraUseCaseAdapter(
+                ApplicationProvider.getApplicationContext(),
+                CameraSelector.DEFAULT_BACK_CAMERA,
+                FakeCameraConfig(extensionMode = CameraExtensionMode.HDR),
+            )
+
+        assertThrows(CameraUseCaseAdapter.CameraException::class.java) {
+            cameraUseCaseAdapter.addUseCases(listOf(imageCapture))
+        }
     }
 
     private fun createImageCapture(

@@ -19,7 +19,9 @@ package androidx.camera.core
 import android.content.Context
 import androidx.camera.core.impl.AdapterCameraInfo
 import androidx.camera.core.impl.CameraConfig
+import androidx.camera.core.impl.CameraConfigProviderFilter
 import androidx.camera.core.impl.CameraConfigs
+import androidx.camera.core.impl.CameraExtensionMode
 import androidx.camera.core.impl.CameraRepository
 import androidx.camera.core.impl.ExtendedCameraConfigProviderStore
 import androidx.camera.core.impl.ForwardingCameraInfo
@@ -32,6 +34,7 @@ import androidx.camera.testing.fakes.FakeCameraInfoInternal
 import androidx.camera.testing.impl.FakeStreamSpecsCalculator
 import androidx.camera.testing.impl.fakes.FakeCameraConfig
 import androidx.camera.testing.impl.fakes.FakeCameraCoordinator
+import androidx.camera.testing.impl.fakes.FakeCameraExtensionCapabilities
 import androidx.camera.testing.impl.fakes.FakeCameraFactory
 import androidx.camera.testing.impl.fakes.FakeCameraFilter
 import androidx.camera.testing.impl.fakes.FakeUseCaseConfigFactory
@@ -342,6 +345,71 @@ class CameraUseCaseAdapterProviderTest {
 
         assertThat(adapterWithDefaultId.extendedConfig).isSameInstanceAs(existingConfig)
         assertThat(adapterWithUnregisteredId.extendedConfig).isSameInstanceAs(existingConfig)
+    }
+
+    @Test
+    fun provide_withCameraConfigProviderFilter_resolvesConfigWithoutGlobalStore() {
+        val cameraId = "camera_0"
+        val cameraInfo =
+            FakeCameraInfoInternal(cameraId).apply {
+                setSupportedExtensions(setOf(CameraExtensionMode.NIGHT))
+                setCameraExtensionCapabilities(
+                    CameraExtensionMode.NIGHT,
+                    FakeCameraExtensionCapabilities(isPostviewSupported = true),
+                )
+            }
+        val camera = FakeCamera(cameraId, null, cameraInfo)
+        val provider = createProvider(cameraId, camera)
+        val filterId = Identifier.create("config_provider_filter")
+        val providedConfig =
+            FakeCameraConfig(
+                postviewSupported = true,
+                compatibilityId = filterId,
+                extensionMode = CameraExtensionMode.NIGHT,
+            )
+        val filter =
+            object : CameraConfigProviderFilter {
+                override fun filter(cameraInfos: MutableList<CameraInfo>): MutableList<CameraInfo> =
+                    ArrayList(cameraInfos)
+
+                override fun getIdentifier(): Identifier = filterId
+
+                override fun getCameraConfig(cameraInfo: CameraInfo): CameraConfig = providedConfig
+            }
+
+        val adapter = provider.provide(camera.cameraInfoInternal, filter)
+
+        assertThat(adapter.extendedConfig).isSameInstanceAs(providedConfig)
+        val adapterInfo = adapter.cameraInfo as AdapterCameraInfo
+        assertThat(adapterInfo.extensionMode).isEqualTo(CameraExtensionMode.NIGHT)
+        assertThat(adapterInfo.isPostviewSupported).isTrue()
+    }
+
+    @Test
+    fun provide_withCameraConfigProviderFilterUsingDefaultId_resolvesConfig() {
+        val cameraId = "camera_0"
+        val camera = FakeCamera(cameraId)
+        val provider = createProvider(cameraId, camera)
+        val providedConfig =
+            FakeCameraConfig(
+                postviewSupported = true,
+                compatibilityId = Identifier.create("default_id_config_provider"),
+                extensionMode = CameraExtensionMode.BOKEH,
+            )
+        val filter =
+            object : CameraConfigProviderFilter {
+                override fun filter(cameraInfos: MutableList<CameraInfo>): MutableList<CameraInfo> =
+                    ArrayList(cameraInfos)
+
+                override fun getCameraConfig(cameraInfo: CameraInfo): CameraConfig = providedConfig
+            }
+
+        assertThat(filter.identifier).isEqualTo(CameraFilter.DEFAULT_ID)
+        val adapter = provider.provide(camera.cameraInfoInternal, filter)
+
+        assertThat(adapter.extendedConfig).isSameInstanceAs(providedConfig)
+        assertThat((adapter.cameraInfo as AdapterCameraInfo).extensionMode)
+            .isEqualTo(CameraExtensionMode.BOKEH)
     }
 
     private fun createProvider(

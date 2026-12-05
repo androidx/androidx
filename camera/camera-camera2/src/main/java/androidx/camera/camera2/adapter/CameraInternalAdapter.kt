@@ -162,7 +162,7 @@ constructor(
     override fun setExtendedConfig(cameraConfig: androidx.camera.core.impl.CameraConfig?) {
         coreCameraConfig = cameraConfig ?: CameraConfigs.defaultConfig()
         sessionProcessor = cameraConfig?.getSessionProcessor(null)
-        useCaseManager.sessionProcessor = sessionProcessor
+        useCaseManager.setExtendedConfig(sessionProcessor, coreCameraConfig.extensionMode)
     }
 
     /**

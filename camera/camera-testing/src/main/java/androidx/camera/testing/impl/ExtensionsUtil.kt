@@ -32,6 +32,7 @@ import androidx.camera.core.ImageCapture
 import androidx.camera.core.Logger
 import androidx.camera.core.impl.CameraConfig
 import androidx.camera.core.impl.CameraConfig.REQUIRED_RULE_COEXISTING_PREVIEW_AND_IMAGE_CAPTURE
+import androidx.camera.core.impl.CameraExtensionMode
 import androidx.camera.core.impl.CameraInfoInternal
 import androidx.camera.core.impl.Config
 import androidx.camera.core.impl.ExtendedCameraConfigProviderStore
@@ -84,6 +85,10 @@ public object ExtensionsUtil {
 
                 override fun getCompatibilityId(): Identifier {
                     return Identifier.create(0)
+                }
+
+                override fun getExtensionMode(): Int {
+                    return CameraExtensionMode.BOKEH
                 }
 
                 override fun getSessionProcessor(

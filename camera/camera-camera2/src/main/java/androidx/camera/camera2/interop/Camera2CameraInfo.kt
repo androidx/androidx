@@ -26,6 +26,7 @@ import androidx.camera.camera2.compat.workaround.getSafely
 import androidx.camera.camera2.impl.CameraProperties
 import androidx.camera.core.CameraInfo
 import androidx.camera.core.impl.AdapterCameraInfo
+import androidx.camera.core.impl.CameraExtensionCapabilities
 
 /**
  * An interface for retrieving Camera2-related camera information.
@@ -43,6 +44,7 @@ public class Camera2CameraInfo
 private constructor(
     private val cameraProperties: CameraProperties,
     private val extensionsSpecificChars: List<Pair<CameraCharacteristics.Key<*>, Any>>? = null,
+    private val extensionCapabilities: CameraExtensionCapabilities? = null,
 ) {
     @JvmSynthetic @JvmField public val cameraId: String = cameraProperties.cameraId.value
 
@@ -57,6 +59,9 @@ private constructor(
      * @return the value of the characteristic. </T>
      */
     public fun <T> getCameraCharacteristic(key: CameraCharacteristics.Key<T>): T? {
+        extensionCapabilities?.get<T>(key)?.let {
+            return it
+        }
         extensionsSpecificChars?.forEach {
             if (it.first == key) {
                 @Suppress("UNCHECKED_CAST")
@@ -112,7 +117,14 @@ private constructor(
                     camera2CameraInfo =
                         Camera2CameraInfo(
                             camera2CameraInfo.cameraProperties,
-                            cameraInfo.sessionProcessor?.availableCharacteristicsKeyValues,
+                            extensionsSpecificChars =
+                                cameraInfo.sessionProcessor?.availableCharacteristicsKeyValues,
+                        )
+                } else if (cameraInfo.cameraConfig.isExtensionEnabled) {
+                    camera2CameraInfo =
+                        Camera2CameraInfo(
+                            camera2CameraInfo.cameraProperties,
+                            extensionCapabilities = cameraInfo.extensionCapabilities,
                         )
                 }
             }

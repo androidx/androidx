@@ -35,6 +35,7 @@ import androidx.camera.core.FocusMeteringAction;
 import androidx.camera.core.TorchState;
 import androidx.camera.core.UseCase;
 import androidx.camera.core.ZoomState;
+import androidx.camera.core.impl.utils.CameraExtensionOperations;
 import androidx.camera.core.impl.utils.LiveDataUtil;
 import androidx.camera.core.impl.utils.SessionProcessorUtil;
 import androidx.camera.core.internal.ImmutableZoomState;
@@ -80,6 +81,8 @@ public class AdapterCameraInfo extends ForwardingCameraInfo implements UnsafeWra
 
     private final CameraInfoInternal mCameraInfo;
     private final @Nullable SessionProcessor mSessionProcessor;
+    private final int mExtensionMode;
+    private final @Nullable CameraExtensionCapabilities mExtensionCapabilities;
     private boolean mIsPostviewSupported = false;
     private boolean mIsCaptureProcessProgressSupported = false;
     private final @NonNull CameraConfig mCameraConfig;
@@ -99,6 +102,19 @@ public class AdapterCameraInfo extends ForwardingCameraInfo implements UnsafeWra
         mCameraInfo = cameraInfo;
         mCameraConfig = cameraConfig;
         mSessionProcessor = cameraConfig.getSessionProcessor(null);
+        mExtensionMode = cameraConfig.getExtensionMode();
+        mExtensionCapabilities = (mSessionProcessor == null
+                && CameraExtensionMode.isExtensionEnabled(mExtensionMode))
+                ? cameraInfo.getCameraExtensionCapabilities(mExtensionMode)
+                : null;
+        if (mExtensionCapabilities != null) {
+            // Resolve extension operations and key characteristics before the camera opens so they
+            // are cached before low-memory killer (lmkd) evicts an idle extension service on camera
+            // open and defers its restart.
+            mExtensionCapabilities.getSupportedCameraOperations();
+            mExtensionCapabilities.getExtensionZoomRange();
+            mExtensionCapabilities.getExtensionAvailableStabilizationModes();
+        }
         mPhysicalCameraId = physicalCameraId;
         if (physicalCameraId != null) {
             CameraInfo physicalCameraInfo = findPhysicalCameraInfo(cameraInfo, physicalCameraId);
@@ -215,9 +231,65 @@ public class AdapterCameraInfo extends ForwardingCameraInfo implements UnsafeWra
         return mSessionProcessor;
     }
 
+    /**
+     * Returns the {@link CameraExtensionMode} associated with this {@link AdapterCameraInfo}.
+     */
+    public int getExtensionMode() {
+        return mExtensionMode;
+    }
+
+    /**
+     * Returns the {@link CameraExtensionCapabilities} associated with this
+     * {@link AdapterCameraInfo}, or {@code null} if unavailable.
+     */
+    public @Nullable CameraExtensionCapabilities getExtensionCapabilities() {
+        return mExtensionCapabilities;
+    }
+
+    private boolean isExtensionOrSessionProcessorActive() {
+        return mSessionProcessor != null
+                || CameraExtensionMode.isExtensionEnabled(mExtensionMode);
+    }
+
+    private boolean isOperationSupported(@CameraOperation int... operations) {
+        if (mSessionProcessor != null) {
+            return SessionProcessorUtil.isOperationSupported(mSessionProcessor, operations);
+        }
+        if (CameraExtensionMode.isExtensionEnabled(mExtensionMode)) {
+            return mExtensionCapabilities != null
+                    && CameraExtensionOperations.isOperationSupported(
+                            mExtensionCapabilities, operations);
+        }
+        return true;
+    }
+
+    private @Nullable Range<Float> getExtensionZoomRange() {
+        if (mSessionProcessor != null) {
+            return mSessionProcessor.getExtensionZoomRange();
+        }
+        if (CameraExtensionMode.isExtensionEnabled(mExtensionMode)) {
+            return mExtensionCapabilities != null
+                    ? mExtensionCapabilities.getExtensionZoomRange()
+                    : null;
+        }
+        return null;
+    }
+
+    private int @Nullable [] getExtensionAvailableStabilizationModes() {
+        if (mSessionProcessor != null) {
+            return mSessionProcessor.getExtensionAvailableStabilizationModes();
+        }
+        if (CameraExtensionMode.isExtensionEnabled(mExtensionMode)) {
+            return mExtensionCapabilities != null
+                    ? mExtensionCapabilities.getExtensionAvailableStabilizationModes()
+                    : null;
+        }
+        return null;
+    }
+
     @Override
     public boolean hasFlashUnit() {
-        if (!SessionProcessorUtil.isOperationSupported(mSessionProcessor, CAMERA_OPERATION_FLASH)) {
+        if (!isOperationSupported(CAMERA_OPERATION_FLASH)) {
             return false;
         }
 
@@ -226,7 +298,7 @@ public class AdapterCameraInfo extends ForwardingCameraInfo implements UnsafeWra
 
     @Override
     public @NonNull LiveData<Integer> getTorchState() {
-        if (!SessionProcessorUtil.isOperationSupported(mSessionProcessor, CAMERA_OPERATION_TORCH)) {
+        if (!isOperationSupported(CAMERA_OPERATION_TORCH)) {
             return new MutableLiveData<>(TorchState.OFF);
         }
 
@@ -284,15 +356,15 @@ public class AdapterCameraInfo extends ForwardingCameraInfo implements UnsafeWra
 
     @Override
     public @NonNull LiveData<ZoomState> getZoomState() {
-        if (!SessionProcessorUtil.isOperationSupported(mSessionProcessor, CAMERA_OPERATION_ZOOM)) {
+        if (!isOperationSupported(CAMERA_OPERATION_ZOOM)) {
             return new MutableLiveData<>(ImmutableZoomState.create(
                     /* zoomRatio */1f, /* maxZoomRatio */ 1f,
                     /* minZoomRatio */ 1f, /* linearZoom*/ 0f));
         }
 
-        if (mSessionProcessor != null) {
+        if (isExtensionOrSessionProcessorActive()) {
             ZoomState zoomState = mCameraInfo.getZoomState().getValue();
-            Range<Float> extensionsZoomRange = mSessionProcessor.getExtensionZoomRange();
+            final Range<Float> extensionsZoomRange = getExtensionZoomRange();
             if (extensionsZoomRange != null
                     && (extensionsZoomRange.getLower() != zoomState.getMinZoomRatio()
                     || extensionsZoomRange.getUpper() != zoomState.getMaxZoomRatio())) {
@@ -318,8 +390,7 @@ public class AdapterCameraInfo extends ForwardingCameraInfo implements UnsafeWra
 
     @Override
     public @NonNull ExposureState getExposureState() {
-        if (!SessionProcessorUtil.isOperationSupported(mSessionProcessor,
-                CAMERA_OPERATION_EXPOSURE_COMPENSATION)) {
+        if (!isOperationSupported(CAMERA_OPERATION_EXPOSURE_COMPENSATION)) {
             return new ExposureState() {
                 @Override
                 public int getExposureCompensationIndex() {
@@ -347,8 +418,18 @@ public class AdapterCameraInfo extends ForwardingCameraInfo implements UnsafeWra
 
     @Override
     public boolean isFocusMeteringSupported(@NonNull FocusMeteringAction action) {
-        FocusMeteringAction modifiedAction =
-                SessionProcessorUtil.getModifiedFocusMeteringAction(mSessionProcessor, action);
+        FocusMeteringAction modifiedAction;
+        if (mSessionProcessor != null) {
+            modifiedAction = SessionProcessorUtil.getModifiedFocusMeteringAction(
+                    mSessionProcessor, action);
+        } else if (CameraExtensionMode.isExtensionEnabled(mExtensionMode)) {
+            modifiedAction = mExtensionCapabilities != null
+                    ? CameraExtensionOperations.getModifiedFocusMeteringAction(
+                            mExtensionCapabilities, action)
+                    : null;
+        } else {
+            modifiedAction = action;
+        }
         if (modifiedAction == null) {
             return false;
         }
@@ -384,8 +465,11 @@ public class AdapterCameraInfo extends ForwardingCameraInfo implements UnsafeWra
 
     @Override
     public boolean isVideoStabilizationSupported() {
-        if (mSessionProcessor != null) {
-            int[] stabilizationModes = mSessionProcessor.getExtensionAvailableStabilizationModes();
+        if (isExtensionOrSessionProcessorActive()) {
+            if (mSessionProcessor == null && mExtensionCapabilities == null) {
+                return false;
+            }
+            int[] stabilizationModes = getExtensionAvailableStabilizationModes();
             if (stabilizationModes != null) {
                 for (int mode : stabilizationModes) {
                     if (mode == CONTROL_VIDEO_STABILIZATION_MODE_ON) {
@@ -400,8 +484,11 @@ public class AdapterCameraInfo extends ForwardingCameraInfo implements UnsafeWra
 
     @Override
     public boolean isPreviewStabilizationSupported() {
-        if (mSessionProcessor != null) {
-            int[] stabilizationModes = mSessionProcessor.getExtensionAvailableStabilizationModes();
+        if (isExtensionOrSessionProcessorActive()) {
+            if (mSessionProcessor == null && mExtensionCapabilities == null) {
+                return false;
+            }
+            int[] stabilizationModes = getExtensionAvailableStabilizationModes();
             if (stabilizationModes != null) {
                 for (int mode : stabilizationModes) {
                     if (mode == CONTROL_VIDEO_STABILIZATION_MODE_PREVIEW_STABILIZATION) {
@@ -416,7 +503,7 @@ public class AdapterCameraInfo extends ForwardingCameraInfo implements UnsafeWra
 
     @Override
     public @NonNull Set<ColorSpace> getSupportedColorSpaces(@NonNull DynamicRange dynamicRange) {
-        if (mSessionProcessor != null) {
+        if (isExtensionOrSessionProcessorActive()) {
             if (DynamicRanges.canResolve(dynamicRange, Collections.singleton(DynamicRange.SDR))) {
                 return Collections.singleton(ColorSpace.SRGB);
             }
@@ -427,7 +514,7 @@ public class AdapterCameraInfo extends ForwardingCameraInfo implements UnsafeWra
 
     @Override
     public boolean isUltraHighResolutionSensorSupported() {
-        if (mSessionProcessor != null || mPhysicalCameraId != null) {
+        if (isExtensionOrSessionProcessorActive() || mPhysicalCameraId != null) {
             return false;
         }
         return super.isUltraHighResolutionSensorSupported();
@@ -435,7 +522,7 @@ public class AdapterCameraInfo extends ForwardingCameraInfo implements UnsafeWra
 
     @Override
     public @NonNull List<Size> getSupportedUltraHighResolutions(int imageFormat) {
-        if (mSessionProcessor != null || mPhysicalCameraId != null) {
+        if (isExtensionOrSessionProcessorActive() || mPhysicalCameraId != null) {
             return Collections.emptyList();
         }
         return super.getSupportedUltraHighResolutions(imageFormat);
@@ -452,7 +539,10 @@ public class AdapterCameraInfo extends ForwardingCameraInfo implements UnsafeWra
     public boolean isUseCaseCombinationSupported(@NonNull List<@NonNull UseCase> useCases,
             int cameraMode, boolean isFeatureComboInvocation,
             @NonNull CameraConfig cameraConfig) {
-        if ((mSessionProcessor != null || mPhysicalCameraId != null)
+        if ((isExtensionOrSessionProcessorActive()
+                || cameraConfig.isExtensionEnabled()
+                || cameraConfig.getSessionProcessor(null) != null
+                || mPhysicalCameraId != null)
                 && cameraMode == CameraMode.ULTRA_HIGH_RESOLUTION_CAMERA) {
             return false;
         }

@@ -1054,7 +1054,8 @@ public final class CameraUseCaseAdapter implements Camera {
 
     private boolean hasExtension() {
         synchronized (mLock) {
-            return mCameraConfig.getSessionProcessor(null) != null;
+            return mCameraConfig.isExtensionEnabled()
+                    || mCameraConfig.getSessionProcessor(null) != null;
         }
     }
 

@@ -67,6 +67,7 @@ import androidx.camera.core.impl.AttachedSurfaceInfo
 import androidx.camera.core.impl.CameraConfig
 import androidx.camera.core.impl.CameraConfigs
 import androidx.camera.core.impl.CameraDeviceSurfaceManager
+import androidx.camera.core.impl.CameraExtensionMode
 import androidx.camera.core.impl.CameraInfoInternal
 import androidx.camera.core.impl.CameraInternal
 import androidx.camera.core.impl.CameraMode
@@ -106,6 +107,7 @@ import androidx.camera.testing.impl.FrameRateUtil.FPS_120_120
 import androidx.camera.testing.impl.fakes.FakeCameraConfig
 import androidx.camera.testing.impl.fakes.FakeCameraCoordinator
 import androidx.camera.testing.impl.fakes.FakeCameraDeviceSurfaceManager
+import androidx.camera.testing.impl.fakes.FakeCameraExtensionCapabilities
 import androidx.camera.testing.impl.fakes.FakeSessionProcessor
 import androidx.camera.testing.impl.fakes.FakeSurfaceEffect
 import androidx.camera.testing.impl.fakes.FakeSurfaceProcessorInternal
@@ -2643,6 +2645,11 @@ class CameraUseCaseAdapterTest {
             override fun getSessionProcessor(): SessionProcessor {
                 return sessionProcessor!!
             }
+
+            override fun getExtensionMode(): Int {
+                return if (sessionProcessor != null) CameraExtensionMode.BOKEH
+                else CameraExtensionMode.NONE
+            }
         }
     }
 
@@ -3284,7 +3291,11 @@ class CameraUseCaseAdapterTest {
     @Test
     @org.robolectric.annotation.Config(minSdk = Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
     fun addUseCases_withExtensions_rejectsDisplayP3AndAllowsSrgb() {
-        val extensionConfig = FakeCameraConfig(sessionProcessor = FakeSessionProcessor())
+        val extensionConfig =
+            FakeCameraConfig(
+                sessionProcessor = FakeSessionProcessor(),
+                extensionMode = CameraExtensionMode.BOKEH,
+            )
         val adapter = createCameraUseCaseAdapter(fakeCamera, extensionConfig)
 
         adapter.colorSpace = androidx.camera.core.ColorSpace.DISPLAY_P3
@@ -3478,6 +3489,8 @@ class CameraUseCaseAdapterTest {
                 override fun getSessionProcessor(
                     valueIfMissing: SessionProcessor?
                 ): SessionProcessor? = sessionProcessor
+
+                override fun getExtensionMode(): Int = CameraExtensionMode.BOKEH
             }
         val extensionsAdapter = createCameraUseCaseAdapter(fakeCamera, restrictedExtensionsConfig)
 
@@ -3671,7 +3684,11 @@ class CameraUseCaseAdapterTest {
     fun addUseCases_ultraHighResolutionWithExtensions_throws() {
         val fakeCameraInfo =
             FakeCameraInfoInternal().apply { isUltraHighResolutionSensorSupported = true }
-        val cameraConfig = FakeCameraConfig(sessionProcessor = FakeSessionProcessor())
+        val cameraConfig =
+            FakeCameraConfig(
+                sessionProcessor = FakeSessionProcessor(),
+                extensionMode = CameraExtensionMode.BOKEH,
+            )
         val adapter = createCameraUseCaseAdapter(FakeCamera(null, fakeCameraInfo), cameraConfig)
         val imageCapture = ImageCapture.Builder().setUltraHighResolutionSensorEnabled(true).build()
 
@@ -4074,4 +4091,56 @@ class CameraUseCaseAdapterTest {
 
         assertThrows(CameraException::class.java) { adapter.addUseCases(listOf(imageCapture)) }
     }
+
+    @Test
+    @org.robolectric.annotation.Config(minSdk = Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
+    fun addUseCases_withNativeExtensionMode_rejectsDisplayP3AndGatesControlOperations(): Unit =
+        runBlocking {
+            val fakeCameraInfo =
+                FakeCameraInfoInternal().apply {
+                    supportedDynamicRanges = setOf(SDR, HLG_10_BIT)
+                    setSupportedColorSpaces(
+                        SDR,
+                        setOf(
+                            androidx.camera.core.ColorSpace.SRGB,
+                            androidx.camera.core.ColorSpace.DISPLAY_P3,
+                        ),
+                    )
+                    setCameraExtensionCapabilities(
+                        CameraExtensionMode.HDR,
+                        FakeCameraExtensionCapabilities(
+                            supportedCameraOperations =
+                                setOf(AdapterCameraInfo.CAMERA_OPERATION_ZOOM)
+                        ),
+                    )
+                }
+            val nativeCamera = FakeCamera("0", FakeCameraControl(), fakeCameraInfo)
+            val adapter =
+                createCameraUseCaseAdapter(
+                    nativeCamera,
+                    FakeCameraConfig(extensionMode = CameraExtensionMode.HDR),
+                )
+
+            // hasExtension() recognizes native extensionMode and rejects Display P3.
+            adapter.colorSpace = androidx.camera.core.ColorSpace.DISPLAY_P3
+            assertThrows<CameraUseCaseAdapter.CameraException> {
+                    adapter.addUseCases(listOf(preview, image))
+                }
+                .hasCauseThat()
+                .apply {
+                    isInstanceOf(IllegalArgumentException::class.java)
+                    hasMessageThat().contains("Extensions")
+                }
+
+            adapter.colorSpace = androidx.camera.core.ColorSpace.SRGB
+            adapter.addUseCases(listOf(preview, image))
+
+            // AdapterCameraInternal wires AdapterCameraControl with native extension capabilities.
+            assertThrows<IllegalStateException> {
+                adapter.cameraControl.enableTorch(true).await()
+            }
+            adapter.cameraControl.setZoomRatio(1.0f).await()
+
+            adapter.removeUseCases(listOf(preview, image))
+        }
 }

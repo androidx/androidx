@@ -224,7 +224,13 @@ internal class CameraInfoInternalTest {
         val hdrPreview = Preview.Builder().setDynamicRange(DynamicRange.HLG_10_BIT).build()
         val hdrSessionConfig = SessionConfig(listOf(hdrPreview))
         val extensionCameraInfo =
-            AdapterCameraInfo(env.cameraInfo, FakeCameraConfig(FakeSessionProcessor()))
+            AdapterCameraInfo(
+                env.cameraInfo,
+                FakeCameraConfig(
+                    FakeSessionProcessor(),
+                    extensionMode = CameraExtensionMode.BOKEH,
+                ),
+            )
 
         assertThat(env.cameraInfo.isSessionConfigSupported(hdrSessionConfig)).isTrue()
         assertThat(extensionCameraInfo.isSessionConfigSupported(hdrSessionConfig)).isFalse()
@@ -237,7 +243,13 @@ internal class CameraInfoInternalTest {
             ImageCapture.Builder().setOutputFormat(ImageCapture.OUTPUT_FORMAT_RAW).build()
         val rawSessionConfig = SessionConfig(listOf(rawImageCapture))
         val extensionCameraInfo =
-            AdapterCameraInfo(env.cameraInfo, FakeCameraConfig(FakeSessionProcessor()))
+            AdapterCameraInfo(
+                env.cameraInfo,
+                FakeCameraConfig(
+                    FakeSessionProcessor(),
+                    extensionMode = CameraExtensionMode.BOKEH,
+                ),
+            )
 
         assertThat(env.cameraInfo.isSessionConfigSupported(rawSessionConfig)).isTrue()
         assertThat(extensionCameraInfo.isSessionConfigSupported(rawSessionConfig)).isFalse()
@@ -260,7 +272,13 @@ internal class CameraInfoInternalTest {
         val sessionConfig =
             SessionConfig(listOf(Preview.Builder().build(), ImageCapture.Builder().build()))
         val extensionCameraInfo =
-            AdapterCameraInfo(env.cameraInfo, FakeCameraConfig(FakeSessionProcessor()))
+            AdapterCameraInfo(
+                env.cameraInfo,
+                FakeCameraConfig(
+                    FakeSessionProcessor(),
+                    extensionMode = CameraExtensionMode.BOKEH,
+                ),
+            )
 
         assertThat(extensionCameraInfo.isSessionConfigSupported(sessionConfig)).isTrue()
     }
@@ -291,8 +309,18 @@ internal class CameraInfoInternalTest {
         val env = createSimulationEnvironment()
         val filterIdA = Identifier.create("ext_mode_a")
         val filterIdB = Identifier.create("ext_mode_b")
-        val extConfigA = FakeCameraConfig(FakeSessionProcessor(), compatibilityId = filterIdA)
-        val extConfigB = FakeCameraConfig(FakeSessionProcessor(), compatibilityId = filterIdB)
+        val extConfigA =
+            FakeCameraConfig(
+                FakeSessionProcessor(),
+                compatibilityId = filterIdA,
+                extensionMode = CameraExtensionMode.BOKEH,
+            )
+        val extConfigB =
+            FakeCameraConfig(
+                FakeSessionProcessor(),
+                compatibilityId = filterIdB,
+                extensionMode = CameraExtensionMode.HDR,
+            )
         ExtendedCameraConfigProviderStore.addConfig(filterIdA) { _, _ -> extConfigA }
         ExtendedCameraConfigProviderStore.addConfig(filterIdB) { _, _ -> extConfigB }
         val extCameraInfoA = AdapterCameraInfo(env.cameraInfo, extConfigA)
@@ -331,14 +359,16 @@ internal class CameraInfoInternalTest {
     @Test
     fun isSessionConfigSupported_doesNotMutateLiveCameraExtendedConfig() {
         val env = createSimulationEnvironment()
-        val liveExtConfig = FakeCameraConfig(FakeSessionProcessor())
+        val liveExtConfig =
+            FakeCameraConfig(FakeSessionProcessor(), extensionMode = CameraExtensionMode.BOKEH)
         env.camera.setExtendedConfig(liveExtConfig)
 
         val sessionConfig = SessionConfig(listOf(Preview.Builder().build()))
         assertThat(env.cameraInfo.isSessionConfigSupported(sessionConfig)).isTrue()
         assertThat(env.camera.extendedConfig).isSameInstanceAs(liveExtConfig)
 
-        val secondExtConfig = FakeCameraConfig(FakeSessionProcessor())
+        val secondExtConfig =
+            FakeCameraConfig(FakeSessionProcessor(), extensionMode = CameraExtensionMode.BOKEH)
         val secondExtCameraInfo = AdapterCameraInfo(env.cameraInfo, secondExtConfig)
         env.camera.setExtendedConfig(CameraConfigs.defaultConfig())
         assertThat(secondExtCameraInfo.isSessionConfigSupported(sessionConfig)).isTrue()
@@ -482,7 +512,13 @@ internal class CameraInfoInternalTest {
         val hdrPreview = Preview.Builder().setDynamicRange(DynamicRange.HLG_10_BIT).build()
         val hdrSessionConfig = SessionConfig(listOf(hdrPreview))
         val extensionCameraInfo =
-            AdapterCameraInfo(env.cameraInfo, FakeCameraConfig(FakeSessionProcessor()))
+            AdapterCameraInfo(
+                env.cameraInfo,
+                FakeCameraConfig(
+                    FakeSessionProcessor(),
+                    extensionMode = CameraExtensionMode.BOKEH,
+                ),
+            )
 
         assertThat(env.cameraInfo.getSupportedFrameRateRanges(hdrSessionConfig)).isNotEmpty()
         assertThat(extensionCameraInfo.getSupportedFrameRateRanges(hdrSessionConfig)).isEmpty()
@@ -511,7 +547,13 @@ internal class CameraInfoInternalTest {
     fun isSessionConfigSupported_withExtensionAdapterCameraInfo_rejectsDisplayP3AndAllowsSrgb() {
         val env = createSimulationEnvironment()
         val extensionCameraInfo =
-            AdapterCameraInfo(env.cameraInfo, FakeCameraConfig(FakeSessionProcessor()))
+            AdapterCameraInfo(
+                env.cameraInfo,
+                FakeCameraConfig(
+                    FakeSessionProcessor(),
+                    extensionMode = CameraExtensionMode.BOKEH,
+                ),
+            )
         val displayP3Session =
             SessionConfig(listOf(Preview.Builder().build()), colorSpace = ColorSpace.DISPLAY_P3)
         val srgbSession =
@@ -527,7 +569,12 @@ internal class CameraInfoInternalTest {
     fun isSessionConfigSupported_baseCameraInfoWithExtensionCameraFilter_rejectsDisplayP3AndAllowsSrgb() {
         val env = createSimulationEnvironment()
         val filterId = Identifier.create("ext_colorspace_filter")
-        val extConfig = FakeCameraConfig(FakeSessionProcessor(), compatibilityId = filterId)
+        val extConfig =
+            FakeCameraConfig(
+                FakeSessionProcessor(),
+                compatibilityId = filterId,
+                extensionMode = CameraExtensionMode.BOKEH,
+            )
         ExtendedCameraConfigProviderStore.addConfig(filterId) { _, _ -> extConfig }
         val extFilter = FakeCameraFilter(filterId)
 
@@ -681,6 +728,8 @@ internal class CameraInfoInternalTest {
 
             override fun getConfig(): androidx.camera.core.impl.Config = OptionsBundle.emptyBundle()
 
+            override fun getExtensionMode(): Int = CameraExtensionMode.BOKEH
+
             override fun getSessionProcessor(valueIfMissing: SessionProcessor?): SessionProcessor? =
                 sessionProcessor
         }
@@ -700,6 +749,8 @@ internal class CameraInfoInternalTest {
 
             override fun getUseCaseCombinationRequiredRule(): Int =
                 CameraConfig.REQUIRED_RULE_COEXISTING_PREVIEW_AND_IMAGE_CAPTURE
+
+            override fun getExtensionMode(): Int = CameraExtensionMode.BOKEH
 
             override fun getSessionProcessor(valueIfMissing: SessionProcessor?): SessionProcessor? =
                 sessionProcessor

@@ -21,6 +21,7 @@ import androidx.annotation.RestrictTo
 import androidx.camera.core.concurrent.CameraCoordinator
 import androidx.camera.core.impl.AdapterCameraInfo
 import androidx.camera.core.impl.CameraConfig
+import androidx.camera.core.impl.CameraConfigProviderFilter
 import androidx.camera.core.impl.CameraConfigs
 import androidx.camera.core.impl.CameraInfoInternal
 import androidx.camera.core.impl.CameraInternal
@@ -156,19 +157,28 @@ public class CameraUseCaseAdapterProviderImpl(
             )
         }
 
-        if (cameraFilter.identifier == CameraFilter.DEFAULT_ID) {
+        val providerFilter = cameraFilter as? CameraConfigProviderFilter
+        if (providerFilter == null && cameraFilter.identifier == CameraFilter.DEFAULT_ID) {
             return baseCameraConfig
         }
 
         val isBaseExtendedConfig = baseCameraConfig !== CameraConfigs.defaultConfig()
-        if (isBaseExtendedConfig && baseCameraConfig.compatibilityId == cameraFilter.identifier) {
+        if (
+            isBaseExtendedConfig &&
+                cameraFilter.identifier != CameraFilter.DEFAULT_ID &&
+                baseCameraConfig.compatibilityId == cameraFilter.identifier
+        ) {
             return baseCameraConfig
         }
 
         val filterCameraConfig =
             try {
-                ExtendedCameraConfigProviderStore.getConfigProvider(cameraFilter.identifier)
-                    .getConfig(rawCameraInfo, appContext)
+                if (providerFilter != null) {
+                    providerFilter.getCameraConfig(rawCameraInfo)
+                } else {
+                    ExtendedCameraConfigProviderStore.getConfigProvider(cameraFilter.identifier)
+                        .getConfig(rawCameraInfo, appContext)
+                }
             } catch (e: IllegalArgumentException) {
                 throw e
             } catch (e: RuntimeException) {

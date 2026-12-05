@@ -72,13 +72,16 @@ import androidx.camera.camera2.interop.Camera2CameraControl
 import androidx.camera.camera2.interop.ExperimentalCamera2Interop
 import androidx.camera.camera2.interop.camera2Interop
 import androidx.camera.camera2.interop.setCamera2CaptureRequestConfigurator
+import androidx.camera.camera2.pipe.CameraGraph.OperatingMode.Companion.EXTENSION
 import androidx.camera.camera2.pipe.CameraGraph.OperatingMode.Companion.HIGH_SPEED
+import androidx.camera.camera2.pipe.CameraGraph.OperatingMode.Companion.NORMAL
 import androidx.camera.camera2.pipe.CameraPipe
 import androidx.camera.camera2.pipe.OutputStream.DynamicRangeProfile
 import androidx.camera.camera2.pipe.Request
 import androidx.camera.camera2.pipe.RequestMetadata
 import androidx.camera.camera2.pipe.RequestTemplate
 import androidx.camera.camera2.pipe.StreamId
+import androidx.camera.camera2.pipe.compat.CameraPipeKeys
 import androidx.camera.camera2.pipe.testing.FakeCameraMetadata
 import androidx.camera.camera2.pipe.testing.FakeRequestMetadata
 import androidx.camera.camera2.pipe.testing.HighEndDeviceTemplate
@@ -1086,6 +1089,7 @@ class UseCaseManagerTest {
             mapOf(CameraCharacteristics.SCALER_STREAM_CONFIGURATION_MAP to streamConfigurationMap),
         cameraXConfig: CameraXConfig? = null,
         zslControl: ZslControl = ZslControlNoOpImpl(),
+        fakeCamera: FakeCamera = FakeCamera(),
     ): UseCaseManager {
         val cameraId = CameraId("0")
 
@@ -1102,7 +1106,6 @@ class UseCaseManagerTest {
                 cameraId = cameraId,
                 characteristicsOverrides = characteristicsMap,
             )
-        val fakeCamera = FakeCamera()
         val cameraPipe = CameraPipe(CameraPipe.Config(ApplicationProvider.getApplicationContext()))
         val cameraProperties =
             CameraPipeCameraProperties(CameraConfig(cameraId), fakeCameraMetadata)
@@ -3055,5 +3058,165 @@ class UseCaseManagerTest {
         useCaseManager.setExtensionStrength(CameraExtensionMode.HDR, 42)
 
         assertThat(useCaseCamera.extensionStrengthCalls).containsExactly(100, 0, 42).inOrder()
+    }
+
+    @Test
+    @Config(minSdk = Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
+    fun nativeExtensionMode_setsOperatingModeAndUpdatesOnModeSwitch() = runTest {
+        initializeUseCaseThreads(this)
+        val createdBuilders = mutableListOf<FakeUseCaseCameraComponentBuilder>()
+        val useCaseManager =
+            createUseCaseManager(
+                useCaseCameraComponentBuilderProvider =
+                    Provider {
+                        FakeUseCaseCameraComponentBuilder().also { createdBuilders.add(it) }
+                    }
+            )
+
+        useCaseManager.extensionMode = CameraExtensionMode.BOKEH
+        useCaseManager.attach(listOf(createPreview()))
+
+        assertThat(createdBuilders).hasSize(1)
+        assertThat(createdBuilders[0].lastBuiltConfig!!.cameraGraphConfig.sessionMode)
+            .isEqualTo(EXTENSION)
+        assertThat(
+                createdBuilders[0]
+                    .lastBuiltConfig!!
+                    .cameraGraphConfig
+                    .sessionParameters[CameraPipeKeys.camera2ExtensionMode]
+            )
+            .isEqualTo(CameraExtensionCharacteristics.EXTENSION_BOKEH)
+
+        // Switching mode updates the recreated CameraGraph operating mode parameter cleanly.
+        useCaseManager.extensionMode = CameraExtensionMode.NIGHT
+        useCaseManager.attach(listOf(createImageCapture()))
+        assertThat(createdBuilders).hasSize(2)
+        assertThat(createdBuilders[1].lastBuiltConfig!!.cameraGraphConfig.sessionMode)
+            .isEqualTo(EXTENSION)
+        assertThat(
+                createdBuilders[1]
+                    .lastBuiltConfig!!
+                    .cameraGraphConfig
+                    .sessionParameters[CameraPipeKeys.camera2ExtensionMode]
+            )
+            .isEqualTo(CameraExtensionCharacteristics.EXTENSION_NIGHT)
+
+        // Switching back to NONE restores OperatingMode.NORMAL and clears extension parameter.
+        useCaseManager.extensionMode = CameraExtensionMode.NONE
+        useCaseManager.attach(listOf(createPreview()))
+        assertThat(createdBuilders).hasSize(3)
+        assertThat(createdBuilders[2].lastBuiltConfig!!.cameraGraphConfig.sessionMode)
+            .isEqualTo(NORMAL)
+        assertThat(
+                createdBuilders[2]
+                    .lastBuiltConfig!!
+                    .cameraGraphConfig
+                    .sessionParameters
+                    .containsKey(CameraPipeKeys.camera2ExtensionMode)
+            )
+            .isFalse()
+    }
+
+    @Test
+    @Config(minSdk = Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
+    fun dualTransition_sessionProcessorTakesPrecedenceOverExtensionMode() = runTest {
+        initializeUseCaseThreads(this)
+        val createdBuilders = mutableListOf<FakeUseCaseCameraComponentBuilder>()
+        val useCaseManager =
+            createUseCaseManager(
+                useCaseCameraComponentBuilderProvider =
+                    Provider {
+                        FakeUseCaseCameraComponentBuilder().also { createdBuilders.add(it) }
+                    }
+            )
+
+        useCaseManager.extensionMode = CameraExtensionMode.NIGHT
+        val fakeSessionProcessor =
+            FakeSessionProcessor(sessionProcessorType = SessionProcessor.TYPE_CAMERA2_EXTENSION)
+        useCaseManager.sessionProcessor = fakeSessionProcessor
+        useCaseManager.attach(listOf(createPreview()))
+
+        fakeSessionProcessor.assertInitSessionInvoked()
+        assertThat(createdBuilders).hasSize(1)
+        assertThat(createdBuilders[0].lastBuiltConfig!!.cameraGraphConfig.sessionMode)
+            .isEqualTo(EXTENSION)
+    }
+
+    @Test
+    @Config(maxSdk = Build.VERSION_CODES.S_V2)
+    fun nativeExtensionMode_preApi33_fallsBackToNormalMode() = runTest {
+        initializeUseCaseThreads(this)
+        val createdBuilders = mutableListOf<FakeUseCaseCameraComponentBuilder>()
+        val useCaseManager =
+            createUseCaseManager(
+                useCaseCameraComponentBuilderProvider =
+                    Provider {
+                        FakeUseCaseCameraComponentBuilder().also { createdBuilders.add(it) }
+                    }
+            )
+
+        useCaseManager.extensionMode = CameraExtensionMode.BOKEH
+        useCaseManager.attach(listOf(createPreview()))
+
+        assertThat(createdBuilders).hasSize(1)
+        val graphConfig = createdBuilders[0].lastBuiltConfig!!.cameraGraphConfig
+        assertThat(graphConfig.sessionMode).isEqualTo(NORMAL)
+        assertThat(graphConfig.sessionParameters[CameraPipeKeys.camera2ExtensionMode]).isNull()
+    }
+
+    @Test
+    @Config(minSdk = Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
+    fun setExtendedConfigAndExtensionStrength_enforcesActiveModeAndClamping() = runTest {
+        initializeUseCaseThreads(this)
+        val createdBuilders = mutableListOf<FakeUseCaseCameraComponentBuilder>()
+        val useCaseManager =
+            createUseCaseManager(
+                useCaseCameraComponentBuilderProvider =
+                    Provider {
+                        FakeUseCaseCameraComponentBuilder().also { createdBuilders.add(it) }
+                    }
+            )
+
+        // Transition case: sessionProcessor != null with extensionMode == NONE forwards strength
+        // for active mode.
+        val delegate =
+            FakeSessionProcessor(sessionProcessorType = SessionProcessor.TYPE_CAMERA2_EXTENSION)
+        val fakeSessionProcessor =
+            object : SessionProcessor by delegate {
+                override fun getImplementationType() =
+                    android.util.Pair.create(
+                        SessionProcessor.TYPE_CAMERA2_EXTENSION,
+                        CameraExtensionCharacteristics.EXTENSION_BOKEH,
+                    )
+            }
+        useCaseManager.setExtendedConfig(fakeSessionProcessor, CameraExtensionMode.NONE)
+        useCaseManager.attach(listOf(createPreview()))
+        val transitionCamera = createdBuilders.last().fakeUseCaseCamera
+
+        useCaseManager.setExtensionStrength(CameraExtensionMode.BOKEH, 42)
+        assertThat(transitionCamera.extensionStrengthCalls).containsExactly(42)
+
+        // Setting extended config without attaching does not dispatch new mode's strength to old
+        // UseCaseCamera.
+        useCaseManager.setExtendedConfig(null, CameraExtensionMode.HDR)
+        useCaseManager.setExtensionStrength(CameraExtensionMode.HDR, 99)
+        assertThat(transitionCamera.extensionStrengthCalls).containsExactly(42)
+
+        // Attaching recreates UseCaseCamera with HDR: matching mode forwards & clamps [0, 100];
+        // mismatch & NONE ignored.
+        useCaseManager.attach(listOf(createPreview()))
+        val hdrCamera = createdBuilders.last().fakeUseCaseCamera
+        useCaseManager.setExtensionStrength(CameraExtensionMode.BOKEH, 55)
+        useCaseManager.setExtensionStrength(CameraExtensionMode.NONE, 66)
+        useCaseManager.setExtensionStrength(CameraExtensionMode.HDR, 150)
+        useCaseManager.setExtensionStrength(CameraExtensionMode.HDR, -10)
+        assertThat(hdrCamera.extensionStrengthCalls).containsExactly(100, 0).inOrder()
+
+        // Clearing extended config and attaching disables further extension strength dispatches.
+        useCaseManager.setExtendedConfig(null, CameraExtensionMode.NONE)
+        useCaseManager.attach(listOf(createPreview()))
+        val normalCamera = createdBuilders.last().fakeUseCaseCamera
+        useCaseManager.setExtensionStrength(CameraExtensionMode.HDR, 75)
+        assertThat(normalCamera.extensionStrengthCalls).isEmpty()
     }
 }

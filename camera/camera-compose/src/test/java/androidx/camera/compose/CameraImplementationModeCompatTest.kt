@@ -24,6 +24,7 @@ import android.view.Surface
 import androidx.camera.core.Camera
 import androidx.camera.core.CameraInfo
 import androidx.camera.core.SurfaceRequest
+import androidx.camera.core.impl.CameraExtensionMode
 import androidx.camera.core.impl.Identifier
 import androidx.camera.core.impl.SessionProcessor
 import androidx.camera.testing.fakes.FakeCamera
@@ -175,6 +176,12 @@ class CameraImplementationModeCompatTest {
                         /* postviewSupported= */ false,
                         /* captureProcessProgressSupported= */ false,
                         Identifier.create(Any()),
+                        extensionMode =
+                            if (sessionProcessorType == SessionProcessor.TYPE_CAMERA2_EXTENSION) {
+                                CameraExtensionMode.BOKEH
+                            } else {
+                                CameraExtensionMode.NONE
+                            },
                     )
                 )
             }

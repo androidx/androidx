@@ -17,12 +17,19 @@
 package androidx.camera.core.impl
 
 import android.graphics.ImageFormat
+import android.hardware.camera2.CameraMetadata.CONTROL_VIDEO_STABILIZATION_MODE_ON
+import android.hardware.camera2.CameraMetadata.CONTROL_VIDEO_STABILIZATION_MODE_PREVIEW_STABILIZATION
+import android.os.Looper.getMainLooper
+import android.util.Range
 import android.util.Size
 import androidx.camera.core.CameraInfo
 import androidx.camera.core.CameraSelector
 import androidx.camera.core.ColorSpace
 import androidx.camera.core.DynamicRange
+import androidx.camera.core.FocusMeteringAction
 import androidx.camera.core.ImageCapture
+import androidx.camera.core.SurfaceOrientedMeteringPointFactory
+import androidx.camera.core.TorchState
 import androidx.camera.testing.fakes.FakeCameraInfoInternal
 import androidx.camera.testing.impl.fakes.FakeCameraConfig
 import androidx.camera.testing.impl.fakes.FakeCameraExtensionCapabilities
@@ -32,6 +39,7 @@ import org.junit.Assert.assertThrows
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.internal.DoNotInstrument
 
@@ -400,6 +408,237 @@ class AdapterCameraInfoTest {
                     CameraMode.ULTRA_HIGH_RESOLUTION_CAMERA,
                     false,
                     CameraConfigs.defaultConfig(),
+                )
+            )
+            .isFalse()
+    }
+
+    @Test
+    fun getExtensionMode_andCapabilities_withNativeExtensionMode() {
+        val capabilities = FakeCameraExtensionCapabilities()
+        val fakeCameraInfo =
+            FakeCameraInfoInternal().apply {
+                setCameraExtensionCapabilities(CameraExtensionMode.BOKEH, capabilities)
+            }
+        val adapterCameraInfo =
+            AdapterCameraInfo(
+                fakeCameraInfo,
+                FakeCameraConfig(extensionMode = CameraExtensionMode.BOKEH),
+            )
+
+        assertThat(adapterCameraInfo.extensionMode).isEqualTo(CameraExtensionMode.BOKEH)
+        assertThat(adapterCameraInfo.extensionCapabilities).isSameInstanceAs(capabilities)
+
+        val defaultAdapter = AdapterCameraInfo(fakeCameraInfo, FakeCameraConfig())
+        assertThat(defaultAdapter.extensionMode).isEqualTo(CameraExtensionMode.NONE)
+        assertThat(defaultAdapter.extensionCapabilities).isNull()
+    }
+
+    @Test
+    fun nativeExtensionMode_restrictsCameraCapabilitiesAndOperations() {
+        val fakeCameraInfo =
+            FakeCameraInfoInternal().apply {
+                setTorch(TorchState.ON)
+                setIsPreviewStabilizationSupported(true)
+                setIsFocusMeteringSupported(true)
+                supportedDynamicRanges = setOf(DynamicRange.SDR, DynamicRange.HLG_10_BIT)
+                setSupportedColorSpaces(
+                    DynamicRange.SDR,
+                    setOf(ColorSpace.SRGB, ColorSpace.DISPLAY_P3),
+                )
+                setSupportedColorSpaces(DynamicRange.HLG_10_BIT, setOf(ColorSpace.BT2020_HLG))
+                setCameraExtensionCapabilities(
+                    CameraExtensionMode.BOKEH,
+                    FakeCameraExtensionCapabilities(
+                        supportedCameraOperations =
+                            setOf(
+                                AdapterCameraInfo.CAMERA_OPERATION_ZOOM,
+                                AdapterCameraInfo.CAMERA_OPERATION_AUTO_FOCUS,
+                                AdapterCameraInfo.CAMERA_OPERATION_AF_REGION,
+                            ),
+                        extensionZoomRange = Range(1.2f, 4.0f),
+                        extensionAvailableStabilizationModes =
+                            intArrayOf(CONTROL_VIDEO_STABILIZATION_MODE_ON),
+                    ),
+                )
+            }
+        shadowOf(getMainLooper()).idle()
+        val adapterCameraInfo =
+            AdapterCameraInfo(
+                fakeCameraInfo,
+                FakeCameraConfig(extensionMode = CameraExtensionMode.BOKEH),
+            )
+
+        assertThat(fakeCameraInfo.torchState.value).isEqualTo(TorchState.ON)
+        assertThat(adapterCameraInfo.hasFlashUnit()).isFalse()
+        assertThat(adapterCameraInfo.torchState.value).isEqualTo(TorchState.OFF)
+        assertThat(adapterCameraInfo.exposureState.isExposureCompensationSupported).isFalse()
+
+        val zoomState = adapterCameraInfo.zoomState.value!!
+        assertThat(zoomState.minZoomRatio).isEqualTo(1.2f)
+        assertThat(zoomState.maxZoomRatio).isEqualTo(4.0f)
+
+        assertThat(adapterCameraInfo.isVideoStabilizationSupported).isTrue()
+        assertThat(adapterCameraInfo.isPreviewStabilizationSupported).isFalse()
+
+        assertThat(adapterCameraInfo.getSupportedColorSpaces(DynamicRange.SDR))
+            .containsExactly(ColorSpace.SRGB)
+        assertThat(adapterCameraInfo.getSupportedColorSpaces(DynamicRange.HLG_10_BIT)).isEmpty()
+
+        val point = SurfaceOrientedMeteringPointFactory(1f, 1f).createPoint(0.5f, 0.5f)
+        assertThat(
+                adapterCameraInfo.isFocusMeteringSupported(
+                    FocusMeteringAction.Builder(point, FocusMeteringAction.FLAG_AF).build()
+                )
+            )
+            .isTrue()
+        assertThat(
+                adapterCameraInfo.isFocusMeteringSupported(
+                    FocusMeteringAction.Builder(point, FocusMeteringAction.FLAG_AE).build()
+                )
+            )
+            .isFalse()
+    }
+
+    @Test
+    fun nativeExtensionMode_isPreviewStabilizationSupported_returnsTrueWhenExtensionSupportsIt() {
+        val fakeCameraInfo =
+            FakeCameraInfoInternal().apply {
+                setIsPreviewStabilizationSupported(false)
+                setCameraExtensionCapabilities(
+                    CameraExtensionMode.BOKEH,
+                    FakeCameraExtensionCapabilities(
+                        extensionAvailableStabilizationModes =
+                            intArrayOf(CONTROL_VIDEO_STABILIZATION_MODE_PREVIEW_STABILIZATION)
+                    ),
+                )
+            }
+        val adapterCameraInfo =
+            AdapterCameraInfo(
+                fakeCameraInfo,
+                FakeCameraConfig(extensionMode = CameraExtensionMode.BOKEH),
+            )
+
+        assertThat(adapterCameraInfo.isPreviewStabilizationSupported).isTrue()
+    }
+
+    @Test
+    fun nativeExtensionMode_prewarmsCapabilitiesDuringConstruction() {
+        var operationsCalls = 0
+        var zoomRangeCalls = 0
+        var stabilizationModesCalls = 0
+        val delegate = FakeCameraExtensionCapabilities()
+        val recordingCapabilities =
+            object : CameraExtensionCapabilities by delegate {
+                override fun getSupportedCameraOperations(): Set<Int> {
+                    operationsCalls++
+                    return delegate.getSupportedCameraOperations()
+                }
+
+                override fun getExtensionZoomRange(): Range<Float>? {
+                    zoomRangeCalls++
+                    return delegate.getExtensionZoomRange()
+                }
+
+                override fun getExtensionAvailableStabilizationModes(): IntArray? {
+                    stabilizationModesCalls++
+                    return delegate.getExtensionAvailableStabilizationModes()
+                }
+            }
+        val fakeCameraInfo =
+            FakeCameraInfoInternal().apply {
+                setCameraExtensionCapabilities(CameraExtensionMode.BOKEH, recordingCapabilities)
+            }
+
+        AdapterCameraInfo(
+            fakeCameraInfo,
+            FakeCameraConfig(extensionMode = CameraExtensionMode.NONE),
+        )
+        assertThat(operationsCalls).isEqualTo(0)
+        assertThat(zoomRangeCalls).isEqualTo(0)
+        assertThat(stabilizationModesCalls).isEqualTo(0)
+
+        AdapterCameraInfo(
+            fakeCameraInfo,
+            FakeCameraConfig(extensionMode = CameraExtensionMode.BOKEH),
+        )
+        assertThat(operationsCalls).isEqualTo(1)
+        assertThat(zoomRangeCalls).isEqualTo(1)
+        assertThat(stabilizationModesCalls).isEqualTo(1)
+    }
+
+    @Test
+    fun sessionProcessorTakesPrecedenceOverExtensionMode_duringDualTransition() {
+        val fakeCameraInfo =
+            FakeCameraInfoInternal().apply {
+                setTorch(TorchState.ON)
+                setIsPreviewStabilizationSupported(true)
+                setIsFocusMeteringSupported(true)
+                supportedDynamicRanges = setOf(DynamicRange.SDR, DynamicRange.HLG_10_BIT)
+                setSupportedColorSpaces(
+                    DynamicRange.SDR,
+                    setOf(ColorSpace.SRGB, ColorSpace.DISPLAY_P3),
+                )
+                setSupportedColorSpaces(DynamicRange.HLG_10_BIT, setOf(ColorSpace.BT2020_HLG))
+                setCameraExtensionCapabilities(
+                    CameraExtensionMode.BOKEH,
+                    FakeCameraExtensionCapabilities(
+                        supportedCameraOperations = setOf(AdapterCameraInfo.CAMERA_OPERATION_ZOOM)
+                    ),
+                )
+            }
+        shadowOf(getMainLooper()).idle()
+        val sessionProcessor =
+            FakeSessionProcessor(
+                supportedCameraOperations = setOf(AdapterCameraInfo.CAMERA_OPERATION_TORCH)
+            )
+        val adapterCameraInfo =
+            AdapterCameraInfo(
+                fakeCameraInfo,
+                FakeCameraConfig(
+                    sessionProcessor = sessionProcessor,
+                    extensionMode = CameraExtensionMode.BOKEH,
+                ),
+            )
+
+        assertThat(adapterCameraInfo.extensionCapabilities).isNull()
+        assertThat(adapterCameraInfo.torchState.value).isEqualTo(TorchState.ON)
+        val zoomState = adapterCameraInfo.zoomState.value!!
+        assertThat(zoomState.minZoomRatio).isEqualTo(1.0f)
+        assertThat(zoomState.maxZoomRatio).isEqualTo(1.0f)
+    }
+
+    @Test
+    fun nativeExtensionMode_withNullCapabilities_failsClosed() {
+        val fakeCameraInfo =
+            FakeCameraInfoInternal().apply {
+                setTorch(TorchState.ON)
+                setVideoStabilizationSupported(true)
+                setIsPreviewStabilizationSupported(true)
+                setIsFocusMeteringSupported(true)
+            }
+        shadowOf(getMainLooper()).idle()
+        val adapterCameraInfo =
+            AdapterCameraInfo(
+                fakeCameraInfo,
+                FakeCameraConfig(extensionMode = CameraExtensionMode.BOKEH),
+            )
+
+        assertThat(adapterCameraInfo.extensionCapabilities).isNull()
+        assertThat(adapterCameraInfo.hasFlashUnit()).isFalse()
+        assertThat(adapterCameraInfo.torchState.value).isEqualTo(TorchState.OFF)
+        assertThat(adapterCameraInfo.exposureState.isExposureCompensationSupported).isFalse()
+        assertThat(adapterCameraInfo.isVideoStabilizationSupported).isFalse()
+        assertThat(adapterCameraInfo.isPreviewStabilizationSupported).isFalse()
+
+        val zoomState = adapterCameraInfo.zoomState.value!!
+        assertThat(zoomState.minZoomRatio).isEqualTo(1.0f)
+        assertThat(zoomState.maxZoomRatio).isEqualTo(1.0f)
+
+        val point = SurfaceOrientedMeteringPointFactory(1f, 1f).createPoint(0.5f, 0.5f)
+        assertThat(
+                adapterCameraInfo.isFocusMeteringSupported(
+                    FocusMeteringAction.Builder(point, FocusMeteringAction.FLAG_AF).build()
                 )
             )
             .isFalse()

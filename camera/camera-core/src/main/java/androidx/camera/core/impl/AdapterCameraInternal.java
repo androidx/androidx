@@ -48,7 +48,9 @@ public class AdapterCameraInternal implements CameraInternal {
         mAdapterCameraInfo = adapterCameraInfo;
         CameraConfig cameraConfig = mAdapterCameraInfo.getCameraConfig();
         mAdapterCameraControl = new AdapterCameraControl(
-                mCameraInternal.getCameraControlInternal(), cameraConfig.getSessionProcessor(null));
+                mCameraInternal.getCameraControlInternal(),
+                mAdapterCameraInfo.getExtensionCapabilities(),
+                cameraConfig);
     }
 
     /**

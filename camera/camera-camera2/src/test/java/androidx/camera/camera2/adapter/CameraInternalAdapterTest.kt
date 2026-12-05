@@ -20,7 +20,9 @@ import androidx.camera.camera2.config.CameraConfig
 import androidx.camera.camera2.impl.UseCaseManager
 import androidx.camera.camera2.impl.UseCaseThreads
 import androidx.camera.core.impl.CameraControlInternal
+import androidx.camera.core.impl.CameraExtensionMode
 import androidx.camera.core.impl.CameraInfoInternal
+import androidx.camera.testing.impl.fakes.FakeCameraConfig
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
@@ -175,5 +177,16 @@ class CameraInternalAdapterTest {
         assertThat(thirdFuture.isDone).isTrue()
         assertThat(thirdFuture.isCancelled).isFalse()
         verify(suspendingManager, times(1)).close()
+    }
+
+    @Test
+    fun setExtendedConfig_propagatesExtensionModeToUseCaseManager() {
+        cameraInternalAdapter.setExtendedConfig(
+            FakeCameraConfig(extensionMode = CameraExtensionMode.NIGHT)
+        )
+        verify(useCaseManager).setExtendedConfig(null, CameraExtensionMode.NIGHT)
+
+        cameraInternalAdapter.setExtendedConfig(null)
+        verify(useCaseManager).setExtendedConfig(null, CameraExtensionMode.NONE)
     }
 }

@@ -50,13 +50,14 @@ import androidx.camera.core.impl.SessionProcessor
 internal class SurfaceViewNotSupportedInExtensionSessionQuirk : Quirk {
     /**
      * Returns `true` if [android.view.SurfaceView] is not supported for the given [CameraConfig],
-     * i.e. when the configured [SessionProcessor] creates a Camera2
-     * [android.hardware.camera2.CameraExtensionSession]
+     * i.e. when extensions are enabled in [CameraConfig] or the configured [SessionProcessor]
+     * creates a Camera2 [android.hardware.camera2.CameraExtensionSession]
      * ([SessionProcessor.TYPE_CAMERA2_EXTENSION]).
      */
     fun isSurfaceViewNotSupported(cameraConfig: CameraConfig): Boolean {
-        return cameraConfig.getSessionProcessor(null)?.implementationType?.first ==
-            SessionProcessor.TYPE_CAMERA2_EXTENSION
+        return cameraConfig.isExtensionEnabled ||
+            cameraConfig.getSessionProcessor(null)?.implementationType?.first ==
+                SessionProcessor.TYPE_CAMERA2_EXTENSION
     }
 
     companion object {

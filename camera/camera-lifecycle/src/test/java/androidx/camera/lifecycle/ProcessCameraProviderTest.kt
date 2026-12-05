@@ -36,7 +36,9 @@ import androidx.camera.core.UseCase
 import androidx.camera.core.UseCaseGroup
 import androidx.camera.core.impl.AdapterCameraInfo
 import androidx.camera.core.impl.CameraConfig
+import androidx.camera.core.impl.CameraConfigProviderFilter
 import androidx.camera.core.impl.CameraDeviceSurfaceManager
+import androidx.camera.core.impl.CameraExtensionMode
 import androidx.camera.core.impl.CameraFactory
 import androidx.camera.core.impl.CameraFactory.Provider
 import androidx.camera.core.impl.CameraInfoInternal
@@ -48,8 +50,10 @@ import androidx.camera.core.impl.UseCaseConfigFactory
 import androidx.camera.testing.fakes.FakeAppConfig
 import androidx.camera.testing.fakes.FakeCamera
 import androidx.camera.testing.fakes.FakeCameraInfoInternal
+import androidx.camera.testing.impl.fakes.FakeCameraConfig
 import androidx.camera.testing.impl.fakes.FakeCameraCoordinator
 import androidx.camera.testing.impl.fakes.FakeCameraDeviceSurfaceManager
+import androidx.camera.testing.impl.fakes.FakeCameraExtensionCapabilities
 import androidx.camera.testing.impl.fakes.FakeCameraFactory
 import androidx.camera.testing.impl.fakes.FakeLifecycleOwner
 import androidx.camera.testing.impl.fakes.FakeUseCaseConfigFactory
@@ -584,6 +588,89 @@ class ProcessCameraProviderTest {
         assertThat(preview.physicalCameraId).isEqualTo("3")
         val adapterCameraInfo = camera.cameraInfo as AdapterCameraInfo
         assertThat(adapterCameraInfo.cameraConfig.compatibilityId).isEqualTo(testIdentifier)
+    }
+
+    @Test
+    fun bindToLifecycle_withCameraConfigProviderFilter_resolvesNativeExtensionConfig() = runTest {
+        val cameraInfo =
+            FakeCameraInfoInternal(CAMERA_ID_0, 0, LENS_FACING_BACK).apply {
+                setSupportedExtensions(setOf(CameraExtensionMode.BOKEH))
+                setCameraExtensionCapabilities(
+                    CameraExtensionMode.BOKEH,
+                    FakeCameraExtensionCapabilities(isPostviewSupported = true),
+                )
+            }
+        provider = initCameraProvider(FakeCamera(CAMERA_ID_0, null, cameraInfo))
+        val filterId = Identifier.create("native_ext_filter")
+        val providedConfig =
+            FakeCameraConfig(
+                postviewSupported = true,
+                compatibilityId = filterId,
+                extensionMode = CameraExtensionMode.BOKEH,
+            )
+        val filter =
+            object : CameraConfigProviderFilter {
+                override fun filter(cameraInfos: MutableList<CameraInfo>): MutableList<CameraInfo> =
+                    ArrayList(cameraInfos)
+
+                override fun getIdentifier(): Identifier = filterId
+
+                override fun getCameraConfig(cameraInfo: CameraInfo): CameraConfig = providedConfig
+            }
+
+        val selector =
+            CameraSelector.Builder()
+                .requireLensFacing(LENS_FACING_BACK)
+                .addCameraFilter(filter)
+                .build()
+        val camera = provider.bindToLifecycle(lifecycleOwner0, selector, Preview.Builder().build())
+
+        val adapterCameraInfo = camera.cameraInfo as AdapterCameraInfo
+        assertThat(adapterCameraInfo.extensionMode).isEqualTo(CameraExtensionMode.BOKEH)
+        assertThat(adapterCameraInfo.cameraConfig.compatibilityId).isEqualTo(filterId)
+        assertThat(adapterCameraInfo.isPostviewSupported).isTrue()
+    }
+
+    @Test
+    fun bindToLifecycle_cameraConfigProviderFilterWithDefaultId_resolvesCameraConfig() = runTest {
+        val cameraInfo =
+            FakeCameraInfoInternal(CAMERA_ID_0).apply {
+                setSupportedExtensions(setOf(CameraExtensionMode.HDR))
+                setCameraExtensionCapabilities(
+                    CameraExtensionMode.HDR,
+                    FakeCameraExtensionCapabilities(isPostviewSupported = true),
+                )
+            }
+        provider = initCameraProvider(FakeCamera(CAMERA_ID_0, null, cameraInfo))
+        val providedId = Identifier.create("default_id_provider_config")
+        val providedConfig =
+            FakeCameraConfig(
+                postviewSupported = true,
+                compatibilityId = providedId,
+                extensionMode = CameraExtensionMode.HDR,
+            )
+        // Intentionally omit getIdentifier() override so the default CameraFilter.DEFAULT_ID is
+        // used.
+        val filter =
+            object : CameraConfigProviderFilter {
+                override fun filter(cameraInfos: MutableList<CameraInfo>): MutableList<CameraInfo> =
+                    ArrayList(cameraInfos)
+
+                override fun getCameraConfig(cameraInfo: CameraInfo): CameraConfig = providedConfig
+            }
+        assertThat(filter.identifier).isEqualTo(CameraFilter.DEFAULT_ID)
+
+        val selector =
+            CameraSelector.Builder()
+                .requireLensFacing(LENS_FACING_BACK)
+                .addCameraFilter(filter)
+                .build()
+        val camera = provider.bindToLifecycle(lifecycleOwner0, selector, Preview.Builder().build())
+
+        val adapterCameraInfo = camera.cameraInfo as AdapterCameraInfo
+        assertThat(adapterCameraInfo.extensionMode).isEqualTo(CameraExtensionMode.HDR)
+        assertThat(adapterCameraInfo.cameraConfig.compatibilityId).isEqualTo(providedId)
+        assertThat(adapterCameraInfo.isPostviewSupported).isTrue()
     }
 
     @Test

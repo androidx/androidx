@@ -20,6 +20,7 @@ package androidx.camera.camera2.impl
 
 import android.content.Context
 import android.media.MediaCodec
+import android.os.Build
 import android.util.Range
 import androidx.annotation.GuardedBy
 import androidx.annotation.IntRange
@@ -30,6 +31,7 @@ import androidx.camera.camera2.adapter.SessionConfigAdapter
 import androidx.camera.camera2.adapter.SessionConfigAdapter.Companion.getSessionConfig
 import androidx.camera.camera2.adapter.SupportedSurfaceCombination
 import androidx.camera.camera2.adapter.ZslControl
+import androidx.camera.camera2.compat.ExtensionModeConverter
 import androidx.camera.camera2.config.CameraScope
 import androidx.camera.camera2.config.UseCaseCameraComponent
 import androidx.camera.camera2.config.UseCaseCameraConfig
@@ -120,6 +122,23 @@ constructor(
                 return field
             }
         set(value) = synchronized(lock) { field = value }
+
+    internal var extensionMode: Int = CameraExtensionMode.NONE
+        get() =
+            synchronized(lock) {
+                return field
+            }
+        set(value) = synchronized(lock) { field = value }
+
+    internal fun setExtendedConfig(
+        sessionProcessor: SessionProcessor?,
+        extensionMode: Int,
+    ) {
+        synchronized(lock) {
+            this.sessionProcessor = sessionProcessor
+            this.extensionMode = extensionMode
+        }
+    }
 
     internal fun setExtensionStrength(
         extensionMode: Int,
@@ -550,18 +569,36 @@ constructor(
                 }
         }
 
-        val extensionMode =
-            sessionProcessor?.implementationType?.let { implType ->
-                if (implType.first == SessionProcessor.TYPE_CAMERA2_EXTENSION) {
-                    implType.second
+        val currentSessionProcessor = sessionProcessor
+        val currentExtensionMode = extensionMode
+        val camera2ExtensionMode: Int?
+        if (currentSessionProcessor != null) {
+            camera2ExtensionMode =
+                currentSessionProcessor.implementationType?.let { implType ->
+                    if (implType.first == SessionProcessor.TYPE_CAMERA2_EXTENSION) {
+                        implType.second
+                    } else {
+                        null
+                    }
+                }
+            // Enables extensions with the Camera2 Extensions approach if extension mode is
+            // requested.
+            if (camera2ExtensionMode != null) {
+                Camera2Logger.debug { "Setting up UseCaseManager with OperatingMode.EXTENSION" }
+                currentSessionProcessor.initSession(cameraInfoInternal.get(), null)
+            }
+        } else if (CameraExtensionMode.isExtensionEnabled(currentExtensionMode)) {
+            camera2ExtensionMode =
+                if (Build.VERSION.SDK_INT >= CameraExtensionMode.MINIMUM_SUPPORTED_API_LEVEL) {
+                    ExtensionModeConverter.toCamera2Mode(currentExtensionMode)
                 } else {
                     null
                 }
+            if (camera2ExtensionMode != null) {
+                Camera2Logger.debug { "Setting up UseCaseManager with OperatingMode.EXTENSION" }
             }
-        // Enables extensions with the Camera2 Extensions approach if extension mode is requested.
-        if (extensionMode != null) {
-            Camera2Logger.debug { "Setting up UseCaseManager with OperatingMode.EXTENSION" }
-            sessionProcessor!!.initSession(cameraInfoInternal.get(), null)
+        } else {
+            camera2ExtensionMode = null
         }
         tryResumeUseCaseManager(
             createUseCaseCameraConfig(
@@ -572,7 +609,7 @@ constructor(
                         sessionInteropConfig = sessionInteropConfig,
                         allowEmptySurfaceStreamUseCase = enabledUseCases != null,
                     ),
-                extensionMode = extensionMode,
+                extensionMode = camera2ExtensionMode,
             )
         )
     }

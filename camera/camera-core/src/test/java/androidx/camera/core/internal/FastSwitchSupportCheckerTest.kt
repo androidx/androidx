@@ -32,6 +32,7 @@ import androidx.camera.core.featuregroup.GroupableFeature.Companion.HDR_HLG10
 import androidx.camera.core.featuregroup.impl.resolver.DefaultFeatureGroupResolver
 import androidx.camera.core.featuregroup.impl.resolver.FeatureGroupResolutionResult
 import androidx.camera.core.impl.AdapterCameraInfo
+import androidx.camera.core.impl.CameraExtensionMode
 import androidx.camera.core.impl.CameraInfoInternal
 import androidx.camera.core.impl.CameraInternal
 import androidx.camera.core.impl.ForwardingCameraInfo
@@ -148,7 +149,21 @@ class FastSwitchSupportCheckerTest {
         val cameraInfo =
             AdapterCameraInfo(
                 createCameraInfo(setOf(listOf(PRIV, JPEG, YUV))),
-                FakeCameraConfig(sessionProcessor = FakeSessionProcessor()),
+                FakeCameraConfig(
+                    sessionProcessor = FakeSessionProcessor(),
+                    extensionMode = CameraExtensionMode.BOKEH,
+                ),
+            )
+
+        assertThat(cameraInfo.isSessionConfigSupported(photoAndScan)).isFalse()
+    }
+
+    @Test
+    fun unsupported_whenNativeExtensionModeIsEnabled() {
+        val cameraInfo =
+            AdapterCameraInfo(
+                createCameraInfo(setOf(listOf(PRIV, JPEG, YUV))),
+                FakeCameraConfig(extensionMode = CameraExtensionMode.BOKEH),
             )
 
         assertThat(cameraInfo.isSessionConfigSupported(photoAndScan)).isFalse()
@@ -505,13 +520,24 @@ class FastSwitchSupportCheckerTest {
                 .build()
         assertThat(cameraInfo.getSupportedFrameRateRanges(nonRepeatingInitial)).isEmpty()
 
-        // When Extensions SessionProcessor is active on AdapterCameraInfo, returns an empty set.
+        // When Extensions SessionProcessor or native extension mode is active on AdapterCameraInfo,
+        // returns an empty set.
         val extensionsCameraInfo =
             AdapterCameraInfo(
                 cameraInfo,
-                FakeCameraConfig(sessionProcessor = FakeSessionProcessor()),
+                FakeCameraConfig(
+                    sessionProcessor = FakeSessionProcessor(),
+                    extensionMode = CameraExtensionMode.BOKEH,
+                ),
             )
         assertThat(extensionsCameraInfo.getSupportedFrameRateRanges(photoAndScan)).isEmpty()
+
+        val nativeExtensionsCameraInfo =
+            AdapterCameraInfo(
+                cameraInfo,
+                FakeCameraConfig(extensionMode = CameraExtensionMode.BOKEH),
+            )
+        assertThat(nativeExtensionsCameraInfo.getSupportedFrameRateRanges(photoAndScan)).isEmpty()
     }
 
     private fun createCameraInfo(

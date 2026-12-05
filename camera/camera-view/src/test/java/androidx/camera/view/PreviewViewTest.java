@@ -40,6 +40,7 @@ import androidx.camera.core.CameraSelector;
 import androidx.camera.core.ImageCapture;
 import androidx.camera.core.ImageCapture.ScreenFlash;
 import androidx.camera.core.SurfaceRequest;
+import androidx.camera.core.impl.CameraExtensionMode;
 import androidx.camera.core.impl.Identifier;
 import androidx.camera.core.impl.SessionProcessor;
 import androidx.camera.core.impl.utils.executor.CameraXExecutors;
@@ -334,7 +335,7 @@ public class PreviewViewTest {
                     SessionProcessor.TYPE_CAMERA2_EXTENSION);
             fakeCamera.setExtendedConfig(new FakeCameraConfig(sessionProcessor,
                     /* postviewSupported= */ false, /* captureProcessProgressSupported= */ false,
-                    Identifier.create(new Object())));
+                    Identifier.create(new Object()), CameraExtensionMode.BOKEH));
         }
         return new SurfaceRequest(new Size(800, 600), fakeCamera, () -> {});
     }
