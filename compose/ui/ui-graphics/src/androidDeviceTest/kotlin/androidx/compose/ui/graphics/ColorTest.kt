@@ -1424,6 +1424,7 @@ class ColorTest {
     fun unspecifiedConstantValue() {
         // See comments in Color.kt, we want to make sure Color.Unspecified doesn't change encoding
         assertEquals(0x10UL, Color.Unspecified.value)
+        assertEquals(Color.Unspecified, Color(0f, 0f, 0f, 0f, ColorSpaces.Unspecified))
     }
 
     @Test

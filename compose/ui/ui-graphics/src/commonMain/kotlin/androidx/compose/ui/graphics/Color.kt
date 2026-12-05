@@ -315,7 +315,7 @@ public value class Color(public val value: ULong) {
          */
         @Stable
         public val Unspecified: Color
-            get() = Color(0f, 0f, 0f, 0f, ColorSpaces.Unspecified)
+            get() = Color(UnspecifiedColor)
 
         /**
          * Return a [Color] from [hue], [saturation], and [value] (HSV representation).
