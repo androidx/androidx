@@ -143,12 +143,14 @@ internal class Camera2CaptureSequenceProcessor(
     private val streamGraph: StreamGraph,
     private val strictMode: StrictMode,
     private val awaitRepeatingRequestOnDisconnect: Boolean = false,
-    private val imageWriter: ImageWriterWrapper? = null,
+    imageWriter: ImageWriterWrapper? = null,
 ) : CaptureSequenceProcessor<CaptureRequest, Camera2CaptureSequence> {
     private val debugId = captureSequenceProcessorDebugIds.incrementAndGet()
     private val lock = Any()
 
     @GuardedBy("lock") private var disconnected = false
+
+    @GuardedBy("lock") private val imageWriter: ImageWriterWrapper? = imageWriter
 
     @GuardedBy("lock")
     private var lastSingleRepeatingRequestSequence: Camera2CaptureSequence? = null
@@ -206,13 +208,13 @@ internal class Camera2CaptureSequenceProcessor(
             check(hasSurface)
 
             if (request.inputRequest != null) {
-                if (imageWriter == null) {
-                    Log.error {
-                        "Failed to queue request to ImageWriter - No ImageWriter available!"
-                    }
-                    return null
-                }
                 synchronized(lock) {
+                    if (imageWriter == null) {
+                        Log.error {
+                            "Failed to queue request to ImageWriter - No ImageWriter available!"
+                        }
+                        return null
+                    }
                     if (disconnected) {
                         Log.warn {
                             "$this disconnected. ${request.inputRequest.image} can't be queued to " +
@@ -220,22 +222,24 @@ internal class Camera2CaptureSequenceProcessor(
                         }
                         return null
                     }
-                }
-                val image = request.inputRequest.removeImage()
-                if (image == null) {
-                    Log.warn {
-                        "Failed to queue image ${request.inputRequest.image} for reprocessing: " +
-                            "image has already been removed."
+                    val image = request.inputRequest.removeImage()
+                    if (image == null) {
+                        Log.warn {
+                            "Failed to queue image ${request.inputRequest.image} for reprocessing: " +
+                                "image has already been removed."
+                        }
+                        return null
                     }
-                    return null
-                }
-                Log.debug { "Queuing image $image for reprocessing to ImageWriter $imageWriter" }
-                // TODO(b/321603591): Queue image closer to when capture request is submitted
-                if (!imageWriter.queueInputImage(image)) {
                     Log.debug {
-                        "Failed to queue image $image for reprocessing to ImageWriter $imageWriter"
+                        "Queuing image $image for reprocessing to ImageWriter $imageWriter"
                     }
-                    return null
+                    // TODO(b/321603591): Queue image closer to when capture request is submitted
+                    if (!imageWriter.queueInputImage(image)) {
+                        Log.debug {
+                            "Failed to queue image $image for reprocessing to ImageWriter $imageWriter"
+                        }
+                        return null
+                    }
                 }
 
                 // Apply request parameters to the builder.

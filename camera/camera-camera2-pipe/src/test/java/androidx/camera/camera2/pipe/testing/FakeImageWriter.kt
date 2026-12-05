@@ -16,10 +16,12 @@
 
 package androidx.camera.camera2.pipe.testing
 
+import androidx.annotation.GuardedBy
 import androidx.camera.camera2.pipe.StreamFormat
 import androidx.camera.camera2.pipe.media.ImageWriterWrapper
 import androidx.camera.common.ImageWrapper
 import java.lang.Class
+import kotlinx.atomicfu.atomic
 
 /**
  * Fake implementation of [ImageWriterWrapper] for unit tests.
@@ -33,33 +35,51 @@ internal class FakeImageWriter(
     /** When true, [queueInputImage] rejects incoming images and returns `false`. */
     var rejectQueueInputImage: Boolean = false,
 ) : ImageWriterWrapper {
+    /** Guard protecting [_queuedImages]. */
+    private val lock = Any()
+
     /** Backing list of images successfully queued via [queueInputImage]. */
-    private val _queuedImages = mutableListOf<ImageWrapper>()
+    @GuardedBy("lock") private val _queuedImages = mutableListOf<ImageWrapper>()
 
     /** Read-only view of images successfully queued via [queueInputImage], in submission order. */
     val queuedImages: List<ImageWrapper>
-        get() = _queuedImages
+        get() = synchronized(lock) { _queuedImages.toList() }
+
+    /** Atomic counter backing [queueAttemptCount]. */
+    private val _queueAttemptCount = atomic(0)
 
     /** Total number of calls to [queueInputImage], including rejected attempts. */
-    var queueAttemptCount: Int = 0
-        private set
+    val queueAttemptCount: Int
+        get() = _queueAttemptCount.value
+
+    /** Atomic closed flag backing [isClosed]. */
+    private val _isClosed = atomic(false)
 
     /** Whether [close] has been invoked on this writer. */
-    var isClosed: Boolean = false
-        private set
+    val isClosed: Boolean
+        get() = _isClosed.value
+
+    /** Optional callback invoked inside [queueInputImage] to observe concurrency and ordering. */
+    var onQueueInputImage: ((ImageWrapper) -> Unit)? = null
+
+    /** Atomic listener backing [onImageReleasedListener]. */
+    private val _onImageReleasedListener = atomic<ImageWriterWrapper.OnImageReleasedListener?>(null)
 
     /** Most recently registered [ImageWriterWrapper.OnImageReleasedListener], if any. */
-    var onImageReleasedListener: ImageWriterWrapper.OnImageReleasedListener? = null
-        private set
+    val onImageReleasedListener: ImageWriterWrapper.OnImageReleasedListener?
+        get() = _onImageReleasedListener.value
 
     override fun queueInputImage(image: ImageWrapper): Boolean {
-        queueAttemptCount++
+        _queueAttemptCount.incrementAndGet()
         return try {
-            if (isClosed || rejectQueueInputImage || _queuedImages.size >= maxImages) {
-                false
-            } else {
-                _queuedImages.add(image)
-                true
+            onQueueInputImage?.invoke(image)
+            synchronized(lock) {
+                if (isClosed || rejectQueueInputImage || _queuedImages.size >= maxImages) {
+                    false
+                } else {
+                    _queuedImages.add(image)
+                    true
+                }
             }
         } finally {
             image.close()
@@ -74,11 +94,11 @@ internal class FakeImageWriter(
     override fun setOnImageReleasedListener(
         onImageReleasedListener: ImageWriterWrapper.OnImageReleasedListener
     ) {
-        this.onImageReleasedListener = onImageReleasedListener
+        _onImageReleasedListener.value = onImageReleasedListener
     }
 
     override fun close() {
-        isClosed = true
+        _isClosed.value = true
     }
 
     override fun <T : Any> unwrapAs(type: Class<T>): T? = null

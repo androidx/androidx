@@ -57,6 +57,7 @@ import org.junit.runner.RunWith
 import org.junit.runners.JUnit4
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
+import org.mockito.kotlin.times
 import org.mockito.kotlin.verify
 import org.robolectric.annotation.Config
 
@@ -1626,4 +1627,34 @@ class GraphLoopTest {
         assertThrows<IllegalArgumentException> { graphLoop.repeatingRequest = reprocessingRequest }
         assertThat(fakeImage.isClosed).isFalse()
     }
+
+    @Test
+    fun reprocessingRequestBuildFailure_abortsAllListenersOnceWithoutRetrying() =
+        testScope.runTest {
+            csp1.rejectBuild = true
+            val inputImage = FakeImage(640, 480, StreamFormat.YUV_420_888.value, timestamp = 1_000L)
+            val reprocessingRequest =
+                Request(
+                    streams = listOf(stream1),
+                    listeners = listOf(requestListener1),
+                    inputRequest = InputRequest(inputImage, FakeFrameInfo()),
+                )
+
+            graphLoop.requestProcessor = grp1
+            graphLoop.submit(listOf(reprocessingRequest))
+            advanceUntilIdle()
+
+            // Re-invalidating and closing the graph loop must not retry or re-abort the request.
+            csp1.rejectBuild = false
+            graphLoop.invalidate()
+            graphLoop.close()
+            advanceUntilIdle()
+
+            assertThat(inputImage.isClosed).isTrue()
+            assertThat(csp1.events.filterIsInstance<BuildRejected>()).hasSize(1)
+            assertThat(csp1.events.filterIsInstance<FakeCaptureSequenceProcessor.Submit>())
+                .isEmpty()
+            verify(mockListener, times(1)).onAborted(reprocessingRequest)
+            verify(requestListener1, times(1)).onAborted(reprocessingRequest)
+        }
 }

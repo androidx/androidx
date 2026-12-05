@@ -146,11 +146,21 @@ private constructor(
                 // null inputRequest. If this happens, abort the entire burst and close all
                 // of the images.
                 for (i in requests.indices) {
-                    val request = requests[i]
                     // Ensure any owned input image is closed.
-                    request.close()
-                    for (listener in request.listeners) {
-                        listener.onAborted(request)
+                    requests[i].close()
+                }
+                // Invoke graph-level listeners before request-specific listeners so internal state
+                // (such as FrameDistributor) is updated first.
+                for (i in requests.indices) {
+                    val request = requests[i]
+                    for (listenerIndex in listeners.indices) {
+                        listeners[listenerIndex].onAborted(request)
+                    }
+                }
+                for (i in requests.indices) {
+                    val request = requests[i]
+                    for (listenerIndex in request.listeners.indices) {
+                        request.listeners[listenerIndex].onAborted(request)
                     }
                 }
                 // Tell the calling method that the request was successfully handled. In this

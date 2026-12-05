@@ -49,6 +49,9 @@ import androidx.camera.camera2.pipe.testing.FakeThreads
 import androidx.camera.camera2.pipe.testing.RobolectricCameraPipeTestRunner
 import androidx.camera.camera2.pipe.testing.RobolectricCameras
 import com.google.common.truth.Truth.assertThat
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
@@ -733,4 +736,160 @@ internal class Camera2CaptureSequenceProcessorTest {
             assertThat(fakeImageWriter.queueAttemptCount).isEqualTo(1)
             assertThat(fakeImage.numberOfTimesClosed).isEqualTo(1)
         }
+
+    @Test
+    fun buildReprocessingRequestAfterDisconnect_returnsNullWithoutQueuingInputImage() = runTest {
+        val fakeImageWriter = FakeImageWriter()
+        val captureSequenceProcessor =
+            Camera2CaptureSequenceProcessor(
+                fakeCaptureSessionWrapper,
+                FakeThreads.fromTestScope(this),
+                RequestTemplate(1),
+                mapOf(stream1.id to surface1),
+                mapOf(stream1.outputs.single().id to surface1),
+                streamGraph,
+                StrictMode(true),
+                imageWriter = fakeImageWriter,
+            )
+        val inputImage = FakeImage(640, 480, StreamFormat.YUV_420_888.value, timestamp = 1_000L)
+        val inputFrameInfo =
+            AndroidFrameInfo(mock<TotalCaptureResult>(), testCamera.cameraId, FakeRequestMetadata())
+        val reprocessingRequest =
+            Request(
+                streams = listOf(stream1.id),
+                inputRequest = InputRequest(inputImage, inputFrameInfo),
+            )
+
+        captureSequenceProcessor.disconnect()
+
+        assertThat(fakeImageWriter.isClosed).isTrue()
+        val captureSequence =
+            captureSequenceProcessor.build(
+                isRepeating = false,
+                requests = listOf(reprocessingRequest),
+                defaultParameters = mapOf<Any, Any?>(),
+                graphParameters = mapOf<Any, Any?>(),
+                requiredParameters = mapOf<Any, Any?>(),
+                sequenceListener = FakeCaptureSequenceListener(),
+                listeners = emptyList(),
+            )
+
+        assertThat(captureSequence).isNull()
+        assertThat(fakeImageWriter.queuedImages).isEmpty()
+    }
+
+    @Test
+    fun buildReprocessingRequest_whenQueueInputImageFails_returnsNull() = runTest {
+        val fakeImageWriter = FakeImageWriter(rejectQueueInputImage = true)
+        val captureSequenceProcessor =
+            Camera2CaptureSequenceProcessor(
+                fakeCaptureSessionWrapper,
+                FakeThreads.fromTestScope(this),
+                RequestTemplate(1),
+                mapOf(stream1.id to surface1),
+                mapOf(stream1.outputs.single().id to surface1),
+                streamGraph,
+                StrictMode(true),
+                imageWriter = fakeImageWriter,
+            )
+        val inputImage = FakeImage(640, 480, StreamFormat.YUV_420_888.value, timestamp = 2_000L)
+        val inputFrameInfo =
+            AndroidFrameInfo(mock<TotalCaptureResult>(), testCamera.cameraId, FakeRequestMetadata())
+        val reprocessingRequest =
+            Request(
+                streams = listOf(stream1.id),
+                inputRequest = InputRequest(inputImage, inputFrameInfo),
+            )
+
+        val captureSequence =
+            captureSequenceProcessor.build(
+                isRepeating = false,
+                requests = listOf(reprocessingRequest),
+                defaultParameters = mapOf<Any, Any?>(),
+                graphParameters = mapOf<Any, Any?>(),
+                requiredParameters = mapOf<Any, Any?>(),
+                sequenceListener = FakeCaptureSequenceListener(),
+                listeners = emptyList(),
+            )
+
+        assertThat(captureSequence).isNull()
+        assertThat(fakeImageWriter.queuedImages).isEmpty()
+    }
+
+    @Test
+    fun buildReprocessingRequest_synchronizesQueueInputImageWithDisconnect() = runTest {
+        val queueEnteredLatch = CountDownLatch(1)
+        val releaseQueueLatch = CountDownLatch(1)
+        val disconnectStartedLatch = CountDownLatch(1)
+        val disconnectCompletedLatch = CountDownLatch(1)
+        var writerClosedDuringQueue: Boolean? = null
+
+        val fakeImageWriter =
+            FakeImageWriter().apply {
+                onQueueInputImage = {
+                    queueEnteredLatch.countDown()
+                    assertThat(releaseQueueLatch.await(5, TimeUnit.SECONDS)).isTrue()
+                    writerClosedDuringQueue = isClosed
+                }
+            }
+        val captureSequenceProcessor =
+            Camera2CaptureSequenceProcessor(
+                fakeCaptureSessionWrapper,
+                FakeThreads.fromTestScope(this),
+                RequestTemplate(1),
+                mapOf(stream1.id to surface1),
+                mapOf(stream1.outputs.single().id to surface1),
+                streamGraph,
+                StrictMode(true),
+                imageWriter = fakeImageWriter,
+            )
+        val inputImage = FakeImage(640, 480, StreamFormat.YUV_420_888.value, timestamp = 3_000L)
+        val inputFrameInfo =
+            AndroidFrameInfo(mock<TotalCaptureResult>(), testCamera.cameraId, FakeRequestMetadata())
+        val reprocessingRequest =
+            Request(
+                streams = listOf(stream1.id),
+                inputRequest = InputRequest(inputImage, inputFrameInfo),
+            )
+
+        val executor = Executors.newFixedThreadPool(2)
+        try {
+            val disconnectFuture = executor.submit {
+                assertThat(queueEnteredLatch.await(5, TimeUnit.SECONDS)).isTrue()
+                disconnectStartedLatch.countDown()
+                captureSequenceProcessor.disconnect()
+                disconnectCompletedLatch.countDown()
+            }
+            val buildFuture =
+                executor.submit<Camera2CaptureSequence?> {
+                    captureSequenceProcessor.build(
+                        isRepeating = false,
+                        requests = listOf(reprocessingRequest),
+                        defaultParameters = mapOf<Any, Any?>(),
+                        graphParameters = mapOf<Any, Any?>(),
+                        requiredParameters = mapOf<Any, Any?>(),
+                        sequenceListener = FakeCaptureSequenceListener(),
+                        listeners = emptyList(),
+                    )
+                }
+
+            assertThat(disconnectStartedLatch.await(5, TimeUnit.SECONDS)).isTrue()
+            // disconnect() must remain blocked on lock until queueInputImage() finishes.
+            assertThat(disconnectCompletedLatch.await(50, TimeUnit.MILLISECONDS)).isFalse()
+            assertThat(fakeImageWriter.isClosed).isFalse()
+
+            releaseQueueLatch.countDown()
+
+            val captureSequence = buildFuture.get(5, TimeUnit.SECONDS)
+            disconnectFuture.get(5, TimeUnit.SECONDS)
+
+            assertThat(captureSequence).isNotNull()
+            assertThat(writerClosedDuringQueue).isFalse()
+            assertThat(fakeImageWriter.queuedImages).containsExactly(inputImage)
+            assertThat(fakeImageWriter.isClosed).isTrue()
+        } finally {
+            releaseQueueLatch.countDown()
+            executor.shutdownNow()
+        }
+    }
 }
