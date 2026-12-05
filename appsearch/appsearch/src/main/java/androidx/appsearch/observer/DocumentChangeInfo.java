@@ -38,6 +38,7 @@ import java.util.Set;
  * <p>Changes are grouped by package, database, schema type and namespace. Each unique
  * combination of these items will generate a unique {@link DocumentChangeInfo}.
  *
+ * <!--@exportToFramework:ifJetpack()-->
  * <p>A {@link DocumentChangeInfo} is reported in one of two ways:
  *
  * <ul>
@@ -52,6 +53,33 @@ import java.util.Set;
  *       {@link DocumentChangeRecord#getOperationTimestampsMillis} returns the time at which each
  *       document in {@link #getChangedDocumentIds} changed.
  * </ul>
+ * <!--@exportToFramework:else()
+ * <p>{@if (flag(androidx.appsearch.flags.Flags.FLAG_ENABLE_OFFLINE_OBSERVERS)) {
+ *     A {@link DocumentChangeInfo} is reported in one of two ways:
+ * } else {
+ *     A {@link DocumentChangeInfo} is reported:
+ * }}
+ *
+ * <ul>
+ *   <li>To a registered observer through {@link ObserverCallback#onDocumentChanged}, shortly after
+ *       the change happens. Notifications are only sent for documents whose schema type matches
+ *       an observer's schema filters (as determined by {@link ObserverSpec#getFilterSchemas}).
+ *   {@if (flag(androidx.appsearch.flags.Flags.FLAG_ENABLE_OFFLINE_OBSERVERS)) {
+ *       <li>Through the offline observer API, as part of a {@link DocumentChangeRecord}
+ *       {@if (surface("hidden")) {
+ *           returned by
+ *           {@link androidx.appsearch.app.ReadOnlyGlobalSearchSession#getDocumentChangesAsync}.
+ *       } else {
+ *           retrieved from AppSearch.
+ *       }}
+ *       This allows callers to retrieve changes that happened while they were not running,
+ *       without registering an observer. In this case, {@link DocumentChangeRecord#getChanges}
+ *       returns the {@link DocumentChangeInfo}, and
+ *       {@link DocumentChangeRecord#getOperationTimestampsMillis} returns the time at which each
+ *       document in {@link #getChangedDocumentIds} changed.
+ *   }}
+ * </ul>
+ * -->
  *
  * <p>Note that document changes that happen during schema migration from calling
  * {@link androidx.appsearch.app.AppSearchSession#setSchemaAsync} are not reported via this class.
@@ -110,8 +138,17 @@ public final class DocumentChangeInfo {
     }
 
     /**
+     * <!--@exportToFramework:ifJetpack()-->
      * Returns the set of document IDs that have been changed as part of this notification or
      * {@link DocumentChangeRecord}.
+     * <!--@exportToFramework:else()
+     * {@if (flag(androidx.appsearch.flags.Flags.FLAG_ENABLE_OFFLINE_OBSERVERS)) {
+     *     Returns the set of document IDs that have been changed as part of this notification or
+     *     {@link DocumentChangeRecord}.
+     * } else {
+     *     Returns the set of document IDs that have been changed as part of this notification.
+     * }}
+     * -->
      *
      * <p>This will never be empty.
      */

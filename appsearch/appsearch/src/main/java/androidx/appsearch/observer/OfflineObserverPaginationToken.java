@@ -33,8 +33,17 @@ import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 
 /**
+ * <!--@exportToFramework:ifJetpack()-->
  * An opaque token used to retrieve a page of document changes from
  * {@link androidx.appsearch.app.ReadOnlyGlobalSearchSession#getDocumentChangesAsync}.
+ * <!--@exportToFramework:else()
+ * An opaque token used to retrieve a page of document changes
+ * {@if (surface("hidden")) {
+ *     from {@link androidx.appsearch.app.ReadOnlyGlobalSearchSession#getDocumentChangesAsync}.
+ * } else {
+ *     from AppSearch.
+ * }}
+ * -->
  *
  * <p>To start retrieving changes, construct an {@link OfflineObserverPaginationToken} with the
  * time from which changes are wanted. To continue retrieving changes, pass the

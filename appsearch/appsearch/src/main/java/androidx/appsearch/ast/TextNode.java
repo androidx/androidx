@@ -61,9 +61,9 @@ public final class TextNode implements Node{
      * Public constructor for {@link TextNode} representing text passed into the constructor as a
      * string.
      *
-     * <p>By default {@link #mPrefix}  and {@link #mVerbatim} are both false. In other words the
-     * {@link TextNode} represents a term that is not the prefix of a potentially longer term that
-     * could be matched against and not a quoted string to be treated as a single term.
+     * <p>By default {@link #isPrefix()} and {@link #isVerbatim()} both return false. In other words
+     * the {@link TextNode} represents a term that is not the prefix of a potentially longer term
+     * that could be matched against and not a quoted string to be treated as a single term.
      *
      * @param value The text value that {@link TextNode} holds.
      */
@@ -179,9 +179,9 @@ public final class TextNode implements Node{
      * held by {@link TextNode}. Otherwise the value will be formatted depending on the combination
      * of flags set.
      *
-     * <p>The string representation of {@link TextNode} maybe different from {@link #mValue} if it
-     * contains operators that need to be escaped for the query string to be treated as a string
-     * rather than a query.
+     * <p>The string representation of {@link TextNode} maybe different from {@link #getValue()}
+     * if it contains operators that need to be escaped for the query string to be treated as a
+     * string rather than a query.
      */
     @Override
     public @NonNull String toString() {

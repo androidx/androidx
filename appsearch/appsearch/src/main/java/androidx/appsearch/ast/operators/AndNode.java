@@ -101,7 +101,8 @@ public final class AndNode implements Node {
     }
 
     /**
-     * Add a child node to the end of the current list of child nodes {@link #mChildren}.
+     * Add a child node to the end of the current list of child nodes returned by
+     * {@link #getChildren()}.
      *
      * @param childNode A {@link Node} to add to the end of the list of child nodes.
      */
@@ -113,7 +114,7 @@ public final class AndNode implements Node {
      * Replace the child node at the provided index with the provided {@link Node}.
      *
      * @param index The index at which to replace the child node in the list of child nodes. Must be
-     *              in range of the size of {@link #mChildren}.
+     *              in range of the size of {@link #getChildren()}.
      * @param childNode The {@link Node} that is replacing the childNode at the provided index.
      */
     public void setChild(int index, @NonNull Node childNode) {

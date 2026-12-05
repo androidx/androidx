@@ -36,6 +36,7 @@ import java.util.Collections;
 import java.util.List;
 
 /**
+ * <!--@exportToFramework:ifJetpack()-->
  * The response of
  * {@link androidx.appsearch.app.ReadOnlyGlobalSearchSession#getDocumentChangesAsync}, describing
  * the documents that changed after a given point in time.
@@ -45,6 +46,26 @@ import java.util.List;
  * {@link #getNextPaginationToken} to retrieve the next page of changes. The
  * {@link #getNextPaginationToken} is always populated, and can be saved by the caller to later
  * retrieve changes that occur after this call.
+ * <!--@exportToFramework:else()
+ * The response
+ * {@if (surface("hidden")) {
+ *     of {@link androidx.appsearch.app.ReadOnlyGlobalSearchSession#getDocumentChangesAsync},
+ * } else {
+ *     to an offline observer document-change query,
+ * }}
+ * describing the documents that changed after a given point in time.
+ *
+ * <p>Results are paginated. If {@link #hasMoreChanges} is {@code true},
+ * {@if (surface("hidden")) {
+ *     call {@link androidx.appsearch.app.ReadOnlyGlobalSearchSession#getDocumentChangesAsync}
+ *     again
+ * } else {
+ *     query for document changes again
+ * }}
+ * with {@link #getNextPaginationToken} to retrieve the next page of changes. The
+ * {@link #getNextPaginationToken} is always populated, and can be saved by the caller to later
+ * retrieve changes that occur after this call.
+ * -->
  *
  * <p>Retrieving changes is idempotent: retrieving changes again with the same arguments returns
  * the same changes, plus any that have happened since. Callers should therefore be prepared to
@@ -112,9 +133,20 @@ public final class DocumentChangeResponse implements SafeParcelable {
     }
 
     /**
+     * <!--@exportToFramework:ifJetpack()-->
      * Returns the token to pass to the next call of
      * {@link androidx.appsearch.app.ReadOnlyGlobalSearchSession#getDocumentChangesAsync} to
      * retrieve the next page of changes, or changes that happen after this call.
+     * <!--@exportToFramework:else()
+     * Returns the token to pass to the next
+     * {@if (surface("hidden")) {
+     *     call of
+     *     {@link androidx.appsearch.app.ReadOnlyGlobalSearchSession#getDocumentChangesAsync}
+     * } else {
+     *     document-change query
+     * }}
+     * to retrieve the next page of changes, or changes that happen after this call.
+     * -->
      */
     public @NonNull OfflineObserverPaginationToken getNextPaginationToken() {
         return mNextPaginationToken;
