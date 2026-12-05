@@ -1,8 +1,8 @@
 diff --git a/buildSrc/private/src/main/kotlin/androidx/build/AndroidXImplPlugin.kt b/buildSrc/private/src/main/kotlin/androidx/build/AndroidXImplPlugin.kt
-index 5015c467241..38915359114 100644
+index 8674d7a1dc1..59788fb0509 100644
 --- a/buildSrc/private/src/main/kotlin/androidx/build/AndroidXImplPlugin.kt
 +++ b/buildSrc/private/src/main/kotlin/androidx/build/AndroidXImplPlugin.kt
-@@ -393,6 +393,7 @@ abstract class AndroidXImplPlugin @Inject constructor() : Plugin<Project> {
+@@ -401,6 +401,7 @@ abstract class AndroidXImplPlugin @Inject constructor() : Plugin<Project> {
          // to work, though.
          afterEvaluate { evaluatedProject ->
              evaluatedProject.kotlinExtensionOrNull?.let { kotlinExtension ->
@@ -10,3 +10,20 @@ index 5015c467241..38915359114 100644
                  kotlinExtension.coreLibrariesVersion = kotlinVersionStringProvider.get()
              }
              if (evaluatedProject.androidXExtension.shouldPublish.get()) {
+diff --git a/buildSrc/public/src/main/kotlin/androidx/build/AndroidXConfiguration.kt b/buildSrc/public/src/main/kotlin/androidx/build/AndroidXConfiguration.kt
+index 54384f2cdf1..788818642e2 100644
+--- a/buildSrc/public/src/main/kotlin/androidx/build/AndroidXConfiguration.kt
++++ b/buildSrc/public/src/main/kotlin/androidx/build/AndroidXConfiguration.kt
+@@ -38,11 +38,10 @@ interface AndroidXConfiguration {
+ }
+ 
+ enum class KotlinTarget(val apiVersion: KotlinVersion, val catalogVersion: String) {
+-    KOTLIN_2_2(KotlinVersion.KOTLIN_2_2, "kotlin22"),
+     KOTLIN_2_3(KotlinVersion.KOTLIN_2_3, "kotlin23"),
+     KOTLIN_2_4(KotlinVersion.KOTLIN_2_4, "kotlin24"),
+     KOTLIN_2_5(KotlinVersion.KOTLIN_2_5, "kotlin25"),
+-    DEFAULT(KOTLIN_2_2),
++    DEFAULT(KOTLIN_2_3),
+     LATEST(KOTLIN_2_5);
+ 
+     constructor(
