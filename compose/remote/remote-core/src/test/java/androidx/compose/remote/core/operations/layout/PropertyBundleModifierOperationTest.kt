@@ -61,6 +61,44 @@ class PropertyBundleModifierOperationTest {
     }
 
     @Test
+    fun `setValue adds a property and replaces the value of an existing one`() {
+        val op = PropertyBundleModifierOperation(0, 0, intArrayOf(15), intArrayOf(1))
+
+        op.setValue(15, 7)
+        op.setValue(20, 8)
+
+        assertThat(op.getValue(15)).isEqualTo(7)
+        assertThat(op.getValue(20)).isEqualTo(8)
+    }
+
+    @Test
+    fun `setValue ignores a new property past the limit but still replaces a value`() {
+        val ids = IntArray(Limits.MAX_PROPERTY_BUNDLE_ENTRIES) { it }
+        val op = PropertyBundleModifierOperation(0, 0, ids, IntArray(ids.size))
+
+        val replaced = op.setValue(0, 7)
+        val added = op.setValue(Limits.MAX_PROPERTY_BUNDLE_ENTRIES, 1)
+
+        assertThat(replaced).isTrue()
+        assertThat(op.getValue(0)).isEqualTo(7)
+        assertThat(added).isFalse()
+        assertThat(op.hasProperty(Limits.MAX_PROPERTY_BUNDLE_ENTRIES)).isFalse()
+    }
+
+    @Test
+    fun `getOrCreatePropertyBundle makes an empty bundle once for a component with none`() {
+        val box = BoxLayout(null, 1, -1, 0f, 0f, 100f, 50f, 0, 0)
+        box.inflate()
+
+        val first = box.getOrCreatePropertyBundle()
+        val second = box.getOrCreatePropertyBundle()
+
+        assertThat(second).isSameInstanceAs(first)
+        assertThat(box.propertyBundle).isSameInstanceAs(first)
+        assertThat(box.mList).doesNotContain(first)
+    }
+
+    @Test
     fun `constructor defensively copies input arrays`() {
         val propertyIds = intArrayOf(15, 20)
         val values = intArrayOf(1, 2)

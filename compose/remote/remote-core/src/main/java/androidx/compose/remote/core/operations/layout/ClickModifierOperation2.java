@@ -81,9 +81,49 @@ public class ClickModifierOperation2 extends PaintOperation
     float mWidth = 0;
     float mHeight = 0;
 
-    private boolean mReceivedDown = false;
     private final float[] mLocationInWindow = new float[2];
     private final PaintBundle mPaint = new PaintBundle();
+
+    /**
+     * Returns true while a pointer is down on the component and the click can still happen.
+     *
+     * <p>The pressed state is kept in the property bundle of {@link #mComponent}, as {@link
+     * PropertyKeys#PROPERTY_PRESSED}.
+     */
+    private boolean isPressed() {
+        Component component = mComponent;
+        PropertyBundleModifierOperation bundle =
+                component != null ? component.getPropertyBundle() : null;
+        return bundle != null && bundle.getValue(PropertyKeys.PROPERTY_PRESSED, 0) != 0;
+    }
+
+    /**
+     * Writes the pressed state into the property bundle of {@link #mComponent}. A component with no
+     * bundle gets one the first time it is pressed.
+     *
+     * <p>Before {@link #layout} this modifier has no component, so the state is not kept. The
+     * pointer input router only sends events to a component that is laid out.
+     *
+     * <p>The state is also not kept when the bundle is full and has no pressed property yet. The
+     * component then does not click, and a warning is logged.
+     */
+    private void setPressed(boolean pressed) {
+        Component component = mComponent;
+        if (component == null || isPressed() == pressed) {
+            return;
+        }
+        boolean saved =
+                component
+                        .getOrCreatePropertyBundle()
+                        .setValue(PropertyKeys.PROPERTY_PRESSED, pressed ? 1 : 0);
+        if (!saved) {
+            Utils.log(
+                    "Warning: the pressed state of component "
+                            + component.getComponentId()
+                            + " was not saved, because its property bundle is full. The"
+                            + " component does not click.");
+        }
+    }
 
     /**
      * Returns whether this component is clickable.
@@ -150,8 +190,8 @@ public class ClickModifierOperation2 extends PaintOperation
 
         if (pass == POINTER_PASS_FINAL) {
             // Cancel by position consumption: an ancestor took over the gesture in its main pass.
-            if (mReceivedDown && consumed && subtype == POINTER_SUBTYPE_MOVE) {
-                mReceivedDown = false;
+            if (isPressed() && consumed && subtype == POINTER_SUBTYPE_MOVE) {
+                setPressed(false);
             }
             return POINTER_STATUS_NOT_CONSUMED;
         }
@@ -166,26 +206,26 @@ public class ClickModifierOperation2 extends PaintOperation
         switch (subtype) {
             case POINTER_SUBTYPE_DOWN:
                 if (!consumed) {
-                    mReceivedDown = true;
+                    setPressed(true);
                     eventStatus |= POINTER_STATUS_CONSUMED;
                 }
                 break;
             case POINTER_SUBTYPE_UP:
-                if (mReceivedDown && !consumed && onClick(context, document, x, y)) {
+                if (isPressed() && !consumed && onClick(context, document, x, y)) {
                     eventStatus |= POINTER_STATUS_CONSUMED;
                 }
-                mReceivedDown = false;
+                setPressed(false);
                 break;
             case POINTER_SUBTYPE_MOVE:
                 // A move consumed before reaching us (by a descendant, or by an ancestor in the
                 // initial pass) or leaving the bounds cancels the click.
-                if (mReceivedDown && (consumed || !inBounds(x, y))) {
+                if (isPressed() && (consumed || !inBounds(x, y))) {
                     // TODO(b/585250534): consider touch slop for beyond bounds calculation.
-                    mReceivedDown = false;
+                    setPressed(false);
                 }
                 break;
             case POINTER_SUBTYPE_CANCEL:
-                mReceivedDown = false;
+                setPressed(false);
                 break;
             default:
                 break;

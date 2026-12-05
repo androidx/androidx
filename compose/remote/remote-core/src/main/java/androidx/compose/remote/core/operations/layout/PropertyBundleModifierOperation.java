@@ -119,6 +119,27 @@ public class PropertyBundleModifierOperation extends Operation implements Modifi
         return value != null ? value : defaultValue;
     }
 
+    /**
+     * Sets the property value for {@code propertyId}, replacing the value it had.
+     *
+     * <p>A new property is not added when this bundle already holds {@link
+     * Limits#MAX_PROPERTY_BUNDLE_ENTRIES} properties. This does not throw, because it is called
+     * while the document is played, for example for a pointer event, and a document must not be
+     * able to crash the player by filling its bundles.
+     *
+     * @param propertyId the property identifier
+     * @param value the new property value
+     * @return {@code true} if the value was set, {@code false} if the bundle is full
+     */
+    public boolean setValue(int propertyId, int value) {
+        if (!mProperties.containsKey(propertyId)
+                && mProperties.size() >= Limits.MAX_PROPERTY_BUNDLE_ENTRIES) {
+            return false;
+        }
+        mProperties.put(propertyId, value);
+        return true;
+    }
+
     @Override
     public void write(@NonNull WireBuffer buffer) {
         buffer.start(OP_CODE);

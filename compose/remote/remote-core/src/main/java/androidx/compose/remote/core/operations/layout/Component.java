@@ -220,6 +220,21 @@ public class Component extends PaintOperation
         return mPropertyBundle;
     }
 
+    /**
+     * Returns the {@link PropertyBundleModifierOperation} attached to this component. If the
+     * document did not give this component one, an empty one is created and attached. A created
+     * bundle is not one of the operations of this component, so it is not written with the
+     * document.
+     */
+    public @NonNull PropertyBundleModifierOperation getOrCreatePropertyBundle() {
+        PropertyBundleModifierOperation bundle = mPropertyBundle;
+        if (bundle == null) {
+            bundle = new PropertyBundleModifierOperation(0, 0, new int[0], new int[0]);
+            mPropertyBundle = bundle;
+        }
+        return bundle;
+    }
+
     /** Mark the component as needing a bounds animation pass */
     public void markNeedsBoundsAnimation() {
         mNeedsBoundsAnimation = true;
