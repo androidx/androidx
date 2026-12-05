@@ -117,7 +117,6 @@ import androidx.camera.core.impl.MutableConfig;
 import androidx.camera.core.impl.MutableOptionsBundle;
 import androidx.camera.core.impl.OptionsBundle;
 import androidx.camera.core.impl.SessionConfig;
-import androidx.camera.core.impl.SessionProcessor;
 import androidx.camera.core.impl.StreamSpec;
 import androidx.camera.core.impl.StreamUseCase;
 import androidx.camera.core.impl.UseCaseConfig;
@@ -423,8 +422,7 @@ public final class ImageCapture extends UseCase {
         }
 
         CameraConfig cameraConfig = getCamera().getExtendedConfig();
-        return cameraConfig.isExtensionEnabled()
-                || cameraConfig.getSessionProcessor(null) != null;
+        return cameraConfig.isExtensionEnabled();
     }
 
     /**
@@ -1388,11 +1386,6 @@ public final class ImageCapture extends UseCase {
         }
     }
 
-    private @Nullable SessionProcessor getSessionProcessor() {
-        CameraConfig cameraConfig = getCamera().getExtendedConfig();
-        return cameraConfig.getSessionProcessor(null);
-    }
-
     /**
      * {@inheritDoc}
      */
@@ -1548,12 +1541,9 @@ public final class ImageCapture extends UseCase {
      */
     private @Nullable PostviewSettings calculatePostviewSettings(int stillImageFormat,
             @NonNull Size targetResolution) {
-        SessionProcessor sessionProcessor = getSessionProcessor();
         CameraConfig cameraConfig = getCamera().getExtendedConfig();
         Map<Integer, List<Size>> formatSizesMap = null;
-        if (sessionProcessor != null) {
-            formatSizesMap = sessionProcessor.getSupportedPostviewSize(targetResolution);
-        } else if (cameraConfig.isExtensionEnabled() && cameraConfig.isPostviewSupported()) {
+        if (cameraConfig.isExtensionEnabled() && cameraConfig.isPostviewSupported()) {
             CameraExtensionCapabilities capabilities =
                     getCamera().getCameraInfoInternal().getCameraExtensionCapabilities(
                             cameraConfig.getExtensionMode());
@@ -1801,15 +1791,9 @@ public final class ImageCapture extends UseCase {
         }
 
         final CameraConfig config = camera.getExtendedConfig();
-        final SessionProcessor sessionProcessor = config.getSessionProcessor(null);
-        final Pair<Long, Long> latencyEstimate;
-        if (sessionProcessor != null) {
-            latencyEstimate = sessionProcessor.getRealtimeCaptureLatency();
-        } else if (config.isExtensionEnabled()) {
-            latencyEstimate = camera.getCameraControlInternal().getRealtimeCaptureLatency();
-        } else {
-            latencyEstimate = null;
-        }
+        final Pair<Long, Long> latencyEstimate = config.isExtensionEnabled()
+                ? camera.getCameraControlInternal().getRealtimeCaptureLatency()
+                : null;
         if (latencyEstimate == null) {
             return ImageCaptureLatencyEstimate.UNDEFINED_IMAGE_CAPTURE_LATENCY;
         }

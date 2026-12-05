@@ -33,7 +33,6 @@ import androidx.camera.core.TorchState
 import androidx.camera.testing.fakes.FakeCameraInfoInternal
 import androidx.camera.testing.impl.fakes.FakeCameraConfig
 import androidx.camera.testing.impl.fakes.FakeCameraExtensionCapabilities
-import androidx.camera.testing.impl.fakes.FakeSessionProcessor
 import com.google.common.truth.Truth.assertThat
 import org.junit.Assert.assertThrows
 import org.junit.Test
@@ -221,7 +220,7 @@ class AdapterCameraInfoTest {
     }
 
     @Test
-    fun getSupportedColorSpaces_withoutSessionProcessor_delegatesToCameraInfo() {
+    fun getSupportedColorSpaces_withoutExtension_delegatesToCameraInfo() {
         val fakeCameraInfo =
             FakeCameraInfoInternal().apply {
                 supportedDynamicRanges = setOf(DynamicRange.SDR, DynamicRange.HLG_10_BIT)
@@ -244,7 +243,7 @@ class AdapterCameraInfoTest {
     }
 
     @Test
-    fun getSupportedColorSpaces_withSessionProcessor_restrictsToSrgbOnSdrOnly() {
+    fun getSupportedColorSpaces_withExtensionMode_restrictsToSrgbOnSdrOnly() {
         val fakeCameraInfo =
             FakeCameraInfoInternal().apply {
                 supportedDynamicRanges = setOf(DynamicRange.SDR, DynamicRange.HLG_10_BIT)
@@ -254,7 +253,7 @@ class AdapterCameraInfoTest {
                 )
                 setSupportedColorSpaces(DynamicRange.HLG_10_BIT, setOf(ColorSpace.BT2020_HLG))
             }
-        val extensionConfig = FakeCameraConfig(sessionProcessor = FakeSessionProcessor())
+        val extensionConfig = FakeCameraConfig(extensionMode = CameraExtensionMode.BOKEH)
         val adapterCameraInfo = AdapterCameraInfo(fakeCameraInfo, extensionConfig)
 
         assertThat(adapterCameraInfo.getSupportedColorSpaces(DynamicRange.SDR))
@@ -284,7 +283,7 @@ class AdapterCameraInfoTest {
     }
 
     @Test
-    fun isUltraHighResolutionSensorSupported_returnsFalse_whenSessionProcessorConfigured() {
+    fun isUltraHighResolutionSensorSupported_returnsFalse_whenExtensionModeConfigured() {
         val cameraInfo =
             FakeCameraInfoInternal().apply {
                 setUltraHighResolutionSensorSupported(true)
@@ -293,35 +292,28 @@ class AdapterCameraInfoTest {
                     listOf(Size(8000, 6000)),
                 )
             }
-        val adapterCameraInfoWithSessionProcessor =
+        val adapterCameraInfoWithExtension =
             AdapterCameraInfo(
                 cameraInfo,
-                FakeCameraConfig(sessionProcessor = FakeSessionProcessor()),
+                FakeCameraConfig(extensionMode = CameraExtensionMode.BOKEH),
             )
 
-        assertThat(adapterCameraInfoWithSessionProcessor.isUltraHighResolutionSensorSupported)
-            .isFalse()
+        assertThat(adapterCameraInfoWithExtension.isUltraHighResolutionSensorSupported).isFalse()
         assertThat(
-                adapterCameraInfoWithSessionProcessor.getSupportedUltraHighResolutions(
-                    ImageFormat.JPEG
-                )
+                adapterCameraInfoWithExtension.getSupportedUltraHighResolutions(ImageFormat.JPEG)
             )
             .isEmpty()
 
-        val adapterCameraInfoWithoutSessionProcessor =
-            AdapterCameraInfo(cameraInfo, FakeCameraConfig())
-        assertThat(adapterCameraInfoWithoutSessionProcessor.isUltraHighResolutionSensorSupported)
-            .isTrue()
+        val adapterCameraInfoWithoutExtension = AdapterCameraInfo(cameraInfo, FakeCameraConfig())
+        assertThat(adapterCameraInfoWithoutExtension.isUltraHighResolutionSensorSupported).isTrue()
         assertThat(
-                adapterCameraInfoWithoutSessionProcessor.getSupportedUltraHighResolutions(
-                    ImageFormat.JPEG
-                )
+                adapterCameraInfoWithoutExtension.getSupportedUltraHighResolutions(ImageFormat.JPEG)
             )
             .containsExactly(Size(8000, 6000))
     }
 
     @Test
-    fun isUseCaseCombinationSupported_ultraHighResolutionWithSessionProcessor_returnsFalse() {
+    fun isUseCaseCombinationSupported_ultraHighResolutionWithExtensionMode_returnsFalse() {
         val cameraInfo =
             object : ForwardingCameraInfo(FakeCameraInfoInternal()) {
                 override fun isUseCaseCombinationSupported(
@@ -331,11 +323,9 @@ class AdapterCameraInfoTest {
                     cameraConfig: CameraConfig,
                 ): Boolean = true
             }
-        val adapterCameraInfo =
-            AdapterCameraInfo(
-                cameraInfo,
-                FakeCameraConfig(sessionProcessor = FakeSessionProcessor()),
-            )
+        val extensionConfig = FakeCameraConfig(extensionMode = CameraExtensionMode.BOKEH)
+        val adapterCameraInfo = AdapterCameraInfo(cameraInfo, extensionConfig)
+        val plainAdapterCameraInfo = AdapterCameraInfo(cameraInfo, FakeCameraConfig())
         val imageCapture = ImageCapture.Builder().build()
 
         assertThat(
@@ -352,6 +342,15 @@ class AdapterCameraInfoTest {
                     CameraMode.ULTRA_HIGH_RESOLUTION_CAMERA,
                     false,
                     CameraConfigs.defaultConfig(),
+                )
+            )
+            .isFalse()
+        assertThat(
+                plainAdapterCameraInfo.isUseCaseCombinationSupported(
+                    listOf(imageCapture),
+                    CameraMode.ULTRA_HIGH_RESOLUTION_CAMERA,
+                    false,
+                    extensionConfig,
                 )
             )
             .isFalse()
@@ -565,47 +564,6 @@ class AdapterCameraInfoTest {
         assertThat(operationsCalls).isEqualTo(1)
         assertThat(zoomRangeCalls).isEqualTo(1)
         assertThat(stabilizationModesCalls).isEqualTo(1)
-    }
-
-    @Test
-    fun sessionProcessorTakesPrecedenceOverExtensionMode_duringDualTransition() {
-        val fakeCameraInfo =
-            FakeCameraInfoInternal().apply {
-                setTorch(TorchState.ON)
-                setIsPreviewStabilizationSupported(true)
-                setIsFocusMeteringSupported(true)
-                supportedDynamicRanges = setOf(DynamicRange.SDR, DynamicRange.HLG_10_BIT)
-                setSupportedColorSpaces(
-                    DynamicRange.SDR,
-                    setOf(ColorSpace.SRGB, ColorSpace.DISPLAY_P3),
-                )
-                setSupportedColorSpaces(DynamicRange.HLG_10_BIT, setOf(ColorSpace.BT2020_HLG))
-                setCameraExtensionCapabilities(
-                    CameraExtensionMode.BOKEH,
-                    FakeCameraExtensionCapabilities(
-                        supportedCameraOperations = setOf(AdapterCameraInfo.CAMERA_OPERATION_ZOOM)
-                    ),
-                )
-            }
-        shadowOf(getMainLooper()).idle()
-        val sessionProcessor =
-            FakeSessionProcessor(
-                supportedCameraOperations = setOf(AdapterCameraInfo.CAMERA_OPERATION_TORCH)
-            )
-        val adapterCameraInfo =
-            AdapterCameraInfo(
-                fakeCameraInfo,
-                FakeCameraConfig(
-                    sessionProcessor = sessionProcessor,
-                    extensionMode = CameraExtensionMode.BOKEH,
-                ),
-            )
-
-        assertThat(adapterCameraInfo.extensionCapabilities).isNull()
-        assertThat(adapterCameraInfo.torchState.value).isEqualTo(TorchState.ON)
-        val zoomState = adapterCameraInfo.zoomState.value!!
-        assertThat(zoomState.minZoomRatio).isEqualTo(1.0f)
-        assertThat(zoomState.maxZoomRatio).isEqualTo(1.0f)
     }
 
     @Test

@@ -472,8 +472,7 @@ public final class CameraX {
                         mCameraRepository,
                         cameraCoordinator,
                         mDefaultConfigFactory,
-                        mStreamSpecsCalculator,
-                        appContext);
+                        mStreamSpecsCalculator);
                 for (CameraInternal camera : mCameraRepository.getCameras()) {
                     camera.getCameraInfoInternal().setCameraUseCaseAdapterProvider(
                             mCameraUseCaseAdapterProvider);

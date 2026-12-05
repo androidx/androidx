@@ -22,14 +22,12 @@ import androidx.camera.core.impl.CameraExtensionMode
 import androidx.camera.core.impl.Config
 import androidx.camera.core.impl.Identifier
 import androidx.camera.core.impl.OptionsBundle
-import androidx.camera.core.impl.SessionProcessor
 import androidx.camera.core.impl.UseCaseConfigFactory
 
 @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
 public class FakeCameraConfig
 @JvmOverloads
 constructor(
-    private val sessionProcessor: SessionProcessor? = null,
     private val postviewSupported: Boolean = false,
     private val captureProcessProgressSupported: Boolean = false,
     private val compatibilityId: Identifier = Identifier.create(Any()),
@@ -59,13 +57,5 @@ constructor(
 
     override fun getConfig(): Config {
         return OptionsBundle.emptyBundle()
-    }
-
-    override fun getSessionProcessor(valueIfMissing: SessionProcessor?): SessionProcessor? {
-        return sessionProcessor ?: valueIfMissing
-    }
-
-    override fun getSessionProcessor(): SessionProcessor {
-        return sessionProcessor!!
     }
 }

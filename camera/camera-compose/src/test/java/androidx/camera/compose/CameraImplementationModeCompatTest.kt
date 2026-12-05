@@ -25,12 +25,9 @@ import androidx.camera.core.Camera
 import androidx.camera.core.CameraInfo
 import androidx.camera.core.SurfaceRequest
 import androidx.camera.core.impl.CameraExtensionMode
-import androidx.camera.core.impl.Identifier
-import androidx.camera.core.impl.SessionProcessor
 import androidx.camera.testing.fakes.FakeCamera
 import androidx.camera.testing.fakes.FakeCameraInfoInternal
 import androidx.camera.testing.impl.fakes.FakeCameraConfig
-import androidx.camera.testing.impl.fakes.FakeSessionProcessor
 import androidx.camera.viewfinder.core.ImplementationMode
 import com.google.common.truth.Truth.assertThat
 import org.junit.Test
@@ -97,22 +94,6 @@ class CameraImplementationModeCompatTest {
     }
 
     @Test
-    @Config(sdk = [Build.VERSION_CODES.TIRAMISU])
-    fun chooseCompatibleMode_returnsExternal_whenSessionProcessorIsNotCamera2Extension_onApi33() {
-        val camera =
-            fakeCamera(
-                CameraInfo.IMPLEMENTATION_TYPE_CAMERA2,
-                isExtensionEnabled = true,
-                sessionProcessorType = SessionProcessor.TYPE_DEFAULT,
-            )
-        val mode = CameraImplementationModeCompat.chooseCompatibleMode(camera)
-
-        // Assert: The mode should remain EXTERNAL when the SessionProcessor doesn't create a
-        // Camera2 CameraExtensionSession.
-        assertThat(mode).isEqualTo(ImplementationMode.EXTERNAL)
-    }
-
-    @Test
     @Config(minSdk = Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
     fun chooseCompatibleMode_returnsExternal_whenExtensionEnabled_onApi34AndAbove() {
         val camera = fakeCamera(CameraInfo.IMPLEMENTATION_TYPE_CAMERA2, isExtensionEnabled = true)
@@ -164,26 +145,13 @@ class CameraImplementationModeCompatTest {
     private fun fakeCamera(
         implementationType: String,
         isExtensionEnabled: Boolean = false,
-        sessionProcessorType: Int = SessionProcessor.TYPE_CAMERA2_EXTENSION,
+        extensionMode: Int = CameraExtensionMode.BOKEH,
     ): Camera {
         val cameraInfo =
             FakeCameraInfoInternal().apply { setImplementationType(implementationType) }
         return FakeCamera(null, cameraInfo).apply {
             if (isExtensionEnabled) {
-                setExtendedConfig(
-                    FakeCameraConfig(
-                        FakeSessionProcessor(sessionProcessorType = sessionProcessorType),
-                        /* postviewSupported= */ false,
-                        /* captureProcessProgressSupported= */ false,
-                        Identifier.create(Any()),
-                        extensionMode =
-                            if (sessionProcessorType == SessionProcessor.TYPE_CAMERA2_EXTENSION) {
-                                CameraExtensionMode.BOKEH
-                            } else {
-                                CameraExtensionMode.NONE
-                            },
-                    )
-                )
+                setExtendedConfig(FakeCameraConfig(extensionMode = extensionMode))
             }
         }
     }

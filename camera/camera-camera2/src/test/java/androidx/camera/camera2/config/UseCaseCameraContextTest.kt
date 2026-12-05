@@ -220,7 +220,6 @@ class UseCaseCameraContextTest {
                     )
                 },
                 cameraStateAdapter = cameraStateAdapter,
-                sessionProcessor = null,
                 extensionMode = null,
             )
         val context = config.provideUseCaseCameraContext(cameraStateAdapter)
@@ -272,7 +271,6 @@ class UseCaseCameraContextTest {
                 cameraGraphConfigProvider = configProvider,
                 cameraGraphFactory = { FakeCameraGraph() },
                 cameraStateAdapter = cameraStateAdapter,
-                sessionProcessor = null,
                 extensionMode = 1,
             )
         val configNone = configBokeh1.copy(camera2ExtensionMode = null)

@@ -60,6 +60,8 @@ import androidx.camera.core.resolutionselector.ResolutionFilter
 import androidx.camera.core.resolutionselector.ResolutionSelector
 import androidx.camera.core.resolutionselector.ResolutionSelector.PREFER_HIGHER_RESOLUTION_OVER_CAPTURE_RATE
 import androidx.camera.core.resolutionselector.ResolutionStrategy
+import androidx.camera.extensions.ExtensionMode
+import androidx.camera.extensions.ExtensionsManager
 import androidx.camera.integration.core.util.CameraInfoUtil
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.testing.impl.AndroidUtil
@@ -69,7 +71,6 @@ import androidx.camera.testing.impl.ExtensionsUtil
 import androidx.camera.testing.impl.SurfaceTextureProvider
 import androidx.camera.testing.impl.WakelockEmptyActivityRule
 import androidx.camera.testing.impl.fakes.FakeLifecycleOwner
-import androidx.camera.testing.impl.fakes.FakeSessionProcessor
 import androidx.camera.video.Recorder
 import androidx.camera.video.VideoCapture
 import androidx.concurrent.futures.await
@@ -127,6 +128,14 @@ class PreviewTest(private val implName: String, private val cameraConfig: Camera
         private const val FRAMES_TO_VERIFY = 10
         private const val RESULT_TIMEOUT = 5000L
         private const val TOLERANCE = 0.1f
+        private val STANDARD_EXTENSION_MODES =
+            listOf(
+                ExtensionMode.BOKEH,
+                ExtensionMode.HDR,
+                ExtensionMode.NIGHT,
+                ExtensionMode.FACE_RETOUCH,
+                ExtensionMode.AUTO,
+            )
 
         @JvmStatic
         @Parameterized.Parameters(name = "{0}")
@@ -1455,88 +1464,148 @@ class PreviewTest(private val implName: String, private val cameraConfig: Camera
             )
         }
 
+    private fun findExtensionModeForPreviewStabilization(
+        extensionsManager: ExtensionsManager,
+        selector: CameraSelector,
+        supported: Boolean,
+    ): Int? {
+        val cameraInfo = cameraProvider.getCameraInfo(selector) as CameraInfoInternal
+        return STANDARD_EXTENSION_MODES.firstOrNull { mode ->
+            if (!extensionsManager.isExtensionAvailable(selector, mode)) {
+                return@firstOrNull false
+            }
+            // Null means "not reported"; AdapterCameraInfo then defers to the base camera,
+            // so only modes that explicitly report stabilization modes are deterministic.
+            val modes =
+                cameraInfo
+                    .getCameraExtensionCapabilities(mode)
+                    ?.getExtensionAvailableStabilizationModes() ?: return@firstOrNull false
+            modes.contains(
+                CameraCharacteristics.CONTROL_VIDEO_STABILIZATION_MODE_PREVIEW_STABILIZATION
+            ) == supported
+        }
+    }
+
+    @SdkSuppress(minSdkVersion = 35)
     @Test
     fun getPreviewCapabilitiesStabilizationSupportIsCorrect_whenNotSupportedInExtensions() {
+        ExtensionsUtil.assumeExtensionDeviceSupported(context)
+        assumeTrue(cameraProvider.hasCamera(CameraSelector.DEFAULT_BACK_CAMERA))
         assumeTrue(isPreviewStabilizationModeSupported(CameraSelector.DEFAULT_BACK_CAMERA))
-        val sessionProcessor =
-            FakeSessionProcessor(
-                extensionSpecificChars =
-                    listOf(
-                        android.util.Pair(
-                            CameraCharacteristics.CONTROL_AVAILABLE_VIDEO_STABILIZATION_MODES,
-                            intArrayOf(CameraCharacteristics.CONTROL_VIDEO_STABILIZATION_MODE_OFF),
-                        )
-                    )
+        val extensionsManager =
+            ExtensionsManager.getInstanceAsync(context, cameraProvider).get(10, TimeUnit.SECONDS)
+        try {
+            val extensionMode =
+                findExtensionModeForPreviewStabilization(
+                    extensionsManager,
+                    CameraSelector.DEFAULT_BACK_CAMERA,
+                    supported = false,
+                )
+            assumeTrue(
+                "No extension mode without preview stabilization support",
+                extensionMode != null,
             )
-        val cameraSelector =
-            ExtensionsUtil.getCameraSelectorWithSessionProcessor(
-                cameraProvider,
-                CameraSelector.DEFAULT_BACK_CAMERA,
-                sessionProcessor,
-            )
-        val capabilities =
-            Preview.getPreviewCapabilities(cameraProvider.getCameraInfo(cameraSelector))
+            val cameraSelector =
+                extensionsManager.getExtensionEnabledCameraSelector(
+                    CameraSelector.DEFAULT_BACK_CAMERA,
+                    extensionMode!!,
+                )
+            val capabilities =
+                Preview.getPreviewCapabilities(cameraProvider.getCameraInfo(cameraSelector))
 
-        assertThat(capabilities.isStabilizationSupported()).isFalse()
+            assertThat(capabilities.isStabilizationSupported()).isFalse()
+        } finally {
+            extensionsManager.shutdown().get(10, TimeUnit.SECONDS)
+        }
     }
 
+    // Note: on most hardware base preview stabilization is already supported if any extension
+    // supports it; AdapterCameraInfoTest covers the base=false / extension=true path
+    // deterministically.
+    @SdkSuppress(minSdkVersion = 35)
     @Test
     fun getPreviewCapabilitiesStabilizationSupportIsCorrect_whenSupportedInExtensions() {
+        ExtensionsUtil.assumeExtensionDeviceSupported(context)
+        assumeTrue(cameraProvider.hasCamera(CameraSelector.DEFAULT_BACK_CAMERA))
         assumeFalse(isPreviewStabilizationModeSupported(CameraSelector.DEFAULT_BACK_CAMERA))
-        val sessionProcessor =
-            FakeSessionProcessor(
-                extensionSpecificChars =
-                    listOf(
-                        android.util.Pair(
-                            CameraCharacteristics.CONTROL_AVAILABLE_VIDEO_STABILIZATION_MODES,
-                            intArrayOf(
-                                CameraCharacteristics
-                                    .CONTROL_VIDEO_STABILIZATION_MODE_PREVIEW_STABILIZATION
-                            ),
-                        )
-                    )
-            )
-        val cameraSelector =
-            ExtensionsUtil.getCameraSelectorWithSessionProcessor(
-                cameraProvider,
-                CameraSelector.DEFAULT_BACK_CAMERA,
-                sessionProcessor,
-            )
-        val capabilities =
-            Preview.getPreviewCapabilities(cameraProvider.getCameraInfo(cameraSelector))
+        val extensionsManager =
+            ExtensionsManager.getInstanceAsync(context, cameraProvider).get(10, TimeUnit.SECONDS)
+        try {
+            val extensionMode =
+                findExtensionModeForPreviewStabilization(
+                    extensionsManager,
+                    CameraSelector.DEFAULT_BACK_CAMERA,
+                    supported = true,
+                )
+            assumeTrue("No extension mode supports preview stabilization", extensionMode != null)
+            val cameraSelector =
+                extensionsManager.getExtensionEnabledCameraSelector(
+                    CameraSelector.DEFAULT_BACK_CAMERA,
+                    extensionMode!!,
+                )
+            val capabilities =
+                Preview.getPreviewCapabilities(cameraProvider.getCameraInfo(cameraSelector))
 
-        assertThat(capabilities.isStabilizationSupported()).isTrue()
+            assertThat(capabilities.isStabilizationSupported()).isTrue()
+        } finally {
+            extensionsManager.shutdown().get(10, TimeUnit.SECONDS)
+        }
     }
 
+    @SdkSuppress(minSdkVersion = 35)
     @Test
     fun previewStabilizationCanBeSet_whenSupportedInExtensions() = runBlocking {
+        ExtensionsUtil.assumeExtensionDeviceSupported(context)
+        assumeTrue(cameraProvider.hasCamera(CameraSelector.DEFAULT_BACK_CAMERA))
         assumeTrue(isPreviewStabilizationModeSupported(CameraSelector.DEFAULT_BACK_CAMERA))
-        val sessionProcessor =
-            FakeSessionProcessor(
-                extensionSpecificChars =
-                    listOf(
-                        android.util.Pair(
-                            CameraCharacteristics.CONTROL_AVAILABLE_VIDEO_STABILIZATION_MODES,
-                            intArrayOf(
-                                CameraCharacteristics
-                                    .CONTROL_VIDEO_STABILIZATION_MODE_PREVIEW_STABILIZATION
-                            ),
-                        )
+        val extensionsManager =
+            ExtensionsManager.getInstanceAsync(context, cameraProvider).get(10, TimeUnit.SECONDS)
+        try {
+            val cameraInfo =
+                cameraProvider.getCameraInfo(CameraSelector.DEFAULT_BACK_CAMERA)
+                    as CameraInfoInternal
+            val extensionMode = STANDARD_EXTENSION_MODES.firstOrNull { mode ->
+                if (
+                    !extensionsManager.isExtensionAvailable(
+                        CameraSelector.DEFAULT_BACK_CAMERA,
+                        mode,
                     )
+                ) {
+                    return@firstOrNull false
+                }
+                val caps =
+                    cameraInfo.getCameraExtensionCapabilities(mode) ?: return@firstOrNull false
+                val modes =
+                    caps.getExtensionAvailableStabilizationModes() ?: return@firstOrNull false
+                modes.contains(
+                    CameraCharacteristics.CONTROL_VIDEO_STABILIZATION_MODE_PREVIEW_STABILIZATION
+                ) &&
+                    caps
+                        .getAvailableCaptureRequestKeys()
+                        .contains(CaptureRequest.CONTROL_VIDEO_STABILIZATION_MODE) &&
+                    caps
+                        .getAvailableCaptureResultKeys()
+                        .contains(CaptureResult.CONTROL_VIDEO_STABILIZATION_MODE)
+            }
+            assumeTrue(
+                "No extension mode supports preview stabilization request/result keys",
+                extensionMode != null,
             )
-        val cameraSelectorWithExtensions =
-            ExtensionsUtil.getCameraSelectorWithSessionProcessor(
-                cameraProvider,
-                CameraSelector.DEFAULT_BACK_CAMERA,
-                sessionProcessor,
-            )
+            val cameraSelectorWithExtensions =
+                extensionsManager.getExtensionEnabledCameraSelector(
+                    CameraSelector.DEFAULT_BACK_CAMERA,
+                    extensionMode!!,
+                )
 
-        val previewBuilder = Preview.Builder().setPreviewStabilizationEnabled(true)
-        verifyVideoStabilizationModeInResultAndFramesAvailable(
-            cameraSelector = cameraSelectorWithExtensions,
-            previewBuilder = previewBuilder,
-            expectedMode = CaptureResult.CONTROL_VIDEO_STABILIZATION_MODE_PREVIEW_STABILIZATION,
-        )
+            val previewBuilder = Preview.Builder().setPreviewStabilizationEnabled(true)
+            verifyVideoStabilizationModeInResultAndFramesAvailable(
+                cameraSelector = cameraSelectorWithExtensions,
+                previewBuilder = previewBuilder,
+                expectedMode = CaptureResult.CONTROL_VIDEO_STABILIZATION_MODE_PREVIEW_STABILIZATION,
+            )
+        } finally {
+            extensionsManager.shutdown().get(10, TimeUnit.SECONDS)
+        }
     }
 
     @Test

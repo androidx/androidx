@@ -37,7 +37,6 @@ import androidx.camera.core.UseCase;
 import androidx.camera.core.ZoomState;
 import androidx.camera.core.impl.utils.CameraExtensionOperations;
 import androidx.camera.core.impl.utils.LiveDataUtil;
-import androidx.camera.core.impl.utils.SessionProcessorUtil;
 import androidx.camera.core.internal.ImmutableZoomState;
 import androidx.core.math.MathUtils;
 import androidx.core.util.Preconditions;
@@ -80,7 +79,6 @@ public class AdapterCameraInfo extends ForwardingCameraInfo implements UnsafeWra
     }
 
     private final CameraInfoInternal mCameraInfo;
-    private final @Nullable SessionProcessor mSessionProcessor;
     private final int mExtensionMode;
     private final @Nullable CameraExtensionCapabilities mExtensionCapabilities;
     private boolean mIsPostviewSupported = false;
@@ -101,10 +99,8 @@ public class AdapterCameraInfo extends ForwardingCameraInfo implements UnsafeWra
         super(cameraInfo);
         mCameraInfo = cameraInfo;
         mCameraConfig = cameraConfig;
-        mSessionProcessor = cameraConfig.getSessionProcessor(null);
         mExtensionMode = cameraConfig.getExtensionMode();
-        mExtensionCapabilities = (mSessionProcessor == null
-                && CameraExtensionMode.isExtensionEnabled(mExtensionMode))
+        mExtensionCapabilities = CameraExtensionMode.isExtensionEnabled(mExtensionMode)
                 ? cameraInfo.getCameraExtensionCapabilities(mExtensionMode)
                 : null;
         if (mExtensionCapabilities != null) {
@@ -225,13 +221,6 @@ public class AdapterCameraInfo extends ForwardingCameraInfo implements UnsafeWra
     }
 
     /**
-     * Returns the session processor associated with the AdapterCameraInfo.
-     */
-    public @Nullable SessionProcessor getSessionProcessor() {
-        return mSessionProcessor;
-    }
-
-    /**
      * Returns the {@link CameraExtensionMode} associated with this {@link AdapterCameraInfo}.
      */
     public int getExtensionMode() {
@@ -246,15 +235,11 @@ public class AdapterCameraInfo extends ForwardingCameraInfo implements UnsafeWra
         return mExtensionCapabilities;
     }
 
-    private boolean isExtensionOrSessionProcessorActive() {
-        return mSessionProcessor != null
-                || CameraExtensionMode.isExtensionEnabled(mExtensionMode);
+    private boolean isExtensionEnabled() {
+        return CameraExtensionMode.isExtensionEnabled(mExtensionMode);
     }
 
     private boolean isOperationSupported(@CameraOperation int... operations) {
-        if (mSessionProcessor != null) {
-            return SessionProcessorUtil.isOperationSupported(mSessionProcessor, operations);
-        }
         if (CameraExtensionMode.isExtensionEnabled(mExtensionMode)) {
             return mExtensionCapabilities != null
                     && CameraExtensionOperations.isOperationSupported(
@@ -264,9 +249,6 @@ public class AdapterCameraInfo extends ForwardingCameraInfo implements UnsafeWra
     }
 
     private @Nullable Range<Float> getExtensionZoomRange() {
-        if (mSessionProcessor != null) {
-            return mSessionProcessor.getExtensionZoomRange();
-        }
         if (CameraExtensionMode.isExtensionEnabled(mExtensionMode)) {
             return mExtensionCapabilities != null
                     ? mExtensionCapabilities.getExtensionZoomRange()
@@ -276,9 +258,6 @@ public class AdapterCameraInfo extends ForwardingCameraInfo implements UnsafeWra
     }
 
     private int @Nullable [] getExtensionAvailableStabilizationModes() {
-        if (mSessionProcessor != null) {
-            return mSessionProcessor.getExtensionAvailableStabilizationModes();
-        }
         if (CameraExtensionMode.isExtensionEnabled(mExtensionMode)) {
             return mExtensionCapabilities != null
                     ? mExtensionCapabilities.getExtensionAvailableStabilizationModes()
@@ -362,7 +341,7 @@ public class AdapterCameraInfo extends ForwardingCameraInfo implements UnsafeWra
                     /* minZoomRatio */ 1f, /* linearZoom*/ 0f));
         }
 
-        if (isExtensionOrSessionProcessorActive()) {
+        if (isExtensionEnabled()) {
             ZoomState zoomState = mCameraInfo.getZoomState().getValue();
             final Range<Float> extensionsZoomRange = getExtensionZoomRange();
             if (extensionsZoomRange != null
@@ -419,10 +398,7 @@ public class AdapterCameraInfo extends ForwardingCameraInfo implements UnsafeWra
     @Override
     public boolean isFocusMeteringSupported(@NonNull FocusMeteringAction action) {
         FocusMeteringAction modifiedAction;
-        if (mSessionProcessor != null) {
-            modifiedAction = SessionProcessorUtil.getModifiedFocusMeteringAction(
-                    mSessionProcessor, action);
-        } else if (CameraExtensionMode.isExtensionEnabled(mExtensionMode)) {
+        if (CameraExtensionMode.isExtensionEnabled(mExtensionMode)) {
             modifiedAction = mExtensionCapabilities != null
                     ? CameraExtensionOperations.getModifiedFocusMeteringAction(
                             mExtensionCapabilities, action)
@@ -465,8 +441,8 @@ public class AdapterCameraInfo extends ForwardingCameraInfo implements UnsafeWra
 
     @Override
     public boolean isVideoStabilizationSupported() {
-        if (isExtensionOrSessionProcessorActive()) {
-            if (mSessionProcessor == null && mExtensionCapabilities == null) {
+        if (isExtensionEnabled()) {
+            if (mExtensionCapabilities == null) {
                 return false;
             }
             int[] stabilizationModes = getExtensionAvailableStabilizationModes();
@@ -484,8 +460,8 @@ public class AdapterCameraInfo extends ForwardingCameraInfo implements UnsafeWra
 
     @Override
     public boolean isPreviewStabilizationSupported() {
-        if (isExtensionOrSessionProcessorActive()) {
-            if (mSessionProcessor == null && mExtensionCapabilities == null) {
+        if (isExtensionEnabled()) {
+            if (mExtensionCapabilities == null) {
                 return false;
             }
             int[] stabilizationModes = getExtensionAvailableStabilizationModes();
@@ -503,7 +479,7 @@ public class AdapterCameraInfo extends ForwardingCameraInfo implements UnsafeWra
 
     @Override
     public @NonNull Set<ColorSpace> getSupportedColorSpaces(@NonNull DynamicRange dynamicRange) {
-        if (isExtensionOrSessionProcessorActive()) {
+        if (isExtensionEnabled()) {
             if (DynamicRanges.canResolve(dynamicRange, Collections.singleton(DynamicRange.SDR))) {
                 return Collections.singleton(ColorSpace.SRGB);
             }
@@ -514,7 +490,7 @@ public class AdapterCameraInfo extends ForwardingCameraInfo implements UnsafeWra
 
     @Override
     public boolean isUltraHighResolutionSensorSupported() {
-        if (isExtensionOrSessionProcessorActive() || mPhysicalCameraId != null) {
+        if (isExtensionEnabled() || mPhysicalCameraId != null) {
             return false;
         }
         return super.isUltraHighResolutionSensorSupported();
@@ -522,7 +498,7 @@ public class AdapterCameraInfo extends ForwardingCameraInfo implements UnsafeWra
 
     @Override
     public @NonNull List<Size> getSupportedUltraHighResolutions(int imageFormat) {
-        if (isExtensionOrSessionProcessorActive() || mPhysicalCameraId != null) {
+        if (isExtensionEnabled() || mPhysicalCameraId != null) {
             return Collections.emptyList();
         }
         return super.getSupportedUltraHighResolutions(imageFormat);
@@ -539,9 +515,8 @@ public class AdapterCameraInfo extends ForwardingCameraInfo implements UnsafeWra
     public boolean isUseCaseCombinationSupported(@NonNull List<@NonNull UseCase> useCases,
             int cameraMode, boolean isFeatureComboInvocation,
             @NonNull CameraConfig cameraConfig) {
-        if ((isExtensionOrSessionProcessorActive()
+        if ((isExtensionEnabled()
                 || cameraConfig.isExtensionEnabled()
-                || cameraConfig.getSessionProcessor(null) != null
                 || mPhysicalCameraId != null)
                 && cameraMode == CameraMode.ULTRA_HIGH_RESOLUTION_CAMERA) {
             return false;

@@ -106,7 +106,6 @@ class TestUseCaseCamera(
                 cameraStateAdapter = cameraStateAdapter,
                 sessionConfigAdapter = sessionConfigAdapter,
                 extensionMode = null,
-                sessionProcessor = null,
             )
         useCaseCameraContext = useCaseCameraConfig.provideUseCaseCameraContext(cameraStateAdapter)
         sessionConfigAdapter.getValidSessionConfigOrNull()?.let { sessionConfig ->

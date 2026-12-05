@@ -25,7 +25,6 @@ import androidx.camera.core.ImageCapture;
 import androidx.camera.core.ImageCaptureException;
 import androidx.camera.core.UseCase;
 import androidx.camera.core.impl.utils.CameraExtensionOperations;
-import androidx.camera.core.impl.utils.SessionProcessorUtil;
 import androidx.camera.core.impl.utils.futures.Futures;
 
 import com.google.common.util.concurrent.ListenableFuture;
@@ -36,14 +35,11 @@ import org.jspecify.annotations.Nullable;
 import java.util.List;
 
 /**
- * A {@link CameraControlInternal} whose capabilities can be restricted by the associated
- * {@link SessionProcessor}. Only the camera operations that can be retrieved from
- * {@link SessionProcessor#getSupportedCameraOperations()} can be supported by the
- * AdapterCameraControl.
+ * A {@link CameraControlInternal} whose capabilities can be restricted by the active extension
+ * mode and its {@link CameraExtensionCapabilities}.
  */
 public class AdapterCameraControl extends ForwardingCameraControl {
     private final CameraControlInternal mCameraControl;
-    private final @Nullable SessionProcessor mSessionProcessor;
     private final int mExtensionMode;
     private final @Nullable CameraExtensionCapabilities mExtensionCapabilities;
     private volatile @Nullable EnabledUseCasesHandler mEnabledUseCasesHandler;
@@ -65,18 +61,6 @@ public class AdapterCameraControl extends ForwardingCameraControl {
     }
 
     /**
-     * Creates the restricted version of the given {@link CameraControlInternal}.
-     */
-    public AdapterCameraControl(@NonNull CameraControlInternal cameraControl,
-            @Nullable SessionProcessor sessionProcessor) {
-        super(cameraControl);
-        mCameraControl = cameraControl;
-        mSessionProcessor = sessionProcessor;
-        mExtensionMode = CameraExtensionMode.NONE;
-        mExtensionCapabilities = null;
-    }
-
-    /**
      * Creates the restricted version of the given {@link CameraControlInternal} configured from
      * {@link CameraConfig} and {@link CameraExtensionCapabilities}.
      */
@@ -85,7 +69,6 @@ public class AdapterCameraControl extends ForwardingCameraControl {
             @NonNull CameraConfig cameraConfig) {
         super(cameraControl);
         mCameraControl = cameraControl;
-        mSessionProcessor = cameraConfig.getSessionProcessor(null);
         mExtensionMode = cameraConfig.getExtensionMode();
         mExtensionCapabilities = extensionCapabilities;
     }
@@ -96,13 +79,6 @@ public class AdapterCameraControl extends ForwardingCameraControl {
     @Override
     public @NonNull CameraControlInternal getImplementation() {
         return mCameraControl;
-    }
-
-    /**
-     * Returns the {@link SessionProcessor} associated with the AdapterCameraControl.
-     */
-    public @Nullable SessionProcessor getSessionProcessor() {
-        return mSessionProcessor;
     }
 
     /**
@@ -119,15 +95,7 @@ public class AdapterCameraControl extends ForwardingCameraControl {
         return CameraExtensionMode.isExtensionEnabled(mExtensionMode);
     }
 
-    private boolean isExtensionOrSessionProcessorActive() {
-        return mSessionProcessor != null
-                || CameraExtensionMode.isExtensionEnabled(mExtensionMode);
-    }
-
     private boolean isOperationSupported(@AdapterCameraInfo.CameraOperation int... operations) {
-        if (mSessionProcessor != null) {
-            return SessionProcessorUtil.isOperationSupported(mSessionProcessor, operations);
-        }
         if (CameraExtensionMode.isExtensionEnabled(mExtensionMode)) {
             return mExtensionCapabilities != null
                     && CameraExtensionOperations.isOperationSupported(
@@ -137,9 +105,6 @@ public class AdapterCameraControl extends ForwardingCameraControl {
     }
 
     private @Nullable Range<Float> getExtensionZoomRange() {
-        if (mSessionProcessor != null) {
-            return mSessionProcessor.getExtensionZoomRange();
-        }
         if (CameraExtensionMode.isExtensionEnabled(mExtensionMode)) {
             return mExtensionCapabilities != null
                     ? mExtensionCapabilities.getExtensionZoomRange()
@@ -155,16 +120,6 @@ public class AdapterCameraControl extends ForwardingCameraControl {
 
     @Override
     public void setExtensionStrength(int extensionMode, @IntRange(from = 0, to = 100) int strength) {
-        if (mSessionProcessor != null) {
-            if (CameraExtensionMode.isExtensionEnabled(extensionMode)
-                    && (!isExtensionEnabled() || mExtensionMode == extensionMode)
-                    && SessionProcessorUtil.isOperationSupported(
-                            mSessionProcessor,
-                            AdapterCameraInfo.CAMERA_OPERATION_EXTENSION_STRENGTH)) {
-                mCameraControl.setExtensionStrength(extensionMode, strength);
-            }
-            return;
-        }
         if (!isExtensionEnabled()
                 || mExtensionMode != extensionMode
                 || mExtensionCapabilities == null
@@ -187,10 +142,7 @@ public class AdapterCameraControl extends ForwardingCameraControl {
     public @NonNull ListenableFuture<FocusMeteringResult> startFocusAndMetering(
             @NonNull FocusMeteringAction action) {
         FocusMeteringAction modifiedAction;
-        if (mSessionProcessor != null) {
-            modifiedAction = SessionProcessorUtil.getModifiedFocusMeteringAction(
-                    mSessionProcessor, action);
-        } else if (CameraExtensionMode.isExtensionEnabled(mExtensionMode)) {
+        if (CameraExtensionMode.isExtensionEnabled(mExtensionMode)) {
             modifiedAction = mExtensionCapabilities != null
                     ? CameraExtensionOperations.getModifiedFocusMeteringAction(
                             mExtensionCapabilities, action)
@@ -218,7 +170,7 @@ public class AdapterCameraControl extends ForwardingCameraControl {
                     new IllegalStateException("Zoom is not supported"));
         }
 
-        if (isExtensionOrSessionProcessorActive()) {
+        if (isExtensionEnabled()) {
             Range<Float> extensionZoomRange = getExtensionZoomRange();
             if (extensionZoomRange != null
                     && (ratio < extensionZoomRange.getLower()
@@ -239,7 +191,7 @@ public class AdapterCameraControl extends ForwardingCameraControl {
                     new IllegalStateException("Zoom is not supported"));
         }
 
-        if (isExtensionOrSessionProcessorActive()) {
+        if (isExtensionEnabled()) {
             Range<Float> extensionZoomRange = getExtensionZoomRange();
             if (extensionZoomRange == null) {
                 return mCameraControl.setLinearZoom(linearZoom);

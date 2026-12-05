@@ -21,15 +21,14 @@ import android.hardware.camera2.CameraCaptureSession
 import androidx.camera.camera2.compat.quirk.Device.isSamsungDevice
 import androidx.camera.camera2.compat.quirk.Device.isXiaomiDevice
 import androidx.camera.core.impl.Quirk
-import androidx.camera.core.impl.SessionProcessor
 
 /**
- * A quirk to not abort captures on stop during [SessionProcessor] sessions on certain platforms.
+ * A quirk to not abort captures on stop during extension sessions on certain platforms.
  *
  * QuirkSummary
  * - Bug Id: 325088903
  * - Description: When stopping a capture session, calling [CameraCaptureSession.abortCaptures] may
- *   cause [SessionProcessor.deInitSession] to hang indefinitely. By default, CameraPipe aborts
+ *   cause extension session de-initialization to hang indefinitely. By default, CameraPipe aborts
  *   captures on stop to speed up switching between capture sessions. With this quirk, this behavior
  *   is disabled on devices from selected vendors.
  * - Device(s): Devices on devices from selected vendors.

@@ -146,7 +146,6 @@ class UseCaseCameraRealtimeLatencyTest {
             UseCaseCameraImpl(
                 useCaseCameraContext = context,
                 threads = threads,
-                sessionProcessor = null,
                 requestControl = requestControl,
                 useCaseSurfaceManagerProvider = Provider { surfaceManager },
                 sessionConfigAdapterProvider = Provider { sessionConfigAdapter },
@@ -235,7 +234,6 @@ class UseCaseCameraRealtimeLatencyTest {
             UseCaseCameraImpl(
                 useCaseCameraContext = context,
                 threads = threads,
-                sessionProcessor = null,
                 requestControl = FakeUseCaseCameraRequestControl(),
                 useCaseSurfaceManagerProvider = Provider { surfaceManager },
                 sessionConfigAdapterProvider = Provider { SessionConfigAdapter(listOf(useCase)) },

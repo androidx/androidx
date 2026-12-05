@@ -52,7 +52,6 @@ import androidx.camera.core.impl.Config
 import androidx.camera.core.impl.EncoderProfilesProvider
 import androidx.camera.core.impl.ResolvedStreamInfo
 import androidx.camera.core.impl.SessionConfig.ValidatingBuilder
-import androidx.camera.core.impl.SessionProcessor
 import androidx.camera.core.impl.StreamSpec
 import androidx.camera.core.impl.StreamSpec.FRAME_RATE_RANGE_UNSPECIFIED
 import androidx.camera.core.impl.SurfaceConfig
@@ -116,29 +115,12 @@ constructor(
 ) {
     private val lock = Any()
 
-    internal var sessionProcessor: SessionProcessor? = null
-        get() =
-            synchronized(lock) {
-                return field
-            }
-        set(value) = synchronized(lock) { field = value }
-
     internal var extensionMode: Int = CameraExtensionMode.NONE
         get() =
             synchronized(lock) {
                 return field
             }
         set(value) = synchronized(lock) { field = value }
-
-    internal fun setExtendedConfig(
-        sessionProcessor: SessionProcessor?,
-        extensionMode: Int,
-    ) {
-        synchronized(lock) {
-            this.sessionProcessor = sessionProcessor
-            this.extensionMode = extensionMode
-        }
-    }
 
     internal fun setExtensionStrength(
         extensionMode: Int,
@@ -569,25 +551,9 @@ constructor(
                 }
         }
 
-        val currentSessionProcessor = sessionProcessor
         val currentExtensionMode = extensionMode
         val camera2ExtensionMode: Int?
-        if (currentSessionProcessor != null) {
-            camera2ExtensionMode =
-                currentSessionProcessor.implementationType?.let { implType ->
-                    if (implType.first == SessionProcessor.TYPE_CAMERA2_EXTENSION) {
-                        implType.second
-                    } else {
-                        null
-                    }
-                }
-            // Enables extensions with the Camera2 Extensions approach if extension mode is
-            // requested.
-            if (camera2ExtensionMode != null) {
-                Camera2Logger.debug { "Setting up UseCaseManager with OperatingMode.EXTENSION" }
-                currentSessionProcessor.initSession(cameraInfoInternal.get(), null)
-            }
-        } else if (CameraExtensionMode.isExtensionEnabled(currentExtensionMode)) {
+        if (CameraExtensionMode.isExtensionEnabled(currentExtensionMode)) {
             camera2ExtensionMode =
                 if (Build.VERSION.SDK_INT >= CameraExtensionMode.MINIMUM_SUPPORTED_API_LEVEL) {
                     ExtensionModeConverter.toCamera2Mode(currentExtensionMode)
@@ -624,7 +590,6 @@ constructor(
             sessionConfigAdapter = sessionConfigAdapter,
             cameraGraphFactory = defaultCameraGraphFactory,
             cameraStateAdapter = cameraStateAdapter,
-            sessionProcessor = sessionProcessor,
             extensionMode = extensionMode,
         )
     }
@@ -662,7 +627,6 @@ constructor(
                 }
             }
         }
-        sessionProcessor?.deInitSession()
         deferredUseCaseCameraConfig = null
     }
 

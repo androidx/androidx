@@ -60,10 +60,7 @@ public object FastSwitchSupportChecker {
         if (DeviceQuirks.get(FastSessionSwitchDisablerQuirk::class.java) != null) {
             return false
         }
-        if (
-            cameraInfo is AdapterCameraInfo &&
-                (cameraInfo.cameraConfig.isExtensionEnabled || cameraInfo.sessionProcessor != null)
-        ) {
+        if (cameraInfo is AdapterCameraInfo && cameraInfo.cameraConfig.isExtensionEnabled) {
             return false
         }
         if (sessionConfig.cameraFilter != null) {

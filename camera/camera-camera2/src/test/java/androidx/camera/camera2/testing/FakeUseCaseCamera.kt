@@ -97,7 +97,6 @@ class FakeUseCaseCameraComponentBuilder : UseCaseCameraComponent.Builder {
             cameraStateAdapter = cameraStateAdapter,
             sessionConfigAdapter = sessionConfigAdapter,
             extensionMode = null,
-            sessionProcessor = null,
         )
 
     override fun config(config: UseCaseCameraConfig): UseCaseCameraComponent.Builder {
@@ -125,7 +124,6 @@ class FakeUseCaseCameraComponent(
     }
 
     override fun getUseCaseCameraContext(): UseCaseCameraContext {
-        // TODO: Implement this properly once we need to use it with SessionProcessor enabled.
         return useCaseCameraContext
     }
 

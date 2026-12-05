@@ -18,9 +18,7 @@ package androidx.camera.view.internal.compat.quirk
 
 import android.os.Build
 import androidx.camera.core.impl.CameraExtensionMode
-import androidx.camera.core.impl.SessionProcessor
 import androidx.camera.testing.impl.fakes.FakeCameraConfig
-import androidx.camera.testing.impl.fakes.FakeSessionProcessor
 import com.google.common.truth.Truth.assertThat
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -50,33 +48,7 @@ class SurfaceViewNotSupportedInExtensionSessionQuirkTest {
     }
 
     @Test
-    fun isSurfaceViewNotSupported_returnsTrue_whenCamera2ExtensionSessionProcessorPresent() {
-        val quirk = SurfaceViewNotSupportedInExtensionSessionQuirk()
-        val cameraConfig =
-            FakeCameraConfig(
-                sessionProcessor =
-                    FakeSessionProcessor(
-                        sessionProcessorType = SessionProcessor.TYPE_CAMERA2_EXTENSION
-                    )
-            )
-
-        assertThat(quirk.isSurfaceViewNotSupported(cameraConfig)).isTrue()
-    }
-
-    @Test
-    fun isSurfaceViewNotSupported_returnsFalse_whenNonCamera2ExtensionSessionProcessorPresent() {
-        val quirk = SurfaceViewNotSupportedInExtensionSessionQuirk()
-        val cameraConfig =
-            FakeCameraConfig(
-                sessionProcessor =
-                    FakeSessionProcessor(sessionProcessorType = SessionProcessor.TYPE_DEFAULT)
-            )
-
-        assertThat(quirk.isSurfaceViewNotSupported(cameraConfig)).isFalse()
-    }
-
-    @Test
-    fun isSurfaceViewNotSupported_returnsFalse_whenSessionProcessorAbsent() {
+    fun isSurfaceViewNotSupported_returnsFalse_whenExtensionDisabled() {
         val quirk = SurfaceViewNotSupportedInExtensionSessionQuirk()
         val cameraConfig = FakeCameraConfig()
 

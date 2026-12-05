@@ -30,7 +30,6 @@ import androidx.camera.core.ImageCapture
 import androidx.camera.core.UseCase
 import androidx.camera.core.imagecapture.CameraCapturePipeline
 import androidx.camera.core.impl.Config
-import androidx.camera.core.impl.SessionProcessor
 import dagger.Binds
 import dagger.Module
 import java.util.concurrent.CancellationException
@@ -86,7 +85,6 @@ public class UseCaseCameraImpl
 constructor(
     private val useCaseCameraContext: UseCaseCameraContext,
     private val threads: UseCaseThreads,
-    private val sessionProcessor: SessionProcessor?,
     override val requestControl: UseCaseCameraRequestControl,
     private val useCaseSurfaceManagerProvider: Provider<UseCaseSurfaceManager>,
     private val sessionConfigAdapterProvider: Provider<SessionConfigAdapter>,
@@ -101,7 +99,7 @@ constructor(
     private val closed = atomic(false)
     private val isExtensionRealtimeSupported: Boolean
         get() =
-            (useCaseCameraContext.isExtensionSession || sessionProcessor != null) &&
+            useCaseCameraContext.isExtensionSession &&
                 Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE
 
     @Volatile private var realtimeLatencyTarget: RealtimeLatencyTarget? = null
@@ -132,7 +130,7 @@ constructor(
 
             val surfaces = useCaseCameraContext.surfaceToStreamMap
 
-            // Calculate stream ID for extension realtime latency or session processor
+            // Calculate stream ID for extension realtime latency
             val stillCaptureStreamId =
                 if (isExtensionRealtimeSupported) {
                     findStillCaptureStreamId()
@@ -157,15 +155,12 @@ constructor(
                 }
             }
 
-            // Update Session Processor and native realtime latency target
+            // Update native realtime latency target
             if (!closed.value && stillCaptureStreamId != null) {
                 realtimeLatencyTarget = RealtimeLatencyTarget(stillCaptureStreamId, graph)
                 if (closed.value) {
                     realtimeLatencyTarget = null
                 }
-            }
-            if (!closed.value) {
-                setCaptureSessionRequestProcessor()
             }
         }
     }
@@ -182,19 +177,6 @@ constructor(
         return useCaseCameraContext
             .getStreamIdsFromSurfaces(listOf(stillCaptureSurface))
             .firstOrNull()
-    }
-
-    private fun setCaptureSessionRequestProcessor() {
-        sessionProcessor?.setCaptureSessionRequestProcessor(
-            object : SessionProcessor.CaptureSessionRequestProcessor {
-                override fun getRealtimeStillCaptureLatency(): Pair<Long, Long>? =
-                    this@UseCaseCameraImpl.getRealtimeStillCaptureLatency()
-
-                override fun setExtensionStrength(strength: Int) {
-                    this@UseCaseCameraImpl.setExtensionStrength(strength)
-                }
-            }
-        )
     }
 
     override fun getRealtimeStillCaptureLatency(): Pair<Long, Long>? {
@@ -238,7 +220,6 @@ constructor(
             requestControl.close()
             threads.confineLaunch {
                 Camera2Logger.debug { "Closing $this" }
-                sessionProcessor?.setCaptureSessionRequestProcessor(null)
                 useCaseCameraContext.closeGraph()
                 useCaseSurfaceManager.stopAsync().await()
             }

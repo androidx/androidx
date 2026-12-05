@@ -31,7 +31,6 @@ import androidx.camera.core.impl.CameraInfoInternal
 import androidx.camera.core.impl.CameraInternal
 import androidx.camera.core.impl.Config
 import androidx.camera.core.impl.Observable
-import androidx.camera.core.impl.SessionProcessor
 import androidx.camera.core.impl.utils.futures.Futures
 import com.google.common.util.concurrent.ListenableFuture
 import javax.inject.Inject
@@ -58,7 +57,6 @@ constructor(
     private var coreCameraConfig: androidx.camera.core.impl.CameraConfig =
         CameraConfigs.defaultConfig()
     private val debugId = cameraAdapterIds.incrementAndGet()
-    private var sessionProcessor: SessionProcessor? = null
     private val isRemoved = atomic(false)
 
     init {
@@ -161,8 +159,7 @@ constructor(
 
     override fun setExtendedConfig(cameraConfig: androidx.camera.core.impl.CameraConfig?) {
         coreCameraConfig = cameraConfig ?: CameraConfigs.defaultConfig()
-        sessionProcessor = cameraConfig?.getSessionProcessor(null)
-        useCaseManager.setExtendedConfig(sessionProcessor, coreCameraConfig.extensionMode)
+        useCaseManager.extensionMode = coreCameraConfig.extensionMode
     }
 
     /**

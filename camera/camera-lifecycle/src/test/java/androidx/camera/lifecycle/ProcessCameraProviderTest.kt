@@ -42,7 +42,6 @@ import androidx.camera.core.impl.CameraExtensionMode
 import androidx.camera.core.impl.CameraFactory
 import androidx.camera.core.impl.CameraFactory.Provider
 import androidx.camera.core.impl.CameraInfoInternal
-import androidx.camera.core.impl.ExtendedCameraConfigProviderStore
 import androidx.camera.core.impl.ForwardingCameraInfo
 import androidx.camera.core.impl.Identifier
 import androidx.camera.core.impl.MutableOptionsBundle
@@ -554,7 +553,7 @@ class ProcessCameraProviderTest {
 
         provider = initCameraProvider(logicalBack0, logicalBack2)
 
-        // Custom filter with custom identifier, simulating extension or vendor filter
+        // Custom filter implementing CameraConfigProviderFilter, simulating extension/vendor filter
         val testIdentifier = Identifier.create("test-custom-filter-id")
         val fakeCameraConfig =
             object : CameraConfig {
@@ -563,17 +562,21 @@ class ProcessCameraProviderTest {
 
                 override fun getCompatibilityId(): Identifier = testIdentifier
             }
-        ExtendedCameraConfigProviderStore.addConfig(testIdentifier) { _, _ -> fakeCameraConfig }
 
         var filterInvoked = false
         val customFilter =
-            object : CameraFilter {
+            object : CameraConfigProviderFilter {
                 override fun getIdentifier(): Identifier = testIdentifier
 
                 override fun filter(cameraInfos: List<CameraInfo>): List<CameraInfo> {
                     filterInvoked = true
-                    return cameraInfos.filter { (it as? CameraInfoInternal)?.cameraId == "2" }
+                    return ArrayList(
+                        cameraInfos.filter { (it as? CameraInfoInternal)?.cameraId == "2" }
+                    )
                 }
+
+                override fun getCameraConfig(cameraInfo: CameraInfo): CameraConfig =
+                    fakeCameraConfig
             }
 
         val selector =
@@ -671,6 +674,48 @@ class ProcessCameraProviderTest {
         assertThat(adapterCameraInfo.extensionMode).isEqualTo(CameraExtensionMode.HDR)
         assertThat(adapterCameraInfo.cameraConfig.compatibilityId).isEqualTo(providedId)
         assertThat(adapterCameraInfo.isPostviewSupported).isTrue()
+    }
+
+    @Test
+    fun bindWithExtensions_doesNotImpactPreviousCamera() = runTest {
+        val cameraInfo =
+            FakeCameraInfoInternal(CAMERA_ID_0).apply {
+                setSupportedExtensions(setOf(CameraExtensionMode.BOKEH))
+                setCameraExtensionCapabilities(
+                    CameraExtensionMode.BOKEH,
+                    FakeCameraExtensionCapabilities(supportedCameraOperations = emptySet()),
+                )
+            }
+        provider = initCameraProvider(FakeCamera(CAMERA_ID_0, null, cameraInfo))
+        assertThat(cameraInfo.zoomState.value!!.maxZoomRatio).isGreaterThan(1.0f)
+
+        val filterId = Identifier.create("ext_no_zoom")
+        val providedConfig =
+            FakeCameraConfig(
+                compatibilityId = filterId,
+                extensionMode = CameraExtensionMode.BOKEH,
+            )
+        val filter =
+            object : CameraConfigProviderFilter {
+                override fun filter(cameraInfos: MutableList<CameraInfo>): MutableList<CameraInfo> =
+                    ArrayList(cameraInfos)
+
+                override fun getCameraConfig(cameraInfo: CameraInfo): CameraConfig = providedConfig
+            }
+        val baseSelector = CameraSelector.Builder().requireLensFacing(LENS_FACING_BACK).build()
+        val extSelector =
+            CameraSelector.Builder.fromSelector(baseSelector).addCameraFilter(filter).build()
+
+        val camera = provider.bindToLifecycle(lifecycleOwner0, baseSelector)
+        val cameraWithExtensions =
+            provider.bindToLifecycle(lifecycleOwner0, extSelector, Preview.Builder().build())
+
+        assertThat(camera).isNotSameInstanceAs(cameraWithExtensions)
+        assertThat(camera.cameraInfo.zoomState.value!!.maxZoomRatio).isGreaterThan(1.0f)
+        assertThat(cameraWithExtensions.cameraInfo.zoomState.value!!.maxZoomRatio).isEqualTo(1.0f)
+        assertThrows<IllegalStateException> {
+            cameraWithExtensions.cameraControl.setZoomRatio(1.0f).await()
+        }
     }
 
     @Test

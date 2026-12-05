@@ -24,7 +24,6 @@ import androidx.annotation.OptIn as JavaOptIn
 import androidx.annotation.RestrictTo
 import androidx.annotation.VisibleForTesting
 import androidx.camera.core.Camera
-import androidx.camera.core.CameraFilter
 import androidx.camera.core.CameraIdentifier
 import androidx.camera.core.CameraInfo
 import androidx.camera.core.CameraInfoUnavailableException
@@ -53,7 +52,6 @@ import androidx.camera.core.impl.CameraConfigProviderFilter
 import androidx.camera.core.impl.CameraConfigs
 import androidx.camera.core.impl.CameraInfoInternal
 import androidx.camera.core.impl.CameraInternal
-import androidx.camera.core.impl.ExtendedCameraConfigProviderStore
 import androidx.camera.core.impl.UseCaseConfig
 import androidx.camera.core.impl.UseCaseConfigFactory.CaptureType
 import androidx.camera.core.impl.utils.ContextUtil
@@ -966,36 +964,20 @@ internal class LifecycleCameraProviderImpl : LifecycleCameraProvider, CameraPres
         cameraInfo: CameraInfo,
     ): CameraConfig {
         var cameraConfig: CameraConfig? = null
-        for (cameraFilter: CameraFilter in cameraSelector.cameraFilterSet) {
-            if (
-                cameraFilter is CameraConfigProviderFilter ||
-                    cameraFilter.identifier != CameraFilter.DEFAULT_ID
-            ) {
-                val extendedCameraConfig =
-                    if (cameraFilter is CameraConfigProviderFilter) {
-                        cameraFilter.getCameraConfig(cameraInfo)
-                    } else {
-                        ExtendedCameraConfigProviderStore.getConfigProvider(cameraFilter.identifier)
-                            .getConfig(cameraInfo, requireContext())
-                    }
-                if (extendedCameraConfig == null) { // ignore IDs unrelated to camera configs.
-                    continue
-                }
+        for (cameraFilter in
+            cameraSelector.cameraFilterSet.filterIsInstance<CameraConfigProviderFilter>()) {
+            val extendedCameraConfig = cameraFilter.getCameraConfig(cameraInfo) ?: continue
 
-                // Only allows one camera config now.
-                if (cameraConfig != null) {
-                    throw IllegalArgumentException(
-                        "Cannot apply multiple extended camera configs at the same time."
-                    )
-                }
-                cameraConfig = extendedCameraConfig
+            // Only allows one camera config now.
+            if (cameraConfig != null) {
+                throw IllegalArgumentException(
+                    "Cannot apply multiple extended camera configs at the same time."
+                )
             }
+            cameraConfig = extendedCameraConfig
         }
 
-        if (cameraConfig == null) {
-            cameraConfig = CameraConfigs.defaultConfig()
-        }
-        return cameraConfig
+        return cameraConfig ?: CameraConfigs.defaultConfig()
     }
 
     @get:CameraOperatingMode

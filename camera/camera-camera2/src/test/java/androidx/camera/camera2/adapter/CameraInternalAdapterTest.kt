@@ -184,9 +184,9 @@ class CameraInternalAdapterTest {
         cameraInternalAdapter.setExtendedConfig(
             FakeCameraConfig(extensionMode = CameraExtensionMode.NIGHT)
         )
-        verify(useCaseManager).setExtendedConfig(null, CameraExtensionMode.NIGHT)
+        verify(useCaseManager).extensionMode = CameraExtensionMode.NIGHT
 
         cameraInternalAdapter.setExtendedConfig(null)
-        verify(useCaseManager).setExtendedConfig(null, CameraExtensionMode.NONE)
+        verify(useCaseManager).extensionMode = CameraExtensionMode.NONE
     }
 }

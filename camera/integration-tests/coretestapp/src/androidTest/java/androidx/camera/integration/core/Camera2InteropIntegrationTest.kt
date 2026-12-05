@@ -43,15 +43,16 @@ import androidx.camera.core.ImageCapture
 import androidx.camera.core.ImageCaptureException
 import androidx.camera.core.ImageProxy
 import androidx.camera.core.Preview
+import androidx.camera.core.impl.CameraInfoInternal
 import androidx.camera.core.impl.utils.executor.CameraXExecutors
+import androidx.camera.extensions.ExtensionMode
+import androidx.camera.extensions.ExtensionsManager
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.lifecycle.awaitInstance
 import androidx.camera.testing.impl.CameraUtil
 import androidx.camera.testing.impl.CameraUtil.PreTestCameraIdList
-import androidx.camera.testing.impl.ExtensionsUtil
 import androidx.camera.testing.impl.SurfaceTextureProvider
 import androidx.camera.testing.impl.WakelockEmptyActivityRule
-import androidx.camera.testing.impl.fakes.FakeSessionProcessor
 import androidx.camera.testing.impl.util.Camera2InteropUtil
 import androidx.camera.testing.impl.util.Camera2InteropUtil.builder
 import androidx.camera.testing.impl.util.Camera2InteropUtil.from
@@ -78,6 +79,7 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import org.junit.After
+import org.junit.Assume.assumeFalse
 import org.junit.Assume.assumeTrue
 import org.junit.Before
 import org.junit.Rule
@@ -110,6 +112,14 @@ class Camera2InteropIntegrationTest(val implName: String, val cameraConfig: Came
         // the override stays observable. Some HALs (e.g. Unisoc on itel-w6004) stop streaming
         // when CUSTOM is requested.
         private const val TEST_CAPTURE_INTENT = CaptureRequest.CONTROL_CAPTURE_INTENT_VIDEO_RECORD
+        private val STANDARD_EXTENSION_MODES =
+            listOf(
+                ExtensionMode.BOKEH,
+                ExtensionMode.HDR,
+                ExtensionMode.NIGHT,
+                ExtensionMode.FACE_RETOUCH,
+                ExtensionMode.AUTO,
+            )
 
         @JvmStatic
         @Parameterized.Parameters(name = "{0}")
@@ -452,47 +462,71 @@ class Camera2InteropIntegrationTest(val implName: String, val cameraConfig: Came
     }
 
     @Test
-    @SdkSuppress(minSdkVersion = 30)
+    @SdkSuppress(minSdkVersion = 35)
     fun camera2CameraInfo_getExtensionsSpecificChars(): Unit = runBlocking {
-        val zoomRange = Range(1f, 2f)
-        val cameraSelectorWithExtensions =
-            ExtensionsUtil.getCameraSelectorWithSessionProcessor(
-                processCameraProvider!!,
-                cameraSelector,
-                FakeSessionProcessor(
-                    extensionSpecificChars =
-                        listOf(
-                            android.util.Pair(
-                                CameraCharacteristics.CONTROL_ZOOM_RATIO_RANGE,
-                                zoomRange,
-                            )
-                        )
-                ),
-            )
-        val cameraInfoWithExtensions =
-            processCameraProvider!!.getCameraInfo(cameraSelectorWithExtensions)
-        assertThat(
-                Camera2InteropUtil.getCamera2CameraInfoCharacteristics(
-                    implName,
-                    cameraInfoWithExtensions,
-                    CameraCharacteristics.CONTROL_ZOOM_RATIO_RANGE,
+        assumeFalse(
+            "Cuttlefish does not support Camera2 Extensions",
+            Build.MODEL.contains("Cuttlefish", ignoreCase = true),
+        )
+        val extensionsManager =
+            ExtensionsManager.getInstanceAsync(
+                    ApplicationProvider.getApplicationContext(),
+                    processCameraProvider!!,
                 )
+                .get(10, TimeUnit.SECONDS)
+        try {
+            val baseCameraInfo = processCameraProvider!!.getCameraInfo(cameraSelector)
+            val cameraInfoInternal = baseCameraInfo as CameraInfoInternal
+            var selectedMode: Int? = null
+            var expectedZoomRange: Range<Float>? = null
+            for (mode in STANDARD_EXTENSION_MODES) {
+                if (!extensionsManager.isExtensionAvailable(cameraSelector, mode)) {
+                    continue
+                }
+                val range =
+                    cameraInfoInternal
+                        .getCameraExtensionCapabilities(mode)
+                        ?.get<Range<Float>>(CameraCharacteristics.CONTROL_ZOOM_RATIO_RANGE)
+                if (range != null) {
+                    selectedMode = mode
+                    expectedZoomRange = range
+                    break
+                }
+            }
+            assumeTrue(
+                "No supported extension mode exposes CONTROL_ZOOM_RATIO_RANGE",
+                selectedMode != null,
             )
-            .isEqualTo(zoomRange)
 
-        // Ensure it doesn't impact the regular Camera2CameraInfo without Extensions.
-        val cameraInfoWithoutExtensions = processCameraProvider!!.getCameraInfo(cameraSelector)
-        assertThat(
-                Camera2InteropUtil.getCamera2CameraInfoCharacteristics(
-                    implName,
-                    cameraInfoWithoutExtensions,
-                    CameraCharacteristics.CONTROL_ZOOM_RATIO_RANGE,
+            val cameraSelectorWithExtensions =
+                extensionsManager.getExtensionEnabledCameraSelector(cameraSelector, selectedMode!!)
+            val cameraInfoWithExtensions =
+                processCameraProvider!!.getCameraInfo(cameraSelectorWithExtensions)
+            assertThat(
+                    Camera2InteropUtil.getCamera2CameraInfoCharacteristics(
+                        implName,
+                        cameraInfoWithExtensions,
+                        CameraCharacteristics.CONTROL_ZOOM_RATIO_RANGE,
+                    )
                 )
-            )
-            .isEqualTo(
-                getCameraCharacteristics(cameraSelector)
-                    .get(CameraCharacteristics.CONTROL_ZOOM_RATIO_RANGE)
-            )
+                .isEqualTo(expectedZoomRange)
+
+            // Ensure it doesn't impact the regular Camera2CameraInfo without Extensions.
+            val cameraInfoWithoutExtensions = processCameraProvider!!.getCameraInfo(cameraSelector)
+            assertThat(
+                    Camera2InteropUtil.getCamera2CameraInfoCharacteristics(
+                        implName,
+                        cameraInfoWithoutExtensions,
+                        CameraCharacteristics.CONTROL_ZOOM_RATIO_RANGE,
+                    )
+                )
+                .isEqualTo(
+                    getCameraCharacteristics(cameraSelector)
+                        .get(CameraCharacteristics.CONTROL_ZOOM_RATIO_RANGE)
+                )
+        } finally {
+            extensionsManager.shutdown().get(10, TimeUnit.SECONDS)
+        }
     }
 
     private fun ProcessCameraProvider.bindAnalysis(

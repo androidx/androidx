@@ -43,7 +43,6 @@ import androidx.camera.camera2.pipe.StreamId
 import androidx.camera.core.UseCase
 import androidx.camera.core.impl.CameraExtensionMode
 import androidx.camera.core.impl.DeferrableSurface
-import androidx.camera.core.impl.SessionProcessor
 import dagger.Module
 import dagger.Provides
 import dagger.Subcomponent
@@ -82,7 +81,6 @@ public data class UseCaseCameraConfig(
     private val cameraGraphFactory: (CameraGraph.Config) -> CameraGraph,
     private val graphStateToCameraStateAdapter: GraphStateToCameraStateAdapter,
     private val sessionConfigAdapter: SessionConfigAdapter,
-    private val sessionProcessor: SessionProcessor?,
     private val lazyGraphConfigBundle: Lazy<GraphConfigBundle>,
     private val camera2ExtensionMode: Int? = null,
 ) {
@@ -93,12 +91,6 @@ public data class UseCaseCameraConfig(
     @Provides
     public fun provideSessionConfigAdapter(): SessionConfigAdapter {
         return sessionConfigAdapter
-    }
-
-    @UseCaseCameraScope
-    @Provides
-    public fun provideSessionProcessor(): SessionProcessor? {
-        return sessionProcessor
     }
 
     /**
@@ -145,7 +137,6 @@ public data class UseCaseCameraConfig(
 
         if (sessionConfigAdapter != other.sessionConfigAdapter) return false
         if (graphStateToCameraStateAdapter != other.graphStateToCameraStateAdapter) return false
-        if (sessionProcessor != other.sessionProcessor) return false
         if (camera2ExtensionMode != other.camera2ExtensionMode) return false
 
         // Intentionally exclude:
@@ -157,7 +148,6 @@ public data class UseCaseCameraConfig(
     override fun hashCode(): Int {
         var result = sessionConfigAdapter.hashCode()
         result = 31 * result + graphStateToCameraStateAdapter.hashCode()
-        result = 31 * result + (sessionProcessor?.hashCode() ?: 0)
         result = 31 * result + (camera2ExtensionMode ?: 0)
         // Intentionally exclude lazyCreationResult and cameraGraphFactory from hash
         return result
@@ -169,7 +159,6 @@ public data class UseCaseCameraConfig(
             cameraGraphConfigProvider: CameraGraphConfigProvider,
             cameraGraphFactory: (CameraGraph.Config) -> CameraGraph,
             cameraStateAdapter: CameraStateAdapter,
-            sessionProcessor: SessionProcessor?,
             extensionMode: Int?,
         ): UseCaseCameraConfig {
             val graphStateToCameraStateAdapter = GraphStateToCameraStateAdapter(cameraStateAdapter)
@@ -208,7 +197,6 @@ public data class UseCaseCameraConfig(
                 sessionConfigAdapter = sessionConfigAdapter,
                 graphStateToCameraStateAdapter = graphStateToCameraStateAdapter,
                 cameraGraphFactory = cameraGraphFactory,
-                sessionProcessor = sessionProcessor,
                 lazyGraphConfigBundle = lazyGraphConfigBundle,
                 camera2ExtensionMode = extensionMode,
             )

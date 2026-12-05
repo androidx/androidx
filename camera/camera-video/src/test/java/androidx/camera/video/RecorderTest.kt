@@ -38,6 +38,7 @@ import androidx.camera.core.DynamicRange
 import androidx.camera.core.SurfaceRequest
 import androidx.camera.core.SurfaceRequest.FRAME_RATE_RANGE_UNSPECIFIED
 import androidx.camera.core.impl.AdapterCameraInfo
+import androidx.camera.core.impl.CameraExtensionMode
 import androidx.camera.core.impl.Observable.Observer
 import androidx.camera.core.impl.SessionConfig.SESSION_TYPE_HIGH_SPEED
 import androidx.camera.core.impl.SessionConfig.SESSION_TYPE_REGULAR
@@ -49,8 +50,8 @@ import androidx.camera.testing.fakes.FakeCameraInfoInternal
 import androidx.camera.testing.impl.GarbageCollectionUtil
 import androidx.camera.testing.impl.fakes.FakeByteBufferInput
 import androidx.camera.testing.impl.fakes.FakeCameraConfig
+import androidx.camera.testing.impl.fakes.FakeCameraExtensionCapabilities
 import androidx.camera.testing.impl.fakes.FakeEncoder
-import androidx.camera.testing.impl.fakes.FakeSessionProcessor
 import androidx.camera.testing.impl.fakes.FakeVideoEncoderInfo
 import androidx.camera.testing.impl.fakes.NoOpMuxer
 import androidx.camera.testing.impl.mocks.helpers.CallTimes
@@ -1903,18 +1904,18 @@ class RecorderTest {
 
     @Test
     fun getVideoCapabilitiesStabilizationSupportIsCorrect_whenNotSupportedInExtensions() {
-        val cameraInfo = FakeCameraInfoInternal().apply { isVideoStabilizationSupported = true }
-        val sessionProcessor =
-            FakeSessionProcessor(
-                extensionSpecificChars =
-                    listOf(
-                        android.util.Pair(
-                            CameraCharacteristics.CONTROL_AVAILABLE_VIDEO_STABILIZATION_MODES,
-                            intArrayOf(CameraCharacteristics.CONTROL_VIDEO_STABILIZATION_MODE_OFF),
-                        )
-                    )
-            )
-        val cameraConfig = FakeCameraConfig(sessionProcessor = sessionProcessor)
+        val cameraInfo =
+            FakeCameraInfoInternal().apply {
+                isVideoStabilizationSupported = true
+                setCameraExtensionCapabilities(
+                    CameraExtensionMode.BOKEH,
+                    FakeCameraExtensionCapabilities(
+                        extensionAvailableStabilizationModes =
+                            intArrayOf(CameraCharacteristics.CONTROL_VIDEO_STABILIZATION_MODE_OFF)
+                    ),
+                )
+            }
+        val cameraConfig = FakeCameraConfig(extensionMode = CameraExtensionMode.BOKEH)
         val adapterCameraInfo = AdapterCameraInfo(cameraInfo, cameraConfig)
         val capabilities = Recorder.getVideoCapabilities(adapterCameraInfo)
 
@@ -1923,18 +1924,18 @@ class RecorderTest {
 
     @Test
     fun getVideoCapabilitiesStabilizationSupportIsCorrect_whenSupportedInExtensions() {
-        val cameraInfo = FakeCameraInfoInternal().apply { isVideoStabilizationSupported = false }
-        val sessionProcessor =
-            FakeSessionProcessor(
-                extensionSpecificChars =
-                    listOf(
-                        android.util.Pair(
-                            CameraCharacteristics.CONTROL_AVAILABLE_VIDEO_STABILIZATION_MODES,
-                            intArrayOf(CameraCharacteristics.CONTROL_VIDEO_STABILIZATION_MODE_ON),
-                        )
-                    )
-            )
-        val cameraConfig = FakeCameraConfig(sessionProcessor = sessionProcessor)
+        val cameraInfo =
+            FakeCameraInfoInternal().apply {
+                isVideoStabilizationSupported = false
+                setCameraExtensionCapabilities(
+                    CameraExtensionMode.BOKEH,
+                    FakeCameraExtensionCapabilities(
+                        extensionAvailableStabilizationModes =
+                            intArrayOf(CameraCharacteristics.CONTROL_VIDEO_STABILIZATION_MODE_ON)
+                    ),
+                )
+            }
+        val cameraConfig = FakeCameraConfig(extensionMode = CameraExtensionMode.BOKEH)
         val adapterCameraInfo = AdapterCameraInfo(cameraInfo, cameraConfig)
         val capabilities = Recorder.getVideoCapabilities(adapterCameraInfo)
 

@@ -86,7 +86,6 @@ import androidx.camera.core.impl.Config;
 import androidx.camera.core.impl.DeferrableSurface;
 import androidx.camera.core.impl.MutableOptionsBundle;
 import androidx.camera.core.impl.SessionConfig;
-import androidx.camera.core.impl.SessionProcessor;
 import androidx.camera.core.impl.StreamSpec;
 import androidx.camera.core.impl.UseCaseConfig;
 import androidx.camera.core.impl.UseCaseConfigFactory;
@@ -1054,8 +1053,7 @@ public final class CameraUseCaseAdapter implements Camera {
 
     private boolean hasExtension() {
         synchronized (mLock) {
-            return mCameraConfig.isExtensionEnabled()
-                    || mCameraConfig.getSessionProcessor(null) != null;
+            return mCameraConfig.isExtensionEnabled();
         }
     }
 
@@ -1918,8 +1916,8 @@ public final class CameraUseCaseAdapter implements Camera {
      * Returns true if the input use case list contains a {@link ImageCapture} but does not
      * contain a {@link Preview}.
      *
-     * <p> Note that {@link StreamSharing} provides preview output surface to
-     * {@link SessionProcessor} and is therefore considered a {@link Preview}.
+     * <p> Note that {@link StreamSharing} provides preview output surface to extension session
+     * and is therefore considered a {@link Preview}.
      */
     private static boolean isExtraPreviewRequired(@NonNull Collection<UseCase> useCases) {
         boolean hasPreviewOrStreamSharing = false;
@@ -1940,8 +1938,8 @@ public final class CameraUseCaseAdapter implements Camera {
      * Returns true if the input use case list contains a {@link Preview} but does not contain an
      * {@link ImageCapture}.
      *
-     * <p> Note that {@link StreamSharing} provides preview output surface to
-     * {@link SessionProcessor} and is therefore considered a {@link Preview}.
+     * <p> Note that {@link StreamSharing} provides preview output surface to extension session
+     * and is therefore considered a {@link Preview}.
      */
     private static boolean isExtraImageCaptureRequired(@NonNull Collection<UseCase> useCases) {
         boolean hasPreviewOrStreamSharing = false;

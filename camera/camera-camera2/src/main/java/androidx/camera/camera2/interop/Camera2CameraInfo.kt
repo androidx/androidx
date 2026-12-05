@@ -19,7 +19,6 @@
 package androidx.camera.camera2.interop
 
 import android.hardware.camera2.CameraCharacteristics
-import android.util.Pair
 import androidx.annotation.RestrictTo
 import androidx.camera.camera2.adapter.CameraInfoAdapter.Companion.unwrapAs
 import androidx.camera.camera2.compat.workaround.getSafely
@@ -43,7 +42,6 @@ import androidx.camera.core.impl.CameraExtensionCapabilities
 public class Camera2CameraInfo
 private constructor(
     private val cameraProperties: CameraProperties,
-    private val extensionsSpecificChars: List<Pair<CameraCharacteristics.Key<*>, Any>>? = null,
     private val extensionCapabilities: CameraExtensionCapabilities? = null,
 ) {
     @JvmSynthetic @JvmField public val cameraId: String = cameraProperties.cameraId.value
@@ -61,12 +59,6 @@ private constructor(
     public fun <T> getCameraCharacteristic(key: CameraCharacteristics.Key<T>): T? {
         extensionCapabilities?.get<T>(key)?.let {
             return it
-        }
-        extensionsSpecificChars?.forEach {
-            if (it.first == key) {
-                @Suppress("UNCHECKED_CAST")
-                return it.second as T
-            }
         }
         @Suppress("UNCHECKED_CAST")
         return cameraProperties.metadata.getSafely(key as CameraCharacteristics.Key<Any>) as T?
@@ -112,21 +104,12 @@ private constructor(
                 "Could not unwrap $cameraInfo as Camera2CameraInfo!"
             }
 
-            if (cameraInfo is AdapterCameraInfo) {
-                if (cameraInfo.sessionProcessor != null) {
-                    camera2CameraInfo =
-                        Camera2CameraInfo(
-                            camera2CameraInfo.cameraProperties,
-                            extensionsSpecificChars =
-                                cameraInfo.sessionProcessor?.availableCharacteristicsKeyValues,
-                        )
-                } else if (cameraInfo.cameraConfig.isExtensionEnabled) {
-                    camera2CameraInfo =
-                        Camera2CameraInfo(
-                            camera2CameraInfo.cameraProperties,
-                            extensionCapabilities = cameraInfo.extensionCapabilities,
-                        )
-                }
+            if (cameraInfo is AdapterCameraInfo && cameraInfo.cameraConfig.isExtensionEnabled) {
+                camera2CameraInfo =
+                    Camera2CameraInfo(
+                        camera2CameraInfo.cameraProperties,
+                        extensionCapabilities = cameraInfo.extensionCapabilities,
+                    )
             }
             return camera2CameraInfo
         }

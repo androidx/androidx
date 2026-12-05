@@ -42,12 +42,10 @@ import androidx.camera.core.ImageCapture.ScreenFlash;
 import androidx.camera.core.SurfaceRequest;
 import androidx.camera.core.impl.CameraExtensionMode;
 import androidx.camera.core.impl.Identifier;
-import androidx.camera.core.impl.SessionProcessor;
 import androidx.camera.core.impl.utils.executor.CameraXExecutors;
 import androidx.camera.testing.fakes.FakeCamera;
 import androidx.camera.testing.fakes.FakeCameraInfoInternal;
 import androidx.camera.testing.impl.fakes.FakeCameraConfig;
-import androidx.camera.testing.impl.fakes.FakeSessionProcessor;
 import androidx.camera.view.internal.compat.quirk.QuirkInjector;
 import androidx.camera.view.internal.compat.quirk.SurfaceViewNotCroppedByParentQuirk;
 import androidx.camera.view.internal.compat.quirk.SurfaceViewStretchedQuirk;
@@ -62,8 +60,6 @@ import org.mockito.Mockito;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.annotation.Config;
 import org.robolectric.shadows.ShadowWindow;
-
-import java.util.Collections;
 
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk = {Config.ALL_SDKS})
@@ -328,12 +324,7 @@ public class PreviewViewTest {
         cameraInfoInternal.setImplementationType(CameraInfo.IMPLEMENTATION_TYPE_CAMERA2);
         FakeCamera fakeCamera = new FakeCamera(null, cameraInfoInternal);
         if (isExtensionEnabled) {
-            FakeSessionProcessor sessionProcessor = new FakeSessionProcessor(
-                    /* postviewSupportedSizes= */ null,
-                    /* supportedCameraOperations= */ Collections.emptySet(),
-                    /* extensionSpecificChars= */ Collections.emptyList(),
-                    SessionProcessor.TYPE_CAMERA2_EXTENSION);
-            fakeCamera.setExtendedConfig(new FakeCameraConfig(sessionProcessor,
+            fakeCamera.setExtendedConfig(new FakeCameraConfig(
                     /* postviewSupported= */ false, /* captureProcessProgressSupported= */ false,
                     Identifier.create(new Object()), CameraExtensionMode.BOKEH));
         }

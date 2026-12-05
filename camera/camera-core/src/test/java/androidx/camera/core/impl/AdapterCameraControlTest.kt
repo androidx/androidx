@@ -24,7 +24,6 @@ import androidx.camera.core.SurfaceOrientedMeteringPointFactory
 import androidx.camera.testing.fakes.FakeCameraControl
 import androidx.camera.testing.impl.fakes.FakeCameraConfig
 import androidx.camera.testing.impl.fakes.FakeCameraExtensionCapabilities
-import androidx.camera.testing.impl.fakes.FakeSessionProcessor
 import com.google.common.truth.Truth.assertThat
 import java.util.concurrent.ExecutionException
 import org.junit.Assert.assertThrows
@@ -189,73 +188,6 @@ class AdapterCameraControlTest {
             )
         disabledControl.setExtensionStrength(75)
         assertThat(disabledDelegate.lastExtensionStrength).isNull()
-
-        val sessionProcessorSupportedDelegate = FakeCameraControl()
-        val sessionProcessorSupportedControl =
-            AdapterCameraControl(
-                sessionProcessorSupportedDelegate,
-                null,
-                FakeCameraConfig(
-                    sessionProcessor =
-                        FakeSessionProcessor(
-                            supportedCameraOperations =
-                                setOf(AdapterCameraInfo.CAMERA_OPERATION_EXTENSION_STRENGTH)
-                        ),
-                    extensionMode = CameraExtensionMode.BOKEH,
-                ),
-            )
-        sessionProcessorSupportedControl.setExtensionStrength(CameraExtensionMode.HDR, 50)
-        assertThat(sessionProcessorSupportedDelegate.lastExtensionStrength).isNull()
-
-        sessionProcessorSupportedControl.setExtensionStrength(CameraExtensionMode.BOKEH, 60)
-        assertThat(sessionProcessorSupportedDelegate.lastExtensionMode)
-            .isEqualTo(CameraExtensionMode.BOKEH)
-        assertThat(sessionProcessorSupportedDelegate.lastExtensionStrength).isEqualTo(60)
-
-        val sessionProcessorUnsupportedDelegate = FakeCameraControl()
-        val sessionProcessorUnsupportedControl =
-            AdapterCameraControl(
-                sessionProcessorUnsupportedDelegate,
-                FakeCameraExtensionCapabilities(
-                    availableCaptureRequestKeys = setOf(CaptureRequest.EXTENSION_STRENGTH)
-                ),
-                FakeCameraConfig(
-                    sessionProcessor = FakeSessionProcessor(supportedCameraOperations = emptySet()),
-                    extensionMode = CameraExtensionMode.BOKEH,
-                ),
-            )
-        sessionProcessorUnsupportedControl.setExtensionStrength(CameraExtensionMode.BOKEH, 60)
-        assertThat(sessionProcessorUnsupportedDelegate.lastExtensionStrength).isNull()
-    }
-
-    @Test
-    fun sessionProcessorTakesPrecedenceOverExtensionMode_duringDualTransition() {
-        val delegate = FakeCameraControl()
-        val sessionProcessor =
-            FakeSessionProcessor(
-                supportedCameraOperations = setOf(AdapterCameraInfo.CAMERA_OPERATION_TORCH)
-            )
-        val capabilities =
-            FakeCameraExtensionCapabilities(
-                supportedCameraOperations = setOf(AdapterCameraInfo.CAMERA_OPERATION_ZOOM)
-            )
-        val adapterControl =
-            AdapterCameraControl(
-                delegate,
-                capabilities,
-                FakeCameraConfig(
-                    sessionProcessor = sessionProcessor,
-                    extensionMode = CameraExtensionMode.BOKEH,
-                ),
-            )
-
-        adapterControl.enableTorch(true).get()
-        assertThat(delegate.torchEnabled).isTrue()
-
-        assertThrows(ExecutionException::class.java) {
-                adapterControl.setZoomRatio(1.0f).get()
-            }
-            .also { assertThat(it).hasCauseThat().isInstanceOf(IllegalStateException::class.java) }
     }
 
     @Test
@@ -299,27 +231,5 @@ class AdapterCameraControlTest {
                 adapterControl.startFocusAndMetering(action).get()
             }
         assertThat(focusException).hasCauseThat().isInstanceOf(IllegalStateException::class.java)
-    }
-
-    @Test
-    fun setExtensionStrength_withSessionProcessorAndNoneMode_isIgnored() {
-        val delegate = FakeCameraControl()
-        val sessionProcessor =
-            FakeSessionProcessor(
-                supportedCameraOperations =
-                    setOf(AdapterCameraInfo.CAMERA_OPERATION_EXTENSION_STRENGTH)
-            )
-        val adapterControl =
-            AdapterCameraControl(
-                delegate,
-                null,
-                FakeCameraConfig(
-                    sessionProcessor = sessionProcessor,
-                    extensionMode = CameraExtensionMode.BOKEH,
-                ),
-            )
-
-        adapterControl.setExtensionStrength(CameraExtensionMode.NONE, 50)
-        assertThat(delegate.lastExtensionStrength).isNull()
     }
 }
