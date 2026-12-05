@@ -20,11 +20,13 @@ import org.gradle.api.Project
 import org.gradle.api.file.FileCollection
 
 /**
- * Returns a FileCollection that is a classpath of the library defined in the libs.versions.toml.
+ * Returns a FileCollection that is a classpath of the libraries defined in the libs.versions.toml.
  */
-fun Project.getLibraryClasspath(libraryName: String): FileCollection {
+fun Project.getLibraryClasspath(vararg libraryNames: String): FileCollection {
     return configurations
-        .detachedConfiguration(dependencies.create(getLibraryByName(libraryName)))
+        .detachedConfiguration(
+            *libraryNames.map { dependencies.create(getLibraryByName(it)) }.toTypedArray()
+        )
         .incoming
         .files
 }

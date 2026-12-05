@@ -37,6 +37,7 @@ builder = "8.6.0-alpha05"
 byteBuddy = "1.17.0"
 asm = "9.7"
 cmake = "3.22.1"
+commonmark = "0.33.0"
 composeCompilerPlugin = "2.5.0"
 dagger = "2.59"
 dependencyAnalysisGradlePlugin = "2.11.0"
@@ -136,6 +137,8 @@ byteBuddy = { module = "net.bytebuddy:byte-buddy", version.ref = "byteBuddy" }
 byteBuddyAgent = { module = "net.bytebuddy:byte-buddy-agent", version.ref = "byteBuddy" }
 checkerframework = { module = "org.checkerframework:checker-qual", version = "2.5.3" }
 checkmark = { module = "net.saff.checkmark:checkmark", version = "0.1.6" }
+commonmark = { module = "org.commonmark:commonmark", version.ref = "commonmark" }
+commonmarkExtGfmTables = { module = "org.commonmark:commonmark-ext-gfm-tables", version.ref = "commonmark" }
 constraintLayout = { module = "androidx.constraintlayout:constraintlayout", version = "2.0.1"}
 dackka = { module = "com.google.devsite:dackka", version = "1.11.0" }
 dagger = { module = "com.google.dagger:dagger", version.ref = "dagger" }

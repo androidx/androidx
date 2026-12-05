@@ -37,7 +37,9 @@ import org.gradle.process.ExecOperations
 
 fun Project.configureJavaFormat() {
     tasks.register("javaFormat", JavaFormatTask::class.java) { task ->
-        task.javaFormatClasspath.from(getLibraryClasspath("googlejavaformat"))
+        task.javaFormatClasspath.from(
+            getLibraryClasspath("googlejavaformat", "commonmark", "commonmarkExtGfmTables")
+        )
     }
 }
 
