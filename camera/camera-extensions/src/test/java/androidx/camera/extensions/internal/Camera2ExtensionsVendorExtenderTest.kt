@@ -18,7 +18,6 @@ package androidx.camera.extensions.internal
 
 import android.graphics.ImageFormat
 import android.hardware.camera2.CameraCharacteristics
-import android.hardware.camera2.CameraExtensionCharacteristics
 import android.hardware.camera2.CameraMetadata
 import android.hardware.camera2.CaptureRequest
 import android.os.Build
@@ -28,6 +27,7 @@ import android.util.Size
 import androidx.camera.core.impl.AdapterCameraControl
 import androidx.camera.core.impl.AdapterCameraInfo
 import androidx.camera.core.impl.CameraExtensionCapabilities
+import androidx.camera.core.impl.CameraExtensionMode
 import androidx.camera.extensions.ExtensionMode
 import androidx.camera.testing.fakes.FakeCameraControl
 import androidx.camera.testing.fakes.FakeCameraInfoInternal
@@ -72,6 +72,16 @@ class Camera2ExtensionsVendorExtenderTest {
     @After
     fun tearDown() {
         ShadowBuild.reset()
+    }
+
+    @Test
+    fun extensionModeConstantsMatchCameraExtensionMode() {
+        assertThat(ExtensionMode.NONE).isEqualTo(CameraExtensionMode.NONE)
+        assertThat(ExtensionMode.BOKEH).isEqualTo(CameraExtensionMode.BOKEH)
+        assertThat(ExtensionMode.HDR).isEqualTo(CameraExtensionMode.HDR)
+        assertThat(ExtensionMode.NIGHT).isEqualTo(CameraExtensionMode.NIGHT)
+        assertThat(ExtensionMode.FACE_RETOUCH).isEqualTo(CameraExtensionMode.FACE_RETOUCH)
+        assertThat(ExtensionMode.AUTO).isEqualTo(CameraExtensionMode.AUTO)
     }
 
     @Test
@@ -133,7 +143,6 @@ class Camera2ExtensionsVendorExtenderTest {
             .containsExactly(ImageFormat.JPEG, ImageFormat.YUV_420_888, ImageFormat.JPEG_R)
     }
 
-    @Suppress("DEPRECATION") // EXTENSION_BEAUTY
     @Test
     fun isExtensionAvailable_returnsFalseWhenDisabledByQuirk() {
         ShadowBuild.setBrand("Samsung")
@@ -142,16 +151,16 @@ class Camera2ExtensionsVendorExtenderTest {
             FakeCameraInfoInternal("0").apply {
                 setSupportedExtensions(
                     setOf(
-                        CameraExtensionCharacteristics.EXTENSION_BOKEH,
-                        CameraExtensionCharacteristics.EXTENSION_BEAUTY,
-                        CameraExtensionCharacteristics.EXTENSION_HDR,
-                        CameraExtensionCharacteristics.EXTENSION_AUTOMATIC,
+                        ExtensionMode.BOKEH,
+                        ExtensionMode.FACE_RETOUCH,
+                        ExtensionMode.HDR,
+                        ExtensionMode.AUTO,
                     )
                 )
             }
         val camera1 =
             FakeCameraInfoInternal("1").apply {
-                setSupportedExtensions(setOf(CameraExtensionCharacteristics.EXTENSION_BOKEH))
+                setSupportedExtensions(setOf(ExtensionMode.BOKEH))
             }
 
         assertThat(
@@ -409,11 +418,8 @@ class Camera2ExtensionsVendorExtenderTest {
             )
         val cameraInfo =
             FakeCameraInfoInternal("0").apply {
-                setSupportedExtensions(setOf(CameraExtensionCharacteristics.EXTENSION_NIGHT))
-                setCameraExtensionCapabilities(
-                    CameraExtensionCharacteristics.EXTENSION_NIGHT,
-                    capabilities,
-                )
+                setSupportedExtensions(setOf(ExtensionMode.NIGHT))
+                setCameraExtensionCapabilities(ExtensionMode.NIGHT, capabilities)
             }
         val extender =
             Camera2ExtensionsVendorExtender(ExtensionMode.NIGHT).apply { init(cameraInfo) }

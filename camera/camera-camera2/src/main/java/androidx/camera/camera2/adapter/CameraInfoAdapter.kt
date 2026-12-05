@@ -30,6 +30,7 @@ import androidx.annotation.GuardedBy
 import androidx.annotation.OptIn
 import androidx.annotation.VisibleForTesting
 import androidx.camera.camera2.compat.DynamicRangeProfilesCompat
+import androidx.camera.camera2.compat.ExtensionModeConverter
 import androidx.camera.camera2.compat.StreamConfigurationMapCompat
 import androidx.camera.camera2.compat.getMaximumResolutionStreamConfigurationMapCompat
 import androidx.camera.camera2.compat.quirk.CameraQuirks
@@ -80,6 +81,7 @@ import androidx.camera.core.UseCase
 import androidx.camera.core.ZoomState
 import androidx.camera.core.impl.CameraCaptureCallback
 import androidx.camera.core.impl.CameraExtensionCapabilities
+import androidx.camera.core.impl.CameraExtensionMode
 import androidx.camera.core.impl.CameraInfoInternal
 import androidx.camera.core.impl.CameraSessionLifecycleCallback
 import androidx.camera.core.impl.DynamicRanges
@@ -130,7 +132,7 @@ constructor(
         }
 
     @GuardedBy("lock")
-    private val extensionCapabilitiesCache = mutableMapOf<Int, CameraExtensionCapabilities>()
+    private val extensionCapabilitiesCache = mutableMapOf<Int, Lazy<CameraExtensionCapabilities>>()
 
     init {
         DeviceInfoLogger.logDeviceInfo(cameraProperties)
@@ -490,26 +492,46 @@ constructor(
             ?.toSet() ?: emptySet()
     }
 
-    override fun getSupportedExtensions(): Set<Int> = cameraProperties.metadata.supportedExtensions
+    override fun getSupportedExtensions(): Set<Int> {
+        if (Build.VERSION.SDK_INT < CameraExtensionMode.MINIMUM_SUPPORTED_API_LEVEL) {
+            return emptySet()
+        }
+        return cameraProperties.metadata.supportedExtensions
+            .mapNotNull { camera2Mode -> ExtensionModeConverter.fromCamera2Mode(camera2Mode) }
+            .toSet()
+    }
 
     override fun isExtensionSupported(extensionMode: Int): Boolean {
-        if (Build.VERSION.SDK_INT < 31) {
+        if (
+            Build.VERSION.SDK_INT < CameraExtensionMode.MINIMUM_SUPPORTED_API_LEVEL ||
+                !CameraExtensionMode.isExtensionEnabled(extensionMode)
+        ) {
             return false
         }
-        return cameraProperties.metadata.isExtensionSupported(extensionMode)
+        return cameraProperties.metadata.isExtensionSupported(
+            ExtensionModeConverter.toCamera2Mode(extensionMode)
+        )
     }
 
     override fun getCameraExtensionCapabilities(extensionMode: Int): CameraExtensionCapabilities? {
-        if (Build.VERSION.SDK_INT < 31 || !isExtensionSupported(extensionMode)) {
+        if (
+            Build.VERSION.SDK_INT < CameraExtensionMode.MINIMUM_SUPPORTED_API_LEVEL ||
+                !isExtensionSupported(extensionMode)
+        ) {
             return null
         }
-        synchronized(lock) {
-            return extensionCapabilitiesCache.getOrPut(extensionMode) {
-                CameraExtensionCapabilitiesAdapter(
-                    cameraProperties.metadata.awaitExtensionMetadata(extensionMode)
-                )
+        val camera2Mode = ExtensionModeConverter.toCamera2Mode(extensionMode)
+        val lazyCapabilities =
+            synchronized(lock) {
+                extensionCapabilitiesCache.getOrPut(extensionMode) {
+                    lazy(LazyThreadSafetyMode.SYNCHRONIZED) {
+                        CameraExtensionCapabilitiesAdapter(
+                            cameraProperties.metadata.awaitExtensionMetadata(camera2Mode)
+                        )
+                    }
+                }
             }
-        }
+        return lazyCapabilities.value
     }
 
     override fun isRepeatingStreamForced(): Boolean = cameraXConfig.isRepeatingStreamForced

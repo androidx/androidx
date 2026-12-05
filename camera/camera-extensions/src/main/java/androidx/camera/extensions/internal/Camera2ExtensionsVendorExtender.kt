@@ -34,7 +34,6 @@ import androidx.camera.core.impl.CameraInfoInternal
 import androidx.camera.core.impl.SessionProcessor
 import androidx.camera.core.impl.utils.CompareSizesByArea
 import androidx.camera.core.internal.utils.SizeUtil
-import androidx.camera.extensions.internal.Camera2ExtensionsUtil.convertCameraXModeToCamera2Mode
 import androidx.camera.extensions.internal.compat.quirk.DeviceQuirks
 import androidx.camera.extensions.internal.compat.quirk.ExtensionDisabledQuirk
 import androidx.camera.extensions.internal.compat.workaround.ExtensionCharacteristicsAccessGuard
@@ -49,7 +48,6 @@ public class Camera2ExtensionsVendorExtender(private val mode: Int) : VendorExte
     private val extensionCharacteristicsAccessGuard = ExtensionCharacteristicsAccessGuard()
     private val extensionDisabledQuirk: ExtensionDisabledQuirk? =
         DeviceQuirks.get(ExtensionDisabledQuirk::class.java)
-    private val camera2ExtensionMode: Int = convertCameraXModeToCamera2Mode(mode)
     @Volatile private var initializedState: InitializedState? = null
 
     private val cameraExtensionCapabilities: CameraExtensionCapabilities
@@ -66,14 +64,14 @@ public class Camera2ExtensionsVendorExtender(private val mode: Int) : VendorExte
         ) {
             return false
         }
-        return cameraInfoInternal.isExtensionSupported(camera2ExtensionMode)
+        return cameraInfoInternal.isExtensionSupported(mode)
     }
 
     override fun init(cameraInfo: CameraInfo) {
         val cameraInfoInternal = cameraInfo as CameraInfoInternal
         val capabilities =
             Preconditions.checkNotNull(
-                cameraInfoInternal.getCameraExtensionCapabilities(camera2ExtensionMode),
+                cameraInfoInternal.getCameraExtensionCapabilities(mode),
                 "VendorExtender#init() failed to initialize capabilities",
             )
         // Publish capabilities and its lazy holders atomically via a single @Volatile write.

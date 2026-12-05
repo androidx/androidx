@@ -79,11 +79,9 @@ class SupportedCameraOperationsTest {
             )
         val vendorExtender = Camera2ExtensionsVendorExtender(ExtensionMode.NIGHT)
         val cameraInfo = FakeCameraInfoInternal("0", context)
-        cameraInfo.setSupportedExtensions(
-            setOf(Camera2ExtensionsUtil.convertCameraXModeToCamera2Mode(ExtensionMode.NIGHT))
-        )
+        cameraInfo.setSupportedExtensions(setOf(ExtensionMode.NIGHT))
         cameraInfo.setCameraExtensionCapabilities(
-            Camera2ExtensionsUtil.convertCameraXModeToCamera2Mode(ExtensionMode.NIGHT),
+            ExtensionMode.NIGHT,
             cameraExtensionCapabilities,
         )
         vendorExtender.init(cameraInfo)

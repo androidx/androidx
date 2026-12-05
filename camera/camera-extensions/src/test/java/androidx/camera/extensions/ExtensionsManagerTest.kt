@@ -18,12 +18,12 @@ package androidx.camera.extensions
 
 import android.content.Context
 import android.graphics.ImageFormat
-import android.hardware.camera2.CameraExtensionCharacteristics
 import android.util.Range
 import android.util.Size
 import androidx.camera.core.CameraInfo
 import androidx.camera.core.CameraProvider
 import androidx.camera.core.CameraSelector
+import androidx.camera.core.impl.CameraExtensionMode
 import androidx.camera.testing.fakes.FakeCameraInfoInternal
 import androidx.camera.testing.impl.fakes.FakeCameraExtensionCapabilities
 import androidx.camera.testing.impl.fakes.FakeCameraExtensionCapabilities.CaptureConfig
@@ -69,11 +69,8 @@ class ExtensionsManagerTest {
 
         val cameraInfo =
             FakeCameraInfoInternal("0").apply {
-                setSupportedExtensions(setOf(CameraExtensionCharacteristics.EXTENSION_BOKEH))
-                setCameraExtensionCapabilities(
-                    CameraExtensionCharacteristics.EXTENSION_BOKEH,
-                    capabilities,
-                )
+                setSupportedExtensions(setOf(CameraExtensionMode.BOKEH))
+                setCameraExtensionCapabilities(CameraExtensionMode.BOKEH, capabilities)
             }
 
         extensionsManager =
@@ -93,12 +90,7 @@ class ExtensionsManagerTest {
         ShadowBuild.setModel("SM-A528B")
         val cameraInfo =
             FakeCameraInfoInternal("0").apply {
-                setSupportedExtensions(
-                    setOf(
-                        CameraExtensionCharacteristics.EXTENSION_BOKEH,
-                        CameraExtensionCharacteristics.EXTENSION_AUTOMATIC,
-                    )
-                )
+                setSupportedExtensions(setOf(CameraExtensionMode.BOKEH, CameraExtensionMode.AUTO))
             }
         extensionsManager =
             ExtensionsManager.getInstance(context, createFakeCameraProvider(cameraInfo))

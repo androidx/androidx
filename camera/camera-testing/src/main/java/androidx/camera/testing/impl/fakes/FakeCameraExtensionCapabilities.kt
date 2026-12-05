@@ -19,11 +19,10 @@ package androidx.camera.testing.impl.fakes
 import android.util.Pair
 import android.util.Range
 import android.util.Size
-import androidx.annotation.RequiresApi
+import androidx.camera.core.impl.AdapterCameraInfo
 import androidx.camera.core.impl.CameraExtensionCapabilities
 
 /** Fake implementation of [CameraExtensionCapabilities]. */
-@RequiresApi(31)
 public class FakeCameraExtensionCapabilities(
     private val isPostviewSupported: Boolean = false,
     private val isCaptureProcessProgressSupported: Boolean = false,
@@ -34,6 +33,9 @@ public class FakeCameraExtensionCapabilities(
     private val availableCaptureRequestKeys: Set<Any> = emptySet(),
     private val availableCaptureResultKeys: Set<Any> = emptySet(),
     private val characteristicsKeys: Map<Any, Any?> = emptyMap(),
+    private val supportedCameraOperations: Set<Int>? = null,
+    private val extensionZoomRange: Range<Float>? = null,
+    private val extensionAvailableStabilizationModes: IntArray? = null,
 ) : CameraExtensionCapabilities {
     /** Configuration for capture. */
     public data class CaptureConfig(val size: Size, val format: Int)
@@ -58,6 +60,17 @@ public class FakeCameraExtensionCapabilities(
         captureSize: Size,
         format: Int,
     ): Range<Long>? = estimatedCaptureLatencyRangeMillis[CaptureConfig(captureSize, format)]
+
+    @AdapterCameraInfo.CameraOperation
+    override fun getSupportedCameraOperations(): Set<Int> =
+        supportedCameraOperations ?: super.getSupportedCameraOperations()
+
+    override fun getExtensionZoomRange(): Range<Float>? =
+        extensionZoomRange ?: super.getExtensionZoomRange()
+
+    override fun getExtensionAvailableStabilizationModes(): IntArray? =
+        (extensionAvailableStabilizationModes ?: super.getExtensionAvailableStabilizationModes())
+            ?.clone()
 
     override fun getAvailableCaptureRequestKeys(): Set<Any> = availableCaptureRequestKeys
 
