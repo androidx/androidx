@@ -296,7 +296,7 @@ class ReleaseApkTest(private val config: CameraXExtensionTestParams) {
             cameraXExtensionMode: Int,
         ): Boolean {
             // CameraX only enables Camera2Extensions on API level 33 or above. See
-            // ExtensionsInfo#getVendorExtender().
+            // CameraExtensionMode.MINIMUM_SUPPORTED_API_LEVEL.
             if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
                 return false
             }

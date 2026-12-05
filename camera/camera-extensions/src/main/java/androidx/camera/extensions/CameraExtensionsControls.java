@@ -18,7 +18,6 @@ package androidx.camera.extensions;
 
 import androidx.camera.core.CameraControl;
 import androidx.camera.core.impl.AdapterCameraControl;
-import androidx.camera.core.impl.SessionProcessor;
 import androidx.core.util.Preconditions;
 
 import org.jspecify.annotations.NonNull;
@@ -40,13 +39,17 @@ class CameraExtensionsControls {
                 + "by invoking CameraProvider#bindToLifecycle() with an extension enabled camera "
                 + "selector.");
 
-        SessionProcessor sessionProcessor =
-                ((AdapterCameraControl) cameraControl).getSessionProcessor();
-        if (sessionProcessor instanceof CameraExtensionsControl) {
-            return (CameraExtensionsControl) sessionProcessor;
-        } else {
+        AdapterCameraControl adapterCameraControl = (AdapterCameraControl) cameraControl;
+        if (!adapterCameraControl.isExtensionEnabled()) {
             return null;
         }
+
+        return new CameraExtensionsControl() {
+            @Override
+            public void setExtensionStrength(int strength) {
+                adapterCameraControl.setExtensionStrength(strength);
+            }
+        };
     }
 
     private CameraExtensionsControls() {

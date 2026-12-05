@@ -24,9 +24,7 @@ import androidx.camera.core.ImageCapture
 import androidx.camera.core.ImageCaptureException
 import androidx.camera.core.ImageProxy
 import androidx.camera.core.Preview
-import androidx.camera.core.impl.CameraConfigProvider
-import androidx.camera.core.impl.ExtendedCameraConfigProviderStore
-import androidx.camera.core.impl.Identifier
+import androidx.camera.core.impl.CameraConfigProviderFilter
 import androidx.camera.core.impl.utils.executor.CameraXExecutors
 import androidx.camera.extensions.util.ExtensionsTestUtil
 import androidx.camera.lifecycle.ProcessCameraProvider
@@ -242,15 +240,15 @@ class ExtensionSessionConfigTest(
     }
 
     @Test
-    fun cameraFilterIsAvailableAndProviderInjected_afterCreation() {
+    fun cameraFilterIsAvailableAndConfigResolvable_afterCreation() {
         val imageCapture = ImageCapture.Builder().build()
         // Uses constructor to create the ExtensionSessionConfig
         val sessionConfig = ExtensionSessionConfig(extensionMode, extensionsManager, imageCapture)
-        assertThat(sessionConfig.cameraFilter).isNotNull()
+        val filter = sessionConfig.cameraFilter as? CameraConfigProviderFilter
+        assertThat(filter).isNotNull()
 
-        val id = ExtensionsInfo.getExtendedCameraConfigProviderId(extensionMode)
-        val provider = ExtendedCameraConfigProviderStore.getConfigProvider(Identifier.create(id))
-        assertThat(provider).isNotEqualTo(CameraConfigProvider.EMPTY)
+        val cameraInfo = cameraProvider.getCameraInfo(baseCameraSelector)
+        assertThat(filter!!.getCameraConfig(cameraInfo)).isInstanceOf(ExtensionsConfig::class.java)
     }
 
     @Test

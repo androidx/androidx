@@ -16,19 +16,12 @@
 
 package androidx.camera.extensions.internal
 
-import android.content.Context
-import android.hardware.camera2.CameraAccessException
 import android.hardware.camera2.CameraExtensionCharacteristics
-import android.hardware.camera2.CameraManager
-import android.os.Build
-import android.util.Log
 import androidx.annotation.RequiresApi
 import androidx.camera.extensions.ExtensionMode
 
-/** The class to provide Camera2 Extensions related util methods. */
+/** Utility methods for converting between CameraX and Camera2 extension modes. */
 public object Camera2ExtensionsUtil {
-    private const val TAG = "Camera2ExtensionsUtil"
-
     /**
      * Returns the Camera2 extension mode corresponding to the input CameraX extension mode.
      *
@@ -45,40 +38,24 @@ public object Camera2ExtensionsUtil {
             else -> cameraXMode
         }
 
+    private const val CAMERA2_EXTENSION_EYES_FREE_VIDEOGRAPHY = 5
+
     /**
      * Returns the CameraX extension mode corresponding to the input Camera2 extension mode.
      *
-     * Unknown or vendor-defined extension modes are allowed to pass through as-is.
+     * Unknown or vendor-defined extension modes are allowed to pass through as-is, while Camera2
+     * modes without a CameraX [ExtensionMode] equivalent (such as eyes-free videography) return
+     * `null`.
      */
     @RequiresApi(31)
-    public fun convertCamera2ModeToCameraXMode(camera2Mode: Int): Int =
+    public fun convertCamera2ModeToCameraXMode(camera2Mode: Int): Int? =
         when (camera2Mode) {
             CameraExtensionCharacteristics.EXTENSION_BOKEH -> ExtensionMode.BOKEH
             CameraExtensionCharacteristics.EXTENSION_HDR -> ExtensionMode.HDR
             CameraExtensionCharacteristics.EXTENSION_NIGHT -> ExtensionMode.NIGHT
             CameraExtensionCharacteristics.EXTENSION_FACE_RETOUCH -> ExtensionMode.FACE_RETOUCH
             CameraExtensionCharacteristics.EXTENSION_AUTOMATIC -> ExtensionMode.AUTO
+            CAMERA2_EXTENSION_EYES_FREE_VIDEOGRAPHY -> null
             else -> camera2Mode
         }
-
-    /** Creates the camera id to CameraExtensionCharacteristics map. */
-    @JvmStatic
-    public fun createCameraId2CameraExtensionCharacteristicsMap(
-        applicationContext: Context
-    ): Map<String, CameraExtensionCharacteristics> {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
-            return emptyMap()
-        }
-
-        return mutableMapOf<String, CameraExtensionCharacteristics>().apply {
-            try {
-                val cameraManager = applicationContext.getSystemService(CameraManager::class.java)
-                for (cameraId in cameraManager.cameraIdList) {
-                    put(cameraId, cameraManager.getCameraExtensionCharacteristics(cameraId))
-                }
-            } catch (e: CameraAccessException) {
-                Log.e(TAG, "Failed to retrieve CameraExtensionCharacteristics info. ", e)
-            }
-        }
-    }
 }

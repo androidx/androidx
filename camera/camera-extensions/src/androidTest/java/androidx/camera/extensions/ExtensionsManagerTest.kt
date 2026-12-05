@@ -18,12 +18,17 @@ package androidx.camera.extensions
 
 import android.content.Context
 import android.hardware.camera2.CameraCharacteristics
+import android.hardware.camera2.CameraManager
+import android.hardware.camera2.CaptureRequest
+import android.os.Build
 import androidx.camera.core.Camera
 import androidx.camera.core.CameraInfo
 import androidx.camera.core.CameraSelector
 import androidx.camera.core.impl.AdapterCameraInfo
 import androidx.camera.core.impl.CameraInfoInternal
-import androidx.camera.extensions.internal.sessionprocessor.Camera2ExtensionsSessionProcessor
+import androidx.camera.extensions.internal.Camera2ExtensionsUtil
+import androidx.camera.extensions.internal.compat.quirk.DeviceQuirks
+import androidx.camera.extensions.internal.compat.quirk.ExtensionDisabledQuirk
 import androidx.camera.extensions.util.ExtensionsTestUtil
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.testing.impl.CameraUtil
@@ -36,6 +41,7 @@ import androidx.test.filters.SmallTest
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.testutils.assertThrows
 import com.google.common.truth.Truth.assertThat
+import java.util.concurrent.ExecutionException
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
@@ -307,25 +313,6 @@ class ExtensionsManagerTest(
     }
 
     @Test
-    fun returnsCorrectInitialTypeFromSessionProcessor() = runBlocking {
-        val extensionCameraSelector = checkExtensionAvailabilityAndInit()
-
-        val camera =
-            withContext(Dispatchers.Main) {
-                cameraProvider.bindToLifecycle(FakeLifecycleOwner(), extensionCameraSelector)
-            }
-
-        val sessionProcessor = camera.extendedConfig.sessionProcessor
-        val cameraExtensionsInfo = sessionProcessor as CameraExtensionsInfo
-        val currentType = cameraExtensionsInfo.currentExtensionMode
-        if (cameraExtensionsInfo.isCurrentExtensionModeAvailable) {
-            assertThat(currentType!!.value).isEqualTo(extensionMode)
-        } else {
-            assertThat(currentType).isNull()
-        }
-    }
-
-    @Test
     fun returnsCorrectExtensionTypeFromCameraExtensionsInfo() = runBlocking {
         val extensionCameraSelector = checkExtensionAvailabilityAndInit()
 
@@ -354,12 +341,21 @@ class ExtensionsManagerTest(
 
         val cameraExtensionsInfo = extensionsManager.getCameraExtensionsInfo(camera.cameraInfo)
 
-        assertThat(cameraExtensionsInfo.isExtensionStrengthAvailable)
-            .isEqualTo(
-                camera.extendedConfig.sessionProcessor.supportedCameraOperations.contains(
-                    AdapterCameraInfo.CAMERA_OPERATION_EXTENSION_STRENGTH
-                )
-            )
+        val expectedAvailable =
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                val cameraId = (camera.cameraInfo as CameraInfoInternal).cameraId
+                val camera2Mode =
+                    Camera2ExtensionsUtil.convertCameraXModeToCamera2Mode(extensionMode)
+                val cameraManager =
+                    context.getSystemService(Context.CAMERA_SERVICE) as CameraManager
+                cameraManager
+                    .getCameraExtensionCharacteristics(cameraId)
+                    .getAvailableCaptureRequestKeys(camera2Mode)
+                    .contains(CaptureRequest.EXTENSION_STRENGTH)
+            } else {
+                false
+            }
+        assertThat(cameraExtensionsInfo.isExtensionStrengthAvailable).isEqualTo(expectedAvailable)
     }
 
     @Test
@@ -428,21 +424,73 @@ class ExtensionsManagerTest(
             }
     }
 
-    @SdkSuppress(minSdkVersion = 31)
+    @SdkSuppress(minSdkVersion = 33)
     @Test
-    fun canProvideCorrectTypeOfSessionProcessor(): Unit = runBlocking {
+    fun canProvideNativeExtensionConfigOnAdapterCameraInfo(): Unit = runBlocking {
         val extensionCameraSelector = checkExtensionAvailabilityAndInit()
 
-        // Get and check the session processor type is correct
-        (cameraProvider.getCameraInfo(extensionCameraSelector) as AdapterCameraInfo)
-            .sessionProcessor
-            ?.also { assertThat(it).isInstanceOf(Camera2ExtensionsSessionProcessor::class.java) }
+        val adapterCameraInfo =
+            cameraProvider.getCameraInfo(extensionCameraSelector) as AdapterCameraInfo
+        assertThat(adapterCameraInfo.extensionMode).isEqualTo(extensionMode)
+        assertThat(adapterCameraInfo.cameraConfig).isInstanceOf(ExtensionsConfig::class.java)
+    }
+
+    @Test
+    fun bindWithExtensions_doesNotImpactPreviousCamera(): Unit = runBlocking {
+        val extensionCameraSelector = checkExtensionAvailabilityAndInit()
+        val initialMaxZoomRatio =
+            withContext(Dispatchers.Main) {
+                cameraProvider.getCameraInfo(baseCameraSelector).zoomState.value!!.maxZoomRatio
+            }
+        assumeTrue(initialMaxZoomRatio > 1.0f)
+
+        val lifecycleOwner = FakeLifecycleOwner().apply { startAndResume() }
+        val normalCamera =
+            withContext(Dispatchers.Main) {
+                cameraProvider.bindToLifecycle(lifecycleOwner, baseCameraSelector)
+            }
+        val extensionCamera =
+            withContext(Dispatchers.Main) {
+                cameraProvider.bindToLifecycle(lifecycleOwner, extensionCameraSelector)
+            }
+
+        assertThat(normalCamera).isNotSameInstanceAs(extensionCamera)
+
+        val adapterCameraInfo = extensionCamera.cameraInfo as AdapterCameraInfo
+        val isZoomSupported =
+            adapterCameraInfo.extensionCapabilities
+                ?.getSupportedCameraOperations()
+                ?.contains(AdapterCameraInfo.CAMERA_OPERATION_ZOOM) == true
+        val extensionZoomRange = adapterCameraInfo.extensionCapabilities?.getExtensionZoomRange()
+
+        withContext(Dispatchers.Main) {
+            assertThat(normalCamera.cameraInfo.zoomState.value!!.maxZoomRatio)
+                .isEqualTo(initialMaxZoomRatio)
+            if (!isZoomSupported) {
+                assertThat(extensionCamera.cameraInfo.zoomState.value!!.maxZoomRatio)
+                    .isEqualTo(1.0f)
+            } else if (extensionZoomRange != null) {
+                assertThat(extensionCamera.cameraInfo.zoomState.value!!.minZoomRatio)
+                    .isEqualTo(extensionZoomRange.lower)
+                assertThat(extensionCamera.cameraInfo.zoomState.value!!.maxZoomRatio)
+                    .isEqualTo(extensionZoomRange.upper)
+            }
+        }
+
+        if (!isZoomSupported) {
+            assertThrows<ExecutionException> {
+                    extensionCamera.cameraControl.setZoomRatio(1.0f).get(10, TimeUnit.SECONDS)
+                }
+                .hasCauseThat()
+                .isInstanceOf(IllegalStateException::class.java)
+        }
     }
 
     private fun isExtensionAvailableByCameraInfo(cameraInfo: CameraInfo): Boolean {
-        val vendorExtender = ExtensionsTestUtil.createVendorExtender(context, extensionMode)
-        (cameraInfo as CameraInfoInternal).cameraId
-
-        return vendorExtender.isExtensionAvailable(cameraInfo)
+        val cameraInfoInternal = cameraInfo as CameraInfoInternal
+        val isDisabledByQuirk =
+            DeviceQuirks.get(ExtensionDisabledQuirk::class.java)
+                ?.shouldDisableExtension(cameraInfoInternal.cameraId, extensionMode) == true
+        return !isDisabledByQuirk && cameraInfoInternal.isExtensionSupported(extensionMode)
     }
 }
