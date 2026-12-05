@@ -48,6 +48,7 @@ import org.junit.runner.RunWith
  */
 @RunWith(AndroidJUnit4::class)
 @LargeTest
+@XrDeviceTest
 class ObjectTrackingTest {
 
     @get:Rule(order = 0)
@@ -95,7 +96,6 @@ class ObjectTrackingTest {
      * objects are in view.
      */
     @Test
-    @XrDeviceTest
     fun configureAndSubscribe_whenCategoriesConfigured_enablesConfigAndSubscribesWithoutThrowing() {
         val session = sessionRule.session
         // TODO: b/581124636 - Include non-object modes in multi-feature config tests once native
@@ -119,7 +119,6 @@ class ObjectTrackingTest {
     }
 
     @Test
-    @XrDeviceTest
     fun augmentedObject_whenObjectDetected_emitsTrackedObjectWithBounded3dExtents() {
         runBlocking {
             val session = sessionRule.session
@@ -182,7 +181,6 @@ class ObjectTrackingTest {
     }
 
     @Test
-    @XrDeviceTest
     fun augmentedObject_subscribeWhenCategoriesEmpty_throwsIllegalStateException() {
         val session = sessionRule.session
         val config = Config.Builder().setAugmentedObjectCategories(emptySet()).build()

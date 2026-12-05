@@ -52,6 +52,7 @@ import org.junit.runner.RunWith
  */
 @RunWith(AndroidJUnit4::class)
 @LargeTest
+@XrDeviceTest
 class FaceTrackingTest {
 
     @get:Rule(order = 0)
@@ -113,7 +114,6 @@ class FaceTrackingTest {
     }
 
     @Test
-    @XrDeviceTest
     fun configure_whenBlendShapesCalibrated_enablesConfigAndReturnsUserFace() {
         runBlocking {
             val session = sessionRule.session
@@ -127,7 +127,6 @@ class FaceTrackingTest {
     }
 
     @Test
-    @XrDeviceTest
     fun configure_whenFaceNotCalibrated_returnsCalibrationRequiredAndKeepsPreviousConfig() {
         val session = sessionRule.session
 
@@ -145,7 +144,6 @@ class FaceTrackingTest {
     }
 
     @Test
-    @XrDeviceTest
     fun getConfidence_whenActivelyTracking_returnsUnitRangeAndNormalizedBlendShapes() {
         runBlocking {
             val session = sessionRule.session
@@ -181,7 +179,6 @@ class FaceTrackingTest {
     }
 
     @Test
-    @XrDeviceTest
     fun userFace_whenFaceTrackingDisabled_throwsIllegalStateException() {
         val session = sessionRule.session
         val config = Config.Builder().setFaceTracking(FaceTrackingMode.DISABLED).build()

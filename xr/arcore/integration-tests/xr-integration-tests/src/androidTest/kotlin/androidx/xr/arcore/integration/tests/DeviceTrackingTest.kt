@@ -59,6 +59,7 @@ import org.junit.runner.RunWith
  */
 @RunWith(AndroidJUnit4::class)
 @LargeTest
+@XrDeviceTest
 class DeviceTrackingTest {
 
     @get:Rule(order = 0)
@@ -148,7 +149,6 @@ class DeviceTrackingTest {
     }
 
     @Test
-    @XrDeviceTest
     fun deviceTracking_whenSpatialEnabled_reachesTrackingAndSyncsPerceptionState() {
         val session = sessionRule.session
 
@@ -180,7 +180,6 @@ class DeviceTrackingTest {
     }
 
     @Test
-    @XrDeviceTest
     fun arDevice_whenDeviceTrackingDisabled_throwsIllegalStateException() {
         val session = sessionRule.session
         configureDeviceTracking(session, DeviceTrackingMode.DISABLED)
@@ -191,7 +190,6 @@ class DeviceTrackingTest {
 
     // TODO(b/584314950): Verify world-locked anchor pose remains stationary as device pose moves.
     @Test
-    @XrDeviceTest
     fun createAnchor_aheadOfDevicePose_placesAnchorAtComposedForwardPose() {
         val session = sessionRule.session
         val arDevice = configureSpatialAndGetArDevice(session)
@@ -219,7 +217,6 @@ class DeviceTrackingTest {
     }
 
     @Test
-    @XrDeviceTest
     fun deviceTracking_dynamicModeSwitching_togglesArDeviceAvailability() {
         val session = sessionRule.session
 
@@ -266,7 +263,6 @@ class DeviceTrackingTest {
     }
 
     @Test
-    @XrDeviceTest
     fun deviceTracking_activityRecreation_reinitializesSessionAndArDevice() {
         val initialSession = sessionRule.session
         val initialArDevice = configureSpatialAndGetArDevice(initialSession)

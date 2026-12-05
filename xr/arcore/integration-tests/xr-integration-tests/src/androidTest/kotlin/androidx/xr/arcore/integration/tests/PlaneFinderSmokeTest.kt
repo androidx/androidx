@@ -53,6 +53,7 @@ import org.junit.runner.RunWith
  */
 @RunWith(AndroidJUnit4::class)
 @LargeTest
+@XrDeviceTest
 class PlaneFinderSmokeTest {
 
     @get:Rule
@@ -199,7 +200,6 @@ class PlaneFinderSmokeTest {
     }
 
     @Test
-    @XrDeviceTest
     fun arDevice_whenSpatialTracking_emitsTrackedFinitePose() {
         ActivityScenario.launch(ComponentActivity::class.java).use { scenario ->
             initPlaneTrackingSessionAndRunTest(scenario) { session ->
@@ -219,7 +219,6 @@ class PlaneFinderSmokeTest {
     }
 
     @Test
-    @XrDeviceTest
     fun hitTest_fromDeviceGazeRayOnTrackedPlane_placesAnchorAtHitWorldPose() {
         ActivityScenario.launch(ComponentActivity::class.java).use { scenario ->
             initPlaneTrackingSessionAndRunTest(scenario) { session ->
@@ -232,7 +231,6 @@ class PlaneFinderSmokeTest {
     }
 
     @Test
-    @XrDeviceTest
     fun plane_subscribeWhenPlaneTrackingDisabled_throwsIllegalStateException() {
         ActivityScenario.launch(ComponentActivity::class.java).use { scenario ->
             initPlaneTrackingSessionAndRunTest(scenario, PlaneTrackingMode.DISABLED) { session ->

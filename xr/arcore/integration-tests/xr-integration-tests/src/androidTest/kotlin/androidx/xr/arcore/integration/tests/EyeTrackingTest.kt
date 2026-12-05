@@ -48,6 +48,7 @@ import org.junit.runner.RunWith
  */
 @RunWith(AndroidJUnit4::class)
 @LargeTest
+@XrDeviceTest
 class EyeTrackingTest {
 
     @get:Rule(order = 0)
@@ -153,19 +154,16 @@ class EyeTrackingTest {
     }
 
     @Test
-    @XrDeviceTest
     fun eyeTracking_whenCoarseTrackingConfigured_leftAndRightEyesEmitTrackedGazingPose() {
         verifyTrackedEyesForMode(EyeTrackingMode.COARSE_TRACKING)
     }
 
     @Test
-    @XrDeviceTest
     fun eyeTracking_whenFineTrackingConfigured_leftAndRightEyesEmitTrackedGazingPose() {
         verifyTrackedEyesForMode(EyeTrackingMode.FINE_TRACKING)
     }
 
     @Test
-    @XrDeviceTest
     fun eyeTracking_whenTogglingModes_updatesConfigAndThrowsWhenDisabled() {
         runBlocking {
             val session = sessionRule.session
@@ -203,7 +201,6 @@ class EyeTrackingTest {
     }
 
     @Test
-    @XrDeviceTest
     fun eyeTracking_whenDisabled_throwsIllegalStateException() {
         val session = sessionRule.session
         val config = Config.Builder().setEyeTracking(EyeTrackingMode.DISABLED).build()

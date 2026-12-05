@@ -53,6 +53,7 @@ import org.junit.runner.RunWith
 // when no QR code is in the camera view.
 @RunWith(AndroidJUnit4::class)
 @LargeTest
+@XrDeviceTest
 class QrCodeTrackingTest {
 
     @get:Rule(order = 0)
@@ -113,7 +114,6 @@ class QrCodeTrackingTest {
     }
 
     @Test
-    @XrDeviceTest
     fun configureAndSubscribe_withDynamicMode_succeedsAndSubscribes() {
         val config =
             Config.Builder()
@@ -137,7 +137,6 @@ class QrCodeTrackingTest {
     }
 
     @Test
-    @XrDeviceTest
     fun subscribe_whenTargetDetectedWithoutSizeEstimation_emitsDecodedQrCodeAndConfiguredExtents() {
         assumeFalse(
             "Skipping test: Device supports QR code size estimation",
@@ -154,7 +153,6 @@ class QrCodeTrackingTest {
     }
 
     @Test
-    @XrDeviceTest
     fun subscribe_whenTargetDetectedWithSizeEstimation_emitsDecodedQrCodeAndPositiveExtents() {
         assumeTrue(
             "Skipping test: Device does not support QR code size estimation",
@@ -171,7 +169,6 @@ class QrCodeTrackingTest {
     }
 
     @Test
-    @XrDeviceTest
     fun subscribe_whenDisabled_throwsIllegalStateException() {
         configureSessionAndWaitForPerception(
             sessionRule.session,
@@ -187,7 +184,6 @@ class QrCodeTrackingTest {
     // TODO(b/584834729): Fix Config.qrCodeSizeMeters KDoc: OpenXrRuntime throws
     // IllegalArgumentException for negative sizes (and for 0f without size estimation).
     @Test
-    @XrDeviceTest
     fun configure_withNegativeQrCodeSizeMeters_throwsIllegalArgumentException() {
         val config =
             Config.Builder()
@@ -202,7 +198,6 @@ class QrCodeTrackingTest {
     }
 
     @Test
-    @XrDeviceTest
     fun subscribe_afterReconfiguringDisabled_throwsIllegalStateException() {
         configureDynamicQrCodeSession()
         // Subscribe while enabled so reconfiguring DISABLED runs with an active subscription.
@@ -219,7 +214,6 @@ class QrCodeTrackingTest {
     }
 
     @Test
-    @XrDeviceTest
     fun configureAndSubscribe_afterDisablingDynamicMode_reEnablesQrCodeTracking() {
         configureDynamicQrCodeSession()
         // Subscribe while enabled so toggling to DISABLED runs with an active subscription.

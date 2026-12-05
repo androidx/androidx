@@ -58,6 +58,7 @@ import org.junit.runner.RunWith
 /** Automated integration tests for [XrDevice] hardware and capability inspection. */
 @RunWith(AndroidJUnit4::class)
 @LargeTest
+@XrDeviceTest
 class DeviceCapabilitiesTest {
 
     @get:Rule
@@ -95,7 +96,6 @@ class DeviceCapabilitiesTest {
     }
 
     @Test
-    @XrDeviceTest
     fun getCurrentDevice_returnsNonNullDevice() {
         val device = XrDevice.getCurrentDevice(context)
 
@@ -103,7 +103,6 @@ class DeviceCapabilitiesTest {
     }
 
     @Test
-    @XrDeviceTest
     fun getCurrentDevice_sameContext_returnsCachedInstance() {
         val firstDevice = XrDevice.getCurrentDevice(context)
 
@@ -113,7 +112,6 @@ class DeviceCapabilitiesTest {
     }
 
     @Test
-    @XrDeviceTest
     fun getCurrentDevice_activeActivityContext_returnsCachedInstance() {
         val firstDevice = XrDevice.getCurrentDevice(session.context)
 
@@ -123,7 +121,6 @@ class DeviceCapabilitiesTest {
     }
 
     @Test
-    @XrDeviceTest
     fun getCurrentDevice_destroyedLifecycleContext_throwsIllegalStateException() {
         val activityContext = session.context
         checkNotNull(scenario).moveToState(Lifecycle.State.DESTROYED)
@@ -132,7 +129,6 @@ class DeviceCapabilitiesTest {
     }
 
     @Test
-    @XrDeviceTest
     fun isProjectedServiceAvailable_onImmersiveXrDevice_returnsFalse() {
         val isAvailable = XrDevice.isProjectedServiceAvailable(context)
 
@@ -140,7 +136,6 @@ class DeviceCapabilitiesTest {
     }
 
     @Test
-    @XrDeviceTest
     fun isHandTrackingModeSupported_disabled_returnsTrue() {
         val isSupported = xrDevice.isHandTrackingModeSupported(HandTrackingMode.DISABLED)
 
@@ -148,7 +143,6 @@ class DeviceCapabilitiesTest {
     }
 
     @Test
-    @XrDeviceTest
     fun isHandTrackingModeSupported_both_matchesSessionConfigurationSupport() {
         val config = Config.Builder().setHandTracking(HandTrackingMode.BOTH).build()
 
@@ -159,7 +153,6 @@ class DeviceCapabilitiesTest {
     }
 
     @Test
-    @XrDeviceTest
     fun isEyeTrackingModeSupported_disabled_returnsTrue() {
         val isSupported = xrDevice.isEyeTrackingModeSupported(EyeTrackingMode.DISABLED)
 
@@ -167,7 +160,6 @@ class DeviceCapabilitiesTest {
     }
 
     @Test
-    @XrDeviceTest
     fun isEyeTrackingModeSupported_fineTracking_matchesSessionConfigurationSupport() {
         val config = Config.Builder().setEyeTracking(EyeTrackingMode.FINE_TRACKING).build()
 
@@ -178,7 +170,6 @@ class DeviceCapabilitiesTest {
     }
 
     @Test
-    @XrDeviceTest
     fun isEyeTrackingModeSupported_coarseTracking_matchesSessionConfigurationSupport() {
         val config = Config.Builder().setEyeTracking(EyeTrackingMode.COARSE_TRACKING).build()
 
@@ -189,7 +180,6 @@ class DeviceCapabilitiesTest {
     }
 
     @Test
-    @XrDeviceTest
     fun isEyeTrackingModeSupported_whenFineTrackingSupported_supportsCoarseTracking() {
         assumeTrue(
             "Skipping test: Device does not support EyeTrackingMode.FINE_TRACKING",
@@ -202,7 +192,6 @@ class DeviceCapabilitiesTest {
     }
 
     @Test
-    @XrDeviceTest
     fun isDepthEstimationModeSupported_disabled_returnsTrue() {
         val isSupported = xrDevice.isDepthEstimationModeSupported(DepthEstimationMode.DISABLED)
 
@@ -210,7 +199,6 @@ class DeviceCapabilitiesTest {
     }
 
     @Test
-    @XrDeviceTest
     fun isDepthEstimationModeSupported_rawOnly_matchesSessionConfigurationSupport() {
         val config = Config.Builder().setDepthEstimation(DepthEstimationMode.RAW_ONLY).build()
 
@@ -221,7 +209,6 @@ class DeviceCapabilitiesTest {
     }
 
     @Test
-    @XrDeviceTest
     fun isDepthEstimationModeSupported_smoothOnly_matchesSessionConfigurationSupport() {
         val config = Config.Builder().setDepthEstimation(DepthEstimationMode.SMOOTH_ONLY).build()
 
@@ -232,7 +219,6 @@ class DeviceCapabilitiesTest {
     }
 
     @Test
-    @XrDeviceTest
     fun isDepthEstimationModeSupported_smoothAndRaw_returnsFalseOnImmersiveXrDevice() {
         val config = Config.Builder().setDepthEstimation(DepthEstimationMode.SMOOTH_AND_RAW).build()
 
@@ -245,7 +231,6 @@ class DeviceCapabilitiesTest {
     }
 
     @Test
-    @XrDeviceTest
     fun isGeospatialModeSupported_disabled_returnsTrue() {
         val isSupported = xrDevice.isGeospatialModeSupported(GeospatialMode.DISABLED)
 
@@ -253,7 +238,6 @@ class DeviceCapabilitiesTest {
     }
 
     @Test
-    @XrDeviceTest
     fun isGeospatialModeSupported_spatial_matchesSessionConfigurationSupport() {
         val config = Config.Builder().setGeospatial(GeospatialMode.SPATIAL).build()
 
@@ -264,7 +248,6 @@ class DeviceCapabilitiesTest {
     }
 
     @Test
-    @XrDeviceTest
     fun isGeospatialModeSupported_inertial_returnsFalseOnImmersiveXrDevice() {
         val config = Config.Builder().setGeospatial(GeospatialMode.INERTIAL).build()
 
@@ -284,7 +267,6 @@ class DeviceCapabilitiesTest {
     }
 
     @Test
-    @XrDeviceTest
     fun isRenderingModeSupported_stereo_returnsTrueAndExposesStereoViewpoints() {
         val isSupported = xrDevice.isRenderingModeSupported(RenderingMode.STEREO)
         RenderViewpoint.left(session)
@@ -294,7 +276,6 @@ class DeviceCapabilitiesTest {
     }
 
     @Test
-    @XrDeviceTest
     fun getPreferredDisplayBlendMode_onImmersiveXrDevice_returnsActiveBlendMode() {
         val displayBlendMode = xrDevice.getPreferredDisplayBlendMode()
 
@@ -303,7 +284,6 @@ class DeviceCapabilitiesTest {
     }
 
     @Test
-    @XrDeviceTest
     fun getPreferredDisplayBlendMode_whenExpectedModeProvided_returnsExpectedMode() {
         val expectedMode = getExpectedDisplayBlendMode()
         assumeTrue(
@@ -317,7 +297,6 @@ class DeviceCapabilitiesTest {
     }
 
     @Test
-    @XrDeviceTest
     fun getLifecycle_afterMainIdle_returnsResumedLifecycle() {
         InstrumentationRegistry.getInstrumentation().waitForIdleSync()
 
