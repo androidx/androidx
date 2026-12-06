@@ -422,7 +422,15 @@ class KspTypeNamesGoldenTest {
                 typealias MyInterfaceAlias = MyInterface
                 typealias MyGenericAlias = MyGenericIn<MyGenericOut<MyGenericOut<MyType>>>
                 typealias MyGenericOutAlias<T> = MyGenericOut<T>
+                typealias MyGenericParamAlias<T> = MyGeneric<T>
+                typealias MyGenericOutAliasChained<U> = MyGenericOutAlias<U>
                 typealias MyGenericOutAliasWithJSW<T> = MyGenericOut<@JSW T>
+                typealias MyOutProjectionAlias<T> = MyGeneric<out T>
+                typealias SuspendSupplier<T> = suspend () -> T
+                typealias SuspendConsumer<T> = suspend (T) -> Unit
+                typealias SuppressedList = @JvmSuppressWildcards List<Number>
+                typealias SuppressedListGeneric<T> = @JvmSuppressWildcards List<T>
+                typealias WildcardList<T> = List<@JvmWildcard T>
                 typealias MyGeneric2ParametersAlias<T1, T2> = MyGeneric2Parameters<MyGenericOut<T1>, MyGeneric<MyGenericOut<T2>>>
                 typealias MyGeneric1ParameterAlias<T> = MyGeneric2Parameters<MyGenericOut<T>, MyGeneric<MyGenericOut<T>>>
                 typealias MyLambdaAlias1 = (List<MyGenericIn<MyGenericOut<MyGenericOut<MyType>>>>) -> List<MyGenericIn<MyGenericOut<MyGenericOut<MyType>>>>
@@ -657,6 +665,46 @@ class KspTypeNamesGoldenTest {
                         fun method62(
                             param: MyGenericOut<suspend (MyGenericOut<suspend () -> Unit>) -> MyGenericOut<suspend () -> Unit>>
                         ): MyGenericOut<suspend (MyGenericOut<suspend () -> Unit>) -> MyGenericOut<suspend () -> Unit>> = TODO()
+                        fun method63(
+                            param: MyGenericOutAlias<*>
+                        ): MyGenericOutAlias<*> = TODO()
+                        fun method64(
+                            param: MyGenericOutAliasChained<*>
+                        ): MyGenericOutAliasChained<*> = TODO()
+                        fun method65(
+                            param: MyGenericParamAlias<out MyInterface>
+                        ): MyGenericParamAlias<out MyInterface> = TODO()
+                        fun method66(
+                            param: MyGenericParamAlias<*>
+                        ): MyGenericParamAlias<*> = TODO()
+                        fun method67(
+                            param: List<@JvmWildcard SuppressedList>
+                        ): List<@JvmWildcard SuppressedList> = TODO()
+                        fun method68(
+                            param: WildcardList<@JvmSuppressWildcards Number>
+                        ): WildcardList<@JvmSuppressWildcards Number> = TODO()
+                        fun method69(
+                            param: SuppressedListGeneric<@JvmSuppressWildcards(false) List<Number>>
+                        ): SuppressedListGeneric<@JvmSuppressWildcards(false) List<Number>> = TODO()
+                        @JvmSuppressWildcards(false)
+                        fun method70(
+                            param: SuppressedList
+                        ): SuppressedList = TODO()
+                        fun method71(
+                            param: SuspendSupplier<out Number>
+                        ): SuspendSupplier<out Number> = TODO()
+                        fun method72(
+                            param: SuspendSupplier<*>
+                        ): SuspendSupplier<*> = TODO()
+                        fun method73(
+                            param: SuspendConsumer<*>
+                        ): SuspendConsumer<*> = TODO()
+                        fun method74(
+                            param: MyOutProjectionAlias<Number>
+                        ): MyOutProjectionAlias<Number> = TODO()
+                        fun method75(
+                            param: MyOutProjectionAlias<*>
+                        ): MyOutProjectionAlias<*> = TODO()
                     }
                 """
                     .trimIndent(),

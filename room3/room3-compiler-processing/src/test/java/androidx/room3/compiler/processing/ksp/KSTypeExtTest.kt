@@ -24,7 +24,9 @@ import androidx.room3.compiler.processing.util.compileFiles
 import androidx.room3.compiler.processing.util.kspResolver
 import androidx.room3.compiler.processing.util.runKspTest
 import com.google.devtools.ksp.getDeclaredProperties
+import com.google.devtools.ksp.processing.Resolver
 import com.google.devtools.ksp.symbol.KSClassDeclaration
+import com.google.devtools.ksp.symbol.KSTypeReference
 import com.squareup.javapoet.ClassName
 import com.squareup.javapoet.ParameterizedTypeName
 import com.squareup.javapoet.TypeName
@@ -87,6 +89,45 @@ class KSTypeExtTest {
                     check(typeName is ClassName)
                     assertThat(typeName.packageName()).isEqualTo(pkg)
                     assertThat(typeName.simpleNames()).containsExactly("Baz", "Nested")
+                }
+        }
+    }
+
+    @Test
+    fun kotlinInnerClassTypeAlias() {
+        fun createSubject(pkg: String): Source {
+            return Source.kotlin(
+                "Foo.kt",
+                """
+                package $pkg
+                class Outer<T> {
+                    inner class Inner
+                }
+                typealias InnerAlias<T> = Outer<T>.Inner
+                class Subject {
+                    val innerAlias: InnerAlias<String> = TODO()
+                }
+                """
+                    .trimIndent(),
+            )
+        }
+
+        val subjectSrc = createSubject(pkg = "main")
+        val classpath = compileFiles(listOf(createSubject(pkg = "lib")))
+        runKspTest(sources = listOf(subjectSrc), classpath = classpath) { invocation ->
+            listOf("main", "lib")
+                .map { it to invocation.kspResolver.requireClass("$it.Subject") }
+                .forEach { (pkg, subject) ->
+                    assertThat(
+                            subject.propertyType("innerAlias").asJTypeName(invocation.kspResolver)
+                        )
+                        .isEqualTo(
+                            ParameterizedTypeName.get(
+                                    ClassName.get(pkg, "Outer"),
+                                    String::class.className(),
+                                )
+                                .nestedClass("Inner")
+                        )
                 }
         }
     }
@@ -190,4 +231,7 @@ class KSTypeExtTest {
 
     private fun KSClassDeclaration.propertyType(name: String) =
         checkNotNull(requireProperty(name).type)
+
+    private fun KSTypeReference.asJTypeName(resolver: Resolver) =
+        resolve().asJTypeName(resolver, scope = null)
 }

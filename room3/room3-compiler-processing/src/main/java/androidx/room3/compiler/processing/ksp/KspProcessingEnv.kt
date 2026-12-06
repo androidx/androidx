@@ -208,10 +208,6 @@ internal class KspProcessingEnv(
 
     fun wrapKSFile(file: KSFile): KspMemberContainer = kspResolver.wrapKSFile(file)
 
-    /** Resolves the wildcards for the given ksType. See [KSTypeVarianceResolver] for details. */
-    fun resolveWildcards(ksType: KSType, scope: KSTypeVarianceResolverScope?): KSType =
-        kspResolver.resolveWildcards(ksType, scope)
-
     fun clearCache() = kspResolver.clearCache()
 
     fun isSameType(type1: XExecutableType, type2: XExecutableType): Boolean =
@@ -236,11 +232,6 @@ internal class KspProcessingEnv(
 
 private class KspResolver(val env: KspProcessingEnv, val resolver: Resolver) {
     private val ksFileMemberContainers = mutableMapOf<KSFile, KspFileMemberContainer>()
-
-    /**
-     * Variance resolver to find JVM types of KSType. See [KSTypeVarianceResolver] docs for details.
-     */
-    private val ksTypeVarianceResolver by lazy { KSTypeVarianceResolver(resolver) }
 
     private val typeElementStore =
         XTypeElementStore(
@@ -422,10 +413,6 @@ private class KspResolver(val env: KspProcessingEnv, val resolver: Resolver) {
             KspFileMemberContainer(env = env, ksFile = file)
         }
     }
-
-    /** Resolves the wildcards for the given ksType. See [KSTypeVarianceResolver] for details. */
-    internal fun resolveWildcards(ksType: KSType, scope: KSTypeVarianceResolverScope?) =
-        ksTypeVarianceResolver.applyTypeVariance(ksType, scope)
 
     internal fun clearCache() {
         typeElementStore.clear()

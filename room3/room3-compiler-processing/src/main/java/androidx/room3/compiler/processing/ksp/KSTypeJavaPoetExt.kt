@@ -21,13 +21,11 @@ import androidx.room3.compiler.processing.javac.kotlin.typeNameFromJvmSignature
 import androidx.room3.compiler.processing.tryBox
 import androidx.room3.compiler.processing.util.ISSUE_TRACKER_LINK
 import com.google.devtools.ksp.KspExperimental
-import com.google.devtools.ksp.outerType
 import com.google.devtools.ksp.processing.Resolver
+import com.google.devtools.ksp.symbol.KSClassDeclaration
 import com.google.devtools.ksp.symbol.KSDeclaration
 import com.google.devtools.ksp.symbol.KSName
 import com.google.devtools.ksp.symbol.KSType
-import com.google.devtools.ksp.symbol.KSTypeAlias
-import com.google.devtools.ksp.symbol.KSTypeArgument
 import com.google.devtools.ksp.symbol.KSTypeParameter
 import com.google.devtools.ksp.symbol.KSTypeReference
 import com.google.devtools.ksp.symbol.Variance
@@ -61,13 +59,9 @@ internal val ERROR_JTYPE_NAME = JClassName.get("error", "NonExistentClass")
  * TypeVariables.
  */
 private class TypeResolutionContext(
-    val originalType: KSType? = null,
+    val originalType: JvmType? = null,
     val typeArgumentTypeLookup: MutableMap<KSName, JTypeName> = LinkedHashMap(),
 )
-
-/** Turns a KSTypeReference into a TypeName in java's type system. */
-internal fun KSTypeReference?.asJTypeName(resolver: Resolver): JTypeName =
-    asJTypeName(resolver = resolver, typeResolutionContext = TypeResolutionContext())
 
 private fun KSTypeReference?.asJTypeName(
     resolver: Resolver,
@@ -76,12 +70,18 @@ private fun KSTypeReference?.asJTypeName(
     return if (this == null) {
         ERROR_JTYPE_NAME
     } else {
-        resolve().asJTypeName(resolver, typeResolutionContext)
+        KSTypeVarianceResolver(resolver)
+            .resolveJvmType(resolve(), scope = null)
+            .asJTypeName(resolver, typeResolutionContext)
     }
 }
 
-/** Turns a KSDeclaration into a TypeName in java's type system. */
-internal fun KSDeclaration.asJTypeName(resolver: Resolver): JTypeName =
+/** Turns a [KSClassDeclaration] into a TypeName in java's type system. */
+internal fun KSClassDeclaration.asJTypeName(resolver: Resolver): JTypeName =
+    asJTypeName(resolver = resolver, typeResolutionContext = TypeResolutionContext())
+
+/** Turns a [KSTypeParameter] into a TypeName in java's type system. */
+internal fun KSTypeParameter.asJTypeName(resolver: Resolver): JTypeName =
     asJTypeName(resolver = resolver, typeResolutionContext = TypeResolutionContext())
 
 @OptIn(KspExperimental::class)
@@ -89,9 +89,6 @@ private fun KSDeclaration.asJTypeName(
     resolver: Resolver,
     typeResolutionContext: TypeResolutionContext,
 ): JTypeName {
-    if (this is KSTypeAlias) {
-        return this.type.asJTypeName(resolver, typeResolutionContext)
-    }
     if (this is KSTypeParameter) {
         return this.asJTypeName(resolver, typeResolutionContext)
     }
@@ -138,10 +135,6 @@ private fun KSDeclaration.asJTypeName(
     }
 }
 
-/** Turns a KSTypeArgument into a TypeName in java's type system. */
-internal fun KSTypeArgument.asJTypeName(resolver: Resolver): JTypeName =
-    asJTypeName(resolver = resolver, typeResolutionContext = TypeResolutionContext())
-
 private fun KSTypeParameter.asJTypeName(
     resolver: Resolver,
     typeResolutionContext: TypeResolutionContext,
@@ -163,11 +156,12 @@ private fun KSTypeParameter.asJTypeName(
     return typeName
 }
 
-private fun KSTypeArgument.asJTypeName(
+private fun JvmTypeArgument.asJTypeName(
     resolver: Resolver,
     typeResolutionContext: TypeResolutionContext,
 ): JTypeName {
-    fun resolveTypeName() = type.asJTypeName(resolver, typeResolutionContext).tryBox()
+    fun resolveTypeName() =
+        type?.asJTypeName(resolver, typeResolutionContext)?.tryBox() ?: ERROR_JTYPE_NAME
     return when (variance) {
         Variance.CONTRAVARIANT -> JWildcardTypeName.supertypeOf(resolveTypeName())
         Variance.COVARIANT -> JWildcardTypeName.subtypeOf(resolveTypeName())
@@ -176,30 +170,34 @@ private fun KSTypeArgument.asJTypeName(
     }
 }
 
-/** Turns a KSType into a TypeName in java's type system. */
-internal fun KSType.asJTypeName(resolver: Resolver): JTypeName =
-    asJTypeName(resolver = resolver, typeResolutionContext = TypeResolutionContext(this))
+/** Turns a [KSType] into a TypeName in java's type system. */
+internal fun KSType.asJTypeName(
+    resolver: Resolver,
+    scope: KSTypeVarianceResolverScope?,
+): JTypeName {
+    val jvmType = KSTypeVarianceResolver(resolver).resolveJvmType(this, scope)
+    return jvmType.asJTypeName(
+        resolver = resolver,
+        typeResolutionContext = TypeResolutionContext(jvmType),
+    )
+}
 
-@OptIn(KspExperimental::class)
-private fun KSType.asJTypeName(
+private fun JvmType.asJTypeName(
     resolver: Resolver,
     typeResolutionContext: TypeResolutionContext,
 ): JTypeName {
-    if (declaration is KSTypeAlias) {
-        return replaceTypeAliases(resolver).asJTypeName(resolver, typeResolutionContext)
-    }
     val typeName = declaration.asJTypeName(resolver, typeResolutionContext)
     val isJavaPrimitiveOrVoid = typeName.tryBox() !== typeName
     if (
         !isTypeParameter() &&
-            !resolver.isJavaRawType(this) &&
+            !isRaw &&
             // Excluding generic value classes used directly otherwise we may generate something
             // like `Object<String>`.
             !(declaration.isValueClass() && declaration.isUsedDirectly(typeResolutionContext)) &&
             !isJavaPrimitiveOrVoid
     ) {
         val args: Array<JTypeName> =
-            this.innerArguments
+            this.arguments
                 .map { typeArg -> typeArg.asJTypeName(resolver, typeResolutionContext) }
                 .map { it.tryBox() }
                 .toTypedArray()
