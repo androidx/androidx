@@ -102,6 +102,7 @@ package androidx.camera.core {
     method public java.util.List<androidx.camera.core.CameraInfo!> filter(java.util.List<androidx.camera.core.CameraInfo!>);
     method public String? getPhysicalCameraId();
     method public static androidx.camera.core.CameraSelector of(androidx.camera.core.CameraIdentifier...);
+    field public static final androidx.camera.core.CameraSelector DEFAULT_ANY_CAMERA;
     field public static final androidx.camera.core.CameraSelector DEFAULT_BACK_CAMERA;
     field public static final androidx.camera.core.CameraSelector DEFAULT_FRONT_CAMERA;
     field public static final int LENS_FACING_BACK = 1; // 0x1

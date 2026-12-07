@@ -116,12 +116,44 @@ public final class CameraSelector {
     @RestrictTo(Scope.LIBRARY_GROUP)
     public static final int LENS_CATEGORY_NARROWEST_FOV = 4;
 
-    /** A static {@link CameraSelector} that selects the default front facing camera. */
+    /**
+     * Selects the default front-facing camera ({@link #LENS_FACING_FRONT}).
+     *
+     * <p>When a device has multiple front-facing cameras, CameraX selects the primary
+     * front-facing camera without additional filter requirements.
+     *
+     * <p>A front-facing camera is not guaranteed to exist on all devices. Check availability with
+     * {@link CameraProvider#hasCamera(CameraSelector)} before binding, or use
+     * {@link #DEFAULT_ANY_CAMERA} when any available camera is acceptable.
+     */
     public static final @NonNull CameraSelector DEFAULT_FRONT_CAMERA =
             new CameraSelector.Builder().requireLensFacing(LENS_FACING_FRONT).build();
-    /** A static {@link CameraSelector} that selects the default back facing camera. */
+
+    /**
+     * Selects the default back-facing camera ({@link #LENS_FACING_BACK}).
+     *
+     * <p>When a device has multiple back-facing cameras, CameraX selects the primary
+     * back-facing camera without additional filter requirements.
+     *
+     * <p>A back-facing camera is not guaranteed to exist on all devices. Check availability with
+     * {@link CameraProvider#hasCamera(CameraSelector)} before binding, or use
+     * {@link #DEFAULT_ANY_CAMERA} when any available camera is acceptable.
+     */
     public static final @NonNull CameraSelector DEFAULT_BACK_CAMERA =
             new CameraSelector.Builder().requireLensFacing(LENS_FACING_BACK).build();
+
+    /**
+     * Selects the default available camera without requiring a specific lens facing.
+     *
+     * <p>When a device has multiple cameras, CameraX selects a suitable default camera internally
+     * without lens-facing or custom filter requirements. Use this selector when any available
+     * camera is acceptable, such as on devices that only have a front-facing or external camera.
+     *
+     * <p>Check availability with {@link CameraProvider#hasCamera(CameraSelector)} before binding
+     * if the device may have no cameras.
+     */
+    public static final @NonNull CameraSelector DEFAULT_ANY_CAMERA =
+            new CameraSelector.Builder().build();
 
     private final @NonNull LinkedHashSet<CameraFilter> mCameraFilterSet;
 

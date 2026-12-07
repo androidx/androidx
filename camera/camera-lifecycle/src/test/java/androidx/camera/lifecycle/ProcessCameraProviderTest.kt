@@ -345,6 +345,25 @@ class ProcessCameraProviderTest {
     }
 
     @Test
+    fun defaultAnyCamera_selectsFirstAvailableCameraInfo() = runTest {
+        // Arrange: device only has a front camera
+        shadowOf(context.packageManager).setSystemFeature(PackageManager.FEATURE_CAMERA, false)
+        ProcessCameraProvider.configureInstance(
+            createCameraXConfig(
+                cameraFactory = createFakeCameraFactory(frontCamera = true, backCamera = false)
+            )
+        )
+        provider = ProcessCameraProvider.getInstance(context).await()
+
+        // Act & Assert
+        assertThat(provider.hasCamera(CameraSelector.DEFAULT_ANY_CAMERA)).isTrue()
+        val anyCameraInfo = provider.getCameraInfo(CameraSelector.DEFAULT_ANY_CAMERA)
+        assertThat(anyCameraInfo.cameraIdentifier)
+            .isEqualTo(provider.availableCameraInfos.first().cameraIdentifier)
+        assertThat(anyCameraInfo.lensFacing).isEqualTo(CameraSelector.LENS_FACING_FRONT)
+    }
+
+    @Test
     fun getCameraInfoWithSessionConfig_returnsCorrectCameraInfo() = runTest {
         // Arrange
         ProcessCameraProvider.configureInstance(

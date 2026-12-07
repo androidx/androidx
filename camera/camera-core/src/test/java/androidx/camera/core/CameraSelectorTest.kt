@@ -150,6 +150,36 @@ public class CameraSelectorTest {
     }
 
     @Test
+    public fun canSelectDefaultAnyCamera() {
+        assertThat(CameraSelector.DEFAULT_ANY_CAMERA.select(mCameras)).isEqualTo(mRearCamera)
+    }
+
+    @Test
+    public fun canSelectDefaultAnyCamera_selectsFirstAvailableCamera() {
+        val frontFirstCameras = linkedSetOf(mFrontCamera, mExternalCamera)
+        assertThat(CameraSelector.DEFAULT_ANY_CAMERA.select(frontFirstCameras))
+            .isEqualTo(mFrontCamera)
+
+        val externalOnlyCameras = linkedSetOf(mExternalCamera)
+        assertThat(CameraSelector.DEFAULT_ANY_CAMERA.select(externalOnlyCameras))
+            .isEqualTo(mExternalCamera)
+    }
+
+    @Test
+    public fun defaultAnyCamera_throwsException_whenNoAvailableCamera() {
+        assertThrows(IllegalArgumentException::class.java) {
+            CameraSelector.DEFAULT_ANY_CAMERA.select(linkedSetOf())
+        }
+    }
+
+    @Test
+    public fun defaultAnyCamera_filterReturnsAllAvailableCameraInfosInOrder() {
+        val filteredCameraInfos = CameraSelector.DEFAULT_ANY_CAMERA.filter(mCameraInfos)
+        assertThat(filteredCameraInfos).containsExactlyElementsIn(mCameraInfos).inOrder()
+        assertThat(CameraSelector.DEFAULT_ANY_CAMERA.lensFacing).isNull()
+    }
+
+    @Test
     public fun canSelectWithCameraFilter() {
         val filter = CameraFilter { cameraInfos: List<CameraInfo> ->
             val output: MutableList<CameraInfo> = ArrayList()
