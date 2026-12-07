@@ -185,6 +185,51 @@ public class RemoteColorScheme(
     /**
      * Returns a copy of this [RemoteColorScheme], optionally overriding some of the values.
      *
+     * @param primary The primary color is the color displayed most frequently across your app’s
+     *   screens and components.
+     * @param primaryDim is less prominent than [primary] for component backgrounds
+     * @param primaryContainer is a standout container color for key components.
+     * @param onPrimary Color used for text and icons displayed on top of the primary color.
+     * @param onPrimaryContainer The color (and state variants) that should be used for content on
+     *   top of [primaryContainer].
+     * @param secondary The secondary color provides more ways to accent and distinguish your
+     *   product.
+     * @param secondaryDim is less prominent than [secondary] for component backgrounds.
+     * @param secondaryContainer A tonal color to be used in containers.
+     * @param onSecondary Color used for text and icons displayed on top of the secondary color.
+     * @param onSecondaryContainer The color (and state variants) that should be used for content on
+     *   top of [secondaryContainer].
+     * @param tertiary The tertiary color that can be used to balance primary and secondary colors,
+     *   or bring heightened attention to an element.
+     * @param tertiaryDim A less prominent tertiary color that can be used to balance primary and
+     *   secondary colors, or bring heightened attention to an element.
+     * @param tertiaryContainer A tonal color to be used in containers.
+     * @param onTertiary Color used for text and icons displayed on top of the tertiary color.
+     * @param onTertiaryContainer The color (and state variants) that should be used for content on
+     *   top of [tertiaryContainer].
+     * @param surfaceContainerLow A surface color used for large containment components such as Card
+     *   and Button with low prominence.
+     * @param surfaceContainer The main surface color that affects surfaces of components with large
+     *   containment areas, such as Card and Button.
+     * @param surfaceContainerHigh A surface color used for large containment components such as
+     *   Card and Button with high prominence.
+     * @param onSurface Color used for text and icons displayed on top of the surface color.
+     * @param onSurfaceVariant The color for secondary text and icons on top of [surfaceContainer].
+     * @param outline The main color for primary outline components. The outline color role adds
+     *   contrast for accessibility purposes.
+     * @param outlineVariant The secondary color for secondary outline components.
+     * @param background The background color that appears behind other content.
+     * @param onBackground Color used for text and icons displayed on top of the background color.
+     * @param error Color that indicates remove, delete, close or dismiss actions, such as Swipe to
+     *   Reveal. Added as a slightly less alarming and urgent alternative to errorContainer than the
+     *   error dim color.
+     * @param errorDim Indicates high priority errors or emergency actions, such as safety alerts,
+     *   failed dialog overlays or stop buttons.
+     * @param errorContainer A less prominent container color than [error], for components using the
+     *   error state. Can also indicate an active error state which feels less interactive than a
+     *   filled state, such as an active emergency sharing button, or on a failed overlay dialog.
+     * @param onError Color used for text and icons displayed on top of the error color.
+     * @param onErrorContainer Color used for text and icons on the errorContainer color.
      * @return a copy of this [RemoteColorScheme] with the specified values overridden
      */
     public fun copy(

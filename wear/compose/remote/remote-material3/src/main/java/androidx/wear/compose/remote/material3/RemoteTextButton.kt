@@ -200,6 +200,7 @@ public object RemoteTextButtonDefaults {
      * Example of a [RemoteTextButton] with [filledTonalTextButtonColors]:
      *
      * @sample androidx.wear.compose.remote.material3.samples.RemoteFilledTonalTextButtonSample
+     * @return a [RemoteTextButtonColors] for a filled tonal [RemoteTextButton]
      */
     @Composable
     @RemoteComposable
@@ -222,6 +223,7 @@ public object RemoteTextButtonDefaults {
      *   `null` to use the default ([RemoteColorScheme.onSurface] with 12% opacity).
      * @param disabledContentColor the content color of this text button when not enabled, or `null`
      *   to use the default ([RemoteColorScheme.onSurface] with 38% opacity).
+     * @return a [RemoteTextButtonColors] for a filled tonal [RemoteTextButton]
      */
     @Composable
     @RemoteComposable

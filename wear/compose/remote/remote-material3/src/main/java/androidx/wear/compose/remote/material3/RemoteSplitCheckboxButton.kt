@@ -490,6 +490,50 @@ public class RemoteSplitCheckboxButtonColors(
     /**
      * Returns a copy of this [RemoteSplitCheckboxButtonColors] optionally overriding some values.
      *
+     * @param checkedContainerColor The container color of the [RemoteSplitCheckboxButton] when
+     *   enabled and checked.
+     * @param checkedContentColor The content color of the [RemoteSplitCheckboxButton] when enabled
+     *   and checked.
+     * @param checkedSecondaryContentColor The secondary content color of the
+     *   [RemoteSplitCheckboxButton] when enabled and checked, used for secondaryLabel content.
+     * @param checkedSplitContainerColor The split container color of the
+     *   [RemoteSplitCheckboxButton] when enabled and checked.
+     * @param checkedBoxColor The box color of the [RemoteSplitCheckboxButton] when enabled and
+     *   checked.
+     * @param checkedCheckmarkColor The checkmark color of the [RemoteSplitCheckboxButton] when
+     *   enabled and checked.
+     * @param uncheckedContainerColor The container color of the [RemoteSplitCheckboxButton] when
+     *   enabled and unchecked.
+     * @param uncheckedContentColor The content color of the [RemoteSplitCheckboxButton] when
+     *   enabled and unchecked.
+     * @param uncheckedSecondaryContentColor The secondary content color of the
+     *   [RemoteSplitCheckboxButton] when enabled and unchecked, used for secondaryLabel content.
+     * @param uncheckedSplitContainerColor The split container color of the
+     *   [RemoteSplitCheckboxButton] when enabled and unchecked.
+     * @param uncheckedBoxColor The box color of the [RemoteSplitCheckboxButton] when enabled and
+     *   unchecked.
+     * @param disabledCheckedContainerColor The container color of the [RemoteSplitCheckboxButton]
+     *   when disabled and checked.
+     * @param disabledCheckedContentColor The content color of the [RemoteSplitCheckboxButton] when
+     *   disabled and checked.
+     * @param disabledCheckedSecondaryContentColor The secondary content color of the
+     *   [RemoteSplitCheckboxButton] when disabled and checked, used for secondaryLabel content.
+     * @param disabledCheckedSplitContainerColor The split container color of the
+     *   [RemoteSplitCheckboxButton] when disabled and checked.
+     * @param disabledCheckedBoxColor The box color of the [RemoteSplitCheckboxButton] when disabled
+     *   and checked.
+     * @param disabledCheckedCheckmarkColor The checkmark color of the [RemoteSplitCheckboxButton]
+     *   when disabled and checked.
+     * @param disabledUncheckedContainerColor The container color of the [RemoteSplitCheckboxButton]
+     *   when disabled and unchecked.
+     * @param disabledUncheckedContentColor The content color of the [RemoteSplitCheckboxButton]
+     *   when disabled and unchecked.
+     * @param disabledUncheckedSecondaryContentColor The secondary content color of the
+     *   [RemoteSplitCheckboxButton] when disabled and unchecked, used for secondaryLabel content.
+     * @param disabledUncheckedSplitContainerColor The split container color of the
+     *   [RemoteSplitCheckboxButton] when disabled and unchecked.
+     * @param disabledUncheckedBoxColor The box color of the [RemoteSplitCheckboxButton] when
+     *   disabled and unchecked.
      * @return a copy of this [RemoteSplitCheckboxButtonColors] with the specified values overridden
      */
     public fun copy(

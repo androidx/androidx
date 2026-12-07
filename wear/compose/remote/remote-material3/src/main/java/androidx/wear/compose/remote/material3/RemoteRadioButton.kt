@@ -432,6 +432,28 @@ public class RemoteRadioButtonColors(
     /**
      * Returns a copy of this [RemoteRadioButtonColors] optionally overriding some values.
      *
+     * @param selectedContainerColor Container color when selected and enabled.
+     * @param selectedContentColor Content color when selected and enabled.
+     * @param selectedSecondaryContentColor Secondary content color when selected and enabled.
+     * @param selectedIconColor Icon color when selected and enabled.
+     * @param selectedControlColor Control color when selected and enabled.
+     * @param unselectedContainerColor Container color when unselected and enabled.
+     * @param unselectedContentColor Content color when unselected and enabled.
+     * @param unselectedSecondaryContentColor Secondary content color when unselected and enabled.
+     * @param unselectedIconColor Icon color when unselected and enabled.
+     * @param unselectedControlColor Control color when unselected and enabled.
+     * @param disabledSelectedContainerColor Container color when selected and disabled.
+     * @param disabledSelectedContentColor Content color when selected and disabled.
+     * @param disabledSelectedSecondaryContentColor Secondary content color when selected and
+     *   disabled.
+     * @param disabledSelectedIconColor Icon color when selected and disabled.
+     * @param disabledSelectedControlColor Control color when selected and disabled.
+     * @param disabledUnselectedContainerColor Container color when unselected and disabled.
+     * @param disabledUnselectedContentColor Content color when unselected and disabled.
+     * @param disabledUnselectedSecondaryContentColor Secondary content color when unselected and
+     *   disabled.
+     * @param disabledUnselectedIconColor Icon color when unselected and disabled.
+     * @param disabledUnselectedControlColor Control color when unselected and disabled.
      * @return a copy of this [RemoteRadioButtonColors] with the specified values overridden
      */
     public fun copy(
