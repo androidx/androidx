@@ -59,6 +59,7 @@ dependencies {
     implementation(project(":compose:remote:remote-player-compose"))
 
     testImplementation(libs.truth)
+    testImplementation(libs.kotlinTest)
     testImplementation(libs.testCoreKtx)
     testImplementation(libs.kotlinCoroutinesTest)
     testImplementation(project(":test:screenshot:screenshot"))
