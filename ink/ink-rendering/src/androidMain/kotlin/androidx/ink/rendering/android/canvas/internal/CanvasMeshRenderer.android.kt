@@ -244,10 +244,11 @@ internal class CanvasMeshRenderer(
                 scratchFirstInput,
                 scratchLastInput,
             )
-        for (mesh in meshes) {
+        // Iterate by index to avoid allocating an Iterator on every coat draw.
+        for (meshIndex in meshes.indices) {
             drawFromStroke(
                 canvas,
-                mesh,
+                meshes[meshIndex],
                 brushColor,
                 textureMappingValue,
                 paintAnimationProgress,
@@ -1092,7 +1093,9 @@ internal class CanvasMeshRenderer(
             cache: ArrayList<Pair<MeshFormat, T>>,
             isPacked: Boolean,
         ): T? {
-            for ((format, item) in cache) {
+            // Iterate by index to avoid allocating an Iterator on every mesh or coat draw.
+            for (i in cache.indices) {
+                val (format, item) = cache[i]
                 if (isPacked && format.isPackedEquivalent(key)) {
                     return item
                 } else if (!isPacked && format.isUnpackedEquivalent(key)) {

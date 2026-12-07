@@ -131,9 +131,12 @@ private constructor(private val implementationHelper: ImplementationHelper) : La
             scope: CoroutineScope,
             callback: Callback,
         ): HistogramLatencyAggregator {
-            validateConstructorParams(window, inclusiveLowerBoundsNanos)
+            // Copy to a primitive LongArray so getBucketIndex can index without Long unboxing,
+            // Iterator allocations, or caller-list mutation.
+            val boundsArray = inclusiveLowerBoundsNanos.toLongArray()
+            validateConstructorParams(window, boundsArray)
             return HistogramLatencyAggregator(
-                ImplementationHelper(window, inclusiveLowerBoundsNanos, scope, callback)
+                ImplementationHelper(window, boundsArray, scope, callback)
             )
         }
 
@@ -169,9 +172,10 @@ private constructor(private val implementationHelper: ImplementationHelper) : La
             )
         }
 
+        @Suppress("KotlinArray") // Avoid boxing and iterator allocation in getBucketIndex.
         private fun validateConstructorParams(
             window: Duration,
-            inclusiveLowerBoundsNanos: List<Long>,
+            inclusiveLowerBoundsNanos: LongArray,
         ) {
             check(window > 0.seconds) { "window must be be a positive duration" }
             for (i in 1..<inclusiveLowerBoundsNanos.size) {
@@ -185,7 +189,8 @@ private constructor(private val implementationHelper: ImplementationHelper) : La
 
     private class ImplementationHelper(
         val window: Duration,
-        val inclusiveLowerBoundsNanos: List<Long>,
+        // Avoid boxing and iterator allocation in getBucketIndex.
+        @Suppress("KotlinArray") val inclusiveLowerBoundsNanos: LongArray,
         val scope: CoroutineScope,
         val callback: Callback,
     ) {
@@ -337,9 +342,12 @@ private constructor(private val implementationHelper: ImplementationHelper) : La
             // Bucket 1 is [inclusiveLowerBoundsNanos[0], inclusiveLowerBoundsNanos[1]).
             // In general, for bucket i, its _exclusive_ upper bound is
             // inclusiveLowerBoundsNanos[i].
-            for ((index, boundaryNanos) in inclusiveLowerBoundsNanos.withIndex()) {
-                if (latencyNanos < boundaryNanos) {
-                    return index
+            // Iterate by index instead of withIndex() to avoid allocating an Iterator and
+            // IndexedValue
+            // objects on every latency sample.
+            for (i in inclusiveLowerBoundsNanos.indices) {
+                if (latencyNanos < inclusiveLowerBoundsNanos[i]) {
+                    return i
                 }
             }
             // Note that numBuckets = inclusiveLowerBoundsNanos.size + 1. So the index of the final

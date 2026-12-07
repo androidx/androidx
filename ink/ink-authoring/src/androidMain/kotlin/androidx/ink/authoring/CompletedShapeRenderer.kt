@@ -19,7 +19,16 @@ import android.graphics.Canvas
 import android.graphics.Matrix
 import androidx.annotation.UiThread
 
-/** Called to render a [CompletedShapeT] instance to an [android.graphics.Canvas]. */
+/**
+ * Called on the UI thread to render a [CompletedShapeT] instance to an [android.graphics.Canvas]
+ * while [InProgressShapesView] continues to display completed shapes between completion and
+ * [InProgressShapesView.removeCompletedShapes].
+ *
+ * Provided to [InProgressShapesView] via [ShapeWorkflow.completedShapeRenderer]. When building a
+ * custom [ShapeWorkflow] that conditionally delegates standard Ink strokes to [InkShapeWorkflow],
+ * forward both [draw] and [changesWithTime] for Ink [androidx.ink.strokes.Stroke] shapes to
+ * [InkShapeWorkflow.completedShapeRenderer].
+ */
 @ExperimentalInkCustomShapeWorkflowApi
 public interface CompletedShapeRenderer<in CompletedShapeT : Any> {
 

@@ -16,8 +16,11 @@
 
 package androidx.ink.authoring.compose
 
+import android.graphics.Bitmap
+import androidx.annotation.AnyThread
 import androidx.annotation.VisibleForTesting
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Matrix
 import androidx.compose.ui.graphics.Path
@@ -201,15 +204,36 @@ internal fun InProgressStrokesImpl(
     textureBitmapStore: TextureBitmapStore = TextureBitmapStore { null },
     onSyncAvailable: ((Long, TimeUnit) -> Unit) -> Unit = {},
     strokePaintAnimationClock: StrokePaintAnimationClock = StrokePaintAnimationClock.STOPPED_CLOCK,
+    createCanvasStrokeRenderer: ((TextureBitmapStore) -> CanvasStrokeRenderer)? = null,
     onStrokesFinished: (List<Stroke>) -> Unit,
 ) {
+    // InProgressShapesImpl only attaches customShapeWorkflow once in AndroidView.factory (and
+    // InProgressShapesView rejects changing it after eagerInit). Wrap the clock and texture store
+    // in
+    // thread-safe delegating holders so recompositions update them without recreating and
+    // discarding
+    // InkShapeWorkflow / CanvasStrokeRenderer instances.
+    val delegatingClock = remember {
+        DelegatingStrokePaintAnimationClock(strokePaintAnimationClock)
+    }
+    val delegatingTextureBitmapStore = remember { DelegatingTextureBitmapStore(textureBitmapStore) }
+    SideEffect {
+        delegatingClock.delegate = strokePaintAnimationClock
+        delegatingTextureBitmapStore.delegate = textureBitmapStore
+    }
     @OptIn(ExperimentalInkCustomShapeWorkflowApi::class)
-    val workflow =
-        remember(strokePaintAnimationClock, textureBitmapStore) {
-            InkShapeWorkflow(strokePaintAnimationClock) {
-                CanvasStrokeRenderer.create(textureBitmapStore)
+    val workflow = remember {
+        if (createCanvasStrokeRenderer != null) {
+            InkShapeWorkflow.createWithCustomRendererFactory(delegatingClock) {
+                createCanvasStrokeRenderer.invoke(delegatingTextureBitmapStore)
             }
+        } else {
+            InkShapeWorkflow(
+                strokePaintAnimationClock = delegatingClock,
+                textureBitmapStore = delegatingTextureBitmapStore,
+            )
         }
+    }
     @OptIn(ExperimentalInkCustomShapeWorkflowApi::class)
     InProgressShapesImpl(
         customShapeWorkflow = workflow,
@@ -218,8 +242,23 @@ internal fun InProgressStrokesImpl(
         nextShapeToWorldTransform = nextStrokeToWorldTransform,
         maskPath = maskPath,
         onSyncAvailable = onSyncAvailable,
+        strokePaintAnimationClock = strokePaintAnimationClock,
         onShapesCompleted = onStrokesFinished,
     )
 }
 
 private val IDENTITY_MATRIX = Matrix()
+
+@OptIn(ExperimentalInkAnimationApi::class)
+private class DelegatingStrokePaintAnimationClock(initialClock: StrokePaintAnimationClock) :
+    StrokePaintAnimationClock {
+    @Volatile var delegate: StrokePaintAnimationClock = initialClock
+
+    @AnyThread override fun getClockStateMillis(): Long = delegate.getClockStateMillis()
+}
+
+private class DelegatingTextureBitmapStore(initialStore: TextureBitmapStore) : TextureBitmapStore {
+    @Volatile var delegate: TextureBitmapStore = initialStore
+
+    override fun get(clientTextureId: String): Bitmap? = delegate[clientTextureId]
+}

@@ -143,8 +143,10 @@ private constructor(
     @Suppress("ValueClassUsageWithoutJvmName") // Internal-only API
     public fun applyColorFunctions(color: ComposeColor): ComposeColor {
         var transformedColor = color
-        for (colorFunction in colorFunctions) {
-            transformedColor = colorFunction.transformComposeColor(transformedColor)
+        // Iterate by index to avoid allocating an Iterator on every coat draw (on JVM/Android,
+        // Collections.unmodifiableList allocates an iterator wrapper even when empty).
+        for (i in colorFunctions.indices) {
+            transformedColor = colorFunctions[i].transformComposeColor(transformedColor)
         }
         return transformedColor
     }

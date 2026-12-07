@@ -62,6 +62,7 @@ androidXMultiplatform {
             implementation(libs.mockitoKotlin)
             implementation(libs.dexmakerMockito)
             implementation(libs.truth)
+            implementation(project(":ink:ink-authoring:ink-authoring-samples"))
             implementation(project(":test:screenshot:screenshot"))
         }
     }
@@ -72,5 +73,6 @@ androidx {
     type = SoftwareType.PUBLISHED_LIBRARY
     inceptionYear = "2024"
     description = "Author beautiful strokes"
+    samples(project(":ink:ink-authoring:ink-authoring-samples"))
     addGoldenImageAssets()
 }

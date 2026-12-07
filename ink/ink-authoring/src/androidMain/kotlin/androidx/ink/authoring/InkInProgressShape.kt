@@ -29,7 +29,19 @@ import androidx.ink.strokes.StrokePaintAnimationClock
 import kotlin.random.Random
 
 /**
- * An implementation of [InProgressShape] that simply wraps [androidx.ink.strokes.InProgressStroke].
+ * An implementation of [InProgressShape] that wraps [androidx.ink.strokes.InProgressStroke] to
+ * build standard Jetpack Ink [Stroke] objects from [Brush] specifications.
+ *
+ * This is the [InProgressShape] created by [InkShapeWorkflow.create], and can also be composed
+ * inside a custom [InProgressShape] to delegate standard Ink stroke construction (or to transform
+ * pointer inputs into a standard Ink stroke, such as snapping a freehand gesture to a straight line
+ * rendered with an Ink [Brush]).
+ *
+ * When delegating to [InkInProgressShape] within a custom [ShapeWorkflow], render instances using
+ * [InkShapeWorkflow.inProgressShapeRenderer].
+ *
+ * @param strokePaintAnimationClock Clock providing animation state for animated brush paints.
+ * @sample androidx.ink.authoring.samples.createStraightLineInkInProgressShape
  */
 @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP) // FutureJetpackApi
 @ExperimentalInkCustomShapeWorkflowApi
@@ -39,19 +51,25 @@ public class InkInProgressShape
 public constructor(private val strokePaintAnimationClock: StrokePaintAnimationClock) :
     InProgressShape<Brush, Stroke> {
 
+    /** Creates an [InkInProgressShape] with default non-animated paint clock state. */
     public constructor() : this(StrokePaintAnimationClock.STOPPED_CLOCK)
 
     internal val inProgressStroke = InProgressStroke()
 
-    private var noiseSeed: Int = Int.MIN_VALUE
-
     /**
-     * When enabled, the same integer random noise seed is kept across calls to [start] and
-     * [prepareToRecycle]. This isn't needed for standard Ink behavior, but can be useful when this
-     * [InProgressShape] is delegated to in the implementation of another [InProgressShape]. The
-     * default behavior is for a new noise seed to be used each time.
+     * The per-stroke seed value currently being used to seed the brush's noise behaviors, if any.
+     *
+     * Updated on each call to [start] (to a random value if not explicitly provided) and reset to
+     * `0` by [prepareToRecycle]. When a custom [InProgressShape] delegates to [InkInProgressShape]
+     * and needs to call [start] multiple times during a single gesture (for example, to rebuild a
+     * straight line or snapped shape with a [Brush] that uses randomized tip effects without those
+     * effects flickering between frames), pass this value to [start] to preserve tip effect
+     * continuity across restarts.
+     *
+     * @sample androidx.ink.authoring.samples.createStraightLineInkInProgressShape
      */
-    @get:JvmName("shouldPreserveNoiseSeed") public var shouldPreserveNoiseSeed: Boolean = false
+    public var noiseSeed: Int = 0
+        private set
 
     private var hasBrushPaintAnimation = false
     private var hasBrushTipAnimation = false
@@ -75,11 +93,35 @@ public constructor(private val strokePaintAnimationClock: StrokePaintAnimationCl
      */
     private val scratchBoxAccumulator = BoxAccumulator()
 
+    /**
+     * Starts this shape with the given [shapeSpec] and [systemElapsedTimeMillis], choosing a new
+     * random value for [noiseSeed].
+     *
+     * @param shapeSpec The [Brush] used to style the upcoming inputs.
+     * @param systemElapsedTimeMillis The system time corresponding to an elapsed time of 0 for this
+     *   shape (see [InProgressShape.start]).
+     */
     override fun start(shapeSpec: Brush, systemElapsedTimeMillis: Long) {
+        start(shapeSpec, systemElapsedTimeMillis, noiseSeed = Random.Default.nextInt())
+    }
+
+    /**
+     * Starts this shape with the given [shapeSpec], [systemElapsedTimeMillis], and [noiseSeed].
+     *
+     * Behaves like [InProgressShape.start], except it uses the explicitly supplied [noiseSeed]
+     * instead of choosing a random value. This is useful for reproducible behavior or when a custom
+     * [InProgressShape] delegates to [InkInProgressShape] and restarts it mid-gesture while
+     * preserving the previous [noiseSeed] so randomized tip effects do not flicker between frames.
+     *
+     * @param shapeSpec The [Brush] used to style the upcoming inputs.
+     * @param systemElapsedTimeMillis The system time corresponding to an elapsed time of 0 for this
+     *   shape (see [InProgressShape.start]).
+     * @param noiseSeed The per-stroke seed value used to seed the brush's noise behaviors, if any.
+     * @sample androidx.ink.authoring.samples.createStraightLineInkInProgressShape
+     */
+    public fun start(shapeSpec: Brush, systemElapsedTimeMillis: Long, noiseSeed: Int) {
         prepareToRecycle()
-        if (!shouldPreserveNoiseSeed) {
-            this.noiseSeed = Random.Default.nextInt()
-        }
+        this.noiseSeed = noiseSeed
         val brushFamilyLoopDurationMillis = shapeSpec.family.paintAnimationLoopDurationMillis
         val basePaintAnimationPhase =
             StrokePaintAnimationClock.calculateBasePaintAnimationPhaseForNewStroke(
@@ -188,6 +230,7 @@ public constructor(private val strokePaintAnimationClock: StrokePaintAnimationCl
         canceled = false
         hasBrushPaintAnimation = false
         hasBrushTipAnimation = false
+        noiseSeed = 0
         inProgressStroke.clear()
     }
 }

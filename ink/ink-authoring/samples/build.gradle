@@ -1,0 +1,55 @@
+/*
+ * Copyright 2026 The Android Open Source Project
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *      http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+import androidx.build.PlatformIdentifier
+import androidx.build.SoftwareType
+
+plugins {
+    id("AndroidXPlugin")
+}
+
+androidXMultiplatform {
+    androidLibrary {
+        namespace = "androidx.ink.authoring.samples"
+        compileSdk { version = release(35) }
+    }
+
+    defaultPlatform(PlatformIdentifier.ANDROID)
+
+    sourceSets {
+        androidMain.dependencies {
+            api(libs.jspecify)
+            api(project(":annotation:annotation-sampled"))
+            implementation("androidx.input:input-motionprediction:1.0.1")
+            implementation(project(":ink:ink-authoring"))
+            implementation(project(":ink:ink-brush"))
+            implementation(project(":ink:ink-geometry"))
+            implementation(project(":ink:ink-rendering"))
+            implementation(project(":ink:ink-strokes"))
+        }
+    }
+}
+
+androidx {
+    name = "Ink Authoring Samples"
+    type = SoftwareType.SAMPLES
+    inceptionYear = "2026"
+    description = "Sample code for the Ink Authoring module"
+}
+
+// No-ops to simplify export process
+tasks.register("updateApi")
+tasks.register("updateAbi")

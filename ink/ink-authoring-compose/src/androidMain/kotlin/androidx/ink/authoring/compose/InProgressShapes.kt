@@ -17,11 +17,14 @@
 package androidx.ink.authoring.compose
 
 import android.view.MotionEvent
+import androidx.annotation.AnyThread
+import androidx.annotation.RestrictTo
 import androidx.annotation.VisibleForTesting
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
@@ -55,11 +58,15 @@ import androidx.ink.authoring.InProgressShapesCompletedListener
 import androidx.ink.authoring.InProgressShapesView
 import androidx.ink.authoring.InProgressStrokeId
 import androidx.ink.authoring.ShapeWorkflow
+import androidx.ink.brush.ExperimentalInkAnimationApi
+import androidx.ink.strokes.StrokePaintAnimationClock
 import androidx.input.motionprediction.MotionEventPredictor
 import java.util.concurrent.TimeUnit
 
 /**
- * A [Composable] that displays in-progress ink shapes as it receives user pointer input.
+ * A [Composable] that displays in-progress custom shapes, as defined by a [ShapeWorkflow], as it
+ * receives user pointer input. For standard Ink stroke authoring without a custom [ShapeWorkflow],
+ * prefer [InProgressStrokes].
  *
  * Multiple simultaneous shapes are supported. This implementation handles all best practices for
  * the fastest, lowest latency rendering of real-time user input. For an alternative compatible with
@@ -81,11 +88,13 @@ import java.util.concurrent.TimeUnit
  * will be delivered in the same callback, running on the UI thread. To avoid visual flicker when
  * transitioning rendering from this composable to another composable, during this callback the
  * finished shapes must be added to some mutable state that triggers a recomposition that will
- * render those shapes, typically using
- * [androidx.ink.rendering.android.canvas.CanvasStrokeRenderer].
+ * render those shapes (using your app's custom renderer, or
+ * [androidx.ink.rendering.android.canvas.CanvasStrokeRenderer] for delegated Ink strokes).
  *
- * @param customShapeWorkflow A [ShapeWorkflow] to be used as an alternative to the standard Ink
- *   behavior provided by [androidx.ink.authoring.InProgressStrokesView].
+ * @param customShapeWorkflow A [ShapeWorkflow] defining how pointer inputs are turned into
+ *   in-progress and completed shapes (for example, a custom workflow that conditionally delegates
+ *   standard Ink strokes to [androidx.ink.authoring.InkShapeWorkflow]), used as an alternative to
+ *   the standard Ink behavior provided by [InProgressStrokes].
  * @param defaultShapeSpec Specification for the shape being started. If this is `null`, nothing
  *   will be drawn, but the internal rendering resources will be preserved to avoid paying the cost
  *   for reinitialization when drawing is needed again. If different [ShapeSpecT] values are needed
@@ -136,6 +145,7 @@ import java.util.concurrent.TimeUnit
  *   the same UI thread run loop and lead to a flicker.
  */
 @ExperimentalInkCustomShapeWorkflowApi
+@OptIn(ExperimentalInkAnimationApi::class)
 @Composable
 public fun <
     ShapeSpecT : Any,
@@ -161,7 +171,76 @@ public fun <
     )
 }
 
-@OptIn(ExperimentalInkCustomShapeWorkflowApi::class, ExperimentalInkHandoffApi::class)
+/**
+ * A [Composable] that displays in-progress custom shapes, as defined by a [ShapeWorkflow], as it
+ * receives user pointer input, supporting animated completed shapes during handoff. For standard
+ * Ink stroke authoring without a custom [ShapeWorkflow], prefer [InProgressStrokes].
+ *
+ * This experimental overload of [InProgressShapes] accepts a [StrokePaintAnimationClock] to drive
+ * animations for completed shapes while they are held by this composable before handoff. See the
+ * other [InProgressShapes] overload for full details on pointer handling, performance
+ * recommendations, and handoff behavior.
+ *
+ * @param customShapeWorkflow a [ShapeWorkflow] defining how pointer inputs are turned into
+ *   in-progress and completed shapes (for example, a custom workflow that conditionally delegates
+ *   standard Ink strokes to [androidx.ink.authoring.InkShapeWorkflow]), used as an alternative to
+ *   the standard Ink behavior provided by [InProgressStrokes]
+ * @param defaultShapeSpec specification for new shapes, or `null` to draw nothing while keeping
+ *   internal rendering resources warm. Use [nextShapeSpec] to vary [ShapeSpecT] per pointer.
+ * @param nextShapeSpec callback invoked at the start of each pointer to override [defaultShapeSpec]
+ * @param pointerEventToWorldTransform invertible matrix converting
+ *   [androidx.compose.ui.input.pointer.PointerEvent] coordinates to world coordinates (defaults to
+ *   the identity matrix)
+ * @param shapeToWorldTransform invertible matrix converting shape coordinates to world coordinates
+ *   (defaults to the identity matrix)
+ * @param maskPath area of this composable where in-progress shapes are not drawn, or `null` to draw
+ *   everywhere
+ * @param strokePaintAnimationClock thread-safe [StrokePaintAnimationClock] providing the
+ *   `animatorClockStateMillis` passed to [androidx.ink.authoring.CompletedShapeRenderer.draw] while
+ *   this composable renders completed shapes before handoff. Defaults to
+ *   [StrokePaintAnimationClock.STOPPED_CLOCK], which passes `0L`. Pass the same clock state to your
+ *   [ShapeWorkflow] and dry-layer renderer (for example, via
+ *   [strokePaintAnimatorClockStateMillisAsState]) to keep animations synchronized across wet-to-dry
+ *   handoff.
+ * @param onShapesCompleted callback invoked on the UI thread when all simultaneous in-progress
+ *   shapes finish; pass the shapes to a dry-layer composable in the same UI thread run loop to
+ *   avoid flicker
+ */
+@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP) // FutureJetpackApi
+@ExperimentalInkCustomShapeWorkflowApi
+@ExperimentalInkAnimationApi
+@Composable
+public fun <
+    ShapeSpecT : Any,
+    InProgressShapeT : InProgressShape<ShapeSpecT, CompletedShapeT>,
+    CompletedShapeT : Any,
+> InProgressShapes(
+    customShapeWorkflow: ShapeWorkflow<ShapeSpecT, InProgressShapeT, CompletedShapeT>,
+    defaultShapeSpec: ShapeSpecT?,
+    nextShapeSpec: () -> ShapeSpecT? = { defaultShapeSpec },
+    pointerEventToWorldTransform: Matrix = IDENTITY_MATRIX,
+    shapeToWorldTransform: Matrix = IDENTITY_MATRIX,
+    maskPath: Path? = null,
+    strokePaintAnimationClock: StrokePaintAnimationClock = StrokePaintAnimationClock.STOPPED_CLOCK,
+    onShapesCompleted: (List<CompletedShapeT>) -> Unit,
+) {
+    // NOMUTANTS -- Tests need to use InProgressShapesImpl for its onSyncAvailable parameter.
+    InProgressShapesImpl(
+        customShapeWorkflow = customShapeWorkflow,
+        nextShapeSpec = nextShapeSpec,
+        nextPointerEventToWorldTransform = { pointerEventToWorldTransform },
+        nextShapeToWorldTransform = { shapeToWorldTransform },
+        maskPath = maskPath,
+        strokePaintAnimationClock = strokePaintAnimationClock,
+        onShapesCompleted = onShapesCompleted,
+    )
+}
+
+@OptIn(
+    ExperimentalInkAnimationApi::class,
+    ExperimentalInkCustomShapeWorkflowApi::class,
+    ExperimentalInkHandoffApi::class,
+)
 @VisibleForTesting
 @Composable
 internal fun <
@@ -175,8 +254,16 @@ internal fun <
     nextShapeToWorldTransform: () -> Matrix = { IDENTITY_MATRIX },
     maskPath: Path? = null,
     onSyncAvailable: ((Long, TimeUnit) -> Unit) -> Unit = {},
+    strokePaintAnimationClock: StrokePaintAnimationClock = StrokePaintAnimationClock.STOPPED_CLOCK,
     onShapesCompleted: (List<CompletedShapeT>) -> Unit,
 ) {
+    // InProgressShapesView only accepts a clock before eagerInit() in AndroidView.factory. Wrap the
+    // clock in a thread-safe delegating holder so recompositions update it without recreating the
+    // underlying InProgressShapesView.
+    val delegatingClock = remember {
+        ShapesDelegatingStrokePaintAnimationClock(strokePaintAnimationClock)
+    }
+    SideEffect { delegatingClock.delegate = strokePaintAnimationClock }
     var inProgressShapesView by remember {
         mutableStateOf<InProgressShapesView<ShapeSpecT, InProgressShapeT, CompletedShapeT>?>(null)
     }
@@ -479,6 +566,7 @@ internal fun <
                 InProgressShapesView<ShapeSpecT, InProgressShapeT, CompletedShapeT>(context).also {
                     ipsv ->
                     ipsv.customShapeWorkflow = customShapeWorkflow
+                    ipsv.setStrokePaintAnimationClock(delegatingClock)
                     ipsv.eagerInit()
                     ipsv.addCompletedShapesListener(
                         object : InProgressShapesCompletedListener<CompletedShapeT> {
@@ -688,3 +776,11 @@ private fun PointerEvent.obtainLocalMotionEvent(
 }
 
 private val IDENTITY_MATRIX = Matrix()
+
+@OptIn(ExperimentalInkAnimationApi::class)
+private class ShapesDelegatingStrokePaintAnimationClock(initialClock: StrokePaintAnimationClock) :
+    StrokePaintAnimationClock {
+    @Volatile var delegate: StrokePaintAnimationClock = initialClock
+
+    @AnyThread override fun getClockStateMillis(): Long = delegate.getClockStateMillis()
+}

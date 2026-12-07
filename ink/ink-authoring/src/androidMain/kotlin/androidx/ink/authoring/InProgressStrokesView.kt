@@ -31,13 +31,11 @@ import androidx.ink.brush.Brush
 import androidx.ink.brush.ExperimentalInkAnimationApi
 import androidx.ink.brush.TextureBitmapStore
 import androidx.ink.nativeloader.InkInternalOnlyApi
-import androidx.ink.rendering.android.canvas.CanvasStrokeRenderer
 import androidx.ink.rendering.android.view.StrokePaintAnimator
 import androidx.ink.strokes.ImmutableStrokeInputBatch
 import androidx.ink.strokes.Stroke
 import androidx.ink.strokes.StrokeInput
 import androidx.ink.strokes.StrokeInputBatch
-import androidx.ink.strokes.StrokePaintAnimationClock
 import androidx.test.espresso.idling.CountingIdlingResource
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
@@ -79,10 +77,9 @@ constructor(context: Context, attrs: AttributeSet? = null, @AttrRes defStyleAttr
     init {
         inProgressShapesView.customShapeWorkflowFactory = {
             InkShapeWorkflow(
-                inProgressShapesView.strokePaintAnimator ?: StrokePaintAnimationClock.STOPPED_CLOCK
-            ) {
-                CanvasStrokeRenderer.create(textureBitmapStore)
-            }
+                strokePaintAnimationClock = inProgressShapesView.getStrokePaintAnimationClock(),
+                textureBitmapStore = textureBitmapStore,
+            )
         }
         inProgressShapesView.addCompletedShapesListener(shapesCompletedListener)
     }
@@ -99,7 +96,8 @@ constructor(context: Context, attrs: AttributeSet? = null, @AttrRes defStyleAttr
     internal var handoffDebounceTimeMs: Long by inProgressShapesView::handoffDebounceTimeMs
 
     /**
-     * [TextureBitmapStore] used to create the [CanvasStrokeRenderer].
+     * [TextureBitmapStore] used to create the
+     * [androidx.ink.rendering.android.canvas.CanvasStrokeRenderer].
      *
      * By default, this is a no-op implementation that does not load any brush textures. The factory
      * functions are called when the renderer is initialized, so if this will be changed to
@@ -166,11 +164,12 @@ constructor(context: Context, attrs: AttributeSet? = null, @AttrRes defStyleAttr
     /**
      * Sets the [StrokePaintAnimator] that drives paint animations for strokes in this view.
      *
-     * By default, this view uses [StrokePaintAnimationClock.STOPPED_CLOCK], so animated paint
-     * textures do not advance while this view renders strokes. Pass the same [StrokePaintAnimator]
-     * to your dry-stroke renderer (for example,
-     * [androidx.ink.rendering.android.view.ViewStrokeRenderer] or [CanvasStrokeRenderer]) to keep
-     * animations synchronized across handoff.
+     * By default, this view uses [androidx.ink.strokes.StrokePaintAnimationClock.STOPPED_CLOCK], so
+     * animated paint textures do not advance while this view renders strokes. Pass the same
+     * [StrokePaintAnimator] to your dry-stroke renderer (for example,
+     * [androidx.ink.rendering.android.view.ViewStrokeRenderer] or
+     * [androidx.ink.rendering.android.canvas.CanvasStrokeRenderer]) to keep animations synchronized
+     * across handoff.
      *
      * Call this before the first call to [startStroke] or [eagerInit].
      *
@@ -180,7 +179,7 @@ constructor(context: Context, attrs: AttributeSet? = null, @AttrRes defStyleAttr
      */
     @ExperimentalInkAnimationApi
     public fun setPaintAnimator(strokePaintAnimator: StrokePaintAnimator) {
-        inProgressShapesView.setPaintAnimator(strokePaintAnimator)
+        inProgressShapesView.setStrokePaintAnimationClock(strokePaintAnimator)
     }
 
     /**
@@ -412,9 +411,9 @@ constructor(context: Context, attrs: AttributeSet? = null, @AttrRes defStyleAttr
      *
      * When the stroke no longer needs to be rendered by this [InProgressStrokesView] and can
      * instead be rendered anywhere in the [android.view.View] hierarchy using
-     * [CanvasStrokeRenderer], the resulting [Stroke] object will be passed to the
-     * [InProgressStrokesFinishedListener] instances registered with this [InProgressStrokesView]
-     * using [addFinishedStrokesListener].
+     * [androidx.ink.rendering.android.canvas.CanvasStrokeRenderer], the resulting [Stroke] object
+     * will be passed to the [InProgressStrokesFinishedListener] instances registered with this
+     * [InProgressStrokesView] using [addFinishedStrokesListener].
      *
      * Does nothing if a stroke with the given [strokeId] is not in progress.
      *
