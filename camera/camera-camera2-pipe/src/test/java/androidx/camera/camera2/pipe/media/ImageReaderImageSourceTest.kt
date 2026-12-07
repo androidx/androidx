@@ -390,7 +390,7 @@ class ImageSourceTest {
             delivered.unwrapAs(TrackedOutputImage::class.java)!!.incrementExternalUse()
             heldImages.add(delivered)
         }
-        assertThat(imageSource.evictableImageCountFlow.value).isEqualTo(0)
+        assertThat(imageSource.nonEvictableImages.value).isEqualTo(imageSource.maxImages)
 
         fakeImageReader.simulateImage(9999L)
         assertThat(evictCalls).isEqualTo(0)

@@ -40,6 +40,9 @@ internal value class TrackedOutputImageState(val value: Int = 0) {
     val isEvictable: Boolean
         get() = value == 0
 
+    val isNonEvictable: Boolean
+        get() = !isClosed && externalUseCount > 0
+
     fun withClosed(): TrackedOutputImageState = TrackedOutputImageState(value or 1)
 
     fun withIncrementedUse(count: Int = 1): TrackedOutputImageState =
@@ -72,11 +75,9 @@ internal class TrackedOutputImage(
 
     init {
         if (bytesPerImage > 0) {
-            // Acquire memory budget for this image.
-            memoryEstimator.incrementUsage(bytesPerImage)
+            // A newly created image with 0 external uses and not closed is evictable.
+            memoryEstimator.incrementUsage(bytesPerImage, evictable = true)
         }
-        // A newly created image with 0 external uses and not closed is evictable.
-        onEvictableStateChanged(isEvictable = true)
     }
 
     @Suppress("UNCHECKED_CAST")
@@ -112,48 +113,55 @@ internal class TrackedOutputImage(
             }
 
             if (state.compareAndSet(currentStateValue, nextState.value)) {
-                if (currentState.isEvictable != nextState.isEvictable) {
-                    onEvictableStateChanged(nextState.isEvictable)
+                if (currentState.isNonEvictable != nextState.isNonEvictable) {
+                    onNonEvictableStateChanged(nextState.isNonEvictable)
                 }
                 return
             }
         }
     }
 
-    private fun onEvictableStateChanged(isEvictable: Boolean) {
-        if (isEvictable) {
-            imageReaderImageSource.incrementEvictableImages()
+    private fun onNonEvictableStateChanged(isNonEvictable: Boolean) {
+        if (isNonEvictable) {
+            imageReaderImageSource.incrementNonEvictableImages()
+            if (bytesPerImage > 0) {
+                memoryEstimator.markNonEvictable(bytesPerImage)
+            }
+        } else {
+            imageReaderImageSource.decrementNonEvictableImages()
             if (bytesPerImage > 0) {
                 memoryEstimator.markEvictable(bytesPerImage)
             }
-        } else {
-            imageReaderImageSource.decrementEvictableImages()
-            if (bytesPerImage > 0) {
-                memoryEstimator.markNonEvictable(bytesPerImage)
+        }
+    }
+
+    private fun closeState(): TrackedOutputImageState? {
+        while (true) {
+            val currentStateValue = state.value
+            val currentState = TrackedOutputImageState(currentStateValue)
+            if (currentState.isClosed) {
+                return null
+            }
+            val nextState = currentState.withClosed()
+            if (state.compareAndSet(currentStateValue, nextState.value)) {
+                return currentState
             }
         }
     }
 
     override fun close() {
-        var becameClosed = false
-        updateState { currentState ->
-            if (currentState.isClosed) {
-                becameClosed = false
-                currentState
-            } else {
-                becameClosed = true
-                currentState.withClosed()
-            }
-        }
-        if (becameClosed) {
-            // Close underlying image exactly once, and close it *before* decrementImageCount
-            // to ensure the imageCount does not get out of sync.
-            imageReaderImageSource.closeAndDecrementImageCount(image)
+        val previousState = closeState() ?: return
+        // Close underlying image exactly once, and close it *before* updating counts or memory so
+        // capacity observers never see a freed slot before the ImageReader buffer is returned.
+        imageReaderImageSource.closeAndDecrementImageCount(image)
 
-            // Release the memory budget back to the pool.
+        if (previousState.isNonEvictable) {
+            imageReaderImageSource.decrementNonEvictableImages()
             if (bytesPerImage > 0) {
                 memoryEstimator.decrementUsage(bytesPerImage)
             }
+        } else if (bytesPerImage > 0) {
+            memoryEstimator.decrementUsage(bytesPerImage, evictable = true)
         }
     }
 

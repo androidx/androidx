@@ -102,7 +102,7 @@ internal class AndroidImageWriterTest {
         val trackedImage = acquireTrackedOutputImage(AndroidImage(mockMediaImage))
 
         assertThat(imageSource.openImages.value).isEqualTo(1)
-        assertThat(imageSource.evictableImageCountFlow.value).isEqualTo(1)
+        assertThat(imageSource.nonEvictableImages.value).isEqualTo(0)
         assertThat(memoryEstimator.memoryUsage.value).isEqualTo(expectedBytes)
         assertThat(memoryEstimator.evictableMemory.value).isEqualTo(expectedBytes)
 
@@ -112,7 +112,7 @@ internal class AndroidImageWriterTest {
         verify(mockImageWriter, times(1)).queueInputImage(mockMediaImage)
         verify(mockMediaImage, times(1)).close()
         assertThat(imageSource.openImages.value).isEqualTo(0)
-        assertThat(imageSource.evictableImageCountFlow.value).isEqualTo(0)
+        assertThat(imageSource.nonEvictableImages.value).isEqualTo(0)
         assertThat(memoryEstimator.memoryUsage.value).isEqualTo(0L)
         assertThat(memoryEstimator.evictableMemory.value).isEqualTo(0L)
     }
@@ -143,7 +143,7 @@ internal class AndroidImageWriterTest {
         verify(mockImageWriter, times(1)).queueInputImage(mockMediaImage)
         verify(mockMediaImage, times(1)).close()
         assertThat(imageSource.openImages.value).isEqualTo(0)
-        assertThat(imageSource.evictableImageCountFlow.value).isEqualTo(0)
+        assertThat(imageSource.nonEvictableImages.value).isEqualTo(0)
         assertThat(memoryEstimator.memoryUsage.value).isEqualTo(0L)
         assertThat(memoryEstimator.evictableMemory.value).isEqualTo(0L)
     }
@@ -161,7 +161,7 @@ internal class AndroidImageWriterTest {
         assertThat(queued).isFalse()
         verify(mockMediaImage, times(1)).close()
         assertThat(imageSource.openImages.value).isEqualTo(0)
-        assertThat(imageSource.evictableImageCountFlow.value).isEqualTo(0)
+        assertThat(imageSource.nonEvictableImages.value).isEqualTo(0)
         assertThat(memoryEstimator.memoryUsage.value).isEqualTo(0L)
         assertThat(memoryEstimator.evictableMemory.value).isEqualTo(0L)
     }
