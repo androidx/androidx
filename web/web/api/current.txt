@@ -17,8 +17,11 @@ package androidx.web {
   }
 
   public final class WebContentKt {
-    method @InaccessibleFromJava @RequiresFeature(name=androidx.web.WebFeature.WEB_CONTENT, enforcement="androidx.web.WebFeature#isFeatureSupported") @kotlin.jvm.JvmSynthetic public static androidx.web.WebContent WebContent(optional kotlin.jvm.functions.Function1<androidx.web.WebContent.Builder,kotlin.Unit> block);
+    method @InaccessibleFromJava @RequiresFeature(name=androidx.web.WebFeature.WEB_CONTENT, enforcement="androidx.web.WebFeature#isFeatureSupported") @kotlin.jvm.JvmSynthetic public static androidx.web.WebContent WebContent(optional kotlin.jvm.functions.Function1<androidx.web.WebContentScope,kotlin.Unit> block);
     method @BytecodeOnly @RequiresFeature(name=androidx.web.WebFeature.WEB_CONTENT, enforcement="androidx.web.WebFeature#isFeatureSupported") @kotlin.jvm.JvmSynthetic public static androidx.web.WebContent! WebContent$default(kotlin.jvm.functions.Function1!, int, Object!);
+  }
+
+  public sealed nonexhaustive interface WebContentScope {
   }
 
   public class WebContentView extends android.webkit.WebView {
