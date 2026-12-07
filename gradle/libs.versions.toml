@@ -140,7 +140,7 @@ checkmark = { module = "net.saff.checkmark:checkmark", version = "0.1.6" }
 commonmark = { module = "org.commonmark:commonmark", version.ref = "commonmark" }
 commonmarkExtGfmTables = { module = "org.commonmark:commonmark-ext-gfm-tables", version.ref = "commonmark" }
 constraintLayout = { module = "androidx.constraintlayout:constraintlayout", version = "2.0.1"}
-dackka = { module = "com.google.devsite:dackka", version = "1.11.0" }
+dackka = { module = "com.google.devsite:dackka", version = "1.11.1" }
 dagger = { module = "com.google.dagger:dagger", version.ref = "dagger" }
 daggerCompiler = { module = "com.google.dagger:dagger-compiler", version.ref = "dagger" }
 dependency-analysis-gradle-plugin = { module = "com.autonomousapps:dependency-analysis-gradle-plugin", version.ref = "dependencyAnalysisGradlePlugin" }

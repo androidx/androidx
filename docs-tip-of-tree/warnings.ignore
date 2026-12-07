@@ -95,19 +95,12 @@ WARN: Couldn't resolve link: \[WindowExtensions\.VENDOR_API_LEVEL_2\] in .*\/unz
 # b/351805708: upstream bug in Kotlin: can't have a nested class with different expect from parent
 ERROR: An attempt to write .*\/reference\/androidx\/lifecycle\/ViewModelProvider\.NewInstanceFactory\.html several times!
 ERROR: An attempt to write .*\/reference\/kotlin\/androidx\/lifecycle\/ViewModelProvider\.NewInstanceFactory\.html several times!
-# https://github.com/Kotlin/dokka/issues/4554
-WARN: `java\.io\.Serializable` is unresolved in .*
-# b/493983427
-WARN: `ArrayMap` is unresolved in .*
 # b/527069050
 WARN: Couldn't resolve JavaDoc link '.*' in .*\/unzippedJvmSources\/org\/chromium\/.*
 # b/530213736
 WARN: Couldn't resolve JavaDoc link '.*' in file:\/\/\/\$DOCS_DIR\/unzippedJvmSources\/androidx\/leanback\/.*
 # https://github.com/Kotlin/dokka/issues/4560
 WARN: Couldn't resolve JavaDoc link 'equals' in file:\/\/\/\$DOCS_DIR\/unzippedJvmSources\/androidx\/appsearch\/.*
-# b/542186112
-WARN: `.*_.*` is unresolved in file:\/\/\/\$DOCS_DIR\/unzippedMultiplatformSources\/nativeMain\/androidx\/ink\/.*
-WARN: Couldn't resolve JavaDoc link 'CombinationQuery' in file:\/\/\/\$DOCS_DIR\/unzippedJvmSources\/androidx\/camera\/featurecombinationquery\/playservices\/PlayServicesCameraDeviceSetupCompatProvider\.java:[0-9]+:[0-9]+
 # b/537719836
 WARN: Couldn't resolve JavaDoc link 'checkMarkTint(Mode)?' in file:\/\/\/\$DOCS_DIR\/unzippedJvmSources\/androidx\/appcompat\/widget\/AppCompatCheckedTextView\.java:[0-9]+:[0-9]+
 WARN: Couldn't resolve JavaDoc link 'menu' in file:\/\/\/\$DOCS_DIR\/unzippedJvmSources\/androidx\/appcompat\/widget\/Toolbar\.java:[0-9]+:[0-9]+
@@ -115,8 +108,6 @@ WARN: Couldn't resolve JavaDoc link 'menu' in file:\/\/\/\$DOCS_DIR\/unzippedJvm
 WARN: Couldn't resolve JavaDoc link 'content_limit_(grid|list|pane|place_list|route_list)' in file:\/\/\/\$DOCS_DIR\/unzippedJvmSources\/androidx\/car\/app\/constraints\/ConstraintManager\.java:[0-9]+:[0-9]+
 WARN: Couldn't resolve JavaDoc link 'onGetItem' in file:\/\/\/\$DOCS_DIR\/unzippedJvmSources\/androidx\/car\/app\/mediaextensions\/MetadataExtras\.java:[0-9]+:[0-9]+
 # https://github.com/Kotlin/dokka/issues/4516
-WARN: Couldn't resolve JavaDoc link 'CoroutineDispatcher' in file:\/\/\/\$DOCS_DIR\/unzippedJvmSources\/androidx\/work\/impl\/utils\/taskexecutor\/TaskExecutor\.java:[0-9]+:[0-9]+
-WARN: Couldn't resolve JavaDoc link 'kotlinx\.coroutines\.test\..*' in file:\/\/\/\$DOCS_DIR\/unzippedJvmSources\/androidx\/work\/testing\/WorkManagerTestInitHelper\.java:[0-9]+:[0-9]+
 WARN: Couldn't resolve link: \[java\.lang\.Throwable\] in file:\/\/\/\$DOCS_DIR\/unzippedJvmSources\/androidx\/benchmark\/junit4\/BenchmarkRule\.kt:[0-9]+:[0-9]+ \(androidx\/main\)
 WARN: Couldn't resolve link: \[java\.lang\.Throwable\] in file:\/\/\/\$DOCS_DIR\/unzippedJvmSources\/androidx\/benchmark\/junit4\/BenchmarkRuleLegacy\.kt:[0-9]+:[0-9]+ \(androidx\/main\)
 # b/542187847
@@ -314,11 +305,11 @@ WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/navigation/Nav
 WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/navigation/NavGraphBuilder\.kt:[0-9]+ Missing @param tag for parameter `navDestination` in DFunction destination
 WARN: \$DOCS_DIR/unzippedMultiplatformSources/nonAndroidMain/androidx/navigation/NavController\.nonAndroid\.kt:[0-9]+ Missing top\-level documentation in DFunction popBackStack
 WARN: \$DOCS_DIR/unzippedMultiplatformSources/nonAndroidMain/androidx/navigation/NavController\.nonAndroid\.kt:[0-9]+ Missing @return tag in DFunction popBackStack
-WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/navigation/NavDestination\.kt:[0-9]+ Missing top\-level documentation in DFunction getValue
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/navigation/dynamicfeatures/NavController\.kt:[0-9]+ Missing @param tag for parameter `startDestination` in DFunction createGraph
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/navigation/dynamicfeatures/NavController\.kt:[0-9]+ Missing @param tag for parameter `route` in DFunction createGraph
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/navigation/dynamicfeatures/NavController\.kt:[0-9]+ Missing @param tag for parameter `builder` in DFunction createGraph
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/navigation/dynamicfeatures/NavController\.kt:[0-9]+ Missing @return tag in DFunction createGraph
+WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/navigation/Navigator\.kt:[0-9]+ Missing top\-level documentation in DFunction value
 WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/navigation/NavDestination\.kt:[0-9]+ Missing @param tag for parameter `navigator` in DFunction NavDestination
 WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/navigation/NavType\.kt:[0-9]+ Missing @return tag in DFunction valueEquals
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/navigation/ui/NavController\.kt:[0-9]+ Missing @param tag for parameter `appBarConfiguration` in DFunction navigateUp
@@ -328,7 +319,6 @@ WARN: \$DOCS_DIR/unzippedMultiplatformSources/androidMain/androidx/navigation/Na
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/navigation/dynamicfeatures/DynamicNavGraphBuilder\.kt:[0-9]+ Missing @return tag in DFunction navigation
 WARN: \$DOCS_DIR/unzippedMultiplatformSources/androidMain/androidx/navigation/NavOptionsBuilder\.android\.kt:[0-9]+ Missing @param tag for parameter `id` in DFunction popUpTo
 WARN: \$DOCS_DIR/unzippedMultiplatformSources/androidMain/androidx/navigation/NavOptionsBuilder\.android\.kt:[0-9]+ Missing @param tag for parameter `popUpToBuilder` in DFunction popUpTo
-WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/navigation/Navigator\.kt:[0-9]+ Missing top\-level documentation in DFunction getValue
 WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/navigation/NavigatorState\.kt:[0-9]+ Missing @param tag for parameter `destination` in DFunction createBackStackEntry
 WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/navigation/NavigatorState\.kt:[0-9]+ Missing @param tag for parameter `arguments` in DFunction createBackStackEntry
 WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/navigation/NavigatorState\.kt:[0-9]+ Missing @return tag in DFunction createBackStackEntry
@@ -1116,6 +1106,7 @@ WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/room[0-9]+/Tra
 WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/room[0-9]+/Transactor\.kt:[0-9]+ Missing @param tag for parameter `block` in DFunction exclusiveTransaction
 WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/room[0-9]+/Transactor\.kt:[0-9]+ Missing @return tag in DFunction exclusiveTransaction
 WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/room[0-9]+/Transactor\.kt:[0-9]+ Missing @param tag for parameter `sql` in DFunction executeSQL
+WARN: \$DOCS_DIR/unzippedMultiplatformSources/jvmMain/androidx/room[0-9]+/RenameTable\.jvm\.kt:[0-9]+ Missing top\-level documentation in DFunction value
 WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/room[0-9]+/Transactor\.kt:[0-9]+ Missing @param tag for parameter `block` in DFunction immediateTransaction
 WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/room[0-9]+/Transactor\.kt:[0-9]+ Missing @return tag in DFunction immediateTransaction
 WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/room[0-9]+/RoomDatabase\.kt:[0-9]+ Missing @return tag in DFunction useReaderConnection
@@ -1124,21 +1115,20 @@ WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/room[0-9]+/Roo
 WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/room[0-9]+/RoomDatabase\.kt:[0-9]+ Missing @return tag in DFunction withReadTransaction
 WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/room[0-9]+/RoomDatabase\.kt:[0-9]+ Missing @param tag for parameter `block` in DFunction withWriteTransaction
 WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/room[0-9]+/RoomDatabase\.kt:[0-9]+ Missing @return tag in DFunction withWriteTransaction
-WARN: \$DOCS_DIR/unzippedMultiplatformSources/jvmMain/androidx/room[0-9]+/DeleteColumn\.jvm\.kt:[0-9]+ Missing top\-level documentation in DFunction getValue
 WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/room[0-9]+/FtsOptions\.kt:[0-9]+ Missing top\-level documentation in DEnum Detail
 WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/room[0-9]+/FtsOptions\.kt:[0-9]+ Missing top\-level documentation in DEnum Order
 WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/room[0-9]+/FtsOptions\.kt:[0-9]+ Missing top\-level documentation in DEnum MatchInfo
 WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/room[0-9]+/InvalidationTracker\.kt:[0-9]+ Missing @return tag in DFunction createFlow
-WARN: \$DOCS_DIR/unzippedMultiplatformSources/jvmMain/androidx/room[0-9]+/DeleteTable\.jvm\.kt:[0-9]+ Missing top\-level documentation in DFunction getValue
 WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/room[0-9]+/Index\.kt:[0-9]+ Missing top\-level documentation in DEnum Order
+WARN: \$DOCS_DIR/unzippedMultiplatformSources/jvmMain/androidx/room[0-9]+/RenameColumn\.jvm\.kt:[0-9]+ Missing top\-level documentation in DFunction value
 WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/room[0-9]+/Transactor\.kt:[0-9]+ Missing @param tag for parameter `result` in DFunction rollback
 WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/room[0-9]+/Transactor\.kt:[0-9]+ Missing @return tag in DFunction withNestedTransaction
 WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/room[0-9]+/Transactor\.kt:[0-9]+ Missing @return tag in DFunction usePrepared
 WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/room[0-9]+/RoomRawQuery\.kt:[0-9]+ Missing top\-level documentation in DFunction getBindingFunction
-WARN: \$DOCS_DIR/unzippedMultiplatformSources/jvmMain/androidx/room[0-9]+/RenameTable\.jvm\.kt:[0-9]+ Missing top\-level documentation in DFunction getValue
 WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/room[0-9]+/Transactor\.kt:[0-9]+ Missing @return tag in DFunction withTransaction
 WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/room[0-9]+/ColumnInfo\.kt:[0-9]+ Missing top\-level documentation in DAnnotation Collate
-WARN: \$DOCS_DIR/unzippedMultiplatformSources/jvmMain/androidx/room[0-9]+/RenameColumn\.jvm\.kt:[0-9]+ Missing top\-level documentation in DFunction getValue
+WARN: \$DOCS_DIR/unzippedMultiplatformSources/jvmMain/androidx/room[0-9]+/DeleteColumn\.jvm\.kt:[0-9]+ Missing top\-level documentation in DFunction value
+WARN: \$DOCS_DIR/unzippedMultiplatformSources/jvmMain/androidx/room[0-9]+/DeleteTable\.jvm\.kt:[0-9]+ Missing top\-level documentation in DFunction value
 WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/room[0-9]+/concurrent/Atomics\.kt:[0-9]+ Missing top\-level documentation in DFunction compareAndSet
 WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/room[0-9]+/concurrent/Atomics\.kt:[0-9]+ Missing @return tag in DFunction compareAndSet
 WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/room[0-9]+/concurrent/Atomics\.kt:[0-9]+ Missing top\-level documentation in DFunction decrementAndGet
@@ -9830,14 +9820,14 @@ WARN: \$DOCS_DIR/unzippedJvmSources/androidx/activity/result/contract/ActivityRe
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/activity/result/contract/ActivityResultContract\.kt:[0-9]+ Missing @return tag in DFunction parseResult
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/activity/result/contract/ActivityResultContracts\.kt:[0-9]+ Missing @param tag for parameter `context` in DFunction isPhotoPickerAvailable
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/activity/result/contract/ActivityResultContracts\.kt:[0-9]+ Missing @return tag in DFunction isPhotoPickerAvailable
+WARN: \$DOCS_DIR/unzippedMultiplatformSources/jvmMain/androidx/annotation/Dimension\.jvm\.kt:[0-9]+ Missing top\-level documentation in DFunction unit
 WARN: \$DOCS_DIR/unzippedMultiplatformSources/jvmMain/androidx/annotation/Dimension\.jvm\.kt:[0-9]+ Missing top\-level documentation in DProperty DP
 WARN: \$DOCS_DIR/unzippedMultiplatformSources/jvmMain/androidx/annotation/Dimension\.jvm\.kt:[0-9]+ Missing top\-level documentation in DProperty PX
 WARN: \$DOCS_DIR/unzippedMultiplatformSources/jvmMain/androidx/annotation/Dimension\.jvm\.kt:[0-9]+ Missing top\-level documentation in DProperty SP
-WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/annotation/GuardedBy\.kt:[0-9]+ Missing top\-level documentation in DFunction getValue
-WARN: \$DOCS_DIR/unzippedMultiplatformSources/jvmMain/androidx/annotation/ReplaceWith\.jvm\.kt:[0-9]+ Missing top\-level documentation in DFunction getExpression
-WARN: \$DOCS_DIR/unzippedMultiplatformSources/jvmMain/androidx/annotation/ReplaceWith\.jvm\.kt:[0-9]+ Missing top\-level documentation in DFunction getImports
-WARN: \$DOCS_DIR/unzippedMultiplatformSources/jvmMain/androidx/annotation/Dimension\.jvm\.kt:[0-9]+ Missing top\-level documentation in DFunction getUnit
-WARN: \$DOCS_DIR/unzippedMultiplatformSources/jvmMain/androidx/annotation/RequiresPermission\.jvm\.kt:[0-9]+ Missing top\-level documentation in DFunction getValue
+WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/annotation/GuardedBy\.kt:[0-9]+ Missing top\-level documentation in DFunction value
+WARN: \$DOCS_DIR/unzippedMultiplatformSources/jvmMain/androidx/annotation/ReplaceWith\.jvm\.kt:[0-9]+ Missing top\-level documentation in DFunction expression
+WARN: \$DOCS_DIR/unzippedMultiplatformSources/jvmMain/androidx/annotation/ReplaceWith\.jvm\.kt:[0-9]+ Missing top\-level documentation in DFunction imports
+WARN: \$DOCS_DIR/unzippedMultiplatformSources/jvmMain/androidx/annotation/RequiresPermission\.jvm\.kt:[0-9]+ Missing top\-level documentation in DFunction value
 WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/annotation/RestrictTo\.kt:[0-9]+ Missing top\-level documentation in DEnum Scope
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/appcompat/app/AppCompatViewInflater\.java:[0-9]+ Missing top\-level documentation in DFunction createAutoCompleteTextView
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/appcompat/app/AppCompatViewInflater\.java:[0-9]+ Missing @param tag for parameter `context` in DFunction createAutoCompleteTextView
@@ -18002,6 +17992,7 @@ WARN: \$DOCS_DIR/unzippedJvmSources/androidx/fragment/app/Fragment\.java:[0-9]+ 
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/fragment/app/Fragment\.java:[0-9]+ Missing @return tag in DFunction onCreateAnimator
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/hilt/navigation/fragment/HiltNavGraphViewModelLazy\.kt:[0-9]+ Missing @return tag in DFunction hiltNavGraphViewModels
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/navigation/NavGraphViewModelLazy\.kt:[0-9]+ Missing @return tag in DFunction navGraphViewModels
+WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/navigation/NavDestination\.kt:[0-9]+ Missing top\-level documentation in DFunction value
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/fragment/app/Fragment\.java:[0-9]+ Missing @param tag for parameter `args` in DFunction setArguments
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/fragment/app/Fragment\.java:[0-9]+ Missing @param tag for parameter `intent` in DFunction startActivity
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/fragment/app/Fragment\.java:[0-9]+ Missing @param tag for parameter `options` in DFunction startActivity

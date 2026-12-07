@@ -68,42 +68,8 @@ WARN: Couldn't resolve link: \[WatchFaceService\.resourceOnlyWatchFacePackageNam
 WARN: Couldn't resolve JavaDoc link 'APPLICATION_STOPPED' in file:///\$DOCS_DIR/unzippedJvmSources/androidx/media[0-9]+/cast/RemoteCastPlayer\.java:[0-9]+:[0-9]+
 WARN: Couldn't resolve JavaDoc link 'SESSION_ENDED_WITH_REASON_ROUTE_CHANGED' in file:///\$DOCS_DIR/unzippedJvmSources/androidx/media[0-9]+/cast/RemoteCastPlayer\.java:[0-9]+:[0-9]+
 WARN: Couldn't resolve JavaDoc link 'SESSION_ENDED_WITH_REASON_STOPPED' in file:///\$DOCS_DIR/unzippedJvmSources/androidx/media[0-9]+/cast/RemoteCastPlayer\.java:[0-9]+:[0-9]+
-WARN: Couldn't resolve JavaDoc link 'EnhancementSession' in file:///\$DOCS_DIR/unzippedJvmSources/androidx/media[0-9]+/effect/playservices/EnhancementSessionDecorator\.java:[0-9]+:[0-9]+
-WARN: Couldn't resolve JavaDoc link 'EnhancementClient' in file:///\$DOCS_DIR/unzippedJvmSources/androidx/media[0-9]+/effect/playservices/EnhancementSessionManager\.java:[0-9]+:[0-9]+
-WARN: Couldn't resolve JavaDoc link 'EnhancementSession' in file:///\$DOCS_DIR/unzippedJvmSources/androidx/media[0-9]+/effect/playservices/EnhancementSessionManager\.java:[0-9]+:[0-9]+
 WARN: Couldn't resolve JavaDoc link 'getSurface' in file:///\$DOCS_DIR/unzippedJvmSources/androidx/media[0-9]+/transformer/HardwareBufferFrameReader\.java:[0-9]+:[0-9]+
 WARN: Couldn't resolve JavaDoc link '.*' in file:\/\/\/\$DOCS_DIR\/unzippedJvmSources\/android\/.*
-WARN: `EmulatorControllerGrpc\.EmulatorControllerBlockingStub` is unresolved in androidx\.test\.espresso\.device\.controller\.emulator\/EmulatorController\/\/#\/PointingToDeclaration\/
-WARN: `EmulatorControllerGrpc\.EmulatorControllerBlockingStub` is unresolved in file:\/\/\/\$DOCS_DIR\/unzippedJvmSources\/androidx\/test\/espresso\/device\/controller\/emulator\/EmulatorController\.kt:[0-9]+:[0-9]+
-WARN: `EmulatorControllerGrpc\.EmulatorControllerBlockingStub` is unresolved in file:\/\/\/\$DOCS_DIR\/unzippedJvmSources\/androidx\/test\/espresso\/device\/controller\/emulator\/EmulatorGrpcConn\.kt:[0-9]+:[0-9]+
-WARN: `EmulatorControllerGrpc\.EmulatorControllerBlockingStub` is unresolved in file:\/\/\/\$DOCS_DIR\/unzippedJvmSources\/androidx\/test\/espresso\/device\/controller\/emulator\/EmulatorGrpcConnImpl\.kt:[0-9]+:[0-9]+
-WARN: `IMultiInstanceInvalidationCallback` is unresolved in androidx\.room\/MultiInstanceInvalidationClient\/\/#\/PointingToDeclaration\/
-WARN: `IMultiInstanceInvalidationCallback` is unresolved in androidx\.room\/MultiInstanceInvalidationService\/\/#\/PointingToDeclaration\/
-WARN: `IMultiInstanceInvalidationCallback` is unresolved in file:\/\/\/\$DOCS_DIR\/unzippedMultiplatformSources\/androidMain\/androidx\/room\/MultiInstanceInvalidationClient\.android\.kt:[0-9]+:[0-9]+
-WARN: `IMultiInstanceInvalidationCallback` is unresolved in file:\/\/\/\$DOCS_DIR\/unzippedMultiplatformSources\/androidMain\/androidx\/room\/MultiInstanceInvalidationService\.android\.kt:[0-9]+:[0-9]+
-WARN: `IMultiInstanceInvalidationService\.Stub` is unresolved in androidx\.room\/MultiInstanceInvalidationService\/\/#\/PointingToDeclaration\/
-WARN: `IMultiInstanceInvalidationService\.Stub` is unresolved in file:\/\/\/\$DOCS_DIR\/unzippedMultiplatformSources\/androidMain\/androidx\/room\/MultiInstanceInvalidationService\.android\.kt:[0-9]+:[0-9]+
-WARN: `IMultiInstanceInvalidationService` is unresolved in androidx\.room\/MultiInstanceInvalidationClient\/\/#\/PointingToDeclaration\/
-WARN: `IMultiInstanceInvalidationService` is unresolved in androidx\.room\/MultiInstanceInvalidationClient\/\/#<ERROR CLASS> ERROR CLASS: Symbol not found for IMultiInstanceInvalidationService\?\?\/PointingToCallableParameters\(0\)\/
-WARN: `IMultiInstanceInvalidationService` is unresolved in file:\/\/\/\$DOCS_DIR\/unzippedMultiplatformSources\/androidMain\/androidx\/room\/MultiInstanceInvalidationClient\.android\.kt:[0-9]+:[0-9]+
-WARN: `RoomSQLiteQuery` is unresolved in androidx\.room\.paging\.guava\/LimitOffsetListenableFuturePagingSource\/\/#\/PointingToDeclaration\/
-WARN: `RoomSQLiteQuery` is unresolved in androidx\.room\.paging\.rxjava2\/LimitOffsetRxPagingSource\/\/#\/PointingToDeclaration\/
-WARN: `RoomSQLiteQuery` is unresolved in androidx\.room\.paging\.rxjava3\/LimitOffsetRxPagingSource\/\/#\/PointingToDeclaration\/
-WARN: `RoomSQLiteQuery` is unresolved in file:\/\/\/\$DOCS_DIR\/unzippedJvmSources\/androidx\/room\/guava\/GuavaRoom\.kt:[0-9]+:[0-9]+
-WARN: `RoomSQLiteQuery` is unresolved in file:\/\/\/\$DOCS_DIR\/unzippedJvmSources\/androidx\/room\/paging\/guava\/LimitOffsetListenableFuturePagingSource\.kt:[0-9]+:[0-9]+
-WARN: `RoomSQLiteQuery` is unresolved in file:\/\/\/\$DOCS_DIR\/unzippedJvmSources\/androidx\/room\/paging\/rxjava2\/LimitOffsetRxPagingSource\.kt:[0-9]+:[0-9]+
-WARN: `RoomSQLiteQuery` is unresolved in file:\/\/\/\$DOCS_DIR\/unzippedJvmSources\/androidx\/room\/paging\/rxjava3\/LimitOffsetRxPagingSource\.kt:[0-9]+:[0-9]+
-WARN: `T` is unresolved in androidx\.room\.coroutines\/PassthroughConnectionPool\/\/#\/PointingToDeclaration\/
-WARN: `T` is unresolved in file:\/\/\/\$DOCS_DIR\/unzippedMultiplatformSources\/commonMain\/androidx\/room\/coroutines\/PassthroughConnectionPool\.kt:[0-9]+:[0-9]+
-WARN: `T` is unresolved in file:\/\/\/\$DOCS_DIR\/unzippedMultiplatformSources\/commonMain\/androidx\/room\/RoomConnectionManager\.kt:[0-9]+:[0-9]+
-WARN: `ThreadSafeInvalidationObserver` is unresolved in androidx\.room\.paging\.guava\/LimitOffsetListenableFuturePagingSource\/\/#\/PointingToDeclaration\/
-WARN: `ThreadSafeInvalidationObserver` is unresolved in androidx\.room\.paging\.rxjava2\/LimitOffsetRxPagingSource\/\/#\/PointingToDeclaration\/
-WARN: `ThreadSafeInvalidationObserver` is unresolved in androidx\.room\.paging\.rxjava3\/LimitOffsetRxPagingSource\/\/#\/PointingToDeclaration\/
-WARN: `ThreadSafeInvalidationObserver` is unresolved in file:\/\/\/\$DOCS_DIR\/unzippedJvmSources\/androidx\/room\/paging\/guava\/LimitOffsetListenableFuturePagingSource\.kt:[0-9]+:[0-9]+
-WARN: `ThreadSafeInvalidationObserver` is unresolved in file:\/\/\/\$DOCS_DIR\/unzippedJvmSources\/androidx\/room\/paging\/rxjava2\/LimitOffsetRxPagingSource\.kt:[0-9]+:[0-9]+
-WARN: `ThreadSafeInvalidationObserver` is unresolved in file:\/\/\/\$DOCS_DIR\/unzippedJvmSources\/androidx\/room\/paging\/rxjava3\/LimitOffsetRxPagingSource\.kt:[0-9]+:[0-9]+
-WARN: `V` is unresolved in androidx\.glance\.appwidget\/\/\/#\/PointingToDeclaration\/
-WARN: `V` is unresolved in file:\/\/\/\$DOCS_DIR\/unzippedJvmSources\/androidx\/glance\/appwidget\/LayoutSelection\.kt:[0-9]+:[0-9]+
 WARN: Couldn't resolve link: \[activityOptions\] in file:\/\/\/\$DOCS_DIR\/unzippedJvmSources\/androidx\/glance\/action\/StartActivityAction\.kt:[0-9]+:[0-9]+ \(androidx\/main\)
 WARN: Couldn't resolve link: \[backgroundColor\] in file:\/\/\/\$DOCS_DIR\/unzippedJvmSources\/androidx\/glance\/Button\.kt:[0-9]+:[0-9]+ \(androidx\/main\)
 WARN: Couldn't resolve link: \[content\] in file:\/\/\/\$DOCS_DIR\/unzippedJvmSources\/androidx\/glance\/wear\/tiles\/GlanceWearTiles\.kt:[0-9]+:[0-9]+ \(androidx\/main\)
@@ -114,13 +80,6 @@ WARN: Couldn't resolve link: \[parameters\] in file:\/\/\/\$DOCS_DIR\/unzippedJv
 WARN: Couldn't resolve link: \[SharedAssetsT\] in file:\/\/\/\$DOCS_DIR\/unzippedJvmSources\/androidx\/wear\/watchface\/Renderer\.kt:[0-9]+:[0-9]+ \(androidx\/main\)
 WARN: Couldn't resolve link: \[size\] in file:\/\/\/\$DOCS_DIR\/unzippedJvmSources\/androidx\/glance\/wear\/tiles\/GlanceWearTiles\.kt:[0-9]+:[0-9]+ \(androidx\/main\)
 WARN: Couldn't resolve link: \[state\] in file:\/\/\/\$DOCS_DIR\/unzippedJvmSources\/androidx\/glance\/wear\/tiles\/GlanceWearTiles\.kt:[0-9]+:[0-9]+ \(androidx\/main\)
-# b/542222706
-WARN: Couldn't resolve JavaDoc link 'CacheControl' in file:\/\/\/\$DOCS_DIR\/unzippedJvmSources\/androidx\/media3\/datasource\/okhttp\/OkHttpDataSource\.java:[0-9]+:[0-9]+
-WARN: Couldn't resolve JavaDoc link 'Call\.Factory' in file:\/\/\/\$DOCS_DIR\/unzippedJvmSources\/androidx\/media3\/datasource\/okhttp\/OkHttpDataSource\.java:[0-9]+:[0-9]+
-WARN: Couldn't resolve JavaDoc link 'OkHttpClient' in file:\/\/\/\$DOCS_DIR\/unzippedJvmSources\/androidx\/media3\/datasource\/okhttp\/OkHttpDataSource\.java:[0-9]+:[0-9]+
-WARN: Couldn't resolve JavaDoc link 'Dispatcher' in file:\/\/\/\$DOCS_DIR\/unzippedJvmSources\/androidx\/media3\/test\/utils\/WebServerDispatcher\.java:[0-9]+:[0-9]+
-WARN: Couldn't resolve JavaDoc link 'okhttp3\.mockwebserver\.MockWebServer' in file:\/\/\/\$DOCS_DIR\/unzippedJvmSources\/androidx\/media3\/test\/utils\/WebServerDispatcher\.java:[0-9]+:[0-9]+
-WARN: Couldn't resolve JavaDoc link 'RecordedRequest' in file:\/\/\/\$DOCS_DIR\/unzippedJvmSources\/androidx\/media3\/test\/utils\/WebServerDispatcher\.java:[0-9]+:[0-9]+
 # b/542221398
 WARN: Couldn't resolve JavaDoc link 'allAsList' in file:\/\/\/\$DOCS_DIR\/unzippedJvmSources\/androidx\/test\/core\/app\/ListFuture\.java:[0-9]+:[0-9]+
 WARN: Couldn't resolve JavaDoc link 'successfulAsList' in file:\/\/\/\$DOCS_DIR\/unzippedJvmSources\/androidx\/test\/core\/app\/ListFuture\.java:[0-9]+:[0-9]+
@@ -5799,6 +5758,7 @@ WARN: \$DOCS_DIR/unzippedMultiplatformSources/androidMain/androidx/room/Database
 WARN: \$DOCS_DIR/unzippedMultiplatformSources/androidMain/androidx/room/DatabaseConfiguration\.android\.kt:[0-9]+ Missing top\-level documentation in DProperty copyFromInputStream
 WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/room/DatabaseConfiguration\.kt:[0-9]+ Missing top\-level documentation in DProperty journalMode
 WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/room/DatabaseConfiguration\.kt:[0-9]+ Missing top\-level documentation in DProperty migrationContainer
+WARN: \$DOCS_DIR/unzippedMultiplatformSources/jvmMain/androidx/room/DeleteTable\.jvm\.kt:[0-9]+ Missing top\-level documentation in DFunction value
 WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/room/DatabaseConfiguration\.kt:[0-9]+ Missing top\-level documentation in DProperty name
 WARN: \$DOCS_DIR/unzippedMultiplatformSources/androidMain/androidx/room/DatabaseConfiguration\.android\.kt:[0-9]+ Missing top\-level documentation in DProperty prepackagedDatabaseCallback
 WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/room/RoomDatabase\.kt:[0-9]+ Missing @return tag in DFunction useReaderConnection
@@ -5812,14 +5772,13 @@ WARN: \$DOCS_DIR/unzippedMultiplatformSources/androidMain/androidx/room/Database
 WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/room/DatabaseConfiguration\.kt:[0-9]+ Missing top\-level documentation in DProperty typeConverters
 WARN: \$DOCS_DIR/unzippedMultiplatformSources/androidMain/androidx/room/RoomDatabase\.android\.kt:[0-9]+ Missing @param tag for parameter `block` in DFunction withTransaction
 WARN: \$DOCS_DIR/unzippedMultiplatformSources/androidMain/androidx/room/RoomDatabase\.android\.kt:[0-9]+ Missing @return tag in DFunction withTransaction
-WARN: \$DOCS_DIR/unzippedMultiplatformSources/jvmMain/androidx/room/DeleteTable\.jvm\.kt:[0-9]+ Missing top\-level documentation in DFunction getValue
-WARN: \$DOCS_DIR/unzippedMultiplatformSources/jvmMain/androidx/room/DeleteColumn\.jvm\.kt:[0-9]+ Missing top\-level documentation in DFunction getValue
 WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/room/InvalidationTracker\.kt:[0-9]+ Missing @return tag in DFunction createFlow
+WARN: \$DOCS_DIR/unzippedMultiplatformSources/jvmMain/androidx/room/RenameTable\.jvm\.kt:[0-9]+ Missing top\-level documentation in DFunction value
 WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/room/FtsOptions\.kt:[0-9]+ Missing top\-level documentation in DEnum MatchInfo
-WARN: \$DOCS_DIR/unzippedMultiplatformSources/jvmMain/androidx/room/RenameColumn\.jvm\.kt:[0-9]+ Missing top\-level documentation in DFunction getValue
 WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/room/Transactor\.kt:[0-9]+ Missing @return tag in DFunction usePrepared
-WARN: \$DOCS_DIR/unzippedMultiplatformSources/jvmMain/androidx/room/RenameTable\.jvm\.kt:[0-9]+ Missing top\-level documentation in DFunction getValue
+WARN: \$DOCS_DIR/unzippedMultiplatformSources/jvmMain/androidx/room/RenameColumn\.jvm\.kt:[0-9]+ Missing top\-level documentation in DFunction value
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/room/EmptyResultSetException\.kt:[0-9]+ Missing @param tag for parameter `message` in DFunction EmptyResultSetException
+WARN: \$DOCS_DIR/unzippedMultiplatformSources/jvmMain/androidx/room/DeleteColumn\.jvm\.kt:[0-9]+ Missing top\-level documentation in DFunction value
 WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/room/FtsOptions\.kt:[0-9]+ Missing top\-level documentation in DEnum Order
 WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/room/Transactor\.kt:[0-9]+ Missing @return tag in DFunction withTransaction
 WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/room/Index\.kt:[0-9]+ Missing top\-level documentation in DEnum Order
@@ -6044,9 +6003,9 @@ WARN: \$DOCS_DIR/unzippedJvmSources/androidx/test/espresso/device/DeviceInteract
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/test/espresso/device/DeviceInteraction\.kt:[0-9]+ Missing @return tag in DFunction setScreenOrientation
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/test/espresso/device/action/DeviceActions\.kt:[0-9]+ Missing @return tag in DFunction setDisplaySize
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/test/espresso/device/action/DeviceActions\.kt:[0-9]+ Missing @return tag in DFunction setScreenOrientation
-WARN: \$DOCS_DIR/unzippedJvmSources/androidx/test/espresso/device/filter/RequiresDisplay\.kt:[0-9]+ Missing top\-level documentation in DFunction getHeightSizeClass
-WARN: \$DOCS_DIR/unzippedJvmSources/androidx/test/espresso/device/filter/RequiresDisplay\.kt:[0-9]+ Missing top\-level documentation in DFunction getWidthSizeClass
-WARN: \$DOCS_DIR/unzippedJvmSources/androidx/test/espresso/device/filter/RequiresDeviceMode\.kt:[0-9]+ Missing top\-level documentation in DFunction getMode
+WARN: \$DOCS_DIR/unzippedJvmSources/androidx/test/espresso/device/filter/RequiresDisplay\.kt:[0-9]+ Missing top\-level documentation in DFunction heightSizeClass
+WARN: \$DOCS_DIR/unzippedJvmSources/androidx/test/espresso/device/filter/RequiresDisplay\.kt:[0-9]+ Missing top\-level documentation in DFunction widthSizeClass
+WARN: \$DOCS_DIR/unzippedJvmSources/androidx/test/espresso/device/filter/RequiresDeviceMode\.kt:[0-9]+ Missing top\-level documentation in DFunction mode
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/test/espresso/device/sizeclass/WidthSizeClass\.kt:[0-9]+ Missing top\-level documentation in DFunction getDescription
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/test/espresso/device/sizeclass/HeightSizeClass\.kt:[0-9]+ Missing top\-level documentation in DFunction getDescription
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/test/espresso/device/sizeclass/WidthSizeClass\.kt:[0-9]+ Missing top\-level documentation in DEnum WidthSizeClassEnum
