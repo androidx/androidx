@@ -795,7 +795,7 @@ internal constructor(
                                     withComposeIdlingResource {
                                         withConfiguredInputMode {
                                             stateIntegrityRegistry.withRegistry {
-                                                testReceiverScope.block()
+                                                val _ = testReceiverScope.block()
                                             }
                                         }
                                     }

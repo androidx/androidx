@@ -223,7 +223,7 @@ internal constructor(
         // on as a non-match when we check for presence of required args in the bundle.
         val result = fragPattern?.matchEntire(fragment.toString()) ?: return
 
-        this.fragArgs.mapIndexed { index, argumentName ->
+        this.fragArgs.forEachIndexed { index, argumentName ->
             val value = result.groups[index + 1]?.value?.let { NavUriUtils.decode(it) }.orEmpty()
             val argument = arguments[argumentName]
             try {
@@ -240,7 +240,7 @@ internal constructor(
         savedState: SavedState,
         arguments: Map<String, NavArgument?>,
     ): Boolean {
-        this.pathArgs.mapIndexed { index, argumentName ->
+        this.pathArgs.forEachIndexed { index, argumentName ->
             val value = result.groups[index + 1]?.value?.let { NavUriUtils.decode(it) }.orEmpty()
             val argument = arguments[argumentName]
             try {
@@ -319,7 +319,7 @@ internal constructor(
                 return false
             }
             // iterate over each argName under the same queryParameterName
-            storedParam.arguments.mapIndexed { index, argName ->
+            storedParam.arguments.forEachIndexed { index, argName ->
                 // make sure we get the correct value for this particular argName
                 // i.e. if route is "...?myArg={firstName}_{lastName}"
                 // and the inputParam is "John_Doe"

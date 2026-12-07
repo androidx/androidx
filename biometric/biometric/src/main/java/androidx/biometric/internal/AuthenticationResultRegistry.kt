@@ -119,10 +119,10 @@ public class AuthenticationResultRegistry {
 
         val lifecycleObserver = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_START) {
-                initPrompt()
+                val prompt = initPrompt()
                 pendingRequest?.let { request ->
                     pendingRequest = null
-                    initPrompt().onLaunch(contextProvider(), request)
+                    prompt.onLaunch(contextProvider(), request)
                 }
             } else if (event == Lifecycle.Event.ON_DESTROY) {
                 // The authentication itself should not be canceled in ON_DESTROY.

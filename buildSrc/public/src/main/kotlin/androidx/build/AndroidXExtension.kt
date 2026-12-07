@@ -99,7 +99,8 @@ abstract class AndroidXExtension(
     /** Returns a string explaining the value of mavenGroup */
     fun explainMavenGroup(): List<String> {
         val explanationBuilder = mutableListOf<String>()
-        libraryGroupFromPathProvider(project.path, explanationBuilder)
+        @Suppress("UNUSED_VARIABLE")
+        val unused = libraryGroupFromPathProvider(project.path, explanationBuilder)
         return explanationBuilder
     }
 

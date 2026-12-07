@@ -317,8 +317,11 @@ internal fun resetHeadMovementInternal(
     sleeper: (Long) -> Unit,
 ) {
     requireNonNegativeSettleDelay(settleDelayMs)
-    shellExecutor("setprop $PROP_FAKE_HET_POSITION ${formatPosition(Vector3.Zero)}")
-    shellExecutor("setprop $PROP_FAKE_HET_ORIENTATION ${formatOrientation(Quaternion.Identity)}")
+    val _ = shellExecutor("setprop $PROP_FAKE_HET_POSITION ${formatPosition(Vector3.Zero)}")
+    val _ =
+        shellExecutor(
+            "setprop $PROP_FAKE_HET_ORIENTATION ${formatOrientation(Quaternion.Identity)}"
+        )
     if (settleDelayMs > 0L) {
         sleeper(settleDelayMs)
     }
@@ -425,11 +428,11 @@ private class HeadMovementScopeImpl(
         val orientationValue = formatOrientation(pose.rotation)
         // Skip redundant setprop calls to keep per-frame shell latency low.
         if (positionValue != lastPositionValue) {
-            shellExecutor("setprop $PROP_FAKE_HET_POSITION $positionValue")
+            val _ = shellExecutor("setprop $PROP_FAKE_HET_POSITION $positionValue")
             lastPositionValue = positionValue
         }
         if (orientationValue != lastOrientationValue) {
-            shellExecutor("setprop $PROP_FAKE_HET_ORIENTATION $orientationValue")
+            val _ = shellExecutor("setprop $PROP_FAKE_HET_ORIENTATION $orientationValue")
             lastOrientationValue = orientationValue
         }
         currentPose = pose

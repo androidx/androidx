@@ -145,7 +145,7 @@ public class RxDaoReturnTypeConverters {
         executeAndConvert: suspend () -> Unit?,
     ): Completable {
         return rxCompletable(database.getQueryContext().minusKey(Job)) {
-            executeAndConvert.invoke()
+            val _ = executeAndConvert.invoke()
         }
     }
 

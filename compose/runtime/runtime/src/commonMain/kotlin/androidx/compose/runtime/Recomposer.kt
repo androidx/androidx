@@ -1827,7 +1827,9 @@ public class Recomposer(effectCoroutineContext: CoroutineContext) : CompositionC
             _runningRecomposers.value.mapNotNull { it.currentError }
 
         internal fun clearErrors() {
-            _runningRecomposers.value.mapNotNull { it.resetErrorState() }
+            _runningRecomposers.value.forEach {
+                val _ = it.resetErrorState()
+            }
         }
     }
 }

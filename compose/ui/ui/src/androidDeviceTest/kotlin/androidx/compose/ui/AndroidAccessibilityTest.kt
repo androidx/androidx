@@ -3563,7 +3563,9 @@ class AndroidAccessibilityTest {
         rule.runOnIdle { clearInvocations(container) }
 
         // Act.
-        rule.onNodeWithTag(tag).performSemanticsAction(SetText) { it(AnnotatedString(finalText)) }
+        rule.onNodeWithTag(tag).performSemanticsAction(SetText) {
+            val _ = it(AnnotatedString(finalText))
+        }
 
         // Assert.
         rule.mainClock.advanceTimeBy(accessibilityEventLoopIntervalMs)
@@ -5207,7 +5209,9 @@ class AndroidAccessibilityTest {
         }
 
         // Act.
-        rule.onNodeWithTag(tag).performSemanticsAction(SetText) { it(AnnotatedString("new value")) }
+        rule.onNodeWithTag(tag).performSemanticsAction(SetText) {
+            val _ = it(AnnotatedString("new value"))
+        }
 
         // Assert.
         rule.mainClock.advanceTimeBy(accessibilityEventLoopIntervalMs)
@@ -5231,7 +5235,9 @@ class AndroidAccessibilityTest {
             )
         }
 
-        rule.onNodeWithTag(tag).performSemanticsAction(SetText) { it(AnnotatedString("new value")) }
+        rule.onNodeWithTag(tag).performSemanticsAction(SetText) {
+            val _ = it(AnnotatedString("new value"))
+        }
 
         rule.mainClock.advanceTimeBy(accessibilityEventLoopIntervalMs)
         rule.runOnIdle {

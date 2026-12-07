@@ -312,7 +312,7 @@ class AndroidComposeTestCaseRunnerTest {
         block: () -> Any,
     ) {
         try {
-            block()
+            val _ = block()
         } catch (e: Throwable) {
             if (e !is T) {
                 throw AssertionError("Expected exception not thrown, received: $e")

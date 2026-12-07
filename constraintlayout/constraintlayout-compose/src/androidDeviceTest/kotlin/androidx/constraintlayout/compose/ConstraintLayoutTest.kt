@@ -1226,7 +1226,7 @@ class ConstraintLayoutTest {
         var first by mutableStateOf(true)
         var dslExecutions = 0
         rule.setContent {
-            val dslExecuted = remember { { ++dslExecutions } }
+            val dslExecuted = remember { { dslExecutions += 1 } }
             ConstraintLayout {
                 val (box1) = createRefs()
                 val box2 = createRef()
@@ -1377,7 +1377,7 @@ class ConstraintLayoutTest {
         var size by mutableStateOf(100.dp)
         var builds = 0
         rule.setContent {
-            val onBuild = remember { { ++builds } }
+            val onBuild = remember { { builds += 1 } }
             ConstraintLayout(Modifier.size(size)) {
                 val box = createRef()
                 Box(Modifier.constrainAs(box) { onBuild() })

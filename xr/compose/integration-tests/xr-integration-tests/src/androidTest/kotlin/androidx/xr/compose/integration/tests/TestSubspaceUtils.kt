@@ -179,13 +179,13 @@ internal fun AndroidComposeTestRule<*, out ComponentActivity>.setXrScreenshotCon
                 activeSession = null
                 environmentApplied = false
                 if (session != null) {
-                    runCatching {
+                    val _ = runCatching {
                         val env = session.scene.spatialEnvironment
                         env.preferredPassthroughOpacity =
                             SpatialEnvironment.NO_PASSTHROUGH_OPACITY_PREFERENCE
                         env.preferredSpatialEnvironment = null
                     }
-                    runCatching { ownedIblAsset?.close() }
+                    val _ = runCatching { ownedIblAsset?.close() }
                 }
             }
         }

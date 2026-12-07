@@ -1685,7 +1685,9 @@ class TimePickerTest {
             .assertIsDisplayed()
             .assertIsSelected()
             .assertWidthIsEqualTo(52.dp)
-            .performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(amResults) }
+            .performSemanticsAction(SemanticsActions.GetTextLayoutResult) {
+                val _ = it(amResults)
+            }
 
         assertThat(amResults).hasSize(1)
         assertThat(amResults[0].lineCount).isEqualTo(1)
@@ -1698,7 +1700,9 @@ class TimePickerTest {
             .assertIsDisplayed()
             .assertIsNotSelected()
             .assertWidthIsEqualTo(52.dp)
-            .performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(pmResults) }
+            .performSemanticsAction(SemanticsActions.GetTextLayoutResult) {
+                val _ = it(pmResults)
+            }
 
         assertThat(pmResults).hasSize(1)
         assertThat(pmResults[0].lineCount).isEqualTo(1)
@@ -1725,7 +1729,9 @@ class TimePickerTest {
             .assertIsDisplayed()
             .assertIsSelected()
             .assertWidthIsEqualTo(52.dp)
-            .performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(amResults) }
+            .performSemanticsAction(SemanticsActions.GetTextLayoutResult) {
+                val _ = it(amResults)
+            }
 
         assertThat(amResults).hasSize(1)
         assertThat(amResults[0].lineCount).isEqualTo(1)
@@ -1738,7 +1744,9 @@ class TimePickerTest {
             .assertIsDisplayed()
             .assertIsNotSelected()
             .assertWidthIsEqualTo(52.dp)
-            .performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(pmResults) }
+            .performSemanticsAction(SemanticsActions.GetTextLayoutResult) {
+                val _ = it(pmResults)
+            }
 
         assertThat(pmResults).hasSize(1)
         assertThat(pmResults[0].lineCount).isEqualTo(1)
@@ -1761,7 +1769,7 @@ class TimePickerTest {
 
         val amResults = mutableListOf<TextLayoutResult>()
         rule.onNodeWithText("AM").performSemanticsAction(SemanticsActions.GetTextLayoutResult) {
-            it(amResults)
+            val _ = it(amResults)
         }
         assertThat(amResults).hasSize(1)
         assertThat(amResults[0].layoutInput.style.fontSize).isEqualTo(16.sp)

@@ -159,7 +159,9 @@ private fun Modifier.semanticsAction(
 ): Modifier {
     return this.then(
         semanticsProperties?.onClickAction?.let {
-            Modifier.clickable(interactionSource = interactionSource, indication = null) { it() }
+            Modifier.clickable(interactionSource = interactionSource, indication = null) {
+                val _ = it()
+            }
         } ?: Modifier
     )
 }

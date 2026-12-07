@@ -379,7 +379,7 @@ public fun SemanticsNodeInteraction.getFirstLinkBounds(
     // one is if a developer overrides the getTextLayoutResult semantics and adds multiple elements
     // into the list.
     val textLayoutResults = mutableListOf<TextLayoutResult>()
-    node.config[SemanticsActions.GetTextLayoutResult].action?.invoke(textLayoutResults)
+    val _ = node.config[SemanticsActions.GetTextLayoutResult].action?.invoke(textLayoutResults)
 
     val matchedTextLayoutResults = textLayoutResults.filter { texts.contains(it.layoutInput.text) }
     if (matchedTextLayoutResults.isEmpty()) {

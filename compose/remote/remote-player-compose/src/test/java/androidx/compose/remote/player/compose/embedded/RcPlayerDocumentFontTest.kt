@@ -172,12 +172,13 @@ class RcPlayerDocumentFontTest {
 
     private fun fetchFontFamily(text: String): FontFamily? {
         val results = mutableListOf<TextLayoutResult>()
-        rule
-            .onNodeWithText(text, useUnmergedTree = true)
-            .fetchSemanticsNode()
-            .config[SemanticsActions.GetTextLayoutResult]
-            .action
-            ?.invoke(results)
+        val _ =
+            rule
+                .onNodeWithText(text, useUnmergedTree = true)
+                .fetchSemanticsNode()
+                .config[SemanticsActions.GetTextLayoutResult]
+                .action
+                ?.invoke(results)
         return results.single().layoutInput.style.fontFamily
     }
 

@@ -461,7 +461,7 @@ class TextFieldTest : FocusedWindowTest {
 
         val textLayoutResults = mutableListOf<TextLayoutResult>()
         rule.onNodeWithTag(Tag).performSemanticsAction(SemanticsActions.GetTextLayoutResult) {
-            it(textLayoutResults)
+            val _ = it(textLayoutResults)
         }
         assert(textLayoutResults.size == 1) { "TextLayoutResult is null" }
     }
@@ -613,7 +613,9 @@ class TextFieldTest : FocusedWindowTest {
         rule
             .onNodeWithTag(Tag)
             .assertEditableTextEquals("")
-            .performSemanticsAction(SemanticsActions.SetText) { it(hello) }
+            .performSemanticsAction(SemanticsActions.SetText) {
+                val _ = it(hello)
+            }
             .assertEditableTextEquals(hello.text)
             .assert(
                 SemanticsMatcher.expectValue(
@@ -624,7 +626,9 @@ class TextFieldTest : FocusedWindowTest {
 
         rule
             .onNodeWithTag(Tag)
-            .performSemanticsAction(SemanticsActions.SetSelection) { it(1, 3, true) }
+            .performSemanticsAction(SemanticsActions.SetSelection) {
+                val _ = it(1, 3, true)
+            }
             .assert(
                 SemanticsMatcher.expectValue(
                     SemanticsProperties.TextSelectionRange,
@@ -646,7 +650,9 @@ class TextFieldTest : FocusedWindowTest {
 
         rule
             .onNodeWithTag(Tag)
-            .performSemanticsAction(SemanticsActions.SetSelection) { it(0, Int.MAX_VALUE, false) }
+            .performSemanticsAction(SemanticsActions.SetSelection) {
+                val _ = it(0, Int.MAX_VALUE, false)
+            }
             .assert(
                 // invalid selection should be ignored.
                 SemanticsMatcher.expectValue(
@@ -669,7 +675,9 @@ class TextFieldTest : FocusedWindowTest {
 
         rule
             .onNodeWithTag(Tag)
-            .performSemanticsAction(SemanticsActions.SetSelection) { it(0, Int.MAX_VALUE, true) }
+            .performSemanticsAction(SemanticsActions.SetSelection) {
+                val _ = it(0, Int.MAX_VALUE, true)
+            }
             .assert(
                 // invalid selection should be ignored.
                 SemanticsMatcher.expectValue(
@@ -705,7 +713,9 @@ class TextFieldTest : FocusedWindowTest {
             )
         }
 
-        rule.onNodeWithTag(Tag).performSemanticsAction(SemanticsActions.CopyText) { it() }
+        rule.onNodeWithTag(Tag).performSemanticsAction(SemanticsActions.CopyText) {
+            val _ = it()
+        }
 
         rule.runOnIdle { assertThat(value.selection).isEqualTo(TextRange(5, 5)) }
     }
@@ -724,14 +734,18 @@ class TextFieldTest : FocusedWindowTest {
         }
 
         // copy text to the clipboard
-        rule.onNodeWithTag(Tag).performSemanticsAction(SemanticsActions.CopyText) { it() }
+        rule.onNodeWithTag(Tag).performSemanticsAction(SemanticsActions.CopyText) {
+            val _ = it()
+        }
         rule.runOnIdle {
             assertThat(value.selection.collapsed).isTrue()
             assertThat(value.selection.start).isEqualTo(6)
         }
 
         // paste text from the clipboard
-        rule.onNodeWithTag(Tag).performSemanticsAction(SemanticsActions.PasteText) { it() }
+        rule.onNodeWithTag(Tag).performSemanticsAction(SemanticsActions.PasteText) {
+            val _ = it()
+        }
         rule.runOnIdle { assertThat(value.text).isEqualTo("Hello Hello World") }
     }
 
@@ -748,7 +762,9 @@ class TextFieldTest : FocusedWindowTest {
             )
         }
 
-        rule.onNodeWithTag(Tag).performSemanticsAction(SemanticsActions.CutText) { it() }
+        rule.onNodeWithTag(Tag).performSemanticsAction(SemanticsActions.CutText) {
+            val _ = it()
+        }
 
         rule.runOnIdle {
             assertThat(value.text).isEqualTo("World")
@@ -807,7 +823,9 @@ class TextFieldTest : FocusedWindowTest {
 
         rule.runOnIdle { assertThat(toolbar?.status).isEqualTo(TextToolbarStatus.Hidden) }
 
-        rule.onNodeWithTag(Tag).performSemanticsAction(SemanticsActions.OnLongClick) { it() }
+        rule.onNodeWithTag(Tag).performSemanticsAction(SemanticsActions.OnLongClick) {
+            val _ = it()
+        }
 
         rule.runOnIdle { assertThat(toolbar?.status).isEqualTo(TextToolbarStatus.Shown) }
     }
@@ -833,7 +851,9 @@ class TextFieldTest : FocusedWindowTest {
 
         spyTextActionModeCallback.assertShown(false)
 
-        rule.onNodeWithTag(Tag).performSemanticsAction(SemanticsActions.OnLongClick) { it() }
+        rule.onNodeWithTag(Tag).performSemanticsAction(SemanticsActions.OnLongClick) {
+            val _ = it()
+        }
         rule.waitForIdle()
 
         spyTextActionModeCallback.assertShown(true)
@@ -1066,7 +1086,7 @@ class TextFieldTest : FocusedWindowTest {
         rule.waitForIdle()
 
         rule.onNodeWithTag("tag").performSemanticsAction(SemanticsActions.SetText) {
-            it(AnnotatedString(""))
+            val _ = it(AnnotatedString(""))
         }
 
         rule.runOnIdle { assertThat(callbackCounter).isEqualTo(1) }
@@ -1367,7 +1387,9 @@ class TextFieldTest : FocusedWindowTest {
         node.performTouchInput { longClick(center) }
         rule.waitForIdle()
 
-        node.performSemanticsAction(SemanticsActions.PasteText) { it() }
+        node.performSemanticsAction(SemanticsActions.PasteText) {
+            val _ = it()
+        }
         rule.waitForIdle()
 
         val expectedTfv = TextFieldValue(text = longText, selection = TextRange(longText.length))

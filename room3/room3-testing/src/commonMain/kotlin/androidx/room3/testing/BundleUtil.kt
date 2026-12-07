@@ -94,7 +94,7 @@ private fun BaseEntityBundle.toColumnNamesSet(): Set<String> {
 
 private fun EntityBundle.toColumnMap(): Map<String, TableInfo.Column> {
     val result: MutableMap<String, TableInfo.Column> = HashMap()
-    this.fields.associateBy { bundle ->
+    this.fields.forEach { bundle ->
         val column = bundle.toColumn(this)
         result[column.name] = column
     }

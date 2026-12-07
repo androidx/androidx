@@ -86,7 +86,7 @@ class EntryProviderTest {
     fun entryProvider_noInitializers_getsInvalidEntry() {
         val provider = entryProvider<Any> {}
         try {
-            provider.invoke("something")
+            val _ = provider.invoke("something")
             fail("Expected `IllegalStateException` but no exception has been throw.")
         } catch (e: IllegalStateException) {
             assertThat(e).hasMessageThat().isEqualTo("Unknown screen something")

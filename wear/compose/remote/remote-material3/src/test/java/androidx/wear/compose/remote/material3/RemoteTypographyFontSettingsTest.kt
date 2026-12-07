@@ -308,7 +308,7 @@ class RemoteTypographyFontSettingsTest {
 
         val node = rule.onNodeWithText(BodyLargeText).fetchSemanticsNode()
         val results = mutableListOf<TextLayoutResult>()
-        node.config[SemanticsActions.GetTextLayoutResult].action!!.invoke(results)
+        val _ = node.config[SemanticsActions.GetTextLayoutResult].action!!.invoke(results)
         val fontFamily = results.single().layoutInput.style.fontFamily
         return (fontFamily as FontListFontFamily).fonts.single() as AndroidFont
     }

@@ -319,7 +319,9 @@ private class CacheDrawModifierNodeImpl(
             cacheDrawScope.apply {
                 drawResult = null
                 this.contentDrawScope = contentDrawScope
-                observeReads { block() }
+                observeReads {
+                    val _ = block()
+                }
                 checkPreconditionNotNull(drawResult) {
                     "DrawResult not defined, did you forget to call onDraw?"
                 }

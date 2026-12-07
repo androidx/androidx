@@ -112,7 +112,7 @@ fun ComposeContentTestRule.textStyleOf(text: String): TextStyle {
     onNodeWithText(text, useUnmergedTree = true).performSemanticsAction(
         SemanticsActions.GetTextLayoutResult
     ) {
-        it(textLayoutResults)
+        val _ = it(textLayoutResults)
     }
     return textLayoutResults[0].layoutInput.style
 }

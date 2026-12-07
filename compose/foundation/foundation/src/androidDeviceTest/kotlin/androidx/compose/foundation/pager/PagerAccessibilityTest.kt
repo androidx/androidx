@@ -85,7 +85,9 @@ class PagerAccessibilityTest(val config: ParamConfig) : BasePagerTest(config = c
 
         assertThat(pagerState.currentPage).isEqualTo(5)
 
-        rule.onNodeWithTag(PagerTestTag).performSemanticsAction(ScrollBy) { it.invoke(100f, 100f) }
+        rule.onNodeWithTag(PagerTestTag).performSemanticsAction(ScrollBy) {
+            val _ = it.invoke(100f, 100f)
+        }
 
         rule.runOnIdle {
             assertThat(pagerState.currentPageOffsetFraction).isWithin(0.001f).of(100f / pageSize)
@@ -128,7 +130,9 @@ class PagerAccessibilityTest(val config: ParamConfig) : BasePagerTest(config = c
                 .fetchSemanticsNode()
                 .config[SemanticsActions.ScrollByOffset]
 
-        scope.launch { action.invoke(scrollOffset) }
+        scope.launch {
+            val _ = action.invoke(scrollOffset)
+        }
         rule.waitForIdle()
 
         // Assert: Pager must remain settled at page 0 and offset fraction 0

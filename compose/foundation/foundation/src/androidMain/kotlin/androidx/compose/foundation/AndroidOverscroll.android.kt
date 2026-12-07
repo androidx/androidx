@@ -690,7 +690,7 @@ internal class AndroidEdgeEffectOverscrollEffect(
     ) {
         // Early return
         if (containerSize.isEmpty()) {
-            performFling(velocity)
+            val _ = performFling(velocity)
             return
         }
         // Relax existing stretches before performing fling

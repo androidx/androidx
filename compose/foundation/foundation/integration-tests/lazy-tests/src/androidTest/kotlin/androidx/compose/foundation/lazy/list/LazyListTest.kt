@@ -1367,9 +1367,9 @@ class LazyListTest(orientation: Orientation) : BaseLazyListTestWithOrientation(o
 
         rule.onNodeWithTag(LazyListTag).performSemanticsAction(SemanticsActions.ScrollBy) {
             if (vertical) {
-                it(0f, 100f)
+                val _ = it(0f, 100f)
             } else {
-                it(100f, 0f)
+                val _ = it(100f, 0f)
             }
         }
 

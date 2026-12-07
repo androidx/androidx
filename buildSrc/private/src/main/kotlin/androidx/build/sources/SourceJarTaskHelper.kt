@@ -285,16 +285,17 @@ fun createSourceSetMetadata(
         // Skip adding entries for stub targets are they are not intended to be documented
         if (target.name in setOfStubTargets) return@forEach
         target.mainCompilation().allKotlinSourceSets.forEach {
-            sourceSetsByName.getOrPut(it.name) {
-                mapOf(
-                    "name" to it.name,
-                    "dependencies" to it.transitiveDependsOn().map { it.name }.sorted(),
-                    "analysisPlatform" to
-                        (sourceSetToPlatforms[it.name]?.jsonName
-                            ?: if (isolatedProjectEnabled) DokkaAnalysisPlatform.JS.jsonName
-                            // https://youtrack.jetbrains.com/projects/KT/issues/KT-80311
-                            else throw Exception("Missing sourceSet mapping")),
-                )
+            if (it.name !in sourceSetsByName) {
+                sourceSetsByName[it.name] =
+                    mapOf(
+                        "name" to it.name,
+                        "dependencies" to it.transitiveDependsOn().map { it.name }.sorted(),
+                        "analysisPlatform" to
+                            (sourceSetToPlatforms[it.name]?.jsonName
+                                ?: if (isolatedProjectEnabled) DokkaAnalysisPlatform.JS.jsonName
+                                // https://youtrack.jetbrains.com/projects/KT/issues/KT-80311
+                                else throw Exception("Missing sourceSet mapping")),
+                    )
             }
         }
     }

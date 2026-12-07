@@ -251,7 +251,7 @@ class ContextMenuUiTest {
             assertThat(action).isNotNull()
             assertThat(onClickCount).isEqualTo(0)
             rule.runOnUiThread {
-                action!!.invoke()
+                val _ = action!!.invoke()
                 assertThat(onClickCount).isEqualTo(1)
             }
         }
@@ -274,7 +274,7 @@ class ContextMenuUiTest {
             assertThat(action).isNotNull()
             assertThat(onClickCount).isEqualTo(0)
             rule.runOnUiThread {
-                action!!.invoke()
+                val _ = action!!.invoke()
                 assertThat(onClickCount).isEqualTo(0)
             }
         }

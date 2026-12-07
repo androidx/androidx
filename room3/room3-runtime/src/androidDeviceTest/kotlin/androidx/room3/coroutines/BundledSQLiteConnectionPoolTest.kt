@@ -140,7 +140,8 @@ class BundledSQLiteConnectionPoolTest : BaseConnectionPoolTest() {
         override fun isDispatchNeeded(context: CoroutineContext) = true
 
         override fun dispatch(context: CoroutineContext, block: Runnable) {
-            thread(name = "NewThreadDispatcher-${idCounter.incrementAndGet()}") { block.run() }
+            val _ =
+                thread(name = "NewThreadDispatcher-${idCounter.incrementAndGet()}") { block.run() }
         }
     }
 

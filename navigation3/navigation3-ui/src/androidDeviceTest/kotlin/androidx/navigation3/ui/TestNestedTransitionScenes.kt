@@ -206,7 +206,7 @@ class CardStackScene<T : Any>(
                 }
 
             layout(width = width, height = height) {
-                placeables.mapIndexed { index, placeable ->
+                placeables.forEachIndexed { index, placeable ->
                     placeable.place(x = 0, y = paddingInPixels * index)
                 }
             }

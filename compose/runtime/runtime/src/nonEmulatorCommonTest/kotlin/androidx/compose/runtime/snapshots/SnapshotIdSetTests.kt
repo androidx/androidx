@@ -5634,15 +5634,16 @@ class SnapshotIdSetTests {
                 .split(",")
                 .filter { it.isNotEmpty() }
                 .map { it.split(":").let { it[0].toInt() to it[1].toBoolean() } }
-        operations.fold(SnapshotIdSet.EMPTY) { prev, (value, op) ->
-            assertTrue(
-                prev.get(value.toSnapshotId()) != op,
-                "Error on bit $value, expected ${!op}, received $op",
-            )
-            val result =
-                if (op) prev.set(value.toSnapshotId()) else prev.clear(value.toSnapshotId())
-            result
-        }
+        val _ =
+            operations.fold(SnapshotIdSet.EMPTY) { prev, (value, op) ->
+                assertTrue(
+                    prev.get(value.toSnapshotId()) != op,
+                    "Error on bit $value, expected ${!op}, received $op",
+                )
+                val result =
+                    if (op) prev.set(value.toSnapshotId()) else prev.clear(value.toSnapshotId())
+                result
+            }
     }
 
     @Test

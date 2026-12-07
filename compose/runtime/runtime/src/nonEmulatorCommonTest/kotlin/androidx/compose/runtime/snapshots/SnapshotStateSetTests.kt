@@ -93,11 +93,11 @@ class SnapshotStateSetTests {
         assertFailsWith(IllegalStateException::class) {
             validate(mutableStateSetOf(0, 1, 2, 3, 4)) { normalSet ->
                 val iterator = normalSet.iterator()
-                iterator.next()
-                iterator.next()
+                val _ = iterator.next()
+                val _ = iterator.next()
                 iterator.remove()
                 iterator.remove()
-                iterator.next()
+                val _ = iterator.next()
                 iterator.remove()
             }
         }
@@ -230,7 +230,9 @@ class SnapshotStateSetTests {
         val state = mutableStateSetOf(0)
         val normalReads = readsOf { state.readable }
         assertEquals(1, normalReads)
-        val toStringReads = readsOf { state.toString() }
+        val toStringReads = readsOf {
+            val _ = state.toString()
+        }
         assertEquals(0, toStringReads)
     }
 

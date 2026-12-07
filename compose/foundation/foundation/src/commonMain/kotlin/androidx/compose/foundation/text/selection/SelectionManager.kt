@@ -1615,10 +1615,8 @@ internal fun SelectionManager.contextMenuBuilder(
         TextItem(state, label, enabled, operation)
     }
 
-    listOf(
-        selectionItem(Copy, enabled = isNonEmptySelection()) { copy() },
-        selectionItem(SelectAll, enabled = !isEntireContainerSelected()) { selectAll() },
-    )
+    selectionItem(Copy, enabled = isNonEmptySelection()) { copy() }
+    selectionItem(SelectAll, enabled = !isEntireContainerSelected()) { selectAll() }
 }
 
 private val invertedInfiniteRect =

@@ -267,12 +267,13 @@ class RcPlayerTypographyTest {
 
     private fun textStyleOf(text: String): TextStyle {
         val results = mutableListOf<TextLayoutResult>()
-        rule
-            .onNodeWithText(text, useUnmergedTree = true)
-            .fetchSemanticsNode()
-            .config[SemanticsActions.GetTextLayoutResult]
-            .action
-            ?.invoke(results)
+        val _ =
+            rule
+                .onNodeWithText(text, useUnmergedTree = true)
+                .fetchSemanticsNode()
+                .config[SemanticsActions.GetTextLayoutResult]
+                .action
+                ?.invoke(results)
         return results.single().layoutInput.style
     }
 

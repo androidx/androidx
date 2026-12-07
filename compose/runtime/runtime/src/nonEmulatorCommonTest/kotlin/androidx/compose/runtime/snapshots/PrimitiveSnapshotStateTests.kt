@@ -111,7 +111,7 @@ class PrimitiveSnapshotStateTests {
             val initialValue = impl.sampleValues.first()
 
             logCall("${impl.creatorFunctionName}($initialValue)")
-            impl.creator.invoke(initialValue)
+            val _ = impl.creator.invoke(initialValue)
         }
 
         private fun <S : Any, T> testReadValue(impl: PrimitiveSnapshotStateImplementation<S, T>) {

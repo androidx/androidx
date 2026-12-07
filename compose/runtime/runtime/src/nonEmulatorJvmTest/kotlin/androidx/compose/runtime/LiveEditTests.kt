@@ -672,7 +672,7 @@ class LiveEditTests {
         val content: @Composable LiveEditTestScope.() -> Unit =
             @Composable {
                 MarkAsTarget()
-                remember { Any() }
+                val _ = remember { Any() }
             }
         val crashyContent: @Composable LiveEditTestScope.() -> Unit =
             @Composable {
@@ -715,7 +715,7 @@ class LiveEditTests {
         val content: @Composable LiveEditTestScope.() -> Unit =
             @Composable {
                 MarkAsTarget()
-                remember { Any() }
+                val _ = remember { Any() }
             }
         val crashyContent: @Composable LiveEditTestScope.() -> Unit =
             @Composable {

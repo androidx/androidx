@@ -37,7 +37,8 @@ abstract class ValidateLintChecks : DefaultTask() {
         if (projectFiles.none { it.name.contains("Registry") }) {
             return
         }
-        projectFiles.find { it.name == "ApiLintVersionsTest.kt" }
-            ?: throw GradleException("Lint projects should include ApiLintVersionsTest.kt")
+        if (projectFiles.none { it.name == "ApiLintVersionsTest.kt" }) {
+            throw GradleException("Lint projects should include ApiLintVersionsTest.kt")
+        }
     }
 }

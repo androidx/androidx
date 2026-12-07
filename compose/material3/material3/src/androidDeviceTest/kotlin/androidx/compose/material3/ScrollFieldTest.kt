@@ -143,7 +143,7 @@ class ScrollFieldTest {
         val initialProgress = rangeInfo!!.current
 
         scrollFieldNode.performSemanticsAction(SemanticsActions.SetProgress) {
-            it(initialProgress + 1f)
+            val _ = it(initialProgress + 1f)
         }
         rule.waitForIdle()
 
@@ -152,7 +152,9 @@ class ScrollFieldTest {
             SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "4")
         )
 
-        scrollFieldNode.performSemanticsAction(SemanticsActions.SetProgress) { it(initialProgress) }
+        scrollFieldNode.performSemanticsAction(SemanticsActions.SetProgress) {
+            val _ = it(initialProgress)
+        }
         rule.waitForIdle()
         assertThat(state.selectedOption).isEqualTo(3)
         scrollFieldNode.assert(
@@ -202,7 +204,7 @@ class ScrollFieldTest {
 
         // Use SetProgress to scroll forward by 1 page (which should result in option 1)
         scrollFieldNode.performSemanticsAction(SemanticsActions.SetProgress) {
-            it(rangeInfo!!.current + 1f)
+            val _ = it(rangeInfo!!.current + 1f)
         }
 
         // Advance the clock slightly to start the animation but not finish it

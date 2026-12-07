@@ -302,7 +302,7 @@ class AppWidgetTemplateRegistryTest {
         val output =
             AppWidgetTemplateRegistry.render(dummy, surface.withDimensions(Dimensions(200, 100)))
         assertThat(output).isInstanceOf(RemoteViewsRenderOutput::class.java)
-        (output as RemoteViewsRenderOutput).provider(context)
+        val _ = (output as RemoteViewsRenderOutput).provider(context)
 
         assertThat(observedTemplate).isSameInstanceAs(dummy)
         assertThat(observedSurface).isEqualTo(surface)
@@ -333,7 +333,7 @@ class AppWidgetTemplateRegistryTest {
                 DummyTemplate("Test"),
                 surface.withDimensions(Dimensions(300, 100)),
             )
-        (output as RemoteViewsRenderOutput).provider(context)
+        val _ = (output as RemoteViewsRenderOutput).provider(context)
 
         assertThat(observedArchetype).isEqualTo(DummyArchetype.ROW)
     }
@@ -404,7 +404,7 @@ class AppWidgetTemplateRegistryTest {
                 DummyTemplate("Test"),
                 surface.withDimensions(Dimensions(200, 100)),
             )
-        (output as RemoteViewsRenderOutput).provider(context)
+        val _ = (output as RemoteViewsRenderOutput).provider(context)
 
         assertThat(firstCalls).isEqualTo(0)
         assertThat(secondCalls).isEqualTo(1)

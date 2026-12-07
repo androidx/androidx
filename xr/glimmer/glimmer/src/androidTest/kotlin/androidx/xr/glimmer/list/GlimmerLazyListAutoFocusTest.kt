@@ -111,7 +111,9 @@ class GlimmerLazyListAutoFocusTest : BaseGlimmerLazyListTestWithOrientation(Orie
         rule.setAutoFocusContent { FocusableTestList(itemsCount = 100) }
 
         val scroll = with(rule.density) { ItemHeight.toPx() * 5.5f }
-        rule.onNodeWithTag(LIST_TEST_TAG).performSemanticsAction(ScrollBy) { it.invoke(0f, scroll) }
+        rule.onNodeWithTag(LIST_TEST_TAG).performSemanticsAction(ScrollBy) {
+            val _ = it.invoke(0f, scroll)
+        }
         rule.waitForIdle()
 
         rule.onListItem(5).assertIsFocused()
@@ -248,7 +250,7 @@ class GlimmerLazyListAutoFocusTest : BaseGlimmerLazyListTestWithOrientation(Orie
         val largeScroll = with(rule.density) { 10000.dp.toPx() }
 
         rule.onNodeWithTag(LIST_TEST_TAG).performSemanticsAction(ScrollBy) {
-            it.invoke(0f, largeScroll)
+            val _ = it.invoke(0f, largeScroll)
         }
         rule.waitForIdle()
 
@@ -334,7 +336,9 @@ class GlimmerLazyListAutoFocusTest : BaseGlimmerLazyListTestWithOrientation(Orie
 
         // Move focus to the last item in the list.
         val scroll = with(rule.density) { (ItemHeight * 10).toPx() }
-        rule.onNodeWithTag(LIST_TEST_TAG).performSemanticsAction(ScrollBy) { it.invoke(0f, scroll) }
+        rule.onNodeWithTag(LIST_TEST_TAG).performSemanticsAction(ScrollBy) {
+            val _ = it.invoke(0f, scroll)
+        }
         rule.waitForIdle()
         rule.onListItem(9).assertIsFocused()
 
@@ -432,7 +436,9 @@ class GlimmerLazyListAutoFocusTest : BaseGlimmerLazyListTestWithOrientation(Orie
 
     private fun scrollListBy(scroll: Dp) {
         val pixels = with(rule.density) { scroll.toPx() }
-        rule.onNodeWithTag(LIST_TEST_TAG).performSemanticsAction(ScrollBy) { it.invoke(0f, pixels) }
+        rule.onNodeWithTag(LIST_TEST_TAG).performSemanticsAction(ScrollBy) {
+            val _ = it.invoke(0f, pixels)
+        }
         rule.waitForIdle()
     }
 

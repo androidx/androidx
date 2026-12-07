@@ -403,42 +403,43 @@ private class SeparatorState<R : Any, T : R>(
             outList.add(firstNonEmptyPage.insertInternalSeparators(generator))
 
             // Handle event pages that may be sparsely populated by empty pages.
-            event.pages
-                .subList(firstNonEmptyPageIndex, lastNonEmptyPageIndex!! + 1)
-                // Note: If we enter reduce loop, pageBefore is guaranteed to be non-null.
-                .reduce { pageBefore, page ->
-                    if (page.data.isNotEmpty()) {
-                        // Insert separator pages in between insert event pages.
-                        val separator = generator(pageBefore.data.last(), page.data.first())
-                        outList.addSeparatorPage(
-                            separator = separator,
-                            adjacentPageBefore = pageBefore,
-                            adjacentPageAfter = page,
-                            hintOriginalPageOffset =
-                                if (event.loadType == PREPEND) {
-                                    pageBefore.hintOriginalPageOffset
-                                } else {
-                                    page.hintOriginalPageOffset
-                                },
-                            hintOriginalIndex =
-                                if (event.loadType == PREPEND) {
-                                    pageBefore.hintOriginalIndices?.last()
-                                        ?: pageBefore.data.lastIndex
-                                } else {
-                                    page.hintOriginalIndices?.first() ?: 0
-                                },
-                        )
-                    }
+            val _ =
+                event.pages
+                    .subList(firstNonEmptyPageIndex, lastNonEmptyPageIndex!! + 1)
+                    // Note: If we enter reduce loop, pageBefore is guaranteed to be non-null.
+                    .reduce { pageBefore, page ->
+                        if (page.data.isNotEmpty()) {
+                            // Insert separator pages in between insert event pages.
+                            val separator = generator(pageBefore.data.last(), page.data.first())
+                            outList.addSeparatorPage(
+                                separator = separator,
+                                adjacentPageBefore = pageBefore,
+                                adjacentPageAfter = page,
+                                hintOriginalPageOffset =
+                                    if (event.loadType == PREPEND) {
+                                        pageBefore.hintOriginalPageOffset
+                                    } else {
+                                        page.hintOriginalPageOffset
+                                    },
+                                hintOriginalIndex =
+                                    if (event.loadType == PREPEND) {
+                                        pageBefore.hintOriginalIndices?.last()
+                                            ?: pageBefore.data.lastIndex
+                                    } else {
+                                        page.hintOriginalIndices?.first() ?: 0
+                                    },
+                            )
+                        }
 
-                    if (page.data.isNotEmpty()) {
-                        stashOutList.add(transformablePageToStash(page))
-                    }
-                    // Add the insert event page with separators inserted.
-                    outList.add(page.insertInternalSeparators(generator))
+                        if (page.data.isNotEmpty()) {
+                            stashOutList.add(transformablePageToStash(page))
+                        }
+                        // Add the insert event page with separators inserted.
+                        outList.add(page.insertInternalSeparators(generator))
 
-                    // Current page becomes the next pageBefore on next iteration unless empty.
-                    if (page.data.isNotEmpty()) page else pageBefore
-                }
+                        // Current page becomes the next pageBefore on next iteration unless empty.
+                        if (page.data.isNotEmpty()) page else pageBefore
+                    }
 
             // Insert separator page between first stash and last non-empty event page if PREPEND.
             if (event.loadType == PREPEND && pageStash.isNotEmpty()) {

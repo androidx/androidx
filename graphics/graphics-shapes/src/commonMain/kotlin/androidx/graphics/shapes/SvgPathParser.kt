@@ -175,7 +175,9 @@ public class SvgPathParser private constructor(startPosition: Point) {
     }
 
     private fun parseLine(command: Command) {
-        val addLineTo = { endPoint: Point -> cubics.add(lineToCubic(position, endPoint)) }
+        fun addLineTo(endPoint: Point) {
+            cubics.add(lineToCubic(position, endPoint))
+        }
 
         when (command.letter) {
             'l' -> addLineTo(command.xy(0, 1))
@@ -185,7 +187,7 @@ public class SvgPathParser private constructor(startPosition: Point) {
     }
 
     private fun parseCurve(command: Command) {
-        val addCurveWith = { c0: Point, c1: Point, a1: Point ->
+        fun addCurveWith(c0: Point, c1: Point, a1: Point) {
             cubics.add(curveToCubic(position, c0, c1, a1))
         }
 

@@ -202,7 +202,9 @@ class TextFieldTextContextMenuToolbarTest : FocusedWindowTest {
     @Test
     fun toolbarAppears_ifSelectionIsInitiatedViaSemantics_inNoneTraversalMode() = runTest {
         requestTextFieldFocus()
-        tagInteraction.performSemanticsAction(SemanticsActions.SetSelection) { it(0, 5, false) }
+        tagInteraction.performSemanticsAction(SemanticsActions.SetSelection) {
+            val _ = it(0, 5, false)
+        }
         assertSelection(0 to 5)
         assertTextToolbarShown()
     }
@@ -677,7 +679,9 @@ class TextFieldTextContextMenuToolbarTest : FocusedWindowTest {
     fun semantics_onLongClick_collapsedSelection_showsToolbar() = runTest {
         assertTextToolbarNotShown()
 
-        tagInteraction.performSemanticsAction(SemanticsActions.OnLongClick) { it() }
+        tagInteraction.performSemanticsAction(SemanticsActions.OnLongClick) {
+            val _ = it()
+        }
 
         assertTextToolbarShown()
         assertSelection(5 to 5)
@@ -689,7 +693,9 @@ class TextFieldTextContextMenuToolbarTest : FocusedWindowTest {
         runTest(textFieldState = TextFieldState("Hello", initialSelection = TextRange(0, 5))) {
             assertTextToolbarNotShown()
 
-            tagInteraction.performSemanticsAction(SemanticsActions.OnLongClick) { it() }
+            tagInteraction.performSemanticsAction(SemanticsActions.OnLongClick) {
+                val _ = it()
+            }
 
             // TextClassifier runs asynchronously on Dispatchers.IO for non-collapsed selections.
             rule.waitUntil(2000) { spyTextActionModeCallback.menu != null }
@@ -703,7 +709,9 @@ class TextFieldTextContextMenuToolbarTest : FocusedWindowTest {
         runTest(inputMode = InputMode.Keyboard) {
             assertTextToolbarNotShown()
 
-            tagInteraction.performSemanticsAction(SemanticsActions.OnLongClick) { it() }
+            tagInteraction.performSemanticsAction(SemanticsActions.OnLongClick) {
+                val _ = it()
+            }
 
             assertTextToolbarShown()
             assertSelection(5 to 5)
@@ -718,7 +726,9 @@ class TextFieldTextContextMenuToolbarTest : FocusedWindowTest {
         ) {
             assertTextToolbarNotShown()
 
-            tagInteraction.performSemanticsAction(SemanticsActions.OnLongClick) { it() }
+            tagInteraction.performSemanticsAction(SemanticsActions.OnLongClick) {
+                val _ = it()
+            }
 
             // TextClassifier runs asynchronously on Dispatchers.IO for non-collapsed selections.
             rule.waitUntil(2000) { spyTextActionModeCallback.menu != null }
@@ -732,7 +742,9 @@ class TextFieldTextContextMenuToolbarTest : FocusedWindowTest {
         enabled = false
         rule.waitForIdle()
 
-        tagInteraction.performSemanticsAction(SemanticsActions.OnLongClick) { it() }
+        tagInteraction.performSemanticsAction(SemanticsActions.OnLongClick) {
+            val _ = it()
+        }
 
         assertTextToolbarNotShown()
 

@@ -270,7 +270,9 @@ class TextFieldTextToolbarTest : FocusedWindowTest {
 
         with(rule.onNodeWithTag(TAG)) {
             requestFocus()
-            performSemanticsAction(SemanticsActions.SetSelection) { it(0, 5, false) }
+            performSemanticsAction(SemanticsActions.SetSelection) {
+                val _ = it(0, 5, false)
+            }
         }
 
         rule.runOnIdle {
@@ -1046,7 +1048,9 @@ class TextFieldTextToolbarTest : FocusedWindowTest {
 
         rule.runOnIdle { assertThat(textToolbar.status).isEqualTo(TextToolbarStatus.Hidden) }
 
-        rule.onNodeWithTag(TAG).performSemanticsAction(SemanticsActions.OnLongClick) { it() }
+        rule.onNodeWithTag(TAG).performSemanticsAction(SemanticsActions.OnLongClick) {
+            val _ = it()
+        }
 
         rule.runOnIdle {
             assertThat(state.selection).isEqualTo(TextRange(5))
@@ -1062,7 +1066,9 @@ class TextFieldTextToolbarTest : FocusedWindowTest {
 
         rule.runOnIdle { assertThat(textToolbar.status).isEqualTo(TextToolbarStatus.Hidden) }
 
-        rule.onNodeWithTag(TAG).performSemanticsAction(SemanticsActions.OnLongClick) { it() }
+        rule.onNodeWithTag(TAG).performSemanticsAction(SemanticsActions.OnLongClick) {
+            val _ = it()
+        }
 
         rule.runOnIdle {
             assertThat(state.selection).isEqualTo(TextRange(0, 5))
@@ -1078,7 +1084,9 @@ class TextFieldTextToolbarTest : FocusedWindowTest {
 
         rule.runOnIdle { assertThat(textToolbar.status).isEqualTo(TextToolbarStatus.Hidden) }
 
-        rule.onNodeWithTag(TAG).performSemanticsAction(SemanticsActions.OnLongClick) { it() }
+        rule.onNodeWithTag(TAG).performSemanticsAction(SemanticsActions.OnLongClick) {
+            val _ = it()
+        }
 
         rule.runOnIdle {
             assertThat(state.selection).isEqualTo(TextRange(5))
@@ -1199,6 +1207,6 @@ internal class FakeClipboard(private var clipEntry: ClipEntry?) : AndroidClipboa
 fun SemanticsNodeInteraction.performTextInputSelectionShowingToolbar(selection: TextRange) {
     requestFocus()
     performSemanticsAction(SemanticsActions.SetSelection) {
-        it(selection.min, selection.max, false)
+        val _ = it(selection.min, selection.max, false)
     }
 }

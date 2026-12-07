@@ -97,7 +97,7 @@ class MaterialA2uiBasicCatalogV1TextParameterizedTest(private val variantToken: 
         onNodeWithText("Sample Styled Text").performSemanticsAction(
             SemanticsActions.GetTextLayoutResult
         ) { action ->
-            action(results)
+            val _ = action(results)
         }
         val actualStyle = results.firstOrNull()?.layoutInput?.style
 

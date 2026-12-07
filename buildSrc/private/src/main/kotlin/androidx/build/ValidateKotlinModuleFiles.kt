@@ -78,7 +78,8 @@ abstract class ValidateModuleFilesTask() : DefaultTask() {
             // only version file, stub project with no sources.
             return
         }
-        jarContents.find { it.name.endsWith(DOT_KOTLIN_MODULE) }
-            ?: throw GradleException("Could not find .kotlin_module file in $fileName")
+        if (jarContents.none { it.name.endsWith(DOT_KOTLIN_MODULE) }) {
+            throw GradleException("Could not find .kotlin_module file in $fileName")
+        }
     }
 }

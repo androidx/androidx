@@ -1313,12 +1313,13 @@ internal class ImageAnalysisTest(
     }
 
     private fun createUnreachableFinalizer(latch: CountDownLatch) {
-        object {
-            @Suppress("unused")
-            protected fun finalize() {
-                latch.countDown()
+        val _ =
+            object {
+                @Suppress("unused")
+                protected fun finalize() {
+                    latch.countDown()
+                }
             }
-        }
     }
 
     @RequiresApi(28)

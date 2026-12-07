@@ -90,7 +90,9 @@ internal fun SemanticsNodeInteraction.performTextAction(
     key: SemanticsPropertyKey<AccessibilityAction<(FillableData) -> Boolean>>,
     data: FillableData,
 ): SemanticsNodeInteraction {
-    return performSemanticsAction(key) { it.invoke(data) }
+    return performSemanticsAction(key) {
+        val _ = it.invoke(data)
+    }
 }
 
 /** Blends a semi-transparent [source] color over an opaque [destination] color. */

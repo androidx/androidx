@@ -59,7 +59,7 @@ class PagedListTest {
         val slowFetchExecutor = Executor {
             // just be slow to ensure `build()` really waited on fetch to complete.
             // but still run it on another thread to ensure we are not blocking the test here
-            thread {
+            val _ = thread {
                 Thread.sleep(1000)
                 it.run()
             }

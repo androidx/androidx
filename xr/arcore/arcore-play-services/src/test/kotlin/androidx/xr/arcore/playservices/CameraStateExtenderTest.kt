@@ -308,7 +308,7 @@ class CameraStateExtenderTest {
             underTest.extend(coreState)
             val initialLambda = coreState.cameraState!!.transformCoordinates2D
             assertThat(initialLambda).isNotNull()
-            initialLambda!!.invoke(inputVertices)
+            val _ = initialLambda!!.invoke(inputVertices)
             timeSource += 10.milliseconds
             val coreState2 = CoreState(timeSource.markNow())
             underTest.extend(coreState2)
@@ -379,7 +379,7 @@ class CameraStateExtenderTest {
                 underTest.extend(coreState)
                 val initialLambda = coreState.cameraState!!.transformCoordinates2D
                 assertThat(initialLambda).isNotNull()
-                initialLambda!!.invoke(inputVertices)
+                val _ = initialLambda!!.invoke(inputVertices)
                 timeSource += 10.milliseconds
                 val coreState2 = CoreState(timeSource.markNow())
                 underTest.extend(coreState2)

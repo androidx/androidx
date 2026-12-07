@@ -30,7 +30,6 @@ class NavDestinationEqualsBenchmark {
 
     @get:Rule val benchmarkRule = BenchmarkRule()
 
-    @Suppress("UnusedEquals")
     @Test
     fun navGraphEquals_100() {
         val navigatorProvider =
@@ -40,7 +39,9 @@ class NavDestinationEqualsBenchmark {
             }
         val graph1 = navigatorProvider.createGraph(100)
         val graph2 = navigatorProvider.createGraph(100)
-        benchmarkRule.measureRepeated { graph1 == graph2 }
+        benchmarkRule.measureRepeated {
+            val _ = graph1 == graph2
+        }
     }
 
     private fun NavigatorProvider.createGraph(count: Int) =

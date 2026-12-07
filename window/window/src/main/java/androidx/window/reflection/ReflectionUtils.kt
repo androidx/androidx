@@ -28,7 +28,7 @@ internal object ReflectionUtils {
 
     internal fun checkIsPresent(classLoader: () -> Class<*>): Boolean {
         return try {
-            classLoader()
+            val _ = classLoader()
             true
         } catch (noClass: ClassNotFoundException) {
             false

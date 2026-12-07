@@ -77,7 +77,7 @@ class ViewModelScopeTest {
 
             val delayingDeferred = viewModel.viewModelScope.async { delay(Long.MAX_VALUE) }
             val failingDeferred = viewModel.viewModelScope.async { throw Error() }
-            runCatching { failingDeferred.await() }
+            val _ = runCatching { failingDeferred.await() }
 
             assertThat(delayingDeferred.isActive).isTrue()
             delayingDeferred.cancelAndJoin()

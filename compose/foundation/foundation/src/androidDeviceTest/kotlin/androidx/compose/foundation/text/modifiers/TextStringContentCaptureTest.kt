@@ -100,7 +100,7 @@ class TextStringContentCaptureTest {
         val node = rule.onNodeWithTag("TAG").fetchSemanticsNode()
         rule.runOnIdle {
             val translatedText = buildAnnotatedString { append("hola") }
-            node.config[SemanticsActions.SetTextSubstitution].action?.invoke(translatedText)
+            val _ = node.config[SemanticsActions.SetTextSubstitution].action?.invoke(translatedText)
             node.config[SemanticsActions.ShowTextSubstitution].action?.invoke(true)
         }
 
@@ -116,5 +116,6 @@ private fun SemanticsNode.fetchTranslation(): String? {
 }
 
 private fun SemanticsNode.translateTo(translation: String) {
-    config[SemanticsActions.SetTextSubstitution].action?.invoke(AnnotatedString(translation))
+    val _ =
+        config[SemanticsActions.SetTextSubstitution].action?.invoke(AnnotatedString(translation))
 }

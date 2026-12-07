@@ -9,8 +9,8 @@ import androidx.compose.runtime.external.kotlinx.collections.immutable.implement
 import androidx.compose.runtime.external.kotlinx.collections.immutable.internal.EndOfChain
 
 internal open class PersistentOrderedMapBuilderLinksIterator<K, V>(
-        private var nextKey: Any?,
-        internal val builder: PersistentOrderedMapBuilder<K, V>
+    private var nextKey: Any?,
+    internal val builder: PersistentOrderedMapBuilder<K, V>,
 ) : MutableIterator<LinkedValue<V>> {
 
     internal var lastIteratedKey: Any? = EndOfChain
@@ -29,9 +29,12 @@ internal open class PersistentOrderedMapBuilderLinksIterator<K, V>(
         nextWasInvoked = true
         index++
         @Suppress("UNCHECKED_CAST")
-        val result = builder.hashMapBuilder.getOrElse(nextKey as K) {
-            throw ConcurrentModificationException("Hash code of a key ($nextKey) has changed after it was added to the persistent map.")
-        }
+        val result =
+            builder.hashMapBuilder.getOrElse(nextKey as K) {
+                throw ConcurrentModificationException(
+                    "Hash code of a key ($nextKey) has changed after it was added to the persistent map."
+                )
+            }
         nextKey = result.next
         return result
     }
@@ -46,13 +49,11 @@ internal open class PersistentOrderedMapBuilderLinksIterator<K, V>(
     }
 
     private fun checkHasNext() {
-        if (!hasNext())
-            throw NoSuchElementException()
+        if (!hasNext()) throw NoSuchElementException()
     }
 
     private fun checkNextWasInvoked() {
-        if (!nextWasInvoked)
-            throw IllegalStateException()
+        if (!nextWasInvoked) throw IllegalStateException()
     }
 
     private fun checkForComodification() {
@@ -61,7 +62,9 @@ internal open class PersistentOrderedMapBuilderLinksIterator<K, V>(
     }
 }
 
-internal class PersistentOrderedMapBuilderEntriesIterator<K, V>(map: PersistentOrderedMapBuilder<K, V>): MutableIterator<MutableMap.MutableEntry<K, V>> {
+internal class PersistentOrderedMapBuilderEntriesIterator<K, V>(
+    map: PersistentOrderedMapBuilder<K, V>
+) : MutableIterator<MutableMap.MutableEntry<K, V>> {
     private val internal = PersistentOrderedMapBuilderLinksIterator(map.firstKey, map)
 
     override fun hasNext(): Boolean {
@@ -71,7 +74,11 @@ internal class PersistentOrderedMapBuilderEntriesIterator<K, V>(map: PersistentO
     override fun next(): MutableMap.MutableEntry<K, V> {
         val links = internal.next()
         @Suppress("UNCHECKED_CAST")
-        return MutableMapEntry(internal.builder.hashMapBuilder, internal.lastIteratedKey as K, links)
+        return MutableMapEntry(
+            internal.builder.hashMapBuilder,
+            internal.lastIteratedKey as K,
+            links,
+        )
     }
 
     override fun remove() {
@@ -79,9 +86,11 @@ internal class PersistentOrderedMapBuilderEntriesIterator<K, V>(map: PersistentO
     }
 }
 
-private class MutableMapEntry<K, V>(private val mutableMap: MutableMap<K, LinkedValue<V>>,
-                                    key: K,
-                                    private var links: LinkedValue<V>) : MapEntry<K, V>(key, links.value), MutableMap.MutableEntry<K, V> {
+private class MutableMapEntry<K, V>(
+    private val mutableMap: MutableMap<K, LinkedValue<V>>,
+    key: K,
+    private var links: LinkedValue<V>,
+) : MapEntry<K, V>(key, links.value), MutableMap.MutableEntry<K, V> {
     override val value: V
         get() = links.value
 
@@ -93,7 +102,9 @@ private class MutableMapEntry<K, V>(private val mutableMap: MutableMap<K, Linked
     }
 }
 
-internal class PersistentOrderedMapBuilderKeysIterator<out K, out V>(map: PersistentOrderedMapBuilder<K, V>): MutableIterator<K> {
+internal class PersistentOrderedMapBuilderKeysIterator<out K, out V>(
+    map: PersistentOrderedMapBuilder<K, V>
+) : MutableIterator<K> {
     private val internal = PersistentOrderedMapBuilderLinksIterator(map.firstKey, map)
 
     override fun hasNext(): Boolean {
@@ -101,7 +112,7 @@ internal class PersistentOrderedMapBuilderKeysIterator<out K, out V>(map: Persis
     }
 
     override fun next(): K {
-        internal.next()
+        val _ = internal.next()
         @Suppress("UNCHECKED_CAST")
         return internal.lastIteratedKey as K
     }
@@ -111,7 +122,9 @@ internal class PersistentOrderedMapBuilderKeysIterator<out K, out V>(map: Persis
     }
 }
 
-internal class PersistentOrderedMapBuilderValuesIterator<out K, out V>(map: PersistentOrderedMapBuilder<K, V>): MutableIterator<V> {
+internal class PersistentOrderedMapBuilderValuesIterator<out K, out V>(
+    map: PersistentOrderedMapBuilder<K, V>
+) : MutableIterator<V> {
     private val internal = PersistentOrderedMapBuilderLinksIterator(map.firstKey, map)
 
     override fun hasNext(): Boolean {

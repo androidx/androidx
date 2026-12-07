@@ -909,6 +909,6 @@ private class CustomEffect : OverscrollEffect {
         performFling: suspend (Velocity) -> Velocity,
     ) {
         applyToFlingCallCount++
-        performFling(velocity)
+        val _ = performFling(velocity)
     }
 }

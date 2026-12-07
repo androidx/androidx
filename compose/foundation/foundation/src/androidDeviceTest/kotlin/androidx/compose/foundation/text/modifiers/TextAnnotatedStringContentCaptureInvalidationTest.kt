@@ -131,5 +131,6 @@ private fun SemanticsNode.fetchTranslation(): String? {
 }
 
 private fun SemanticsNode.translateTo(translation: String) {
-    config[SemanticsActions.SetTextSubstitution].action?.invoke(AnnotatedString(translation))
+    val _ =
+        config[SemanticsActions.SetTextSubstitution].action?.invoke(AnnotatedString(translation))
 }

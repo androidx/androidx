@@ -216,7 +216,7 @@ class CompositionDataTests {
 
         assertFailsWith(ConcurrentModificationException::class) {
             // Expect this to cause an exception
-            groups.next()
+            val _ = groups.next()
         }
     }
 
@@ -239,7 +239,7 @@ class CompositionDataTests {
 
                 assertFailsWith(ConcurrentModificationException::class) {
                     // Expect this to throw an exception
-                    slots.compositionGroups.first()
+                    val _ = slots.compositionGroups.first()
                 }
             }
         }

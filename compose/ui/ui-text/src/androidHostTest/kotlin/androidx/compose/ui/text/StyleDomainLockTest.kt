@@ -113,7 +113,9 @@ class StyleDomainLockTest {
             assertThat(roundTripInStyle(instance)).isEqualTo(instance)
         }
         for (invalidValue in outOfRangeProbes(maxValue)) {
-            assertFailsWith<IllegalArgumentException> { checkedValueOf(invalidValue) }
+            assertFailsWith<IllegalArgumentException> {
+                val _ = checkedValueOf(invalidValue)
+            }
         }
     }
 

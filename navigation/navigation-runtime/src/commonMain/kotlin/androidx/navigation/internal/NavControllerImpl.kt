@@ -1780,7 +1780,7 @@ internal class NavControllerImpl(
             val iterator = backQueue.reversed().iterator()
             // throw the topmost destination away.
             if (iterator.hasNext()) {
-                iterator.next()
+                val _ = iterator.next()
             }
             return iterator.asSequence().firstOrNull { entry -> entry.destination !is NavGraph }
         }

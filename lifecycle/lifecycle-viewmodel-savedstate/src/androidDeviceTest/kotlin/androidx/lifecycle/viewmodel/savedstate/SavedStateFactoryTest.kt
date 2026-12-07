@@ -279,15 +279,16 @@ class SavedStateFactoryTest {
             }
         try {
             @Suppress("DEPRECATION")
-            object : androidx.lifecycle.AbstractSavedStateViewModelFactory(owner, null) {
-                override fun <T : ViewModel> create(
-                    key: String,
-                    modelClass: Class<T>,
-                    handle: SavedStateHandle,
-                ): T {
-                    TODO("Not yet implemented")
+            val _ =
+                object : androidx.lifecycle.AbstractSavedStateViewModelFactory(owner, null) {
+                    override fun <T : ViewModel> create(
+                        key: String,
+                        modelClass: Class<T>,
+                        handle: SavedStateHandle,
+                    ): T {
+                        TODO("Not yet implemented")
+                    }
                 }
-            }
             fail(
                 "AbstractSavedStateViewModelFactory should throw if owner does not implement ViewModelStoreOwner"
             )

@@ -130,7 +130,7 @@ class RemoteTypographyDefaultFontFamilyTest {
     private fun layoutFontFamily(text: String): FontFamily? {
         val node = rule.onNodeWithText(text).fetchSemanticsNode()
         val results = mutableListOf<TextLayoutResult>()
-        node.config[SemanticsActions.GetTextLayoutResult].action!!.invoke(results)
+        val _ = node.config[SemanticsActions.GetTextLayoutResult].action!!.invoke(results)
         return results.single().layoutInput.style.fontFamily
     }
 

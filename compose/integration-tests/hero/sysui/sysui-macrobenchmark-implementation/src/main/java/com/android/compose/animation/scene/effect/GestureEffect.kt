@@ -40,7 +40,7 @@ internal class GestureEffect(private val delegate: OverscrollEffect) :
         performFling: suspend (Velocity) -> Velocity,
     ) {
         if (!shouldFling) {
-            performFling(velocity)
+            val _ = performFling(velocity)
             return
         }
         shouldFling = false

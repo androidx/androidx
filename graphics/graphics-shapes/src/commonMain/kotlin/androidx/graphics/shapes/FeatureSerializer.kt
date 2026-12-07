@@ -258,7 +258,7 @@ public class FeatureSerializer private constructor() {
                 require(pointCount + 1 == windowSize) {
                     val neededPoints =
                         try {
-                            serialized.substring(pointStart, pointEnd).toFloat()
+                            val _ = serialized.substring(pointStart, pointEnd).toFloat()
                             windowSize - (pointCount + 1)
                         } catch (exception: NumberFormatException) {
                             windowSize - pointCount

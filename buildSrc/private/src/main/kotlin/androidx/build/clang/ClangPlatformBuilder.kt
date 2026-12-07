@@ -308,7 +308,7 @@ private fun FileCollection.regularFilePaths(): List<String> {
 }
 
 /** Execute the command without logs unless it fails. */
-private fun <T> ExecOperations.executeSilently(block: (ExecSpec) -> T) {
+private fun ExecOperations.executeSilently(block: (ExecSpec) -> Unit) {
     val outputStream = ByteArrayOutputStream()
     val errorStream = ByteArrayOutputStream()
     var exe: String? = null

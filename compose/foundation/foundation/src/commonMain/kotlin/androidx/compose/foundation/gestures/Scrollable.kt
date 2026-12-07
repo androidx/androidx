@@ -523,7 +523,7 @@ public object ScrollableDefaults {
             velocity: Velocity,
             performFling: suspend (Velocity) -> Velocity,
         ) {
-            performFling(velocity)
+            val _ = performFling(velocity)
         }
 
         override val isInProgress: Boolean
@@ -738,7 +738,7 @@ internal class ScrollingLogic(
         if (overscroll != null && shouldDispatchOverscroll) {
             overscroll.applyToFling(availableVelocity, performFling)
         } else {
-            performFling(availableVelocity)
+            val _ = performFling(availableVelocity)
         }
     }
 

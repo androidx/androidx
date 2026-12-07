@@ -416,7 +416,7 @@ class SemanticsTests {
 
         val fillableData = FillableData.createFromText("foo")
         rule.onNodeWithTag(TestTag).performSemanticsAction(SemanticsActions.OnFillData) {
-            fillableData?.let { data -> it(data) }
+            val _ = fillableData?.let { data -> it(data) }
         }
 
         assertThat(receivedData?.textValue).isEqualTo("foo")

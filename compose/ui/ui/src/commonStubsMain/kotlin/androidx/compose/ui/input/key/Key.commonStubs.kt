@@ -921,4 +921,6 @@ public actual value class Key(public val keyCode: Long) {
         public actual val ProfileSwitch: Key
             get() = implementedInJetBrainsFork()
     }
+
+    public actual override fun toString(): String = implementedInJetBrainsFork()
 }

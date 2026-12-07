@@ -55,7 +55,9 @@ class CallSemanticsActionTest {
         rule
             .onNodeWithContentDescription("Nothing")
             .assertExists()
-            .performSemanticsAction(MyActions.SetString) { it("Hello") }
+            .performSemanticsAction(MyActions.SetString) {
+                val _ = it("Hello")
+            }
             .assertDoesNotExist()
 
         rule.onNodeWithContentDescription("Hello").assertExists()

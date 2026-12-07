@@ -561,7 +561,7 @@ class TestSession(
 
     override suspend fun processEvent(context: Context, event: Any) {
         require(event is Function0<*>)
-        event.invoke()
+        val _ = event.invoke()
     }
 
     override suspend fun onCompositionError(context: Context, throwable: Throwable) {

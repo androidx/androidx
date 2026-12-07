@@ -495,11 +495,11 @@ internal class AndroidContentCaptureManager(
             config.getOrNull(SemanticsProperties.IsShowingTextSubstitution)
 
         if (translateStatus == TranslateStatus.SHOW_ORIGINAL && isShowingTextSubstitution == true) {
-            config.getOrNull(SemanticsActions.ShowTextSubstitution)?.action?.invoke(false)
+            val _ = config.getOrNull(SemanticsActions.ShowTextSubstitution)?.action?.invoke(false)
         } else if (
             translateStatus == TranslateStatus.SHOW_TRANSLATED && isShowingTextSubstitution == false
         ) {
-            config.getOrNull(SemanticsActions.ShowTextSubstitution)?.action?.invoke(true)
+            val _ = config.getOrNull(SemanticsActions.ShowTextSubstitution)?.action?.invoke(true)
         }
     }
 
@@ -526,7 +526,8 @@ internal class AndroidContentCaptureManager(
             if (node.semanticsNode.isInUserInteractionDisabledSubtree()) return@forEachValue
             val config = node.semanticsNode.unmergedConfig
             if (config.getOrNull(SemanticsProperties.IsShowingTextSubstitution) == false) {
-                config.getOrNull(SemanticsActions.ShowTextSubstitution)?.action?.invoke(true)
+                val _ =
+                    config.getOrNull(SemanticsActions.ShowTextSubstitution)?.action?.invoke(true)
             }
         }
     }
@@ -536,7 +537,8 @@ internal class AndroidContentCaptureManager(
             if (node.semanticsNode.isInUserInteractionDisabledSubtree()) return@forEachValue
             val config = node.semanticsNode.unmergedConfig
             if (config.getOrNull(SemanticsProperties.IsShowingTextSubstitution) == true) {
-                config.getOrNull(SemanticsActions.ShowTextSubstitution)?.action?.invoke(false)
+                val _ =
+                    config.getOrNull(SemanticsActions.ShowTextSubstitution)?.action?.invoke(false)
             }
         }
     }
@@ -546,7 +548,7 @@ internal class AndroidContentCaptureManager(
             if (node.semanticsNode.isInUserInteractionDisabledSubtree()) return@forEachValue
             val config = node.semanticsNode.unmergedConfig
             if (config.getOrNull(SemanticsProperties.IsShowingTextSubstitution) != null) {
-                config.getOrNull(SemanticsActions.ClearTextSubstitution)?.action?.invoke()
+                val _ = config.getOrNull(SemanticsActions.ClearTextSubstitution)?.action?.invoke()
             }
         }
     }
@@ -612,10 +614,11 @@ internal class AndroidContentCaptureManager(
                     contentCaptureManager.currentSemanticsNodes[key.toInt()]?.semanticsNode?.let {
                         semanticsNode ->
                         if (!semanticsNode.isInUserInteractionDisabledSubtree()) {
-                            semanticsNode.unmergedConfig
-                                .getOrNull(SemanticsActions.SetTextSubstitution)
-                                ?.action
-                                ?.invoke(AnnotatedString(it.toString()))
+                            val _ =
+                                semanticsNode.unmergedConfig
+                                    .getOrNull(SemanticsActions.SetTextSubstitution)
+                                    ?.action
+                                    ?.invoke(AnnotatedString(it.toString()))
                         }
                     }
                 }

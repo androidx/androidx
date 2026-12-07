@@ -204,7 +204,7 @@ class GlimmerLazyListInteractionTest(orientation: Orientation) :
             performFling: suspend (Velocity) -> Velocity,
         ) {
             applyToFlingCalledCount++
-            performFling(velocity)
+            val _ = performFling(velocity)
         }
 
         override val isInProgress: Boolean = false

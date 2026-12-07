@@ -224,7 +224,7 @@ internal class DraggableHandler(
             if (delegate != null && delegate.node.node.isAttached) {
                 delegate.applyToFling(velocity, performFling)
             } else {
-                performFling(velocity)
+                val _ = performFling(velocity)
             }
         }
 

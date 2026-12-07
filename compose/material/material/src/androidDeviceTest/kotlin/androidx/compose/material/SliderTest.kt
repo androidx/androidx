@@ -123,7 +123,9 @@ class SliderTest {
 
         rule.onNodeWithTag(tag).assertRangeInfoEquals(ProgressBarRangeInfo(0.5f, 0f..1f, 0))
 
-        rule.onNodeWithTag(tag).performSemanticsAction(SemanticsActions.SetProgress) { it(0.7f) }
+        rule.onNodeWithTag(tag).performSemanticsAction(SemanticsActions.SetProgress) {
+            val _ = it(0.7f)
+        }
 
         rule.onNodeWithTag(tag).assertRangeInfoEquals(ProgressBarRangeInfo(0.7f, 0f..1f, 0))
     }
@@ -150,7 +152,9 @@ class SliderTest {
 
         rule.onNodeWithTag(tag).assertRangeInfoEquals(ProgressBarRangeInfo(0.6f, 0f..1f, 4))
 
-        rule.onNodeWithTag(tag).performSemanticsAction(SemanticsActions.SetProgress) { it(0.75f) }
+        rule.onNodeWithTag(tag).performSemanticsAction(SemanticsActions.SetProgress) {
+            val _ = it(0.75f)
+        }
 
         rule.onNodeWithTag(tag).assertRangeInfoEquals(ProgressBarRangeInfo(0.8f, 0f..1f, 4))
     }
@@ -579,7 +583,9 @@ class SliderTest {
 
         rule.runOnIdle { Truth.assertThat(callCount.value).isEqualTo(0) }
 
-        rule.onNodeWithTag(tag).performSemanticsAction(SemanticsActions.SetProgress) { it(0.8f) }
+        rule.onNodeWithTag(tag).performSemanticsAction(SemanticsActions.SetProgress) {
+            val _ = it(0.8f)
+        }
 
         rule.runOnIdle { Truth.assertThat(callCount.value).isEqualTo(1) }
     }
@@ -992,13 +998,13 @@ class SliderTest {
         rule.onAllNodes(isFocusable(), true)[0].performSemanticsAction(
             SemanticsActions.SetProgress
         ) {
-            it(0.6f)
+            val _ = it(0.6f)
         }
 
         rule.onAllNodes(isFocusable(), true)[1].performSemanticsAction(
             SemanticsActions.SetProgress
         ) {
-            it(0.8f)
+            val _ = it(0.8f)
         }
 
         rule
@@ -1038,13 +1044,13 @@ class SliderTest {
         rule.onAllNodes(isFocusable(), true)[0].performSemanticsAction(
             SemanticsActions.SetProgress
         ) {
-            it(10f)
+            val _ = it(10f)
         }
 
         rule.onAllNodes(isFocusable(), true)[1].performSemanticsAction(
             SemanticsActions.SetProgress
         ) {
-            it(15f)
+            val _ = it(15f)
         }
 
         rule

@@ -46,7 +46,7 @@ internal class IndexBasedArrayIteratorTest {
     fun removeSameItemTwice() {
         assertFailsWith<IllegalStateException> {
             val iterator = ArraySet(listOf("a", "b", "c")).iterator()
-            iterator.next() // move to next
+            val _ = iterator.next() // move to next
             iterator.remove()
             iterator.remove()
         }

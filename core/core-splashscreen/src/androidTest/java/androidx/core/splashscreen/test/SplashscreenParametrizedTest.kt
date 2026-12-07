@@ -396,10 +396,10 @@ public class SplashscreenParametrizedTest(
         msg: String,
     ) {
         val chunks = msg.chunked(4000)
-        logger(tag, "$title ${chunks.size}")
+        val _ = logger(tag, "$title ${chunks.size}")
 
         for ((i, chunk) in chunks.withIndex()) {
-            logger(tag, title + " $i/${chunks.size} " + chunk)
+            val _ = logger(tag, title + " $i/${chunks.size} " + chunk)
         }
     }
 

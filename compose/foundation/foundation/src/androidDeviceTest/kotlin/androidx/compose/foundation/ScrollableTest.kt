@@ -1784,7 +1784,7 @@ class ScrollableTest {
                     velocity: Velocity,
                     performFling: suspend (Velocity) -> Velocity,
                 ) {
-                    performFling(velocity)
+                    val _ = performFling(velocity)
                 }
 
                 // Mark this overscroll as always settling. This should block clicks while true
@@ -2213,7 +2213,7 @@ class ScrollableTest {
             }
         }
         rule.onNodeWithTag(scrollableBoxTag).performSemanticsAction(ScrollBy) {
-            it.invoke(200f, 0f)
+            val _ = it.invoke(200f, 0f)
         }
 
         rule.runOnIdle {
@@ -2262,7 +2262,7 @@ class ScrollableTest {
         }
 
         rule.onNodeWithTag(scrollableBoxTag).performSemanticsAction(ScrollBy) {
-            it.invoke(0f, 200f)
+            val _ = it.invoke(0f, 200f)
         }
 
         rule.runOnIdle {
@@ -4772,7 +4772,7 @@ class ScrollableTest {
                     velocity: Velocity,
                     performFling: suspend (Velocity) -> Velocity,
                 ) {
-                    performFling(velocity)
+                    val _ = performFling(velocity)
                 }
 
                 // Forcing true should mean that applyToScroll is called

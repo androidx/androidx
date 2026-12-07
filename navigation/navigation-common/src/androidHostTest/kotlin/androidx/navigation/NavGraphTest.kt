@@ -193,8 +193,8 @@ class NavGraphTest {
         val graph = createGraphWithDestination(destination)
 
         val iterator = graph.iterator()
-        iterator.next()
-        iterator.next()
+        val _ = iterator.next()
+        val _ = iterator.next()
     }
 
     @Test
@@ -216,7 +216,7 @@ class NavGraphTest {
         val graph = createGraphWithDestinations(destination, secondDestination)
 
         val iterator = graph.iterator()
-        iterator.next()
+        val _ = iterator.next()
         iterator.remove()
         val value = iterator.next()
         iterator.remove()
@@ -231,7 +231,7 @@ class NavGraphTest {
         val graph = createGraphWithDestinations(destination, secondDestination)
 
         val iterator = graph.iterator()
-        iterator.next()
+        val _ = iterator.next()
         iterator.remove()
         iterator.remove()
     }

@@ -1045,7 +1045,7 @@ class NavArgumentGeneratorTest {
         }
 
         val converted = serializer<TestClass>().generateNavArguments()
-        assertThat(converted).isEmpty()
+        assertThat(converted.isEmpty()).isTrue()
     }
 
     @Test

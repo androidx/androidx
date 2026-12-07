@@ -52,8 +52,7 @@ class ScatterSetForEachBenchmark(private val dataSet: Array<String>) : Collectio
 
     override fun measuredBlock() {
         set.forEach { element ->
-            @Suppress("UnusedEquals", "RedundantSuppression")
-            element != ""
+            val _ = element != ""
         }
     }
 }

@@ -644,10 +644,10 @@ internal inline fun <A, B, T> mapInCrossProduct(
     consumer: (A, B) -> T,
 ): List<T> = first.flatMap { a -> second.map { b -> consumer(a, b) } }
 
-internal inline fun <A, B, T> forEachInCrossProduct(
+internal inline fun <A, B> forEachInCrossProduct(
     first: Iterable<A>,
     second: Iterable<B>,
-    consumer: (A, B) -> T,
+    consumer: (A, B) -> Unit,
 ) {
     first.forEach { a -> second.forEach { b -> consumer(a, b) } }
 }

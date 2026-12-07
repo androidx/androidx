@@ -81,7 +81,7 @@ class MaterialA2uiBasicCatalogV1TextTest {
         onNodeWithText("Default Fallback Text").performSemanticsAction(
             SemanticsActions.GetTextLayoutResult
         ) { action ->
-            action(results)
+            val _ = action(results)
         }
         val actualStyle = results.firstOrNull()?.layoutInput?.style
         assertThat(actualStyle?.fontSize).isEqualTo(expectedFallbackStyle.fontSize)
