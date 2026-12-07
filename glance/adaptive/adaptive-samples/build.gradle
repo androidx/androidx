@@ -42,6 +42,10 @@ dependencies {
     implementation("androidx.compose.foundation:foundation-layout:1.13.0")
     implementation("androidx.compose.material3:material3:1.5.0")
     implementation(project(":lifecycle:lifecycle-runtime"))
+
+    debugImplementation("androidx.compose.ui:ui-tooling:1.13.0")
+    debugImplementation(project(":compose:remote:remote-creation-compose"))
+    debugImplementation(project(":compose:remote:remote-tooling-preview"))
 }
 
 // Publish the release APK to dist/apks so the demo app is available from Android CI.

@@ -62,6 +62,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -75,6 +76,7 @@ import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
 import androidx.glance.adaptive.appwidget.GlanceAdaptiveWidgetManager
 import androidx.glance.adaptive.appwidget.requestPin
+import androidx.glance.adaptive.appwidget.selection.AppWidgetSurface
 import androidx.glance.adaptive.appwidget.setPreview
 import androidx.glance.adaptive.core.GlanceAdaptiveWidgetManager as CoreWidgetManager
 import androidx.glance.adaptive.core.templates.GlanceAdaptiveTemplate
@@ -214,6 +216,18 @@ private val TrackPreviewPresets =
         WidgetPreviewPreset.Home4x2,
         WidgetPreviewPreset.Home4x3,
         WidgetPreviewPreset.LockMini,
+        WidgetPreviewPreset.XrCompact,
+        WidgetPreviewPreset.XrExpanded,
+    )
+
+private val QuickActionsPreviewPresets =
+    listOf(
+        WidgetPreviewPreset.Home1x1,
+        WidgetPreviewPreset.Home2x2,
+        WidgetPreviewPreset.Home4x2,
+        WidgetPreviewPreset.Home4x3,
+        WidgetPreviewPreset.LockLinear,
+        WidgetPreviewPreset.LockMini,
     )
 
 private val DemoTemplateGroups =
@@ -242,7 +256,7 @@ private val DemoTemplateGroups =
             titleRes = R.string.quick_actions_template_entry,
             subtitleRes = R.string.quick_actions_template_entry_subtitle,
             pickerInstructionsRes = R.string.quick_actions_use_case_instructions,
-            previewPresets = WidgetPreviewPreset.entries,
+            previewPresets = QuickActionsPreviewPresets,
             defaultPreviewPreset = WidgetPreviewPreset.Home4x2,
             useCases =
                 listOf(
@@ -433,6 +447,10 @@ private fun UseCaseConfigScreen(
 ) {
     val remoteComposeDisabledReasonRes = useCase.remoteComposeDisabledReasonRes()
     val remoteComposeAvailable = remoteComposeDisabledReasonRes == null
+    val availablePresets =
+        remember(previewPresets) {
+            previewPresets.filter { it.surface != AppWidgetSurface.XR || isRemoteComposeSupported }
+        }
 
     var selectedBackend by
         rememberSaveable(useCase.id, remoteComposeAvailable) {
@@ -469,7 +487,7 @@ private fun UseCaseConfigScreen(
             WidgetLivePreviewSection(
                 useCaseKey = useCase.id,
                 backend = selectedBackend,
-                presets = previewPresets,
+                presets = availablePresets,
                 selectedPreset = selectedPreset,
                 onSelectPreset = { selectedPreset = it },
                 buildPayload = useCase.buildPayload,
