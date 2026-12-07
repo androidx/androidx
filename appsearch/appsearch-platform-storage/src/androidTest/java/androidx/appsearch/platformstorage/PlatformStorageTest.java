@@ -22,6 +22,8 @@ import static org.junit.Assert.assertThrows;
 
 import android.os.Build;
 
+import androidx.annotation.OptIn;
+import androidx.appsearch.app.ExperimentalAppSearchApi;
 import androidx.test.core.app.ApplicationProvider;
 import androidx.test.filters.SdkSuppress;
 
@@ -31,6 +33,7 @@ import java.util.concurrent.Executor;
 import java.util.concurrent.Executors;
 
 @SdkSuppress(minSdkVersion = Build.VERSION_CODES.S)
+@OptIn(markerClass = ExperimentalAppSearchApi.class)
 public class PlatformStorageTest {
     @Test
     public void testSearchContext_databaseName() {
@@ -81,5 +84,69 @@ public class PlatformStorageTest {
                         ApplicationProvider.getApplicationContext(),
                         "/testDatabaseNameStartWith").build());
         assertThat(e).hasMessageThat().isEqualTo("Database name cannot contain '/'");
+    }
+
+    @Test
+    public void testGlobalSearchContext_defaultPlatformApiAdapter() {
+        PlatformStorage.GlobalSearchContext globalSearchContext =
+                new PlatformStorage.GlobalSearchContext.Builder(
+                        ApplicationProvider.getApplicationContext()).build();
+
+        assertThat(globalSearchContext.getPlatformApiAdapter())
+                .isInstanceOf(UnsupportedPlatformApiAdapter.class);
+    }
+
+    @Test
+    public void testGlobalSearchContext_setPlatformApiAdapter() {
+        PlatformApiAdapter adapter = new PlatformApiAdapter() {};
+        PlatformStorage.GlobalSearchContext globalSearchContext =
+                new PlatformStorage.GlobalSearchContext.Builder(
+                        ApplicationProvider.getApplicationContext())
+                        .setPlatformApiAdapter(adapter)
+                        .build();
+
+        assertThat(globalSearchContext.getPlatformApiAdapter()).isSameInstanceAs(adapter);
+    }
+
+    @Test
+    public void testGlobalSearchContext_setPlatformApiAdapter_lastSetWins() {
+        PlatformApiAdapter first = new PlatformApiAdapter() {};
+        PlatformApiAdapter second = new PlatformApiAdapter() {};
+        PlatformStorage.GlobalSearchContext globalSearchContext =
+                new PlatformStorage.GlobalSearchContext.Builder(
+                        ApplicationProvider.getApplicationContext())
+                        .setPlatformApiAdapter(first)
+                        .setPlatformApiAdapter(second)
+                        .build();
+
+        assertThat(globalSearchContext.getPlatformApiAdapter()).isSameInstanceAs(second);
+    }
+
+    @Test
+    public void testGlobalSearchContext_setPlatformApiAdapter_doesNotAffectOtherSettings() {
+        Executor executor = Executors.newSingleThreadExecutor();
+        PlatformConversionAdapter conversionAdapter = new UnsupportedPlatformConversionAdapter();
+        PlatformApiAdapter apiAdapter = new PlatformApiAdapter() {};
+        PlatformStorage.GlobalSearchContext globalSearchContext =
+                new PlatformStorage.GlobalSearchContext.Builder(
+                        ApplicationProvider.getApplicationContext())
+                        .setWorkerExecutor(executor)
+                        .setPlatformConversionAdapter(conversionAdapter)
+                        .setPlatformApiAdapter(apiAdapter)
+                        .build();
+
+        assertThat(globalSearchContext.getWorkerExecutor()).isSameInstanceAs(executor);
+        assertThat(globalSearchContext.getPlatformConversionAdapter())
+                .isSameInstanceAs(conversionAdapter);
+        assertThat(globalSearchContext.getPlatformApiAdapter()).isSameInstanceAs(apiAdapter);
+    }
+
+    @Test
+    public void testGlobalSearchContext_setPlatformApiAdapter_null_throws() {
+        PlatformStorage.GlobalSearchContext.Builder builder =
+                new PlatformStorage.GlobalSearchContext.Builder(
+                        ApplicationProvider.getApplicationContext());
+
+        assertThrows(NullPointerException.class, () -> builder.setPlatformApiAdapter(null));
     }
 }

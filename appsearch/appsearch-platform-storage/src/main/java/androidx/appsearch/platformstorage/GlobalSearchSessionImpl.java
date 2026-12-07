@@ -39,8 +39,10 @@ import androidx.appsearch.app.SearchResults;
 import androidx.appsearch.app.SearchSpec;
 import androidx.appsearch.exceptions.AppSearchException;
 import androidx.appsearch.observer.DocumentChangeInfo;
+import androidx.appsearch.observer.DocumentChangeResponse;
 import androidx.appsearch.observer.ObserverCallback;
 import androidx.appsearch.observer.ObserverSpec;
+import androidx.appsearch.observer.OfflineObserverPaginationToken;
 import androidx.appsearch.observer.SchemaChangeInfo;
 import androidx.appsearch.platformstorage.converter.AppSearchBlobHandleToPlatformConverter;
 import androidx.appsearch.platformstorage.converter.AppSearchResultToPlatformConverter;
@@ -81,6 +83,8 @@ class GlobalSearchSessionImpl implements GlobalSearchSession {
     @OptIn(markerClass = androidx.appsearch.app.ExperimentalAppSearchApi.class)
     @Nullable
     private final PlatformConversionAdapter mAdapter;
+    @OptIn(markerClass = androidx.appsearch.app.ExperimentalAppSearchApi.class)
+    private final @NonNull PlatformApiAdapter mPlatformApiAdapter;
 
     // Management of observer callbacks.
     @GuardedBy("mObserverCallbacksLocked")
@@ -93,12 +97,14 @@ class GlobalSearchSessionImpl implements GlobalSearchSession {
             android.app.appsearch.@NonNull GlobalSearchSession platformSession,
             @NonNull Executor executor,
             @NonNull Context context,
-            @Nullable PlatformConversionAdapter adapter) {
+            @Nullable PlatformConversionAdapter adapter,
+            @NonNull PlatformApiAdapter platformApiAdapter) {
         mPlatformSession = Preconditions.checkNotNull(platformSession);
         mExecutor = Preconditions.checkNotNull(executor);
         mContext = Preconditions.checkNotNull(context);
         mFeatures = new FeaturesImpl(mContext, /* isForEnterprise= */ false);
         mAdapter = adapter;
+        mPlatformApiAdapter = Preconditions.checkNotNull(platformApiAdapter);
     }
 
     @Override
@@ -311,6 +317,21 @@ class GlobalSearchSessionImpl implements GlobalSearchSession {
                 mObserverCallbacksLocked.remove(targetPackageName);
             }
         }
+    }
+
+    @androidx.appsearch.app.ExperimentalAppSearchApi
+    @Override
+    public @NonNull ListenableFuture<DocumentChangeResponse> getDocumentChangesAsync(
+            @NonNull String targetPackageName,
+            @NonNull ObserverSpec spec,
+            @NonNull OfflineObserverPaginationToken paginationToken) {
+        Preconditions.checkNotNull(targetPackageName);
+        Preconditions.checkNotNull(spec);
+        Preconditions.checkNotNull(paginationToken);
+        // The platform API is not yet available in the SDK, so the call is delegated to the
+        // adapter, which throws UnsupportedOperationException unless overridden.
+        return mPlatformApiAdapter.getDocumentChanges(
+                mPlatformSession, targetPackageName, spec, paginationToken, mExecutor);
     }
 
     @Override
