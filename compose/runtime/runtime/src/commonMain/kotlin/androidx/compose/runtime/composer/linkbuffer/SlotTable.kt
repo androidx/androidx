@@ -302,7 +302,7 @@ internal class SlotTable(
             val recomposeScopeSlotAddress =
                 address + utilitySlotsCountForFlags(groups.groupFlags(group))
 
-            if (recomposeScopeSlotAddress <= slotEndAddress) {
+            if (recomposeScopeSlotAddress < slotEndAddress) {
                 slots[recomposeScopeSlotAddress] as? RecomposeScopeImpl
             } else null
         }
