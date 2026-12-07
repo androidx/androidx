@@ -51,19 +51,27 @@ internal class BackupLocalTransport(
         withBackupManagerEnabled(state) {
             withLocalTransport(state) {
                 // One pass backs up the package metadata and then the app.
-                bmgr(
-                    "backupnow $PACKAGE_MANAGER_SENTINEL " +
-                        BackupDeviceShell.quoteIfNeeded(applicationId),
-                    // A pass that does not succeed can print a hint after its result.
-                    Regex("Backup finished with result: Success"),
-                    BackupErrorCode.BACKUP_FAILED,
-                    "Local backup of $applicationId failed",
-                    // The pass reports success even when it skips a package, e.g. if it doesn't
-                    // allow backups, so the result of each package is checked as well.
-                    "Package $PACKAGE_MANAGER_SENTINEL with result: Success",
-                    "Package $applicationId with result: Success",
-                    "Backup finished with result: Success",
-                )
+                val output =
+                    shell.exec(
+                        "bmgr backupnow $PACKAGE_MANAGER_SENTINEL " +
+                            BackupDeviceShell.quoteIfNeeded(applicationId),
+                        // A pass that does not succeed can print a hint after its result.
+                        Regex("Backup finished with result: Success"),
+                    )
+                // The pass reports success even when it skips a package, e.g. if it doesn't allow
+                // backups, so the result of each package is checked as well.
+                val expected =
+                    listOf(
+                        "Package $PACKAGE_MANAGER_SENTINEL with result: Success",
+                        "Package $applicationId with result: Success",
+                        "Backup finished with result: Success",
+                    )
+                if (!expected.all { output.stdout.contains(it) }) {
+                    throw BackupRestoreException(
+                        BackupErrorCode.BACKUP_FAILED,
+                        backupFailureMessage(output),
+                    )
+                }
             }
         }
         ZipOutputStream(archive.outputStream()).use { zip ->
@@ -138,6 +146,33 @@ internal class BackupLocalTransport(
                 }
             }
         }
+    }
+
+    private fun backupFailureMessage(output: ShellCommandOutput): String {
+        val hasPassSuccess =
+            output.stdout.contains("Package $PACKAGE_MANAGER_SENTINEL with result: Success") &&
+                output.stdout.contains("Backup finished with result: Success")
+        if (hasPassSuccess) {
+            val packageResult = packageBackupResult(output.stdout, applicationId)
+            val stderrSuffix =
+                output.stderr.trim().takeIf { it.isNotEmpty() }?.let { " (stderr: $it)" }.orEmpty()
+            if (packageResult != null && packageResult.startsWith("Transport rejected package")) {
+                return "Local backup of $applicationId failed: the app most likely has no data " +
+                    "to back up (bmgr: $packageResult). Write app data before the backup and " +
+                    "check that the backup rules don't exclude it.$stderrSuffix"
+            }
+            if (packageResult == "Backup is not allowed") {
+                return "Local backup of $applicationId is not allowed: the app sets " +
+                    "android:allowBackup=\"false\" or is still in the stopped state. Set " +
+                    "android:allowBackup=\"true\" in AndroidManifest.xml or ensure the app is " +
+                    "enabled and not in the stopped state before backing up.$stderrSuffix"
+            }
+        }
+        return commandFailureMessage(
+            "Local backup of $applicationId failed",
+            output.stderr,
+            output.stdout,
+        )
     }
 
     /** Selects [transport] as the backup transport of the device. */
@@ -305,6 +340,17 @@ internal class BackupLocalTransport(
                     else -> null
                 }
             }
+        }
+
+        private fun packageBackupResult(stdout: String, packageName: String): String? {
+            val prefix = "Package $packageName with result:"
+            return stdout
+                .lineSequence()
+                .map { it.trim() }
+                .firstOrNull { it.startsWith(prefix) }
+                ?.removePrefix(prefix)
+                ?.trim()
+                ?.takeIf { it.isNotEmpty() }
         }
 
         private const val LOCAL_TRANSPORT = "com.android.localtransport/.LocalTransport"

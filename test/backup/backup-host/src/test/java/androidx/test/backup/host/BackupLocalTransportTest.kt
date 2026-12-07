@@ -408,10 +408,65 @@ class BackupLocalTransportTest {
         val e =
             assertFailsWith<BackupRestoreException> { runBlocking { transport.backup(archive) } }
 
-        assertEquals("Local backup of $PACKAGE failed: ${output.trim()}", e.message)
+        assertEquals(
+            "Local backup of $PACKAGE is not allowed: the app sets " +
+                "android:allowBackup=\"false\" or is still in the stopped state. Set " +
+                "android:allowBackup=\"true\" in AndroidManifest.xml or ensure the app is " +
+                "enabled and not in the stopped state before backing up.",
+            e.message,
+        )
         assertEquals(BackupErrorCode.BACKUP_FAILED, e.errorCode)
         assertFalse(archive.exists())
         assertEquals("bmgr transport '$GMS_TRANSPORT'", device.commands.last())
+
+        // Non-empty stderr is appended at the end so multi-line stderr does not break formatting.
+        onDevice(GMS_SELECTED) { command ->
+            if (command == "bmgr backupnow @pm@ $PACKAGE") {
+                shellOutput(stdout = output, stderr = "warning line 1\nwarning line 2\n")
+            } else {
+                null
+            }
+        }
+        val withStderr =
+            assertFailsWith<BackupRestoreException> { runBlocking { transport.backup(archive) } }
+        assertEquals(
+            "Local backup of $PACKAGE is not allowed: the app sets " +
+                "android:allowBackup=\"false\" or is still in the stopped state. Set " +
+                "android:allowBackup=\"true\" in AndroidManifest.xml or ensure the app is " +
+                "enabled and not in the stopped state before backing up. " +
+                "(stderr: warning line 1\nwarning line 2)",
+            withStderr.message,
+        )
+
+        // When @pm@ fails or the backup pass itself does not finish with Success, keep the raw
+        // command failure message so the pass-level failure is not hidden.
+        val pmFailedOutput =
+            "Running incremental backup for 2 requested packages.\n" +
+                "Package @pm@ with result: Transport error\n" +
+                "Package $PACKAGE with result: Backup is not allowed\n" +
+                "Backup finished with result: Backup cancelled\n"
+        onDevice(GMS_SELECTED) { command ->
+            if (command == "bmgr backupnow @pm@ $PACKAGE") shellOutput(pmFailedOutput) else null
+        }
+        val pmFailed =
+            assertFailsWith<BackupRestoreException> { runBlocking { transport.backup(archive) } }
+        assertEquals("Local backup of $PACKAGE failed: ${pmFailedOutput.trim()}", pmFailed.message)
+
+        val agentErrorOutput =
+            "Running incremental backup for 2 requested packages.\n" +
+                "Package @pm@ with result: Success\n" +
+                "Package $PACKAGE with result: Agent error\n" +
+                "Backup finished with result: Success\n"
+        onDevice(GMS_SELECTED) { command ->
+            if (command == "bmgr backupnow @pm@ $PACKAGE") shellOutput(agentErrorOutput) else null
+        }
+        val agentErr =
+            assertFailsWith<BackupRestoreException> { runBlocking { transport.backup(archive) } }
+        assertEquals(
+            "Local backup of $PACKAGE failed: ${agentErrorOutput.trim()}",
+            agentErr.message,
+        )
+        assertEquals(BackupErrorCode.BACKUP_FAILED, agentErr.errorCode)
     }
 
     /** A restore checks the app against the package metadata, so its backup must succeed too. */
@@ -448,6 +503,34 @@ class BackupLocalTransportTest {
         val e = assertFailsWith<IOException> { runBlocking { transport.backup(archive()) } }
 
         assertEquals("Local backup of $PACKAGE failed: ${output.trim()}", e.message)
+    }
+
+    @Test
+    fun backupExplainsLikelyCausesWhenLocalTransportRejectsPackage() {
+        val rejectedReason =
+            "Transport rejected package because it wasn't able to process it at the time"
+        val output =
+            "Running incremental backup for 2 requested packages.\n" +
+                "Package @pm@ with result: Success\n" +
+                "Package $PACKAGE with result: $rejectedReason\n" +
+                "Backup finished with result: Success\n"
+        onDevice(GMS_SELECTED) { command ->
+            if (command == "bmgr backupnow @pm@ $PACKAGE") shellOutput(output) else null
+        }
+        val archive = archive()
+
+        val e =
+            assertFailsWith<BackupRestoreException> { runBlocking { transport.backup(archive) } }
+
+        assertEquals(BackupErrorCode.BACKUP_FAILED, e.errorCode)
+        assertFalse(archive.exists())
+        assertEquals("bmgr transport '$GMS_TRANSPORT'", device.commands.last())
+        assertEquals(
+            "Local backup of $PACKAGE failed: the app most likely has no data to back up " +
+                "(bmgr: $rejectedReason). Write app data before the backup and check that the " +
+                "backup rules don't exclude it.",
+            e.message,
+        )
     }
 
     /** `bmgr` takes its time to exit after the line that ends its work. */
