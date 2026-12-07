@@ -995,6 +995,282 @@ class BackupRulesCheckerTest {
             "path=\"session.xml\"",
         )
     }
+
+    @Test
+    fun diagnosesLocalTransportWithRestoreCredentialsForVerifyFailures() {
+        val expectedHint =
+            "BackupTransportMode.LOCAL uses AOSP LocalTransport, which never backs up or " +
+                "restores Restore Credentials. Switch to BackupTransportMode.DEVICE_TO_DEVICE or " +
+                "BackupTransportMode.CLOUD_ENCRYPTED."
+
+        // Play services manages Restore Credentials independently of android:allowBackup, so a
+        // post-restore verify failure matching a Restore Credentials action or API identifier under
+        // LOCAL reports the transport hint rather than allowBackup="false". Non-verify steps (like
+        // Backup, or the default isPostRestoreVerify = false), plain-English messages, and built-in
+        // storage actions still report allowBackup="false".
+        val allowBackupFalseProps =
+            suiteBackupProperties(allowBackup = false, targetSdkVersion = 34)
+        assertEquals(
+            expectedHint,
+            BackupRulesChecker.diagnoseLikelyCause(
+                suiteProperties = allowBackupFalseProps,
+                transportMode = BackupTransportMode.LOCAL,
+                storages = emptyList(),
+                actionTargets = emptyList(),
+                failureMessage = "No RestoreCredential returned after restore",
+                failedActionNames = listOf("com.example.actions.VerifyRestoreCredentialAction"),
+                isPostRestoreVerify = true,
+            ),
+        )
+        assertEquals(
+            expectedHint,
+            BackupRulesChecker.diagnoseLikelyCause(
+                suiteProperties = allowBackupFalseProps,
+                transportMode = BackupTransportMode.LOCAL,
+                storages = emptyList(),
+                actionTargets = emptyList(),
+                failureMessage = "No RestoreCredential returned after restore",
+                isPostRestoreVerify = true,
+            ),
+        )
+        assertEquals(
+            "AndroidManifest.xml sets android:allowBackup=\"false\", which disables app data " +
+                "backup and restore.",
+            BackupRulesChecker.diagnoseLikelyCause(
+                suiteProperties = allowBackupFalseProps,
+                transportMode = BackupTransportMode.LOCAL,
+                storages = emptyList(),
+                actionTargets = emptyList(),
+                failureMessage = "Failed to restore credentials from user prefs",
+                isPostRestoreVerify = true,
+            ),
+        )
+        assertEquals(
+            "AndroidManifest.xml sets android:allowBackup=\"false\", which disables app data " +
+                "backup and restore.",
+            BackupRulesChecker.diagnoseLikelyCause(
+                suiteProperties = allowBackupFalseProps,
+                transportMode = BackupTransportMode.LOCAL,
+                storages = emptyList(),
+                actionTargets = emptyList(),
+                failureMessage = "No RestoreCredential returned after restore",
+                failedActionNames = listOf("com.example.actions.VerifyRestoreCredentialAction"),
+            ),
+        )
+        assertEquals(
+            "AndroidManifest.xml sets android:allowBackup=\"false\", which disables app data " +
+                "backup and restore.",
+            BackupRulesChecker.diagnoseLikelyCause(
+                suiteProperties = allowBackupFalseProps,
+                transportMode = BackupTransportMode.LOCAL,
+                storages = listOf(StorageDomain.Preference("prefs", "k", "v")),
+                actionTargets = emptyList(),
+                failureMessage =
+                    "AssertStorageAction failed for Preference(prefName='prefs', key='k', value=v): " +
+                        "Preference 'k' not found in 'prefs'",
+                failedActionNames = listOf(BackupRestoreController.ACTION_ASSERT_STORAGE),
+                isPostRestoreVerify = true,
+            ),
+        )
+
+        // LOCAL API-shaped Restore Credentials hint beats unrelated heuristic excludes (like
+        // session.xml), while plain-English phrases like "restore credentials" do NOT beat config
+        // causes (like excluded auth.xml), and excluded rules whose own path/stem matched
+        // (block_store.xml / blockstore.xml) keep their exclude hint.
+        val rulesWithExcludes =
+            suiteBackupProperties(
+                allowBackup = true,
+                targetSdkVersion = 35,
+                dataExtractionRulesRef = "@xml/data_extraction_rules",
+                dataExtractionRulesXml =
+                    """
+                    <data-extraction-rules>
+                        <cloud-backup>
+                            <include domain="sharedpref" path="user_preferences.xml" />
+                            <exclude domain="sharedpref" path="auth.xml" />
+                            <exclude domain="sharedpref" path="session.xml" />
+                            <exclude domain="sharedpref" path="block_store.xml" />
+                            <exclude domain="sharedpref" path="blockstore.xml" />
+                        </cloud-backup>
+                    </data-extraction-rules>
+                    """
+                        .trimIndent(),
+            )
+        assertEquals(
+            "data_extraction_rules.xml excludes domain=\"sharedpref\" path=\"auth.xml\" " +
+                "for <cloud-backup>.",
+            BackupRulesChecker.diagnoseLikelyCause(
+                suiteProperties = rulesWithExcludes,
+                transportMode = BackupTransportMode.LOCAL,
+                storages = emptyList(),
+                actionTargets = emptyList(),
+                failureMessage = "Failed to restore credentials: token missing in auth.xml",
+                failedActionNames = listOf("com.example.actions.VerifyAuthAction"),
+                isPostRestoreVerify = true,
+            ),
+        )
+        assertEquals(
+            expectedHint,
+            BackupRulesChecker.diagnoseLikelyCause(
+                suiteProperties = rulesWithExcludes,
+                transportMode = BackupTransportMode.LOCAL,
+                storages = emptyList(),
+                actionTargets = emptyList(),
+                failureMessage =
+                    "No restored session found (allowForegroundFallback=true, " +
+                        "tier2Outcome=NO_CREDENTIAL_FOUND). Events: [RESTORED_FOREGROUND_LAUNCH] " +
+                        "No restore credential available on this device. | " +
+                        "[RESTORED_FOREGROUND_LAUNCH] Querying CredentialManager with " +
+                        "GetRestoreCredentialOption (rpId=example.com)",
+                failedActionNames = listOf("com.example.actions.VerifyRestoredSessionAction"),
+                isPostRestoreVerify = true,
+            ),
+        )
+        assertEquals(
+            "data_extraction_rules.xml excludes domain=\"sharedpref\" path=\"block_store.xml\" " +
+                "for <cloud-backup>.",
+            BackupRulesChecker.diagnoseLikelyCause(
+                suiteProperties = rulesWithExcludes,
+                transportMode = BackupTransportMode.LOCAL,
+                storages = emptyList(),
+                actionTargets = emptyList(),
+                failureMessage = "missing block_store.xml after restore",
+                failedActionNames = listOf("com.example.actions.VerifyPrefsAction"),
+                isPostRestoreVerify = true,
+            ),
+        )
+        assertEquals(
+            "data_extraction_rules.xml excludes domain=\"sharedpref\" path=\"blockstore.xml\" " +
+                "for <cloud-backup>.",
+            BackupRulesChecker.diagnoseLikelyCause(
+                suiteProperties = rulesWithExcludes,
+                transportMode = BackupTransportMode.LOCAL,
+                storages = emptyList(),
+                actionTargets = emptyList(),
+                failureMessage = "Preference 'token' not found in 'blockstore'",
+                failedActionNames = listOf("com.example.actions.VerifyPrefsAction"),
+                isPostRestoreVerify = true,
+            ),
+        )
+
+        for (message in
+            listOf(
+                "No RestoreCredential returned after restore",
+                "GetRestoreCredentialOption failed with NoCredentialException",
+                "androidx.credentials.GetRestoreCredentialOption returned empty",
+                "CreateRestoreCredentialRequest did not persist",
+                "ClearRestoreCredentialRequest failed",
+                "BlockStore bytes missing after restore",
+                "BlockstoreClient.retrieveBytes() returned empty",
+                "Expected auth_backup entry to be restored",
+                "Expected restore credential to match",
+            )) {
+            assertEquals(
+                expectedHint,
+                BackupRulesChecker.diagnoseLikelyCause(
+                    suiteProperties = null,
+                    transportMode = BackupTransportMode.LOCAL,
+                    storages = emptyList(),
+                    actionTargets = emptyList(),
+                    failureMessage = message,
+                    isPostRestoreVerify = true,
+                ),
+                "Expected LOCAL Restore Credentials hint for message: $message",
+            )
+        }
+
+        // Matches the failing step's device action name even when failureMessage is generic.
+        assertEquals(
+            expectedHint,
+            BackupRulesChecker.diagnoseLikelyCause(
+                suiteProperties = Properties(),
+                transportMode = BackupTransportMode.LOCAL,
+                storages = emptyList(),
+                actionTargets = emptyList(),
+                failureMessage = "expected non-null value",
+                failedActionNames = listOf("com.example.actions.BlockStoreVerifyAction"),
+                isPostRestoreVerify = true,
+            ),
+        )
+
+        // Does not fire on non-LOCAL transports.
+        for (mode in
+            listOf(
+                BackupTransportMode.DEVICE_TO_DEVICE,
+                BackupTransportMode.CLOUD_ENCRYPTED,
+                BackupTransportMode.CLOUD_UNENCRYPTED,
+                null,
+            )) {
+            assertNull(
+                BackupRulesChecker.diagnoseLikelyCause(
+                    suiteProperties = null,
+                    transportMode = mode,
+                    storages = emptyList(),
+                    actionTargets = emptyList(),
+                    failureMessage = "GetRestoreCredential returned null",
+                    failedActionNames = listOf("com.example.actions.VerifyRestoreCredentialAction"),
+                    isPostRestoreVerify = true,
+                ),
+                "Did not expect LOCAL Restore Credentials hint for mode: $mode",
+            )
+        }
+
+        // Does not fire when isPostRestoreVerify is omitted (defaults to false).
+        assertNull(
+            BackupRulesChecker.diagnoseLikelyCause(
+                suiteProperties = null,
+                transportMode = BackupTransportMode.LOCAL,
+                storages = emptyList(),
+                actionTargets = emptyList(),
+                failureMessage = "No RestoreCredential returned after restore",
+                failedActionNames = listOf("com.example.VerifyRestoreCredentialAction"),
+            )
+        )
+
+        // Does not match unrelated LOCAL failures, built-in storage actions, CustomData.toString()
+        // populateAction/package metadata, package segments, snake_case pref/key names, file names
+        // with extensions, explicit timeouts, or stack frames.
+        for (unrelatedMessage in
+            listOf(
+                "user_credential pref mismatch",
+                "VerifyRestoreCredentialAction timed out after 30s",
+                "expected 1 but was 0\n\tat com.example.RestoreCredentialHelper.verify(Foo.kt:12)",
+                "VerifyUnrelatedAction failed for CustomData(" +
+                    "populateAction='com.example.CreateRestoreCredentialAction', " +
+                    "verifyAction='com.example.VerifyUnrelatedAction', " +
+                    "populateArgs={}, verifyArgs={}): expected 1 but was 0",
+                "VerifyPrefsAction failed for CustomData(" +
+                    "populateAction='com.example.blockstore.SeedAction', " +
+                    "verifyAction='com.example.blockstore.VerifyPrefsAction', " +
+                    "populateArgs={}, verifyArgs={}): expected 1 but was 0",
+                "AssertStorageAction failed for Preference(" +
+                    "prefName='block_store', key='restore_credential_key', value=v): " +
+                    "Preference 'restore_credential_key' not found in 'block_store'",
+                "Action com.example.blockstore.VerifyPrefsAction failed: expected 1",
+                "missing shared_prefs/block_store.xml and restore_credential_flag",
+                "missing blockstore.xml after restore",
+            )) {
+            assertNull(
+                BackupRulesChecker.diagnoseLikelyCause(
+                    suiteProperties = null,
+                    transportMode = BackupTransportMode.LOCAL,
+                    storages =
+                        listOf(
+                            StorageDomain.Preference("user_credential", "k", "v"),
+                            StorageDomain.CustomData(
+                                populateAction = "com.example.CreateRestoreCredentialAction",
+                                verifyAction = "com.example.VerifyRestoreCredentialAction",
+                            ),
+                        ),
+                    actionTargets = emptyList(),
+                    failureMessage = unrelatedMessage,
+                    failedActionNames = listOf("com.example.restorecredential.VerifyPrefsAction"),
+                    isPostRestoreVerify = true,
+                ),
+                "Did not expect LOCAL Restore Credentials hint for message: $unrelatedMessage",
+            )
+        }
+    }
 }
 
 /** Builds AGP test suite input [Properties] carrying resolved manifest and XML backup rules. */
