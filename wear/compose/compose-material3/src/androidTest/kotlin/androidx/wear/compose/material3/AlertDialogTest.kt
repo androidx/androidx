@@ -42,10 +42,16 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertHasClickAction
+import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasScrollAction
@@ -57,6 +63,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.text.TextStyle
@@ -117,6 +124,7 @@ class AlertDialogTest(@TestParameter private val contentContainer: ContentContai
                 edgeButton = {
                     AlertDialogDefaults.EdgeButton(
                         onClick = { clicked = true },
+                        gestureEnabled = true,
                         gestureVisibilityThreshold = 1f,
                         modifier = Modifier.testTag(ConfirmButtonTestTag),
                     )
@@ -140,6 +148,7 @@ class AlertDialogTest(@TestParameter private val contentContainer: ContentContai
                 edgeButton = {
                     AlertDialogDefaults.EdgeButton(
                         onClick = {},
+                        gestureEnabled = true,
                         gestureVisibilityThreshold = 0.9f,
                         onGestureLabel = "share once",
                     ) {
@@ -149,6 +158,55 @@ class AlertDialogTest(@TestParameter private val contentContainer: ContentContai
             )
         }
         rule.onNodeWithText(buttonText).assertExists().assertHasClickAction()
+    }
+
+    @Test
+    fun dialog_edge_button_gesture_disabled_is_clickable() {
+        var clicked = false
+        rule.setContentWithTheme {
+            AlertDialogHelper(
+                contentContainer = contentContainer,
+                visible = true,
+                onDismissRequest = {},
+                title = {},
+                edgeButton = {
+                    AlertDialogDefaults.EdgeButton(
+                        onClick = { clicked = true },
+                        gestureEnabled = false,
+                        modifier = Modifier.testTag(ConfirmButtonTestTag),
+                    )
+                },
+            )
+        }
+
+        rule.onNodeWithTag(ConfirmButtonTestTag).assertIsEnabled().performClick()
+
+        rule.runOnIdle { Assert.assertTrue(clicked) }
+    }
+
+    @Test
+    fun dialog_confirm_button_gesture_disabled_is_clickable() {
+        var clicked = false
+        rule.setContentWithTheme {
+            AlertDialogHelper(
+                contentContainer = contentContainer,
+                visible = true,
+                onDismissRequest = {},
+                title = {},
+                confirmButton = {
+                    AlertDialogDefaults.ConfirmButton(
+                        onClick = { clicked = true },
+                        gestureEnabled = false,
+                        modifier = Modifier.testTag(ConfirmButtonTestTag),
+                    )
+                },
+                dismissButton = { AlertDialogDefaults.DismissButton(onClick = {}) },
+            )
+        }
+
+        rule.onNodeWithTag(ConfirmButtonTestTag).assertIsEnabled().performClick()
+
+        rule.runOnIdle { Assert.assertTrue(clicked) }
     }
 
     @Test
@@ -442,6 +500,40 @@ class AlertDialogTest(@TestParameter private val contentContainer: ContentContai
         }
 
         rule.onNodeWithContentDescription(description).assertExists().assertHasClickAction()
+    }
+
+    @Test
+    fun alert_dialog_confirm_button_gesture_disabled_content_description() {
+        val description = "Test Description"
+        var clicked = false
+        rule.setContentWithTheme {
+            AlertDialogHelper(
+                contentContainer = contentContainer,
+                title = {},
+                dismissButton = {},
+                confirmButton = {
+                    AlertDialogDefaults.ConfirmButton(
+                        onClick = { clicked = true },
+                        gestureEnabled = false,
+                        modifier = Modifier.testTag(TEST_TAG),
+                    ) {
+                        Icon(imageVector = Icons.Outlined.Add, contentDescription = description)
+                    }
+                },
+                onDismissRequest = {},
+                visible = true,
+            )
+        }
+
+        rule
+            .onNodeWithContentDescription(description)
+            .assertExists()
+            .assert(!hasTestTag(TEST_TAG))
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button))
+            .assertHasClickAction()
+            .performSemanticsAction(SemanticsActions.OnClick)
+
+        rule.runOnIdle { Assert.assertTrue(clicked) }
     }
 
     @Test
@@ -779,6 +871,7 @@ class AlertDialogTest(@TestParameter private val contentContainer: ContentContai
                 confirmButton = {
                     AlertDialogDefaults.ConfirmButton(
                         onClick = {},
+                        gestureEnabled = true,
                         gestureVisibilityThreshold = 0.5f,
                         colors =
                             IconButtonDefaults.filledIconButtonColors(
@@ -837,6 +930,7 @@ class AlertDialogTest(@TestParameter private val contentContainer: ContentContai
                     edgeButton = {
                         AlertDialogDefaults.EdgeButton(
                             onClick = {},
+                            gestureEnabled = true,
                             gestureVisibilityThreshold = 1f,
                             colors =
                                 ButtonDefaults.buttonColors(

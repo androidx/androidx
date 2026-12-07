@@ -1770,7 +1770,8 @@ class OneHandedGestureTest {
                     confirmButton = {
                         AlertDialogDefaults.ConfirmButton(
                             onClick = { confirmButtonClicked = true },
-                            gestureVisibilityThreshold = AlertDialogDefaults.GestureDisabled,
+                            gestureEnabled = false,
+                            gestureVisibilityThreshold = 0f,
                         )
                     },
                 ) {
@@ -1780,8 +1781,9 @@ class OneHandedGestureTest {
             }
         }
 
-        // Scroll through alert dialog with one-handed gestures; with gestureVisibilityThreshold =
-        // 0f, the confirm button gesture is disabled and should never trigger.
+        // Scroll through alert dialog with one-handed gestures; with gestureEnabled = false,
+        // gestureVisibilityThreshold is ignored and the confirm button gesture should never
+        // trigger.
         for (i in 0..10) {
             sdkGestureInputManager.performGesture(SDK_ACTION_PRIMARY)
             rule.waitForIdle()
@@ -1794,6 +1796,7 @@ class OneHandedGestureTest {
         val sdkGestureInputManager = SdkGestureInputManagerMock(false)
         var confirmButtonClicked = false
         var offsetX by mutableStateOf(0.dp)
+        var gestureEnabled by mutableStateOf(false)
         var gestureVisibilityThreshold by mutableFloatStateOf(0f)
 
         rule.setContentWithTheme {
@@ -1804,14 +1807,33 @@ class OneHandedGestureTest {
                 ) {
                     AlertDialogDefaults.ConfirmButton(
                         onClick = { confirmButtonClicked = true },
+                        gestureEnabled = gestureEnabled,
                         gestureVisibilityThreshold = gestureVisibilityThreshold,
                     )
                 }
             }
         }
 
-        // When fully visible (offsetX = 0.dp), gestureVisibilityThreshold = 0f disables the
-        // gesture.
+        // When gestureEnabled = false, the gesture is disabled even when fully visible with
+        // gestureVisibilityThreshold = 0f.
+        sdkGestureInputManager.performGesture(SDK_ACTION_PRIMARY)
+        rule.runOnIdle { assertEquals(false, confirmButtonClicked) }
+
+        // With gestureEnabled = true and gestureVisibilityThreshold = 0f, the gesture activates
+        // even when only a small fraction (~5%) of the button is visible.
+        gestureEnabled = true
+        offsetX = (-60).dp
+        rule.waitForIdle()
+        sdkGestureInputManager.performGesture(SDK_ACTION_PRIMARY)
+        rule.runOnIdle {
+            assertEquals(true, confirmButtonClicked)
+            confirmButtonClicked = false
+        }
+
+        // Shifting the 63.dp-wide ConfirmButton completely offscreen (-64.dp, 0% visible)
+        // deactivates the gesture even when gestureVisibilityThreshold = 0f.
+        offsetX = (-64).dp
+        rule.waitForIdle()
         sdkGestureInputManager.performGesture(SDK_ACTION_PRIMARY)
         rule.runOnIdle { assertEquals(false, confirmButtonClicked) }
 
@@ -1888,6 +1910,7 @@ class OneHandedGestureTest {
                         edgeButton = {
                             AlertDialogDefaults.EdgeButton(
                                 onClick = { edgeButtonClicked = true },
+                                gestureEnabled = true,
                                 gestureVisibilityThreshold = 1f,
                             )
                         },
@@ -1900,6 +1923,7 @@ class OneHandedGestureTest {
                         edgeButton = {
                             AlertDialogDefaults.EdgeButton(
                                 onClick = { edgeButtonClicked = true },
+                                gestureEnabled = true,
                                 gestureVisibilityThreshold = 1f,
                             )
                         },
@@ -1934,6 +1958,7 @@ class OneHandedGestureTest {
                                 edgeButton = {
                                     AlertDialogDefaults.EdgeButton(
                                         onClick = { edgeButtonClicked = true },
+                                        gestureEnabled = true,
                                         gestureVisibilityThreshold = 0.9f,
                                         onGestureLabel = "share once",
                                     ) {
@@ -2004,6 +2029,7 @@ class OneHandedGestureTest {
                                 edgeButton = {
                                     AlertDialogDefaults.EdgeButton(
                                         onClick = { edgeButtonClicked = true },
+                                        gestureEnabled = true,
                                         gestureVisibilityThreshold = 0.9f,
                                         onGestureLabel = "share once",
                                     ) {
@@ -2080,6 +2106,7 @@ class OneHandedGestureTest {
         val sdkGestureInputManager = SdkGestureInputManagerMock(false)
         var edgeButtonClicked = false
         var buttonHeight by mutableStateOf(16.dp)
+        var gestureEnabled by mutableStateOf(false)
         var gestureVisibilityThreshold by mutableFloatStateOf(0f)
 
         rule.setContentWithTheme {
@@ -2087,15 +2114,36 @@ class OneHandedGestureTest {
                 Box(modifier = Modifier.height(buttonHeight)) {
                     AlertDialogDefaults.EdgeButton(
                         onClick = { edgeButtonClicked = true },
+                        gestureEnabled = gestureEnabled,
                         gestureVisibilityThreshold = gestureVisibilityThreshold,
                     )
                 }
             }
         }
 
-        // gestureVisibilityThreshold = 0f disables the gesture even at non-zero height.
+        // gestureEnabled = false disables the gesture and ignores gestureVisibilityThreshold even
+        // at non-zero height.
         sdkGestureInputManager.performGesture(SDK_ACTION_PRIMARY)
         rule.runOnIdle { assertEquals(false, edgeButtonClicked) }
+
+        // With gestureEnabled = true and gestureVisibilityThreshold = 0f, zero inner button height
+        // does not activate the gesture. Computed in px to match AlertDialogDefaults.EdgeButton's
+        // onSizeChanged padding rounding on fractional densities.
+        gestureEnabled = true
+        buttonHeight = with(rule.density) { (EdgeButtonVerticalPadding.roundToPx() * 2).toDp() }
+        rule.waitForIdle()
+        sdkGestureInputManager.performGesture(SDK_ACTION_PRIMARY)
+        rule.runOnIdle { assertEquals(false, edgeButtonClicked) }
+
+        // With gestureEnabled = true and gestureVisibilityThreshold = 0f, any non-zero inner
+        // button height activates the gesture.
+        buttonHeight = 16.dp
+        rule.waitForIdle()
+        sdkGestureInputManager.performGesture(SDK_ACTION_PRIMARY)
+        rule.runOnIdle {
+            assertEquals(true, edgeButtonClicked)
+            edgeButtonClicked = false
+        }
 
         // At 16.dp total height (10.dp inner button height after 6.dp vertical padding, ~14.3% of
         // EdgeButtonSize.Medium's 70.dp maximumHeight), gestureVisibilityThreshold = 0.1f
@@ -2157,25 +2205,48 @@ class OneHandedGestureTest {
             edgeButtonClicked = false
         }
 
-        // Even at full height, setting gestureVisibilityThreshold = GestureDisabled (0f) disables
-        // the gesture.
-        gestureVisibilityThreshold = AlertDialogDefaults.GestureDisabled
+        // Even at full height with gestureVisibilityThreshold = 0f, setting gestureEnabled = false
+        // disables the gesture.
+        gestureVisibilityThreshold = 0f
+        gestureEnabled = false
         rule.waitForIdle()
         sdkGestureInputManager.performGesture(SDK_ACTION_PRIMARY)
         rule.runOnIdle { assertEquals(false, edgeButtonClicked) }
     }
 
+    @Test
+    fun alert_dialog_defaults_confirm_gesture_label() {
+        var label: String? = null
+
+        rule.setContentWithTheme { label = AlertDialogDefaults.confirmGestureLabel }
+
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val expectedLabel =
+            context.getString(
+                R.string.one_handed_gesture_alert_dialog_primary_action_confirm_accessibility_text
+            )
+        rule.runOnIdle { assertEquals(expectedLabel, label) }
+    }
+
     @Test(expected = IllegalArgumentException::class)
     fun alert_dialog_edge_button_invalid_gesture_visibility_threshold_throws() {
         rule.setContentWithTheme {
-            AlertDialogDefaults.EdgeButton(onClick = {}, gestureVisibilityThreshold = 1.5f)
+            AlertDialogDefaults.EdgeButton(
+                onClick = {},
+                gestureEnabled = true,
+                gestureVisibilityThreshold = 1.5f,
+            )
         }
     }
 
     @Test(expected = IllegalArgumentException::class)
     fun alert_dialog_confirm_button_invalid_gesture_visibility_threshold_throws() {
         rule.setContentWithTheme {
-            AlertDialogDefaults.ConfirmButton(onClick = {}, gestureVisibilityThreshold = -0.1f)
+            AlertDialogDefaults.ConfirmButton(
+                onClick = {},
+                gestureEnabled = true,
+                gestureVisibilityThreshold = -0.1f,
+            )
         }
     }
 
@@ -2184,7 +2255,7 @@ class OneHandedGestureTest {
         val sdkGestureInputManager = SdkGestureInputManagerMock()
         var useDefaultLabel by mutableStateOf(true)
         var customLabel by mutableStateOf<String?>("share once")
-        var gestureVisibilityThreshold by mutableFloatStateOf(1f)
+        var gestureEnabled by mutableStateOf(true)
 
         rule.setContentWithTheme {
             MockSdkGestureInputManager(sdkGestureInputManager) {
@@ -2196,12 +2267,14 @@ class OneHandedGestureTest {
                         if (useDefaultLabel) {
                             AlertDialogDefaults.EdgeButton(
                                 onClick = {},
-                                gestureVisibilityThreshold = gestureVisibilityThreshold,
+                                gestureEnabled = gestureEnabled,
+                                gestureVisibilityThreshold = 1f,
                             )
                         } else {
                             AlertDialogDefaults.EdgeButton(
                                 onClick = {},
-                                gestureVisibilityThreshold = gestureVisibilityThreshold,
+                                gestureEnabled = gestureEnabled,
+                                gestureVisibilityThreshold = 1f,
                                 onGestureLabel = customLabel,
                             )
                         }
@@ -2244,10 +2317,10 @@ class OneHandedGestureTest {
         onView(withContentDescription(customExpectedText)).checkDoesNotExist()
         onView(withContentDescription(defaultExpectedText)).checkDoesNotExist()
 
-        // Disabling the gesture with gestureVisibilityThreshold = 0f also suppresses the
-        // accessibility indicator view even when using the default label.
+        // Disabling the gesture with gestureEnabled = false also suppresses the accessibility
+        // indicator view even when using the default label.
         useDefaultLabel = true
-        gestureVisibilityThreshold = 0f
+        gestureEnabled = false
         rule.mainClock.advanceTimeBy(GESTURE_AVAILABLE_DELAY)
         rule.waitForIdle()
         onView(withContentDescription(defaultExpectedText)).checkDoesNotExist()
@@ -2258,7 +2331,7 @@ class OneHandedGestureTest {
         val sdkGestureInputManager = SdkGestureInputManagerMock()
         var useDefaultLabel by mutableStateOf(true)
         var customLabel by mutableStateOf<String?>("approve")
-        var gestureVisibilityThreshold by mutableFloatStateOf(0.9f)
+        var gestureEnabled by mutableStateOf(true)
 
         rule.setContentWithTheme {
             MockSdkGestureInputManager(sdkGestureInputManager) {
@@ -2270,12 +2343,14 @@ class OneHandedGestureTest {
                         if (useDefaultLabel) {
                             AlertDialogDefaults.ConfirmButton(
                                 onClick = {},
-                                gestureVisibilityThreshold = gestureVisibilityThreshold,
+                                gestureEnabled = gestureEnabled,
+                                gestureVisibilityThreshold = 0.9f,
                             )
                         } else {
                             AlertDialogDefaults.ConfirmButton(
                                 onClick = {},
-                                gestureVisibilityThreshold = gestureVisibilityThreshold,
+                                gestureEnabled = gestureEnabled,
+                                gestureVisibilityThreshold = 0.9f,
                                 onGestureLabel = customLabel,
                             )
                         }
@@ -2318,10 +2393,10 @@ class OneHandedGestureTest {
         onView(withContentDescription(customExpectedText)).checkDoesNotExist()
         onView(withContentDescription(defaultExpectedText)).checkDoesNotExist()
 
-        // Disabling the gesture with gestureVisibilityThreshold = 0f also suppresses the
-        // accessibility indicator view.
+        // Disabling the gesture with gestureEnabled = false also suppresses the accessibility
+        // indicator view.
         useDefaultLabel = true
-        gestureVisibilityThreshold = 0f
+        gestureEnabled = false
         rule.mainClock.advanceTimeBy(GESTURE_AVAILABLE_DELAY)
         rule.waitForIdle()
         onView(withContentDescription(defaultExpectedText)).checkDoesNotExist()
@@ -2340,6 +2415,7 @@ class OneHandedGestureTest {
                     edgeButton = {
                         AlertDialogDefaults.EdgeButton(
                             onClick = {},
+                            gestureEnabled = true,
                             gestureVisibilityThreshold = 1f,
                         )
                     },
@@ -2369,6 +2445,7 @@ class OneHandedGestureTest {
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
                     AlertDialogDefaults.EdgeButton(
                         onClick = {},
+                        gestureEnabled = true,
                         gestureVisibilityThreshold = 1f,
                         modifier = Modifier.testTag(TEST_TAG),
                         colors = ButtonDefaults.buttonColors(contentColor = expectedContentColor),

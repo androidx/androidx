@@ -123,7 +123,7 @@ fun AlertDialogWithConfirmAndDismissGestureDisabledSample() {
                     // Perform confirm action here
                     showDialog = false
                 },
-                gestureVisibilityThreshold = AlertDialogDefaults.GestureDisabled,
+                gestureEnabled = false,
             )
         },
         dismissButton = {
@@ -317,8 +317,7 @@ fun AlertDialogWithEdgeButtonOneHandedGestureSample() {
                     // Perform confirm action here
                     showDialog = false
                 },
-                gestureVisibilityThreshold =
-                    AlertDialogDefaults.EdgeButtonGestureVisibilityThreshold,
+                gestureEnabled = true,
             )
         },
     )
