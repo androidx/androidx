@@ -47,14 +47,6 @@ import androidx.wear.compose.material3.Typography
  * take on more expressive properties at the larger display sizes. They give flexibility to expand
  * width axis with minimal localization and font scaling concerns.
  *
- * Arc text styles are used for curved text making up signposting on the UI such as [RemoteTimeText]
- * and curved labels.
- *
- * @property arcLarge ArcLarge is for curved arc headers and titles at the top or bottom of the
- *   screen, such as confirmation overlays.
- * @property arcMedium ArcMedium is for curved arc headers, page titles, and [RemoteTimeText] at the
- *   top or bottom of the screen.
- * @property arcSmall ArcSmall is for smaller curved arc text at the top or bottom of the screen.
  * @property displayLarge DisplayLarge is the largest headline. Displays are the largest text on the
  *   screen, reserved for short, important text or numerals.
  * @property displayMedium DisplayMedium is the second largest headline. Displays are the largest
@@ -103,9 +95,6 @@ import androidx.wear.compose.material3.Typography
  */
 @Immutable
 public class RemoteTypography(
-    public val arcLarge: RemoteTextStyle,
-    public val arcMedium: RemoteTextStyle,
-    public val arcSmall: RemoteTextStyle,
     public val displayLarge: RemoteTextStyle,
     public val displayMedium: RemoteTextStyle,
     public val displaySmall: RemoteTextStyle,
@@ -130,9 +119,6 @@ public class RemoteTypography(
      *
      * @param defaultFontFamily The default [RemoteFontFamily] applied to styles without an explicit
      *   font family.
-     * @param arcLarge The large curved arc text style.
-     * @param arcMedium The medium curved arc text style, used by [RemoteTimeText].
-     * @param arcSmall The small curved arc text style.
      * @param displayLarge The largest display headline style.
      * @param displayMedium The medium display headline style.
      * @param displaySmall The smallest display headline style.
@@ -154,9 +140,6 @@ public class RemoteTypography(
      */
     public constructor(
         defaultFontFamily: RemoteFontFamily = RemoteFontFamily.Default,
-        arcLarge: RemoteTextStyle = RemoteTypographyTokens.ArcLarge,
-        arcMedium: RemoteTextStyle = RemoteTypographyTokens.ArcMedium,
-        arcSmall: RemoteTextStyle = RemoteTypographyTokens.ArcSmall,
         displayLarge: RemoteTextStyle = RemoteTypographyTokens.DisplayLarge,
         displayMedium: RemoteTextStyle = RemoteTypographyTokens.DisplayMedium,
         displaySmall: RemoteTextStyle = RemoteTypographyTokens.DisplaySmall,
@@ -176,9 +159,6 @@ public class RemoteTypography(
         numeralSmall: RemoteTextStyle = RemoteTypographyTokens.NumeralSmall,
         numeralExtraSmall: RemoteTextStyle = RemoteTypographyTokens.NumeralExtraSmall,
     ) : this(
-        arcLarge = arcLarge.withDefaultFontFamily(defaultFontFamily),
-        arcMedium = arcMedium.withDefaultFontFamily(defaultFontFamily),
-        arcSmall = arcSmall.withDefaultFontFamily(defaultFontFamily),
         displayLarge = displayLarge.withDefaultFontFamily(defaultFontFamily),
         displayMedium = displayMedium.withDefaultFontFamily(defaultFontFamily),
         displaySmall = displaySmall.withDefaultFontFamily(defaultFontFamily),
@@ -216,9 +196,6 @@ public class RemoteTypography(
         defaultFontFamily: RemoteFontFamily,
     ) : this(
         defaultFontFamily = defaultFontFamily,
-        arcLarge = typography.arcLarge.toRemoteTextStyle(),
-        arcMedium = typography.arcMedium.toRemoteTextStyle(),
-        arcSmall = typography.arcSmall.toRemoteTextStyle(),
         displayLarge = typography.displayLarge.toRemoteTextStyle(),
         displayMedium = typography.displayMedium.toRemoteTextStyle(),
         displaySmall = typography.displaySmall.toRemoteTextStyle(),
@@ -245,9 +222,6 @@ public class RemoteTypography(
      * @return a copy of this [RemoteTypography] with the specified values overridden
      */
     public fun copy(
-        arcLarge: RemoteTextStyle = this.arcLarge,
-        arcMedium: RemoteTextStyle = this.arcMedium,
-        arcSmall: RemoteTextStyle = this.arcSmall,
         displayLarge: RemoteTextStyle = this.displayLarge,
         displayMedium: RemoteTextStyle = this.displayMedium,
         displaySmall: RemoteTextStyle = this.displaySmall,
@@ -268,9 +242,6 @@ public class RemoteTypography(
         numeralExtraSmall: RemoteTextStyle = this.numeralExtraSmall,
     ): RemoteTypography =
         RemoteTypography(
-            arcLarge = arcLarge,
-            arcMedium = arcMedium,
-            arcSmall = arcSmall,
             displayLarge = displayLarge,
             displayMedium = displayMedium,
             displaySmall = displaySmall,
@@ -290,85 +261,6 @@ public class RemoteTypography(
             numeralSmall = numeralSmall,
             numeralExtraSmall = numeralExtraSmall,
         )
-
-    override fun equals(other: Any?): Boolean {
-        if (this === other) return true
-        if (other !is RemoteTypography) return false
-
-        if (arcLarge != other.arcLarge) return false
-        if (arcMedium != other.arcMedium) return false
-        if (arcSmall != other.arcSmall) return false
-        if (displayLarge != other.displayLarge) return false
-        if (displayMedium != other.displayMedium) return false
-        if (displaySmall != other.displaySmall) return false
-        if (titleLarge != other.titleLarge) return false
-        if (titleMedium != other.titleMedium) return false
-        if (titleSmall != other.titleSmall) return false
-        if (labelLarge != other.labelLarge) return false
-        if (labelMedium != other.labelMedium) return false
-        if (labelSmall != other.labelSmall) return false
-        if (bodyLarge != other.bodyLarge) return false
-        if (bodyMedium != other.bodyMedium) return false
-        if (bodySmall != other.bodySmall) return false
-        if (bodyExtraSmall != other.bodyExtraSmall) return false
-        if (numeralExtraLarge != other.numeralExtraLarge) return false
-        if (numeralLarge != other.numeralLarge) return false
-        if (numeralMedium != other.numeralMedium) return false
-        if (numeralSmall != other.numeralSmall) return false
-        if (numeralExtraSmall != other.numeralExtraSmall) return false
-
-        return true
-    }
-
-    override fun hashCode(): Int {
-        var result = arcLarge.hashCode()
-        result = 31 * result + arcMedium.hashCode()
-        result = 31 * result + arcSmall.hashCode()
-        result = 31 * result + displayLarge.hashCode()
-        result = 31 * result + displayMedium.hashCode()
-        result = 31 * result + displaySmall.hashCode()
-        result = 31 * result + titleLarge.hashCode()
-        result = 31 * result + titleMedium.hashCode()
-        result = 31 * result + titleSmall.hashCode()
-        result = 31 * result + labelLarge.hashCode()
-        result = 31 * result + labelMedium.hashCode()
-        result = 31 * result + labelSmall.hashCode()
-        result = 31 * result + bodyLarge.hashCode()
-        result = 31 * result + bodyMedium.hashCode()
-        result = 31 * result + bodySmall.hashCode()
-        result = 31 * result + bodyExtraSmall.hashCode()
-        result = 31 * result + numeralExtraLarge.hashCode()
-        result = 31 * result + numeralLarge.hashCode()
-        result = 31 * result + numeralMedium.hashCode()
-        result = 31 * result + numeralSmall.hashCode()
-        result = 31 * result + numeralExtraSmall.hashCode()
-        return result
-    }
-
-    override fun toString(): String {
-        return "RemoteTypography(" +
-            "arcLarge=$arcLarge, " +
-            "arcMedium=$arcMedium, " +
-            "arcSmall=$arcSmall, " +
-            "displayLarge=$displayLarge, " +
-            "displayMedium=$displayMedium, " +
-            "displaySmall=$displaySmall, " +
-            "titleLarge=$titleLarge, " +
-            "titleMedium=$titleMedium, " +
-            "titleSmall=$titleSmall, " +
-            "labelLarge=$labelLarge, " +
-            "labelMedium=$labelMedium, " +
-            "labelSmall=$labelSmall, " +
-            "bodyLarge=$bodyLarge, " +
-            "bodyMedium=$bodyMedium, " +
-            "bodySmall=$bodySmall, " +
-            "bodyExtraSmall=$bodyExtraSmall, " +
-            "numeralExtraLarge=$numeralExtraLarge, " +
-            "numeralLarge=$numeralLarge, " +
-            "numeralMedium=$numeralMedium, " +
-            "numeralSmall=$numeralSmall, " +
-            "numeralExtraSmall=$numeralExtraSmall)"
-    }
 }
 
 /**

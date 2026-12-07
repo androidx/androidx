@@ -20,10 +20,8 @@ package androidx.wear.compose.remote.material3
 
 import androidx.compose.remote.creation.compose.state.rf
 import androidx.compose.remote.creation.compose.state.rs
-import androidx.compose.remote.creation.compose.state.rsp
 import androidx.compose.remote.creation.compose.text.RemoteFontFamily
 import androidx.compose.remote.creation.compose.text.RemoteFontVariation
-import androidx.compose.remote.creation.compose.text.RemoteFontWeight
 import androidx.compose.remote.creation.compose.text.RemoteTextStyle
 import androidx.compose.remote.player.compose.RcPlayerTestRule
 import androidx.compose.ui.semantics.SemanticsActions
@@ -38,10 +36,7 @@ import androidx.compose.ui.text.font.FontListFontFamily
 import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Density
-import androidx.compose.ui.unit.TextUnit
-import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
-import androidx.wear.compose.foundation.CurvedTextStyle
 import androidx.wear.compose.material3.Typography
 import com.google.common.truth.Truth.assertThat
 import com.google.common.truth.Truth.assertWithMessage
@@ -111,125 +106,6 @@ class RemoteTypographyFontSettingsTest {
                 .isEqualTo(textStyle.fontFeatureSettings)
         }
         assertThat(typography.labelMedium.fontFeatureSettings).isEqualTo("pnum")
-    }
-
-    @Test
-    fun fromWearTypography_keepsArcStylesFontAxesAndMetrics() {
-        val typography = Typography()
-        val remoteTypography =
-            RemoteTypography(typography, defaultFontFamily = RemoteFontFamily.Default)
-
-        val arcStyles: List<Triple<String, CurvedTextStyle, RemoteTextStyle>> =
-            listOf(
-                Triple("arcLarge", typography.arcLarge, remoteTypography.arcLarge),
-                Triple("arcMedium", typography.arcMedium, remoteTypography.arcMedium),
-                Triple("arcSmall", typography.arcSmall, remoteTypography.arcSmall),
-            )
-
-        for ((name, curvedStyle, remoteStyle) in arcStyles) {
-            val font = (curvedStyle.fontFamily as FontListFontFamily).fonts.single() as AndroidFont
-            assertWithMessage("$name has font axes")
-                .that(font.variationSettings.settings)
-                .isNotEmpty()
-            assertWithMessage("$name fontVariationSettings")
-                .that(remoteStyle.fontVariationSettings)
-                .isEqualTo(font.variationSettings.toRemote())
-            assertWithMessage("$name fontSize")
-                .that(remoteStyle.fontSize?.value?.constantValueOrNull)
-                .isEqualTo(curvedStyle.fontSize.value)
-            assertWithMessage("$name fontWeight")
-                .that(remoteStyle.fontWeight)
-                .isEqualTo(curvedStyle.fontWeight?.let { RemoteFontWeight(it.weight) })
-            assertWithMessage("$name lineHeight")
-                .that(remoteStyle.lineHeight?.value?.constantValueOrNull)
-                .isEqualTo(curvedStyle.lineHeight.value)
-            assertWithMessage("$name letterSpacing")
-                .that(remoteStyle.letterSpacing?.value?.constantValueOrNull)
-                .isEqualTo(curvedStyle.letterSpacing.value)
-        }
-
-        assertThat(remoteTypography.arcMedium.fontSize).isEqualTo(15.rsp)
-        assertThat(remoteTypography.arcMedium.fontWeight).isEqualTo(RemoteFontWeight(599))
-        assertThat(remoteTypography.arcMedium.fontVariationSettings?.settings)
-            .containsExactly(
-                RemoteFontVariation.weight(599f.rf),
-                RemoteFontVariation.width(100f.rf),
-            )
-    }
-
-    @Test
-    fun fromWearTypography_customArcMedium_preservesCustomAxesAndFontFamily() {
-        val customVariation =
-            FontVariation.Settings(
-                FontVariation.weight(599),
-                FontVariation.width(90f),
-                FontVariation.Setting("ROND", 100f),
-            )
-        val typography =
-            Typography(
-                arcMedium =
-                    CurvedTextStyle(
-                        fontFamily =
-                            FontFamily(
-                                Font(
-                                    DeviceFontFamilyName("google-sans-flex"),
-                                    weight = FontWeight(599),
-                                    variationSettings = customVariation,
-                                )
-                            ),
-                        fontWeight = FontWeight(599),
-                        fontSize = 15.sp,
-                        lineHeight = 18.sp,
-                        letterSpacing = 0.6.sp,
-                    )
-            )
-
-        val remoteTypography =
-            RemoteTypography(
-                typography,
-                defaultFontFamily = RemoteFontFamily.Named("device:google-sans-flex"),
-            )
-
-        assertThat(remoteTypography.arcMedium.fontFamily)
-            .isEqualTo(RemoteFontFamily.Named("device:google-sans-flex"))
-        assertThat(remoteTypography.arcMedium.fontVariationSettings)
-            .isEqualTo(customVariation.toRemote())
-        assertThat(remoteTypography.arcMedium.fontSize).isEqualTo(15.rsp)
-        assertThat(remoteTypography.arcMedium.fontWeight).isEqualTo(RemoteFontWeight(599))
-    }
-
-    @Test
-    fun fromWearTypography_curvedTextStyleWithEmUnits_resolvesWithoutThrowing() {
-        val typography =
-            Typography(
-                arcLarge =
-                    CurvedTextStyle(fontSize = 15.sp, lineHeight = 1.2.em, letterSpacing = 0.04.em),
-                arcMedium =
-                    CurvedTextStyle(
-                        fontSize = TextUnit.Unspecified,
-                        lineHeight = 1.2.em,
-                        letterSpacing = 0f.em,
-                    ),
-                arcSmall = CurvedTextStyle(fontSize = 1.em, letterSpacing = 0.05.em),
-            )
-
-        val remoteTypography =
-            RemoteTypography(typography, defaultFontFamily = RemoteFontFamily.Default)
-
-        assertThat(remoteTypography.arcLarge.fontSize).isEqualTo(15.rsp)
-        assertThat(remoteTypography.arcLarge.lineHeight?.value?.constantValueOrNull)
-            .isWithin(0.001f)
-            .of(18f)
-        assertThat(remoteTypography.arcLarge.letterSpacing?.value?.constantValueOrNull)
-            .isWithin(0.001f)
-            .of(0.6f)
-
-        assertThat(remoteTypography.arcMedium.fontSize).isNull()
-        assertThat(remoteTypography.arcMedium.lineHeight).isNull()
-        assertThat(remoteTypography.arcMedium.letterSpacing).isEqualTo(0f.rsp)
-
-        assertThat(remoteTypography.arcSmall.fontSize).isNull()
-        assertThat(remoteTypography.arcSmall.letterSpacing).isNull()
     }
 
     @Test
