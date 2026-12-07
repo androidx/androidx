@@ -51,6 +51,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -64,6 +65,8 @@ import androidx.glance.adaptive.appwidget.matrix.remoteviews.RemoteViewsMatrixRe
 import androidx.glance.adaptive.appwidget.selection.AppWidgetSurface
 import androidx.glance.adaptive.appwidget.templates.quickactions.QuickActionsMatrixSelector
 import androidx.glance.adaptive.appwidget.templates.track.TrackMatrixSelector
+import androidx.glance.adaptive.appwidget.templates.track.xr.XrTrackSelector
+import androidx.glance.adaptive.appwidget.templates.track.xr.XrTrackTemplateRenderer
 import androidx.glance.adaptive.core.selection.Dimensions
 import androidx.glance.adaptive.core.templates.GlanceAdaptiveTemplate
 import androidx.glance.adaptive.core.templates.quickactions.QuickActionsTemplate
@@ -120,6 +123,18 @@ internal enum class WidgetPreviewPreset(
         surfaceLabelRes = R.string.widget_preview_surface_lock,
         surface = AppWidgetSurface.MOBILE_LOCK_SCREEN,
         dimensions = Dimensions(widthDp = 56, heightDp = 56),
+    ),
+    XrCompact(
+        chipLabelRes = R.string.widget_preview_preset_xr_compact,
+        surfaceLabelRes = R.string.widget_preview_surface_xr,
+        surface = AppWidgetSurface.XR,
+        dimensions = Dimensions(widthDp = 420, heightDp = 96),
+    ),
+    XrExpanded(
+        chipLabelRes = R.string.widget_preview_preset_xr_expanded,
+        surfaceLabelRes = R.string.widget_preview_surface_xr,
+        surface = AppWidgetSurface.XR,
+        dimensions = Dimensions(widthDp = 420, heightDp = 136),
     ),
 }
 
@@ -224,6 +239,7 @@ internal fun WidgetLivePreviewSection(
         }
 
         PreviewStage(
+            surface = selectedPreset.surface,
             dimensions = selectedPreset.dimensions,
             state = inflationError ?: renderState,
             onApplyError = { error -> inflationError = PreviewRenderState.Error(error.message) },
@@ -256,6 +272,7 @@ private data class PreviewRenderKey(
 
 @Composable
 private fun PreviewStage(
+    surface: AppWidgetSurface,
     dimensions: Dimensions,
     state: PreviewRenderState,
     onApplyError: (Exception) -> Unit,
@@ -263,8 +280,12 @@ private fun PreviewStage(
     val startColor = MaterialTheme.colorScheme.surfaceContainerHighest
     val endColor = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.55f)
     val backdropBrush =
-        remember(startColor, endColor) {
-            Brush.linearGradient(colors = listOf(startColor, endColor))
+        remember(surface, startColor, endColor) {
+            if (surface == AppWidgetSurface.XR) {
+                Brush.linearGradient(colors = listOf(Color.Black, Color.Black))
+            } else {
+                Brush.linearGradient(colors = listOf(startColor, endColor))
+            }
         }
 
     BoxWithConstraints(
@@ -430,6 +451,11 @@ private suspend fun renderPreviewRemoteViews(
     backend: WidgetBackend,
 ): RemoteViews {
     val sizedSurface = surface.withDimensions(dimensions)
+    if (surface == AppWidgetSurface.XR && template is TrackTemplate) {
+        val archetype = XrTrackSelector.select(template, sizedSurface)
+        return XrTrackTemplateRenderer.render(template, archetype, sizedSurface)
+            .toRemoteViews(context, dimensions)
+    }
     val matrix = selectMatrixForPreview(template, sizedSurface)
     val output =
         when (backend) {
