@@ -18,11 +18,13 @@ package androidx.leanback.widget;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 import android.app.Activity;
 import android.content.Context;
 import android.os.SystemClock;
+import android.view.InputDevice;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewConfiguration;
@@ -826,5 +828,217 @@ public class GridLayoutManagerRobolectricTest {
 
         // It should snap back to the aligned position of child 1.
         assertEquals(450, child1.getTop());
+    }
+
+    @Test
+    public void testMotionScrollOverThreshold_snap_toNext() {
+        VerticalGridView gridView = setupGridView(100, null);
+        gridView.setFocusScrollStrategy(BaseGridView.FOCUS_SCROLL_ALIGNED_AND_SNAP);
+        ShadowLooper.idleMainLooper();
+        assertEquals(0, gridView.getSelectedPosition());
+
+        MotionEvent scrollEvent = obtainVerticalScrollEvent(/* vScroll= */ -1f);
+        gridView.dispatchGenericMotionEvent(scrollEvent);
+        scrollEvent.recycle();
+
+        ShadowLooper.idleMainLooper(150, TimeUnit.MILLISECONDS);
+        ShadowLooper.idleMainLooper();
+
+        assertEquals(1, gridView.getSelectedPosition());
+        assertEquals(450, gridView.findViewHolderForAdapterPosition(1).itemView.getTop());
+    }
+
+    @Test
+    public void testMotionScrollLessThanThreshold_snap_toCurrent() {
+        VerticalGridView gridView = setupGridView(100, null);
+        gridView.setFocusScrollStrategy(BaseGridView.FOCUS_SCROLL_ALIGNED_AND_SNAP);
+        ShadowLooper.idleMainLooper();
+        assertEquals(0, gridView.getSelectedPosition());
+
+        MotionEvent scrollEvent = obtainVerticalScrollEvent(/* vScroll= */ -0.1f);
+        gridView.dispatchGenericMotionEvent(scrollEvent);
+        scrollEvent.recycle();
+
+        ShadowLooper.idleMainLooper(150, TimeUnit.MILLISECONDS);
+        ShadowLooper.idleMainLooper();
+
+        assertEquals(0, gridView.getSelectedPosition());
+        assertEquals(450, gridView.findViewHolderForAdapterPosition(0).itemView.getTop());
+    }
+
+    @Test
+    public void testMotionScroll_nonSnapStrategy_doesNotSnap() {
+        VerticalGridView gridView = setupGridView(100, null);
+        ShadowLooper.idleMainLooper();
+        View child0 = gridView.findViewHolderForAdapterPosition(0).itemView;
+        assertEquals(450, child0.getTop());
+
+        MotionEvent scrollEvent = obtainVerticalScrollEvent(/* vScroll= */ -0.5f);
+        gridView.dispatchGenericMotionEvent(scrollEvent);
+        scrollEvent.recycle();
+
+        ShadowLooper.idleMainLooper(150, TimeUnit.MILLISECONDS);
+        ShadowLooper.idleMainLooper();
+
+        assertTrue(child0.getTop() < 450);
+    }
+
+    @Test
+    public void testMotionScroll_multipleEvents_debouncesSnap() {
+        VerticalGridView gridView = setupGridView(100, null);
+        gridView.setFocusScrollStrategy(BaseGridView.FOCUS_SCROLL_ALIGNED_AND_SNAP);
+        ShadowLooper.idleMainLooper();
+        assertEquals(0, gridView.getSelectedPosition());
+
+        MotionEvent firstEvent = obtainVerticalScrollEvent(/* vScroll= */ -0.2f);
+        gridView.dispatchGenericMotionEvent(firstEvent);
+        firstEvent.recycle();
+
+        ShadowLooper.idleMainLooper(100, TimeUnit.MILLISECONDS);
+        MotionEvent secondEvent = obtainVerticalScrollEvent(/* vScroll= */ -0.8f);
+        gridView.dispatchGenericMotionEvent(secondEvent);
+        secondEvent.recycle();
+
+        // 50ms after the second event: timer was reset, so snap alignment has not run yet.
+        ShadowLooper.idleMainLooper(50, TimeUnit.MILLISECONDS);
+        assertTrue(gridView.findViewHolderForAdapterPosition(1).itemView.getTop() != 450);
+
+        // Remaining 100ms elapses: snaps to the next item.
+        ShadowLooper.idleMainLooper(100, TimeUnit.MILLISECONDS);
+        ShadowLooper.idleMainLooper();
+        assertEquals(1, gridView.getSelectedPosition());
+        assertEquals(450, gridView.findViewHolderForAdapterPosition(1).itemView.getTop());
+    }
+
+    @Test
+    public void testMotionScroll_setSelectionCancelsPendingSnap() {
+        VerticalGridView gridView = setupGridView(100, null);
+        gridView.setFocusScrollStrategy(BaseGridView.FOCUS_SCROLL_ALIGNED_AND_SNAP);
+        ShadowLooper.idleMainLooper();
+        assertEquals(0, gridView.getSelectedPosition());
+
+        MotionEvent scrollEvent = obtainVerticalScrollEvent(/* vScroll= */ -0.1f);
+        gridView.dispatchGenericMotionEvent(scrollEvent);
+        scrollEvent.recycle();
+
+        gridView.setSelectedPosition(3);
+        ShadowLooper.idleMainLooper(150, TimeUnit.MILLISECONDS);
+        ShadowLooper.idleMainLooper();
+
+        assertEquals(3, gridView.getSelectedPosition());
+    }
+
+    @Test
+    public void testMotionScroll_dragCancelsPendingSnap() {
+        VerticalGridView gridView = setupGridView(100, null);
+        gridView.setFocusScrollStrategy(BaseGridView.FOCUS_SCROLL_ALIGNED_AND_SNAP);
+        ShadowLooper.idleMainLooper();
+        View child0 = gridView.findViewHolderForAdapterPosition(0).itemView;
+        assertEquals(450, child0.getTop());
+
+        MotionEvent scrollEvent = obtainVerticalScrollEvent(/* vScroll= */ -0.1f);
+        gridView.dispatchGenericMotionEvent(scrollEvent);
+        scrollEvent.recycle();
+
+        // A touch drag takes over before the motion scroll snap runs.
+        GridLayoutManager layoutManager = (GridLayoutManager) gridView.getLayoutManager();
+        layoutManager.onScrollStateChanged(RecyclerView.SCROLL_STATE_DRAGGING);
+        gridView.scrollBy(0, 10);
+        ShadowLooper.idleMainLooper(150, TimeUnit.MILLISECONDS);
+        ShadowLooper.idleMainLooper();
+        assertTrue(child0.getTop() != 450);
+
+        // The drag settles it instead.
+        layoutManager.onScrollStateChanged(RecyclerView.SCROLL_STATE_IDLE);
+        ShadowLooper.idleMainLooper();
+        measureAndLayout((View) gridView.getParent());
+        assertEquals(450, child0.getTop());
+    }
+
+    @Test
+    public void testMotionScroll_hoverDuringPendingSnap_stillSnaps() {
+        VerticalGridView gridView = setupGridView(100, null);
+        gridView.setFocusScrollStrategy(BaseGridView.FOCUS_SCROLL_ALIGNED_AND_SNAP);
+        ShadowLooper.idleMainLooper();
+        assertEquals(0, gridView.getSelectedPosition());
+
+        MotionEvent scrollEvent = obtainVerticalScrollEvent(/* vScroll= */ -1f);
+        gridView.dispatchGenericMotionEvent(scrollEvent);
+        scrollEvent.recycle();
+
+        // Pointer hover on another row before the snap runs.
+        gridView.setSelectedPositionToUnalignedChild(
+                gridView.findViewHolderForAdapterPosition(2).itemView);
+
+        ShadowLooper.idleMainLooper(150, TimeUnit.MILLISECONDS);
+        ShadowLooper.idleMainLooper();
+
+        assertEquals(1, gridView.getSelectedPosition());
+        assertEquals(450, gridView.findViewHolderForAdapterPosition(1).itemView.getTop());
+    }
+
+    @Test
+    public void testMotionScroll_atEdgeNoMovement_doesNotStartPendingSnap() {
+        VerticalGridView gridView = setupGridView(100, null);
+        gridView.setFocusScrollStrategy(BaseGridView.FOCUS_SCROLL_ALIGNED_AND_SNAP);
+        ShadowLooper.idleMainLooper();
+        assertEquals(0, gridView.getSelectedPosition());
+
+        // Scroll upward when already at the top edge: da is clamped to 0.
+        MotionEvent scrollEvent = obtainVerticalScrollEvent(/* vScroll= */ 1f);
+        gridView.dispatchGenericMotionEvent(scrollEvent);
+        scrollEvent.recycle();
+
+        GridLayoutManager layoutManager = (GridLayoutManager) gridView.getLayoutManager();
+        assertTrue(!layoutManager.mMotionScrollSnapPending);
+        assertEquals(0, layoutManager.mMotionScrollDelta);
+    }
+
+    @Test
+    public void testMotionScroll_detachCancelsPendingSnap() {
+        VerticalGridView gridView = setupGridView(100, null);
+        gridView.setFocusScrollStrategy(BaseGridView.FOCUS_SCROLL_ALIGNED_AND_SNAP);
+        ShadowLooper.idleMainLooper();
+        View child0 = gridView.findViewHolderForAdapterPosition(0).itemView;
+
+        MotionEvent scrollEvent = obtainVerticalScrollEvent(/* vScroll= */ -0.1f);
+        gridView.dispatchGenericMotionEvent(scrollEvent);
+        scrollEvent.recycle();
+        // Motion scroll does not attach SnapHelper as an OnFlingListener.
+        assertNull(gridView.getOnFlingListener());
+        int topAfterScroll = child0.getTop();
+        assertTrue(topAfterScroll != 450);
+
+        ((ViewGroup) gridView.getParent()).removeView(gridView);
+        ShadowLooper.idleMainLooper(150, TimeUnit.MILLISECONDS);
+        ShadowLooper.idleMainLooper();
+
+        assertEquals(topAfterScroll, child0.getTop());
+    }
+
+    private static MotionEvent obtainVerticalScrollEvent(float vScroll) {
+        MotionEvent.PointerProperties properties = new MotionEvent.PointerProperties();
+        properties.id = 0;
+        properties.toolType = MotionEvent.TOOL_TYPE_MOUSE;
+        MotionEvent.PointerCoords coords = new MotionEvent.PointerCoords();
+        coords.x = 500f;
+        coords.y = 500f;
+        coords.setAxisValue(MotionEvent.AXIS_VSCROLL, vScroll);
+        long now = SystemClock.uptimeMillis();
+        return MotionEvent.obtain(
+                now,
+                now,
+                MotionEvent.ACTION_SCROLL,
+                /* pointerCount= */ 1,
+                new MotionEvent.PointerProperties[]{properties},
+                new MotionEvent.PointerCoords[]{coords},
+                /* metaState= */ 0,
+                /* buttonState= */ 0,
+                /* xPrecision= */ 1f,
+                /* yPrecision= */ 1f,
+                /* deviceId= */ 0,
+                /* edgeFlags= */ 0,
+                InputDevice.SOURCE_MOUSE,
+                /* flags= */ 0);
     }
 }

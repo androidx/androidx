@@ -140,9 +140,13 @@ final class SnapHelper extends RecyclerView.OnFlingListener {
     }
 
     void startDrag(GridLayoutManager gridLayoutManager) {
+        startDrag(gridLayoutManager.mFocusPosition);
+    }
+
+    void startDrag(int dragFocusStart) {
         mDragStep = 0;
         mDragScrollDistance = 0;
-        mDragFocusStart = gridLayoutManager.mFocusPosition;
+        mDragFocusStart = dragFocusStart;
     }
 
     void applyDragDistance(int da) {
@@ -193,7 +197,7 @@ final class SnapHelper extends RecyclerView.OnFlingListener {
         // item. Note that one scaledTouchSlop is subtracted in RecyclerView.onTouchEvent(). So the
         // actual movement is required to be 3 * scaledTouchSlop, which is by default 3 * 16 = 48
         // pixels on a 1080P device.
-        Context context = mRecyclerView.getContext();
+        Context context = gridLayoutManager.mBaseGridView.getContext();
         float scaledTouchSlop = ViewConfiguration.get(context).getScaledTouchSlop();
         float density = context.getResources().getDisplayMetrics().density;
         float minimalDistance = Math.max(scaledTouchSlop * 2, MINIMAL_DRAG_DISTANCE_DP * density);
