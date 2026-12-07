@@ -32,6 +32,7 @@ import androidx.camera.core.Camera
 import androidx.camera.core.CameraInfo
 import androidx.camera.core.CameraSelector
 import androidx.camera.core.DynamicRange
+import androidx.camera.core.ImageAnalysis
 import androidx.camera.core.Preview
 import androidx.camera.core.UseCase
 import androidx.camera.core.impl.utils.AspectRatioUtil.ASPECT_RATIO_16_9
@@ -39,6 +40,7 @@ import androidx.camera.core.impl.utils.AspectRatioUtil.ASPECT_RATIO_3_4
 import androidx.camera.core.impl.utils.AspectRatioUtil.ASPECT_RATIO_4_3
 import androidx.camera.core.impl.utils.AspectRatioUtil.ASPECT_RATIO_9_16
 import androidx.camera.core.impl.utils.TransformUtils.is90or270
+import androidx.camera.core.impl.utils.executor.CameraXExecutors
 import androidx.camera.core.resolutionselector.AspectRatioStrategy
 import androidx.camera.core.resolutionselector.AspectRatioStrategy.RATIO_16_9_FALLBACK_AUTO_STRATEGY
 import androidx.camera.core.resolutionselector.AspectRatioStrategy.RATIO_4_3_FALLBACK_AUTO_STRATEGY
@@ -73,8 +75,8 @@ import org.junit.runner.RunWith
 import org.junit.runners.Parameterized
 
 /**
- * Verifies video recording across aspect ratio combinations of [Preview] and [VideoCapture] (as
- * well as [VideoCapture] alone) for all dynamic ranges supported by [Recorder].
+ * Verifies video recording across aspect ratio combinations of [Preview], [ImageAnalysis], and
+ * [VideoCapture] (as well as [VideoCapture] alone) for all dynamic ranges supported by [Recorder].
  */
 @LargeTest
 @RunWith(Parameterized::class)
@@ -228,10 +230,44 @@ class SupportedAspectRatioVerificationTest(
         verifyRecordingForAllDynamicRanges(withPreview = false, videoAspectRatio = RATIO_16_9)
     }
 
+    @Test
+    fun canRecord_with16by9PreviewAnd4by3ImageAnalysisAnd16by9Video() {
+        verifyRecordingForAllDynamicRanges(
+            withPreview = true,
+            previewAspectRatioStrategy = RATIO_16_9_FALLBACK_AUTO_STRATEGY,
+            withImageAnalysis = true,
+            imageAnalysisAspectRatioStrategy = RATIO_4_3_FALLBACK_AUTO_STRATEGY,
+            videoAspectRatio = RATIO_16_9,
+            videoQualitySelector =
+                QualitySelector.from(
+                    Quality.HIGHEST,
+                    FallbackStrategy.lowerQualityOrHigherThan(Quality.HIGHEST),
+                ),
+        )
+    }
+
+    @Test
+    fun canRecord_with4by3ImageAnalysisAnd16by9Video() {
+        verifyRecordingForAllDynamicRanges(
+            withPreview = false,
+            withImageAnalysis = true,
+            imageAnalysisAspectRatioStrategy = RATIO_4_3_FALLBACK_AUTO_STRATEGY,
+            videoAspectRatio = RATIO_16_9,
+            videoQualitySelector =
+                QualitySelector.from(
+                    Quality.HIGHEST,
+                    FallbackStrategy.lowerQualityOrHigherThan(Quality.HIGHEST),
+                ),
+        )
+    }
+
     private fun verifyRecordingForAllDynamicRanges(
         withPreview: Boolean,
         previewAspectRatioStrategy: AspectRatioStrategy? = null,
+        withImageAnalysis: Boolean = false,
+        imageAnalysisAspectRatioStrategy: AspectRatioStrategy? = null,
         @AspectRatio.Ratio videoAspectRatio: Int = RATIO_DEFAULT,
+        videoQualitySelector: QualitySelector? = null,
     ) {
         val supportedDynamicRanges =
             videoCapabilities.supportedDynamicRanges.filter {
@@ -244,7 +280,10 @@ class SupportedAspectRatioVerificationTest(
                     dynamicRange = dynamicRange,
                     withPreview = withPreview,
                     previewAspectRatioStrategy = previewAspectRatioStrategy,
+                    withImageAnalysis = withImageAnalysis,
+                    imageAnalysisAspectRatioStrategy = imageAnalysisAspectRatioStrategy,
                     videoAspectRatio = videoAspectRatio,
+                    videoQualitySelector = videoQualitySelector,
                 )
             ) {
                 isTested = true
@@ -257,11 +296,17 @@ class SupportedAspectRatioVerificationTest(
         dynamicRange: DynamicRange,
         withPreview: Boolean,
         previewAspectRatioStrategy: AspectRatioStrategy?,
+        withImageAnalysis: Boolean,
+        imageAnalysisAspectRatioStrategy: AspectRatioStrategy?,
         @AspectRatio.Ratio videoAspectRatio: Int,
+        videoQualitySelector: QualitySelector?,
     ): Boolean {
         val recorderBuilder = Recorder.Builder()
         if (videoAspectRatio != RATIO_DEFAULT) {
             recorderBuilder.setAspectRatio(videoAspectRatio)
+        }
+        if (videoQualitySelector != null) {
+            recorderBuilder.setQualitySelector(videoQualitySelector)
         }
         val recorder = recorderBuilder.build()
         val videoCapture = VideoCapture.Builder(recorder).setDynamicRange(dynamicRange).build()
@@ -285,6 +330,22 @@ class SupportedAspectRatioVerificationTest(
                 }
             useCases.add(0, preview)
         }
+        var imageAnalysis: ImageAnalysis? = null
+        if (withImageAnalysis) {
+            val imageAnalysisBuilder = ImageAnalysis.Builder()
+            if (imageAnalysisAspectRatioStrategy != null) {
+                imageAnalysisBuilder.setResolutionSelector(
+                    ResolutionSelector.Builder()
+                        .setAspectRatioStrategy(imageAnalysisAspectRatioStrategy)
+                        .build()
+                )
+            }
+            imageAnalysis =
+                imageAnalysisBuilder.build().also {
+                    it.setAnalyzer(CameraXExecutors.directExecutor()) { image -> image.close() }
+                }
+            useCases.add(imageAnalysis)
+        }
 
         val useCaseArray = useCases.toTypedArray()
         if (!camera.isUseCasesCombinationSupported(*useCaseArray)) {
@@ -302,6 +363,7 @@ class SupportedAspectRatioVerificationTest(
                 TAG,
                 "Recorded $testName, dynamicRange=$dynamicRange" +
                     ", preview=${preview?.attachedSurfaceResolution}" +
+                    ", imageAnalysis=${imageAnalysis?.attachedSurfaceResolution}" +
                     ", video=${videoCapture.attachedSurfaceResolution}",
             )
 

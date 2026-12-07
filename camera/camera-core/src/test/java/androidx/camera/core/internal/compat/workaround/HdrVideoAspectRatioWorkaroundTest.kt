@@ -19,6 +19,7 @@ package androidx.camera.core.internal.compat.workaround
 import android.util.Size
 import androidx.camera.core.AspectRatio
 import androidx.camera.core.DynamicRange
+import androidx.camera.core.ImageAnalysis
 import androidx.camera.core.ImageCapture
 import androidx.camera.core.Preview
 import androidx.camera.core.UseCase
@@ -45,6 +46,8 @@ import org.robolectric.shadows.ShadowBuild
 class HdrVideoAspectRatioWorkaroundTest {
 
     private val preview = Preview.Builder().build()
+    private val imageAnalysis = ImageAnalysis.Builder().build()
+    private val imageCapture = ImageCapture.Builder().build()
 
     @Test
     fun quirkLoaded_onSamsungDevice() {
@@ -184,6 +187,54 @@ class HdrVideoAspectRatioWorkaroundTest {
                     )
                     .isTrue()
             }
+    }
+
+    @Test
+    fun forceSurfaceProcessing_hdrVideoWithDifferentAspectRatioImageAnalysis() {
+        setBrand("samsung")
+        val video = videoCapture(DynamicRange.HLG_10_BIT)
+
+        assertThat(
+                shouldForceEnableSurfaceProcessing(
+                    video,
+                    preview to streamSpec(SIZE_16_9, DynamicRange.HLG_10_BIT),
+                    imageAnalysis to streamSpec(SIZE_4_3),
+                    video to streamSpec(SIZE_16_9, DynamicRange.HLG_10_BIT),
+                )
+            )
+            .isTrue()
+    }
+
+    @Test
+    fun notForceSurfaceProcessing_hdrVideoWithSameAspectRatioImageAnalysis() {
+        setBrand("samsung")
+        val video = videoCapture(DynamicRange.HLG_10_BIT)
+
+        assertThat(
+                shouldForceEnableSurfaceProcessing(
+                    video,
+                    preview to streamSpec(SIZE_16_9, DynamicRange.HLG_10_BIT),
+                    imageAnalysis to streamSpec(SIZE_16_9),
+                    video to streamSpec(SIZE_16_9, DynamicRange.HLG_10_BIT),
+                )
+            )
+            .isFalse()
+    }
+
+    @Test
+    fun notForceSurfaceProcessing_hdrVideoWithDifferentAspectRatioImageCapture() {
+        setBrand("samsung")
+        val video = videoCapture(DynamicRange.HLG_10_BIT)
+
+        assertThat(
+                shouldForceEnableSurfaceProcessing(
+                    video,
+                    preview to streamSpec(SIZE_16_9, DynamicRange.HLG_10_BIT),
+                    imageCapture to streamSpec(SIZE_4_3),
+                    video to streamSpec(SIZE_16_9, DynamicRange.HLG_10_BIT),
+                )
+            )
+            .isFalse()
     }
 
     @Test

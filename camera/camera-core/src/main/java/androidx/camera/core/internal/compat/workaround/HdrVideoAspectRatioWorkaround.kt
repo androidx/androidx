@@ -20,6 +20,7 @@ import android.util.Rational
 import android.util.Size
 import androidx.camera.core.AspectRatio
 import androidx.camera.core.DynamicRange
+import androidx.camera.core.ImageAnalysis
 import androidx.camera.core.Preview
 import androidx.camera.core.UseCase
 import androidx.camera.core.featuregroup.impl.feature.DynamicRangeFeature
@@ -41,9 +42,9 @@ import androidx.camera.core.internal.compat.quirk.HdrRepeatingRequestFailureQuir
  *   resolutions when it is bound with an HDR VideoCapture, so that it usually has the same aspect
  *   ratio as the video.
  * - After resolutions are selected, surface processing is force enabled for the HDR VideoCapture if
- *   it's bound with a Preview of a different aspect ratio. The camera then outputs to a
- *   SurfaceTexture instead of the encoder surface. Without a Preview, the metering repeating stream
- *   added by the camera implementation uses the aspect ratio of the video instead.
+ *   it's bound with a Preview or ImageAnalysis of a different aspect ratio. The camera then outputs
+ *   to a SurfaceTexture instead of the encoder surface. Without a Preview, the metering repeating
+ *   stream added by the camera implementation uses the aspect ratio of the video instead.
  *
  * @see HdrRepeatingRequestFailureQuirk
  */
@@ -76,9 +77,9 @@ public object HdrVideoAspectRatioWorkaround {
      * Returns whether surface processing should be force enabled for [useCase].
      *
      * Returns `true` when [useCase] is a 10-bit HDR VideoCapture and [streamSpecs] contains a
-     * Preview with a different aspect ratio from the video. [streamSpecs] should contain the use
-     * cases bound to the camera. When VideoCapture is a child of a StreamSharing, the camera
-     * outputs to the StreamSharing's SurfaceTexture, so it's not affected.
+     * Preview or ImageAnalysis with a different aspect ratio from the video. [streamSpecs] should
+     * contain the use cases bound to the camera. When VideoCapture is a child of a StreamSharing,
+     * the camera outputs to the StreamSharing's SurfaceTexture, so it's not affected.
      */
     @JvmStatic
     public fun shouldForceEnableSurfaceProcessing(
@@ -92,7 +93,7 @@ public object HdrVideoAspectRatioWorkaround {
         if (!videoStreamSpec.dynamicRange.isHdr10Bit()) return false
 
         return streamSpecs.any { (otherUseCase, otherStreamSpec) ->
-            otherUseCase is Preview &&
+            (otherUseCase is Preview || otherUseCase is ImageAnalysis) &&
                 !hasSameAspectRatio(otherStreamSpec.resolution, videoStreamSpec.resolution)
         }
     }
