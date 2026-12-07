@@ -71,6 +71,8 @@ internal class FakeCameraDeviceWrapper(
     override fun createReprocessCaptureRequest(
         inputResult: TotalCaptureResult
     ): CaptureRequest.Builder {
+        // Robolectric's CameraDeviceImpl.createReprocessCaptureRequest copies hidden native
+        // metadata from TotalCaptureResult, which is null on test doubles.
         return fakeCamera.cameraDevice.createCaptureRequest(CameraDevice.TEMPLATE_STILL_CAPTURE)
     }
 

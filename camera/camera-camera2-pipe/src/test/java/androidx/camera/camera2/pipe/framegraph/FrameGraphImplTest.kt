@@ -55,6 +55,7 @@ import androidx.camera.camera2.pipe.testing.FakeCaptureSequenceProcessor.Compani
 import androidx.camera.camera2.pipe.testing.FakeFrameInfo
 import androidx.camera.camera2.pipe.testing.FakeImage
 import androidx.camera.camera2.pipe.testing.FakeMetadata.Companion.TEST_KEY
+import androidx.camera.camera2.pipe.testing.FakeRequestListener
 import androidx.camera.camera2.pipe.testing.FrameGraphSimulator
 import androidx.camera.camera2.pipe.testing.HighEndDeviceTemplate
 import androidx.camera.camera2.pipe.testing.RobolectricCameraPipeTestRunner
@@ -73,6 +74,8 @@ import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.mockito.kotlin.mock
+import org.mockito.kotlin.verify
 
 @OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(RobolectricCameraPipeTestRunner::class)
@@ -1657,6 +1660,73 @@ class FrameGraphImplTest {
 
             assertThrows<IllegalStateException> { session.capture(request) }
             assertThat(fakeImage.isClosed).isFalse()
+        }
+
+    @Test
+    fun captureReprocessingRequest_whenBuildFails_abortsFrameCaptureWithoutHanging() =
+        testScope.runTest {
+            val reprocessingGraphConfig =
+                CameraGraph.Config(
+                    camera = metadata.camera,
+                    streams = listOf(streamConfig1),
+                    input =
+                        listOf(
+                            InputStream.Config(
+                                stream = streamConfig1,
+                                maxImages = 2,
+                                streamFormat = StreamFormat.YUV_420_888,
+                            )
+                        ),
+                )
+            val localCameraPipeSimulator =
+                CameraPipeSimulator.create(testScope, context, listOf(metadata))
+            val reprocessingFrameGraph =
+                localCameraPipeSimulator.createFrameGraph(
+                    FrameGraph.Config(reprocessingGraphConfig)
+                )
+            try {
+                reprocessingFrameGraph.start()
+                reprocessingFrameGraph.initializeSurfaces()
+                reprocessingFrameGraph.simulateCameraStarted()
+                advanceUntilIdle()
+
+                val processor =
+                    checkNotNull(
+                        localCameraPipeSimulator.fakeCameraBackend.cameraControllers
+                            .single()
+                            .currentCaptureSequenceProcessor
+                    )
+                processor.rejectBuild = true
+
+                val outputStream = reprocessingFrameGraph.streams[streamConfig1]!!.id
+                val inputImage =
+                    FakeImage(640, 480, StreamFormat.YUV_420_888.value, timestamp = 1_000L)
+                val requestListener = FakeRequestListener()
+                val frameListener: Frame.Listener = mock()
+                val reprocessingRequest =
+                    Request(
+                        streams = listOf(outputStream),
+                        listeners = listOf(requestListener),
+                        inputRequest = InputRequest(inputImage, FakeFrameInfo()),
+                    )
+
+                val frameCapture = reprocessingFrameGraph.useSession { session ->
+                    session.capture(reprocessingRequest).also { it.addListener(frameListener) }
+                }
+                advanceUntilIdle()
+
+                assertThat(inputImage.isClosed).isTrue()
+                assertThat(frameCapture.status).isEqualTo(OutputStatus.ERROR_OUTPUT_ABORTED)
+                assertThat(frameCapture.awaitFrame()).isNull()
+                verify(frameListener).onFrameComplete()
+                assertThat(requestListener.onAbortedFlow.replayCache.map { it.request })
+                    .containsExactly(reprocessingRequest)
+
+                frameCapture.close()
+            } finally {
+                reprocessingFrameGraph.close()
+                localCameraPipeSimulator.close()
+            }
         }
 
     /** Simulates frames until a frame of [request] is produced, and returns all of them. */
