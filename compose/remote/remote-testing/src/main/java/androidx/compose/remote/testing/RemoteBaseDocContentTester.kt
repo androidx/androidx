@@ -59,13 +59,19 @@ private constructor(
      * @param coreDocument The [CoreDocument] to play.
      * @param player The [Player] implementation used to render [coreDocument].
      * @param size The target [Size] for rendering the document.
+     * @param playComposableWrapper Optional wrapper composable invoked around the player content.
      */
     public fun setContent(
         coreDocument: CoreDocument,
         player: Player,
         size: Size,
+        playComposableWrapper: (@Composable (composable: @Composable () -> Unit) -> Unit) = {
+            it()
+        },
     ) {
-        setHostContent { player.Play(coreDocument = coreDocument, size = size) }
+        setHostContent {
+            playComposableWrapper { player.Play(coreDocument = coreDocument, size = size) }
+        }
     }
 
     public interface Player {

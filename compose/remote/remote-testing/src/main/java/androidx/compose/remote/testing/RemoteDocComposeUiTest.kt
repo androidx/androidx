@@ -19,6 +19,9 @@ package androidx.compose.remote.testing
 import androidx.activity.ComponentActivity
 import androidx.annotation.RestrictTo
 import androidx.compose.remote.core.CoreDocument
+import androidx.compose.remote.creation.compose.capture.RemoteClock
+import androidx.compose.remote.creation.compose.capture.RemoteProfile
+import androidx.compose.runtime.Composable
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.test.AndroidComposeUiTest
@@ -31,8 +34,8 @@ import kotlinx.coroutines.test.TestResult
 /**
  * Provides a scope with Remote Compose document playback helpers.
  *
- * Call [setContent] with a [CoreDocument] instead of instantiating [RemoteDocContentTester]
- * manually.
+ * Use [runRemoteDocComposeUiTest] to start a test and call [setContent] with serialized Remote
+ * Compose document bytes to decode and render content.
  */
 @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
 public open class RemoteDocComposeUiTest internal constructor(composeTest: ComposeUiTest) {
@@ -40,12 +43,86 @@ public open class RemoteDocComposeUiTest internal constructor(composeTest: Compo
     internal val tester: RemoteDocContentTester = RemoteDocContentTester(composeTest)
 
     /** Sets [coreDocument] as the content of the test host. */
+    @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
     public fun setContent(
         coreDocument: CoreDocument,
         player: RemoteBaseDocContentTester.Player = DefaultDocPlayer,
         size: Size,
+        playComposableWrapper: (@Composable (composable: @Composable () -> Unit) -> Unit) = {
+            it()
+        },
     ) {
-        tester.setContent(coreDocument = coreDocument, player = player, size = size)
+        tester.setContent(
+            coreDocument = coreDocument,
+            player = player,
+            size = size,
+            playComposableWrapper = playComposableWrapper,
+        )
+    }
+
+    /**
+     * Decodes serialized Remote Compose [document] bytes and sets content on the host.
+     *
+     * By default, the player fills the available bounds of its parent container. Supply
+     * [playComposableWrapper] to constrain the player's size, apply modifiers (such as a background
+     * color or padding), or provide `CompositionLocal` values around the player.
+     *
+     * Invalid document headers, unsupported [profile] API levels, or operations unsupported by
+     * [profile] throw an exception at decode time before composing content.
+     *
+     * @param document non-empty serialized Remote Compose document bytes
+     * @param profile optional [RemoteProfile] configuring the buffer before decoding
+     * @param clock [RemoteClock] used by the decoded document during playback
+     * @param playComposableWrapper optional wrapper composable invoked around the player content
+     * @throws IllegalArgumentException if [document] is empty or decodes to no operations
+     */
+    public fun setContent(
+        document: ByteArray,
+        profile: RemoteProfile? = null,
+        clock: RemoteClock = RemoteClock.System,
+        playComposableWrapper: (@Composable (composable: @Composable () -> Unit) -> Unit) = {
+            it()
+        },
+    ) {
+        tester.setContent(
+            document = document,
+            profile = profile,
+            clock = clock,
+            playComposableWrapper = playComposableWrapper,
+        )
+    }
+
+    /**
+     * Decodes serialized Remote Compose [document] bytes and renders content with [player].
+     *
+     * Invalid document headers, unsupported [profile] API levels, or operations unsupported by
+     * [profile] throw an exception at decode time before composing content.
+     *
+     * @param document non-empty serialized Remote Compose document bytes
+     * @param player [RemoteBaseDocContentTester.Player] used to render the decoded document;
+     *   receives [Size.Zero] so sizing is controlled by the player or [playComposableWrapper]
+     * @param profile optional [RemoteProfile] configuring the buffer before decoding
+     * @param clock [RemoteClock] used by the decoded document during playback
+     * @param playComposableWrapper optional wrapper composable invoked around the player content
+     * @throws IllegalArgumentException if [document] is empty or decodes to no operations
+     */
+    @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
+    public fun setContent(
+        document: ByteArray,
+        player: RemoteBaseDocContentTester.Player,
+        profile: RemoteProfile? = null,
+        clock: RemoteClock = RemoteClock.System,
+        playComposableWrapper: (@Composable (composable: @Composable () -> Unit) -> Unit) = {
+            it()
+        },
+    ) {
+        tester.setContent(
+            document = document,
+            profile = profile,
+            clock = clock,
+            player = player,
+            playComposableWrapper = playComposableWrapper,
+        )
     }
 }
 
