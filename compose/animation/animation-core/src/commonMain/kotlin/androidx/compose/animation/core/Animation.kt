@@ -212,6 +212,7 @@ internal constructor(
             }
         }
 
+    /** The start value of the animation */
     public val initialValue: T
         get() = mutableInitialValue
 
@@ -346,6 +347,10 @@ internal constructor(
  * higher level animation APIs that build on top [DecayAnimation], such as
  * [Animatable.animateDecay], [AnimationState.animateDecay], etc.
  *
+ * @param animationSpec [VectorizedDecayAnimationSpec] that defines the slow-down curve of the
+ *   animation
+ * @param initialValue The starting value of the animation
+ * @param initialVelocityVector The starting velocity of the animation in [AnimationVector] form
  * @see Animatable.animateDecay
  * @see AnimationState.animateDecay
  */
@@ -357,6 +362,7 @@ constructor(
     initialVelocityVector: V,
 ) : Animation<T, V> {
     private val initialValueVector: V = typeConverter.convertToVector(initialValue)
+    /** The starting velocity of the animation in [AnimationVector] form */
     public val initialVelocityVector: V = initialVelocityVector.copy()
     private val endVelocity: V
 

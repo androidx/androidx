@@ -324,6 +324,9 @@ public value class StartOffset private constructor(internal val value: Long) {
      * [StartOffsetType.Delay] delays the start of the animation by [offsetMillis], whereas
      * [StartOffsetType.FastForward] starts the animation right away from [offsetMillis] in the
      * animation.
+     *
+     * @param offsetMillis number of milliseconds to offset the start of the animation.
+     * @param offsetType the offset type of the provided [StartOffset].
      */
     public constructor(
         offsetMillis: Int,
@@ -783,6 +786,8 @@ public class KeyframesSpec<T>(public val config: KeyframesSpecConfig<T>) :
  *
  * @sample androidx.compose.animation.core.samples.KeyframesBuilderForIntOffsetWithSplines
  * @sample androidx.compose.animation.core.samples.KeyframesBuilderForDpOffsetWithSplines
+ * @param config Keyframe configuration of the spline, should contain the set of values, timestamps
+ *   and easing curves to animate through.
  * @see keyframesWithSpline
  */
 @Immutable
