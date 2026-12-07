@@ -18,9 +18,9 @@ package androidx.build
 
 import com.android.build.api.variant.AndroidComponentsExtension
 import com.android.build.api.variant.HasAndroidTest
-import groovy.lang.Closure
 import java.io.File
 import javax.inject.Inject
+import org.gradle.api.Action
 import org.gradle.api.Project
 import org.gradle.api.attributes.plugin.GradlePluginApiVersion
 import org.gradle.api.configuration.BuildFeatures
@@ -119,7 +119,7 @@ abstract class AndroidXExtension(
             url.convention("http://www.apache.org/licenses/LICENSE-2.0.txt")
         }
 
-    private var extraLicenses: MutableCollection<License> = ArrayList()
+    abstract val extraLicenses: ListProperty<License>
 
     val shouldPublish: Provider<Boolean>
         get() = type.map { it.publish.shouldPublish() }
@@ -150,17 +150,13 @@ abstract class AndroidXExtension(
 
     abstract val additionalDeviceTestTags: ListProperty<String>
 
-    fun extraLicense(closure: Closure<Any>): License {
-        val license =
-            project.configure(project.objects.newInstance(License::class.java), closure) as License
+    fun extraLicense(action: Action<License>): License {
+        val license = project.objects.newInstance(License::class.java)
+        action.execute(license)
         check(license.name.isPresent) { "extraLicense in ${project.path} is missing 'name'" }
         check(license.url.isPresent) { "extraLicense in ${project.path} is missing 'url'" }
         extraLicenses.add(license)
         return license
-    }
-
-    fun getExtraLicenses(): Collection<License> {
-        return extraLicenses
     }
 
     fun configureAarAsJarForConfiguration(name: String) {

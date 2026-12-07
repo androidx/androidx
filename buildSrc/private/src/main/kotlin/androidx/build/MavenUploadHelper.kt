@@ -382,7 +382,7 @@ private fun Project.addInformativeMetadata(extension: AndroidXExtension, pom: Ma
             license.distribution.set("repo")
         }
 
-        for (extraLicense in extension.getExtraLicenses()) {
+        for (extraLicense in extension.extraLicenses.get()) {
             licenses.license { license ->
                 license.name.set(extraLicense.name)
                 license.url.set(extraLicense.url)
