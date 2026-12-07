@@ -4142,6 +4142,175 @@ class XTypeTest {
         }
     }
 
+    // Not in KspTypeNamesGoldenTest because existing bugs cause KAPT/KSP type name mismatches on
+    // other subjects when calling asMemberOf() on supertypes:
+    // 1. Wildcard resolution is skipped for Java supertypes implemented in Kotlin.
+    // 2. KSP2's asMemberOf cache drops type annotations such as @JvmSuppressWildcards.
+    // Move this into KspTypeNamesGoldenTest once those existing bugs are fixed.
+    @Test
+    fun memberAsMemberOfSuperType() {
+        val kotlinSource =
+            Source.kotlin(
+                "Subject.kt",
+                """
+                package test
+                interface MyInterface
+                open class Base<T> {
+                    open fun getList(): List<T> = TODO()
+                    open fun takeList(list: List<T>) {}
+                    open fun getT(): T = TODO()
+                    open fun takeT(t: T) {}
+                }
+                class Sub : Base<List<MyInterface>>()
+                """
+                    .trimIndent(),
+            )
+        runProcessorTest(sources = listOf(kotlinSource)) { invocation ->
+            val base = invocation.processingEnv.requireTypeElement("test.Base")
+            val sub = invocation.processingEnv.requireTypeElement("test.Sub")
+            val superClass = sub.superClass!!
+            fun XTypeName.withJavaExtends() =
+                XTypeName(java = JWildcardTypeName.subtypeOf(java), kotlin = kotlin)
+
+            val myInterface = XClassName.get("test", "MyInterface")
+            val listOfExtendsInterface =
+                XTypeName.LIST.parametrizedBy(myInterface.withJavaExtends())
+
+            val actual =
+                mapOf(
+                    "getList" to
+                        base
+                            .getDeclaredMethodByJvmName("getList")
+                            .asMemberOf(superClass)
+                            .returnType
+                            .asTypeName(),
+                    "takeList" to
+                        base
+                            .getDeclaredMethodByJvmName("takeList")
+                            .asMemberOf(superClass)
+                            .parameterTypes
+                            .single()
+                            .asTypeName(),
+                    "getT" to
+                        base
+                            .getDeclaredMethodByJvmName("getT")
+                            .asMemberOf(superClass)
+                            .returnType
+                            .asTypeName(),
+                    "takeT" to
+                        base
+                            .getDeclaredMethodByJvmName("takeT")
+                            .asMemberOf(superClass)
+                            .parameterTypes
+                            .single()
+                            .asTypeName(),
+                )
+            assertThat(actual)
+                .containsExactlyEntriesIn(
+                    mapOf(
+                        "getList" to XTypeName.LIST.parametrizedBy(listOfExtendsInterface),
+                        "takeList" to
+                            XTypeName.LIST.parametrizedBy(listOfExtendsInterface.withJavaExtends()),
+                        "getT" to listOfExtendsInterface,
+                        "takeT" to listOfExtendsInterface,
+                    )
+                )
+        }
+    }
+
+    // Not in KspTypeNamesGoldenTest because an existing javac bug causes KAPT/KSP type name
+    // mismatches on these inputs: javac's Types.directSupertypes() emits nested wildcards (e.g.
+    // `? extends ? super`), while KSP collapses them into valid Java wildcards. This test also
+    // verifies KSP Kotlin type names and unwrapped XVariance, which KspTypeNamesGoldenTest does
+    // not compare.
+    @Test
+    fun superTypesWithNestedWildcardSubstitution() {
+        val kotlinSource =
+            Source.kotlin(
+                "Subject.kt",
+                """
+                package test
+                class Box<T>
+                class Consumer<in E>
+                open class Base<T>
+                open class SubList<T> : Base<List<T>>()
+                open class SubConsumer<T> : Base<Consumer<T>>()
+                open class SubOut<T> : Base<Box<out T>>()
+                open class SubIn<T> : Base<Box<in T>>()
+                class Holder {
+                    val listInString: SubList<in String> = TODO()
+                    val listOutString: SubList<out String> = TODO()
+                    val consumerOutString: SubConsumer<out String> = TODO()
+                    val consumerInString: SubConsumer<in String> = TODO()
+                    val inInNumber: SubIn<in Number> = TODO()
+                    val inOutNumber: SubIn<out Number> = TODO()
+                    val outInNumber: SubOut<in Number> = TODO()
+                }
+                """
+                    .trimIndent(),
+            )
+        runProcessorTest(sources = listOf(kotlinSource)) { invocation ->
+            val holder = invocation.processingEnv.requireTypeElement("test.Holder")
+            val superTypesByField =
+                holder.getDeclaredFields().associate { field ->
+                    field.name to field.type.superTypes.single()
+                }
+            val actualJava = superTypesByField.mapValues { (_, t) ->
+                t.asTypeName().java.toString()
+            }
+            val expectedJava =
+                if (invocation.isKsp) {
+                    mapOf(
+                        "listInString" to "test.Base<java.util.List<?>>",
+                        "listOutString" to "test.Base<java.util.List<? extends java.lang.String>>",
+                        "consumerOutString" to "test.Base<test.Consumer<?>>",
+                        "consumerInString" to "test.Base<test.Consumer<? super java.lang.String>>",
+                        "inInNumber" to "test.Base<test.Box<? super java.lang.Number>>",
+                        "inOutNumber" to "test.Base<test.Box<?>>",
+                        "outInNumber" to "test.Base<test.Box<?>>",
+                    )
+                } else {
+                    mapOf(
+                        "listInString" to
+                            "test.Base<java.util.List<? extends ? super java.lang.String>>",
+                        "listOutString" to "test.Base<java.util.List<? extends java.lang.String>>",
+                        "consumerOutString" to
+                            "test.Base<test.Consumer<? super ? extends java.lang.String>>",
+                        "consumerInString" to
+                            "test.Base<test.Consumer<? super ? super java.lang.String>>",
+                        "inInNumber" to "test.Base<test.Box<? super ? super java.lang.Number>>",
+                        "inOutNumber" to "test.Base<test.Box<? super ? extends java.lang.Number>>",
+                        "outInNumber" to "test.Base<test.Box<? extends ? super java.lang.Number>>",
+                    )
+                }
+            assertThat(actualJava).containsExactlyEntriesIn(expectedJava)
+            if (invocation.isKsp) {
+                val actualKotlin = superTypesByField.mapValues { (_, t) ->
+                    val innerArg = t.typeArguments.single().type.typeArguments.single()
+                    t.asTypeName().kotlin.toString() to innerArg.variance
+                }
+                assertThat(actualKotlin)
+                    .containsExactlyEntriesIn(
+                        mapOf(
+                            "listInString" to
+                                ("test.Base<kotlin.collections.List<*>>" to XVariance.STAR),
+                            "listOutString" to
+                                ("test.Base<kotlin.collections.List<kotlin.String>>" to
+                                    XVariance.INVARIANT),
+                            "consumerOutString" to
+                                ("test.Base<test.Consumer<*>>" to XVariance.STAR),
+                            "consumerInString" to
+                                ("test.Base<test.Consumer<kotlin.String>>" to XVariance.INVARIANT),
+                            "inInNumber" to
+                                ("test.Base<test.Box<in kotlin.Number>>" to XVariance.IN),
+                            "inOutNumber" to ("test.Base<test.Box<*>>" to XVariance.STAR),
+                            "outInNumber" to ("test.Base<test.Box<*>>" to XVariance.STAR),
+                        )
+                    )
+            }
+        }
+    }
+
     companion object {
         val ENABLE_CORRECT_ERROR_TYPES =
             listOf("-P", "plugin:org.jetbrains.kotlin.kapt3:correctErrorTypes=true")

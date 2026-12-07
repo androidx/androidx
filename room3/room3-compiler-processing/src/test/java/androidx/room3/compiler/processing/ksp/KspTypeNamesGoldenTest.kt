@@ -58,44 +58,56 @@ class KspTypeNamesGoldenTest {
     fun kaptSignatureTest() {
         var kaptSignatures = listOf<MethodSignature>()
         var kaptFields = listOf<FieldSignature>()
+        var kaptSuperTypes = listOf<SupertypeSignature>()
         runKaptTest(sources = sources, classpath = classpath) { invocation ->
             kaptSignatures = collectSignatures(invocation, subjects)
             kaptFields = collectFieldSignatures(invocation, subjects)
+            kaptSuperTypes = collectSuperTypeSignatures(invocation, subjects)
         }
 
         // make sure we grabbed some values to ensure test is working
         assertThat(kaptSignatures).isNotEmpty()
         assertThat(kaptFields).isNotEmpty()
+        assertThat(kaptSuperTypes).isNotEmpty()
         subjects.forEach { subject ->
-            assertWithMessage("there are no methods from $subject")
-                .that(kaptSignatures.any { it.name.startsWith(subject) })
+            assertWithMessage("there are no methods or supertypes from $subject")
+                .that(
+                    kaptSignatures.any { it.name.startsWith(subject) } ||
+                        kaptSuperTypes.any { it.name.startsWith(subject) }
+                )
                 .isTrue()
         }
 
         // make sure none of the signatures contain duplicate names
         assertThat(kaptSignatures.map { it.name }).containsNoDuplicates()
         assertThat(kaptFields.map { it.name }).containsNoDuplicates()
+        assertThat(kaptSuperTypes.map { it.name }).containsNoDuplicates()
     }
 
     @Test
     fun ksp2SignatureTest() {
         var kaptSignatures = listOf<MethodSignature>()
         var kaptFields = listOf<FieldSignature>()
+        var kaptSuperTypes = listOf<SupertypeSignature>()
         runKaptTest(sources = sources, classpath = classpath) { invocation ->
             kaptSignatures = collectSignatures(invocation, subjects)
             kaptFields = collectFieldSignatures(invocation, subjects)
+            kaptSuperTypes = collectSuperTypeSignatures(invocation, subjects)
         }
 
         var ksp2Signatures = listOf<MethodSignature>()
         var ksp2Fields = listOf<FieldSignature>()
+        var ksp2SuperTypes = listOf<SupertypeSignature>()
         runKspTest(sources = sources, classpath = classpath) { invocation ->
             ksp2Signatures = collectSignatures(invocation, subjects)
             ksp2Fields = collectFieldSignatures(invocation, subjects)
+            ksp2SuperTypes = collectSuperTypeSignatures(invocation, subjects)
         }
 
         // make sure none of the signatures contain duplicate names
         assertThat(ksp2Signatures.map { it.name }).containsNoDuplicates()
         assertThat(ksp2Fields.map { it.name }).containsNoDuplicates()
+        assertThat(ksp2SuperTypes.map { it.name }).containsNoDuplicates()
 
         // Check that the KSP2 signatures match KAPT
         assertKspSignaturesMatchKapt(
@@ -105,6 +117,10 @@ class KspTypeNamesGoldenTest {
         assertKspFieldsMatchKapt(
             kaptFields = kaptFields.associateBy { it.name },
             kspFields = ksp2Fields.associateBy { it.name },
+        )
+        assertKspSuperTypesMatchKapt(
+            kaptSuperTypes = kaptSuperTypes.associateBy { it.name },
+            kspSuperTypes = ksp2SuperTypes.associateBy { it.name },
         )
     }
 
@@ -152,6 +168,61 @@ class KspTypeNamesGoldenTest {
             }
         }
 
+        assertWithMessage(errorMessage).fail()
+    }
+
+    private fun assertKspSuperTypesMatchKapt(
+        kaptSuperTypes: Map<String, SupertypeSignature>,
+        kspSuperTypes: Map<String, SupertypeSignature>,
+    ) {
+        val kaptKeys = kaptSuperTypes.keys
+        val kspKeys = kspSuperTypes.keys
+        val missingInKsp = (kaptKeys - kspKeys).sorted()
+        val extraInKsp = (kspKeys - kaptKeys).sorted()
+        val mismatched =
+            kspKeys
+                .intersect(kaptKeys)
+                .filter { name -> kspSuperTypes[name] != kaptSuperTypes[name] }
+                .sorted()
+
+        if (missingInKsp.isEmpty() && extraInKsp.isEmpty() && mismatched.isEmpty()) {
+            return
+        }
+
+        val errorMessage = buildString {
+            appendLine("Found incorrect KSP supertype signatures:")
+            if (missingInKsp.isNotEmpty()) {
+                appendLine("\n[Missing in KSP - ${missingInKsp.size} items]")
+                missingInKsp.forEach { appendLine("  $it") }
+            }
+            if (extraInKsp.isNotEmpty()) {
+                appendLine("\n[Extra in KSP - ${extraInKsp.size} items]")
+                extraInKsp.forEach { appendLine("  $it") }
+            }
+            if (mismatched.isNotEmpty()) {
+                appendLine("\n[Mismatched Details - ${mismatched.size} items]")
+                mismatched.forEach { name ->
+                    val kapt = kaptSuperTypes[name]!!
+                    val ksp = kspSuperTypes[name]!!
+                    appendLine("  $name:")
+                    if (kapt.superClass != ksp.superClass) {
+                        appendLine("    SuperClass:")
+                        appendLine("      KAPT: ${kapt.superClass}")
+                        appendLine("      KSP:  ${ksp.superClass}")
+                    }
+                    if (kapt.superInterfaces != ksp.superInterfaces) {
+                        appendLine("    SuperInterfaces:")
+                        appendLine("      KAPT: ${kapt.superInterfaces}")
+                        appendLine("      KSP:  ${ksp.superInterfaces}")
+                    }
+                    if (kapt.superTypes != ksp.superTypes) {
+                        appendLine("    SuperTypes:")
+                        appendLine("      KAPT: ${kapt.superTypes}")
+                        appendLine("      KSP:  ${ksp.superTypes}")
+                    }
+                }
+            }
+        }
         assertWithMessage(errorMessage).fail()
     }
 
@@ -248,6 +319,21 @@ class KspTypeNamesGoldenTest {
                         "${owner.typeElement?.qualifiedName}.${field.name}: ${fieldType.asTypeName()}",
                 )
             }
+            visitSuperTypes(invocation, subjects) { name, superClass, superInterfaces, superTypes ->
+                fun assertSuperType(context: String, type: XType) =
+                    assertXTypeNameRecursive(
+                        type = type,
+                        typeName = type.asTypeName(),
+                        context = "$context: ${type.asTypeName()}",
+                    )
+                superClass?.let { assertSuperType("$name.superClass", it) }
+                superInterfaces.forEachIndexed { index, superInterface ->
+                    assertSuperType("$name.superInterfaces[$index]", superInterface)
+                }
+                superTypes.forEachIndexed { index, superType ->
+                    assertSuperType("$name.superTypes[$index]", superType)
+                }
+            }
         }
     }
 
@@ -343,6 +429,13 @@ class KspTypeNamesGoldenTest {
         }
     }
 
+    private data class SupertypeSignature(
+        val name: String,
+        val superClass: TypeName?,
+        val superInterfaces: List<TypeName>,
+        val superTypes: List<TypeName>,
+    )
+
     private fun collectFieldSignatures(
         invocation: XTestInvocation,
         subjects: List<String>,
@@ -368,6 +461,74 @@ class KspTypeNamesGoldenTest {
         return buildList {
             visitExecutables(invocation, subjects) { executable, owner ->
                 add(MethodSignature(executable, owner))
+            }
+        }
+    }
+
+    private fun collectSuperTypeSignatures(
+        invocation: XTestInvocation,
+        subjects: List<String>,
+    ): List<SupertypeSignature> = buildList {
+        visitSuperTypes(invocation, subjects) { name, superClass, superInterfaces, superTypes ->
+            add(
+                SupertypeSignature(
+                    name = name,
+                    superClass = superClass?.typeName,
+                    superInterfaces = superInterfaces.map { it.typeName },
+                    superTypes = superTypes.map { it.typeName },
+                )
+            )
+        }
+    }
+
+    private fun visitSuperTypes(
+        invocation: XTestInvocation,
+        subjects: List<String>,
+        visitor:
+            (
+                name: String,
+                superClass: XType?,
+                superInterfaces: List<XType>,
+                superTypes: List<XType>,
+            ) -> Unit,
+    ) {
+        fun visitSuperTypesOf(name: String, type: XType) {
+            // Only visit test-defined declared types. This skips non-declared types (void,
+            // primitives, arrays, type variables; arrays throw in JavacType.superTypes) and stdlib
+            // types whose Kotlin and JDK supertypes differ (e.g. String includes Serializable in
+            // KAPT, but only Comparable and CharSequence in KSP).
+            if (type.typeElement?.packageName !in setOf("main", "lib")) return
+            val superTypes = type.superTypes
+            visitor(name, null, emptyList(), superTypes)
+            superTypes.forEachIndexed { index, superType ->
+                visitSuperTypesOf("$name.superTypes[$index]", superType)
+            }
+        }
+
+        subjects.forEach { name ->
+            val element = invocation.processingEnv.requireTypeElement(name)
+            val superTypes = element.type.superTypes
+            visitor(element.qualifiedName, element.superClass, element.superInterfaces, superTypes)
+            superTypes.forEachIndexed { index, superType ->
+                visitSuperTypesOf("${element.qualifiedName}.superTypes[$index]", superType)
+            }
+        }
+        visitFields(invocation, subjects) { field, owner ->
+            visitSuperTypesOf(
+                "${owner.typeElement!!.qualifiedName}.${field.name}",
+                field.asMemberOf(owner),
+            )
+        }
+        visitExecutables(invocation, subjects) { executable, owner ->
+            val execType = executable.asMemberOf(owner)
+            val base =
+                "${MethodSignature.prefix(executable, owner.typeElement!!)}." +
+                    if (executable is XMethodElement) executable.jvmName else "<init>"
+            if (execType is XMethodType) {
+                visitSuperTypesOf("$base.return", execType.returnType)
+            }
+            execType.parameterTypes.forEachIndexed { index, paramType ->
+                visitSuperTypesOf("$base.param[$index]", paramType)
             }
         }
     }
@@ -495,6 +656,7 @@ class KspTypeNamesGoldenTest {
                 createJavaOverridesKotlinSubjects(pkg),
                 createOverrideWithBoundsSubjects(pkg),
                 createOverrideWithMultipleBoundsSubjects(pkg),
+                createSuperTypeSubjects(pkg),
             )
             .fold(TestInput(declarations, emptyList())) { acc, next ->
                 acc +
@@ -1544,6 +1706,192 @@ class KspTypeNamesGoldenTest {
                 "SubInterfaceFinalImpl",
             )
         return TestInput(Source.kotlin("MultipleBoundsOverrides.kt", code), classNames)
+    }
+
+    /** Create test cases for JVM supertype wildcard resolution. */
+    private fun createSuperTypeSubjects(pkg: String): TestInput {
+        val sources =
+            listOf(
+                Source.java(
+                    "$pkg.JavaBase",
+                    """
+                    package $pkg;
+                    public interface JavaBase<T> {}
+                    """
+                        .trimIndent(),
+                ),
+                Source.java(
+                    "$pkg.JavaSubFactoryListString",
+                    """
+                    package $pkg;
+                    import java.util.List;
+                    public interface JavaSubFactoryListString extends Factory<List<String>> {}
+                    """
+                        .trimIndent(),
+                ),
+                Source.java(
+                    "$pkg.JavaSubGeneric",
+                    """
+                    package $pkg;
+                    public class JavaSubGeneric<T> extends SubBaseClassGeneric<T> {}
+                    """
+                        .trimIndent(),
+                ),
+                Source.kotlin(
+                    "SuperTypes.kt",
+                    """
+                    package $pkg
+                    interface Factory<T>
+                    interface SuperGenericIn<in T>
+                    interface SuperGenericOut<out T>
+                    open class BaseClass<T>
+                    open class PairBase<A, B>
+
+                    interface SubFactoryListString : Factory<List<String>>
+                    interface SubFactoryListInterface : Factory<List<MyInterface>>
+                    interface SubFactoryListSuppressedOuter : Factory<@JvmSuppressWildcards List<String>>
+                    interface SubFactoryListSuppressedInner : Factory<List<@JvmSuppressWildcards String>>
+                    interface SubFactoryListSuppressedAlias : Factory<@JSW List<String>>
+                    interface SubFactoryMapSuppressedWildcardInterface :
+                        Factory<@JvmSuppressWildcards Map<String, List<@JvmWildcard MyInterface>>>
+                    interface SubFactoryMapSuppressedWildcardString :
+                        Factory<@JvmSuppressWildcards Map<String, List<@JvmWildcard String>>>
+                    interface SubFactoryMapSuppressedReenabled :
+                        Factory<@JvmSuppressWildcards Map<String, @JvmSuppressWildcards(false) List<String>>>
+                    interface SubFactoryJvmWildcardListString : Factory<@JvmWildcard List<String>>
+                    interface SubFactoryJvmWildcardNestedListString :
+                        Factory<@JvmWildcard List<List<String>>>
+                    @JvmSuppressWildcards
+                    interface SubFactoryClassAnnotated : Factory<List<String>>
+                    @JvmSuppressWildcards
+                    interface SubFactoryClassAnnotatedInterface : Factory<List<MyInterface>>
+                    interface SubFactorySuperAnnotated : @JvmSuppressWildcards Factory<List<String>>
+                    @JvmSuppressWildcards
+                    interface SuppressedFactory<T>
+                    interface SubSuppressedFactory : SuppressedFactory<List<String>>
+                    interface SubDirectOut : SuperGenericOut<String>
+                    interface SubDirectOutInterface : SuperGenericOut<MyInterface>
+                    interface SubDirectOutNested : SuperGenericOut<SuperGenericOut<String>>
+                    interface SubFactoryGenericIn : Factory<SuperGenericIn<String>>
+                    interface SubFactoryGenericInAny : Factory<SuperGenericIn<Any>>
+                    interface SubDirectIn : SuperGenericIn<String>
+                    interface SubDirectInNested : SuperGenericIn<SuperGenericIn<String>>
+                    class SubBaseClassListString : BaseClass<List<String>>()
+                    open class SubBaseClassGeneric<T> : BaseClass<List<T>>()
+                    open class SubBaseClassSuppressedGeneric<T> : BaseClass<@JvmSuppressWildcards List<T>>()
+                    open class SubBaseClassDirectGeneric<T> : BaseClass<T>()
+                    open class SubBaseClassNestedOutGeneric<T> : BaseClass<MyGeneric<out T>>()
+                    open class SubBaseClassNestedInGeneric<T> : BaseClass<MyGeneric<in T>>()
+                    open class SubBaseClassNestedOutWrapperGeneric<T> : BaseClass<MyGeneric<out MyGeneric<T>>>()
+                    interface SubInDirectGeneric<in T> : SuperGenericIn<T>
+                    interface SubOutDirectGeneric<out T> : SuperGenericOut<T>
+                    interface SubOutListGeneric<out T> : SuperGenericOut<List<T>>
+                    open class SwappedSub<A, B> : PairBase<List<B>, A>()
+                    open class SubSuspendGeneric<T> : Factory<suspend (T) -> List<T>>
+                    typealias FactoryListAlias = Factory<List<String>>
+                    typealias GenericFactoryAlias<T> = Factory<List<T>>
+                    typealias SubBaseAlias<T> = SubBaseClassGeneric<T>
+                    interface SubDirectSuperAlias : FactoryListAlias
+                    open class SubGenericSuperAlias<T> : GenericFactoryAlias<T>
+                    open class GreatGrandBase<T>
+                    open class GrandBase<T> : GreatGrandBase<T>()
+                    open class MidBase<T> : GrandBase<List<T>>()
+                    class Leaf : MidBase<String>()
+                    class GenericHolder {
+                        val subBaseClassString: SubBaseClassGeneric<String> = TODO()
+                        val subBaseClassListString: SubBaseClassGeneric<List<String>> = TODO()
+                        val subBaseClassInt: SubBaseClassGeneric<Int> = TODO()
+                        val subBaseClassOutString: SubBaseClassGeneric<out String> = TODO()
+                        val subBaseClassStar: SubBaseClassGeneric<*> = TODO()
+                        val subBaseClassSuppressedString: SubBaseClassSuppressedGeneric<String> = TODO()
+                        val subDirectListString: SubBaseClassDirectGeneric<List<String>> = TODO()
+                        val subDirectListInterface: SubBaseClassDirectGeneric<List<MyInterface>> = TODO()
+                        val subDirectInt: SubBaseClassDirectGeneric<Int> = TODO()
+                        val subDirectStar: SubBaseClassDirectGeneric<*> = TODO()
+                        val suppressedDirect: @JvmSuppressWildcards SubBaseClassDirectGeneric<List<MyInterface>> = TODO()
+                        val subNestedOutNumber: SubBaseClassNestedOutGeneric<Number> = TODO()
+                        val subNestedOutCovariant: SubBaseClassNestedOutGeneric<out Number> = TODO()
+                        val subNestedOutStar: SubBaseClassNestedOutGeneric<*> = TODO()
+                        val subNestedInNumber: SubBaseClassNestedInGeneric<Number> = TODO()
+                        val subNestedOutWrapperNumber: SubBaseClassNestedOutWrapperGeneric<Number> = TODO()
+                        val subGenericSuperAlias: SubGenericSuperAlias<String> = TODO()
+                        val subBaseAlias: SubBaseAlias<String> = TODO()
+                        val javaSubGenericString: JavaSubGeneric<String> = TODO()
+                        val javaSubGenericListString: JavaSubGeneric<List<String>> = TODO()
+                        val swappedSub: SwappedSub<String, MyInterface> = TODO()
+                        val subSuspendGeneric: SubSuspendGeneric<String> = TODO()
+                        fun paramDirectListInterface(
+                            p: SubBaseClassDirectGeneric<List<MyInterface>>
+                        ): SubBaseClassDirectGeneric<List<MyInterface>> = TODO()
+                        fun paramInDirectGeneric(p: SubInDirectGeneric<List<MyInterface>>) {}
+                        fun paramSuppressedIn(
+                            p: @JvmSuppressWildcards SubInDirectGeneric<List<MyInterface>>
+                        ) {}
+                        fun paramOutDirectGeneric(
+                            p: SubOutDirectGeneric<List<MyInterface>>
+                        ): SubOutDirectGeneric<List<MyInterface>> = TODO()
+                        fun paramSuppressedOut(
+                            p: @JvmSuppressWildcards SubOutDirectGeneric<List<MyInterface>>
+                        ): @JvmSuppressWildcards SubOutDirectGeneric<List<MyInterface>> = TODO()
+                        fun paramOutListGeneric(
+                            p: SubOutListGeneric<String>
+                        ): SubOutListGeneric<String> = TODO()
+                    }
+                    typealias ListStringAlias = List<String>
+                    typealias JswListStringAlias = @JvmSuppressWildcards List<String>
+                    interface SubFactoryAlias : Factory<ListStringAlias>
+                    interface SubFactoryJswAlias : Factory<JswListStringAlias>
+                    interface SubFactoryOutProjection : Factory<SuperGenericOut<out String>>
+                    interface SubFactoryInvariantWithOut : Factory<BaseClass<out String>>
+                    interface SubFactoryInvariantWithIn : Factory<BaseClass<in String>>
+                    interface SubFactoryStar : Factory<List<*>>
+                    interface SubFactorySuspend : Factory<suspend () -> List<String>>
+                    interface KotlinExtendsJava : JavaBase<List<String>>
+                    """
+                        .trimIndent(),
+                ),
+            )
+        val classNames =
+            listOf(
+                "JavaSubFactoryListString",
+                "SubFactoryListString",
+                "SubFactoryListInterface",
+                "SubFactoryListSuppressedOuter",
+                "SubFactoryListSuppressedInner",
+                "SubFactoryListSuppressedAlias",
+                "SubFactoryMapSuppressedWildcardInterface",
+                "SubFactoryMapSuppressedWildcardString",
+                "SubFactoryMapSuppressedReenabled",
+                "SubFactoryJvmWildcardListString",
+                "SubFactoryJvmWildcardNestedListString",
+                "SubFactoryClassAnnotated",
+                "SubFactoryClassAnnotatedInterface",
+                "SubFactorySuperAnnotated",
+                "SubSuppressedFactory",
+                "SubDirectOut",
+                "SubDirectOutInterface",
+                "SubDirectOutNested",
+                "SubFactoryGenericIn",
+                "SubFactoryGenericInAny",
+                "SubDirectIn",
+                "SubDirectInNested",
+                "SubBaseClassListString",
+                "SubBaseClassGeneric",
+                "SubFactoryAlias",
+                "SubFactoryJswAlias",
+                "SubFactoryOutProjection",
+                "SubFactoryInvariantWithOut",
+                "SubFactoryInvariantWithIn",
+                "SubFactoryStar",
+                "SubFactorySuspend",
+                "SubDirectSuperAlias",
+                "SubGenericSuperAlias",
+                "JavaSubGeneric",
+                "KotlinExtendsJava",
+                "Leaf",
+                "GenericHolder",
+            )
+        return TestInput(sources, classNames)
     }
 
     private data class TestInput(val sources: List<Source>, val subjects: List<String>) {

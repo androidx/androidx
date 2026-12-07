@@ -18,16 +18,18 @@ package androidx.room3.compiler.processing.ksp
 
 import androidx.room3.compiler.processing.ksp.synthetic.KspSyntheticPropertyMethodElement
 import com.google.devtools.ksp.symbol.KSAnnotated
+import com.google.devtools.ksp.symbol.KSClassDeclaration
 import com.google.devtools.ksp.symbol.KSDeclaration
 import com.google.devtools.ksp.symbol.KSNode
 import com.google.devtools.ksp.symbol.KSType
+import com.google.devtools.ksp.symbol.KSTypeReference
 import com.google.devtools.ksp.symbol.Origin
 
 /** Provides KSType resolution scope for a type. */
 internal sealed class KSTypeVarianceResolverScope(
     val annotated: KSAnnotated,
     private val container: KSDeclaration?,
-    private val asMemberOf: KspType?,
+    internal val asMemberOf: KspType?,
 ) {
     /**
      * Checks whether we need wildcard resolution at all. It is only necessary if either the method
@@ -40,6 +42,8 @@ internal sealed class KSTypeVarianceResolverScope(
     val suppressWildcardsOverride: WildcardOverride by lazy {
         val nodeForSuppressionCheck =
             when (this) {
+                // Class-level @JvmSuppressWildcards does not affect supertypes in kotlinc/KAPT.
+                is SuperType -> null
                 // kotlinc applies property-level @JvmSuppressWildcards to the backing IrField,
                 // not its synthetic getter/setter methods, so skip KSPropertyDeclaration and start
                 // at the enclosing class to match KAPT.
@@ -71,7 +75,8 @@ internal sealed class KSTypeVarianceResolverScope(
 
     /** Returns the scope of the `asMemberOf` container type. */
     fun asMemberOfScopeOrSelf(): KSTypeVarianceResolverScope {
-        return asMemberOf?.scope ?: this
+        // SuperType scopes do not affect member variance inheritance when resolving asMemberOf.
+        return asMemberOf?.scope?.takeUnless { it is SuperType } ?: this
     }
 
     internal class MethodParameter(
@@ -143,5 +148,20 @@ internal sealed class KSTypeVarianceResolverScope(
         override fun declarationType() = method.returnType.originalKSType
 
         override fun isValOrReturnType() = true
+    }
+
+    internal class SuperType(
+        subDeclaration: KSClassDeclaration,
+        private val superTypeRef: KSTypeReference,
+        asMemberOf: KspType? = null,
+    ) :
+        KSTypeVarianceResolverScope(
+            annotated = subDeclaration,
+            container = subDeclaration,
+            asMemberOf = asMemberOf?.takeIf { subDeclaration.typeParameters.isNotEmpty() },
+        ) {
+        override fun declarationType() = superTypeRef.resolve()
+
+        override fun isValOrReturnType() = false
     }
 }
