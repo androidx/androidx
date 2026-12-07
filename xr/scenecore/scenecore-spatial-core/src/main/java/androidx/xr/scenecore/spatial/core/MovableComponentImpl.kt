@@ -75,9 +75,9 @@ internal class MovableComponentImpl(
             if ((entity == null) or (entity is GltfEntity) or (entity is MeshEntity)) {
                 return
             }
-            val reformOptions = (entity as AndroidXrEntity).getReformOptions()
-            reformOptions.currentSize = Vec3(value.width, value.height, value.depth)
-            (entity as AndroidXrEntity).updateReformOptions()
+            (entity as AndroidXrEntity).updateReformOptions { reformOptions ->
+                reformOptions.currentSize = Vec3(value.width, value.height, value.depth)
+            }
         }
 
     @MovableComponent.ScaleWithDistanceMode
@@ -87,9 +87,9 @@ internal class MovableComponentImpl(
             if (entity == null) {
                 return
             }
-            val reformOptions = (entity as AndroidXrEntity).getReformOptions()
-            reformOptions.scaleWithDistanceMode = translateScaleWithDistanceMode(value)
-            (entity as AndroidXrEntity).updateReformOptions()
+            (entity as AndroidXrEntity).updateReformOptions { reformOptions ->
+                reformOptions.scaleWithDistanceMode = translateScaleWithDistanceMode(value)
+            }
         }
 
     private var hitPointToOriginDistance = 0f
@@ -260,20 +260,20 @@ internal class MovableComponentImpl(
     }
 
     private fun updateEntityReformOptionsForMove() {
-        val reformOptions = (entity as AndroidXrEntity).getReformOptions()
-        var reformFlags = ReformOptions.FLAG_POSE_RELATIVE_TO_PARENT
-        reformFlags =
-            if (systemMovable && !userAnchorable)
-                reformFlags or ReformOptions.FLAG_ALLOW_SYSTEM_MOVEMENT
-            else reformFlags
-        reformFlags =
-            if (scaleInZ) reformFlags or ReformOptions.FLAG_SCALE_WITH_DISTANCE else reformFlags
-        reformOptions.flags = reformFlags
-        reformOptions
-            .setEnabledReform(reformOptions.enabledReform or ReformOptions.ALLOW_MOVE)
-            .scaleWithDistanceMode = translateScaleWithDistanceMode(scaleWithDistanceMode)
-        reformOptions.currentSize = Vec3(size.width, size.height, size.depth)
-        (entity as AndroidXrEntity).updateReformOptions()
+        (entity as AndroidXrEntity).updateReformOptions { reformOptions ->
+            var reformFlags = ReformOptions.FLAG_POSE_RELATIVE_TO_PARENT
+            reformFlags =
+                if (systemMovable && !userAnchorable)
+                    reformFlags or ReformOptions.FLAG_ALLOW_SYSTEM_MOVEMENT
+                else reformFlags
+            reformFlags =
+                if (scaleInZ) reformFlags or ReformOptions.FLAG_SCALE_WITH_DISTANCE else reformFlags
+            reformOptions.flags = reformFlags
+            reformOptions
+                .setEnabledReform(reformOptions.enabledReform or ReformOptions.ALLOW_MOVE)
+                .scaleWithDistanceMode = translateScaleWithDistanceMode(scaleWithDistanceMode)
+            reformOptions.currentSize = Vec3(size.width, size.height, size.depth)
+        }
     }
 
     private fun updateReformsForPanelEntity(): Boolean {
@@ -336,20 +336,21 @@ internal class MovableComponentImpl(
         return success
     }
 
-    private fun cleanReformOptions() {
-        val reformOptions = (entity as AndroidXrEntity).getReformOptions()
-        reformOptions.enabledReform = reformOptions.enabledReform and ReformOptions.ALLOW_MOVE.inv()
-        // Clear any flags that were set by this component.
-        var reformFlags = reformOptions.flags
-        reformFlags =
-            if (systemMovable) reformFlags and ReformOptions.FLAG_ALLOW_SYSTEM_MOVEMENT.inv()
-            else reformFlags
-        reformFlags =
-            if (scaleInZ) reformFlags and ReformOptions.FLAG_SCALE_WITH_DISTANCE.inv()
-            else reformFlags
-        reformOptions.flags = reformFlags
-        (entity as AndroidXrEntity).updateReformOptions()
-        (entity as AndroidXrEntity).removeReformEventConsumer(reformEventConsumer)
+    private fun cleanReformOptions(entity: AndroidXrEntity) {
+        entity.updateReformOptions { reformOptions ->
+            reformOptions.enabledReform =
+                reformOptions.enabledReform and ReformOptions.ALLOW_MOVE.inv()
+            // Clear any flags that were set by this component.
+            var reformFlags = reformOptions.flags
+            reformFlags =
+                if (systemMovable) reformFlags and ReformOptions.FLAG_ALLOW_SYSTEM_MOVEMENT.inv()
+                else reformFlags
+            reformFlags =
+                if (scaleInZ) reformFlags and ReformOptions.FLAG_SCALE_WITH_DISTANCE.inv()
+                else reformFlags
+            reformOptions.flags = reformFlags
+        }
+        entity.removeReformEventConsumer(reformEventConsumer)
     }
 
     override fun onDetach(entity: Entity) {
@@ -365,9 +366,7 @@ internal class MovableComponentImpl(
                 )
                 entity.removeInputEventListener(inputEventListener)
             }
-
-            is PanelEntity,
-            is SurfaceEntity -> cleanReformOptions()
+            is AndroidXrEntity -> cleanReformOptions(entity)
             else -> {}
         }
         previousAffordanceState = GeometryAffordanceState.NONE

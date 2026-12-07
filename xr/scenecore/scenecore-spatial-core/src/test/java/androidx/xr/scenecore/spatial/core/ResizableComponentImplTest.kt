@@ -2264,7 +2264,9 @@ class ResizableComponentImplTest {
         assertThat(entity.hasPoseRelativeToParentFlag()).isTrue()
 
         entity.removeComponent(resizableComponent)
-        assertThat(entity.hasPoseRelativeToParentFlag()).isTrue()
+        assertThat(nodeRepository.getReformOptions(entity.getNode())).isNull()
+        assertThat(entity.getReformOptions().flags and ReformOptions.FLAG_POSE_RELATIVE_TO_PARENT)
+            .isNotEqualTo(0)
     }
 
     @Test
@@ -2282,7 +2284,9 @@ class ResizableComponentImplTest {
         assertThat(entity.hasPoseRelativeToParentFlag()).isTrue()
 
         entity.removeComponent(movableComponent)
-        assertThat(entity.hasPoseRelativeToParentFlag()).isTrue()
+        assertThat(nodeRepository.getReformOptions(entity.getNode())).isNull()
+        assertThat(entity.getReformOptions().flags and ReformOptions.FLAG_POSE_RELATIVE_TO_PARENT)
+            .isNotEqualTo(0)
     }
 
     companion object {

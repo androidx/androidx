@@ -33,9 +33,16 @@ import androidx.xr.scenecore.testing.FakeScheduledExecutorService
 import com.android.extensions.xr.ShadowXrExtensions
 import com.android.extensions.xr.XrExtensions
 import com.android.extensions.xr.node.Node
+import com.android.extensions.xr.node.NodeRepository
+import com.android.extensions.xr.node.ReformEvent
+import com.android.extensions.xr.node.ReformOptions
+import com.android.extensions.xr.node.ShadowReformEvent
 import com.android.extensions.xr.node.Vec3
 import com.google.common.truth.Truth.assertThat
+import java.util.concurrent.CountDownLatch
 import java.util.concurrent.ScheduledExecutorService
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.async
 import kotlinx.coroutines.runBlocking
@@ -54,6 +61,7 @@ class EntityTest {
     private val xrExtensions = SpatialCoreXrExtensionsHolderProvider.extensionsLegacy
     private val sceneNodeRegistry = SceneNodeRegistry()
     private val fakeScheduledExecutorService = FakeScheduledExecutorService()
+    private val nodeRepository: NodeRepository = NodeRepository.getInstance()
     private val testPose = Pose(Vector3(1f, 2f, 3f), Quaternion.Identity)
 
     private lateinit var spatialSceneRuntime: SpatialSceneRuntime
@@ -466,5 +474,180 @@ class EntityTest {
             .containsExactly(interactableComponent)
         assertThat(entity.getComponentsOfType(ResizableComponent::class.java))
             .containsExactly(resizableComponent)
+    }
+
+    @Test
+    fun setHidden_falseAfterReformDetached_keepsReformDisabled() {
+        val resizableComponent =
+            ResizableComponentImpl(
+                fakeScheduledExecutorService,
+                xrExtensions,
+                Dimensions(0f, 0f, 0f),
+                Dimensions(1f, 1f, 1f),
+            )
+        assertThat(entity.addComponent(resizableComponent)).isTrue()
+        assertThat(nodeRepository.getReformOptions(entity.getNode()).enabledReform)
+            .isEqualTo(ReformOptions.ALLOW_RESIZE)
+
+        entity.removeComponent(resizableComponent)
+        assertThat(nodeRepository.getReformOptions(entity.getNode())).isNull()
+
+        // Calling setHidden(false) directly or after setHidden(true) must not re-enable reform
+        // when enabledReform == 0.
+        entity.setHidden(false)
+        assertThat(nodeRepository.getReformOptions(entity.getNode())).isNull()
+
+        entity.setHidden(true)
+        assertThat(nodeRepository.getReformOptions(entity.getNode())).isNull()
+
+        entity.setHidden(false)
+        assertThat(nodeRepository.getReformOptions(entity.getNode())).isNull()
+    }
+
+    @Test
+    fun setHidden_falseWithActiveReform_reEnablesReform() {
+        val resizableComponent =
+            ResizableComponentImpl(
+                fakeScheduledExecutorService,
+                xrExtensions,
+                Dimensions(0f, 0f, 0f),
+                Dimensions(1f, 1f, 1f),
+            )
+        assertThat(entity.addComponent(resizableComponent)).isTrue()
+
+        entity.setHidden(true)
+        assertThat(nodeRepository.getReformOptions(entity.getNode())).isNull()
+
+        entity.setHidden(false)
+        assertThat(nodeRepository.getReformOptions(entity.getNode()).enabledReform)
+            .isEqualTo(ReformOptions.ALLOW_RESIZE)
+    }
+
+    @Test
+    fun updateReformOptions_whileHidden_keepsReformDisabledUntilUnhidden() {
+        val resizableComponent =
+            ResizableComponentImpl(
+                fakeScheduledExecutorService,
+                xrExtensions,
+                Dimensions(0f, 0f, 0f),
+                Dimensions(1f, 1f, 1f),
+            )
+
+        entity.setHidden(true)
+        assertThat(entity.addComponent(resizableComponent)).isTrue()
+        assertThat(nodeRepository.getReformOptions(entity.getNode())).isNull()
+
+        // Updating reform properties while hidden must keep reform disabled on the node.
+        resizableComponent.minimumSize = Dimensions(0.2f, 0.2f, 0.2f)
+        assertThat(nodeRepository.getReformOptions(entity.getNode())).isNull()
+
+        entity.setHidden(false)
+        val reformOptions = nodeRepository.getReformOptions(entity.getNode())
+        assertThat(reformOptions.enabledReform).isEqualTo(ReformOptions.ALLOW_RESIZE)
+        assertThat(reformOptions.minimumSize.x).isEqualTo(0.2f)
+    }
+
+    @Test
+    fun updateReformOptions_beforeGetReformOptions_doesNotEnableReform() {
+        entity.updateReformOptions()
+        assertThat(nodeRepository.getReformOptions(entity.getNode())).isNull()
+    }
+
+    @Test
+    fun updateReformOptions_withMutate_updatesAtomically() {
+        entity.updateReformOptions { reformOptions ->
+            reformOptions.enabledReform = ReformOptions.ALLOW_RESIZE
+            reformOptions.currentSize = Vec3(2f, 3f, 4f)
+        }
+
+        val applied = nodeRepository.getReformOptions(entity.getNode())
+        assertThat(applied.enabledReform).isEqualTo(ReformOptions.ALLOW_RESIZE)
+        assertThat(applied.currentSize.x).isEqualTo(2f)
+        assertThat(applied.currentSize.y).isEqualTo(3f)
+        assertThat(applied.currentSize.z).isEqualTo(4f)
+
+        entity.updateReformOptions { reformOptions -> reformOptions.enabledReform = 0 }
+        assertThat(nodeRepository.getReformOptions(entity.getNode())).isNull()
+    }
+
+    @Test
+    fun updateReformOptions_withMutateWhileHidden_keepsReformDisabled() {
+        entity.setHidden(true)
+
+        entity.updateReformOptions { reformOptions ->
+            reformOptions.enabledReform = ReformOptions.ALLOW_RESIZE
+            reformOptions.currentSize = Vec3(2f, 3f, 4f)
+        }
+        assertThat(nodeRepository.getReformOptions(entity.getNode())).isNull()
+
+        entity.setHidden(false)
+        val applied = nodeRepository.getReformOptions(entity.getNode())
+        assertThat(applied.enabledReform).isEqualTo(ReformOptions.ALLOW_RESIZE)
+        assertThat(applied.currentSize.x).isEqualTo(2f)
+    }
+
+    @Test
+    fun updateReformOptions_withMutate_serializesConcurrentSetHidden() {
+        val mutateEntered = CountDownLatch(1)
+        val releaseMutate = CountDownLatch(1)
+        val hideFinished = AtomicBoolean(false)
+
+        val hideThread = Thread {
+            assertThat(mutateEntered.await(5, TimeUnit.SECONDS)).isTrue()
+            entity.setHidden(true)
+            hideFinished.set(true)
+        }
+        hideThread.start()
+
+        entity.updateReformOptions { reformOptions ->
+            reformOptions.enabledReform = ReformOptions.ALLOW_RESIZE
+            mutateEntered.countDown()
+            assertThat(releaseMutate.await(50, TimeUnit.MILLISECONDS)).isFalse()
+            assertThat(hideFinished.get()).isFalse()
+        }
+
+        hideThread.join(5_000)
+        assertThat(hideFinished.get()).isTrue()
+        assertThat(nodeRepository.getReformOptions(entity.getNode())).isNull()
+    }
+
+    @Test
+    fun handleReformEvent_serializesWithConcurrentReformOptionsUpdate() {
+        entity.setPose(testPose, Space.PARENT)
+        entity.updateReformOptions { reformOptions ->
+            reformOptions.enabledReform = ReformOptions.ALLOW_MOVE
+            reformOptions.flags = ReformOptions.FLAG_ALLOW_SYSTEM_MOVEMENT
+        }
+        val eventCallback = entity.getReformOptions().eventCallback
+        val reformEvent =
+            ShadowReformEvent.create(
+                /* type= */ ReformEvent.REFORM_TYPE_MOVE,
+                /* state= */ ReformEvent.REFORM_STATE_START,
+                /* id= */ 0,
+            )
+
+        val mutateEntered = CountDownLatch(1)
+        val eventStarted = CountDownLatch(1)
+        val eventFinished = CountDownLatch(1)
+        val eventThread = Thread {
+            assertThat(mutateEntered.await(5, TimeUnit.SECONDS)).isTrue()
+            eventStarted.countDown()
+            eventCallback.accept(reformEvent)
+            eventFinished.countDown()
+        }
+        eventThread.start()
+
+        entity.updateReformOptions { reformOptions ->
+            mutateEntered.countDown()
+            assertThat(eventStarted.await(5, TimeUnit.SECONDS)).isTrue()
+            // Event thread must stay blocked on reformLock while this mutation holds the lock.
+            assertThat(eventFinished.await(50, TimeUnit.MILLISECONDS)).isFalse()
+            reformOptions.enabledReform = 0
+            reformOptions.flags = 0
+        }
+
+        assertThat(eventFinished.await(5, TimeUnit.SECONDS)).isTrue()
+        eventThread.join(5_000)
+        assertPose(entity.getPose(Space.PARENT), testPose)
     }
 }

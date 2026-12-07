@@ -941,6 +941,40 @@ class MovableComponentImplTest {
     }
 
     @Test
+    fun removeMovableComponentFromGenericEntity_clearsMoveReformOptionsAndConsumers() {
+        val entity = createTestEntity() as AndroidXrEntity
+        val movableComponent =
+            MovableComponentImpl(
+                systemMovable = true,
+                scaleInZ = true,
+                userAnchorable = false,
+                activitySpaceImpl = activitySpaceImpl,
+                entityShadowRenderer = mockPanelShadowRenderer,
+                runtimeExecutor = fakeExecutor,
+            )
+        Truth.assertThat(entity.addComponent(movableComponent)).isTrue()
+        Truth.assertThat(nodeRepository.getReformOptions(entity.node).enabledReform)
+            .isEqualTo(ReformOptions.ALLOW_MOVE)
+        Truth.assertThat(entity.reformEventConsumerMap).isNotEmpty()
+
+        entity.removeComponent(movableComponent)
+
+        Truth.assertThat(nodeRepository.getReformOptions(entity.node)).isNull()
+        Truth.assertThat(entity.getReformOptions().enabledReform).isEqualTo(0)
+        Truth.assertThat(
+                entity.getReformOptions().flags and
+                    (ReformOptions.FLAG_ALLOW_SYSTEM_MOVEMENT or
+                        ReformOptions.FLAG_SCALE_WITH_DISTANCE)
+            )
+            .isEqualTo(0)
+        Truth.assertThat(entity.reformEventConsumerMap).isEmpty()
+
+        entity.setHidden(true)
+        entity.setHidden(false)
+        Truth.assertThat(nodeRepository.getReformOptions(entity.node)).isNull()
+    }
+
+    @Test
     fun movableComponent_canAttachAgainAfterDetach() {
         val entity = createTestEntity()
         Truth.assertThat(entity).isNotNull()
