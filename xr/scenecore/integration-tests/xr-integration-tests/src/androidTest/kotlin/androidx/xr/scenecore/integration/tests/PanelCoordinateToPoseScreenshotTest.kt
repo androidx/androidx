@@ -40,6 +40,7 @@ import androidx.xr.testutils.assertAgainstGolden
 import androidx.xr.testutils.createXrSessionRule
 import androidx.xr.testutils.waitForSpatialScene
 import java.nio.file.Paths
+import kotlin.math.abs
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 import org.junit.Before
@@ -126,8 +127,23 @@ class PanelCoordinateToPoseScreenshotTest {
         }
     }
 
+    @Test
+    fun panelCoordinate_pixelBottomRightAfterWidening_matchesGolden() {
+        // CUJ: After the panel widens to 2000x1000, pixel (1000, 1000) is the middle of the
+        // bottom edge.
+        renderXyzWidgetAtPanelCoordinateAndAssertGolden(
+            goldenIdentifier = "panel_coordinate_xyz_pixel_bottom_center_after_widening",
+            resizeTo = WIDENED_PANEL_PIXELS,
+        ) { panel ->
+            panel.transformPixelCoordinatesToLocalPosition(
+                Vector2(INITIAL_PANEL_PIXELS.width.toFloat(), INITIAL_PANEL_PIXELS.height.toFloat())
+            )
+        }
+    }
+
     private fun renderXyzWidgetAtPanelCoordinateAndAssertGolden(
         goldenIdentifier: String,
+        resizeTo: IntSize2d? = null,
         computeLocalPosition: (PanelEntity) -> Vector3,
     ) {
         sessionRule.onMainThread {
@@ -142,19 +158,28 @@ class PanelCoordinateToPoseScreenshotTest {
                     pose = OFF_CENTER_PANEL_POSE,
                     parent = session.scene.activitySpace,
                 )
-            GltfModelEntity.create(
-                    session = session,
-                    model = xyzModel,
-                    pose = Pose(computeLocalPosition(panel)),
-                    parent = panel,
-                )
-                .apply {
-                    loadNodesBeforeTeardown()
-                    setScale(XYZ_WIDGET_SCALE)
-                }
+            val widget =
+                GltfModelEntity.create(
+                        session = session,
+                        model = xyzModel,
+                        pose = Pose(computeLocalPosition(panel)),
+                        parent = panel,
+                    )
+                    .apply {
+                        loadNodesBeforeTeardown()
+                        setScale(XYZ_WIDGET_SCALE)
+                    }
+            if (resizeTo != null) {
+                // Like the testapp, recompute the widget's position after the resize.
+                panel.sizeInPixels = resizeTo
+                widget.setPose(Pose(computeLocalPosition(panel)))
+            }
         }
 
-        val panelNode = awaitVisiblePanelAndGltfSubspace()
+        val panelNode =
+            awaitVisiblePanelAndGltfSubspace(
+                expectedAspectRatio = resizeTo?.let { it.width.toFloat() / it.height }
+            )
 
         fakeHeadTrackingRule.performHeadMovement {
             lookAt(panelNode, alignment = SpatialAlignment.Center)
@@ -165,7 +190,13 @@ class PanelCoordinateToPoseScreenshotTest {
             .assertAgainstGolden(screenshotRule, goldenIdentifier)
     }
 
-    private fun awaitVisiblePanelAndGltfSubspace(): SnapshotXrSpace =
+    /**
+     * Waits for the panel and the glTF subspace to become visible and, if [expectedAspectRatio] is
+     * set, for the rendered panel to reach that width-to-height ratio.
+     */
+    private fun awaitVisiblePanelAndGltfSubspace(
+        expectedAspectRatio: Float? = null
+    ): SnapshotXrSpace =
         checkNotNull(
             waitForSpatialScene(
                 description = "off-center panel '$PANEL_NAME' and glTF subspace to become visible",
@@ -174,6 +205,7 @@ class PanelCoordinateToPoseScreenshotTest {
                 select = { spatialScene ->
                     val task = spatialScene.findTaskByActivity(sessionRule.activity)
                     val leash = task?.embeddedWindowLeashes?.firstOrNull { it.name == PANEL_NAME }
+                    val extents = leash?.worldExtents
                     if (
                         task != null &&
                             task.isFullSpace &&
@@ -181,7 +213,10 @@ class PanelCoordinateToPoseScreenshotTest {
                             task.subspaceNodes.count { it.isVisible } == 1 &&
                             leash != null &&
                             leash.isVisible &&
-                            leash.worldExtents != null
+                            extents != null &&
+                            (expectedAspectRatio == null ||
+                                abs(extents.x / extents.y - expectedAspectRatio) <=
+                                    ASPECT_RATIO_TOLERANCE)
                     ) {
                         leash
                     } else {
@@ -196,7 +231,10 @@ class PanelCoordinateToPoseScreenshotTest {
         const val PANEL_NAME = "screenshotCoordPanel"
         const val XYZ_WIDGET_SCALE = 0.18f
         const val CROP_PADDING_PX = 16
+        const val ASPECT_RATIO_TOLERANCE = 0.05f
         val INITIAL_PANEL_PIXELS = IntSize2d(1000, 1000)
+        val WIDENED_PANEL_PIXELS =
+            IntSize2d(INITIAL_PANEL_PIXELS.width * 2, INITIAL_PANEL_PIXELS.height)
         // Placed 1.6m away, 30 degrees right of the identity (-Z) gaze axis, rotated -30 degrees
         // around +Y so its front (+Z) normal faces the origin squarely once head gaze turns to it.
         val OFF_CENTER_PANEL_POSE =
