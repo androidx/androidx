@@ -19,7 +19,6 @@ WARN: Couldn't resolve link: \[android\.view\.View\] in .*\/unzippedMultiplatfor
 WARN: Couldn't resolve link: \[android\.widget\.ImageView\.ScaleType\.CENTER_CROP\] in .*\/unzippedMultiplatformSources\/commonMain\/androidx\/compose\/ui\/layout\/ContentScale\.kt:[0-9]+:[0-9]+ \(androidx\/.*\)
 WARN: Couldn't resolve link: \[android\.widget\.ImageView\.ScaleType\.CENTER_INSIDE\] in .*\/unzippedMultiplatformSources\/commonMain\/androidx\/compose\/ui\/layout\/ContentScale\.kt:[0-9]+:[0-9]+ \(androidx\/.*\)
 WARN: Couldn't resolve link: \[android\.widget\.ImageView\.ScaleType\.FIT_CENTER\] in .*\/unzippedMultiplatformSources\/commonMain\/androidx\/compose\/ui\/layout\/ContentScale\.kt:[0-9]+:[0-9]+ \(androidx\/.*\)
-WARN: Couldn't resolve link: \[AndroidView\] in 'androidx\.compose\.ui\.viewinterop' package documentation \(androidx\/.*\)
 WARN: Couldn't resolve link: \[androidx\.activity\.ComponentActivity\.ComponentActivity\] in .*\/unzippedMultiplatformSources\/jvmMain\/androidx\/annotation\/ContentView\.jvm\.kt:[0-9]+:[0-9]+ \(androidx\/.*\)
 WARN: Couldn't resolve link: \[androidx\.annotation\.RequiresExtension\] in .*\/unzippedMultiplatformSources\/commonMain\/androidx\/annotation\/RequiresApi\.kt:[0-9]+:[0-9]+ \(androidx\/.*\)
 WARN: Couldn't resolve link: \[androidx\.collection\.ArrayMap\] in .*\/unzippedMultiplatformSources\/commonMain\/androidx\/collection\/SimpleArrayMap\.kt:[0-9]+:[0-9]+ \(androidx\/.*\)
@@ -481,10 +480,6 @@ WARN: \$DOCS_DIR/unzippedMultiplatformSources/jvmAndAndroidMain/androidx/paging/
 WARN: \$DOCS_DIR/unzippedMultiplatformSources/jvmAndAndroidMain/androidx/paging/PagingDataTransforms\.jvm\.kt:[0-9]+ Missing @param tag for parameter `executor` in DFunction map
 WARN: \$DOCS_DIR/unzippedMultiplatformSources/jvmAndAndroidMain/androidx/paging/PagingDataTransforms\.jvm\.kt:[0-9]+ Missing @param tag for parameter `transform` in DFunction map
 WARN: \$DOCS_DIR/unzippedMultiplatformSources/jvmAndAndroidMain/androidx/paging/PagingDataTransforms\.jvm\.kt:[0-9]+ Missing @return tag in DFunction map
-WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/paging/PagingSource\.kt:[0-9]+ Missing @param tag for parameter `loadSize` in DFunction Append
-WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/paging/PagingSource\.kt:[0-9]+ Missing @param tag for parameter `placeholdersEnabled` in DFunction Append
-WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/paging/PagingSource\.kt:[0-9]+ Missing @param tag for parameter `loadSize` in DFunction Prepend
-WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/paging/PagingSource\.kt:[0-9]+ Missing @param tag for parameter `placeholdersEnabled` in DFunction Prepend
 WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/paging/PagingDataTransforms\.kt:[0-9]+ Missing @param tag for parameter `predicate` in DFunction filter
 WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/paging/PagingDataTransforms\.kt:[0-9]+ Missing @return tag in DFunction filter
 WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/paging/PagingSource\.kt:[0-9]+ Missing @param tag for parameter `params` in DFunction load
@@ -519,8 +514,6 @@ WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/paging/PagingS
 WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/paging/PagingDataPresenter\.kt:[0-9]+ Missing @param tag for parameter `event` in DFunction presentPagingDataEvent
 WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/paging/PagingDataTransforms\.kt:[0-9]+ Missing @param tag for parameter `transform` in DFunction map
 WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/paging/PagingDataTransforms\.kt:[0-9]+ Missing @return tag in DFunction map
-WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/paging/PagingSource\.kt:[0-9]+ Missing @param tag for parameter `loadSize` in DFunction Refresh
-WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/paging/PagingSource\.kt:[0-9]+ Missing @param tag for parameter `placeholdersEnabled` in DFunction Refresh
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/paging/rxjava[0-9]+/RxPagingData\.kt:[0-9]+ Missing @param tag for parameter `generator` in DFunction insertSeparatorsAsync
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/paging/rxjava[0-9]+/RxPagingData\.kt:[0-9]+ Missing @return tag in DFunction insertSeparatorsAsync
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/paging/PagingDataAdapter\.kt:[0-9]+ Missing @param tag for parameter `lifecycle` in DFunction submitData
@@ -602,8 +595,6 @@ WARN: \$DOCS_DIR/unzippedJvmSources/androidx/pdf/annotation/AnnotationsView\.kt:
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/pdf/annotation/AnnotationsView\.kt:[0-9]+ Missing @param tag for parameter `listener` in DFunction addOnAnnotationLocatedListener
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/pdf/annotation/AnnotationsView\.kt:[0-9]+ Missing @param tag for parameter `listener` in DFunction removeOnAnnotationEditListener
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/pdf/annotation/AnnotationsView\.kt:[0-9]+ Missing @param tag for parameter `listener` in DFunction removeOnAnnotationLocatedListener
-WARN: \$DOCS_DIR/unzippedJvmSources/androidx/pdf/annotation/content/HighlightAnnotation\.kt:[0-9]+ Missing @param tag for parameter `pageNum` in DFunction HighlightAnnotation
-WARN: \$DOCS_DIR/unzippedJvmSources/androidx/pdf/annotation/content/StampAnnotation\.kt:[0-9]+ Missing @param tag for parameter `pageNum` in DFunction StampAnnotation
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/pdf/ink/EditablePdfViewerFragment\.kt:[0-9]+ Missing top\-level documentation in DFunction EditablePdfViewerFragment
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/pdf/models/ListItem\.kt:[0-9]+ Missing @param tag for parameter `label` in DFunction ListItem
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/pdf/models/ListItem\.kt:[0-9]+ Missing @param tag for parameter `isSelected` in DFunction ListItem
@@ -954,11 +945,7 @@ WARN: \$DOCS_DIR/unzippedJvmSources/androidx/recyclerview/widget/GridLayoutManag
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/recyclerview/widget/LinearSmoothScroller\.java:[0-9]+ Missing top\-level documentation in DProperty mDecelerateInterpolator
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/recyclerview/widget/GridLayoutManager\.java:[0-9]+ Missing @param tag for parameter `c` in DFunction LayoutParams
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/recyclerview/widget/GridLayoutManager\.java:[0-9]+ Missing @param tag for parameter `attrs` in DFunction LayoutParams
-WARN: \$DOCS_DIR/unzippedJvmSources/androidx/recyclerview/widget/GridLayoutManager\.java:[0-9]+ Missing @param tag for parameter `context` in DFunction GridLayoutManager
-WARN: \$DOCS_DIR/unzippedJvmSources/androidx/recyclerview/widget/GridLayoutManager\.java:[0-9]+ Missing @param tag for parameter `attrs` in DFunction GridLayoutManager
-WARN: \$DOCS_DIR/unzippedJvmSources/androidx/recyclerview/widget/GridLayoutManager\.java:[0-9]+ Missing @param tag for parameter `defStyleAttr` in DFunction GridLayoutManager
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/recyclerview/widget/LinearSmoothScroller\.java:[0-9]+ Missing top\-level documentation in DProperty mInterimTargetDx
-WARN: \$DOCS_DIR/unzippedJvmSources/androidx/recyclerview/widget/GridLayoutManager\.java:[0-9]+ Missing @param tag for parameter `defStyleRes` in DFunction GridLayoutManager
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/recyclerview/widget/GridLayoutManager\.java:[0-9]+ Missing @param tag for parameter `width` in DFunction LayoutParams
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/recyclerview/widget/GridLayoutManager\.java:[0-9]+ Missing @param tag for parameter `height` in DFunction LayoutParams
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/recyclerview/widget/LinearSmoothScroller\.java:[0-9]+ Missing top\-level documentation in DProperty mInterimTargetDy
@@ -1014,10 +1001,6 @@ WARN: \$DOCS_DIR/unzippedJvmSources/androidx/recyclerview/widget/ListAdapter\.ja
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/recyclerview/widget/ListAdapter\.java:[0-9]+ Missing @param tag for parameter `position` in DFunction getItem
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/recyclerview/widget/ListAdapter\.java:[0-9]+ Missing @return tag in DFunction getItem
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/recyclerview/widget/LinearLayoutManager\.java:[0-9]+ Missing top\-level documentation in DFunction LinearLayoutManager
-WARN: \$DOCS_DIR/unzippedJvmSources/androidx/recyclerview/widget/LinearLayoutManager\.java:[0-9]+ Missing @param tag for parameter `context` in DFunction LinearLayoutManager
-WARN: \$DOCS_DIR/unzippedJvmSources/androidx/recyclerview/widget/LinearLayoutManager\.java:[0-9]+ Missing @param tag for parameter `attrs` in DFunction LinearLayoutManager
-WARN: \$DOCS_DIR/unzippedJvmSources/androidx/recyclerview/widget/LinearLayoutManager\.java:[0-9]+ Missing @param tag for parameter `defStyleAttr` in DFunction LinearLayoutManager
-WARN: \$DOCS_DIR/unzippedJvmSources/androidx/recyclerview/widget/LinearLayoutManager\.java:[0-9]+ Missing @param tag for parameter `defStyleRes` in DFunction LinearLayoutManager
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/recyclerview/widget/LinearLayoutManager\.java:[0-9]+ Missing @param tag for parameter `state` in DFunction calculateExtraLayoutSpace
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/recyclerview/widget/LinearLayoutManager\.java:[0-9]+ Missing @param tag for parameter `extraLayoutSpace` in DFunction calculateExtraLayoutSpace
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/recyclerview/widget/LinearLayoutManager\.java:[0-9]+ Missing top\-level documentation in DFunction isLayoutRTL
@@ -1242,16 +1225,8 @@ WARN: \$DOCS_DIR/unzippedJvmSources/androidx/swiperefreshlayout/widget/SwipeRefr
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/swiperefreshlayout/widget/SwipeRefreshLayout\.java:[0-9]+ Missing @param tag for parameter `size` in DFunction setSize
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/test/backup/BackupDeviceAction\.kt:[0-9]+ Missing @return tag in DFunction failure
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/test/backup/BackupDeviceAction\.kt:[0-9]+ Missing @return tag in DFunction success
-WARN: \$DOCS_DIR/unzippedJvmSources/androidx/test/backup/host/StorageDomain\.kt:[0-9]+ Missing @param tag for parameter `content` in DFunction BinaryFile
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/test/backup/host/StorageDomain\.kt:[0-9]+ Missing @param tag for parameter `populateAction` in DFunction CustomData
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/test/backup/host/StorageDomain\.kt:[0-9]+ Missing @param tag for parameter `verifyAction` in DFunction CustomData
-WARN: \$DOCS_DIR/unzippedJvmSources/androidx/test/backup/host/StorageDomain\.kt:[0-9]+ Missing @param tag for parameter `populateArgs` in DFunction CustomData
-WARN: \$DOCS_DIR/unzippedJvmSources/androidx/test/backup/host/StorageDomain\.kt:[0-9]+ Missing @param tag for parameter `verifyArgs` in DFunction CustomData
-WARN: \$DOCS_DIR/unzippedJvmSources/androidx/test/backup/host/BackupActionResult\.kt:[0-9]+ Missing @param tag for parameter `data` in DFunction Success
-WARN: \$DOCS_DIR/unzippedJvmSources/androidx/test/backup/host/StorageDomain\.kt:[0-9]+ Missing @param tag for parameter `columnValues` in DFunction Database
-WARN: \$DOCS_DIR/unzippedJvmSources/androidx/test/backup/host/StorageDomain\.kt:[0-9]+ Missing @param tag for parameter `value` in DFunction Preference
-WARN: \$DOCS_DIR/unzippedJvmSources/androidx/test/backup/host/StorageDomain\.kt:[0-9]+ Missing @param tag for parameter `value` in DFunction DataStorePreference
-WARN: \$DOCS_DIR/unzippedJvmSources/androidx/test/backup/host/BackupActionResult\.kt:[0-9]+ Missing @param tag for parameter `data` in DFunction Failure
 WARN: \$DOCS_DIR/unzippedMultiplatformSources/androidMain/androidx/test/shell/Shell\.kt:[0-9]+ Missing @param tag for parameter `command` in DFunction CommandOutput
 WARN: \$DOCS_DIR/unzippedMultiplatformSources/androidMain/androidx/test/shell/Shell\.kt:[0-9]+ Missing @param tag for parameter `shellProcess` in DFunction CommandOutput
 WARN: \$DOCS_DIR/unzippedMultiplatformSources/androidMain/androidx/test/shell/command/ProcessCommands\.kt:[0-9]+ Missing @param tag for parameter `pid` in DFunction isProcessAlive
@@ -2504,7 +2479,6 @@ WARN: \$DOCS_DIR/unzippedJvmSources/androidx/wear/protolayout/testing/filters\.k
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/wear/protolayout/testing/filters\.kt:[0-9]+ Missing @return tag in DFunction hasTopRightCorner
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/wear/protolayout/testing/filters\.kt:[0-9]+ Missing @param tag for parameter `width` in DFunction hasWidth
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/wear/protolayout/testing/filters\.kt:[0-9]+ Missing @return tag in DFunction hasWidth
-WARN: \$DOCS_DIR/unzippedJvmSources/androidx/wear/protolayout/types/LayoutString\.kt:[0-9]+ Missing @param tag for parameter `staticValue` in DFunction LayoutString
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/wear/protolayout/types/LayoutString\.kt:[0-9]+ Missing @return tag in DFunction asLayoutConstraint
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/wear/protolayout/types/LayoutString\.kt:[0-9]+ Missing @return tag in DFunction stringLayoutConstraint
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/wear/protolayout/types/LayoutString\.kt:[0-9]+ Missing @return tag in DFunction createLayoutString
@@ -2596,7 +2570,6 @@ WARN: \$DOCS_DIR/unzippedJvmSources/androidx/wear/watchface/complications/Compli
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/wear/watchface/complications/data/Time\.kt:[0-9]+ Missing @param tag for parameter `instant` in DFunction CountUpTimeReference
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/wear/watchface/complications/data/Time\.kt:[0-9]+ Missing top\-level documentation in DFunction getInstant
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/wear/watchface/complications/data/Data\.kt:[0-9]+ Missing @return tag in DFunction getNextChangeInstant
-WARN: \$DOCS_DIR/unzippedJvmSources/androidx/wear/watchface/complications/data/Text\.kt:[0-9]+ Missing @param tag for parameter `dynamicValue` in DFunction DynamicComplicationText
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/wear/watchface/complications/data/Text\.kt:[0-9]+ Missing top\-level documentation in DProperty EMPTY
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/wear/watchface/complications/data/Text\.kt:[0-9]+ Missing @param tag for parameter `afterInstant` in DFunction getNextChangeTime
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/wear/watchface/complications/data/Time\.kt:[0-9]+ Missing @param tag for parameter `instant` in DFunction CountDownTimeReference
@@ -2611,7 +2584,6 @@ WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/compose/founda
 WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/compose/foundation/gestures/DragGestureDetector\.kt:[0-9]+ Missing @param tag for parameter `pointerId` in DFunction awaitHorizontalPointerSlopOrCancellation
 WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/compose/foundation/gestures/DragGestureDetector\.kt:[0-9]+ Missing @param tag for parameter `pointerType` in DFunction awaitHorizontalPointerSlopOrCancellation
 WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/compose/foundation/gestures/DragGestureDetector\.kt:[0-9]+ Missing @param tag for parameter `onPointerSlopReached` in DFunction awaitHorizontalPointerSlopOrCancellation
-WARN: \$DOCS_DIR/unzippedJvmSources/androidx/wear/watchface/complications/data/Data\.kt:[0-9]+ Missing @param tag for parameter `placeholder` in DFunction NoDataComplicationData
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/wear/watchface/complications/data/Time\.kt:[0-9]+ Missing @param tag for parameter `startInstant` in DFunction after
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/wear/watchface/complications/data/Time\.kt:[0-9]+ Missing @return tag in DFunction after
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/wear/watchface/complications/data/Time\.kt:[0-9]+ Missing @param tag for parameter `endInstant` in DFunction before
@@ -2626,9 +2598,6 @@ WARN: \$DOCS_DIR/unzippedJvmSources/androidx/wear/watchface/complications/data/T
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/wear/watchface/complications/data/Text\.kt:[0-9]+ Missing top\-level documentation in DFunction build
 WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/compose/foundation/gestures/DragGestureDetector\.kt:[0-9]+ Missing @param tag for parameter `pointerId` in DFunction awaitLongPressOrCancellation
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/wear/watchface/complications/datasource/ComplicationDataSourceService\.kt:[0-9]+ Missing @param tag for parameter `complicationData` in DFunction onComplicationData
-WARN: \$DOCS_DIR/unzippedJvmSources/androidx/wear/watchface/complications/datasource/ComplicationDataSourceService\.kt:[0-9]+ Missing @param tag for parameter `complicationInstanceId` in DFunction ComplicationRequest
-WARN: \$DOCS_DIR/unzippedJvmSources/androidx/wear/watchface/complications/datasource/ComplicationDataSourceService\.kt:[0-9]+ Missing @param tag for parameter `complicationType` in DFunction ComplicationRequest
-WARN: \$DOCS_DIR/unzippedJvmSources/androidx/wear/watchface/complications/datasource/ComplicationDataSourceService\.kt:[0-9]+ Missing @param tag for parameter `immediateResponseRequired` in DFunction ComplicationRequest
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/wear/watchface/complications/datasource/ComplicationDataSourceService\.kt:[0-9]+ Missing @param tag for parameter `complicationDataTimeline` in DFunction onComplicationDataTimeline
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/wear/watchface/complications/datasource/SuspendingComplicationDataSourceService\.kt:[0-9]+ Missing @param tag for parameter `request` in DFunction onComplicationRequest
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/wear/watchface/complications/datasource/SuspendingComplicationDataSourceService\.kt:[0-9]+ Missing @return tag in DFunction onComplicationRequest
@@ -2648,10 +2617,7 @@ WARN: \$DOCS_DIR/unzippedJvmSources/androidx/wear/widget/ConfirmationOverlay\.ja
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/wear/widget/ConfirmationOverlay\.java:[0-9]+ Missing @param tag for parameter `listener` in DFunction setOnAnimationFinishedListener
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/wear/widget/BoxInsetLayout\.java:[0-9]+ Missing top\-level documentation in DFunction LayoutParams
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/wear/widget/ConfirmationOverlay\.java:[0-9]+ Missing @param tag for parameter `type` in DFunction setType
-WARN: \$DOCS_DIR/unzippedJvmSources/androidx/wear/widget/BoxInsetLayout\.java:[0-9]+ Missing @param tag for parameter `width` in DFunction LayoutParams
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/wear/widget/ArcLayout\.java:[0-9]+ Missing @param tag for parameter `x` in DFunction isPointInsideClickArea
-WARN: \$DOCS_DIR/unzippedJvmSources/androidx/wear/widget/BoxInsetLayout\.java:[0-9]+ Missing @param tag for parameter `height` in DFunction LayoutParams
-WARN: \$DOCS_DIR/unzippedJvmSources/androidx/wear/widget/BoxInsetLayout\.java:[0-9]+ Missing @param tag for parameter `gravity` in DFunction LayoutParams
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/wear/widget/ArcLayout\.java:[0-9]+ Missing @param tag for parameter `source` in DFunction LayoutParams
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/wear/widget/BoxInsetLayout\.java:[0-9]+ Missing @param tag for parameter `boxed` in DFunction LayoutParams
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/wear/widget/ArcLayout\.java:[0-9]+ Missing @param tag for parameter `y` in DFunction isPointInsideClickArea
@@ -2755,7 +2721,6 @@ WARN: \$DOCS_DIR/unzippedJvmSources/androidx/wear/widget/drawer/WearableNavigati
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/wear/widget/drawer/WearableActionDrawerView\.java:[0-9]+ Missing @param tag for parameter `attrs` in DFunction WearableActionDrawerView
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/wear/widget/drawer/WearableActionDrawerView\.java:[0-9]+ Missing @param tag for parameter `defStyleAttr` in DFunction WearableActionDrawerView
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/wear/widget/drawer/WearableActionDrawerView\.java:[0-9]+ Missing @param tag for parameter `defStyleRes` in DFunction WearableActionDrawerView
-WARN: \$DOCS_DIR/unzippedJvmSources/androidx/web/WebContent\.kt:[0-9]+ Missing @param tag for parameter `block` in DFunction WebContent
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/web/WebContent\.kt:[0-9]+ Missing @return tag in DFunction WebContent
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/web/WebContentView\.kt:[0-9]+ Missing top\-level documentation in DFunction WebContentView
 WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/compose/foundation/gestures/DragGestureDetector\.kt:[0-9]+ Missing @param tag for parameter `onDragStart` in DFunction detectDragGestures
@@ -3600,7 +3565,6 @@ WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/compose/founda
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/webkit/PrefetchNetworkException\.java:[0-9]+ Missing top\-level documentation in DProperty NO_HTTP_RESPONSE_STATUS_CODE
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/webkit/PrefetchNetworkException\.java:[0-9]+ Missing top\-level documentation in DFunction PrefetchNetworkException
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/webkit/PrefetchNetworkException\.java:[0-9]+ Missing @param tag for parameter `error` in DFunction PrefetchNetworkException
-WARN: \$DOCS_DIR/unzippedJvmSources/androidx/webkit/PrefetchNetworkException\.java:[0-9]+ Missing @param tag for parameter `httpResponseStatusCode` in DFunction PrefetchNetworkException
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/webkit/ProxyConfig\.java:[0-9]+ Missing @param tag for parameter `proxyConfig` in DFunction Builder
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/webkit/NoVarySearchHeader\.java:[0-9]+ Missing @return tag in DFunction neverVaryExcept
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/webkit/NoVarySearchHeader\.java:[0-9]+ Missing @return tag in DFunction varyExcept
@@ -4014,18 +3978,13 @@ WARN: \$DOCS_DIR/unzippedJvmSources/androidx/xr/arcore/Depth\.kt:[0-9]+ Missing 
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/xr/arcore/Plane\.kt:[0-9]+ Missing @return tag in DFunction subscribe
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/xr/arcore/Eye\.kt:[0-9]+ Missing @return tag in DFunction right
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/xr/arcore/Hand\.kt:[0-9]+ Missing @return tag in DFunction right
-WARN: \$DOCS_DIR/unzippedJvmSources/androidx/xr/arcore/testing/TestQrCode\.kt:[0-9]+ Missing @param tag for parameter `data` in DFunction TestQrCode
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/xr/arcore/testing/TestSpatialAnnotation\.kt:[0-9]+ Missing top\-level documentation in DFunction getAlignment
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/xr/arcore/testing/TestSpatialAnnotation\.kt:[0-9]+ Missing @param tag for parameter `id` in DFunction TestSpatialAnnotation
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/xr/arcore/testing/TestSpatialAnnotation\.kt:[0-9]+ Missing top\-level documentation in DFunction getId
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/xr/arcore/testing/TestSpatialAnnotation\.kt:[0-9]+ Missing top\-level documentation in DFunction getPose
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/xr/arcore/testing/TestSpatialAnnotation\.kt:[0-9]+ Missing top\-level documentation in DFunction getQuad
-WARN: \$DOCS_DIR/unzippedJvmSources/androidx/xr/arcore/testing/TestAugmentedObject\.kt:[0-9]+ Missing @param tag for parameter `category` in DFunction TestAugmentedObject
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/xr/arcore/testing/TestPlane\.kt:[0-9]+ Missing @param tag for parameter `planeType` in DFunction TestPlane
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/xr/arcore/testing/TestPlane\.kt:[0-9]+ Missing @param tag for parameter `planeLabel` in DFunction TestPlane
-WARN: \$DOCS_DIR/unzippedJvmSources/androidx/xr/arcore/testing/TestAugmentedImage\.kt:[0-9]+ Missing @param tag for parameter `index` in DFunction TestAugmentedImage
-WARN: \$DOCS_DIR/unzippedJvmSources/androidx/xr/projected/ProjectedContext\.kt:[0-9]+ Missing @param tag for parameter `context` in DFunction createHostDeviceContext
-WARN: \$DOCS_DIR/unzippedJvmSources/androidx/xr/projected/ProjectedContext\.kt:[0-9]+ Missing @return tag in DFunction createHostDeviceContext
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/xr/projected/ProjectedDisplayController\.kt:[0-9]+ Missing @param tag for parameter `flags` in DFunction addLayoutParamsFlags
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/xr/projected/ProjectedContext\.kt:[0-9]+ Missing @return tag in DFunction createProjectedActivityOptions
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/xr/projected/ProjectedContext\.kt:[0-9]+ Missing @param tag for parameter `context` in DFunction createProjectedDeviceContext
@@ -4082,11 +4041,7 @@ WARN: \$DOCS_DIR/unzippedJvmSources/androidx/xr/runtime/math/Quaternion\.kt:[0-9
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/xr/runtime/math/Vector[0-9]+\.kt:[0-9]+ Missing @return tag in DFunction copy
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/xr/runtime/math/Quaternion\.kt:[0-9]+ Missing @param tag for parameter `other` in DFunction dot
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/xr/runtime/math/Quaternion\.kt:[0-9]+ Missing @return tag in DFunction dot
-WARN: \$DOCS_DIR/unzippedJvmSources/androidx/xr/runtime/math/Quaternion\.kt:[0-9]+ Missing @param tag for parameter `x` in DFunction Quaternion
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/xr/runtime/math/Matrix[0-9]+\.kt:[0-9]+ Missing @return tag in DFunction fromQuaternion
-WARN: \$DOCS_DIR/unzippedJvmSources/androidx/xr/runtime/math/Quaternion\.kt:[0-9]+ Missing @param tag for parameter `y` in DFunction Quaternion
-WARN: \$DOCS_DIR/unzippedJvmSources/androidx/xr/runtime/math/Quaternion\.kt:[0-9]+ Missing @param tag for parameter `z` in DFunction Quaternion
-WARN: \$DOCS_DIR/unzippedJvmSources/androidx/xr/runtime/math/Quaternion\.kt:[0-9]+ Missing @param tag for parameter `w` in DFunction Quaternion
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/xr/runtime/math/Vector[0-9]+\.kt:[0-9]+ Missing @return tag in DFunction distance
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/xr/runtime/math/Quaternion\.kt:[0-9]+ Missing @return tag in DFunction fromAxisAngle
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/xr/runtime/math/Matrix[0-9]+\.kt:[0-9]+ Missing @return tag in DFunction fromScale
@@ -4796,21 +4751,6 @@ WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/compose/materi
 WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/compose/material[0-9]+/AppBar\.kt:[0-9]+ Missing @return tag in DFunction copy
 WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/compose/material[0-9]+/FloatingActionButton\.kt:[0-9]+ Missing @return tag in DFunction animateFloatingActionButton
 WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/compose/material[0-9]+/ButtonGroup\.kt:[0-9]+ Missing @return tag in DFunction weight
-WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/compose/material[0-9]+/Typography\.kt:[0-9]+ Missing @param tag for parameter `displayLargeEmphasized` in DFunction Typography
-WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/compose/material[0-9]+/Typography\.kt:[0-9]+ Missing @param tag for parameter `displayMediumEmphasized` in DFunction Typography
-WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/compose/material[0-9]+/Typography\.kt:[0-9]+ Missing @param tag for parameter `displaySmallEmphasized` in DFunction Typography
-WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/compose/material[0-9]+/Typography\.kt:[0-9]+ Missing @param tag for parameter `headlineLargeEmphasized` in DFunction Typography
-WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/compose/material[0-9]+/Typography\.kt:[0-9]+ Missing @param tag for parameter `headlineMediumEmphasized` in DFunction Typography
-WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/compose/material[0-9]+/Typography\.kt:[0-9]+ Missing @param tag for parameter `headlineSmallEmphasized` in DFunction Typography
-WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/compose/material[0-9]+/Typography\.kt:[0-9]+ Missing @param tag for parameter `titleLargeEmphasized` in DFunction Typography
-WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/compose/material[0-9]+/Typography\.kt:[0-9]+ Missing @param tag for parameter `titleMediumEmphasized` in DFunction Typography
-WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/compose/material[0-9]+/Typography\.kt:[0-9]+ Missing @param tag for parameter `titleSmallEmphasized` in DFunction Typography
-WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/compose/material[0-9]+/Typography\.kt:[0-9]+ Missing @param tag for parameter `bodyLargeEmphasized` in DFunction Typography
-WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/compose/material[0-9]+/Typography\.kt:[0-9]+ Missing @param tag for parameter `bodyMediumEmphasized` in DFunction Typography
-WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/compose/material[0-9]+/Typography\.kt:[0-9]+ Missing @param tag for parameter `bodySmallEmphasized` in DFunction Typography
-WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/compose/material[0-9]+/Typography\.kt:[0-9]+ Missing @param tag for parameter `labelLargeEmphasized` in DFunction Typography
-WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/compose/material[0-9]+/Typography\.kt:[0-9]+ Missing @param tag for parameter `labelMediumEmphasized` in DFunction Typography
-WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/compose/material[0-9]+/Typography\.kt:[0-9]+ Missing @param tag for parameter `labelSmallEmphasized` in DFunction Typography
 WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/compose/material[0-9]+/Typography\.kt:[0-9]+ Missing @param tag for parameter `displayLarge` in DFunction copy
 WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/compose/material[0-9]+/Typography\.kt:[0-9]+ Missing @param tag for parameter `displayMedium` in DFunction copy
 WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/compose/material[0-9]+/Typography\.kt:[0-9]+ Missing @param tag for parameter `displaySmall` in DFunction copy
@@ -5023,10 +4963,7 @@ WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/compose/materi
 WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/compose/material[0-9]+/Menu\.kt:[0-9]+ Missing @param tag for parameter `selectedShape` in DFunction copy
 WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/compose/material[0-9]+/MenuDefaults\.kt:[0-9]+ Missing @return tag in DFunction rememberDropdownMenuPopupPositionProvider
 WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/compose/material[0-9]+/MenuDefaults\.kt:[0-9]+ Missing @return tag in DFunction selectableItemColors
-WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/compose/material[0-9]+/ModalBottomSheet\.kt:[0-9]+ Missing top\-level documentation in DProperty shouldDismissOnBackPress
-WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/compose/material[0-9]+/ModalBottomSheet\.kt:[0-9]+ Missing top\-level documentation in DProperty shouldDismissOnClickOutside
 WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/compose/material[0-9]+/MenuDefaults\.kt:[0-9]+ Missing @return tag in DFunction selectableItemVibrantColors
-WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/compose/material[0-9]+/WideNavigationRail\.kt:[0-9]+ Missing top\-level documentation in DProperty shouldDismissOnBackPress
 WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/compose/material[0-9]+/Tooltip\.kt:[0-9]+ Missing top\-level documentation in DClass TooltipAnchorPosition
 WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/compose/material[0-9]+/WideNavigationRail\.kt:[0-9]+ Missing @param tag for parameter `railExpanded` in DFunction iconPositionFor
 WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/compose/material[0-9]+/WideNavigationRail\.kt:[0-9]+ Missing @return tag in DFunction iconPositionFor
@@ -8413,23 +8350,17 @@ WARN: \$DOCS_DIR/unzippedMultiplatformSources/iosMain/androidx/ink/brush/BrushEx
 WARN: \$DOCS_DIR/unzippedMultiplatformSources/iosMain/androidx/ink/brush/BrushExtensions\.ios\.kt:[0-9]+ Missing @param tag for parameter `size` in DFunction copyWithUiColor
 WARN: \$DOCS_DIR/unzippedMultiplatformSources/iosMain/androidx/ink/brush/BrushExtensions\.ios\.kt:[0-9]+ Missing @param tag for parameter `epsilon` in DFunction copyWithUiColor
 WARN: \$DOCS_DIR/unzippedMultiplatformSources/iosMain/androidx/ink/brush/BrushExtensions\.ios\.kt:[0-9]+ Missing @return tag in DFunction copyWithUiColor
-WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/ink/brush/BrushPaint\.kt:[0-9]+ Missing top\-level documentation in DProperty selfOverlap
 WARN: \$DOCS_DIR/unzippedMultiplatformSources/androidMain/androidx/ink/brush/compose/BrushExtensions\.android\.kt:[0-9]+ Missing @param tag for parameter `family` in DFunction createWithComposeColor
 WARN: \$DOCS_DIR/unzippedMultiplatformSources/androidMain/androidx/ink/brush/compose/BrushExtensions\.android\.kt:[0-9]+ Missing @param tag for parameter `color` in DFunction createWithComposeColor
 WARN: \$DOCS_DIR/unzippedMultiplatformSources/androidMain/androidx/ink/brush/compose/BrushExtensions\.android\.kt:[0-9]+ Missing @param tag for parameter `size` in DFunction createWithComposeColor
 WARN: \$DOCS_DIR/unzippedMultiplatformSources/androidMain/androidx/ink/brush/compose/BrushExtensions\.android\.kt:[0-9]+ Missing @param tag for parameter `epsilon` in DFunction createWithComposeColor
 WARN: \$DOCS_DIR/unzippedMultiplatformSources/androidMain/androidx/ink/brush/compose/BrushExtensions\.android\.kt:[0-9]+ Missing @return tag in DFunction createWithComposeColor
 WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/ink/brush/Brush\.kt:[0-9]+ Missing top\-level documentation in DProperty family
-WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/ink/brush/BrushPaint\.kt:[0-9]+ Missing top\-level documentation in DProperty animationColumns
 WARN: \$DOCS_DIR/unzippedMultiplatformSources/iosMain/androidx/ink/brush/BrushExtensions\.ios\.kt:[0-9]+ Missing @param tag for parameter `family` in DFunction createWithUiColor
 WARN: \$DOCS_DIR/unzippedMultiplatformSources/iosMain/androidx/ink/brush/BrushExtensions\.ios\.kt:[0-9]+ Missing @param tag for parameter `color` in DFunction createWithUiColor
 WARN: \$DOCS_DIR/unzippedMultiplatformSources/iosMain/androidx/ink/brush/BrushExtensions\.ios\.kt:[0-9]+ Missing @param tag for parameter `size` in DFunction createWithUiColor
 WARN: \$DOCS_DIR/unzippedMultiplatformSources/iosMain/androidx/ink/brush/BrushExtensions\.ios\.kt:[0-9]+ Missing @param tag for parameter `epsilon` in DFunction createWithUiColor
 WARN: \$DOCS_DIR/unzippedMultiplatformSources/iosMain/androidx/ink/brush/BrushExtensions\.ios\.kt:[0-9]+ Missing @return tag in DFunction createWithUiColor
-WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/ink/brush/BrushPaint\.kt:[0-9]+ Missing top\-level documentation in DProperty animationDurationMillis
-WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/ink/brush/BrushPaint\.kt:[0-9]+ Missing top\-level documentation in DProperty animationFrames
-WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/ink/brush/BrushPaint\.kt:[0-9]+ Missing top\-level documentation in DProperty animationRepeatMode
-WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/ink/brush/BrushPaint\.kt:[0-9]+ Missing top\-level documentation in DProperty animationRows
 WARN: \$DOCS_DIR/unzippedMultiplatformSources/iosMain/androidx/ink/storage/IosBrushFamilyExtensions\.ios\.kt:[0-9]+ Missing @param tag for parameter `input` in DFunction decode
 WARN: \$DOCS_DIR/unzippedMultiplatformSources/iosMain/androidx/ink/storage/IosBrushFamilyExtensions\.ios\.kt:[0-9]+ Missing @param tag for parameter `onDecodeTexture` in DFunction decode
 WARN: \$DOCS_DIR/unzippedMultiplatformSources/iosMain/androidx/ink/storage/IosBrushFamilyExtensions\.ios\.kt:[0-9]+ Missing @return tag in DFunction decode
@@ -8442,7 +8373,6 @@ WARN: \$DOCS_DIR/unzippedMultiplatformSources/androidMain/androidx/ink/brush/com
 WARN: \$DOCS_DIR/unzippedMultiplatformSources/androidMain/androidx/ink/brush/compose/BrushExtensions\.android\.kt:[0-9]+ Missing @param tag for parameter `size` in DFunction copyWithComposeColor
 WARN: \$DOCS_DIR/unzippedMultiplatformSources/androidMain/androidx/ink/brush/compose/BrushExtensions\.android\.kt:[0-9]+ Missing @param tag for parameter `epsilon` in DFunction copyWithComposeColor
 WARN: \$DOCS_DIR/unzippedMultiplatformSources/androidMain/androidx/ink/brush/compose/BrushExtensions\.android\.kt:[0-9]+ Missing @return tag in DFunction copyWithComposeColor
-WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/ink/brush/behavior/ResponseNode\.kt:[0-9]+ Missing top\-level documentation in DProperty responseCurve
 WARN: \$DOCS_DIR/unzippedMultiplatformSources/androidMain/androidx/ink/brush/compose/BrushExtensions\.android\.kt:[0-9]+ Missing @param tag for parameter `color` in DFunction setComposeColor
 WARN: \$DOCS_DIR/unzippedMultiplatformSources/androidMain/androidx/ink/brush/compose/BrushExtensions\.android\.kt:[0-9]+ Missing @return tag in DFunction setComposeColor
 WARN: \$DOCS_DIR/unzippedMultiplatformSources/iosMain/androidx/ink/geometry/AffineTransformExtensions\.ios\.kt:[0-9]+ Missing @param tag for parameter `transform` in DFunction from
@@ -9703,7 +9633,6 @@ WARN: \$DOCS_DIR/unzippedJvmSources/androidx/xr/compose/subspace/media/Spatializ
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/xr/compose/subspace/media/SpatializedAudioOutput\.kt:[0-9]+ Missing @param tag for parameter `session` in DFunction SoundFieldExoplayerAudioOutput
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/xr/compose/subspace/media/SpatializedAudioOutput\.kt:[0-9]+ Missing @param tag for parameter `session` in DFunction PointSourceExoplayerAudioOutput
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/xr/compose/subspace/media/SpatializedAudioOutput\.kt:[0-9]+ Missing @param tag for parameter `soundFieldAttributes` in DFunction SoundFieldExoplayerAudioOutput
-WARN: \$DOCS_DIR/unzippedJvmSources/androidx/xr/compose/subspace/media/SpatializedAudioOutput\.kt:[0-9]+ Missing @param tag for parameter `params` in DFunction PointSourceExoplayerAudioOutput
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/xr/compose/subspace/node/SubspaceMeasuredSizeAwareModifierNode\.kt:[0-9]+ Missing @param tag for parameter `size` in DFunction onRemeasured
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/xr/compose/subspace/semantics/SubspaceSemanticsConfiguration\.kt:[0-9]+ Missing @param tag for parameter `key` in DFunction getOrElse
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/xr/compose/subspace/semantics/SubspaceSemanticsConfiguration\.kt:[0-9]+ Missing @param tag for parameter `defaultValue` in DFunction getOrElse
@@ -9916,11 +9845,9 @@ WARN: \$DOCS_DIR/unzippedJvmSources/androidx/appcompat/app/AppCompatViewInflater
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/appcompat/app/AppCompatViewInflater\.java:[0-9]+ Missing @return tag in DFunction createAutoCompleteTextView
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/appcompat/app/ActionBarDrawerToggle\.java:[0-9]+ Missing top\-level documentation in DInterface Delegate
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/appcompat/app/ActionBar\.java:[0-9]+ Missing top\-level documentation in DFunction LayoutParams
-WARN: \$DOCS_DIR/unzippedJvmSources/androidx/appcompat/app/ActionBar\.java:[0-9]+ Missing @param tag for parameter `gravity` in DFunction LayoutParams
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/appcompat/app/AppCompatViewInflater\.java:[0-9]+ Missing top\-level documentation in DFunction createButton
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/appcompat/app/AppCompatViewInflater\.java:[0-9]+ Missing @param tag for parameter `context` in DFunction createButton
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/appcompat/app/AppCompatViewInflater\.java:[0-9]+ Missing @param tag for parameter `attrs` in DFunction createButton
-WARN: \$DOCS_DIR/unzippedJvmSources/androidx/appcompat/app/ActionBar\.java:[0-9]+ Missing @param tag for parameter `source` in DFunction LayoutParams
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/appcompat/app/AppCompatViewInflater\.java:[0-9]+ Missing @return tag in DFunction createButton
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/appcompat/app/AppCompatViewInflater\.java:[0-9]+ Missing top\-level documentation in DFunction createCheckBox
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/appcompat/app/AlertDialog\.java:[0-9]+ Missing top\-level documentation in DFunction AlertDialog
@@ -9933,8 +9860,6 @@ WARN: \$DOCS_DIR/unzippedJvmSources/androidx/appcompat/app/AppCompatViewInflater
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/appcompat/app/AppCompatViewInflater\.java:[0-9]+ Missing @return tag in DFunction createCheckBox
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/appcompat/app/AppCompatDialog\.java:[0-9]+ Missing top\-level documentation in DFunction AppCompatDialog
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/appcompat/app/AppCompatDialog\.java:[0-9]+ Missing @param tag for parameter `context` in DFunction AppCompatDialog
-WARN: \$DOCS_DIR/unzippedJvmSources/androidx/appcompat/app/ActionBar\.java:[0-9]+ Missing @param tag for parameter `c` in DFunction LayoutParams
-WARN: \$DOCS_DIR/unzippedJvmSources/androidx/appcompat/app/ActionBar\.java:[0-9]+ Missing @param tag for parameter `attrs` in DFunction LayoutParams
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/appcompat/app/AppCompatDialogFragment\.java:[0-9]+ Missing top\-level documentation in DFunction AppCompatDialogFragment
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/appcompat/app/AppCompatDialog\.java:[0-9]+ Missing @param tag for parameter `cancelable` in DFunction AppCompatDialog
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/appcompat/app/AppCompatDialogFragment\.java:[0-9]+ Missing @param tag for parameter `contentLayoutId` in DFunction AppCompatDialogFragment
@@ -9944,9 +9869,7 @@ WARN: \$DOCS_DIR/unzippedJvmSources/androidx/appcompat/app/AppCompatViewInflater
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/appcompat/app/AppCompatViewInflater\.java:[0-9]+ Missing @param tag for parameter `context` in DFunction createCheckedTextView
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/appcompat/app/AppCompatViewInflater\.java:[0-9]+ Missing @param tag for parameter `attrs` in DFunction createCheckedTextView
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/appcompat/app/AppCompatDialog\.java:[0-9]+ Missing @param tag for parameter `theme` in DFunction AppCompatDialog
-WARN: \$DOCS_DIR/unzippedJvmSources/androidx/appcompat/app/ActionBar\.java:[0-9]+ Missing @param tag for parameter `width` in DFunction LayoutParams
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/appcompat/app/AppCompatViewInflater\.java:[0-9]+ Missing @return tag in DFunction createCheckedTextView
-WARN: \$DOCS_DIR/unzippedJvmSources/androidx/appcompat/app/ActionBar\.java:[0-9]+ Missing @param tag for parameter `height` in DFunction LayoutParams
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/appcompat/app/AppCompatDelegate\.java:[0-9]+ Missing @param tag for parameter `context` in DFunction attachBaseContext[0-9]+
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/appcompat/app/AppCompatDelegate\.java:[0-9]+ Missing @return tag in DFunction attachBaseContext[0-9]+
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/appcompat/app/AppCompatViewInflater\.java:[0-9]+ Missing top\-level documentation in DFunction createEditText
@@ -10055,23 +9978,13 @@ WARN: \$DOCS_DIR/unzippedJvmSources/androidx/appcompat/widget/ThemedSpinnerAdapt
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/appcompat/widget/ThemedSpinnerAdapter\.java:[0-9]+ Missing @param tag for parameter `context` in DFunction Helper
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/appcompat/widget/Toolbar\.java:[0-9]+ Missing top\-level documentation in DFunction LayoutParams
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/appcompat/widget/Toolbar\.java:[0-9]+ Missing @param tag for parameter `superState` in DFunction SavedState
-WARN: \$DOCS_DIR/unzippedJvmSources/androidx/appcompat/widget/Toolbar\.java:[0-9]+ Missing @param tag for parameter `gravity` in DFunction LayoutParams
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/appcompat/widget/Toolbar\.java:[0-9]+ Missing @param tag for parameter `loader` in DFunction SavedState
-WARN: \$DOCS_DIR/unzippedJvmSources/androidx/appcompat/widget/Toolbar\.java:[0-9]+ Missing @param tag for parameter `source` in DFunction LayoutParams
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/appcompat/widget/Toolbar\.java:[0-9]+ Missing top\-level documentation in DClass SavedState
-WARN: \$DOCS_DIR/unzippedJvmSources/androidx/appcompat/widget/Toolbar\.java:[0-9]+ Missing @param tag for parameter `c` in DFunction LayoutParams
-WARN: \$DOCS_DIR/unzippedJvmSources/androidx/appcompat/widget/Toolbar\.java:[0-9]+ Missing @param tag for parameter `attrs` in DFunction LayoutParams
-WARN: \$DOCS_DIR/unzippedJvmSources/androidx/appcompat/widget/Toolbar\.java:[0-9]+ Missing @param tag for parameter `width` in DFunction LayoutParams
-WARN: \$DOCS_DIR/unzippedJvmSources/androidx/appcompat/widget/Toolbar\.java:[0-9]+ Missing @param tag for parameter `height` in DFunction LayoutParams
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/appcompat/widget/ActionMenuView\.java:[0-9]+ Missing top\-level documentation in DClass LayoutParams
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/appcompat/widget/LinearLayoutCompat\.java:[0-9]+ Missing top\-level documentation in DFunction LayoutParams
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/appcompat/widget/SearchView\.java:[0-9]+ Missing top\-level documentation in DInterface OnCloseListener
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/appcompat/widget/LinearLayoutCompat\.java:[0-9]+ Missing @param tag for parameter `p` in DFunction LayoutParams
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/appcompat/widget/LinearLayoutCompat\.java:[0-9]+ Missing @param tag for parameter `source` in DFunction LayoutParams
-WARN: \$DOCS_DIR/unzippedJvmSources/androidx/appcompat/widget/LinearLayoutCompat\.java:[0-9]+ Missing @param tag for parameter `c` in DFunction LayoutParams
-WARN: \$DOCS_DIR/unzippedJvmSources/androidx/appcompat/widget/LinearLayoutCompat\.java:[0-9]+ Missing @param tag for parameter `attrs` in DFunction LayoutParams
-WARN: \$DOCS_DIR/unzippedJvmSources/androidx/appcompat/widget/LinearLayoutCompat\.java:[0-9]+ Missing @param tag for parameter `width` in DFunction LayoutParams
-WARN: \$DOCS_DIR/unzippedJvmSources/androidx/appcompat/widget/LinearLayoutCompat\.java:[0-9]+ Missing @param tag for parameter `height` in DFunction LayoutParams
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/appcompat/widget/ListPopupWindow\.java:[0-9]+ Missing @param tag for parameter `mode` in DFunction setInputMethodMode
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/appcompat/widget/AppCompatRatingBar\.java:[0-9]+ Missing top\-level documentation in DFunction AppCompatRatingBar
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/appcompat/widget/AppCompatRatingBar\.java:[0-9]+ Missing @param tag for parameter `context` in DFunction AppCompatRatingBar
@@ -10263,13 +10176,10 @@ WARN: \$DOCS_DIR/unzippedJvmSources/androidx/appsearch/ast/operators/AndNode\.ja
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/appsearch/ast/operators/OrNode\.java:[0-9]+ Missing @param tag for parameter `node` in DFunction removeChild
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/appsearch/ast/query/GetSearchStringParameterNode\.java:[0-9]+ Missing @param tag for parameter `searchStringIndex` in DFunction GetSearchStringParameterNode
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/appsearch/ast/query/PropertyDefinedNode\.java:[0-9]+ Missing @param tag for parameter `propertyPath` in DFunction PropertyDefinedNode
-WARN: \$DOCS_DIR/unzippedJvmSources/androidx/appsearch/ast/query/SemanticSearchNode\.java:[0-9]+ Missing @param tag for parameter `vectorIndex` in DFunction SemanticSearchNode
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/appsearch/ast/query/SearchNode\.java:[0-9]+ Missing @param tag for parameter `propertyPath` in DFunction addPropertyPath
-WARN: \$DOCS_DIR/unzippedJvmSources/androidx/appsearch/ast/query/SemanticSearchNode\.java:[0-9]+ Missing @param tag for parameter `lowerBound` in DFunction SemanticSearchNode
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/appsearch/ast/query/GetSearchStringParameterNode\.java:[0-9]+ Missing @param tag for parameter `searchStringIndex` in DFunction setSearchStringIndex
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/appsearch/ast/query/PropertyDefinedNode\.java:[0-9]+ Missing @param tag for parameter `property` in DFunction setPropertyPath
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/appsearch/ast/query/HasPropertyNode\.java:[0-9]+ Missing @param tag for parameter `property` in DFunction setPropertyPath
-WARN: \$DOCS_DIR/unzippedJvmSources/androidx/appsearch/ast/query/SemanticSearchNode\.java:[0-9]+ Missing @param tag for parameter `upperBound` in DFunction SemanticSearchNode
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/appsearch/ast/query/SearchNode\.java:[0-9]+ Missing @param tag for parameter `childNode` in DFunction setChild
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/appsearch/ast/query/SemanticSearchNode\.java:[0-9]+ Missing @param tag for parameter `vectorIndex` in DFunction setVectorIndex
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/appsearch/ast/query/SearchNode\.java:[0-9]+ Missing @param tag for parameter `properties` in DFunction setPropertyPaths
@@ -16276,10 +16186,7 @@ WARN: \$DOCS_DIR/unzippedJvmSources/androidx/core/app/NotificationCompat\.java:[
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/core/app/NotificationCompat\.java:[0-9]+ Missing @param tag for parameter `notification` in DFunction getAllowSystemGeneratedContextualActions
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/core/app/NotificationCompat\.java:[0-9]+ Missing @return tag in DFunction setSummaryText
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/core/app/NotificationCompat\.java:[0-9]+ Missing @return tag in DFunction getAllowSystemGeneratedContextualActions
-WARN: \$DOCS_DIR/unzippedJvmSources/androidx/core/app/NotificationCompat\.java:[0-9]+ Missing @param tag for parameter `value` in DFunction FixedFloat
-WARN: \$DOCS_DIR/unzippedJvmSources/androidx/core/app/NotificationCompat\.java:[0-9]+ Missing @param tag for parameter `icon` in DFunction Action
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/core/app/NotificationCompat\.java:[0-9]+ Missing @param tag for parameter `suppress` in DFunction setSuppressShowOverApps
-WARN: \$DOCS_DIR/unzippedJvmSources/androidx/core/app/NotificationCompat\.java:[0-9]+ Missing @param tag for parameter `title` in DFunction Action
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/core/app/NotificationCompat\.java:[0-9]+ Missing @return tag in DFunction setSuppressShowOverApps
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/core/app/NotificationCompat\.java:[0-9]+ Missing @param tag for parameter `value` in DFunction FixedTime
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/core/app/NotificationCompat\.java:[0-9]+ Missing @param tag for parameter `intent` in DFunction Action
@@ -16292,7 +16199,6 @@ WARN: \$DOCS_DIR/unzippedJvmSources/androidx/core/app/NotificationCompat\.java:[
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/core/app/NotificationCompat\.java:[0-9]+ Missing @param tag for parameter `value` in DFunction FixedDate
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/core/app/NotificationCompat\.java:[0-9]+ Missing @param tag for parameter `notification` in DFunction getBadgeIconType
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/core/app/NotificationCompat\.java:[0-9]+ Missing @return tag in DFunction getBadgeIconType
-WARN: \$DOCS_DIR/unzippedJvmSources/androidx/core/app/NotificationCompat\.java:[0-9]+ Missing @param tag for parameter `value` in DFunction FixedText
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/core/app/NotificationCompat\.java:[0-9]+ Missing top\-level documentation in DClass Message
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/core/app/NotificationCompat\.java:[0-9]+ Missing @param tag for parameter `availableOffline` in DFunction setAvailableOffline
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/core/app/NotificationCompat\.java:[0-9]+ Missing @return tag in DFunction forOngoingCall
@@ -16324,7 +16230,6 @@ WARN: \$DOCS_DIR/unzippedJvmSources/androidx/core/app/ActivityOptionsCompat\.jav
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/core/app/NotificationCompat\.java:[0-9]+ Missing @param tag for parameter `verificationText` in DFunction setVerificationText
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/core/app/NotificationCompat\.java:[0-9]+ Missing @return tag in DFunction setVerificationText
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/core/app/NotificationCompat\.java:[0-9]+ Missing @param tag for parameter `notification` in DFunction getGroup
-WARN: \$DOCS_DIR/unzippedJvmSources/androidx/core/app/NotificationCompat\.java:[0-9]+ Missing @param tag for parameter `value` in DFunction FixedInt
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/core/app/ActivityOptionsCompat\.java:[0-9]+ Missing @param tag for parameter `otherOptions` in DFunction update
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/core/app/NotificationCompat\.java:[0-9]+ Missing @return tag in DFunction getGroup
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/core/app/NotificationCompat\.java:[0-9]+ Missing @param tag for parameter `notification` in DFunction getGroupAlertBehavior
@@ -16371,7 +16276,6 @@ WARN: \$DOCS_DIR/unzippedJvmSources/androidx/core/app/NotificationCompat\.java:[
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/core/app/NotificationCompat\.java:[0-9]+ Missing @return tag in DFunction getSubText
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/core/app/NotificationCompat\.java:[0-9]+ Missing @param tag for parameter `notification` in DFunction getTimeoutAfter
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/core/app/NotificationCompat\.java:[0-9]+ Missing @return tag in DFunction getTimeoutAfter
-WARN: \$DOCS_DIR/unzippedJvmSources/androidx/core/app/NotificationCompat\.java:[0-9]+ Missing @param tag for parameter `context` in DFunction Builder
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/core/app/NotificationCompat\.java:[0-9]+ Missing @param tag for parameter `notification` in DFunction getUsesChronometer
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/core/app/NotificationCompat\.java:[0-9]+ Missing @return tag in DFunction getUsesChronometer
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/core/app/NotificationCompat\.java:[0-9]+ Missing @param tag for parameter `notification` in DFunction Builder
@@ -17130,14 +17034,6 @@ WARN: \$DOCS_DIR/unzippedJvmSources/androidx/core/telecom/CallControlResult\.kt:
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/core/telecom/CallException\.kt:[0-9]+ Missing @param tag for parameter `code` in DFunction CallException
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/core/telecom/CallException\.kt:[0-9]+ Missing top\-level documentation in DFunction getCode
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/core/telecom/CallsManager\.kt:[0-9]+ Missing @param tag for parameter `context` in DFunction CallsManager
-WARN: \$DOCS_DIR/unzippedJvmSources/androidx/core/telecom/CallAttributesCompat\.kt:[0-9]+ Missing @param tag for parameter `displayName` in DFunction CallAttributesCompat
-WARN: \$DOCS_DIR/unzippedJvmSources/androidx/core/telecom/CallAttributesCompat\.kt:[0-9]+ Missing @param tag for parameter `address` in DFunction CallAttributesCompat
-WARN: \$DOCS_DIR/unzippedJvmSources/androidx/core/telecom/CallAttributesCompat\.kt:[0-9]+ Missing @param tag for parameter `direction` in DFunction CallAttributesCompat
-WARN: \$DOCS_DIR/unzippedJvmSources/androidx/core/telecom/CallAttributesCompat\.kt:[0-9]+ Missing @param tag for parameter `callType` in DFunction CallAttributesCompat
-WARN: \$DOCS_DIR/unzippedJvmSources/androidx/core/telecom/CallAttributesCompat\.kt:[0-9]+ Missing @param tag for parameter `callCapabilities` in DFunction CallAttributesCompat
-WARN: \$DOCS_DIR/unzippedJvmSources/androidx/core/telecom/CallAttributesCompat\.kt:[0-9]+ Missing @param tag for parameter `preferredStartingCallEndpoint` in DFunction CallAttributesCompat
-WARN: \$DOCS_DIR/unzippedJvmSources/androidx/core/telecom/CallAttributesCompat\.kt:[0-9]+ Missing @param tag for parameter `isLogExcluded` in DFunction CallAttributesCompat
-WARN: \$DOCS_DIR/unzippedJvmSources/androidx/core/telecom/CallAttributesCompat\.kt:[0-9]+ Missing @param tag for parameter `contactUri` in DFunction CallAttributesCompat
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/core/telephony/SubscriptionManagerCompat\.java:[0-9]+ Missing @param tag for parameter `subId` in DFunction getSlotIndex
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/core/telephony/SubscriptionManagerCompat\.java:[0-9]+ Missing @return tag in DFunction getSlotIndex
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/core/telephony/TelephonyManagerCompat\.java:[0-9]+ Missing @param tag for parameter `telephonyManager` in DFunction getImei
@@ -17305,8 +17201,6 @@ WARN: \$DOCS_DIR/unzippedJvmSources/androidx/core/util/SparseIntArray\.kt:[0-9]+
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/core/util/SparseIntArray\.kt:[0-9]+ Missing @return tag in DFunction containsValue
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/core/util/SparseLongArray\.kt:[0-9]+ Missing @param tag for parameter `value` in DFunction containsValue
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/core/util/SparseLongArray\.kt:[0-9]+ Missing @return tag in DFunction containsValue
-WARN: \$DOCS_DIR/unzippedJvmSources/androidx/core/util/Pair\.java:[0-9]+ Missing top\-level documentation in DProperty first
-WARN: \$DOCS_DIR/unzippedJvmSources/androidx/core/util/Pair\.java:[0-9]+ Missing top\-level documentation in DProperty second
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/core/util/SparseArray\.kt:[0-9]+ Missing @param tag for parameter `value` in DFunction containsValue
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/core/util/SparseArray\.kt:[0-9]+ Missing @return tag in DFunction containsValue
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/core/util/SparseArray\.kt:[0-9]+ Missing @param tag for parameter `action` in DFunction forEach
@@ -17363,7 +17257,6 @@ WARN: \$DOCS_DIR/unzippedJvmSources/androidx/core/util/SparseLongArray\.kt:[0-9]
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/core/util/SparseLongArray\.kt:[0-9]+ Missing @param tag for parameter `value` in DFunction remove
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/core/util/SparseLongArray\.kt:[0-9]+ Missing @return tag in DFunction remove
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/core/uwb/UwbAddress\.kt:[0-9]+ Missing top\-level documentation in DFunction UwbAddress
-WARN: \$DOCS_DIR/unzippedJvmSources/androidx/core/uwb/UwbAddress\.kt:[0-9]+ Missing @param tag for parameter `address` in DFunction UwbAddress
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/core/uwb/UwbControllerSessionScope\.kt:[0-9]+ Missing @param tag for parameter `address` in DFunction addControlee
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/core/uwb/SensorFusionResult\.kt:[0-9]+ Missing @param tag for parameter `reason` in DFunction ImpreciseEstimate
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/core/uwb/UwbControllerSessionScope\.kt:[0-9]+ Missing @param tag for parameter `parameters` in DFunction addControlee
@@ -17557,7 +17450,6 @@ WARN: \$DOCS_DIR/unzippedJvmSources/androidx/core/view/accessibility/Accessibili
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/core/view/accessibility/AccessibilityNodeInfoCompat\.java:[0-9]+ Missing @return tag in DFunction wrap
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/core/view/inputmethod/EditorInfoCompat\.java:[0-9]+ Missing @return tag in DFunction isStylusHandwritingEnabled
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/core/view/insets/ProtectionLayout\.java:[0-9]+ Missing top\-level documentation in DFunction ProtectionLayout
-WARN: \$DOCS_DIR/unzippedJvmSources/androidx/core/view/insets/ProtectionLayout\.java:[0-9]+ Missing @param tag for parameter `context` in DFunction ProtectionLayout
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/core/view/insets/ProtectionLayout\.java:[0-9]+ Missing @param tag for parameter `attrs` in DFunction ProtectionLayout
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/core/view/insets/ProtectionLayout\.java:[0-9]+ Missing @param tag for parameter `defStyleAttr` in DFunction ProtectionLayout
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/core/view/insets/ProtectionLayout\.java:[0-9]+ Missing @param tag for parameter `defStyleRes` in DFunction ProtectionLayout
@@ -17816,14 +17708,9 @@ WARN: \$DOCS_DIR/unzippedJvmSources/androidx/customview/view/AbsSavedState\.java
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/customview/view/AbsSavedState\.java:[0-9]+ Missing top\-level documentation in DFunction getSuperState
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/customview/widget/ExploreByTouchHelper\.java:[0-9]+ Missing @param tag for parameter `event` in DFunction dispatchKeyEvent
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/customview/widget/ExploreByTouchHelper\.java:[0-9]+ Missing @return tag in DFunction dispatchKeyEvent
-WARN: \$DOCS_DIR/unzippedJvmSources/androidx/customview/widget/ExploreByTouchHelper\.java:[0-9]+ Missing top\-level documentation in DFunction getAccessibilityFocusedVirtualViewId
-WARN: \$DOCS_DIR/unzippedJvmSources/androidx/customview/widget/ExploreByTouchHelper\.java:[0-9]+ Missing top\-level documentation in DFunction getKeyboardFocusedVirtualViewId
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/customview/widget/ExploreByTouchHelper\.java:[0-9]+ Missing @param tag for parameter `gainFocus` in DFunction onFocusChanged
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/customview/widget/ExploreByTouchHelper\.java:[0-9]+ Missing @param tag for parameter `direction` in DFunction onFocusChanged
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/customview/widget/ExploreByTouchHelper\.java:[0-9]+ Missing @param tag for parameter `previouslyFocusedRect` in DFunction onFocusChanged
-WARN: \$DOCS_DIR/unzippedJvmSources/androidx/customview/widget/ViewDragHelper\.java:[0-9]+ Missing top\-level documentation in DFunction getActivePointerId
-WARN: \$DOCS_DIR/unzippedJvmSources/androidx/customview/widget/ViewDragHelper\.java:[0-9]+ Missing top\-level documentation in DFunction getCapturedView
-WARN: \$DOCS_DIR/unzippedJvmSources/androidx/customview/widget/ViewDragHelper\.java:[0-9]+ Missing top\-level documentation in DFunction getTouchSlop
 WARN: \$DOCS_DIR/unzippedMultiplatformSources/androidMain/androidx/datastore/DataStoreFile\.android\.kt:[0-9]+ Missing @param tag for parameter `fileName` in DFunction dataStoreFile
 WARN: \$DOCS_DIR/unzippedMultiplatformSources/androidMain/androidx/datastore/DataStoreFile\.android\.kt:[0-9]+ Missing @return tag in DFunction dataStoreFile
 WARN: \$DOCS_DIR/unzippedMultiplatformSources/androidMain/androidx/datastore/core/DeviceProtectedDataStoreFile\.android\.kt:[0-9]+ Missing @param tag for parameter `fileName` in DFunction deviceProtectedDataStoreFile
@@ -18798,8 +18685,6 @@ WARN: \$DOCS_DIR/unzippedMultiplatformSources/androidMain/androidx/ink/brush/Bru
 WARN: \$DOCS_DIR/unzippedMultiplatformSources/androidMain/androidx/ink/brush/BrushExtensions\.android\.kt:[0-9]+ Missing @param tag for parameter `epsilon` in DFunction copyWithAndroidColor
 WARN: \$DOCS_DIR/unzippedMultiplatformSources/androidMain/androidx/ink/brush/BrushExtensions\.android\.kt:[0-9]+ Missing @return tag in DFunction copyWithAndroidColor
 WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/ink/brush/BrushBehavior\.kt:[0-9]+ Missing @param tag for parameter `terminalNode` in DFunction BrushBehavior
-WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/ink/brush/BrushBehavior\.kt:[0-9]+ Missing @param tag for parameter `developerComment` in DFunction BrushBehavior
-WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/ink/brush/BrushBehavior\.kt:[0-9]+ Missing @param tag for parameter `terminalNodes` in DFunction BrushBehavior
 WARN: \$DOCS_DIR/unzippedMultiplatformSources/androidMain/androidx/ink/brush/BrushExtensions\.android\.kt:[0-9]+ Missing @param tag for parameter `family` in DFunction createWithAndroidColor
 WARN: \$DOCS_DIR/unzippedMultiplatformSources/androidMain/androidx/ink/brush/BrushExtensions\.android\.kt:[0-9]+ Missing @param tag for parameter `color` in DFunction createWithAndroidColor
 WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/ink/brush/Brush\.kt:[0-9]+ Missing @param tag for parameter `family` in DFunction createWithColorIntArgb
@@ -18818,9 +18703,6 @@ WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/ink/brush/Brus
 WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/ink/brush/Brush\.kt:[0-9]+ Missing @param tag for parameter `epsilon` in DFunction createWithColorLong
 WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/ink/brush/Brush\.kt:[0-9]+ Missing @return tag in DFunction createWithColorLong
 WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/ink/brush/Brush\.kt:[0-9]+ Missing @param tag for parameter `family` in DFunction Brush
-WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/ink/brush/Brush\.kt:[0-9]+ Missing @param tag for parameter `size` in DFunction Brush
-WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/ink/brush/Brush\.kt:[0-9]+ Missing @param tag for parameter `epsilon` in DFunction Brush
-WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/ink/brush/BrushPaint\.kt:[0-9]+ Missing top\-level documentation in DFunction getSelfOverlap
 WARN: \$DOCS_DIR/unzippedMultiplatformSources/androidMain/androidx/ink/brush/BrushExtensions\.android\.kt:[0-9]+ Missing @param tag for parameter `family` in DFunction createBrushWithAndroidColor
 WARN: \$DOCS_DIR/unzippedMultiplatformSources/androidMain/androidx/ink/brush/BrushExtensions\.android\.kt:[0-9]+ Missing @param tag for parameter `color` in DFunction createBrushWithAndroidColor
 WARN: \$DOCS_DIR/unzippedMultiplatformSources/androidMain/androidx/ink/brush/BrushExtensions\.android\.kt:[0-9]+ Missing @param tag for parameter `size` in DFunction createBrushWithAndroidColor
@@ -18844,23 +18726,13 @@ WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/ink/brush/Brus
 WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/ink/brush/Brush\.kt:[0-9]+ Missing @return tag in DFunction copyWithColorLong
 WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/ink/brush/BrushPaint\.kt:[0-9]+ Missing @param tag for parameter `colorLong` in DFunction withColorLong
 WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/ink/brush/BrushPaint\.kt:[0-9]+ Missing @return tag in DFunction withColorLong
-WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/ink/brush/BrushPaint\.kt:[0-9]+ Missing @param tag for parameter `multiplier` in DFunction OpacityMultiplier
 WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/ink/brush/BrushPaint\.kt:[0-9]+ Missing @param tag for parameter `colorIntArgb` in DFunction transformColorIntArgb
 WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/ink/brush/BrushPaint\.kt:[0-9]+ Missing @return tag in DFunction transformColorIntArgb
 WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/ink/brush/InputToolType\.kt:[0-9]+ Missing top\-level documentation in DProperty MOUSE
 WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/ink/brush/InputToolType\.kt:[0-9]+ Missing top\-level documentation in DProperty STYLUS
 WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/ink/brush/Brush\.kt:[0-9]+ Missing top\-level documentation in DFunction getFamily
-WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/ink/brush/BrushTip\.kt:[0-9]+ Missing @param tag for parameter `scaleX` in DFunction BrushTip
 WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/ink/brush/InputToolType\.kt:[0-9]+ Missing top\-level documentation in DProperty TOUCH
-WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/ink/brush/BrushTip\.kt:[0-9]+ Missing @param tag for parameter `scaleY` in DFunction BrushTip
-WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/ink/brush/BrushTip\.kt:[0-9]+ Missing @param tag for parameter `cornerRounding` in DFunction BrushTip
-WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/ink/brush/BrushTip\.kt:[0-9]+ Missing @param tag for parameter `slantDegrees` in DFunction BrushTip
-WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/ink/brush/BrushTip\.kt:[0-9]+ Missing @param tag for parameter `pinch` in DFunction BrushTip
 WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/ink/brush/InputToolType\.kt:[0-9]+ Missing top\-level documentation in DProperty UNKNOWN
-WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/ink/brush/BrushTip\.kt:[0-9]+ Missing @param tag for parameter `rotationDegrees` in DFunction BrushTip
-WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/ink/brush/BrushTip\.kt:[0-9]+ Missing @param tag for parameter `particleGapDistanceScale` in DFunction BrushTip
-WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/ink/brush/BrushTip\.kt:[0-9]+ Missing @param tag for parameter `particleGapDurationMillis` in DFunction BrushTip
-WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/ink/brush/BrushTip\.kt:[0-9]+ Missing @param tag for parameter `behaviors` in DFunction BrushTip
 WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/ink/brush/BrushPaint\.kt:[0-9]+ Missing @param tag for parameter `clientTextureId` in DFunction copy
 WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/ink/brush/BrushPaint\.kt:[0-9]+ Missing @param tag for parameter `blendMode` in DFunction copy
 WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/ink/brush/BrushPaint\.kt:[0-9]+ Missing @return tag in DFunction copy
@@ -18875,8 +18747,6 @@ WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/ink/brush/Brus
 WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/ink/brush/BrushFamily\.kt:[0-9]+ Missing @return tag in DFunction copy
 WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/ink/brush/BrushTip\.kt:[0-9]+ Missing @param tag for parameter `scaleX` in DFunction copy
 WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/ink/brush/BrushFamily\.kt:[0-9]+ Missing @param tag for parameter `coats` in DFunction copy
-WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/ink/brush/BrushFamily\.kt:[0-9]+ Missing @param tag for parameter `windowDurationMillis` in DFunction SlidingWindowModel
-WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/ink/brush/BrushFamily\.kt:[0-9]+ Missing @param tag for parameter `upsamplingFrequencyHz` in DFunction SlidingWindowModel
 WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/ink/brush/BrushPaint\.kt:[0-9]+ Missing @param tag for parameter `rotationDegrees` in DFunction copy
 WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/ink/brush/BrushFamily\.kt:[0-9]+ Missing @param tag for parameter `tip` in DFunction copy
 WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/ink/brush/BrushPaint\.kt:[0-9]+ Missing @param tag for parameter `sizeUnit` in DFunction copy
@@ -18897,11 +18767,6 @@ WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/ink/brush/Brus
 WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/ink/brush/BrushTip\.kt:[0-9]+ Missing @param tag for parameter `particleGapDurationMillis` in DFunction copy
 WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/ink/brush/BrushTip\.kt:[0-9]+ Missing @param tag for parameter `behaviors` in DFunction copy
 WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/ink/brush/BrushTip\.kt:[0-9]+ Missing @return tag in DFunction copy
-WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/ink/brush/BrushPaint\.kt:[0-9]+ Missing top\-level documentation in DFunction getAnimationColumns
-WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/ink/brush/BrushPaint\.kt:[0-9]+ Missing top\-level documentation in DFunction getAnimationDurationMillis
-WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/ink/brush/BrushPaint\.kt:[0-9]+ Missing top\-level documentation in DFunction getAnimationFrames
-WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/ink/brush/BrushPaint\.kt:[0-9]+ Missing top\-level documentation in DFunction getAnimationRepeatMode
-WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/ink/brush/BrushPaint\.kt:[0-9]+ Missing top\-level documentation in DFunction getAnimationRows
 WARN: \$DOCS_DIR/unzippedMultiplatformSources/androidMain/androidx/ink/storage/AndroidBrushFamilyExtensions\.android\.kt:[0-9]+ Missing @param tag for parameter `input` in DFunction decode
 WARN: \$DOCS_DIR/unzippedMultiplatformSources/androidMain/androidx/ink/storage/AndroidBrushFamilyExtensions\.android\.kt:[0-9]+ Missing @param tag for parameter `getClientTextureId` in DFunction decode
 WARN: \$DOCS_DIR/unzippedMultiplatformSources/androidMain/androidx/ink/storage/AndroidBrushFamilyExtensions\.android\.kt:[0-9]+ Missing @return tag in DFunction decode
@@ -18921,8 +18786,6 @@ WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/ink/brush/Stoc
 WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/ink/brush/StockBrushes\.kt:[0-9]+ Missing @return tag in DFunction marker
 WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/ink/brush/StockBrushes\.kt:[0-9]+ Missing @return tag in DFunction pressurePen
 WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/ink/brush/Version\.kt:[0-9]+ Missing top\-level documentation in DProperty value
-WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/ink/brush/behavior/ConstantNode\.kt:[0-9]+ Missing @param tag for parameter `value` in DFunction ConstantNode
-WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/ink/brush/behavior/ResponseNode\.kt:[0-9]+ Missing top\-level documentation in DFunction getResponseCurve
 WARN: \$DOCS_DIR/unzippedMultiplatformSources/androidMain/androidx/ink/geometry/AndroidGraphicsConversionExtensions\.android\.kt:[0-9]+ Missing @param tag for parameter `matrix` in DFunction createAffineTransform
 WARN: \$DOCS_DIR/unzippedMultiplatformSources/androidMain/androidx/ink/geometry/AndroidGraphicsConversionExtensions\.android\.kt:[0-9]+ Missing @param tag for parameter `rect` in DFunction add
 WARN: \$DOCS_DIR/unzippedMultiplatformSources/androidMain/androidx/ink/geometry/AndroidGraphicsConversionExtensions\.android\.kt:[0-9]+ Missing @return tag in DFunction createAffineTransform
@@ -18956,7 +18819,6 @@ WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/ink/geometry/I
 WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/ink/geometry/MutableSegment\.kt:[0-9]+ Missing @param tag for parameter `start` in DFunction MutableSegment
 WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/ink/geometry/MutableSegment\.kt:[0-9]+ Missing @param tag for parameter `end` in DFunction MutableSegment
 WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/ink/geometry/ImmutableBox\.kt:[0-9]+ Missing @return tag in DFunction fromTwoPoints
-WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/ink/geometry/ImmutableTriangle\.kt:[0-9]+ Missing @param tag for parameter `p[0-9]+` in DFunction ImmutableTriangle
 WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/ink/geometry/Angle\.kt:[0-9]+ Missing @param tag for parameter `degrees` in DFunction normalizedAboutZeroDegrees
 WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/ink/geometry/Angle\.kt:[0-9]+ Missing @return tag in DFunction normalizedAboutZeroDegrees
 WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/ink/geometry/MutableSegment\.kt:[0-9]+ Missing @param tag for parameter `input` in DFunction populateFrom
@@ -18967,7 +18829,6 @@ WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/ink/geometry/A
 WARN: \$DOCS_DIR/unzippedMultiplatformSources/androidMain/androidx/ink/geometry/AndroidGraphicsConversionExtensions\.android\.kt:[0-9]+ Missing @return tag in DFunction getBounds
 WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/ink/geometry/Angle\.kt:[0-9]+ Missing @return tag in DFunction normalizedAboutZeroRadians
 WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/ink/geometry/AffineTransform\.kt:[0-9]+ Missing @param tag for parameter `parallelogram` in DFunction applyTransform
-WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/ink/geometry/BoxAccumulator\.kt:[0-9]+ Missing @param tag for parameter `box` in DFunction BoxAccumulator
 WARN: \$DOCS_DIR/unzippedMultiplatformSources/androidMain/androidx/ink/geometry/AndroidGraphicsConversionExtensions\.android\.kt:[0-9]+ Missing @param tag for parameter `renderGroupIndex` in DFunction outlinesToPath
 WARN: \$DOCS_DIR/unzippedMultiplatformSources/androidMain/androidx/ink/geometry/AndroidGraphicsConversionExtensions\.android\.kt:[0-9]+ Missing @return tag in DFunction outlinesToPath
 WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/ink/geometry/Box\.kt:[0-9]+ Missing @param tag for parameter `other` in DFunction isAlmostEqual
@@ -19252,14 +19113,11 @@ WARN: \$DOCS_DIR/unzippedMultiplatformSources/jvmAndAndroidMain/androidx/ink/sto
 WARN: \$DOCS_DIR/unzippedMultiplatformSources/jvmAndAndroidMain/androidx/ink/storage/BrushFamilyExtensions\.jvmAndAndroid\.kt:[0-9]+ Missing @return tag in DFunction encode
 WARN: \$DOCS_DIR/unzippedMultiplatformSources/jvmAndAndroidMain/androidx/ink/storage/PartitionedMeshExtensions\.jvmAndAndroid\.kt:[0-9]+ Missing @param tag for parameter `partitionedMesh` in DFunction encode
 WARN: \$DOCS_DIR/unzippedMultiplatformSources/jvmAndAndroidMain/androidx/ink/storage/PartitionedMeshExtensions\.jvmAndAndroid\.kt:[0-9]+ Missing @return tag in DFunction encode
-WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/ink/strokes/Stroke\.kt:[0-9]+ Missing @param tag for parameter `brush` in DFunction Stroke
-WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/ink/strokes/Stroke\.kt:[0-9]+ Missing @param tag for parameter `inputs` in DFunction Stroke
 WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/ink/strokes/Stroke\.kt:[0-9]+ Missing @param tag for parameter `brush` in DFunction copy
 WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/ink/strokes/Stroke\.kt:[0-9]+ Missing @return tag in DFunction copy
 WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/ink/strokes/StrokePaintAnimationClock\.kt:[0-9]+ Missing @param tag for parameter `clockStateMillis` in DFunction calculateBasePaintAnimationPhaseForNewStroke
 WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/ink/strokes/StrokePaintAnimationClock\.kt:[0-9]+ Missing @param tag for parameter `brushFamilyLoopDurationMillis` in DFunction calculateBasePaintAnimationPhaseForNewStroke
 WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/ink/strokes/StrokePaintAnimationClock\.kt:[0-9]+ Missing @return tag in DFunction calculateBasePaintAnimationPhaseForNewStroke
-WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/ink/strokes/Stroke\.kt:[0-9]+ Missing @param tag for parameter `shape` in DFunction Stroke
 WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/ink/strokes/StrokePaintAnimationClock\.kt:[0-9]+ Missing @param tag for parameter `clockStateMillis` in DFunction calculateCurrentAnimationPhaseForBrushPaint
 WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/ink/strokes/StrokePaintAnimationClock\.kt:[0-9]+ Missing @param tag for parameter `brushFamilyLoopDurationMillis` in DFunction calculateCurrentAnimationPhaseForBrushPaint
 WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/ink/strokes/StrokePaintAnimationClock\.kt:[0-9]+ Missing @param tag for parameter `brushPaintLoopDurationMillis` in DFunction calculateCurrentAnimationPhaseForBrushPaint
