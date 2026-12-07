@@ -20,6 +20,7 @@ import android.media.EncoderProfiles.VideoProfile.HDR_DOLBY_VISION
 import android.media.EncoderProfiles.VideoProfile.HDR_HDR10
 import android.media.EncoderProfiles.VideoProfile.HDR_HDR10PLUS
 import android.media.EncoderProfiles.VideoProfile.HDR_HLG
+import android.media.MediaCodecInfo
 import android.media.MediaFormat.MIMETYPE_VIDEO_APV
 import android.media.MediaFormat.MIMETYPE_VIDEO_AV1
 import android.media.MediaFormat.MIMETYPE_VIDEO_AVC
@@ -46,12 +47,18 @@ import androidx.camera.core.SurfaceRequest.FRAME_RATE_RANGE_UNSPECIFIED
 import androidx.camera.core.impl.EncoderProfilesProxy.VideoProfileProxy
 import androidx.camera.core.impl.EncoderProfilesProxy.VideoProfileProxy.BIT_DEPTH_10
 import androidx.camera.core.impl.EncoderProfilesProxy.VideoProfileProxy.BIT_DEPTH_8
+import androidx.camera.core.impl.Timebase
 import androidx.camera.testing.impl.EncoderProfilesUtil
 import androidx.camera.testing.impl.fakes.FakeVideoEncoderInfo
 import androidx.camera.video.MediaConstants.MIME_TYPE_UNSPECIFIED
 import androidx.camera.video.VideoSpec
 import androidx.camera.video.internal.VideoValidatedEncoderProfilesProxy
 import androidx.camera.video.internal.config.VideoConfigUtil.VIDEO_FRAME_RATE_FIXED_DEFAULT
+import androidx.camera.video.internal.encoder.VideoEncoderConfig
+import androidx.camera.video.internal.encoder.VideoEncoderDataSpace
+import androidx.camera.video.internal.encoder.VideoEncoderDataSpace.ENCODER_DATA_SPACE_BT2020_HLG
+import androidx.camera.video.internal.encoder.VideoEncoderDataSpace.ENCODER_DATA_SPACE_BT709
+import androidx.camera.video.internal.encoder.VideoEncoderDataSpace.ENCODER_DATA_SPACE_UNSPECIFIED
 import com.google.common.truth.Truth.assertThat
 import org.junit.Assert.assertThrows
 import org.junit.Test
@@ -674,4 +681,44 @@ class VideoConfigUtilTest {
                 videoBitDepth = BIT_DEPTH_10,
             )
     }
+
+    @Test
+    fun workaroundDataSpace_withGlProcessing_usesBt709LimitedRange() {
+        val config = createSdrVideoEncoderConfig(ENCODER_DATA_SPACE_UNSPECIFIED)
+
+        val result = VideoConfigUtil.workaroundDataSpaceIfRequired(config, true)
+
+        assertThat(result.dataSpace).isEqualTo(ENCODER_DATA_SPACE_BT709)
+    }
+
+    @Test
+    fun workaroundDataSpace_withoutGlProcessing_keepsUnspecified() {
+        val config = createSdrVideoEncoderConfig(ENCODER_DATA_SPACE_UNSPECIFIED)
+
+        val result = VideoConfigUtil.workaroundDataSpaceIfRequired(config, false)
+
+        assertThat(result.dataSpace).isEqualTo(ENCODER_DATA_SPACE_UNSPECIFIED)
+    }
+
+    @Test
+    fun workaroundDataSpace_withSpecifiedDataSpace_keepsIt() {
+        val config = createSdrVideoEncoderConfig(ENCODER_DATA_SPACE_BT2020_HLG)
+
+        val result = VideoConfigUtil.workaroundDataSpaceIfRequired(config, true)
+
+        assertThat(result.dataSpace).isEqualTo(ENCODER_DATA_SPACE_BT2020_HLG)
+    }
+
+    private fun createSdrVideoEncoderConfig(dataSpace: VideoEncoderDataSpace) =
+        VideoEncoderConfig.builder()
+            .setMimeType(MIMETYPE_VIDEO_AVC)
+            .setInputTimebase(Timebase.UPTIME)
+            .setResolution(Size(1920, 1080))
+            .setColorFormat(MediaCodecInfo.CodecCapabilities.COLOR_FormatSurface)
+            .setBitrate(10 * 1024 * 1024)
+            .setCaptureFrameRate(30)
+            .setEncodeFrameRate(30)
+            .setIFrameInterval(1)
+            .setDataSpace(dataSpace)
+            .build()
 }

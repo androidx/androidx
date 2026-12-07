@@ -16,7 +16,7 @@
 
 package androidx.camera.video.internal.compat.quirk
 
-import androidx.camera.video.internal.encoder.VideoEncoderDataSpace.ENCODER_DATA_SPACE_SRGB
+import androidx.camera.video.internal.encoder.VideoEncoderDataSpace.ENCODER_DATA_SPACE_BT709
 import com.google.common.truth.Truth.assertThat
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -34,6 +34,6 @@ class MediaCodecDefaultDataSpaceQuirkTest {
         val isLoad = MediaCodecDefaultDataSpaceQuirk.load()
         assertThat(isLoad).isTrue()
         val dataSpace = MediaCodecDefaultDataSpaceQuirk().suggestedDataSpace
-        assertThat(dataSpace).isEqualTo(ENCODER_DATA_SPACE_SRGB)
+        assertThat(dataSpace).isEqualTo(ENCODER_DATA_SPACE_BT709)
     }
 }
