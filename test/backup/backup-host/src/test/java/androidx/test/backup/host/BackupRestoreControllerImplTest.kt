@@ -24,8 +24,12 @@ import com.android.backup.BackupService
 import com.android.backup.BackupType
 import com.android.backup.ErrorCode
 import java.io.IOException
+import java.net.URI
+import java.nio.file.FileSystems
 import java.nio.file.Files
 import java.nio.file.Path
+import java.nio.file.attribute.PosixFilePermission
+import java.nio.file.attribute.PosixFilePermissions
 import java.time.Duration
 import java.time.Instant
 import java.util.Collections
@@ -61,6 +65,7 @@ import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
+import org.junit.Assume
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
@@ -3996,6 +4001,94 @@ class BackupRestoreControllerImplTest {
 
         assertFailure(BackupExecutionStage.SEEDING, BackupErrorCode.SEEDING_FAILED)
         assertEquals("FAILURE", publishedMetrics[BackupReportKeys.STATUS])
+    }
+
+    @Test
+    fun performBackupRestrictsPlayServicesArchivePermissionsToOwnerOnly() = runBlocking {
+        Assume.assumeTrue("posix" in FileSystems.getDefault().supportedFileAttributeViews())
+        onHealthyDevice()
+        val worldReadable = PosixFilePermissions.fromString("rw-r--r--")
+        val ownerOnly = setOf(PosixFilePermission.OWNER_READ, PosixFilePermission.OWNER_WRITE)
+        onServiceBackup = { path ->
+            writeServiceArchive(
+                path,
+                appBackup = "app".toByteArray(),
+                authBackup = "secret-key".toByteArray(),
+            )
+            Files.setPosixFilePermissions(path, worldReadable)
+        }
+
+        for (mode in
+            listOf(
+                BackupTransportMode.DEVICE_TO_DEVICE,
+                BackupTransportMode.CLOUD_ENCRYPTED,
+                BackupTransportMode.CLOUD_UNENCRYPTED,
+            )) {
+            val backupPath = controller.performBackup(mode, outputDir())
+            assertEquals(
+                ownerOnly,
+                Files.getPosixFilePermissions(backupPath),
+                "Expected 0600 permissions for $mode backup archive",
+            )
+        }
+
+        // Also verify CLOUD_UNENCRYPTED when no auth_backup is present (no clearAuthBackupData
+        // rewrite), directly exercising restrictArchivePermissions on the archive.
+        onServiceBackup = { path ->
+            writeServiceArchive(path, appBackup = "app".toByteArray(), authBackup = null)
+            Files.setPosixFilePermissions(path, worldReadable)
+        }
+        val cloudNoAuthPath =
+            controller.performBackup(BackupTransportMode.CLOUD_UNENCRYPTED, outputDir())
+        assertEquals(
+            ownerOnly,
+            Files.getPosixFilePermissions(cloudNoAuthPath),
+            "Expected 0600 permissions for CLOUD_UNENCRYPTED archive without auth_backup",
+        )
+
+        // D2D auth_backup-only (WithoutAppData) archives also receive 0600 permissions.
+        onServiceBackup = { path ->
+            writeServiceArchive(
+                path,
+                appBackup = "app".toByteArray(),
+                authBackup = "secret-key".toByteArray(),
+            )
+            Files.setPosixFilePermissions(path, worldReadable)
+        }
+        backupServiceResult = BackupResult.WithoutAppData
+        val authOnlyPath =
+            controller.performBackup(BackupTransportMode.DEVICE_TO_DEVICE, outputDir())
+        assertEquals(
+            ownerOnly,
+            Files.getPosixFilePermissions(authOnlyPath),
+            "Expected 0600 permissions for WithoutAppData auth_backup archive",
+        )
+    }
+
+    @Test
+    fun restrictArchivePermissionsIgnoresRealNonPosixZipFilesystem() {
+        val zipPath = tempFolder.root.toPath().resolve("non-posix.zip")
+        val zipUri = URI.create("jar:${zipPath.toUri()}")
+        FileSystems.newFileSystem(zipUri, mapOf("create" to "true")).use { zipFs ->
+            val entry = zipFs.getPath("/archive.zip")
+            Files.write(entry, "archive-bytes".toByteArray())
+            assertTrue(Files.exists(entry))
+            assertFailsWith<UnsupportedOperationException> {
+                Files.setPosixFilePermissions(
+                    entry,
+                    setOf(PosixFilePermission.OWNER_READ, PosixFilePermission.OWNER_WRITE),
+                )
+            }
+
+            restrictArchivePermissions(entry)
+
+            assertEquals("archive-bytes", Files.readAllBytes(entry).decodeToString())
+        }
+
+        // Non-existent path is a no-op.
+        val missing = tempFolder.root.toPath().resolve("does-not-exist.zip")
+        restrictArchivePermissions(missing)
+        assertFalse(Files.exists(missing))
     }
 
     /**
