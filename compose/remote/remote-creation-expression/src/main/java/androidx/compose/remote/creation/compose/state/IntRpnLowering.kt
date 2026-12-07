@@ -42,6 +42,7 @@ internal const val OP_SUB = NanEncoding.LONG_ID_OFFSET + IntegerExpressionEvalua
 internal const val OP_SHL = NanEncoding.LONG_ID_OFFSET + IntegerExpressionEvaluator.I_SHL
 internal const val OP_SHR = NanEncoding.LONG_ID_OFFSET + IntegerExpressionEvaluator.I_SHR
 internal const val OP_SIGN = NanEncoding.LONG_ID_OFFSET + IntegerExpressionEvaluator.I_SIGN
+internal const val OP_USHR = NanEncoding.LONG_ID_OFFSET + IntegerExpressionEvaluator.I_USHR
 internal const val OP_XOR = NanEncoding.LONG_ID_OFFSET + IntegerExpressionEvaluator.I_XOR
 
 internal const val MAX_SAFE_LONG_ARRAY = 30
@@ -449,14 +450,11 @@ internal sealed class SelectIntCondition {
             ifTrue: RemoteInt,
         ): LongArray =
             when (op) {
-                IntComparisonOp.LT ->
-                    lowerIntDiffSelect(creationState, ifFalse, ifTrue, lhs = b, rhs = a)
-                IntComparisonOp.GT ->
-                    lowerIntDiffSelect(creationState, ifFalse, ifTrue, lhs = a, rhs = b)
-                IntComparisonOp.LE ->
-                    lowerIntDiffSelect(creationState, ifTrue, ifFalse, lhs = a, rhs = b)
+                IntComparisonOp.LT,
+                IntComparisonOp.LE,
+                IntComparisonOp.GT,
                 IntComparisonOp.GE ->
-                    lowerIntDiffSelect(creationState, ifTrue, ifFalse, lhs = b, rhs = a)
+                    lowerIntOrderedSelect(creationState, ifFalse, ifTrue, a, b, op)
                 IntComparisonOp.EQ -> lowerIntEqualitySelect(creationState, ifTrue, ifFalse, a, b)
                 IntComparisonOp.NE -> lowerIntEqualitySelect(creationState, ifFalse, ifTrue, a, b)
             }
@@ -532,38 +530,278 @@ private fun RemoteInt.loweredOrReference(creationState: RemoteComposeCreationSta
     return arrayForCreationState(creationState)
 }
 
-/**
- * Emits `(lhs - rhs > 0) ? whenPositive : whenNotPositive`, short-circuiting when both comparison
- * operands lower to constants and eliding `- 0`.
- */
-private fun lowerIntDiffSelect(
+private fun flipOrderedOp(op: IntComparisonOp): IntComparisonOp =
+    when (op) {
+        IntComparisonOp.LT -> IntComparisonOp.GT
+        IntComparisonOp.LE -> IntComparisonOp.GE
+        IntComparisonOp.GT -> IntComparisonOp.LT
+        IntComparisonOp.GE -> IntComparisonOp.LE
+        IntComparisonOp.EQ,
+        IntComparisonOp.NE -> error("Expected ordered comparison op, got $op")
+    }
+
+private fun invertOrderedOp(op: IntComparisonOp): IntComparisonOp =
+    when (op) {
+        IntComparisonOp.LT -> IntComparisonOp.GE
+        IntComparisonOp.LE -> IntComparisonOp.GT
+        IntComparisonOp.GT -> IntComparisonOp.LE
+        IntComparisonOp.GE -> IntComparisonOp.LT
+        IntComparisonOp.EQ,
+        IntComparisonOp.NE -> error("Expected ordered comparison op, got $op")
+    }
+
+private fun evalOrderedIntComparison(a: Int, b: Int, op: IntComparisonOp): Boolean =
+    when (op) {
+        IntComparisonOp.LT -> a < b
+        IntComparisonOp.LE -> a <= b
+        IntComparisonOp.GT -> a > b
+        IntComparisonOp.GE -> a >= b
+        IntComparisonOp.EQ,
+        IntComparisonOp.NE -> error("Expected ordered comparison op, got $op")
+    }
+
+private fun lowerZeroOrderedComparison(
     creationState: RemoteComposeCreationState,
-    whenNotPositive: RemoteInt,
-    whenPositive: RemoteInt,
-    lhs: RemoteInt,
-    rhs: RemoteInt,
+    x: RemoteInt,
+    op: IntComparisonOp,
+): LongArray =
+    when (op) {
+        IntComparisonOp.GT ->
+            combineToLongArray(creationState, arrayOf(RemoteInt(0), RemoteInt(1), x), OP_IFELSE)
+        IntComparisonOp.LE ->
+            combineToLongArray(creationState, arrayOf(RemoteInt(1), RemoteInt(0), x), OP_IFELSE)
+        IntComparisonOp.LT -> combineToLongArray(creationState, arrayOf(x), 31L, OP_USHR)
+        IntComparisonOp.GE ->
+            combineToLongArray(creationState, arrayOf(x), 31L, OP_USHR, 1L, OP_XOR)
+        IntComparisonOp.EQ,
+        IntComparisonOp.NE -> error("Expected ordered comparison op, got $op")
+    }
+
+private fun lowerZeroOrderedSelect(
+    creationState: RemoteComposeCreationState,
+    ifFalse: RemoteInt,
+    ifTrue: RemoteInt,
+    x: RemoteInt,
+    op: IntComparisonOp,
+): LongArray =
+    when (op) {
+        IntComparisonOp.GT ->
+            combineToLongArray(creationState, arrayOf(ifFalse, ifTrue, x), OP_IFELSE)
+        IntComparisonOp.LE ->
+            combineToLongArray(creationState, arrayOf(ifTrue, ifFalse, x), OP_IFELSE)
+        IntComparisonOp.LT ->
+            combineToLongArray(creationState, arrayOf(ifFalse, ifTrue, x), 31L, OP_USHR, OP_IFELSE)
+        IntComparisonOp.GE ->
+            combineToLongArray(creationState, arrayOf(ifTrue, ifFalse, x), 31L, OP_USHR, OP_IFELSE)
+        IntComparisonOp.EQ,
+        IntComparisonOp.NE -> error("Expected ordered comparison op, got $op")
+    }
+
+/**
+ * Lowers a signed 32-bit ordered comparison (`<`, `<=`, `>`, `>=`) to RPN returning `1` or `0`.
+ *
+ * Short-circuits when both operands lower to constants, uses compact overflow-free fast paths when
+ * comparing against `0`, and uses native signed `OP_MIN`/`OP_MAX` with `abs(sign(min/max xor
+ * operand))` in the general case.
+ */
+internal fun lowerIntOrderedComparison(
+    creationState: RemoteComposeCreationState,
+    a: RemoteInt,
+    b: RemoteInt,
+    op: IntComparisonOp,
 ): LongArray {
-    val lhsLit = lhs.singleLiteralOrNull(creationState)
-    val rhsLit = rhs.singleLiteralOrNull(creationState)
-    if (lhsLit != null && rhsLit != null) {
-        return (if (lhsLit > rhsLit) whenPositive else whenNotPositive).loweredOrReference(
-            creationState
-        )
+    val aLit = a.singleLiteralOrNull(creationState)
+    val bLit = b.singleLiteralOrNull(creationState)
+    if (aLit != null && bLit != null) {
+        return longArrayOf(if (evalOrderedIntComparison(aLit, bLit, op)) 1L else 0L)
     }
-    return if (rhsLit == 0) {
-        combineToLongArray(
-            creationState,
-            arrayOf(whenNotPositive, whenPositive, lhs),
-            OP_IFELSE,
-        )
-    } else {
-        combineToLongArray(
-            creationState,
-            arrayOf(whenNotPositive, whenPositive, lhs, rhs),
-            OP_SUB,
-            OP_IFELSE,
-        )
+    if (bLit == 0) {
+        return lowerZeroOrderedComparison(creationState, a, op)
     }
+    if (aLit == 0) {
+        return lowerZeroOrderedComparison(creationState, b, flipOrderedOp(op))
+    }
+
+    val isLessSide =
+        when (op) {
+            IntComparisonOp.LT,
+            IntComparisonOp.GE -> true
+            IntComparisonOp.GT,
+            IntComparisonOp.LE -> false
+            IntComparisonOp.EQ,
+            IntComparisonOp.NE -> error("Expected ordered comparison op, got $op")
+        }
+    val isStrict = op == IntComparisonOp.LT || op == IntComparisonOp.GT
+
+    var aArray =
+        if (aLit != null) longArrayOf(aLit.toLong()) else a.loweredOrReference(creationState)
+    var bArray =
+        if (bLit != null) longArrayOf(bLit.toLong()) else b.loweredOrReference(creationState)
+    val duplicateB =
+        when {
+            bLit != null -> true
+            aLit != null -> false
+            aArray.size == 1 && bArray.size > 1 -> false
+            else -> true
+        }
+    if (duplicateB && bArray.size > 1) {
+        bArray = longArrayOf(creationState.getLongId(b))
+        if (aArray.size > 1 && a.hasBeenWrittenToDoc(creationState)) {
+            aArray = longArrayOf(creationState.getLongId(a))
+        }
+    }
+
+    val trailingCount = if (isStrict) 5 else 7
+    if (aArray.size + bArray.size + trailingCount > MAX_SAFE_LONG_ARRAY) {
+        if (aArray.size > 1) {
+            aArray = longArrayOf(creationState.getLongId(a))
+        }
+        if (bArray.size > 1) {
+            bArray = longArrayOf(creationState.getLongId(b))
+        }
+    }
+
+    val dupToken = if (duplicateB) bArray[0] else aArray[0]
+    val minOrMax =
+        if (duplicateB) {
+            if (isLessSide) OP_MIN else OP_MAX
+        } else {
+            if (isLessSide) OP_MAX else OP_MIN
+        }
+
+    val result = LongArray(aArray.size + bArray.size + trailingCount)
+    var idx = 0
+    System.arraycopy(aArray, 0, result, idx, aArray.size)
+    idx += aArray.size
+    System.arraycopy(bArray, 0, result, idx, bArray.size)
+    idx += bArray.size
+    result[idx++] = minOrMax
+    result[idx++] = dupToken
+    result[idx++] = OP_XOR
+    result[idx++] = OP_SIGN
+    result[idx++] = OP_ABS
+    if (!isStrict) {
+        result[idx++] = 1L
+        result[idx] = OP_XOR
+    }
+    return tryFoldConstantIntRpn(result)
+}
+
+/**
+ * Lowers a conditional select between [ifTrue] and [ifFalse] driven by a signed 32-bit ordered
+ * comparison (`<`, `<=`, `>`, `>=`), short-circuiting when both comparison operands lower to
+ * constants.
+ */
+internal fun lowerIntOrderedSelect(
+    creationState: RemoteComposeCreationState,
+    ifFalse: RemoteInt,
+    ifTrue: RemoteInt,
+    a: RemoteInt,
+    b: RemoteInt,
+    op: IntComparisonOp,
+): LongArray {
+    val aLit = a.singleLiteralOrNull(creationState)
+    val bLit = b.singleLiteralOrNull(creationState)
+    if (aLit != null && bLit != null) {
+        return (if (evalOrderedIntComparison(aLit, bLit, op)) ifTrue else ifFalse)
+            .loweredOrReference(creationState)
+    }
+    val ifFalseLit = ifFalse.singleLiteralOrNull(creationState)
+    val ifTrueLit = ifTrue.singleLiteralOrNull(creationState)
+    if (ifFalseLit == 0 && ifTrueLit == 1) {
+        return lowerIntOrderedComparison(creationState, a, b, op)
+    }
+    if (ifFalseLit == 1 && ifTrueLit == 0) {
+        return lowerIntOrderedComparison(creationState, a, b, invertOrderedOp(op))
+    }
+    if (bLit == 0) {
+        return lowerZeroOrderedSelect(creationState, ifFalse, ifTrue, a, op)
+    }
+    if (aLit == 0) {
+        return lowerZeroOrderedSelect(creationState, ifFalse, ifTrue, b, flipOrderedOp(op))
+    }
+
+    val isLessSide =
+        when (op) {
+            IntComparisonOp.LT,
+            IntComparisonOp.GE -> true
+            IntComparisonOp.GT,
+            IntComparisonOp.LE -> false
+            IntComparisonOp.EQ,
+            IntComparisonOp.NE -> error("Expected ordered comparison op, got $op")
+        }
+    val isStrict = op == IntComparisonOp.LT || op == IntComparisonOp.GT
+    val firstBranch = if (isStrict) ifFalse else ifTrue
+    val secondBranch = if (isStrict) ifTrue else ifFalse
+
+    var firstArray = firstBranch.loweredOrReference(creationState)
+    var secondArray = secondBranch.loweredOrReference(creationState)
+    var aArray =
+        if (aLit != null) longArrayOf(aLit.toLong()) else a.loweredOrReference(creationState)
+    var bArray =
+        if (bLit != null) longArrayOf(bLit.toLong()) else b.loweredOrReference(creationState)
+
+    val duplicateB =
+        when {
+            bLit != null -> true
+            aLit != null -> false
+            aArray.size == 1 && bArray.size > 1 -> false
+            else -> true
+        }
+    if (duplicateB && bArray.size > 1) {
+        bArray = longArrayOf(creationState.getLongId(b))
+        if (aArray.size > 1 && a.hasBeenWrittenToDoc(creationState)) {
+            aArray = longArrayOf(creationState.getLongId(a))
+        }
+        if (firstArray.size > 1 && firstBranch.hasBeenWrittenToDoc(creationState)) {
+            firstArray = longArrayOf(creationState.getLongId(firstBranch))
+        }
+        if (secondArray.size > 1 && secondBranch.hasBeenWrittenToDoc(creationState)) {
+            secondArray = longArrayOf(creationState.getLongId(secondBranch))
+        }
+    }
+
+    val totalSizeInline = firstArray.size + secondArray.size + aArray.size + bArray.size + 6
+    if (totalSizeInline > MAX_SAFE_LONG_ARRAY) {
+        if (firstArray.size > 1) {
+            firstArray = longArrayOf(creationState.getLongId(firstBranch))
+        }
+        if (secondArray.size > 1) {
+            secondArray = longArrayOf(creationState.getLongId(secondBranch))
+        }
+        if (aArray.size > 1) {
+            aArray = longArrayOf(creationState.getLongId(a))
+        }
+        if (bArray.size > 1) {
+            bArray = longArrayOf(creationState.getLongId(b))
+        }
+    }
+
+    val dupToken = if (duplicateB) bArray[0] else aArray[0]
+    val minOrMax =
+        if (duplicateB) {
+            if (isLessSide) OP_MIN else OP_MAX
+        } else {
+            if (isLessSide) OP_MAX else OP_MIN
+        }
+
+    val result = LongArray(firstArray.size + secondArray.size + aArray.size + bArray.size + 6)
+    var idx = 0
+    System.arraycopy(firstArray, 0, result, idx, firstArray.size)
+    idx += firstArray.size
+    System.arraycopy(secondArray, 0, result, idx, secondArray.size)
+    idx += secondArray.size
+    System.arraycopy(aArray, 0, result, idx, aArray.size)
+    idx += aArray.size
+    System.arraycopy(bArray, 0, result, idx, bArray.size)
+    idx += bArray.size
+    result[idx++] = minOrMax
+    result[idx++] = dupToken
+    result[idx++] = OP_XOR
+    result[idx++] = OP_SIGN
+    result[idx++] = OP_ABS
+    result[idx] = OP_IFELSE
+    return tryFoldConstantIntRpn(result)
 }
 
 /**

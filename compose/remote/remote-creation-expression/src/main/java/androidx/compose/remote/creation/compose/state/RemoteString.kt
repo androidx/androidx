@@ -819,19 +819,12 @@ private class SelectIntImpl(
                 constantValueOrNull = null,
                 cacheKey = RemoteOperationCacheKey.create(StringOperationKey.SelectIfLT, a, b),
             ) { creationState2 ->
-                longArrayOf(
-                    1,
-                    0,
-                    0x100000000L + creationState2.getId(a).toLong(),
-                    0x100000000L + creationState2.getId(b).toLong(),
-                    0x100000000L + IntegerExpressionEvaluator.I_SUB,
-                    0x100000000L + IntegerExpressionEvaluator.I_IFELSE,
-                )
+                lowerIntOrderedComparison(creationState2, a, b, IntComparisonOp.GT)
             }
         val listId =
             creationState.document.addIdList(
-                creationState.getId(ifFalse),
                 creationState.getId(ifTrue),
+                creationState.getId(ifFalse),
             )
         return creationState.document
             .textLookup(listId, RemoteIntId(creationState.getId(select)))
