@@ -69,7 +69,11 @@ public sealed class BackupActionResult {
             get() = emptyMap()
     }
 
-    /** Indicates that the device payload executed and verified successfully. */
+    /**
+     * Indicates that the device payload executed and verified successfully.
+     *
+     * @param data Data that the action returned, such as values it read on the device.
+     */
     public class Success @JvmOverloads constructor(data: Map<String, String> = emptyMap()) :
         BackupActionResult() {
         override val data: Map<String, String> = Collections.unmodifiableMap(LinkedHashMap(data))
@@ -95,6 +99,7 @@ public sealed class BackupActionResult {
      * @property errorMessage The high-level error message or exception summary.
      * @property stackTrace The optional serialized stack trace of any caught device-side
      *   exceptions.
+     * @param data Data that the action returned, such as values it read on the device.
      */
     public class Failure
     @JvmOverloads
