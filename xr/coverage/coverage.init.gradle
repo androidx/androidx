@@ -67,9 +67,11 @@ def pinOfflineJacoco = { Project project ->
     }
 }
 
-// TODO: b/593135738 - Enable :xr:glimmer coverage once org.jacoco prebuilts are upgraded beyond
-// 0.8.8 (RecomposerQuiescenceKt.pollUntil$default hits LocalVariablesSorter clobbering) and the
-// Glimmer team opts in.
+// :xr:glimmer is intentionally not supported (b/593135738). It is owned by a separate team that
+// has not opted into XR coverage, and pursuing a fix would take meaningful effort: as of Dec 2026,
+// :xr:glimmer:glimmer-remote hits a JaCoCo 0.8.8 LocalVariablesSorter bug on
+// RecomposerQuiescenceKt.pollUntil$default, and AndroidX has no plan to upgrade
+// prebuilts/androidx/external/org/jacoco/ beyond 0.8.8.
 def shouldInstrumentXrProject = { Project project ->
     project.path.startsWith(":xr:") &&
         project.path != ":xr:glimmer" &&
