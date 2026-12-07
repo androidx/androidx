@@ -22,9 +22,12 @@ import android.content.IntentFilter
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageInfo
 import android.content.pm.ServiceInfo
+import android.os.Build
+import android.view.Display
 import androidx.activity.ComponentActivity
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.filters.SdkSuppress
 import androidx.xr.runtime.PackageManagerUtils.XR_PROJECTED_SYSTEM_FEATURE
 import androidx.xr.runtime.interfaces.Feature
 import androidx.xr.runtime.manifest.FEATURE_XR_API_SPATIAL
@@ -40,6 +43,7 @@ import org.junit.runner.RunWith
 import org.robolectric.Robolectric
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.android.controller.ActivityController
+import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowBuild
 
 @RunWith(AndroidJUnit4::class)
@@ -123,6 +127,90 @@ class XrDeviceTest {
         val device = XrDevice.getCurrentDevice(activity)
 
         assertThat(device.context).isSameInstanceAs(activity)
+    }
+
+    @Test
+    fun primaryDisplayId_hostDevice_returnsDefaultDisplay() {
+        val device = XrDevice.getCurrentDevice(activity)
+
+        assertThat(device.primaryDisplayId).isEqualTo(Display.DEFAULT_DISPLAY)
+    }
+
+    @Test
+    @Config(sdk = [Build.VERSION_CODES.BAKLAVA])
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.BAKLAVA)
+    fun primaryDisplayId_projectedDevice_returnsProjectedDisplay() {
+        val virtualDevice = TestVirtualDevice(context, PROJECTED_DEVICE_NAME)
+        virtualDevice.addDisplay("OtherDisplay")
+        val projectedDisplayId = virtualDevice.addDisplay(XrDevice.PROJECTED_DISPLAY_NAME)
+
+        val device = XrDevice.getCurrentDevice(context.createDeviceContext(virtualDevice.deviceId))
+
+        assertThat(device.primaryDisplayId).isEqualTo(projectedDisplayId)
+    }
+
+    @Test
+    @Config(sdk = [Build.VERSION_CODES.BAKLAVA])
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.BAKLAVA)
+    fun primaryDisplayId_projectedDeviceWithoutProjectedDisplay_returnsInvalidDisplay() {
+        val virtualDevice = TestVirtualDevice(context, PROJECTED_DEVICE_NAME)
+        virtualDevice.addDisplay("ProjectionDisplaySysui")
+        virtualDevice.addDisplay("ProjectionDisplayLockscreen")
+
+        val device = XrDevice.getCurrentDevice(context.createDeviceContext(virtualDevice.deviceId))
+
+        assertThat(device.primaryDisplayId).isEqualTo(Display.INVALID_DISPLAY)
+    }
+
+    @Test
+    @Config(sdk = [Build.VERSION_CODES.BAKLAVA])
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.BAKLAVA)
+    fun primaryDisplayId_afterProjectedDeviceDisconnects_returnsInvalidDisplay() {
+        val virtualDevice = TestVirtualDevice(context, PROJECTED_DEVICE_NAME)
+        val projectedDisplayId = virtualDevice.addDisplay(XrDevice.PROJECTED_DISPLAY_NAME)
+        val device = XrDevice.getCurrentDevice(context.createDeviceContext(virtualDevice.deviceId))
+        check(device.primaryDisplayId == projectedDisplayId)
+
+        virtualDevice.close()
+
+        assertThat(device.primaryDisplayId).isEqualTo(Display.INVALID_DISPLAY)
+    }
+
+    @Test
+    @Config(sdk = [Build.VERSION_CODES.UPSIDE_DOWN_CAKE, Build.VERSION_CODES.VANILLA_ICE_CREAM])
+    @SdkSuppress(
+        minSdkVersion = Build.VERSION_CODES.UPSIDE_DOWN_CAKE,
+        maxSdkVersion = Build.VERSION_CODES.VANILLA_ICE_CREAM,
+    )
+    fun primaryDisplayId_projectedDeviceBeforeSdk36_throws() {
+        val virtualDevice = TestVirtualDevice(context, PROJECTED_DEVICE_NAME)
+        virtualDevice.addDisplay(XrDevice.PROJECTED_DISPLAY_NAME)
+        val device = XrDevice.getCurrentDevice(context.createDeviceContext(virtualDevice.deviceId))
+
+        assertThrows(UnsupportedOperationException::class.java) { device.primaryDisplayId }
+    }
+
+    @Test
+    @Config(sdk = [Build.VERSION_CODES.BAKLAVA])
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.BAKLAVA)
+    fun primaryDisplayId_nonProjectedDeviceWithProjectedDisplay_returnsInvalidDisplay() {
+        val virtualDevice = TestVirtualDevice(context, "OtherDevice")
+        virtualDevice.addDisplay(XrDevice.PROJECTED_DISPLAY_NAME)
+
+        val device = XrDevice.getCurrentDevice(context.createDeviceContext(virtualDevice.deviceId))
+
+        assertThat(device.primaryDisplayId).isEqualTo(Display.INVALID_DISPLAY)
+    }
+
+    @Test
+    @Config(sdk = [Build.VERSION_CODES.BAKLAVA])
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.BAKLAVA)
+    fun primaryDisplayId_testXrDevice_returnsItsPrimaryDisplay() {
+        val testDevice = xrDeviceTestRule.createTestXrDevice()
+
+        val device = XrDevice.getCurrentDevice(testDevice.context)
+
+        assertThat(device.primaryDisplayId).isEqualTo(testDevice.primaryDisplayId)
     }
 
     @Test

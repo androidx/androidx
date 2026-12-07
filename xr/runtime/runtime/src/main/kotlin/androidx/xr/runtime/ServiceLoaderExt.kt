@@ -72,7 +72,8 @@ internal fun <S : Any> loadProviders(
     return providers + filteredServiceLoaderClasses
 }
 
-private const val PROJECTED_DEVICE_NAME = "ProjectionDevice"
+/** Name prefix of the virtual devices that the system creates for Projected devices. */
+internal const val PROJECTED_DEVICE_NAME = "ProjectionDevice"
 
 @VisibleForTesting
 internal const val REQUIRED_DISPLAY_CATEGORY_XR_PROJECTED =
@@ -128,9 +129,10 @@ internal fun isProjectedActivity(context: Context): Boolean {
 internal fun isProjectedDeviceContext(context: Context): Boolean =
     getVirtualDevice(context)?.name?.startsWith(PROJECTED_DEVICE_NAME) == true
 
+/** Returns the virtual device that [context] is associated with, or `null` if there is none. */
 @RequiresApi(Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
-private fun getVirtualDevice(context: Context) =
-    context.getSystemService(VirtualDeviceManager::class.java).virtualDevices.find {
+internal fun getVirtualDevice(context: Context) =
+    context.getSystemService(VirtualDeviceManager::class.java)?.virtualDevices?.find {
         it.deviceId == context.deviceId
     }
 

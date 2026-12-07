@@ -263,10 +263,10 @@ public class XrDeviceTestRule : ExternalResource() {
      * [DisplayManager.getDisplays]. The rule closes the virtual device and releases its display
      * when the test finishes.
      *
-     * This method requires API 34 for usage of [VirtualDeviceManager].
+     * This method requires [android.os.Build.VERSION_CODES.BAKLAVA].
      */
     @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
-    @RequiresApi(Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
+    @RequiresApi(Build.VERSION_CODES.BAKLAVA)
     public fun createTestXrDevice(): TestXrDevice {
         val virtualDeviceManager = context.getSystemService(VirtualDeviceManager::class.java)
         val deviceName = "$DEVICE_NAME${createdDevices.size + 1}"
@@ -358,9 +358,10 @@ public class XrDeviceTestRule : ExternalResource() {
     }
 
     private companion object {
-        // The names of the virtual devices and displays that simulate connected devices.
-        private const val DEVICE_NAME = "TestXrDevice"
-        private const val DISPLAY_NAME = "TestXrDeviceDisplay"
+        // The simulated device imitates a projected device to enable full
+        // XrDeviceManager compatibility.
+        private const val DEVICE_NAME = "ProjectionDevice"
+        private const val DISPLAY_NAME = "ProjectionDisplay"
         private const val ASSOCIATION_ID = 1
         private const val DISPLAY_WIDTH = 640
         private const val DISPLAY_HEIGHT = 480
