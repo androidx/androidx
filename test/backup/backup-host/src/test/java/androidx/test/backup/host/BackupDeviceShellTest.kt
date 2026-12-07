@@ -842,6 +842,78 @@ class BackupDeviceShellTest {
     }
 
     @Test
+    fun grantedRuntimePermissionsReadsAcrossOverlayPathsBlankLineAndIgnoresHiddenSystemPackages() =
+        runBlocking {
+            val dump =
+                "Packages:\n" +
+                    "  Package [$PACKAGE] (8754e51):\n" +
+                    "    appId=10237\n" +
+                    "    pkg=Package{579a02f $PACKAGE}\n" +
+                    "\n" +
+                    "    developerVerificationStatus=DeveloperVerificationStatusInternal { " +
+                    "internalStatus = STATUS_UNKNOWN, appMetadataVerificationStatus = 0, " +
+                    "liteVerification = false }\n" +
+                    "    install permissions:\n" +
+                    "      android.permission.INTERNET: granted=true\n" +
+                    "    User 0: ceDataInode=557470 deDataInode=393766 pccCeDataInode=0 " +
+                    "pccDeDataInode=0 installed=true hidden=false suspended=false " +
+                    "appLockEnabled=false distractionFlags=0 stopped=false notLaunched=false " +
+                    "enabled=0 instant=false virtual=false quarantined=false\n" +
+                    "      installReason=0\n" +
+                    "      overlay paths:\n" +
+                    "        /product/overlay/NavigationBarModeGestural/" +
+                    "NavigationBarModeGesturalOverlay.apk\n" +
+                    "      legacy overlay paths:\n" +
+                    "        /product/overlay/NavigationBarModeGestural/" +
+                    "NavigationBarModeGesturalOverlay.apk\n" +
+                    "      gids=[3003]\n" +
+                    "      runtime permissions:\n" +
+                    "        android.permission.POST_NOTIFICATIONS: granted=true, " +
+                    "flags=[ USER_SENSITIVE_WHEN_GRANTED|USER_SENSITIVE_WHEN_DENIED]\n" +
+                    "        android.permission.ACCESS_FINE_LOCATION: granted=true, " +
+                    "flags=[ USER_SET|ONE_TIME ]\n" +
+                    "        android.permission.CAMERA: granted=true, flags=[ USER_SET ]\n" +
+                    "      enabledComponents:\n" +
+                    "        $PACKAGE.MainReceiver\n" +
+                    "\n" +
+                    "Hidden system packages:\n" +
+                    "  Package [$PACKAGE] (4f1d0c2):\n" +
+                    "    appId=10237\n" +
+                    "    User 0: ceDataInode=10010 deDataInode=10011 installed=true hidden=false " +
+                    "suspended=false distractionFlags=0 stopped=true notLaunched=false enabled=0 " +
+                    "instant=false virtual=false quarantined=false\n" +
+                    "      runtime permissions:\n" +
+                    "        android.permission.RECORD_AUDIO: granted=true, flags=[ USER_SET ]\n"
+            device.onShell { shellOutput(dump) }
+
+            assertEquals(
+                listOf("android.permission.POST_NOTIFICATIONS", "android.permission.CAMERA"),
+                shell.grantedRuntimePermissions(PACKAGE),
+            )
+
+            // When Packages: has no runtime permissions block, Hidden system packages: must not
+            // leak into the parsed result.
+            val withoutActivePermissions =
+                "Packages:\n" +
+                    "  Package [$PACKAGE] (8754e51):\n" +
+                    "    appId=10237\n" +
+                    "    User 0: ceDataInode=557470 deDataInode=393766 installed=true " +
+                    "stopped=false notLaunched=false enabled=0\n" +
+                    "      gids=[3003]\n" +
+                    "\n" +
+                    "Hidden system packages:\n" +
+                    "  Package [$PACKAGE] (4f1d0c2):\n" +
+                    "    appId=10237\n" +
+                    "    User 0: ceDataInode=10010 deDataInode=10011 installed=true " +
+                    "stopped=true notLaunched=false enabled=0\n" +
+                    "      runtime permissions:\n" +
+                    "        android.permission.RECORD_AUDIO: granted=true, flags=[ USER_SET ]\n"
+            device.onShell { shellOutput(withoutActivePermissions) }
+
+            assertEquals(emptyList(), shell.grantedRuntimePermissions(PACKAGE))
+        }
+
+    @Test
     fun grantedRuntimePermissionsReturnsEmptyWhenPackageHasNoneOrIsMissing() = runBlocking {
         device.onShell { shellOutput(packageDump(PACKAGE, stopped = false)) }
         assertEquals(emptyList(), shell.grantedRuntimePermissions(PACKAGE))
@@ -947,16 +1019,22 @@ class BackupDeviceShellTest {
         val dumps =
             listOf(
                 // Android 12 and 13 don't tell whether the framework schedules backups.
-                android14.replace("Framework scheduling is enabled\n", ""),
-                android14,
+                android14.replace("Framework scheduling is enabled\n", "") to true,
+                android14 to true,
                 // Android 14 QPR3 and higher end the state of a user with its monitor events.
-                android14 + "NO BACKUP MANAGER MONITOR EVENTS\n",
+                (android14 + "NO BACKUP MANAGER MONITOR EVENTS\n") to true,
+                // Uninitialized or disabled device states vary the setup/pending-init clauses.
+                backupDump(enabled = false, GMS_TRANSPORT)
+                    .replace(
+                        "setup complete / not pending init",
+                        "not setup complete / pending init",
+                    ) to false,
             )
-        for (dump in dumps) {
+        for ((dump, expectedEnabled) in dumps) {
             device.onShell { shellOutput(dump) }
 
             assertEquals(
-                BackupDeviceShell.BackupManagerState(isEnabled = true, GMS_TRANSPORT),
+                BackupDeviceShell.BackupManagerState(isEnabled = expectedEnabled, GMS_TRANSPORT),
                 shell.backupManagerState(),
                 dump,
             )
@@ -1574,6 +1652,14 @@ class BackupDeviceShellTest {
         device.onShell { shellOutput("package:/data/app/a/base.apk\n") }
         assertTrue(shell.isPackageInstalled(PACKAGE))
 
+        device.onShell {
+            shellOutput(
+                "package:/data/app/a/base.apk\n" +
+                    "package:/data/app/a/split_config.arm64_v8a.apk\n"
+            )
+        }
+        assertTrue(shell.isPackageInstalled(PACKAGE))
+
         device.onShell { shellOutput("") }
         assertFalse(shell.isPackageInstalled(PACKAGE))
     }
@@ -1782,7 +1868,7 @@ class BackupDeviceShellTest {
 
         /**
          * The fields of the line of `dumpsys package` with the state of a package for a user: as
-         * Android 12 to 14 print them, and as Android 14 QPR3 and higher do. `%s` stands for
+         * Android 12 to 14, Android 14 QPR3 to 16, and Android 17 print them. `%s` stands for
          * whether the package is stopped.
          */
         val USER_STATE_FIELDS =
@@ -1793,6 +1879,10 @@ class BackupDeviceShellTest {
                 "ceDataInode=131450 deDataInode=131451 installed=true hidden=false " +
                     "suspended=false distractionFlags=0 stopped=%s notLaunched=false enabled=0 " +
                     "instant=false virtual=false quarantined=false",
+                "ceDataInode=557470 deDataInode=393766 pccCeDataInode=0 pccDeDataInode=0 " +
+                    "installed=true hidden=false suspended=false appLockEnabled=false " +
+                    "distractionFlags=0 stopped=%s notLaunched=true enabled=0 instant=false " +
+                    "virtual=false quarantined=false",
             )
     }
 }
