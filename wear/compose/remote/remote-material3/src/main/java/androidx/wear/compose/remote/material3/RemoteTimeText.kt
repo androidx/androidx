@@ -41,7 +41,9 @@ import androidx.compose.remote.creation.compose.state.rf
 import androidx.compose.remote.creation.compose.state.rs
 import androidx.compose.remote.creation.compose.state.rsp
 import androidx.compose.remote.creation.compose.text.RemoteFontFamily
+import androidx.compose.remote.creation.compose.text.RemoteFontStyle
 import androidx.compose.remote.creation.compose.text.RemoteFontVariation
+import androidx.compose.remote.creation.compose.text.RemoteFontWeight
 import androidx.compose.remote.creation.compose.text.RemoteTextStyle
 import androidx.compose.remote.creation.compose.text.RemoteTypeface
 import androidx.compose.runtime.Composable
@@ -69,7 +71,7 @@ import androidx.wear.compose.remote.material3.internal.setLuminance
  * @param time The text to display as the time. Defaults to a formatted time string from the remote
  *   context.
  * @param fontSize The size of glyphs to use when painting the text. If `null`, uses
- *   [RemoteTextStyle.fontSize] from [style], or `14.sp` if also `null` in [style].
+ *   [RemoteTextStyle.fontSize] from [style], or `15.rsp` if also `null` in [style].
  * @param fontFamily The font family to be used when rendering the text. If `null`, uses
  *   [RemoteTextStyle.fontFamily] from [style], or the default typeface if also `null` in [style].
  * @param leadingText Text to be displayed before the time, or `null` if not present.
@@ -82,14 +84,14 @@ import androidx.wear.compose.remote.material3.internal.setLuminance
  * @param backgroundColor The color of the arc drawn behind the text, so it stays visible on top of
  *   other content. Defaults to [RemoteTimeTextDefaults.backgroundColor].
  * @param style The [RemoteTextStyle] to be applied to the text. Defaults to
- *   [RemoteTimeTextDefaults.TimeTextStyle].
+ *   [RemoteTimeTextDefaults.timeTextStyle].
  * @param fontFeatureSettings The OpenType font feature settings applied to the text. If `null`,
  *   uses [RemoteTextStyle.fontFeatureSettings] from [style] (which defaults to
  *   [RemoteTimeTextDefaults.FontFeatureSettings]), or applies no custom feature settings if also
  *   `null` in [style].
  * @param fontVariationSettings The OpenType font variation settings applied to the text. If `null`,
  *   uses [RemoteTextStyle.fontVariationSettings] from [style] (which defaults to
- *   [RemoteTimeTextDefaults.FontVariationSettings]), or applies no custom variation settings if
+ *   [RemoteTypography.arcMedium]'s variation settings), or applies no custom variation settings if
  *   also `null` in [style].
  */
 @RemoteComposable
@@ -104,7 +106,7 @@ public fun RemoteTimeText(
     separator: RemoteString = "·".rs,
     color: RemoteColor? = null,
     backgroundColor: RemoteColor = RemoteTimeTextDefaults.backgroundColor,
-    style: RemoteTextStyle = RemoteTimeTextDefaults.TimeTextStyle,
+    style: RemoteTextStyle = RemoteTimeTextDefaults.timeTextStyle,
     fontFeatureSettings: String? = null,
     fontVariationSettings: RemoteFontVariation.Settings? = null,
 ) {
@@ -123,7 +125,7 @@ public fun RemoteTimeText(
             fontFeatureSettings = fontFeatureSettings,
             fontVariationSettings = fontVariationSettings,
         )
-    val resolvedFontSize = mergedStyle.fontSize ?: 14.rsp
+    val resolvedFontSize = mergedStyle.fontSize ?: DefaultFontSize
     val resolvedColor =
         mergedStyle.color
             ?: RemoteMaterialTheme.colorScheme.onBackground.setLuminance(DefaultColorLuminance)
@@ -133,7 +135,7 @@ public fun RemoteTimeText(
             null
         } else {
             rememberRemoteTextMeasurer()
-                .measureSingleLine(text, RemoteTextStyle(fontSize = resolvedFontSize))
+                .measureSingleLine(text, mergedStyle.copy(fontSize = resolvedFontSize))
                 .size
                 .width
         }
@@ -153,6 +155,8 @@ public fun RemoteTimeText(
                 textColor = resolvedColor,
                 fontSize = fontSizePx,
                 fontFamily = mergedStyle.fontFamily,
+                fontWeight = mergedStyle.fontWeight,
+                fontStyle = mergedStyle.fontStyle,
                 fontVariationSettings = mergedStyle.fontVariationSettings,
                 fontFeatureSettings = mergedStyle.fontFeatureSettings,
             )
@@ -205,17 +209,20 @@ private fun RemoteDrawScope.drawTimeText(
     textColor: RemoteColor,
     fontSize: RemoteFloat,
     fontFamily: RemoteFontFamily?,
+    fontWeight: RemoteFontWeight?,
+    fontStyle: RemoteFontStyle?,
     fontVariationSettings: RemoteFontVariation.Settings?,
     fontFeatureSettings: String?,
 ) {
     val width = width
     val height = height
 
+    val resolvedVariationSettings = resolveFontVariationSettings(fontVariationSettings, fontWeight)
     val textPaint = RemotePaint {
         textSize = fontSize
-        typeface = fontFamily?.toRemoteTypeface() ?: RemoteTypeface.Default
+        typeface = resolveRemoteTypeface(fontFamily, fontWeight, fontStyle)
         color = textColor
-        this.fontVariationSettings = fontVariationSettings
+        this.fontVariationSettings = resolvedVariationSettings
         this.fontFeatureSettings = fontFeatureSettings
     }
 
@@ -228,6 +235,57 @@ private fun RemoteDrawScope.drawTimeText(
         textPaint,
     )
 }
+
+private fun resolveRemoteTypeface(
+    fontFamily: RemoteFontFamily?,
+    fontWeight: RemoteFontWeight?,
+    fontStyle: RemoteFontStyle?,
+): RemoteTypeface {
+    val weight =
+        (fontWeight?.weight?.constantValueOrNull?.toInt() ?: DefaultFontWeight).coerceIn(
+            MinFontWeight,
+            MaxFontWeight,
+        )
+    return (fontFamily ?: RemoteFontFamily.Default).toRemoteTypeface(
+        weight = weight,
+        isItalic = fontStyle == RemoteFontStyle.Italic,
+    )
+}
+
+private fun resolveFontVariationSettings(
+    fontVariationSettings: RemoteFontVariation.Settings?,
+    fontWeight: RemoteFontWeight?,
+): RemoteFontVariation.Settings? {
+    val weight = fontWeight?.weight
+    if (weight == null || weight.constantValueOrNull != null) {
+        return fontVariationSettings
+    }
+    if (fontVariationSettings == null) {
+        return RemoteFontVariation.Settings(RemoteFontVariation.weight(weight))
+    }
+    val settings = fontVariationSettings.settings
+    for (i in settings.indices) {
+        if (settings[i].axisName == WeightAxisName) {
+            return fontVariationSettings
+        }
+    }
+    return RemoteFontVariation.Settings(settings + RemoteFontVariation.weight(weight))
+}
+
+/** OpenType font weight variation axis tag, matching [RemoteFontVariation.weight]. */
+private const val WeightAxisName = "wght"
+
+/** Fallback font size used when neither [RemoteTimeText]'s `fontSize` nor `style` specifies one. */
+private val DefaultFontSize: RemoteTextUnit = 15.rsp
+
+/** Normal font weight, matching [RemoteFontWeight.Normal] and [RemoteTypeface.Named]. */
+private const val DefaultFontWeight = 400
+
+/** Minimum valid OpenType font weight accepted by [RemoteTypeface.Named]. */
+private const val MinFontWeight = 1
+
+/** Maximum valid OpenType font weight accepted by [RemoteTypeface.Named]. */
+private const val MaxFontWeight = 1000
 
 /** Luminance of the default text color, matching `TimeTextDefaults.timeTextStyle`. */
 private const val DefaultColorLuminance = 80f
@@ -245,14 +303,8 @@ private const val PI_FLOAT = 3.1415927f
 
 /** Contains the default values used by [RemoteTimeText]. */
 public object RemoteTimeTextDefaults {
-    /** Default font family used by [RemoteTimeText]. */
-    public val FontFamily: RemoteFontFamily = RemoteFontFamily.Named("google:Roboto Flex")
-
     /** Default font feature settings used by [RemoteTimeText]. */
-    public val FontFeatureSettings: String? = "tnum"
-
-    /** Default font variation settings used by [RemoteTimeText]. */
-    public val FontVariationSettings: RemoteFontVariation.Settings? = null
+    public val FontFeatureSettings: String = "tnum"
 
     /**
      * Default background color used by [RemoteTimeText], so the text stays visible on top of other
@@ -263,14 +315,15 @@ public object RemoteTimeTextDefaults {
         @RemoteComposable
         get() = RemoteMaterialTheme.colorScheme.background.copy(alpha = 0.85f.rf)
 
-    /** Default text style used by [RemoteTimeText]. */
-    public val TimeTextStyle: RemoteTextStyle =
-        RemoteTextStyle(
-            fontSize = 14.rsp,
-            fontFamily = FontFamily,
-            fontFeatureSettings = FontFeatureSettings,
-            fontVariationSettings = FontVariationSettings,
-        )
+    /**
+     * Default [RemoteTextStyle] used by [RemoteTimeText], based on [RemoteTypography.arcMedium]
+     * from [RemoteMaterialTheme.typography] with [FontFeatureSettings] applied.
+     */
+    public val timeTextStyle: RemoteTextStyle
+        @Composable
+        @RemoteComposable
+        get() =
+            RemoteMaterialTheme.typography.arcMedium.copy(fontFeatureSettings = FontFeatureSettings)
 
     /**
      * Returns a [RemoteBoolean] indicating whether the time should be displayed in 24-hour format.

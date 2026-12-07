@@ -16,11 +16,20 @@
 
 package androidx.wear.compose.remote.material3
 
+import androidx.compose.remote.creation.compose.text.RemoteTextStyle
 import androidx.compose.remote.creation.compose.text.toRemoteTextStyle
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.unit.TextUnit
+import androidx.compose.ui.unit.sp
+import androidx.wear.compose.foundation.CurvedTextStyle
 import androidx.wear.compose.material3.Typography
 
 internal object RemoteTypographyTokens {
     private val defaultTypography = Typography()
+    val ArcLarge = defaultTypography.arcLarge.toRemoteTextStyle()
+    val ArcMedium = defaultTypography.arcMedium.toRemoteTextStyle()
+    val ArcSmall = defaultTypography.arcSmall.toRemoteTextStyle()
+
     val DisplayLarge = defaultTypography.displayLarge.toRemoteTextStyle()
     val DisplayMedium = defaultTypography.displayMedium.toRemoteTextStyle()
     val DisplaySmall = defaultTypography.displaySmall.toRemoteTextStyle()
@@ -44,3 +53,27 @@ internal object RemoteTypographyTokens {
     val NumeralSmall = defaultTypography.numeralSmall.toRemoteTextStyle()
     val NumeralExtraSmall = defaultTypography.numeralExtraSmall.toRemoteTextStyle()
 }
+
+internal fun CurvedTextStyle.toRemoteTextStyle(): RemoteTextStyle {
+    val resolvedFontSize = if (fontSize.isSp) fontSize else TextUnit.Unspecified
+    return TextStyle(
+            color = color,
+            fontSize = resolvedFontSize,
+            fontWeight = fontWeight,
+            fontStyle = fontStyle,
+            fontSynthesis = fontSynthesis,
+            fontFamily = fontFamily,
+            letterSpacing = letterSpacing.resolveToSpOrUnspecified(resolvedFontSize),
+            background = background,
+            lineHeight = lineHeight.resolveToSpOrUnspecified(resolvedFontSize),
+        )
+        .toRemoteTextStyle()
+}
+
+private fun TextUnit.resolveToSpOrUnspecified(fontSize: TextUnit): TextUnit =
+    when {
+        isSp -> this
+        isEm && value == 0f -> 0f.sp
+        isEm && fontSize.isSp -> (value * fontSize.value).sp
+        else -> TextUnit.Unspecified
+    }
