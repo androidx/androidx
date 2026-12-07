@@ -28,6 +28,7 @@ actual constructor(
         return withContext(dispatcher) { delegate() }
     }
 
+    @Suppress("ACTUAL_IGNORABILITY_NOT_MATCH_EXPECT")
     actual override fun invoke(): PagingSource<Key, Value> {
         return delegate()
     }
