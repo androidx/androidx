@@ -68,5 +68,8 @@ androidx {
 tasks.withType(Test).configureEach {
     // Forward command-line system properties (e.g., -Dandroidx.test.backup.device.serials=...)
     systemProperties.putAll(providers.systemPropertiesPrefixedBy("androidx.test.backup.").get())
+    if (!"true".equalsIgnoreCase(providers.systemProperty("androidx.test.backup.e2e.enabled").orNull)) {
+        exclude("**/BackupRestoreE2eSmokeTest.class")
+    }
 }
 
