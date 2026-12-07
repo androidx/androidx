@@ -43,9 +43,11 @@ package androidx.window.area {
 
   public final class WindowArea {
     method public androidx.window.area.WindowAreaCapability getCapability(androidx.window.area.WindowAreaCapability.Operation operation);
+    method @InaccessibleFromKotlin public java.util.Map<androidx.window.area.WindowAreaCapability.Operation,androidx.window.area.WindowAreaCapability> getCapabilityMap();
     method @InaccessibleFromKotlin public androidx.window.area.WindowAreaToken getToken();
     method @InaccessibleFromKotlin public androidx.window.area.WindowArea.Type getType();
     method @InaccessibleFromKotlin public androidx.window.layout.WindowMetrics getWindowMetrics();
+    property public java.util.Map<androidx.window.area.WindowAreaCapability.Operation,androidx.window.area.WindowAreaCapability> capabilityMap;
     property public androidx.window.area.WindowAreaToken token;
     property public androidx.window.area.WindowArea.Type type;
     property public androidx.window.layout.WindowMetrics windowMetrics;
@@ -61,6 +63,7 @@ package androidx.window.area {
   }
 
   public final class WindowAreaCapability {
+    ctor public WindowAreaCapability(androidx.window.area.WindowAreaCapability.Operation operation, androidx.window.area.WindowAreaCapability.Status status);
     method @InaccessibleFromKotlin public androidx.window.area.WindowAreaCapability.Operation getOperation();
     method @InaccessibleFromKotlin public androidx.window.area.WindowAreaCapability.Status getStatus();
     property public androidx.window.area.WindowAreaCapability.Operation operation;

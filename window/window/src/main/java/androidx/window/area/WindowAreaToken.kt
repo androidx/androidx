@@ -19,7 +19,11 @@ package androidx.window.area
 import android.os.IBinder
 import androidx.annotation.RestrictTo
 
-/** Identifier wrapper around [IBinder] to identify [WindowArea]s. */
+/**
+ * Identifier wrapper around [IBinder] to identify [WindowArea]s.
+ *
+ * Two tokens are equal only if they wrap the same [IBinder] instance.
+ */
 public class WindowAreaToken internal constructor(internal val binder: IBinder) {
     override fun equals(other: Any?): Boolean {
         if (this === other) return true
@@ -27,7 +31,7 @@ public class WindowAreaToken internal constructor(internal val binder: IBinder) 
 
         other as WindowAreaToken
 
-        return binder.interfaceDescriptor == other.binder.interfaceDescriptor
+        return binder == other.binder
     }
 
     override fun hashCode(): Int {
@@ -35,7 +39,8 @@ public class WindowAreaToken internal constructor(internal val binder: IBinder) 
     }
 
     override fun toString(): String {
-        return "WindowAreaInfoToken: Descriptor: ${binder.interfaceDescriptor}"
+        return "WindowAreaInfoToken: Descriptor: ${binder.interfaceDescriptor}, " +
+            "Binder: ${System.identityHashCode(binder)}"
     }
 
     public companion object {

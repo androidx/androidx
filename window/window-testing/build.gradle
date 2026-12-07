@@ -38,6 +38,7 @@ dependencies {
     api(libs.junit)
     implementation("androidx.core:core:1.8.0")
     implementation("androidx.annotation:annotation:1.8.1")
+    implementation("androidx.concurrent:concurrent:1.4.0-beta01")
 
     androidTestImplementation(libs.testCore)
     androidTestImplementation(libs.testExtJunit)

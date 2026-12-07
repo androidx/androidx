@@ -14,11 +14,29 @@ package androidx.window.testing.area {
 
   public final class TestWindowArea {
     method @KotlinOnly public static androidx.window.area.WindowArea WindowArea(optional androidx.window.layout.WindowMetrics metrics, optional androidx.window.area.WindowArea.Type type, optional android.os.IBinder token);
+    method @KotlinOnly public static androidx.window.area.WindowArea WindowArea(java.util.Map<androidx.window.area.WindowAreaCapability.Operation,androidx.window.area.WindowAreaCapability.Status> capabilities, optional androidx.window.layout.WindowMetrics metrics, optional androidx.window.area.WindowArea.Type type, optional android.os.IBinder token);
     method @InaccessibleFromKotlin public static androidx.window.area.WindowArea createTestWindowArea();
     method @InaccessibleFromKotlin public static androidx.window.area.WindowArea createTestWindowArea(optional androidx.window.layout.WindowMetrics metrics);
     method @InaccessibleFromKotlin public static androidx.window.area.WindowArea createTestWindowArea(optional androidx.window.layout.WindowMetrics metrics, optional androidx.window.area.WindowArea.Type type);
     method @InaccessibleFromKotlin public static androidx.window.area.WindowArea createTestWindowArea(optional androidx.window.layout.WindowMetrics metrics, optional androidx.window.area.WindowArea.Type type, optional android.os.IBinder token);
+    method @InaccessibleFromKotlin public static androidx.window.area.WindowArea createTestWindowArea(java.util.Map<androidx.window.area.WindowAreaCapability.Operation,androidx.window.area.WindowAreaCapability.Status> capabilities);
+    method @InaccessibleFromKotlin public static androidx.window.area.WindowArea createTestWindowArea(java.util.Map<androidx.window.area.WindowAreaCapability.Operation,androidx.window.area.WindowAreaCapability.Status> capabilities, optional androidx.window.layout.WindowMetrics metrics);
+    method @InaccessibleFromKotlin public static androidx.window.area.WindowArea createTestWindowArea(java.util.Map<androidx.window.area.WindowAreaCapability.Operation,androidx.window.area.WindowAreaCapability.Status> capabilities, optional androidx.window.layout.WindowMetrics metrics, optional androidx.window.area.WindowArea.Type type);
+    method @InaccessibleFromKotlin public static androidx.window.area.WindowArea createTestWindowArea(java.util.Map<androidx.window.area.WindowAreaCapability.Operation,androidx.window.area.WindowAreaCapability.Status> capabilities, optional androidx.window.layout.WindowMetrics metrics, optional androidx.window.area.WindowArea.Type type, optional android.os.IBinder token);
     method @BytecodeOnly public static androidx.window.area.WindowArea! createTestWindowArea$default(androidx.window.layout.WindowMetrics!, androidx.window.area.WindowArea.Type!, android.os.IBinder!, int, Object!);
+    method @BytecodeOnly public static androidx.window.area.WindowArea! createTestWindowArea$default(java.util.Map!, androidx.window.layout.WindowMetrics!, androidx.window.area.WindowArea.Type!, android.os.IBinder!, int, Object!);
+  }
+
+  public final class WindowAreaControllerRule implements org.junit.rules.TestRule {
+    ctor public WindowAreaControllerRule();
+    ctor @BytecodeOnly public WindowAreaControllerRule(java.util.List!, int, kotlin.jvm.internal.DefaultConstructorMarker!);
+    ctor public WindowAreaControllerRule(optional java.util.List<androidx.window.area.WindowArea> initialWindowAreas);
+    method public org.junit.runners.model.Statement apply(org.junit.runners.model.Statement base, org.junit.runner.Description description);
+    method public android.view.View? getPresentedContentView(androidx.window.area.WindowAreaToken windowAreaToken);
+    method @InaccessibleFromKotlin public java.util.List<androidx.window.area.WindowArea> getWindowAreas();
+    method public void setWindowAreas(java.util.List<androidx.window.area.WindowArea> windowAreas);
+    method public void updateWindowAreaCapabilityStatus(androidx.window.area.WindowAreaToken windowAreaToken, androidx.window.area.WindowAreaCapability.Operation operation, androidx.window.area.WindowAreaCapability.Status status);
+    property public java.util.List<androidx.window.area.WindowArea> windowAreas;
   }
 
 }
