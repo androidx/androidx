@@ -18,6 +18,7 @@ package androidx.work.impl
 import android.content.Context
 import androidx.annotation.RestrictTo
 import androidx.work.Logger
+import androidx.work.impl.utils.ProcessIsolationHelper
 import java.io.File
 
 private val TAG = Logger.tagWithPrefix("WrkDbPathHelper")
@@ -32,7 +33,8 @@ private val DATABASE_EXTRA_FILES = arrayOf("-journal", "-shm", "-wal")
 @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
 public object WorkDatabasePathHelper {
     /**
-     * Migrates [WorkDatabase] to the no-backup directory.
+     * Migrates the legacy, non-isolated [WorkDatabase] ([WORK_DATABASE_NAME]) to the no-backup
+     * directory.
      *
      * @param context The application context.
      */
@@ -76,7 +78,8 @@ public object WorkDatabasePathHelper {
 
     /**
      * @param context The application [Context]
-     * @return The database path before migration to the no-backup directory.
+     * @return The path of the legacy, non-isolated database ([WORK_DATABASE_NAME]) before migration
+     *   to the no-backup directory.
      */
     public fun getDefaultDatabasePath(context: Context): File {
         return context.getDatabasePath(WORK_DATABASE_NAME)
@@ -84,9 +87,41 @@ public object WorkDatabasePathHelper {
 
     /**
      * @param context The application [Context]
-     * @return The the migrated database path.
+     * @return The path of the legacy, non-isolated database ([WORK_DATABASE_NAME]) in the no-backup
+     *   directory.
      */
     public fun getDatabasePath(context: Context): File {
-        return File(context.noBackupFilesDir, WORK_DATABASE_NAME)
+        return getDatabasePath(context, isProcessIsolationEnabled = false)
+    }
+
+    /**
+     * Returns the database [File] in the no-backup directory for the active process:
+     * [WORK_DATABASE_NAME] when [isProcessIsolationEnabled] is `false`, or the per-process database
+     * file resolved via [ProcessIsolationHelper.getDatabaseNameForProcess] when `true`.
+     */
+    @JvmSynthetic
+    internal fun getDatabasePath(
+        context: Context,
+        isProcessIsolationEnabled: Boolean,
+    ): File {
+        return File(context.noBackupFilesDir, getDatabaseName(context, isProcessIsolationEnabled))
+    }
+
+    /**
+     * Returns the database file name for the active process: [WORK_DATABASE_NAME] when
+     * [isProcessIsolationEnabled] is `false`, or the per-process database name resolved via
+     * [ProcessIsolationHelper.getDatabaseNameForProcess] when `true`. The per-process name is
+     * derived from the active OS process name and ignores `Configuration.defaultProcessName`.
+     */
+    @JvmSynthetic
+    internal fun getDatabaseName(
+        context: Context,
+        isProcessIsolationEnabled: Boolean,
+    ): String {
+        return if (isProcessIsolationEnabled) {
+            ProcessIsolationHelper.getDatabaseNameForProcess(context)
+        } else {
+            WORK_DATABASE_NAME
+        }
     }
 }

@@ -27,6 +27,7 @@ import androidx.sqlite.db.SupportSQLiteOpenHelper
 import androidx.sqlite.db.framework.FrameworkSQLiteOpenHelperFactory
 import androidx.work.Clock
 import androidx.work.Data
+import androidx.work.Logger
 import androidx.work.impl.WorkDatabaseVersions.VERSION_10
 import androidx.work.impl.WorkDatabaseVersions.VERSION_11
 import androidx.work.impl.WorkDatabaseVersions.VERSION_2
@@ -54,6 +55,8 @@ import androidx.work.impl.model.WorkTypeConverters
 import androidx.work.impl.model.WorkTypeConverters.StateIds.COMPLETED_STATES
 import java.util.concurrent.Executor
 import java.util.concurrent.TimeUnit
+
+private val TAG = Logger.tagWithPrefix("WorkDatabase")
 
 /** A Room database for keeping track of work states. */
 @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
@@ -110,9 +113,11 @@ public abstract class WorkDatabase : RoomDatabase() {
 
     public companion object {
         /**
-         * Creates an instance of the WorkDatabase.
+         * Creates an instance of the WorkDatabase using the legacy, non-isolated database file name
+         * ([WORK_DATABASE_NAME]). See the `isProcessIsolationEnabled` overload for per-process
+         * database naming.
          *
-         * @param context A context (this method will use the application context from it)
+         * @param context The application [Context] used to open the database and run migrations
          * @param queryExecutor An [Executor] that will be used to execute all async Room queries.
          * @param clock The [Clock] to use for pruning operations
          * @param useTestDatabase `true` to generate an in-memory database that allows main thread
@@ -125,13 +130,53 @@ public abstract class WorkDatabase : RoomDatabase() {
             queryExecutor: Executor,
             clock: Clock,
             useTestDatabase: Boolean,
+        ): WorkDatabase =
+            create(
+                context = context,
+                queryExecutor = queryExecutor,
+                clock = clock,
+                useTestDatabase = useTestDatabase,
+                isProcessIsolationEnabled = false,
+            )
+
+        /**
+         * Creates an instance of the [WorkDatabase]. When [useTestDatabase] is `false`, resolves
+         * the database filename via [WorkDatabasePathHelper.getDatabaseName], which yields the
+         * per-process name when [isProcessIsolationEnabled] is `true` and [WORK_DATABASE_NAME] when
+         * `false`.
+         *
+         * @param context The application [Context] used to open the database and run migrations.
+         * @param queryExecutor An [Executor] that will be used to execute all async Room queries.
+         * @param clock The [Clock] to use for pruning operations.
+         * @param useTestDatabase `true` to generate an in-memory database that allows main thread
+         *   access.
+         * @param isProcessIsolationEnabled `true` to open a per-process database file when
+         *   [useTestDatabase] is `false`.
+         * @return The created [WorkDatabase].
+         */
+        @JvmSynthetic
+        internal fun create(
+            context: Context,
+            queryExecutor: Executor,
+            clock: Clock,
+            useTestDatabase: Boolean,
+            isProcessIsolationEnabled: Boolean,
         ): WorkDatabase {
             val builder =
                 if (useTestDatabase) {
                     Room.inMemoryDatabaseBuilder(context, WorkDatabase::class.java)
                         .allowMainThreadQueries()
                 } else {
-                    Room.databaseBuilder(context, WorkDatabase::class.java, WORK_DATABASE_NAME)
+                    val databaseName =
+                        WorkDatabasePathHelper.getDatabaseName(context, isProcessIsolationEnabled)
+                    if (isProcessIsolationEnabled) {
+                        Logger.get()
+                            .debug(
+                                TAG,
+                                "Process isolation enabled; using WorkDatabase $databaseName",
+                            )
+                    }
+                    Room.databaseBuilder(context, WorkDatabase::class.java, databaseName)
                         .openHelperFactory { configuration ->
                             val configBuilder =
                                 SupportSQLiteOpenHelper.Configuration.builder(context)

@@ -35,10 +35,11 @@ public fun WorkManagerImpl(
     workTaskExecutor: TaskExecutor = WorkManagerTaskExecutor(configuration.taskExecutor),
     workDatabase: WorkDatabase =
         WorkDatabase.create(
-            context.applicationContext,
-            workTaskExecutor.serialTaskExecutor,
-            configuration.clock,
-            context.resources.getBoolean(R.bool.workmanager_test_configuration),
+            context = context.applicationContext,
+            queryExecutor = workTaskExecutor.serialTaskExecutor,
+            clock = configuration.clock,
+            useTestDatabase = context.resources.getBoolean(R.bool.workmanager_test_configuration),
+            isProcessIsolationEnabled = configuration.isProcessIsolationEnabled,
         ),
     trackers: Trackers = Trackers(context.applicationContext, workTaskExecutor),
     processor: Processor =

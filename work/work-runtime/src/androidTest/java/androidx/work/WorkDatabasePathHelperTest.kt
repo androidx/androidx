@@ -17,17 +17,22 @@
 package androidx.work
 
 import android.content.Context
+import android.database.sqlite.SQLiteDatabase
 import androidx.room.testing.MigrationTestHelper
 import androidx.sqlite.db.framework.FrameworkSQLiteOpenHelperFactory
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.LargeTest
 import androidx.test.platform.app.InstrumentationRegistry
+import androidx.work.impl.WORK_DATABASE_NAME
 import androidx.work.impl.WorkDatabase
 import androidx.work.impl.WorkDatabasePathHelper
 import androidx.work.impl.WorkDatabaseVersions.VERSION_9
+import androidx.work.impl.utils.ProcessIsolationHelper
+import androidx.work.impl.utils.SynchronousExecutor
 import java.io.File
 import org.hamcrest.CoreMatchers.`is`
+import org.hamcrest.CoreMatchers.not
 import org.hamcrest.MatcherAssert.assertThat
 import org.junit.Before
 import org.junit.Rule
@@ -73,6 +78,38 @@ class WorkDatabasePathHelperTest {
             val exists = asserts[source] ?: false
             if (exists) {
                 assertThat(destination.exists(), `is`(true))
+            }
+        }
+    }
+
+    @Test
+    fun testPerProcessDatabaseNaming_whenIsolationEnabled() {
+        // Name derivation is covered by the Robolectric ProcessIsolationHelperTest; this test
+        // verifies the real Application.getProcessName() + framework SQLite path on device.
+        val expectedIsolatedName = ProcessIsolationHelper.getDatabaseNameForProcess(context)
+        assertThat(expectedIsolatedName, not(`is`(WORK_DATABASE_NAME)))
+
+        val isolatedFile =
+            WorkDatabasePathHelper.getDatabasePath(context, isProcessIsolationEnabled = true)
+        assertThat(isolatedFile, `is`(File(context.noBackupFilesDir, expectedIsolatedName)))
+        SQLiteDatabase.deleteDatabase(isolatedFile)
+        val db =
+            WorkDatabase.create(
+                context = context,
+                queryExecutor = SynchronousExecutor(),
+                clock = SystemClock(),
+                useTestDatabase = false,
+                isProcessIsolationEnabled = true,
+            )
+        try {
+            assertThat(db.openHelper.databaseName, `is`(expectedIsolatedName))
+            db.openHelper.writableDatabase
+            assertThat(isolatedFile.exists(), `is`(true))
+        } finally {
+            try {
+                db.close()
+            } finally {
+                SQLiteDatabase.deleteDatabase(isolatedFile)
             }
         }
     }
