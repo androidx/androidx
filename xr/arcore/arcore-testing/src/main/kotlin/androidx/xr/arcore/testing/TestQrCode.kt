@@ -26,7 +26,7 @@ import androidx.xr.runtime.math.Pose
 /**
  * QR code in the test environment.
  *
- * @property data the data of the QR code
+ * @param data the data of the QR code
  * @property centerPose [Pose] at the center of the augmented image
  * @property extents the [FloatSize2d] extents used to determine the size of the image
  */
@@ -48,6 +48,7 @@ public class TestQrCode(data: String) : TestTrackable() {
             FakePerceptionRuntime.allowOneMoreCallToUpdate()
         }
 
+    /** The data of the QR code. */
     public var data: String = data
         set(value) {
             field = value

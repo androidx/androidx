@@ -26,7 +26,7 @@ import androidx.xr.runtime.math.Pose
 /**
  * A representation of a real-world object of an [AugmentedObjectCategory] in the test environment.
  *
- * @property category the [AugmentedObjectCategory] that describes the object
+ * @param category the [AugmentedObjectCategory] that describes the object
  * @property centerPose [Pose] at the center of the augmented object
  * @property extents the [FloatSize3d] extents used to determine the size of the object
  */
@@ -48,6 +48,7 @@ public class TestAugmentedObject(category: AugmentedObjectCategory) : TestTracka
             FakePerceptionRuntime.allowOneMoreCallToUpdate()
         }
 
+    /** The [AugmentedObjectCategory] that describes the object. */
     public var category: AugmentedObjectCategory = category
         set(value) {
             field = value

@@ -31,10 +31,10 @@ import kotlin.math.sqrt
  * quaternion will be normalized at construction time. A zero-length input (all components zero)
  * cannot be normalized and falls back to the identity rotation.
  *
- * @property x the x value of the quaternion
- * @property y the y value of the quaternion
- * @property z the z value of the quaternion
- * @property w the rotation of the unit vector, in radians
+ * @param x the x value of the quaternion
+ * @param y the y value of the quaternion
+ * @param z the z value of the quaternion
+ * @param w the w value of the quaternion
  */
 public class Quaternion
 @JvmOverloads
