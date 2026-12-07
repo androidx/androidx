@@ -380,10 +380,10 @@ class CustomCredentialEntryTest {
     }
 
     private fun assertEntryWithAllParams(entry: CustomCredentialEntry) {
-        assertThat(TITLE == entry.title)
-        assertThat(TYPE == entry.type)
-        assertThat(SUBTITLE == entry.subtitle)
-        assertThat(TYPE_DISPLAY_NAME == entry.typeDisplayName)
+        assertThat(TITLE == entry.title).isTrue()
+        assertThat(TYPE == entry.type).isTrue()
+        assertThat(SUBTITLE == entry.subtitle).isTrue()
+        assertThat(TYPE_DISPLAY_NAME == entry.typeDisplayName).isTrue()
         assertThat(ICON).isEqualTo(entry.icon)
         assertThat(Instant.ofEpochMilli(LAST_USED_TIME)).isEqualTo(entry.lastUsedTime)
         assertThat(IS_AUTO_SELECT_ALLOWED).isEqualTo(entry.isAutoSelectAllowed)
@@ -399,10 +399,10 @@ class CustomCredentialEntryTest {
     }
 
     private fun assertEntryWithAllParamsFromSlice(entry: CustomCredentialEntry) {
-        assertThat(TITLE == entry.title)
-        assertThat(TYPE == entry.type)
-        assertThat(SUBTITLE == entry.subtitle)
-        assertThat(TYPE_DISPLAY_NAME == entry.typeDisplayName)
+        assertThat(TITLE == entry.title).isTrue()
+        assertThat(TYPE == entry.type).isTrue()
+        assertThat(SUBTITLE == entry.subtitle).isTrue()
+        assertThat(TYPE_DISPLAY_NAME == entry.typeDisplayName).isTrue()
         assertThat(ICON).isEqualTo(entry.icon)
         assertThat(Instant.ofEpochMilli(LAST_USED_TIME)).isEqualTo(entry.lastUsedTime)
         assertThat(IS_AUTO_SELECT_ALLOWED).isEqualTo(entry.isAutoSelectAllowed)
@@ -419,7 +419,7 @@ class CustomCredentialEntryTest {
     }
 
     private fun assertEntryWithRequiredParams(entry: CustomCredentialEntry) {
-        assertThat(TITLE == entry.title)
+        assertThat(TITLE == entry.title).isTrue()
         assertThat(mPendingIntent).isEqualTo(entry.pendingIntent)
         assertThat(BEGIN_OPTION.type).isEqualTo(entry.type)
         assertThat(BEGIN_OPTION).isEqualTo(entry.beginGetCredentialOption)
@@ -430,7 +430,7 @@ class CustomCredentialEntryTest {
     }
 
     private fun assertEntryWithRequiredParamsFromSlice(entry: CustomCredentialEntry) {
-        assertThat(TITLE == entry.title)
+        assertThat(TITLE == entry.title).isTrue()
         assertThat(mPendingIntent).isEqualTo(entry.pendingIntent)
         assertThat(BEGIN_OPTION.type).isEqualTo(entry.type)
         assertThat(entry.isDefaultIconPreferredAsSingleProvider)

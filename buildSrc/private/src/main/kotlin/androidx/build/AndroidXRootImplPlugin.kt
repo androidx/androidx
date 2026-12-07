@@ -334,7 +334,6 @@ abstract class AndroidXRootImplPlugin : Plugin<Project> {
 
             if (project.useYarnOffline()) {
                 task.args.add("--offline")
-                task.additionalFiles.plus(offlineMirror)
                 task.doFirst { println(getOfflineErrorMsg(offlineMirror.path)) }
             }
         }

@@ -415,7 +415,7 @@ class BitmapFetcherTest {
 
         val error = errorFlow.first()
         // assert a request failed exception is thrown
-        assertThat(error is RequestFailedException)
+        assertThat(error is RequestFailedException).isTrue()
     }
 
     @Test
@@ -441,7 +441,7 @@ class BitmapFetcherTest {
 
         val error = errorFlow.first()
         // assert a request failed exception is thrown
-        assertThat(error is RequestFailedException)
+        assertThat(error is RequestFailedException).isTrue()
     }
 
     @OptIn(ExperimentalCoroutinesApi::class)

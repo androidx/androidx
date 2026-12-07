@@ -53,7 +53,7 @@ class CreatePublicKeyCredentialControllerTest {
             val controller = CreatePublicKeyCredentialController(activity!!)
             val result = controller.fromGmsException(gmsException)
 
-            Truth.assertThat(result is CreateCredentialUnsupportedException)
+            Truth.assertThat(result is CreateCredentialUnsupportedException).isTrue()
         }
     }
 
@@ -175,9 +175,10 @@ class CreatePublicKeyCredentialControllerTest {
                     false,
                 )
             Truth.assertThat(jetpackRequestFromConvertedRequest is CreatePublicKeyCredentialRequest)
+                .isTrue()
             val createPublicKeyReq =
                 jetpackRequestFromConvertedRequest as CreatePublicKeyCredentialRequest
-            Truth.assertThat(createPublicKeyReq.isConditional)
+            Truth.assertThat(createPublicKeyReq.isConditional).isTrue()
         }
     }
 }

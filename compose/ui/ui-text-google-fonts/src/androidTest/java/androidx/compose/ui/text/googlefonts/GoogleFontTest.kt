@@ -419,7 +419,7 @@ class GoogleFontTest {
             compatLoader.callback?.onTypefaceRequestFailed(42)
             var exception: IllegalStateException? = null
             try {
-                assertThat(deferred.await())
+                val _ = deferred.await()
             } catch (ex: IllegalStateException) {
                 exception = ex
             }
@@ -444,7 +444,7 @@ class GoogleFontTest {
             compatLoader.callback?.onTypefaceRequestFailed(42)
             var exception: IllegalStateException? = null
             try {
-                assertThat(deferred.await())
+                val _ = deferred.await()
             } catch (ex: IllegalStateException) {
                 exception = ex
             }
@@ -470,7 +470,7 @@ class GoogleFontTest {
             compatLoader.callback?.onTypefaceRequestFailed(FAIL_REASON_FONT_NOT_FOUND)
             var exception: IllegalStateException? = null
             try {
-                assertThat(deferred.await())
+                val _ = deferred.await()
             } catch (ex: IllegalStateException) {
                 exception = ex
             }
@@ -498,7 +498,7 @@ class GoogleFontTest {
             compatLoader.callback?.onTypefaceRequestFailed(FAIL_REASON_FONT_NOT_FOUND)
             var exception: IllegalStateException? = null
             try {
-                assertThat(deferred.await())
+                val _ = deferred.await()
             } catch (ex: IllegalStateException) {
                 exception = ex
             }

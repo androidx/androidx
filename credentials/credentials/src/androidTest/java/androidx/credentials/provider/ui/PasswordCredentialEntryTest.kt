@@ -387,7 +387,7 @@ class PasswordCredentialEntryTest {
     }
 
     private fun assertEntryWithRequiredParamsOnly(entry: PasswordCredentialEntry) {
-        assertThat(USERNAME == entry.username)
+        assertThat(USERNAME == entry.username).isTrue()
         assertThat(mPendingIntent).isEqualTo(entry.pendingIntent)
         assertThat(entry.affiliatedDomain).isNull()
         assertThat(entry.isDefaultIconPreferredAsSingleProvider)
@@ -397,9 +397,9 @@ class PasswordCredentialEntryTest {
     }
 
     private fun assertEntryWithAllParams(entry: PasswordCredentialEntry) {
-        assertThat(USERNAME == entry.username)
-        assertThat(DISPLAYNAME == entry.displayName)
-        assertThat(TYPE_DISPLAY_NAME == entry.typeDisplayName)
+        assertThat(USERNAME == entry.username).isTrue()
+        assertThat(DISPLAYNAME == entry.displayName).isTrue()
+        assertThat(TYPE_DISPLAY_NAME == entry.typeDisplayName).isTrue()
         assertThat(ICON).isEqualTo(entry.icon)
         assertNotNull(entry.lastUsedTime)
         entry.lastUsedTime?.let {

@@ -43,9 +43,9 @@ class ActionTest {
         val action = Action(TITLE, mPendingIntent, SUBTITLE)
 
         assertNotNull(action)
-        assertThat(TITLE == action.title)
-        assertThat(SUBTITLE == action.subtitle)
-        assertThat(mPendingIntent === action.pendingIntent)
+        assertThat(TITLE == action.title).isTrue()
+        assertThat(SUBTITLE == action.subtitle).isTrue()
+        assertThat(mPendingIntent === action.pendingIntent).isTrue()
     }
 
     @Test

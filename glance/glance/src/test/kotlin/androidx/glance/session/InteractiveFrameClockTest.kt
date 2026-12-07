@@ -114,7 +114,8 @@ class InteractiveFrameClockTest {
         yield()
         assertThat(clock.currentHz()).isEqualTo(INTERACTIVE_HZ)
         clock.stopInteractive()
-        assertThat(interactiveJob.isCompleted)
+        yield()
+        assertThat(interactiveJob.isCompleted).isTrue()
         assertThat(clock.currentHz()).isEqualTo(BASELINE_HZ)
     }
 }

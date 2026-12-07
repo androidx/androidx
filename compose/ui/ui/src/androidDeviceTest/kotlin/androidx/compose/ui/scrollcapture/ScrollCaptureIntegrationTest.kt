@@ -179,7 +179,7 @@ class ScrollCaptureIntegrationTest {
         }
 
         val targets = captureTester.findCaptureTargets()
-        assertThat(targets.isEmpty())
+        assertThat(targets).isEmpty()
     }
 
     @Test
@@ -195,7 +195,7 @@ class ScrollCaptureIntegrationTest {
         }
 
         val targets = captureTester.findCaptureTargets()
-        assertThat(targets.isEmpty())
+        assertThat(targets).isEmpty()
     }
 
     @Test
@@ -211,7 +211,7 @@ class ScrollCaptureIntegrationTest {
         }
 
         val targets = captureTester.findCaptureTargets()
-        assertThat(targets.isEmpty())
+        assertThat(targets).isEmpty()
     }
 
     @Test
@@ -226,7 +226,7 @@ class ScrollCaptureIntegrationTest {
         }
 
         val targets = captureTester.findCaptureTargets()
-        assertThat(targets.isEmpty())
+        assertThat(targets).isEmpty()
     }
 
     @Test

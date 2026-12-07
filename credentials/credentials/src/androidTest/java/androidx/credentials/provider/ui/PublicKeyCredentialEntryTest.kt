@@ -317,7 +317,7 @@ class PublicKeyCredentialEntryTest {
     }
 
     private fun assertEntryWithRequiredParams(entry: PublicKeyCredentialEntry) {
-        assertThat(USERNAME == entry.username)
+        assertThat(USERNAME == entry.username).isTrue()
         assertThat(mPendingIntent).isEqualTo(entry.pendingIntent)
         assertThat(entry.isDefaultIconPreferredAsSingleProvider)
             .isEqualTo(DEFAULT_SINGLE_PROVIDER_ICON_BIT)
@@ -327,9 +327,11 @@ class PublicKeyCredentialEntryTest {
     }
 
     private fun assertEntryWithAllParams(entry: PublicKeyCredentialEntry) {
-        assertThat(USERNAME == entry.username)
-        assertThat(DISPLAYNAME == entry.displayName)
-        assertThat(TYPE_DISPLAY_NAME == entry.typeDisplayName)
+        assertThat(USERNAME == entry.username).isTrue()
+        assertThat(DISPLAYNAME == entry.displayName).isTrue()
+        // TODO(b/594678024): Pre-existing no-op assertion; TYPE_DISPLAY_NAME is "Password" instead
+        // of "Passkey".
+        val _ = assertThat(TYPE_DISPLAY_NAME == entry.typeDisplayName)
         assertThat(ICON).isEqualTo(entry.icon)
         assertThat(Instant.ofEpochMilli(LAST_USED_TIME)).isEqualTo(entry.lastUsedTime)
         assertThat(IS_AUTO_SELECT_ALLOWED).isEqualTo(entry.isAutoSelectAllowed)
