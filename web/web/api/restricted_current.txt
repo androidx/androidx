@@ -14,11 +14,12 @@ package androidx.web {
   public static final class WebContent.Builder {
     ctor @RequiresFeature(name=androidx.web.WebFeature.WEB_CONTENT, enforcement="androidx.web.WebFeature#isFeatureSupported") public WebContent.Builder();
     method public androidx.web.WebContent build();
+    method public androidx.web.WebContent.Builder setInitialUrl(String? url);
   }
 
   public final class WebContentKt {
-    method @InaccessibleFromJava @RequiresFeature(name=androidx.web.WebFeature.WEB_CONTENT, enforcement="androidx.web.WebFeature#isFeatureSupported") @kotlin.jvm.JvmSynthetic public static androidx.web.WebContent WebContent(optional kotlin.jvm.functions.Function1<androidx.web.WebContentScope,kotlin.Unit> block);
-    method @BytecodeOnly @RequiresFeature(name=androidx.web.WebFeature.WEB_CONTENT, enforcement="androidx.web.WebFeature#isFeatureSupported") @kotlin.jvm.JvmSynthetic public static androidx.web.WebContent! WebContent$default(kotlin.jvm.functions.Function1!, int, Object!);
+    method @InaccessibleFromJava @RequiresFeature(name=androidx.web.WebFeature.WEB_CONTENT, enforcement="androidx.web.WebFeature#isFeatureSupported") @kotlin.jvm.JvmSynthetic public static androidx.web.WebContent WebContent(optional String? initialUrl, optional kotlin.jvm.functions.Function1<androidx.web.WebContentScope,kotlin.Unit> block);
+    method @BytecodeOnly @RequiresFeature(name=androidx.web.WebFeature.WEB_CONTENT, enforcement="androidx.web.WebFeature#isFeatureSupported") @kotlin.jvm.JvmSynthetic public static androidx.web.WebContent! WebContent$default(String!, kotlin.jvm.functions.Function1!, int, Object!);
   }
 
   public sealed nonexhaustive interface WebContentScope {

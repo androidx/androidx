@@ -18,6 +18,7 @@ package androidx.web
 
 import android.content.ComponentCallbacks
 import android.content.ContextWrapper
+import android.os.Bundle
 import android.view.ContextThemeWrapper
 import android.view.ViewGroup
 import android.webkit.WebChromeClient
@@ -736,4 +737,97 @@ class WebContentTest {
             assertEquals("\"content1\"", result2)
         }
     }
+
+    @Test
+    fun testInitialUrlLoadsOnFirstAttach() {
+        using(WebContent(initialUrl = INITIAL_URL), launch<TestActivity>()) { webContent, scenario
+            ->
+            scenario.onActivity { activity ->
+                val view = webContent.attach(activity, ::WebContentView)
+                assertEquals(INITIAL_URL, view.url)
+            }
+        }
+    }
+
+    @Test
+    fun testInitialUrlFromBuilderLoadsOnFirstAttach() {
+        val content = WebContent.Builder().setInitialUrl(INITIAL_URL).build()
+        using(content, launch<TestActivity>()) { webContent, scenario ->
+            scenario.onActivity { activity ->
+                val view = webContent.attach(activity, ::WebContentView)
+                assertEquals(INITIAL_URL, view.url)
+            }
+        }
+    }
+
+    @Test
+    fun testNoInitialUrlLoadsNothing() {
+        using(WebContent(), launch<TestActivity>()) { webContent, scenario ->
+            scenario.onActivity { activity ->
+                val view = webContent.attach(activity, ::WebContentView)
+                assertNull(view.url)
+            }
+        }
+    }
+
+    @Test
+    fun testInitialUrlNotReloadedOnReattach() {
+        using(WebContent(initialUrl = INITIAL_URL), launch<TestActivity>()) { webContent, scenario
+            ->
+            scenario.onActivity { activity ->
+                val view = webContent.attach(activity, ::WebContentView)
+                view.loadUrl(OTHER_URL)
+                webContent.detach()
+
+                val reattachedView = webContent.attach(activity, ::WebContentView)
+                assertEquals(OTHER_URL, reattachedView.url)
+            }
+        }
+    }
+
+    @Test
+    fun testInitialUrlSkippedWhenFactoryNavigates() {
+        using(WebContent(initialUrl = INITIAL_URL), launch<TestActivity>()) { webContent, scenario
+            ->
+            scenario.onActivity { activity ->
+                val view =
+                    webContent.attach(activity) { context ->
+                        WebContentView(context).apply { loadUrl(OTHER_URL) }
+                    }
+                assertEquals(OTHER_URL, view.url)
+                webContent.detach()
+
+                val reattachedView = webContent.attach(activity, ::WebContentView)
+                assertEquals(OTHER_URL, reattachedView.url)
+            }
+        }
+    }
+
+    @Test
+    fun testInitialUrlSkippedWhenFactoryRestoresState() {
+        val savedState = Bundle()
+        using(WebContent(), launch<TestActivity>()) { webContent, scenario ->
+            lateinit var view: WebContentView
+            scenario.runOnActivityAndWait { activity, done ->
+                view = webContent.attach(activity, ::WebContentView)
+                view.webViewClient = OnPageFinishedClient(done)
+                view.loadUrl(OTHER_URL)
+            }
+            scenario.onActivity { assertNotNull(view.saveState(savedState)) }
+        }
+
+        using(WebContent(initialUrl = INITIAL_URL), launch<TestActivity>()) { webContent, scenario
+            ->
+            scenario.onActivity { activity ->
+                val view =
+                    webContent.attach(activity) { context ->
+                        WebContentView(context).apply { restoreState(savedState) }
+                    }
+                assertEquals(OTHER_URL, view.url)
+            }
+        }
+    }
 }
+
+private const val INITIAL_URL = "about:blank"
+private const val OTHER_URL = "data:text/html,other"

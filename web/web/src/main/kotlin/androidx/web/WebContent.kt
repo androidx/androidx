@@ -36,6 +36,8 @@ import org.chromium.support_lib_boundary.web.WebContentConfig
 /**
  * Creates and configures a [WebContent] instance.
  *
+ * @param initialUrl URL the [WebContent] loads as early as it is able to, or `null` to load
+ *   nothing. The load is skipped if setup already navigated or restored state.
  * @param block configuration block applied to a [WebContentScope] when creating the [WebContent]
  */
 @JvmSynthetic
@@ -44,8 +46,11 @@ import org.chromium.support_lib_boundary.web.WebContentConfig
     enforcement = "androidx.web.WebFeature#isFeatureSupported",
 )
 @Suppress("MissingJvmstatic")
-public fun WebContent(block: WebContentScope.() -> Unit = {}): WebContent {
-    val builder = WebContent.Builder()
+public fun WebContent(
+    initialUrl: String? = null,
+    block: WebContentScope.() -> Unit = {},
+): WebContent {
+    val builder = WebContent.Builder().setInitialUrl(initialUrl)
     WebContentScopeImpl(builder).block()
     return builder.build()
 }
@@ -82,6 +87,7 @@ public class WebContent
 internal constructor(
     private val boundaryInterface: WebContentBoundaryInterface,
     private val useMutableContextWrapper: Boolean = true,
+    private var initialUrl: String? = null,
 ) : AutoCloseable {
 
     internal fun getInvocationHandler(): InvocationHandler =
@@ -240,7 +246,16 @@ internal constructor(
         // detach/adopt teardown still observes the original Activity (e.g. when unregistering
         // ComponentCallbacks).
         cleanUpContext(previousContext)
+        loadInitialUrlIfPending(nextView)
         return nextView
+    }
+
+    private fun loadInitialUrlIfPending(view: WebContentView) {
+        if (view is DetachedWebContentView) return
+        val url = initialUrl ?: return
+        initialUrl = null
+        // A view that has not navigated or restored state has no URL.
+        if (view.url == null) view.loadUrl(url)
     }
 
     private fun getContext(context: Context): Context {
@@ -256,7 +271,6 @@ internal constructor(
     }
 
     /** Builder for [WebContent]. */
-    @Suppress("EmptyBuilder")
     public class Builder {
         /**
          * Wraps attached [Activity] contexts in a [WebContentContextWrapper] whose base is reset to
@@ -267,6 +281,16 @@ internal constructor(
          * Chromium has no leaks.
          */
         @VisibleForTesting internal var useMutableContextWrapper: Boolean = true
+
+        internal var initialUrl: String? = null
+            private set
+
+        /**
+         * Sets the URL the [WebContent] loads as early as it is able to, or `null` to load nothing.
+         * The load is skipped if setup already navigated or restored state.
+         */
+        @Suppress("MissingGetterMatchingBuilder") // Used up by the first load, so not exposed.
+        public fun setInitialUrl(url: String?): Builder = apply { initialUrl = url }
 
         /** Creates a new [Builder] to create [WebContent]. */
         @RequiresFeature(
@@ -288,7 +312,7 @@ internal constructor(
                     .buildWebContent(::transfer)
                     .asProxy<WebContentBoundaryInterface>()
 
-            return WebContent(contentBoundary, useMutableContextWrapper)
+            return WebContent(contentBoundary, useMutableContextWrapper, initialUrl)
         }
     }
 }
