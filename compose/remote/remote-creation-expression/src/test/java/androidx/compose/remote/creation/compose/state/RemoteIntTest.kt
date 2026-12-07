@@ -23,6 +23,7 @@ import androidx.compose.remote.creation.compose.capture.RemoteComposeCreationSta
 import androidx.compose.remote.creation.compose.state.RemoteFloat.Companion.createNamedRemoteFloat
 import androidx.compose.remote.creation.compose.state.RemoteInt.Companion.createNamedRemoteInt
 import com.google.common.truth.Truth.assertThat
+import com.google.common.truth.Truth.assertWithMessage
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -1461,5 +1462,172 @@ class RemoteIntTest {
     fun toString_constant() {
         val ri = RemoteInt(42)
         assertThat(ri.toString()).isEqualTo("42")
+    }
+
+    @Test
+    fun equality_edgeValues_noOverflow() {
+        val a = createNamedRemoteInt("a", 0)
+        val b = createNamedRemoteInt("b", 0)
+        val eqId = creationState.getId(a.isEqualTo(b).toRemoteInt())
+        val neId = creationState.getId(a.isNotEqualTo(b).toRemoteInt())
+        val eqSelectId = creationState.getId(a.isEqualTo(b).select(100.ri, 200.ri))
+        val neSelectId = creationState.getId(a.isNotEqualTo(b).select(100.ri, 200.ri))
+
+        val edgeValues =
+            intArrayOf(
+                Int.MIN_VALUE,
+                Int.MIN_VALUE + 1,
+                -1,
+                0,
+                1,
+                Int.MAX_VALUE - 1,
+                Int.MAX_VALUE,
+            )
+
+        for (av in edgeValues) {
+            for (bv in edgeValues) {
+                makeAndUpdateCoreDocument {
+                    context.setNamedIntegerOverride("USER:a", av)
+                    context.setNamedIntegerOverride("USER:b", bv)
+                }
+
+                val expectedEq = if (av == bv) 1 else 0
+                val expectedNe = if (av != bv) 1 else 0
+                assertWithMessage("$av == $bv").that(context.getInteger(eqId)).isEqualTo(expectedEq)
+                assertWithMessage("$av != $bv").that(context.getInteger(neId)).isEqualTo(expectedNe)
+                assertWithMessage("select($av == $bv)")
+                    .that(context.getInteger(eqSelectId))
+                    .isEqualTo(if (av == bv) 100 else 200)
+                assertWithMessage("select($av != $bv)")
+                    .that(context.getInteger(neSelectId))
+                    .isEqualTo(if (av != bv) 100 else 200)
+            }
+        }
+    }
+
+    @Test
+    fun equality_zeroFastPath_elidesXorAndEvaluatesCorrectly() {
+        val x = createNamedRemoteInt("x", 0)
+        val xEqZeroId = creationState.getId(x.isEqualTo(0.ri).toRemoteInt())
+        val zeroEqXId = creationState.getId(0.ri.isEqualTo(x).toRemoteInt())
+        val xNeZeroId = creationState.getId(x.isNotEqualTo(0.ri).toRemoteInt())
+        val zeroNeXId = creationState.getId(0.ri.isNotEqualTo(x).toRemoteInt())
+        val xEqZeroSelectId = creationState.getId(x.isEqualTo(0.ri).select(10.ri, 20.ri))
+        val zeroEqXSelectId = creationState.getId(0.ri.isEqualTo(x).select(10.ri, 20.ri))
+        val xNeZeroSelectId = creationState.getId(x.isNotEqualTo(0.ri).select(10.ri, 20.ri))
+        val zeroNeXSelectId = creationState.getId(0.ri.isNotEqualTo(x).select(10.ri, 20.ri))
+
+        val ops = getOperationsStrings()
+        assertThat(ops)
+            .containsExactly(
+                "VariableName[43] = \"USER:x\" type=4",
+                "IntegerConstant[43] = 0",
+                "IntegerExpression[44] = ([43] sign abs 1 ^)",
+                "IntegerExpression[45] = ([43] sign abs)",
+                "IntegerExpression[46] = (10 20 [43] sign abs ifElse)",
+                "IntegerExpression[47] = (20 10 [43] sign abs ifElse)",
+            )
+            .inOrder()
+
+        val edgeValues =
+            intArrayOf(
+                Int.MIN_VALUE,
+                Int.MIN_VALUE + 1,
+                -1,
+                0,
+                1,
+                Int.MAX_VALUE - 1,
+                Int.MAX_VALUE,
+            )
+
+        for (xv in edgeValues) {
+            makeAndUpdateCoreDocument { context.setNamedIntegerOverride("USER:x", xv) }
+
+            val expectedEq = if (xv == 0) 1 else 0
+            val expectedNe = if (xv != 0) 1 else 0
+            val expectedEqSelect = if (xv == 0) 10 else 20
+            val expectedNeSelect = if (xv != 0) 10 else 20
+            assertWithMessage("$xv == 0").that(context.getInteger(xEqZeroId)).isEqualTo(expectedEq)
+            assertWithMessage("0 == $xv").that(context.getInteger(zeroEqXId)).isEqualTo(expectedEq)
+            assertWithMessage("$xv != 0").that(context.getInteger(xNeZeroId)).isEqualTo(expectedNe)
+            assertWithMessage("0 != $xv").that(context.getInteger(zeroNeXId)).isEqualTo(expectedNe)
+            assertWithMessage("select($xv == 0)")
+                .that(context.getInteger(xEqZeroSelectId))
+                .isEqualTo(expectedEqSelect)
+            assertWithMessage("select(0 == $xv)")
+                .that(context.getInteger(zeroEqXSelectId))
+                .isEqualTo(expectedEqSelect)
+            assertWithMessage("select($xv != 0)")
+                .that(context.getInteger(xNeZeroSelectId))
+                .isEqualTo(expectedNeSelect)
+            assertWithMessage("select(0 != $xv)")
+                .that(context.getInteger(zeroNeXSelectId))
+                .isEqualTo(expectedNeSelect)
+        }
+    }
+
+    @Test
+    fun equality_largeExpressionsExceedingMaxSafeArray_evaluatesCorrectly() {
+        val a = createNamedRemoteInt("a", 0)
+        val b = createNamedRemoteInt("b", 0)
+        val z = createNamedRemoteInt("z", 0)
+        var bigA: RemoteInt = a
+        var bigB: RemoteInt = b
+        repeat(4) {
+            bigA = (bigA + z) + z
+            bigB = (bigB + z) + z
+        }
+
+        val pairs =
+            listOf(
+                Int.MIN_VALUE to 0,
+                0 to Int.MIN_VALUE,
+                Int.MAX_VALUE to -1,
+                -1 to Int.MAX_VALUE,
+                Int.MIN_VALUE to Int.MIN_VALUE,
+                Int.MAX_VALUE to Int.MAX_VALUE,
+            )
+
+        fun assertSpilledAndEvaluates(
+            label: String,
+            expr: RemoteInt,
+            expected: (Int, Int) -> Int,
+        ) {
+            val state = testCreationState()
+            assertThat(bigA.hasBeenWrittenToDoc(state)).isFalse()
+            assertThat(bigB.hasBeenWrittenToDoc(state)).isFalse()
+            val inlineSize =
+                bigA.arrayForCreationState(state).size + bigB.arrayForCreationState(state).size
+            assertThat(inlineSize).isGreaterThan(MAX_SAFE_LONG_ARRAY)
+            assertThat(bigA.hasBeenWrittenToDoc(state)).isFalse()
+            assertThat(bigB.hasBeenWrittenToDoc(state)).isFalse()
+
+            val id = state.getId(expr)
+            assertThat(bigA.hasBeenWrittenToDoc(state)).isTrue()
+            assertThat(bigB.hasBeenWrittenToDoc(state)).isTrue()
+
+            for ((av, bv) in pairs) {
+                context.loadDocument(state) {
+                    context.setNamedIntegerOverride("USER:a", av)
+                    context.setNamedIntegerOverride("USER:b", bv)
+                    context.setNamedIntegerOverride("USER:z", 0)
+                }
+
+                assertWithMessage("$label ($av, $bv)")
+                    .that(context.getInteger(id))
+                    .isEqualTo(expected(av, bv))
+            }
+        }
+
+        assertSpilledAndEvaluates("eq", bigA.isEqualTo(bigB).toRemoteInt()) { av, bv ->
+            if (av == bv) 1 else 0
+        }
+        assertSpilledAndEvaluates("ne", bigA.isNotEqualTo(bigB).toRemoteInt()) { av, bv ->
+            if (av != bv) 1 else 0
+        }
+        assertSpilledAndEvaluates("eqSelect", bigA.isEqualTo(bigB).select(100.ri, 200.ri)) { av, bv
+            ->
+            if (av == bv) 100 else 200
+        }
     }
 }

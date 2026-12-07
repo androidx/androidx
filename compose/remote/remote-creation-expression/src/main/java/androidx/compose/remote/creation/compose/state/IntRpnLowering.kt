@@ -41,6 +41,7 @@ internal const val OP_OR = NanEncoding.LONG_ID_OFFSET + IntegerExpressionEvaluat
 internal const val OP_SUB = NanEncoding.LONG_ID_OFFSET + IntegerExpressionEvaluator.I_SUB
 internal const val OP_SHL = NanEncoding.LONG_ID_OFFSET + IntegerExpressionEvaluator.I_SHL
 internal const val OP_SHR = NanEncoding.LONG_ID_OFFSET + IntegerExpressionEvaluator.I_SHR
+internal const val OP_SIGN = NanEncoding.LONG_ID_OFFSET + IntegerExpressionEvaluator.I_SIGN
 internal const val OP_XOR = NanEncoding.LONG_ID_OFFSET + IntegerExpressionEvaluator.I_XOR
 
 internal const val MAX_SAFE_LONG_ARRAY = 30
@@ -456,10 +457,8 @@ internal sealed class SelectIntCondition {
                     lowerIntDiffSelect(creationState, ifTrue, ifFalse, lhs = a, rhs = b)
                 IntComparisonOp.GE ->
                     lowerIntDiffSelect(creationState, ifTrue, ifFalse, lhs = b, rhs = a)
-                IntComparisonOp.EQ ->
-                    lowerIntAbsDiffSelect(creationState, ifTrue, ifFalse, lhs = b, rhs = a)
-                IntComparisonOp.NE ->
-                    lowerIntAbsDiffSelect(creationState, ifFalse, ifTrue, lhs = b, rhs = a)
+                IntComparisonOp.EQ -> lowerIntEqualitySelect(creationState, ifTrue, ifFalse, a, b)
+                IntComparisonOp.NE -> lowerIntEqualitySelect(creationState, ifFalse, ifTrue, a, b)
             }
     }
 
@@ -568,41 +567,94 @@ private fun lowerIntDiffSelect(
 }
 
 /**
- * Emits `(abs(lhs - rhs) > 0) ? whenNonZero : whenZero`, short-circuiting when both comparison
- * operands lower to constants and eliding `0 - x` and `x - 0`.
+ * Lowers a non-constant integer equality (`==` when [invert] is `true`, `!=` when `false`)
+ * comparison to RPN using `abs(sign(a xor b))`, eliding `xor` when either operand lowers to `0`.
  */
-private fun lowerIntAbsDiffSelect(
+private fun lowerIntEquality(
     creationState: RemoteComposeCreationState,
-    whenZero: RemoteInt,
-    whenNonZero: RemoteInt,
-    lhs: RemoteInt,
-    rhs: RemoteInt,
+    a: RemoteInt,
+    b: RemoteInt,
+    aLit: Int?,
+    bLit: Int?,
+    invert: Boolean,
+): LongArray =
+    when {
+        bLit == 0 ->
+            if (invert) {
+                combineToLongArray(creationState, arrayOf(a), OP_SIGN, OP_ABS, 1L, OP_XOR)
+            } else {
+                combineToLongArray(creationState, arrayOf(a), OP_SIGN, OP_ABS)
+            }
+        aLit == 0 ->
+            if (invert) {
+                combineToLongArray(creationState, arrayOf(b), OP_SIGN, OP_ABS, 1L, OP_XOR)
+            } else {
+                combineToLongArray(creationState, arrayOf(b), OP_SIGN, OP_ABS)
+            }
+        else ->
+            if (invert) {
+                combineToLongArray(
+                    creationState,
+                    arrayOf(a, b),
+                    OP_XOR,
+                    OP_SIGN,
+                    OP_ABS,
+                    1L,
+                    OP_XOR,
+                )
+            } else {
+                combineToLongArray(creationState, arrayOf(a, b), OP_XOR, OP_SIGN, OP_ABS)
+            }
+    }
+
+/**
+ * Lowers a conditional select between [whenEqual] and [whenNotEqual] based on `a == b` using
+ * `abs(sign(a xor b))`, short-circuiting when both comparison operands lower to constants and
+ * eliding `xor` when either operand lowers to `0`.
+ */
+internal fun lowerIntEqualitySelect(
+    creationState: RemoteComposeCreationState,
+    whenEqual: RemoteInt,
+    whenNotEqual: RemoteInt,
+    a: RemoteInt,
+    b: RemoteInt,
 ): LongArray {
-    val lhsLit = lhs.singleLiteralOrNull(creationState)
-    val rhsLit = rhs.singleLiteralOrNull(creationState)
-    if (lhsLit != null && rhsLit != null) {
-        return (if (lhsLit != rhsLit) whenNonZero else whenZero).loweredOrReference(creationState)
+    val aLit = a.singleLiteralOrNull(creationState)
+    val bLit = b.singleLiteralOrNull(creationState)
+    if (aLit != null && bLit != null) {
+        return (if (aLit != bLit) whenNotEqual else whenEqual).loweredOrReference(creationState)
+    }
+    val whenEqualLit = whenEqual.singleLiteralOrNull(creationState)
+    val whenNotEqualLit = whenNotEqual.singleLiteralOrNull(creationState)
+    if (whenEqualLit == 1 && whenNotEqualLit == 0) {
+        return lowerIntEquality(creationState, a, b, aLit, bLit, invert = true)
+    }
+    if (whenEqualLit == 0 && whenNotEqualLit == 1) {
+        return lowerIntEquality(creationState, a, b, aLit, bLit, invert = false)
     }
     return when {
-        rhsLit == 0 ->
+        bLit == 0 ->
             combineToLongArray(
                 creationState,
-                arrayOf(whenZero, whenNonZero, lhs),
+                arrayOf(whenEqual, whenNotEqual, a),
+                OP_SIGN,
                 OP_ABS,
                 OP_IFELSE,
             )
-        lhsLit == 0 ->
+        aLit == 0 ->
             combineToLongArray(
                 creationState,
-                arrayOf(whenZero, whenNonZero, rhs),
+                arrayOf(whenEqual, whenNotEqual, b),
+                OP_SIGN,
                 OP_ABS,
                 OP_IFELSE,
             )
         else ->
             combineToLongArray(
                 creationState,
-                arrayOf(whenZero, whenNonZero, lhs, rhs),
-                OP_SUB,
+                arrayOf(whenEqual, whenNotEqual, a, b),
+                OP_XOR,
+                OP_SIGN,
                 OP_ABS,
                 OP_IFELSE,
             )
