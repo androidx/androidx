@@ -466,6 +466,15 @@ public class BoxInsetLayout extends ViewGroup {
         }
 
 
+        /**
+         * @param width the width, either {@link #MATCH_PARENT},
+         *              {@link #WRAP_CONTENT} or a fixed size in pixels
+         * @param height the height, either {@link #MATCH_PARENT},
+         *               {@link #WRAP_CONTENT} or a fixed size in pixels
+         * @param gravity the gravity
+         *
+         * @see android.view.Gravity
+         */
         public LayoutParams(int width, int height, int gravity, @BoxedEdges int boxed) {
             super(width, height, gravity);
             boxedEdges = boxed;

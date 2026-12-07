@@ -583,6 +583,12 @@ internal constructor(
      * Constructs a NoDataComplicationData with a [placeholder] [ComplicationData] which is allowed
      * to contain placeholder fields (see [hasPlaceholderFields]) which must be drawn to look like
      * placeholders. E.g. with grey boxes / arcs.
+     *
+     * @param placeholder An optional [ComplicationData] which may contain placeholder fields (see
+     *   [hasPlaceholderFields]). The type of the placeholder must match the type of the
+     *   ComplicationData that would have otherwise been sent. The placeholder is expected to be
+     *   rendered if the watch face has been built with a compatible library, older libraries which
+     *   don't support placeholders will ignore this field.
      */
     public constructor(
         placeholder: ComplicationData
