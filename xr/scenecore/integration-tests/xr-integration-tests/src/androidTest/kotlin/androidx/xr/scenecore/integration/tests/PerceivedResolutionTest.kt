@@ -54,6 +54,7 @@ import androidx.xr.testutils.createXrSessionRule
 import androidx.xr.testutils.filterSupportedPermissions
 import androidx.xr.testutils.performSpatialInteraction
 import androidx.xr.testutils.resetSpatialInteraction
+import androidx.xr.testutils.waitForSettledSpatialTask
 import androidx.xr.testutils.waitForSpatialScene
 import androidx.xr.testutils.waitUntil
 import com.google.common.truth.Truth.assertThat
@@ -180,6 +181,56 @@ class PerceivedResolutionTest {
             .isFalse()
         InstrumentationRegistry.getInstrumentation().waitForIdleSync()
         assertThat(removedRecorder.eventsSince(markAfterRemoval)).isEmpty()
+    }
+
+    // Emulator excluded per b/434252357.
+    @Test
+    @XrDeviceTest(include = [XrDeviceConfig.PHYSICAL_DEVICE])
+    fun mainPanelEntity_inHomeSpaceMode_windowMoveScalesPerceivedResolutionWithDistance() {
+        val recorder = PerceivedResolutionRecorder()
+        val mainPanel = sessionRule.session.scene.mainPanelEntity
+
+        // SpaceFlinger only emits on change, so start from (0, 0) as in the tests above.
+        configureSpatialDeviceTracking(sessionRule.session)
+        mainPanel.addPerceivedResolutionChangedListener(recorder)
+        mainPanel.setEnabled(false)
+        recorder.awaitResolution("zero resolution in Full Space Mode") { size ->
+            size.width == 0 && size.height == 0
+        }
+        val markBeforeHomeSpace = recorder.mark()
+        sessionRule.requestHomeSpace()
+        mainPanel.setEnabled(true)
+        val windowNode = awaitHomeSpaceWindowNode()
+        val initialSize =
+            recorder.awaitResolution(
+                description = "initial non-zero resolution in Home Space Mode",
+                sinceMark = markBeforeHomeSpace,
+            ) { size ->
+                size.width > 0 && size.height > 0
+            }
+
+        // CUJ: Move the window back. Its perceived resolution decreases.
+        val markBeforeMoveBack = recorder.mark()
+        windowNode.performSpatialInteraction { moveNodeBy(Vector3(0f, 0f, -HSM_WINDOW_MOVE_M)) }
+        val farSize =
+            recorder.awaitResolution(
+                description = "smaller Home Space resolution after moving the window back",
+                sinceMark = markBeforeMoveBack,
+            ) { size ->
+                size.width in 1 until initialSize.width && size.height in 1 until initialSize.height
+            }
+
+        // CUJ: Move the window closer. Its perceived resolution increases.
+        val markBeforeMoveCloser = recorder.mark()
+        awaitHomeSpaceWindowNode().performSpatialInteraction {
+            moveNodeBy(Vector3(0f, 0f, HSM_WINDOW_MOVE_M))
+        }
+        recorder.awaitResolution(
+            description = "larger Home Space resolution after moving the window closer",
+            sinceMark = markBeforeMoveCloser,
+        ) { size ->
+            size.width > farSize.width && size.height > farSize.height
+        }
     }
 
     @Test
@@ -651,6 +702,19 @@ class PerceivedResolutionTest {
             )
         )
 
+    private fun awaitHomeSpaceWindowNode(): SnapshotXrSpace =
+        checkNotNull(
+            waitForSettledSpatialTask(
+                    activity = sessionRule.activity,
+                    expectedMainPanelVisible = true,
+                    requireFullSpace = false,
+                    timeout = CALLBACK_TIMEOUT,
+                )
+                .taskWindowLeash
+        ) {
+            "Expected a Home Space taskWindowLeash"
+        }
+
     private fun SnapshotXrSpace.hasVisibleComputedAlpha(): Boolean =
         properties["computedAlpha"]?.toFloatOrNull()?.let { it > 0f } ?: true
 
@@ -729,6 +793,7 @@ class PerceivedResolutionTest {
         const val MIN_COMMITTED_MOVE_SHIFT_M = 0.25f
         const val MIN_DISTANCE_DELTA_M = 0.05f
         const val LATERAL_MOVE_DISTANCE_M = 0.6f
+        const val HSM_WINDOW_MOVE_M = 0.6f
 
         /** Settle window (>= 300 ms) after an arrival anchor before asserting silence. */
         val NO_CALLBACK_SETTLE_TIMEOUT = 300.milliseconds
