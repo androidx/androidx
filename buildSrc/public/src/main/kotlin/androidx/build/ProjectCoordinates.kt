@@ -63,8 +63,8 @@ sealed class ProjectCoordinates {
         /**
          * Computes the coordinates of the project at [projectPath].
          *
-         * - [mavenVersion] overrides the atomic version of [libraryGroup], which only 1.0.0 alphas
-         *   may do.
+         * - [mavenVersion] overrides the atomic version of [libraryGroup]. Only 1.0.0 alphas may do
+         *   that, and only with a version that differs from the atomic one.
          * - A project without a version gets a group from [projectPath], e.g. `androidx.core` for
          *   `:core:core-ktx`.
          */
@@ -80,6 +80,20 @@ sealed class ProjectCoordinates {
                         throw GradleException(
                             "Cannot set mavenVersion ($mavenVersion) for a project ($projectPath) " +
                                 "whose mavenGroup already specifies forcedVersion ($groupVersion)"
+                        )
+                    }
+                    if (libraryGroup != null && mavenVersion == groupVersion) {
+                        throw GradleException(
+                            """
+                            Unnecessary override of same-group library version
+
+                            Version of $projectPath is already set to $groupVersion by same-version
+                            group ${libraryGroup.group}.
+
+                            To fix this error, remove "mavenVersion = ..." from its build.gradle
+                            configuration.
+                            """
+                                .trimIndent()
                         )
                     }
                     verifyVersionFormat(mavenVersion)

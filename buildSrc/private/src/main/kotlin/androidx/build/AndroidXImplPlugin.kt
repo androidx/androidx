@@ -236,7 +236,6 @@ abstract class AndroidXImplPlugin @Inject constructor() : Plugin<Project> {
         project.configureMavenArtifactUpload(androidXExtension, androidXKmpExtension)
         project.publishInspectionArtifacts()
         project.configureProjectStructureValidation(androidXExtension)
-        project.configureProjectVersionValidation(androidXExtension)
         project.validateMultiplatformPluginHasNotBeenApplied()
 
         project.tasks.register("printCoordinates", PrintProjectCoordinatesTask::class.java) {
@@ -1071,11 +1070,6 @@ abstract class AndroidXImplPlugin @Inject constructor() : Plugin<Project> {
         }
     }
 
-    private fun Project.configureProjectVersionValidation(androidXExtension: AndroidXExtension) {
-        // AndroidXExtension.mavenGroup is not readable until afterEvaluate.
-        afterEvaluate { androidXExtension.validateMavenVersion() }
-    }
-
     private fun Any.configureAndroidBaseOptions(
         project: Project,
         androidXExtension: AndroidXExtension,
@@ -1681,27 +1675,6 @@ fun Project.validateProjectParser(androidXExtension: AndroidXExtension) {
             "$errorPrefix Incorrectly computed mavenVersion = $parsedMavenVersion " +
                 "(from ${parsed.mavenVersionGroup}) instead of ${androidXExtension.mavenVersion.orNull}"
         }
-    }
-}
-
-/** Validates the Maven version against Jetpack guidelines. */
-fun AndroidXExtension.validateMavenVersion() {
-    val mavenGroup = mavenGroup
-    val mavenVersion = mavenVersion.orNull
-    val forcedVersion = mavenGroup?.atomicGroupVersion
-    if (forcedVersion != null && forcedVersion == mavenVersion) {
-        throw GradleException(
-            """
-            Unnecessary override of same-group library version
-
-            Project version is already set to $forcedVersion by same-version group
-            ${mavenGroup.group}.
-
-            To fix this error, remove "mavenVersion = ..." from your build.gradle
-            configuration.
-            """
-                .trimIndent()
-        )
     }
 }
 

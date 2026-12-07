@@ -79,7 +79,8 @@ abstract class AndroidXExtension(
      *
      * - Set it in build.gradle as `mavenVersion = LibraryVersions.X`. Other projects read it from
      *   there without configuring this one.
-     * - Setting it is an error if [mavenGroup] has an atomic version, except for 1.0.0 alphas.
+     * - Setting it is an error if [mavenGroup] has an atomic version, unless it is a 1.0.0 alpha
+     *   that differs from that version.
      */
     abstract val mavenVersion: Property<Version>
 
