@@ -36,16 +36,34 @@ internal fun String.asPreviewProviderClass(): Class<out PreviewParameterProvider
     }
 }
 
-/** Tries to find the [Class] of the [PreviewWrapperProvider] corresponding to the given FQN. */
+/**
+ * Tries to find the [Class] of the [PreviewWrapperProvider] corresponding to the given FQN.
+ *
+ * The FQN can be either the binary name of the class (`com.example.Outer$Wrapper`) or its canonical
+ * name (`com.example.Outer.Wrapper`), which is what Android Studio passes for nested classes.
+ */
 internal fun String.asPreviewWrapperProviderClass(): Class<out PreviewWrapperProvider>? {
-    try {
-        @Suppress("UNCHECKED_CAST")
-        return Class.forName(this) as? Class<out PreviewWrapperProvider>
-    } catch (e: ClassNotFoundException) {
-        PreviewLogger.logError("Unable to find PreviewWrapperProvider '$this'", e)
-        return null
+    // The given name, followed by the same name with each '.' replaced by '$' from the right:
+    // "com.example.Outer.Wrapper", "com.example.Outer$Wrapper", "com.example$Outer$Wrapper", ...
+    val candidateNames =
+        generateSequence(this) { name ->
+            val lastDot = name.lastIndexOf('.')
+            if (lastDot < 0) null else name.replaceRange(lastDot, lastDot + 1, "$")
+        }
+    val clazz = candidateNames.firstNotNullOfOrNull { it.findClassOrNull() }
+    if (clazz == null) {
+        PreviewLogger.logError("Unable to find PreviewWrapperProvider '$this'")
     }
+    @Suppress("UNCHECKED_CAST")
+    return clazz as? Class<out PreviewWrapperProvider>
 }
+
+private fun String.findClassOrNull(): Class<*>? =
+    try {
+        Class.forName(this)
+    } catch (_: ClassNotFoundException) {
+        null
+    }
 
 /**
  * Returns an array with some values of a [PreviewParameterProvider]. If the given provider class is
