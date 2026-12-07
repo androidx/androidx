@@ -155,4 +155,13 @@ public object ComposeUiFlags {
     @field:Suppress("MutableBareField")
     @JvmField
     public var isVectorDrawCacheSharingEnabled: Boolean = true
+
+    /**
+     * Enables cancelling and pruning active pointer input nodes from the hit path tracker when a
+     * composable is unplaced while remaining attached to the composition.
+     */
+    // TODO: b/593531688 - Clean feature flag
+    @field:Suppress("MutableBareField")
+    @JvmField
+    public var isCancelPointerInputOnUnplacedEnabled: Boolean = false
 }

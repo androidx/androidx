@@ -23,6 +23,8 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.retain.RetainedValuesStore
 import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.testutils.TestViewConfiguration
+import androidx.compose.ui.ComposeUiFlags
+import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.InternalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.autofill.Autofill
@@ -44,9 +46,11 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.layer.GraphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedback
 import androidx.compose.ui.input.InputModeManager
+import androidx.compose.ui.input.pointer.HitPathTracker
 import androidx.compose.ui.input.pointer.PointerEvent
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerIconService
+import androidx.compose.ui.input.pointer.PointerId
 import androidx.compose.ui.input.pointer.PointerInputFilter
 import androidx.compose.ui.input.pointer.PointerInputModifier
 import androidx.compose.ui.input.pointer.PointerType
@@ -3117,6 +3121,333 @@ class LayoutNodeTest {
         modifierNode.requestAutofill()
         assertThat(owner.requestAutofillParams).containsExactly(node)
     }
+
+    private fun Modifier.pointerInputElement(node: Modifier.Node): Modifier =
+        this then
+            object : ModifierNodeElement<Modifier.Node>() {
+                override fun create(): Modifier.Node = node
+
+                override fun update(node: Modifier.Node) {}
+
+                override fun hashCode(): Int = 0
+
+                override fun equals(other: Any?): Boolean = other === this
+            }
+
+    private fun createConditionalPlacementRoot(shouldPlace: () -> Boolean): LayoutNode =
+        LayoutNode().apply {
+            measurePolicy =
+                object : LayoutNode.NoIntrinsicsMeasurePolicy("not supported") {
+                    override fun MeasureScope.measure(
+                        measurables: List<Measurable>,
+                        constraints: Constraints,
+                    ): MeasureResult {
+                        val placeables = measurables.map { it.measure(constraints) }
+                        return layout(100, 100) {
+                            if (shouldPlace()) {
+                                placeables.forEach { it.place(0, 0) }
+                            }
+                        }
+                    }
+                }
+        }
+
+    private fun createFixedChild(modifier: Modifier): LayoutNode =
+        LayoutNode().apply {
+            this.modifier = modifier
+            measurePolicy =
+                object : LayoutNode.NoIntrinsicsMeasurePolicy("not supported") {
+                    override fun MeasureScope.measure(
+                        measurables: List<Measurable>,
+                        constraints: Constraints,
+                    ): MeasureResult = layout(100, 100) {}
+                }
+        }
+
+    private fun createCancelCountingPointerInputNode(onCancel: () -> Unit): Modifier.Node =
+        object : Modifier.Node(), PointerInputModifierNode {
+            override fun onPointerEvent(
+                pointerEvent: PointerEvent,
+                pass: PointerEventPass,
+                bounds: IntSize,
+            ) {}
+
+            override fun onCancelPointerInput() {
+                onCancel()
+            }
+        }
+
+    @OptIn(ExperimentalComposeUiApi::class)
+    private inline fun withCancelPointerInputOnUnplaced(enabled: Boolean, block: () -> Unit) {
+        val previousFlag = ComposeUiFlags.isCancelPointerInputOnUnplacedEnabled
+        ComposeUiFlags.isCancelPointerInputOnUnplacedEnabled = enabled
+        try {
+            block()
+        } finally {
+            ComposeUiFlags.isCancelPointerInputOnUnplacedEnabled = previousFlag
+        }
+    }
+
+    @Test
+    fun pointerInputNode_cancelledAndPrunedWhenUnplaced() =
+        withCancelPointerInputOnUnplaced(enabled = true) {
+            var shouldPlaceChild = true
+            var cancelCount = 0
+            val pointerInputNode = createCancelCountingPointerInputNode { cancelCount++ }
+            val root = createConditionalPlacementRoot { shouldPlaceChild }
+            val child = createFixedChild(Modifier.pointerInputElement(pointerInputNode))
+            root.insertAt(0, child)
+            root.attach(MockOwner(root = root))
+
+            root.remeasure(Constraints.fixed(100, 100))
+            root.place(0, 0)
+            assertTrue(child.isPlaced)
+
+            val hitPathTracker = HitPathTracker(root.coordinates)
+            val hitResult = HitTestResult()
+            root.hitTest(Offset(50f, 50f), hitResult, PointerType.Touch)
+            assertThat(hitResult).hasSize(1)
+
+            hitPathTracker.addHitPath(PointerId(1L), hitResult)
+            assertEquals(1, hitPathTracker.root.children.size)
+            assertEquals(0, cancelCount)
+            assertNotNull(pointerInputNode.detachedListener)
+
+            // Unplace child during relayout
+            shouldPlaceChild = false
+            root.markLayoutPending()
+            root.place(0, 0)
+
+            assertFalse(child.isPlaced)
+            assertEquals(1, cancelCount)
+            assertNull(pointerInputNode.detachedListener)
+            assertTrue(hitPathTracker.root.children.isEmpty())
+        }
+
+    @Test
+    fun delegatedPointerInputNode_cancelledAndPrunedWhenUnplaced() =
+        withCancelPointerInputOnUnplaced(enabled = true) {
+            var shouldPlaceChild = true
+            var cancelCount = 0
+            val delegatingNode =
+                object : DelegatingNode() {
+                    val pointerInputDelegate =
+                        delegate(createCancelCountingPointerInputNode { cancelCount++ })
+                }
+            val root = createConditionalPlacementRoot { shouldPlaceChild }
+            val child = createFixedChild(Modifier.pointerInputElement(delegatingNode))
+            root.insertAt(0, child)
+            root.attach(MockOwner(root = root))
+
+            root.remeasure(Constraints.fixed(100, 100))
+            root.place(0, 0)
+            assertTrue(child.isPlaced)
+
+            val hitPathTracker = HitPathTracker(root.coordinates)
+            val hitResult = HitTestResult()
+            root.hitTest(Offset(50f, 50f), hitResult, PointerType.Touch)
+            assertThat(hitResult).hasSize(1)
+
+            hitPathTracker.addHitPath(PointerId(1L), hitResult)
+            assertEquals(1, hitPathTracker.root.children.size)
+            assertEquals(0, cancelCount)
+            assertNotNull(delegatingNode.detachedListener)
+
+            // Unplace child during relayout
+            shouldPlaceChild = false
+            root.markLayoutPending()
+            root.place(0, 0)
+
+            assertFalse(child.isPlaced)
+            assertEquals(1, cancelCount)
+            assertNull(delegatingNode.detachedListener)
+            assertTrue(hitPathTracker.root.children.isEmpty())
+        }
+
+    @Test
+    fun pointerInputNode_notCancelledWhenUnplacedWithFlagDisabled() =
+        withCancelPointerInputOnUnplaced(enabled = false) {
+            var shouldPlaceChild = true
+            var cancelCount = 0
+            val pointerInputNode = createCancelCountingPointerInputNode { cancelCount++ }
+            val root = createConditionalPlacementRoot { shouldPlaceChild }
+            val child = createFixedChild(Modifier.pointerInputElement(pointerInputNode))
+            root.insertAt(0, child)
+            root.attach(MockOwner(root = root))
+
+            root.remeasure(Constraints.fixed(100, 100))
+            root.place(0, 0)
+
+            val hitPathTracker = HitPathTracker(root.coordinates)
+            val hitResult = HitTestResult()
+            root.hitTest(Offset(50f, 50f), hitResult, PointerType.Touch)
+            hitPathTracker.addHitPath(PointerId(1L), hitResult)
+
+            shouldPlaceChild = false
+            root.markLayoutPending()
+            root.place(0, 0)
+
+            assertFalse(child.isPlaced)
+            assertEquals(0, cancelCount)
+            assertEquals(1, hitPathTracker.root.children.size)
+        }
+
+    @Test
+    fun pointerInputNode_replacedAndRehit_cancelledAgainWhenUnplaced() =
+        withCancelPointerInputOnUnplaced(enabled = true) {
+            var shouldPlaceChild = true
+            var cancelCount = 0
+            val pointerInputNode = createCancelCountingPointerInputNode { cancelCount++ }
+            val root = createConditionalPlacementRoot { shouldPlaceChild }
+            val child = createFixedChild(Modifier.pointerInputElement(pointerInputNode))
+            root.insertAt(0, child)
+            root.attach(MockOwner(root = root))
+
+            root.remeasure(Constraints.fixed(100, 100))
+            root.place(0, 0)
+
+            val hitPathTracker = HitPathTracker(root.coordinates)
+            val hitResult = HitTestResult()
+            root.hitTest(Offset(50f, 50f), hitResult, PointerType.Touch)
+            hitPathTracker.addHitPath(PointerId(1L), hitResult)
+
+            // First unplace
+            shouldPlaceChild = false
+            root.markLayoutPending()
+            root.place(0, 0)
+            assertEquals(1, cancelCount)
+            assertNull(pointerInputNode.detachedListener)
+            assertTrue(hitPathTracker.root.children.isEmpty())
+
+            // Re-place and hit again
+            shouldPlaceChild = true
+            root.markLayoutPending()
+            root.place(0, 0)
+            assertTrue(child.isPlaced)
+
+            val secondHitResult = HitTestResult()
+            root.hitTest(Offset(50f, 50f), secondHitResult, PointerType.Touch)
+            assertThat(secondHitResult).hasSize(1)
+            hitPathTracker.addHitPath(PointerId(2L), secondHitResult)
+            assertNotNull(pointerInputNode.detachedListener)
+
+            // Second unplace should cancel again
+            shouldPlaceChild = false
+            root.markLayoutPending()
+            root.place(0, 0)
+            assertEquals(2, cancelCount)
+            assertNull(pointerInputNode.detachedListener)
+            assertTrue(hitPathTracker.root.children.isEmpty())
+        }
+
+    @Test
+    fun pointerInputNode_detachedWhilePlaced_cancelledOnce() =
+        withCancelPointerInputOnUnplaced(enabled = true) {
+            var cancelCount = 0
+            val pointerInputNode = createCancelCountingPointerInputNode { cancelCount++ }
+            val root = createConditionalPlacementRoot { true }
+            val child = createFixedChild(Modifier.pointerInputElement(pointerInputNode))
+            root.insertAt(0, child)
+            root.attach(MockOwner(root = root))
+
+            root.remeasure(Constraints.fixed(100, 100))
+            root.place(0, 0)
+            assertTrue(child.isPlaced)
+
+            val hitPathTracker = HitPathTracker(root.coordinates)
+            val hitResult = HitTestResult()
+            root.hitTest(Offset(50f, 50f), hitResult, PointerType.Touch)
+            hitPathTracker.addHitPath(PointerId(1L), hitResult)
+
+            // Removing a placed child triggers onLayoutNodeDetach -> onUnplaced and
+            // runDetachLifecycle; cancel must only fire once.
+            root.removeAt(0, 1)
+
+            assertEquals(1, cancelCount)
+            assertTrue(hitPathTracker.root.children.isEmpty())
+        }
+
+    @Test
+    fun pointerInputNode_multiCoordinatorChain_eachCancelledOnceWhenUnplaced() =
+        withCancelPointerInputOnUnplaced(enabled = true) {
+            var shouldPlaceChild = true
+            var outerCancelCount = 0
+            var innerCancelCount = 0
+            val outerNode = createCancelCountingPointerInputNode { outerCancelCount++ }
+            val innerNode = createCancelCountingPointerInputNode { innerCancelCount++ }
+            val root = createConditionalPlacementRoot { shouldPlaceChild }
+            val child =
+                createFixedChild(
+                    Modifier.pointerInputElement(outerNode)
+                        .layout { measurable, constraints ->
+                            val p = measurable.measure(constraints)
+                            layout(p.width, p.height) { p.place(0, 0) }
+                        }
+                        .then(Modifier.pointerInputElement(innerNode))
+                )
+            root.insertAt(0, child)
+            root.attach(MockOwner(root = root))
+
+            root.remeasure(Constraints.fixed(100, 100))
+            root.place(0, 0)
+
+            val hitPathTracker = HitPathTracker(root.coordinates)
+            val hitResult = HitTestResult()
+            root.hitTest(Offset(50f, 50f), hitResult, PointerType.Touch)
+            assertThat(hitResult).hasSize(2)
+            hitPathTracker.addHitPath(PointerId(1L), hitResult)
+
+            shouldPlaceChild = false
+            root.markLayoutPending()
+            root.place(0, 0)
+
+            assertEquals(1, outerCancelCount)
+            assertEquals(1, innerCancelCount)
+            assertNull(outerNode.detachedListener)
+            assertNull(innerNode.detachedListener)
+            assertTrue(hitPathTracker.root.children.isEmpty())
+        }
+
+    @Test
+    fun pointerInputNode_childUnplaced_parentRemainsInHitPathTracker() =
+        withCancelPointerInputOnUnplaced(enabled = true) {
+            var shouldPlaceChild = true
+            var parentCancelCount = 0
+            var childCancelCount = 0
+            val parentNode = createCancelCountingPointerInputNode { parentCancelCount++ }
+            val childNode = createCancelCountingPointerInputNode { childCancelCount++ }
+            val root = createConditionalPlacementRoot {
+                shouldPlaceChild
+            }
+                .apply {
+                    modifier = Modifier.pointerInputElement(parentNode)
+                }
+            val child = createFixedChild(Modifier.pointerInputElement(childNode))
+            root.insertAt(0, child)
+            root.attach(MockOwner(root = root))
+
+            root.remeasure(Constraints.fixed(100, 100))
+            root.place(0, 0)
+
+            val hitPathTracker = HitPathTracker(root.coordinates)
+            val hitResult = HitTestResult()
+            root.hitTest(Offset(50f, 50f), hitResult, PointerType.Touch)
+            assertThat(hitResult).hasSize(2)
+            hitPathTracker.addHitPath(PointerId(1L), hitResult)
+            assertEquals(1, hitPathTracker.root.children.size)
+            assertEquals(1, hitPathTracker.root.children[0].children.size)
+
+            shouldPlaceChild = false
+            root.markLayoutPending()
+            root.place(0, 0)
+
+            assertEquals(0, parentCancelCount)
+            assertEquals(1, childCancelCount)
+            assertNotNull(parentNode.detachedListener)
+            assertNull(childNode.detachedListener)
+            assertEquals(1, hitPathTracker.root.children.size)
+            assertTrue(hitPathTracker.root.children[0].children.isEmpty())
+        }
 
     private class PointerInputModifierImpl(override val pointerInputFilter: PointerInputFilter) :
         PointerInputModifier

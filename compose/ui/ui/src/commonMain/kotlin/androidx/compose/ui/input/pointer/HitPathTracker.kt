@@ -720,9 +720,10 @@ internal class Node(val modifierNode: Modifier.Node) : NodeParent() {
         if (!modifierNode.isAttached) return false
 
         // If the ui node with input is not placed, avoid dispatching.
-        // There is no direct callback for placement status changes (unlike the onAttach listener).
-        // Consequently, the hit path tree is not pruned when a node becomes "unplaced"
-        // programmatically. Instead, we verify that the node isPlaced during event dispatch.
+        // When ComposeUiFlags.isCancelPointerInputOnUnplacedEnabled is enabled, nodes that
+        // transition from placed to unplaced are pruned and cancelled via
+        // MeasurePassDelegate.markSubtreeAsNotPlaced(); we also verify isPlaced during event
+        // dispatch.
         val isPlaced = modifierNode.coordinator?.layoutNode?.isPlaced ?: false
         if (!isPlaced) return false
 

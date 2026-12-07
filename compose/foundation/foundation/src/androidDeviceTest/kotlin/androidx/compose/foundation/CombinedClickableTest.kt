@@ -52,6 +52,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.testutils.first
+import androidx.compose.ui.ComposeUiFlags
+import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.focus.FocusManager
@@ -77,6 +79,7 @@ import androidx.compose.ui.input.pointer.PointerEvent
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.InspectableValue
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
@@ -6149,6 +6152,91 @@ class CombinedClickableTest {
 
         // Click should not be invoked
         rule.runOnIdle { assertThat(clickCounter).isEqualTo(0) }
+    }
+
+    @OptIn(ExperimentalComposeUiApi::class)
+    @Test
+    fun longClick_unplacedDuringLongClick_cancelsPressInteractionAndResetsState() {
+        val previousFlag = ComposeUiFlags.isCancelPointerInputOnUnplacedEnabled
+        ComposeUiFlags.isCancelPointerInputOnUnplacedEnabled = true
+        try {
+            var isPlaced by mutableStateOf(true)
+            var clickCount = 0
+            var longClickCount = 0
+            val interactionSource = MutableInteractionSource()
+            val interactions = mutableListOf<Interaction>()
+            lateinit var scope: CoroutineScope
+            lateinit var viewConfiguration: ViewConfiguration
+
+            rule.setContent {
+                scope = rememberCoroutineScope()
+                viewConfiguration = LocalViewConfiguration.current
+                Box(
+                    Modifier.testTag("container")
+                        .size(100.dp)
+                        .layout { measurable, constraints ->
+                            val placeable = measurable.measure(constraints)
+                            layout(placeable.width, placeable.height) {
+                                if (isPlaced) {
+                                    placeable.place(0, 0)
+                                }
+                            }
+                        }
+                        .combinedClickable(
+                            interactionSource = interactionSource,
+                            indication = null,
+                            onLongClick = {
+                                longClickCount++
+                                isPlaced = false
+                            },
+                            onClick = { clickCount++ },
+                        )
+                )
+            }
+
+            rule.runOnIdle {
+                scope.launch { interactionSource.interactions.collect { interactions.add(it) } }
+            }
+
+            rule.mainClock.autoAdvance = false
+
+            rule.onNodeWithTag("container").performTouchInput { down(center) }
+
+            rule.mainClock.advanceTimeBy(viewConfiguration.longPressTimeoutMillis + 100)
+            rule.mainClock.autoAdvance = true
+
+            rule.runOnIdle {
+                assertThat(longClickCount).isEqualTo(1)
+                assertThat(clickCount).isEqualTo(0)
+                assertThat(isPlaced).isFalse()
+                assertThat(interactions).hasSize(2)
+                assertThat(interactions[0]).isInstanceOf(PressInteraction.Press::class.java)
+                assertThat(interactions[1]).isInstanceOf(PressInteraction.Cancel::class.java)
+            }
+
+            // Lift finger while unplaced — nothing new should be emitted
+            rule.onNodeWithTag("container").performTouchInput { up() }
+
+            rule.runOnIdle {
+                assertThat(longClickCount).isEqualTo(1)
+                assertThat(clickCount).isEqualTo(0)
+                assertThat(interactions).hasSize(2)
+            }
+
+            // Re-place the node (simulating reopening Quick Settings) and tap it
+            rule.runOnIdle { isPlaced = true }
+
+            rule.onNodeWithTag("container").performTouchInput { click() }
+
+            rule.runOnIdle {
+                assertThat(clickCount).isEqualTo(1)
+                assertThat(interactions).hasSize(4)
+                assertThat(interactions[2]).isInstanceOf(PressInteraction.Press::class.java)
+                assertThat(interactions[3]).isInstanceOf(PressInteraction.Release::class.java)
+            }
+        } finally {
+            ComposeUiFlags.isCancelPointerInputOnUnplacedEnabled = previousFlag
+        }
     }
 }
 
