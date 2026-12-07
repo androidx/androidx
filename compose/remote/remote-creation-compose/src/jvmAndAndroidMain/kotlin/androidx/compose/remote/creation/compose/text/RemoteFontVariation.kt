@@ -78,7 +78,6 @@ public object RemoteFontVariation {
      * Equality and [hashCode] are order-independent because OpenType variation axes are unique by
      * [Setting.axisName].
      *
-     * @property settings The settings to apply, unique by [Setting.axisName].
      * @param settings The [Setting]s to apply, which must be unique by [Setting.axisName].
      * @constructor Creates [Settings] from the given [settings], which must be unique by
      *   [Setting.axisName]. Throws [IllegalArgumentException] if [settings] contains duplicate
@@ -86,6 +85,7 @@ public object RemoteFontVariation {
      */
     @Immutable
     public class Settings(settings: List<Setting>) {
+        /** The [Setting]s to apply, unique by [Setting.axisName]. */
         public val settings: List<Setting> = List(settings.size) { settings[it] }
 
         /**

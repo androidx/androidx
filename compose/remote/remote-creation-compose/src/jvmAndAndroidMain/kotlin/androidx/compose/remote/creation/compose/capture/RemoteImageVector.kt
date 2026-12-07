@@ -136,11 +136,6 @@ internal constructor(
      * graphic could be serialized and downloaded from a server and represented internally in a
      * [RemoteImageVector] before it is composed. The generated [RemoteImageVector] is recommended
      * to be memoized across composition calls to avoid doing redundant work.
-     */
-    @Suppress("EmptyBuilder", "OptionalBuilderConstructorArgument")
-    public class Builder
-    /**
-     * Creates a [Builder] with the specified dimensions and configuration.
      *
      * @param defaultWidth The default width of the vector asset in [RemoteDp]
      * @param defaultHeight The default height of the vector asset in [RemoteDp]
@@ -155,7 +150,10 @@ internal constructor(
      *   [RemoteBlendMode.SrcIn].
      * @param autoMirror Determines if the vector asset should automatically be mirrored for right
      *   to left locales. Defaults to `false`.
+     * @constructor Creates a [Builder] with the specified dimensions and configuration.
      */
+    @Suppress("EmptyBuilder", "OptionalBuilderConstructorArgument")
+    public class Builder
     @Suppress("OptionalBuilderConstructorArgument")
     public constructor(
         private val defaultWidth: RemoteDp,

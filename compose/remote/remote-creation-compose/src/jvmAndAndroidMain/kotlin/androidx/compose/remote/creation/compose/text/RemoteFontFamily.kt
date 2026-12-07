@@ -43,15 +43,15 @@ public sealed class RemoteFontFamily(public val name: String, private val fontFa
     /** Represents the cursive system font family. */
     public object Cursive : RemoteFontFamily("cursive", "RemoteFontFamily.Cursive")
 
-    /** Represents a custom or system font family referenced by name. */
-    @Immutable
-    public class Named
     /**
-     * Creates a [Named] font family.
+     * Represents a custom or system font family referenced by name.
      *
      * @param name The font family name resolved by the player.
+     * @constructor Creates a [Named] font family.
      */
-    public constructor(name: String) : RemoteFontFamily(name, "RemoteFontFamily.Named($name)") {
+    @Immutable
+    public class Named public constructor(name: String) :
+        RemoteFontFamily(name, "RemoteFontFamily.Named($name)") {
         override fun equals(other: Any?): Boolean {
             if (this === other) return true
             if (other !is Named) return false

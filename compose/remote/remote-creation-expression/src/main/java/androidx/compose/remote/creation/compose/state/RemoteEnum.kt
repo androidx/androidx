@@ -318,6 +318,7 @@ internal enum class EnumOperationKey : RemoteOperation {
  *
  * @param intValue The [RemoteInt] representing the enum ordinal.
  * @param enumEntries The [EnumEntries] containing all values of the enum.
+ * @return A [RemoteEnum] backed by [intValue] and [enumEntries].
  */
 public fun <T : Enum<T>> RemoteEnum(
     intValue: RemoteInt,
@@ -356,6 +357,7 @@ public inline fun <reified T : Enum<T>> RemoteEnum(value: T): RemoteEnum<T> =
  */
 @Stable
 public sealed interface MutableRemoteEnum<T : Enum<T>> : RemoteEnum<T>, MutableRemoteValue<T> {
+    /** The underlying [MutableRemoteInt] storing the enum ordinal. */
     public val remoteInt: MutableRemoteInt
 
     @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
@@ -430,6 +432,7 @@ private fun isOrdinalProvablyInBounds(ordinal: RemoteInt, size: Int): Boolean {
  *
  * @param remoteInt The [MutableRemoteInt] representing the mutable enum ordinal.
  * @param enumEntries The [EnumEntries] containing all values of the enum.
+ * @return A [MutableRemoteEnum] backed by [remoteInt] and [enumEntries].
  */
 @RememberInComposition
 public fun <T : Enum<T>> MutableRemoteEnum(
