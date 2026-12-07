@@ -385,6 +385,7 @@ class FrameGraphBuffersTest {
                 imageStreams =
                     setOf(simulator.streams[streamId1]!!, simulator.streams[streamId2]!!),
                 concurrentImageStreams = emptySet(),
+                listenerScope = testScope,
             )
 
         return FrameImpl(frameState)

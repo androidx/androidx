@@ -304,8 +304,17 @@ internal constructor(
     }
 
     override fun addListener(listener: Frame.Listener) {
-        check(!closed.value) { "Cannot add Frame.Listener, $this is closed!" }
+        check(tryAddListener(listener)) { "Cannot add Frame.Listener, $this is closed!" }
+    }
+
+    /**
+     * Attempts to attach [listener] if this [FrameImpl] is not closed. Returns `false` without
+     * attaching [listener] if this [FrameImpl] is already closed.
+     */
+    internal fun tryAddListener(listener: Frame.Listener): Boolean {
+        if (closed.value) return false
         frameState.addListener(listener)
+        return true
     }
 
     override fun toString(): String = frameState.toString()

@@ -893,6 +893,60 @@ class FrameGraphImplTest {
     }
 
     @Test
+    fun close_withPendingFrameListener_invokesOnFrameComplete() = testScope.runTest {
+        initialize(this)
+        val streamId = frameGraph.streams[streamConfig1]!!.id
+        val frameCapture = frameGraph.capture(Request(streams = listOf(streamId)))
+
+        val frameStarted = atomic(false)
+        val frameInfoAvailable = atomic(false)
+        val imagesAvailable = atomic(false)
+        val completed = atomic(false)
+        val listener =
+            object : Frame.Listener {
+                override fun onFrameStarted(
+                    frameNumber: CameraFrameNumber,
+                    frameTimestamp: CameraTimestamp,
+                ) {
+                    frameStarted.value = true
+                }
+
+                override fun onFrameInfoAvailable() {
+                    frameInfoAvailable.value = true
+                }
+
+                override fun onImagesAvailable() {
+                    imagesAvailable.value = true
+                }
+
+                override fun onFrameComplete() {
+                    completed.value = true
+                }
+            }
+
+        frameGraph.simulateNextFrame()
+        advanceUntilIdle()
+
+        val frame = checkNotNull(frameCapture.getFrame())
+        frame.addListener(listener)
+        advanceUntilIdle()
+        assertThat(frameStarted.value).isTrue()
+        assertThat(completed.value).isFalse()
+
+        // Closing the graph cancels graphScope right after frameDistributor.close(); pending
+        // listener callbacks must still complete via cameraPipeScope.
+        frameGraph.close()
+        advanceUntilIdle()
+
+        assertThat(frameInfoAvailable.value).isTrue()
+        assertThat(imagesAvailable.value).isTrue()
+        assertThat(completed.value).isTrue()
+
+        frame.close()
+        frameCapture.close()
+    }
+
+    @Test
     fun capture_orderingIsPreservedUnderLockContention() = testScope.runTest {
         initialize(this)
         val streamId = frameGraph.streams[streamConfig1]!!.id

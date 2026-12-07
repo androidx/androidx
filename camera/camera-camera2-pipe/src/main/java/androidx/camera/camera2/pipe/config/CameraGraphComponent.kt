@@ -208,16 +208,21 @@ internal abstract class SharedCameraGraphModules {
             frameCaptureQueue: FrameCaptureQueue,
             cameraMetadata: CameraMetadata,
             systemClockOffsets: SystemClockOffsets,
+            threads: Threads,
         ): FrameDistributor {
             val isCameraTimebaseRealtime =
                 (cameraMetadata[CameraCharacteristics.SENSOR_INFO_TIMESTAMP_SOURCE] ==
                     CameraCharacteristics.SENSOR_INFO_TIMESTAMP_SOURCE_REALTIME)
 
+            // Use cameraPipeScope rather than graphScope so terminal Frame.Listener callbacks
+            // (such as onFrameComplete) triggered by frameDistributor.close() still run after
+            // CameraGraphImpl.close() cancels graphScope.
             return FrameDistributor(
                 streamGraphImpl,
                 frameCaptureQueue,
                 isCameraTimebaseRealtime,
                 systemClockOffsets.realtimeNsToMonotonicNs,
+                threads.cameraPipeScope,
             )
         }
 

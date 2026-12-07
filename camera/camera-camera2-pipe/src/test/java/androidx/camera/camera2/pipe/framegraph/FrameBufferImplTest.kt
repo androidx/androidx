@@ -155,6 +155,7 @@ class FrameBufferImplTest {
                 frameTimestamp = frameTimestamp,
                 imageStreams = activeImageStreams,
                 concurrentImageStreams = emptySet(),
+                listenerScope = testScope,
             )
 
         val frame = FrameImpl(frameState)
