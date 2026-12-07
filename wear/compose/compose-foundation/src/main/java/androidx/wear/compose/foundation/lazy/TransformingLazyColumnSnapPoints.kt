@@ -83,6 +83,8 @@ internal class TransformingLazyColumnSnapPoints(
     private val unclampedPoints: List<TransformingLazyColumnSnapPoint> = points,
     canScrollBefore: Boolean = false,
     canScrollAfter: Boolean = false,
+    private val restStartBound: Float = Float.NaN,
+    private val restEndBound: Float = Float.NaN,
 ) {
     private val firstUnclampedIndex: Int =
         if (unclampedPoints === points || points.isEmpty()) {
@@ -259,8 +261,40 @@ internal class TransformingLazyColumnSnapPoints(
     fun distanceTo(key: TransformingLazyColumnSnapPointKey): Float? =
         pointFor(key)?.let { distanceTo(it) }
 
+    /**
+     * Whether the snap point for [key] sits at or beyond the list's scroll bound in [direction] (1
+     * forward, -1 backward), with no remaining segments of the same item or extra content padding
+     * past it.
+     */
+    fun isAtScrollBound(key: TransformingLazyColumnSnapPointKey, direction: Int): Boolean {
+        val index = indexOfKey(unclampedPoints, key)
+        val point = unclampedPoints.getOrNull(index) ?: return false
+        return when {
+            direction > 0 ->
+                !restEndBound.isNaN() &&
+                    (point.position >= restEndBound - ScrollBoundTolerancePx ||
+                        (unclampedPoints !== points &&
+                            index >= lastUnclampedIndex &&
+                            index < unclampedPoints.lastIndex &&
+                            unclampedPoints[index + 1].key.itemIndex != key.itemIndex &&
+                            unclampedPoints.last().position >=
+                                restEndBound - ScrollBoundTolerancePx))
+            direction < 0 ->
+                !restStartBound.isNaN() &&
+                    (point.position <= restStartBound + ScrollBoundTolerancePx ||
+                        (unclampedPoints !== points &&
+                            index <= firstUnclampedIndex &&
+                            index > 0 &&
+                            unclampedPoints[index - 1].key.itemIndex != key.itemIndex &&
+                            unclampedPoints.first().position <=
+                                restStartBound + ScrollBoundTolerancePx))
+            else -> false
+        }
+    }
+
     private companion object {
         const val AheadTolerancePx = 0.5f
+        const val ScrollBoundTolerancePx = 1f
 
         fun indexOfKey(
             points: List<TransformingLazyColumnSnapPoint>,
@@ -361,6 +395,13 @@ internal class TransformingLazyColumnSnapPointsProvider(
     private var cachedThresholds: IntArray = IntArray(0)
 
     /**
+     * Whole pixels, rounded down like the viewport center that anchorItemScrollOffset uses
+     * (viewportHeight / 2), so that snapping rests exactly at snapOffsetPx.
+     */
+    private fun snapLineOf(viewportHeight: Int): Float =
+        (viewportHeight / 2 - snapOffsetPx).toFloat()
+
+    /**
      * The snap points of the current layout. Reuses the cached result while the layout and each
      * visible item's [TransformingLazyColumnVisibleItemInfo.snapSegmentThreshold] are unchanged.
      */
@@ -385,7 +426,7 @@ internal class TransformingLazyColumnSnapPointsProvider(
         val visibleItems = layout.visibleItems
         // No snap points needed when the list cannot scroll.
         if (visibleItems.isEmpty() || (!layout.canScrollBackward && !layout.canScrollForward)) {
-            val snapLine = layout.viewportSize.height / 2f - snapOffsetPx
+            val snapLine = snapLineOf(layout.viewportSize.height)
             return TransformingLazyColumnSnapPoints(emptyList(), snapLine).also {
                 cachedLayout = layout
                 cachedPoints = it
@@ -421,7 +462,7 @@ internal class TransformingLazyColumnSnapPointsProvider(
         requestedThresholds: IntArray,
     ): TransformingLazyColumnSnapPoints {
         val viewportHeight = layout.viewportSize.height
-        val snapLine = viewportHeight / 2f - snapOffsetPx
+        val snapLine = snapLineOf(viewportHeight)
         val visibleItems = layout.visibleItems
         val points = ArrayList<TransformingLazyColumnSnapPoint>(visibleItems.size)
         var totalHeight = 0
@@ -442,6 +483,7 @@ internal class TransformingLazyColumnSnapPointsProvider(
             top += item.measuredHeight + layout.itemSpacing
         }
         if (!anchorFound) top = visibleItems.first().offset.toFloat()
+        val firstTop = top
         // Items with a size, for the fallback step size.
         var sizedItems = 0
         for (i in visibleItems.indices) {
@@ -488,16 +530,19 @@ internal class TransformingLazyColumnSnapPointsProvider(
                 } else {
                     item.measuredHeight
                 }
-            val pointSpacing = height.toFloat() / count
+            // Whole pixels, rounded down: for count == 1 (k == 0) this equals height / 2, matching
+            // the integer center rounding of anchorItemScrollOffset and scrollToItem so that the
+            // list can rest on each point without sub-pixel drift.
             for (k in 0 until count) {
                 points +=
                     TransformingLazyColumnSnapPoint(
                         TransformingLazyColumnSnapPointKey(item.index, k),
-                        top + (k + 0.5f) * pointSpacing,
+                        top + ((2L * k + 1L) * height / (2L * count)).toInt(),
                     )
             }
             top += height + layout.itemSpacing
         }
+        val lastBottom = top - layout.itemSpacing
         // Points are in layout order: visible items are in index order.
         val first = visibleItems.first()
         val last = visibleItems.last()
@@ -512,6 +557,16 @@ internal class TransformingLazyColumnSnapPointsProvider(
                 snapLine + last.offset + last.transformedHeight + layout.afterContentPadding -
                     viewportHeight
             } else null
+        // Rest-geometry bounds matching [points] so isAtScrollBound does not treat a temporarily
+        // shrunk edge item or collapsed interior segment as sitting directly at the scroll bound.
+        val restStart =
+            if (first.index == 0) {
+                snapLine + firstTop - layout.beforeContentPadding
+            } else Float.NaN
+        val restEnd =
+            if (last.index == layout.totalItemsCount - 1) {
+                snapLine + lastBottom + layout.afterContentPadding - viewportHeight
+            } else Float.NaN
         return TransformingLazyColumnSnapPoints(
             points = clampedToScrollRange(points, start, end),
             snapLine = snapLine,
@@ -525,6 +580,8 @@ internal class TransformingLazyColumnSnapPointsProvider(
                 layout.canScrollBackward && (start == null || start < snapLine - EdgeTolerancePx),
             canScrollAfter =
                 layout.canScrollForward && (end == null || end > snapLine + EdgeTolerancePx),
+            restStartBound = restStart,
+            restEndBound = restEnd,
         )
     }
 

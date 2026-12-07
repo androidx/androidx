@@ -431,6 +431,18 @@ constructor(initialAnchorItemIndex: Int = -1, initialAnchorItemScrollOffset: Int
         nearestRange = calculateNearestItemsRange(anchorItemIndex)
     }
 
+    /**
+     * Discards a pending sub-pixel [scrollToBeConsumed] residual (`abs <= 0.5f`) once a snap
+     * gesture has settled on its target whole pixel, preventing a `+0.5f` residual from rounding to
+     * `+1px` on the post-scroll measure pass (including at `!canScrollForward`, where [onScroll]
+     * cannot cancel a positive residual).
+     */
+    internal fun clearSubpixelScrollResidual() {
+        if (abs(scrollToBeConsumed) <= 0.5f) {
+            scrollToBeConsumed = 0f
+        }
+    }
+
     internal fun onScroll(distance: Float): Float {
         if (distance < 0 && !canScrollForward || distance > 0 && !canScrollBackward) {
             return 0f
