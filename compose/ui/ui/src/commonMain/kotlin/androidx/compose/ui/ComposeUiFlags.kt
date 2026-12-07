@@ -163,5 +163,5 @@ public object ComposeUiFlags {
     // TODO: b/593531688 - Clean feature flag
     @field:Suppress("MutableBareField")
     @JvmField
-    public var isCancelPointerInputOnUnplacedEnabled: Boolean = false
+    public var isCancelPointerInputOnUnplacedEnabled: Boolean = true
 }
