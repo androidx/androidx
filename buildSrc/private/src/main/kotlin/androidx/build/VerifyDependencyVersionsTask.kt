@@ -115,7 +115,7 @@ internal abstract class VerifyDependencyVersionsTask : DefaultTask() {
         // version is unspecified then it won't matter, and if the dependency's version is
         // unspecified then any non alpha project won't be able to depend on it to ensure safety.
         val version =
-            if (versionString != AndroidXExtension.DEFAULT_UNSPECIFIED_VERSION) {
+            if (versionString != Project.DEFAULT_VERSION) {
                 Version.parse(versionString)
             } else {
                 return 1

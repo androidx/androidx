@@ -192,10 +192,6 @@ abstract class AndroidXExtension(
     override val kotlinBomVersion: Provider<String>
         get() = kotlinTarget.map { project.getVersionByName(it.catalogVersion) }
 
-    companion object {
-        const val DEFAULT_UNSPECIFIED_VERSION = "unspecified"
-    }
-
     /** List of documentation samples projects for this project. */
     abstract val samplesProjects: SetProperty<Project>
 

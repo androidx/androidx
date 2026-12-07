@@ -1057,7 +1057,8 @@ abstract class AndroidXImplPlugin @Inject constructor() : Plugin<Project> {
     }
 
     private fun Project.configureProjectStructureValidation(androidXExtension: AndroidXExtension) {
-        // AndroidXExtension.mavenGroup is not readable until afterEvaluate.
+        // AndroidXExtension.type, shouldPublish and name come from the build file, so they are not
+        // readable until afterEvaluate.
         afterEvaluate {
             val mavenGroup = androidXExtension.mavenGroup
             val type = androidXExtension.type.get()
