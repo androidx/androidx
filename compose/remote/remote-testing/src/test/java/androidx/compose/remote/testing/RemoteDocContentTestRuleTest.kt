@@ -16,17 +16,28 @@
 
 package androidx.compose.remote.testing
 
+import android.content.Context
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
+import androidx.compose.remote.creation.compose.capture.AndroidX
 import androidx.compose.remote.creation.compose.capture.RemoteCreationDisplayInfo
+import androidx.compose.remote.creation.compose.capture.RemoteProfile
+import androidx.compose.remote.creation.compose.capture.captureSingleRemoteDocument
 import androidx.compose.remote.creation.compose.layout.RemoteBox
 import androidx.compose.remote.creation.compose.modifier.RemoteModifier
 import androidx.compose.remote.creation.compose.modifier.background
 import androidx.compose.remote.creation.compose.modifier.fillMaxSize
+import androidx.compose.remote.creation.compose.modifier.padding
 import androidx.compose.remote.creation.compose.state.rc
+import androidx.compose.remote.creation.compose.state.rdp
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.test.ComposeUiTestConfig
+import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
 import com.google.common.truth.Truth.assertThat
 import kotlin.time.Duration.Companion.seconds
@@ -40,6 +51,41 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [Config.TARGET_SDK])
 class RemoteDocContentTestRuleTest {
+    @get:Rule val remoteDocContentTestRule = RemoteDocContentTestRule()
+
+    @Test
+    fun setContent_withByteArrayAndRemoteProfile_delegatesToTester() = runTest {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val captured =
+            captureSingleRemoteDocument(
+                context = context,
+                creationDisplayInfo =
+                    RemoteCreationDisplayInfo(width = 120, height = 80, densityDpi = 160),
+                profile = RemoteProfile.AndroidX,
+            ) {
+                RemoteBox(
+                    modifier = RemoteModifier.fillMaxSize().padding(20.rdp).background(Color.Red.rc)
+                )
+            }
+
+        remoteDocContentTestRule.setContent(
+            document = captured.bytes,
+            profile = RemoteProfile.AndroidX,
+        ) { content ->
+            Box(modifier = Modifier.size(120.dp, 80.dp).background(Color.Blue)) { content() }
+        }
+
+        val bitmap = remoteDocContentTestRule.captureRootToImage().asAndroidBitmap()
+        assertThat(bitmap.width).isEqualTo(120)
+        assertThat(bitmap.height).isEqualTo(80)
+        assertThat(bitmap.getPixel(5, 5)).isEqualTo(Color.Blue.toArgb())
+        assertThat(bitmap.getPixel(60, 40)).isEqualTo(Color.Red.toArgb())
+    }
+}
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [Config.TARGET_SDK])
+class RemoteDocContentTestRuleConfigTest {
     @get:Rule val captureRule = RemoteCaptureTestRule()
     @get:Rule
     val remoteDocContentTestRule =

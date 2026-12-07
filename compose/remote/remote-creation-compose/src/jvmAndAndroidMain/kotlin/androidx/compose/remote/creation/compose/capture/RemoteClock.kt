@@ -65,7 +65,8 @@ private class CoreClockAdapter(private val coreClock: CoreRemoteClock) : RemoteC
 }
 
 /** Converts this [RemoteClock] to a core [CoreRemoteClock]. */
-internal fun RemoteClock.toCoreRemoteClock(): CoreRemoteClock =
+@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
+public fun RemoteClock.toCoreRemoteClock(): CoreRemoteClock =
     when (this) {
         is SystemRemoteClock -> CoreRemoteClock.SYSTEM
         is CoreClockAdapter -> unwrap()

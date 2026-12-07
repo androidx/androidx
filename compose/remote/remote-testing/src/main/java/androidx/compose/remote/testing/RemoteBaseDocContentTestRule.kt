@@ -18,6 +18,7 @@ package androidx.compose.remote.testing
 
 import androidx.annotation.RestrictTo
 import androidx.compose.remote.core.CoreDocument
+import androidx.compose.runtime.Composable
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.test.ComposeUiTestConfig
@@ -59,13 +60,22 @@ private constructor(
      * Sets the given [CoreDocument] as a content of the current screen.
      *
      * @param coreDocument The [CoreDocument] to play.
+     * @param playComposableWrapper Optional wrapper composable invoked around the player content.
      */
     public fun setContent(
         coreDocument: CoreDocument,
         player: RemoteBaseDocContentTester.Player,
         size: Size,
+        playComposableWrapper: (@Composable (composable: @Composable () -> Unit) -> Unit) = {
+            it()
+        },
     ) {
-        tester.setContent(coreDocument = coreDocument, player = player, size = size)
+        tester.setContent(
+            coreDocument = coreDocument,
+            player = player,
+            size = size,
+            playComposableWrapper = playComposableWrapper,
+        )
     }
 }
 

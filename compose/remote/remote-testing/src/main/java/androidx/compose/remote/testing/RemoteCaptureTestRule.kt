@@ -96,15 +96,21 @@ public class RemoteCaptureTestRule : TestRule {
 }
 
 /** Decodes the serialized document [bytes] into a [CoreDocument] for the given [profile]. */
-internal fun decodeDocument(bytes: ByteArray, profile: Profile, clock: RemoteClock): CoreDocument =
+internal fun decodeDocument(
+    bytes: ByteArray,
+    profile: Profile?,
+    clock: RemoteClock,
+): CoreDocument =
     CoreDocument(clock).apply {
         ByteArrayInputStream(bytes).use {
             val buffer = RemoteComposeBuffer.fromInputStream(it)
-            buffer.setVersion(
-                profile.apiLevel,
-                profile.operationsProfiles,
-                profile.supportedOperations,
-            )
+            if (profile != null) {
+                buffer.setVersion(
+                    profile.apiLevel,
+                    profile.operationsProfiles,
+                    profile.supportedOperations,
+                )
+            }
             initFromBuffer(buffer)
         }
     }

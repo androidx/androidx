@@ -16,11 +16,15 @@
 
 package androidx.compose.remote.testing
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
 import androidx.compose.remote.core.CoreDocument
 import androidx.compose.remote.core.RemoteComposeBuffer
 import androidx.compose.remote.testing.util.GoldenScreenshotNameTestRule
 import androidx.compose.testutils.assertAgainstGolden
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.MediumTest
 import androidx.test.filters.SdkSuppress
@@ -52,6 +56,34 @@ class RemoteDocContentTestRuleScreenshotTest {
         doc.initFromBuffer(buffer)
 
         remoteDocContentTestRule.setContent(coreDocument = doc, size = Size(100f, 100f))
+
+        val screenshotBefore = remoteDocContentTestRule.captureRootToImage()
+        screenshotBefore.assertAgainstGolden(
+            screenshotRule,
+            goldenScreenshotNameTestRule.getName("before"),
+        )
+
+        uiAutomator {
+            val item = onElement { isClickable }
+            assertThat(item).isNotNull()
+            item.click()
+        }
+
+        val screenshotAfter = remoteDocContentTestRule.captureRootToImage()
+        screenshotAfter.assertAgainstGolden(
+            screenshotRule,
+            goldenScreenshotNameTestRule.getName("after"),
+        )
+    }
+
+    @Test
+    fun textValueChange_withByteArray() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val bytes = context.assets.open("screenshottest.rc").use { it.readBytes() }
+
+        remoteDocContentTestRule.setContent(document = bytes) { content ->
+            Box(modifier = Modifier.size(100.dp)) { content() }
+        }
 
         val screenshotBefore = remoteDocContentTestRule.captureRootToImage()
         screenshotBefore.assertAgainstGolden(
