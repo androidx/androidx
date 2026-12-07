@@ -16,18 +16,31 @@
 
 package androidx.compose.ui.test.inputdispatcher
 
+import android.view.MotionEvent
 import android.view.MotionEvent.ACTION_CANCEL
 import android.view.MotionEvent.ACTION_DOWN
 import android.view.MotionEvent.ACTION_MOVE
 import android.view.MotionEvent.ACTION_POINTER_DOWN
 import android.view.MotionEvent.ACTION_POINTER_UP
 import android.view.MotionEvent.ACTION_UP
+import android.view.View
 import androidx.compose.testutils.expectError
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.input.indirect.IndirectPointerEvent
 import androidx.compose.ui.input.indirect.IndirectPointerEventPrimaryDirectionalMotionAxis
+import androidx.compose.ui.platform.ViewRootForTest
+import androidx.compose.ui.semantics.SemanticsNode
+import androidx.compose.ui.semantics.SemanticsOwner
 import androidx.compose.ui.test.AndroidInputDispatcher
 import androidx.compose.ui.test.InputDispatcher.Companion.eventPeriodMillis
+import androidx.compose.ui.test.MainTestClock
 import androidx.compose.ui.test.RobolectricMinSdk
+import androidx.compose.ui.test.TestContext
+import androidx.compose.ui.test.TestOwner
+import androidx.compose.ui.test.createIndirectPointerEventFromMotionEvent
+import androidx.compose.ui.test.createInputDispatcher
 import androidx.compose.ui.test.util.assertHasValidEventTimes
 import androidx.compose.ui.test.util.assertNoIndirectPointerGestureInProgress
 import androidx.compose.ui.test.util.verifyIndirectPointerEvent
@@ -38,6 +51,9 @@ import kotlin.collections.removeFirst as removeFirstKt
 import kotlin.math.abs
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.mockito.kotlin.any
+import org.mockito.kotlin.doReturn
+import org.mockito.kotlin.mock
 import org.robolectric.annotation.Config
 
 // the extra device info, but do we need that? I don't test it here yet.
@@ -835,6 +851,219 @@ class IndirectPointerEventsTest : InputDispatcherTest() {
         )
         subject.enqueueIndirectPointerCancel()
         expectError<IllegalStateException> { subject.enqueueIndirectPointerCancel() }
+    }
+
+    @Test
+    fun createIndirectPointerEventFromMotionEvent_withHistoricalBatch_populatesHistoricalChanges() {
+        val motionEvent = MotionEvent.obtain(0L, 10L, ACTION_MOVE, 5f, 10f, 0)
+        motionEvent.addBatch(20L, 15f, 20f, 1f, 0f, 0)
+        motionEvent.addBatch(30L, 25f, 30f, 1f, 0f, 0)
+
+        try {
+            val event =
+                createIndirectPointerEventFromMotionEvent(
+                    motionEvent = motionEvent,
+                    primaryDirectionalMotionAxis =
+                        IndirectPointerEventPrimaryDirectionalMotionAxis.X,
+                    previousMotionEvent = null,
+                )
+
+            assertThat(event.changes).hasSize(1)
+            val change = event.changes[0]
+            assertThat(change.uptimeMillis).isEqualTo(30L)
+            assertThat(change.position).isEqualTo(Offset(25f, 30f))
+            assertThat(change.historical).hasSize(2)
+            assertThat(change.historical[0].uptimeMillis).isEqualTo(10L)
+            assertThat(change.historical[0].position).isEqualTo(Offset(5f, 10f))
+            assertThat(change.historical[1].uptimeMillis).isEqualTo(20L)
+            assertThat(change.historical[1].position).isEqualTo(Offset(15f, 20f))
+        } finally {
+            motionEvent.recycle()
+        }
+    }
+
+    @Test
+    fun createIndirectPointerEventFromMotionEvent_withNonFiniteHistorical_filtersInvalidSamples() {
+        val motionEvent = MotionEvent.obtain(0L, 10L, ACTION_MOVE, 5f, 10f, 0)
+        motionEvent.addBatch(20L, Float.NaN, 20f, 1f, 0f, 0)
+        motionEvent.addBatch(25L, 15f, Float.POSITIVE_INFINITY, 1f, 0f, 0)
+        motionEvent.addBatch(30L, 25f, 30f, 1f, 0f, 0)
+
+        try {
+            val event =
+                createIndirectPointerEventFromMotionEvent(
+                    motionEvent = motionEvent,
+                    primaryDirectionalMotionAxis =
+                        IndirectPointerEventPrimaryDirectionalMotionAxis.X,
+                    previousMotionEvent = null,
+                )
+
+            assertThat(event.changes).hasSize(1)
+            val change = event.changes[0]
+            assertThat(change.historical).hasSize(1)
+            assertThat(change.historical[0].uptimeMillis).isEqualTo(10L)
+            assertThat(change.historical[0].position).isEqualTo(Offset(5f, 10f))
+        } finally {
+            motionEvent.recycle()
+        }
+    }
+
+    @Test
+    fun createIndirectPointerEventFromMotionEvent_withMultiPointerHistory_mapsEachPointerIndex() {
+        val props =
+            arrayOf(
+                MotionEvent.PointerProperties().apply { id = 0 },
+                MotionEvent.PointerProperties().apply { id = 1 },
+            )
+        val motionEvent =
+            MotionEvent.obtain(
+                0L,
+                10L,
+                ACTION_MOVE,
+                2,
+                props,
+                arrayOf(
+                    MotionEvent.PointerCoords().apply {
+                        x = 1f
+                        y = 2f
+                    },
+                    MotionEvent.PointerCoords().apply {
+                        x = 100f
+                        y = 200f
+                    },
+                ),
+                0,
+                0,
+                1f,
+                1f,
+                0,
+                0,
+                0,
+                0,
+            )
+        motionEvent.addBatch(
+            20L,
+            arrayOf(
+                MotionEvent.PointerCoords().apply {
+                    x = 3f
+                    y = 4f
+                },
+                MotionEvent.PointerCoords().apply {
+                    x = 300f
+                    y = 400f
+                },
+            ),
+            0,
+        )
+
+        try {
+            val event =
+                createIndirectPointerEventFromMotionEvent(
+                    motionEvent = motionEvent,
+                    primaryDirectionalMotionAxis =
+                        IndirectPointerEventPrimaryDirectionalMotionAxis.X,
+                    previousMotionEvent = null,
+                )
+
+            assertThat(event.changes).hasSize(2)
+            assertThat(event.changes[0].position).isEqualTo(Offset(3f, 4f))
+            assertThat(event.changes[0].historical).hasSize(1)
+            assertThat(event.changes[0].historical[0].uptimeMillis).isEqualTo(10L)
+            assertThat(event.changes[0].historical[0].position).isEqualTo(Offset(1f, 2f))
+            assertThat(event.changes[1].position).isEqualTo(Offset(300f, 400f))
+            assertThat(event.changes[1].historical).hasSize(1)
+            assertThat(event.changes[1].historical[0].uptimeMillis).isEqualTo(10L)
+            assertThat(event.changes[1].historical[0].position).isEqualTo(Offset(100f, 200f))
+        } finally {
+            motionEvent.recycle()
+        }
+    }
+
+    @Test
+    fun createIndirectPointerEventFromMotionEvent_withAllNonFiniteHistorical_returnsEmptyHistorical() {
+        val motionEvent = MotionEvent.obtain(0L, 10L, ACTION_MOVE, Float.NaN, 10f, 0)
+        motionEvent.addBatch(20L, 15f, Float.POSITIVE_INFINITY, 1f, 0f, 0)
+        motionEvent.addBatch(30L, 25f, 30f, 1f, 0f, 0)
+
+        try {
+            val event =
+                createIndirectPointerEventFromMotionEvent(
+                    motionEvent = motionEvent,
+                    primaryDirectionalMotionAxis =
+                        IndirectPointerEventPrimaryDirectionalMotionAxis.X,
+                    previousMotionEvent = null,
+                )
+
+            assertThat(event.changes).hasSize(1)
+            val change = event.changes[0]
+            assertThat(change.uptimeMillis).isEqualTo(30L)
+            assertThat(change.position).isEqualTo(Offset(25f, 30f))
+            assertThat(change.historical).isEmpty()
+        } finally {
+            motionEvent.recycle()
+        }
+    }
+
+    @Test
+    fun enqueueIndirectPointerMoves_flush_dispatchesHistoricalChanges() {
+        val dispatchedEvents = mutableListOf<IndirectPointerEvent>()
+        val testOwner: TestOwner = mock {
+            val testClock: MainTestClock = mock()
+            on { mainClock } doReturn testClock
+            on { runOnUiThread(any<() -> Any>()) }.then { it.getArgument<() -> Any>(0).invoke() }
+        }
+        val viewRootForTest: ViewRootForTest = mock {
+            val mockView: View = mock {
+                on { getLocationOnScreen(any()) }
+                    .then {
+                        it.getArgument<IntArray>(0).fill(0)
+                        null
+                    }
+            }
+            on { view } doReturn mockView
+            val mockSemanticsOwner: SemanticsOwner = mock {
+                val mockSemanticsNode: SemanticsNode = mock {
+                    on { boundsInRoot } doReturn Rect(Offset.Zero, Size(1000f, 1000f))
+                }
+                on { rootSemanticsNode } doReturn mockSemanticsNode
+            }
+            on { semanticsOwner } doReturn mockSemanticsOwner
+            on { sendIndirectPointerEvent(any()) }
+                .then {
+                    dispatchedEvents.add(it.getArgument(0))
+                    true
+                }
+        }
+
+        val dispatcher = createInputDispatcher(TestContext(testOwner), viewRootForTest)
+        try {
+            dispatcher.enqueueIndirectPointerDown(
+                pointerId = pointer1,
+                position = Offset(0f, 0f),
+                indirectPointerEventPrimaryDirectionalMotionAxis =
+                    IndirectPointerEventPrimaryDirectionalMotionAxis.X,
+            )
+            dispatcher.updateIndirectPointer(pointer1, Offset(25f, 30f))
+            dispatcher.advanceEventTime(30L)
+            dispatcher.enqueueIndirectPointerMoves(
+                relativeHistoricalTimes = listOf(-20L, -10L),
+                historicalCoordinates = listOf(listOf(Offset(5f, 10f), Offset(15f, 20f))),
+            )
+            dispatcher.flush()
+
+            assertThat(dispatchedEvents).hasSize(2)
+            val moveChange = dispatchedEvents[1].changes.single()
+            assertThat(moveChange.position).isEqualTo(Offset(25f, 30f))
+            assertThat(moveChange.historical).hasSize(2)
+            assertThat(moveChange.historical[0].uptimeMillis)
+                .isEqualTo(moveChange.uptimeMillis - 20L)
+            assertThat(moveChange.historical[0].position).isEqualTo(Offset(5f, 10f))
+            assertThat(moveChange.historical[1].uptimeMillis)
+                .isEqualTo(moveChange.uptimeMillis - 10L)
+            assertThat(moveChange.historical[1].position).isEqualTo(Offset(15f, 20f))
+        } finally {
+            dispatcher.dispose()
+        }
     }
 }
 

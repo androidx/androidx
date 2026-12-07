@@ -18,6 +18,9 @@ package androidx.compose.ui.input.pointer.util
 
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.indirect.IndirectPointerInputChange
+import androidx.compose.ui.input.indirect.changedToDownIgnoreConsumed
+import androidx.compose.ui.input.indirect.changedToUpIgnoreConsumed
 import androidx.compose.ui.input.pointer.PointerInputChange
 import androidx.compose.ui.input.pointer.changedToDownIgnoreConsumed
 import androidx.compose.ui.input.pointer.changedToUpIgnoreConsumed
@@ -40,6 +43,13 @@ internal interface PlatformVelocityTracker {
      */
     fun addPointerInputChange(event: PointerInputChange, offset: Offset)
 
+    /**
+     * Track the positions and timestamps inside this indirect pointer change.
+     *
+     * @param event Indirect pointer change to track.
+     */
+    fun addIndirectPointerInputChange(event: IndirectPointerInputChange)
+
     /** Adds a position at the given time to the tracker. */
     fun addPosition(timeMillis: Long, position: Offset)
 
@@ -51,7 +61,10 @@ internal interface PlatformVelocityTracker {
      */
     fun calculateVelocity(maximumVelocity: Velocity): Velocity
 
-    /** Clears the tracked positions added by [addPosition] and [addPointerInputChange]. */
+    /**
+     * Clears the tracked positions added by [addPosition], [addPointerInputChange], and
+     * [addIndirectPointerInputChange].
+     */
     fun resetTracking()
 }
 
@@ -106,6 +119,26 @@ internal class Lsq2VelocityTracker : PlatformVelocityTracker {
 
         // If this is ACTION_UP. Fix for b/238654963. If there's been enough time after the last
         // MOVE event, reset the tracker.
+        if (
+            event.changedToUpIgnoreConsumed() && (event.uptimeMillis - lastMoveEventTimeStamp) > 40L
+        ) {
+            resetTracking()
+        }
+        lastMoveEventTimeStamp = event.uptimeMillis
+    }
+
+    override fun addIndirectPointerInputChange(event: IndirectPointerInputChange) {
+        if (event.changedToDownIgnoreConsumed()) {
+            resetTracking()
+        }
+
+        if (!event.changedToUpIgnoreConsumed()) {
+            // Indirect pointer positions are on the input device, not relative to a layout node,
+            // so position is used directly instead of originalEventPosition.
+            event.historical.fastForEach { addPosition(it.uptimeMillis, it.position) }
+            addPosition(event.uptimeMillis, event.position)
+        }
+
         if (
             event.changedToUpIgnoreConsumed() && (event.uptimeMillis - lastMoveEventTimeStamp) > 40L
         ) {
