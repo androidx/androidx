@@ -354,13 +354,19 @@ internal class SharedBoundsNode(entry: SharedElementEntry) :
         }
 
         val mutableTransformState = sharedElementEntry.activeMutableTransformState
+        val isMutating = mutableTransformState != null && mutableTransformState.isMutating
         val baseBounds =
             if (animatedTopLeft == null) {
                 Rect(positionInScope, coordinates.size.toSize())
             } else {
                 Rect(animatedTopLeft, animatedBounds.size)
             }
-        val soughtBounds = seekBounds(baseBounds)
+        val soughtBounds =
+            if (isMutating && sharedElementEntry.shouldSeekDuringDeferredTransition) {
+                seekBounds(baseBounds, mutableTransformState)
+            } else {
+                null
+            }
 
         if (boundsAnimation.target || activeMatchRemoved) {
             // The visible shared element defines the current bounds, either through animation
@@ -381,10 +387,7 @@ internal class SharedBoundsNode(entry: SharedElementEntry) :
         }
 
         var finalTopLeft = topLeft
-        if (
-            sharedElementEntry.shouldApplyContainerTransform &&
-                mutableTransformState?.isMutating == true
-        ) {
+        if (isMutating && sharedElementEntry.shouldApplyContainerTransform) {
             if (!boundsAnimation.isRunning) {
                 finalTopLeft = positionInScope
             }
@@ -456,15 +459,11 @@ internal class SharedBoundsNode(entry: SharedElementEntry) :
                 sharedElementEntry.isDeferredExiting())
     }
 
-    private val isSeeking: Boolean
-        get() =
-            sharedElementEntry.shouldSeekDuringDeferredTransition &&
-                sharedElementEntry.activeMutableTransformState?.isMutating == true
-
-    private fun seekBounds(baseBounds: Rect): Rect? {
-        if (!isSeeking) return null
-        val progress =
-            sharedElementEntry.activeMutableTransformState?.resolveSharedElementProgress() ?: 0f
+    private fun seekBounds(
+        baseBounds: Rect,
+        mutableTransformState: SharedMutableTransformState,
+    ): Rect? {
+        val progress = mutableTransformState.resolveSharedElementProgress()
         val pendingTargetBounds = sharedElement.pendingTargetBounds
         return if (progress > 0f && pendingTargetBounds != null) {
             lerp(baseBounds, pendingTargetBounds, progress)
@@ -477,8 +476,13 @@ internal class SharedBoundsNode(entry: SharedElementEntry) :
         measurable: Measurable,
         constraints: Constraints,
     ): MeasureResult {
-        updateDeferredHandoffValues()
+        val mutableTransformState = sharedElementEntry.activeMutableTransformState
+        updateDeferredHandoffValues(mutableTransformState)
 
+        val isSeeking =
+            mutableTransformState != null &&
+                sharedElementEntry.shouldSeekDuringDeferredTransition &&
+                mutableTransformState.isMutating
         val baseBounds =
             forcedHandoffBounds
                 ?: boundsAnimation.value
@@ -490,15 +494,16 @@ internal class SharedBoundsNode(entry: SharedElementEntry) :
         val resolvedConstraints =
             // When a match is found, all matches will be measured using the constraints
             // created by the target bounds, **even when there is no active transition**.
-            (baseBounds?.let { seekBounds(it) ?: it })?.let {
-                val (width, height) = it.size.roundToIntSize()
-                require(width != Constraints.Infinity && height != Constraints.Infinity) {
-                    "Error: Infinite width/height is invalid. " +
-                        "animated bounds: ${boundsAnimation.value}," +
-                        " current bounds: ${sharedElement.state.currentBounds}"
-                }
-                Constraints.fixed(width.coerceAtLeast(0), height.coerceAtLeast(0))
-            } ?: constraints
+            (baseBounds?.let { if (isSeeking) seekBounds(it, mutableTransformState) ?: it else it })
+                ?.let {
+                    val (width, height) = it.size.roundToIntSize()
+                    require(width != Constraints.Infinity && height != Constraints.Infinity) {
+                        "Error: Infinite width/height is invalid. " +
+                            "animated bounds: ${boundsAnimation.value}," +
+                            " current bounds: ${sharedElement.state.currentBounds}"
+                    }
+                    Constraints.fixed(width.coerceAtLeast(0), height.coerceAtLeast(0))
+                } ?: constraints
         sharedTransitionDebug {
             "approach measure constraints: $resolvedConstraints," +
                 " key = ${sharedElement.key}, state: ${sharedElement.state}"
@@ -507,11 +512,10 @@ internal class SharedBoundsNode(entry: SharedElementEntry) :
         return approachPlace(placeable)
     }
 
-    private fun updateDeferredHandoffValues() {
+    private fun updateDeferredHandoffValues(mutableState: SharedMutableTransformState?) {
         val targetData = sharedElement.state.targetData ?: return
         val currentBounds = sharedElement.state.currentBounds ?: return
 
-        val mutableState = sharedElementEntry.activeMutableTransformState
         if (mutableState == null || !mutableState.isHandoffActive) {
             sharedElementEntry.hasHandoffOccurred = false
             return
