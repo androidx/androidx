@@ -54,6 +54,7 @@ public class HeadlessRemoteContext extends RemoteContext {
     private final HashMap<Integer, Integer> mColors = new HashMap<>();
     private final HashMap<Integer, Float> mFloats = new HashMap<>();
     private final HashMap<Integer, Integer> mIntegers = new HashMap<>();
+    private final java.util.HashSet<Integer> mOverriddenIntegers = new java.util.HashSet<>();
     private final HashMap<Integer, float[]> mPaths = new HashMap<>();
     private final HashMap<Integer, String> mTexts = new HashMap<>();
     private final HashMap<Integer, BitmapBuffer> mBitmaps = new HashMap<>();
@@ -224,13 +225,23 @@ public class HeadlessRemoteContext extends RemoteContext {
     }
 
     @Override
+    public void clearVariables() {
+        super.clearVariables();
+        mIntegers.clear();
+        mOverriddenIntegers.clear();
+    }
+
+    @Override
     public void loadInteger(int id, int value) {
-        mIntegers.put(id, value);
         mRemoteComposeState.updateInteger(id, value);
+        if (!mOverriddenIntegers.contains(id)) {
+            mIntegers.put(id, value);
+        }
     }
 
     @Override
     public void overrideInteger(int id, int value) {
+        mOverriddenIntegers.add(id);
         mIntegers.put(id, value);
         mRemoteComposeState.overrideInteger(id, value);
     }

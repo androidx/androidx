@@ -20,6 +20,7 @@ import static androidx.compose.remote.core.operations.utilities.NanMap.START_VAR
 
 import androidx.annotation.RestrictTo;
 import androidx.annotation.VisibleForTesting;
+import androidx.compose.remote.core.focus.FocusManager;
 import androidx.compose.remote.core.operations.BitmapData;
 import androidx.compose.remote.core.operations.ColorTheme;
 import androidx.compose.remote.core.operations.ComponentData;
@@ -46,6 +47,7 @@ import androidx.compose.remote.core.operations.layout.Container;
 import androidx.compose.remote.core.operations.layout.ContainerEnd;
 import androidx.compose.remote.core.operations.layout.LayoutComponent;
 import androidx.compose.remote.core.operations.layout.LoopOperation;
+import androidx.compose.remote.core.operations.layout.PropertyBundleModifierOperation;
 import androidx.compose.remote.core.operations.layout.RootLayoutComponent;
 import androidx.compose.remote.core.operations.layout.TouchOperation;
 import androidx.compose.remote.core.operations.layout.managers.LayoutManager;
@@ -159,6 +161,13 @@ public class CoreDocument implements Serializable {
     boolean mNeedsInitialMeasure = true;
 
     @NonNull RemoteComposeState mRemoteComposeState = new RemoteComposeState();
+
+    private final @NonNull FocusManager mFocusManager = new FocusManager(this);
+
+    /** Returns the document's {@link FocusManager}. */
+    public @NonNull FocusManager getFocusManager() {
+        return mFocusManager;
+    }
 
     @VisibleForTesting
     @NonNull
@@ -1270,6 +1279,9 @@ public class CoreDocument implements Serializable {
                                         ? (LayoutComponent) component
                                         : currentLastLayout);
                 component.inflate();
+                if (component.getPropertyBundle() != null) {
+                    mFocusManager.setHasPropertyBundles(true);
+                }
                 if (component instanceof LayoutComponent) {
                     currentLastLayout = (LayoutComponent) component;
                 }
@@ -1307,6 +1319,7 @@ public class CoreDocument implements Serializable {
         }
         maxId += 10;
         boolean hasTouchOperations = false;
+        boolean hasPropertyBundles = false;
         mIntegerExpressions.clear();
         mFloatExpressions.clear();
         mTextData.clear();
@@ -1320,6 +1333,9 @@ public class CoreDocument implements Serializable {
             }
             if (op instanceof TouchOperation) {
                 hasTouchOperations = true;
+            }
+            if (op instanceof PropertyBundleModifierOperation) {
+                hasPropertyBundles = true;
             }
             if (op instanceof TextData) {
                 TextData textData = (TextData) op;
@@ -1349,6 +1365,8 @@ public class CoreDocument implements Serializable {
         mOperations = nestContainers(mOperations, true);
         mCurrentId = maxId;
         mOperations = expandMacros(mOperations);
+        mFocusManager.reset();
+        mFocusManager.setHasPropertyBundles(hasPropertyBundles);
         hasTouchOperations |= finishInflation(mOperations, null, null);
         calculateBitmapMemory();
 
