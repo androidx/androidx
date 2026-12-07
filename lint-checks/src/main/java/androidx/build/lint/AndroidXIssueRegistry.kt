@@ -82,12 +82,12 @@ class AndroidXIssueRegistry : IssueRegistry() {
                     RestrictToDetector.RESTRICTED,
                     ObsoleteCompatDetector.ISSUE,
                     ReplaceWithDetector.ISSUE,
-                    // This issue is only enabled when `-Pandroidx.useJSpecifyAnnotations=true`.
                     JSpecifyNullnessMigration.ISSUE,
                     TypeMirrorToString.ISSUE,
                     BanNullMarked.ISSUE,
                     AutoValueNullnessOverride.ISSUE,
                     FlaggedApiDetector.ISSUE,
+                    FlaggedApiDetector.MISSING_DONTWARN_ISSUE,
                     ClassVerificationFailureDetector.METHOD_CALL_ISSUE,
                     ClassVerificationFailureDetector.IMPLICIT_CAST_ISSUE,
                     ScreenshotTestSdkSuppressAnnotationEnforcer.ISSUE,
