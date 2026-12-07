@@ -452,6 +452,45 @@ abstract class BaseQueryTest {
     }
 
     @Test
+    fun relationNoCaseKey() = runTest {
+        val asciiParent = NoCaseParent("same_lowercase_ascii")
+        val exactMatchChild = NoCaseChild("b1", "same_lowercase_ascii")
+        val sameLowercaseAsciiChild = NoCaseChild("b2", "SAME_LOWERCASE_ASCII")
+        val istanbulParent = NoCaseParent("İSTANBUL")
+        val istanbulSameLowercaseAsciiChild = NoCaseChild("b4", "İstanbul")
+        val istanbulDifferentLowercaseAsciiChild = NoCaseChild("b5", "istanbul")
+        db.dao().insert(asciiParent)
+        db.dao().insert(istanbulParent)
+        db.dao().insert(exactMatchChild)
+        db.dao().insert(sameLowercaseAsciiChild)
+        db.dao().insert(NoCaseChild("b3", null))
+        db.dao().insert(istanbulSameLowercaseAsciiChild)
+        db.dao().insert(istanbulDifferentLowercaseAsciiChild)
+        assertThat(db.dao().getNoCaseParentsWithChildren())
+            .containsExactly(
+                SampleDao.NoCaseParentWithChildren(
+                    asciiParent,
+                    listOf(exactMatchChild, sameLowercaseAsciiChild),
+                ),
+                SampleDao.NoCaseParentWithChildren(
+                    istanbulParent,
+                    listOf(istanbulSameLowercaseAsciiChild),
+                ),
+            )
+    }
+
+    @Test
+    fun relationManyToManyNoCaseKey() = runTest {
+        val s1 = StringSampleEntity1("same_lowercase_ascii", "1")
+        val s2 = StringSampleEntity2("1", "1")
+        db.dao().insertSampleEntity1WithString(listOf(s1))
+        db.dao().insertSampleEntity2WithString(listOf(s2))
+        db.dao().insert(Sample1Sample2XRef("SAME_LOWERCASE_ASCII", "1"))
+        assertThat(db.dao().getSampleManyToMany())
+            .isEqualTo(SampleDao.SampleManyAndMany(s1, listOf(s2)))
+    }
+
+    @Test
     fun relationWithRandomAndLimit() = runTest {
         for (i in 1..10) {
             val s1 = SampleEntity(i.toLong(), i.toLong())
