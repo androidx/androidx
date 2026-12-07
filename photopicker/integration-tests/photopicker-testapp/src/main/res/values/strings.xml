@@ -15,9 +15,11 @@
   limitations under the License.
   -->
 <resources>
-    <string name="app_label">Embedded Test Tool</string>
-    <string name="title_config">Configure Embedded PhotoPicker</string>
+    <string name="app_label">PhotoPicker Test Tool</string>
+    <string name="title_config_embedded">Configure Embedded PhotoPicker</string>
+    <string name="title_config_activity">Configure Activity PhotoPicker</string>
     <string name="title_compose_picker">Compose Embedded Picker</string>
+    <string name="title_activity_result">Activity picker result</string>
     <string name="content_desc_back">Back</string>
     <string name="content_desc_selected">Selected</string>
     <string name="content_desc_expand">Expand</string>
@@ -117,7 +119,36 @@
     <string name="summary_limit">Limit %1$s</string>
     <string name="summary_ordered">Ordered</string>
     <string name="summary_accent">Custom accent</string>
-    <string name="btn_launch_picker">Launch picker</string>
+    <string name="btn_launch_embedded_picker">Launch embedded picker</string>
+    <string name="btn_launch_activity_picker">Launch activity picker</string>
+    <string name="btn_back_to_config">Back to configuration</string>
+
+    <!-- Picker type -->
+    <string name="group_picker_type">Picker</string>
+    <string name="label_picker_type">Picker type under test</string>
+    <string name="picker_type_embedded">Embedded (Compose)</string>
+    <string name="picker_type_activity">Activity</string>
+    <string name="desc_picker_type_embedded">Hosts EmbeddedPhotoPicker inside this app</string>
+    <string name="desc_picker_type_activity">Launches the system photo picker via PickVisualMedia / PickMultipleVisualMedia</string>
+    <string name="desc_picker_type_activity_fallback">System photo picker not available on this device; the contract will use its fallback</string>
+    <string name="badge_embedded_only">Embedded only</string>
+    <string name="badge_activity_only">Activity only</string>
+    <string name="desc_max_items_activity">1 uses PickVisualMedia (single item); 2 or more uses PickMultipleVisualMedia</string>
+    <string name="desc_custom_mime_activity">The activity picker accepts a single MIME type; only the first entry is used</string>
+    <string name="toast_nothing_picked">Nothing picked</string>
+    <string name="toast_invalid_config">Invalid configuration: %1$s</string>
+    <string name="result_uris_title">Returned URIs (%1$d)</string>
+
+    <!-- Transcoding group (activity picker only) -->
+    <string name="group_transcoding">Transcoding</string>
+    <string name="label_request_transcoding">Request transcoding</string>
+    <string name="desc_request_transcoding">Declare the HDR formats this app can play; the picker may transcode other formats</string>
+    <string name="hdr_hlg10">HLG10</string>
+    <string name="hdr_hdr10">HDR10</string>
+    <string name="hdr_hdr10_plus">HDR10+</string>
+    <string name="hdr_dolby_vision">Dolby Vision</string>
+    <string name="summary_transcoding">Transcoding</string>
+    <string name="summary_sdr_only">No HDR types (SDR only)</string>
 
     <!-- Picker screen -->
     <string name="hint_swipe_up">Swipe up the PhotoPicker to browse more media</string>

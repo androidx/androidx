@@ -25,6 +25,7 @@ plugins {
 dependencies {
     implementation(project(":photopicker:photopicker-embedded"))
     implementation(project(":photopicker:photopicker-embedded-compose"))
+    implementation(project(":photopicker:photopicker-activity"))
 
     // Compose dependencies
     def compose_version = "1.11.4"

@@ -20,7 +20,7 @@
         android:label="@string/app_label"
         android:theme="@style/Theme.Material3.DayNight.NoActionBar">
         <activity
-            android:name=".EmbeddedPhotoPickerTestToolActivity"
+            android:name=".PhotoPickerTestToolActivity"
             android:windowSoftInputMode="adjustResize"
             android:exported="true">
             <intent-filter>

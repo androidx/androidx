@@ -44,7 +44,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.core.view.WindowCompat
 
-class EmbeddedPhotoPickerTestToolActivity : ComponentActivity() {
+class PhotoPickerTestToolActivity : ComponentActivity() {
     @OptIn(ExperimentalMaterial3Api::class)
     @RequiresExtension(extension = Build.VERSION_CODES.UPSIDE_DOWN_CAKE, version = 15)
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -69,9 +69,21 @@ class EmbeddedPhotoPickerTestToolActivity : ComponentActivity() {
                                 Text(
                                     text =
                                         when (state.currentScreen) {
-                                            Screen.CONFIG -> stringResource(R.string.title_config)
+                                            Screen.CONFIG ->
+                                                when (state.pickerType) {
+                                                    PickerType.EMBEDDED ->
+                                                        stringResource(
+                                                            R.string.title_config_embedded
+                                                        )
+                                                    PickerType.ACTIVITY ->
+                                                        stringResource(
+                                                            R.string.title_config_activity
+                                                        )
+                                                }
                                             Screen.COMPOSE_PICKER ->
                                                 stringResource(R.string.title_compose_picker)
+                                            Screen.ACTIVITY_RESULT ->
+                                                stringResource(R.string.title_activity_result)
                                         }
                                 )
                             },
@@ -108,6 +120,7 @@ class EmbeddedPhotoPickerTestToolActivity : ComponentActivity() {
                         when (state.currentScreen) {
                             Screen.CONFIG -> ConfigScreen(state = state)
                             Screen.COMPOSE_PICKER -> ComposePickerScreen(state = state)
+                            Screen.ACTIVITY_RESULT -> ActivityResultScreen(state = state)
                         }
                     }
                 }
