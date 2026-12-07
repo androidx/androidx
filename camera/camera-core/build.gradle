@@ -140,6 +140,9 @@ androidx {
     extraLicense {
         name = "BSD-3-Clause"
         url = "https://opensource.org/licenses/BSD-3-Clause"
+        licenseFile.set(
+            project.isolated.rootProject.projectDirectory.file("../../external/libyuv/LICENSE")
+        )
     }
     enableRobolectric()
 }

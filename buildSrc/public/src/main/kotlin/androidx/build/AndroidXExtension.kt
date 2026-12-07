@@ -24,6 +24,7 @@ import org.gradle.api.Action
 import org.gradle.api.Project
 import org.gradle.api.attributes.plugin.GradlePluginApiVersion
 import org.gradle.api.configuration.BuildFeatures
+import org.gradle.api.file.RegularFileProperty
 import org.gradle.api.model.ObjectFactory
 import org.gradle.api.plugins.ExtensionAware
 import org.gradle.api.plugins.ExtensionContainer
@@ -120,7 +121,7 @@ abstract class AndroidXExtension(
             url.convention("http://www.apache.org/licenses/LICENSE-2.0.txt")
         }
 
-    abstract val extraLicenses: ListProperty<License>
+    abstract val extraLicenses: ListProperty<ExtraLicense>
 
     val shouldPublish: Provider<Boolean>
         get() = type.map { it.publish.shouldPublish() }
@@ -151,8 +152,8 @@ abstract class AndroidXExtension(
 
     abstract val additionalDeviceTestTags: ListProperty<String>
 
-    fun extraLicense(action: Action<License>): License {
-        val license = project.objects.newInstance(License::class.java)
+    fun extraLicense(action: Action<ExtraLicense>): ExtraLicense {
+        val license = project.objects.newInstance(ExtraLicense::class.java)
         action.execute(license)
         check(license.name.isPresent) { "extraLicense in ${project.path} is missing 'name'" }
         check(license.url.isPresent) { "extraLicense in ${project.path} is missing 'url'" }
@@ -268,6 +269,15 @@ abstract class AndroidXExtension(
 abstract class License {
     abstract val name: Property<String>
     abstract val url: Property<String>
+}
+
+abstract class ExtraLicense : License() {
+    /**
+     * Optional license text file to bundle alongside the project's primary license in published
+     * artifacts (e.g., for statically linked third-party libraries whose license requires
+     * reproducing a specific copyright notice).
+     */
+    abstract val licenseFile: RegularFileProperty
 }
 
 abstract class DeviceTests @Inject constructor(objects: ObjectFactory) {
