@@ -122,7 +122,7 @@ internal fun Project.coordinatesOf(projectPath: String): ProjectCoordinates =
     coordinatesOf(projectPath, buildFileOf(projectPath))
 
 /** Returns the build file of the project at [projectPath], which must be in settings.gradle. */
-private fun Project.buildFileOf(projectPath: String): File {
+internal fun Project.buildFileOf(projectPath: String): File {
     val includedProject =
         ListProjectsService.registerOrGet(this).get().allPossibleProjects.find {
             it.gradlePath == projectPath

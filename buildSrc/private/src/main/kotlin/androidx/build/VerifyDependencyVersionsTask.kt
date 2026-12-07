@@ -249,8 +249,7 @@ internal fun Project.getExemptionCandidates(
                             groupId = groupOf(dependency)!!,
                             artifactId = dependency.name,
                             versionGroup =
-                                parseBuildFile(project(dependency.path).buildFile)
-                                    .mavenVersionGroup,
+                                parseBuildFile(buildFileOf(dependency.path)).mavenVersionGroup,
                         )
                     is ExternalModuleDependency ->
                         LibraryCoordinates(
