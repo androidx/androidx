@@ -206,6 +206,7 @@ class FieldOfViewVisibilityTest {
         recorder.awaitState(SpatialVisibility.WITHIN_FIELD_OF_VIEW)
     }
 
+    // TODO(b/584328354): Remove @Ignore once fixed.
     @Ignore("b/584328354: Entity.setAlpha(0.0f) does not yet exclude entities from FOV bounds.")
     @Test
     fun fieldOfView_alphaZero_excludesPanelFromVisibilityBounds() {
