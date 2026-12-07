@@ -1414,16 +1414,55 @@ class RemoteComposePlayerTest {
         assertThat(rc.getInteger(lookup2)).isEqualTo(0)
         assertThat(rc.getInteger(lookup3)).isEqualTo(1)
 
-        // Arrow keys are ignored and must not fall through to a11y text virtual views
-        for (arrowKey in
-            intArrayOf(
-                KeyEvent.KEYCODE_DPAD_LEFT,
-                KeyEvent.KEYCODE_DPAD_RIGHT,
-                KeyEvent.KEYCODE_DPAD_UP,
-                KeyEvent.KEYCODE_DPAD_DOWN,
-            )) {
-            assertThat(parent.dispatchKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, arrowKey))).isFalse()
-            assertThat(parent.dispatchKeyEvent(KeyEvent(KeyEvent.ACTION_UP, arrowKey))).isFalse()
+        // Arrow keys navigate vertically between boxes without falling through to a11y text
+        // virtual views, and stop at edges / directions with no neighbor.
+        assertThat(
+                parent.dispatchKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_DPAD_UP))
+            )
+            .isTrue()
+        assertThat(parent.dispatchKeyEvent(KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_DPAD_UP)))
+            .isFalse()
+        assertThat(rc.getInteger(lookup1)).isEqualTo(0)
+        assertThat(rc.getInteger(lookup2)).isEqualTo(1)
+        assertThat(rc.getInteger(lookup3)).isEqualTo(0)
+
+        assertThat(
+                parent.dispatchKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_DPAD_UP))
+            )
+            .isTrue()
+        assertThat(rc.getInteger(lookup1)).isEqualTo(1)
+        assertThat(rc.getInteger(lookup2)).isEqualTo(0)
+        assertThat(rc.getInteger(lookup3)).isEqualTo(0)
+
+        // Pressing UP at Box 1 stops at the edge and must not focus the title text virtual view.
+        assertThat(
+                parent.dispatchKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_DPAD_UP))
+            )
+            .isFalse()
+        assertThat(rc.getInteger(lookup1)).isEqualTo(1)
+
+        // Pressing DOWN moves Box 1 -> Box 2 -> Box 3, then stops at the bottom edge.
+        assertThat(
+                parent.dispatchKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_DPAD_DOWN))
+            )
+            .isTrue()
+        assertThat(rc.getInteger(lookup2)).isEqualTo(1)
+        assertThat(
+                parent.dispatchKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_DPAD_DOWN))
+            )
+            .isTrue()
+        assertThat(rc.getInteger(lookup3)).isEqualTo(1)
+        assertThat(
+                parent.dispatchKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_DPAD_DOWN))
+            )
+            .isFalse()
+
+        // Horizontal arrows have no horizontal neighbor and return false without altering focus.
+        for (horizontalKey in intArrayOf(KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT)) {
+            assertThat(parent.dispatchKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, horizontalKey)))
+                .isFalse()
+            assertThat(parent.dispatchKeyEvent(KeyEvent(KeyEvent.ACTION_UP, horizontalKey)))
+                .isFalse()
         }
         assertThat(rc.getInteger(lookup1)).isEqualTo(0)
         assertThat(rc.getInteger(lookup2)).isEqualTo(0)
