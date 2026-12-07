@@ -23,6 +23,3 @@ internal actual val SemanticsNode.hasFocusAndWindowFocus: Boolean
 
 internal actual fun TestContext.waitForWindowFocus(roots: List<SemanticsNode>): Boolean =
     implementedInJetBrainsFork()
-
-internal actual val SemanticsNode.rootHasFocus: Boolean
-    get() = implementedInJetBrainsFork()
