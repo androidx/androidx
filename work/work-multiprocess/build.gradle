@@ -22,10 +22,32 @@
  */
 import androidx.build.KotlinTarget
 import androidx.build.SoftwareType
+import org.gradle.api.attributes.java.TargetJvmEnvironment
+import org.jetbrains.kotlin.gradle.tasks.KotlinCompile
 
 plugins {
     id("AndroidXPlugin")
     id("com.android.library")
+}
+
+configurations {
+    // Allow work-multiprocess instrumentation tests to access Kotlin `internal`
+    // symbols in :work:work-runtime without exposing bytecode setters on public classes.
+    // Note: Android Studio does not understand `friendPaths`, so internal symbols
+    // may show as unresolved in the IDE even though Gradle compiles them.
+    friends {
+        canBeResolved = true
+        canBeConsumed = false
+        transitive = false
+        attributes {
+            attribute(Usage.USAGE_ATTRIBUTE, objects.named(Usage, Usage.JAVA_API))
+            attribute(
+                TargetJvmEnvironment.TARGET_JVM_ENVIRONMENT_ATTRIBUTE,
+                objects.named(TargetJvmEnvironment, TargetJvmEnvironment.ANDROID)
+            )
+            attribute(Attribute.of("artifactType", String), "android-classes-jar")
+        }
+    }
 }
 
 android {
@@ -34,6 +56,7 @@ android {
 }
 
 dependencies {
+    friends(project(":work:work-runtime"))
     api(libs.jspecify)
     api(project(":work:work-runtime"))
     api(libs.kotlinCoroutinesAndroid)
@@ -56,4 +79,10 @@ androidx {
     inceptionYear = "2020"
     description = "Android WorkManager runtime library"
     failOnDeprecationWarnings = false
+}
+
+// Scope friendPaths to test Kotlin compile tasks (e.g. compileDebugAndroidTestKotlin,
+// compileDebugUnitTestKotlin) so src/main cannot accidentally depend on work-runtime internals.
+tasks.withType(KotlinCompile).matching { it.name.contains("Test") }.configureEach {
+    it.friendPaths.from(configurations.friends.incoming.files)
 }
