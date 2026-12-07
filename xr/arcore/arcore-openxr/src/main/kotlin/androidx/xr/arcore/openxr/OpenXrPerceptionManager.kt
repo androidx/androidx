@@ -52,6 +52,7 @@ import java.util.UUID
 import java.util.concurrent.atomic.AtomicLong
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
+import kotlinx.coroutines.CancellableContinuation
 import kotlinx.coroutines.suspendCancellableCoroutine
 
 /**
@@ -214,7 +215,7 @@ internal class OpenXrPerceptionManager(private val timeSource: OpenXrTimeSource)
         get() = nativeIsQrCodeSizeEstimationSupported()
 
     override val maxSpatialAnnotationCount: Int
-        get() = nativeGetMaxSpatialAnnotationCount()
+        get() = nativeGetMaxSpatialAnnotationCount().coerceAtLeast(0)
 
     internal fun updateAugmentedObjects(xrTime: Long) {
         val objects = nativeGetAugmentedObjects(xrTime)
@@ -411,6 +412,8 @@ internal class OpenXrPerceptionManager(private val timeSource: OpenXrTimeSource)
         }
     }
 
+    private val annotationStateLock = Any()
+
     override suspend fun startSpatialAnnotationTrackingWithResult(
         imageBuffer: ByteBuffer,
         imageSize: IntSize2d,
@@ -424,124 +427,183 @@ internal class OpenXrPerceptionManager(private val timeSource: OpenXrTimeSource)
             "Spatial annotation tracking was stopped because the session was destroyed."
         }
 
-        return suspendCancellableCoroutine { continuation ->
-            val entries = quads.entries.toList()
-            val keys = entries.map { it.key }
-            val quadsExtents =
-                entries
-                    .flatMap { (_, quad) ->
-                        val uL = quad.upperLeft
-                        val uR = quad.upperRight
-                        val lR = quad.lowerRight
-                        val lL = quad.lowerLeft
-                        listOf(uL.x, uL.y, uR.x, uR.y, lR.x, lR.y, lL.x, lL.y)
-                    }
-                    .toFloatArray()
-
-            // Tracks the pending native request ID so coroutine cancellation can cancel in-flight
-            // native work even if cancellation races with nativeStart returning:
-            //   0L   -> native start call has not returned a pending request ID yet
-            //   > 0L -> active native request ID
-            //   -1L  -> coroutine was cancelled
-            val cancelState = AtomicLong(0L)
-            continuation.invokeOnCancellation {
-                val requestId = cancelState.getAndSet(-1L)
-                if (requestId > 0L && !isPerceptionManagerCleared) {
-                    nativeCancelSpatialAnnotationTracking(requestId)
+        val entries = quads.entries.toList()
+        val keys = entries.map { it.key }
+        val quadsExtents =
+            entries
+                .flatMap { (_, quad) ->
+                    val uL = quad.upperLeft
+                    val uR = quad.upperRight
+                    val lR = quad.lowerRight
+                    val lL = quad.lowerLeft
+                    listOf(uL.x, uL.y, uR.x, uR.y, lR.x, lR.y, lL.x, lL.y)
                 }
-            }
+                .toFloatArray()
 
-            val returnedId =
-                nativeStartSpatialAnnotationTrackingWithResults(
-                    imageBuffer,
-                    imageSize.width,
-                    imageSize.height,
-                    rowStride,
-                    format.value,
-                    alignment.value,
-                    quadsExtents,
-                    timestampNanos,
-                ) { handles, results ->
-                    // Once cleared, native teardown owns every spatial annotation context: handles
-                    // are registered natively before this callback runs, and nativeDeInit() frees
-                    // all of them. So handles passed here after clear(), or added by a callback
-                    // that raced with clear(), are intentionally not stopped from Kotlin.
-                    if (isPerceptionManagerCleared) {
-                        if (continuation.isActive) {
-                            continuation.resumeWithException(
-                                IllegalStateException(
-                                    "Spatial annotation tracking was stopped because the session " +
-                                        "was destroyed."
-                                )
-                            )
-                        }
-                    } else if (continuation.isActive) {
-                        if (
-                            handles == null ||
-                                results == null ||
-                                handles.size != keys.size ||
-                                results.size != keys.size
-                        ) {
-                            val leakedHandles = handles?.filter { it != 0L }?.toLongArray()
-                            if (leakedHandles != null && leakedHandles.isNotEmpty()) {
-                                nativeStopSpatialAnnotationTracking(leakedHandles)
-                            }
-                            continuation.resume(SpatialAnnotationTrackingRuntimeFailure())
-                        } else {
-                            val failedIds = mutableListOf<SpatialAnnotationId>()
-                            val handlesToStop = mutableListOf<Long>()
-                            for (index in keys.indices) {
-                                val id = keys[index]
-                                val handle = handles[index]
-                                // Note: XR_TIMEOUT_EXPIRED is a positive OpenXR code, so check
-                                // exact equality against XR_SUCCESS (0) rather than `< 0`.
-                                if (results[index] == XR_SUCCESS && handle != 0L) {
-                                    xrResources.addAnnotationHandle(id, handle, alignment)?.let {
-                                        replacedHandle ->
-                                        handlesToStop.add(replacedHandle)
-                                    }
-                                } else {
-                                    failedIds.add(id)
-                                    if (handle != 0L) {
-                                        handlesToStop.add(handle)
-                                    }
-                                }
-                            }
-                            if (handlesToStop.isNotEmpty()) {
-                                nativeStopSpatialAnnotationTracking(handlesToStop.toLongArray())
-                            }
-                            if (failedIds.isEmpty()) {
-                                continuation.resume(SpatialAnnotationTrackingSuccess())
-                            } else {
-                                continuation.resume(SpatialAnnotationTrackingFailure(failedIds))
-                            }
-                        }
-                    } else {
-                        val activeHandles = handles?.filter { it != 0L }?.toLongArray()
-                        if (activeHandles != null && activeHandles.isNotEmpty()) {
-                            nativeStopSpatialAnnotationTracking(activeHandles)
-                        }
+        val nativeResults =
+            suspendCancellableCoroutine<Pair<LongArray, IntArray>?> { continuation ->
+                // Tracks the pending native request ID so coroutine cancellation can cancel
+                // in-flight native work even if cancellation races with nativeStart returning:
+                //   0L   -> native start call has not returned a pending request ID yet
+                //   > 0L -> active native request ID
+                //   -1L  -> coroutine was cancelled
+                val cancelState = AtomicLong(0L)
+                continuation.invokeOnCancellation {
+                    val requestId = cancelState.getAndSet(-1L)
+                    if (requestId > 0L && !isPerceptionManagerCleared) {
+                        nativeCancelSpatialAnnotationTracking(requestId)
                     }
                 }
 
-            if (returnedId < 0L) {
-                if (continuation.isActive) {
-                    if (isPerceptionManagerCleared) {
-                        continuation.resumeWithException(
-                            IllegalStateException(
-                                "Spatial annotation tracking was stopped because the session was " +
-                                    "destroyed."
-                            )
+                val returnedId =
+                    nativeStartSpatialAnnotationTrackingWithResults(
+                        imageBuffer,
+                        imageSize.width,
+                        imageSize.height,
+                        rowStride,
+                        format.value,
+                        alignment.value,
+                        quadsExtents,
+                        timestampNanos,
+                    ) { handles, results ->
+                        handleStartSpatialAnnotationTrackingCallback(
+                            expectedCount = keys.size,
+                            handles = handles,
+                            results = results,
+                            continuation = continuation,
                         )
-                    } else {
-                        continuation.resume(SpatialAnnotationTrackingRuntimeFailure())
+                    }
+
+                if (returnedId < 0L) {
+                    if (continuation.isActive) {
+                        when {
+                            isPerceptionManagerCleared ->
+                                continuation.resumeWithException(
+                                    IllegalStateException(
+                                        "Spatial annotation tracking was stopped because the " +
+                                            "session was destroyed."
+                                    )
+                                )
+                            returnedId == XR_ERROR_LIMIT_REACHED ->
+                                continuation.resumeWithException(
+                                    IllegalArgumentException(
+                                        "Starting ${quads.size} spatial annotations would exceed " +
+                                            "the maximum annotation count."
+                                    )
+                                )
+                            else -> continuation.resume(null)
+                        }
+                    }
+                } else if (returnedId > 0L) {
+                    if (!cancelState.compareAndSet(0L, returnedId) && !isPerceptionManagerCleared) {
+                        nativeCancelSpatialAnnotationTracking(returnedId)
                     }
                 }
-            } else if (returnedId > 0L) {
-                if (!cancelState.compareAndSet(0L, returnedId) && !isPerceptionManagerCleared) {
-                    nativeCancelSpatialAnnotationTracking(returnedId)
+            } ?: return SpatialAnnotationTrackingRuntimeFailure()
+
+        return registerSpatialAnnotationTrackingResults(
+            keys = keys,
+            alignment = alignment,
+            handles = nativeResults.first,
+            results = nativeResults.second,
+        )
+    }
+
+    private fun handleStartSpatialAnnotationTrackingCallback(
+        expectedCount: Int,
+        handles: LongArray?,
+        results: IntArray?,
+        continuation: CancellableContinuation<Pair<LongArray, IntArray>?>,
+    ) {
+        // Once cleared, native teardown owns every spatial annotation context: handles are
+        // registered natively before this callback runs, and nativeDeInit() frees all of them. So
+        // handles passed here after clear(), or added by a callback that raced with clear(), are
+        // intentionally not stopped from Kotlin.
+        if (isPerceptionManagerCleared) {
+            if (continuation.isActive) {
+                continuation.resumeWithException(
+                    IllegalStateException(
+                        "Spatial annotation tracking was stopped because the session was destroyed."
+                    )
+                )
+            }
+            return
+        }
+
+        if (!continuation.isActive) {
+            stopNonZeroHandlesIfNotCleared(handles)
+            return
+        }
+
+        if (
+            handles == null ||
+                results == null ||
+                handles.size != expectedCount ||
+                results.size != expectedCount
+        ) {
+            stopNonZeroHandlesIfNotCleared(handles)
+            continuation.resume(null)
+            return
+        }
+
+        continuation.resume(handles to results) { _, _, _ ->
+            stopNonZeroHandlesIfNotCleared(handles)
+        }
+    }
+
+    private fun registerSpatialAnnotationTrackingResults(
+        keys: List<SpatialAnnotationId>,
+        alignment: SpatialAnnotationQuadAlignment,
+        handles: LongArray,
+        results: IntArray,
+    ): SpatialAnnotationTrackingResult {
+        val failedIds = mutableListOf<SpatialAnnotationId>()
+        val handlesToStop = mutableListOf<Long>()
+
+        val clearedUnderLock =
+            synchronized(annotationStateLock) {
+                if (isPerceptionManagerCleared) {
+                    true
+                } else {
+                    for (index in keys.indices) {
+                        val id = keys[index]
+                        val handle = handles[index]
+                        // Note: XR_TIMEOUT_EXPIRED is a positive OpenXR code, so check exact
+                        // equality against XR_SUCCESS (0) rather than `< 0`.
+                        if (results[index] == XR_SUCCESS && handle != 0L) {
+                            xrResources.addAnnotationHandle(id, handle, alignment)?.let {
+                                handlesToStop.add(it)
+                            }
+                        } else {
+                            failedIds.add(id)
+                            if (handle != 0L) {
+                                handlesToStop.add(handle)
+                            }
+                        }
+                    }
+                    false
                 }
             }
+
+        check(!clearedUnderLock) {
+            "Spatial annotation tracking was stopped because the session was destroyed."
+        }
+
+        if (handlesToStop.isNotEmpty() && !isPerceptionManagerCleared) {
+            nativeStopSpatialAnnotationTracking(handlesToStop.toLongArray())
+        }
+
+        return if (failedIds.isEmpty()) {
+            SpatialAnnotationTrackingSuccess()
+        } else {
+            SpatialAnnotationTrackingFailure(failedIds)
+        }
+    }
+
+    private fun stopNonZeroHandlesIfNotCleared(handles: LongArray?) {
+        val activeHandles = handles?.filter { it != 0L }?.toLongArray()
+        if (activeHandles != null && activeHandles.isNotEmpty() && !isPerceptionManagerCleared) {
+            nativeStopSpatialAnnotationTracking(activeHandles)
         }
     }
 
@@ -549,8 +611,11 @@ internal class OpenXrPerceptionManager(private val timeSource: OpenXrTimeSource)
     override fun stopSpatialAnnotationTracking(ids: List<SpatialAnnotationId>) {
         // If no IDs are provided, default to stopping all active spatial annotations (used when
         // stopping tracking for all annotations, disabling tracking mode, or during teardown).
-        val targetIds = ids.ifEmpty { xrResources.annotationConfigs.keys.toList() }
-        val handlesToStop = targetIds.mapNotNull { xrResources.removeAnnotationHandle(it) }
+        val handlesToStop =
+            synchronized(annotationStateLock) {
+                val targetIds = ids.ifEmpty { xrResources.annotationConfigs.keys.toList() }
+                targetIds.mapNotNull { xrResources.removeAnnotationHandle(it) }
+            }
         if (handlesToStop.isNotEmpty()) {
             nativeStopSpatialAnnotationTracking(handlesToStop.toLongArray())
         }
@@ -566,11 +631,15 @@ internal class OpenXrPerceptionManager(private val timeSource: OpenXrTimeSource)
 
     @OptIn(ExperimentalSpatialAnnotationsApi::class)
     internal fun clear() {
-        isPerceptionManagerCleared = true
-        try {
-            stopSpatialAnnotationTracking(emptyList())
-        } finally {
-            xrResources.clear()
+        val handlesToStop =
+            synchronized(annotationStateLock) {
+                isPerceptionManagerCleared = true
+                val handles = xrResources.annotationConfigs.values.map { it.handle }
+                xrResources.clear()
+                handles
+            }
+        if (handlesToStop.isNotEmpty()) {
+            nativeStopSpatialAnnotationTracking(handlesToStop.toLongArray())
         }
     }
 
@@ -667,5 +736,6 @@ internal class OpenXrPerceptionManager(private val timeSource: OpenXrTimeSource)
 
     private companion object {
         private const val XR_SUCCESS = 0
+        private const val XR_ERROR_LIMIT_REACHED = -10L
     }
 }

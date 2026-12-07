@@ -40,6 +40,7 @@ import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import org.junit.Before
 import org.junit.Test
@@ -621,6 +622,13 @@ class OpenXrPerceptionManagerTest {
     }
 
     @Test
+    fun maxSpatialAnnotationCount_negativeNativeValue_clampsToZero() {
+        ShadowOpenXrPerceptionManager.mockedMaxSpatialAnnotationCount = -2
+
+        assertThat(underTest.maxSpatialAnnotationCount).isEqualTo(0)
+    }
+
+    @Test
     fun startSpatialAnnotationTrackingWithResult_allSucceeded_registersHandlesAndReturnsSuccess() =
         runTest {
             val id1 = SpatialAnnotationId.fromString("annotation_1")
@@ -704,6 +712,20 @@ class OpenXrPerceptionManagerTest {
             val result = startTrackingWithResult(quads = mapOf(id to quad))
 
             assertThat(result).isInstanceOf(SpatialAnnotationTrackingRuntimeFailure::class.java)
+            assertThat(underTest.xrResources.annotationConfigs).isEmpty()
+            assertThat(ShadowOpenXrPerceptionManager.cancelledRequestIds).isEmpty()
+        }
+
+    @Test
+    fun startSpatialAnnotationTrackingWithResult_synchronousLimitReached_throwsIllegalArgumentException() =
+        runTest {
+            val id = SpatialAnnotationId.fromString("annotation_1")
+            val quad = Quad.fromMinMax(Vector2(-1f, -1f), Vector2(1f, 1f))
+            val quads = mapOf(id to quad)
+            ShadowOpenXrPerceptionManager.mockedStartWithResultsReturnValue = -10L
+
+            assertFailsWith<IllegalArgumentException> { startTrackingWithResult(quads = quads) }
+
             assertThat(underTest.xrResources.annotationConfigs).isEmpty()
             assertThat(ShadowOpenXrPerceptionManager.cancelledRequestIds).isEmpty()
         }
@@ -865,6 +887,145 @@ class OpenXrPerceptionManagerTest {
             assertThat(error).isInstanceOf(IllegalStateException::class.java)
             assertThat(underTest.xrResources.annotationConfigs).isEmpty()
             assertThat(ShadowOpenXrPerceptionManager.stoppedHandleBatches).isEmpty()
+        }
+
+    @Test
+    fun startSpatialAnnotationTrackingWithResult_clearedDuringResume_throwsIllegalStateExceptionWithoutStoppingHandles() =
+        runTest {
+            val id = SpatialAnnotationId.fromString("annotation_1")
+            val quad = Quad.fromMinMax(Vector2(-1f, -1f), Vector2(1f, 1f))
+            ShadowOpenXrPerceptionManager.mockedStartWithResultsReturnValue = 16L
+            ShadowOpenXrPerceptionManager.invokeResultsCallbackImmediately = false
+            val deferred =
+                async(start = CoroutineStart.UNDISPATCHED) {
+                    runCatching { startTrackingWithResult(quads = mapOf(id to quad)) }
+                }
+
+            ShadowOpenXrPerceptionManager.pendingResultsCallback?.invoke(
+                longArrayOf(101L),
+                intArrayOf(0),
+            )
+            underTest.clear()
+            val error = deferred.await().exceptionOrNull()
+
+            assertThat(error).isInstanceOf(IllegalStateException::class.java)
+            assertThat(underTest.xrResources.annotationConfigs).isEmpty()
+            assertThat(ShadowOpenXrPerceptionManager.stoppedHandleBatches).isEmpty()
+        }
+
+    @Test
+    fun startSpatialAnnotationTrackingWithResult_failedEntryWithNonZeroHandle_stopsFailedHandle() =
+        runTest {
+            val id = SpatialAnnotationId.fromString("annotation_1")
+            val quad = Quad.fromMinMax(Vector2(-1f, -1f), Vector2(1f, 1f))
+            ShadowOpenXrPerceptionManager.mockedStartResultHandles = longArrayOf(101L)
+            ShadowOpenXrPerceptionManager.mockedStartResultCodes = intArrayOf(-2)
+
+            val result = startTrackingWithResult(quads = mapOf(id to quad))
+
+            assertThat(result).isEqualTo(SpatialAnnotationTrackingFailure(listOf(id)))
+            assertThat(underTest.xrResources.annotationConfigs).isEmpty()
+            assertThat(ShadowOpenXrPerceptionManager.stoppedHandleBatches.single().toList())
+                .containsExactly(101L)
+        }
+
+    @Test
+    fun startSpatialAnnotationTrackingWithResult_cancelledDuringResume_stopsNewHandleWithoutRegistering() =
+        runTest {
+            val id = SpatialAnnotationId.fromString("annotation_1")
+            val quad = Quad.fromMinMax(Vector2(-1f, -1f), Vector2(1f, 1f))
+            ShadowOpenXrPerceptionManager.mockedStartWithResultsReturnValue = 13L
+            ShadowOpenXrPerceptionManager.invokeResultsCallbackImmediately = false
+            val job =
+                launch(start = CoroutineStart.UNDISPATCHED) {
+                    startTrackingWithResult(quads = mapOf(id to quad))
+                }
+
+            ShadowOpenXrPerceptionManager.pendingResultsCallback?.invoke(
+                longArrayOf(101L),
+                intArrayOf(0),
+            )
+            job.cancel()
+            advanceUntilIdle()
+
+            assertThat(underTest.xrResources.annotationConfigs).isEmpty()
+            assertThat(ShadowOpenXrPerceptionManager.stoppedHandleBatches.single().toList())
+                .containsExactly(101L)
+        }
+
+    @Test
+    fun startSpatialAnnotationTrackingWithResult_retrackCancelledDuringResume_keepsPreviousAnnotation() =
+        runTest {
+            val id = SpatialAnnotationId.fromString("annotation_1")
+            val quad = Quad.fromMinMax(Vector2(-1f, -1f), Vector2(1f, 1f))
+            ShadowOpenXrPerceptionManager.mockedStartResultHandles = longArrayOf(101L)
+            ShadowOpenXrPerceptionManager.mockedStartResultCodes = intArrayOf(0)
+            check(
+                startTrackingWithResult(
+                    quads = mapOf(id to quad),
+                    alignment = SpatialAnnotationQuadAlignment.SCREEN,
+                )
+                    is SpatialAnnotationTrackingSuccess
+            )
+            ShadowOpenXrPerceptionManager.mockedStartWithResultsReturnValue = 14L
+            ShadowOpenXrPerceptionManager.invokeResultsCallbackImmediately = false
+            val job =
+                launch(start = CoroutineStart.UNDISPATCHED) {
+                    startTrackingWithResult(
+                        quads = mapOf(id to quad),
+                        alignment = SpatialAnnotationQuadAlignment.SURFACE,
+                    )
+                }
+
+            ShadowOpenXrPerceptionManager.pendingResultsCallback?.invoke(
+                longArrayOf(202L),
+                intArrayOf(0),
+            )
+            job.cancel()
+            advanceUntilIdle()
+
+            assertThat(underTest.xrResources.annotationConfigs[id]?.handle).isEqualTo(101L)
+            assertThat(underTest.xrResources.annotationConfigs[id]?.alignment)
+                .isEqualTo(SpatialAnnotationQuadAlignment.SCREEN)
+            assertThat(ShadowOpenXrPerceptionManager.stoppedHandleBatches.single().toList())
+                .containsExactly(202L)
+        }
+
+    @Test
+    fun startSpatialAnnotationTrackingWithResult_retrackStoppedBeforeCancelDuringResume_stopsBothHandles() =
+        runTest {
+            val id = SpatialAnnotationId.fromString("annotation_1")
+            val quad = Quad.fromMinMax(Vector2(-1f, -1f), Vector2(1f, 1f))
+            ShadowOpenXrPerceptionManager.mockedStartResultHandles = longArrayOf(101L)
+            ShadowOpenXrPerceptionManager.mockedStartResultCodes = intArrayOf(0)
+            check(
+                startTrackingWithResult(
+                    quads = mapOf(id to quad),
+                    alignment = SpatialAnnotationQuadAlignment.SCREEN,
+                )
+                    is SpatialAnnotationTrackingSuccess
+            )
+            ShadowOpenXrPerceptionManager.mockedStartWithResultsReturnValue = 15L
+            ShadowOpenXrPerceptionManager.invokeResultsCallbackImmediately = false
+            val job =
+                launch(start = CoroutineStart.UNDISPATCHED) {
+                    startTrackingWithResult(
+                        quads = mapOf(id to quad),
+                        alignment = SpatialAnnotationQuadAlignment.SURFACE,
+                    )
+                }
+
+            ShadowOpenXrPerceptionManager.pendingResultsCallback?.invoke(
+                longArrayOf(202L),
+                intArrayOf(0),
+            )
+            underTest.stopSpatialAnnotationTracking(listOf(id))
+            job.cancel()
+            advanceUntilIdle()
+
+            assertThat(underTest.xrResources.annotationConfigs).isEmpty()
+            assertThat(ShadowOpenXrPerceptionManager.stoppedHandleBatches.flatMap { it.toList() })
+                .containsExactly(101L, 202L)
         }
 
     private suspend fun startTrackingWithResult(
