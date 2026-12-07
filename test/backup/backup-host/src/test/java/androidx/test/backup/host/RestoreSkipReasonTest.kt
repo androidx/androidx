@@ -270,6 +270,46 @@ class RestoreSkipReasonTest {
         assertTrue(lines[2].contains("Failed to set restore credential key in Blockstore."))
     }
 
+    @Test
+    fun hasRestoreCredentialFailureLineDistinguishesErrorsAndPartialWritesFromBenignStatus() {
+        val completeWrite =
+            restoreCredentialLogLines(
+                logcat(
+                    "[TestingFlowsUtils] Restore Credential Key present for package: $PACKAGE",
+                    "[TestingFlowsUtils] Written 162 out of 162 bytes to Blockstore.",
+                ),
+                PACKAGE,
+            )
+        assertEquals(2, completeWrite.size)
+        assertFalse(hasRestoreCredentialFailureLine(completeWrite))
+
+        val benignAbsence =
+            restoreCredentialLogLines(
+                logcat(
+                    "[TestingFlowsUtils] Auth backup file does not exist.",
+                    "[TestingFlowsUtils] Restore Credential Key not present in Auth backup file.",
+                ),
+                PACKAGE,
+            )
+        assertEquals(2, benignAbsence.size)
+        assertFalse(hasRestoreCredentialFailureLine(benignAbsence))
+
+        val failures =
+            listOf(
+                "[TestingFlowsUtils] Written 0 out of 162 bytes to Blockstore.",
+                "[TestingFlowsUtils] Written 64 out of 162 bytes to Blockstore.",
+                "[TestingFlowsUtils] Failed to read restore credential key from file.",
+                "[TestingFlowsUtils] Failed to set restore credential key in Blockstore.",
+                "[TestingFlowsUtils] Can't backup RestoreCreds for non-debuggable package: $PACKAGE",
+                "[TestingFlowsUtils] Oldest signature is null for package: $PACKAGE",
+            )
+        for (line in failures) {
+            val extracted = restoreCredentialLogLines(logcat(line), PACKAGE)
+            assertEquals(1, extracted.size, line)
+            assertTrue(hasRestoreCredentialFailureLine(extracted), line)
+        }
+    }
+
     private companion object {
         const val PACKAGE = "com.example.app"
 

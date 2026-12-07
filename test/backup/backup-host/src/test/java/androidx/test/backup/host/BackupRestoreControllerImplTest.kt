@@ -1777,16 +1777,63 @@ class BackupRestoreControllerImplTest {
         assertEquals(BackupErrorCode.GMSCORE_OUTDATED_OR_MISSING, e.errorCode)
     }
 
-    /** Android 16 (API level 36.0) restores with any version of Google Play services. */
+    /** Android 15 (API level 35) restores without probing the minor SDK or Play services. */
     @Test
-    fun performRestoreDoesNotCheckTheGooglePlayServicesVersionOnApi36() = runBlocking {
-        val controller = controllerOnApi(36)
+    fun performRestoreDoesNotCheckTheGooglePlayServicesVersionOnApi35() = runBlocking {
+        val controller = controllerOnApi(35)
+        var serviceRestores = 0
+        onServiceRestore = { serviceRestores++ }
         device.onShell(gmsAnswers(gmsVersionCode = 263238038))
         val archive = tempFolder.newFile("backup_cloud_encrypted_device.zip").toPath()
 
         assertSame(controller, controller.performRestore(archive))
-        assertTrue(device.commands.contains("getprop ro.build.version.sdk_minor"))
+        assertEquals(1, serviceRestores)
+        assertTrue(device.commands.none { it == "getprop ro.build.version.sdk_minor" })
         assertTrue(device.commands.none { it.startsWith("pm list packages") }, "${device.commands}")
+    }
+
+    /** Android 16 (API level 36.0) restores with any version of Google Play services. */
+    @Test
+    fun performRestoreDoesNotCheckTheGooglePlayServicesVersionOnApi36() = runBlocking {
+        for (sdkMinor in listOf("", "0")) {
+            val controller = controllerOnApi(36)
+            var serviceRestores = 0
+            onServiceRestore = { serviceRestores++ }
+            device.onShell(gmsAnswers(gmsVersionCode = 263238038, sdkMinor = sdkMinor))
+            val archive =
+                tempFolder
+                    .newFile("backup_cloud_encrypted_api36_${sdkMinor.ifEmpty { "unset" }}.zip")
+                    .toPath()
+            val before = device.commands.size
+
+            assertSame(controller, controller.performRestore(archive))
+            val iterCommands = device.commands.drop(before)
+            assertEquals(1, serviceRestores, "sdk_minor='$sdkMinor'")
+            assertTrue(
+                iterCommands.contains("getprop ro.build.version.sdk_minor"),
+                "sdk_minor='$sdkMinor': $iterCommands",
+            )
+            assertTrue(
+                iterCommands.none { it.startsWith("pm list packages") },
+                "sdk_minor='$sdkMinor': $iterCommands",
+            )
+        }
+    }
+
+    @Test
+    fun performRestoreGoesAheadWhenGooglePlayServicesIsRecentEnoughOnApi36Point1() = runBlocking {
+        val controller = controllerOnApi(36)
+        var serviceRestores = 0
+        onServiceRestore = { serviceRestores++ }
+        device.onShell(gmsAnswers(gmsVersionCode = 263330038, sdkMinor = "1"))
+        val archive = tempFolder.newFile("backup_cloud_encrypted_device.zip").toPath()
+
+        assertSame(controller, controller.performRestore(archive))
+        assertEquals(1, serviceRestores)
+        assertTrue(device.commands.contains("getprop ro.build.version.sdk_minor"))
+        assertTrue(
+            device.commands.contains("pm list packages --show-versioncode com.google.android.gms")
+        )
     }
 
     @Test
