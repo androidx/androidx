@@ -19,7 +19,7 @@ package androidx.appfunctions.evaluation.model
 import androidx.appfunctions.metadata.AppFunctionMetadata
 
 /**
- * Holds the settings of a request to an `LlmModel`.
+ * Holds the settings of a request to an [LlmModel].
  *
  * @property availableAppFunctions [AppFunctionMetadata]s of the AppFunctions that the model can
  *   call, or empty if it can call none
