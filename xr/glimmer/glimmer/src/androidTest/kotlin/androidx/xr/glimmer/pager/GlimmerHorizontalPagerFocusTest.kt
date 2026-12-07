@@ -142,7 +142,6 @@ class GlimmerHorizontalPagerFocusTest(layoutDirection: LayoutDirection) :
 
         page0FocusEvents.clear()
         page1FocusEvents.clear()
-        page2FocusEvents.clear()
         performIndirectSwipe(pageSize)
 
         rule.onNodeWithTag("Page 1").assertIsFocused()
@@ -153,14 +152,10 @@ class GlimmerHorizontalPagerFocusTest(layoutDirection: LayoutDirection) :
             assertThat(page1FocusEvents).hasSize(2)
             assertThat(page1FocusEvents[0].isFocused).isFalse()
             assertThat(page1FocusEvents[1].isFocused).isTrue()
-
-            assertThat(page2FocusEvents).hasSize(1)
-            assertThat(page2FocusEvents[0].isFocused).isFalse()
         }
 
         page0FocusEvents.clear()
         page1FocusEvents.clear()
-        page2FocusEvents.clear()
         performIndirectSwipe(pageSize)
 
         rule.onNodeWithTag("Page 2").assertIsFocused()
@@ -170,8 +165,9 @@ class GlimmerHorizontalPagerFocusTest(layoutDirection: LayoutDirection) :
             assertThat(page1FocusEvents).hasSize(1)
             assertThat(page1FocusEvents[0].isFocused).isFalse()
 
-            assertThat(page2FocusEvents).hasSize(1)
-            assertThat(page2FocusEvents[0].isFocused).isTrue()
+            assertThat(page2FocusEvents).hasSize(2)
+            assertThat(page2FocusEvents[0].isFocused).isFalse()
+            assertThat(page2FocusEvents[1].isFocused).isTrue()
         }
     }
 
@@ -216,7 +212,6 @@ class GlimmerHorizontalPagerFocusTest(layoutDirection: LayoutDirection) :
 
         page0FocusEvents.clear()
         page1FocusEvents.clear()
-        page2FocusEvents.clear()
         performIndirectSwipe(-pageSize)
 
         rule.onNodeWithTag("Page 1").assertIsFocused()
@@ -227,14 +222,10 @@ class GlimmerHorizontalPagerFocusTest(layoutDirection: LayoutDirection) :
             assertThat(page1FocusEvents).hasSize(2)
             assertThat(page1FocusEvents[0].isFocused).isFalse()
             assertThat(page1FocusEvents[1].isFocused).isTrue()
-
-            assertThat(page2FocusEvents).hasSize(1)
-            assertThat(page2FocusEvents[0].isFocused).isFalse()
         }
 
         page0FocusEvents.clear()
         page1FocusEvents.clear()
-        page2FocusEvents.clear()
         performIndirectSwipe(-pageSize)
 
         rule.onNodeWithTag("Page 2").assertIsFocused()
@@ -244,8 +235,9 @@ class GlimmerHorizontalPagerFocusTest(layoutDirection: LayoutDirection) :
             assertThat(page1FocusEvents).hasSize(1)
             assertThat(page1FocusEvents[0].isFocused).isFalse()
 
-            assertThat(page2FocusEvents).hasSize(1)
-            assertThat(page2FocusEvents[0].isFocused).isTrue()
+            assertThat(page2FocusEvents).hasSize(2)
+            assertThat(page2FocusEvents[0].isFocused).isFalse()
+            assertThat(page2FocusEvents[1].isFocused).isTrue()
         }
     }
 
