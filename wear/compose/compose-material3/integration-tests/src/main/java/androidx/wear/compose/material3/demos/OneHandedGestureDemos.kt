@@ -16,6 +16,7 @@
 
 package androidx.wear.compose.material3.demos
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -26,28 +27,41 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.onVisibilityChanged
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.wear.compose.foundation.lazy.TransformingLazyColumn
+import androidx.wear.compose.foundation.lazy.itemsIndexed
 import androidx.wear.compose.foundation.lazy.rememberTransformingLazyColumnState
 import androidx.wear.compose.integration.demos.common.ActivityDemo
 import androidx.wear.compose.integration.demos.common.ComposableDemo
 import androidx.wear.compose.integration.demos.common.Material3DemoCategory
 import androidx.wear.compose.material3.Button
 import androidx.wear.compose.material3.ButtonDefaults
+import androidx.wear.compose.material3.Card
+import androidx.wear.compose.material3.CardDefaults
 import androidx.wear.compose.material3.ChildButton
 import androidx.wear.compose.material3.FilledTonalButton
+import androidx.wear.compose.material3.ListHeader
+import androidx.wear.compose.material3.ListSubHeader
 import androidx.wear.compose.material3.MaterialTheme
 import androidx.wear.compose.material3.OutlinedButton
 import androidx.wear.compose.material3.ScreenScaffold
+import androidx.wear.compose.material3.SurfaceTransformation
 import androidx.wear.compose.material3.Text
+import androidx.wear.compose.material3.lazy.rememberTransformationSpec
+import androidx.wear.compose.material3.lazy.transformedHeight
 import androidx.wear.compose.material3.onehandedgesture.OneHandedGestureAction
 import androidx.wear.compose.material3.onehandedgesture.OneHandedGestureClickIndicator
 import androidx.wear.compose.material3.onehandedgesture.OneHandedGestureClickIndicatorState
@@ -78,6 +92,8 @@ import androidx.wear.compose.material3.samples.icons.FavoriteIcon
 import androidx.wear.compose.navigation.SwipeDismissableNavHost
 import androidx.wear.compose.navigation.composable
 import androidx.wear.compose.navigation.rememberSwipeDismissableNavController
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 val OneHandedGestureDemos =
@@ -105,6 +121,9 @@ val OneHandedGestureDemos =
         },
         ComposableDemo("TLC scrollDown by 80%") {
             OneHandedGestureTransformingLazyColumnScrollFractionSample()
+        },
+        ComposableDemo("Multi-gesture scrolling list") {
+            OneHandedGestureMultiGestureListDemo()
         },
         ComposableDemo("Horizontal Pager") { OneHandedGestureHorizontalPagerSample() },
         ComposableDemo("Vertical Pager") { OneHandedGestureVerticalPagerSample() },
@@ -352,6 +371,182 @@ fun OneHandedGestureTransformingLazyColumnWithButtonDemo() {
                 ) {
                     OneHandedGestureClickIndicator(buttonGestureConfig, buttonIndicatorState) {
                         Text(buttonText)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun OneHandedGestureMultiGestureListDemo() {
+    val notifications = remember { NotificationItem.all.take(10) }
+    val scrollState = rememberTransformingLazyColumnState()
+    val transformationSpec = rememberTransformationSpec()
+    val coroutineScope = rememberCoroutineScope()
+
+    val scrollGestureConfig =
+        rememberOneHandedGestureConfiguration(
+            action = OneHandedGestureAction.Dismiss,
+            priority = OneHandedGesturePriority.Scrollable,
+        )
+    val scrollIndicatorState =
+        remember(scrollGestureConfig) { OneHandedGestureScrollIndicatorState() }
+
+    // Account for the ListHeader and ListSubHeader at indices 0 and 1.
+    val selectedCardIndex by remember {
+        derivedStateOf { (scrollState.anchorItemIndex - 2).coerceIn(0, notifications.lastIndex) }
+    }
+    var showClickIndicator by remember { mutableStateOf(true) }
+    var scrollIndicatorJob by remember { mutableStateOf<Job?>(null) }
+
+    val defaultCardColors = CardDefaults.cardColors()
+    val flashingCardColors =
+        CardDefaults.cardColors(
+            containerColor = defaultCardColors.titleColor,
+            contentColor = defaultCardColors.containerColor,
+            titleColor = defaultCardColors.containerColor,
+            subtitleColor = defaultCardColors.containerColor,
+        )
+
+    ScreenScaffold(
+        scrollState = scrollState,
+        scrollIndicator = {
+            OneHandedGestureScrollIndicator(
+                gestureConfiguration = scrollGestureConfig,
+                indicatorState = scrollIndicatorState,
+                scrollState = scrollState,
+                modifier = Modifier.align(Alignment.CenterEnd),
+            )
+        },
+    ) { contentPadding ->
+        TransformingLazyColumn(
+            state = scrollState,
+            contentPadding = contentPadding,
+            modifier =
+                Modifier.fillMaxSize()
+                    .oneHandedGesture(
+                        gestureConfiguration = scrollGestureConfig,
+                        onGestureLabel = "scroll to next item",
+                        onGestureAvailable = {
+                            if (scrollIndicatorJob?.isActive != true) {
+                                scrollIndicatorJob = coroutineScope.launch {
+                                    try {
+                                        scrollIndicatorState.showIndicator()
+                                    } finally {
+                                        scrollIndicatorJob = null
+                                    }
+                                }
+                            }
+                        },
+                        onGesture = {
+                            OneHandedGestureDefaults.scrollDownToNextItem(scrollState)
+                        },
+                    ),
+        ) {
+            item {
+                ListHeader(
+                    transformation = SurfaceTransformation(transformationSpec),
+                    modifier = Modifier.transformedHeight(this, transformationSpec).animateItem(),
+                ) {
+                    Text("Notifications")
+                }
+            }
+            item {
+                ListSubHeader(
+                    transformation = SurfaceTransformation(transformationSpec),
+                    modifier = Modifier.transformedHeight(this, transformationSpec).animateItem(),
+                ) {
+                    Text("wrist-turn to scroll, double-pinch to select")
+                }
+            }
+            itemsIndexed(notifications) { index, notification ->
+                val isSelected = index == selectedCardIndex
+                var flashTrigger by remember { mutableIntStateOf(0) }
+                var isFlashing by remember { mutableStateOf(false) }
+
+                if (flashTrigger > 0) {
+                    LaunchedEffect(flashTrigger) {
+                        isFlashing = true
+                        delay(500)
+                        isFlashing = false
+                    }
+                }
+
+                val onClick: () -> Unit = remember { { flashTrigger++ } }
+                val cardInteractionSource = remember { MutableInteractionSource() }
+                val cardGestureConfig =
+                    rememberOneHandedGestureConfiguration(
+                        action = OneHandedGestureAction.Primary,
+                        gestureId = "multi_gesture_card_$index",
+                        priority = OneHandedGesturePriority.Clickable,
+                    )
+                val cardIndicatorState = remember { OneHandedGestureClickIndicatorState() }
+                val cardColors = if (isFlashing) flashingCardColors else defaultCardColors
+
+                Card(
+                    onClick = onClick,
+                    colors = cardColors,
+                    border = if (isSelected) BorderStroke(2.dp, Color.Yellow) else null,
+                    interactionSource = cardInteractionSource,
+                    transformation = SurfaceTransformation(transformationSpec),
+                    modifier =
+                        Modifier.minimumVerticalContentPadding(
+                                CardDefaults.minimumVerticalListContentPadding
+                            )
+                            .transformedHeight(this, transformationSpec)
+                            .animateItem()
+                            .then(
+                                if (isSelected && !scrollState.isScrollInProgress) {
+                                    Modifier.oneHandedGesture(
+                                        gestureConfiguration = cardGestureConfig,
+                                        onGestureLabel = "activate ${notification.title}",
+                                        showIndicatorDelayMillis =
+                                            OneHandedGestureDefaults.ShowIndicatorDelayMillis +
+                                                100L,
+                                        interactionSource = cardInteractionSource,
+                                        onGestureAvailable = {
+                                            if (showClickIndicator) {
+                                                coroutineScope.launch {
+                                                    scrollIndicatorJob?.let { job ->
+                                                        job.join()
+                                                        delay(1000)
+                                                    }
+                                                    if (
+                                                        showClickIndicator &&
+                                                            selectedCardIndex == index &&
+                                                            !scrollState.isScrollInProgress
+                                                    ) {
+                                                        showClickIndicator = false
+                                                        cardIndicatorState.showIndicator()
+                                                    }
+                                                }
+                                            }
+                                        },
+                                        onGesture = onClick,
+                                    )
+                                } else {
+                                    Modifier
+                                }
+                            ),
+                ) {
+                    OneHandedGestureClickIndicator(
+                        gestureConfiguration = cardGestureConfig,
+                        state = cardIndicatorState,
+                        gestureIndicatorTint = cardColors.titleColor,
+                    ) {
+                        CardDefaults.TitleCardContent(
+                            title = {
+                                Text(
+                                    notification.title,
+                                    fontWeight = FontWeight.Bold,
+                                    style = MaterialTheme.typography.labelLarge,
+                                    maxLines = 1,
+                                )
+                            },
+                            subtitle = { Text(notification.body) },
+                            colors = cardColors,
+                        )
                     }
                 }
             }
