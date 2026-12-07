@@ -29,7 +29,7 @@ ASYNCLAYOUTINFLATER = "1.1.0"
 
 AUTOFILL = "1.4.0-alpha01"
 
-BENCHMARK = "1.6.0-alpha03"
+BENCHMARK = "1.6.0-alpha04"
 
 BIOMETRIC = "1.4.0-rc01"
 
@@ -301,7 +301,7 @@ TEST_BACKUP = "1.0.0-alpha06"
 
 TEXT = "1.0.0-rc01"
 
-TRACING = "2.1.0-alpha01"
+TRACING = "2.1.0-alpha02"
 
 TRACING_DRIVER = "1.0.0-alpha01"
 
