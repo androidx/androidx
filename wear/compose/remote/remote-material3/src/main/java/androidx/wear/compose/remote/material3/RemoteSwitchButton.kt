@@ -554,6 +554,37 @@ public class RemoteSwitchButtonColors(
     /**
      * Returns a copy of this [RemoteSwitchButtonColors] optionally overriding some values.
      *
+     * @param checkedContainerColor Container color when checked and enabled.
+     * @param checkedContentColor Content color when checked and enabled.
+     * @param checkedSecondaryContentColor Secondary content color when checked and enabled.
+     * @param checkedIconColor Icon color when checked and enabled.
+     * @param checkedThumbColor Thumb color when checked and enabled.
+     * @param checkedThumbIconColor Thumb icon color when checked and enabled.
+     * @param checkedTrackColor Track color when checked and enabled.
+     * @param checkedTrackBorderColor Track border color when checked and enabled.
+     * @param uncheckedContainerColor Container color when unchecked and enabled.
+     * @param uncheckedContentColor Content color when unchecked and enabled.
+     * @param uncheckedSecondaryContentColor Secondary content color when unchecked and enabled.
+     * @param uncheckedIconColor Icon color when unchecked and enabled.
+     * @param uncheckedThumbColor Thumb color when unchecked and enabled.
+     * @param uncheckedTrackColor Track color when unchecked and enabled.
+     * @param uncheckedTrackBorderColor Track border color when unchecked and enabled.
+     * @param disabledCheckedContainerColor Container color when checked and disabled.
+     * @param disabledCheckedContentColor Content color when checked and disabled.
+     * @param disabledCheckedSecondaryContentColor Secondary content color when checked and
+     *   disabled.
+     * @param disabledCheckedIconColor Icon color when checked and disabled.
+     * @param disabledCheckedThumbColor Thumb color when checked and disabled.
+     * @param disabledCheckedThumbIconColor Thumb icon color when checked and disabled.
+     * @param disabledCheckedTrackColor Track color when checked and disabled.
+     * @param disabledCheckedTrackBorderColor Track border color when checked and disabled.
+     * @param disabledUncheckedContainerColor Container color when unchecked and disabled.
+     * @param disabledUncheckedContentColor Content color when unchecked and disabled.
+     * @param disabledUncheckedSecondaryContentColor Secondary content color when unchecked and
+     *   disabled.
+     * @param disabledUncheckedIconColor Icon color when unchecked and disabled.
+     * @param disabledUncheckedThumbColor Thumb color when unchecked and disabled.
+     * @param disabledUncheckedTrackBorderColor Track border color when unchecked and disabled.
      * @return a copy of this [RemoteSwitchButtonColors] with the specified values overridden
      */
     public fun copy(

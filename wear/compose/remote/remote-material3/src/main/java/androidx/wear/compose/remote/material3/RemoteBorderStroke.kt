@@ -50,6 +50,8 @@ public class RemoteBorderStroke(
     /**
      * Creates a copy of this [RemoteBorderStroke] with the specified [width] and [brush].
      *
+     * @param width The stroke width of the border.
+     * @param brush The [RemoteBrush] to be used to draw the border stroke.
      * @return a copy of this [RemoteBorderStroke] with the specified [width] and [brush]
      */
     public fun copy(

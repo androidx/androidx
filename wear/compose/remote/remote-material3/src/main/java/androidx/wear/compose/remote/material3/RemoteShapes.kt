@@ -64,6 +64,17 @@ public class RemoteShapes(
     /**
      * Returns a copy of this [RemoteShapes], optionally overriding some of the values.
      *
+     * @param extraSmall By default, provides [RemoteShapeDefaults.ExtraSmall], a
+     *   [RemoteCornerBasedShape] with 4dp [RemoteCornerSize] (used by bundled Cards).
+     * @param small By default, provides [RemoteShapeDefaults.Small], a [RemoteCornerBasedShape]
+     *   with 8dp [RemoteCornerSize].
+     * @param medium By default, provides [RemoteShapeDefaults.Medium], a [RemoteCornerBasedShape]
+     *   with 18dp [RemoteCornerSize] (used by shape-shifting Buttons and rounded rectangle
+     *   buttons).
+     * @param large By default, provides [RemoteShapeDefaults.Large], a [RemoteCornerBasedShape]
+     *   with 26dp [RemoteCornerSize] (used by Cards).
+     * @param extraLarge By default, provides [RemoteShapeDefaults.ExtraLarge], a
+     *   [RemoteCornerBasedShape] with 36dp [RemoteCornerSize].
      * @return a copy of this [RemoteShapes] with the specified values overridden
      */
     public fun copy(

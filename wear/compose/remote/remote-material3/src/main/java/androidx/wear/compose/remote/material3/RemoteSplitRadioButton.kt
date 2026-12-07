@@ -465,6 +465,42 @@ public class RemoteSplitRadioButtonColors(
     /**
      * Returns a copy of this [RemoteSplitRadioButtonColors] optionally overriding some values.
      *
+     * @param selectedContainerColor The container color of the [RemoteSplitRadioButton] when
+     *   enabled and selected.
+     * @param selectedContentColor The content color of the [RemoteSplitRadioButton] when enabled
+     *   and selected.
+     * @param selectedSecondaryContentColor The secondary content color of the
+     *   [RemoteSplitRadioButton] when enabled and selected, used for secondaryLabel content.
+     * @param selectedSplitContainerColor The split container color of the [RemoteSplitRadioButton]
+     *   when enabled and selected.
+     * @param selectedControlColor The color of the radio control when selected.
+     * @param unselectedContainerColor The container color of the [RemoteSplitRadioButton] when
+     *   enabled and not selected.
+     * @param unselectedContentColor The content color of the [RemoteSplitRadioButton] when enabled
+     *   and not selected.
+     * @param unselectedSecondaryContentColor The secondary content color of the
+     *   [RemoteSplitRadioButton] when enabled and not selected, used for secondaryLabel content.
+     * @param unselectedSplitContainerColor The split container color of the
+     *   [RemoteSplitRadioButton] when enabled and not selected.
+     * @param unselectedControlColor The color of the radio control when unselected.
+     * @param disabledSelectedContainerColor The container color of the [RemoteSplitRadioButton]
+     *   when disabled and selected.
+     * @param disabledSelectedContentColor The content color of the [RemoteSplitRadioButton] when
+     *   disabled and selected.
+     * @param disabledSelectedSecondaryContentColor The secondary content color of the
+     *   [RemoteSplitRadioButton] when disabled and selected, used for secondaryLabel content.
+     * @param disabledSelectedSplitContainerColor The split container color of the
+     *   [RemoteSplitRadioButton] when disabled and selected.
+     * @param disabledSelectedControlColor The radio control color when disabled and selected.
+     * @param disabledUnselectedContainerColor The container color of the [RemoteSplitRadioButton]
+     *   when disabled and not selected.
+     * @param disabledUnselectedContentColor The content color of the [RemoteSplitRadioButton] when
+     *   disabled and not selected.
+     * @param disabledUnselectedSecondaryContentColor The secondary content color of the
+     *   [RemoteSplitRadioButton] when disabled and not selected, used for secondaryLabel content.
+     * @param disabledUnselectedSplitContainerColor The split container color of the
+     *   [RemoteSplitRadioButton] when disabled and not selected.
+     * @param disabledUnselectedControlColor The radio control color when disabled and unselected.
      * @return a copy of this [RemoteSplitRadioButtonColors] with the specified values overridden
      */
     public fun copy(

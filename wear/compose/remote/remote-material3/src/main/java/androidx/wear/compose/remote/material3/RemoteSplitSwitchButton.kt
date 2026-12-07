@@ -552,6 +552,64 @@ public class RemoteSplitSwitchButtonColors(
     /**
      * Returns a copy of this [RemoteSplitSwitchButtonColors] optionally overriding some values.
      *
+     * @param checkedContainerColor The container color of the [RemoteSplitSwitchButton] when
+     *   enabled and checked.
+     * @param checkedContentColor The content color of the [RemoteSplitSwitchButton] when enabled
+     *   and checked.
+     * @param checkedSecondaryContentColor The secondary content color of the
+     *   [RemoteSplitSwitchButton] when enabled and checked, used for secondaryLabel content.
+     * @param checkedSplitContainerColor The split container color of the [RemoteSplitSwitchButton]
+     *   when enabled and checked.
+     * @param checkedThumbColor The thumb color of the [RemoteSplitSwitchButton] when enabled and
+     *   checked.
+     * @param checkedThumbIconColor The thumb icon color of the [RemoteSplitSwitchButton] when
+     *   enabled and checked.
+     * @param checkedTrackColor The track color of the [RemoteSplitSwitchButton] when enabled and
+     *   checked.
+     * @param checkedTrackBorderColor The track border color of the [RemoteSplitSwitchButton] when
+     *   enabled and checked.
+     * @param uncheckedContainerColor The container color of the [RemoteSplitSwitchButton] when
+     *   enabled and unchecked.
+     * @param uncheckedContentColor The content color of the [RemoteSplitSwitchButton] when enabled
+     *   and unchecked.
+     * @param uncheckedSecondaryContentColor The secondary content color of the
+     *   [RemoteSplitSwitchButton] when enabled and unchecked, used for secondaryLabel content.
+     * @param uncheckedSplitContainerColor The split container color of the
+     *   [RemoteSplitSwitchButton] when enabled and unchecked.
+     * @param uncheckedThumbColor The thumb color of the [RemoteSplitSwitchButton] when enabled and
+     *   unchecked.
+     * @param uncheckedTrackColor The track color of the [RemoteSplitSwitchButton] when enabled and
+     *   unchecked.
+     * @param uncheckedTrackBorderColor The track border color of the [RemoteSplitSwitchButton] when
+     *   enabled and unchecked.
+     * @param disabledCheckedContainerColor The container color of the [RemoteSplitSwitchButton]
+     *   when disabled and checked.
+     * @param disabledCheckedContentColor The content color of the [RemoteSplitSwitchButton] when
+     *   disabled and checked.
+     * @param disabledCheckedSecondaryContentColor The secondary content color of the
+     *   [RemoteSplitSwitchButton] when disabled and checked, used for secondaryLabel content.
+     * @param disabledCheckedSplitContainerColor The split container color of the
+     *   [RemoteSplitSwitchButton] when disabled and checked.
+     * @param disabledCheckedThumbColor The thumb color of the [RemoteSplitSwitchButton] when
+     *   disabled and checked.
+     * @param disabledCheckedThumbIconColor The thumb icon color of the [RemoteSplitSwitchButton]
+     *   when disabled and checked.
+     * @param disabledCheckedTrackColor The track color of the [RemoteSplitSwitchButton] when
+     *   disabled and checked.
+     * @param disabledCheckedTrackBorderColor The track border color of the
+     *   [RemoteSplitSwitchButton] when disabled and checked.
+     * @param disabledUncheckedContainerColor The container color of the [RemoteSplitSwitchButton]
+     *   when disabled and unchecked.
+     * @param disabledUncheckedContentColor The content color of the [RemoteSplitSwitchButton] when
+     *   disabled and unchecked.
+     * @param disabledUncheckedSecondaryContentColor The secondary content color of the
+     *   [RemoteSplitSwitchButton] when disabled and unchecked, used for secondaryLabel content.
+     * @param disabledUncheckedSplitContainerColor The split container color of the
+     *   [RemoteSplitSwitchButton] when disabled and unchecked.
+     * @param disabledUncheckedThumbColor The thumb color of the [RemoteSplitSwitchButton] when
+     *   disabled and unchecked.
+     * @param disabledUncheckedTrackBorderColor The track border color of the
+     *   [RemoteSplitSwitchButton] when disabled and unchecked.
      * @return a copy of this [RemoteSplitSwitchButtonColors] with the specified values overridden
      */
     public fun copy(

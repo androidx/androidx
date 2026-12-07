@@ -439,6 +439,30 @@ public class RemoteCheckboxButtonColors(
     /**
      * Returns a copy of this [RemoteCheckboxButtonColors] optionally overriding some values.
      *
+     * @param checkedContainerColor Container color when checked and enabled.
+     * @param checkedContentColor Content color when checked and enabled.
+     * @param checkedSecondaryContentColor Secondary content color when checked and enabled.
+     * @param checkedIconColor Icon color when checked and enabled.
+     * @param checkedBoxColor Box color when checked and enabled.
+     * @param checkedCheckmarkColor Checkmark color when checked and enabled.
+     * @param uncheckedContainerColor Container color when unchecked and enabled.
+     * @param uncheckedContentColor Content color when unchecked and enabled.
+     * @param uncheckedSecondaryContentColor Secondary content color when unchecked and enabled.
+     * @param uncheckedIconColor Icon color when unchecked and enabled.
+     * @param uncheckedBoxColor Box color when unchecked and enabled.
+     * @param disabledCheckedContainerColor Container color when checked and disabled.
+     * @param disabledCheckedContentColor Content color when checked and disabled.
+     * @param disabledCheckedSecondaryContentColor Secondary content color when checked and
+     *   disabled.
+     * @param disabledCheckedIconColor Icon color when checked and disabled.
+     * @param disabledCheckedBoxColor Box color when checked and disabled.
+     * @param disabledCheckedCheckmarkColor Checkmark color when checked and disabled.
+     * @param disabledUncheckedContainerColor Container color when unchecked and disabled.
+     * @param disabledUncheckedContentColor Content color when unchecked and disabled.
+     * @param disabledUncheckedSecondaryContentColor Secondary content color when unchecked and
+     *   disabled.
+     * @param disabledUncheckedIconColor Icon color when unchecked and disabled.
+     * @param disabledUncheckedBoxColor Box color when unchecked and disabled.
      * @return a copy of this [RemoteCheckboxButtonColors] with the specified values overridden
      */
     public fun copy(
