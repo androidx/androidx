@@ -33,16 +33,42 @@ import java.util.function.Function
 import org.chromium.support_lib_boundary.web.WebContentBoundaryInterface
 import org.chromium.support_lib_boundary.web.WebContentConfig
 
-/** Creates and configures a [WebContent] instance. */
+/**
+ * Creates and configures a [WebContent] instance.
+ *
+ * @param block configuration block applied to a [WebContentScope] when creating the [WebContent]
+ */
 @JvmSynthetic
 @RequiresFeature(
     name = WebFeature.WEB_CONTENT,
     enforcement = "androidx.web.WebFeature#isFeatureSupported",
 )
 @Suppress("MissingJvmstatic")
-public fun WebContent(block: WebContent.Builder.() -> Unit = {}): WebContent {
-    return WebContent.Builder().apply(block).build()
+public fun WebContent(block: WebContentScope.() -> Unit = {}): WebContent {
+    val builder = WebContent.Builder()
+    WebContentScopeImpl(builder).block()
+    return builder.build()
 }
+
+/**
+ * Configures a [WebContent] inside a `WebContent { ... }` block.
+ *
+ * Java callers use [WebContent.Builder] instead.
+ */
+public sealed interface WebContentScope
+
+private class WebContentScopeImpl(val builder: WebContent.Builder) : WebContentScope
+
+private val WebContentScope.builder: WebContent.Builder
+    get() = (this as WebContentScopeImpl).builder
+
+/** See [WebContent.Builder.useMutableContextWrapper]. */
+@VisibleForTesting
+internal var WebContentScope.useMutableContextWrapper: Boolean
+    get() = builder.useMutableContextWrapper
+    set(value) {
+        builder.useMutableContextWrapper = value
+    }
 
 /**
  * [WebContent] can [attach] and [detach] [WebContentView]s to outlive [Activity] lifetimes.

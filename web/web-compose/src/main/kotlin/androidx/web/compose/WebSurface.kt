@@ -89,6 +89,7 @@ import androidx.compose.ui.viewinterop.NoOpUpdate
 import androidx.core.graphics.Insets
 import androidx.core.view.WindowInsetsCompat
 import androidx.web.WebContent
+import androidx.web.WebContentScope
 import androidx.web.WebFeature
 import androidx.web.WebSurfaceChromium
 import kotlin.math.hypot
@@ -97,7 +98,7 @@ import kotlin.math.hypot
  * Creates and retains a [WebContent] instance across configuration changes and transient
  * compositions, automatically [closing][WebContent.close] it when retired.
  *
- * @param block configuration block applied to [WebContent.Builder] when creating the [WebContent]
+ * @param block configuration block applied to a [WebContentScope] when creating the [WebContent]
  * @return a retained [WebContent] instance
  * @see WebContent
  * @see WebSurface
@@ -109,7 +110,7 @@ import kotlin.math.hypot
     name = WebFeature.WEB_CONTENT,
     enforcement = "androidx.web.WebFeature#isFeatureSupported",
 )
-public fun retainWebContent(block: WebContent.Builder.() -> Unit = {}): WebContent {
+public fun retainWebContent(block: WebContentScope.() -> Unit = {}): WebContent {
     return retain { RetainedWebContent(WebContent(block)) }.content
 }
 
