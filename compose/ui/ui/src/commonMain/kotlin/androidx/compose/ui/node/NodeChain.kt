@@ -16,6 +16,8 @@
 package androidx.compose.ui.node
 
 import androidx.collection.MutableObjectList
+import androidx.collection.ObjectList
+import androidx.collection.emptyObjectList
 import androidx.collection.mutableObjectListOf
 import androidx.compose.ui.CombinedModifier
 import androidx.compose.ui.Modifier
@@ -380,36 +382,6 @@ internal class NodeChain(val layoutNode: LayoutNode) {
         tailToHead { if (it.isAttached) it.runDetachLifecycle() }
     }
 
-    private fun getDiffer(
-        head: Modifier.Node,
-        offset: Int,
-        before: MutableObjectList<Modifier.Element>,
-        after: MutableObjectList<Modifier.Element>,
-        shouldAttachOnInsert: Boolean,
-    ): Differ {
-        val current = cachedDiffer
-        @Suppress("IfThenToElvis")
-        return if (current == null) {
-            Differ(
-                    head,
-                    offset,
-                    before,
-                    after,
-                    // TODO: is this always true?
-                    shouldAttachOnInsert,
-                )
-                .also { cachedDiffer = it }
-        } else {
-            current.also {
-                it.node = head
-                it.offset = offset
-                it.before = before
-                it.after = after
-                it.shouldAttachOnInsert = shouldAttachOnInsert
-            }
-        }
-    }
-
     private fun propagateCoordinator(start: Modifier.Node, coordinator: NodeCoordinator) {
         var node = start.parent
         while (node != null) {
@@ -424,13 +396,40 @@ internal class NodeChain(val layoutNode: LayoutNode) {
         }
     }
 
-    private inner class Differ(
-        var node: Modifier.Node,
-        var offset: Int,
-        var before: MutableObjectList<Modifier.Element>,
-        var after: MutableObjectList<Modifier.Element>,
-        var shouldAttachOnInsert: Boolean,
-    ) : DiffCallback {
+    private inner class Differ : DiffCallback {
+        private var node: Modifier.Node = sentinelHead
+        private var offset = 0
+        private var before: ObjectList<Modifier.Element> = emptyObjectList()
+        private var after: ObjectList<Modifier.Element> = emptyObjectList()
+        private var shouldAttachOnInsert = false
+
+        fun update(
+            tail: Modifier.Node,
+            offset: Int,
+            before: ObjectList<Modifier.Element>,
+            after: ObjectList<Modifier.Element>,
+            shouldAttachOnInsert: Boolean,
+        ) {
+            this.node = tail
+            this.offset = offset
+            this.before = before
+            this.after = after
+            this.shouldAttachOnInsert = shouldAttachOnInsert
+        }
+
+        /**
+         * Drops what [update] gave this Differ. The modifier lists go back to the root chain's pool
+         * after the diff, where another LayoutNode can take them, and [node] can be removed later
+         * without another diff, so a cached Differ must not keep them.
+         */
+        fun reset() {
+            node = sentinelHead
+            offset = 0
+            before = emptyObjectList()
+            after = emptyObjectList()
+            shouldAttachOnInsert = false
+        }
+
         override fun areItemsTheSame(oldIndex: Int, newIndex: Int): Boolean {
             return actionForModifiers(before[offset + oldIndex], after[offset + newIndex]) !=
                 ActionReplace
@@ -543,9 +542,12 @@ internal class NodeChain(val layoutNode: LayoutNode) {
         tail: Modifier.Node,
         shouldAttachOnInsert: Boolean,
     ) {
-        val differ = getDiffer(tail, offset, before, after, shouldAttachOnInsert)
+        val differ = cachedDiffer ?: Differ()
         cachedDiffer = null
+        // TODO: is shouldAttachOnInsert always true?
+        differ.update(tail, offset, before, after, shouldAttachOnInsert)
         executeDiff(before.size - offset, after.size - offset, differ)
+        differ.reset()
         cachedDiffer = differ
         syncAggregateChildKindSet()
     }
