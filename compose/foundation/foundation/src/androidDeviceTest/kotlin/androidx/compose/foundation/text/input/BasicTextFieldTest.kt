@@ -564,7 +564,6 @@ internal class BasicTextFieldTest {
             )
         }
 
-        rule.onNodeWithTag(Tag).requestFocus()
         rule.onNodeWithTag(Tag).performKeyInput { pressKey(Key.A) }
         rule.onNodeWithTag(Tag).assertTextEquals("")
     }
