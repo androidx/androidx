@@ -1281,6 +1281,10 @@ internal expect fun createDefaultModalWideNavigationRailProperties():
  */
 @Immutable
 public expect class ModalWideNavigationRailProperties(shouldDismissOnBackPress: Boolean = true) {
+    /**
+     * Whether the modal navigation rail can be dismissed by pressing the back button. If true,
+     * pressing the back button will call onDismissRequest.
+     */
     public val shouldDismissOnBackPress: Boolean
 }
 

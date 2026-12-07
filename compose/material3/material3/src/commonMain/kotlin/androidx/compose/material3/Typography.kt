@@ -93,21 +93,21 @@ import androidx.compose.ui.text.font.FontFamily
  *   annotate imagery or to introduce a headline.
  * @property labelSmall labelSmall is one of the smallest font sizes. It is used sparingly to
  *   annotate imagery or to introduce a headline.
- * @property displayLargeEmphasized an emphasized version of [displayLarge].
- * @property displayMediumEmphasized an emphasized version of [displayMedium].
- * @property displaySmallEmphasized an emphasized version of [displaySmall].
- * @property headlineLargeEmphasized an emphasized version of [headlineLarge].
- * @property headlineMediumEmphasized an emphasized version of [headlineMedium].
- * @property headlineSmallEmphasized an emphasized version of [headlineSmall].
- * @property titleLargeEmphasized an emphasized version of [titleLarge].
- * @property titleMediumEmphasized an emphasized version of [titleMedium].
- * @property titleSmallEmphasized an emphasized version of [titleSmall].
- * @property bodyLargeEmphasized an emphasized version of [bodyLarge].
- * @property bodyMediumEmphasized an emphasized version of [bodyMedium].
- * @property bodySmallEmphasized an emphasized version of [bodySmall].
- * @property labelLargeEmphasized an emphasized version of [labelLarge].
- * @property labelMediumEmphasized an emphasized version of [labelMedium].
- * @property labelSmallEmphasized an emphasized version of [labelSmall].
+ * @param displayLargeEmphasized an emphasized version of [displayLarge].
+ * @param displayMediumEmphasized an emphasized version of [displayMedium].
+ * @param displaySmallEmphasized an emphasized version of [displaySmall].
+ * @param headlineLargeEmphasized an emphasized version of [headlineLarge].
+ * @param headlineMediumEmphasized an emphasized version of [headlineMedium].
+ * @param headlineSmallEmphasized an emphasized version of [headlineSmall].
+ * @param titleLargeEmphasized an emphasized version of [titleLarge].
+ * @param titleMediumEmphasized an emphasized version of [titleMedium].
+ * @param titleSmallEmphasized an emphasized version of [titleSmall].
+ * @param bodyLargeEmphasized an emphasized version of [bodyLarge].
+ * @param bodyMediumEmphasized an emphasized version of [bodyMedium].
+ * @param bodySmallEmphasized an emphasized version of [bodySmall].
+ * @param labelLargeEmphasized an emphasized version of [labelLarge].
+ * @param labelMediumEmphasized an emphasized version of [labelMedium].
+ * @param labelSmallEmphasized an emphasized version of [labelSmall].
  */
 @Immutable
 public class Typography(
