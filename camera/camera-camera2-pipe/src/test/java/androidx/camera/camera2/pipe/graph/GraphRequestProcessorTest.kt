@@ -34,6 +34,7 @@ import androidx.camera.camera2.pipe.testing.FakeSurfaces
 import androidx.camera.camera2.pipe.testing.ImageSimulator
 import androidx.camera.camera2.pipe.testing.RobolectricCameraPipeTestRunner
 import com.google.common.truth.Truth.assertThat
+import kotlinx.coroutines.test.TestScope
 import org.junit.After
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -142,6 +143,7 @@ internal class GraphRequestProcessorTest {
                 frameCaptureQueue,
                 isCameraTimebaseRealtime = true,
                 realtimeToMonotonicOffsetNs = 0L,
+                listenerScope = TestScope(),
             )
         try {
             captureSequenceProcessor.surfaceMap = imageSimulator.streamToSurfaceMap
