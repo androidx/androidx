@@ -253,7 +253,6 @@ class NamedVariableDiscardedTest {
 
     // --- Long ---
 
-    @Ignore("b/533137513: Named variables inside LayoutComponents are discarded")
     @Test
     fun long_discarded_without_global_scope() = runTest {
         val coreDoc =
