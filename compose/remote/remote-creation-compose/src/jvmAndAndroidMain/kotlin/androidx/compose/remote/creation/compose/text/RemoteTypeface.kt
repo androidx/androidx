@@ -60,18 +60,14 @@ public sealed interface RemoteTypeface {
     /**
      * Represents a system font referenced by name.
      *
-     * @property weight The weight of the font (e.g., 400 for normal, 700 for bold).
-     * @property isItalic Whether the font is italic.
+     * @param fontName The string name of the font family (e.g., "roboto-flex").
+     * @property weight The weight of the font (e.g., 400 for normal, 700 for bold). Defaults to
+     *   `400`.
+     * @property isItalic Whether the font is italic. Defaults to `false`.
+     * @constructor Creates a [Named] typeface.
      */
     @Immutable
     public class Named
-    /**
-     * Creates a [Named] typeface.
-     *
-     * @param fontName The string name of the font family (e.g., "roboto-flex").
-     * @param weight The weight of the font (e.g., 400 for normal, 700 for bold). Defaults to `400`.
-     * @param isItalic Whether the font is italic. Defaults to `false`.
-     */
     public constructor(
         private val fontName: String,
         @param:IntRange(from = 1, to = 1000)

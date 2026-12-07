@@ -33,15 +33,6 @@ import androidx.compose.runtime.Stable
  * This shape will automatically mirror the corner sizes in [RemoteLayoutDirection.Rtl].
  *
  * @sample androidx.compose.remote.creation.compose.samples.RemoteRoundedCornerShapeSample
- */
-@Immutable
-public class RemoteRoundedCornerShape
-/**
- * Creates a [RemoteRoundedCornerShape] with the specified corner sizes.
- *
- * In [RemoteLayoutDirection.Rtl], start corners ([topStart], [bottomStart]) are mapped to the right
- * side and end corners ([topEnd], [bottomEnd]) are mapped to the left side.
- *
  * @param topStart The [RemoteCornerSize] of the top start corner (top-left in LTR, top-right in
  *   RTL).
  * @param topEnd The [RemoteCornerSize] of the top end corner (top-right in LTR, top-left in RTL).
@@ -49,7 +40,12 @@ public class RemoteRoundedCornerShape
  *   bottom-left in RTL).
  * @param bottomStart The [RemoteCornerSize] of the bottom start corner (bottom-left in LTR,
  *   bottom-right in RTL).
+ * @constructor Creates a [RemoteRoundedCornerShape] with the specified corner sizes. In
+ *   [RemoteLayoutDirection.Rtl], start corners ([topStart], [bottomStart]) are mapped to the right
+ *   side and end corners ([topEnd], [bottomEnd]) are mapped to the left side.
  */
+@Immutable
+public class RemoteRoundedCornerShape
 public constructor(
     topStart: RemoteCornerSize,
     topEnd: RemoteCornerSize,

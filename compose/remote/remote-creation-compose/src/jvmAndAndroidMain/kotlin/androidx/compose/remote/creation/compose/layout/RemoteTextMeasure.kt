@@ -91,16 +91,13 @@ public fun rememberRemoteTextMeasurer(
  * `RemoteTextStyle.letterSpacing` is not applied during measurement.
  *
  * @sample androidx.compose.remote.creation.compose.samples.RemoteTextMeasurerSample
- */
-@Immutable
-public class RemoteTextMeasurer
-/**
- * Creates a [RemoteTextMeasurer].
- *
  * @param density default [RemoteDensity] of the measurement environment, used to convert font sizes
  *   to pixels when not overridden in a measurement call
  * @param style default [RemoteTextStyle] applied when not overridden in a measurement call
+ * @constructor Creates a [RemoteTextMeasurer].
  */
+@Immutable
+public class RemoteTextMeasurer
 public constructor(
     internal val density: RemoteDensity,
     internal val style: RemoteTextStyle = RemoteTextStyle.Default,

@@ -5463,28 +5463,7 @@ WARN: \$DOCS_DIR/unzippedJvmSources/androidx/compose/remote/creation/CreationDis
 WARN: \$DOCS_DIR/unzippedMultiplatformSources/jvmAndAndroidMain/androidx/compose/remote/creation/RemotePath\.kt:[0-9]+ Missing top\-level documentation in DClass MatrixTransform
 WARN: \$DOCS_DIR/unzippedMultiplatformSources/jvmAndAndroidMain/androidx/compose/remote/creation/RemotePath\.kt:[0-9]+ Missing top\-level documentation in DClass RectF
 WARN: \$DOCS_DIR/unzippedMultiplatformSources/jvmAndAndroidMain/androidx/compose/remote/creation/RemotePath\.kt:[0-9]+ Missing top\-level documentation in DClass Path
-WARN: \$DOCS_DIR/unzippedMultiplatformSources/jvmAndAndroidMain/androidx/compose/remote/creation/compose/capture/RemoteImageVector\.kt:[0-9]+ Missing @param tag for parameter `defaultWidth` in DFunction Builder
-WARN: \$DOCS_DIR/unzippedMultiplatformSources/jvmAndAndroidMain/androidx/compose/remote/creation/compose/capture/RemoteImageVector\.kt:[0-9]+ Missing @param tag for parameter `defaultHeight` in DFunction Builder
-WARN: \$DOCS_DIR/unzippedMultiplatformSources/jvmAndAndroidMain/androidx/compose/remote/creation/compose/capture/RemoteImageVector\.kt:[0-9]+ Missing @param tag for parameter `viewportWidth` in DFunction Builder
-WARN: \$DOCS_DIR/unzippedMultiplatformSources/jvmAndAndroidMain/androidx/compose/remote/creation/compose/capture/RemoteImageVector\.kt:[0-9]+ Missing @param tag for parameter `viewportHeight` in DFunction Builder
-WARN: \$DOCS_DIR/unzippedMultiplatformSources/jvmAndAndroidMain/androidx/compose/remote/creation/compose/capture/RemoteImageVector\.kt:[0-9]+ Missing @param tag for parameter `tintColor` in DFunction Builder
-WARN: \$DOCS_DIR/unzippedMultiplatformSources/jvmAndAndroidMain/androidx/compose/remote/creation/compose/capture/RemoteImageVector\.kt:[0-9]+ Missing @param tag for parameter `name` in DFunction Builder
-WARN: \$DOCS_DIR/unzippedMultiplatformSources/jvmAndAndroidMain/androidx/compose/remote/creation/compose/capture/RemoteImageVector\.kt:[0-9]+ Missing @param tag for parameter `tintBlendMode` in DFunction Builder
-WARN: \$DOCS_DIR/unzippedMultiplatformSources/jvmAndAndroidMain/androidx/compose/remote/creation/compose/capture/RemoteImageVector\.kt:[0-9]+ Missing @param tag for parameter `autoMirror` in DFunction Builder
-WARN: \$DOCS_DIR/unzippedMultiplatformSources/jvmAndAndroidMain/androidx/compose/remote/creation/compose/layout/RemoteTextMeasure\.kt:[0-9]+ Missing @param tag for parameter `density` in DFunction RemoteTextMeasurer
-WARN: \$DOCS_DIR/unzippedMultiplatformSources/jvmAndAndroidMain/androidx/compose/remote/creation/compose/layout/RemoteTextMeasure\.kt:[0-9]+ Missing @param tag for parameter `style` in DFunction RemoteTextMeasurer
-WARN: \$DOCS_DIR/unzippedJvmSources/androidx/compose/remote/creation/compose/layout/RemoteOffset\.kt:[0-9]+ Missing top\-level documentation in DProperty Infinite
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/xr/glimmer/remote/RemoteSurface\.kt:[0-9]+ Missing @return tag in DFunction surface
-WARN: \$DOCS_DIR/unzippedMultiplatformSources/jvmAndAndroidMain/androidx/compose/remote/creation/compose/shapes/RemoteRoundedCornerShape\.kt:[0-9]+ Missing @param tag for parameter `topStart` in DFunction RemoteRoundedCornerShape
-WARN: \$DOCS_DIR/unzippedMultiplatformSources/jvmAndAndroidMain/androidx/compose/remote/creation/compose/shapes/RemoteRoundedCornerShape\.kt:[0-9]+ Missing @param tag for parameter `topEnd` in DFunction RemoteRoundedCornerShape
-WARN: \$DOCS_DIR/unzippedMultiplatformSources/jvmAndAndroidMain/androidx/compose/remote/creation/compose/shapes/RemoteRoundedCornerShape\.kt:[0-9]+ Missing @param tag for parameter `bottomEnd` in DFunction RemoteRoundedCornerShape
-WARN: \$DOCS_DIR/unzippedMultiplatformSources/jvmAndAndroidMain/androidx/compose/remote/creation/compose/shapes/RemoteRoundedCornerShape\.kt:[0-9]+ Missing @param tag for parameter `bottomStart` in DFunction RemoteRoundedCornerShape
-WARN: \$DOCS_DIR/unzippedJvmSources/androidx/compose/remote/creation/compose/state/RemoteEnum\.kt:[0-9]+ Missing top\-level documentation in DProperty remoteInt
-WARN: \$DOCS_DIR/unzippedJvmSources/androidx/compose/remote/creation/compose/state/RemoteEnum\.kt:[0-9]+ Missing @return tag in DFunction MutableRemoteEnum
-WARN: \$DOCS_DIR/unzippedJvmSources/androidx/compose/remote/creation/compose/state/RemoteEnum\.kt:[0-9]+ Missing @return tag in DFunction RemoteEnum
-WARN: \$DOCS_DIR/unzippedMultiplatformSources/jvmAndAndroidMain/androidx/compose/remote/creation/compose/text/RemoteFontFamily\.kt:[0-9]+ Missing @param tag for parameter `name` in DFunction Named
-WARN: \$DOCS_DIR/unzippedMultiplatformSources/jvmAndAndroidMain/androidx/compose/remote/creation/compose/text/RemoteFontVariation\.kt:[0-9]+ Missing @param tag for parameter `settings` in DFunction Settings
-WARN: \$DOCS_DIR/unzippedMultiplatformSources/jvmAndAndroidMain/androidx/compose/remote/creation/compose/text/RemoteTypeface\.kt:[0-9]+ Missing @param tag for parameter `fontName` in DFunction Named
 WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/compose/runtime/ComposableInferredTargetConstraints\.kt:[0-9]+ Missing top\-level documentation in DProperty indexed
 WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/compose/runtime/ComposableInferredTargetConstraints\.kt:[0-9]+ Missing top\-level documentation in DProperty positional
 WARN: \$DOCS_DIR/unzippedMultiplatformSources/commonMain/androidx/compose/runtime/ComposableInferredTargetConstraints\.kt:[0-9]+ Missing @param tag for parameter `positional` in DFunction ComposableInferredTargetConstraints
