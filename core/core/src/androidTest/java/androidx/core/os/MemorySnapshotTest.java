@@ -536,17 +536,110 @@ public class MemorySnapshotTest {
         Os.symlink("/dev/null", new File(fdDir, "3").getAbsolutePath());
         assertEquals(-1, invokeFindCgroupFd(fdDir));
 
+        int uid = Os.getuid();
+        File cgroupRoot = mTempFolder.newFolder("mock_cgroup");
+        String rootPath = cgroupRoot.getAbsolutePath();
+        File appsUidDir = new File(cgroupRoot, "apps/uid_" + uid);
+        File systemUidDir = new File(cgroupRoot, "system/uid_" + uid);
+        File rootUidDirTarget = new File(cgroupRoot, "uid_" + uid);
+        assertTrue(appsUidDir.mkdirs());
+        assertTrue(systemUidDir.mkdirs());
+        assertTrue(rootUidDirTarget.mkdirs());
+
         File appsDir = mTempFolder.newFolder("fds_apps");
-        Os.symlink("/sys/fs/cgroup/apps/uid_10000", new File(appsDir, "41").getAbsolutePath());
-        assertEquals(41, invokeFindCgroupFd(appsDir));
+        Os.symlink(appsUidDir.getAbsolutePath(), new File(appsDir, "41").getAbsolutePath());
+        assertEquals(41, invokeFindCgroupFd(appsDir, uid, rootPath));
 
         File systemDir = mTempFolder.newFolder("fds_system");
-        Os.symlink("/sys/fs/cgroup/system/uid_1000", new File(systemDir, "42").getAbsolutePath());
-        assertEquals(42, invokeFindCgroupFd(systemDir));
+        Os.symlink(systemUidDir.getAbsolutePath(), new File(systemDir, "42").getAbsolutePath());
+        assertEquals(42, invokeFindCgroupFd(systemDir, uid, rootPath));
 
         File rootUidDir = mTempFolder.newFolder("fds_uid");
-        Os.symlink("/sys/fs/cgroup/uid_10000", new File(rootUidDir, "43").getAbsolutePath());
-        assertEquals(43, invokeFindCgroupFd(rootUidDir));
+        Os.symlink(
+                rootUidDirTarget.getAbsolutePath(),
+                new File(rootUidDir, "43").getAbsolutePath());
+        assertEquals(43, invokeFindCgroupFd(rootUidDir, uid, rootPath));
+
+        // Trailing slash on the symlink target should still match the UID directory.
+        File trailingSlashDir = mTempFolder.newFolder("fds_trailing_slash");
+        Os.symlink(
+                appsUidDir.getAbsolutePath() + "/",
+                new File(trailingSlashDir, "44").getAbsolutePath());
+        assertEquals(44, invokeFindCgroupFd(trailingSlashDir, uid, rootPath));
+
+        // Child pid_ directories, files under UID dir, and other UIDs must be rejected.
+        File childPidDir = new File(appsUidDir, "pid_1234");
+        assertTrue(childPidDir.mkdirs());
+        File cgroupAttrFile = new File(appsUidDir, "memory.current");
+        writeToFile(cgroupAttrFile, "1024\n");
+        File otherUidDir = new File(cgroupRoot, "apps/uid_" + (uid + 1));
+        assertTrue(otherUidDir.mkdirs());
+        File extendedUidDir = new File(cgroupRoot, "apps/uid_" + uid + "0");
+        assertTrue(extendedUidDir.mkdirs());
+
+        File invalidTargetsDir = mTempFolder.newFolder("fds_invalid_targets");
+        Os.symlink(
+                childPidDir.getAbsolutePath(),
+                new File(invalidTargetsDir, "10").getAbsolutePath());
+        Os.symlink(
+                cgroupAttrFile.getAbsolutePath(),
+                new File(invalidTargetsDir, "11").getAbsolutePath());
+        Os.symlink(
+                otherUidDir.getAbsolutePath(),
+                new File(invalidTargetsDir, "12").getAbsolutePath());
+        Os.symlink(
+                extendedUidDir.getAbsolutePath(),
+                new File(invalidTargetsDir, "13").getAbsolutePath());
+        assertEquals(-1, invokeFindCgroupFd(invalidTargetsDir, uid, rootPath));
+
+        // When both a child pid_ FD and a valid UID FD are present, select only the UID FD.
+        File mixedDir = mTempFolder.newFolder("fds_mixed");
+        Os.symlink(childPidDir.getAbsolutePath(), new File(mixedDir, "3").getAbsolutePath());
+        Os.symlink(appsUidDir.getAbsolutePath(), new File(mixedDir, "45").getAbsolutePath());
+        assertEquals(45, invokeFindCgroupFd(mixedDir, uid, rootPath));
+
+        // A regular file at the exact UID cgroup path must be rejected (S_ISDIR check).
+        File fileCgroupRoot = mTempFolder.newFolder("mock_cgroup_file");
+        File fakeAppsDir = new File(fileCgroupRoot, "apps");
+        assertTrue(fakeAppsDir.mkdirs());
+        File nonDirUidTarget = new File(fakeAppsDir, "uid_" + uid);
+        writeToFile(nonDirUidTarget, "not a directory\n");
+        File fdsNonDir = mTempFolder.newFolder("fds_non_dir");
+        Os.symlink(
+                nonDirUidTarget.getAbsolutePath(),
+                new File(fdsNonDir, "46").getAbsolutePath());
+        assertEquals(-1, invokeFindCgroupFd(fdsNonDir, uid, fileCgroupRoot.getAbsolutePath()));
+    }
+
+    @Test
+    public void testCgroupFdHolder_cachesNotFound() throws Exception {
+        Class<?> holderClass = Class.forName("androidx.core.os.MemorySnapshot$CgroupFdHolder");
+        Field instanceField = holderClass.getDeclaredField("INSTANCE");
+        instanceField.setAccessible(true);
+        Object instance = instanceField.get(null);
+
+        Field cachedFdField = holderClass.getDeclaredField("cachedFd");
+        cachedFdField.setAccessible(true);
+        Method getFdMethod = holderClass.getDeclaredMethod("getFD");
+        getFdMethod.setAccessible(true);
+
+        int originalCachedFd = cachedFdField.getInt(null);
+        try {
+            // Reset to CGROUP_FD_UNINITIALIZED (-2); first lookup must transition to >= -1.
+            cachedFdField.setInt(null, -2);
+            int resolvedFd = (int) getFdMethod.invoke(instance);
+            assertTrue("Resolved FD must not stay uninitialized (-2)", resolvedFd >= -1);
+            assertEquals(resolvedFd, cachedFdField.getInt(null));
+
+            // When cachedFd is INVALID_C_GROUP_FD (-1), subsequent lookups/captures must keep -1
+            // without rescanning /proc/self/fd.
+            cachedFdField.setInt(null, -1);
+            assertEquals(-1, (int) getFdMethod.invoke(instance));
+            assertNotNull(MemorySnapshot.capture());
+            assertEquals(-1, cachedFdField.getInt(null));
+        } finally {
+            cachedFdField.setInt(null, originalCachedFd);
+        }
     }
 
     private static int getValidNonSelfPid() {
@@ -611,6 +704,19 @@ public class MemorySnapshotTest {
         Method findCgroupFd = holderClass.getDeclaredMethod("findCgroupFd", File.class);
         findCgroupFd.setAccessible(true);
         return (int) findCgroupFd.invoke(instance, fdDir);
+    }
+
+    private static int invokeFindCgroupFd(File fdDir, int uid, String cgroupRoot)
+            throws Exception {
+        Class<?> holderClass = Class.forName("androidx.core.os.MemorySnapshot$CgroupFdHolder");
+        Field instanceField = holderClass.getDeclaredField("INSTANCE");
+        instanceField.setAccessible(true);
+        Object instance = instanceField.get(null);
+
+        Method findCgroupFd =
+                holderClass.getDeclaredMethod("findCgroupFd", File.class, int.class, String.class);
+        findCgroupFd.setAccessible(true);
+        return (int) findCgroupFd.invoke(instance, fdDir, uid, cgroupRoot);
     }
 
     private static void writeToFile(File file, String content) throws IOException {
