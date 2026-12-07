@@ -1651,10 +1651,7 @@ internal class LinkComposer(
             // before the children are deleted to ensure that the `RememberEventDispatcher` receives
             // the `leaving()` call in the correct order so the `onForgotten` is dispatched in the
             // correct order for the values being removed.
-            changeListWriter.removeTailGroupsAndValues(
-                firstTailGroupToRemove = reader.currentGroup,
-                count = remainingSlots,
-            )
+            changeListWriter.removeTailGroupsAndValues(remainingSlots)
         }
 
         if (inserting) {
