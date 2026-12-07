@@ -86,7 +86,8 @@ fun PropertyFocusDemo(onDocument: (CoreDocument) -> Unit = {}) {
                         1,
                     ) {}
 
-                    val subtitleId = writer.addText("Use TAB or Shift+TAB to move focus")
+                    val subtitleId =
+                        writer.addText("Use TAB, Shift+TAB, or arrow keys to move focus")
                     writer.textComponent(
                         RecordingModifier(),
                         subtitleId,
