@@ -25,6 +25,7 @@ import com.google.devtools.ksp.symbol.KSFunctionDeclaration
 import com.google.devtools.ksp.symbol.KSPropertyAccessor
 import com.google.devtools.ksp.symbol.KSPropertyDeclaration
 import com.google.devtools.ksp.symbol.KSTypeAlias
+import com.google.devtools.ksp.symbol.KSTypeParameter
 import com.google.devtools.ksp.symbol.Modifier
 
 /**
@@ -128,3 +129,29 @@ internal fun KSDeclaration.replaceTypeAliases(): KSDeclaration {
         this
     }
 }
+
+/**
+ * Returns [typeParameters] followed by [outerTypeParameters] (innermost first, matching
+ * [com.google.devtools.ksp.symbol.KSType.arguments]).
+ *
+ * For example, given `class Outer<A> { inner class Inner<B> }`, returns `[B, A]`.
+ */
+internal val KSDeclaration.allTypeParameters: List<KSTypeParameter>
+    get() = outerTypeParameters.let { if (it.isEmpty()) typeParameters else typeParameters + it }
+
+/**
+ * Returns type parameters captured from enclosing outer classes (innermost first), or an empty list
+ * if this declaration does not capture outer type parameters.
+ *
+ * Only supported for type declarations ([KSClassDeclaration], [KSTypeAlias], [KSTypeParameter]).
+ *
+ * For example, given `class Outer<A> { inner class Inner<B> }`, returns `[A]`.
+ */
+private val KSDeclaration.outerTypeParameters: List<KSTypeParameter>
+    get() =
+        when (this) {
+            is KSClassDeclaration -> outerDeclaration?.allTypeParameters.orEmpty()
+            is KSTypeAlias,
+            is KSTypeParameter -> emptyList()
+            else -> error("outerTypeParameters is only supported for type declarations: $this")
+        }

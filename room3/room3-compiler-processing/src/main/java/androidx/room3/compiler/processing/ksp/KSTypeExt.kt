@@ -17,9 +17,11 @@
 package androidx.room3.compiler.processing.ksp
 
 import androidx.room3.compiler.processing.XNullability
+import com.google.devtools.ksp.KspExperimental
 import com.google.devtools.ksp.processing.Resolver
 import com.google.devtools.ksp.symbol.KSAnnotated
 import com.google.devtools.ksp.symbol.KSAnnotation
+import com.google.devtools.ksp.symbol.KSClassDeclaration
 import com.google.devtools.ksp.symbol.KSDeclaration
 import com.google.devtools.ksp.symbol.KSNode
 import com.google.devtools.ksp.symbol.KSType
@@ -227,3 +229,76 @@ val KSType.innerArguments: List<KSTypeArgument>
         } else {
             emptyList()
         }
+
+/**
+ * Returns `true` if this type is a raw Java type or an unparameterized generic type built without
+ * type arguments (for example, KSP2's `KSAnnotationResolvedImpl.annotationType` and
+ * `KSAnnotationJavaImpl.annotationType` call `buildClassType(classId)` without type arguments even
+ * for generic Kotlin annotation classes; see https://github.com/google/ksp/issues/3364).
+ */
+@OptIn(KspExperimental::class)
+internal fun KSType.isRawType(resolver: Resolver): Boolean =
+    resolver.isJavaRawType(this) || (arguments.isEmpty() && declaration.typeParameters.isNotEmpty())
+
+/**
+ * Maps a non-raw class type's enclosing inner-class declarations and its own declaration to each
+ * declaration's slice of [KSType.arguments], ordered from outermost to innermost.
+ *
+ * Slices [KSType.arguments] directly instead of calling `outerDecl.asType(remainingArgs)` because
+ * KSP2's `asType` validates non-empty arguments against `asStarProjectedType()`, which stops at
+ * `Origin.JAVA` inner classes (where `Modifier.INNER` is omitted) and returns `KSErrorType` for 3+
+ * level Java source inner classes.
+ *
+ * Fails on error or raw types because KSP leaves [KSType.arguments] empty for raw types; callers
+ * must check [KSType.isError] and [KSType.isRawType] first.
+ *
+ * For example, given `class Grand<A> { inner class Mid { inner class Deep<C> } }`:
+ * - `Grand<String>.Mid.Deep<Int>` -> `{Grand: [String], Mid: [], Deep: [Int]}`
+ * - `Grand<String>` -> `{Grand: [String]}`
+ */
+internal fun KSType.typeArgumentsByDeclaration(
+    resolver: Resolver
+): Map<KSClassDeclaration, List<KSTypeArgument>> {
+    val classDecl = declaration as? KSClassDeclaration ?: return emptyMap()
+    require(!isError) { "Cannot split type arguments for error type $this." }
+    // KSP leaves arguments empty for raw types, so callers must handle raw types first
+    // (https://github.com/google/ksp/issues/3358).
+    require(!isRawType(resolver)) {
+        "Cannot split type arguments for raw type $this; check isRawType() first."
+    }
+    val allParams = classDecl.allTypeParameters
+    // TODO: Remove the `classDecl.typeParameters.size` allowance once
+    // https://github.com/google/ksp/issues/3357 is fixed. `asType(emptyList())` only fills
+    // `classDecl.typeParameters` and omits outer class type arguments.
+    check(arguments.size == allParams.size || arguments.size == classDecl.typeParameters.size) {
+        "Expected ${allParams.size} (or ${classDecl.typeParameters.size}) type arguments for " +
+            "$this, got ${arguments.size}"
+    }
+    return buildMap { collectTypeArguments(classDecl, arguments) }
+}
+
+private fun MutableMap<KSClassDeclaration, List<KSTypeArgument>>.collectTypeArguments(
+    declaration: KSClassDeclaration,
+    remainingArgs: List<KSTypeArgument>,
+) {
+    val paramCount = declaration.typeParameters.size
+    val ownArgs =
+        if (remainingArgs.isEmpty() && paramCount > 0) {
+            // TODO: Remove once https://github.com/google/ksp/issues/3357 is fixed.
+            // `asType(emptyList())` omits outer type arguments; calling it per enclosing
+            // declaration supplies its own type parameters without triggering the
+            // `asStarProjectedType()` arity check.
+            declaration.asType(emptyList()).innerArguments
+        } else {
+            remainingArgs.subList(0, paramCount)
+        }
+    val outerArgs =
+        if (remainingArgs.isEmpty()) {
+            emptyList()
+        } else {
+            remainingArgs.subList(paramCount, remainingArgs.size)
+        }
+    // Recurse before inserting so entries are ordered outermost to innermost.
+    declaration.outerDeclaration?.let { collectTypeArguments(it, outerArgs) }
+    put(declaration, ownArgs)
+}

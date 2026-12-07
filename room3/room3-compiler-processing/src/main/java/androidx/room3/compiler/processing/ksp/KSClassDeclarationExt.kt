@@ -16,9 +16,39 @@
 
 package androidx.room3.compiler.processing.ksp
 
+import com.google.devtools.ksp.symbol.ClassKind
 import com.google.devtools.ksp.symbol.KSClassDeclaration
+import com.google.devtools.ksp.symbol.Modifier
+import com.google.devtools.ksp.symbol.Origin
 
 internal fun KSClassDeclaration.findCompanionObject(): KSClassDeclaration? {
     return declarations.firstOrNull { it is KSClassDeclaration && it.isCompanionObject }
         as? KSClassDeclaration
 }
+
+/**
+ * Returns the enclosing class declaration if this is an inner class (capturing type parameters from
+ * its enclosing declaration), or `null` otherwise.
+ *
+ * For example, given `class Outer { inner class Inner; class Nested }`:
+ * - `Outer.Inner` -> `Outer`
+ * - `Outer.Nested` -> `null`
+ * - `Outer` -> `null`
+ */
+internal val KSClassDeclaration.outerDeclaration: KSClassDeclaration?
+    get() {
+        val parent = parentDeclaration as? KSClassDeclaration ?: return null
+        val isInner =
+            if (origin == Origin.JAVA) {
+                // KSP's `modifiers` only reports explicit source modifiers, so we manually
+                // calculate implicit inner classes (e.g. non-static nested classes outside
+                // interfaces and annotations).
+                classKind == ClassKind.CLASS &&
+                    !isJavaStatic() &&
+                    parent.classKind != ClassKind.INTERFACE &&
+                    parent.classKind != ClassKind.ANNOTATION_CLASS
+            } else {
+                Modifier.INNER in modifiers
+            }
+        return if (isInner) parent else null
+    }

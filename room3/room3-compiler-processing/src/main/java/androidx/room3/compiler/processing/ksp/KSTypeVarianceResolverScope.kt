@@ -158,7 +158,7 @@ internal sealed class KSTypeVarianceResolverScope(
         KSTypeVarianceResolverScope(
             annotated = subDeclaration,
             container = subDeclaration,
-            asMemberOf = asMemberOf?.takeIf { subDeclaration.typeParameters.isNotEmpty() },
+            asMemberOf = asMemberOf?.takeIf { subDeclaration.allTypeParameters.isNotEmpty() },
         ) {
         override fun declarationType() = superTypeRef.resolve()
 
