@@ -103,6 +103,7 @@ import org.gradle.api.file.DuplicatesStrategy
 import org.gradle.api.plugins.JavaPlugin
 import org.gradle.api.plugins.JavaPluginExtension
 import org.gradle.api.provider.Provider
+import org.gradle.api.publish.maven.plugins.MavenPublishPlugin
 import org.gradle.api.tasks.Copy
 import org.gradle.api.tasks.TaskProvider
 import org.gradle.api.tasks.bundling.Zip
@@ -187,6 +188,13 @@ abstract class AndroidXImplPlugin @Inject constructor() : Plugin<Project> {
                         androidXKmpExtension,
                     )
                 is ProtobufPlugin -> configureProtobufPlugin(project)
+                is MavenPublishPlugin ->
+                    if (!buildFeatures.isIsolatedProjectsEnabled()) {
+                        project.addCreateLibraryBuildInfoFileTasks(
+                            androidXExtension,
+                            androidXKmpExtension,
+                        )
+                    }
             }
         }
 
@@ -225,10 +233,7 @@ abstract class AndroidXImplPlugin @Inject constructor() : Plugin<Project> {
         }
 
         project.configureTaskTimeouts()
-        project.configureMavenArtifactUpload(androidXExtension, androidXKmpExtension) {
-            if (buildFeatures.isIsolatedProjectsEnabled()) return@configureMavenArtifactUpload
-            project.addCreateLibraryBuildInfoFileTasks(androidXExtension, androidXKmpExtension)
-        }
+        project.configureMavenArtifactUpload(androidXExtension, androidXKmpExtension)
         project.publishInspectionArtifacts()
         project.configureProjectStructureValidation(androidXExtension)
         project.configureProjectVersionValidation(androidXExtension)
@@ -281,6 +286,7 @@ abstract class AndroidXImplPlugin @Inject constructor() : Plugin<Project> {
                 { projectPath: String, explanationBuilder: MutableList<String>? ->
                     versionService.getLibraryGroupFromProjectPath(projectPath, explanationBuilder)
                 },
+                project.coordinatesOf(project.path, project.buildFile),
             )
             .apply { kotlinTarget.set(KotlinTarget.DEFAULT) }
     }
@@ -1347,7 +1353,7 @@ abstract class AndroidXImplPlugin @Inject constructor() : Plugin<Project> {
             // version see ( isGroupVersionOverrideAllowed ), in which case it's
             // not participating in the versioning policy yet,
             // and we don't assign it any version constraints
-            if (androidXExtension.mavenVersion != null) {
+            if (androidXExtension.mavenVersion.isPresent) {
                 return@afterEvaluate
             }
 
@@ -1669,15 +1675,11 @@ fun Project.validateProjectParser(androidXExtension: AndroidXExtension) {
             "$errorPrefix Incorrectly computed shouldRelease() = ${parsed.shouldRelease()} " +
                 "instead of ${androidXExtension.shouldRelease.get()}"
         }
-        check(androidXExtension.projectDirectlySpecifiesMavenVersion == parsed.specifiesVersion) {
-            "$errorPrefix Incorrectly computed specifiesVersion = ${parsed.specifiesVersion} " +
-                " instead of ${androidXExtension.projectDirectlySpecifiesMavenVersion}"
-        }
         val parsedMavenVersion =
             parsed.mavenVersionGroup?.let { androidXExtension.LibraryVersions[it] }
-        check(androidXExtension.mavenVersion == parsedMavenVersion) {
+        check(androidXExtension.mavenVersion.orNull == parsedMavenVersion) {
             "$errorPrefix Incorrectly computed mavenVersion = $parsedMavenVersion " +
-                "(from ${parsed.mavenVersionGroup}) instead of ${androidXExtension.mavenVersion}"
+                "(from ${parsed.mavenVersionGroup}) instead of ${androidXExtension.mavenVersion.orNull}"
         }
     }
 }
@@ -1685,7 +1687,7 @@ fun Project.validateProjectParser(androidXExtension: AndroidXExtension) {
 /** Validates the Maven version against Jetpack guidelines. */
 fun AndroidXExtension.validateMavenVersion() {
     val mavenGroup = mavenGroup
-    val mavenVersion = mavenVersion
+    val mavenVersion = mavenVersion.orNull
     val forcedVersion = mavenGroup?.atomicGroupVersion
     if (forcedVersion != null && forcedVersion == mavenVersion) {
         throw GradleException(

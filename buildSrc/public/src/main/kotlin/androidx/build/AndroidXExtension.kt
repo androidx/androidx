@@ -21,7 +21,6 @@ import com.android.build.api.variant.HasAndroidTest
 import groovy.lang.Closure
 import java.io.File
 import javax.inject.Inject
-import org.gradle.api.GradleException
 import org.gradle.api.Project
 import org.gradle.api.attributes.plugin.GradlePluginApiVersion
 import org.gradle.api.configuration.BuildFeatures
@@ -50,15 +49,16 @@ abstract class AndroidXExtension(
     private val headShaProvider: () -> Provider<String>,
     private val configureAarAsJarForConfigurationDelegate: (String) -> Unit,
     private val libraryGroupFromPathProvider: (String, MutableList<String>?) -> LibraryGroup?,
+    private val coordinates: ProjectCoordinates,
 ) : ExtensionAware, AndroidXConfiguration {
     val mavenGroup: LibraryGroup?
+        get() = coordinates.libraryGroup
+
     val deviceTests = DeviceTests.register(project.extensions)
 
     init {
-        // Always set a known default based on project path. see: b/302183954
-        setDefaultGroupFromProjectPath()
-        mavenGroup = chooseLibraryGroup()
-        chooseProjectVersion()
+        project.group = coordinates.group
+        coordinates.publishedVersion?.let { project.version = it }
     }
 
     @get:Inject abstract val buildFeatures: BuildFeatures
@@ -77,19 +77,14 @@ abstract class AndroidXExtension(
     /**
      * Maven version of the library.
      *
-     * Note that, setting this is an error if the library group sets an atomic version.
+     * - Set it in build.gradle as `mavenVersion = LibraryVersions.X`. Other projects read it from
+     *   there without configuring this one.
+     * - Setting it is an error if [mavenGroup] has an atomic version, except for 1.0.0 alphas.
      */
-    var mavenVersion: Version? = null
-        set(value) {
-            field = value
-            chooseProjectVersion()
-        }
-
-    var projectDirectlySpecifiesMavenVersion: Boolean = false
-        private set
+    abstract val mavenVersion: Property<Version>
 
     fun getOtherProjectsInSameGroup(): List<IncludedProject> {
-        val ourGroup = chooseLibraryGroup() ?: return listOf()
+        val ourGroup = mavenGroup ?: return listOf()
         val otherProjectsInSameGroup =
             allPossibleProjects.get().filter { otherProject ->
                 if (otherProject.gradlePath == project.path) {
@@ -104,113 +99,13 @@ abstract class AndroidXExtension(
     /** Returns a string explaining the value of mavenGroup */
     fun explainMavenGroup(): List<String> {
         val explanationBuilder = mutableListOf<String>()
-        chooseLibraryGroup(explanationBuilder)
+        libraryGroupFromPathProvider(project.path, explanationBuilder)
         return explanationBuilder
     }
 
-    private fun chooseLibraryGroup(explanationBuilder: MutableList<String>? = null): LibraryGroup? {
-        return libraryGroupFromPathProvider(project.path, explanationBuilder)
-    }
-
-    /**
-     * Sets a group for the project based on its path. This ensures we always use a known value for
-     * the project group instead of what Gradle assigns by default. Furthermore, it also helps make
-     * them consistent between the main build and the playground builds.
-     */
-    private fun setDefaultGroupFromProjectPath() {
-        project.group =
-            project.path
-                .split(":")
-                .filter { it.isNotEmpty() }
-                .dropLast(1)
-                .joinToString(separator = ".", prefix = "androidx.")
-    }
-
-    private fun chooseProjectVersion() {
-        val version: Version
-        val group: String? = mavenGroup?.group
-        val groupVersion: Version? = mavenGroup?.atomicGroupVersion
-        val mavenVersion: Version? = mavenVersion
-        if (mavenVersion != null) {
-            projectDirectlySpecifiesMavenVersion = true
-            if (groupVersion != null && !isGroupVersionOverrideAllowed()) {
-                throw GradleException(
-                    "Cannot set mavenVersion (" +
-                        mavenVersion +
-                        ") for a project (" +
-                        project +
-                        ") whose mavenGroup already specifies forcedVersion (" +
-                        groupVersion +
-                        ")"
-                )
-            } else {
-                verifyVersionFormat(mavenVersion)
-                version = mavenVersion
-            }
-        } else {
-            projectDirectlySpecifiesMavenVersion = false
-            if (groupVersion != null) {
-                verifyVersionFormat(groupVersion)
-                version = groupVersion
-            } else {
-                return
-            }
-        }
-        if (group != null) {
-            project.group = group
-        }
-        project.version = if (isSnapshotBuild()) version.copy(preRelease = "SNAPSHOT") else version
-        versionIsSet = true
-    }
-
-    private fun verifyVersionFormat(version: Version) {
-        val ALLOWED_PRERELEASE_PREFIXES = listOf("alpha", "beta", "rc", "dev")
-        if (version.buildMetadata != null) {
-            throw IllegalArgumentException(
-                "Version $version is not a proper version, " +
-                    "explicitly specifying metadata is not allowed"
-            )
-        }
-        val preRelease = version.preRelease
-        if (preRelease == null || version.isSnapshot()) {
-            return
-        }
-        if (ALLOWED_PRERELEASE_PREFIXES.any { preRelease.startsWith(it) }) {
-            for (potentialPrefix in ALLOWED_PRERELEASE_PREFIXES) {
-                if (preRelease.startsWith(potentialPrefix)) {
-                    val secondExtraPart = preRelease.removePrefix(potentialPrefix)
-                    if (secondExtraPart.toIntOrNull() == null) {
-                        throw IllegalArgumentException(
-                            "Version $version is not" +
-                                " a properly formatted version, please ensure that " +
-                                "$potentialPrefix is followed by a number only"
-                        )
-                    }
-                }
-            }
-        } else {
-            throw IllegalArgumentException(
-                "Version $version is not a proper " +
-                    "version, version suffixes following major.minor.patch should " +
-                    "be one of ${ALLOWED_PRERELEASE_PREFIXES.joinToString(", ")}"
-            )
-        }
-    }
-
-    private fun isGroupVersionOverrideAllowed(): Boolean {
-        // Grant an exception to the same-version-group policy for artifacts that haven't shipped a
-        // stable API surface, e.g. 1.0.0-alphaXX, to allow for rapid early-stage development.
-        val version = mavenVersion
-        return version != null &&
-            version.major == 1 &&
-            version.minor == 0 &&
-            version.patch == 0 &&
-            version.isAlpha()
-    }
-
     /** Whether the version for this artifact has been set */
-    var versionIsSet = false
-        private set
+    val versionIsSet: Boolean
+        get() = coordinates !is ProjectCoordinates.Unversioned
 
     /** Description for this artifact to use in .pom files */
     abstract val description: Property<String>
@@ -231,14 +126,6 @@ abstract class AndroidXExtension(
 
     val shouldRelease: Provider<Boolean>
         get() = type.map { it.publish.shouldRelease() }
-
-    fun ifReleasing(action: () -> Unit) {
-        project.afterEvaluate {
-            if (shouldRelease.get()) {
-                action()
-            }
-        }
-    }
 
     fun shouldPublishSbom(): Provider<Boolean> {
         // IDE plugins are used by and ship inside Studio

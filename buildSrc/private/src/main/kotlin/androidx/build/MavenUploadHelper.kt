@@ -53,18 +53,12 @@ import org.jetbrains.kotlin.gradle.plugin.KotlinMultiplatformPluginWrapper
 fun Project.configureMavenArtifactUpload(
     androidXExtension: AndroidXExtension,
     androidXKmpExtension: AndroidXMultiplatformExtension,
-    afterConfigure: () -> Unit,
 ) {
     apply(mapOf("plugin" to "maven-publish"))
     var registered = false
     fun registerOnFirstPublishableArtifact(component: SoftwareComponent) {
         if (!registered) {
-            configureComponentPublishing(
-                androidXExtension,
-                androidXKmpExtension,
-                component,
-                afterConfigure,
-            )
+            configureComponentPublishing(androidXExtension, androidXKmpExtension, component)
             Release.register(this, androidXExtension)
             registered = true
         }
@@ -115,7 +109,6 @@ private fun Project.configureComponentPublishing(
     extension: AndroidXExtension,
     androidxKmpExtension: AndroidXMultiplatformExtension,
     component: SoftwareComponent,
-    afterConfigure: () -> Unit,
 ) {
     val androidxGroup = validateCoordinatesAndGetGroup(extension)
     group = androidxGroup.group
@@ -160,14 +153,8 @@ private fun Project.configureComponentPublishing(
             if (appliesJavaGradlePluginPlugin()) {
                 // The 'java-gradle-plugin' will also add to the 'pluginMaven' publication
                 it.create<MavenPublication>("pluginMaven")
-                afterConfigure()
-            } else {
-                if (project.isMultiplatformPublicationEnabled()) {
-                    afterConfigure()
-                } else {
-                    it.create<MavenPublication>("maven") { from(component) }
-                    afterConfigure()
-                }
+            } else if (!project.isMultiplatformPublicationEnabled()) {
+                it.create<MavenPublication>("maven") { from(component) }
             }
         }
         publications.withType(MavenPublication::class.java).configureEach { publication ->

@@ -21,6 +21,7 @@ import java.io.File
 import java.util.concurrent.ConcurrentHashMap
 import org.antlr.v4.runtime.CharStreams
 import org.antlr.v4.runtime.Token
+import org.gradle.api.GradleException
 import org.gradle.api.Project
 import org.gradle.api.services.BuildService
 import org.gradle.api.services.BuildServiceParameters
@@ -98,4 +99,40 @@ fun Project.parseBuildFile(buildFile: File): ProjectParser.ParsedProject {
         ) {}
     val parser = parserProvider.get()
     return parser.get(buildFile)
+}
+
+/**
+ * Returns the coordinates of the project at [projectPath] without configuring it.
+ *
+ * Reads the library group from libraryversions.toml and `mavenVersion` from [buildFile].
+ */
+internal fun Project.coordinatesOf(projectPath: String, buildFile: File): ProjectCoordinates {
+    val versionService = LibraryVersionsService.registerOrGet(this).get()
+    val mavenVersion =
+        parseBuildFile(buildFile).mavenVersionGroup?.let {
+            versionService.libraryVersions[it]
+                ?: throw GradleException("$buildFile uses unknown version LibraryVersions.$it")
+        }
+    return ProjectCoordinates.of(
+        projectPath,
+        versionService.getLibraryGroupFromProjectPath(projectPath),
+        mavenVersion,
+    )
+}
+
+/** Returns the coordinates of the project at [projectPath], which must be in settings.gradle. */
+internal fun Project.coordinatesOf(projectPath: String): ProjectCoordinates =
+    coordinatesOf(projectPath, buildFileOf(projectPath))
+
+/**
+ * Returns `build.gradle` or `build.gradle.kts` of the project at [projectPath], whichever exists.
+ */
+private fun Project.buildFileOf(projectPath: String): File {
+    val includedProject =
+        ListProjectsService.registerOrGet(this).get().allPossibleProjects.find {
+            it.gradlePath == projectPath
+        } ?: throw GradleException("$projectPath is not in settings.gradle")
+    val projectDir = getSupportRootFolder().resolve(includedProject.filePath)
+    return projectDir.resolve("build.gradle").takeIf { it.exists() }
+        ?: projectDir.resolve("build.gradle.kts")
 }

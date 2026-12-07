@@ -24,11 +24,14 @@ import com.google.gson.Gson
 import java.io.File
 import org.gradle.api.DefaultTask
 import org.gradle.api.Project
+import org.gradle.api.file.ConfigurableFileCollection
+import org.gradle.api.file.RegularFile
 import org.gradle.api.file.RegularFileProperty
-import org.gradle.api.provider.ListProperty
 import org.gradle.api.provider.Provider
-import org.gradle.api.tasks.Input
+import org.gradle.api.tasks.InputFiles
 import org.gradle.api.tasks.OutputFile
+import org.gradle.api.tasks.PathSensitive
+import org.gradle.api.tasks.PathSensitivity
 import org.gradle.api.tasks.TaskAction
 import org.gradle.work.DisableCachingByDefault
 
@@ -41,7 +44,9 @@ abstract class CreateAggregateLibraryBuildInfoFileTask : DefaultTask() {
     }
 
     /** List of each build_info.txt file for each project. */
-    @get:Input abstract val libraryBuildInfoFiles: ListProperty<File>
+    @get:InputFiles
+    @get:PathSensitive(PathSensitivity.NAME_ONLY)
+    abstract val libraryBuildInfoFiles: ConfigurableFileCollection
 
     @get:OutputFile abstract val outputFileProvider: RegularFileProperty
 
@@ -78,7 +83,7 @@ abstract class CreateAggregateLibraryBuildInfoFileTask : DefaultTask() {
         output.append("{ \"artifacts\": [\n")
         val artifactList = mutableListOf<String>()
         val outputFile = outputFileProvider.get().asFile
-        for (infoFile in libraryBuildInfoFiles.get()) {
+        for (infoFile in libraryBuildInfoFiles) {
             if (
                 (infoFile.isFile and (infoFile.name != outputFile.name)) and
                     (infoFile.name.contains("_build_info.txt"))
@@ -102,12 +107,17 @@ abstract class CreateAggregateLibraryBuildInfoFileTask : DefaultTask() {
     }
 }
 
-fun Project.addTaskToAggregateBuildInfoFileTask(task: Provider<CreateLibraryBuildInfoFileTask>) {
+fun Project.addTaskToAggregateBuildInfoFileTask(
+    task: Provider<CreateLibraryBuildInfoFileTask>,
+    released: Provider<Boolean>,
+) {
+    val buildInfoFiles = released.flatMap { isReleased ->
+        if (isReleased) task.flatMap { it.outputFile }.map { listOf(it) }
+        else provider { emptyList<RegularFile>() }
+    }
     rootProject.tasks.named(CREATE_AGGREGATE_BUILD_INFO_FILES_TASK).configure { it ->
         val aggregateLibraryBuildInfoFileTask = it as CreateAggregateLibraryBuildInfoFileTask
-        aggregateLibraryBuildInfoFileTask.libraryBuildInfoFiles.add(
-            task.flatMap { task -> task.outputFile.asFile }
-        )
+        aggregateLibraryBuildInfoFileTask.libraryBuildInfoFiles.from(buildInfoFiles)
         aggregateLibraryBuildInfoFileTask.outputFileProvider.set(
             project.getDistributionDirectory().file(AGGREGATE_BUILD_INFO_FILE_NAME)
         )

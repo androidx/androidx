@@ -208,7 +208,8 @@ private fun Project.configureLint(lint: Lint, isLibrary: Boolean) {
             disable.add("SyntheticAccessor")
 
             // Only check for missing translations in finalized (beta and later) modules.
-            if (extension.mavenVersion?.isFinalApi() == true) {
+            // TODO(b/594183477): Wire this lazily once AGP provides a lazy Lint API.
+            if (extension.mavenVersion.orNull?.isFinalApi() == true) {
                 fatal.add("MissingTranslation")
             } else {
                 disable.add("MissingTranslation")

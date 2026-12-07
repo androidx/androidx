@@ -155,15 +155,16 @@ internal fun Project.createVerifyDependencyVersionsTask(
                     project.configurations
                         .matching { it.isCanBeConsumed }
                         .flatMap { configuration ->
-                            configuration.allDependencies.filter(::shouldVerifyDependency).map {
-                                dependency ->
-                                AndroidXDependency(
-                                    dependency.group!!,
-                                    dependency.name,
-                                    dependency.version!!,
-                                    configuration.name,
-                                )
-                            }
+                            configuration.allDependencies
+                                .filter { shouldVerifyDependency(it) }
+                                .map { dependency ->
+                                    AndroidXDependency(
+                                        groupOf(dependency)!!,
+                                        dependency.name,
+                                        versionOf(dependency)!!,
+                                        configuration.name,
+                                    )
+                                }
                         }
                 }
             )
@@ -189,11 +190,11 @@ internal fun Project.createVerifyDependencyVersionsTask(
     return taskProvider
 }
 
-private fun shouldVerifyDependency(dependency: Dependency): Boolean {
+private fun Project.shouldVerifyDependency(dependency: Dependency): Boolean {
     // Only verify dependencies within the scope of our versioning policies.
-    if (dependency.group == null) return false
-    if (!dependency.group!!.startsWith("androidx.")) return false
-    if (dependency.version == SNAPSHOT_MARKER) {
+    val group = groupOf(dependency) ?: return false
+    if (!group.startsWith("androidx.")) return false
+    if (versionOf(dependency) == SNAPSHOT_MARKER) {
         // This only happens in playground builds where this magic version gets replaced with
         // the version from the snapshotBuildId defined in playground-common/playground.properties.
         // It is best to leave their validation to the aosp build to ensure it is the right
@@ -203,6 +204,15 @@ private fun shouldVerifyDependency(dependency: Dependency): Boolean {
 
     return true
 }
+
+/** Returns the group of [dependency], using [coordinatesOf] for a [ProjectDependency]. */
+private fun Project.groupOf(dependency: Dependency): String? =
+    if (dependency is ProjectDependency) coordinatesOf(dependency.path).group else dependency.group
+
+/** Returns the version of [dependency], using [coordinatesOf] for a [ProjectDependency]. */
+private fun Project.versionOf(dependency: Dependency): String? =
+    if (dependency is ProjectDependency) coordinatesOf(dependency.path).versionString
+    else dependency.version
 
 internal fun Project.getLibraryCoordinates(
     libraryVersionsService: Provider<LibraryVersionsService>
@@ -230,13 +240,13 @@ internal fun Project.getExemptionCandidates(
         project.configurations
             .matching { it.isCanBeConsumed }
             .flatMap { configuration -> configuration.allDependencies }
-            .filter(::shouldVerifyDependency)
+            .filter { shouldVerifyDependency(it) }
             .mapNotNull { dependency ->
                 when (dependency) {
                     is ProjectDependency ->
                         LibraryCoordinates(
                             projectPath = dependency.path,
-                            groupId = dependency.group!!,
+                            groupId = groupOf(dependency)!!,
                             artifactId = dependency.name,
                             versionGroup =
                                 parseBuildFile(project(dependency.path).buildFile)

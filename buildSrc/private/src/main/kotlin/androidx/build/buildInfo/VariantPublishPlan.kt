@@ -23,15 +23,16 @@ import org.gradle.api.provider.Provider
 /**
  * Info about a particular variant that will be published
  *
+ * @param name publication name, which is also its Kotlin target name in KMP projects
  * @param artifactId the maven artifact id
  * @param taskSuffix if non-null, will be added to the end of task names to disambiguate (i.e.
  *   createLibraryBuildInfoFiles becomes createLibraryBuildInfoFilesJvm)
  * @param dependencies provider that will return the dependencies of this variant when/if needed
  */
 data class VariantPublishPlan(
+    val name: String,
     val artifactId: Provider<String>,
     val taskSuffix: String = "",
     val dependencies: Provider<List<Dependency>>,
     val dependencyConstraints: Provider<List<DependencyConstraint>>,
-    val runtimeConfigurationNames: Provider<List<String>>,
 )

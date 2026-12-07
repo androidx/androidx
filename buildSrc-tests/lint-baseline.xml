@@ -669,9 +669,9 @@
 
     <issue
         id="InternalGradleApiUsage"
-        message="Avoid using internal Gradle APIs (method isAlias from org.gradle.api.internal.artifacts.ivyservice.projectmodule.ProjectComponentPublication)"
-        errorLine1="                if (!mavenPub.isAlias) {"
-        errorLine2="                     ~~~~~~~~~~~~~~~~">
+        message="Avoid using internal Gradle APIs (method getProjectDependency from org.gradle.api.internal.artifacts.dependencies.DefaultProjectDependencyConstraint)"
+        errorLine1="                    project.coordinatesOf(it.projectDependency.path).let { coordinates ->"
+        errorLine2="                                          ~~~~~~~~~~~~~~~~~~~~">
         <location
             file="${:buildSrc-tests*main*MAIN*sourceProvider*0*javaDir*4}/androidx/build/buildInfo/CreateLibraryBuildInfoFileTask.kt"/>
     </issue>
