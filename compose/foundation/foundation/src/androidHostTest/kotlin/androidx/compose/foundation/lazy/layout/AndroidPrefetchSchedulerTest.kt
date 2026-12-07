@@ -44,8 +44,13 @@ class AndroidPrefetchSchedulerTest {
     private val initialFutureDrawTimeClampingFlag =
         AndroidComposeFoundationFlags.isPrefetchSchedulerFutureDrawTimeClampingEnabled
 
-    // Default refresh rate in AndroidPrefetchScheduler when view.display is null is 60fps.
-    private val defaultFrameIntervalNanos = TimeUnit.SECONDS.toNanos(1) / 60
+    // Default refresh rate in AndroidPrefetchScheduler when view.display is null is 60fps. This
+    // mirrors how the scheduler computes the interval, so that available times match exactly.
+    private val defaultFrameIntervalNanos = (1_000_000_000 / 60f).toLong()
+
+    // The scheduler reads this fixed time instead of the system clock, so that results don't
+    // depend on how long the test takes to run.
+    private val currentTimeNanos = TimeUnit.SECONDS.toNanos(10)
 
     private lateinit var choreographerStaticMock: MockedStatic<Choreographer>
     private lateinit var traceStaticMock: MockedStatic<Trace>
@@ -75,7 +80,7 @@ class AndroidPrefetchSchedulerTest {
         AndroidComposeFoundationFlags.isPrefetchSchedulerLateFrameDetectionEnabled = true
         AndroidComposeFoundationFlags.isPrefetchSchedulerFutureDrawTimeClampingEnabled = true
         val view = createAttachedMockView()
-        val scheduler = AndroidPrefetchScheduler(view)
+        val scheduler = AndroidPrefetchScheduler(view) { currentTimeNanos }
 
         var observedAvailableTimeNanos = -1L
         scheduler.schedulePrefetch(
@@ -85,14 +90,12 @@ class AndroidPrefetchSchedulerTest {
             }
         )
 
-        val nowNanos = System.nanoTime()
         val futureLeadNanos = TimeUnit.MILLISECONDS.toNanos(100)
-        whenever(view.drawingTime).thenReturn(TimeUnit.NANOSECONDS.toMillis(nowNanos))
-        scheduler.doFrame(nowNanos + futureLeadNanos)
+        whenever(view.drawingTime).thenReturn(TimeUnit.NANOSECONDS.toMillis(currentTimeNanos))
+        scheduler.doFrame(currentTimeNanos + futureLeadNanos)
         scheduler.run()
 
-        assertThat(observedAvailableTimeNanos).isGreaterThan(0L)
-        assertThat(observedAvailableTimeNanos).isAtMost(defaultFrameIntervalNanos)
+        assertThat(observedAvailableTimeNanos).isEqualTo(defaultFrameIntervalNanos)
     }
 
     @Test
@@ -100,7 +103,7 @@ class AndroidPrefetchSchedulerTest {
         AndroidComposeFoundationFlags.isPrefetchSchedulerLateFrameDetectionEnabled = true
         AndroidComposeFoundationFlags.isPrefetchSchedulerFutureDrawTimeClampingEnabled = true
         val view = createAttachedMockView()
-        val scheduler = AndroidPrefetchScheduler(view)
+        val scheduler = AndroidPrefetchScheduler(view) { currentTimeNanos }
 
         var observedAvailableTimeNanos = -1L
         scheduler.schedulePrefetch(
@@ -110,12 +113,11 @@ class AndroidPrefetchSchedulerTest {
             }
         )
 
-        val futureDrawingTimeMillis = TimeUnit.NANOSECONDS.toMillis(System.nanoTime()) + 100L
+        val futureDrawingTimeMillis = TimeUnit.NANOSECONDS.toMillis(currentTimeNanos) + 100L
         whenever(view.drawingTime).thenReturn(futureDrawingTimeMillis)
         scheduler.run()
 
-        assertThat(observedAvailableTimeNanos).isGreaterThan(0L)
-        assertThat(observedAvailableTimeNanos).isAtMost(defaultFrameIntervalNanos)
+        assertThat(observedAvailableTimeNanos).isEqualTo(defaultFrameIntervalNanos)
     }
 
     @Test
@@ -123,7 +125,7 @@ class AndroidPrefetchSchedulerTest {
         AndroidComposeFoundationFlags.isPrefetchSchedulerLateFrameDetectionEnabled = true
         AndroidComposeFoundationFlags.isPrefetchSchedulerFutureDrawTimeClampingEnabled = false
         val view = createAttachedMockView()
-        val scheduler = AndroidPrefetchScheduler(view)
+        val scheduler = AndroidPrefetchScheduler(view) { currentTimeNanos }
 
         var observedAvailableTimeNanos = -1L
         scheduler.schedulePrefetch(
@@ -133,13 +135,13 @@ class AndroidPrefetchSchedulerTest {
             }
         )
 
-        val nowNanos = System.nanoTime()
         val futureLeadNanos = TimeUnit.MILLISECONDS.toNanos(100)
-        whenever(view.drawingTime).thenReturn(TimeUnit.NANOSECONDS.toMillis(nowNanos))
-        scheduler.doFrame(nowNanos + futureLeadNanos)
+        whenever(view.drawingTime).thenReturn(TimeUnit.NANOSECONDS.toMillis(currentTimeNanos))
+        scheduler.doFrame(currentTimeNanos + futureLeadNanos)
         scheduler.run()
 
-        assertThat(observedAvailableTimeNanos).isGreaterThan(defaultFrameIntervalNanos)
+        assertThat(observedAvailableTimeNanos)
+            .isEqualTo(futureLeadNanos + defaultFrameIntervalNanos)
     }
 
     @Test
@@ -147,7 +149,7 @@ class AndroidPrefetchSchedulerTest {
         AndroidComposeFoundationFlags.isPrefetchSchedulerLateFrameDetectionEnabled = true
         AndroidComposeFoundationFlags.isPrefetchSchedulerFutureDrawTimeClampingEnabled = true
         val view = createAttachedMockView()
-        val scheduler = AndroidPrefetchScheduler(view)
+        val scheduler = AndroidPrefetchScheduler(view) { currentTimeNanos }
 
         var observedAvailableTimeNanos = -1L
         scheduler.schedulePrefetch(
@@ -158,13 +160,12 @@ class AndroidPrefetchSchedulerTest {
         )
 
         val elapsedNanos = TimeUnit.MILLISECONDS.toNanos(5)
-        val pastFrameTimeNanos = System.nanoTime() - elapsedNanos
+        val pastFrameTimeNanos = currentTimeNanos - elapsedNanos
         whenever(view.drawingTime).thenReturn(TimeUnit.NANOSECONDS.toMillis(pastFrameTimeNanos))
         scheduler.doFrame(pastFrameTimeNanos)
         scheduler.run()
 
-        assertThat(observedAvailableTimeNanos).isGreaterThan(0L)
-        assertThat(observedAvailableTimeNanos).isAtMost(defaultFrameIntervalNanos - elapsedNanos)
+        assertThat(observedAvailableTimeNanos).isEqualTo(defaultFrameIntervalNanos - elapsedNanos)
     }
 
     private fun createAttachedMockView(): View {

@@ -95,7 +95,10 @@ internal actual fun rememberDefaultPrefetchScheduler(): PrefetchScheduler {
  */
 @Suppress("DEPRECATION") // b/420551535
 @ExperimentalFoundationApi
-internal class AndroidPrefetchScheduler(private val view: View) :
+internal class AndroidPrefetchScheduler(
+    private val view: View,
+    private val timeSource: NanoTimeSource = NanoTimeSource { System.nanoTime() },
+) :
     PrefetchScheduler,
     PriorityPrefetchScheduler,
     View.OnAttachStateChangeListener,
@@ -150,7 +153,7 @@ internal class AndroidPrefetchScheduler(private val view: View) :
     }
 
     private fun runNewBehavior() {
-        val now = System.nanoTime()
+        val now = timeSource.nanoTime()
         // viewDrawTimeNanos is the latter between the last drawing time, and the frame start time.
         val rawViewDrawTimeNanos =
             maxOf(frameStartTimeNanos, TimeUnit.MILLISECONDS.toNanos(view.drawingTime))
@@ -183,7 +186,7 @@ internal class AndroidPrefetchScheduler(private val view: View) :
             if (lastDrawingTimeNanos == viewDrawTimeNanos) {
                 // If we are idle, we set the draw time to the current time such that we can
                 // prefetch for a specific duration starting from the current time.
-                viewDrawTimeNanos = System.nanoTime()
+                viewDrawTimeNanos = timeSource.nanoTime()
                 isFrameIdle = true
             } else {
                 lastDrawingTimeNanos = viewDrawTimeNanos
@@ -238,7 +241,7 @@ internal class AndroidPrefetchScheduler(private val view: View) :
         val viewDrawTimeNanos = TimeUnit.MILLISECONDS.toNanos(view.drawingTime)
 
         // enter idle mode if the last time we draw was 2 frames ago.
-        scope.isFrameIdle = (System.nanoTime() > viewDrawTimeNanos + 2 * frameIntervalNs)
+        scope.isFrameIdle = (timeSource.nanoTime() > viewDrawTimeNanos + 2 * frameIntervalNs)
         scope.nextFrameTimeNs = maxOf(frameStartTimeNanos, viewDrawTimeNanos) + frameIntervalNs
         var scheduleForNextFrame = false
         while (prefetchRequests.isNotEmpty() && !scheduleForNextFrame) {
@@ -330,18 +333,18 @@ internal class AndroidPrefetchScheduler(private val view: View) :
         choreographer.removeFrameCallback(this)
     }
 
-    class PrefetchRequestScopeImpl() : PrefetchRequestScope {
+    inner class PrefetchRequestScopeImpl() : PrefetchRequestScope {
         var isFrameIdle: Boolean = false
         var nextFrameTimeNs: Long = 0L
 
         override fun availableTimeNanos() =
             if (AndroidComposeFoundationFlags.isPrefetchSchedulerLateFrameDetectionEnabled) {
-                max(0, nextFrameTimeNs - System.nanoTime())
+                max(0, nextFrameTimeNs - timeSource.nanoTime())
             } else {
                 if (isFrameIdle) {
                     Long.MAX_VALUE
                 } else {
-                    max(0, nextFrameTimeNs - System.nanoTime())
+                    max(0, nextFrameTimeNs - timeSource.nanoTime())
                 }
             }
     }
@@ -370,6 +373,11 @@ internal class AndroidPrefetchScheduler(private val view: View) :
             }
         }
     }
+}
+
+/** Supplies the current time to [AndroidPrefetchScheduler], so tests can control it. */
+internal fun interface NanoTimeSource {
+    fun nanoTime(): Long
 }
 
 private val isRobolectric
