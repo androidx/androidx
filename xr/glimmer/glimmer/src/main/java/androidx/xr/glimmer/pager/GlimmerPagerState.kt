@@ -29,6 +29,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.annotation.FrequentlyChangingValue
 import androidx.compose.runtime.annotation.RememberInComposition
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -49,12 +50,13 @@ public fun rememberGlimmerPagerState(
     pageCount: () -> Int,
 ): GlimmerPagerState {
     return rememberSaveable(saver = GlimmerPagerState.Saver) {
-        GlimmerPagerState(
-            currentPage = initialPage,
-            currentPageOffsetFraction = initialPageOffsetFraction,
-            pageCount = pageCount,
-        )
-    }
+            GlimmerPagerState(
+                currentPage = initialPage,
+                currentPageOffsetFraction = initialPageOffsetFraction,
+                pageCount = pageCount,
+            )
+        }
+        .apply { pageCountState.value = pageCount }
 }
 
 /**
@@ -79,12 +81,13 @@ constructor(
         require(currentPage >= 0) { "currentPage must be non-negative" }
     }
 
-    internal val foundationPagerState =
-        PagerState(
-            currentPage = currentPage,
-            currentPageOffsetFraction = currentPageOffsetFraction,
-            pageCount = pageCount,
-        )
+    internal val pageCountState = mutableStateOf(pageCount)
+
+    internal val foundationPagerState: PagerState =
+        object : PagerState(currentPage, currentPageOffsetFraction) {
+            override val pageCount: Int
+                get() = pageCountState.value.invoke()
+        }
 
     /** The total amount of pages present in this pager. */
     public val pageCount: Int
