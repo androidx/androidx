@@ -280,7 +280,7 @@ private fun ComposeRootRegistry.ensureComposeRootRegistryIsSetUp() {
  */
 internal fun ComposeRootRegistry.waitForComposeRoots(
     atLeastOneRootExpected: Boolean,
-    runMainThreadWork: () -> Unit = ::runEspressoOnIdle,
+    runMainThreadWork: () -> Unit = ::runDueMainThreadWork,
 ) {
     ensureComposeRootRegistryIsSetUp()
 
@@ -298,7 +298,7 @@ internal fun ComposeRootRegistry.waitForComposeRoots(
  * @param runMainThreadWork runs the main thread's due work while waiting on the main thread
  */
 internal suspend fun ComposeRootRegistry.awaitComposeRoots(
-    runMainThreadWork: () -> Unit = ::runEspressoOnIdle
+    runMainThreadWork: () -> Unit = ::runDueMainThreadWork
 ) {
     ensureComposeRootRegistryIsSetUp()
 
@@ -310,6 +310,14 @@ internal suspend fun ComposeRootRegistry.awaitComposeRoots(
             hasComposeRoots
         }
         coroutineContext.ensureActive()
+    }
+}
+
+private fun runDueMainThreadWork() {
+    if (HasRobolectricFingerprint) {
+        drainRobolectricMainLooperOnce()
+    } else {
+        runEspressoOnIdle()
     }
 }
 

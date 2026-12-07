@@ -1053,6 +1053,9 @@ internal constructor(
                 }
                 // Let Android run measure, draw and in general any other async operations.
                 Thread.sleep(10)
+                if (HasRobolectricFingerprint) {
+                    drainRobolectricMainLooperOnce()
+                }
                 throwPendingException()
                 // Check if a runOnEachSnapshotApply block failed, before it can cause a timeout
                 stateIntegrityRegistry.throwIfFailed()

@@ -93,6 +93,7 @@ import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
+import org.robolectric.shadows.ShadowLooper
 
 @RunWith(AndroidJUnit4::class)
 @Config(minSdk = RobolectricMinSdk)
@@ -813,6 +814,125 @@ class RobolectricComposeTest {
             } finally {
                 enteredWait.countDown()
                 canceller.join()
+            }
+        }
+
+    @Test
+    fun waitUntil_conditionMetByPendingMessage() = runComposeUiTest {
+        var isDone = false
+        Handler(Looper.getMainLooper()).post { isDone = true }
+
+        waitUntil(timeoutMillis = 1_000) { isDone }
+    }
+
+    @Test
+    fun waitUntil_conditionMetByPendingMessage_whenAutoAdvanceDisabled() = runComposeUiTest {
+        mainClock.autoAdvance = false
+        var isDone = false
+        Handler(Looper.getMainLooper()).post { isDone = true }
+
+        waitUntil(timeoutMillis = 1_000) { isDone }
+    }
+
+    @Test
+    fun waitUntil_conditionMetByBackgroundThreadPostingToMainLooper() = runComposeUiTest {
+        var isDone = false
+        val waitUntilStarted = CountDownLatch(1)
+        val thread = Thread {
+            waitUntilStarted.await()
+            Handler(Looper.getMainLooper()).post { isDone = true }
+        }
+        thread.start()
+        try {
+            waitUntil(timeoutMillis = 1_000) {
+                waitUntilStarted.countDown()
+                isDone
+            }
+        } finally {
+            thread.join()
+        }
+    }
+
+    @Test
+    fun waitUntil_rethrowsIllegalStateExceptionFromPendingMessage() = runComposeUiTest {
+        Handler(Looper.getMainLooper()).post {
+            ShadowLooper.idleMainLooper()
+            throw IllegalStateException("Task failed")
+        }
+
+        expectError<IllegalStateException>(expectedMessage = "Task failed") {
+            waitUntil(timeoutMillis = 1_000) { false }
+        }
+    }
+
+    @Test
+    fun waitUntil_pendingMessageCallsIdleMainLooper_succeeds() = runComposeUiTest {
+        var isDone = false
+        Handler(Looper.getMainLooper()).post {
+            ShadowLooper.idleMainLooper()
+            isDone = true
+        }
+
+        waitUntil(timeoutMillis = 1_000) { isDone }
+        assertThat(isDone).isTrue()
+    }
+
+    @Test
+    fun waitUntil_selfRepostingMessage_yieldsBetweenPasses() = runComposeUiTest {
+        val handler = Handler(Looper.getMainLooper())
+        var ticks = 0
+        val selfRepost =
+            object : Runnable {
+                override fun run() {
+                    ticks++
+                    handler.post(this)
+                }
+            }
+        handler.post(selfRepost)
+
+        try {
+            expectError<ComposeTimeoutException> { waitUntil(timeoutMillis = 100) { false } }
+            // With a 10ms sleep between iterations, a 100ms timeout should run ~10 passes rather
+            // than busy-spinning through thousands of passes and fast-forwarding virtual clocks.
+            assertThat(ticks).isAtMost(15)
+            assertThat(ticks).isGreaterThan(0)
+        } finally {
+            handler.removeCallbacks(selfRepost)
+        }
+    }
+
+    @Test
+    fun awaitIdle_selfRepostingMessageWhileWaitingForComposeRoot_checksCancellationBetweenPasses() =
+        runAndroidComposeUiTest<ComponentActivity>(ComposeTestConfig) {
+            val handler = Handler(Looper.getMainLooper())
+            val idleJob = Job(coroutineContext[Job])
+            var ticks = 0
+            val selfRepost =
+                object : Runnable {
+                    override fun run() {
+                        ticks++
+                        if (ticks == 2) {
+                            idleJob.cancel()
+                        }
+                        handler.post(this)
+                    }
+                }
+            handler.post(selfRepost)
+
+            var cancelled = false
+            try {
+                val duration = measureTime {
+                    try {
+                        withContext(idleJob) { awaitIdle() }
+                    } catch (_: CancellationException) {
+                        cancelled = true
+                    }
+                }
+                assertThat(cancelled).isTrue()
+                assertThat(ticks).isEqualTo(2)
+                assertThat(duration).isLessThan(ComposeRootTimeout)
+            } finally {
+                handler.removeCallbacks(selfRepost)
             }
         }
 
