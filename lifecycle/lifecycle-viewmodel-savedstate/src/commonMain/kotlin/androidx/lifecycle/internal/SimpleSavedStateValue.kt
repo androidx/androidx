@@ -24,7 +24,8 @@ internal class SimpleSavedStateValue<T>(initialValue: T) : SavedStateValue<T> {
     override var value: T = initialValue
 
     override fun saveState(): SavedState {
-        return savedState(mapOf(SAVED_STATE_VALUE_KEY to value))
+        // Wrap in ArrayList so bundleOf accepts SparseArray via Serializable (b/592378586).
+        return savedState(mapOf(SAVED_STATE_VALUE_KEY to arrayListOf(value)))
     }
 
     override fun restoreState(savedState: SavedState?) {
