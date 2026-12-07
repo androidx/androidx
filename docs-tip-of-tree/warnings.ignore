@@ -9595,24 +9595,6 @@ WARN: \$DOCS_DIR/unzippedJvmSources/androidx/wear/compose/remote/material[0-9]+/
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/wear/compose/remote/material[0-9]+/RemoteSplitCheckboxButton\.kt:[0-9]+ Missing @param tag for parameter `disabledUncheckedSecondaryContentColor` in DFunction copy
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/wear/compose/remote/material[0-9]+/RemoteSplitCheckboxButton\.kt:[0-9]+ Missing @param tag for parameter `disabledUncheckedSplitContainerColor` in DFunction copy
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/wear/compose/remote/material[0-9]+/RemoteSplitCheckboxButton\.kt:[0-9]+ Missing @param tag for parameter `disabledUncheckedBoxColor` in DFunction copy
-WARN: \$DOCS_DIR/unzippedJvmSources/androidx/wear/compose/remote/material[0-9]+/RemoteTypography\.kt:[0-9]+ Missing @param tag for parameter `displayLarge` in DFunction copy
-WARN: \$DOCS_DIR/unzippedJvmSources/androidx/wear/compose/remote/material[0-9]+/RemoteTypography\.kt:[0-9]+ Missing @param tag for parameter `displayMedium` in DFunction copy
-WARN: \$DOCS_DIR/unzippedJvmSources/androidx/wear/compose/remote/material[0-9]+/RemoteTypography\.kt:[0-9]+ Missing @param tag for parameter `displaySmall` in DFunction copy
-WARN: \$DOCS_DIR/unzippedJvmSources/androidx/wear/compose/remote/material[0-9]+/RemoteTypography\.kt:[0-9]+ Missing @param tag for parameter `titleLarge` in DFunction copy
-WARN: \$DOCS_DIR/unzippedJvmSources/androidx/wear/compose/remote/material[0-9]+/RemoteTypography\.kt:[0-9]+ Missing @param tag for parameter `titleMedium` in DFunction copy
-WARN: \$DOCS_DIR/unzippedJvmSources/androidx/wear/compose/remote/material[0-9]+/RemoteTypography\.kt:[0-9]+ Missing @param tag for parameter `titleSmall` in DFunction copy
-WARN: \$DOCS_DIR/unzippedJvmSources/androidx/wear/compose/remote/material[0-9]+/RemoteTypography\.kt:[0-9]+ Missing @param tag for parameter `labelLarge` in DFunction copy
-WARN: \$DOCS_DIR/unzippedJvmSources/androidx/wear/compose/remote/material[0-9]+/RemoteTypography\.kt:[0-9]+ Missing @param tag for parameter `labelMedium` in DFunction copy
-WARN: \$DOCS_DIR/unzippedJvmSources/androidx/wear/compose/remote/material[0-9]+/RemoteTypography\.kt:[0-9]+ Missing @param tag for parameter `labelSmall` in DFunction copy
-WARN: \$DOCS_DIR/unzippedJvmSources/androidx/wear/compose/remote/material[0-9]+/RemoteTypography\.kt:[0-9]+ Missing @param tag for parameter `bodyLarge` in DFunction copy
-WARN: \$DOCS_DIR/unzippedJvmSources/androidx/wear/compose/remote/material[0-9]+/RemoteTypography\.kt:[0-9]+ Missing @param tag for parameter `bodyMedium` in DFunction copy
-WARN: \$DOCS_DIR/unzippedJvmSources/androidx/wear/compose/remote/material[0-9]+/RemoteTypography\.kt:[0-9]+ Missing @param tag for parameter `bodySmall` in DFunction copy
-WARN: \$DOCS_DIR/unzippedJvmSources/androidx/wear/compose/remote/material[0-9]+/RemoteTypography\.kt:[0-9]+ Missing @param tag for parameter `bodyExtraSmall` in DFunction copy
-WARN: \$DOCS_DIR/unzippedJvmSources/androidx/wear/compose/remote/material[0-9]+/RemoteTypography\.kt:[0-9]+ Missing @param tag for parameter `numeralExtraLarge` in DFunction copy
-WARN: \$DOCS_DIR/unzippedJvmSources/androidx/wear/compose/remote/material[0-9]+/RemoteTypography\.kt:[0-9]+ Missing @param tag for parameter `numeralLarge` in DFunction copy
-WARN: \$DOCS_DIR/unzippedJvmSources/androidx/wear/compose/remote/material[0-9]+/RemoteTypography\.kt:[0-9]+ Missing @param tag for parameter `numeralMedium` in DFunction copy
-WARN: \$DOCS_DIR/unzippedJvmSources/androidx/wear/compose/remote/material[0-9]+/RemoteTypography\.kt:[0-9]+ Missing @param tag for parameter `numeralSmall` in DFunction copy
-WARN: \$DOCS_DIR/unzippedJvmSources/androidx/wear/compose/remote/material[0-9]+/RemoteTypography\.kt:[0-9]+ Missing @param tag for parameter `numeralExtraSmall` in DFunction copy
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/wear/compose/remote/material[0-9]+/RemoteTextButton\.kt:[0-9]+ Missing @return tag in DFunction filledTonalTextButtonColors
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/wear/protolayout/expression/DynamicDataKey\.kt:[0-9]+ Missing top\-level documentation in DProperty key
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/wear/protolayout/expression/DynamicDataKey\.kt:[0-9]+ Missing top\-level documentation in DProperty namespace

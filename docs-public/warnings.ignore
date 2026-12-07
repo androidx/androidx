@@ -7140,6 +7140,24 @@ WARN: \$DOCS_DIR/unzippedJvmSources/androidx/test/espresso/device/sizeclass/Heig
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/test/espresso/device/sizeclass/WidthSizeClass\.kt:[0-9]+ Missing top\-level documentation in DProperty description
 WARN: \$DOCS_DIR/unzippedMultiplatformSources/jvmAndAndroidMain/androidx/tracing/wire/TraceDriver\.kt:[0-9]+ Missing top\-level documentation in DFunction getStubTraceDriver
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/wear/ambient/AmbientLifecycleObserver\.kt:[0-9]+ Missing top\-level documentation in DProperty isAmbient
+WARN: \$DOCS_DIR/unzippedJvmSources/androidx/wear/compose/remote/material[0-9]+/RemoteTypography\.kt:[0-9]+ Missing @param tag for parameter `displayLarge` in DFunction copy
+WARN: \$DOCS_DIR/unzippedJvmSources/androidx/wear/compose/remote/material[0-9]+/RemoteTypography\.kt:[0-9]+ Missing @param tag for parameter `displayMedium` in DFunction copy
+WARN: \$DOCS_DIR/unzippedJvmSources/androidx/wear/compose/remote/material[0-9]+/RemoteTypography\.kt:[0-9]+ Missing @param tag for parameter `displaySmall` in DFunction copy
+WARN: \$DOCS_DIR/unzippedJvmSources/androidx/wear/compose/remote/material[0-9]+/RemoteTypography\.kt:[0-9]+ Missing @param tag for parameter `titleLarge` in DFunction copy
+WARN: \$DOCS_DIR/unzippedJvmSources/androidx/wear/compose/remote/material[0-9]+/RemoteTypography\.kt:[0-9]+ Missing @param tag for parameter `titleMedium` in DFunction copy
+WARN: \$DOCS_DIR/unzippedJvmSources/androidx/wear/compose/remote/material[0-9]+/RemoteTypography\.kt:[0-9]+ Missing @param tag for parameter `titleSmall` in DFunction copy
+WARN: \$DOCS_DIR/unzippedJvmSources/androidx/wear/compose/remote/material[0-9]+/RemoteTypography\.kt:[0-9]+ Missing @param tag for parameter `labelLarge` in DFunction copy
+WARN: \$DOCS_DIR/unzippedJvmSources/androidx/wear/compose/remote/material[0-9]+/RemoteTypography\.kt:[0-9]+ Missing @param tag for parameter `labelMedium` in DFunction copy
+WARN: \$DOCS_DIR/unzippedJvmSources/androidx/wear/compose/remote/material[0-9]+/RemoteTypography\.kt:[0-9]+ Missing @param tag for parameter `labelSmall` in DFunction copy
+WARN: \$DOCS_DIR/unzippedJvmSources/androidx/wear/compose/remote/material[0-9]+/RemoteTypography\.kt:[0-9]+ Missing @param tag for parameter `bodyLarge` in DFunction copy
+WARN: \$DOCS_DIR/unzippedJvmSources/androidx/wear/compose/remote/material[0-9]+/RemoteTypography\.kt:[0-9]+ Missing @param tag for parameter `bodyMedium` in DFunction copy
+WARN: \$DOCS_DIR/unzippedJvmSources/androidx/wear/compose/remote/material[0-9]+/RemoteTypography\.kt:[0-9]+ Missing @param tag for parameter `bodySmall` in DFunction copy
+WARN: \$DOCS_DIR/unzippedJvmSources/androidx/wear/compose/remote/material[0-9]+/RemoteTypography\.kt:[0-9]+ Missing @param tag for parameter `bodyExtraSmall` in DFunction copy
+WARN: \$DOCS_DIR/unzippedJvmSources/androidx/wear/compose/remote/material[0-9]+/RemoteTypography\.kt:[0-9]+ Missing @param tag for parameter `numeralExtraLarge` in DFunction copy
+WARN: \$DOCS_DIR/unzippedJvmSources/androidx/wear/compose/remote/material[0-9]+/RemoteTypography\.kt:[0-9]+ Missing @param tag for parameter `numeralLarge` in DFunction copy
+WARN: \$DOCS_DIR/unzippedJvmSources/androidx/wear/compose/remote/material[0-9]+/RemoteTypography\.kt:[0-9]+ Missing @param tag for parameter `numeralMedium` in DFunction copy
+WARN: \$DOCS_DIR/unzippedJvmSources/androidx/wear/compose/remote/material[0-9]+/RemoteTypography\.kt:[0-9]+ Missing @param tag for parameter `numeralSmall` in DFunction copy
+WARN: \$DOCS_DIR/unzippedJvmSources/androidx/wear/compose/remote/material[0-9]+/RemoteTypography\.kt:[0-9]+ Missing @param tag for parameter `numeralExtraSmall` in DFunction copy
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/window/embedding/SplitPairFilter\.kt:[0-9]+ Missing top\-level documentation in DProperty primaryActivityName
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/window/embedding/SplitPairFilter\.kt:[0-9]+ Missing top\-level documentation in DProperty secondaryActivityIntentAction
 WARN: \$DOCS_DIR/unzippedJvmSources/androidx/window/embedding/SplitPairFilter\.kt:[0-9]+ Missing top\-level documentation in DProperty secondaryActivityName
