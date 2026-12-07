@@ -38,7 +38,6 @@ class ProjectParserTest {
                     .trimIndent()
             )
         assertThat(parsed.softwareType).isEqualTo(SoftwareType.PUBLISHED_LIBRARY)
-        assertThat(parsed.specifiesVersion).isTrue()
         assertThat(parsed.mavenVersionGroup).isEqualTo("ACTIVITY")
         assertThat(parsed.shouldPublish()).isTrue()
         assertThat(parsed.shouldRelease()).isTrue()
@@ -57,7 +56,6 @@ class ProjectParserTest {
                     .trimIndent()
             )
         assertThat(parsed.softwareType).isEqualTo(SoftwareType.SAMPLES)
-        assertThat(parsed.specifiesVersion).isFalse()
         assertThat(parsed.mavenVersionGroup).isNull()
         assertThat(parsed.shouldPublish()).isTrue()
         assertThat(parsed.shouldRelease()).isTrue()
@@ -76,7 +74,7 @@ class ProjectParserTest {
                     .trimIndent()
             )
         assertThat(parsed.softwareType).isEqualTo(SoftwareType.STUBS)
-        assertThat(parsed.specifiesVersion).isFalse()
+        assertThat(parsed.mavenVersionGroup).isNull()
         assertThat(parsed.shouldPublish()).isTrue()
         assertThat(parsed.shouldRelease()).isTrue()
     }
@@ -96,7 +94,6 @@ class ProjectParserTest {
                     .trimIndent()
             )
         assertThat(parsed.softwareType).isEqualTo(SoftwareType.PUBLISHED_LIBRARY)
-        assertThat(parsed.specifiesVersion).isFalse()
         assertThat(parsed.mavenVersionGroup).isNull()
     }
 
@@ -115,7 +112,6 @@ class ProjectParserTest {
                     .trimIndent()
             )
         assertThat(parsed.softwareType).isEqualTo(SoftwareType.UNSET)
-        assertThat(parsed.specifiesVersion).isFalse()
         assertThat(parsed.mavenVersionGroup).isNull()
         assertThat(parsed.shouldPublish()).isFalse()
         assertThat(parsed.shouldRelease()).isFalse()
@@ -135,7 +131,6 @@ class ProjectParserTest {
                     .trimIndent()
             )
         assertThat(parsed.softwareType).isEqualTo(SoftwareType.INTERNAL_TEST_LIBRARY)
-        assertThat(parsed.specifiesVersion).isTrue()
         assertThat(parsed.mavenVersionGroup).isEqualTo("ROOM")
     }
 
@@ -168,7 +163,6 @@ class ProjectParserTest {
             )
         assertThat(parsed.softwareType)
             .isEqualTo(SoftwareType.PUBLISHED_LIBRARY_ONLY_USED_BY_KOTLIN_CONSUMERS)
-        assertThat(parsed.specifiesVersion).isTrue()
         assertThat(parsed.mavenVersionGroup).isEqualTo("COMPOSE")
         assertThat(parsed.shouldPublish()).isTrue()
         assertThat(parsed.shouldRelease()).isTrue()
@@ -186,7 +180,6 @@ class ProjectParserTest {
                     .trimIndent()
             )
         assertThat(parsed.softwareType).isEqualTo(SoftwareType.INTERNAL_TEST_LIBRARY)
-        assertThat(parsed.specifiesVersion).isFalse()
         assertThat(parsed.mavenVersionGroup).isNull()
     }
 
@@ -202,7 +195,6 @@ class ProjectParserTest {
                 """
                     .trimIndent()
             )
-        assertThat(parsed.specifiesVersion).isFalse()
         assertThat(parsed.mavenVersionGroup).isNull()
     }
 
