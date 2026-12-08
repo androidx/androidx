@@ -35,6 +35,10 @@ import androidx.compose.ui.platform.InspectorInfo
 private const val PrevFocusedChild = "pfc"
 
 internal fun FocusTargetNode.saveFocusedChild(): Boolean {
+    @OptIn(ExperimentalComposeUiApi::class)
+    if (ComposeUiFlags.isRejectFocusDuringDetachEnabled && (!isAttached || isDetaching)) {
+        return false
+    }
     if (!focusState.hasFocus) return false
     visitChildren(Nodes.FocusTarget) { child ->
         if (child.focusState.hasFocus) {
@@ -55,6 +59,10 @@ internal fun FocusTargetNode.saveFocusedChild(): Boolean {
 }
 
 internal fun FocusTargetNode.restoreFocusedChild(): Boolean {
+    @OptIn(ExperimentalComposeUiApi::class)
+    if (ComposeUiFlags.isRejectFocusDuringDetachEnabled && (!isAttached || isDetaching)) {
+        return false
+    }
     // If we haven't gone through a save/restore cycle, the previously focused child hash
     // will still be valid. Otherwise, try to restore it from the registry
     if (previouslyFocusedChildHash == null) {
@@ -71,12 +79,14 @@ internal fun FocusTargetNode.restoreFocusedChild(): Boolean {
         if (ComposeUiFlags.isFocusRestorationEnabled) {
             if (
                 child.isAttached &&
+                    !child.isDetaching &&
                     child.requireLayoutNode().compositeKeyHash == previouslyFocusedChildHash
             ) {
                 return child.requestFocus()
             }
         } else if (
             child.isAttached &&
+                !child.isDetaching &&
                 child.requireLayoutNode().compositeKeyHash == previouslyFocusedChildHash
         ) {
             return child.restoreFocusedChild() ||

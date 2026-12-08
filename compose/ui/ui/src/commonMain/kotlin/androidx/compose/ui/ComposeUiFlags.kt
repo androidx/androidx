@@ -164,4 +164,14 @@ public object ComposeUiFlags {
     @field:Suppress("MutableBareField")
     @JvmField
     public var isCancelPointerInputOnUnplacedEnabled: Boolean = true
+
+    /**
+     * Enables rejecting focus requests and focus restoration on detaching focus targets and
+     * clearing detached focus targets from the active focus target reference so detached nodes are
+     * not forwarded to focus listeners.
+     */
+    // TODO: b/596961779 - Clean feature flag
+    @field:Suppress("MutableBareField")
+    @JvmField
+    public var isRejectFocusDuringDetachEnabled: Boolean = false
 }

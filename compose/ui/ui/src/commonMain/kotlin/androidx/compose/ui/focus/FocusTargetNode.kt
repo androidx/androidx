@@ -107,7 +107,7 @@ internal class FocusTargetNode(
 
     override fun requestFocus(focusDirection: FocusDirection): Boolean {
         trace("FocusTransactions:requestFocus") {
-            if (isInUserInteractionDisabledSubtree()) return false
+            if (isDetaching || isInUserInteractionDisabledSubtree()) return false
             if (fetchFocusProperties().canFocus) {
                 return assignFocus(focusDirection)
             } else {
@@ -119,7 +119,7 @@ internal class FocusTargetNode(
     }
 
     private fun assignFocus(focusDirection: FocusDirection): Boolean {
-        if (isInUserInteractionDisabledSubtree()) return false
+        if (isDetaching || isInUserInteractionDisabledSubtree()) return false
         return when (performCustomRequestFocus(focusDirection)) {
             None -> performRequestFocus()
             Redirected -> true
@@ -176,6 +176,19 @@ internal class FocusTargetNode(
         }
     }
 
+    /**
+     * Tracks whether this node is detaching or detached. Set in [onDetach] when
+     * [ComposeUiFlags.isRejectFocusDuringDetachEnabled] is true and cleared in [markAsAttached], so
+     * it remains `true` while detached until the node is reattached.
+     */
+    internal var isDetaching: Boolean = false
+        private set
+
+    override fun markAsAttached() {
+        super.markAsAttached()
+        isDetaching = false
+    }
+
     override fun onAttach() {
         // Register a one-shot on layout rect changed callback for first placement.
         registerOneShotOnLayoutRectChangedCallback()
@@ -183,6 +196,13 @@ internal class FocusTargetNode(
 
     /** Clears focus if this focus target has it. */
     override fun onDetach() {
+        @OptIn(ExperimentalComposeUiApi::class)
+        if (ComposeUiFlags.isRejectFocusDuringDetachEnabled) {
+            isDetaching = true
+            previouslyFocusedChildHash = null
+            focusRestorationEntry?.unregister()
+            focusRestorationEntry = null
+        }
         when (focusState) {
             // Clear focus from the current FocusTarget.
             // This currently clears focus from the entire hierarchy, but we can change the
@@ -231,10 +251,13 @@ internal class FocusTargetNode(
         }
         // This node might be reused, so we reset its state.
         committedFocusState = null
-        previouslyFocusedChildHash = null
         onLayoutRectChangedHandle?.unregister()
-        focusRestorationEntry?.unregister()
-        focusRestorationEntry = null
+        @OptIn(ExperimentalComposeUiApi::class)
+        if (!ComposeUiFlags.isRejectFocusDuringDetachEnabled) {
+            previouslyFocusedChildHash = null
+            focusRestorationEntry?.unregister()
+            focusRestorationEntry = null
+        }
     }
 
     override fun onUnplaced() {

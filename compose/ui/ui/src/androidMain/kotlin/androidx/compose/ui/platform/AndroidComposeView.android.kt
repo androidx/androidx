@@ -1737,11 +1737,29 @@ internal class AndroidComposeView(context: Context, composeViewContext: ComposeV
         previous: FocusTargetModifierNode?,
         current: FocusTargetModifierNode?,
     ) {
-        val previousNode = previous?.lastLocalNode(Nodes.IndirectPointerInput) ?: previous
+        @OptIn(ExperimentalComposeUiApi::class)
+        val previousNode =
+            if (
+                !ComposeUiFlags.isRejectFocusDuringDetachEnabled ||
+                    previous?.node?.isAttached == true
+            ) {
+                previous?.lastLocalNode(Nodes.IndirectPointerInput) ?: previous
+            } else {
+                null
+            }
         val previousIndirectPointerEventModifiers =
             previousNode?.ancestors(type = Nodes.IndirectPointerInput, includeSelf = true) ?: return
 
-        val currentNode = current?.lastLocalNode(Nodes.IndirectPointerInput) ?: current
+        @OptIn(ExperimentalComposeUiApi::class)
+        val currentNode =
+            if (
+                !ComposeUiFlags.isRejectFocusDuringDetachEnabled ||
+                    current?.node?.isAttached == true
+            ) {
+                current?.lastLocalNode(Nodes.IndirectPointerInput) ?: current
+            } else {
+                null
+            }
         val currentIndirectPointerEventModifiers =
             currentNode?.setOfAncestors(type = Nodes.IndirectPointerInput, includeSelf = true)
 

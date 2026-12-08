@@ -48,7 +48,9 @@ import androidx.compose.ui.node.visitAncestors
  * [properties][FocusProperties] have been specified.
  */
 internal fun FocusTargetNode.performRequestFocus(): Boolean {
-    if (isOccludedByInteractionBarrier() || isInUserInteractionDisabledSubtree()) return false
+    if (isDetaching || isOccludedByInteractionBarrier() || isInUserInteractionDisabledSubtree()) {
+        return false
+    }
 
     val focusOwner = requireOwner().focusOwner
     val previousActiveNode = focusOwner.activeFocusTargetNode
@@ -75,6 +77,14 @@ internal fun FocusTargetNode.performRequestFocus(): Boolean {
         if (previousActiveNode == null && !requestOwnerFocus()) {
             return false // Don't grant focus if requesting owner focus failed
         }
+    }
+
+    @OptIn(ExperimentalComposeUiApi::class)
+    if (ComposeUiFlags.isRejectFocusDuringDetachEnabled && (!isAttached || isDetaching)) {
+        if (focusOwner.activeFocusTargetNode == null) {
+            focusOwner.scheduleInvalidationForOwner()
+        }
+        return false
     }
 
     // Find ancestor target and event nodes of the previous active target node
@@ -110,7 +120,14 @@ internal fun FocusTargetNode.performRequestFocus(): Boolean {
         }
     }
 
-    grantFocus()
+    // Abort without dispatching focus callbacks if this node became detached or started detaching
+    // (for example, during prepareToClearFocus or fetchFocusProperties).
+    if (!grantFocus()) {
+        if (focusOwner.activeFocusTargetNode == null) {
+            focusOwner.scheduleInvalidationForOwner()
+        }
+        return false
+    }
 
     // We've granted focus to the new node, so now we can actually dispatch the direct focus
     // loss and gain callback
@@ -261,9 +278,17 @@ internal fun FocusTargetNode.prepareToClearFocus(
  * state of this node and does not affect any other nodes in the hierarchy.
  */
 private fun FocusTargetNode.grantFocus(): Boolean {
+    @OptIn(ExperimentalComposeUiApi::class)
+    if (ComposeUiFlags.isRejectFocusDuringDetachEnabled && (!isAttached || isDetaching)) {
+        return false
+    }
     // When we grant focus to this node, we need to observe changes to the canFocus property.
     // If canFocus is set to false, we need to clear focus.
     observeReads { fetchFocusProperties() }
+    @OptIn(ExperimentalComposeUiApi::class)
+    if (ComposeUiFlags.isRejectFocusDuringDetachEnabled && (!isAttached || isDetaching)) {
+        return false
+    }
     // No Focused Children, or we don't want to propagate focus to children.
     when (focusState) {
         Inactive,
