@@ -20,6 +20,7 @@ import androidx.appstate.transform.testing.transformTest
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.kruth.assertThat
@@ -31,10 +32,65 @@ import kotlinx.coroutines.test.TestDispatcher
 class DataflowRegistryTest {
 
     @Test
-    fun getState_initialState() = transformTest {
+    fun getState() = transformTest {
         val registry = getTestRegistry(testDispatcher)
         val state = registry.getState(TestData)
         assertThat(state.value).isEqualTo(TestData(0))
+        registry.dispose()
+    }
+
+    @Test
+    fun getState_withInitialValue() = transformTest {
+        var reduceCount = 0
+        var sourceCount by mutableIntStateOf(10)
+        val registry =
+            DataflowRegistry(
+                coroutineContext = testDispatcher,
+                reducerFactories =
+                    mapOf(
+                        TestData.Companion::class to
+                            Reducer.Factory {
+                                object : Reducer<DataKey<TestData>, TestData> {
+                                    @Composable
+                                    override fun reduce(key: DataKey<TestData>): TestData {
+                                        reduceCount++
+                                        return TestData(sourceCount)
+                                    }
+                                }
+                            }
+                    ),
+            )
+
+        val state = registry.getState(TestData, initialValue = TestData(-1))
+        assertThat(state.value).isEqualTo(TestData(-1))
+        assertThat(reduceCount).isEqualTo(0)
+
+        advance()
+        assertThat(state.value).isEqualTo(TestData(10))
+        assertThat(reduceCount).isEqualTo(1)
+
+        sourceCount = 42
+        advance()
+        assertThat(state.value).isEqualTo(TestData(42))
+        assertThat(reduceCount).isEqualTo(2)
+
+        registry.dispose()
+    }
+
+    @Test
+    fun getState_withInitialValue_activeReducer() = transformTest {
+        val registry =
+            getTestRegistry(
+                testDispatcher,
+                mapOf(TestData.Companion::class to Reducer.Factory { TestReducer(TestData(42)) }),
+            )
+
+        val first = registry.getState(TestData)
+        assertThat(first.value).isEqualTo(TestData(42))
+
+        val second = registry.getState(TestData, initialValue = TestData(-1))
+        assertThat(second.value).isEqualTo(TestData(42))
+
         registry.dispose()
     }
 
@@ -49,8 +105,6 @@ class DataflowRegistryTest {
                         TestData.Companion::class to
                             Reducer.Factory {
                                 object : Reducer<DataKey<TestData>, TestData> {
-                                    override val initialValue = TestData(0)
-
                                     @Composable
                                     override fun reduce(key: DataKey<TestData>): TestData {
                                         return TestData(sourceCount)
@@ -61,7 +115,6 @@ class DataflowRegistryTest {
             )
 
         val state = registry.getState(TestData)
-        advance()
         assertThat(state.value).isEqualTo(TestData(1))
 
         sourceCount = 42
@@ -81,16 +134,12 @@ class DataflowRegistryTest {
                         UsernameKey::class to
                             Reducer.Factory {
                                 object : Reducer<UsernameKey, String> {
-                                    override val initialValue = ""
-
                                     @Composable override fun reduce(key: UsernameKey) = "Alice"
                                 }
                             },
                         RecentItemsKey::class to
                             Reducer.Factory {
                                 object : Reducer<RecentItemsKey, List<String>> {
-                                    override val initialValue = emptyList<String>()
-
                                     @Composable
                                     override fun reduce(key: RecentItemsKey) = listOf("a", "b")
                                 }
@@ -98,8 +147,6 @@ class DataflowRegistryTest {
                         FeaturedItemsKey::class to
                             Reducer.Factory {
                                 object : Reducer<FeaturedItemsKey, List<String>> {
-                                    override val initialValue = emptyList<String>()
-
                                     @Composable
                                     override fun reduce(key: FeaturedItemsKey) = listOf("x", "y")
                                 }
@@ -110,7 +157,6 @@ class DataflowRegistryTest {
         val username = registry.getState(UsernameKey)
         val recent = registry.getState(RecentItemsKey)
         val featured = registry.getState(FeaturedItemsKey)
-        advance()
 
         assertThat(username.value).isEqualTo("Alice")
         assertThat(recent.value).containsExactly("a", "b").inOrder()
@@ -162,7 +208,6 @@ class DataflowRegistryTest {
 
         val state1 = registry.getState(ParameterizedTestKey(count = 10))
         val state2 = registry.getState(ParameterizedTestKey(count = 20))
-        advance()
 
         assertThat(state1.value).isEqualTo(TestData(10))
         assertThat(state2.value).isEqualTo(TestData(20))
@@ -192,8 +237,6 @@ class DataflowRegistryTest {
                             Reducer.Factory {
                                 createCount++
                                 object : Reducer<DataKey<TestData>, TestData> {
-                                    override val initialValue = TestData(0)
-
                                     @Composable
                                     override fun reduce(key: DataKey<TestData>): TestData {
                                         DisposableEffect(Unit) { onDispose { disposeCount++ } }
@@ -206,7 +249,6 @@ class DataflowRegistryTest {
 
         val state1 = registry.getState(TestData)
         val state2 = registry.getState(TestData)
-        advance()
 
         assertThat(createCount).isEqualTo(1)
         assertThat(disposeCount).isEqualTo(0)
@@ -231,7 +273,6 @@ class DataflowRegistryTest {
 
         // Requesting state again creates a new active reducer instance
         val state3 = registry.getState(TestData)
-        advance()
         assertThat(createCount).isEqualTo(2)
         assertThat(state3.value).isEqualTo(TestData(2))
 
@@ -240,7 +281,7 @@ class DataflowRegistryTest {
 
     @Test
     fun parentRegistry_delegatesGetState() = transformTest {
-        val parentReducer = TestReducer(initialValue = TestData(42))
+        val parentReducer = TestReducer(value = TestData(42))
         val parentRegistry =
             getTestRegistry(
                 testDispatcher,
@@ -262,6 +303,44 @@ class DataflowRegistryTest {
             .contains("Parent registry is closed")
 
         childRegistry.dispose()
+    }
+
+    @Test
+    fun parentRegistry_delegatesGetState_withInitialValue() = transformTest {
+        var reduceCount = 0
+        val parentRegistry =
+            getTestRegistry(
+                testDispatcher,
+                mapOf(
+                    TestData.Companion::class to
+                        Reducer.Factory {
+                            object : Reducer<DataKey<TestData>, TestData> {
+                                @Composable
+                                override fun reduce(key: DataKey<TestData>): TestData {
+                                    reduceCount++
+                                    return TestData(42)
+                                }
+                            }
+                        }
+                ),
+            )
+        val childRegistry =
+            DataflowRegistry(
+                coroutineContext = testDispatcher,
+                parent = parentRegistry,
+                reducerFactories = emptyMap(),
+            )
+
+        val state = childRegistry.getState(TestData, initialValue = TestData(-1))
+        assertThat(state.value).isEqualTo(TestData(-1))
+        assertThat(reduceCount).isEqualTo(0)
+
+        advance()
+        assertThat(state.value).isEqualTo(TestData(42))
+        assertThat(reduceCount).isEqualTo(1)
+
+        childRegistry.dispose()
+        parentRegistry.dispose()
     }
 
     @Test
@@ -315,16 +394,15 @@ class DataflowRegistryTest {
 
     private data object UnregisteredKey : DataKey<String>
 
-    private class TestReducer(override val initialValue: TestData = TestData(0)) :
+    private class TestReducer(private val value: TestData = TestData(0)) :
         Reducer<DataKey<TestData>, TestData> {
         @Composable
         override fun reduce(key: DataKey<TestData>): TestData {
-            return initialValue
+            return value
         }
     }
 
-    private class ParameterizedTestReducer(override val initialValue: TestData = TestData(0)) :
-        Reducer<ParameterizedTestKey, TestData> {
+    private class ParameterizedTestReducer : Reducer<ParameterizedTestKey, TestData> {
         @Composable
         override fun reduce(key: ParameterizedTestKey): TestData {
             return TestData(key.count)

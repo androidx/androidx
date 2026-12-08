@@ -23,35 +23,30 @@ import androidx.compose.runtime.Composable
 /**
  * Creates a [Reducer.Factory] for a [DataKey] of type [K] with no upstream reducer dependencies.
  *
- * @param initialValue Initial value emitted before the first composition completes.
  * @param reduce The reducer Composable function implementation.
  * @return a [Reducer.Factory] creating [Reducer]s for [DataKey]s of type [K]
  */
 public fun <K : DataKey<S>, S : Any> reducerFactory(
-    initialValue: S,
-    reduce: @Composable (key: K) -> S,
-): Reducer.Factory<K, S> = createReducerFactory(initialValue, reduce)
+    reduce: @Composable (key: K) -> S
+): Reducer.Factory<K, S> = createReducerFactory(reduce)
 
 /**
  * Creates a [Reducer.Factory] for a [DataKey] of type [K] with 1 upstream [ReducerDependency].
  *
- * @param initialValue Initial value emitted before the first composition completes.
  * @param dep1 First upstream reducer dependency declared via [dataOf] or [lookupOf].
  * @param reduce The reducer Composable function implementation.
  * @return a [Reducer.Factory] creating [Reducer]s for [DataKey]s of type [K]
  * @see ReducerDependency
  */
 public fun <K : DataKey<S>, S : Any, A : Any> reducerFactory(
-    initialValue: S,
     dep1: ReducerDependency<A>,
     reduce: @Composable (key: K, A) -> S,
-): Reducer.Factory<K, S> = createReducerFactory(initialValue) { key -> reduce(key, dep1.resolve()) }
+): Reducer.Factory<K, S> = createReducerFactory { key -> reduce(key, dep1.resolve()) }
 
 /**
  * Creates a [Reducer.Factory] for a [DataKey] of type [K] with 2 upstream [ReducerDependency]
  * inputs.
  *
- * @param initialValue Initial value emitted before the first composition completes.
  * @param dep1 First upstream reducer dependency declared via [dataOf] or [lookupOf].
  * @param dep2 Second upstream reducer dependency declared via [dataOf] or [lookupOf].
  * @param reduce The reducer Composable function implementation.
@@ -59,18 +54,17 @@ public fun <K : DataKey<S>, S : Any, A : Any> reducerFactory(
  * @see ReducerDependency
  */
 public fun <K : DataKey<S>, S : Any, A : Any, B : Any> reducerFactory(
-    initialValue: S,
     dep1: ReducerDependency<A>,
     dep2: ReducerDependency<B>,
     reduce: @Composable (key: K, A, B) -> S,
-): Reducer.Factory<K, S> =
-    createReducerFactory(initialValue) { key -> reduce(key, dep1.resolve(), dep2.resolve()) }
+): Reducer.Factory<K, S> = createReducerFactory { key ->
+    reduce(key, dep1.resolve(), dep2.resolve())
+}
 
 /**
  * Creates a [Reducer.Factory] for a [DataKey] of type [K] with 3 upstream [ReducerDependency]
  * inputs.
  *
- * @param initialValue Initial value emitted before the first composition completes.
  * @param dep1 First upstream reducer dependency declared via [dataOf] or [lookupOf].
  * @param dep2 Second upstream reducer dependency declared via [dataOf] or [lookupOf].
  * @param dep3 Third upstream reducer dependency declared via [dataOf] or [lookupOf].
@@ -79,21 +73,18 @@ public fun <K : DataKey<S>, S : Any, A : Any, B : Any> reducerFactory(
  * @see ReducerDependency
  */
 public fun <K : DataKey<S>, S : Any, A : Any, B : Any, C : Any> reducerFactory(
-    initialValue: S,
     dep1: ReducerDependency<A>,
     dep2: ReducerDependency<B>,
     dep3: ReducerDependency<C>,
     reduce: @Composable (key: K, A, B, C) -> S,
-): Reducer.Factory<K, S> =
-    createReducerFactory(initialValue) { key ->
-        reduce(key, dep1.resolve(), dep2.resolve(), dep3.resolve())
-    }
+): Reducer.Factory<K, S> = createReducerFactory { key ->
+    reduce(key, dep1.resolve(), dep2.resolve(), dep3.resolve())
+}
 
 /**
  * Creates a [Reducer.Factory] for a [DataKey] of type [K] with 4 upstream [ReducerDependency]
  * inputs.
  *
- * @param initialValue Initial value emitted before the first composition completes.
  * @param dep1 First upstream reducer dependency declared via [dataOf] or [lookupOf].
  * @param dep2 Second upstream reducer dependency declared via [dataOf] or [lookupOf].
  * @param dep3 Third upstream reducer dependency declared via [dataOf] or [lookupOf].
@@ -103,22 +94,19 @@ public fun <K : DataKey<S>, S : Any, A : Any, B : Any, C : Any> reducerFactory(
  * @see ReducerDependency
  */
 public fun <K : DataKey<S>, S : Any, A : Any, B : Any, C : Any, D : Any> reducerFactory(
-    initialValue: S,
     dep1: ReducerDependency<A>,
     dep2: ReducerDependency<B>,
     dep3: ReducerDependency<C>,
     dep4: ReducerDependency<D>,
     reduce: @Composable (key: K, A, B, C, D) -> S,
-): Reducer.Factory<K, S> =
-    createReducerFactory(initialValue) { key ->
-        reduce(key, dep1.resolve(), dep2.resolve(), dep3.resolve(), dep4.resolve())
-    }
+): Reducer.Factory<K, S> = createReducerFactory { key ->
+    reduce(key, dep1.resolve(), dep2.resolve(), dep3.resolve(), dep4.resolve())
+}
 
 /**
  * Creates a [Reducer.Factory] for a [DataKey] of type [K] with 5 upstream [ReducerDependency]
  * inputs.
  *
- * @param initialValue Initial value emitted before the first composition completes.
  * @param dep1 First upstream reducer dependency declared via [dataOf] or [lookupOf].
  * @param dep2 Second upstream reducer dependency declared via [dataOf] or [lookupOf].
  * @param dep3 Third upstream reducer dependency declared via [dataOf] or [lookupOf].
@@ -129,25 +117,20 @@ public fun <K : DataKey<S>, S : Any, A : Any, B : Any, C : Any, D : Any> reducer
  * @see ReducerDependency
  */
 public fun <K : DataKey<S>, S : Any, A : Any, B : Any, C : Any, D : Any, E : Any> reducerFactory(
-    initialValue: S,
     dep1: ReducerDependency<A>,
     dep2: ReducerDependency<B>,
     dep3: ReducerDependency<C>,
     dep4: ReducerDependency<D>,
     dep5: ReducerDependency<E>,
     reduce: @Composable (key: K, A, B, C, D, E) -> S,
-): Reducer.Factory<K, S> =
-    createReducerFactory(initialValue) { key ->
-        reduce(key, dep1.resolve(), dep2.resolve(), dep3.resolve(), dep4.resolve(), dep5.resolve())
-    }
+): Reducer.Factory<K, S> = createReducerFactory { key ->
+    reduce(key, dep1.resolve(), dep2.resolve(), dep3.resolve(), dep4.resolve(), dep5.resolve())
+}
 
 private inline fun <K : DataKey<S>, S : Any> createReducerFactory(
-    initialValue: S,
-    crossinline reduceBlock: @Composable (key: K) -> S,
+    crossinline reduceBlock: @Composable (key: K) -> S
 ): Reducer.Factory<K, S> = Reducer.Factory {
     object : Reducer<K, S> {
-        override val initialValue: S = initialValue
-
         @Composable override fun reduce(key: K): S = reduceBlock(key)
     }
 }

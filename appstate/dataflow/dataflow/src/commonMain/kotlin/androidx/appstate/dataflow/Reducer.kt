@@ -28,9 +28,6 @@ import androidx.compose.runtime.Composable
  */
 public interface Reducer<in K : DataKey<*>, out S : Any> {
 
-    // TODO: Remove once transform also removes the need for initial value
-    public val initialValue: S
-
     /** Composable function that computes the latest data for [key]. */
     @Composable public fun reduce(key: K): S
 

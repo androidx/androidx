@@ -25,21 +25,26 @@ import androidx.compose.runtime.remember
 /**
  * Subscribes to data of type [S] for [key] and provides it to [content].
  *
- * Recomposes [content] whenever the reducer for [key] in this [DataflowRegistry] produces new data.
+ * If the reducer for [key] is not yet active, [content] immediately receives [initialValue] while
+ * the reducer's first composition runs asynchronously on this [DataflowRegistry]'s
+ * `CoroutineContext`. If the reducer is already active, [content] receives its current value
+ * immediately and [initialValue] is ignored.
  *
+ * Recomposes [content] whenever the reducer for [key] in this [DataflowRegistry] produces new data.
  * Automatically disposes the subscription when this composable leaves the composition.
  *
- * [S] - the type of data produced for [key]
- *
+ * @param S the type of data produced for [key]
  * @param key [DataKey] identifying the data in this [DataflowRegistry]
+ * @param initialValue initial value if no value has been calculated within the registry.
  * @param content composable called with the latest [S] data
  */
 @Composable
 public fun <S : Any> DataflowRegistry.UiContent(
     key: DataKey<S>,
+    initialValue: S,
     content: @Composable (data: S) -> Unit,
 ) {
-    val disposableState = remember(key, this) { getState(key) }
+    val disposableState = remember(key, this) { getState(key, initialValue) }
     DisposableEffect(disposableState) {
         onDispose {
             disposableState.dispose()

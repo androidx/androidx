@@ -19,6 +19,8 @@ package androidx.appstate.dataflow.ui
 import androidx.appstate.dataflow.DataKey
 import androidx.appstate.dataflow.DataflowRegistry
 import androidx.appstate.dataflow.Reducer
+import androidx.appstate.dataflow.dsl.dataOf
+import androidx.appstate.dataflow.dsl.reducerFactory
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
@@ -30,6 +32,7 @@ import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.kruth.assertThat
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import kotlin.reflect.KClass
+import kotlinx.coroutines.Dispatchers
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -44,17 +47,20 @@ class UiContentTest {
         var sourceCount by mutableIntStateOf(1)
         val registry = createTestRegistry(TestData.Companion::class) { TestData(sourceCount) }
 
-        var latestData: TestData? = null
+        val observedData = mutableListOf<TestData>()
         composeTestRule.setContent {
-            registry.UiContent(TestData) { data -> latestData = data }
+            registry.UiContent(TestData, initialValue = TestData(0)) { data ->
+                observedData.add(data)
+            }
         }
 
         composeTestRule.waitForIdle()
-        assertThat(latestData).isEqualTo(TestData(1))
+        assertThat(observedData.first()).isEqualTo(TestData(0))
+        assertThat(observedData.last()).isEqualTo(TestData(1))
 
         sourceCount = 42
         composeTestRule.waitForIdle()
-        assertThat(latestData).isEqualTo(TestData(42))
+        assertThat(observedData.last()).isEqualTo(TestData(42))
 
         registry.dispose()
     }
@@ -75,7 +81,9 @@ class UiContentTest {
         var currentInput by mutableIntStateOf(10)
         var latestData: TestData? = null
         composeTestRule.setContent {
-            registry.UiContent(InputTestKey(currentInput)) { data -> latestData = data }
+            registry.UiContent(InputTestKey(currentInput), initialValue = TestData(0)) { data ->
+                latestData = data
+            }
         }
 
         composeTestRule.waitForIdle()
@@ -106,7 +114,9 @@ class UiContentTest {
         var latestData: TestData? = null
         composeTestRule.setContent {
             if (showContent) {
-                registry.UiContent(key = TestData) { data -> latestData = data }
+                registry.UiContent(key = TestData, initialValue = TestData(0)) { data ->
+                    latestData = data
+                }
             }
         }
 
@@ -121,9 +131,34 @@ class UiContentTest {
         registry.dispose()
     }
 
+    @Test
+    fun getInitialValueAndRecomposesFromUpstreamReducer() {
+        val registry =
+            DataflowRegistry(
+                coroutineContext = Dispatchers.Default,
+                reducerFactories =
+                    mapOf(
+                        UpstreamKey::class to reducerFactory { _: UpstreamKey -> 21 },
+                        TestData.Companion::class to
+                            reducerFactory(dataOf(UpstreamKey)) { _: TestData.Companion, value ->
+                                TestData(value * 2)
+                            },
+                    ),
+            )
+
+        var latestData: TestData? = null
+        composeTestRule.setContent {
+            registry.UiContent(TestData, initialValue = TestData(-1)) { data -> latestData = data }
+        }
+
+        composeTestRule.waitUntil { latestData == TestData(42) }
+        assertThat(latestData).isEqualTo(TestData(42))
+
+        registry.dispose()
+    }
+
     private fun <K : DataKey<TestData>> createTestRegistry(
         keyClass: KClass<K>,
-        initialValue: TestData = TestData(0),
         reduce: @Composable (K) -> TestData,
     ): DataflowRegistry =
         DataflowRegistry(
@@ -133,13 +168,13 @@ class UiContentTest {
                     keyClass to
                         Reducer.Factory {
                             object : Reducer<K, TestData> {
-                                override val initialValue = initialValue
-
                                 @Composable override fun reduce(key: K): TestData = reduce(key)
                             }
                         }
                 ),
         )
+
+    private data object UpstreamKey : DataKey<Int>
 
     private data class TestData(val count: Int) {
         companion object : DataKey<TestData>
