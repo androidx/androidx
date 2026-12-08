@@ -39,10 +39,10 @@ import androidx.compose.ui.graphics.Color
  */
 @Immutable
 public class Colors(
-    public val primary: Color = Color(0xFF9BBFFF),
+    public val primary: Color = Color(0xFF79ACFE),
     public val secondary: Color = Color(0xFF4C88E9),
-    public val positive: Color = Color(0xFF63FEA8),
-    public val negative: Color = Color(0xFFFFA7A0),
+    public val positive: Color = Color(0xFF58FFA5),
+    public val negative: Color = Color(0xFFFF8981),
     public val background: Color = Color.Black,
     public val surface: Color = Color(0xFF303030),
 ) {
