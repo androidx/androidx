@@ -1067,7 +1067,7 @@ class ProfileTranscoder {
      * @param apkName name of APK to generate key for
      * @param dexName name of dex file, or input string if original profile dex key matched ".*\
      *                .apk"
-     * @param version version array from {@see ProfileVersion}
+     * @param version version array from {@link ProfileVersion}
      * @return correctly formatted dex key for this API version
      */
     private static @NonNull String generateDexKey(

@@ -28,11 +28,10 @@ import androidx.work.impl.utils.taskexecutor.TaskExecutor
 public class BatteryNotLowTracker(context: Context, taskExecutor: TaskExecutor) :
     BroadcastReceiverConstraintTracker<Boolean>(context, taskExecutor) {
     /**
-     * Based on BatteryService#shouldSendBatteryLowLocked(), but this ignores the previous plugged
-     * state - cannot guarantee the last plugged state because this isn't always tracking.
-     *
-     * {@see
-     * https://android.googlesource.com/platform/frameworks/base/+/oreo-release/services/core/java/com/android/server/BatteryService.java#268}
+     * Based on
+     * [BatteryService#shouldSendBatteryLowLocked()](https://android.googlesource.com/platform/frameworks/base/+/oreo-release/services/core/java/com/android/server/BatteryService.java#268),
+     * but this ignores the previous plugged state - cannot guarantee the last plugged state because
+     * this isn't always tracking.
      */
     override fun readSystemState(): Boolean {
         val intentFilter = IntentFilter(Intent.ACTION_BATTERY_CHANGED)
@@ -75,7 +74,7 @@ public class BatteryNotLowTracker(context: Context, taskExecutor: TaskExecutor) 
 private val TAG = Logger.tagWithPrefix("BatteryNotLowTracker")
 
 /**
- * {@see
- * https://android.googlesource.com/platform/frameworks/base/+/oreo-release/core/res/res/values/config.xml#986}
+ * See
+ * [config_lowBatteryWarningLevel](https://android.googlesource.com/platform/frameworks/base/+/oreo-release/core/res/res/values/config.xml#986)
  */
 internal const val BATTERY_LOW_THRESHOLD = 0.15f

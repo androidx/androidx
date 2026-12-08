@@ -309,7 +309,7 @@ public class TrustedWebActivityIntentBuilder {
      *
      * Web applications can declare a "display_override" list to specify the preferred order of
      * display modes. This is useful for more advanced display modes that may have limited browser
-     * support ({@see https://wicg.github.io/manifest-incubations/#display_override-member}). The
+     * support (see <a href="https://wicg.github.io/manifest-incubations/#display_override-member">display_override member</a>). The
      * browser will use the first display mode in the list that it supports, and fall back to the
      * `display` manifest field if none are supported.
      *

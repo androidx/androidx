@@ -287,7 +287,7 @@ public class CustomTabsClient {
      * Creates a new pending session with an optional callback. This session can be converted to
      * a standard session using {@link #attachSession} after connection.
      *
-     * {@see PendingSession}
+     * @see androidx.browser.customtabs.CustomTabsSession.PendingSession
      */
     public static CustomTabsSession.@NonNull PendingSession newPendingSession(
             @NonNull Context context, final @Nullable CustomTabsCallback callback, int id) {

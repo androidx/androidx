@@ -3690,7 +3690,7 @@ public class AccessibilityNodeInfoCompat {
      * <p>
      * Note that character locations returned are modified by changes in display magnification.
      *
-     * {@see android.view.accessibility.AccessibilityNodeInfo#refreshWithExtraData(String, Bundle)}
+     * @see android.view.accessibility.AccessibilityNodeInfo#refreshWithExtraData(String, Bundle)
      */
     @SuppressWarnings("ActionValue")
     public static final String EXTRA_DATA_TEXT_CHARACTER_LOCATION_KEY =
@@ -3720,7 +3720,7 @@ public class AccessibilityNodeInfoCompat {
      * Note that character locations in window bounds are not modified by
      * changes in display magnification.
      *
-     * {@see android.view.accessibility.AccessibilityNodeInfo#refreshWithExtraData(String, Bundle)}
+     * @see android.view.accessibility.AccessibilityNodeInfo#refreshWithExtraData(String, Bundle)
      */
     @SuppressWarnings("ActionValue")
     public static final String EXTRA_DATA_TEXT_CHARACTER_LOCATION_IN_WINDOW_KEY =

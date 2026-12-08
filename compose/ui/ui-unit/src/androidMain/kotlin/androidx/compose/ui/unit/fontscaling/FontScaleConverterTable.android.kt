@@ -24,7 +24,7 @@ import kotlin.math.sign
  * A lookup table for non-linear font scaling. Converts font sizes given in "sp" dimensions to a
  * "dp" dimension according to a non-linear curve by interpolating values in a lookup table.
  *
- * {@see FontScaleConverter}
+ * @see FontScaleConverter
  */
 // TODO(b/294384826): move these into core:core when the FontScaleConverter APIs are available.
 //  These are temporary shims until core and platform are in a stable state.

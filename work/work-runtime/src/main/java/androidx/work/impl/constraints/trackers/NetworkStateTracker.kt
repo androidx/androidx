@@ -41,8 +41,9 @@ import androidx.work.impl.utils.taskexecutor.TaskExecutor
  * For API 23 and below: Network state is tracked using a [android.content.BroadcastReceiver]. Much
  * less efficient than tracking with [NetworkCallback]s and [ConnectivityManager].
  *
- * Based on [android.app.job.JobScheduler]'s ConnectivityController on API 26. {@see
- * https://android.googlesource.com/platform/frameworks/base/+/oreo-release/services/core/java/com/android/server/job/controllers/ConnectivityController.java}
+ * Based on [android.app.job.JobScheduler]'s
+ * [ConnectivityController](https://android.googlesource.com/platform/frameworks/base/+/oreo-release/services/core/java/com/android/server/job/controllers/ConnectivityController.java)
+ * on API 26.
  */
 @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
 public fun NetworkStateTracker(

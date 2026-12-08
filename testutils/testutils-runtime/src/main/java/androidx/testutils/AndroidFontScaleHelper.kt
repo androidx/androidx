@@ -59,7 +59,7 @@ object AndroidFontScaleHelper {
     /**
      * Resets the global font scale for all apps to the default via the system Settings
      *
-     * {@see #setSystemFontScale}
+     * @see setSystemFontScale
      */
     fun <A : Activity> resetSystemFontScale(activityScenario: ActivityScenario<A>) {
         // TODO(b/279083734): would use Settings.System.resetToDefaults() if it existed
