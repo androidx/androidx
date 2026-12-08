@@ -12,6 +12,10 @@ package androidx.compose.foundation {
     field public static boolean isPrefetchSchedulerLateFrameDetectionEnabled;
   }
 
+  public sealed nonexhaustive interface AndroidExternalSurfaceHostScope extends androidx.compose.foundation.AndroidExternalSurfaceScope {
+    method @RequiresApi(android.os.Build.VERSION_CODES.R) public void onChildSurfaceHost(kotlin.jvm.functions.Function2<? super androidx.compose.foundation.ChildSurfaceHostScope,? super kotlin.coroutines.Continuation<? super kotlin.Unit>,? extends java.lang.Object?> onHost);
+  }
+
   public interface AndroidExternalSurfaceScope {
     method public void onSurface(kotlin.jvm.functions.Function5<? super androidx.compose.foundation.SurfaceCoroutineScope,? super android.view.Surface,? super java.lang.Integer,? super java.lang.Integer,? super kotlin.coroutines.Continuation<? super kotlin.Unit>,? extends java.lang.Object?> onSurface);
   }
@@ -36,8 +40,8 @@ package androidx.compose.foundation {
   public final class AndroidExternalSurface_androidKt {
     method @KotlinOnly @androidx.compose.runtime.Composable public static void AndroidEmbeddedExternalSurface(optional androidx.compose.ui.Modifier modifier, optional boolean isOpaque, optional androidx.compose.ui.unit.IntSize surfaceSize, optional androidx.compose.ui.graphics.Matrix? transform, kotlin.jvm.functions.Function1<androidx.compose.foundation.AndroidExternalSurfaceScope,kotlin.Unit> onInit);
     method @BytecodeOnly @androidx.compose.runtime.Composable public static void AndroidEmbeddedExternalSurface-sv6N_fY(androidx.compose.ui.Modifier?, boolean, long, float[]?, kotlin.jvm.functions.Function1<? super androidx.compose.foundation.AndroidExternalSurfaceScope!,kotlin.Unit!>, androidx.compose.runtime.Composer?, int, int);
-    method @KotlinOnly @androidx.compose.runtime.Composable public static void AndroidExternalSurface(optional androidx.compose.ui.Modifier modifier, optional boolean isOpaque, optional androidx.compose.ui.unit.IntSize surfaceSize, optional androidx.compose.foundation.AndroidExternalSurfaceZOrder zOrder, optional boolean isSecure, kotlin.jvm.functions.Function1<androidx.compose.foundation.AndroidExternalSurfaceScope,kotlin.Unit> onInit);
-    method @BytecodeOnly @androidx.compose.runtime.Composable public static void AndroidExternalSurface-58FFMhA(androidx.compose.ui.Modifier?, boolean, long, int, boolean, kotlin.jvm.functions.Function1<? super androidx.compose.foundation.AndroidExternalSurfaceScope!,kotlin.Unit!>, androidx.compose.runtime.Composer?, int, int);
+    method @KotlinOnly @androidx.compose.runtime.Composable public static void AndroidExternalSurface(optional androidx.compose.ui.Modifier modifier, optional boolean isOpaque, optional androidx.compose.ui.unit.IntSize surfaceSize, optional androidx.compose.foundation.AndroidExternalSurfaceZOrder zOrder, optional boolean isSecure, kotlin.jvm.functions.Function1<androidx.compose.foundation.AndroidExternalSurfaceHostScope,kotlin.Unit> onInit);
+    method @BytecodeOnly @androidx.compose.runtime.Composable public static void AndroidExternalSurface-58FFMhA(androidx.compose.ui.Modifier?, boolean, long, int, boolean, kotlin.jvm.functions.Function1<? super androidx.compose.foundation.AndroidExternalSurfaceHostScope!,kotlin.Unit!>, androidx.compose.runtime.Composer?, int, int);
   }
 
   public final class AndroidOverscroll_androidKt {
@@ -137,6 +141,19 @@ package androidx.compose.foundation {
   public final class CheckScrollableContainerConstraintsKt {
     method @KotlinOnly public static void checkScrollableContainerConstraints(androidx.compose.ui.unit.Constraints constraints, androidx.compose.foundation.gestures.Orientation orientation);
     method @BytecodeOnly public static void checkScrollableContainerConstraints-K40F9xA(long, androidx.compose.foundation.gestures.Orientation);
+  }
+
+  @RequiresApi(android.os.Build.VERSION_CODES.R) public sealed nonexhaustive interface ChildSurfaceHostScope extends kotlinx.coroutines.CoroutineScope {
+    method @InaccessibleFromKotlin public android.view.Display getDisplay();
+    method @InaccessibleFromKotlin public android.os.IBinder? getHostToken();
+    method @InaccessibleFromKotlin @RequiresApi(android.os.Build.VERSION_CODES.VANILLA_ICE_CREAM) public android.window.InputTransferToken? getInputTransferToken();
+    method @BytecodeOnly public long getSize-YbymL2g();
+    method @MainThread public void onSizeChanged(kotlin.jvm.functions.Function1<? super androidx.compose.ui.unit.IntSize,kotlin.Unit> onSizeChanged);
+    method @MainThread public void setChildSurfacePackage(android.view.SurfaceControlViewHost.SurfacePackage? surfacePackage);
+    property public abstract android.view.Display display;
+    property public abstract android.os.IBinder? hostToken;
+    property @RequiresApi(android.os.Build.VERSION_CODES.VANILLA_ICE_CREAM) public abstract android.window.InputTransferToken? inputTransferToken;
+    property public abstract androidx.compose.ui.unit.IntSize size;
   }
 
   public final class ClickableKt {

@@ -1,0 +1,3 @@
+// Baseline format: 1.0
+RemovedMethod: androidx.compose.foundation.AndroidExternalSurface_androidKt#AndroidExternalSurface(androidx.compose.ui.Modifier, boolean, androidx.compose.ui.unit.IntSize, androidx.compose.foundation.AndroidExternalSurfaceZOrder, boolean, kotlin.jvm.functions.Function1<androidx.compose.foundation.AndroidExternalSurfaceScope,kotlin.Unit>):
+    Source breaking change: Removed method androidx.compose.foundation.AndroidExternalSurface_androidKt.AndroidExternalSurface(androidx.compose.ui.Modifier,boolean,androidx.compose.ui.unit.IntSize,androidx.compose.foundation.AndroidExternalSurfaceZOrder,boolean,kotlin.jvm.functions.Function1<androidx.compose.foundation.AndroidExternalSurfaceScope,kotlin.Unit>)
