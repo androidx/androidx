@@ -69,6 +69,10 @@ internal constructor(
      * session.
      */
     public val exerciseRouteResult: ExerciseRouteResult = ExerciseRouteResult.NoData(),
+    /**
+     * The planned exercise session this workout was based upon. Optional field. Requires
+     * [androidx.health.connect.client.HealthConnectFeatures.FEATURE_PLANNED_EXERCISE].
+     */
     public val plannedExerciseSessionId: String? = null,
     @Suppress("AutoBoxing")
     @get:Suppress("AutoBoxing")

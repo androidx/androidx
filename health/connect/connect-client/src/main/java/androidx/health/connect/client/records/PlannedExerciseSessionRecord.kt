@@ -47,6 +47,7 @@ internal constructor(
     @property:ExerciseSessionRecord.ExerciseTypes public val exerciseType: Int,
     /** The exercise session that completed this planned session. */
     public val completedExerciseSessionId: String?,
+    /** The [PlannedExerciseBlock]s that contain details of this session. */
     public val blocks: List<PlannedExerciseBlock>,
     /** Title of the session. Optional field. */
     public val title: String? = null,

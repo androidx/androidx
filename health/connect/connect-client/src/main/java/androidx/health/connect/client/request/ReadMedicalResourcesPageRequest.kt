@@ -41,7 +41,7 @@ import androidx.health.connect.client.response.ReadMedicalResourcesResponse
  * [FEATURE_PERSONAL_HEALTH_RECORD] as an argument. An [UnsupportedOperationException] would be
  * thrown if the feature is not available.
  *
- * @property pageSize The maximum number of [MedicalResource]s to be read. Default value is
+ * @param pageSize The maximum number of [MedicalResource]s to be read. Default value is
  *   [DEFAULT_PAGE_SIZE]. An [IllegalArgumentException] might be thrown if [pageSize] is deemed as
  *   invalid, such as too large.
  * @property pageToken The token to read the next page, this should be obtained from
