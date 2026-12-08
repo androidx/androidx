@@ -20,7 +20,10 @@ import androidx.appstate.dataflow.concurrent.ReentrantLock
 import androidx.appstate.dataflow.concurrent.withLock
 import androidx.appstate.transform.DisposableState
 import androidx.appstate.transform.RunnableTransformScope
+import androidx.compose.runtime.ProvidableCompositionLocal
 import androidx.compose.runtime.State
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.runtime.withCompositionLocal
 import kotlin.concurrent.Volatile
 import kotlin.coroutines.ContinuationInterceptor
 import kotlin.coroutines.CoroutineContext
@@ -121,8 +124,10 @@ public constructor(
         val reducer = factory.create()
         val state =
             transformScope.launchTransform(reducer.initialValue) {
-                // TODO: Support SavedStateContainer
-                reducer.reduce(key)
+                withCompositionLocal(LocalDataflowRegistry provides this@DataflowRegistry) {
+                    // TODO: Support SavedStateContainer
+                    reducer.reduce(key)
+                }
             }
         return ActiveReducer(reducer, state)
     }
@@ -196,3 +201,8 @@ public constructor(
         }
     }
 }
+
+internal val LocalDataflowRegistry: ProvidableCompositionLocal<DataflowRegistry> =
+    staticCompositionLocalOf {
+        error("No DataflowRegistry provided.")
+    }
