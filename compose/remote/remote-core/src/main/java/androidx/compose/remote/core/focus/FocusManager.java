@@ -39,10 +39,11 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Simple focus manager that traverses a {@link CoreDocument}'s {@link Component} tree in pre-order
- * and moves focus forward ({@link #FOCUS_NEXT}) or backward ({@link #FOCUS_PREVIOUS}) across
- * visible components carrying the {@link PropertyKeys#FOCUSED} property in their {@link
- * PropertyBundleModifierOperation}.
+ * Focus manager that traverses a {@link CoreDocument}'s {@link Component} tree and moves focus
+ * sequentially ({@link #FOCUS_NEXT}, {@link #FOCUS_PREVIOUS}), spatially ({@link #FOCUS_LEFT},
+ * {@link #FOCUS_RIGHT}, {@link #FOCUS_UP}, {@link #FOCUS_DOWN}), or hierarchically ({@link
+ * #FOCUS_ENTER}, {@link #FOCUS_EXIT}) across visible components carrying the {@link
+ * PropertyKeys#FOCUSED} property in their {@link PropertyBundleModifierOperation}.
  *
  * <p>Focus updates are propagated to document expressions and modifiers by overriding the output
  * integer variables of matching {@link PropertyBundleLookupOperation}s via {@link
@@ -62,6 +63,24 @@ public class FocusManager {
 
     /** Move focus backward to the previous focusable component in pre-order (wrapping around). */
     public static final int FOCUS_PREVIOUS = 2;
+
+    /** Move focus spatially to the nearest focusable component to the left. */
+    public static final int FOCUS_LEFT = 3;
+
+    /** Move focus spatially to the nearest focusable component to the right. */
+    public static final int FOCUS_RIGHT = 4;
+
+    /** Move focus spatially to the nearest focusable component above. */
+    public static final int FOCUS_UP = 5;
+
+    /** Move focus spatially to the nearest focusable component below. */
+    public static final int FOCUS_DOWN = 6;
+
+    /** Move focus into the direct focusable children of the currently focused component. */
+    public static final int FOCUS_ENTER = 7;
+
+    /** Move focus out of the currently focused component to its nearest focusable ancestor. */
+    public static final int FOCUS_EXIT = 8;
 
     private final @NonNull CoreDocument mDocument;
     private final @NonNull Map<Component, Integer> mFocusedState = new HashMap<>();
@@ -220,12 +239,15 @@ public class FocusManager {
     }
 
     /**
-     * Moves focus within the document forward ({@link #FOCUS_NEXT}) or backward ({@link
-     * #FOCUS_PREVIOUS}) through visible focusable components in pre-order, wrapping around at the
-     * ends.
+     * Moves focus within the document sequentially ({@link #FOCUS_NEXT}, {@link #FOCUS_PREVIOUS},
+     * wrapping around at the ends), spatially ({@link #FOCUS_LEFT}, {@link #FOCUS_RIGHT}, {@link
+     * #FOCUS_UP}, {@link #FOCUS_DOWN}, without wrapping), or hierarchically ({@link #FOCUS_ENTER},
+     * {@link #FOCUS_EXIT}).
      *
      * @param context evaluation context holding property lookup variable states
-     * @param direction {@link #FOCUS_NEXT} or {@link #FOCUS_PREVIOUS}
+     * @param direction one of {@link #FOCUS_NEXT}, {@link #FOCUS_PREVIOUS}, {@link #FOCUS_LEFT},
+     *     {@link #FOCUS_RIGHT}, {@link #FOCUS_UP}, {@link #FOCUS_DOWN}, {@link #FOCUS_ENTER}, or
+     *     {@link #FOCUS_EXIT}
      * @return {@code true} if focus was updated
      */
     public boolean moveFocus(@NonNull RemoteContext context, int direction) {
@@ -233,17 +255,50 @@ public class FocusManager {
     }
 
     /**
-     * Moves focus within the document forward ({@link #FOCUS_NEXT}) or backward ({@link
-     * #FOCUS_PREVIOUS}) through visible focusable components in pre-order.
+     * Moves focus within the document sequentially ({@link #FOCUS_NEXT}, {@link #FOCUS_PREVIOUS}),
+     * spatially ({@link #FOCUS_LEFT}, {@link #FOCUS_RIGHT}, {@link #FOCUS_UP}, {@link
+     * #FOCUS_DOWN}), or hierarchically ({@link #FOCUS_ENTER}, {@link #FOCUS_EXIT}).
      *
      * @param context evaluation context holding property lookup variable states
-     * @param direction {@link #FOCUS_NEXT} or {@link #FOCUS_PREVIOUS}
-     * @param wrapAround whether to wrap around at the ends; when {@code false}, returns {@code
-     *     false} without changing focus when already at the end in {@code direction}
+     * @param direction one of {@link #FOCUS_NEXT}, {@link #FOCUS_PREVIOUS}, {@link #FOCUS_LEFT},
+     *     {@link #FOCUS_RIGHT}, {@link #FOCUS_UP}, {@link #FOCUS_DOWN}, {@link #FOCUS_ENTER}, or
+     *     {@link #FOCUS_EXIT}
+     * @param wrapAround whether 1D traversal ({@link #FOCUS_NEXT} / {@link #FOCUS_PREVIOUS}) wraps
+     *     around at the ends; ignored for 2D directional and enter/exit moves
      * @return {@code true} if focus was updated
      */
     public boolean moveFocus(@NonNull RemoteContext context, int direction, boolean wrapAround) {
-        if (!mHasPropertyBundles || (direction != FOCUS_NEXT && direction != FOCUS_PREVIOUS)) {
+        return moveFocusInternal(context, direction, wrapAround, /* sourceBounds= */ null);
+    }
+
+    /**
+     * Moves focus within the document using an optional {@code sourceBounds} origin rectangle
+     * {@code [left, top, right, bottom]} in document coordinates for 2D directional search (for
+     * example, when focus enters the document from an adjacent host view).
+     *
+     * @param context evaluation context holding property lookup variable states
+     * @param direction one of {@link #FOCUS_NEXT}, {@link #FOCUS_PREVIOUS}, {@link #FOCUS_LEFT},
+     *     {@link #FOCUS_RIGHT}, {@link #FOCUS_UP}, {@link #FOCUS_DOWN}, {@link #FOCUS_ENTER}, or
+     *     {@link #FOCUS_EXIT}
+     * @param sourceBounds optional origin rect {@code [left, top, right, bottom]} in document root
+     *     coordinates; ignored for 1D and enter/exit directions
+     * @return {@code true} if focus was updated
+     */
+    public boolean moveFocus(
+            @NonNull RemoteContext context, int direction, float @Nullable [] sourceBounds) {
+        return moveFocusInternal(context, direction, /* wrapAround= */ true, sourceBounds);
+    }
+
+    private boolean moveFocusInternal(
+            @NonNull RemoteContext context,
+            int direction,
+            boolean wrapAround,
+            float @Nullable [] sourceBounds) {
+        boolean is1d = OneDimensionalFocusSearch.isSupportedDirection(direction);
+        boolean is2d = TwoDimensionalFocusSearch.isSupportedDirection(direction);
+        boolean isEnter = direction == FOCUS_ENTER;
+        boolean isExit = direction == FOCUS_EXIT;
+        if (!mHasPropertyBundles || (!is1d && !is2d && !isEnter && !isExit)) {
             return false;
         }
         RootLayoutComponent root = mDocument.getRootLayoutComponent();
@@ -268,35 +323,37 @@ public class FocusManager {
                 break;
             }
         }
+        Component currentComponent =
+                currentIndex != -1 ? focusableComponents.get(currentIndex) : null;
 
-        int count = focusableComponents.size();
-        int nextIndex;
-        if (direction == FOCUS_NEXT) {
-            if (currentIndex == -1) {
-                nextIndex = 0;
-            } else if (currentIndex + 1 < count) {
-                nextIndex = currentIndex + 1;
-            } else if (wrapAround) {
-                nextIndex = 0;
-            } else {
-                return false;
-            }
+        Component nextComponent;
+        if (isEnter) {
+            Component container = currentComponent != null ? currentComponent : root;
+            nextComponent = TwoDimensionalFocusSearch.findChildForFocusEnter(context, container);
+        } else if (isExit) {
+            nextComponent =
+                    currentComponent != null
+                            ? findFocusableAncestor(context, currentComponent)
+                            : null;
+        } else if (is2d) {
+            nextComponent =
+                    TwoDimensionalFocusSearch.findNextComponent(
+                            context, root, currentComponent, direction, sourceBounds);
         } else {
-            if (currentIndex == -1) {
-                nextIndex = count - 1;
-            } else if (currentIndex - 1 >= 0) {
-                nextIndex = currentIndex - 1;
-            } else if (wrapAround) {
-                nextIndex = count - 1;
-            } else {
-                return false;
-            }
+            int nextIndex =
+                    OneDimensionalFocusSearch.findNextIndex(
+                            focusableComponents, currentIndex, direction, wrapAround);
+            nextComponent = nextIndex != -1 ? focusableComponents.get(nextIndex) : null;
+        }
+        if (nextComponent == null) {
+            return false;
         }
 
+        int count = focusableComponents.size();
         for (int i = 0; i < count; i++) {
             Component component = focusableComponents.get(i);
             List<PropertyBundleLookupOperation> compLookups = focusedLookups.get(component);
-            if (i == nextIndex) {
+            if (component == nextComponent) {
                 setComponentFocused(context, component, FOCUSED_TRUE, compLookups);
             } else if (isComponentFocused(context, component, compLookups)) {
                 setComponentFocused(context, component, FOCUSED_FALSE, compLookups);
@@ -369,7 +426,7 @@ public class FocusManager {
         return target;
     }
 
-    private static boolean getComponentBounds(
+    static boolean getComponentBounds(
             @NonNull Component component, float @NonNull [] outBounds) {
         float width = component.getWidth();
         float height = component.getHeight();
@@ -424,6 +481,50 @@ public class FocusManager {
             }
         }
         return false;
+    }
+
+    static @Nullable Component findFocusableAncestor(
+            @NonNull RemoteContext context, @NonNull Component component) {
+        Component ancestor = component.getParent();
+        while (ancestor != null) {
+            if (Component.Visibility.isVisible(ancestor.getMeasureVisibility(context))
+                    && hasFocusedProperty(ancestor)) {
+                return ancestor;
+            }
+            ancestor = ancestor.getParent();
+        }
+        return null;
+    }
+
+    static void collectDirectFocusableChildren(
+            @NonNull RemoteContext context,
+            @NonNull Component container,
+            @NonNull List<Component> out) {
+        if (container instanceof LayoutComponent) {
+            for (Component child : ((LayoutComponent) container).getChildrenComponents()) {
+                collectDirectFocusableSubtree(context, child, out);
+            }
+        } else {
+            for (Operation op : container.getList()) {
+                if (op instanceof Component) {
+                    collectDirectFocusableSubtree(context, (Component) op, out);
+                }
+            }
+        }
+    }
+
+    private static void collectDirectFocusableSubtree(
+            @NonNull RemoteContext context,
+            @NonNull Component component,
+            @NonNull List<Component> out) {
+        if (!Component.Visibility.isVisible(component.getMeasureVisibility(context))) {
+            return;
+        }
+        if (hasFocusedProperty(component)) {
+            out.add(component);
+            return;
+        }
+        collectDirectFocusableChildren(context, component, out);
     }
 
     private static void collectFocusableComponents(

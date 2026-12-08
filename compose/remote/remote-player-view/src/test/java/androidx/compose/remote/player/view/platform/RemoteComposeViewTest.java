@@ -264,53 +264,12 @@ public class RemoteComposeViewTest {
     }
 
     @Test
-    public void shiftTabKey_movesFocusBackwardAndArrowKeysAreIgnored() {
+    public void shiftTabKey_movesFocusBackwardAndIgnoresModifiedKeys() {
         Context context = ApplicationProvider.getApplicationContext();
         RemoteComposeView view = new RemoteComposeView(context);
 
-        RemoteComposeWriterAndroid writer =
-                new RemoteComposeWriterAndroid(
-                        new AndroidxRcPlatformServices(),
-                        CoreDocument.DOCUMENT_API_LEVEL,
-                        RemoteComposeWriter.hTag(Header.DOC_WIDTH, 300),
-                        RemoteComposeWriter.hTag(Header.DOC_HEIGHT, 300),
-                        RemoteComposeWriter.hTag(Header.DOC_CONTENT_DESCRIPTION, "TabFocusTest"),
-                        RemoteComposeWriter.hTag(
-                                Header.DOC_PROFILES,
-                                RcProfiles.PROFILE_ANDROIDX | RcProfiles.PROFILE_EXPERIMENTAL));
         int[] lookups = new int[4];
-        writer.root(() ->
-                writer.column(
-                        new RecordingModifier().fillMaxSize().padding(10).spacedBy(10f),
-                        ColumnLayout.START,
-                        ColumnLayout.TOP,
-                        () -> {
-                            for (int row = 0; row < 2; row++) {
-                                final int rowIndex = row;
-                                writer.row(
-                                        new RecordingModifier().fillMaxWidth().spacedBy(10f),
-                                        RowLayout.START,
-                                        RowLayout.TOP,
-                                        () -> {
-                                            for (int col = 0; col < 2; col++) {
-                                                int idx = rowIndex * 2 + col;
-                                                int initial =
-                                                        idx == 0
-                                                                ? FocusManager.FOCUSED_TRUE
-                                                                : FocusManager.FOCUSED_FALSE;
-                                                addFocusableBox(
-                                                        writer,
-                                                        new RecordingModifier()
-                                                                .horizontalWeight(1f)
-                                                                .height(100),
-                                                        idx + 1,
-                                                        initial,
-                                                        lookups,
-                                                        idx);
-                                            }
-                                        });
-                            }
-                        }));
+        RemoteComposeWriterAndroid writer = createGridWriter(2, 2, 0, lookups);
 
         view.setDocument(new RemoteDocument(writer.encodeToByteArray()));
         view.layout(0, 0, 300, 300);
@@ -325,22 +284,7 @@ public class RemoteComposeViewTest {
         assertThat(rect0.width()).isGreaterThan(0);
         assertThat(rect0.height()).isGreaterThan(0);
 
-        // Arrow keys are ignored and do not alter focus
-        for (int arrowKey :
-                new int[] {
-                    KeyEvent.KEYCODE_DPAD_LEFT,
-                    KeyEvent.KEYCODE_DPAD_RIGHT,
-                    KeyEvent.KEYCODE_DPAD_UP,
-                    KeyEvent.KEYCODE_DPAD_DOWN,
-                }) {
-            assertThat(view.dispatchKeyEvent(new KeyEvent(KeyEvent.ACTION_DOWN, arrowKey)))
-                    .isFalse();
-            assertThat(view.dispatchKeyEvent(new KeyEvent(KeyEvent.ACTION_UP, arrowKey)))
-                    .isFalse();
-        }
-        assertFocusedOnly(rc, lookups, 0);
-
-        // Modified TAB (Ctrl+TAB) is ignored
+        // Modified TAB (Ctrl+TAB) and modified arrow keys (Ctrl+DPAD_RIGHT) are ignored
         KeyEvent ctrlTab =
                 new KeyEvent(
                         0L,
@@ -349,7 +293,16 @@ public class RemoteComposeViewTest {
                         KeyEvent.KEYCODE_TAB,
                         0,
                         KeyEvent.META_CTRL_ON);
+        KeyEvent ctrlRight =
+                new KeyEvent(
+                        0L,
+                        0L,
+                        KeyEvent.ACTION_DOWN,
+                        KeyEvent.KEYCODE_DPAD_RIGHT,
+                        0,
+                        KeyEvent.META_CTRL_ON);
         assertThat(view.dispatchKeyEvent(ctrlTab)).isFalse();
+        assertThat(view.dispatchKeyEvent(ctrlRight)).isFalse();
         assertFocusedOnly(rc, lookups, 0);
 
         // TAB advances 0 -> 1 and updates getFocusedRect
@@ -390,6 +343,281 @@ public class RemoteComposeViewTest {
         view.getFocusedRect(rect3);
         assertThat(rect3.top).isGreaterThan(rect1.bottom);
         assertThat(rect3.left).isEqualTo(rect1.left);
+    }
+
+    @Test
+    public void arrowKeys_moveFocusSpatiallyAndStopAtEdges() {
+        Context context = ApplicationProvider.getApplicationContext();
+        RemoteComposeView view = new RemoteComposeView(context);
+
+        int[] lookups = new int[4];
+        RemoteComposeWriterAndroid writer = createGridWriter(2, 2, 0, lookups);
+
+        view.setDocument(new RemoteDocument(writer.encodeToByteArray()));
+        view.layout(0, 0, 300, 300);
+        Canvas canvas = new Canvas(Bitmap.createBitmap(300, 300, Bitmap.Config.ARGB_8888));
+        view.onDraw(canvas);
+
+        RemoteContext rc = view.getRemoteContext();
+        assertFocusedOnly(rc, lookups, 0);
+
+        // Left / Up at top-left edge return false and do not wrap.
+        assertThat(
+                        view.dispatchKeyEvent(
+                                new KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_DPAD_LEFT)))
+                .isFalse();
+        assertThat(
+                        view.dispatchKeyEvent(
+                                new KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_DPAD_UP)))
+                .isFalse();
+        assertFocusedOnly(rc, lookups, 0);
+
+        // Right moves 0 -> 1, then returns false at right edge.
+        assertThat(
+                        view.dispatchKeyEvent(
+                                new KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_DPAD_RIGHT)))
+                .isTrue();
+        assertThat(
+                        view.dispatchKeyEvent(
+                                new KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_DPAD_RIGHT)))
+                .isFalse();
+        view.onDraw(canvas);
+        assertFocusedOnly(rc, lookups, 1);
+        assertThat(
+                        view.dispatchKeyEvent(
+                                new KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_DPAD_RIGHT)))
+                .isFalse();
+        assertFocusedOnly(rc, lookups, 1);
+
+        // Down moves 1 -> 3, then returns false at bottom edge.
+        assertThat(
+                        view.dispatchKeyEvent(
+                                new KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_DPAD_DOWN)))
+                .isTrue();
+        assertThat(
+                        view.dispatchKeyEvent(
+                                new KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_DPAD_DOWN)))
+                .isFalse();
+        view.onDraw(canvas);
+        assertFocusedOnly(rc, lookups, 3);
+        assertThat(
+                        view.dispatchKeyEvent(
+                                new KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_DPAD_DOWN)))
+                .isFalse();
+        assertFocusedOnly(rc, lookups, 3);
+
+        // Left moves 3 -> 2, Up moves 2 -> 0.
+        assertThat(
+                        view.dispatchKeyEvent(
+                                new KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_DPAD_LEFT)))
+                .isTrue();
+        view.onDraw(canvas);
+        assertFocusedOnly(rc, lookups, 2);
+
+        assertThat(
+                        view.dispatchKeyEvent(
+                                new KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_DPAD_UP)))
+                .isTrue();
+        view.onDraw(canvas);
+        assertFocusedOnly(rc, lookups, 0);
+    }
+
+    @Test
+    public void onFocusChanged_directionalEntryFocusesAlignedComponent() {
+        Context context = ApplicationProvider.getApplicationContext();
+        RemoteComposeView view = new RemoteComposeView(context);
+
+        int[] lookups = new int[4];
+        RemoteComposeWriterAndroid writer = createGridWriter(2, 2, -1, lookups);
+
+        view.setDocument(new RemoteDocument(writer.encodeToByteArray()));
+        view.layout(0, 0, 300, 300);
+        Canvas canvas = new Canvas(Bitmap.createBitmap(300, 300, Bitmap.Config.ARGB_8888));
+        view.onDraw(canvas);
+
+        RemoteContext rc = view.getRemoteContext();
+        assertFocusedOnly(rc, lookups, -1);
+
+        // Entering upward from a sibling below column 0 focuses bottom-left (Box 2).
+        view.onFocusChanged(true, View.FOCUS_UP, new Rect(10, 300, 140, 350));
+        view.onDraw(canvas);
+        assertFocusedOnly(rc, lookups, 2);
+
+        view.onFocusChanged(false, 0, null);
+        view.onDraw(canvas);
+        assertFocusedOnly(rc, lookups, -1);
+
+        // Entering downward from a sibling above column 1 focuses top-right (Box 1).
+        view.onFocusChanged(true, View.FOCUS_DOWN, new Rect(160, -50, 290, 0));
+        view.onDraw(canvas);
+        assertFocusedOnly(rc, lookups, 1);
+
+        view.onFocusChanged(false, 0, null);
+        view.onDraw(canvas);
+        assertFocusedOnly(rc, lookups, -1);
+
+        // Entering leftward with null previouslyFocusedRect focuses bottom-right (Box 3).
+        view.onFocusChanged(true, View.FOCUS_LEFT, null);
+        view.onDraw(canvas);
+        assertFocusedOnly(rc, lookups, 3);
+    }
+
+    @Test
+    public void enterAndEscapeKeys_navigateIntoAndOutOfNestedFocusableBoxes() {
+        Context context = ApplicationProvider.getApplicationContext();
+        RemoteComposeView view = new RemoteComposeView(context);
+
+        // 0: Outer1, 1: Child1A, 2: Child1B, 3: Outer2
+        int[] lookups = new int[4];
+        RemoteComposeWriterAndroid writer =
+                new RemoteComposeWriterAndroid(
+                        new AndroidxRcPlatformServices(),
+                        CoreDocument.DOCUMENT_API_LEVEL,
+                        RemoteComposeWriter.hTag(Header.DOC_WIDTH, 360),
+                        RemoteComposeWriter.hTag(Header.DOC_HEIGHT, 220),
+                        RemoteComposeWriter.hTag(
+                                Header.DOC_CONTENT_DESCRIPTION, "NestedFocusTest"),
+                        RemoteComposeWriter.hTag(
+                                Header.DOC_PROFILES,
+                                RcProfiles.PROFILE_ANDROIDX | RcProfiles.PROFILE_EXPERIMENTAL));
+        writer.root(() ->
+                writer.row(
+                        new RecordingModifier().fillMaxSize().spacedBy(20f),
+                        RowLayout.START,
+                        RowLayout.TOP,
+                        () -> {
+                            writer.box(
+                                    new RecordingModifier()
+                                            .size(200, 200)
+                                            .propertyBundle(
+                                                    1,
+                                                    0,
+                                                    new int[] {PropertyKeys.FOCUSED},
+                                                    new int[] {FocusManager.FOCUSED_TRUE}),
+                                    BoxLayout.START,
+                                    BoxLayout.TOP,
+                                    () -> {
+                                        lookups[0] = lookupFocusedId(writer);
+                                        writer.row(
+                                                new RecordingModifier()
+                                                        .padding(10)
+                                                        .spacedBy(10f),
+                                                RowLayout.START,
+                                                RowLayout.TOP,
+                                                () -> {
+                                                    addFocusableBox(
+                                                            writer,
+                                                            new RecordingModifier().size(80, 80),
+                                                            2,
+                                                            FocusManager.FOCUSED_FALSE,
+                                                            lookups,
+                                                            1);
+                                                    addFocusableBox(
+                                                            writer,
+                                                            new RecordingModifier().size(80, 80),
+                                                            3,
+                                                            FocusManager.FOCUSED_FALSE,
+                                                            lookups,
+                                                            2);
+                                                });
+                                    });
+                            addFocusableBox(
+                                    writer,
+                                    new RecordingModifier().size(120, 200),
+                                    4,
+                                    FocusManager.FOCUSED_FALSE,
+                                    lookups,
+                                    3);
+                        }));
+
+        view.setDocument(new RemoteDocument(writer.encodeToByteArray()));
+        view.layout(0, 0, 360, 220);
+        Canvas canvas = new Canvas(Bitmap.createBitmap(360, 220, Bitmap.Config.ARGB_8888));
+        view.onDraw(canvas);
+
+        RemoteContext rc = view.getRemoteContext();
+        assertFocusedOnly(rc, lookups, 0);
+
+        // Arrow RIGHT from Outer1 moves to sibling Outer2, not into Child1A/Child1B.
+        assertThat(
+                        view.dispatchKeyEvent(
+                                new KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_DPAD_RIGHT)))
+                .isTrue();
+        view.onDraw(canvas);
+        assertFocusedOnly(rc, lookups, 3);
+
+        assertThat(
+                        view.dispatchKeyEvent(
+                                new KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_DPAD_LEFT)))
+                .isTrue();
+        view.onDraw(canvas);
+        assertFocusedOnly(rc, lookups, 0);
+
+        // Esc at top-level Outer1 returns false; modified Enter is ignored.
+        assertThat(
+                        view.dispatchKeyEvent(
+                                new KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_ESCAPE)))
+                .isFalse();
+        KeyEvent ctrlEnter =
+                new KeyEvent(
+                        0L,
+                        0L,
+                        KeyEvent.ACTION_DOWN,
+                        KeyEvent.KEYCODE_ENTER,
+                        0,
+                        KeyEvent.META_CTRL_ON);
+        assertThat(view.dispatchKeyEvent(ctrlEnter)).isFalse();
+        assertFocusedOnly(rc, lookups, 0);
+
+        // Enter enters Outer1 -> Child1A; Enter on leaf Child1A returns false.
+        assertThat(
+                        view.dispatchKeyEvent(
+                                new KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_ENTER)))
+                .isTrue();
+        assertThat(
+                        view.dispatchKeyEvent(
+                                new KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_ENTER)))
+                .isFalse();
+        view.onDraw(canvas);
+        assertFocusedOnly(rc, lookups, 1);
+        assertThat(
+                        view.dispatchKeyEvent(
+                                new KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_ENTER)))
+                .isFalse();
+
+        // Arrow RIGHT moves Child1A -> Child1B; Esc exits Child1B -> Outer1.
+        assertThat(
+                        view.dispatchKeyEvent(
+                                new KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_DPAD_RIGHT)))
+                .isTrue();
+        view.onDraw(canvas);
+        assertFocusedOnly(rc, lookups, 2);
+
+        assertThat(
+                        view.dispatchKeyEvent(
+                                new KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_ESCAPE)))
+                .isTrue();
+        assertThat(
+                        view.dispatchKeyEvent(
+                                new KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_ESCAPE)))
+                .isFalse();
+        view.onDraw(canvas);
+        assertFocusedOnly(rc, lookups, 0);
+
+        // DPAD_CENTER enters Outer1 -> Child1A and BACK exits Child1A -> Outer1.
+        assertThat(
+                        view.dispatchKeyEvent(
+                                new KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_DPAD_CENTER)))
+                .isTrue();
+        view.onDraw(canvas);
+        assertFocusedOnly(rc, lookups, 1);
+
+        assertThat(
+                        view.dispatchKeyEvent(
+                                new KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_BACK)))
+                .isTrue();
+        view.onDraw(canvas);
+        assertFocusedOnly(rc, lookups, 0);
     }
 
     @Test
@@ -564,6 +792,53 @@ public class RemoteComposeViewTest {
         assertThat(view.dispatchKeyEvent(new KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_TAB)))
                 .isFalse();
         assertFocusedOnly(rc, lookups, 1);
+    }
+
+    private static RemoteComposeWriterAndroid createGridWriter(
+            int rows, int cols, int initialFocusedIndex, int[] lookups) {
+        RemoteComposeWriterAndroid writer =
+                new RemoteComposeWriterAndroid(
+                        new AndroidxRcPlatformServices(),
+                        CoreDocument.DOCUMENT_API_LEVEL,
+                        RemoteComposeWriter.hTag(Header.DOC_WIDTH, 300),
+                        RemoteComposeWriter.hTag(Header.DOC_HEIGHT, 300),
+                        RemoteComposeWriter.hTag(Header.DOC_CONTENT_DESCRIPTION, "FocusGridTest"),
+                        RemoteComposeWriter.hTag(
+                                Header.DOC_PROFILES,
+                                RcProfiles.PROFILE_ANDROIDX | RcProfiles.PROFILE_EXPERIMENTAL));
+        writer.root(() ->
+                writer.column(
+                        new RecordingModifier().fillMaxSize().padding(10).spacedBy(10f),
+                        ColumnLayout.START,
+                        ColumnLayout.TOP,
+                        () -> {
+                            for (int row = 0; row < rows; row++) {
+                                final int rowIndex = row;
+                                writer.row(
+                                        new RecordingModifier().fillMaxWidth().spacedBy(10f),
+                                        RowLayout.START,
+                                        RowLayout.TOP,
+                                        () -> {
+                                            for (int col = 0; col < cols; col++) {
+                                                int idx = rowIndex * cols + col;
+                                                int initial =
+                                                        idx == initialFocusedIndex
+                                                                ? FocusManager.FOCUSED_TRUE
+                                                                : FocusManager.FOCUSED_FALSE;
+                                                addFocusableBox(
+                                                        writer,
+                                                        new RecordingModifier()
+                                                                .horizontalWeight(1f)
+                                                                .height(100),
+                                                        idx + 1,
+                                                        initial,
+                                                        lookups,
+                                                        idx);
+                                            }
+                                        });
+                            }
+                        }));
+        return writer;
     }
 
     private static void addFocusableBox(

@@ -1261,17 +1261,20 @@ public class CoreDocument implements Serializable {
 
     public int mProfileMask = 0;
 
-    private boolean finishInflation(
+    private static final int INFLATION_HAS_TOUCH_OPERATIONS = 1;
+    private static final int INFLATION_HAS_PROPERTY_BUNDLES = 1 << 1;
+
+    private int finishInflation(
             @NonNull ArrayList<Operation> operations,
             @Nullable Component parent,
             @Nullable LayoutComponent lastLayout) {
         LayoutComponent currentLastLayout = lastLayout;
-        boolean hasTouchOperations = false;
+        int inflationFlags = 0;
         for (Operation o : operations) {
             if (o instanceof Component) {
                 Component component = (Component) o;
                 component.setParent(parent);
-                hasTouchOperations |=
+                inflationFlags |=
                         finishInflation(
                                 component.getList(),
                                 component,
@@ -1280,16 +1283,17 @@ public class CoreDocument implements Serializable {
                                         : currentLastLayout);
                 component.inflate();
                 if (component.getPropertyBundle() != null) {
-                    mFocusManager.setHasPropertyBundles(true);
+                    inflationFlags |= INFLATION_HAS_PROPERTY_BUNDLES;
                 }
                 if (component instanceof LayoutComponent) {
                     currentLastLayout = (LayoutComponent) component;
                 }
             } else if (o instanceof Container) {
                 if (o instanceof FloatFunctionDefine) {
-                    finishInflation(((Container) o).getList(), null, null);
+                    inflationFlags |= finishInflation(((Container) o).getList(), null, null);
                 } else {
-                    finishInflation(((Container) o).getList(), parent, currentLastLayout);
+                    inflationFlags |=
+                            finishInflation(((Container) o).getList(), parent, currentLastLayout);
                     if (o instanceof CanvasOperations) {
                         ((CanvasOperations) o).setComponent(currentLastLayout);
                     }
@@ -1298,10 +1302,10 @@ public class CoreDocument implements Serializable {
                 ((DrawContent) o).setComponent(currentLastLayout);
             }
             if (o instanceof TouchOperation) {
-                hasTouchOperations = true;
+                inflationFlags |= INFLATION_HAS_TOUCH_OPERATIONS;
             }
         }
-        return hasTouchOperations;
+        return inflationFlags;
     }
 
     /** Load operations from the given buffer */
@@ -1365,9 +1369,11 @@ public class CoreDocument implements Serializable {
         mOperations = nestContainers(mOperations, true);
         mCurrentId = maxId;
         mOperations = expandMacros(mOperations);
+        int inflationFlags = finishInflation(mOperations, null, null);
+        hasTouchOperations |= (inflationFlags & INFLATION_HAS_TOUCH_OPERATIONS) != 0;
+        hasPropertyBundles |= (inflationFlags & INFLATION_HAS_PROPERTY_BUNDLES) != 0;
         mFocusManager.reset();
         mFocusManager.setHasPropertyBundles(hasPropertyBundles);
-        hasTouchOperations |= finishInflation(mOperations, null, null);
         calculateBitmapMemory();
 
         for (Operation op : mOperations) {

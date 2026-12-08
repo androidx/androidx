@@ -922,7 +922,8 @@ public class RemoteComposeView extends FrameLayout
     protected void onFocusChanged(
             boolean gainFocus, int direction, @Nullable Rect previouslyFocusedRect) {
         super.onFocusChanged(gainFocus, direction, previouslyFocusedRect);
-        mFocusSupport.onFocusChanged(getActiveDocument(), mARContext, gainFocus, direction);
+        mFocusSupport.onFocusChanged(
+                getActiveDocument(), mARContext, gainFocus, direction, previouslyFocusedRect);
     }
 
     @Override
@@ -934,11 +935,8 @@ public class RemoteComposeView extends FrameLayout
 
     @Override
     public boolean dispatchKeyEvent(@NonNull KeyEvent event) {
-        int result = mFocusSupport.dispatchKeyEvent(getActiveDocument(), mARContext, event);
-        if (result != FocusSupport.KEY_EVENT_UNHANDLED) {
-            return result == FocusSupport.KEY_EVENT_CONSUMED;
-        }
-        return super.dispatchKeyEvent(event);
+        return mFocusSupport.dispatchKeyEvent(getActiveDocument(), mARContext, event)
+                || super.dispatchKeyEvent(event);
     }
 
     /**
