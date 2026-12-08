@@ -25,10 +25,11 @@ import org.w3c.dom.Element
 import org.xml.sax.InputSource
 
 /**
- * Diagnoses backup rule configurations that omit app data during failed tests.
+ * Diagnoses backup rule configurations and unsuitable transport modes during failed tests.
  *
  * Reads the resolved manifest and XML backup rules passed in the AGP test suite input properties
- * (`backup_rules.xml` and `data_extraction_rules.xml`).
+ * (`backup_rules.xml` and `data_extraction_rules.xml`), and falls back to transport-specific
+ * diagnostics when no backup rule explains the failure.
  */
 internal object BackupRulesChecker {
     private val BACKUP_RULE_INPUT_KEYS =
@@ -76,10 +77,30 @@ internal object BackupRulesChecker {
         val fullBackupContentDoc: Document? = null,
     )
 
+    private data class RuleDiagnosis(val message: String, val excludedRule: XmlRule? = null)
+
+    private sealed interface RestoreCredentialsMatch {
+        object None : RestoreCredentialsMatch
+
+        object Action : RestoreCredentialsMatch
+
+        data class ApiMessage(val tokens: List<String>) : RestoreCredentialsMatch
+
+        data class FallbackMessage(val tokens: List<String>) : RestoreCredentialsMatch
+    }
+
     /**
-     * Diagnoses whether backup rules in [suiteProperties] explain a failure under [transportMode].
+     * Diagnoses whether backup rules in [suiteProperties] or an incompatible [transportMode]
+     * explain a failure.
      *
-     * Returns a human-readable cause string, or null when no backup configuration rule matches.
+     * For post-restore verify failures under [BackupTransportMode.LOCAL], action names and
+     * API-shaped Restore Credentials / Block Store identifiers take precedence over manifest and
+     * XML backup rules (since Google Play services transfers Restore Credentials independently of
+     * `allowBackup` and extraction rules), unless the message match comes solely from an app
+     * storage target or an XML exclude rule's own path. Plain-English phrases like "restore
+     * credentials" are used only as a fallback when no manifest or XML rule matches.
+     *
+     * Returns a human-readable cause string, or null when no known cause matches.
      */
     fun diagnoseLikelyCause(
         suiteProperties: Properties?,
@@ -87,15 +108,63 @@ internal object BackupRulesChecker {
         storages: List<StorageDomain>,
         actionTargets: List<TargetCoordinate>,
         failureMessage: String?,
+        failedActionNames: List<String> = emptyList(),
+        isPostRestoreVerify: Boolean = false,
     ): String? {
-        val config = loadFromSuiteProperties(suiteProperties) ?: return null
-        return diagnoseFromConfig(
-            config = config,
-            transportMode = transportMode,
-            storages = storages,
-            actionTargets = actionTargets,
-            failureMessage = failureMessage,
-        )
+        val config = loadFromSuiteProperties(suiteProperties)
+        val targets = (storages.mapNotNull { targetCoordinateOf(it) } + actionTargets).distinct()
+        val restoreCredentialsMatch =
+            if (transportMode == BackupTransportMode.LOCAL && isPostRestoreVerify) {
+                matchRestoreCredentials(failureMessage, failedActionNames)
+            } else {
+                RestoreCredentialsMatch.None
+            }
+        when (restoreCredentialsMatch) {
+            RestoreCredentialsMatch.None,
+            is RestoreCredentialsMatch.FallbackMessage -> Unit
+            RestoreCredentialsMatch.Action -> return LOCAL_RESTORE_CREDENTIALS_CAUSE
+            is RestoreCredentialsMatch.ApiMessage -> {
+                val matchedExcludeRule = config?.let {
+                    diagnoseXmlRules(
+                            config = it,
+                            transportMode = transportMode,
+                            targets = targets,
+                            failureMessage = failureMessage,
+                        )
+                        ?.excludedRule
+                }
+                val explainedByAppTargetOrExclude =
+                    restoreCredentialsMatch.tokens.all { token ->
+                        targets.any { pathExplainsToken(it.path, token) } ||
+                            (matchedExcludeRule != null &&
+                                pathExplainsToken(matchedExcludeRule.normalizedPath, token))
+                    }
+                if (!explainedByAppTargetOrExclude) {
+                    return LOCAL_RESTORE_CREDENTIALS_CAUSE
+                }
+            }
+        }
+        if (config != null) {
+            diagnoseFromConfig(
+                    config = config,
+                    transportMode = transportMode,
+                    storages = storages,
+                    actionTargets = actionTargets,
+                    failureMessage = failureMessage,
+                )
+                ?.let {
+                    return it
+                }
+        }
+        if (
+            restoreCredentialsMatch is RestoreCredentialsMatch.FallbackMessage &&
+                !restoreCredentialsMatch.tokens.all { token ->
+                    targets.any { pathExplainsToken(it.path, token) }
+                }
+        ) {
+            return LOCAL_RESTORE_CREDENTIALS_CAUSE
+        }
+        return null
     }
 
     internal fun diagnoseFromConfig(
@@ -129,6 +198,18 @@ internal object BackupRulesChecker {
         }
 
         val targets = (storages.mapNotNull { targetCoordinateOf(it) } + actionTargets).distinct()
+        return diagnoseXmlRules(config, transportMode, targets, failureMessage)?.message
+    }
+
+    private fun diagnoseXmlRules(
+        config: ParsedBackupConfig,
+        transportMode: BackupTransportMode?,
+        targets: List<TargetCoordinate>,
+        failureMessage: String?,
+    ): RuleDiagnosis? {
+        val d2dOnApi31PlusTarget =
+            transportMode == BackupTransportMode.DEVICE_TO_DEVICE &&
+                (config.targetSdkVersion != null && config.targetSdkVersion >= 31)
 
         // Android 12+ uses data_extraction_rules when the destination section (<cloud-backup> or
         // <device-transfer>) is present, and falls back to fullBackupContent otherwise.
@@ -175,8 +256,10 @@ internal object BackupRulesChecker {
         }
 
         if (config.fullBackupContentDisabled) {
-            return "AndroidManifest.xml sets android:fullBackupContent=\"false\", which disables " +
-                "full-data backup."
+            return RuleDiagnosis(
+                "AndroidManifest.xml sets android:fullBackupContent=\"false\", which disables " +
+                    "full-data backup."
+            )
         }
 
         val fullBackupDoc = config.fullBackupContentDoc
@@ -285,7 +368,7 @@ internal object BackupRulesChecker {
         targets: List<TargetCoordinate>,
         failureMessage: String?,
         isDataExtraction: Boolean,
-    ): String? {
+    ): RuleDiagnosis? {
         if (
             isDataExtraction &&
                 section.sectionTag == "cloud-backup" &&
@@ -293,8 +376,10 @@ internal object BackupRulesChecker {
                 (transportMode == BackupTransportMode.CLOUD_UNENCRYPTED ||
                     transportMode == BackupTransportMode.LOCAL)
         ) {
-            return "${section.fileName} sets disableIfNoEncryptionCapabilities=\"true\" on " +
-                "<cloud-backup>, which skips backup under $transportMode."
+            return RuleDiagnosis(
+                "${section.fileName} sets disableIfNoEncryptionCapabilities=\"true\" on " +
+                    "<cloud-backup>, which skips backup under $transportMode."
+            )
         }
 
         val scopeSuffix =
@@ -304,8 +389,12 @@ internal object BackupRulesChecker {
             for (target in targets) {
                 val matchingExclude = section.excludes.firstOrNull { ruleMatches(it, target) }
                 if (matchingExclude != null) {
-                    return "${section.fileName} excludes domain=\"${matchingExclude.domain}\" " +
-                        "path=\"${matchingExclude.rawPath}\" $scopeSuffix"
+                    return RuleDiagnosis(
+                        message =
+                            "${section.fileName} excludes domain=\"${matchingExclude.domain}\" " +
+                                "path=\"${matchingExclude.rawPath}\" $scopeSuffix",
+                        excludedRule = matchingExclude,
+                    )
                 }
             }
             if (section.includes.isNotEmpty()) {
@@ -330,14 +419,18 @@ internal object BackupRulesChecker {
                             }
                         if (flagBlocked != null) {
                             val flagsText = flagBlocked.requireFlags.joinToString("|")
-                            return "${section.fileName} requires requireFlags=\"$flagsText\" on " +
-                                "domain=\"${flagBlocked.domain}\" path=\"${flagBlocked.rawPath}\", " +
-                                "which excludes it under ${transportMode ?: "this transport"}."
+                            return RuleDiagnosis(
+                                "${section.fileName} requires requireFlags=\"$flagsText\" on " +
+                                    "domain=\"${flagBlocked.domain}\" path=\"${flagBlocked.rawPath}\", " +
+                                    "which excludes it under ${transportMode ?: "this transport"}."
+                            )
                         }
-                        return "${section.fileName} uses <include> rules " +
-                            (if (isDataExtraction) "for <${section.sectionTag}> "
-                            else "in <full-backup-content> ") +
-                            "that omit domain=\"${target.domain}\" path=\"${target.path}\"."
+                        return RuleDiagnosis(
+                            "${section.fileName} uses <include> rules " +
+                                (if (isDataExtraction) "for <${section.sectionTag}> "
+                                else "in <full-backup-content> ") +
+                                "that omit domain=\"${target.domain}\" path=\"${target.path}\"."
+                        )
                     }
                 }
             }
@@ -347,8 +440,12 @@ internal object BackupRulesChecker {
         if (section.excludes.isNotEmpty() && !failureMessage.isNullOrEmpty()) {
             val hinted = findHintedExclude(section.excludes, failureMessage)
             if (hinted != null) {
-                return "${section.fileName} excludes domain=\"${hinted.domain}\" " +
-                    "path=\"${hinted.rawPath}\" $scopeSuffix"
+                return RuleDiagnosis(
+                    message =
+                        "${section.fileName} excludes domain=\"${hinted.domain}\" " +
+                            "path=\"${hinted.rawPath}\" $scopeSuffix",
+                    excludedRule = hinted,
+                )
             }
         }
 
@@ -364,9 +461,11 @@ internal object BackupRulesChecker {
                     }
             ) {
                 val flagsText = flagBlocked.requireFlags.joinToString("|")
-                return "${section.fileName} requires requireFlags=\"$flagsText\" on " +
-                    "domain=\"${flagBlocked.domain}\" path=\"${flagBlocked.rawPath}\", " +
-                    "which excludes it under ${transportMode ?: "this transport"}."
+                return RuleDiagnosis(
+                    "${section.fileName} requires requireFlags=\"$flagsText\" on " +
+                        "domain=\"${flagBlocked.domain}\" path=\"${flagBlocked.rawPath}\", " +
+                        "which excludes it under ${transportMode ?: "this transport"}."
+                )
             }
         }
 
@@ -649,6 +748,136 @@ internal object BackupRulesChecker {
     private fun containsPathSuffixToken(text: String, pathToken: String): Boolean =
         Regex("""(?<![a-z0-9_.-])${Regex.escape(pathToken)}(?![a-z0-9_/-]|\.[a-z0-9_/-])""")
             .containsMatchIn(text)
+
+    private fun matchRestoreCredentials(
+        failureMessage: String?,
+        failedActionNames: List<String>,
+    ): RestoreCredentialsMatch {
+        if (failedActionNames.isNotEmpty() && failedActionNames.all(::isBuiltInStorageAction)) {
+            return RestoreCredentialsMatch.None
+        }
+        val strippedMessage =
+            failureMessage
+                ?.substringBefore("\nGoogle Play services restore credential logs:")
+                ?.lineSequence()
+                ?.filterNot { STACK_FRAME_LINE.containsMatchIn(it) }
+                ?.joinToString("\n")
+        if (strippedMessage != null) {
+            val lowerMessage = strippedMessage.lowercase(Locale.ROOT)
+            if (EXPLICIT_FAILURE_REASONS.any { it in lowerMessage }) {
+                return RestoreCredentialsMatch.None
+            }
+        }
+        val parsedFlowFailure = strippedMessage?.let(::parseFlowActionFailure)
+        val flowActionName = parsedFlowFailure?.first
+        if (flowActionName != null && flowActionName in BUILT_IN_STORAGE_ACTION_SIMPLE_NAMES) {
+            return RestoreCredentialsMatch.None
+        }
+        val actionSimpleNames =
+            failedActionNames.map { it.substringAfterLast('.').substringAfterLast('$') } +
+                listOfNotNull(flowActionName)
+        if (actionSimpleNames.any { ACTION_RESTORE_CREDENTIAL_INDICATORS.containsMatchIn(it) }) {
+            return RestoreCredentialsMatch.Action
+        }
+        val messageBody =
+            parsedFlowFailure?.second ?: strippedMessage ?: return RestoreCredentialsMatch.None
+        val apiTokens =
+            API_RESTORE_CREDENTIAL_INDICATORS.findAll(messageBody).map { it.value }.toList()
+        if (apiTokens.isNotEmpty()) {
+            return RestoreCredentialsMatch.ApiMessage(apiTokens)
+        }
+        val plainTokens =
+            PLAIN_RESTORE_CREDENTIAL_INDICATORS.findAll(messageBody).map { it.value }.toList()
+        return if (plainTokens.isNotEmpty()) {
+            RestoreCredentialsMatch.FallbackMessage(plainTokens)
+        } else {
+            RestoreCredentialsMatch.None
+        }
+    }
+
+    /**
+     * Splits a `runBackupRestoreFlow` failure formatted as `"<SimpleAction> failed for <Domain>:
+     * <deviceError>"` into `<SimpleAction>` and `<deviceError>` (plus any trailing lines), removing
+     * the serialized [StorageDomain] metadata so populate actions, package names, and storage
+     * arguments do not trigger Restore Credentials detection.
+     */
+    private fun parseFlowActionFailure(message: String): Pair<String, String>? {
+        val firstLineEnd = message.indexOf('\n')
+        val firstLine = if (firstLineEnd >= 0) message.substring(0, firstLineEnd) else message
+        val match = FLOW_ACTION_FAILURE_PREFIX.find(firstLine) ?: return null
+        val actionSimpleName = match.groupValues[1]
+        val openParenIndex = firstLine.indexOf('(', match.range.first)
+        var parenDepth = 0
+        var braceDepth = 0
+        var deviceErrorOnFirstLine = ""
+        for (i in openParenIndex until firstLine.length) {
+            when (firstLine[i]) {
+                '{' -> braceDepth++
+                '}' -> if (braceDepth > 0) braceDepth--
+                '(' -> if (braceDepth == 0) parenDepth++
+                ')' -> {
+                    if (braceDepth == 0) {
+                        parenDepth--
+                        if (parenDepth == 0) {
+                            if (firstLine.startsWith(": ", i + 1)) {
+                                deviceErrorOnFirstLine = firstLine.substring(i + 3)
+                            }
+                            break
+                        }
+                    }
+                }
+            }
+        }
+        val trailingLines = if (firstLineEnd >= 0) message.substring(firstLineEnd + 1) else ""
+        val body =
+            when {
+                deviceErrorOnFirstLine.isNotEmpty() && trailingLines.isNotEmpty() ->
+                    "$deviceErrorOnFirstLine\n$trailingLines"
+                deviceErrorOnFirstLine.isNotEmpty() -> deviceErrorOnFirstLine
+                else -> trailingLines
+            }
+        return actionSimpleName to body
+    }
+
+    private fun isBuiltInStorageAction(actionClassName: String): Boolean =
+        actionClassName.substringAfterLast('.').substringAfterLast('$') in
+            BUILT_IN_STORAGE_ACTION_SIMPLE_NAMES
+
+    private fun pathExplainsToken(normalizedPath: String, token: String): Boolean {
+        val lowerToken = token.lowercase(Locale.ROOT)
+        val fullPath = normalizedPath.lowercase(Locale.ROOT)
+        val leaf = fullPath.substringAfterLast('/')
+        val stem = leaf.substringBeforeLast('.').ifEmpty { leaf }
+        return lowerToken == fullPath || lowerToken == leaf || lowerToken == stem
+    }
+
+    private const val LOCAL_RESTORE_CREDENTIALS_CAUSE =
+        "BackupTransportMode.LOCAL uses AOSP LocalTransport, which never backs up or restores " +
+            "Restore Credentials. Switch to BackupTransportMode.DEVICE_TO_DEVICE or " +
+            "BackupTransportMode.CLOUD_ENCRYPTED."
+
+    private val BUILT_IN_STORAGE_ACTION_SIMPLE_NAMES =
+        setOf("AssertStorageAction", "PopulateStorageAction", "StorageBatchAction")
+
+    private val FLOW_ACTION_FAILURE_PREFIX =
+        Regex(
+            """^([A-Za-z0-9_${'$'}]+) failed for (?:ExcludedData\()?(?:Preference|DataStorePreference|Database|TextFile|BinaryFile|CustomData)\("""
+        )
+
+    private val ACTION_RESTORE_CREDENTIAL_INDICATORS =
+        Regex("""restore[_-]?credential|block[_-]?store""", RegexOption.IGNORE_CASE)
+
+    private val API_RESTORE_CREDENTIAL_INDICATORS =
+        Regex(
+            """(?:(?<![/_.-])|(?<=\.)(?=(?-i:[A-Z])))(?:\b[A-Za-z0-9]*restorecredential[A-Za-z0-9]*\b|\b[A-Za-z0-9]*blockstore[A-Za-z0-9]*\b|\bauth_backup\b)(?![/_-][A-Za-z0-9_])(?!\.[A-Za-z0-9_]+\b(?!\())""",
+            RegexOption.IGNORE_CASE,
+        )
+
+    private val PLAIN_RESTORE_CREDENTIAL_INDICATORS =
+        Regex(
+            """(?<![/_.-])(?:\brestore[ -]credentials?\b|\bblock[ -]store\b)(?![/_-][A-Za-z0-9_])(?!\.[A-Za-z0-9_]+\b(?!\())""",
+            RegexOption.IGNORE_CASE,
+        )
 
     private val STACK_FRAME_LINE = Regex("""^\s*(?:at\s+|\.\.\.\s+\d+\s+more\s*$)""")
 

@@ -186,6 +186,7 @@ internal class TestExecutionCapture(
         val call: String,
         val durationMs: Long,
         val status: String,
+        val actionClassName: String? = null,
         val returnedActionFailureMessage: String? = null,
         val thrownFailure: Throwable? = null,
     )
@@ -438,6 +439,7 @@ internal class TestExecutionCapture(
         name: String,
         controller: BackupRestoreController?,
         call: String,
+        actionClassName: String? = null,
         durationMillisOverride: (() -> Long)? = null,
         actionFailureExtractor: ((T) -> String?)? = null,
         onStepFailed: (() -> Unit)? = null,
@@ -458,6 +460,7 @@ internal class TestExecutionCapture(
                     call = call,
                     durationMs = durationMs,
                     status = TestDetailRecord.STATUS_PASSED,
+                    actionClassName = actionClassName,
                     returnedActionFailureMessage = actionFailureExtractor?.invoke(result),
                 )
                 result
@@ -473,6 +476,7 @@ internal class TestExecutionCapture(
                     call = call,
                     durationMs = durationMs,
                     status = TestDetailRecord.STATUS_FAILED,
+                    actionClassName = actionClassName,
                     thrownFailure = t,
                 )
                 onStepFailed?.invoke()
@@ -489,6 +493,7 @@ internal class TestExecutionCapture(
         call: String,
         durationMs: Long,
         status: String,
+        actionClassName: String? = null,
         returnedActionFailureMessage: String? = null,
         thrownFailure: Throwable? = null,
     ) {
@@ -508,6 +513,7 @@ internal class TestExecutionCapture(
                     call = call,
                     durationMs = durationMs.coerceAtLeast(0L),
                     status = status,
+                    actionClassName = actionClassName,
                     returnedActionFailureMessage = returnedActionFailureMessage,
                     thrownFailure = thrownFailure,
                 )
@@ -712,6 +718,9 @@ internal class TestExecutionCapture(
                 isPostRestoreAssertion || failedStepDraft?.kind in BACKUP_RULE_ELIGIBLE_KINDS
             val isInfrastructureError =
                 (rootFailure as? BackupRestoreException)?.errorCode in INFRASTRUCTURE_ERROR_CODES
+            val failedActionNames = listOfNotNull(failedStepDraft?.actionClassName)
+            val isPostRestoreVerify =
+                isPostRestoreAssertion || failedStepDraft?.kind == StepKind.VERIFY_ACTION
             val likelyCause =
                 if (isBackupRuleEligible && !isInfrastructureError) {
                     BackupRulesChecker.diagnoseLikelyCause(
@@ -720,6 +729,8 @@ internal class TestExecutionCapture(
                         storages = storages,
                         actionTargets = actionTargets,
                         failureMessage = failureMessage,
+                        failedActionNames = failedActionNames,
+                        isPostRestoreVerify = isPostRestoreVerify,
                     )
                 } else {
                     null

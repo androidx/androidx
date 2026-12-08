@@ -2340,6 +2340,365 @@ class BackupReportCaptureTest {
         )
     }
 
+    @Test
+    fun localTransportRestoreCredentialFailureProducesTargetedLikelyCauseForFailingStepOnly() =
+        withSuiteSink { sink ->
+            val expectedLocalHint =
+                "BackupTransportMode.LOCAL uses AOSP LocalTransport, which never backs up or " +
+                    "restores Restore Credentials. Switch to BackupTransportMode.DEVICE_TO_DEVICE " +
+                    "or BackupTransportMode.CLOUD_ENCRYPTED."
+            val extension = BackupRestoreExtension({ sourceDevice.session }, sink)
+            val classCtx = childContext(rootContext, "$CLASS_ID-local-rc", suiteSink = sink)
+            extension.beforeAll(classCtx)
+            val outDir = tempFolder.newFolder("local-rc-out").toPath()
+
+            fun stubLocalFlow(failingActionSubstring: String, errorMessage: String) {
+                stubHealthyDevice(sourceDevice)
+                sourceDevice.onShell { cmd ->
+                    when {
+                        cmd.startsWith("am instrument ") && cmd.contains(failingActionSubstring) ->
+                            shellOutput(
+                                """
+                                INSTRUMENTATION_STATUS: resultJson={"isSuccess":false,"errorMessage":"$errorMessage"}
+                                INSTRUMENTATION_STATUS_CODE: -1
+                                INSTRUMENTATION_CODE: -1
+                                """
+                                    .trimIndent() + "\n"
+                            )
+                        cmd.startsWith("am instrument ") ->
+                            shellOutput(runnerStdout("""{"status":"success"}"""))
+                        cmd == "pm list instrumentation $PACKAGE" ->
+                            shellOutput(
+                                "instrumentation:$PACKAGE.test/${BackupActionWireProtocol.RUNNER_CLASS} " +
+                                    "(target=$PACKAGE)\n"
+                            )
+                        cmd == "pm clear $PACKAGE" -> shellOutput("Success\n")
+                        cmd == "dumpsys package $PACKAGE" ->
+                            shellOutput(packageDump(PACKAGE, stopped = false))
+                        cmd == "dumpsys backup" ->
+                            shellOutput(backupDump(enabled = true, LOCAL_TRANSPORT))
+                        cmd == "date +%s" -> shellOutput("1700000100\n")
+                        cmd.startsWith("logcat ") -> shellOutput("I Backup: healthy\n")
+                        else -> null
+                    }
+                }
+            }
+
+            // 1. Failing Verify step with a Restore Credentials message.
+            stubLocalFlow(
+                failingActionSubstring = "VerifyRestoredSessionAction",
+                errorMessage =
+                    "No restored session found (tier2Outcome=NO_CREDENTIAL_FOUND). Events: " +
+                        "No restore credential available on this device. | " +
+                        "Querying CredentialManager with GetRestoreCredentialOption",
+            )
+            var msgFailure: Throwable? = null
+            val msgCtx =
+                childContext(
+                    classCtx,
+                    "$TEST_ID-local-rc-msg",
+                    failureProvider = { msgFailure },
+                    suiteSink = sink,
+                )
+            extension.beforeEach(msgCtx)
+            val msgController = newController(sourceDevice, apiLevel = 34)
+            extension.track(msgCtx, msgController)
+            msgFailure =
+                assertFailsWith<IOException> {
+                    runBlocking {
+                        msgController
+                            .runOnDevice("com.example.SignInAndCreateRestoreKeyAction")
+                            .getOrThrow()
+                        val backupFile =
+                            msgController.performBackup(BackupTransportMode.LOCAL, outDir)
+                        msgController.clearAppData()
+                        msgController.performRestore(backupFile)
+                        msgController
+                            .runOnDevice("com.example.VerifyRestoredSessionAction")
+                            .getOrThrow()
+                    }
+                }
+            extension.afterEach(msgCtx)
+            assertEquals(expectedLocalHint, sink.recordOf(msgCtx).callout?.likelyCause)
+            val suppressedMessages = msgFailure!!.suppressed.map { it.toString() }
+            assertTrue(
+                suppressedMessages.any {
+                    "Likely cause: BackupTransportMode.LOCAL uses AOSP LocalTransport" in it
+                },
+                "$suppressedMessages",
+            )
+
+            // 2. Failing Verify step whose device action name indicates Restore Credentials, even
+            // with a generic failure message.
+            stubLocalFlow(
+                failingActionSubstring = "VerifyRestoreCredentialAction",
+                errorMessage = "expected non-null value",
+            )
+            var actionNameFailure: Throwable? = null
+            val actionNameCtx =
+                childContext(
+                    classCtx,
+                    "$TEST_ID-local-rc-action",
+                    failureProvider = { actionNameFailure },
+                    suiteSink = sink,
+                )
+            extension.beforeEach(actionNameCtx)
+            val actionNameController = newController(sourceDevice, apiLevel = 34)
+            extension.track(actionNameCtx, actionNameController)
+            actionNameFailure =
+                assertFailsWith<IOException> {
+                    runBlocking {
+                        actionNameController.runOnDevice("com.example.SeedAction").getOrThrow()
+                        val backupFile =
+                            actionNameController.performBackup(BackupTransportMode.LOCAL, outDir)
+                        actionNameController.clearAppData()
+                        actionNameController.performRestore(backupFile)
+                        actionNameController
+                            .runOnDevice("com.example.VerifyRestoreCredentialAction")
+                            .getOrThrow()
+                    }
+                }
+            extension.afterEach(actionNameCtx)
+            assertEquals(expectedLocalHint, sink.recordOf(actionNameCtx).callout?.likelyCause)
+
+            // 3. Unrelated Verify failure in a test that ran a RestoreCredential action in Setup
+            // does NOT blame LOCAL transport.
+            stubLocalFlow(
+                failingActionSubstring = "VerifyUserPrefsAction",
+                errorMessage = "expected user note to match",
+            )
+            var unrelatedFailure: Throwable? = null
+            val unrelatedCtx =
+                childContext(
+                    classCtx,
+                    "$TEST_ID-local-rc-unrelated",
+                    failureProvider = { unrelatedFailure },
+                    suiteSink = sink,
+                )
+            extension.beforeEach(unrelatedCtx)
+            val unrelatedController = newController(sourceDevice, apiLevel = 34)
+            extension.track(unrelatedCtx, unrelatedController)
+            unrelatedFailure =
+                assertFailsWith<IOException> {
+                    runBlocking {
+                        unrelatedController
+                            .runOnDevice("com.example.CreateRestoreCredentialAction")
+                            .getOrThrow()
+                        val backupFile =
+                            unrelatedController.performBackup(BackupTransportMode.LOCAL, outDir)
+                        unrelatedController.clearAppData()
+                        unrelatedController.performRestore(backupFile)
+                        unrelatedController
+                            .runOnDevice("com.example.VerifyUserPrefsAction")
+                            .getOrThrow()
+                    }
+                }
+            extension.afterEach(unrelatedCtx)
+            assertNull(sink.recordOf(unrelatedCtx).callout?.likelyCause)
+
+            // 4. A Setup failure before backup does not blame LOCAL transport.
+            stubLocalFlow(
+                failingActionSubstring = "CreateRestoreCredentialAction",
+                errorMessage = "CreateRestoreCredential failed",
+            )
+            var setupFailure: Throwable? = null
+            val setupCtx =
+                childContext(
+                    classCtx,
+                    "$TEST_ID-local-rc-setup",
+                    failureProvider = { setupFailure },
+                    suiteSink = sink,
+                )
+            extension.beforeEach(setupCtx)
+            val setupController = newController(sourceDevice, apiLevel = 34)
+            extension.track(setupCtx, setupController)
+            setupFailure =
+                assertFailsWith<IOException> {
+                    runBlocking {
+                        setupController
+                            .runOnDevice("com.example.CreateRestoreCredentialAction")
+                            .getOrThrow()
+                    }
+                }
+            extension.afterEach(setupCtx)
+            assertNull(sink.recordOf(setupCtx).callout?.likelyCause)
+
+            // 5. Declarative CustomData flow failing at Verify emits the LOCAL hint when the
+            // verify action indicates Restore Credentials.
+            stubLocalFlow(
+                failingActionSubstring = "BlockStoreVerifyAction",
+                errorMessage = "expected key",
+            )
+            var flowFailure: Throwable? = null
+            val flowCtx =
+                childContext(
+                    classCtx,
+                    "$TEST_ID-local-rc-flow",
+                    failureProvider = { flowFailure },
+                    suiteSink = sink,
+                )
+            extension.beforeEach(flowCtx)
+            val flowController = newController(sourceDevice, apiLevel = 34)
+            extension.track(flowCtx, flowController)
+            flowFailure =
+                assertFailsWith<IOException> {
+                    runBlocking {
+                        flowController.runBackupRestoreFlow(
+                            storage =
+                                StorageDomain.CustomData(
+                                    populateAction = "com.example.SeedAction",
+                                    verifyAction = "com.example.BlockStoreVerifyAction",
+                                ),
+                            outputDir = outDir,
+                            mode = BackupTransportMode.LOCAL,
+                        )
+                    }
+                }
+            extension.afterEach(flowCtx)
+            assertEquals(expectedLocalHint, sink.recordOf(flowCtx).callout?.likelyCause)
+
+            // 6. Mixed Preference + CustomData flow where Preference fails does NOT blame LOCAL
+            // Restore Credentials.
+            stubLocalFlow(
+                failingActionSubstring = BackupRestoreController.ACTION_ASSERT_STORAGE,
+                errorMessage = "expected pref value",
+            )
+            var mixedFlowFailure: Throwable? = null
+            val mixedFlowCtx =
+                childContext(
+                    classCtx,
+                    "$TEST_ID-local-rc-mixed-pref-fail",
+                    failureProvider = { mixedFlowFailure },
+                    suiteSink = sink,
+                )
+            extension.beforeEach(mixedFlowCtx)
+            val mixedFlowController = newController(sourceDevice, apiLevel = 34)
+            extension.track(mixedFlowCtx, mixedFlowController)
+            mixedFlowFailure =
+                assertFailsWith<IOException> {
+                    runBlocking {
+                        mixedFlowController.runBackupRestoreFlow(
+                            storages =
+                                listOf(
+                                    StorageDomain.Preference("prefs", "k", "v"),
+                                    StorageDomain.CustomData(
+                                        populateAction = "com.example.SeedAction",
+                                        verifyAction = "com.example.BlockStoreVerifyAction",
+                                    ),
+                                ),
+                            outputDir = outDir,
+                            mode = BackupTransportMode.LOCAL,
+                        )
+                    }
+                }
+            extension.afterEach(mixedFlowCtx)
+            assertNull(sink.recordOf(mixedFlowCtx).callout?.likelyCause)
+
+            // 7. A VerifyRestoreCredentialAction timeout does NOT blame LOCAL transport.
+            stubLocalFlow(
+                failingActionSubstring = "VerifyRestoreCredentialAction",
+                errorMessage = "Device action timed out after 30s",
+            )
+            var timeoutFailure: Throwable? = null
+            val timeoutCtx =
+                childContext(
+                    classCtx,
+                    "$TEST_ID-local-rc-timeout",
+                    failureProvider = { timeoutFailure },
+                    suiteSink = sink,
+                )
+            extension.beforeEach(timeoutCtx)
+            val timeoutController = newController(sourceDevice, apiLevel = 34)
+            extension.track(timeoutCtx, timeoutController)
+            timeoutFailure =
+                assertFailsWith<IOException> {
+                    runBlocking {
+                        timeoutController.runOnDevice("com.example.SeedAction").getOrThrow()
+                        val backupFile =
+                            timeoutController.performBackup(BackupTransportMode.LOCAL, outDir)
+                        timeoutController.clearAppData()
+                        timeoutController.performRestore(backupFile)
+                        timeoutController
+                            .runOnDevice("com.example.VerifyRestoreCredentialAction")
+                            .getOrThrow()
+                    }
+                }
+            extension.afterEach(timeoutCtx)
+            assertNull(sink.recordOf(timeoutCtx).callout?.likelyCause)
+
+            // 8. Unrelated CustomData verify in a flow whose populateAction/package mentions
+            // Restore Credentials / Block Store does NOT blame LOCAL transport.
+            stubLocalFlow(
+                failingActionSubstring = "VerifyUnrelatedStateAction",
+                errorMessage = "expected 1 but was 0",
+            )
+            var unrelatedFlowFailure: Throwable? = null
+            val unrelatedFlowCtx =
+                childContext(
+                    classCtx,
+                    "$TEST_ID-local-rc-unrelated-custom-flow",
+                    failureProvider = { unrelatedFlowFailure },
+                    suiteSink = sink,
+                )
+            extension.beforeEach(unrelatedFlowCtx)
+            val unrelatedFlowController = newController(sourceDevice, apiLevel = 34)
+            extension.track(unrelatedFlowCtx, unrelatedFlowController)
+            unrelatedFlowFailure =
+                assertFailsWith<IOException> {
+                    runBlocking {
+                        unrelatedFlowController.runBackupRestoreFlow(
+                            storage =
+                                StorageDomain.CustomData(
+                                    populateAction =
+                                        "com.example.blockstore.CreateRestoreCredentialAction",
+                                    verifyAction =
+                                        "com.example.blockstore.VerifyUnrelatedStateAction",
+                                ),
+                            outputDir = outDir,
+                            mode = BackupTransportMode.LOCAL,
+                        )
+                    }
+                }
+            extension.afterEach(unrelatedFlowCtx)
+            assertNull(sink.recordOf(unrelatedFlowCtx).callout?.likelyCause)
+
+            // 9. Preference named block_store with restore_credential_* key failing in a LOCAL
+            // flow does NOT blame LOCAL Restore Credentials.
+            stubLocalFlow(
+                failingActionSubstring = BackupRestoreController.ACTION_ASSERT_STORAGE,
+                errorMessage = "Preference 'restore_credential_key' not found in 'block_store'",
+            )
+            var blockStorePrefFailure: Throwable? = null
+            val blockStorePrefCtx =
+                childContext(
+                    classCtx,
+                    "$TEST_ID-local-rc-blockstore-pref",
+                    failureProvider = { blockStorePrefFailure },
+                    suiteSink = sink,
+                )
+            extension.beforeEach(blockStorePrefCtx)
+            val blockStorePrefController = newController(sourceDevice, apiLevel = 34)
+            extension.track(blockStorePrefCtx, blockStorePrefController)
+            blockStorePrefFailure =
+                assertFailsWith<IOException> {
+                    runBlocking {
+                        blockStorePrefController.runBackupRestoreFlow(
+                            storage =
+                                StorageDomain.Preference(
+                                    "block_store",
+                                    "restore_credential_key",
+                                    "v",
+                                ),
+                            outputDir = outDir,
+                            mode = BackupTransportMode.LOCAL,
+                        )
+                    }
+                }
+            extension.afterEach(blockStorePrefCtx)
+            extension.afterAll(classCtx)
+            assertNull(sink.recordOf(blockStorePrefCtx).callout?.likelyCause)
+        }
+
     @BackupRestoreConfig(applicationId = PACKAGE)
     private class ConstructorInjectedDummyTestClass(val controller: BackupRestoreController)
 

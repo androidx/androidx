@@ -524,6 +524,7 @@ internal class BackupRestoreControllerImpl(
             },
             stepNameProvider = { it.deriveStepPhase(isClearLike = false) },
             callLabel = formatRunOnDeviceCall(actionClassName),
+            actionClassName = actionClassName,
             beforeRun = { it.recordActionArgs(args) },
             actionFailureExtractor = { (it as? BackupActionResult.Failure)?.errorMessage },
         ) {
@@ -1411,6 +1412,7 @@ internal class BackupRestoreControllerImpl(
         kindProvider: (TestExecutionCapture) -> TestExecutionCapture.StepKind,
         stepNameProvider: (TestExecutionCapture) -> String,
         callLabel: String,
+        actionClassName: String? = null,
         beforeRun: ((TestExecutionCapture) -> Unit)? = null,
         afterStepRecorded: ((TestExecutionCapture, T) -> Unit)? = null,
         actionFailureExtractor: ((T) -> String?)? = null,
@@ -1431,6 +1433,7 @@ internal class BackupRestoreControllerImpl(
                 name = stepName,
                 controller = this,
                 call = callLabel,
+                actionClassName = actionClassName,
                 actionFailureExtractor = actionFailureExtractor,
                 block = block,
             )
