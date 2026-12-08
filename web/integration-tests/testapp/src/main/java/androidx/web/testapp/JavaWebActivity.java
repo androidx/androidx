@@ -36,8 +36,6 @@ import org.jspecify.annotations.Nullable;
  */
 public class JavaWebActivity extends ComponentActivity {
 
-    private static final String INITIAL_URL = "https://www.google.com";
-
     private JavaWebViewModel mViewModel;
     private FrameLayout mContainer;
     private WebContentView mWebContentView;
@@ -91,11 +89,6 @@ public class JavaWebActivity extends ComponentActivity {
                             ViewGroup.LayoutParams.MATCH_PARENT
                     )
             );
-        }
-
-        if (!mViewModel.isInitialUrlLoaded()) {
-            mWebContentView.loadUrl(INITIAL_URL);
-            mViewModel.setInitialUrlLoaded(true);
         }
     }
 

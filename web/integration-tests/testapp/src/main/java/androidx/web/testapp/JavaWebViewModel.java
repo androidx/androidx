@@ -29,27 +29,20 @@ import org.jspecify.annotations.Nullable;
  */
 public class JavaWebViewModel extends ViewModel {
 
+    private static final String INITIAL_URL = "https://www.google.com";
+
     private WebContent mWebContent;
-    private boolean mInitialUrlLoaded;
 
     @SuppressWarnings("RestrictedApiAndroidX")
     public JavaWebViewModel() {
         if (WebFeature.isFeatureSupported(WebFeature.WEB_CONTENT)) {
-            mWebContent = new WebContent.Builder().build();
+            mWebContent = new WebContent.Builder().setInitialUrl(INITIAL_URL).build();
         }
     }
 
     @Nullable
     public WebContent getWebContent() {
         return mWebContent;
-    }
-
-    public boolean isInitialUrlLoaded() {
-        return mInitialUrlLoaded;
-    }
-
-    public void setInitialUrlLoaded(boolean loaded) {
-        mInitialUrlLoaded = loaded;
     }
 
     @Override

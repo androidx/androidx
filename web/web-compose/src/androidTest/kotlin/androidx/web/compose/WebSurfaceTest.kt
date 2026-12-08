@@ -2231,6 +2231,20 @@ class WebSurfaceTest {
     }
 
     @Test
+    fun testInitialUrlLoadsWhenSurfaceEntersComposition() {
+        lateinit var bridge: WebViewBridge
+        composeTestRule.setContent {
+            WebSurface(
+                content = retainWebContent(initialUrl = "about:blank"),
+                modifier = Modifier.size(150.dp),
+                bridgeFactory = { WebViewBridge(it).also { b -> bridge = b } },
+            )
+        }
+
+        composeTestRule.runOnIdle { assertEquals("about:blank", bridge.url) }
+    }
+
+    @Test
     fun testRetainWebContentClosesOnCancelledPrecomposition() {
         val subcomposeState = SubcomposeLayoutState()
         var precomposedContent: WebContent? = null

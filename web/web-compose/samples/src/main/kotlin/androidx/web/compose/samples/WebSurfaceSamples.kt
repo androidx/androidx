@@ -22,7 +22,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.web.WebFeature
 import androidx.web.compose.WebSurface
-import androidx.web.compose.WebViewBridge
 import androidx.web.compose.retainWebContent
 
 @Sampled
@@ -32,16 +31,9 @@ fun WebSurfaceSample() {
         WebFeature.isFeatureSupported(WebFeature.WEB_CONTENT) &&
             WebFeature.isFeatureSupported(WebFeature.WEB_SURFACE)
     ) {
-        val webContent = retainWebContent()
+        val webContent = retainWebContent(initialUrl = "https://www.example.com")
         WebSurface(
             content = webContent,
-            bridgeFactory = { context ->
-                WebViewBridge(context).apply {
-                    if (url == null) {
-                        loadUrl("https://www.example.com")
-                    }
-                }
-            },
             modifier = Modifier.fillMaxSize(),
         )
     }

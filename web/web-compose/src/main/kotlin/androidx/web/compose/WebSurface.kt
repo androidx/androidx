@@ -98,6 +98,8 @@ import kotlin.math.hypot
  * Creates and retains a [WebContent] instance across configuration changes and transient
  * compositions, automatically [closing][WebContent.close] it when retired.
  *
+ * @param initialUrl URL the [WebContent] loads as early as it is able to, or `null` to load
+ *   nothing. Only the value from the first composition is used; later changes are ignored.
  * @param block configuration block applied to a [WebContentScope] when creating the [WebContent]
  * @return a retained [WebContent] instance
  * @see WebContent
@@ -110,8 +112,11 @@ import kotlin.math.hypot
     name = WebFeature.WEB_CONTENT,
     enforcement = "androidx.web.WebFeature#isFeatureSupported",
 )
-public fun retainWebContent(block: WebContentScope.() -> Unit = {}): WebContent {
-    return retain { RetainedWebContent(WebContent(block)) }.content
+public fun retainWebContent(
+    initialUrl: String? = null,
+    block: WebContentScope.() -> Unit = {},
+): WebContent {
+    return retain { RetainedWebContent(WebContent(initialUrl, block)) }.content
 }
 
 private class RetainedWebContent(val content: WebContent) : RetainObserver {

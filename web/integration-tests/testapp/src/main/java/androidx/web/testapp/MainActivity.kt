@@ -45,6 +45,8 @@ import androidx.web.compose.WebSurface
 import androidx.web.compose.WebViewBridge
 import androidx.web.compose.retainWebContent
 
+private const val INITIAL_URL = "https://www.google.com"
+
 /**
  * The primary Compose-based Activity demonstrating [WebContent] and [WebSurface] usage. Showcases
  * presenting [WebContent] within Compose via [WebSurface] and retaining [WebContent] instances.
@@ -66,10 +68,10 @@ fun AppContent() {
         return
     }
 
-    val webContent = retainWebContent()
+    val webContent = retainWebContent(initialUrl = INITIAL_URL)
 
-    val urlInputState = rememberTextFieldState("https://www.google.com")
-    var pendingUrl by retain { mutableStateOf<String?>("https://www.google.com") }
+    val urlInputState = rememberTextFieldState(INITIAL_URL)
+    var pendingUrl by retain { mutableStateOf<String?>(null) }
     var showWebView by rememberSaveable { mutableStateOf(true) }
 
     Scaffold(
