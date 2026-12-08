@@ -811,18 +811,25 @@ public abstract class MediaRouteProvider {
                 return mBundle;
             }
 
-            static DynamicRouteDescriptor fromBundle(Bundle bundle) {
+            static @Nullable DynamicRouteDescriptor fromBundle(@Nullable Bundle bundle) {
                 if (bundle == null) {
                     return null;
                 }
-                MediaRouteDescriptor descriptor = MediaRouteDescriptor.fromBundle(
-                        bundle.getBundle(KEY_MEDIA_ROUTE_DESCRIPTOR));
-                int selectionState = bundle.getInt(KEY_SELECTION_STATE, UNSELECTED);
-                boolean isUnselectable = bundle.getBoolean(KEY_IS_UNSELECTABLE, false);
-                boolean isGroupable = bundle.getBoolean(KEY_IS_GROUPABLE, false);
-                boolean isTransferable = bundle.getBoolean(KEY_IS_TRANSFERABLE, false);
-                return new DynamicRouteDescriptor(descriptor, selectionState, isUnselectable,
-                        isGroupable, isTransferable);
+                try {
+                    MediaRouteDescriptor descriptor = MediaRouteDescriptor.fromBundle(
+                            bundle.getBundle(KEY_MEDIA_ROUTE_DESCRIPTOR));
+                    if (descriptor == null) {
+                        return null;
+                    }
+                    int selectionState = bundle.getInt(KEY_SELECTION_STATE, UNSELECTED);
+                    boolean isUnselectable = bundle.getBoolean(KEY_IS_UNSELECTABLE, false);
+                    boolean isGroupable = bundle.getBoolean(KEY_IS_GROUPABLE, false);
+                    boolean isTransferable = bundle.getBoolean(KEY_IS_TRANSFERABLE, false);
+                    return new DynamicRouteDescriptor(descriptor, selectionState, isUnselectable,
+                            isGroupable, isTransferable);
+                } catch (Exception ex) {
+                    return null;
+                }
             }
 
             /**

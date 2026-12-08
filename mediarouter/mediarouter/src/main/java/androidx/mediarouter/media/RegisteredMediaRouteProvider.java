@@ -71,6 +71,7 @@ import android.os.RemoteException;
 import android.util.Log;
 import android.util.SparseArray;
 
+import androidx.core.os.BundleCompat;
 import androidx.mediarouter.media.MediaRouteProvider.DynamicGroupRouteController.DynamicRouteDescriptor;
 import androidx.mediarouter.media.MediaRouter.ControlRequestCallback;
 
@@ -819,20 +820,34 @@ final class RegisteredMediaRouteProvider extends MediaRouteProvider
         public boolean onDynamicRouteDescriptorsChanged(
                 int controllerId, @Nullable Bundle descriptorsBundle) {
             if (mServiceVersion != 0 && descriptorsBundle != null) {
-                MediaRouteDescriptor groupRoute = null;
-                Bundle groupBundle = descriptorsBundle.getParcelable(
-                        DATA_KEY_GROUP_ROUTE_DESCRIPTOR);
-                if (groupBundle != null) {
-                    groupRoute = MediaRouteDescriptor.fromBundle(groupBundle);
-                }
-                ArrayList<Bundle> bundles = descriptorsBundle.getParcelableArrayList(
-                        DATA_KEY_DYNAMIC_ROUTE_DESCRIPTORS);
-                if (bundles == null) {
-                    return false;
-                }
+                MediaRouteDescriptor groupRoute;
                 List<DynamicRouteDescriptor> descriptors = new ArrayList<>();
-                for (Bundle bundle: bundles) {
-                    descriptors.add(DynamicRouteDescriptor.fromBundle(bundle));
+                try {
+                    Bundle groupBundle = BundleCompat.getParcelable(
+                            descriptorsBundle, DATA_KEY_GROUP_ROUTE_DESCRIPTOR, Bundle.class);
+                    groupRoute = MediaRouteDescriptor.fromBundle(groupBundle);
+                    if (groupRoute == null) {
+                        return false;
+                    }
+                    ArrayList<Bundle> bundles = BundleCompat.getParcelableArrayList(
+                            descriptorsBundle, DATA_KEY_DYNAMIC_ROUTE_DESCRIPTORS, Bundle.class);
+                    if (bundles == null) {
+                        return false;
+                    }
+                    for (Object item : (List<?>) bundles) {
+                        if (item instanceof Bundle) {
+                            DynamicRouteDescriptor descriptor =
+                                    DynamicRouteDescriptor.fromBundle((Bundle) item);
+                            if (descriptor != null) {
+                                descriptors.add(descriptor);
+                            }
+                        }
+                    }
+                } catch (Exception ex) {
+                    if (DEBUG) {
+                        Log.d(TAG, "Exception while unparceling dynamic route descriptors.", ex);
+                    }
+                    return false;
                 }
                 onDynamicRouteDescriptorChanged(this, controllerId, groupRoute, descriptors);
                 return true;

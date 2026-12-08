@@ -16,6 +16,9 @@
 package androidx.mediarouter.media;
 
 import android.os.Bundle;
+import android.util.Log;
+
+import androidx.core.os.BundleCompat;
 
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
@@ -33,7 +36,10 @@ import java.util.List;
  * </p>
  */
 public final class MediaRouteProviderDescriptor {
-    private static final String KEY_ROUTES = "routes";
+    private static final String TAG = "MediaRouteProviderDesc"; // max. 23 chars
+    private static final boolean DEBUG = Log.isLoggable(TAG, Log.DEBUG);
+
+    static final String KEY_ROUTES = "routes";
     private static final String KEY_SUPPORTS_DYNAMIC_GROUP_ROUTE = "supportsDynamicGroupRoute";
 
     @SuppressWarnings("WeakerAccess") /* synthetic access */
@@ -125,22 +131,40 @@ public final class MediaRouteProviderDescriptor {
      * Creates an instance from a bundle.
      *
      * @param bundle The bundle, or null if none.
-     * @return The new instance, or null if the bundle was null.
+     * @return The new instance, or null if the bundle was null or could not be unparceled.
      */
     public static @Nullable MediaRouteProviderDescriptor fromBundle(@Nullable Bundle bundle) {
         if (bundle == null) {
             return null;
         }
+        // Copy before reading so unparceling with the boot ClassLoader does not mutate the
+        // caller's Bundle (truncation on API <= 32, or snapshotting the boot ClassLoader into
+        // Parcel.LazyValue on API 33-35).
+        Bundle bundleCopy = new Bundle(bundle);
         List<MediaRouteDescriptor> routes = new ArrayList<>();
-        ArrayList<Bundle> routeBundles = bundle.getParcelableArrayList(KEY_ROUTES);
-        if (routeBundles != null) {
-            for (int i = 0; i < routeBundles.size(); i++) {
-                routes.add(MediaRouteDescriptor.fromBundle(routeBundles.get(i)));
+        try {
+            ArrayList<Bundle> routeBundles =
+                    BundleCompat.getParcelableArrayList(bundleCopy, KEY_ROUTES, Bundle.class);
+            if (routeBundles != null) {
+                for (Object routeBundle : (List<?>) routeBundles) {
+                    if (routeBundle instanceof Bundle) {
+                        MediaRouteDescriptor route =
+                                MediaRouteDescriptor.fromBundle((Bundle) routeBundle);
+                        if (route != null) {
+                            routes.add(route);
+                        }
+                    }
+                }
             }
+            boolean supportsDynamicGroupRoute =
+                    bundleCopy.getBoolean(KEY_SUPPORTS_DYNAMIC_GROUP_ROUTE, false);
+            return new MediaRouteProviderDescriptor(routes, supportsDynamicGroupRoute);
+        } catch (Exception ex) {
+            if (DEBUG) {
+                Log.d(TAG, "Exception while unparceling provider descriptor bundle.", ex);
+            }
+            return null;
         }
-        boolean supportsDynamicGroupRoute =
-                bundle.getBoolean(KEY_SUPPORTS_DYNAMIC_GROUP_ROUTE, false);
-        return new MediaRouteProviderDescriptor(routes, supportsDynamicGroupRoute);
     }
 
     /**
