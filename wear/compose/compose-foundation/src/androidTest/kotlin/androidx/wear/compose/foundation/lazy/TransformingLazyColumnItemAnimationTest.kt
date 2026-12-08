@@ -24,6 +24,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -35,9 +36,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.layout.LocalPinnableContainer
 import androidx.compose.ui.layout.PinnableContainer
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTopPositionInRootIsEqualTo
@@ -1192,14 +1195,341 @@ class TransformingLazyColumnItemAnimationTest {
         }
     }
 
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.O)
+    @Test
+    fun upwardItemResize_withTransformedHeight_doesNotAnimateOrOverlapFollowingItem() {
+        val state = TransformingLazyColumnState(initialAnchorItemIndex = 4)
+        var item3Height by mutableStateOf(30.dp)
+        setUpwardResizeContent(
+            state = state,
+            modifier = Modifier.background(Color.White).testTag(listTag),
+            itemHeight = { upwardResizeHeight(it, item3Height) },
+            itemModifier = { key ->
+                Modifier.graphicsLayer {
+                        val scale = symmetricScale(scrollProgress)
+                        translationY = -size.height * (1f - scale) / 2f
+                        scaleY = scale
+                    }
+                    .then(if (key == 3) Modifier.background(Color.Red) else Modifier)
+            },
+        )
+
+        val initialItem2TopPx = itemTopPx(2)
+        val initialItem4TopPx = itemTopPx(4)
+        val initialItem3 = state.visibleItem(3)
+        assertThat(initialItem3.transformedHeight).isLessThan(initialItem3.measuredHeight)
+
+        // Grow upward-measured item 3 in place above anchor item 4.
+        rule.runOnUiThread { item3Height = 90.dp }
+        var expectedTopPx = Float.NaN
+        var item2StartTopPx = Float.NaN
+        var item2EndTopPx = Float.NaN
+        onAnimationFrame { fraction ->
+            if (fraction == 0f) {
+                val grown = state.visibleItem(3)
+                assertThat(grown.transformedHeight).isLessThan(grown.measuredHeight)
+                assertThat(grown.transformedHeight).isGreaterThan(initialItem3.transformedHeight)
+                expectedTopPx = grown.offset.toFloat()
+            }
+            assertNear(itemTopPx(3), expectedTopPx, "item_3 top at $fraction")
+            assertNear(itemTopPx(4), initialItem4TopPx, "item_4 top at $fraction")
+            // Item 3 must never draw over Item 4's region (starting at 70dp).
+            assertWithMessage("pixel inside item_4 region at $fraction")
+                .that(colorAt(85.dp))
+                .isEqualTo(Color.White)
+
+            val item2Top = itemTopPxOrNull(2)
+            if (fraction == 0f && item2Top != null) item2StartTopPx = item2Top
+            if (fraction == 1f && item2Top != null) item2EndTopPx = item2Top
+        }
+        // Item 2 (above item 3) did not change height and should still animate upward.
+        assertNear(item2StartTopPx, initialItem2TopPx, "item_2 start top")
+        assertThat(item2EndTopPx).isNotNaN()
+        assertThat(item2EndTopPx).isLessThan(item2StartTopPx - tolerancePx)
+
+        // Shrink item 3 back in place; it should also settle immediately without animating.
+        val grownHeight = state.visibleItem(3).transformedHeight
+        rule.runOnUiThread { item3Height = 30.dp }
+        expectedTopPx = Float.NaN
+        onAnimationFrame { fraction ->
+            if (fraction == 0f) {
+                val shrunk = state.visibleItem(3)
+                assertThat(shrunk.transformedHeight).isLessThan(grownHeight)
+                expectedTopPx = shrunk.offset.toFloat()
+            }
+            assertNear(itemTopPx(3), expectedTopPx, "shrunk item_3 top at $fraction")
+            assertNear(itemTopPx(4), initialItem4TopPx, "item_4 top on shrink at $fraction")
+        }
+    }
+
+    @Test
+    fun upwardItemHeightGrowth_reverseLayout_doesNotOverlapFollowingItem() {
+        val state = TransformingLazyColumnState(initialAnchorItemIndex = 4)
+        var item3Height by mutableStateOf(30.dp)
+        setUpwardResizeContent(
+            state = state,
+            reverseLayout = true,
+            itemHeight = { upwardResizeHeight(it, item3Height) },
+        )
+
+        val containerHeightPx = with(rule.density) { containerSize.roundToPx() }
+        val initialHeight = state.visibleItem(3).transformedHeight
+        val initialVisualTopPx = itemTopPx(3)
+
+        rule.runOnUiThread { item3Height = 90.dp }
+        var expectedVisualTopPx = Float.NaN
+        onAnimationFrame { fraction ->
+            if (fraction == 0f) {
+                val grown = state.visibleItem(3)
+                assertThat(grown.transformedHeight).isGreaterThan(initialHeight)
+                expectedVisualTopPx =
+                    (containerHeightPx - grown.offset - grown.transformedHeight).toFloat()
+                assertNear(expectedVisualTopPx, initialVisualTopPx, "item_3 reverse visual top")
+            }
+            assertNear(itemTopPx(3), expectedVisualTopPx, "item_3 visual top at $fraction")
+        }
+    }
+
+    @Test
+    fun upwardItemHeightGrowthAndMove_animatesOnlyBottomEdgeDelta() {
+        val state = TransformingLazyColumnState(initialAnchorItemIndex = 4)
+        var list by mutableStateOf(listOf(0, 1, 2, 3, 4, 5))
+        var item3Height by mutableStateOf(30.dp)
+        setUpwardResizeContent(
+            state = state,
+            keys = { list },
+            heightProvider = ::bottomScaledHeight,
+            itemHeight = { upwardResizeHeight(it, 30.dp) },
+            itemModifier = { key ->
+                if (key == 3) {
+                    // Read item3Height during measure so list + resize always apply in one pass.
+                    Modifier.layout { measurable, constraints ->
+                        val placeable = measurable.measure(constraints)
+                        layout(placeable.width, item3Height.roundToPx()) { placeable.place(0, 0) }
+                    }
+                } else {
+                    Modifier
+                }
+            },
+        )
+
+        val containerHeightPx = with(rule.density) { containerSize.roundToPx() }
+        val item4TopPx = itemTopPx(4)
+        val initialItem3 = state.visibleItem(3)
+        val previousBottom = initialItem3.offset + initialItem3.transformedHeight
+        assertNear(previousBottom.toFloat(), item4TopPx, "initial item_3 bottom flush with item_4")
+
+        // Insert a 20dp item below item 3 and grow item 3 across a scaling gradient; only the
+        // resize height change evaluated at the previous bottom edge should be compensated.
+        rule.runOnUiThread {
+            list = listOf(0, 1, 2, 3, 99, 4, 5)
+            item3Height = 80.dp
+        }
+        var startTopPx = Float.NaN
+        var finalTopPx = Float.NaN
+        onAnimationFrame { fraction ->
+            if (fraction == 0f) {
+                val grown = state.visibleItem(3)
+                val heightAtOldBottom =
+                    bottomScaledHeight(
+                        grown.measuredHeight,
+                        TransformingLazyColumnItemScrollProgress.upwardMeasuredItemScrollProgress(
+                            offset = previousBottom,
+                            height = grown.measuredHeight,
+                            containerHeight = containerHeightPx,
+                        ),
+                    )
+                assertThat(heightAtOldBottom).isGreaterThan(grown.transformedHeight)
+                finalTopPx = grown.offset.toFloat()
+                startTopPx = (previousBottom - heightAtOldBottom).toFloat()
+                assertThat(startTopPx).isGreaterThan(finalTopPx + tolerancePx)
+            }
+            assertNear(
+                itemTopPx(3),
+                startTopPx + (finalTopPx - startTopPx) * fraction,
+                "item_3 top at $fraction",
+            )
+        }
+    }
+
+    @Test
+    fun upwardItemMoveThenMidAnimationGrowth_animatesSmoothlyWithoutOverlap() {
+        val state = TransformingLazyColumnState(initialAnchorItemIndex = 4)
+        var list by mutableStateOf(listOf(0, 1, 2, 3, 4, 5))
+        var item3Height by mutableStateOf(60.dp)
+        setUpwardResizeContent(
+            state = state,
+            keys = { list },
+            itemHeight = { key ->
+                when (key) {
+                    3 -> item3Height
+                    4 -> 30.dp
+                    5 -> 100.dp
+                    else -> 40.dp
+                }
+            },
+        )
+        val initialItem3Height = state.visibleItem(3).transformedHeight
+        val initialTopPx = itemTopPx(3)
+
+        // Push item 3 upward into the top transition zone without changing its measuredHeight;
+        // it must still animate linearly from its previous top even though transformedHeight
+        // shrank.
+        rule.runOnUiThread { list = listOf(0, 1, 2, 3, 99, 4, 5) }
+        var moveStartTime = 0L
+        var midTargetTopPx = Float.NaN
+        onAnimationFrame(duration = animationDuration / 2) { halfFraction ->
+            if (halfFraction == 0f) {
+                moveStartTime = rule.mainClock.currentTime
+                val moved = state.visibleItem(3)
+                assertThat(moved.transformedHeight).isLessThan(initialItem3Height)
+                midTargetTopPx = moved.offset.toFloat()
+            }
+            val expectedTopPx = initialTopPx + (midTargetTopPx - initialTopPx) * (halfFraction / 2f)
+            assertNear(itemTopPx(3), expectedTopPx, "item_3 top during move at $halfFraction")
+        }
+
+        // Grow item 3 mid-animation; compensation must use static targetTransformedHeight so the
+        // running linear tween continues uninterrupted without a frame-0 jump or overlap.
+        rule.runOnUiThread { item3Height = 100.dp }
+        var finalTargetTopPx = Float.NaN
+        onAnimationFrame(duration = animationDuration / 2) { fraction ->
+            if (fraction == 0f) {
+                finalTargetTopPx = state.visibleItem(3).offset.toFloat()
+            }
+            val totalProgress =
+                ((rule.mainClock.currentTime - moveStartTime).toFloat() / animationDuration)
+                    .coerceIn(0f, 1f)
+            val expectedTopPx =
+                finalTargetTopPx + (initialTopPx - midTargetTopPx) * (1f - totalProgress)
+            assertNear(itemTopPx(3), expectedTopPx, "item_3 top after resize at $fraction")
+        }
+    }
+
+    @Test
+    fun upwardItemHeightGrowth_topPinnedFitsScreen_doesNotJumpOffscreen() {
+        var item0Height by mutableStateOf(30.dp)
+        var startPadding by mutableStateOf(0.dp)
+        setUpwardResizeContent(
+            keys = { listOf(0, 1) },
+            heightProvider = null,
+            contentPadding = { PaddingValues(start = startPadding) },
+            itemHeight = { if (it == 0) item0Height else 60.dp },
+        )
+        rule.onNodeWithTag("item_0").assertTopPositionInRootIsEqualTo(0.dp, tolerance)
+
+        // Grow top-pinned upward item 0 while also changing crossAxisOffset (delta.y == 0).
+        rule.runOnUiThread {
+            item0Height = 70.dp
+            startPadding = 10.dp
+        }
+        onAnimationFrame { _ ->
+            rule.onNodeWithTag("item_0").assertTopPositionInRootIsEqualTo(0.dp, tolerance)
+        }
+    }
+
+    @Test
+    fun upwardItemHeightGrowth_topPinnedWithTransformedHeight_doesNotJumpOffscreen() {
+        val state = TransformingLazyColumnState()
+        var item0Height by mutableStateOf(30.dp)
+        setUpwardResizeContent(
+            state = state,
+            keys = { listOf(0, 1) },
+            heightProvider = ::bottomScaledHeight,
+            itemHeight = { if (it == 0) item0Height else 60.dp },
+        )
+        val initialOffset = state.visibleItem(0).offset
+        val initialTopPx = itemTopPx(0)
+
+        // With transformedHeight, pinToStart()'s gradientDescent can leave a non-zero top-edge
+        // residual; compensation must not amplify it into an offscreen jump.
+        rule.runOnUiThread { item0Height = 100.dp }
+        var targetOffsetPx = Float.NaN
+        onAnimationFrame { fraction ->
+            if (fraction == 0f) {
+                val newOffset = state.visibleItem(0).offset
+                assertThat(newOffset).isNotEqualTo(initialOffset)
+                targetOffsetPx = newOffset.toFloat()
+            }
+            val expectedTopPx = initialTopPx + (targetOffsetPx - initialTopPx) * fraction
+            assertNear(itemTopPx(0), expectedTopPx, "top-pinned item_0 at $fraction")
+        }
+    }
+
+    private fun upwardResizeHeight(key: Int, item3Height: Dp): Dp =
+        when (key) {
+            3 -> item3Height
+            4 -> 60.dp
+            5 -> 80.dp
+            99 -> 20.dp
+            else -> 40.dp
+        }
+
+    private fun TransformingLazyColumnState.visibleItem(index: Int) = rule.runOnIdle {
+        layoutInfo.visibleItems.first { it.index == index }
+    }
+
+    private fun itemTopPx(key: Int): Float =
+        rule.onNodeWithTag("item_$key").fetchSemanticsNode().positionInRoot.y
+
+    private fun itemTopPxOrNull(key: Int): Float? =
+        rule.onAllNodesWithTag("item_$key").fetchSemanticsNodes().firstOrNull()?.positionInRoot?.y
+
+    private fun assertNear(actual: Float, expected: Float, message: String) {
+        assertWithMessage(message).that(abs(actual - expected)).isAtMost(tolerancePx)
+    }
+
+    private fun setUpwardResizeContent(
+        state: TransformingLazyColumnState = TransformingLazyColumnState(),
+        keys: () -> List<Int> = { listOf(0, 1, 2, 3, 4, 5) },
+        itemHeight: (Int) -> Dp,
+        modifier: Modifier = Modifier,
+        reverseLayout: Boolean = false,
+        contentPadding: () -> PaddingValues = { PaddingValues() },
+        heightProvider: ((Int, TransformingLazyColumnItemScrollProgress) -> Int)? =
+            transformedHeightProvider,
+        itemModifier: TransformingLazyColumnItemScope.(Int) -> Modifier = { Modifier },
+    ) {
+        rule.setContent {
+            TransformingLazyColumn(
+                state = state,
+                reverseLayout = reverseLayout,
+                contentPadding = contentPadding(),
+                modifier = modifier.requiredSize(width = 100.dp, height = containerSize),
+                verticalArrangement = Arrangement.spacedBy(0.dp),
+            ) {
+                items(keys(), key = { it }) { key ->
+                    Box(
+                        (heightProvider?.let { Modifier.transformedHeight(it) } ?: Modifier)
+                            .then(itemModifier(key))
+                            .animateItem(placementSpec = animationSpec)
+                            .requiredSize(width = 100.dp, height = itemHeight(key))
+                            .testTag("item_$key")
+                    )
+                }
+            }
+        }
+        rule.waitForIdle()
+    }
+
+    private fun bottomScaledHeight(
+        height: Int,
+        progress: TransformingLazyColumnItemScrollProgress,
+    ): Int {
+        val fraction = progress.bottomOffsetFraction
+        return if (fraction.isNaN()) height
+        else (height * (0.4f + 0.6f * fraction.coerceIn(0f, 1f))).roundToInt()
+    }
+
+    private fun symmetricScale(progress: TransformingLazyColumnItemScrollProgress): Float {
+        val fraction = progress.topOffsetFraction
+        return if (fraction.isNaN()) 1f
+        else 0.6f + 0.4f * (1f - 2f * abs(fraction - 0.5f)).coerceIn(0f, 1f)
+    }
+
     private val transformedHeightProvider: (Int, TransformingLazyColumnItemScrollProgress) -> Int =
         { height, progress ->
-            val fraction = progress.topOffsetFraction
-            if (fraction.isNaN()) height
-            else {
-                val scale = 0.6f + 0.4f * (1f - 2f * abs(fraction - 0.5f)).coerceIn(0f, 1f)
-                (height * scale).roundToInt()
-            }
+            (height * symmetricScale(progress)).roundToInt()
         }
 
     @Composable
