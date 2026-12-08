@@ -80,7 +80,6 @@ import androidx.appfunctions.metadata.AppFunctionMetadata
  * @param isCompatEnforcementEnabled whether Jetpack should enforce access restrictions on platform
  *   versions prior to Android 17.2.
  */
-@ExperimentalAppFunctionsApi
 @Target(AnnotationTarget.FUNCTION, AnnotationTarget.CLASS)
 @Retention(AnnotationRetention.BINARY)
 public annotation class AppFunctionAccessLevel(

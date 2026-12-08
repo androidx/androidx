@@ -51,7 +51,6 @@ import kotlinx.coroutines.Runnable
 import kotlinx.coroutines.suspendCancellableCoroutine
 
 /** Provides the AppFunctionManager backend through the platform API. */
-@OptIn(ExperimentalAppFunctionsApi::class)
 @RequiresApi(Build.VERSION_CODES.BAKLAVA)
 internal class PlatformAppFunctionManagerApi(
     private val context: Context,
