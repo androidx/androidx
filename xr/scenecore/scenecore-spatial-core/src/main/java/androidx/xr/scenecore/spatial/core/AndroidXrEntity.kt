@@ -28,8 +28,11 @@ import androidx.xr.runtime.math.Vector3
 import androidx.xr.scenecore.runtime.ActivitySpace
 import androidx.xr.scenecore.runtime.CleanupAction
 import androidx.xr.scenecore.runtime.Entity
+import androidx.xr.scenecore.runtime.GeometryAffordanceState
+import androidx.xr.scenecore.runtime.GltfEntity
 import androidx.xr.scenecore.runtime.HitTestResult
 import androidx.xr.scenecore.runtime.InputEventListener
+import androidx.xr.scenecore.runtime.MeshEntity
 import androidx.xr.scenecore.runtime.PerceptionSpaceScenePose
 import androidx.xr.scenecore.runtime.PointerCaptureComponent
 import androidx.xr.scenecore.runtime.ScenePose
@@ -295,6 +298,57 @@ public abstract class AndroidXrEntity(
             dispatchStandardEvent(xrInputEvent)
         }
     }
+
+    /**
+     * Dispatches an input event for a [GltfEntity] or [MeshEntity] together with the geometry
+     * affordance snapshot read synchronously from the renderer when the event was forwarded.
+     *
+     * The snapshot is applied on [scheduledExecutor], which runs tasks one at a time in the order
+     * they were posted, so listeners on that executor see this event's snapshot even when later
+     * input events (e.g., dual-hand streams) arrive before they run. Like the event itself, the
+     * snapshot is dropped while no input listener is registered, since nothing would observe it.
+     */
+    public fun handleGeometryInputEvent(
+        xrInputEvent: InputEvent,
+        affordanceState: GeometryAffordanceState,
+        recommendedScale: Vector3,
+        recommendedRotation: Quaternion,
+    ) {
+        if (inputEventListenerMap.isNotEmpty()) {
+            scheduledExecutor.execute {
+                applyGeometryAffordanceSnapshot(
+                    affordanceState,
+                    recommendedScale,
+                    recommendedRotation,
+                )
+            }
+        }
+        handleInputEvent(xrInputEvent)
+    }
+
+    /**
+     * Resets the geometry affordance snapshot to its initial values once the input events already
+     * queued on [scheduledExecutor] have been handled.
+     */
+    public fun resetGeometryAffordanceState() {
+        scheduledExecutor.execute {
+            applyGeometryAffordanceSnapshot(
+                GeometryAffordanceState.NONE,
+                getScale(),
+                Quaternion.Identity,
+            )
+        }
+    }
+
+    /**
+     * Stores the geometry affordance snapshot of an input event. Overridden by the [GltfEntity] and
+     * [MeshEntity] implementations.
+     */
+    internal open fun applyGeometryAffordanceSnapshot(
+        affordanceState: GeometryAffordanceState,
+        recommendedScale: Vector3,
+        recommendedRotation: Quaternion,
+    ) {}
 
     /** Dispatches an event to the active pointer capture listener. */
     private fun dispatchCapturedPointerEvent(xrInputEvent: InputEvent) {

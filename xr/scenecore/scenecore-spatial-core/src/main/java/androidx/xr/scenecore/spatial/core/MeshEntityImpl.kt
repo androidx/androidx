@@ -50,6 +50,16 @@ internal class MeshEntityImpl(
 
     @Volatile override var recommendedAffordanceRotation: Quaternion = Quaternion.Identity
 
+    override fun applyGeometryAffordanceSnapshot(
+        affordanceState: GeometryAffordanceState,
+        recommendedScale: Vector3,
+        recommendedRotation: Quaternion,
+    ) {
+        this.affordanceState = affordanceState
+        recommendedAffordanceScale = recommendedScale
+        recommendedAffordanceRotation = recommendedRotation
+    }
+
     override fun setMaterial(material: MaterialResource, subsetIndex: Int) {
         meshFeature.setMaterial(material, subsetIndex)
     }

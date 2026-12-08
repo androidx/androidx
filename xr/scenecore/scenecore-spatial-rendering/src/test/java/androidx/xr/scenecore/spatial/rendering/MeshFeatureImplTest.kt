@@ -26,6 +26,7 @@ import androidx.xr.runtime.testing.math.assertRotation
 import androidx.xr.scenecore.runtime.GeometryAffordanceState
 import androidx.xr.scenecore.runtime.InputEventListener
 import androidx.xr.scenecore.runtime.ReformAffordanceFlag
+import androidx.xr.scenecore.spatial.core.AndroidXrEntity
 import androidx.xr.scenecore.spatial.core.SpatialSceneRuntime
 import androidx.xr.scenecore.spatial.rendering.impress.FakeImpressApiImpl
 import androidx.xr.scenecore.spatial.rendering.impress.ImpressApi
@@ -131,6 +132,45 @@ class MeshFeatureImplTest {
         assertThat(entity.affordanceState).isEqualTo(GeometryAffordanceState.ROTATION)
         assertRotation(entity.recommendedAffordanceRotation, expectedRotation)
         assertRotation(checkNotNull(listenerObservedRotation), expectedRotation)
+    }
+
+    @Test
+    fun setReformAffordanceEnabled_disablingLastFlagStopsListeningAndResetsAffordanceState() {
+        val activity = Robolectric.buildActivity(Activity::class.java).create().start().get()
+        val spatialRuntime = SpatialSceneRuntime.create(activity, executor)
+        val entity =
+            spatialRuntime.createMeshEntity(
+                meshFeature,
+                Pose.Identity,
+                spatialRuntime.activitySpace,
+            )
+
+        meshFeature.setReformAffordanceEnabled(entity, true, ReformAffordanceFlag.MOVABLE)
+        meshFeature.setReformAffordanceEnabled(entity, true, ReformAffordanceFlag.RESIZABLE)
+        assertThat(ShadowNode.extract(subspaceNode).inputListener).isNotNull()
+
+        entity.affordanceState = GeometryAffordanceState.TRANSLATION
+
+        // Disabling one flag while another remains enabled keeps listening and preserves state.
+        meshFeature.setReformAffordanceEnabled(entity, false, ReformAffordanceFlag.MOVABLE)
+        assertThat(ShadowNode.extract(subspaceNode).inputListener).isNotNull()
+        assertThat(entity.affordanceState).isEqualTo(GeometryAffordanceState.TRANSLATION)
+
+        // A snapshot still queued when the last flag is disabled doesn't override the reset.
+        // Snapshots are only queued while the entity has an input listener.
+        entity.addInputEventListener(executor, InputEventListener {})
+        (entity as AndroidXrEntity).handleGeometryInputEvent(
+            ShadowInputEvent.create(Vec3(0f, 0f, 0f), Vec3(0f, 0f, -1f)),
+            GeometryAffordanceState.TRANSLATION,
+            Vector3.One,
+            Quaternion.Identity,
+        )
+
+        // Disabling the last enabled flag stops listening for input and resets state to NONE.
+        meshFeature.setReformAffordanceEnabled(entity, false, ReformAffordanceFlag.RESIZABLE)
+        executor.runAll()
+        assertThat(ShadowNode.extract(subspaceNode).inputListener).isNull()
+        assertThat(entity.affordanceState).isEqualTo(GeometryAffordanceState.NONE)
     }
 
     @Suppress("UNCHECKED_CAST")
