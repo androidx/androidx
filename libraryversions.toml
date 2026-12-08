@@ -373,7 +373,7 @@ XR_ARCORE = "1.1.0-alpha04"
 
 XR_COMPOSE = "1.1.0-alpha02"
 
-XR_GLIMMER = "1.0.0-alpha23"
+XR_GLIMMER = "1.0.0-alpha24"
 
 XR_GLIMMER_REMOTE_QUARANTINE = "1.0.0-alpha01"
 
