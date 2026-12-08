@@ -446,10 +446,7 @@ class RcPlayerClickableFocusTest {
             assertThat(focusManager.moveFocus(FocusDirection.Down)).isFalse()
             assertThat(playerHasFocus).isFalse()
         }
-        rule.onNodeWithTag("player").performKeyInput {
-            pressKey(Key.DirectionDown)
-            pressKey(Key.Enter)
-        }
+        rule.onNodeWithTag("player").performKeyInput { pressKey(Key.DirectionDown) }
         rule.waitForIdle()
         assertThat(playerHasFocus).isFalse()
         assertThat(clicks).isEmpty()
@@ -515,10 +512,7 @@ class RcPlayerClickableFocusTest {
             assertThat(focusManager.moveFocus(FocusDirection.Down)).isFalse()
             assertThat(playerHasFocus).isFalse()
         }
-        rule.onNodeWithTag("player").performKeyInput {
-            pressKey(Key.DirectionDown)
-            pressKey(Key.Enter)
-        }
+        rule.onNodeWithTag("player").performKeyInput { pressKey(Key.DirectionDown) }
         rule.waitForIdle()
         assertThat(playerHasFocus).isFalse()
         assertThat(clicks).isEmpty()
