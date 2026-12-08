@@ -184,11 +184,12 @@ class KeyEntityTest {
         }
         val gltfEntity = sessionRule.onMainThread {
             GltfModelEntity.create(
-                session = session,
-                model = model,
-                pose = CUSTOM_OFFSET_POSE,
-                parent = session.scene.activitySpace,
-            )
+                    session = session,
+                    model = model,
+                    pose = CUSTOM_OFFSET_POSE,
+                    parent = session.scene.activitySpace,
+                )
+                .apply { loadNodesBeforeTeardown() }
         }
         gltfEntity.setScale(CUSTOM_SCALE)
         sessionRule.session.scene.keyEntity = gltfEntity
@@ -599,30 +600,6 @@ class KeyEntityTest {
             )
         )
     }
-
-    private fun waitForHomeSpaceTaskNode(hostActivity: Activity): SnapshotXrSpace {
-        waitForSpatialScene(
-            description = "Activity transitions into Home Space with visible task node",
-            timeout = SCENE_TIMEOUT,
-            select = { scene ->
-                val task = scene.findTaskByActivity(hostActivity) ?: return@waitForSpatialScene null
-                if (!task.isFullSpace && resolveTaskWindowNode(task) != null) task else null
-            },
-            until = { it != null },
-        )
-        val settled =
-            waitForSettledSpatialTask(
-                activity = hostActivity,
-                requireFullSpace = false,
-                expectedMainPanelVisible = true,
-                timeout = SCENE_TIMEOUT,
-            )
-        return checkNotNull(resolveTaskWindowNode(settled))
-    }
-
-    private fun resolveTaskWindowNode(task: SnapshotXrSpace): SnapshotXrSpace? =
-        task.taskWindowLeash?.takeIf { it.isVisible && it.worldExtents != null }
-            ?: task.topLevelWindowLeashes.firstOrNull { it.isVisible && it.worldExtents != null }
 
     private companion object {
         const val ACTIVITY_LAUNCH_TIMEOUT_MS = 5_000L
