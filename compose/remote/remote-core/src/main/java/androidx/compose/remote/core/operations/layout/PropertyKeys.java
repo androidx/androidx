@@ -28,4 +28,9 @@ public final class PropertyKeys {
      * Property bundle key identifying a component's boolean focus state ({@code 0} or {@code 1}).
      */
     public static final int FOCUSED = 1;
+
+    /**
+     * Property bundle key identifying a component's pressed state ({@code 0} or {@code 1}).
+     * 1 while the component is pressed, 0 otherwise. */
+    public static final int PROPERTY_PRESSED = 2;
 }
