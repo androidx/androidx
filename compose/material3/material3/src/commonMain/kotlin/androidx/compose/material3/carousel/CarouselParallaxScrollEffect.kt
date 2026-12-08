@@ -22,7 +22,6 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.grid.LazyGridState
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.annotation.FrequentlyChangingValue
 import androidx.compose.runtime.annotation.RememberInComposition
@@ -75,7 +74,6 @@ import androidx.compose.ui.util.fastFirstOrNull
  * @param shape the [Shape] to clip the item and optional border to
  * @param border an optional [BorderStroke] to draw around the clipped [shape]
  */
-@ExperimentalMaterial3Api
 public fun Modifier.carouselParallaxScrollEffect(
     index: Int,
     layoutInfoProvider: CarouselParallaxScrollEffectLayoutInfoProvider,
@@ -83,7 +81,6 @@ public fun Modifier.carouselParallaxScrollEffect(
     border: BorderStroke? = null,
 ): Modifier = this then MaskParallaxNodeElement(index, layoutInfoProvider, shape, border)
 
-@OptIn(ExperimentalMaterial3Api::class)
 private class MaskParallaxNode(
     var index: Int,
     var layoutInfoProvider: CarouselParallaxScrollEffectLayoutInfoProvider,
@@ -195,7 +192,6 @@ private class MaskParallaxNode(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 private class MaskParallaxNodeElement(
     val index: Int,
     val layoutInfoProvider: CarouselParallaxScrollEffectLayoutInfoProvider,
@@ -215,7 +211,7 @@ private class MaskParallaxNodeElement(
     }
 
     override fun InspectorInfo.inspectableProperties() {
-        name = "maskParallaxNodeElement"
+        name = "carouselParallaxScrollEffect"
         properties["index"] = index
         properties["layoutInfoProvider"] = layoutInfoProvider
         properties["shape"] = shape
@@ -247,7 +243,6 @@ private class MaskParallaxNodeElement(
  * of this interface using [LazyListState] or [LazyGridState], or implement the interface directly
  * for a custom layout.
  */
-@ExperimentalMaterial3Api
 @Stable
 public interface CarouselParallaxScrollEffectLayoutInfoProvider {
 
@@ -284,7 +279,6 @@ public interface CarouselParallaxScrollEffectLayoutInfoProvider {
  * @sample androidx.compose.material3.samples.CarouselParallaxScrollEffectRowSample
  * @param state the [LazyListState] of the list
  */
-@ExperimentalMaterial3Api
 @RememberInComposition
 public fun CarouselParallaxScrollEffectLayoutInfoProvider(
     state: LazyListState
@@ -330,7 +324,6 @@ public fun CarouselParallaxScrollEffectLayoutInfoProvider(
  * @sample androidx.compose.material3.samples.CarouselParallaxScrollEffectHorizontalGridSample
  * @param state the [LazyGridState] for the grid
  */
-@ExperimentalMaterial3Api
 @RememberInComposition
 public fun CarouselParallaxScrollEffectLayoutInfoProvider(
     state: LazyGridState
