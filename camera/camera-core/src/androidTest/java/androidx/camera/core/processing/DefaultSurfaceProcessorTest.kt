@@ -327,6 +327,48 @@ class DefaultSurfaceProcessorTest {
         assertThat(surfaceOutput.isClosed).isTrue()
     }
 
+    @SdkSuppress(minSdkVersion = 33) // HDR is supported from API 33.
+    @Test
+    fun hlg_onlyVideoCaptureOutputHasNoHlgColorspace(): Unit = runBlocking {
+        // Arrange.
+        createSurfaceProcessor(DynamicRange.HLG_10_BIT)
+        val inputSurfaceRequest = createInputSurfaceRequest()
+        surfaceProcessor.onInputSurface(inputSurfaceRequest)
+        val inputDeferrableSurface = inputSurfaceRequest.deferrableSurface
+        val inputSurface = inputDeferrableSurface.surface.await()
+        openCameraAndSetRepeating(inputSurface)
+        cameraDeviceHolder.closedFuture.addListener(
+            { inputDeferrableSurface.close() },
+            CameraXExecutors.directExecutor(),
+        )
+        renderOutput = RenderOutput.createRenderOutput(OutputType.SURFACE_TEXTURE)
+        val videoRenderOutput = RenderOutput.createRenderOutput(OutputType.SURFACE_TEXTURE)
+
+        try {
+            // Act.
+            surfaceProcessor.onOutputSurface(
+                createSurfaceOutput(renderOutput.surface, CameraEffect.PREVIEW)
+            )
+            surfaceProcessor.onOutputSurface(
+                createSurfaceOutput(videoRenderOutput.surface, CameraEffect.VIDEO_CAPTURE)
+            )
+
+            // Assert.
+            assertThat(renderOutput.await(/* imageCount= */ 5, /* timeoutInMs= */ 10_000L)).isTrue()
+            assertThat(videoRenderOutput.await(/* imageCount= */ 5, /* timeoutInMs= */ 10_000L))
+                .isTrue()
+            // The preview output is HLG only if the device supports the HLG EGL colorspace.
+            assumeTrue(
+                "EGL_EXT_gl_colorspace_bt2020_hlg is not supported.",
+                DataSpace.getTransfer(renderOutput.dataSpace) == DataSpace.TRANSFER_HLG,
+            )
+            assertThat(DataSpace.getTransfer(videoRenderOutput.dataSpace))
+                .isNotEqualTo(DataSpace.TRANSFER_HLG)
+        } finally {
+            videoRenderOutput.release()
+        }
+    }
+
     @SdkSuppress(minSdkVersion = 33) // HDR and ImageWriter data spaces are supported from API 33.
     @Test
     fun hdrYuvInput_limitedRangeDataSpace_limitedBlackMapsToBlack(): Unit = runBlocking {

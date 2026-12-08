@@ -24,6 +24,7 @@ import android.opengl.EGLDisplay;
 import android.opengl.EGLSurface;
 import android.opengl.GLES20;
 import android.opengl.Matrix;
+import android.os.Build;
 import android.util.Log;
 import android.util.Size;
 import android.view.Surface;
@@ -59,6 +60,7 @@ public final class GLUtils {
 
     public static final int EGL_GL_COLORSPACE_KHR = 0x309D;
     public static final int EGL_GL_COLORSPACE_BT2020_HLG_EXT = 0x3540;
+    public static final int EGL_GL_COLORSPACE_BT2020_PQ_EXT = 0x3340;
 
     public static final String VAR_TEXTURE_COORD = "vTextureCoord";
     public static final String VAR_TEXTURE = "sTexture";
@@ -66,6 +68,10 @@ public final class GLUtils {
     public static final int[] EMPTY_ATTRIBS = {EGL14.EGL_NONE};
     public static final int[] HLG_SURFACE_ATTRIBS = {
             EGL_GL_COLORSPACE_KHR, EGL_GL_COLORSPACE_BT2020_HLG_EXT,
+            EGL14.EGL_NONE
+    };
+    public static final int[] PQ_SURFACE_ATTRIBS = {
+            EGL_GL_COLORSPACE_KHR, EGL_GL_COLORSPACE_BT2020_PQ_EXT,
             EGL14.EGL_NONE
     };
 
@@ -632,6 +638,9 @@ public final class GLUtils {
 
     /**
      * Chooses the surface attributes for HDR 10bit.
+     *
+     * <p>The attributes are for display and image output surfaces. Video encoder input surfaces
+     * use {@link #EMPTY_ATTRIBS} instead, because these attributes map to full range data spaces.
      */
     public static int @NonNull [] chooseSurfaceAttrib(@NonNull String eglExtensions,
             @NonNull DynamicRange dynamicRange) {
@@ -642,12 +651,22 @@ public final class GLUtils {
                 attribs = HLG_SURFACE_ATTRIBS;
             } else {
                 Logger.w(TAG, "Dynamic range uses HLG encoding, but "
-                        + "device does not support EGL_EXT_gl_colorspace_bt2020_hlg."
+                        + "device does not support EGL_EXT_gl_colorspace_bt2020_hlg. "
                         + "Fallback to default colorspace.");
             }
+        } else if (dynamicRange.getEncoding() == DynamicRange.ENCODING_HDR10
+                || dynamicRange.getEncoding() == DynamicRange.ENCODING_HDR10_PLUS
+                || dynamicRange.getEncoding() == DynamicRange.ENCODING_HDR10_SMPTE_2094_50) {
+            // Below API 33, the system can't display PQ content correctly regardless of the
+            // extension support. Same as androidx.media3.common.util.GlUtil.
+            if (Build.VERSION.SDK_INT >= 33
+                    && eglExtensions.contains("EGL_EXT_gl_colorspace_bt2020_pq")) {
+                attribs = PQ_SURFACE_ATTRIBS;
+            } else {
+                Logger.w(TAG, "Dynamic range uses PQ encoding, but BT.2020 PQ output isn't "
+                        + "supported. Fallback to default colorspace.");
+            }
         }
-        // TODO(b/303675500): Add path for PQ (EGL_EXT_gl_colorspace_bt2020_pq) output for
-        //  HDR10/HDR10+
         return attribs;
     }
 

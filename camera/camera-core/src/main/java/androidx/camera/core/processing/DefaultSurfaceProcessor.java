@@ -38,6 +38,7 @@ import androidx.annotation.RequiresApi;
 import androidx.annotation.VisibleForTesting;
 import androidx.annotation.WorkerThread;
 import androidx.arch.core.util.Function;
+import androidx.camera.core.CameraEffect;
 import androidx.camera.core.CameraXThreads;
 import androidx.camera.core.DynamicRange;
 import androidx.camera.core.Logger;
@@ -198,7 +199,9 @@ public class DefaultSurfaceProcessor implements SurfaceProcessorInternal,
                     mGlRenderer.unregisterOutputSurface(removedSurface);
                 }
             });
-            mGlRenderer.registerOutputSurface(surface);
+            // VIDEO_CAPTURE outputs feed the video encoder.
+            mGlRenderer.registerOutputSurface(surface,
+                    surfaceOutput.getTargets() == CameraEffect.VIDEO_CAPTURE);
             mOutputSurfaces.put(surfaceOutput, surface);
         }, surfaceOutput::close);
     }

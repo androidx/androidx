@@ -74,22 +74,24 @@ public abstract class VideoEncoderDataSpace {
     /**
      * Color standard BT.2020 with HLG transfer function.
      *
-     * <p>This mirrors the data space from {@link android.hardware.DataSpace#DATASPACE_BT2020_HLG}.
+     * <p>Uses limited range, which matches the camera output on tested devices. It differs from
+     * {@link android.hardware.DataSpace#DATASPACE_BT2020_HLG}, which is full range.
      */
     public static final VideoEncoderDataSpace ENCODER_DATA_SPACE_BT2020_HLG =
             create(MediaFormat.COLOR_STANDARD_BT2020,
                     MediaFormat.COLOR_TRANSFER_HLG,
-                    MediaFormat.COLOR_RANGE_FULL);
+                    MediaFormat.COLOR_RANGE_LIMITED);
 
     /**
      * Color standard BT.2020 with PQ (ST2084) transfer function.
      *
-     * <p>This mirrors the data space from {@link android.hardware.DataSpace#DATASPACE_BT2020_PQ}.
+     * <p>Uses limited range, the norm for HDR10 delivery. It differs from
+     * {@link android.hardware.DataSpace#DATASPACE_BT2020_PQ}, which is full range.
      */
     public static final VideoEncoderDataSpace ENCODER_DATA_SPACE_BT2020_PQ =
             create(MediaFormat.COLOR_STANDARD_BT2020,
                     MediaFormat.COLOR_TRANSFER_ST2084,
-                    MediaFormat.COLOR_RANGE_FULL);
+                    MediaFormat.COLOR_RANGE_LIMITED);
 
     // Restrict constructor to same package
     VideoEncoderDataSpace() {

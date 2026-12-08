@@ -351,8 +351,6 @@ class OpenGlRendererTest {
             val graphicsDeviceInfo = initRender(dynamicRange = dynamicRange)
             // Without the EGL_EXT_gl_colorspace_bt2020_hlg extension, we can't set the dataspace on
             // the output surface, so we shouldn't expect a specified standard and transfer.
-            // As a fallback in the future, we can tonemap to PQ and make use of the
-            // EGL_EXT_gl_colorspace_bt2020_pq, should it exist on the device.
             val (expectedStandard, expectedTransfer) =
                 if (graphicsDeviceInfo.eglExtensions.contains("EGL_EXT_gl_colorspace_bt2020_hlg")) {
                     Pair(DataSpace.STANDARD_BT2020, DataSpace.TRANSFER_HLG)
@@ -408,6 +406,85 @@ class OpenGlRendererTest {
             )
         }
 
+    @SdkSuppress(minSdkVersion = 33) // HDR is supported from API 33.
+    @Test
+    fun renderByPq(): Unit =
+        runBlocking(glDispatcher) {
+            val dynamicRange = DynamicRange.HDR10_10_BIT
+            val graphicsDeviceInfo = initRender(dynamicRange = dynamicRange)
+            // Without the EGL_EXT_gl_colorspace_bt2020_pq extension, we can't set the dataspace on
+            // the output surface, so we shouldn't expect a specified standard and transfer.
+            val (expectedStandard, expectedTransfer) =
+                if (graphicsDeviceInfo.eglExtensions.contains("EGL_EXT_gl_colorspace_bt2020_pq")) {
+                    Pair(DataSpace.STANDARD_BT2020, DataSpace.TRANSFER_ST2084)
+                } else {
+                    Pair(null, null)
+                }
+
+            testRender(
+                OutputType.SURFACE_TEXTURE,
+                dynamicRange = dynamicRange,
+                shouldInit = false, /* already initialized */
+                expectedStandard = expectedStandard,
+                expectedTransfer = expectedTransfer,
+            )
+        }
+
+    @SdkSuppress(minSdkVersion = 33) // HDR is supported from API 33.
+    @Test
+    fun renderByHlg_toEncoderInputSurface_doesNotTagHlgColorspace(): Unit =
+        runBlocking(glDispatcher) {
+            val dynamicRange = DynamicRange.HLG_10_BIT
+            val graphicsDeviceInfo = initRender(dynamicRange = dynamicRange)
+            // Without the extension, no surface gets the HLG attribute, so the test is vacuous.
+            assumeTrue(
+                graphicsDeviceInfo.eglExtensions.contains("EGL_EXT_gl_colorspace_bt2020_hlg")
+            )
+
+            // The colorspace attribute isn't set on encoder input surfaces, so that it doesn't
+            // override the color range configured on the encoder.
+            testRender(
+                OutputType.SURFACE_TEXTURE,
+                dynamicRange = dynamicRange,
+                shouldInit = false, /* already initialized */
+                isEncoderInputSurface = true,
+                unexpectedTransfer = DataSpace.TRANSFER_HLG,
+            )
+        }
+
+    @Test
+    fun registerEncoderInputSurface_isTrackedUntilUnregistered(): Unit =
+        runBlocking(glDispatcher) {
+            // Arrange.
+            createOpenGlRendererAndInit()
+            val encoderSurface = createAutoReleaseSurface()
+            val displaySurface = createAutoReleaseSurface()
+
+            // Act.
+            glRenderer.registerOutputSurface(encoderSurface, /* isEncoderInputSurface= */ true)
+            glRenderer.registerOutputSurface(displaySurface)
+
+            // Assert.
+            assertThat(glRenderer.mEncoderInputSurfaces).containsExactly(encoderSurface)
+            glRenderer.unregisterOutputSurface(encoderSurface)
+            assertThat(glRenderer.mEncoderInputSurfaces).isEmpty()
+        }
+
+    @Test
+    fun release_clearsEncoderInputSurfaces(): Unit =
+        runBlocking(glDispatcher) {
+            // Arrange.
+            createOpenGlRendererAndInit()
+            val encoderSurface = createAutoReleaseSurface()
+            glRenderer.registerOutputSurface(encoderSurface, /* isEncoderInputSurface= */ true)
+
+            // Act.
+            glRenderer.release()
+
+            // Assert.
+            assertThat(glRenderer.mEncoderInputSurfaces).isEmpty()
+        }
+
     @Test
     fun unregisterOutputSurface(): Unit =
         runBlocking(glDispatcher) {
@@ -443,6 +520,8 @@ class OpenGlRendererTest {
         shouldInit: Boolean = true,
         expectedStandard: Int? = null,
         expectedTransfer: Int? = null,
+        isEncoderInputSurface: Boolean = false,
+        unexpectedTransfer: Int? = null,
     ) {
         // Arrange.
         if (shouldInit) {
@@ -467,7 +546,7 @@ class OpenGlRendererTest {
         val outputSurface = renderOutput.surface
 
         // Bridge input to output
-        glRenderer.registerOutputSurface(outputSurface)
+        glRenderer.registerOutputSurface(outputSurface, isEncoderInputSurface)
         surfaceTexture.setOnFrameAvailableListener(
             {
                 it.updateTexImage()
@@ -488,6 +567,13 @@ class OpenGlRendererTest {
         expectedTransfer?.let {
             if (Build.VERSION.SDK_INT >= 33) {
                 assertThat(DataSpace.getTransfer(renderOutput.dataSpace)).isEqualTo(it)
+            } else {
+                fail("Transfer function only supported on API 33 and above.")
+            }
+        }
+        unexpectedTransfer?.let {
+            if (Build.VERSION.SDK_INT >= 33) {
+                assertThat(DataSpace.getTransfer(renderOutput.dataSpace)).isNotEqualTo(it)
             } else {
                 fail("Transfer function only supported on API 33 and above.")
             }
@@ -601,6 +687,7 @@ class OpenGlRendererTest {
         return when (this) {
             DynamicRange.SDR -> DynamicRangeProfiles.STANDARD
             DynamicRange.HLG_10_BIT -> DynamicRangeProfiles.HLG10
+            DynamicRange.HDR10_10_BIT -> DynamicRangeProfiles.HDR10
             else -> throw IllegalArgumentException("Not support in this test")
         }
     }

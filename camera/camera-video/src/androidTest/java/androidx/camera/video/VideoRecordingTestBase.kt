@@ -26,6 +26,7 @@ import android.content.ContentValues
 import android.content.Context
 import android.graphics.Rect
 import android.location.Location
+import android.media.MediaFormat
 import android.media.MediaFormat.MIMETYPE_VIDEO_AVC
 import android.media.MediaMetadataRetriever
 import android.net.Uri
@@ -34,6 +35,7 @@ import android.os.ParcelFileDescriptor
 import android.provider.MediaStore
 import android.util.Rational
 import android.view.Surface
+import androidx.annotation.RequiresApi
 import androidx.camera.camera2.Camera2Config
 import androidx.camera.core.AspectRatio.RATIO_16_9
 import androidx.camera.core.AspectRatio.RATIO_4_3
@@ -41,8 +43,11 @@ import androidx.camera.core.Camera
 import androidx.camera.core.CameraInfo
 import androidx.camera.core.CameraSelector
 import androidx.camera.core.CameraXConfig
+import androidx.camera.core.DynamicRange
 import androidx.camera.core.DynamicRange.BIT_DEPTH_10_BIT
+import androidx.camera.core.DynamicRange.HDR10_10_BIT
 import androidx.camera.core.DynamicRange.HDR_UNSPECIFIED_10_BIT
+import androidx.camera.core.DynamicRange.HLG_10_BIT
 import androidx.camera.core.DynamicRange.SDR
 import androidx.camera.core.MirrorMode
 import androidx.camera.core.Preview
@@ -63,6 +68,7 @@ import androidx.camera.testing.impl.IgnoreVideoRecordingProblematicDeviceRule
 import androidx.camera.testing.impl.SurfaceTextureProvider
 import androidx.camera.testing.impl.WakelockEmptyActivityRule
 import androidx.camera.testing.impl.fakes.FakeLifecycleOwner
+import androidx.camera.testing.impl.getColorTransfer
 import androidx.camera.testing.impl.getLocation
 import androidx.camera.testing.impl.getMimeType
 import androidx.camera.testing.impl.getRotatedAspectRatio
@@ -582,6 +588,68 @@ abstract class VideoRecordingTestBase(
         val streamSpec = checkNotNull(videoCapture.attachedStreamSpec) { "No attached StreamSpec" }
         assertThat(streamSpec.dynamicRange).isIn(supported10BitDynamicRanges)
         recordingSession.createRecording(recorder = recorder).recordAndVerify()
+    }
+
+    @FirstAvailableCameraOnly
+    @SdkSuppress(minSdkVersion = 33)
+    @Test
+    fun recordHlg_isLimitedRange() {
+        recordAndVerifyLimitedRange(HLG_10_BIT, forceSurfaceProcessing = false)
+    }
+
+    @FirstAvailableCameraOnly
+    @SdkSuppress(minSdkVersion = 33)
+    @Test
+    fun recordHlgWithSurfaceProcessing_isLimitedRange() {
+        recordAndVerifyLimitedRange(HLG_10_BIT, forceSurfaceProcessing = true)
+    }
+
+    @FirstAvailableCameraOnly
+    @SdkSuppress(minSdkVersion = 33)
+    @Test
+    fun recordHdr10_isLimitedRange() {
+        recordAndVerifyLimitedRange(HDR10_10_BIT, forceSurfaceProcessing = false)
+    }
+
+    @FirstAvailableCameraOnly
+    @SdkSuppress(minSdkVersion = 33)
+    @Test
+    fun recordHdr10WithSurfaceProcessing_isLimitedRange() {
+        recordAndVerifyLimitedRange(HDR10_10_BIT, forceSurfaceProcessing = true)
+    }
+
+    @RequiresApi(33) // HDR recording is supported from API 33.
+    private fun recordAndVerifyLimitedRange(
+        dynamicRange: DynamicRange,
+        forceSurfaceProcessing: Boolean,
+    ) {
+        assumeTrue(videoCapabilities.getSupportedQualities(dynamicRange).isNotEmpty())
+        val recorder = Recorder.Builder().build()
+        val videoCapture =
+            VideoCapture.Builder(recorder)
+                .setDynamicRange(dynamicRange)
+                .apply { if (forceSurfaceProcessing) setSurfaceProcessingForceEnabled() }
+                .build()
+
+        checkAndBindUseCases(preview, videoCapture)
+        val result = recordingSession.createRecording(recorder = recorder).recordAndVerify()
+
+        val expectedTransfer =
+            if (dynamicRange.encoding == DynamicRange.ENCODING_HLG) {
+                MediaFormat.COLOR_TRANSFER_HLG
+            } else {
+                MediaFormat.COLOR_TRANSFER_ST2084
+            }
+        MediaMetadataRetriever().useAndRelease {
+            it.setDataSource(context, result.uri)
+            assertThat(
+                    it.extractMetadata(MediaMetadataRetriever.METADATA_KEY_COLOR_STANDARD)?.toInt()
+                )
+                .isEqualTo(MediaFormat.COLOR_STANDARD_BT2020)
+            assertThat(it.getColorTransfer()).isEqualTo(expectedTransfer)
+            assertThat(it.extractMetadata(MediaMetadataRetriever.METADATA_KEY_COLOR_RANGE)?.toInt())
+                .isEqualTo(MediaFormat.COLOR_RANGE_LIMITED)
+        }
     }
 
     @FirstAvailableCameraOnly
