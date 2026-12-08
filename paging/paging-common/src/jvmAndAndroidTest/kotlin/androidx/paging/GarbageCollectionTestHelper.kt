@@ -37,7 +37,7 @@ internal class GarbageCollectionTestHelper {
 
     fun assertLiveObjects(vararg expected: Pair<KClass<*>, Int>) {
         val continueTriggeringGc = AtomicBoolean(true)
-        thread {
+        val _ = thread {
             val leak: ArrayList<ByteArray> = ArrayList()
             do {
                 val arraySize = Random.nextInt(1000)

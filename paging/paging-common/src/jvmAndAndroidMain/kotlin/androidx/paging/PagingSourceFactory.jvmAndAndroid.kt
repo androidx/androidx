@@ -23,5 +23,6 @@ public actual fun interface PagingSourceFactory<Key : Any, Value : Any> :
      *
      * This function can be invoked by calling pagingSourceFactory() or pagingSourceFactory::invoke.
      */
+    @Suppress("ACTUAL_IGNORABILITY_NOT_MATCH_EXPECT")
     public actual override operator fun invoke(): PagingSource<Key, Value>
 }

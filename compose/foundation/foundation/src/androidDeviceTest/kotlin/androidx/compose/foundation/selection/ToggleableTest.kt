@@ -235,7 +235,7 @@ class ToggleableTest {
         if (fillableData != null) {
             // Attempt to trigger Autofill action OnFillData
             onNodeWithTag("toggleableNode").performSemanticsAction(SemanticsActions.OnFillData) {
-                it(fillableData)
+                val _ = it(fillableData)
             }
 
             waitForIdle()
@@ -271,7 +271,7 @@ class ToggleableTest {
             onNodeWithTag("triStateToggleableNode").performSemanticsAction(
                 SemanticsActions.OnFillData
             ) {
-                it(fillableData)
+                val _ = it(fillableData)
             }
 
             waitForIdle()
@@ -308,7 +308,7 @@ class ToggleableTest {
             onNodeWithTag("triStateToggleableNode").performSemanticsAction(
                 SemanticsActions.OnFillData
             ) {
-                it(fillableData)
+                val _ = it(fillableData)
             }
 
             waitForIdle()

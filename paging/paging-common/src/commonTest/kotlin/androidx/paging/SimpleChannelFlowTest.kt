@@ -212,7 +212,7 @@ class SimpleChannelFlowTest {
                 }
             }
         testScope.runTest {
-            runCatching {
+            val _ = runCatching {
                 channelFlow.collect { throw IllegalArgumentException("expected failure") }
             }
         }

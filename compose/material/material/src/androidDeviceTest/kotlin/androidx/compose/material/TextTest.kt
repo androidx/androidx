@@ -274,7 +274,7 @@ class TextTest {
         rule.onNodeWithTag("text").assertTextEquals(TestText).performSemanticsAction(
             SemanticsActions.GetTextLayoutResult
         ) {
-            it(textLayoutResults)
+            val _ = it(textLayoutResults)
         }
         assert(textLayoutResults.size == 1) { "TextLayoutResult is null" }
     }
@@ -289,10 +289,11 @@ class TextTest {
             .assert(
                 SemanticsMatcher("") {
                     val textLayoutResult = ArrayList<TextLayoutResult>()
-                    it.config
-                        .getOrNull(SemanticsActions.GetTextLayoutResult)
-                        ?.action
-                        ?.invoke(textLayoutResult)
+                    val _ =
+                        it.config
+                            .getOrNull(SemanticsActions.GetTextLayoutResult)
+                            ?.action
+                            ?.invoke(textLayoutResult)
                     val color = textLayoutResult.first().layoutInput.style.color
                     color == expectedColor
                 }

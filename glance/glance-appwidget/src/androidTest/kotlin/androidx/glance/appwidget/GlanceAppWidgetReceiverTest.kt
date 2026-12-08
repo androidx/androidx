@@ -664,7 +664,7 @@ open class GlanceAppWidgetReceiverTest {
 
         val appWidgetId = (glanceId as AppWidgetId).appWidgetId
         val file = context.dataStoreFile(layoutDatastoreKey(appWidgetId))
-        assertThat(file.exists())
+        assertThat(file.exists()).isTrue()
 
         val isDeleted = runBlocking { LayoutConfiguration.delete(context, glanceId) }
         assertThat(isDeleted).isTrue()

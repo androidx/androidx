@@ -267,10 +267,11 @@ internal class AndroidAutofillManager(
             semanticsInfo.semanticsConfiguration?.let { semanticsConfig ->
                 // Try to use the old and deprecated `onAutofillText`
                 @Suppress("DEPRECATION")
-                semanticsConfig
-                    .getOrNull(SemanticsActions.OnAutofillText)
-                    ?.action
-                    ?.invoke(AnnotatedString(AutofillApi26Helper.textValue(value).toString()))
+                val _ =
+                    semanticsConfig
+                        .getOrNull(SemanticsActions.OnAutofillText)
+                        ?.action
+                        ?.invoke(AnnotatedString(AutofillApi26Helper.textValue(value).toString()))
                 // Try to use the `onFillData` action
                 semanticsConfig
                     .getOrNull(SemanticsActions.OnFillData)

@@ -130,7 +130,10 @@ class QuickActionsTemplateTest {
                 },
             )
         for (build in partialHeaders) {
-            val error = assertThrows(IllegalArgumentException::class.java) { build() }
+            val error =
+                assertThrows(IllegalArgumentException::class.java) {
+                    val _ = build()
+                }
             assertThat(error).hasMessageThat().contains("a header icon")
             assertThat(error).hasMessageThat().contains("a header title")
         }

@@ -271,7 +271,9 @@ internal class SavedStateCodecAndroidTest : RobolectricTest() {
         )
         CharSequenceArrayContainer(myCharSequenceArray)
             .encodeDecode(
-                checkDecoded = { decoded, original -> decoded.value.contentEquals(original.value) },
+                checkDecoded = { decoded, original ->
+                    assertCharSequenceList(decoded.value.toList(), original.value.toList())
+                },
                 checkEncoded = {
                     assertThat(size()).isEqualTo(1)
                     assertThat(getCharSequenceArray("value")).isEqualTo(myCharSequenceArray)
@@ -294,7 +296,9 @@ internal class SavedStateCodecAndroidTest : RobolectricTest() {
         )
         ParcelableArrayContainer(myParcelableArray)
             .encodeDecode(
-                checkDecoded = { decoded, original -> decoded.value.contentEquals(original.value) },
+                checkDecoded = { decoded, original ->
+                    assertThat(decoded.value.contentEquals(original.value)).isTrue()
+                },
                 checkEncoded = {
                     assertThat(size()).isEqualTo(1)
                     assertThat(getParcelableArray<MyParcelable>("value"))
@@ -424,7 +428,9 @@ internal class SavedStateCodecAndroidTest : RobolectricTest() {
         )
         CharSequenceArrayContainer(myCharSequenceArray)
             .encodeDecode(
-                checkDecoded = { decoded, original -> decoded.value.contentEquals(original.value) },
+                checkDecoded = { decoded, original ->
+                    assertCharSequenceList(decoded.value.toList(), original.value.toList())
+                },
                 checkEncoded = {
                     assertThat(size()).isEqualTo(1)
                     assertThat(getCharSequenceArray("value")).isEqualTo(myCharSequenceArray)
@@ -447,7 +453,9 @@ internal class SavedStateCodecAndroidTest : RobolectricTest() {
         )
         ParcelableArrayContainer(myParcelableArray)
             .encodeDecode(
-                checkDecoded = { decoded, original -> decoded.value.contentEquals(original.value) },
+                checkDecoded = { decoded, original ->
+                    assertThat(decoded.value.contentEquals(original.value)).isTrue()
+                },
                 checkEncoded = {
                     assertThat(size()).isEqualTo(1)
                     assertThat(getParcelableArray<MyParcelable>("value"))

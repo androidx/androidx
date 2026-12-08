@@ -256,10 +256,11 @@ class FlowExtTest {
             assertThat(result).containsNoDuplicates()
 
             // Assert order of emissions
-            result.scan(0 to 0) { acc, next ->
+            var acc = 0 to 0
+            for (next in result) {
                 assertThat(next.first).isAtLeast(acc.first)
                 assertThat(next.second).isAtLeast(acc.second)
-                next
+                acc = next
             }
 
             // Check we don't miss any emissions

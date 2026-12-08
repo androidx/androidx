@@ -259,7 +259,7 @@ class OnFirstVisibleTest {
             rule.onNodeWithTag("lazy").fetchSemanticsNode().config[ScrollBy].action
                 ?: error("No scrollByAction found")
         val scrollDistance = with(rule.density) { 300.dp.toPx() } // 3 rows
-        scrollBy(0f, scrollDistance)
+        val _ = scrollBy(0f, scrollDistance)
         rule.runOnIdle {
             val dpHeight = (view.height.toFloat() / rule.density.density).roundToInt()
             val rowsPerScreen = dpHeight / 100

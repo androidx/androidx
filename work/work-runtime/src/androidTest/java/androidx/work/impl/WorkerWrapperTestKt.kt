@@ -144,7 +144,7 @@ class WorkerWrapperTestKt {
         assertThat(testEnv.db.workSpecDao().getState(workRequest.stringId)).isEqualTo(ENQUEUED)
         val workSpec = testEnv.db.workSpecDao().getWorkSpec(workRequest.stringId)!!
         val nextEnqueueTime = workSpec.lastEnqueueTime
-        assertThat(nextEnqueueTime > lastEnqueueTime)
+        assertThat(nextEnqueueTime > lastEnqueueTime).isTrue()
     }
 
     @Test

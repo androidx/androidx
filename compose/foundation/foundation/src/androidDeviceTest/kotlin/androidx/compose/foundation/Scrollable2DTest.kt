@@ -138,7 +138,7 @@ class Scrollable2DTest : AbstractScrollable2DTest() {
             }
         }
         rule.onNodeWithTag(scrollable2DBoxTag).performSemanticsAction(ScrollBy) {
-            it.invoke(200f, 200f)
+            val _ = it.invoke(200f, 200f)
         }
 
         rule.runOnIdle {

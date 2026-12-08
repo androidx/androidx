@@ -615,7 +615,7 @@ class PdfViewerFragmentV2TestSuite {
             )
         }
 
-        @SuppressLint("CheckResult") intending(hasAction(Intent.ACTION_VIEW))
+        @SuppressLint("CheckResult") val _ = intending(hasAction(Intent.ACTION_VIEW))
 
         val selectionViewActions = SelectionViewActions()
 

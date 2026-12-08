@@ -398,7 +398,7 @@ internal open class DirectionalBuilderImpl(
     ) {
         beginHaptics(segmentHaptics)
         try {
-            block()
+            val _ = block()
         } finally {
             endHaptics()
         }

@@ -728,16 +728,15 @@ public object CardDefaults {
         colors: CardColors = cardColors(),
         content: @Composable (() -> Unit)? = null,
     ) {
-        val timeWithTextStyle =
-            @Composable {
-                time?.let {
-                    CompositionLocalProvider(
-                        LocalContentColor provides colors.timeColor,
-                        LocalTextStyle provides CardTokens.TimeTypography.value,
-                        content = time,
-                    )
-                }
+        val timeWithTextStyle: @Composable () -> Unit = {
+            if (time != null) {
+                CompositionLocalProvider(
+                    LocalContentColor provides colors.timeColor,
+                    LocalTextStyle provides CardTokens.TimeTypography.value,
+                    content = time,
+                )
             }
+        }
 
         Column(modifier = modifier) {
             // NB We are in ColumnScope, so spacing between elements will be done with Spacer using

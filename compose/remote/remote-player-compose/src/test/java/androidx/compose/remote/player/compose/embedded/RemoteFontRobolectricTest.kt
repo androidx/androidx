@@ -68,7 +68,7 @@ class RemoteFontRobolectricTest {
         rule.onNodeWithText("TestText").performSemanticsAction(
             SemanticsActions.GetTextLayoutResult
         ) {
-            it(textLayoutResults)
+            val _ = it(textLayoutResults)
         }
 
         Assert.assertTrue(textLayoutResults.isNotEmpty())
@@ -94,7 +94,7 @@ class RemoteFontRobolectricTest {
         rule.onNodeWithText("TestText").performSemanticsAction(
             SemanticsActions.GetTextLayoutResult
         ) {
-            it(textLayoutResults)
+            val _ = it(textLayoutResults)
         }
 
         Assert.assertTrue(textLayoutResults.isNotEmpty())

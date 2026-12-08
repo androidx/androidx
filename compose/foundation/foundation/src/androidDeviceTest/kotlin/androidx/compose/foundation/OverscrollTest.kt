@@ -1424,7 +1424,7 @@ class OverscrollTest {
         ) {
             preFlingVelocity = velocity
             val consumed = if (consumePreCycles) velocity / 10f else Velocity.Zero
-            performFling(velocity - consumed)
+            val _ = performFling(velocity - consumed)
             lastVelocity = velocity
         }
 

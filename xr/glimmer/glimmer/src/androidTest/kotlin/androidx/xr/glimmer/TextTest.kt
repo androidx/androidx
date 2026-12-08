@@ -529,10 +529,11 @@ class TextTest {
             .assert(
                 SemanticsMatcher("") {
                     val textLayoutResult = ArrayList<TextLayoutResult>()
-                    it.config
-                        .getOrNull(SemanticsActions.GetTextLayoutResult)
-                        ?.action
-                        ?.invoke(textLayoutResult)
+                    val _ =
+                        it.config
+                            .getOrNull(SemanticsActions.GetTextLayoutResult)
+                            ?.action
+                            ?.invoke(textLayoutResult)
                     val color = textLayoutResult.first().layoutInput.style.color
                     color == expectedColor
                 }
@@ -551,10 +552,11 @@ class TextTest {
             .assert(
                 SemanticsMatcher("") {
                     val textLayoutResult = ArrayList<TextLayoutResult>()
-                    it.config
-                        .getOrNull(SemanticsActions.GetTextLayoutResult)
-                        ?.action
-                        ?.invoke(textLayoutResult)
+                    val _ =
+                        it.config
+                            .getOrNull(SemanticsActions.GetTextLayoutResult)
+                            ?.action
+                            ?.invoke(textLayoutResult)
                     val color = textLayoutResult.first().layoutInput.style.color
                     color == expectedColor
                 }
@@ -604,7 +606,7 @@ class TextTest {
     private fun getTextLayoutResults(tag: String): TextLayoutResult? {
         val textLayoutResults = mutableListOf<TextLayoutResult>()
         rule.onNodeWithTag(tag).performSemanticsAction(SemanticsActions.GetTextLayoutResult) {
-            it(textLayoutResults)
+            val _ = it(textLayoutResults)
         }
         return textLayoutResults.firstOrNull()
     }

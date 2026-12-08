@@ -176,8 +176,8 @@ internal class AndroidOutputConfiguration(
                 configuration = Api35Compat.newImageReaderOutputConfiguration(format, size)
             } else if (outputType == OutputType.SURFACE) {
                 check(surface != null) {
-                    "OutputConfigurations defined with ${OutputType.SURFACE} must provide a"
-                    "non-null surface!"
+                    "OutputConfigurations defined with ${OutputType.SURFACE} must provide a " +
+                        "non-null surface!"
                 }
                 // OutputConfiguration will, on some OS versions, attempt to read the surface
                 // size from the Surface object. If the Surface has been destroyed, this check

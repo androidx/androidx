@@ -167,7 +167,7 @@ class MaterialA2uiBasicCatalogV1SliderTest {
         // Adjust slider progress from 20 -> 80
         onNode(hasSetProgressAction()).performSemanticsAction(SemanticsActions.SetProgress) {
             setProgress ->
-            setProgress(80f)
+            val _ = setProgress(80f)
         }
         controller.waitForIdle()
 

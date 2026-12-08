@@ -324,6 +324,7 @@ public actual sealed class ScatterMap<K, V> {
         append(postfix)
     }
 
+    @Suppress("ACTUAL_IGNORABILITY_NOT_MATCH_EXPECT")
     public actual override fun hashCode(): Int {
         var hash = 0
 
@@ -332,6 +333,7 @@ public actual sealed class ScatterMap<K, V> {
         return hash
     }
 
+    @Suppress("ACTUAL_IGNORABILITY_NOT_MATCH_EXPECT")
     public actual override fun equals(other: Any?): Boolean {
         if (other === this) {
             return true
@@ -356,6 +358,7 @@ public actual sealed class ScatterMap<K, V> {
         return true
     }
 
+    @Suppress("ACTUAL_IGNORABILITY_NOT_MATCH_EXPECT")
     public actual override fun toString(): String {
         if (isEmpty()) {
             return "{}"

@@ -582,7 +582,7 @@ internal class BasicSecureTextFieldTest {
         rule.onNodeWithTag(Tag).requestFocus()
         // We need to disable the traversalMode to show the toolbar.
         rule.onNodeWithTag(Tag).performSemanticsAction(SemanticsActions.SetSelection) {
-            it(0, 5, false)
+            val _ = it(0, 5, false)
         }
 
         rule.runOnIdle {
@@ -616,7 +616,7 @@ internal class BasicSecureTextFieldTest {
             //   "Select All" must be enabled to prevent an empty menu (which would fail to start
             // Action Mode).
             // - false: Selection is relative to the transformed (obfuscated) text.
-            it(0, 3, false)
+            val _ = it(0, 3, false)
         }
 
         rule.waitForIdle()

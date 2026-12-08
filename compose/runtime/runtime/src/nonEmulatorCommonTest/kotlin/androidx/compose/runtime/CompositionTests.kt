@@ -235,7 +235,7 @@ class CompositionTests {
             list.shuffle(random)
             expectChanges()
             validate()
-            list.first()
+            val _ = list.first()
         }
 
         position = -1
@@ -5463,7 +5463,7 @@ internal suspend fun <R> TestScope.localRecomposerTest(block: CoroutineScope.(Re
             launch { recomposer.runRecomposeAndApplyChanges() }
             // ensure recomposition runner has started
             testScheduler.advanceUntilIdle()
-            block(recomposer)
+            val _ = block(recomposer)
             // This call doesn't need to be in a finally; everything it does will be torn down
             // in exceptional cases by the coroutineScope failure
             recomposer.cancel()

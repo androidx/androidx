@@ -319,15 +319,18 @@ fun sortGradleMetadataDependencies(metadata: String): String {
 fun verifyGradleMetadata(metadata: String) {
     val gson = GsonBuilder().create()
     val jsonObj = gson.fromJson(metadata, JsonObject::class.java)!!
-    jsonObj.getAsJsonArray("variants").firstOrNull { variantElement ->
-        variantElement.asJsonObject
-            .get("name")
-            .asString
-            .contains(other = PublishingVariant.SourcesElements.name, ignoreCase = true)
-    }
-        ?: throw Exception(
+    if (
+        jsonObj.getAsJsonArray("variants").none { variantElement ->
+            variantElement.asJsonObject
+                .get("name")
+                .asString
+                .contains(other = PublishingVariant.SourcesElements.name, ignoreCase = true)
+        }
+    ) {
+        throw Exception(
             "The ${PublishingVariant.SourcesElements.name} variant must exist in the module file."
         )
+    }
 }
 
 private fun Project.isMultiplatformPublicationEnabled(): Boolean {

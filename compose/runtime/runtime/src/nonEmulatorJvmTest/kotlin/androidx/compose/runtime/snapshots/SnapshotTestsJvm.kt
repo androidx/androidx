@@ -51,7 +51,7 @@ class SnapshotTestsJvm {
 
             // Create 20 reader threads of state
             repeat(20) {
-                thread {
+                val _ = thread {
                     try {
                         while (running.get()) {
                             reads.postIncrement()
@@ -66,7 +66,7 @@ class SnapshotTestsJvm {
 
             // Create 10 writer threads
             repeat(10) {
-                thread {
+                val _ = thread {
                     while (running.get()) {
                         writes.postIncrement()
                         state.value = Random.nextInt(10000)

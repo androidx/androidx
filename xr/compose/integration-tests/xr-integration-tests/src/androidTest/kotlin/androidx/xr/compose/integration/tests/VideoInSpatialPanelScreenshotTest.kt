@@ -260,7 +260,7 @@ class VideoInSpatialPanelScreenshotTest {
                         this@ExoPlayerPanelSession.isPlaying.set(false)
                         this@ExoPlayerPanelSession.playbackState.set(Player.STATE_IDLE)
                         playerRef.getAndSet(null)?.let { activePlayer ->
-                            runCatching {
+                            val _ = runCatching {
                                 activePlayer.stop()
                                 activePlayer.clearVideoSurface()
                                 activePlayer.release()

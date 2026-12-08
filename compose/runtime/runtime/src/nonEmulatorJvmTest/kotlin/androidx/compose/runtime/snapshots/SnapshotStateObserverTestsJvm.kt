@@ -36,7 +36,7 @@ class SnapshotStateObserverTestsJvm {
         var running = true
         var threadException: Exception? = null
         try {
-            thread {
+            val _ = thread {
                 try {
                     while (running) {
                         Snapshot.sendApplyNotifications()
@@ -71,7 +71,7 @@ class SnapshotStateObserverTestsJvm {
         var running = true
         var threadException: Exception? = null
         try {
-            thread {
+            val _ = thread {
                 try {
                     while (running) {
                         Snapshot.sendApplyNotifications()

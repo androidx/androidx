@@ -115,7 +115,7 @@ class StartupTimingMetricTest {
         if (useInAppNav) {
             scope.startActivityAndWait(launchIntent)
             if (delayMs > 0) {
-                awaitActivityText(ConfigurableActivity.FULLY_DRAWN_TEXT)
+                val _ = awaitActivityText(ConfigurableActivity.FULLY_DRAWN_TEXT)
             }
         }
 
@@ -141,15 +141,16 @@ class StartupTimingMetricTest {
                 if (useInAppNav) {
                     // in app nav destinations always have different strings to differentiate
                     // vs the first activity's strings to prevent races
-                    awaitActivityText(
-                        if (delayMs > 0) {
-                            ConfigurableActivity.INNER_ACTIVITY_FULLY_DRAWN_TEXT
-                        } else {
-                            ConfigurableActivity.INNER_ACTIVITY_TEXT
-                        }
-                    )
+                    val _ =
+                        awaitActivityText(
+                            if (delayMs > 0) {
+                                ConfigurableActivity.INNER_ACTIVITY_FULLY_DRAWN_TEXT
+                            } else {
+                                ConfigurableActivity.INNER_ACTIVITY_TEXT
+                            }
+                        )
                 } else if (delayMs > 0) {
-                    awaitActivityText(ConfigurableActivity.FULLY_DRAWN_TEXT)
+                    val _ = awaitActivityText(ConfigurableActivity.FULLY_DRAWN_TEXT)
                 }
             }
 

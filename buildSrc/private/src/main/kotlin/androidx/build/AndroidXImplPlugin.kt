@@ -1773,8 +1773,18 @@ internal fun String.camelCase() = replaceFirstChar {
 }
 
 private fun AndroidXExtension.getKotlinVersionDependentArgProvider(): Provider<List<String>> {
-    return kotlinApiVersion.map {
-        if (it < KotlinVersion.KOTLIN_2_4) listOf("-Xannotation-default-target=param-property")
-        else listOf()
+    return kotlinApiVersion.map { version ->
+        buildList {
+            if (version < KotlinVersion.KOTLIN_2_4) {
+                // Apply constructor property annotations to param + property.
+                // https://youtrack.jetbrains.com/issue/KT-73255
+                add("-Xannotation-default-target=param-property")
+            }
+            if (version < KotlinVersion.KOTLIN_2_5) {
+                // Check ignored return values on marked APIs (no ABI/metadata change).
+                // https://youtrack.jetbrains.com/issue/KT-12719
+                add("-Xreturn-value-checker=check")
+            }
+        }
     }
 }

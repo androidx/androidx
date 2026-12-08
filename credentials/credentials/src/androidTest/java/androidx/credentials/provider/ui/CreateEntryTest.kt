@@ -178,7 +178,7 @@ class CreateEntryTest {
     }
 
     private fun assertEntryWithRequiredParams(entry: CreateEntry) {
-        assertThat(ACCOUNT_NAME == entry.accountName)
+        assertThat(ACCOUNT_NAME == entry.accountName).isTrue()
         assertThat(mPendingIntent).isEqualTo(entry.pendingIntent)
         assertThat(entry.biometricPromptData).isNull()
     }

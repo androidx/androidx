@@ -259,7 +259,7 @@ class RemoteTextUnitTest {
     private fun fetchTextLayoutInput(text: String): TextLayoutInput {
         val node = playerRule.onNodeWithText(text, useUnmergedTree = true).fetchSemanticsNode()
         val results = mutableListOf<TextLayoutResult>()
-        node.config[SemanticsActions.GetTextLayoutResult].action!!.invoke(results)
+        val _ = node.config[SemanticsActions.GetTextLayoutResult].action!!.invoke(results)
         return results.single().layoutInput
     }
 }

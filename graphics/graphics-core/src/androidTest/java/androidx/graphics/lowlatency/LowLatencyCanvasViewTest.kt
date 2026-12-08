@@ -306,7 +306,7 @@ class LowLatencyCanvasViewTest {
                     { result: Int ->
                         try {
                             assertEquals(result, PixelCopy.SUCCESS)
-                            validateBitmap(bitmap, 0, 0, width, height)
+                            val _ = validateBitmap(bitmap, 0, 0, width, height)
                         } finally {
                             copyThread.quit()
                             copyLatch.countDown()

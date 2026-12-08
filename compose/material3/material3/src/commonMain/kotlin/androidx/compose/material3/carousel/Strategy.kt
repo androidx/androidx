@@ -645,7 +645,7 @@ private fun getStepInterpolationPoints(
         return points
     }
 
-    (1 until steps.size).map { i ->
+    for (i in 1 until steps.size) {
         val prevKeylines = steps[i - 1]
         val currKeylines = steps[i]
         val distanceShifted =

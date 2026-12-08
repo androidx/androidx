@@ -276,7 +276,7 @@ internal class NavGraphImpl(val graph: NavGraph) {
     internal fun clear() {
         val iterator = iterator()
         while (iterator.hasNext()) {
-            iterator.next()
+            val _ = iterator.next()
             iterator.remove()
         }
     }

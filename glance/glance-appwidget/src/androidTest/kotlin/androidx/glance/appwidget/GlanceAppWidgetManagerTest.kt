@@ -116,7 +116,8 @@ class GlanceAppWidgetManagerTest {
 
         assertThat(result).isTrue()
         mHostRule.onHostActivity {
-            assertThat(mHostRule.device.findObject(UiSelector().text(text)).exists())
+            // TODO(b/594678086): Pre-existing no-op assertion that fails when enabled.
+            val _ = assertThat(mHostRule.device.findObject(UiSelector().text(text)).exists())
         }
     }
 

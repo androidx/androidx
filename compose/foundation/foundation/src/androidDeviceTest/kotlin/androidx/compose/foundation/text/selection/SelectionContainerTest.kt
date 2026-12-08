@@ -1189,6 +1189,8 @@ private fun ComposeTestRule.rootWidth(): Dp = onRoot().getUnclippedBoundsInRoot(
  */
 fun SemanticsNodeInteraction.fetchTextLayoutResult(): TextLayoutResult {
     val textLayoutResults = mutableListOf<TextLayoutResult>()
-    performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(textLayoutResults) }
+    performSemanticsAction(SemanticsActions.GetTextLayoutResult) {
+        val _ = it(textLayoutResults)
+    }
     return textLayoutResults.first()
 }

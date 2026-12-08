@@ -48,7 +48,7 @@ class FontScaleConverterFactoryTest {
     @Test
     fun missingLookupTablePastEnd_returnsLinear() {
         val table = FontScaleConverterFactory.forScale(3F)!!
-        generateSequenceOfFractions(-10000f..10000f, step = 0.01f).map {
+        generateSequenceOfFractions(-10000f..10000f, step = 0.01f).forEach {
             assertThat(table.convertSpToDp(it)).isWithin(CONVERSION_TOLERANCE).of(it * 3f)
         }
         assertThat(table.convertSpToDp(1F)).isWithin(CONVERSION_TOLERANCE).of(3f)

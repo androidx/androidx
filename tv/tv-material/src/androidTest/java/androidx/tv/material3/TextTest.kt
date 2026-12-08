@@ -252,7 +252,7 @@ class TextTest {
         rule.onNodeWithTag("text").assertTextEquals(TestText).performSemanticsAction(
             SemanticsActions.GetTextLayoutResult
         ) {
-            it(textLayoutResults)
+            val _ = it(textLayoutResults)
         }
         assert(textLayoutResults.size == 1) { "TextLayoutResult is null" }
     }

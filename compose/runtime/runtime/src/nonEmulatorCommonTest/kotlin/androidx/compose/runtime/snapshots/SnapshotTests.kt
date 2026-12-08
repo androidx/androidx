@@ -668,7 +668,9 @@ class SnapshotTests {
         val state = mutableIntStateOf(0)
         val normalReads = readsOf { state.intValue }
         assertEquals(1, normalReads)
-        val toStringReads = readsOf { state.toString() }
+        val toStringReads = readsOf {
+            val _ = state.toString()
+        }
         assertEquals(0, toStringReads)
     }
 
@@ -676,7 +678,9 @@ class SnapshotTests {
     fun toStringOfDerivedStateDoesNotTriggerReadObservers() {
         val state = mutableIntStateOf(0)
         val derived = derivedStateOf { state.intValue + 1 }
-        val toStringReads = readsOf { derived.toString() }
+        val toStringReads = readsOf {
+            val _ = derived.toString()
+        }
         assertEquals(0, toStringReads)
     }
 

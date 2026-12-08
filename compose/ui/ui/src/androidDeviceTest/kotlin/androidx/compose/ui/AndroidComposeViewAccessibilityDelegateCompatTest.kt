@@ -4202,7 +4202,7 @@ class AndroidComposeViewAccessibilityDelegateCompatTest {
 
         // Re-show and then clear substitution: node text should revert to original text.
         rule.runOnIdle {
-            semanticsNode.config[SemanticsActions.ShowTextSubstitution].action?.invoke(true)
+            val _ = semanticsNode.config[SemanticsActions.ShowTextSubstitution].action?.invoke(true)
             semanticsNode.config[SemanticsActions.ClearTextSubstitution].action?.invoke()
         }
         val afterClearInfo = rule.runOnIdle {
@@ -4308,9 +4308,10 @@ class AndroidComposeViewAccessibilityDelegateCompatTest {
         val translatedText = "Bonjour"
 
         rule.runOnIdle {
-            semanticsNode.config[SemanticsActions.SetTextSubstitution]
-                .action
-                ?.invoke(AnnotatedString(translatedText))
+            val _ =
+                semanticsNode.config[SemanticsActions.SetTextSubstitution]
+                    .action
+                    ?.invoke(AnnotatedString(translatedText))
             semanticsNode.config[SemanticsActions.ShowTextSubstitution].action?.invoke(true)
         }
 

@@ -147,7 +147,9 @@ private fun <T> SimpleDropdown(
                 state = state,
                 readOnly = true,
                 lineLimits = TextFieldLineLimits.SingleLine,
-                label = { itemLabel(selectedItem) },
+                label = {
+                    val _ = itemLabel(selectedItem)
+                },
                 trailingIcon = {
                     ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded.value)
                 },

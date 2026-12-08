@@ -102,11 +102,11 @@ class SnapshotStateListTests {
         assertFailsWith(IllegalStateException::class) {
             validate(mutableStateListOf(0, 1, 2, 3, 4)) { normalList ->
                 val iterator = normalList.iterator()
-                iterator.next()
-                iterator.next()
+                val _ = iterator.next()
+                val _ = iterator.next()
                 iterator.remove()
                 iterator.remove()
-                iterator.next()
+                val _ = iterator.next()
                 iterator.remove()
             }
         }
@@ -150,14 +150,14 @@ class SnapshotStateListTests {
     fun validateListIterator_add() {
         validate(mutableStateListOf(0, 1, 2, 3, 4, 5, 6)) { list ->
             val iterator = list.listIterator()
-            iterator.next()
-            iterator.next()
+            val _ = iterator.next()
+            val _ = iterator.next()
             iterator.add(100)
             iterator.add(101)
-            iterator.next()
+            val _ = iterator.next()
             iterator.add(102)
-            iterator.previous()
-            iterator.previous()
+            val _ = iterator.previous()
+            val _ = iterator.previous()
             iterator.add(103)
         }
     }
@@ -166,10 +166,10 @@ class SnapshotStateListTests {
     fun validateListIterator_mutationError_set() {
         validate(mutableStateListOf(0, 1, 2, 3, 4)) { list ->
             val iterator = list.listIterator()
-            iterator.next()
+            val _ = iterator.next()
             iterator.set(100)
-            iterator.next()
-            iterator.next()
+            val _ = iterator.next()
+            val _ = iterator.next()
             iterator.set(101)
         }
     }
@@ -234,7 +234,7 @@ class SnapshotStateListTests {
         assertFailsWith(IndexOutOfBoundsException::class) {
             val list = mutableStateListOf(0, 1, 2, 3, 4, 5, 6)
             val subList = list.subList(2, 5)
-            subList[3]
+            val _ = subList[3]
         }
     }
 
@@ -343,7 +343,7 @@ class SnapshotStateListTests {
             val list = mutableStateListOf(0, 1, 2, 3, 4)
             val subList = list.subList(1, 4)
             val iterator = subList.listIterator()
-            iterator.next()
+            val _ = iterator.next()
             iterator.add(1)
         }
     }
@@ -354,7 +354,7 @@ class SnapshotStateListTests {
             val list = mutableStateListOf(0, 1, 2, 3, 4)
             val subList = list.subList(1, 4)
             val iterator = subList.listIterator()
-            iterator.next()
+            val _ = iterator.next()
             iterator.remove()
         }
     }
@@ -365,7 +365,7 @@ class SnapshotStateListTests {
             val list = mutableStateListOf(0, 1, 2, 3, 4)
             val subList = list.subList(1, 4)
             val iterator = subList.listIterator()
-            iterator.next()
+            val _ = iterator.next()
             iterator.set(1)
         }
     }
@@ -787,7 +787,9 @@ class SnapshotStateListTests {
         val state = mutableStateListOf<Int>(0)
         val normalReads = readsOf { state.readable }
         assertEquals(1, normalReads)
-        val toStringReads = readsOf { state.toString() }
+        val toStringReads = readsOf {
+            val _ = state.toString()
+        }
         assertEquals(0, toStringReads)
     }
 

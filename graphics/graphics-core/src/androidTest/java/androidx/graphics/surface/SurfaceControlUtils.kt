@@ -102,7 +102,7 @@ internal class SurfaceControlUtils {
             val uiAutomation = InstrumentationRegistry.getInstrumentation().uiAutomation
             val bitmap = uiAutomation.takeScreenshot(window)
             if (bitmap != null) {
-                block(bitmap)
+                val _ = block(bitmap)
             } else {
                 throw IllegalArgumentException("Unable to obtain bitmap from screenshot")
             }

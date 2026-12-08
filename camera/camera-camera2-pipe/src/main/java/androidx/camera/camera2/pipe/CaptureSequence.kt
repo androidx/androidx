@@ -59,7 +59,7 @@ public object CaptureSequences {
         for (i in captureMetadataList.indices) {
             val request = captureMetadataList[i]
             for (listenerIndex in listeners.indices) {
-                fn(request, i, listeners[listenerIndex])
+                val _ = fn(request, i, listeners[listenerIndex])
             }
         }
 
@@ -70,7 +70,7 @@ public object CaptureSequences {
         for (i in captureMetadataList.indices) {
             val request = captureMetadataList[i]
             for (listenerIndex in request.request.listeners.indices) {
-                fn(request, i, request.request.listeners[listenerIndex])
+                val _ = fn(request, i, request.request.listeners[listenerIndex])
             }
         }
 
@@ -90,7 +90,7 @@ public object CaptureSequences {
         // Always invoke the sequence listeners first so that internal state can be updated before
         // specific requests receive the callback.
         for (i in listeners.indices) {
-            fn(listeners[i])
+            val _ = fn(listeners[i])
         }
 
         Debug.traceStop()
@@ -98,7 +98,7 @@ public object CaptureSequences {
 
         // Invoke the listeners that were defined on this request.
         for (i in request.request.listeners.indices) {
-            fn(request.request.listeners[i])
+            val _ = fn(request.request.listeners[i])
         }
 
         Debug.traceStop()

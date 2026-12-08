@@ -63,7 +63,9 @@ class LibraryVersionsServiceTest {
                 """
                     .trimIndent()
             )
-        assertThrows<Exception> { service.libraryGroups["G1"] }
+        assertThrows<Exception> {
+                val _ = service.libraryGroups["G1"]
+            }
             .hasMessageThat()
             .contains("libraryversions.toml:line 5, column 23: Duplicate key")
     }
@@ -134,7 +136,9 @@ class LibraryVersionsServiceTest {
             """
             )
 
-        assertThrows<Exception> { service.libraryGroupsByGroupId["g.g1"] }
+        assertThrows<Exception> {
+                val _ = service.libraryGroupsByGroupId["g.g1"]
+            }
             .hasMessageThat()
             .contains("Multiple atomic groups defined with the same Maven group ID: g.g1")
     }
@@ -152,7 +156,9 @@ class LibraryVersionsServiceTest {
             """
             )
 
-        assertThrows<Exception> { service.libraryGroupsByGroupId["g.g1"] }
+        assertThrows<Exception> {
+                val _ = service.libraryGroupsByGroupId["g.g1"]
+            }
             .hasMessageThat()
             .contains("Multiple atomic groups defined with the same Maven group ID: g.g1")
     }
@@ -184,7 +190,9 @@ class LibraryVersionsServiceTest {
                 """
                     .trimIndent()
             )
-        assertThrows<Exception> { service.libraryVersions["V1"] }
+        assertThrows<Exception> {
+                val _ = service.libraryVersions["V1"]
+            }
             .hasMessageThat()
             .contains("V1 does not match expected format - not_a_valid_semver")
     }
@@ -231,7 +239,9 @@ class LibraryVersionsServiceTest {
                 """
                     .trimIndent()
             )
-        assertThrows<Exception> { service.libraryGroups["G1"] }
+        assertThrows<Exception> {
+                val _ = service.libraryGroups["G1"]
+            }
             .hasMessageThat()
             .contains("Group entry G1 is missing 'group' field")
     }
@@ -248,7 +258,9 @@ class LibraryVersionsServiceTest {
                 """
                     .trimIndent()
             )
-        assertThrows<Exception> { service.libraryGroupsByGroupId["g.g1"] }
+        assertThrows<Exception> {
+                val _ = service.libraryGroupsByGroupId["g.g1"]
+            }
             .hasMessageThat()
             .contains(
                 "Duplicate library group g.g1 defined in G2 does not set overrideInclude. " +

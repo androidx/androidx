@@ -168,7 +168,7 @@ class SpatialExternalSurfaceTest {
             spatialUiReady.set(spatialCapabilities.isSpatialUiEnabled)
             LaunchedEffect(session, spatialCapabilities.isSpatialUiEnabled) {
                 if (session != null && spatialCapabilities.isSpatialUiEnabled) {
-                    runCatching {
+                    val _ = runCatching {
                         session.scene.spatialEnvironment.preferredPassthroughOpacity = 0.0f
                     }
                 }
@@ -193,17 +193,19 @@ class SpatialExternalSurfaceTest {
     private fun tearDownSubspaceAndVideo(vararg sessions: VideoPlaybackSession) {
         sessions.forEach { it.release() }
 
-        runCatching {
+        val _ = runCatching {
             composeTestRule.runOnUiThread { showSubspace = false }
             composeTestRule.waitForIdle()
         }
 
-        runCatching {
+        val _ = runCatching {
             composeTestRule.runOnUiThread {
                 val session = activeSessionRef.getAndSet(null)
                 val surfaceEntities =
                     session?.scene?.getEntitiesOfType(SurfaceEntity::class.java).orEmpty()
-                surfaceEntities.forEach { entity -> runCatching { entity.dispose() } }
+                surfaceEntities.forEach { entity ->
+                    val _ = runCatching { entity.dispose() }
+                }
             }
             composeTestRule.waitForIdle()
         }
@@ -1070,13 +1072,13 @@ class SpatialExternalSurfaceTest {
 
         fun release() {
             mediaPlayerRef.getAndSet(null)?.let { player ->
-                runCatching { player.setSurface(null) }
-                runCatching {
+                val _ = runCatching { player.setSurface(null) }
+                val _ = runCatching {
                     if (player.isPlaying) {
                         player.stop()
                     }
                 }
-                runCatching { player.release() }
+                val _ = runCatching { player.release() }
             }
         }
     }

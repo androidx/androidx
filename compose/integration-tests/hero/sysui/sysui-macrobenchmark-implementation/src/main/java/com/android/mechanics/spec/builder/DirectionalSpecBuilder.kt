@@ -101,7 +101,7 @@ fun directionalMotionSpec(
     return DirectionalBuilderImpl(defaultSpring, semantics)
         .apply {
             prepareBuilderFn(initialMapping)
-            init()
+            val _ = init()
             finalizeBuilderFn(Breakpoint.maxLimit)
         }
         .build()

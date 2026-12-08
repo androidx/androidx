@@ -283,7 +283,7 @@ class LayoutDirectionEmbeddedPlayerTest {
     private fun ComposeContentTestRule.textLayoutResultOf(text: String): TextLayoutResult {
         val node = onNodeWithText(text).fetchSemanticsNode()
         val results = mutableListOf<TextLayoutResult>()
-        node.config[SemanticsActions.GetTextLayoutResult].action?.invoke(results)
+        val _ = node.config[SemanticsActions.GetTextLayoutResult].action?.invoke(results)
         return results.single()
     }
 

@@ -567,9 +567,10 @@ class BasicTextLookaheadTest {
             val semanticsNode = rule.onNodeWithTag(tag).fetchSemanticsNode()
             assertThat(semanticsNode.size.width).isEqualTo(targetWidth)
             val layoutResults = mutableListOf<TextLayoutResult>()
-            semanticsNode.config[SemanticsActions.GetTextLayoutResult]
-                .action!!
-                .invoke(layoutResults)
+            val _ =
+                semanticsNode.config[SemanticsActions.GetTextLayoutResult]
+                    .action!!
+                    .invoke(layoutResults)
             assertThat(layoutResults.single().size.width).isEqualTo(targetWidth)
         }
     }

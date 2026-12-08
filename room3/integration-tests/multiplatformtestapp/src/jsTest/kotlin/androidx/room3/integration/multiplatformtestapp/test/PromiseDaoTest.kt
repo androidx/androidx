@@ -49,12 +49,13 @@ class PromiseDaoTest {
                 .build()
 
         val latch = CompletableDeferred<Unit>()
-        db.getDao().insert(TestEntity(1)).then {
-            db.getDao().getAll().then { items ->
-                assertThat(items).containsExactly(TestEntity(1))
-                latch.complete(Unit)
+        val _ =
+            db.getDao().insert(TestEntity(1)).then {
+                db.getDao().getAll().then { items ->
+                    assertThat(items).containsExactly(TestEntity(1))
+                    latch.complete(Unit)
+                }
             }
-        }
         latch.await()
         db.close()
     }

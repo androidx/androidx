@@ -37,7 +37,9 @@ public fun SemanticsNodeInteraction.performTextClearance() {
 public fun SemanticsNodeInteraction.performTextInput(text: String) {
     tryPerformAccessibilityChecks()
     getNodeAndFocus()
-    performSemanticsAction(SemanticsActions.InsertTextAtCursor) { it(AnnotatedString(text)) }
+    performSemanticsAction(SemanticsActions.InsertTextAtCursor) {
+        val _ = it(AnnotatedString(text))
+    }
 }
 
 /**
@@ -67,7 +69,7 @@ public fun SemanticsNodeInteraction.performTextInputSelection(
         requireEditable = false,
     )
     performSemanticsAction(SemanticsActions.SetSelection) {
-        it(selection.min, selection.max, relativeToOriginalText)
+        val _ = it(selection.min, selection.max, relativeToOriginalText)
     }
 }
 
@@ -80,7 +82,9 @@ public fun SemanticsNodeInteraction.performTextInputSelection(
  */
 public fun SemanticsNodeInteraction.performTextReplacement(text: String) {
     getNodeAndFocus()
-    performSemanticsAction(SemanticsActions.SetText) { it(AnnotatedString(text)) }
+    performSemanticsAction(SemanticsActions.SetText) {
+        val _ = it(AnnotatedString(text))
+    }
 }
 
 /**

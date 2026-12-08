@@ -679,7 +679,9 @@ public fun SemanticsNodeInteraction.performSemanticsActionUnit(
 public fun SemanticsNodeInteraction.performSemanticsAction(
     key: SemanticsPropertyKey<AccessibilityAction<() -> Boolean>>
 ): SemanticsNodeInteraction {
-    return performSemanticsAction(key) { it.invoke() }
+    return performSemanticsAction(key) {
+        val _ = it.invoke()
+    }
 }
 
 /**
@@ -773,7 +775,7 @@ public fun SemanticsNodeInteraction.performCustomAccessibilityActionWithLabelMat
             )
         )
     }
-    matchingActions[0].action()
+    val _ = matchingActions[0].action()
     return this
 }
 

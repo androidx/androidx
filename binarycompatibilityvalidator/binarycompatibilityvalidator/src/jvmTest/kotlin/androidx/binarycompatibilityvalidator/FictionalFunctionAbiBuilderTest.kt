@@ -41,7 +41,7 @@ class FictionalFunctionAbiBuilderTest {
     @Test
     fun interfacesHaveTheCorrectInvokeMethods() {
         val abi = FictionalFunctionAbiBuilder.build()
-        (1..22).map { num ->
+        (1..22).forEach { num ->
             val interfaceToCheck =
                 abi.topLevelDeclarations.declarations.filterIsInstance<AbiClass>().find {
                     it.qualifiedName.toString() == "kotlin/Function$num"

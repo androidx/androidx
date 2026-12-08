@@ -229,7 +229,7 @@ private class WrappedOverscrollEffect(
         if (eventHandlingEnabled) {
             innerOverscrollEffect.applyToFling(velocity, performFling)
         } else {
-            performFling(velocity)
+            val _ = performFling(velocity)
         }
     }
 

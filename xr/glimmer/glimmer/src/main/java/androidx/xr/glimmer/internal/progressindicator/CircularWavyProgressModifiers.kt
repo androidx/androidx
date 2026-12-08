@@ -868,14 +868,15 @@ private class CircularProgressDrawingCache {
         // Note that we pass in the enableProgressMotion when generating the Path. This may
         // generate a path that is double in length to support offsetting the drawing, so we make
         // sure to adjust for it when storing the progressPathLength.
-        progressPathProvider(
-            amplitude,
-            wavelength,
-            stroke.width,
-            size,
-            enableProgressMotion,
-            fullProgressPath,
-        )
+        val _ =
+            progressPathProvider(
+                amplitude,
+                wavelength,
+                stroke.width,
+                size,
+                enableProgressMotion,
+                fullProgressPath,
+            )
         processPath(fullProgressPath, size, scaleMatrix)
         progressPathMeasure.setPath(path = fullProgressPath, forceClosed = true)
         progressPathLength =

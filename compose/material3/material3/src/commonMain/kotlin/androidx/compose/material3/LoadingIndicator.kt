@@ -400,7 +400,7 @@ private fun LoadingIndicatorImpl(
     val globalRotation = remember { Animatable(0f) }
     var currentMorphIndex by remember(indicatorPolygons) { mutableIntStateOf(0) }
     LaunchedEffect(indicatorPolygons) {
-        val morphAnimationBlock = {
+        fun morphAnimationBlock() {
             launch {
                 // Note that we up the visibilityThreshold here to 0.1, which is x10 than the
                 // default threshold, and ends the low-damping spring in a shorter time.
@@ -429,7 +429,7 @@ private fun LoadingIndicatorImpl(
             }
         }
 
-        val rotationAnimationBlock = {
+        fun rotationAnimationBlock() {
             launch {
                 globalRotation.animateTo(
                     targetValue = FullRotation,

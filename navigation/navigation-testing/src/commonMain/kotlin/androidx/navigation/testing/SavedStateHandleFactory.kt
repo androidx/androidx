@@ -56,7 +56,7 @@ public operator fun SavedStateHandle.Companion.invoke(
     // generate type maps
     val namedArgs: MutableMap<String, NavArgument> =
         mutableMapOf<String, NavArgument>().apply {
-            serializer.generateNavArguments(typeMap).map { put(it.name, it.argument) }
+            serializer.generateNavArguments(typeMap).forEach { put(it.name, it.argument) }
         }
     val finalTypeMap = mutableMapOf<String, NavType<Any?>>()
     namedArgs.forEach { finalTypeMap[it.key] = it.value.type }

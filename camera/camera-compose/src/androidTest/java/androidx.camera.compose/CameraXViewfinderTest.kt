@@ -148,7 +148,7 @@ class CameraXViewfinderTest(private val implName: String, private val cameraConf
         }
 
         // Start the camera
-        startCamera()
+        val _ = startCamera()
 
         // Wait for first SurfaceRequest
         surfaceRequests.filterNotNull().first()
@@ -183,7 +183,7 @@ class CameraXViewfinderTest(private val implName: String, private val cameraConf
         val surfaceRequestSequence = surfaceRequests.filterNotNull().take(3).produceIn(this)
 
         // Start the camera
-        startCamera()
+        val _ = startCamera()
 
         // Swap implementation modes twice to produce 3 SurfaceRequests
         val allSurfaceRequests = buildList {
@@ -207,7 +207,7 @@ class CameraXViewfinderTest(private val implName: String, private val cameraConf
     @Test
     fun cancelledSurfaceRequest_doesNotInstantiateViewfinder() = runViewfinderTest {
         // Start the camera
-        startCamera()
+        val _ = startCamera()
 
         // Wait for first SurfaceRequest
         val surfaceRequest = surfaceRequests.filterNotNull().first()
@@ -249,7 +249,7 @@ class CameraXViewfinderTest(private val implName: String, private val cameraConf
         }
 
         // Start the camera
-        startCamera()
+        val _ = startCamera()
 
         // Wait for first SurfaceRequest
         val firstSurfaceRequest = surfaceRequests.filterNotNull().first()
@@ -326,7 +326,7 @@ class CameraXViewfinderTest(private val implName: String, private val cameraConf
         }
 
         // Start the camera
-        startCamera()
+        val _ = startCamera()
 
         // Wait for first SurfaceRequest
         surfaceRequests.filterNotNull().first()
@@ -452,7 +452,7 @@ class CameraXViewfinderTest(private val implName: String, private val cameraConf
         assertThat(currentStreamState.get()).isEqualTo(Preview.STREAM_STATE_IDLE)
 
         // Start the camera
-        startCamera()
+        val _ = startCamera()
 
         // Wait for state to become STREAMING
         composeTest.waitUntil(timeoutMillis = 10000) {
@@ -570,7 +570,7 @@ class CameraXViewfinderTest(private val implName: String, private val cameraConf
             }
         }
 
-        startCamera()
+        val _ = startCamera()
         surfaceRequests.filterNotNull().first()
         composeTest.awaitIdle()
 
@@ -600,7 +600,7 @@ class CameraXViewfinderTest(private val implName: String, private val cameraConf
         composeTest.awaitIdle()
         assertThat(currentStreamState.get()).isEqualTo(Preview.STREAM_STATE_IDLE)
 
-        startCameraWithExtension()
+        val _ = startCameraWithExtension()
 
         composeTest.waitUntil(timeoutMillis = 10000) {
             currentStreamState.get() == Preview.STREAM_STATE_STREAMING
@@ -757,7 +757,7 @@ class CameraXViewfinderTest(private val implName: String, private val cameraConf
             }
         }
 
-        startCamera()
+        val _ = startCamera()
         val surfaceRequest = surfaceRequests.filterNotNull().first()
         composeTest.awaitIdle()
         ensureCameraIsStreaming()
@@ -782,7 +782,7 @@ class CameraXViewfinderTest(private val implName: String, private val cameraConf
             }
         }
 
-        startCamera()
+        val _ = startCamera()
         val firstRequest = surfaceRequests.filterNotNull().first()
         displayedSurfaceRequest = firstRequest
         composeTest.awaitIdle()
@@ -817,7 +817,7 @@ class CameraXViewfinderTest(private val implName: String, private val cameraConf
             }
         }
 
-        startCamera()
+        val _ = startCamera()
         val firstRequest = surfaceRequests.filterNotNull().first()
         composeTest.awaitIdle()
         ensureCameraIsStreaming()

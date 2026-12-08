@@ -1338,7 +1338,7 @@ internal inline fun <R> SlotWriter.withAfterAnchorInfo(anchor: Anchor?, cb: (Int
         priority = anchorIndex(anchor.asGapAnchor())
         endRelativeAfter = slotsSize - slotsEndAllIndex(priority)
     }
-    cb(priority, endRelativeAfter)
+    val _ = cb(priority, endRelativeAfter)
 }
 
 internal val SlotWriter.isAfterFirstChild

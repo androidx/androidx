@@ -61,6 +61,6 @@ public fun <T : Any> SavedStateHandle.toRoute(
 ): T {
     val map: MutableMap<String, NavType<*>> = mutableMapOf()
     val serializer = route.serializer()
-    serializer.generateNavArguments(typeMap).onEach { map[it.name] = it.argument.type }
+    serializer.generateNavArguments(typeMap).forEach { map[it.name] = it.argument.type }
     return serializer.decodeArguments(this, map)
 }

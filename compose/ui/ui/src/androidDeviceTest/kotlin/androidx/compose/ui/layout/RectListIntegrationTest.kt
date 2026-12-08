@@ -559,7 +559,7 @@ class RectListIntegrationTest {
 
         val scrollDistance = with(rule.density) { 100.dp.toPx() }
 
-        scrollBy(0f, scrollDistance)
+        val _ = scrollBy(0f, scrollDistance)
 
         rule.onNodeWithTag("foo0").assertRectDp(0.dp, -100.dp, 200.dp, 300.dp)
 
@@ -738,7 +738,7 @@ class RectListIntegrationTest {
 
         val scrollDistance = with(rule.density) { 100.dp.toPx() }
 
-        scrollBy(0f, scrollDistance)
+        val _ = scrollBy(0f, scrollDistance)
 
         rule.onNodeWithTag("text2").assertRectDp(0.dp, 300.dp, 100.dp, 320.dp)
     }
@@ -765,7 +765,7 @@ class RectListIntegrationTest {
 
         val scrollDistance = with(rule.density) { 2000.dp.toPx() }
 
-        scrollBy(0f, scrollDistance)
+        val _ = scrollBy(0f, scrollDistance)
 
         rule.waitUntilDoesNotExist(hasTestTag("foo0"))
         rule.waitUntilExactlyOneExists(hasTestTag("foo20"))

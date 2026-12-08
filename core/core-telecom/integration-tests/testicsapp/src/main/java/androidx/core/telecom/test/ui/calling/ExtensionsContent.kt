@@ -371,7 +371,7 @@ fun ParticipantContent(
                 onClick = {
                     scope.launch {
                         isKickEnabled = false
-                        participant.onKickParticipant()
+                        val _ = participant.onKickParticipant()
                         isKickEnabled = true
                     }
                 },

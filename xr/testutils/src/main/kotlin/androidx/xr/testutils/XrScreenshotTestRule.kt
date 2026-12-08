@@ -164,14 +164,15 @@ internal constructor(
                         return
                     }
                     val previousMode = querySystemUiToastWindowMode()
-                    shellCommandExecutor(IGNORE_SYSTEMUI_TOAST_APPOP_CMD)
+                    val _ = shellCommandExecutor(IGNORE_SYSTEMUI_TOAST_APPOP_CMD)
                     try {
                         base.evaluate()
                     } finally {
                         if (previousMode != null && previousMode != "ignore") {
-                            shellCommandExecutor(
-                                "cmd appops set $SYSTEMUI_PACKAGE TOAST_WINDOW $previousMode"
-                            )
+                            val _ =
+                                shellCommandExecutor(
+                                    "cmd appops set $SYSTEMUI_PACKAGE TOAST_WINDOW $previousMode"
+                                )
                         }
                     }
                 }

@@ -180,7 +180,9 @@ abstract class ApkGcsUploadService : BuildService<BuildServiceParameters.None>, 
 
     override fun close() {
         synchronized(storageLock) {
-            runCatching { storage?.close() }
+            try {
+                storage?.close()
+            } catch (_: Throwable) {}
             storage = null
         }
     }

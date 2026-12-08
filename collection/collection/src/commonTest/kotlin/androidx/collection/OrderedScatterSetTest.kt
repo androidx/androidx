@@ -1281,7 +1281,7 @@ class OrderedScatterSetTest {
 
         val iterator = set.asMutableSet().iterator()
         while (iterator.hasNext()) {
-            iterator.next()
+            val _ = iterator.next()
             iterator.remove()
         }
 

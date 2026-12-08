@@ -595,7 +595,7 @@ class PagerTest(val config: ParamConfig) : BasePagerTest(config) {
             performFling: suspend (Velocity) -> Velocity,
         ) {
             applyToFlingCalledCount++
-            performFling(velocity)
+            val _ = performFling(velocity)
         }
 
         override val isInProgress: Boolean = false

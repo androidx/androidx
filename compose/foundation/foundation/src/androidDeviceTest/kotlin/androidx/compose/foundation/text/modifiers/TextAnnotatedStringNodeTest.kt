@@ -335,7 +335,10 @@ class TextAnnotatedStringNodeTest {
 
         val node = rule.onNodeWithText("til").fetchSemanticsNode()
         rule.runOnIdle {
-            node.config[SemanticsActions.SetTextSubstitution].action?.invoke(AnnotatedString("T"))
+            val _ =
+                node.config[SemanticsActions.SetTextSubstitution]
+                    .action
+                    ?.invoke(AnnotatedString("T"))
             node.config[SemanticsActions.ShowTextSubstitution].action?.invoke(true)
         }
         rule.runOnIdle { Truth.assertThat(drawCount.get()).isGreaterThan(initialCount) }
@@ -357,7 +360,10 @@ class TextAnnotatedStringNodeTest {
         val node = rule.onNodeWithText("til").fetchSemanticsNode()
 
         rule.runOnIdle {
-            node.config[SemanticsActions.SetTextSubstitution].action?.invoke(AnnotatedString("T"))
+            val _ =
+                node.config[SemanticsActions.SetTextSubstitution]
+                    .action
+                    ?.invoke(AnnotatedString("T"))
             node.config[SemanticsActions.ShowTextSubstitution].action?.invoke(true)
         }
         val replacedNode = rule.onNodeWithText("til").fetchSemanticsNode()
@@ -386,9 +392,10 @@ class TextAnnotatedStringNodeTest {
 
         val node = rule.onNodeWithTag("textNode").fetchSemanticsNode()
         rule.runOnIdle {
-            node.config[SemanticsActions.SetTextSubstitution]
-                .action
-                ?.invoke(AnnotatedString(substitutedText))
+            val _ =
+                node.config[SemanticsActions.SetTextSubstitution]
+                    .action
+                    ?.invoke(AnnotatedString(substitutedText))
             node.config[SemanticsActions.ShowTextSubstitution].action?.invoke(true)
         }
 

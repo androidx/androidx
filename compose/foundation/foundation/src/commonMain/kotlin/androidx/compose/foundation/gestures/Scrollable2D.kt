@@ -363,7 +363,7 @@ internal class ScrollingLogic2D(
         if (overscroll != null && shouldDispatchOverscroll(initialVelocity)) {
             overscroll.applyToFling(availableVelocity, performFling)
         } else {
-            performFling(availableVelocity)
+            val _ = performFling(availableVelocity)
         }
     }
 

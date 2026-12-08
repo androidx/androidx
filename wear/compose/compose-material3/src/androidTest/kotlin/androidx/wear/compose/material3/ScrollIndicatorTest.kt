@@ -583,7 +583,7 @@ class ScrollIndicatorTest {
                     velocity: Velocity,
                     performFling: suspend (Velocity) -> Velocity,
                 ) {
-                    performFling(velocity)
+                    val _ = performFling(velocity)
                 }
 
                 override val isInProgress: Boolean = false

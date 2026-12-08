@@ -95,8 +95,7 @@ class ScatterMapForEachBenchmark(dataSet: Array<String>) : CollectionBenchmark {
 
     override fun measuredBlock() {
         map.forEach { k, v ->
-            @Suppress("UnusedEquals", "RedundantSuppression")
-            k == v
+            val _ = k == v
         }
     }
 }

@@ -1091,7 +1091,9 @@ internal class BasicTextFieldTest {
         node.performTouchInput { longClick(center) }
         rule.waitForIdle()
 
-        node.performSemanticsAction(SemanticsActions.PasteText) { it() }
+        node.performSemanticsAction(SemanticsActions.PasteText) {
+            val _ = it()
+        }
         rule.waitForIdle()
 
         assertThat(tfs.text.toString()).isEqualTo(longText)

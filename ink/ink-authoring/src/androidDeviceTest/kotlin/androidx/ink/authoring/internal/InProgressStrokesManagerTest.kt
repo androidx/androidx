@@ -131,32 +131,28 @@ internal class InProgressStrokesManagerTest {
     ): Triple<
         InProgressStrokesManager<FakeShapeSpec, FakeInProgressShape, ImmutableStrokeInputBatch>,
         FakeRenderHelper,
-        () -> Boolean,
+        () -> Unit,
     > {
         val renderHelper =
             FakeRenderHelper(clock, canSynchronouslyWaitForFlush = canSynchronouslyWaitForFlush)
         val uiThreadRunnables = mutableListOf<Runnable>()
         val onAnimationRunnables = mutableListOf<Runnable>()
-        val runUiThreadToNextFrame = {
-            var ranAny = false
+        val runUiThreadToNextFrame: () -> Unit = {
             // Run through next onAnimation.
             if (uiThreadRunnables.isNotEmpty() || onAnimationRunnables.isNotEmpty()) {
                 // uiThreadRunnables executing may add more to the list, or to onAnimationRunnables.
                 while (uiThreadRunnables.isNotEmpty()) {
-                    ranAny = true
                     uiThreadRunnables.removeAt(0).run()
                 }
                 // Only run the onAnimationRunnables that are currently present, as a newly posted
                 // runnable
                 // would run at the next onAnimation.
                 if (onAnimationRunnables.isNotEmpty()) {
-                    ranAny = true
                     val onAnimation = onAnimationRunnables.toList()
                     onAnimationRunnables.clear()
                     onAnimation.forEach(Runnable::run)
                 }
             }
-            ranAny
         }
         val manager =
             InProgressStrokesManager(

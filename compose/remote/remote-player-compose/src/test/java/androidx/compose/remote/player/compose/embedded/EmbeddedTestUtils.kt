@@ -101,11 +101,12 @@ internal fun SemanticsNodeInteractionsProvider.captureRootPixels(
 /** The [TextLayoutResult] of the text node that shows [text]. */
 internal fun SemanticsNodeInteractionsProvider.textLayoutResultOf(text: String): TextLayoutResult {
     val results = mutableListOf<TextLayoutResult>()
-    onNodeWithText(text, useUnmergedTree = true)
-        .fetchSemanticsNode()
-        .config[SemanticsActions.GetTextLayoutResult]
-        .action
-        ?.invoke(results)
+    val _ =
+        onNodeWithText(text, useUnmergedTree = true)
+            .fetchSemanticsNode()
+            .config[SemanticsActions.GetTextLayoutResult]
+            .action
+            ?.invoke(results)
     return results.single()
 }
 

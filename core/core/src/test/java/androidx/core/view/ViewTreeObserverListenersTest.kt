@@ -343,7 +343,7 @@ class ViewTreeObserverListenersTest {
         for (type in LISTENER_TYPES) {
             val owner = TestLifecycleOwner()
             var calls = 0
-            type.addWithLifecycleOwner(decorView, owner) { calls++ }
+            val _ = type.addWithLifecycleOwner(decorView, owner) { calls++ }
 
             type.dispatch(decorView.viewTreeObserver, decorView)
             assertWithMessage(type.name).that(calls).isEqualTo(1)
@@ -362,7 +362,7 @@ class ViewTreeObserverListenersTest {
             val scope = View(content.context)
             content.addView(scope)
             var calls = 0
-            type.addWithView(decorView, scope) { calls++ }
+            val _ = type.addWithView(decorView, scope) { calls++ }
 
             type.dispatch(decorView.viewTreeObserver, decorView)
             assertWithMessage(type.name).that(calls).isEqualTo(1)

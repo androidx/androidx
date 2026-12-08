@@ -461,8 +461,12 @@ class ScrollTest(private val config: Config) {
 
         rule.onNodeWithTag(scrollerTag).performSemanticsAction(SemanticsActions.ScrollBy) {
             when (config.orientation) {
-                Vertical -> it(0f, 100f)
-                Horizontal -> it(100f, 0f)
+                Vertical -> {
+                    val _ = it(0f, 100f)
+                }
+                Horizontal -> {
+                    val _ = it(100f, 0f)
+                }
             }
         }
 
@@ -499,8 +503,12 @@ class ScrollTest(private val config: Config) {
                 .config[SemanticsActions.ScrollByOffset]
         scope.launch(start = CoroutineStart.UNDISPATCHED) {
             when (config.orientation) {
-                Vertical -> action(Offset(0f, 100f))
-                Horizontal -> action(Offset(100f, 0f))
+                Vertical -> {
+                    val _ = action(Offset(0f, 100f))
+                }
+                Horizontal -> {
+                    val _ = action(Offset(100f, 0f))
+                }
             }
         }
 

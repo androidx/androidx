@@ -474,7 +474,7 @@ internal class PointerInteropFilter : PointerInputModifier {
                 // cancel event, otherwise, we should not.
                 if (state === DispatchToViewState.Dispatching) {
                     emptyCancelMotionEventScope(SystemClock.uptimeMillis()) { motionEvent ->
-                        onTouchEvent(motionEvent)
+                        val _ = onTouchEvent(motionEvent)
                     }
                 }
                 reset()
@@ -523,7 +523,7 @@ internal class PointerInteropFilter : PointerInputModifier {
                         } else {
                             // Otherwise, we don't care about the return value. This is intended
                             // to be in accordance with how the Android View system works.
-                            onTouchEvent(motionEvent)
+                            val _ = onTouchEvent(motionEvent)
                         }
                     }
                     if (state === DispatchToViewState.Dispatching) {
@@ -543,7 +543,7 @@ internal class PointerInteropFilter : PointerInputModifier {
                         this.layoutCoordinates?.localToRoot(Offset.Zero)
                             ?: error("layoutCoordinates not set")
                     ) { motionEvent ->
-                        onTouchEvent(motionEvent)
+                        val _ = onTouchEvent(motionEvent)
                     }
                 }
                 state = DispatchToViewState.NotDispatching

@@ -92,10 +92,7 @@ class AndroidAccessibilitySpannableStringTest {
             )
 
         assertThat(spannableString).isInstanceOf(SpannableString::class.java)
-        assertThat(spannableString).hasSpan(LocaleSpan::class, 5, 10) {
-            it.locale?.language == languageTag
-            true
-        }
+        assertThat(spannableString).hasSpan(LocaleSpan::class, 5, 10) { true }
     }
 
     @Test

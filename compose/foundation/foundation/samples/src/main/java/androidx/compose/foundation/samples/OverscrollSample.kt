@@ -227,7 +227,7 @@ fun OverscrollWithDraggable_After() {
             // Wrap the original logic inside applyToScroll
             overscrollEffect.applyToScroll(deltaAsOffset, NestedScrollSource.UserInput, performDrag)
         } else {
-            performDrag(deltaAsOffset)
+            val _ = performDrag(deltaAsOffset)
         }
     }
 
