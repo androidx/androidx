@@ -64,6 +64,7 @@ import android.os.Bundle;
 import android.support.v4.BaseInstrumentationTestCase;
 import android.view.Display;
 import android.view.View;
+import android.view.WindowInsets;
 import android.view.contentcapture.ContentCaptureSession;
 import android.widget.FrameLayout;
 
@@ -335,6 +336,42 @@ public class ViewCompatTest extends BaseInstrumentationTestCase<ViewCompatActivi
         // Assert that the return insets doesn't equal what we passed in, and it is consumed
         assertNotEquals(insets, result);
         assertTrue(result.isConsumed());
+    }
+
+    @Test
+    @UiThreadTest
+    public void dispatchApplyWindowInsets_nullReturnFromView_returnsOriginalInsets() {
+        final View view = new View(mActivityTestRule.getActivity()) {
+            @Override
+            public WindowInsets dispatchApplyWindowInsets(WindowInsets insets) {
+                return null;
+            }
+        };
+
+        final WindowInsetsCompat insets = new WindowInsetsCompat.Builder()
+                .setInsets(WindowInsetsCompat.Type.systemBars(), Insets.of(10, 20, 30, 40))
+                .build();
+        final WindowInsetsCompat result = ViewCompat.dispatchApplyWindowInsets(view, insets);
+
+        assertSame(insets, result);
+    }
+
+    @Test
+    @UiThreadTest
+    public void onApplyWindowInsets_nullReturnFromView_returnsOriginalInsets() {
+        final View view = new View(mActivityTestRule.getActivity()) {
+            @Override
+            public WindowInsets onApplyWindowInsets(WindowInsets insets) {
+                return null;
+            }
+        };
+
+        final WindowInsetsCompat insets = new WindowInsetsCompat.Builder()
+                .setInsets(WindowInsetsCompat.Type.systemBars(), Insets.of(10, 20, 30, 40))
+                .build();
+        final WindowInsetsCompat result = ViewCompat.onApplyWindowInsets(view, insets);
+
+        assertSame(insets, result);
     }
 
     @Test
