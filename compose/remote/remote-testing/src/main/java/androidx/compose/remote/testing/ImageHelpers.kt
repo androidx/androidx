@@ -24,7 +24,6 @@ import androidx.compose.ui.graphics.ImageBitmap
  *
  * @return captured hierarchy rendering as an image
  */
-@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
 public fun RemoteDocumentComposeUiTest.captureRootToImage(): ImageBitmap =
     tester.captureRootToImage()
 
