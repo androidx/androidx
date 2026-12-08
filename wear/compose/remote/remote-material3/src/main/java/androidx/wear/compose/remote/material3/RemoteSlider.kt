@@ -20,6 +20,7 @@ package androidx.wear.compose.remote.material3
 
 import androidx.annotation.RestrictTo
 import androidx.compose.remote.creation.compose.action.RemoteAction
+import androidx.compose.remote.creation.compose.capture.LocalRemoteLayoutDirection
 import androidx.compose.remote.creation.compose.layout.RemoteAlignment
 import androidx.compose.remote.creation.compose.layout.RemoteArrangement
 import androidx.compose.remote.creation.compose.layout.RemoteBox
@@ -27,6 +28,7 @@ import androidx.compose.remote.creation.compose.layout.RemoteCanvas
 import androidx.compose.remote.creation.compose.layout.RemoteComposable
 import androidx.compose.remote.creation.compose.layout.RemoteCornerRadius
 import androidx.compose.remote.creation.compose.layout.RemoteDrawScope
+import androidx.compose.remote.creation.compose.layout.RemoteLayoutDirection
 import androidx.compose.remote.creation.compose.layout.RemoteOffset
 import androidx.compose.remote.creation.compose.layout.RemoteRow
 import androidx.compose.remote.creation.compose.layout.RemoteSize
@@ -63,8 +65,6 @@ import androidx.compose.remote.creation.compose.state.rf
 import androidx.compose.remote.creation.compose.state.round
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
-import androidx.compose.ui.platform.LocalLayoutDirection
-import androidx.compose.ui.unit.LayoutDirection
 import androidx.wear.compose.remote.material3.internal.RemoteIcons
 
 /**
@@ -111,7 +111,7 @@ public fun RemoteSlider(
     require(steps >= 0) { "steps should be greater than or equal to 0" }
 
     val visibleSegments = if (segmented) steps + 1 else 1
-    val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    val isRtl = LocalRemoteLayoutDirection.current == RemoteLayoutDirection.Rtl
 
     val valueRangeStart = valueRange.start.rf
     val rangeSpan = (valueRange.endInclusive - valueRange.start).rf

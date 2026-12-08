@@ -18,8 +18,10 @@ package androidx.wear.compose.remote.material3
 
 import androidx.compose.remote.core.operations.Utils
 import androidx.compose.remote.creation.compose.action.hostAction
+import androidx.compose.remote.creation.compose.capture.LocalRemoteLayoutDirection
 import androidx.compose.remote.creation.compose.layout.RemoteBox
 import androidx.compose.remote.creation.compose.layout.RemoteComposable
+import androidx.compose.remote.creation.compose.layout.RemoteLayoutDirection
 import androidx.compose.remote.creation.compose.modifier.RemoteModifier
 import androidx.compose.remote.creation.compose.modifier.background
 import androidx.compose.remote.creation.compose.modifier.fillMaxSize
@@ -28,9 +30,11 @@ import androidx.compose.remote.creation.compose.state.RemoteBoolean
 import androidx.compose.remote.creation.compose.state.RemoteColor
 import androidx.compose.remote.creation.compose.state.RemoteEasing
 import androidx.compose.remote.creation.compose.state.RemoteFloat
+import androidx.compose.remote.creation.compose.state.rb
 import androidx.compose.remote.creation.compose.state.remoteTween
 import androidx.compose.remote.creation.compose.state.rs
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.wear.compose.remote.material3.samples.RemoteCheckboxButtonSample
@@ -157,6 +161,53 @@ class RemoteSelectionButtonAnimationTest {
         // While being unchecked, it isn't rotated, so it lies within the resting tick.
         assertThat(uncheckingTick).isNotEmpty()
         assertThat(uncheckingTick - restingTick).isEmpty()
+    }
+
+    @Test
+    fun switchButton_rtl_flipsSwitchThumbInTrack() {
+        val ltrPainter = painterRule.paintDocument { TestSwitchButton() }
+        val ltrTrackXs = ltrPainter.pixelsWhere(::isSelectedIconColor).map { it % ltrPainter.width }
+        val ltrThumbXs =
+            ltrPainter.pixelsWhere(::isUnselectedIconColor).map { it % ltrPainter.width }
+        assertThat(ltrTrackXs).isNotEmpty()
+        assertThat(ltrThumbXs).isNotEmpty()
+        val ltrTrackMidX = (ltrTrackXs.min() + ltrTrackXs.max()) / 2.0
+        assertThat(ltrTrackMidX).isGreaterThan(ltrPainter.width / 2.0)
+        assertThat(ltrThumbXs.average()).isLessThan(ltrTrackMidX)
+
+        val rtlPainter = painterRule.paintDocument {
+            CompositionLocalProvider(
+                LocalRemoteLayoutDirection provides RemoteLayoutDirection.Rtl
+            ) {
+                TestSwitchButton()
+            }
+        }
+        val rtlTrackXs = rtlPainter.pixelsWhere(::isSelectedIconColor).map { it % rtlPainter.width }
+        val rtlThumbXs =
+            rtlPainter.pixelsWhere(::isUnselectedIconColor).map { it % rtlPainter.width }
+        assertThat(rtlTrackXs).isNotEmpty()
+        assertThat(rtlThumbXs).isNotEmpty()
+        val rtlTrackMidX = (rtlTrackXs.min() + rtlTrackXs.max()) / 2.0
+        assertThat(rtlTrackMidX).isLessThan(rtlPainter.width / 2.0)
+        assertThat(rtlThumbXs.average()).isGreaterThan(rtlTrackMidX)
+    }
+
+    @Composable
+    @RemoteComposable
+    private fun TestSwitchButton() {
+        RemoteSwitchButton(
+            checked = false.rb,
+            onCheckedChange = hostAction("toggle".rs),
+            modifier = RemoteModifier.fillMaxSize(),
+            colors =
+                RemoteSwitchButtonDefaults.switchButtonColors(
+                    uncheckedContainerColor = RemoteColor.Black,
+                    uncheckedTrackColor = RemoteColor.Blue,
+                    uncheckedTrackBorderColor = RemoteColor.Blue,
+                    uncheckedThumbColor = RemoteColor.Red,
+                ),
+            label = {},
+        )
     }
 
     /**

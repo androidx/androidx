@@ -16,9 +16,11 @@
 
 package androidx.wear.compose.remote.material3
 
+import androidx.compose.remote.creation.compose.capture.LocalRemoteLayoutDirection
 import androidx.compose.remote.creation.compose.layout.RemoteCanvas
 import androidx.compose.remote.creation.compose.layout.RemoteComposable
 import androidx.compose.remote.creation.compose.layout.RemoteDrawScope
+import androidx.compose.remote.creation.compose.layout.RemoteLayoutDirection
 import androidx.compose.remote.creation.compose.layout.RemoteOffset
 import androidx.compose.remote.creation.compose.modifier.RemoteModifier
 import androidx.compose.remote.creation.compose.modifier.fillMaxWidth
@@ -37,8 +39,6 @@ import androidx.compose.remote.creation.compose.state.rb
 import androidx.compose.remote.creation.compose.state.rdp
 import androidx.compose.remote.creation.compose.state.rf
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.platform.LocalLayoutDirection
-import androidx.compose.ui.unit.LayoutDirection
 
 /**
  * Material Design linear progress indicator.
@@ -86,7 +86,7 @@ public fun RemoteLinearProgressIndicator(
     strokeWidth: RemoteDp = RemoteLinearProgressIndicatorDefaults.StrokeWidthLarge,
     enabled: RemoteBoolean = true.rb,
 ) {
-    val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    val isRtl = LocalRemoteLayoutDirection.current == RemoteLayoutDirection.Rtl
     val coercedStrokeWidth = max(0.rdp, strokeWidth)
     // Coerce before animating, as Wear Material3 does, so an out of range value animates from the
     // end of the track instead of pausing there.
