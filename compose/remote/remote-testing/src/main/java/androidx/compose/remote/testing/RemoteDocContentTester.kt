@@ -88,6 +88,8 @@ internal constructor(internal val baseTester: RemoteBaseDocContentTester) {
      *   receives [Size.Zero] so sizing is controlled by the player or [playComposableWrapper]
      * @param playComposableWrapper optional wrapper composable invoked around the player content
      * @throws IllegalArgumentException if [document] is empty or decodes to no operations
+     * @throws RuntimeException if decoding [document] fails (for example, malformed bytes or
+     *   operations unsupported by [profile])
      */
     public fun setContent(
         document: ByteArray,

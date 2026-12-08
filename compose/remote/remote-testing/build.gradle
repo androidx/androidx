@@ -29,6 +29,7 @@ androidx {
     description = "Provides testing utilities for RemoteCompose"
     enableRobolectric()
     addGoldenImageAssets()
+    samples(project(":compose:remote:remote-testing-samples"))
 }
 
 android {
@@ -41,6 +42,8 @@ android {
 
 dependencies {
     def composeVersion = "1.13.0"
+
+    api(libs.kotlinCoroutinesTest)
 
     implementation(libs.junit)
     implementation("androidx.test:runner:1.7.0")
@@ -61,10 +64,8 @@ dependencies {
     testImplementation(libs.truth)
     testImplementation(libs.kotlinTest)
     testImplementation(libs.testCoreKtx)
-    testImplementation(libs.kotlinCoroutinesTest)
     testImplementation(project(":test:screenshot:screenshot"))
 
-    androidTestImplementation(libs.kotlinCoroutinesTest)
     androidTestImplementation(libs.testExtJunit)
     androidTestImplementation(libs.testRules)
     androidTestImplementation(libs.junit)
