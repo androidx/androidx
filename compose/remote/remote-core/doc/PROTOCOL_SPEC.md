@@ -23,6 +23,8 @@ This is not authoritative but is provided to give a feel for the protocol.
 | 63 | `THEME` | Set active theme | Theme ID (Light/Dark/Any) |
 | 80 | `DATA_FLOAT` | Define constant | Float ID, value |
 | 81 | `ANIMATED_FLOAT` | Dynamic expression | Float ID, RPN operations |
+| 95 | `MODIFIER_PROPERTY_BUNDLE` | Component property bundle (experimental) | Version, bundle ID, parent bundle ID, count, `(propertyId, value)` pairs |
+| 96 | `PROPERTY_BUNDLE_LOOKUP` | Lookup component property (experimental) | Version, value ID, component ID, property ID, default value |
 | 101 | `DATA_BITMAP` | Serialized image | Bitmap ID, width, height, pixels |
 | 102 | `DATA_TEXT` | Serialized string | Text ID, string content |
 | 109 | `MODIFIER_CLIP_PATH` | Clip component to path (experimental) | Path ID |
@@ -109,3 +111,9 @@ See [POINTER_INPUT.md](POINTER_INPUT.md) for the full guide.
 
 The 3D operations (opcodes 110–118 and 120, in the experimental profiles) are specified in
 [PROTOCOL_3D.md](PROTOCOL_3D.md).
+
+## Property system
+
+Component-scoped integer property bundles (`MODIFIER_PROPERTY_BUNDLE`, opcode 95) and property
+lookups (`PROPERTY_BUNDLE_LOOKUP`, opcode 96), both experimental, are specified in
+[PROPERTY_SYSTEM.md](PROPERTY_SYSTEM.md).
