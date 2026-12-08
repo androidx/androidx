@@ -250,14 +250,19 @@ class LowLightBoostEffectTest {
         val effect = LowLightBoostEffect(context, CameraEffect.PREVIEW)
         val validator = effect.resolutionValidator
 
-        // Supported resolutions (width <= 2560, height <= 2560, area <= 4,194,304)
+        // Supported resolutions (width <= 2560, height <= 2560, area <= 4,915,200)
         assertThat(validator.test(Size(1920, 1080))).isTrue()
         assertThat(validator.test(Size(1920, 1440))).isTrue()
         assertThat(validator.test(Size(2560, 1440))).isTrue()
+        assertThat(validator.test(Size(2048, 2048))).isTrue()
+        assertThat(validator.test(Size(2560, 1920))).isTrue()
+        assertThat(validator.test(Size(1920, 2560))).isTrue()
 
-        // Unsupported resolutions (exceeds 2560 dimension or 4MP area)
+        // Unsupported resolutions (exceeds 2560 dimension or 2560x1920 area)
+        assertThat(validator.test(Size(2560, 1921))).isFalse()
+        assertThat(validator.test(Size(2560, 2560))).isFalse()
+        assertThat(validator.test(Size(2561, 1440))).isFalse()
         assertThat(validator.test(Size(3840, 2160))).isFalse()
-        assertThat(validator.test(Size(2560, 1920))).isFalse()
     }
 
     @Test

@@ -63,8 +63,10 @@ import kotlinx.coroutines.withContext
  * [observe].
  *
  * **Resolution constraints:**
- * - Low Light Boost supports camera stream resolutions at most 2560 pixels wide or high and at most
- *   4,194,304 pixels in total (e.g. 2560x1440 or 2048x2048).
+ * - Low Light Boost has stream resolution limits and does not support high resolutions such as
+ *   4K/UHD. Resolutions up to 2560x1920 (for example, 2560x1440, 2048x2048, or 1920x1080) are
+ *   typically supported, though actual support depends on the device, aspect ratio, and available
+ *   memory and GPU resources.
  * - Within each use case's allowed resolutions, CameraX prefers the ones this effect supports, so
  *   applying it may change the selected resolutions. For example, a `VideoCapture` whose
  *   `QualitySelector` allows both UHD and FHD records in FHD.
@@ -74,6 +76,10 @@ import kotlinx.coroutines.withContext
  *   requested resolution. This effect then passes camera frames through without enhancement and
  *   reports a [LowLightBoostException] with [LowLightBoostException.ERROR_UNSUPPORTED_STREAM] via
  *   [error].
+ * - Even when CameraX selects a resolution within this effect's limits, a session can still fail to
+ *   start, or stop running, due to device hardware, memory, or GPU conditions. In that case, frames
+ *   pass through without enhancement and [error] reports the failure, typically with
+ *   [LowLightBoostException.ERROR_SESSION_FAILED].
  *
  * Note: Google Play Services allows only one active Low Light Boost session at a time, so this
  * effect can't be bound to more than one camera at the same time, e.g. with concurrent cameras.
@@ -157,16 +163,17 @@ internal constructor(
      *   or [isSupportedAsync] beforehand to hide or disable Low Light Boost controls on unsupported
      *   devices and cameras.
      * - [LowLightBoostException.ERROR_UNSUPPORTED_STREAM] (**permanent for the current stream
-     *   configuration**): Bound stream resolution (`> 2560px` on a side or `> 4,194,304` total
-     *   pixels) or dataspace is unsupported.
+     *   configuration**): The bound stream's resolution exceeds the supported limits, or its
+     *   dataspace is unsupported.
      * - [LowLightBoostException.ERROR_MODULE_INSTALL_FAILED] (**module installation failure**):
      *   Google Play Services module download or installation failed or was cancelled. The effect
      *   starts a fresh attempt when a paused stream resumes or rebinds, and retries if
      *   [isLowLightBoostEnabled] is toggled `false` then `true`.
      * - [LowLightBoostException.ERROR_SESSION_FAILED] (**session failure**): A transient Play
      *   Services or session creation failure exhausted retries, Play Services rejected the session,
-     *   or the active session disconnected. The effect retries transient failures automatically,
-     *   starts a fresh attempt when a paused stream resumes or rebinds, and retries if
+     *   or the active session disconnected or stopped producing boosted frames (for example, due to
+     *   device memory or GPU limits). The effect retries transient failures automatically, starts a
+     *   fresh attempt when a paused stream resumes or rebinds, and retries if
      *   [isLowLightBoostEnabled] is toggled `false` then `true`. If Play Services rejects the
      *   session as non-retryable, the error persists for the current stream and only rebinding
      *   retries.
@@ -301,8 +308,8 @@ internal constructor(
      * Returns a stateless [Predicate] that checks whether a given resolution is supported by Low
      * Light Boost.
      *
-     * Low Light Boost requires resolutions at most 2560 pixels wide or high and at most 4,194,304
-     * pixels in total (e.g. 2560x1440 or 2048x2048).
+     * Low Light Boost requires resolutions at most 2560 pixels wide or high and at most 4,915,200
+     * pixels in total (e.g. 2560x1920, 2560x1440, or 2048x2048).
      *
      * @return a stateless [Predicate] that returns true if the resolution is supported, false
      *   otherwise
