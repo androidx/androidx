@@ -1,0 +1,3 @@
+// Baseline format: 1.0
+AddedAbstractMethod: androidx.ink.authoring.InProgressShape#isCanceled():
+    Binary breaking change: Added method androidx.ink.authoring.InProgressShape.isCanceled()

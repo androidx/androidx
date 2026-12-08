@@ -24,7 +24,6 @@ import androidx.annotation.Size
 import androidx.annotation.UiThread
 import androidx.annotation.VisibleForTesting
 import androidx.annotation.WorkerThread
-import androidx.ink.authoring.ExperimentalInkCustomShapeWorkflowApi
 import androidx.ink.authoring.ExperimentalInkLatencyDataApi
 import androidx.ink.authoring.InProgressShape
 import androidx.ink.authoring.InProgressStrokeId
@@ -61,11 +60,7 @@ import java.util.concurrent.atomic.AtomicReference
  * synchronization depends on HWUI frames while user inputs may happen multiple times per HWUI frame
  * without a guaranteed order.
  */
-@OptIn(
-    ExperimentalInkLatencyDataApi::class,
-    ExperimentalInkCustomShapeWorkflowApi::class,
-    ExperimentalInkBarrelTwistApi::class,
-)
+@OptIn(ExperimentalInkLatencyDataApi::class, ExperimentalInkBarrelTwistApi::class)
 internal class InProgressStrokesManager<
     ShapeSpecT : Any,
     InProgressShapeT : InProgressShape<ShapeSpecT, CompletedShapeT>,

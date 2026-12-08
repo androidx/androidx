@@ -22,7 +22,6 @@ import androidx.annotation.UiThread
  * Notifies the client app when a [CompletedShapeT] (or more than one) has been completed on
  * [InProgressShapesView].
  */
-@ExperimentalInkCustomShapeWorkflowApi
 @UiThread
 public interface InProgressShapesCompletedListener<CompletedShapeT : Any> {
     /**

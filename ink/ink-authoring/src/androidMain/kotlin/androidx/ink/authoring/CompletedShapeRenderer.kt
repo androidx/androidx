@@ -29,7 +29,6 @@ import androidx.annotation.UiThread
  * forward both [draw] and [changesWithTime] for Ink [androidx.ink.strokes.Stroke] shapes to
  * [InkShapeWorkflow.completedShapeRenderer].
  */
-@ExperimentalInkCustomShapeWorkflowApi
 public interface CompletedShapeRenderer<in CompletedShapeT : Any> {
 
     /**

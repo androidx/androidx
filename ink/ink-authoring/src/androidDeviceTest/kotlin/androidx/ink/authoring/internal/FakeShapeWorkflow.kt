@@ -18,7 +18,6 @@ package androidx.ink.authoring.internal
 import android.graphics.Canvas
 import android.graphics.Matrix
 import androidx.ink.authoring.CompletedShapeRenderer
-import androidx.ink.authoring.ExperimentalInkCustomShapeWorkflowApi
 import androidx.ink.authoring.InProgressShape
 import androidx.ink.authoring.InProgressShapeRenderer
 import androidx.ink.authoring.ShapeWorkflow
@@ -30,7 +29,6 @@ import androidx.ink.strokes.MutableStrokeInputBatch
 import androidx.ink.strokes.StrokeInputBatch
 
 /** A test-only implementation that implements the [ShapeWorkflow] interface in a trivial way. */
-@ExperimentalInkCustomShapeWorkflowApi
 internal class FakeShapeWorkflow :
     ShapeWorkflow<FakeShapeSpec, FakeInProgressShape, ImmutableStrokeInputBatch> {
 
@@ -72,7 +70,6 @@ internal class FakeShapeSpec(
 )
 
 /** A test-only implementation that implements the [InProgressShape] interface in a trivial way. */
-@ExperimentalInkCustomShapeWorkflowApi
 internal class FakeInProgressShape : InProgressShape<FakeShapeSpec, ImmutableStrokeInputBatch> {
     private var shapeSpec: FakeShapeSpec? = null
     internal var startSystemElapsedTimeMillis: Long = Long.MIN_VALUE

@@ -58,7 +58,6 @@ androidx.glance.ExperimentalGlanceApi
 androidx.glance.appwidget.ExperimentalGlanceRemoteViewsApi
 androidx.health.connect.client.ExperimentalDeduplicationApi
 androidx.health.connect.client.feature.ExperimentalFeatureAvailabilityApi
-androidx.ink.authoring.ExperimentalInkCustomShapeWorkflowApi
 androidx.ink.authoring.ExperimentalInkGestureHandlingApi
 androidx.ink.authoring.ExperimentalInkHandoffApi
 androidx.ink.authoring.ExperimentalInkLatencyDataApi

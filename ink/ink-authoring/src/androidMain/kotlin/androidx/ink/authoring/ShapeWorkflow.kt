@@ -62,7 +62,6 @@ package androidx.ink.authoring
  *   [androidx.ink.strokes.Stroke] for this.
  * @sample androidx.ink.authoring.samples.conditionalInkShapeWorkflowSample
  */
-@ExperimentalInkCustomShapeWorkflowApi
 public interface ShapeWorkflow<
     in ShapeSpecT : Any,
     InProgressShapeT : InProgressShape<ShapeSpecT, CompletedShapeT>,

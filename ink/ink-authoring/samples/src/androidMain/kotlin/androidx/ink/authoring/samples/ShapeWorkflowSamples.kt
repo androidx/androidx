@@ -23,7 +23,6 @@ import android.graphics.Canvas
 import android.graphics.Matrix
 import androidx.annotation.Sampled
 import androidx.ink.authoring.CompletedShapeRenderer
-import androidx.ink.authoring.ExperimentalInkCustomShapeWorkflowApi
 import androidx.ink.authoring.InProgressShape
 import androidx.ink.authoring.InProgressShapeRenderer
 import androidx.ink.authoring.InProgressShapesView
@@ -41,7 +40,6 @@ import kotlin.jvm.JvmName
  * strokes and straight-line Ink strokes, with both modes taking a [Brush] and delegating to
  * [InkShapeWorkflow] and [InkInProgressShape], and configures an [InProgressShapesView] with it.
  */
-@OptIn(ExperimentalInkCustomShapeWorkflowApi::class)
 @Sampled
 public fun conditionalInkShapeWorkflowSample(context: Context) {
     abstract class MyShapeSpec(val brush: Brush)

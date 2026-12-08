@@ -51,7 +51,6 @@ import androidx.compose.ui.util.fastAny
 import androidx.compose.ui.util.fastFirstOrNull
 import androidx.compose.ui.util.fastForEach
 import androidx.compose.ui.viewinterop.AndroidView
-import androidx.ink.authoring.ExperimentalInkCustomShapeWorkflowApi
 import androidx.ink.authoring.ExperimentalInkHandoffApi
 import androidx.ink.authoring.InProgressShape
 import androidx.ink.authoring.InProgressShapesCompletedListener
@@ -144,7 +143,6 @@ import java.util.concurrent.TimeUnit
  *   from producer to consumer, and even if the final consumer is on the UI thread, it may not be in
  *   the same UI thread run loop and lead to a flicker.
  */
-@ExperimentalInkCustomShapeWorkflowApi
 @OptIn(ExperimentalInkAnimationApi::class)
 @Composable
 public fun <
@@ -207,7 +205,6 @@ public fun <
  *   avoid flicker
  */
 @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP) // FutureJetpackApi
-@ExperimentalInkCustomShapeWorkflowApi
 @ExperimentalInkAnimationApi
 @Composable
 public fun <
@@ -236,11 +233,7 @@ public fun <
     )
 }
 
-@OptIn(
-    ExperimentalInkAnimationApi::class,
-    ExperimentalInkCustomShapeWorkflowApi::class,
-    ExperimentalInkHandoffApi::class,
-)
+@OptIn(ExperimentalInkAnimationApi::class, ExperimentalInkHandoffApi::class)
 @VisibleForTesting
 @Composable
 internal fun <
@@ -602,7 +595,6 @@ private class InProgressPointer(
     val motionEventPointerId: Int,
 )
 
-@OptIn(ExperimentalInkCustomShapeWorkflowApi::class)
 private fun cancelAllPointers(
     inProgressShapesView: InProgressShapesView<*, *, *>?,
     @Suppress("PrimitiveInCollection") inProgressPointers: MutableMap<PointerId, InProgressPointer>,

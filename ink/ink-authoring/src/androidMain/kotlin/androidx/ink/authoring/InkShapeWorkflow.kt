@@ -36,8 +36,6 @@ import androidx.ink.strokes.StrokePaintAnimationClock
  *
  * @sample androidx.ink.authoring.samples.conditionalInkShapeWorkflowSample
  */
-@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP) // FutureJetpackApi
-@ExperimentalInkCustomShapeWorkflowApi
 @OptIn(ExperimentalInkAnimationApi::class)
 public class InkShapeWorkflow
 private constructor(

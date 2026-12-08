@@ -103,7 +103,7 @@ import androidx.input.motionprediction.MotionEventPredictor
  * @param isRestrictedToSingleShape If `true`, then only the first pointer should be treated as a
  *   shape.
  */
-@ExperimentalInkCustomShapeWorkflowApi
+@ExperimentalInkGestureHandlingApi
 public class ShapeGestureCallback<ShapeSpecT : Any>(
     private val inProgressShapesView: InProgressShapesView<ShapeSpecT, *, *>,
     public var shapeSpecForNewShapes: ShapeSpecT,

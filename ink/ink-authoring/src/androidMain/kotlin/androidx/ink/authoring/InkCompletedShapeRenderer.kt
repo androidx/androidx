@@ -21,7 +21,6 @@ import androidx.ink.brush.ExperimentalInkAnimationApi
 import androidx.ink.rendering.android.canvas.CanvasStrokeRenderer
 import androidx.ink.strokes.Stroke
 
-@ExperimentalInkCustomShapeWorkflowApi
 @OptIn(ExperimentalInkAnimationApi::class)
 internal class InkCompletedShapeRenderer(private val strokeRenderer: CanvasStrokeRenderer) :
     CompletedShapeRenderer<Stroke> {

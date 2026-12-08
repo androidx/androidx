@@ -22,7 +22,6 @@ import android.os.SystemClock
 import android.view.SurfaceView
 import android.widget.FrameLayout
 import androidx.graphics.surface.SurfaceControlCompat
-import androidx.ink.authoring.ExperimentalInkCustomShapeWorkflowApi
 import androidx.ink.authoring.ExperimentalInkLatencyDataApi
 import androidx.ink.authoring.InProgressStrokeId
 import androidx.ink.authoring.InkInProgressShape
@@ -65,11 +64,7 @@ import org.mockito.kotlin.whenever
  * level but covers the functionality of [CanvasInProgressStrokesRenderHelperV33] in a different way
  * than this test.
  */
-@OptIn(
-    ExperimentalInkLatencyDataApi::class,
-    ExperimentalInkCustomShapeWorkflowApi::class,
-    ExperimentalInkAnimationApi::class,
-)
+@OptIn(ExperimentalInkLatencyDataApi::class, ExperimentalInkAnimationApi::class)
 @RunWith(AndroidJUnit4::class)
 @MediumTest
 @SdkSuppress(

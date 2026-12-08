@@ -23,7 +23,6 @@ import android.os.Build
 import android.view.MotionEvent
 import android.view.View
 import androidx.annotation.Sampled
-import androidx.ink.authoring.ExperimentalInkCustomShapeWorkflowApi
 import androidx.ink.authoring.InProgressShape
 import androidx.ink.authoring.InProgressShapesCompletedListener
 import androidx.ink.authoring.InProgressShapesView
@@ -36,7 +35,6 @@ import kotlin.jvm.JvmName
  * Demonstrates configuring an [InProgressShapesView] with a [ShapeWorkflow], registering an
  * [InProgressShapesCompletedListener], and forwarding touch events with [MotionEventPredictor].
  */
-@ExperimentalInkCustomShapeWorkflowApi
 @SuppressLint("ClickableViewAccessibility")
 @Sampled
 public fun <
@@ -117,7 +115,6 @@ public fun <
  * without flicker by calling [View.invalidate] and [InProgressShapesView.removeCompletedShapes] in
  * the same UI thread run loop.
  */
-@ExperimentalInkCustomShapeWorkflowApi
 @Sampled
 public fun <CompletedShapeT : Any> onShapesCompletedHandoffSample(
     inProgressShapesView: InProgressShapesView<*, *, CompletedShapeT>,

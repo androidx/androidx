@@ -33,7 +33,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshots.Snapshot
 import androidx.ink.authoring.CompletedShapeRenderer
-import androidx.ink.authoring.ExperimentalInkCustomShapeWorkflowApi
 import androidx.ink.authoring.ExperimentalInkHandoffApi
 import androidx.ink.authoring.InProgressShape
 import androidx.ink.authoring.InProgressShapeRenderer
@@ -63,7 +62,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 
-@OptIn(ExperimentalInkCustomShapeWorkflowApi::class, ExperimentalInkHandoffApi::class)
+@OptIn(ExperimentalInkHandoffApi::class)
 @RunWith(AndroidJUnit4::class)
 @SmallTest
 class InProgressShapesTest {

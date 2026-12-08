@@ -43,11 +43,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 
-@OptIn(
-    ExperimentalInkAnimationApi::class,
-    ExperimentalInkCustomShapeWorkflowApi::class,
-    ExperimentalInkHandoffApi::class,
-)
+@OptIn(ExperimentalInkAnimationApi::class, ExperimentalInkHandoffApi::class)
 @RunWith(AndroidJUnit4::class)
 @SmallTest
 class InProgressShapesViewTest {

@@ -30,7 +30,7 @@ import kotlin.test.assertNotNull
 import org.junit.Test
 import org.junit.runner.RunWith
 
-@OptIn(ExperimentalInkCustomShapeWorkflowApi::class, ExperimentalInkAnimationApi::class)
+@OptIn(ExperimentalInkAnimationApi::class)
 @RunWith(AndroidJUnit4::class)
 class InkInProgressShapeTest {
 
