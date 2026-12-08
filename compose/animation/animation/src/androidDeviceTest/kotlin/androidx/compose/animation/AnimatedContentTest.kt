@@ -80,6 +80,8 @@ import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.LargeTest
 import com.google.common.truth.Truth.assertThat
+import java.lang.ref.ReferenceQueue
+import java.lang.ref.WeakReference
 import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
 import leakcanary.DetectLeaksAfterTestSuccess
@@ -1510,6 +1512,70 @@ class AnimatedContentTest {
         )
     }
 
+    // Regression test for b/573722095: once transitions have finished, AnimatedContent should not
+    // keep previous target states, including the initial one, reachable (e.g. a state holding a
+    // large payload).
+    @Test
+    fun testAnimatedContentDoesNotRetainPreviousStates() {
+        val retained = retainedPreviousStates { state, content ->
+            AnimatedContent(targetState = state) { content(it) }
+        }
+        assertTrue(
+            "AnimatedContent retained previous target states after the transitions finished. " +
+                "Retained states: $retained",
+            retained.isEmpty(),
+        )
+    }
+
+    // Control for testAnimatedContentDoesNotRetainPreviousStates: the same test setup without
+    // AnimatedContent must not retain previous states.
+    @Test
+    fun testPreviousStatesAreCollectableWithoutAnimatedContent() {
+        val retained = retainedPreviousStates { state, content -> content(state) }
+        assertTrue("Test setup retained previous states: $retained", retained.isEmpty())
+    }
+
+    private class LeakTestState(val index: Int) {
+        @Suppress("unused") val payload = ByteArray(1024)
+    }
+
+    /**
+     * Switches between [StateCount] distinct target states, letting each transition finish, and
+     * returns the indices of previous (no longer displayed) states, including the initial state,
+     * that are still reachable after garbage collection.
+     */
+    private fun retainedPreviousStates(
+        host:
+            @Composable
+            (state: LeakTestState, content: @Composable (LeakTestState) -> Unit) -> Unit
+    ): List<Int> {
+        val weakStates = mutableListOf<WeakReference<LeakTestState>>()
+        val referenceQueue = ReferenceQueue<LeakTestState>()
+        fun newState() =
+            LeakTestState(weakStates.size).also { weakStates += WeakReference(it, referenceQueue) }
+        var state by mutableStateOf(newState())
+        rule.setContent {
+            host(state) { Box(Modifier.size(100.dp).testTag("state_${it.index}")) }
+        }
+        rule.waitForIdle()
+        repeat(StateCount) {
+            rule.runOnIdle { state = newState() }
+            // Let the transition finish.
+            rule.waitForIdle()
+        }
+        rule.onNodeWithTag("state_$StateCount").assertExists()
+
+        val previous = (0 until StateCount).associateWith { weakStates[it] }
+        repeat(100) {
+            Runtime.getRuntime().gc()
+            System.runFinalization()
+            if (previous.values.all { it.isCleared() }) return emptyList()
+            // Wait briefly for reference processing to enqueue cleared references before retrying.
+            referenceQueue.remove(10)
+        }
+        return previous.filterValues { !it.isCleared() }.keys.toList()
+    }
+
     private val Transition<*>.playTimeMillis
         get() = (playTimeNanos / 1_000_000L).toInt()
 }
@@ -1522,3 +1588,9 @@ class AnimatedContentTest {
  */
 private val Transition<EnterExitState>.TransitionAnimationState<*, *>.seekingAnimationSpec: Any
     get() = (animationSpec as? InterruptionAwareAnimationSpec<*>)?.animationSpec ?: animationSpec
+
+// Not inlined on purpose: dereferencing the WeakReference in the caller's frame could leave the
+// referent in a stale stack slot that keeps it reachable across subsequent GCs.
+private fun WeakReference<*>.isCleared(): Boolean = get() == null
+
+private const val StateCount = 5
