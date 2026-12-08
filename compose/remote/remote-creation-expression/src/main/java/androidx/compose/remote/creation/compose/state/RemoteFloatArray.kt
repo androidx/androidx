@@ -20,6 +20,7 @@ import androidx.annotation.RestrictTo
 import androidx.compose.remote.core.operations.NamedVariable
 import androidx.compose.remote.core.operations.utilities.AnimatedFloatExpression
 import androidx.compose.remote.creation.compose.capture.RemoteComposeCreationState
+import androidx.compose.remote.document.mvf
 import kotlin.reflect.KClass
 
 /** Represents an array of floats. */
@@ -230,7 +231,29 @@ private class RemoteFloatArrayImpl(
         if (idProvider != null) {
             return idProvider.invoke(creationState)
         }
-        val asFloat = constantValueOrNull!!.fastMap { creationState.getFloatId(it) }.toFloatArray()
+        val elements = constantValueOrNull!!
+        var hasDynamicElement = false
+        for (i in elements.indices) {
+            if (!elements[i].hasConstantValue) {
+                hasDynamicElement = true
+                break
+            }
+        }
+        if (hasDynamicElement) {
+            // Static float arrays (DataListFloat) do not resolve variable references at runtime.
+            // Use a dynamic float array populated via setArrayValue so each element resolves
+            // during the update pass.
+            val arrayId = creationState.document.addDynamicFloatArray(elements.size.toFloat().mvf)
+            for (i in elements.indices) {
+                creationState.document.setArrayValue(
+                    arrayId,
+                    i.toFloat().mvf,
+                    creationState.getMaybeVariableFloat(elements[i]),
+                )
+            }
+            return arrayId.id
+        }
+        val asFloat = elements.fastMap { creationState.getFloatId(it) }.toFloatArray()
         return creationState.document.addFloatArray(asFloat).id
     }
 
