@@ -361,14 +361,7 @@ private fun SearchBarImpl(
  *   content to change the search bar appearance as the content scrolls. If null, the search bar
  *   will not automatically react to scrolling.
  */
-@Deprecated(
-    message = "Renamed to `AppBarWithSearch`",
-    replaceWith =
-        ReplaceWith(
-            "AppBarWithSearch(state, inputField, modifier, navigationIcon, actions, shape, " +
-                "colors, tonalElevation, windowInsets, scrollBehavior)"
-        ),
-)
+@Deprecated(message = "Renamed to `SearchTopAppBar`")
 @Suppress("ComposableLambdaParameterNaming", "ComposableLambdaParameterPosition")
 @ExperimentalMaterial3Api
 @Composable
@@ -383,13 +376,13 @@ public fun TopSearchBar(
     windowInsets: WindowInsets = SearchBarDefaults.windowInsets,
     scrollBehavior: SearchBarScrollBehavior? = null,
 ) {
-    AppBarWithSearch(
+    SearchTopAppBar(
         state = state,
         inputField = inputField,
         modifier = modifier,
         shape = shape,
         colors =
-            SearchBarDefaults.appBarWithSearchColors(
+            SearchBarDefaults.searchTopAppBarColors(
                 searchBarColors = colors,
                 scrolledSearchBarContainerColor = Color.Unspecified,
                 appBarContainerColor = Color.Transparent,
@@ -405,17 +398,15 @@ public fun TopSearchBar(
 /**
  * [Material Design search](https://m3.material.io/components/search/overview)
  *
- * A search bar represents a field that allows users to enter a keyword or phrase and get relevant
- * information. It can be used as a way to navigate through an app via search queries.
+ * Displays a [SearchBar] in a top app bar with navigation, actions, insets, and scrolling.
  *
  * ![Search bar
  * image](https://developer.android.com/images/reference/androidx/compose/material3/search-bar.png)
  *
- * An [AppBarWithSearch] is a [SearchBar] with additional handling for top app bar behavior, such as
- * window insets and scrolling. Using an [AppBarWithSearch] as the top bar of a [Scaffold] ensures
- * that the search bar remains at the top of the screen. Like with [SearchBar], [AppBarWithSearch]
- * should be used in conjunction with an [ExpandedFullScreenSearchBar] or [ExpandedDockedSearchBar]
- * to display search results when expanded.
+ * Using a `SearchTopAppBar` as the top bar of a [Scaffold] keeps the search bar anchored at the top
+ * of the screen. Like with [SearchBar], pair `SearchTopAppBar` with an
+ * [ExpandedFullScreenSearchBar] or [ExpandedDockedSearchBar] to display search results when
+ * expanded.
  *
  * @sample androidx.compose.material3.samples.FullScreenSearchBarScaffoldSample
  * @sample androidx.compose.material3.samples.DockedSearchBarScaffoldSample
@@ -430,8 +421,8 @@ public fun TopSearchBar(
  *   typically be [IconButton]s. The default layout here is a [Row], so icons inside will be placed
  *   horizontally.
  * @param shape the shape of this search bar when collapsed.
- * @param colors [AppBarWithSearchColors] that will be used to resolve the colors used for this app
- *   bar and its search bar. See [SearchBarDefaults.appBarWithSearchColors].
+ * @param colors [SearchTopAppBarColors] that will be used to resolve the colors used for this app
+ *   bar and its search bar. See [SearchBarDefaults.searchTopAppBarColors].
  * @param tonalElevation when [SearchBarColors.containerColor] is [ColorScheme.surface], a
  *   translucent primary color overlay is applied on top of the container. A higher tonal elevation
  *   value will result in a darker color in light theme and lighter color in dark theme. See also:
@@ -455,14 +446,14 @@ public fun TopSearchBar(
 @Suppress("ComposableLambdaParameterNaming", "ComposableLambdaParameterPosition")
 @ExperimentalMaterial3Api
 @Composable
-public fun AppBarWithSearch(
+public fun SearchTopAppBar(
     state: SearchBarState,
     inputField: @Composable () -> Unit,
     modifier: Modifier = Modifier,
     navigationIcon: @Composable (() -> Unit)? = null,
     actions: @Composable (RowScope.() -> Unit)? = null,
     shape: Shape = SearchBarDefaults.inputFieldShape,
-    colors: AppBarWithSearchColors = SearchBarDefaults.appBarWithSearchColors(),
+    colors: SearchTopAppBarColors = SearchBarDefaults.searchTopAppBarColors(),
     tonalElevation: Dp = SearchBarDefaults.TonalElevation,
     shadowElevation: Dp = SearchBarDefaults.ShadowElevation,
     contentPadding: PaddingValues = SearchBarDefaults.AppBarContentPadding,
@@ -471,7 +462,7 @@ public fun AppBarWithSearch(
     searchBarHorizontalAlignment: Alignment.Horizontal = Alignment.CenterHorizontally,
     searchBarWidth: SearchBarWidth = SearchBarWidth.Bounded,
 ) {
-    AppBarWithSearchImpl(
+    SearchTopAppBarImpl(
         state = state,
         inputField = inputField,
         modifier = modifier,
@@ -495,10 +486,9 @@ public fun AppBarWithSearch(
 }
 
 @Deprecated(
-    message = "Maintained for binary compatibility. Use overload with alignment and width.",
-    level = DeprecationLevel.HIDDEN,
+    message = "Renamed to `SearchTopAppBar`. Migrate custom colors to `SearchTopAppBarColors`."
 )
-@Suppress("ComposableLambdaParameterNaming", "ComposableLambdaParameterPosition")
+@Suppress("ComposableLambdaParameterNaming", "ComposableLambdaParameterPosition", "DEPRECATION")
 @ExperimentalMaterial3Api
 @Composable
 public fun AppBarWithSearch(
@@ -515,14 +505,19 @@ public fun AppBarWithSearch(
     windowInsets: WindowInsets = SearchBarDefaults.windowInsets,
     scrollBehavior: SearchBarScrollBehavior? = null,
 ) {
-    AppBarWithSearch(
+    SearchTopAppBarImpl(
         state = state,
         inputField = inputField,
         modifier = modifier,
         navigationIcon = navigationIcon,
         actions = actions,
         shape = shape,
-        colors = colors,
+        searchBarContainerColor = colors.searchBarColors.containerColor,
+        scrolledSearchBarContainerColor = colors.scrolledSearchBarContainerColor,
+        appBarContainerColor = colors.appBarContainerColor,
+        scrolledAppBarContainerColor = colors.scrolledAppBarContainerColor,
+        appBarNavigationIconColor = colors.appBarNavigationIconColor,
+        appBarActionIconColor = colors.appBarActionIconColor,
         tonalElevation = tonalElevation,
         shadowElevation = shadowElevation,
         contentPadding = contentPadding,
@@ -536,7 +531,7 @@ public fun AppBarWithSearch(
 @OptIn(ExperimentalMaterial3Api::class)
 @Suppress("ComposableLambdaParameterNaming", "ComposableLambdaParameterPosition")
 @Composable
-private fun AppBarWithSearchImpl(
+private fun SearchTopAppBarImpl(
     state: SearchBarState,
     inputField: @Composable () -> Unit,
     modifier: Modifier = Modifier,
@@ -631,14 +626,14 @@ private fun AppBarWithSearchImpl(
     ) {
         Layout(
             modifier = Modifier.windowInsetsPadding(windowInsets),
-            measurePolicy = AppBarWithSearchContentMeasurePolicy,
+            measurePolicy = SearchTopAppBarContentMeasurePolicy,
             content = {
                 Row(
                     modifier = contentScrollModifier.padding(contentPadding),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     navigationIcon?.let {
-                        Box(Modifier.padding(start = AppBarWithSearchHorizontalPadding)) {
+                        Box(Modifier.padding(start = SearchTopAppBarHorizontalPadding)) {
                             CompositionLocalProvider(
                                 LocalContentColor provides appBarNavigationIconColor,
                                 content = it,
@@ -668,7 +663,7 @@ private fun AppBarWithSearchImpl(
                             modifier =
                                 Modifier.padding(
                                         horizontal = SearchBarAsTopBarPadding,
-                                        vertical = AppBarWithSearchVerticalPadding,
+                                        vertical = SearchTopAppBarVerticalPadding,
                                     )
                                     .appBarSearchBarWidth(searchBarWidth)
                                     .align(searchBarAlignment),
@@ -688,7 +683,7 @@ private fun AppBarWithSearchImpl(
                                     content = it,
                                 )
                             }
-                        Box(Modifier.padding(end = AppBarWithSearchHorizontalPadding)) {
+                        Box(Modifier.padding(end = SearchTopAppBarHorizontalPadding)) {
                             CompositionLocalProvider(
                                 LocalContentColor provides appBarActionIconColor,
                                 content = actionsRow,
@@ -701,7 +696,7 @@ private fun AppBarWithSearchImpl(
     }
 }
 
-private val AppBarWithSearchContentMeasurePolicy = MeasurePolicy { measurables, constraints ->
+private val SearchTopAppBarContentMeasurePolicy = MeasurePolicy { measurables, constraints ->
     val placeable = measurables[0].measure(constraints)
     layout(placeable.width, placeable.height) {
         if (placeable.height > 0) {
@@ -1804,7 +1799,7 @@ public interface SearchBarScrollBehavior {
     /**
      * Adds scrolling behavior to the search bar component.
      *
-     * [AppBarWithSearch] applies this modifier to its inner content inside `windowInsets` rather
+     * [SearchTopAppBar] applies this modifier to its inner content inside `windowInsets` rather
      * than the outer container, so size measurements and [SearchBarScrollState.scrollOffsetLimit]
      * exclude `windowInsets`, and the outer container stays painted behind `windowInsets` when
      * collapsed. Custom implementations that translate content should clip to bounds (for example,
@@ -2098,10 +2093,10 @@ public object SearchBarDefaults {
         @Composable
         get() = ScrimTokens.ContainerColor.value.copy(alpha = ScrimTokens.ContainerOpacity)
 
-    /** Default padding used for [AppBarWithSearch] content */
+    /** Default padding used for [SearchTopAppBar] content */
     public val AppBarContentPadding: PaddingValues = PaddingValues(all = 0.dp)
 
-    /** Default window insets for an [AppBarWithSearch]. */
+    /** Default window insets for a [SearchTopAppBar]. */
     public val windowInsets: WindowInsets
         @Composable
         get() =
@@ -2213,7 +2208,7 @@ public object SearchBarDefaults {
      * `reverseLayout`/`reverseScrolling`, as it reads [scrollableState] to keep
      * [SearchBarScrollState.overlappedFraction] accurate for these scroll states.
      *
-     * An [AppBarWithSearch] with reverse scrolling looks like:
+     * A [SearchTopAppBar] with reverse scrolling looks like:
      *
      * @sample androidx.compose.material3.samples.EnterAlwaysSearchBarWithReverseScrollingSample
      *
@@ -2346,14 +2341,14 @@ public object SearchBarDefaults {
     }
 
     /**
-     * Creates an [AppBarWithSearchColors] that represents the different colors used in parts of the
-     * [AppBarWithSearch].
+     * Creates a [SearchTopAppBarColors] representing the colors used in parts of a
+     * [SearchTopAppBar].
      *
      * [scrolledSearchBarContainerColor] and [scrolledAppBarContainerColor] apply when content
      * beneath the app bar is scrolled behind it, as reported by
      * [SearchBarScrollState.overlappedFraction] on the [SearchBarScrollBehavior] passed to
-     * [AppBarWithSearch] (matching [TopAppBarColors.scrolledContainerColor]). They are not used
-     * when no scroll behavior is provided.
+     * [SearchTopAppBar] (matching [TopAppBarColors.scrolledContainerColor]). They are not used when
+     * no scroll behavior is provided.
      *
      * @param searchBarColors the search bar colors
      * @param scrolledSearchBarContainerColor the container color of the search bar when content is
@@ -2364,7 +2359,29 @@ public object SearchBarDefaults {
      *   behind the app bar. Use [Color.Unspecified] to keep [appBarContainerColor].
      * @param appBarNavigationIconColor the color used for the app bar navigation icon
      * @param appBarActionIconColor the color used for the app bar action icons
+     * @return the resulting [SearchTopAppBarColors] used for a [SearchTopAppBar]
      */
+    @ExperimentalMaterial3Api
+    @Composable
+    public fun searchTopAppBarColors(
+        searchBarColors: SearchBarColors = colors(),
+        scrolledSearchBarContainerColor: Color = AppBarTokens.SearchOnScrollContainerColor.value,
+        appBarContainerColor: Color = AppBarTokens.ContainerColor.value,
+        scrolledAppBarContainerColor: Color = AppBarTokens.OnScrollContainerColor.value,
+        appBarNavigationIconColor: Color = AppBarTokens.LeadingIconColor.value,
+        appBarActionIconColor: Color = AppBarTokens.TrailingIconColor.value,
+    ): SearchTopAppBarColors =
+        SearchTopAppBarColors(
+            searchBarColors = searchBarColors,
+            scrolledSearchBarContainerColor = scrolledSearchBarContainerColor,
+            appBarContainerColor = appBarContainerColor,
+            scrolledAppBarContainerColor = scrolledAppBarContainerColor,
+            appBarNavigationIconColor = appBarNavigationIconColor,
+            appBarActionIconColor = appBarActionIconColor,
+        )
+
+    @Deprecated(message = "Renamed to `searchTopAppBarColors` for use with `SearchTopAppBar`.")
+    @Suppress("DEPRECATION")
     @ExperimentalMaterial3Api
     @Composable
     public fun appBarWithSearchColors(
@@ -3224,27 +3241,95 @@ public class SearchBarColors(
 }
 
 /**
- * Represents the colors used by an [AppBarWithSearch].
+ * Colors used by a [SearchTopAppBar].
  *
- * See [SearchBarDefaults.appBarWithSearchColors] for the default implementation that follows
+ * See [SearchBarDefaults.searchTopAppBarColors] for the default implementation that follows
  * Material specifications.
  *
  * [scrolledSearchBarContainerColor] and [scrolledAppBarContainerColor] apply when content beneath
  * the app bar is scrolled behind it, as reported by [SearchBarScrollState.overlappedFraction] on
- * the [SearchBarScrollBehavior] passed to [AppBarWithSearch] (matching
+ * the [SearchBarScrollBehavior] passed to [SearchTopAppBar] (matching
  * [TopAppBarColors.scrolledContainerColor]). They are not used when no scroll behavior is provided.
  *
- * @param searchBarColors the color used for the [SearchBar] of this app bar.
- * @param scrolledSearchBarContainerColor the container color of the search bar when content is
+ * @property searchBarColors the color used for the [SearchBar] of this app bar.
+ * @property scrolledSearchBarContainerColor the container color of the search bar when content is
  *   scrolled behind the app bar. Use [Color.Unspecified] to keep the container color of
  *   [searchBarColors].
- * @param appBarContainerColor the app bar container color. Use [Color.Transparent] to have no
+ * @property appBarContainerColor the app bar container color. Use [Color.Transparent] to have no
  *   color.
- * @param scrolledAppBarContainerColor the app bar container color when content is scrolled behind
- *   the app bar. Use [Color.Unspecified] to keep [appBarContainerColor].
- * @param appBarNavigationIconColor the color used for the app bar navigation icon
- * @param appBarActionIconColor the color used for the app bar action icons
+ * @property scrolledAppBarContainerColor the app bar container color when content is scrolled
+ *   behind the app bar. Use [Color.Unspecified] to keep [appBarContainerColor].
+ * @property appBarNavigationIconColor the color used for the app bar navigation icon
+ * @property appBarActionIconColor the color used for the app bar action icons
  */
+@ExperimentalMaterial3Api
+@Immutable
+public class SearchTopAppBarColors(
+    public val searchBarColors: SearchBarColors,
+    public val scrolledSearchBarContainerColor: Color,
+    public val appBarContainerColor: Color,
+    public val scrolledAppBarContainerColor: Color,
+    public val appBarNavigationIconColor: Color,
+    public val appBarActionIconColor: Color,
+) {
+    /**
+     * Returns a copy of this `SearchTopAppBarColors`, optionally overriding some of the values.
+     *
+     * @param searchBarColors the colors used for the [SearchBar] of this app bar
+     * @param scrolledSearchBarContainerColor the container color of the search bar when content is
+     *   scrolled behind the app bar. Use [Color.Unspecified] to keep the container color of
+     *   [searchBarColors].
+     * @param appBarContainerColor the app bar container color. Use [Color.Transparent] to have no
+     *   color.
+     * @param scrolledAppBarContainerColor the app bar container color when content is scrolled
+     *   behind the app bar. Use [Color.Unspecified] to keep [appBarContainerColor].
+     * @param appBarNavigationIconColor the color used for the app bar navigation icon
+     * @param appBarActionIconColor the color used for the app bar action icons
+     * @return a copy with the overridden values
+     */
+    public fun copy(
+        searchBarColors: SearchBarColors = this.searchBarColors,
+        scrolledSearchBarContainerColor: Color = this.scrolledSearchBarContainerColor,
+        appBarContainerColor: Color = this.appBarContainerColor,
+        scrolledAppBarContainerColor: Color = this.scrolledAppBarContainerColor,
+        appBarNavigationIconColor: Color = this.appBarNavigationIconColor,
+        appBarActionIconColor: Color = this.appBarActionIconColor,
+    ): SearchTopAppBarColors =
+        SearchTopAppBarColors(
+            searchBarColors = searchBarColors,
+            scrolledSearchBarContainerColor = scrolledSearchBarContainerColor,
+            appBarContainerColor = appBarContainerColor,
+            scrolledAppBarContainerColor = scrolledAppBarContainerColor,
+            appBarNavigationIconColor = appBarNavigationIconColor,
+            appBarActionIconColor = appBarActionIconColor,
+        )
+
+    override fun equals(other: Any?): Boolean {
+        if (this === other) return true
+        if (other !is SearchTopAppBarColors) return false
+
+        if (searchBarColors != other.searchBarColors) return false
+        if (scrolledSearchBarContainerColor != other.scrolledSearchBarContainerColor) return false
+        if (appBarContainerColor != other.appBarContainerColor) return false
+        if (scrolledAppBarContainerColor != other.scrolledAppBarContainerColor) return false
+        if (appBarNavigationIconColor != other.appBarNavigationIconColor) return false
+        if (appBarActionIconColor != other.appBarActionIconColor) return false
+
+        return true
+    }
+
+    override fun hashCode(): Int {
+        var result = searchBarColors.hashCode()
+        result = 31 * result + scrolledSearchBarContainerColor.hashCode()
+        result = 31 * result + appBarContainerColor.hashCode()
+        result = 31 * result + scrolledAppBarContainerColor.hashCode()
+        result = 31 * result + appBarNavigationIconColor.hashCode()
+        result = 31 * result + appBarActionIconColor.hashCode()
+        return result
+    }
+}
+
+@Deprecated(message = "Renamed to `SearchTopAppBarColors` for use with `SearchTopAppBar`.")
 @ExperimentalMaterial3Api
 @Immutable
 public class AppBarWithSearchColors(
@@ -3272,7 +3357,7 @@ public class AppBarWithSearchColors(
 
     override fun equals(other: Any?): Boolean {
         if (this === other) return true
-        if (other !is AppBarWithSearchColors) return false
+        @Suppress("DEPRECATION") if (other !is AppBarWithSearchColors) return false
 
         if (searchBarColors != other.searchBarColors) return false
         if (scrolledSearchBarContainerColor != other.scrolledSearchBarContainerColor) return false
@@ -3296,7 +3381,7 @@ public class AppBarWithSearchColors(
 }
 
 /**
- * Controls the width of the search bar container inside an [AppBarWithSearch].
+ * Controls the width of the search bar container inside a [SearchTopAppBar].
  *
  * * [Bounded]: constrains the search bar between 360.dp and 720.dp.
  * * [adaptive]: fills the available space up to 312.dp, stays 312.dp wide while the available space
@@ -3451,7 +3536,7 @@ private class AppBarSearchBarWidthNode(var maxWidth: Dp) : LayoutModifierNode, M
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Stable
-internal fun AppBarWithSearchColors.searchBarContainerColor(colorTransitionFraction: Float): Color {
+internal fun SearchTopAppBarColors.searchBarContainerColor(colorTransitionFraction: Float): Color {
     if (scrolledSearchBarContainerColor == Color.Unspecified) {
         return searchBarColors.containerColor
     }
@@ -3487,7 +3572,7 @@ private fun getSearchBarContainerColor(
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Stable
-internal fun AppBarWithSearchColors.appBarContainerColor(colorTransitionFraction: Float): Color {
+internal fun SearchTopAppBarColors.appBarContainerColor(colorTransitionFraction: Float): Color {
     if (scrolledAppBarContainerColor == Color.Unspecified) {
         return appBarContainerColor
     }
@@ -4269,7 +4354,7 @@ private fun FullScreenSearchBarLayout(
         val topPadding =
             unconsumedInsets.getTop(this@Layout) +
                 if (isContained) {
-                    AppBarWithSearchVerticalPadding.roundToPx()
+                    SearchTopAppBarVerticalPadding.roundToPx()
                 } else {
                     SearchBarVerticalPadding.roundToPx()
                 }
@@ -4515,9 +4600,9 @@ private const val LayoutIdSearchContent = "Content"
 // Measurement specs
 internal val SearchBarAsTopBarPadding
     get() = 8.dp
-private val AppBarWithSearchHorizontalPadding
+private val SearchTopAppBarHorizontalPadding
     get() = 4.dp
-internal val AppBarWithSearchVerticalPadding
+internal val SearchTopAppBarVerticalPadding
     get() = 4.dp
 
 @OptIn(ExperimentalMaterial3Api::class)

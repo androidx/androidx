@@ -41,7 +41,6 @@ import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Star
-import androidx.compose.material3.AppBarWithSearch
 import androidx.compose.material3.ExpandedDockedSearchBarWithGap
 import androidx.compose.material3.ExpandedFullScreenContainedSearchBar
 import androidx.compose.material3.ExpandedFullScreenSearchBar
@@ -58,6 +57,7 @@ import androidx.compose.material3.SearchBarDefaults
 import androidx.compose.material3.SearchBarState
 import androidx.compose.material3.SearchBarValue
 import androidx.compose.material3.SearchBarWidth
+import androidx.compose.material3.SearchTopAppBar
 import androidx.compose.material3.Text
 import androidx.compose.material3.TooltipAnchorPosition
 import androidx.compose.material3.TooltipBox
@@ -123,8 +123,8 @@ fun FullScreenSearchBarScaffoldSample() {
     val searchBarState = rememberContainedSearchBarState()
     val scope = rememberCoroutineScope()
     val scrollBehavior = SearchBarDefaults.enterAlwaysSearchBarScrollBehavior()
-    val appBarWithSearchColors =
-        SearchBarDefaults.appBarWithSearchColors(
+    val searchTopAppBarColors =
+        SearchBarDefaults.searchTopAppBarColors(
             searchBarColors = SearchBarDefaults.containedColors(state = searchBarState)
         )
     val inputField =
@@ -132,7 +132,7 @@ fun FullScreenSearchBarScaffoldSample() {
             SearchBarDefaults.InputField(
                 textFieldState = textFieldState,
                 searchBarState = searchBarState,
-                colors = appBarWithSearchColors.searchBarColors.inputFieldColors,
+                colors = searchTopAppBarColors.searchBarColors.inputFieldColors,
                 onSearch = { scope.launch { searchBarState.animateToCollapsed() } },
                 placeholder = {
                     Text(modifier = Modifier.clearAndSetSemantics {}, text = "Search")
@@ -145,10 +145,10 @@ fun FullScreenSearchBarScaffoldSample() {
     Scaffold(
         modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
         topBar = {
-            AppBarWithSearch(
+            SearchTopAppBar(
                 scrollBehavior = scrollBehavior,
                 state = searchBarState,
-                colors = appBarWithSearchColors,
+                colors = searchTopAppBarColors,
                 inputField = inputField,
                 navigationIcon = { SampleNavigationIcon(searchBarState, isAnimated = true) },
                 actions = { SampleActions(searchBarState, isAnimated = true) },
@@ -156,7 +156,7 @@ fun FullScreenSearchBarScaffoldSample() {
             ExpandedFullScreenContainedSearchBar(
                 state = searchBarState,
                 inputField = inputField,
-                colors = appBarWithSearchColors.searchBarColors,
+                colors = searchTopAppBarColors.searchBarColors,
             ) {
                 SampleSearchResults(
                     onResultClick = { result ->
@@ -187,13 +187,13 @@ fun DockedSearchBarScaffoldSample() {
     val searchBarState = rememberSearchBarWithGapState()
     val scope = rememberCoroutineScope()
     val scrollBehavior = SearchBarDefaults.enterAlwaysSearchBarScrollBehavior()
-    val appBarWithSearchColors = SearchBarDefaults.appBarWithSearchColors()
+    val searchTopAppBarColors = SearchBarDefaults.searchTopAppBarColors()
     val inputField =
         @Composable {
             SearchBarDefaults.InputField(
                 textFieldState = textFieldState,
                 searchBarState = searchBarState,
-                colors = appBarWithSearchColors.searchBarColors.inputFieldColors,
+                colors = searchTopAppBarColors.searchBarColors.inputFieldColors,
                 onSearch = { scope.launch { searchBarState.animateToCollapsed() } },
                 placeholder = {
                     Text(modifier = Modifier.clearAndSetSemantics {}, text = "Search")
@@ -206,10 +206,10 @@ fun DockedSearchBarScaffoldSample() {
     Scaffold(
         modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
         topBar = {
-            AppBarWithSearch(
+            SearchTopAppBar(
                 scrollBehavior = scrollBehavior,
                 state = searchBarState,
-                colors = appBarWithSearchColors,
+                colors = searchTopAppBarColors,
                 searchBarHorizontalAlignment = Alignment.Start,
                 searchBarWidth = SearchBarWidth.adaptive(),
                 inputField = inputField,
@@ -250,8 +250,8 @@ fun EnterAlwaysSearchBarWithReverseScrollingSample() {
         // Pass this state to ensure the search bar color updates correctly when content has
         // reverse layout.
         SearchBarDefaults.enterAlwaysSearchBarScrollBehavior(scrollableState = lazyListState)
-    val appBarWithSearchColors =
-        SearchBarDefaults.appBarWithSearchColors(
+    val searchTopAppBarColors =
+        SearchBarDefaults.searchTopAppBarColors(
             searchBarColors = SearchBarDefaults.containedColors(state = searchBarState)
         )
     val inputField =
@@ -259,7 +259,7 @@ fun EnterAlwaysSearchBarWithReverseScrollingSample() {
             SearchBarDefaults.InputField(
                 textFieldState = textFieldState,
                 searchBarState = searchBarState,
-                colors = appBarWithSearchColors.searchBarColors.inputFieldColors,
+                colors = searchTopAppBarColors.searchBarColors.inputFieldColors,
                 onSearch = { scope.launch { searchBarState.animateToCollapsed() } },
                 placeholder = {
                     Text(modifier = Modifier.clearAndSetSemantics {}, text = "Search")
@@ -272,10 +272,10 @@ fun EnterAlwaysSearchBarWithReverseScrollingSample() {
     Scaffold(
         modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
         topBar = {
-            AppBarWithSearch(
+            SearchTopAppBar(
                 scrollBehavior = scrollBehavior,
                 state = searchBarState,
-                colors = appBarWithSearchColors,
+                colors = searchTopAppBarColors,
                 inputField = inputField,
                 navigationIcon = { SampleNavigationIcon(searchBarState, isAnimated = true) },
                 actions = { SampleActions(searchBarState, isAnimated = true) },
@@ -283,7 +283,7 @@ fun EnterAlwaysSearchBarWithReverseScrollingSample() {
             ExpandedFullScreenContainedSearchBar(
                 state = searchBarState,
                 inputField = inputField,
-                colors = appBarWithSearchColors.searchBarColors,
+                colors = searchTopAppBarColors.searchBarColors,
             ) {
                 SampleSearchResults(
                     onResultClick = { result ->

@@ -986,7 +986,7 @@ class SearchBarTest {
 
     @Suppress("DEPRECATION")
     @Test
-    fun appBarWithSearch_usesAndConsumesWindowInsets() {
+    fun searchTopAppBar_usesAndConsumesWindowInsets() {
         val parentTopInset = 10
         val searchBarTopInset = 25
 
@@ -999,7 +999,7 @@ class SearchBarTest {
             density = LocalDensity.current
             val searchBarState = rememberSearchBarState()
             Box(Modifier.windowInsetsPadding(WindowInsets(top = parentTopInset))) {
-                AppBarWithSearch(
+                SearchTopAppBar(
                     state = searchBarState,
                     modifier =
                         Modifier.onGloballyPositioned {
@@ -1025,14 +1025,14 @@ class SearchBarTest {
         assertThat(searchBarPosition.value!!.y.roundToInt()).isEqualTo(parentTopInset)
         assertThat(inputFieldPosition.value!!.y.roundToInt())
             .isEqualTo(
-                searchBarTopInset + with(density) { AppBarWithSearchVerticalPadding.roundToPx() }
+                searchBarTopInset + with(density) { SearchTopAppBarVerticalPadding.roundToPx() }
             )
         assertThat(childConsumedInsets.getTop(density)).isEqualTo(searchBarTopInset)
     }
 
     @Suppress("DEPRECATION")
     @Test
-    fun appBarWithSearch_scrollBehavior_showsAndHidesWithVerticalScroll() {
+    fun searchTopAppBar_scrollBehavior_showsAndHidesWithVerticalScroll() {
         rule.setMaterialContent(lightColorScheme()) { SearchBarWithScrollableContent() }
 
         rule.onNodeWithTag(SearchBarTestTag).assertIsDisplayed()
@@ -1050,7 +1050,7 @@ class SearchBarTest {
 
     @Suppress("DEPRECATION")
     @Test
-    fun appBarWithSearch_scrollBehavior_showsAndHidesWithVerticalScroll_reverseLayout() {
+    fun searchTopAppBar_scrollBehavior_showsAndHidesWithVerticalScroll_reverseLayout() {
         rule.setMaterialContent(lightColorScheme()) {
             val reverseLayout = true
             val scrollBehavior =
@@ -1081,7 +1081,7 @@ class SearchBarTest {
 
     @Suppress("DEPRECATION")
     @Test
-    fun appBarWithSearch_scrollBehavior_scrollDisabled() {
+    fun searchTopAppBar_scrollBehavior_scrollDisabled() {
         var canScroll by mutableStateOf(true)
         rule.setMaterialContent(lightColorScheme()) {
             val scrollBehavior =
@@ -1123,7 +1123,7 @@ class SearchBarTest {
 
     @Suppress("DEPRECATION")
     @Test
-    fun appBarWithSearch_scrollBehavior_restoresOffsetState() {
+    fun searchTopAppBar_scrollBehavior_restoresOffsetState() {
         val restorationTester = StateRestorationTester(rule)
         var scrollBehavior: SearchBarScrollBehavior? = null
         restorationTester.setContent {
@@ -1177,7 +1177,7 @@ class SearchBarTest {
     }
 
     @Test
-    fun appBarWithSearch_scrollBehavior_scrollableState_preScrolledContent() {
+    fun searchTopAppBar_scrollBehavior_scrollableState_preScrolledContent() {
         lateinit var scrollBehavior: SearchBarScrollBehavior
         lateinit var lazyListState: LazyListState
         lateinit var scope: CoroutineScope
@@ -1204,7 +1204,7 @@ class SearchBarTest {
     }
 
     @Test
-    fun appBarWithSearch_scrollBehavior_scrollableState_preScrolledContent_swipeToStart() {
+    fun searchTopAppBar_scrollBehavior_scrollableState_preScrolledContent_swipeToStart() {
         lateinit var scrollBehavior: SearchBarScrollBehavior
         rule.setMaterialContent(lightColorScheme()) {
             val lazyListState = rememberLazyListState(initialFirstVisibleItemIndex = 10)
@@ -1237,7 +1237,7 @@ class SearchBarTest {
     }
 
     @Test
-    fun appBarWithSearch_scrollBehavior_scrollableState_scrollToTopAfterTouchScroll() {
+    fun searchTopAppBar_scrollBehavior_scrollableState_scrollToTopAfterTouchScroll() {
         lateinit var scrollBehavior: SearchBarScrollBehavior
         lateinit var lazyListState: LazyListState
         lateinit var scope: CoroutineScope
@@ -1274,7 +1274,7 @@ class SearchBarTest {
     }
 
     @Test
-    fun appBarWithSearch_scrollBehavior_scrollableState_slowDragToTopWithoutFling() {
+    fun searchTopAppBar_scrollBehavior_scrollableState_slowDragToTopWithoutFling() {
         lateinit var scrollBehavior: SearchBarScrollBehavior
         lateinit var lazyListState: LazyListState
         rule.setMaterialContent(lightColorScheme()) {
@@ -1309,7 +1309,7 @@ class SearchBarTest {
     }
 
     @Test
-    fun appBarWithSearch_scrollBehavior_scrollableState_reverseLayout() {
+    fun searchTopAppBar_scrollBehavior_scrollableState_reverseLayout() {
         lateinit var scrollBehavior: SearchBarScrollBehavior
         lateinit var lazyListState: LazyListState
         lateinit var scope: CoroutineScope
@@ -1338,7 +1338,7 @@ class SearchBarTest {
     }
 
     @Test
-    fun appBarWithSearch_scrollBehavior_scrollableState_reverseLayout_touchScroll() {
+    fun searchTopAppBar_scrollBehavior_scrollableState_reverseLayout_touchScroll() {
         lateinit var scrollBehavior: SearchBarScrollBehavior
         lateinit var lazyListState: LazyListState
         lateinit var scope: CoroutineScope
@@ -1389,7 +1389,7 @@ class SearchBarTest {
     }
 
     @Test
-    fun appBarWithSearch_scrollBehavior_scrollableState_unknownScrollOffsetFallsBackToContentOffset() {
+    fun searchTopAppBar_scrollBehavior_scrollableState_unknownScrollOffsetFallsBackToContentOffset() {
         lateinit var scrollBehavior: SearchBarScrollBehavior
         val unmeasuredState =
             object : ScrollableState by ScrollableState({ 0f }) {
@@ -1419,7 +1419,7 @@ class SearchBarTest {
     }
 
     @Test
-    fun appBarWithSearch_scrollBehavior_scrollableState_recompositionAndCleanup() {
+    fun searchTopAppBar_scrollBehavior_scrollableState_recompositionAndCleanup() {
         var mode by mutableIntStateOf(0)
         var observedOverlappedFraction = -1f
         val onObserved: (Float) -> Unit = { observedOverlappedFraction = it }
@@ -1450,7 +1450,7 @@ class SearchBarTest {
                 modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
                 topBar = {
                     val searchBarState = rememberSearchBarState()
-                    AppBarWithSearch(
+                    SearchTopAppBar(
                         modifier = Modifier.testTag(SearchBarTestTag),
                         scrollBehavior = scrollBehavior,
                         windowInsets = WindowInsets(0),
@@ -1487,7 +1487,7 @@ class SearchBarTest {
     }
 
     @Test
-    fun appBarWithSearch_scrollBehavior_nullAnimationSpecs() {
+    fun searchTopAppBar_scrollBehavior_nullAnimationSpecs() {
         lateinit var scrollBehavior: SearchBarScrollBehavior
         lateinit var scope: CoroutineScope
         rule.setMaterialContent(lightColorScheme()) {
@@ -1538,10 +1538,130 @@ class SearchBarTest {
         }
     }
 
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.O)
     @Suppress("DEPRECATION")
     @Test
-    fun appBarWithSearch_correctlyPadsWhenParentHandlesInsetsAndContentPaddingIsUsed() {
-        val appBarHeightDp = SearchBarTokens.ContainerHeight + AppBarWithSearchVerticalPadding * 2
+    fun appBarWithSearch_deprecatedWrapper_forwardsColors() {
+        var navigationIconColor = Color.Unspecified
+        var actionIconColor = Color.Unspecified
+        lateinit var scrollState: SearchBarScrollState
+        lateinit var fourArgColors: AppBarWithSearchColors
+
+        rule.setMaterialContent(lightColorScheme()) {
+            val searchBarState = rememberSearchBarState()
+            scrollState = rememberSearchBarScrollState()
+            val scrollBehavior =
+                SearchBarDefaults.enterAlwaysSearchBarScrollBehavior(scrollState = scrollState)
+            val baseSearchBarColors = SearchBarDefaults.colors(containerColor = Color.Green)
+            fourArgColors =
+                AppBarWithSearchColors(
+                    searchBarColors = baseSearchBarColors,
+                    appBarContainerColor = Color.Red,
+                    appBarNavigationIconColor = Color.Cyan,
+                    appBarActionIconColor = Color.Magenta,
+                )
+            AppBarWithSearch(
+                modifier = Modifier.testTag(SearchBarTestTag),
+                state = searchBarState,
+                windowInsets = WindowInsets(0),
+                scrollBehavior = scrollBehavior,
+                colors =
+                    SearchBarDefaults.appBarWithSearchColors(
+                        searchBarColors = baseSearchBarColors,
+                        scrolledSearchBarContainerColor = Color.Yellow,
+                        appBarContainerColor = Color.Red,
+                        scrolledAppBarContainerColor = Color.Blue,
+                        appBarNavigationIconColor = Color.Cyan,
+                        appBarActionIconColor = Color.Magenta,
+                    ),
+                inputField = { Box(Modifier.size(48.dp)) },
+                navigationIcon = {
+                    navigationIconColor = LocalContentColor.current
+                    Box(Modifier.size(24.dp))
+                },
+                actions = {
+                    actionIconColor = LocalContentColor.current
+                    Box(Modifier.size(24.dp))
+                },
+            )
+        }
+
+        rule.onNodeWithTag(SearchBarTestTag).assertIsDisplayed()
+        rule.runOnIdle {
+            assertThat(navigationIconColor).isEqualTo(Color.Cyan)
+            assertThat(actionIconColor).isEqualTo(Color.Magenta)
+            assertThat(fourArgColors.scrolledSearchBarContainerColor).isEqualTo(Color.Unspecified)
+            assertThat(fourArgColors.scrolledAppBarContainerColor).isEqualTo(Color.Unspecified)
+        }
+        rule.onNodeWithTag(SearchBarTestTag).captureToImage().apply {
+            assertContainsColor(Color.Red)
+            assertContainsColor(Color.Green)
+        }
+
+        rule.runOnIdle { scrollState.contentOffset = scrollState.scrollOffsetLimit }
+        rule.waitForIdle()
+        rule.onNodeWithTag(SearchBarTestTag).captureToImage().apply {
+            assertContainsColor(Color.Blue)
+            assertContainsColor(Color.Yellow)
+        }
+    }
+
+    @Test
+    fun searchTopAppBarColors_copy() {
+        lateinit var searchBarColors1: SearchBarColors
+        lateinit var searchBarColors2: SearchBarColors
+        rule.setMaterialContent(lightColorScheme()) {
+            searchBarColors1 = SearchBarDefaults.colors(containerColor = Color.White)
+            searchBarColors2 = SearchBarDefaults.colors(containerColor = Color.Black)
+        }
+
+        val original =
+            SearchTopAppBarColors(
+                searchBarColors = searchBarColors1,
+                scrolledSearchBarContainerColor = Color.Red,
+                appBarContainerColor = Color.Green,
+                scrolledAppBarContainerColor = Color.Blue,
+                appBarNavigationIconColor = Color.Cyan,
+                appBarActionIconColor = Color.Magenta,
+            )
+
+        assertThat(original.copy()).isEqualTo(original)
+        assertThat(original.copy().hashCode()).isEqualTo(original.hashCode())
+
+        val overridden =
+            original.copy(
+                searchBarColors = searchBarColors2,
+                scrolledSearchBarContainerColor = Color.Yellow,
+                appBarContainerColor = Color.Gray,
+                scrolledAppBarContainerColor = Color.DarkGray,
+                appBarNavigationIconColor = Color.LightGray,
+                appBarActionIconColor = Color.Black,
+            )
+        assertThat(overridden.searchBarColors).isEqualTo(searchBarColors2)
+        assertThat(overridden.scrolledSearchBarContainerColor).isEqualTo(Color.Yellow)
+        assertThat(overridden.appBarContainerColor).isEqualTo(Color.Gray)
+        assertThat(overridden.scrolledAppBarContainerColor).isEqualTo(Color.DarkGray)
+        assertThat(overridden.appBarNavigationIconColor).isEqualTo(Color.LightGray)
+        assertThat(overridden.appBarActionIconColor).isEqualTo(Color.Black)
+
+        // Passing Color.Unspecified clears scrolled container colors rather than keeping originals.
+        val clearedScrolledColors =
+            original.copy(
+                scrolledSearchBarContainerColor = Color.Unspecified,
+                scrolledAppBarContainerColor = Color.Unspecified,
+            )
+        assertThat(clearedScrolledColors.scrolledSearchBarContainerColor)
+            .isEqualTo(Color.Unspecified)
+        assertThat(clearedScrolledColors.scrolledAppBarContainerColor).isEqualTo(Color.Unspecified)
+        assertThat(clearedScrolledColors.searchBarColors).isEqualTo(original.searchBarColors)
+        assertThat(clearedScrolledColors.appBarContainerColor)
+            .isEqualTo(original.appBarContainerColor)
+    }
+
+    @Suppress("DEPRECATION")
+    @Test
+    fun searchTopAppBar_correctlyPadsWhenParentHandlesInsetsAndContentPaddingIsUsed() {
+        val appBarHeightDp = SearchBarTokens.ContainerHeight + SearchTopAppBarVerticalPadding * 2
         val siblingBoxHeightDp = 40.dp
         val appBarContentPaddingTopDp = 20.dp
         val statusBarHeightDp = 10.dp
@@ -1561,7 +1681,7 @@ class SearchBarTest {
                 Column(
                     modifier = Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.statusBars)
                 ) {
-                    AppBarWithSearch(
+                    SearchTopAppBar(
                         modifier = Modifier.testTag(SearchBarTestTag),
                         state = searchBarState,
                         inputField = {
@@ -1602,7 +1722,7 @@ class SearchBarTest {
 
     @SdkSuppress(minSdkVersion = Build.VERSION_CODES.O)
     @Test
-    fun appBarWithSearch_drawsContainerColorBehindWindowInsets() {
+    fun searchTopAppBar_drawsContainerColorBehindWindowInsets() {
         val topInsetDp = 40.dp
         val horizontalInsetDp = 20.dp
         var topInsetPx = 0
@@ -1613,7 +1733,7 @@ class SearchBarTest {
             horizontalInsetPx = with(LocalDensity.current) { horizontalInsetDp.roundToPx() }
             val searchBarState = rememberSearchBarState()
             Box(Modifier.testTag(BoxTestTag).fillMaxWidth().background(Color.Blue)) {
-                AppBarWithSearch(
+                SearchTopAppBar(
                     state = searchBarState,
                     windowInsets =
                         WindowInsets(
@@ -1622,7 +1742,7 @@ class SearchBarTest {
                             right = horizontalInsetDp,
                         ),
                     colors =
-                        SearchBarDefaults.appBarWithSearchColors(appBarContainerColor = Color.Red),
+                        SearchBarDefaults.searchTopAppBarColors(appBarContainerColor = Color.Red),
                     inputField = {
                         InputField(
                             searchBarState = searchBarState,
@@ -1644,7 +1764,7 @@ class SearchBarTest {
 
     @SdkSuppress(minSdkVersion = Build.VERSION_CODES.O)
     @Test
-    fun appBarWithSearch_transparentContainer_doesNotPaintBehindWindowInsets() {
+    fun searchTopAppBar_transparentContainer_doesNotPaintBehindWindowInsets() {
         val topInsetDp = 40.dp
         var topInsetPx = 0
 
@@ -1652,11 +1772,11 @@ class SearchBarTest {
             topInsetPx = with(LocalDensity.current) { topInsetDp.roundToPx() }
             val searchBarState = rememberSearchBarState()
             Box(Modifier.testTag(BoxTestTag).fillMaxWidth().background(Color.Blue)) {
-                AppBarWithSearch(
+                SearchTopAppBar(
                     state = searchBarState,
                     windowInsets = WindowInsets(top = topInsetDp),
                     colors =
-                        SearchBarDefaults.appBarWithSearchColors(
+                        SearchBarDefaults.searchTopAppBarColors(
                             appBarContainerColor = Color.Transparent
                         ),
                     inputField = {
@@ -1675,7 +1795,7 @@ class SearchBarTest {
 
     @SdkSuppress(minSdkVersion = Build.VERSION_CODES.O)
     @Test
-    fun appBarWithSearch_scrollBehavior_keepsWindowInsetsBackgroundWhenCollapsed() {
+    fun searchTopAppBar_scrollBehavior_keepsWindowInsetsBackgroundWhenCollapsed() {
         val topInsetDp = 40.dp
         var topInsetPx = 0
         lateinit var scrollBehavior: SearchBarScrollBehavior
@@ -1691,13 +1811,13 @@ class SearchBarTest {
                         .nestedScroll(scrollBehavior.nestedScrollConnection),
                 contentWindowInsets = WindowInsets(0),
                 topBar = {
-                    AppBarWithSearch(
+                    SearchTopAppBar(
                         modifier = Modifier.testTag(SearchBarTestTag),
                         state = searchBarState,
                         scrollBehavior = scrollBehavior,
                         windowInsets = WindowInsets(top = topInsetDp),
                         colors =
-                            SearchBarDefaults.appBarWithSearchColors(
+                            SearchBarDefaults.searchTopAppBarColors(
                                 searchBarColors =
                                     SearchBarDefaults.colors(containerColor = Color.Yellow),
                                 appBarContainerColor = Color.Green,
@@ -1769,7 +1889,7 @@ class SearchBarTest {
     }
 
     @Test
-    fun appBarWithSearch_paintedWindowInsets_blocksTapsToContentBehind() {
+    fun searchTopAppBar_paintedWindowInsets_blocksTapsToContentBehind() {
         val topInsetDp = 40.dp
         val horizontalInsetDp = 20.dp
         var topInsetPx = 0
@@ -1782,7 +1902,7 @@ class SearchBarTest {
             val searchBarState = rememberSearchBarState()
             Box(Modifier.testTag(BoxTestTag).fillMaxSize()) {
                 Box(Modifier.fillMaxSize().clickable { backgroundClicked = true })
-                AppBarWithSearch(
+                SearchTopAppBar(
                     state = searchBarState,
                     windowInsets =
                         WindowInsets(
@@ -1791,7 +1911,7 @@ class SearchBarTest {
                             right = horizontalInsetDp,
                         ),
                     colors =
-                        SearchBarDefaults.appBarWithSearchColors(appBarContainerColor = Color.Red),
+                        SearchBarDefaults.searchTopAppBarColors(appBarContainerColor = Color.Red),
                     inputField = {
                         InputField(
                             searchBarState = searchBarState,
@@ -1811,7 +1931,7 @@ class SearchBarTest {
     }
 
     @Test
-    fun appBarWithSearch_transparentContainer_allowsTapsThroughWindowInsets() {
+    fun searchTopAppBar_transparentContainer_allowsTapsThroughWindowInsets() {
         val topInsetDp = 40.dp
         var topInsetPx = 0
         var backgroundClicks = 0
@@ -1823,13 +1943,13 @@ class SearchBarTest {
             scrollBehavior = SearchBarDefaults.enterAlwaysSearchBarScrollBehavior()
             Box(Modifier.testTag(BoxTestTag).fillMaxSize()) {
                 Box(Modifier.fillMaxSize().clickable { backgroundClicks++ })
-                AppBarWithSearch(
+                SearchTopAppBar(
                     modifier = Modifier.testTag(SearchBarTestTag),
                     state = searchBarState,
                     scrollBehavior = scrollBehavior,
                     windowInsets = WindowInsets(top = topInsetDp),
                     colors =
-                        SearchBarDefaults.appBarWithSearchColors(
+                        SearchBarDefaults.searchTopAppBarColors(
                             appBarContainerColor = Color.Transparent,
                             scrolledAppBarContainerColor = Color.Unspecified,
                         ),
@@ -1863,7 +1983,7 @@ class SearchBarTest {
     }
 
     @Test
-    fun appBarWithSearch_scrollBehavior_dragsCollapsedWindowInsetsStripAndBlocksTaps() {
+    fun searchTopAppBar_scrollBehavior_dragsCollapsedWindowInsetsStripAndBlocksTaps() {
         val topInsetDp = 40.dp
         var topInsetPx = 0
         var canScroll by mutableStateOf(true)
@@ -1883,13 +2003,13 @@ class SearchBarTest {
                         .nestedScroll(scrollBehavior.nestedScrollConnection),
                 contentWindowInsets = WindowInsets(0),
                 topBar = {
-                    AppBarWithSearch(
+                    SearchTopAppBar(
                         modifier = Modifier.testTag(SearchBarTestTag),
                         state = searchBarState,
                         scrollBehavior = scrollBehavior,
                         windowInsets = WindowInsets(top = topInsetDp),
                         colors =
-                            SearchBarDefaults.appBarWithSearchColors(
+                            SearchBarDefaults.searchTopAppBarColors(
                                 appBarContainerColor = Color.Green,
                                 scrolledAppBarContainerColor = Color.Red,
                             ),
@@ -1968,7 +2088,7 @@ class SearchBarTest {
     }
 
     @Test
-    fun appBarWithSearch_scrollBehavior_cachesModifierWhenCanScrollResultUnchanged() {
+    fun searchTopAppBar_scrollBehavior_cachesModifierWhenCanScrollResultUnchanged() {
         var scrollStep by mutableIntStateOf(1)
         var modifierReads = 0
         lateinit var scrollBehavior: SearchBarScrollBehavior
@@ -2008,13 +2128,13 @@ class SearchBarTest {
 
     @Suppress("DEPRECATION")
     @Test
-    fun appBarWithSearch_minWidth() {
+    fun searchTopAppBar_minWidth() {
         rule.setMaterialContent(lightColorScheme()) {
             DeviceConfigurationOverride(
                 DeviceConfigurationOverride.ForcedSize(DpSize(800.dp, 1800.dp))
             ) {
                 val searchBarState = rememberSearchBarState()
-                AppBarWithSearch(
+                SearchTopAppBar(
                     state = searchBarState,
                     inputField = {
                         InputField(
@@ -2034,13 +2154,13 @@ class SearchBarTest {
 
     @Suppress("DEPRECATION")
     @Test
-    fun appBarWithSearch_maxWidth() {
+    fun searchTopAppBar_maxWidth() {
         rule.setMaterialContent(lightColorScheme()) {
             DeviceConfigurationOverride(
                 DeviceConfigurationOverride.ForcedSize(DpSize(800.dp, 1800.dp))
             ) {
                 val searchBarState = rememberSearchBarState()
-                AppBarWithSearch(
+                SearchTopAppBar(
                     state = searchBarState,
                     inputField = {
                         InputField(
@@ -2058,10 +2178,10 @@ class SearchBarTest {
     }
 
     @Test
-    fun appBarWithSearch_adaptiveWidth_belowBreakpoint_fillsAvailableWidth() {
+    fun searchTopAppBar_adaptiveWidth_belowBreakpoint_fillsAvailableWidth() {
         val containerWidth = 300.dp
         val expectedWidth = containerWidth - SearchBarAsTopBarPadding * 2
-        setAppBarWithSearchContent(
+        setSearchTopAppBarContent(
             containerWidth = containerWidth,
             searchBarWidth = SearchBarWidth.adaptive(),
         )
@@ -2071,8 +2191,8 @@ class SearchBarTest {
     }
 
     @Test
-    fun appBarWithSearch_adaptiveWidth_aboveBreakpoint_clampsToBreakpoint() {
-        setAppBarWithSearchContent(
+    fun searchTopAppBar_adaptiveWidth_aboveBreakpoint_clampsToBreakpoint() {
+        setSearchTopAppBarContent(
             containerWidth = 500.dp,
             searchBarWidth = SearchBarWidth.adaptive(),
         )
@@ -2086,11 +2206,11 @@ class SearchBarTest {
     }
 
     @Test
-    fun appBarWithSearch_adaptiveWidth_wideContainer_fillsHalfAvailableWidth() {
+    fun searchTopAppBar_adaptiveWidth_wideContainer_fillsHalfAvailableWidth() {
         val containerWidth = 800.dp
         val availableWidth = containerWidth - SearchBarAsTopBarPadding * 2
         val expectedWidth = availableWidth * SearchBarAdaptiveWidthFraction
-        setAppBarWithSearchContent(
+        setSearchTopAppBarContent(
             containerWidth = containerWidth,
             searchBarWidth = SearchBarWidth.adaptive(),
         )
@@ -2100,11 +2220,11 @@ class SearchBarTest {
     }
 
     @Test
-    fun appBarWithSearch_adaptiveWidth_ultraWide_uncappedByDefault() {
+    fun searchTopAppBar_adaptiveWidth_ultraWide_uncappedByDefault() {
         val containerWidth = 1600.dp
         val availableWidth = containerWidth - SearchBarAsTopBarPadding * 2
         val expectedWidth = availableWidth * SearchBarAdaptiveWidthFraction
-        setAppBarWithSearchContent(
+        setSearchTopAppBarContent(
             containerWidth = containerWidth,
             searchBarWidth = SearchBarWidth.adaptive(),
         )
@@ -2114,9 +2234,9 @@ class SearchBarTest {
     }
 
     @Test
-    fun appBarWithSearch_adaptiveWidth_withMaxWidthCap() {
+    fun searchTopAppBar_adaptiveWidth_withMaxWidthCap() {
         val maxCap = 500.dp
-        setAppBarWithSearchContent(
+        setSearchTopAppBarContent(
             containerWidth = 1600.dp,
             searchBarWidth = SearchBarWidth.adaptive(maxWidth = maxCap),
         )
@@ -2126,8 +2246,8 @@ class SearchBarTest {
     }
 
     @Test
-    fun appBarWithSearch_horizontalAlignment_start() {
-        setAppBarWithSearchContent(
+    fun searchTopAppBar_horizontalAlignment_start() {
+        setSearchTopAppBarContent(
             containerWidth = 800.dp,
             searchBarWidth = SearchBarWidth.adaptive(),
             searchBarHorizontalAlignment = Alignment.Start,
@@ -2142,9 +2262,9 @@ class SearchBarTest {
     }
 
     @Test
-    fun appBarWithSearch_horizontalAlignment_end() {
+    fun searchTopAppBar_horizontalAlignment_end() {
         val containerWidth = 800.dp
-        setAppBarWithSearchContent(
+        setSearchTopAppBarContent(
             containerWidth = containerWidth,
             searchBarWidth = SearchBarWidth.adaptive(),
             searchBarHorizontalAlignment = Alignment.End,
@@ -2159,9 +2279,9 @@ class SearchBarTest {
     }
 
     @Test
-    fun appBarWithSearch_horizontalAlignment_start_rtl() {
+    fun searchTopAppBar_horizontalAlignment_start_rtl() {
         val containerWidth = 800.dp
-        setAppBarWithSearchContent(
+        setSearchTopAppBarContent(
             containerWidth = containerWidth,
             searchBarWidth = SearchBarWidth.adaptive(),
             searchBarHorizontalAlignment = Alignment.Start,
@@ -2177,8 +2297,8 @@ class SearchBarTest {
     }
 
     @Test
-    fun appBarWithSearch_horizontalAlignment_end_rtl() {
-        setAppBarWithSearchContent(
+    fun searchTopAppBar_horizontalAlignment_end_rtl() {
+        setSearchTopAppBarContent(
             containerWidth = 800.dp,
             searchBarWidth = SearchBarWidth.adaptive(),
             searchBarHorizontalAlignment = Alignment.End,
@@ -2194,8 +2314,8 @@ class SearchBarTest {
     }
 
     @Test
-    fun appBarWithSearch_boundedWidth_horizontalAlignment_start() {
-        setAppBarWithSearchContent(
+    fun searchTopAppBar_boundedWidth_horizontalAlignment_start() {
+        setSearchTopAppBarContent(
             containerWidth = 800.dp,
             searchBarWidth = SearchBarWidth.Bounded,
             searchBarHorizontalAlignment = Alignment.Start,
@@ -2215,9 +2335,9 @@ class SearchBarTest {
     }
 
     @Test
-    fun appBarWithSearch_boundedWidth_horizontalAlignment_start_rtl() {
+    fun searchTopAppBar_boundedWidth_horizontalAlignment_start_rtl() {
         val containerWidth = 800.dp
-        setAppBarWithSearchContent(
+        setSearchTopAppBarContent(
             containerWidth = containerWidth,
             searchBarWidth = SearchBarWidth.Bounded,
             searchBarHorizontalAlignment = Alignment.Start,
@@ -2238,11 +2358,11 @@ class SearchBarTest {
     }
 
     @Test
-    fun appBarWithSearch_adaptiveWidth_ignoresInputFieldWidthModifier() {
+    fun searchTopAppBar_adaptiveWidth_ignoresInputFieldWidthModifier() {
         val containerWidth = 800.dp
         val adaptiveWidth =
             (containerWidth - SearchBarAsTopBarPadding * 2) * SearchBarAdaptiveWidthFraction
-        setAppBarWithSearchContent(
+        setSearchTopAppBarContent(
             containerWidth = containerWidth,
             searchBarWidth = SearchBarWidth.adaptive(),
             inputFieldModifier = Modifier.width(200.dp),
@@ -2257,7 +2377,7 @@ class SearchBarTest {
     }
 
     @Test
-    fun appBarWithSearch_horizontalAlignment_start_withNavigationIconAndActions() {
+    fun searchTopAppBar_horizontalAlignment_start_withNavigationIconAndActions() {
         val containerWidth = 800.dp
         val navIconTag = "NavIcon"
         val actionIconTag = "ActionIcon"
@@ -2266,7 +2386,7 @@ class SearchBarTest {
                 DeviceConfigurationOverride.ForcedSize(DpSize(containerWidth, 800.dp))
             ) {
                 val searchBarState = rememberSearchBarState()
-                AppBarWithSearch(
+                SearchTopAppBar(
                     state = searchBarState,
                     searchBarHorizontalAlignment = Alignment.Start,
                     searchBarWidth = SearchBarWidth.adaptive(),
@@ -2316,7 +2436,7 @@ class SearchBarTest {
     }
 
     @Test
-    fun appBarWithSearch_startAlignedAdaptive_fullScreenContainedExpansion_widthGrowsDuringExpansion() {
+    fun searchTopAppBar_startAlignedAdaptive_fullScreenContainedExpansion_widthGrowsDuringExpansion() {
         val containerWidth = 800.dp
         val expandedInputFieldTag = "ExpandedInputField"
         lateinit var searchBarState: SearchBarState
@@ -2331,7 +2451,7 @@ class SearchBarTest {
                     )
                 scope = rememberCoroutineScope()
                 val textFieldState = rememberTextFieldState()
-                AppBarWithSearch(
+                SearchTopAppBar(
                     state = searchBarState,
                     searchBarHorizontalAlignment = Alignment.Start,
                     searchBarWidth = SearchBarWidth.adaptive(),
@@ -2379,7 +2499,7 @@ class SearchBarTest {
     }
 
     @Test
-    fun appBarWithSearch_iconRemovedDuringFullScreenExpansion_contained_doesNotJumpOrigin() {
+    fun searchTopAppBar_iconRemovedDuringFullScreenExpansion_contained_doesNotJumpOrigin() {
         assertFullScreenExpansionDoesNotJumpOrigin(
             isContained = true,
             removeIconSynchronously = false,
@@ -2387,7 +2507,7 @@ class SearchBarTest {
     }
 
     @Test
-    fun appBarWithSearch_iconRemovedDuringFullScreenExpansion_doesNotJumpOrigin() {
+    fun searchTopAppBar_iconRemovedDuringFullScreenExpansion_doesNotJumpOrigin() {
         assertFullScreenExpansionDoesNotJumpOrigin(
             isContained = false,
             removeIconSynchronously = false,
@@ -2395,7 +2515,7 @@ class SearchBarTest {
     }
 
     @Test
-    fun appBarWithSearch_iconShownOnlyWhenCollapsed_fullScreenExpansion_contained_doesNotJumpOrigin() {
+    fun searchTopAppBar_iconShownOnlyWhenCollapsed_fullScreenExpansion_contained_doesNotJumpOrigin() {
         assertFullScreenExpansionDoesNotJumpOrigin(
             isContained = true,
             removeIconSynchronously = true,
@@ -2403,7 +2523,7 @@ class SearchBarTest {
     }
 
     @Test
-    fun appBarWithSearch_iconShownOnlyWhenCollapsed_fullScreenExpansion_doesNotJumpOrigin() {
+    fun searchTopAppBar_iconShownOnlyWhenCollapsed_fullScreenExpansion_doesNotJumpOrigin() {
         assertFullScreenExpansionDoesNotJumpOrigin(
             isContained = false,
             removeIconSynchronously = true,
@@ -2429,7 +2549,7 @@ class SearchBarTest {
                 }
             scope = rememberCoroutineScope()
             val textFieldState = rememberTextFieldState()
-            AppBarWithSearch(
+            SearchTopAppBar(
                 state = searchBarState,
                 searchBarHorizontalAlignment = Alignment.Start,
                 searchBarWidth = SearchBarWidth.adaptive(),
@@ -2515,7 +2635,7 @@ class SearchBarTest {
     }
 
     @Test
-    fun appBarWithSearch_iconShownOnlyWhenCollapsed_fullScreenCollapse_returnsToCollapsedBounds() {
+    fun searchTopAppBar_iconShownOnlyWhenCollapsed_fullScreenCollapse_returnsToCollapsedBounds() {
         val expandedInputFieldTag = "ExpandedInputField"
         lateinit var searchBarState: SearchBarState
         lateinit var scope: CoroutineScope
@@ -2524,7 +2644,7 @@ class SearchBarTest {
                 rememberSearchBarState(animationSpecForCollapse = tween(durationMillis = 400))
             scope = rememberCoroutineScope()
             val textFieldState = rememberTextFieldState()
-            AppBarWithSearch(
+            SearchTopAppBar(
                 state = searchBarState,
                 searchBarHorizontalAlignment = Alignment.Start,
                 navigationIcon = {
@@ -2588,7 +2708,7 @@ class SearchBarTest {
 
     @SdkSuppress(minSdkVersion = Build.VERSION_CODES.O)
     @Test
-    fun appBarWithSearch_fullScreenExpansion_hidesCollapsedBarAfterDialogDraws() {
+    fun searchTopAppBar_fullScreenExpansion_hidesCollapsedBarAfterDialogDraws() {
         lateinit var searchBarState: SearchBarState
         lateinit var scope: CoroutineScope
         rule.setMaterialContent(lightColorScheme()) {
@@ -2596,10 +2716,10 @@ class SearchBarTest {
                 rememberSearchBarState(animationSpecForExpand = tween(durationMillis = 400))
             scope = rememberCoroutineScope()
             val textFieldState = rememberTextFieldState()
-            AppBarWithSearch(
+            SearchTopAppBar(
                 state = searchBarState,
                 colors =
-                    SearchBarDefaults.appBarWithSearchColors(
+                    SearchBarDefaults.searchTopAppBarColors(
                         appBarContainerColor = Color.White,
                         searchBarColors = SearchBarDefaults.colors(containerColor = Color.Red),
                     ),
@@ -2636,7 +2756,7 @@ class SearchBarTest {
         rule.mainClock.advanceTimeBy(120)
         rule.waitForIdle()
 
-        // Once the full-screen dialog has drawn during expansion, AppBarWithSearch hides the
+        // Once the full-screen dialog has drawn during expansion, SearchTopAppBar hides the
         // collapsed bar underneath.
         assertThat(searchBarState.isFullScreenDialogDrawn).isTrue()
         rule
@@ -2661,7 +2781,7 @@ class SearchBarTest {
     }
 
     @Test
-    fun appBarWithSearch_adaptiveWidth_dockedExpanded_matchesCollapsedWidth() {
+    fun searchTopAppBar_adaptiveWidth_dockedExpanded_matchesCollapsedWidth() {
         val containerWidth = 800.dp
         val expandedInputFieldTag = "ExpandedInputField"
         // The input fields have a small size of their own, so the expanded input field only
@@ -2671,7 +2791,7 @@ class SearchBarTest {
                 DeviceConfigurationOverride.ForcedSize(DpSize(containerWidth, 800.dp))
             ) {
                 val searchBarState = rememberSearchBarState(initialValue = SearchBarValue.Expanded)
-                AppBarWithSearch(
+                SearchTopAppBar(
                     state = searchBarState,
                     searchBarHorizontalAlignment = Alignment.Start,
                     searchBarWidth = SearchBarWidth.adaptive(),
@@ -2703,12 +2823,12 @@ class SearchBarTest {
     }
 
     @Test
-    fun appBarWithSearch_adaptiveWidth_minIntrinsicWidth_usesAdaptiveBreakpoint() {
+    fun searchTopAppBar_adaptiveWidth_minIntrinsicWidth_usesAdaptiveBreakpoint() {
         assertAdaptiveIntrinsicWidthUsesBreakpoint(IntrinsicSize.Min)
     }
 
     @Test
-    fun appBarWithSearch_adaptiveWidth_maxIntrinsicWidth_usesAdaptiveBreakpoint() {
+    fun searchTopAppBar_adaptiveWidth_maxIntrinsicWidth_usesAdaptiveBreakpoint() {
         assertAdaptiveIntrinsicWidthUsesBreakpoint(IntrinsicSize.Max)
     }
 
@@ -2722,7 +2842,7 @@ class SearchBarTest {
                 Box(modifier = Modifier.wrapContentWidth(Alignment.Start).width(intrinsicSize)) {
                     val searchBarState = rememberSearchBarState()
                     val textFieldState = rememberTextFieldState()
-                    AppBarWithSearch(
+                    SearchTopAppBar(
                         state = searchBarState,
                         searchBarWidth = SearchBarWidth.adaptive(),
                         inputField = {
@@ -2743,7 +2863,7 @@ class SearchBarTest {
     }
 
     @Test
-    fun appBarWithSearch_adaptiveWidth_maxWidthBelowBreakpoint() {
+    fun searchTopAppBar_adaptiveWidth_maxWidthBelowBreakpoint() {
         val maxWidthCap = 200.dp
         rule.setMaterialContent(lightColorScheme()) {
             DeviceConfigurationOverride(
@@ -2751,7 +2871,7 @@ class SearchBarTest {
             ) {
                 val searchBarState = rememberSearchBarState()
                 val textFieldState = rememberTextFieldState()
-                AppBarWithSearch(
+                SearchTopAppBar(
                     state = searchBarState,
                     searchBarWidth = SearchBarWidth.adaptive(maxWidth = maxWidthCap),
                     inputField = {
@@ -2771,7 +2891,7 @@ class SearchBarTest {
     }
 
     @Test
-    fun appBarWithSearch_adaptiveWidth_dynamicMaxWidthUpdate_remeasures() {
+    fun searchTopAppBar_adaptiveWidth_dynamicMaxWidthUpdate_remeasures() {
         var maxWidthCap by mutableStateOf(450.dp)
         rule.setMaterialContent(lightColorScheme()) {
             DeviceConfigurationOverride(
@@ -2779,7 +2899,7 @@ class SearchBarTest {
             ) {
                 val searchBarState = rememberSearchBarState()
                 val textFieldState = rememberTextFieldState()
-                AppBarWithSearch(
+                SearchTopAppBar(
                     state = searchBarState,
                     searchBarWidth = SearchBarWidth.adaptive(maxWidth = maxWidthCap),
                     inputField = {
@@ -2810,7 +2930,7 @@ class SearchBarTest {
     }
 
     @Test
-    fun appBarWithSearch_adaptiveWidth_dockedWithGapExpanded_matchesCollapsedWidth() {
+    fun searchTopAppBar_adaptiveWidth_dockedWithGapExpanded_matchesCollapsedWidth() {
         val containerWidth = 800.dp
         val expandedInputFieldTag = "ExpandedInputField"
         // The input fields have a small size of their own, so the expanded input field only
@@ -2821,7 +2941,7 @@ class SearchBarTest {
             ) {
                 val searchBarState =
                     rememberSearchBarWithGapState(initialValue = SearchBarValue.Expanded)
-                AppBarWithSearch(
+                SearchTopAppBar(
                     state = searchBarState,
                     searchBarHorizontalAlignment = Alignment.Start,
                     searchBarWidth = SearchBarWidth.adaptive(),
@@ -2991,7 +3111,7 @@ class SearchBarTest {
     }
 
     @Test
-    fun appBarWithSearch_adaptiveWidth_flagDisabled_dockedExpanded_matchesCollapsedWidth() {
+    fun searchTopAppBar_adaptiveWidth_flagDisabled_dockedExpanded_matchesCollapsedWidth() {
         ComposeMaterial3Flags.isDockedSearchBarMatchCollapsedWidthEnabled = false
         val containerWidth = 800.dp
         rule.setMaterialContent(lightColorScheme()) {
@@ -2999,7 +3119,7 @@ class SearchBarTest {
                 DeviceConfigurationOverride.ForcedSize(DpSize(containerWidth, 800.dp))
             ) {
                 val searchBarState = rememberSearchBarState(initialValue = SearchBarValue.Expanded)
-                AppBarWithSearch(
+                SearchTopAppBar(
                     state = searchBarState,
                     searchBarHorizontalAlignment = Alignment.Start,
                     searchBarWidth = SearchBarWidth.adaptive(),
@@ -3057,13 +3177,13 @@ class SearchBarTest {
     }
 
     @Test
-    fun searchBar_stateUsedByAdaptiveAppBarWithSearchBefore_dockedExpanded_flagDisabled_isNotAdaptive() {
+    fun searchBar_stateUsedByAdaptiveSearchTopAppBarBefore_dockedExpanded_flagDisabled_isNotAdaptive() {
         ComposeMaterial3Flags.isDockedSearchBarMatchCollapsedWidthEnabled = false
-        var useAppBarWithSearch by mutableStateOf(true)
+        var useSearchTopAppBar by mutableStateOf(true)
         rule.setMaterialContent(lightColorScheme()) {
             val searchBarState = rememberSearchBarState(initialValue = SearchBarValue.Expanded)
-            if (useAppBarWithSearch) {
-                AppBarWithSearch(
+            if (useSearchTopAppBar) {
+                SearchTopAppBar(
                     state = searchBarState,
                     searchBarWidth = SearchBarWidth.adaptive(),
                     inputField = { Box(modifier = Modifier.size(240.dp, 56.dp)) },
@@ -3085,7 +3205,7 @@ class SearchBarTest {
             }
         }
 
-        rule.runOnIdle { useAppBarWithSearch = false }
+        rule.runOnIdle { useSearchTopAppBar = false }
 
         rule.onNodeWithTag(ExpandedInputFieldTestTag).assertWidthIsEqualTo(240.dp)
     }
@@ -3115,12 +3235,12 @@ class SearchBarTest {
     }
 
     @Test
-    fun appBarWithSearch_adaptiveWidth_startAligned_rtl_dockedWithGapExpanded_alignsWithCollapsedBar() {
+    fun searchTopAppBar_adaptiveWidth_startAligned_rtl_dockedWithGapExpanded_alignsWithCollapsedBar() {
         rule.setMaterialContent(lightColorScheme()) {
             CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
                 val searchBarState =
                     rememberSearchBarWithGapState(initialValue = SearchBarValue.Expanded)
-                AppBarWithSearch(
+                SearchTopAppBar(
                     state = searchBarState,
                     searchBarHorizontalAlignment = Alignment.Start,
                     searchBarWidth = SearchBarWidth.adaptive(maxWidth = 200.dp),
@@ -3157,12 +3277,12 @@ class SearchBarTest {
     }
 
     @Test
-    fun appBarWithSearch_dockedWithGapExpanded_collapsedPositionChanges_updatesExpandedPosition() {
+    fun searchTopAppBar_dockedWithGapExpanded_collapsedPositionChanges_updatesExpandedPosition() {
         assertDockedExpandedFollowsCollapsedPositionChange(withGap = true)
     }
 
     @Test
-    fun appBarWithSearch_dockedExpanded_collapsedPositionChanges_updatesExpandedPosition() {
+    fun searchTopAppBar_dockedExpanded_collapsedPositionChanges_updatesExpandedPosition() {
         assertDockedExpandedFollowsCollapsedPositionChange(withGap = false)
     }
 
@@ -3175,7 +3295,7 @@ class SearchBarTest {
                 } else {
                     rememberSearchBarState(initialValue = SearchBarValue.Expanded)
                 }
-            AppBarWithSearch(
+            SearchTopAppBar(
                 state = searchBarState,
                 searchBarHorizontalAlignment = Alignment.Start,
                 searchBarWidth = SearchBarWidth.adaptive(maxWidth = 200.dp),
@@ -3251,7 +3371,7 @@ class SearchBarTest {
             .isEqualTo(SearchBarWidth.adaptive())
     }
 
-    private fun setAppBarWithSearchContent(
+    private fun setSearchTopAppBarContent(
         containerWidth: Dp,
         searchBarWidth: SearchBarWidth,
         searchBarHorizontalAlignment: Alignment.Horizontal = Alignment.CenterHorizontally,
@@ -3268,7 +3388,7 @@ class SearchBarTest {
         rule.setMaterialContent(lightColorScheme()) {
             DeviceConfigurationOverride(override) {
                 val searchBarState = rememberSearchBarState()
-                AppBarWithSearch(
+                SearchTopAppBar(
                     state = searchBarState,
                     searchBarHorizontalAlignment = searchBarHorizontalAlignment,
                     searchBarWidth = searchBarWidth,
@@ -3327,7 +3447,7 @@ class SearchBarTest {
         Scaffold(
             modifier = Modifier.nestedScroll(searchBarScrollBehavior.nestedScrollConnection),
             topBar = {
-                AppBarWithSearch(
+                SearchTopAppBar(
                     modifier = Modifier.testTag(SearchBarTestTag),
                     scrollBehavior = searchBarScrollBehavior,
                     // No window insets, so the collapsed app bar has zero height in any window.

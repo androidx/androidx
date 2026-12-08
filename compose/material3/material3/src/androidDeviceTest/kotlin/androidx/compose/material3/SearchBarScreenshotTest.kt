@@ -749,7 +749,7 @@ class SearchBarScreenshotTest(private val scheme: ColorSchemeWrapper) {
     fun appBarWithSearch_withNavigationIconAndActions() {
         rule.setMaterialContent(scheme.colorScheme) {
             val searchBarState = rememberSearchBarState()
-            AppBarWithSearch(
+            SearchTopAppBar(
                 modifier = Modifier.testTag(testTag),
                 state = searchBarState,
                 inputField = {
@@ -793,7 +793,7 @@ class SearchBarScreenshotTest(private val scheme: ColorSchemeWrapper) {
                         placeholder = { Text("Hint") },
                     )
                 }
-            AppBarWithSearch(state = searchBarState, inputField = inputField)
+            SearchTopAppBar(state = searchBarState, inputField = inputField)
             ExpandedDockedSearchBarWithGap(
                 modifier = Modifier.testTag(testTag),
                 state = searchBarState,
@@ -826,8 +826,8 @@ class SearchBarScreenshotTest(private val scheme: ColorSchemeWrapper) {
         rule.setMaterialContent(scheme.colorScheme) {
             val searchBarState =
                 rememberContainedSearchBarState(initialValue = SearchBarValue.Expanded)
-            val appBarWithSearchColors =
-                SearchBarDefaults.appBarWithSearchColors(
+            val searchTopAppBarColors =
+                SearchBarDefaults.searchTopAppBarColors(
                     searchBarColors = SearchBarDefaults.containedColors(state = searchBarState)
                 )
             val inputField =
@@ -837,19 +837,19 @@ class SearchBarScreenshotTest(private val scheme: ColorSchemeWrapper) {
                         textFieldState = rememberTextFieldState(),
                         onSearch = {},
                         placeholder = { Text("Hint") },
-                        colors = appBarWithSearchColors.searchBarColors.inputFieldColors,
+                        colors = searchTopAppBarColors.searchBarColors.inputFieldColors,
                     )
                 }
-            AppBarWithSearch(
+            SearchTopAppBar(
                 state = searchBarState,
                 inputField = inputField,
-                colors = appBarWithSearchColors,
+                colors = searchTopAppBarColors,
             )
             ExpandedFullScreenContainedSearchBar(
                 modifier = Modifier.testTag(testTag),
                 state = searchBarState,
                 inputField = inputField,
-                colors = appBarWithSearchColors.searchBarColors,
+                colors = searchTopAppBarColors.searchBarColors,
             ) {
                 repeat(4) { idx ->
                     val resultText = "Suggestion $idx"
@@ -875,7 +875,7 @@ class SearchBarScreenshotTest(private val scheme: ColorSchemeWrapper) {
     fun appBarWithSearch_withoutNavigationIconAndActions() {
         rule.setMaterialContent(scheme.colorScheme) {
             val searchBarState = rememberSearchBarState()
-            AppBarWithSearch(
+            SearchTopAppBar(
                 modifier = Modifier.testTag(testTag),
                 state = searchBarState,
                 inputField = {
@@ -900,8 +900,8 @@ class SearchBarScreenshotTest(private val scheme: ColorSchemeWrapper) {
                 SearchBarDefaults.enterAlwaysSearchBarScrollBehavior(
                     initialContentOffset = -Float.MAX_VALUE
                 )
-            val appBarWithSearchColors = SearchBarDefaults.appBarWithSearchColors()
-            AppBarWithSearch(
+            val searchTopAppBarColors = SearchBarDefaults.searchTopAppBarColors()
+            SearchTopAppBar(
                 modifier = Modifier.testTag(testTag),
                 state = searchBarState,
                 inputField = {
@@ -913,7 +913,7 @@ class SearchBarScreenshotTest(private val scheme: ColorSchemeWrapper) {
                     )
                 },
                 scrollBehavior = scrollBehavior,
-                colors = appBarWithSearchColors,
+                colors = searchTopAppBarColors,
             )
         }
         assertAgainstGolden("appBarWithSearch_withScrolledContainerColor_${scheme.name}")
@@ -949,7 +949,7 @@ class SearchBarScreenshotTest(private val scheme: ColorSchemeWrapper) {
                 DeviceConfigurationOverride.ForcedSize(DpSize(800.dp, 200.dp))
             ) {
                 val searchBarState = rememberSearchBarState()
-                AppBarWithSearch(
+                SearchTopAppBar(
                     modifier = Modifier.testTag(testTag),
                     state = searchBarState,
                     searchBarHorizontalAlignment = alignment,
