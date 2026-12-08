@@ -733,17 +733,19 @@ internal class TextMeasurePolicy(
         measurables: List<Measurable>,
         constraints: Constraints,
     ): MeasureResult {
-        val useLookaheadPath = ComposeFoundationFlags.isTextLookaheadOptimizationEnabled
+        val useOptimizedInlineContent =
+            ComposeFoundationFlags.isTextLookaheadOptimizationEnabled ||
+                ComposeFoundationFlags.isBasicTextInlineContentOptimizationEnabled
         // inline content
         val inlineContentMeasurables =
-            if (!useLookaheadPath || hasLinks) {
+            if (!useOptimizedInlineContent || hasLinks) {
                 measurables.fastFilter { it.parentData !is TextRangeLayoutParentData }
             } else {
                 measurables
             }
         val currentPlacements = placements()
         val inlineContentToPlace =
-            if (useLookaheadPath) {
+            if (useOptimizedInlineContent) {
                 currentPlacements?.fastMapIndexed { index, rect ->
                     // PlaceholderRect will be null if it's ellipsized. In that case, the
                     // corresponding inline children won't be placed, but in lookahead we still
@@ -767,7 +769,7 @@ internal class TextMeasurePolicy(
                 null
             }
         val legacyInlineContentToPlace =
-            if (!useLookaheadPath) {
+            if (!useOptimizedInlineContent) {
                 currentPlacements?.fastMapIndexedNotNull { index, rect ->
                     // PlaceholderRect will be null if it's ellipsized. In that case, the
                     // corresponding inline children won't be measured or placed.
@@ -789,7 +791,7 @@ internal class TextMeasurePolicy(
 
         // links
         val linksToPlace =
-            if (!useLookaheadPath || hasLinks) {
+            if (!useOptimizedInlineContent || hasLinks) {
                 val linksMeasurables = measurables.fastFilter {
                     it.parentData is TextRangeLayoutParentData
                 }
@@ -976,21 +978,23 @@ private fun LayoutWithLinksAndInlineContent(
         } else Pair(null, null)
 
     @OptIn(ExperimentalFoundationApi::class)
-    val useLookaheadPath = ComposeFoundationFlags.isTextLookaheadOptimizationEnabled
+    val useOptimizedInlineContent =
+        ComposeFoundationFlags.isTextLookaheadOptimizationEnabled ||
+            ComposeFoundationFlags.isBasicTextInlineContentOptimizationEnabled
 
     val measuredPlaceholderPositions =
-        if (hasInlineContent && !useLookaheadPath) {
+        if (hasInlineContent && !useOptimizedInlineContent) {
             remember<MutableState<List<Rect?>?>> { mutableStateOf(null) }
         } else null
 
     val measuredPlaceholderPositionsRef =
-        if (hasInlineContent && useLookaheadPath) {
+        if (hasInlineContent && useOptimizedInlineContent) {
             remember { Ref<List<Rect?>>() }
         } else null
 
     val onPlaceholderLayout: ((List<Rect?>) -> Unit)? =
         if (hasInlineContent) {
-            if (useLookaheadPath) {
+            if (useOptimizedInlineContent) {
                 { measuredPlaceholderPositionsRef?.value = it }
             } else {
                 { measuredPlaceholderPositions?.value = it }
@@ -1044,7 +1048,7 @@ private fun LayoutWithLinksAndInlineContent(
                 TextMeasurePolicy(
                     shouldMeasureLinks = { textScope?.let { it.shouldMeasureLinks() } ?: false },
                     placements =
-                        if (useLookaheadPath) {
+                        if (useOptimizedInlineContent) {
                             { measuredPlaceholderPositionsRef?.value }
                         } else {
                             { measuredPlaceholderPositions?.value }
