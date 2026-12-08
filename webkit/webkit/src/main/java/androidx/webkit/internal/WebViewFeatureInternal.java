@@ -1251,6 +1251,16 @@ public class WebViewFeatureInternal {
             new ApiFeature.NoFramework(WebViewFeature.DOWNLOAD_HANDLER_EXPERIMENTAL_V1,
                     Features.DOWNLOAD_HANDLER);
 
+    /**
+     * Feature for {@link WebViewFeature#isFeatureSupported(String)}.
+     * This feature covers {@link Page#getCanonicalUrl(Executor, Consumer)} and
+     * {@link Page#getCanonicalUrl(Consumer)}.
+     */
+    public static final ApiFeature.NoFramework PAGE_GET_CANONICAL_URL =
+            new ApiFeature.NoFramework(
+                    WebViewFeature.PAGE_GET_CANONICAL_URL,
+                    Features.PAGE_GET_CANONICAL_URL);
+
     // --- Add new feature constants above this line ---
 
     private WebViewFeatureInternal() {

@@ -157,6 +157,7 @@ public class WebViewFeature {
             PROFILE_SELECTED_SITE_ISOLATION_EXPERIMENTAL_V1,
             HEADER_INTERCEPTOR,
             DOWNLOAD_HANDLER_EXPERIMENTAL_V1,
+            PAGE_GET_CANONICAL_URL,
     })
     @Retention(RetentionPolicy.SOURCE)
     @Target({ElementType.PARAMETER, ElementType.METHOD})
@@ -1139,6 +1140,14 @@ public class WebViewFeature {
     @WebViewCompat.ExperimentalDownloadHandler
     public static final String DOWNLOAD_HANDLER_EXPERIMENTAL_V1 =
             "DOWNLOAD_HANDLER_EXPERIMENTAL_V1";
+
+    /**
+     * Feature for {@link #isFeatureSupported(String)}.
+     * This feature covers {@link Page#getCanonicalUrl(Executor, Consumer)} and
+     * {@link Page#getCanonicalUrl(Consumer)}.
+     */
+    @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
+    public static final String PAGE_GET_CANONICAL_URL = "PAGE_GET_CANONICAL_URL";
 
     /**
      * Return whether a feature is supported at run-time. This will check whether a feature is
