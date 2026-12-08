@@ -430,9 +430,21 @@ constructor(
         // the previous/stale scan.
         graphProcessor.update3AParameters(graphState3A.toCaptureRequestParametersMap())
 
-        debug { "converge3A - sending a single request to unlock af to start a new scan." }
-        if (!graphProcessor.trigger(parameterForAfTriggerCancel)) {
-            return deferredResult3ASubmitFailed
+        val afMode = graphState3A.current.afMode
+        if (afMode == AfMode.AUTO || afMode == AfMode.MACRO) {
+            // In AUTO and MACRO modes, AF does not scan passively; sending AF_TRIGGER_CANCEL would
+            // put AF into INACTIVE indefinitely. Send AF_TRIGGER_START instead to initiate a new
+            // active scan.
+            debug { "converge3A - sending a single request to trigger af to start a new scan." }
+            if (!graphProcessor.trigger(parameterForAfTriggerStart)) {
+                return deferredResult3ASubmitFailed
+            }
+            graphState3A.update(afLock = true)
+        } else {
+            debug { "converge3A - sending a single request to unlock af to start a new scan." }
+            if (!graphProcessor.trigger(parameterForAfTriggerCancel)) {
+                return deferredResult3ASubmitFailed
+            }
         }
 
         // Attach the exit listener and refresh the repeating request.
