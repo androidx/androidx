@@ -36,16 +36,16 @@ import androidx.camera.common.CameraId
 import com.google.common.truth.Truth.assertThat
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.CountDownLatch
+import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 import kotlinx.atomicfu.atomic
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.joinAll
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceUntilIdle
@@ -147,10 +147,7 @@ class FrameStateTest {
                 frameInfoAvailableCalled.incrementAndGet()
             }
 
-            override fun onImageAvailable(streamId: StreamId) {
-                // Do nothing. ListenerState doesn't care about onImageAvailable on stream level
-                // currently.
-            }
+            override fun onImageAvailable(streamId: StreamId) {}
 
             override fun onImagesAvailable() {
                 imagesAvailableCalled.incrementAndGet()
@@ -163,18 +160,22 @@ class FrameStateTest {
 
     private val testScope = TestScope()
 
-    private val frameState =
+    private val frameState = createFrameState(listenerScope = testScope)
+
+    private val imageResult1 = frameState.imageOutputs.first { it.streamId == stream1Id }
+
+    private fun createFrameState(
+        listenerScope: CoroutineScope,
+        streams: Set<CameraStream> = imageStreams,
+    ): FrameState =
         FrameState(
             requestMetadata = fakeRequestMetadata,
             frameNumber = frameNumber,
             frameTimestamp = frameTimestamp,
-            imageStreams = imageStreams,
+            imageStreams = streams,
             concurrentImageStreams = setOf(),
-            listenerScope = testScope,
+            listenerScope = listenerScope,
         )
-
-    private val imageResult1 = frameState.imageOutputs.first { it.streamId == stream1Id }
-    private val imageResult2 = frameState.imageOutputs.first { it.streamId == stream2Id }
 
     @After
     fun cleanup() {
@@ -429,32 +430,29 @@ class FrameStateTest {
 
     @Test
     fun concurrentFrameStateChangeAndNewListenerAdded_ensureCallbacksCalledOnce() = runBlocking {
-        val callbackScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
-        val concurrentFrameState =
-            FrameState(
-                requestMetadata = fakeRequestMetadata,
-                frameNumber = frameNumber,
-                frameTimestamp = frameTimestamp,
-                imageStreams = imageStreams,
-                concurrentImageStreams = setOf(),
-                listenerScope = callbackScope,
-            )
+        val workerExecutor = Executors.newFixedThreadPool(5)
+        val callbackExecutor = Executors.newFixedThreadPool(2)
+        val callbackScope =
+            CoroutineScope(SupervisorJob() + callbackExecutor.asCoroutineDispatcher())
+        val concurrentFrameState = createFrameState(listenerScope = callbackScope)
         try {
-            val jobs =
+            val futures =
                 listOf(
-                    launch(Dispatchers.Default) { concurrentFrameState.onFrameInfoComplete() },
-                    launch(Dispatchers.Default) {
+                    workerExecutor.submit { concurrentFrameState.onFrameInfoComplete() },
+                    workerExecutor.submit {
                         concurrentFrameState.onStreamResultComplete(stream1Id)
                     },
-                    launch(Dispatchers.Default) { concurrentFrameState.addListener(fakeListener) },
-                    launch(Dispatchers.Default) {
+                    workerExecutor.submit { concurrentFrameState.addListener(fakeListener) },
+                    workerExecutor.submit {
                         concurrentFrameState.onStreamResultComplete(stream2Id)
                     },
-                    launch(Dispatchers.Default) {
+                    workerExecutor.submit {
                         concurrentFrameState.onStreamResultComplete(stream3Id)
                     },
                 )
-            jobs.joinAll()
+            for (future in futures) {
+                future.get(5, TimeUnit.SECONDS)
+            }
             callbackScope.coroutineContext[Job]!!.children.toList().joinAll()
 
             assertThat(fakeListener.frameStartedCalled.value).isEqualTo(1)
@@ -463,6 +461,8 @@ class FrameStateTest {
             assertThat(fakeListener.frameCompletedCalled.value).isEqualTo(1)
         } finally {
             callbackScope.cancel()
+            workerExecutor.shutdownNow()
+            callbackExecutor.shutdownNow()
         }
     }
 
@@ -471,29 +471,20 @@ class FrameStateTest {
         // Create a FrameState with no internal image streams (e.g., only external streams like
         // a Viewfinder)
         val emptyImageStreamsFrameState =
-            FrameState(
-                requestMetadata = fakeRequestMetadata,
-                frameNumber = frameNumber,
-                frameTimestamp = frameTimestamp,
-                imageStreams = emptySet(), // No internal image streams managed by CameraPipe
-                concurrentImageStreams = setOf(),
-                listenerScope = testScope,
-            )
+            createFrameState(listenerScope = testScope, streams = emptySet())
 
         emptyImageStreamsFrameState.addListener(fakeListener)
         advanceUntilIdle()
 
         // Since there are no image outputs expected, the state should initialize to
-        // STREAM_RESULTS_COMPLETE.
-        // Therefore, adding the listener should immediately trigger onStarted and
+        // STREAM_RESULTS_COMPLETE. Therefore, adding the listener should trigger onStarted and
         // onImagesAvailable.
         assertThat(fakeListener.frameStartedCalled.value).isEqualTo(1)
         assertThat(fakeListener.imagesAvailableCalled.value).isEqualTo(1)
         assertThat(fakeListener.frameInfoAvailableCalled.value).isEqualTo(0)
         assertThat(fakeListener.frameCompletedCalled.value).isEqualTo(0)
 
-        // When the camera metadata (FrameInfo) arrives, the frame should transition to
-        // COMPLETE.
+        // When the camera metadata (FrameInfo) arrives, the frame should transition to COMPLETE.
         emptyImageStreamsFrameState.onFrameInfoComplete()
         advanceUntilIdle()
 
@@ -511,16 +502,10 @@ class FrameStateTest {
             val startedFinished = CountDownLatch(1)
             val enteredFrameInfo = CountDownLatch(1)
             val allowFrameInfoFinish = CountDownLatch(1)
-            val callbackScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
-            val concurrentFrameState =
-                FrameState(
-                    requestMetadata = fakeRequestMetadata,
-                    frameNumber = frameNumber,
-                    frameTimestamp = frameTimestamp,
-                    imageStreams = imageStreams,
-                    concurrentImageStreams = setOf(),
-                    listenerScope = callbackScope,
-                )
+            val callbackExecutor = Executors.newFixedThreadPool(2)
+            val callbackScope =
+                CoroutineScope(SupervisorJob() + callbackExecutor.asCoroutineDispatcher())
+            val concurrentFrameState = createFrameState(listenerScope = callbackScope)
 
             try {
                 concurrentFrameState.addListener(
@@ -553,6 +538,7 @@ class FrameStateTest {
                     }
                 )
                 assertThat(startedFinished.await(5, TimeUnit.SECONDS)).isTrue()
+                callbackScope.coroutineContext[Job]!!.children.toList().joinAll()
 
                 concurrentFrameState.onStreamResultComplete(stream1Id)
                 concurrentFrameState.onStreamResultComplete(stream2Id)
@@ -561,10 +547,10 @@ class FrameStateTest {
                 assertThat(enteredFrameInfo.await(5, TimeUnit.SECONDS)).isTrue()
 
                 // Completing the remaining stream returns without blocking the caller while
-                // queuing onImagesAvailable and onFrameComplete behind onFrameInfoAvailable.
+                // coalescing onImagesAvailable and onFrameComplete onto the active drain coroutine.
                 concurrentFrameState.onStreamResultComplete(stream3Id)
                 assertThat(callbackScope.coroutineContext[Job]!!.children.count { it.isActive })
-                    .isEqualTo(3)
+                    .isEqualTo(1)
                 assertThat(events).doesNotContain("complete:enter")
 
                 allowFrameInfoFinish.countDown()
@@ -572,6 +558,7 @@ class FrameStateTest {
             } finally {
                 allowFrameInfoFinish.countDown()
                 callbackScope.cancel()
+                callbackExecutor.shutdownNow()
             }
 
             assertThat(events)
@@ -595,16 +582,10 @@ class FrameStateTest {
             val startedFinished = CountDownLatch(1)
             val enteredImages = CountDownLatch(1)
             val allowImagesFinish = CountDownLatch(1)
-            val callbackScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
-            val concurrentFrameState =
-                FrameState(
-                    requestMetadata = fakeRequestMetadata,
-                    frameNumber = frameNumber,
-                    frameTimestamp = frameTimestamp,
-                    imageStreams = imageStreams,
-                    concurrentImageStreams = setOf(),
-                    listenerScope = callbackScope,
-                )
+            val callbackExecutor = Executors.newFixedThreadPool(2)
+            val callbackScope =
+                CoroutineScope(SupervisorJob() + callbackExecutor.asCoroutineDispatcher())
+            val concurrentFrameState = createFrameState(listenerScope = callbackScope)
 
             try {
                 concurrentFrameState.addListener(
@@ -637,6 +618,7 @@ class FrameStateTest {
                     }
                 )
                 assertThat(startedFinished.await(5, TimeUnit.SECONDS)).isTrue()
+                callbackScope.coroutineContext[Job]!!.children.toList().joinAll()
 
                 concurrentFrameState.onStreamResultComplete(stream1Id)
                 concurrentFrameState.onStreamResultComplete(stream2Id)
@@ -646,7 +628,7 @@ class FrameStateTest {
 
                 concurrentFrameState.onFrameInfoComplete()
                 assertThat(callbackScope.coroutineContext[Job]!!.children.count { it.isActive })
-                    .isEqualTo(3)
+                    .isEqualTo(1)
                 assertThat(events).doesNotContain("complete:enter")
 
                 allowImagesFinish.countDown()
@@ -654,6 +636,7 @@ class FrameStateTest {
             } finally {
                 allowImagesFinish.countDown()
                 callbackScope.cancel()
+                callbackExecutor.shutdownNow()
             }
 
             assertThat(events)
