@@ -133,7 +133,6 @@ fun dslGameFlappyDroid(): ByteArray {
                 // ===================== ANDROID WITH JETPACK =============================
 
                 val isTouching = sign(max(0f.rf, touchTime() - animationTime() + 0.15f))
-                val score = 0.rf.flush()
 
                 impulse(20000.rf, 0.rf) {
                     runAction { setValue(current, flow) }
@@ -274,7 +273,6 @@ private fun RcCanvasScope.drawAndroid(
     droidTorso: RcPath,
     droidHead: RcPath,
 ) {
-    val t = continuousSeconds()
     this.save {
         translate(px, py)
         // Tilt forward slightly when diving, upward when thrusting

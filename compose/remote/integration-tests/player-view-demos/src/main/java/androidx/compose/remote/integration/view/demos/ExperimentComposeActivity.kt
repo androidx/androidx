@@ -50,7 +50,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCompositionContext
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -86,7 +85,6 @@ public class ExperimentComposeActivity : ComponentActivity() {
 @Composable
 @SuppressLint("RestrictedApiAndroidX")
 public fun ExperimentComposeScreen(docList: List<RCDoc>) {
-    val compositionContext = rememberCompositionContext()
     var currentIndex by remember { mutableIntStateOf(0) }
     var isLocked by remember { mutableStateOf(true) }
     val listState = rememberLazyListState()

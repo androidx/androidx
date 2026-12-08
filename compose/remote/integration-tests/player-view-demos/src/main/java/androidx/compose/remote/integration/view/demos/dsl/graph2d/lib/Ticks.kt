@@ -142,7 +142,7 @@ fun logAxis(dataMin: Float, dataMax: Float): NiceAxis {
 
 /** (year, month 1..12, day 1..31) for an epoch-day count. */
 internal fun civilFromDays(epochDay: Int): IntArray {
-    var z = epochDay + 719468
+    val z = epochDay + 719468
     val era = (if (z >= 0) z else z - 146096) / 146097
     val doe = z - era * 146097
     val yoe = (doe - doe / 1460 + doe / 36524 - doe / 146096) / 365

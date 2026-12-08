@@ -65,12 +65,11 @@ fun particleDots2(): RemoteComposeContext {
             centerY,
             rad,
         )
-        val rpn =
-            floatExpression(
-                exp(Rc.Time.ANIMATION_DELTA_TIME, 1000f, Rc.FloatExpression.MUL),
-                anim(2f, CUBIC_LINEAR, null, 16f),
-            )
-        var foo =
+        floatExpression(
+            exp(Rc.Time.ANIMATION_DELTA_TIME, 1000f, Rc.FloatExpression.MUL),
+            anim(2f, CUBIC_LINEAR, null, 16f),
+        )
+        val foo =
             floatExpression(
                 Rc.Time.ANIMATION_DELTA_TIME,
                 1000f,
@@ -78,7 +77,7 @@ fun particleDots2(): RemoteComposeContext {
                 16f,
                 Rc.FloatExpression.DIV,
             )
-        var id = createTextFromFloat(foo, 2, 1, 0)
+        val id = createTextFromFloat(foo, 2, 1, 0)
         // var id = textCreateId("9 30 45")
         painter.setColor(Color(0xFFABAA9C).toArgb()).setTextSize(123f).commit()
         drawTextAnchored(id, centerX.toFloat(), centerY.toFloat(), 0f, 0f, 2)
@@ -158,10 +157,8 @@ fun ants(
 ) {
     with(rcDoc) {
         val size = 2
-        val diameter = size.toFloat() * 2
-        val image = addBitmap(createMark(size))
+        addBitmap(createMark(size))
         val pCount = 400
-        val skip = 10f
         painter.setColor(Color(0xFF00FFFF).toArgb()).setAlpha(1f).setShader(0).commit()
         val angle = sin(ContinuousSec()) / 10f
         impulse(200f, event) {
@@ -191,11 +188,9 @@ fun ants(
                     val y = cos(lat) * rad
                     val scaleX = sqrt(rad * rad - y * y)
                     scaleX.toFloat()
-                    val dScaleX = y / scaleX
                     val x = cos(lon + angle) * scaleX
                     x.toFloat()
                     y.toFloat()
-                    val scale = (rad * rad - sqSum(x, y)) / (rad * rad)
                     // painter.setAlpha(1f).commit()
                     // rotate((atan2(sin(dLon)*scaleX - dScaleX*cos(dLon),
                     // sin(dLat)*rad)).toFloat(),0f,0f)
@@ -231,8 +226,7 @@ fun droppingEngine3(
 ) {
     with(rcDoc) {
         val size = 2
-        val diameter = size.toFloat() * 2
-        val image = addBitmap(createMark(size))
+        addBitmap(createMark(size))
         val ring = 200f
         val rx = sin(ContinuousSec()) * 100f
         val ry = cos(ContinuousSec() * 2f) * 100f
@@ -271,7 +265,6 @@ fun droppingEngine3(
             //                pCount
             //            )
             val (lat, lon, dLat, dLon, pos) = variables
-            val dt = deltaTime()
             impulseProcess() { // current_time - envnt_time  < 0.5
                 particlesLoops(ps, null, arrayOf(lat, (lon + deltaTime()) % pi2, dLat, dLon, pos)) {
                     save()
@@ -283,7 +276,6 @@ fun droppingEngine3(
                     y.toFloat()
                     val scaleEdge = (invert(abs(hypot(x - rx, y - ry) - ring) / 100f + 1f) + 1f)
                     scaleEdge.toFloat()
-                    val scale = (rad * rad - sqSum(x, y)) / (rad * rad)
                     painter.setAlpha((scaleEdge - 1f).toFloat()).commit()
                     // rotate((atan2(sin(dLon)*scaleX - dScaleX*cos(dLon),
                     // sin(dLat)*rad)).toFloat(),0f,0f)

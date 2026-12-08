@@ -24,7 +24,6 @@ import androidx.compose.remote.creation.RemoteComposeContext
 import androidx.compose.remote.creation.RemoteComposeContextAndroid
 import androidx.compose.remote.creation.RemoteComposeWriter.hTag
 import androidx.compose.remote.creation.RemotePath
-import androidx.compose.remote.creation.min
 import androidx.compose.remote.creation.modifiers.RecordingModifier
 import androidx.compose.remote.creation.platform.AndroidxRcPlatformServices
 import androidx.compose.remote.creation.round
@@ -108,7 +107,6 @@ fun ssbCube(): RemoteComposeContext {
 
                             val centerX = width / 2f
                             val centerY = height / 2f
-                            val radius = min(centerX, centerY)
 
                             val cx = centerX.toFloat()
                             val cy = centerY.toFloat()

@@ -121,7 +121,7 @@ fun CanvasCalendarMonth(modifier: RemoteModifier = RemoteModifier, month: Int = 
                                 .background(Color.DarkGray.rc)
                     )
                 }
-                var modifier = RemoteModifier.padding(start = 8.rf, end = 8.rf)
+                val modifier = RemoteModifier.padding(start = 8.rf, end = 8.rf)
                 RemoteColumn(modifier = modifier, horizontalAlignment = RemoteAlignment.End) {
                     RemoteCanvas(modifier = RemoteModifier.size(20.rdp)) {
                         drawAnchoredText(

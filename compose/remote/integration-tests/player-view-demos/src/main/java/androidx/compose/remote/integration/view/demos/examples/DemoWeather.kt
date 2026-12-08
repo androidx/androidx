@@ -128,11 +128,6 @@ fun WeatherDemo() {
 @RemoteComposable
 @Composable
 fun WeatherHeader() {
-    val res = LocalResources.current
-    val image = remember {
-        BitmapFactory.decodeResource(res, R.drawable.mostly_cloudy, BitmapFactory.Options())
-            .asImageBitmap()
-    }
     RemoteRow(
         modifier =
             RemoteModifier.widthIn(min = 100.rdp)

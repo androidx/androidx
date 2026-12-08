@@ -133,7 +133,6 @@ private fun legendBitmap(): Bitmap {
  */
 @Suppress("RestrictedApiAndroidX")
 public fun seasonalBarChart3D(mode: RcMeshMode): ByteArray {
-    val periods = arrayOf("1967-76", "1977-86", "1987-96") // rows, back → front
     // Mean temperatures [period][season] for Winter, Spring, Summer, Autumn.
     val temps =
         arrayOf(

@@ -50,8 +50,6 @@ fun demoGraphs(): RemoteComposeWriter {
                     canvas(RecordingModifier().fillMaxSize().background(0xFF112244.toInt())) {
                         val w = ComponentWidth() // component.width()
                         val h = ComponentHeight()
-                        val cx = w / 2f
-                        val cy = h / 2f
                         val data: FloatArray = FloatArray(32) { x -> sin(x / 3.14f) + 0.5f }
 
                         val values = RFloat(writer, addFloatArray(data))
@@ -84,8 +82,6 @@ fun demoGraphs2(): RemoteComposeWriter {
                 canvas(RecordingModifier().fillMaxSize().background(0xFF112244.toInt())) {
                     val w = ComponentWidth() // component.width()
                     val h = ComponentHeight()
-                    val cx = w / 2f
-                    val cy = h / 2f
                     val scale = abs((sin(ContinuousSec()) + 1.5) * 10f).flush()
                     val equ = rFun { x ->
                         min(scale, 15f) * sin(x * 0.3f + ContinuousSec()) * sin(x * 7f)

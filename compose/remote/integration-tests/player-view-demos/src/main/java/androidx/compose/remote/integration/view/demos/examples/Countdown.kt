@@ -38,7 +38,6 @@ import kotlin.math.sin
 
 @Suppress("RestrictedApiAndroidX")
 fun countDown(): RemoteComposeContext {
-    var str = "HelloWorld"
     val colors =
         intArrayOf(
             Color.hsv(0f, 0.9f, 0.9f).toArgb(),

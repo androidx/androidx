@@ -284,7 +284,6 @@ fun genPath(
         60f,
         RemoteComposeWriterInterface {
             val ang = rc.floatExpression(second, 2 * pi / 60, MUL, pi / 2, SUB)
-            val angDeg = rc.floatExpression(second, 6f, MUL)
             val cosAng = rc.floatExpression(ang, COS)
             val sinAng = rc.floatExpression(ang, SIN)
             val cos4 = rc.floatExpression(cosAng, ABS, n, POW)

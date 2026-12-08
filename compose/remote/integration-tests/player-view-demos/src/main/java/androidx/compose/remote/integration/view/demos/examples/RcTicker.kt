@@ -17,7 +17,6 @@ package androidx.compose.remote.integration.view.demos.examples
 
 import android.content.Context
 import android.graphics.Bitmap
-import android.graphics.BitmapFactory
 import android.graphics.Paint
 import android.graphics.Shader
 import androidx.compose.remote.core.RcPlatformServices
@@ -44,7 +43,6 @@ import androidx.compose.remote.creation.modifiers.RoundedRectShape
 import androidx.compose.remote.creation.platform.AndroidxRcPlatformServices
 import androidx.compose.remote.creation.sign
 import androidx.compose.remote.creation.times
-import androidx.compose.remote.integration.view.demos.R
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.tooling.preview.Preview
@@ -71,8 +69,6 @@ fun RcTicker(
     refresh: Bitmap? = null,
     platform: RcPlatformServices = AndroidxRcPlatformServices(),
 ): RemoteComposeContext {
-    val res = context.resources
-    val refreshBitmap = refresh ?: BitmapFactory.decodeResource(res, R.drawable.refresh)
     return RemoteComposeContextAndroid(
         platform,
         7,
@@ -427,7 +423,7 @@ private class RcTickerColorPack(val rc: RemoteComposeContextAndroid) {
 @Suppress("RestrictedApiAndroidX")
 private fun fillRandom(size: Int, startVal: Float, endVal: Float, roughness: Float): FloatArray {
     val arr = FloatArray(size)
-    var random = Random(42)
+    val random = Random(42)
     arr[0] = startVal
     arr[size - 1] = endVal
     divide(random, arr, 0, size - 1, roughness)

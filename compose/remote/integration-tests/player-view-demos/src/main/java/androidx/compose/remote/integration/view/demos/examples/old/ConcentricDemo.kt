@@ -223,7 +223,6 @@ fun concentricDemo(): RemoteComposeContext {
                         .setTextSize(minTextSize)
                         .setColor(Color.Gray.toArgb())
                         .commit()
-                    val minRad = floatExpression(centerX, 0.5f, Rc.FloatExpression.MUL)
                     drawDigits(radius = rad, minuteAngle, centerX, centerY)
 
                     drawTicks(radius = rad, minuteAngle, centerX, centerY)

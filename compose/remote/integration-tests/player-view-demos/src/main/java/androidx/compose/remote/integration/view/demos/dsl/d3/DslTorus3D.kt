@@ -63,7 +63,7 @@ public fun torus3D(mode: RcMeshMode): ByteArray {
         val time = continuousSeconds()
         Box(modifier = Modifier.fillMaxSize()) {
             Canvas(modifier = Modifier.fillMaxSize().background(0xFF101820.toInt())) {
-                var ring: RcMesh? = null
+                var ring: RcMesh?
                 var ball: RcMesh? = null
 
                 // Pass 1 — the ring (gray). Sets camera, depth, and the lights for the frame.

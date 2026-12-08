@@ -65,7 +65,6 @@ fun createTeardrop(): Bitmap {
     val cx = (w / 2).toFloat()
     val cy = (h / 2).toFloat()
     val radius = cx * 0.9
-    val radius2 = radius * radius
     val data = IntArray(w * h)
     for (i in data.indices) {
         val x = i % w
@@ -142,7 +141,7 @@ fun rain1(): RemoteComposeContext {
                         height,
                     )
 
-                    var id = textCreateId("Simple test")
+                    val id = textCreateId("Simple test")
                     drawTextAnchored(id, centerX.toFloat(), centerY.toFloat(), 0f, 0f, 2)
                 }
             }
@@ -355,7 +354,7 @@ fun fireworks(): RemoteComposeContext {
                         height,
                     )
 
-                    var id = textCreateId("Simple test")
+                    val id = textCreateId("Simple test")
                     drawTextAnchored(id, centerX.toFloat(), centerY.toFloat(), 0f, 0f, 2)
                 }
             }
@@ -491,7 +490,7 @@ fun fireworks2(): RemoteComposeContext {
                         height,
                     )
 
-                    var id = textCreateId("Simple test")
+                    val id = textCreateId("Simple test")
                     drawTextAnchored(id, centerX.toFloat(), centerY.toFloat(), 0f, 0f, 2)
                 }
             }
@@ -701,10 +700,10 @@ fun confettiEngine(
                         25f,
                     )
 
-                    var sTop = 0f
-                    var sLeft = (index * 50f).toFloat()
-                    var sRight = ((index + 1f) * 50f).toFloat()
-                    var sBottom = 50f
+                    val sTop = 0f
+                    val sLeft = (index * 50f).toFloat()
+                    val sRight = ((index + 1f) * 50f).toFloat()
+                    val sBottom = 50f
                     drawScaledBitmap(
                         imageId,
                         sLeft,
@@ -746,15 +745,15 @@ fun genConfetti(count: Int): ArrayList<RemotePath> {
         path.moveTo(x, y)
         var x1: Float
         var x2: Float
-        var x3: Float
-        var x4: Float
+        val x3: Float
+        val x4: Float
         var dx: Float
         var y1: Float
         var y2: Float
-        var y3: Float
-        var y4: Float
+        val y3: Float
+        val y4: Float
         var dy: Float
-        var curve: Float
+        val curve: Float
         // Randomly choose a path command
         val command: Int = r.nextInt(4)
         //            for (int j = 0; j < 5; j++) {
@@ -853,15 +852,15 @@ fun genConfettiImage(n: Int, width: Int, height: Int): Bitmap {
         path.moveTo(x, y)
         var x1: Float
         var x2: Float
-        var x3: Float
-        var x4: Float
+        val x3: Float
+        val x4: Float
         var dx: Float
         var y1: Float
         var y2: Float
-        var y3: Float
-        var y4: Float
+        val y3: Float
+        val y4: Float
         var dy: Float
-        var curve: Float
+        val curve: Float
         // Randomly choose a path command
         val command: Int = r.nextInt(4)
         //            for (int j = 0; j < 5; j++) {

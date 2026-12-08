@@ -163,7 +163,6 @@ public fun dslCustomComposeDemo(): ByteArray {
             }
 
             Spacer(Modifier.height(12.rdp))
-            val sliderValText = createTextFromFloat(slider, 3, 0)
             Text(
                 text = "Slider Value: " join slider.format(3),
                 fontWeight = RcFontWeight.Bold,

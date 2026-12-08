@@ -77,7 +77,7 @@ fun particleSphere(): RemoteComposeContext {
                         rad,
                     )
 
-                    var id = createTextFromFloat(Seconds().toFloat(), 2, 0, 0)
+                    val id = createTextFromFloat(Seconds().toFloat(), 2, 0, 0)
                     painter.setColor(Color(0xFFA0FF99).toArgb()).setTextSize(123f).commit()
 
                     drawTextAnchored(id, centerX.toFloat(), centerY.toFloat(), 0f, 0f, 2)
@@ -100,7 +100,6 @@ fun droppingEngine2(
     with(rcDoc) {
         val size = 2
         val diameter = size.toFloat() * 2
-        val image = addBitmap(createMark(size))
         val pCount = 800
         painter.setColor(Color(0xFFFFC45E).toArgb()).setAlpha(1f).setShader(0).commit()
         val angle = ContinuousSec() * 0.2f
@@ -119,8 +118,6 @@ fun droppingEngine2(
                 )
             val (lat, lon, pos) = variables
 
-            val dt = deltaTime()
-
             impulseProcess() { // current_time - envnt_time  < 0.5
                 particlesLoops(
                     ps,
@@ -137,7 +134,6 @@ fun droppingEngine2(
 
                     x.toFloat()
                     y.toFloat()
-                    val scale = (rad * rad - sqSum(x, y)) / (rad * rad)
                     // painter.setAlpha(1f).commit()
                     translate(
                         (x * (pos + 1f) + centerX - (size / 2f)).toFloat(),

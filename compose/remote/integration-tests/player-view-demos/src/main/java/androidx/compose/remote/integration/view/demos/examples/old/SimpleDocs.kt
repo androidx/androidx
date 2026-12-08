@@ -48,8 +48,8 @@ fun createSimpleOvalDoc(): RemoteComposeContext {
         RemoteComposeContextAndroid(600, 600, "Demo", platform = AndroidxRcPlatformServices()) {
             painter.setShader(0).setColor(Color.Yellow.toArgb()).commit()
             drawOval(0f, 0f, RemoteContext.FLOAT_WINDOW_WIDTH, RemoteContext.FLOAT_WINDOW_HEIGHT)
-            var w2 = floatExpression(RemoteContext.FLOAT_WINDOW_WIDTH, 2f, DIV)
-            var h2 = floatExpression(RemoteContext.FLOAT_WINDOW_HEIGHT, 2f, DIV)
+            val w2 = floatExpression(RemoteContext.FLOAT_WINDOW_WIDTH, 2f, DIV)
+            val h2 = floatExpression(RemoteContext.FLOAT_WINDOW_HEIGHT, 2f, DIV)
             painter.setColor(Color.Red.toArgb()).commit()
             drawOval(0f, 0f, w2, h2)
             painter.setColor(Color.Green.toArgb()).commit()
@@ -71,8 +71,8 @@ fun createSimpleOvalDoc2(): RemoteComposeContext {
         RemoteComposeContextAndroid(600, 600, "Demo", platform = AndroidxRcPlatformServices()) {
             painter.setShader(0).setColor(Color.Yellow.toArgb()).commit()
             drawOval(0f, 0f, 400f, 400f)
-            var w2 = 200f
-            var h2 = 200f
+            val w2 = 200f
+            val h2 = 200f
             painter.setColor(Color.Red.toArgb()).commit()
             drawOval(0f, 0f, w2, h2)
             painter.setColor(Color.Green.toArgb()).commit()
@@ -88,7 +88,7 @@ fun createSimpleOvalDoc2(): RemoteComposeContext {
 
 @Suppress("RestrictedApiAndroidX")
 fun createTextInRect02(): RemoteComposeContext {
-    var str = "Hello"
+    val str = "Hello"
     val colors =
         intArrayOf(
             -0x10000,
@@ -374,12 +374,6 @@ fun baseClock(
 
 @Suppress("RestrictedApiAndroidX")
 fun MClock2(): RemoteComposeContext {
-    val duration = 1.0f
-    val type = RemoteComposeBuffer.EASING_CUBIC_STANDARD
-    val spec: FloatArray? = null
-    val initialValue: Float = Float.NaN
-    val radius = 1f
-
     val rPoly =
         RoundedPolygon.star(
                 numVerticesPerRadius = 4,
@@ -448,12 +442,6 @@ fun MClock2(): RemoteComposeContext {
 
 @Suppress("RestrictedApiAndroidX")
 fun MClock(): RemoteComposeContext {
-    val duration = 1.0f
-    val type = RemoteComposeBuffer.EASING_CUBIC_STANDARD
-    val spec: FloatArray? = null
-    val initialValue: Float = Float.NaN
-    val radius = 1f
-
     val rPoly =
         RoundedPolygon.star(
                 numVerticesPerRadius = 4,
@@ -523,18 +511,18 @@ fun MClock(): RemoteComposeContext {
 /** THIS IS THE GMT WATCH */
 @Suppress("RestrictedApiAndroidX")
 fun gmt(iconPath: Path? = null): RemoteComposeContext {
-    var duration: Float = 1.0f
-    var topBezel = "android.colorAccent"
-    var bottomBezel = "android.colorControlNormal"
-    var textColor = "android.textColor"
-    var backgroundColor = "android.colorPrimary"
-    var gmtHandColor = "android.colorError"
-    var tickColor = "android.colorButtonNormal"
+    val duration: Float = 1.0f
+    val topBezel = "android.colorAccent"
+    val bottomBezel = "android.colorControlNormal"
+    val textColor = "android.textColor"
+    val backgroundColor = "android.colorPrimary"
+    val gmtHandColor = "android.colorError"
+    val tickColor = "android.colorButtonNormal"
 
     // 4 Hz tick movement
-    var type: Int = RemoteComposeBuffer.EASING_SPLINE_CUSTOM
-    var days = arrayOf("MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN")
-    var spec: FloatArray? =
+    val type: Int = RemoteComposeBuffer.EASING_SPLINE_CUSTOM
+    val days = arrayOf("MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN")
+    val spec: FloatArray? =
         floatArrayOf(
             0f,
             0f,
@@ -558,7 +546,7 @@ fun gmt(iconPath: Path? = null): RemoteComposeContext {
             1f,
             1f,
         )
-    var initialValue: Float = Float.NaN
+    val initialValue: Float = Float.NaN
     val pathDescription =
         ("M17.6,9.48" +
             "L19.44,6.3" +
@@ -607,7 +595,6 @@ fun gmt(iconPath: Path? = null): RemoteComposeContext {
         val dayDateBackgroundId = tickColorId
         val hourHandColorId = textColorId
         val minHandColorId = textColorId
-        val ticksColorId = textColorId
 
         val secondAngle =
             floatExpression(
@@ -833,13 +820,10 @@ fun graph(iconPath: Path? = null): RemoteComposeContext {
         val centerX = floatExpression(RemoteContext.FLOAT_WINDOW_WIDTH, 2f, DIV)
         val centerY = floatExpression(RemoteContext.FLOAT_WINDOW_HEIGHT, 2f, DIV)
         val rad = floatExpression(centerX, centerY, MIN)
-        val hourHandLength = floatExpression(centerX, centerY, MIN, 0.5f, MUL)
-        val minHandLength = floatExpression(centerX, centerY, MIN, 0.2f, MUL)
-        val secondAngle =
-            floatExpression(exp(RemoteContext.FLOAT_TIME_IN_SEC, 60f, MOD, 90f, MUL), anim(0.999f))
-        val minAngle = floatExpression(RemoteContext.FLOAT_TIME_IN_MIN, 6f, MUL)
-        val hrAngle = floatExpression(RemoteContext.FLOAT_TIME_IN_HR, 30f, MUL)
-        val handWidth = 20f
+        floatExpression(centerX, centerY, MIN, 0.2f, MUL)
+        floatExpression(exp(RemoteContext.FLOAT_TIME_IN_SEC, 60f, MOD, 90f, MUL), anim(0.999f))
+        floatExpression(RemoteContext.FLOAT_TIME_IN_MIN, 6f, MUL)
+        floatExpression(RemoteContext.FLOAT_TIME_IN_HR, 30f, MUL)
         painter.setColor(Color.Black.toArgb()).commit()
         drawCircle(centerX, centerY, rad)
 

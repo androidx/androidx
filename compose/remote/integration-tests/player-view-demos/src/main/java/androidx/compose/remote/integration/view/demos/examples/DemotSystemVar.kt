@@ -36,9 +36,9 @@ fun sysVar(): RemoteComposeWriter {
             RemoteComposeWriter.hTag(Header.DOC_HEIGHT, 400),
             RemoteComposeWriter.hTag(Header.DOC_CONTENT_DESCRIPTION, "Activity Rings"),
         ) {
-            var rad = backgroundRadius()
-            var innerRad = innerRadius()
-            var fontWeight = fontWeight()
+            val rad = backgroundRadius()
+            val innerRad = innerRadius()
+            val fontWeight = fontWeight()
 
             addDebugMessage("backgroundRadius ", rad)
             addDebugMessage("innerRadius", innerRad)

@@ -63,7 +63,6 @@ fun demoTouch1(): RemoteComposeWriter {
             val bottom = rcDoc.floatExpression(cy, 10f, AnimatedFloatExpression.ADD)
             val left = 20f
             val right = rcDoc.floatExpression(w, 20f, AnimatedFloatExpression.SUB)
-            val sliderSize = rcDoc.floatExpression(bottom, top, AnimatedFloatExpression.SUB)
             val pos =
                 rcDoc.addTouch(
                     cx,
@@ -83,10 +82,6 @@ fun demoTouch1(): RemoteComposeWriter {
             val rightSlider = rcDoc.floatExpression(pos, 20f, AnimatedFloatExpression.ADD)
             val topSlider = rcDoc.floatExpression(top, 20f, AnimatedFloatExpression.SUB)
             val bottomSlider = rcDoc.floatExpression(bottom, 20f, AnimatedFloatExpression.ADD)
-            val idW = rcDoc.createTextFromFloat(w, 3, 2, 0)
-            val idH = rcDoc.createTextFromFloat(h, 3, 2, 0)
-            val space = rcDoc.textCreateId(" . ")
-            val id = rcDoc.textMerge(idW, rcDoc.textMerge(space, idH))
             rcDoc.getPainter().setColor(Color.BLACK).setTextSize(64f).commit()
 
             rcDoc.getPainter().setColor(Color.GRAY).commit()
@@ -511,11 +506,10 @@ fun demoTouchWrap(): RemoteComposeWriter {
                 0f,
                 DrawTextAnchored.ANCHOR_MONOSPACE_MEASURE,
             )
-            var str = title
 
             rcDoc.getPainter().setColor(Color.YELLOW).setTextSize(32f).commit()
 
-            rcDoc.drawTextAnchored(str, cx, cy, 0f, 6f, DrawTextAnchored.ANCHOR_MONOSPACE_MEASURE)
+            rcDoc.drawTextAnchored(title, cx, cy, 0f, 6f, DrawTextAnchored.ANCHOR_MONOSPACE_MEASURE)
 
             rcDoc.endCanvas()
             rcDoc.endBox()

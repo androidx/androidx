@@ -248,8 +248,6 @@ class Plot(val data: RFloat) : PlotBase {
 
         val rLeft = params.insertLeft
         val rTop = params.insertTop
-        val rRight = params.right - params.insertRight
-        val rBottom = params.bottom - params.insertBottom
 
         return params.prop.setPlotFill(paint, rLeft, rTop, rLeft, params.offsetY)
     }
@@ -269,7 +267,6 @@ class Plot(val data: RFloat) : PlotBase {
     private fun RemoteComposeContextAndroid.plotData(values: Number, params: PlotParams) {
 
         val width = params.right - params.left
-        val height = params.bottom - params.top
         val rValues = toRf(values)
 
         val y = params.offsetY + params.scaleY * arraySpline(rValues, RFloat(rValues.writer, 0f))
@@ -298,11 +295,6 @@ class Plot(val data: RFloat) : PlotBase {
     }
 
     private fun RemoteComposeContextAndroid.plotFill(path: Int, params: PlotParams) {
-
-        val rLeft = params.insertLeft
-        val rTop = params.insertTop
-        val rRight = params.right - params.insertRight
-        val rBottom = params.bottom - params.insertBottom
         configPlotFill(painter, params).commit()
         drawPath(path)
         painter.setShader(0).commit()
@@ -400,7 +392,6 @@ private fun RemoteComposeContextAndroid.axis(params: PlotParams) {
 
     params.prop.setMajorHAxis(painter).commit()
     val majorStepY = niceIncrement(yRange, 5)
-    val end = (params.dataXMin * params.scaleX + params.offsetX).flush()
     loop(params.dataYMin, majorStepY, params.dataYMax + 0.01f) { y ->
         val yPos = y * params.scaleY + params.offsetY
         val id =

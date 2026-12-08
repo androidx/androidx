@@ -69,7 +69,6 @@ public fun dslFontAxisDemo(): ByteArray {
                         .border(1.5f, 16f, 0xFF334155.rcColor(), RcBorderShape.RoundedRectangle)
             ) {
                 val w = width
-                val h = height
 
                 val cx = w * 0.5f
 

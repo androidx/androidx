@@ -25,13 +25,11 @@ import androidx.compose.remote.creation.RemoteComposeContextAndroid
 import androidx.compose.remote.creation.RemoteComposeWriter
 import androidx.compose.remote.creation.platform.AndroidxRcPlatformServices
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.tooling.preview.Preview
 
 @Preview
 @Composable
 private fun SlantedButtonPreview() {
-    val context = LocalContext.current
     RemoteDocumentPreview(SlantedButtonDemo())
 }
 
