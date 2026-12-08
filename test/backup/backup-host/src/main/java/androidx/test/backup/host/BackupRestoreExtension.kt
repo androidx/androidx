@@ -32,10 +32,16 @@ import java.lang.reflect.Modifier
 import java.lang.reflect.Parameter
 import java.nio.file.Files
 import java.nio.file.Path
+import java.nio.file.StandardCopyOption
 import java.time.Duration
 import java.time.Instant
+import java.util.IdentityHashMap
+import java.util.Locale
 import java.util.Properties
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicLong
+import java.util.concurrent.locks.ReentrantLock
 import java.util.logging.Logger
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -174,6 +180,8 @@ public class BackupRestoreExtension
 internal constructor(
     private val adbSessionProvider: () -> AdbSession,
     private val fileAttachmentPublisher: FileAttachmentPublisher = ReflectiveJunitFilePublisher,
+    private val adbTimeoutMs: Long = ADB_TIMEOUT_MS,
+    private val deviceLockManager: DeviceSerialLockManager = sharedDeviceLockManager,
     private val suitePropertiesPathProvider: () -> String? = {
         System.getenv(BackupReportKeys.SUITE_PROPERTIES_ENV)
     },
@@ -182,6 +190,18 @@ internal constructor(
     internal constructor(
         adbSessionProvider: () -> AdbSession
     ) : this(adbSessionProvider, ReflectiveJunitFilePublisher)
+
+    internal constructor(
+        adbSessionProvider: () -> AdbSession,
+        fileAttachmentPublisher: FileAttachmentPublisher,
+        suitePropertiesPathProvider: () -> String?,
+    ) : this(
+        adbSessionProvider = adbSessionProvider,
+        fileAttachmentPublisher = fileAttachmentPublisher,
+        adbTimeoutMs = ADB_TIMEOUT_MS,
+        deviceLockManager = sharedDeviceLockManager,
+        suitePropertiesPathProvider = suitePropertiesPathProvider,
+    )
 
     /**
      * Creates an extension, which manages its own ADB session.
@@ -278,34 +298,77 @@ internal constructor(
                 null
             }
         val capture = pendingAttempt?.capture ?: ensureActiveCapture(extensionContext)
+        var acquiredLease: DeviceSerialLockManager.LockLease? = null
+        var participantRegistered = false
         try {
             val suiteProperties = suiteProperties()
             val applicationId = applicationIdFor(requiredClass, suiteProperties)
             val testApplicationId = testApplicationIdFor(requiredClass)
             val adbSession = sessionFor(extensionContext)
-            val requests = deviceRequestsOf(parameterContext.parameter.declaringExecutable)
+            val agpSerialIds = agpSerialIds(suiteProperties)
+            val requests =
+                deviceRequestsOf(parameterContext.parameter.declaringExecutable, suiteProperties)
             val request = requests[deviceIndex]
-            val role = parameterContext.parameter.getAnnotation(Device::class.java)?.role.orEmpty()
+            val deviceAnnotation = parameterContext.parameter.getAnnotation(Device::class.java)
+            val role = deviceAnnotation?.role.orEmpty()
 
-            val devices = runBlocking {
-                val connected =
-                    withTimeoutOrNull(ADB_TIMEOUT_MS) {
-                        adbSession.connectedDevicesTracker.connectedDevices.first { list ->
-                            list.any { it.isOnline }
-                        }
-                    } ?: emptyList()
-                connected
-                    .filter { it.isOnline }
-                    .map { device ->
-                        async {
-                            OnlineDevice(device.serialNumber, device.deviceProperties().api(0))
-                        }
-                    }
-                    .awaitAll()
-            }
+            val (devices, unavailableDevices) =
+                runBlocking {
+                    val connected =
+                        withTimeoutOrNull(adbTimeoutMs) {
+                            adbSession.connectedDevicesTracker.connectedDevices.first { list ->
+                                val serialMatches = list.filter {
+                                    it.isOnline && request.matchesSerial(it.serialNumber)
+                                }
+                                when {
+                                    serialMatches.isEmpty() -> false
+                                    request.api == 0 &&
+                                        request.minApi == 0 &&
+                                        request.maxApi == Int.MAX_VALUE -> true
+                                    else ->
+                                        serialMatches
+                                            .map { device ->
+                                                async {
+                                                    OnlineDevice(
+                                                        device.serialNumber,
+                                                        device.deviceProperties().api(0),
+                                                    )
+                                                }
+                                            }
+                                            .awaitAll()
+                                            .any { request.matches(it) }
+                                }
+                            }
+                        } ?: adbSession.connectedDevicesTracker.connectedDevices.value
+                    val online =
+                        connected
+                            .filter { it.isOnline }
+                            .map { device ->
+                                async {
+                                    OnlineDevice(
+                                        device.serialNumber,
+                                        device.deviceProperties().api(0),
+                                    )
+                                }
+                            }
+                            .awaitAll()
+                    val nonOnline =
+                        connected
+                            .filter { !it.isOnline }
+                            .map { device ->
+                                val info = device.deviceInfoFlow.value
+                                val state =
+                                    info.deviceState.state.ifBlank {
+                                        info.deviceState.name.lowercase(Locale.ROOT)
+                                    }
+                                UnavailableDevice(info.serialNumber, state)
+                            }
+                            .sortedBy { it.serialNumber }
+                    online to nonOnline
+                }
 
             if (devices.isEmpty()) {
-                val errorMsg = "No online Android devices or emulators were detected via ADB."
+                val errorMsg = noOnlineDevicesMessage(unavailableDevices)
                 capture.preconditionFailed = true
                 extensionContext.reportPreconditionFailure(
                     BackupErrorCode.NO_ONLINE_DEVICE,
@@ -314,17 +377,63 @@ internal constructor(
                 throw IllegalStateException(errorMsg)
             }
 
-            val assignedSerials = assignDevices(requests, devices)
-            val serial = assignedSerials[deviceIndex]
-            if (serial == null) {
-                val errorMsg = noMatchingDeviceMessage(request, role, devices)
-                capture.preconditionFailed = true
-                extensionContext.reportPreconditionFailure(
-                    BackupErrorCode.NO_MATCHING_DEVICE,
-                    errorMsg,
-                )
-                throw IllegalStateException(errorMsg)
+            val executable = parameterContext.parameter.declaringExecutable
+            val serialResolution = resolveSerial(deviceAnnotation, deviceIndex, agpSerialIds)
+            val ancestors = ancestorCapturesOf(capture)
+            val onlineSerialSet = devices.mapTo(HashSet()) { it.serialNumber }
+            val pinnedAssigned =
+                if (deviceIndex > 0) {
+                    capture.assignedSerialsFor(executable)?.takeIf { pinned ->
+                        pinned.size == requests.size &&
+                            pinned[deviceIndex]?.let { it in onlineSerialSet } == true
+                    }
+                } else {
+                    null
+                }
+            val assignedSerials: List<String?>
+            var preAcquiredLease: DeviceSerialLockManager.LockLease? = null
+            if (pinnedAssigned != null) {
+                assignedSerials = pinnedAssigned
+            } else {
+                val fallbackAssigned = assignDevices(requests, devices)
+                if (fallbackAssigned[deviceIndex] == null) {
+                    val errorMsg =
+                        noMatchingDeviceMessage(
+                            request = request,
+                            role = role,
+                            devices = devices,
+                            unavailableDevices = unavailableDevices,
+                            serialSource = serialResolution.source,
+                        )
+                    capture.preconditionFailed = true
+                    extensionContext.reportPreconditionFailure(
+                        BackupErrorCode.NO_MATCHING_DEVICE,
+                        errorMsg,
+                    )
+                    throw IllegalStateException(errorMsg)
+                }
+                val nonBlocking =
+                    tryAssignAndAcquireAvailable(
+                        requests = requests,
+                        devices = devices,
+                        fallbackAssigned = fallbackAssigned,
+                        owner = capture,
+                        ancestorOwners = ancestors,
+                    )
+                if (nonBlocking != null) {
+                    assignedSerials = nonBlocking.first
+                    preAcquiredLease = nonBlocking.second
+                    acquiredLease = preAcquiredLease
+                } else {
+                    assignedSerials = fallbackAssigned
+                }
+                capture.recordAssignedSerials(executable, assignedSerials)
             }
+            val serial = assignedSerials[deviceIndex]!!
+
+            val paramLabel = role.ifEmpty { "parameter $deviceIndex" }
+            logger.info("Resolved device: $paramLabel -> $serial (${serialResolution.source})")
+
             // A parameter without a serial number shares a device only when every device that
             // matches it is bound to, or already taken by, another parameter.
             if (
@@ -353,6 +462,20 @@ internal constructor(
                 throw IllegalStateException(errorMsg)
             }
 
+            val serialsToLock = assignedSerials.filterNotNull().ifEmpty { listOf(serial) }
+            val lease =
+                preAcquiredLease
+                    ?: deviceLockManager.acquireAll(
+                        serials = serialsToLock,
+                        owner = capture,
+                        ancestorOwners = ancestors,
+                        timeoutMs =
+                            DeviceSerialLockManager.resolveConfiguredTimeoutMs(suiteProperties),
+                    )
+            acquiredLease = lease
+            pendingAttempt?.addLease(lease)
+            capture.addOnClose { lease.close() }
+
             val deviceImpl =
                 BackupRestoreControllerImpl(
                     adbSession = adbSession,
@@ -367,9 +490,12 @@ internal constructor(
                     restoreWindowTracker = restoreWindowTrackerFor(extensionContext),
                 )
             deviceImpl.explicitRole = role
+
             runBlocking { deviceImpl.deviceShell.waitForBootCompleted() }
+
             deviceImpl.cachedDeviceFacts = cachedDeviceFactsFor(extensionContext, deviceImpl)
             capture.addParticipant(deviceImpl)
+            participantRegistered = true
             prepareResolvedController(
                 extensionContext,
                 capture,
@@ -381,8 +507,25 @@ internal constructor(
         } catch (t: Throwable) {
             if (pendingAttempt != null) {
                 pendingAttempt.failure = t
-                ActiveCaptureContext.unbindCurrentThread(capture)
+                try {
+                    if (t !is TestAbortedException) {
+                        preCapturePendingDeviceLogs(capture)
+                    }
+                } catch (e: Exception) {
+                    logger.warning(
+                        "Failed to capture device logs before releasing lock: ${e.message}"
+                    )
+                } finally {
+                    if (!participantRegistered) {
+                        acquiredLease?.close()
+                    }
+                    pendingAttempt.releaseLeases()
+                    ActiveCaptureContext.unbindCurrentThread(capture)
+                }
             } else {
+                if (!participantRegistered) {
+                    acquiredLease?.close()
+                }
                 if (!wasBoundBeforeResolve) {
                     ActiveCaptureContext.unbindCurrentThread(capture)
                     // When constructor parameter resolution fails on a method-scoped context
@@ -449,7 +592,7 @@ internal constructor(
     // JUnit never passes a null context, but its parameters have no nullness annotations.
     override fun beforeAll(@Suppress("InvalidNullabilityOverride") context: ExtensionContext) {
         generateSequence(context.parent?.orElse(null)) { it.parent?.orElse(null) }
-            .forEach(::evictUnclaimedPendingCapture)
+            .forEach(::evictUnclaimedPendingCaptureForCurrentThread)
         ensureActiveCapture(context, forceClassLevel = true)
     }
 
@@ -458,7 +601,10 @@ internal constructor(
         generateSequence(context.parent?.orElse(null)) { it.parent?.orElse(null) }
             .forEach { captureOrNull(it)?.sealSharedPrefix() }
         claimPendingInstanceCapture(context)
-        ensureActiveCapture(context, forceClassLevel = false)
+        val capture = ensureActiveCapture(context, forceClassLevel = false)
+        if (context.executionException?.orElse(null) == null) {
+            acquireInheritedDeviceLocks(capture)
+        }
     }
 
     // JUnit never passes a null context, but its parameters have no nullness annotations.
@@ -471,8 +617,9 @@ internal constructor(
 
     // JUnit never passes a null context, but its parameters have no nullness annotations.
     override fun afterAll(@Suppress("InvalidNullabilityOverride") context: ExtensionContext) {
-        generateSequence(context) { it.parent?.orElse(null) }
-            .forEach(::evictUnclaimedPendingCapture)
+        evictAllUnclaimedPendingCaptures(context)
+        generateSequence(context.parent?.orElse(null)) { it.parent?.orElse(null) }
+            .forEach(::evictUnclaimedPendingCaptureForCurrentThread)
         finalizeExecution(context, isClassLevel = true)
     }
 
@@ -511,6 +658,111 @@ internal constructor(
                 DeviceFacts::class.java,
             )
 
+    private fun ancestorCapturesOf(capture: TestExecutionCapture): Set<Any> =
+        generateSequence(capture.parent) { it.parent }.toSet()
+
+    private fun tryAssignAndAcquireAvailable(
+        requests: List<DeviceRequest>,
+        devices: List<OnlineDevice>,
+        fallbackAssigned: List<String?>,
+        owner: Any,
+        ancestorOwners: Set<Any>,
+    ): Pair<List<String?>, DeviceSerialLockManager.LockLease>? {
+        val fallbackDistinct = fallbackAssigned.filterNotNull().distinct().size
+        val excluded = HashSet<String>()
+        while (true) {
+            val available =
+                deviceLockManager.availableSerials(
+                    serials = devices.map { it.serialNumber },
+                    owner = owner,
+                    ancestorOwners = ancestorOwners,
+                ) - excluded
+            val candidateDevices = devices.filter {
+                it.serialNumber in available && it.api >= MIN_REQUIRED_API
+            }
+            val candidateAssigned = assignDevices(requests, candidateDevices)
+            val preservesMatches =
+                candidateAssigned.indices.all { i ->
+                    fallbackAssigned[i] == null || candidateAssigned[i] != null
+                }
+            val preservesDistinctness =
+                candidateAssigned.filterNotNull().distinct().size >= fallbackDistinct
+            if (!preservesMatches || !preservesDistinctness) return null
+            val candidateSerials = candidateAssigned.filterNotNull()
+            if (candidateSerials.isEmpty()) return null
+            val lease =
+                deviceLockManager.tryAcquireAll(
+                    serials = candidateSerials,
+                    owner = owner,
+                    ancestorOwners = ancestorOwners,
+                )
+            if (lease != null) return candidateAssigned to lease
+            val stillAvailable =
+                deviceLockManager.availableSerials(
+                    serials = candidateSerials,
+                    owner = owner,
+                    ancestorOwners = ancestorOwners,
+                )
+            val newlyBusy = candidateSerials.filter { it !in stillAvailable }
+            if (newlyBusy.isEmpty() || !excluded.addAll(newlyBusy)) return null
+        }
+    }
+
+    private fun preCapturePendingDeviceLogs(capture: TestExecutionCapture) {
+        capture.deviceLogsPreCaptured = true
+        val suiteProps = suiteProperties()
+        val deviceLogsEnabled =
+            !BackupReportKeys.readProperty(suiteProps, BackupReportKeys.PROP_DEVICE_LOGS_ENABLED)
+                .equals("false", ignoreCase = true)
+        if (!deviceLogsEnabled) return
+        val controllers = capture.allControllers()
+        if (controllers.isEmpty()) return
+        val window = Duration.between(capture.start, Instant.now()).plusSeconds(1)
+        for (controller in controllers) {
+            if (capture.preCapturedLogcat(controller.serialNumber) != null) continue
+            try {
+                val tempFile = Files.createTempFile("backup-pending-logcat-", ".txt")
+                val truncated =
+                    try {
+                        runBlocking {
+                            withTimeout(DEVICE_LOGS_TIMEOUT_MS) {
+                                controller.saveBoundedDeviceLogs(
+                                    tempFile,
+                                    window,
+                                    MAX_LOGCAT_BYTES,
+                                )
+                            }
+                        }
+                    } catch (e: Exception) {
+                        Files.deleteIfExists(tempFile)
+                        throw e
+                    }
+                capture.recordPreCapturedLogcat(controller.serialNumber, tempFile, truncated)
+            } catch (e: Exception) {
+                capture.recordPreCapturedLogcat(controller.serialNumber, null, truncated = false)
+                logger.warning(
+                    "Failed to save the logs of ${controller.serialNumber}: ${e.message}"
+                )
+            }
+        }
+    }
+
+    private fun acquireInheritedDeviceLocks(capture: TestExecutionCapture) {
+        val ancestors = ancestorCapturesOf(capture)
+        if (ancestors.isEmpty()) return
+        val inheritedSerials =
+            ancestors.flatMap { ancestor -> deviceLockManager.serialsHeldBy(ancestor) }.distinct()
+        if (inheritedSerials.isEmpty()) return
+        val lease =
+            deviceLockManager.acquireAll(
+                serials = inheritedSerials,
+                owner = capture,
+                ancestorOwners = ancestors,
+                timeoutMs = DeviceSerialLockManager.resolveConfiguredTimeoutMs(suiteProperties()),
+            )
+        capture.addOnClose { lease.close() }
+    }
+
     private fun isPerMethodLifecycle(context: ExtensionContext): Boolean =
         when (context.testInstanceLifecycle?.orElse(null)) {
             TestInstance.Lifecycle.PER_CLASS -> false
@@ -537,47 +789,38 @@ internal constructor(
         val parentClassCapture =
             generateSequence(classContext) { it.parent?.orElse(null) }
                 .firstNotNullOfOrNull(::captureOrNull)
-        val store = classContext.getStore(NAMESPACE)
-        val pendingKey = PendingInstanceCaptureKey(classContext.uniqueId)
+        val threadId = currentThreadId()
+        val pool = pendingCapturePool(classContext, create = true)!!
         if (isFirstControllerParam) {
-            store.remove(pendingKey, PendingInstanceCapture::class.java)?.close()
+            pool.remove(threadId)?.close()
             val adoptedFromOuter =
                 generateSequence(classContext.parent?.orElse(null)) { it.parent?.orElse(null) }
                     .firstNotNullOfOrNull { ancestor ->
-                        ancestor
-                            .getStore(NAMESPACE)
-                            .remove(
-                                PendingInstanceCaptureKey(ancestor.uniqueId),
-                                PendingInstanceCapture::class.java,
-                            )
+                        pendingCapturePool(ancestor, create = false)?.remove(threadId)
                     }
             if (adoptedFromOuter != null) {
                 adoptedFromOuter.capture.testClassName = resolveTestClassName(classContext)
                 adoptedFromOuter.capture.parent = parentClassCapture
                 adoptedFromOuter.capture.includeRawArchives = isIncludeRawArchivesEnabled()
                 bindPendingUnfinalizedClose(classContext, adoptedFromOuter)
-                store.put(pendingKey, adoptedFromOuter)
+                pool.put(threadId, adoptedFromOuter)?.close()
             }
         }
         val pending =
-            store.getOrComputeIfAbsent(
-                pendingKey,
-                {
-                    val created =
-                        TestExecutionCapture(
-                            start = Instant.now(),
-                            isShared = false,
-                            testClassName = resolveTestClassName(classContext),
-                            testMethodName = null,
-                            parent = parentClassCapture,
-                            includeRawArchives = isIncludeRawArchivesEnabled(),
-                        )
-                    PendingInstanceCapture(created).also { createdPending ->
-                        bindPendingUnfinalizedClose(classContext, createdPending)
-                    }
-                },
-                PendingInstanceCapture::class.java,
-            )
+            pool.getOrPut(threadId) {
+                val created =
+                    TestExecutionCapture(
+                        start = Instant.now(),
+                        isShared = false,
+                        testClassName = resolveTestClassName(classContext),
+                        testMethodName = null,
+                        parent = parentClassCapture,
+                        includeRawArchives = isIncludeRawArchivesEnabled(),
+                    )
+                PendingInstanceCapture(created).also { createdPending ->
+                    bindPendingUnfinalizedClose(classContext, createdPending)
+                }
+            }
         ActiveCaptureContext.pushCurrentThread(pending.capture)
         return pending
     }
@@ -607,19 +850,15 @@ internal constructor(
     }
 
     /**
-     * Moves any pending [TestInstance.Lifecycle.PER_METHOD] constructor capture into
-     * [methodContext]'s store.
+     * Moves any pending [TestInstance.Lifecycle.PER_METHOD] constructor capture created on the
+     * current thread into [methodContext]'s store.
      */
     private fun claimPendingInstanceCapture(methodContext: ExtensionContext) {
+        val threadId = currentThreadId()
         val claimed =
             generateSequence(methodContext.parent?.orElse(null)) { it.parent?.orElse(null) }
                 .firstNotNullOfOrNull { ancestor ->
-                    ancestor
-                        .getStore(NAMESPACE)
-                        .remove(
-                            PendingInstanceCaptureKey(ancestor.uniqueId),
-                            PendingInstanceCapture::class.java,
-                        )
+                    pendingCapturePool(ancestor, create = false)?.remove(threadId)
                 }
                 ?.capture ?: return
         claimed.testClassName = resolveTestClassName(methodContext)
@@ -637,15 +876,38 @@ internal constructor(
         methodContext.getStore(NAMESPACE).put(TestCaptureKey(methodContext.uniqueId), claimed)
     }
 
-    private fun evictUnclaimedPendingCapture(classContext: ExtensionContext) {
+    private fun evictUnclaimedPendingCaptureForCurrentThread(classContext: ExtensionContext) {
+        pendingCapturePool(classContext, create = false)?.remove(currentThreadId())?.close()
+    }
+
+    private fun evictAllUnclaimedPendingCaptures(classContext: ExtensionContext) {
         classContext
             .getStore(NAMESPACE)
             .remove(
                 PendingInstanceCaptureKey(classContext.uniqueId),
-                PendingInstanceCapture::class.java,
+                PendingInstanceCapturePool::class.java,
             )
             ?.close()
     }
+
+    private fun pendingCapturePool(
+        classContext: ExtensionContext,
+        create: Boolean,
+    ): PendingInstanceCapturePool? {
+        val store = classContext.getStore(NAMESPACE)
+        val key = PendingInstanceCaptureKey(classContext.uniqueId)
+        return if (create) {
+            store.getOrComputeIfAbsent(
+                key,
+                { PendingInstanceCapturePool() },
+                PendingInstanceCapturePool::class.java,
+            )
+        } else {
+            store.get(key, PendingInstanceCapturePool::class.java)
+        }
+    }
+
+    @Suppress("DEPRECATION") private fun currentThreadId(): Long = Thread.currentThread().id
 
     private fun ensureActiveCapture(
         context: ExtensionContext,
@@ -759,6 +1021,33 @@ internal constructor(
                 var fallbackDir: Path? = null
                 for (controller in controllers) {
                     try {
+                        val preCaptured = capture.preCapturedLogcat(controller.serialNumber)
+                        if (capture.deviceLogsPreCaptured) {
+                            val preCapturedFile = preCaptured?.file
+                            if (preCapturedFile == null || !Files.isRegularFile(preCapturedFile)) {
+                                continue
+                            }
+                        }
+                        fun writeDeviceLogs(dest: Path): Boolean {
+                            val preCapturedFile = preCaptured?.file
+                            if (preCapturedFile != null && Files.isRegularFile(preCapturedFile)) {
+                                Files.copy(
+                                    preCapturedFile,
+                                    dest,
+                                    StandardCopyOption.REPLACE_EXISTING,
+                                )
+                                return preCaptured.truncated
+                            }
+                            return runBlocking {
+                                withTimeout(DEVICE_LOGS_TIMEOUT_MS) {
+                                    controller.saveBoundedDeviceLogs(
+                                        dest,
+                                        window,
+                                        MAX_LOGCAT_BYTES,
+                                    )
+                                }
+                            }
+                        }
                         val fileName = "logcat-${fileSafe(controller.serialNumber)}.txt"
                         var savedPath: Path? = null
                         var logcatTruncated = false
@@ -773,15 +1062,7 @@ internal constructor(
                                         TestExecutionCapture.MEDIA_TYPE_TEXT_UTF8,
                                     ) { path ->
                                         try {
-                                            logcatTruncated = runBlocking {
-                                                withTimeout(DEVICE_LOGS_TIMEOUT_MS) {
-                                                    controller.saveBoundedDeviceLogs(
-                                                        path,
-                                                        window,
-                                                        MAX_LOGCAT_BYTES,
-                                                    )
-                                                }
-                                            }
+                                            logcatTruncated = writeDeviceLogs(path)
                                         } catch (e: Exception) {
                                             deviceReadFailed = true
                                             throw e
@@ -804,15 +1085,7 @@ internal constructor(
                                         )
                                         .also { fallbackDir = it }
                             val fallbackFile = dir.resolve(fileName)
-                            logcatTruncated = runBlocking {
-                                withTimeout(DEVICE_LOGS_TIMEOUT_MS) {
-                                    controller.saveBoundedDeviceLogs(
-                                        fallbackFile,
-                                        window,
-                                        MAX_LOGCAT_BYTES,
-                                    )
-                                }
-                            }
+                            logcatTruncated = writeDeviceLogs(fallbackFile)
                             savedPath = fallbackFile
                             attached = false
                         }
@@ -965,8 +1238,12 @@ internal constructor(
      *   [Device.minApi] above its [Device.maxApi], or a [Device.api] or a system property API level
      *   outside them
      */
-    internal fun deviceRequestsOf(executable: Executable): List<DeviceRequest> =
-        executable.parameters
+    internal fun deviceRequestsOf(
+        executable: Executable,
+        suiteProperties: Properties = Properties(),
+    ): List<DeviceRequest> {
+        val agpSerials = agpSerialIds(suiteProperties)
+        return executable.parameters
             .filter { isController(it) }
             .mapIndexed { index, parameter ->
                 val device = parameter.getAnnotation(Device::class.java)
@@ -1004,13 +1281,18 @@ internal constructor(
                             }
                     }
                 }
+                val resolvedSerial = resolveSerial(device, index, agpSerials)
+                val allowedSerials =
+                    if (resolvedSerial.serialNumber.isEmpty()) agpSerials else emptyList()
                 DeviceRequest(
-                    requestedSerial(device, index),
-                    requestedApi(device, index),
-                    minApi,
-                    maxApi,
+                    serialNumber = resolvedSerial.serialNumber,
+                    api = requestedApi(device, index),
+                    minApi = minApi,
+                    maxApi = maxApi,
+                    allowedSerials = allowedSerials,
                 )
             }
+    }
 
     /**
      * Returns the serial numbers of the [devices] assigned to [requests], in the order of
@@ -1018,16 +1300,25 @@ internal constructor(
      *
      * A request for a serial number gets the device with that serial number. The other requests
      * each get a device of their own when enough devices match them: in order, each takes the first
-     * free device by serial number that matches it, and earlier requests move to other devices that
-     * match them if that frees one for it. A request that can't get a device of its own shares the
-     * first device that matches it.
+     * free device that matches it (ordered by [DeviceRequest.allowedSerials] when set, otherwise by
+     * serial number), and earlier requests move to other devices that match them if that frees one
+     * for it. A request that can't get a device of its own shares the first device that matches it.
      */
     internal fun assignDevices(
         requests: List<DeviceRequest>,
         devices: List<OnlineDevice>,
     ): List<String?> {
         val sortedDevices = devices.sortedBy { it.serialNumber }
-        val matching = requests.map { request -> sortedDevices.filter { request.matches(it) } }
+        val matching = requests.map { request ->
+            if (request.allowedSerials.isNotEmpty()) {
+                val order = request.allowedSerials.withIndex().associate { (i, s) -> s to i }
+                sortedDevices
+                    .filter { request.matches(it) }
+                    .sortedBy { order[it.serialNumber] ?: Int.MAX_VALUE }
+            } else {
+                sortedDevices.filter { request.matches(it) }
+            }
+        }
         val bound = requests.map { it.serialNumber }.filterTo(HashSet()) { it.isNotEmpty() }
         val owners = HashMap<String, Int>()
 
@@ -1060,6 +1351,16 @@ internal constructor(
     }
 
     /**
+     * Returns the failure message when no online devices are connected, listing any
+     * [unavailableDevices] (such as unauthorized or offline devices) with a hint.
+     */
+    internal fun noOnlineDevicesMessage(
+        unavailableDevices: List<UnavailableDevice> = emptyList()
+    ): String =
+        "No online Android devices or emulators were detected via ADB." +
+            formatUnavailableDevicesSuffix(unavailableDevices)
+
+    /**
      * Returns the failure message for a controller parameter with the role [role] whose [request]
      * no online device of [devices] matches.
      */
@@ -1067,39 +1368,102 @@ internal constructor(
         request: DeviceRequest,
         role: String,
         devices: List<OnlineDevice>,
+        unavailableDevices: List<UnavailableDevice> = emptyList(),
+        serialSource: String = "",
     ): String {
         val available = devices.joinToString(", ") { "${it.serialNumber} (API ${it.api})" }
         val range =
             (if (request.minApi != 0) ", minApi=${request.minApi}" else "") +
                 (if (request.maxApi != Int.MAX_VALUE) ", maxApi=${request.maxApi}" else "")
+        val allowed =
+            if (request.serialNumber.isEmpty() && request.allowedSerials.isNotEmpty()) {
+                ", AllowedSerials=[${request.allowedSerials.joinToString(", ")}]"
+            } else {
+                ""
+            }
+        val serialHint =
+            if (
+                serialSource == SOURCE_ANNOTATION_SERIAL &&
+                    request.serialNumber.isNotEmpty() &&
+                    devices.none { it.serialNumber == request.serialNumber }
+            ) {
+                " (not connected and not bound via $PROP_DEVICE_SERIAL_PREFIX${request.serialNumber})"
+            } else {
+                ""
+            }
         return "Could not find any online devices matching requirements: " +
-            "API=${request.api}$range, Serial='${request.serialNumber}'" +
+            "API=${request.api}$range, Serial='${request.serialNumber}'$serialHint$allowed" +
             (if (role.isNotEmpty()) " (role '$role')" else "") +
-            ". Available devices: [$available]"
+            ". Available devices: [$available]" +
+            formatUnavailableDevicesSuffix(unavailableDevices)
+    }
+
+    private fun formatUnavailableDevicesSuffix(
+        unavailableDevices: List<UnavailableDevice>
+    ): String {
+        if (unavailableDevices.isEmpty()) return ""
+        val listed = unavailableDevices.joinToString(", ") { "${it.serialNumber} (${it.state})" }
+        return " Non-online devices: [$listed]. Accept the USB debugging prompt for unauthorized " +
+            "devices or reconnect/restart offline devices."
     }
 
     /**
      * Returns the serial number of the device that the controller parameter at [deviceIndex] with
      * the annotation [device] asks for, or "" for any device.
      *
-     * In order of precedence, that is the serial number that `androidx.test.backup.device.serial.`
-     * followed by the role of [device], or by its [Device.serial], binds it to; the one at
-     * [deviceIndex] in `androidx.test.backup.device.serials`; the one in
-     * `androidx.test.backup.device.serial`; and the [Device.serial] of [device].
+     * In order of precedence:
+     * 1. `androidx.test.backup.device.serial.<role>`
+     * 2. `androidx.test.backup.device.serial.<name>` for `@Device(serial = "<name>")`
+     * 3. `@Device(serial = ...)` (never falls through silently if unbound and disconnected)
+     * 4. `androidx.test.backup.device.serials[deviceIndex]`
+     * 5. `androidx.test.backup.device.serial`
      */
-    internal fun requestedSerial(device: Device?, deviceIndex: Int): String {
+    internal fun requestedSerial(device: Device?, deviceIndex: Int): String =
+        resolveSerial(device, deviceIndex).serialNumber
+
+    /**
+     * Resolves the serial number and its precedence source for the controller parameter at
+     * [deviceIndex] with [device] and optional [agpSerialIds] from test suite properties.
+     */
+    internal fun resolveSerial(
+        device: Device?,
+        deviceIndex: Int,
+        agpSerialIds: List<String> = emptyList(),
+    ): SerialResolution {
+        val role = device?.role.orEmpty()
+        if (role.isNotEmpty()) {
+            val key = "$PROP_DEVICE_SERIAL_PREFIX$role"
+            val bound = System.getProperty(key)
+            if (!bound.isNullOrEmpty()) return SerialResolution(bound, key)
+        }
         val annotationSerial = device?.serial.orEmpty()
-        for (name in listOf(device?.role.orEmpty(), annotationSerial)) {
-            if (name.isEmpty()) continue
-            val bound = System.getProperty("$PROP_DEVICE_SERIAL_PREFIX$name")
-            if (!bound.isNullOrEmpty()) return bound
+        if (annotationSerial.isNotEmpty()) {
+            val key = "$PROP_DEVICE_SERIAL_PREFIX$annotationSerial"
+            val bound = System.getProperty(key)
+            if (!bound.isNullOrEmpty()) return SerialResolution(bound, key)
+            return SerialResolution(annotationSerial, SOURCE_ANNOTATION_SERIAL)
         }
         val serials = listProperty(PROP_DEVICE_SERIALS)
-        if (deviceIndex < serials.size) return serials[deviceIndex]
+        if (deviceIndex < serials.size) {
+            return SerialResolution(serials[deviceIndex], "$PROP_DEVICE_SERIALS[$deviceIndex]")
+        }
         val global = System.getProperty(PROP_DEVICE_SERIAL)
-        if (!global.isNullOrEmpty()) return global
-        return annotationSerial
+        if (!global.isNullOrEmpty()) {
+            return SerialResolution(global, PROP_DEVICE_SERIAL)
+        }
+        if (agpSerialIds.isNotEmpty()) {
+            return SerialResolution("", PROP_AGP_SERIAL_IDS)
+        }
+        return SerialResolution("", SOURCE_AUTOMATIC)
     }
+
+    /** Returns the trimmed, non-empty serial numbers from AGP's suite properties. */
+    internal fun agpSerialIds(suiteProperties: Properties): List<String> =
+        BackupReportKeys.readProperty(suiteProperties, PROP_AGP_SERIAL_IDS)
+            .orEmpty()
+            .split(",")
+            .map { it.trim() }
+            .filter { it.isNotEmpty() }
 
     /**
      * Returns the API level of the device that the controller parameter at [deviceIndex] with the
@@ -1293,8 +1657,64 @@ internal constructor(
         val capture: TestExecutionCapture,
         var failure: Throwable? = null,
     ) : CloseableResource, AutoCloseable {
+        private val lock = Any()
+        private val leases = ArrayList<DeviceSerialLockManager.LockLease>()
+
+        fun addLease(lease: DeviceSerialLockManager.LockLease) {
+            synchronized(lock) { leases += lease }
+        }
+
+        fun releaseLeases() {
+            val toRelease =
+                synchronized(lock) {
+                    val snapshot = ArrayList(leases)
+                    leases.clear()
+                    snapshot
+                }
+            for (lease in toRelease.asReversed()) {
+                lease.close()
+            }
+        }
+
         override fun close() {
-            capture.close()
+            try {
+                capture.close()
+            } finally {
+                releaseLeases()
+            }
+        }
+    }
+
+    /**
+     * Thread-keyed pool of unclaimed [TestInstance.Lifecycle.PER_METHOD] constructor captures on
+     * one class context so parallel test threads cannot evict each other's captures or device
+     * locks, while store close still releases any orphaned entries.
+     */
+    private class PendingInstanceCapturePool : CloseableResource, AutoCloseable {
+        private val lock = Any()
+        private val byThreadId = HashMap<Long, PendingInstanceCapture>()
+
+        fun getOrPut(
+            threadId: Long,
+            creator: () -> PendingInstanceCapture,
+        ): PendingInstanceCapture = synchronized(lock) { byThreadId.getOrPut(threadId, creator) }
+
+        fun put(threadId: Long, pending: PendingInstanceCapture): PendingInstanceCapture? =
+            synchronized(lock) { byThreadId.put(threadId, pending) }
+
+        fun remove(threadId: Long): PendingInstanceCapture? =
+            synchronized(lock) { byThreadId.remove(threadId) }
+
+        override fun close() {
+            val remaining =
+                synchronized(lock) {
+                    val snapshot = ArrayList(byThreadId.values)
+                    byThreadId.clear()
+                    snapshot
+                }
+            for (pending in remaining) {
+                pending.close()
+            }
         }
     }
 
@@ -1337,24 +1757,376 @@ internal constructor(
 
     /**
      * The device that a [BackupRestoreController] parameter asks for: the one with [serialNumber],
-     * or any device for "", which runs API level [api], or any API level for 0, and an API level
-     * from [minApi] to [maxApi].
+     * or any device in [allowedSerials] (or any device when empty) for "", which runs API level
+     * [api], or any API level for 0, and an API level from [minApi] to [maxApi].
      */
     internal data class DeviceRequest(
         val serialNumber: String,
         val api: Int,
         val minApi: Int = 0,
         val maxApi: Int = Int.MAX_VALUE,
+        val allowedSerials: List<String> = emptyList(),
     ) {
+        /** Returns whether [serial] satisfies this request's serial and allowlist constraints. */
+        fun matchesSerial(serial: String): Boolean =
+            (serialNumber.isEmpty() || serial == serialNumber) &&
+                (allowedSerials.isEmpty() || serial in allowedSerials)
+
         /** Returns whether [device] is a device that this request asks for. */
         fun matches(device: OnlineDevice): Boolean =
-            (serialNumber.isEmpty() || device.serialNumber == serialNumber) &&
+            matchesSerial(device.serialNumber) &&
                 (api == 0 || device.api == api) &&
                 device.api in minApi..maxApi
     }
 
+    /** Resolved serial number (or "" for pool assignment) together with its precedence source. */
+    internal data class SerialResolution(val serialNumber: String, val source: String)
+
     /** An online device with [serialNumber], which runs API level [api]. */
     internal data class OnlineDevice(val serialNumber: String, val api: Int)
+
+    /** A connected non-online device (such as unauthorized or offline) reported by ADB. */
+    internal data class UnavailableDevice(val serialNumber: String, val state: String)
+
+    /**
+     * Serializes concurrent test executions in the same JVM that target the same Android device
+     * serial number.
+     *
+     * Detects cross-call hold-and-wait deadlock cycles immediately via the wait-for graph of owner
+     * frames. When no explicit timeout is configured via [PROP_DEVICE_LOCK_TIMEOUT_MS], waits
+     * behind class-scoped (`isShared`) holders do not time out at [defaultTimeoutMs] so long
+     * `PER_CLASS` suites do not spuriously fail waiting classes.
+     */
+    internal class DeviceSerialLockManager(
+        private val defaultTimeoutMs: Long = DEFAULT_TIMEOUT_MS
+    ) {
+        internal class LockLease(
+            val serials: List<String>,
+            private val releaseAction: () -> Unit,
+        ) : AutoCloseable {
+            private val released = AtomicBoolean(false)
+
+            override fun close() {
+                if (released.compareAndSet(false, true)) {
+                    releaseAction()
+                }
+            }
+        }
+
+        private class OwnerFrame(val owner: Any, var count: Int)
+
+        private class WaitEntry(
+            val owner: Any,
+            val requestedSerials: List<String>,
+            val ancestorOwners: Set<Any>,
+        )
+
+        private val guard = ReentrantLock(true)
+        private val released = guard.newCondition()
+        private val locks = HashMap<String, ArrayList<OwnerFrame>>()
+        private val activeWaiters = ArrayList<WaitEntry>()
+
+        /**
+         * Atomically acquires exclusive ownership of all [serials] for [owner].
+         *
+         * Reentrant when the top owner of a serial is [owner] itself or an ancestor capture in
+         * [ancestorOwners]. Fails immediately on wait-for cycles. When [timeoutMs] is non-null, it
+         * bounds the wait unconditionally; when `null`, [defaultTimeoutMs] bounds waits behind
+         * method-level holders while waits behind class-scoped (`isShared`) holders wait without
+         * timing out.
+         */
+        fun acquireAll(
+            serials: Collection<String>,
+            owner: Any,
+            ancestorOwners: Set<Any> = emptySet(),
+            timeoutMs: Long? = resolveConfiguredTimeoutMs(),
+        ): LockLease {
+            if (timeoutMs != null) {
+                require(timeoutMs > 0L) { "timeoutMs must be positive: $timeoutMs" }
+            }
+            val ordered = serials.filter { it.isNotEmpty() }.distinct().sorted()
+            if (ordered.isEmpty()) return LockLease(emptyList()) {}
+            val effectiveTimeoutMs = timeoutMs ?: defaultTimeoutMs
+            var remainingNanos = TimeUnit.MILLISECONDS.toNanos(effectiveTimeoutMs)
+            guard.lock()
+            try {
+                if (ordered.any { serial -> !canAcquireLocked(serial, owner, ancestorOwners) }) {
+                    val waitEntry = WaitEntry(owner, ordered, ancestorOwners)
+                    activeWaiters.add(waitEntry)
+                    try {
+                        while (
+                            ordered.any { serial ->
+                                !canAcquireLocked(serial, owner, ancestorOwners)
+                            }
+                        ) {
+                            findDeadlockCycleLocked(owner)?.let { cycle ->
+                                throw IllegalStateException(
+                                    "Deadlock detected while waiting for device lock " +
+                                        "(requested by $owner): $cycle. Avoid combining " +
+                                        "different device serials across class/constructor and " +
+                                        "method injection in opposing orders across parallel tests."
+                                )
+                            }
+                            val unboundedClassWait =
+                                timeoutMs == null &&
+                                    isBlockedByClassHolderLocked(ordered, owner, ancestorOwners)
+                            if (!unboundedClassWait && remainingNanos <= 0L) {
+                                val blocked = ordered.mapNotNull { serial ->
+                                    if (canAcquireLocked(serial, owner, ancestorOwners)) {
+                                        null
+                                    } else {
+                                        val holder = locks[serial]?.lastOrNull()?.owner ?: "unknown"
+                                        "$serial (held by $holder)"
+                                    }
+                                }
+                                throw IllegalStateException(
+                                    "Timed out after ${effectiveTimeoutMs}ms waiting for device " +
+                                        "lock on ${blocked.joinToString(", ")} " +
+                                        "(requested by $owner). Increase " +
+                                        "$PROP_DEVICE_LOCK_TIMEOUT_MS if the holding test needs " +
+                                        "more time."
+                                )
+                            }
+                            try {
+                                if (unboundedClassWait) {
+                                    released.await()
+                                } else {
+                                    remainingNanos = released.awaitNanos(remainingNanos)
+                                }
+                            } catch (e: InterruptedException) {
+                                Thread.currentThread().interrupt()
+                                throw IllegalStateException(
+                                    "Interrupted while waiting for device lock on " +
+                                        ordered.joinToString(),
+                                    e,
+                                )
+                            }
+                        }
+                    } finally {
+                        activeWaiters.remove(waitEntry)
+                    }
+                }
+                acquireLocked(ordered, owner)
+            } finally {
+                guard.unlock()
+            }
+            return LockLease(ordered) {
+                guard.lock()
+                try {
+                    releaseLocked(ordered, owner)
+                } finally {
+                    guard.unlock()
+                }
+            }
+        }
+
+        /**
+         * Attempts to atomically acquire exclusive ownership of all [serials] for [owner] without
+         * waiting, returning the [LockLease] or `null` if any serial is held by another owner.
+         */
+        fun tryAcquireAll(
+            serials: Collection<String>,
+            owner: Any,
+            ancestorOwners: Set<Any> = emptySet(),
+        ): LockLease? {
+            val ordered = serials.filter { it.isNotEmpty() }.distinct().sorted()
+            if (ordered.isEmpty()) return LockLease(emptyList()) {}
+            guard.lock()
+            try {
+                if (ordered.any { serial -> !canAcquireLocked(serial, owner, ancestorOwners) }) {
+                    return null
+                }
+                acquireLocked(ordered, owner)
+            } finally {
+                guard.unlock()
+            }
+            return LockLease(ordered) {
+                guard.lock()
+                try {
+                    releaseLocked(ordered, owner)
+                } finally {
+                    guard.unlock()
+                }
+            }
+        }
+
+        /** Returns the serial numbers from [serials] that [owner] can currently acquire. */
+        fun availableSerials(
+            serials: Collection<String>,
+            owner: Any,
+            ancestorOwners: Set<Any> = emptySet(),
+        ): Set<String> {
+            guard.lock()
+            try {
+                return serials
+                    .filter { it.isNotEmpty() && canAcquireLocked(it, owner, ancestorOwners) }
+                    .toSet()
+            } finally {
+                guard.unlock()
+            }
+        }
+
+        /** Returns the sorted serial numbers currently held by [owner]. */
+        fun serialsHeldBy(owner: Any): List<String> {
+            guard.lock()
+            try {
+                return locks.entries
+                    .filter { (_, stack) -> stack.any { it.owner === owner } }
+                    .map { it.key }
+                    .sorted()
+            } finally {
+                guard.unlock()
+            }
+        }
+
+        /** Returns whether any owner currently holds a lock on [serial]. */
+        @VisibleForTesting
+        internal fun isLocked(serial: String): Boolean {
+            guard.lock()
+            try {
+                return !locks[serial].isNullOrEmpty()
+            } finally {
+                guard.unlock()
+            }
+        }
+
+        private fun acquireLocked(ordered: List<String>, owner: Any) {
+            for (serial in ordered) {
+                val stack = locks.getOrPut(serial) { ArrayList() }
+                val top = stack.lastOrNull()
+                if (top != null && top.owner === owner) {
+                    top.count++
+                } else {
+                    stack.add(OwnerFrame(owner, 1))
+                }
+            }
+        }
+
+        private fun canAcquireLocked(
+            serial: String,
+            owner: Any,
+            ancestorOwners: Set<Any>,
+        ): Boolean {
+            val top = locks[serial]?.lastOrNull() ?: return true
+            return top.owner === owner || ancestorOwners.any { it === top.owner }
+        }
+
+        private fun isBlockedByClassHolderLocked(
+            ordered: List<String>,
+            owner: Any,
+            ancestorOwners: Set<Any>,
+        ): Boolean = ordered.any { serial ->
+            !canAcquireLocked(serial, owner, ancestorOwners) &&
+                locks[serial].orEmpty().any { frame ->
+                    frame.owner !== owner &&
+                        ancestorOwners.none { it === frame.owner } &&
+                        (frame.owner as? TestExecutionCapture)?.isShared == true
+                }
+        }
+
+        private fun findDeadlockCycleLocked(startOwner: Any): String? {
+            val visited = IdentityHashMap<Any, Boolean>()
+            val path = ArrayList<Pair<String, Any>>()
+
+            fun outgoingEdges(current: Any): List<Pair<String, Any>> {
+                val edges = ArrayList<Pair<String, Any>>()
+                for (wait in activeWaiters) {
+                    if (wait.owner === current) {
+                        for (serial in wait.requestedSerials) {
+                            if (canAcquireLocked(serial, wait.owner, wait.ancestorOwners)) continue
+                            val stack = locks[serial] ?: continue
+                            for (frame in stack.asReversed()) {
+                                if (
+                                    frame.owner !== wait.owner &&
+                                        wait.ancestorOwners.none { it === frame.owner }
+                                ) {
+                                    edges.add(serial to frame.owner)
+                                }
+                            }
+                        }
+                    } else if (wait.ancestorOwners.any { it === current }) {
+                        // An enclosing class capture cannot release its locks until blocked child
+                        // executions complete.
+                        edges.add("enclosing" to wait.owner)
+                    }
+                }
+                return edges
+            }
+
+            fun dfs(current: Any): Boolean {
+                for ((label, next) in outgoingEdges(current)) {
+                    if (next === startOwner) {
+                        path.add(label to next)
+                        return true
+                    }
+                    if (visited.put(next, true) == null) {
+                        path.add(label to next)
+                        if (dfs(next)) return true
+                        path.removeAt(path.lastIndex)
+                    }
+                }
+                return false
+            }
+
+            if (!dfs(startOwner)) return null
+            return buildString {
+                append(startOwner)
+                for ((label, node) in path) {
+                    append(" --(").append(label).append(")--> ").append(node)
+                }
+            }
+        }
+
+        private fun releaseLocked(serials: Collection<String>, owner: Any) {
+            var anyChanged = false
+            for (serial in serials) {
+                val stack = locks[serial] ?: continue
+                val idx = stack.indexOfLast { it.owner === owner }
+                if (idx >= 0) {
+                    val frame = stack[idx]
+                    frame.count--
+                    if (frame.count <= 0) {
+                        stack.removeAt(idx)
+                    }
+                    if (stack.isEmpty()) {
+                        locks.remove(serial)
+                    }
+                    anyChanged = true
+                }
+            }
+            if (anyChanged) {
+                released.signalAll()
+            }
+        }
+
+        companion object {
+            /** System or suite property overriding the device lock wait timeout in milliseconds. */
+            const val PROP_DEVICE_LOCK_TIMEOUT_MS = "androidx.test.backup.device.lock.timeoutMs"
+
+            /** Default maximum wait for a method-level device lock (10 minutes). */
+            const val DEFAULT_TIMEOUT_MS = 600_000L
+
+            private val logger = Logger.getLogger(DeviceSerialLockManager::class.java.name)
+
+            internal fun resolveConfiguredTimeoutMs(suiteProperties: Properties? = null): Long? {
+                val raw =
+                    BackupReportKeys.readProperty(suiteProperties, PROP_DEVICE_LOCK_TIMEOUT_MS)
+                        ?.trim() ?: return null
+                val parsed = raw.toLongOrNull()
+                if (parsed != null && parsed > 0L) {
+                    return parsed
+                }
+                logger.warning(
+                    "Ignoring invalid $PROP_DEVICE_LOCK_TIMEOUT_MS value '$raw'; " +
+                        "using default ${DEFAULT_TIMEOUT_MS}ms."
+                )
+                return null
+            }
+
+            internal fun resolveTimeoutMs(suiteProperties: Properties? = null): Long =
+                resolveConfiguredTimeoutMs(suiteProperties) ?: DEFAULT_TIMEOUT_MS
+        }
+    }
 
     /** Configuration constants and system property keys for device resolution and setup. */
     private companion object {
@@ -1396,6 +2168,15 @@ internal constructor(
         private const val PROP_TESTED_APPLICATION_ID =
             "com.android.junit.engine.tested.application.id"
 
+        /** Test suite input with the comma-separated serial numbers selected by AGP. */
+        private const val PROP_AGP_SERIAL_IDS = "com.android.junit.engine.serial.ids"
+
+        /** Resolution source label for a literal `@Device(serial = ...)` annotation. */
+        private const val SOURCE_ANNOTATION_SERIAL = "@Device(serial)"
+
+        /** Resolution source label for automatic device selection. */
+        private const val SOURCE_AUTOMATIC = "automatic"
+
         /** Test suite input with the APK files of the tested app. */
         private const val PROP_TESTED_APKS = "com.android.agp.test.TESTED_APKS"
 
@@ -1409,6 +2190,8 @@ internal constructor(
         private const val MIN_REQUIRED_API = 31
 
         private val fallbackLogCounter = AtomicLong()
+
+        private val sharedDeviceLockManager = DeviceSerialLockManager()
 
         /**
          * Returns whether [parameter] is a [BackupRestoreController], which this extension

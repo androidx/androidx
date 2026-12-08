@@ -17,16 +17,36 @@
 package androidx.test.backup.host
 
 import androidx.test.backup.host.BackupRestoreExtension.DeviceRequest
+import androidx.test.backup.host.BackupRestoreExtension.DeviceSerialLockManager
 import androidx.test.backup.host.BackupRestoreExtension.OnlineDevice
+import androidx.test.backup.host.BackupRestoreExtension.UnavailableDevice
 import com.android.adblib.AdbSession
+import com.android.adblib.ConnectedDevice
+import com.android.adblib.ConnectedDeviceList
+import com.android.adblib.ConnectedDevicesTracker
+import com.android.adblib.DeviceInfo
+import com.android.adblib.DeviceState
+import com.android.adblib.StateFlowStatus
+import com.android.adblib.connectedDevicesTracker
 import java.io.File
 import java.io.IOException
 import java.lang.reflect.Method
 import java.nio.file.Files
 import java.nio.file.Path
+import java.time.Instant
 import java.util.Optional
 import java.util.Properties
+import java.util.concurrent.Callable
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.CyclicBarrier
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicInteger
 import java.util.function.Function
+import java.util.logging.Handler
+import java.util.logging.Level
+import java.util.logging.LogRecord
+import java.util.logging.Logger
 import kotlin.test.assertContains
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -36,6 +56,7 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertSame
 import kotlin.test.assertTrue
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Rule
@@ -98,6 +119,14 @@ class BackupRestoreExtensionTest {
 
     @Suppress("UNUSED_PARAMETER")
     private fun negativeApiMethod(@Device(minApi = -1) device: BackupRestoreController) {}
+
+    @Suppress("UNUSED_PARAMETER")
+    private fun explicitSerialMethod(
+        @Device(serial = "emulator-5560") device: BackupRestoreController
+    ) {}
+
+    @Suppress("UNUSED_PARAMETER")
+    private fun singleSourceRoleMethod(@Device(role = "source") source: BackupRestoreController) {}
 
     @Isolation(IsolationPolicy.MANUAL) private fun manuallyIsolatedMethod() {}
 
@@ -462,6 +491,171 @@ class BackupRestoreExtensionTest {
         }
 
     @Test
+    fun explicitAnnotationSerialTakesPrecedenceOverPositionalAndGlobalProperties() =
+        withDeviceProperties(
+            "${SERIAL_PROPERTY}s" to "emulator-5554,emulator-5556",
+            SERIAL_PROPERTY to "emulator-5558",
+        ) {
+            val extension = BackupRestoreExtension()
+
+            val literal = extension.resolveSerial(Device(serial = "emulator-5560"), 0)
+            assertEquals("emulator-5560", literal.serialNumber)
+            assertEquals("@Device(serial)", literal.source)
+
+            val positional = extension.resolveSerial(Device(role = "source"), 0)
+            assertEquals("emulator-5554", positional.serialNumber)
+            assertEquals("${SERIAL_PROPERTY}s[0]", positional.source)
+
+            val global = extension.resolveSerial(Device(role = "extra"), 2)
+            assertEquals("emulator-5558", global.serialNumber)
+            assertEquals(SERIAL_PROPERTY, global.source)
+        }
+
+    @Test
+    fun resolutionSourceReflectsAllSevenPrecedenceLevels() =
+        withDeviceProperties(
+            "$SERIAL_PROPERTY.source" to "emulator-5562",
+            "$SERIAL_PROPERTY.primary" to "emulator-5560",
+            "${SERIAL_PROPERTY}s" to "emulator-5554",
+            SERIAL_PROPERTY to "emulator-5556",
+        ) {
+            val extension = BackupRestoreExtension()
+            val agp = listOf("emulator-5558")
+
+            assertEquals(
+                "emulator-5562" to "$SERIAL_PROPERTY.source",
+                extension.resolveSerial(Device(role = "source", serial = "primary"), 0, agp).let {
+                    it.serialNumber to it.source
+                },
+            )
+            assertEquals(
+                "emulator-5560" to "$SERIAL_PROPERTY.primary",
+                extension.resolveSerial(Device(serial = "primary"), 0, agp).let {
+                    it.serialNumber to it.source
+                },
+            )
+            assertEquals(
+                "emulator-5564" to "@Device(serial)",
+                extension.resolveSerial(Device(serial = "emulator-5564"), 0, agp).let {
+                    it.serialNumber to it.source
+                },
+            )
+            assertEquals(
+                "emulator-5554" to "${SERIAL_PROPERTY}s[0]",
+                extension.resolveSerial(null, 0, agp).let { it.serialNumber to it.source },
+            )
+            assertEquals(
+                "emulator-5556" to SERIAL_PROPERTY,
+                extension.resolveSerial(null, 1, agp).let { it.serialNumber to it.source },
+            )
+        }
+
+    @Test
+    fun agpSuitePropertySerialIdsSelectsAmongAgpDevicesWhenNoDeviceSerialPropertyIsSet() =
+        withDeviceProperties {
+            val extension = BackupRestoreExtension()
+            val suiteFile = suitePropertiesFile(AGP_SERIAL_IDS to "$SERIAL_2,$SERIAL_1")
+            val suiteProps = extension.suiteProperties(suiteFile.path)
+
+            assertEquals(listOf(SERIAL_2, SERIAL_1), extension.agpSerialIds(suiteProps))
+
+            val singleAgpProps = Properties().apply { setProperty(AGP_SERIAL_IDS, SERIAL_2) }
+            val singleMethod = controllerMethod("apiRangeMethod", 2)
+            val requests = extension.deviceRequestsOf(singleMethod, suiteProps)
+            // Respects API filters within the AGP serial pool.
+            assertEquals(
+                listOf(SERIAL_1, SERIAL_2),
+                extension.assignDevices(
+                    requests,
+                    listOf(
+                        OnlineDevice(SERIAL_1, 35),
+                        OnlineDevice(SERIAL_2, 33),
+                        OnlineDevice("emulator-5558", 35),
+                    ),
+                ),
+            )
+            // Preserves AGP list order when two devices match equally, never escaping to unselected
+            // devices.
+            val unannotated =
+                extension.deviceRequestsOf(
+                    BackupRestoreExtensionTest::class
+                        .java
+                        .getDeclaredMethod(
+                            "migrationMethod",
+                            BackupRestoreController::class.java,
+                            Path::class.java,
+                            BackupRestoreController::class.java,
+                        ),
+                    suiteProps,
+                )
+            assertEquals(
+                listOf(SERIAL_2, SERIAL_1),
+                extension.assignDevices(
+                    unannotated,
+                    listOf(
+                        OnlineDevice("emulator-5550", 34),
+                        OnlineDevice(SERIAL_1, 34),
+                        OnlineDevice(SERIAL_2, 34),
+                    ),
+                ),
+            )
+            // Single AGP serial restricts all unbound parameters to that serial.
+            val singleRequests =
+                extension.deviceRequestsOf(
+                    BackupRestoreExtensionTest::class
+                        .java
+                        .getDeclaredMethod(
+                            "migrationMethod",
+                            BackupRestoreController::class.java,
+                            Path::class.java,
+                            BackupRestoreController::class.java,
+                        ),
+                    singleAgpProps,
+                )
+            assertEquals(
+                listOf(SERIAL_2, SERIAL_2),
+                extension.assignDevices(
+                    singleRequests,
+                    listOf(OnlineDevice(SERIAL_1, 34), OnlineDevice(SERIAL_2, 34)),
+                ),
+            )
+            // Offline/missing AGP serial fails rather than escaping to an unselected online device.
+            val missingAgpProps =
+                Properties().apply { setProperty(AGP_SERIAL_IDS, "emulator-5599") }
+            val missingRequests =
+                extension.deviceRequestsOf(
+                    controllerMethod("singleSourceRoleMethod", 1),
+                    missingAgpProps,
+                )
+            assertEquals(
+                listOf(null),
+                extension.assignDevices(missingRequests, listOf(OnlineDevice(SERIAL_1, 34))),
+            )
+        }
+
+    @Test
+    fun deviceSerialPropertyOverridesAgpSuitePropertySerialIds() =
+        withDeviceProperties(SERIAL_PROPERTY to SERIAL_1) {
+            val extension = BackupRestoreExtension()
+            val suiteProps =
+                extension.suiteProperties(suitePropertiesFile(AGP_SERIAL_IDS to SERIAL_2).path)
+            val requests =
+                extension.deviceRequestsOf(
+                    controllerMethod("singleSourceRoleMethod", 1),
+                    suiteProps,
+                )
+
+            assertEquals(listOf(DeviceRequest(SERIAL_1, 0)), requests)
+            assertEquals(
+                listOf(SERIAL_1),
+                extension.assignDevices(
+                    requests,
+                    listOf(OnlineDevice(SERIAL_1, 34), OnlineDevice(SERIAL_2, 34)),
+                ),
+            )
+        }
+
+    @Test
     fun theApiLevelsAreAssignedInTheOrderOfTheParameters() =
         withDeviceProperties("$DEVICE_PROPERTY.apis" to "34,35") {
             val extension = BackupRestoreExtension()
@@ -588,6 +782,34 @@ class BackupRestoreExtensionTest {
                 "Available devices: [emulator-5554 (API 34), emulator-5556 (API 33)]",
             extension.noMatchingDeviceMessage(DeviceRequest("", 0, 35, 36), "", devices),
         )
+    }
+
+    @Test
+    fun noOnlineAndNoMatchingMessagesListUnauthorizedAndOfflineDevicesWithHint() {
+        val extension = BackupRestoreExtension()
+        val unavailable =
+            listOf(
+                UnavailableDevice("emulator-5558", "unauthorized"),
+                UnavailableDevice("emulator-5560", "offline"),
+            )
+
+        val noOnline = extension.noOnlineDevicesMessage(unavailable)
+        assertContains(noOnline, "emulator-5558 (unauthorized)")
+        assertContains(noOnline, "emulator-5560 (offline)")
+        assertContains(noOnline, "USB debugging")
+
+        val noMatch =
+            extension.noMatchingDeviceMessage(
+                request = DeviceRequest("emulator-5558", 0),
+                role = "target",
+                devices = listOf(OnlineDevice(SERIAL_1, 34)),
+                unavailableDevices = unavailable,
+                serialSource = "@Device(serial)",
+            )
+        assertContains(noMatch, "Serial='emulator-5558'")
+        assertContains(noMatch, "androidx.test.backup.device.serial.emulator-5558")
+        assertContains(noMatch, "emulator-5558 (unauthorized)")
+        assertContains(noMatch, "emulator-5560 (offline)")
     }
 
     @Test
@@ -1317,6 +1539,1189 @@ class BackupRestoreExtensionTest {
     }
 
     @Test
+    fun resolveParameterFailsOnUnboundDisconnectedAnnotationSerialInsteadOfFallingThrough() =
+        withDeviceProperties("${SERIAL_PROPERTY}s" to FAKE_SERIAL) {
+            device.stubOnlineDevices(FAKE_SERIAL to 34)
+            val published = LinkedHashMap<String, String>()
+            val extension = BackupRestoreExtension({ device.session }, adbTimeoutMs = 50L)
+            val testClass = childContext(context, CLASS_ID)
+            val test =
+                createChildContext(
+                    parent = testClass,
+                    uniqueId = TEST_ID,
+                    stores = stores,
+                    reportSink = published,
+                    testClass = AutomaticallyIsolatedConfiguredClass::class.java,
+                )
+            val method = controllerMethod("explicitSerialMethod", 1)
+            extension.beforeAll(testClass)
+            extension.beforeEach(test)
+
+            val err =
+                assertFailsWith<IllegalStateException> {
+                    extension.resolveParameter(parameterContext(method, 0), test)
+                }
+
+            assertEquals(
+                BackupErrorCode.NO_MATCHING_DEVICE.name,
+                published[BackupReportKeys.ERROR_CODE],
+            )
+            assertContains(err.message.orEmpty(), "Serial='emulator-5560'")
+            assertContains(
+                err.message.orEmpty(),
+                "androidx.test.backup.device.serial.emulator-5560",
+            )
+            extension.afterEach(test)
+            extension.afterAll(testClass)
+        }
+
+    @Test
+    fun resolveParameterReportsNonOnlineDevicesWhenNoOnlineDeviceIsDetected() =
+        withDeviceProperties {
+            stubConnectedDevicesWithStates(
+                device.session,
+                "emulator-5554" to DeviceState.UNAUTHORIZED,
+                "emulator-5556" to DeviceState.OFFLINE,
+            )
+            val published = LinkedHashMap<String, String>()
+            val extension = BackupRestoreExtension({ device.session }, adbTimeoutMs = 50L)
+            val testClass = childContext(context, CLASS_ID)
+            val test =
+                createChildContext(
+                    parent = testClass,
+                    uniqueId = TEST_ID,
+                    stores = stores,
+                    reportSink = published,
+                    testClass = AutomaticallyIsolatedConfiguredClass::class.java,
+                )
+            val method = controllerMethod("singleSourceRoleMethod", 1)
+            extension.beforeAll(testClass)
+            extension.beforeEach(test)
+
+            val err =
+                assertFailsWith<IllegalStateException> {
+                    extension.resolveParameter(parameterContext(method, 0), test)
+                }
+
+            assertEquals(
+                BackupErrorCode.NO_ONLINE_DEVICE.name,
+                published[BackupReportKeys.ERROR_CODE],
+            )
+            assertContains(err.message.orEmpty(), "emulator-5554 (unauthorized)")
+            assertContains(err.message.orEmpty(), "emulator-5556 (offline)")
+            extension.afterEach(test)
+            extension.afterAll(testClass)
+        }
+
+    @Test
+    fun resolveParameterUsesAgpSuitePropertySerialIdsEndToEndAndLogsSource() =
+        withSuiteSink { sink ->
+            val targetDevice = FakeAdbDevice(SERIAL_2)
+            targetDevice.stubOnlineDevices(SERIAL_2 to 34)
+            targetDevice.onShell { cmd ->
+                if (cmd == "pm clear com.example.outer") shellOutput("Success\n") else null
+            }
+            val suiteFile = suitePropertiesFile(AGP_SERIAL_IDS to SERIAL_2)
+            val infoLogs = mutableListOf<String>()
+            val extLogger = Logger.getLogger(BackupRestoreExtension::class.java.name)
+            val handler =
+                object : Handler() {
+                    override fun publish(record: LogRecord) {
+                        if (record.level == Level.INFO) infoLogs += record.message.orEmpty()
+                    }
+
+                    override fun flush() {}
+
+                    override fun close() {}
+                }
+            extLogger.addHandler(handler)
+            try {
+                val extension =
+                    BackupRestoreExtension({ targetDevice.session }, sink, { suiteFile.path })
+                val testClass = childContext(context, CLASS_ID, suiteSink = sink)
+                val test =
+                    childContext(
+                        testClass,
+                        TEST_ID,
+                        suiteSink = sink,
+                        testClass = AutomaticallyIsolatedConfiguredClass::class.java,
+                    )
+                val method =
+                    BackupRestoreExtensionTest::class
+                        .java
+                        .getDeclaredMethod(
+                            "dummyMethod",
+                            BackupRestoreController::class.java,
+                            String::class.java,
+                        )
+                extension.beforeAll(testClass)
+                extension.beforeEach(test)
+                val resolved =
+                    extension.resolveParameter(parameterContext(method, 0), test)
+                        as BackupRestoreControllerImpl
+                extension.afterEach(test)
+                extension.afterAll(testClass)
+
+                assertEquals(SERIAL_2, resolved.serialNumber)
+                assertTrue(
+                    infoLogs.any { "parameter 0 -> $SERIAL_2 ($AGP_SERIAL_IDS)" in it },
+                    "Expected AGP serial source log, got: $infoLogs",
+                )
+
+                // AGP suite serial list naming an offline serial fails instead of falling back to
+                // an unselected online device.
+                val missingFile =
+                    tempFolder.newFile("missing-serial-inputs.properties").apply {
+                        writeText("$AGP_SERIAL_IDS=emulator-5599\n")
+                    }
+                val missingExtension =
+                    BackupRestoreExtension(
+                        adbSessionProvider = { targetDevice.session },
+                        fileAttachmentPublisher = sink,
+                        adbTimeoutMs = 50L,
+                        suitePropertiesPathProvider = { missingFile.path },
+                    )
+                val missingCtx =
+                    childContext(
+                        testClass,
+                        "$CLASS_ID/[method:testTwo()]",
+                        suiteSink = sink,
+                        testClass = AutomaticallyIsolatedConfiguredClass::class.java,
+                    )
+                missingExtension.beforeEach(missingCtx)
+                val err =
+                    assertFailsWith<IllegalStateException> {
+                        missingExtension.resolveParameter(parameterContext(method, 0), missingCtx)
+                    }
+                assertContains(err.message.orEmpty(), "AllowedSerials=[emulator-5599]")
+                missingExtension.afterEach(missingCtx)
+            } finally {
+                extLogger.removeHandler(handler)
+            }
+        }
+
+    @Test
+    fun perSerialLockSerializesConcurrentTestsOnSameSerialAndReleasesInAfterEach() =
+        withDeviceProperties {
+            val lockManager = DeviceSerialLockManager()
+            device.stubOnlineDevices(FAKE_SERIAL to 34)
+            device.onShell { cmd ->
+                if (cmd == "pm clear com.example.outer") shellOutput("Success\n") else null
+            }
+            val method =
+                BackupRestoreExtensionTest::class
+                    .java
+                    .getDeclaredMethod(
+                        "dummyMethod",
+                        BackupRestoreController::class.java,
+                        String::class.java,
+                    )
+            val active = AtomicInteger(0)
+            val maxConcurrent = AtomicInteger(0)
+            val firstEntered = CountDownLatch(1)
+            val secondStarting = CountDownLatch(1)
+            val secondEntered = CountDownLatch(1)
+            val pool = Executors.newFixedThreadPool(2)
+            try {
+                fun runTest(testId: String, waitOnFirst: Boolean) {
+                    val localRootStore = FakeStore()
+                    val localStores = mutableListOf(localRootStore)
+                    val localRoot = contextWithRootStore(localRootStore)
+                    val extension =
+                        BackupRestoreExtension({ device.session }, deviceLockManager = lockManager)
+                    val classCtx = createChildContext(localRoot, "$CLASS_ID-$testId", localStores)
+                    val testCtx =
+                        createChildContext(
+                            parent = classCtx,
+                            uniqueId = "$CLASS_ID-$testId/[method:testOne()]",
+                            stores = localStores,
+                            testClass = AutomaticallyIsolatedConfiguredClass::class.java,
+                        )
+                    try {
+                        extension.beforeAll(classCtx)
+                        extension.beforeEach(testCtx)
+                        if (waitOnFirst) {
+                            assertTrue(firstEntered.await(5, TimeUnit.SECONDS))
+                            secondStarting.countDown()
+                        }
+                        extension.resolveParameter(parameterContext(method, 0), testCtx)
+                        if (waitOnFirst) {
+                            secondEntered.countDown()
+                        }
+                        val now = active.incrementAndGet()
+                        maxConcurrent.accumulateAndGet(now, Math::max)
+                        assertTrue(lockManager.isLocked(FAKE_SERIAL))
+                        if (!waitOnFirst) {
+                            firstEntered.countDown()
+                            assertTrue(secondStarting.await(5, TimeUnit.SECONDS))
+                            assertFalse(
+                                secondEntered.await(150, TimeUnit.MILLISECONDS),
+                                "Second test must wait until the first releases the device lock",
+                            )
+                        }
+                        active.decrementAndGet()
+                    } finally {
+                        extension.afterEach(testCtx)
+                        extension.afterAll(classCtx)
+                        localStores.asReversed().forEach { it.closeAll() }
+                    }
+                }
+
+                val f1 = pool.submit(Callable { runTest("t1", waitOnFirst = false) })
+                val f2 = pool.submit(Callable { runTest("t2", waitOnFirst = true) })
+                f1.get(10, TimeUnit.SECONDS)
+                f2.get(10, TimeUnit.SECONDS)
+            } finally {
+                pool.shutdownNow()
+            }
+
+            assertEquals(1, maxConcurrent.get())
+            assertFalse(lockManager.isLocked(FAKE_SERIAL))
+        }
+
+    @Test
+    fun concurrentPerMethodConstructorInjectionOnSharedClassContextKeepsCapturesAndLocksIsolated() =
+        withSuiteSink { sink ->
+            val lockManager = DeviceSerialLockManager()
+            device.stubOnlineDevices(FAKE_SERIAL to 34)
+            device.onShell { cmd ->
+                if (cmd == "pm clear $PACKAGE") shellOutput("Success\n") else null
+            }
+            val extension =
+                BackupRestoreExtension({ device.session }, sink, deviceLockManager = lockManager)
+            val classCtx =
+                createChildContext(
+                    parent = context,
+                    uniqueId = CLASS_ID,
+                    stores = stores,
+                    suiteSink = sink,
+                    testClass = ConstructorInjectedTestClass::class.java,
+                )
+            val ctor = ConstructorInjectedTestClass::class.java.declaredConstructors.single()
+            val paramCtx = mock(ParameterContext::class.java)
+            `when`(paramCtx.parameter).thenReturn(ctor.parameters[0])
+            `when`(paramCtx.index).thenReturn(0)
+
+            extension.beforeAll(classCtx)
+
+            val firstResolved = CountDownLatch(1)
+            val secondStarting = CountDownLatch(1)
+            val secondResolved = CountDownLatch(1)
+            val active = AtomicInteger(0)
+            val maxConcurrent = AtomicInteger(0)
+            val pool = Executors.newFixedThreadPool(2)
+            try {
+                fun runCtorTest(methodName: String, waitOnFirst: Boolean) {
+                    val localStores = mutableListOf<FakeStore>()
+                    val methodCtx =
+                        createChildContext(
+                            parent = classCtx,
+                            uniqueId = "$CLASS_ID/[method:$methodName()]",
+                            stores = localStores,
+                            suiteSink = sink,
+                            testClass = ConstructorInjectedTestClass::class.java,
+                        )
+                    try {
+                        if (waitOnFirst) {
+                            assertTrue(firstResolved.await(5, TimeUnit.SECONDS))
+                            secondStarting.countDown()
+                        }
+                        extension.resolveParameter(paramCtx, classCtx)
+                        if (waitOnFirst) {
+                            secondResolved.countDown()
+                        }
+                        val now = active.incrementAndGet()
+                        maxConcurrent.accumulateAndGet(now, Math::max)
+                        assertTrue(lockManager.isLocked(FAKE_SERIAL))
+                        if (!waitOnFirst) {
+                            firstResolved.countDown()
+                            assertTrue(secondStarting.await(5, TimeUnit.SECONDS))
+                            assertFalse(
+                                secondResolved.await(150, TimeUnit.MILLISECONDS),
+                                "Second thread must not evict first thread's capture or lock",
+                            )
+                        }
+                        extension.beforeEach(methodCtx)
+                        val capture = assertNotNull(extension.captureOrNull(methodCtx))
+                        assertEquals(methodName, capture.testMethodName)
+                        active.decrementAndGet()
+                    } finally {
+                        extension.afterEach(methodCtx)
+                        localStores.asReversed().forEach { it.closeAll() }
+                    }
+                }
+
+                val f1 = pool.submit(Callable { runCtorTest("testOne", waitOnFirst = false) })
+                val f2 = pool.submit(Callable { runCtorTest("testTwo", waitOnFirst = true) })
+                f1.get(10, TimeUnit.SECONDS)
+                f2.get(10, TimeUnit.SECONDS)
+
+                // An orphaned pending capture left by another thread still closes on afterAll.
+                pool
+                    .submit(Callable { extension.resolveParameter(paramCtx, classCtx) })
+                    .get(10, TimeUnit.SECONDS)
+                assertTrue(lockManager.isLocked(FAKE_SERIAL))
+            } finally {
+                pool.shutdownNow()
+            }
+
+            extension.afterAll(classCtx)
+
+            assertEquals(1, maxConcurrent.get())
+            assertFalse(lockManager.isLocked(FAKE_SERIAL))
+            assertEquals(0, HostLogManager.activeCollectorCountForTesting())
+        }
+
+    @Test
+    fun perSerialLockAllowsParallelDifferentSerialsPreventsDeadlockAndSupportsCrossThreadRelease() {
+        val lockManager = DeviceSerialLockManager()
+        val pool = Executors.newFixedThreadPool(2)
+        try {
+            // 1. Different serials proceed concurrently without blocking each other.
+            val barrier = CyclicBarrier(2)
+            val parallel1 =
+                pool.submit(
+                    Callable {
+                        lockManager.acquireAll(listOf(SERIAL_1), owner = Any()).use {
+                            barrier.await(5, TimeUnit.SECONDS)
+                        }
+                    }
+                )
+            val parallel2 =
+                pool.submit(
+                    Callable {
+                        lockManager.acquireAll(listOf(SERIAL_2), owner = Any()).use {
+                            barrier.await(5, TimeUnit.SECONDS)
+                        }
+                    }
+                )
+            parallel1.get(10, TimeUnit.SECONDS)
+            parallel2.get(10, TimeUnit.SECONDS)
+
+            // 2. Opposite multi-serial orderings never AB-BA deadlock.
+            val startGate = CyclicBarrier(2)
+            val d1 =
+                pool.submit(
+                    Callable {
+                        startGate.await(5, TimeUnit.SECONDS)
+                        repeat(25) {
+                            lockManager.acquireAll(listOf(SERIAL_1, SERIAL_2), owner = Any()).use {
+                                Thread.yield()
+                            }
+                        }
+                    }
+                )
+            val d2 =
+                pool.submit(
+                    Callable {
+                        startGate.await(5, TimeUnit.SECONDS)
+                        repeat(25) {
+                            lockManager.acquireAll(listOf(SERIAL_2, SERIAL_1), owner = Any()).use {
+                                Thread.yield()
+                            }
+                        }
+                    }
+                )
+            d1.get(10, TimeUnit.SECONDS)
+            d2.get(10, TimeUnit.SECONDS)
+
+            // 3. Lease acquired on thread A can be released cleanly on thread B, and sibling
+            // captures under a shared parent capture still serialize.
+            val parentOwner = Any()
+            val parentLease = lockManager.acquireAll(listOf(SERIAL_1), owner = parentOwner)
+            val child1Lease =
+                pool
+                    .submit(
+                        Callable {
+                            lockManager.acquireAll(
+                                listOf(SERIAL_1),
+                                owner = Any(),
+                                ancestorOwners = setOf(parentOwner),
+                            )
+                        }
+                    )
+                    .get(5, TimeUnit.SECONDS)
+            val child2Acquired = CountDownLatch(1)
+            val child2Future =
+                pool.submit(
+                    Callable {
+                        lockManager
+                            .acquireAll(
+                                listOf(SERIAL_1),
+                                owner = Any(),
+                                ancestorOwners = setOf(parentOwner),
+                            )
+                            .use { child2Acquired.countDown() }
+                    }
+                )
+            // Sibling child 2 must wait while child 1 holds the device under the shared parent.
+            assertFalse(child2Acquired.await(75, TimeUnit.MILLISECONDS))
+            child1Lease.close() // Released from main thread (different from acquiring thread).
+            child2Future.get(5, TimeUnit.SECONDS)
+            assertTrue(child2Acquired.await(0, TimeUnit.MILLISECONDS))
+            parentLease.close()
+            assertFalse(lockManager.isLocked(SERIAL_1))
+            assertFalse(lockManager.isLocked(SERIAL_2))
+        } finally {
+            pool.shutdownNow()
+        }
+    }
+
+    @Test
+    fun perMethodConstructorFailureReleasesPendingLeasesImmediatelyAndSkipsInheritedLocks() =
+        withSuiteSink { sink ->
+            val lockManager = DeviceSerialLockManager()
+
+            // 1. Two-param PER_METHOD constructor: param 0 acquires SERIAL_1, param 1 fails
+            // (SERIAL_2 missing). SERIAL_1 must be released immediately without waiting for
+            // afterAll or same-thread eviction.
+            val dev1 = FakeAdbDevice(SERIAL_1)
+            dev1.stubOnlineDevices(SERIAL_1 to 34)
+            dev1.onShell { cmd ->
+                when {
+                    cmd == "pm clear $PACKAGE" -> shellOutput("Success\n")
+                    cmd == "date +%s" -> shellOutput("1700000000\n")
+                    cmd.startsWith("logcat ") -> shellOutput("E Init: param 1 failed\n")
+                    else -> null
+                }
+            }
+            val twoParamExt =
+                BackupRestoreExtension(
+                    adbSessionProvider = { dev1.session },
+                    fileAttachmentPublisher = sink,
+                    adbTimeoutMs = 50L,
+                    deviceLockManager = lockManager,
+                )
+            val twoParamRoot = contextWithRootStore(FakeStore().also { stores += it })
+            val twoParamClassCtx =
+                createChildContext(
+                    parent = twoParamRoot,
+                    uniqueId = "$CLASS_ID-twoparam",
+                    stores = stores,
+                    suiteSink = sink,
+                    testClass = TwoParamPerMethodCtorTestClass::class.java,
+                )
+            val twoParamCtor =
+                TwoParamPerMethodCtorTestClass::class.java.declaredConstructors.single()
+            val param0Ctx =
+                mock(ParameterContext::class.java).also {
+                    `when`(it.parameter).thenReturn(twoParamCtor.parameters[0])
+                    `when`(it.index).thenReturn(0)
+                }
+            val param1Ctx =
+                mock(ParameterContext::class.java).also {
+                    `when`(it.parameter).thenReturn(twoParamCtor.parameters[1])
+                    `when`(it.index).thenReturn(1)
+                }
+
+            twoParamExt.beforeAll(twoParamClassCtx)
+            twoParamExt.resolveParameter(param0Ctx, twoParamClassCtx)
+            assertTrue(lockManager.isLocked(SERIAL_1))
+
+            val param1Err =
+                assertFailsWith<IllegalStateException> {
+                    twoParamExt.resolveParameter(param1Ctx, twoParamClassCtx)
+                }
+            assertFalse(lockManager.isLocked(SERIAL_1))
+            val dev1CmdsBeforeAfterAll = dev1.commands.size
+            assertTrue(
+                dev1.commands.any { it.startsWith("logcat ") },
+                "Expected logcat to be pre-captured while SERIAL_1 lock was still held",
+            )
+            val pool = Executors.newSingleThreadExecutor()
+            try {
+                pool
+                    .submit(
+                        Callable {
+                            lockManager
+                                .acquireAll(
+                                    serials = listOf(SERIAL_1),
+                                    owner = "other-thread-test",
+                                    timeoutMs = 150L,
+                                )
+                                .close()
+                        }
+                    )
+                    .get(5, TimeUnit.SECONDS)
+            } finally {
+                pool.shutdownNow()
+            }
+            twoParamExt.afterAll(twoParamClassCtx)
+            assertFalse(lockManager.isLocked(SERIAL_1))
+            assertEquals(
+                dev1CmdsBeforeAfterAll,
+                dev1.commands.size,
+                "afterAll must not perform device I/O after SERIAL_1 was unlocked",
+            )
+            assertTrue(
+                param1Err.suppressed.any { it.toString().startsWith("Device logs saved to ") }
+            )
+
+            // 2. Single-param PER_METHOD constructor where prepare fails after participant
+            // registration releases the lock immediately while still saving eviction logcat.
+            device.stubOnlineDevices(FAKE_SERIAL to 34)
+            device.onShell { cmd ->
+                when {
+                    cmd == "pm clear $PACKAGE" -> shellOutput("Failed\n", exitCode = 1)
+                    cmd == "date +%s" -> shellOutput("1700000000\n")
+                    cmd.startsWith("logcat ") -> shellOutput("E PmClear: failed in ctor\n")
+                    else -> null
+                }
+            }
+            val prepFailExt =
+                BackupRestoreExtension({ device.session }, sink, deviceLockManager = lockManager)
+            val prepClassCtx =
+                createChildContext(
+                    parent = context,
+                    uniqueId = "$CLASS_ID-prepfail",
+                    stores = stores,
+                    suiteSink = sink,
+                    testClass = ConstructorInjectedTestClass::class.java,
+                )
+            val singleCtor = ConstructorInjectedTestClass::class.java.declaredConstructors.single()
+            val singleParamCtx =
+                mock(ParameterContext::class.java).also {
+                    `when`(it.parameter).thenReturn(singleCtor.parameters[0])
+                    `when`(it.index).thenReturn(0)
+                }
+            prepFailExt.beforeAll(prepClassCtx)
+            val prepErr =
+                assertFailsWith<IOException> {
+                    prepFailExt.resolveParameter(singleParamCtx, prepClassCtx)
+                }
+            assertFalse(lockManager.isLocked(FAKE_SERIAL))
+            val prepCmdsBeforeAfterAll = device.commands.size
+            lockManager
+                .acquireAll(listOf(FAKE_SERIAL), owner = "concurrent-test", timeoutMs = 150L)
+                .close()
+
+            prepFailExt.afterAll(prepClassCtx)
+            assertEquals(
+                prepCmdsBeforeAfterAll,
+                device.commands.size,
+                "afterAll must not perform device I/O after FAKE_SERIAL was unlocked",
+            )
+            assertTrue(prepErr.suppressed.any { it.toString().startsWith("Device logs saved to ") })
+            assertTrue(prepErr.suppressed.any { "Failed at Prepare" in it.toString() })
+
+            // 3. beforeEach does not acquire inherited locks when executionException is already
+            // set.
+            device.onShell { cmd ->
+                if (cmd == "pm clear $PACKAGE") shellOutput("Success\n") else null
+            }
+            val inheritedExt =
+                BackupRestoreExtension({ device.session }, sink, deviceLockManager = lockManager)
+            val parentClassCtx =
+                createChildContext(
+                    parent = context,
+                    uniqueId = "$CLASS_ID-inherited",
+                    stores = stores,
+                    suiteSink = sink,
+                    testClass = ConfiguredTestClass::class.java,
+                )
+            val beforeAllMethod =
+                BackupRestoreExtensionTest::class
+                    .java
+                    .getDeclaredMethod(
+                        "dummyMethod",
+                        BackupRestoreController::class.java,
+                        String::class.java,
+                    )
+            inheritedExt.beforeAll(parentClassCtx)
+            inheritedExt.resolveParameter(parameterContext(beforeAllMethod, 0), parentClassCtx)
+            val parentCapture = assertNotNull(inheritedExt.captureOrNull(parentClassCtx))
+            assertEquals(listOf(FAKE_SERIAL), lockManager.serialsHeldBy(parentCapture))
+
+            val failedMethodCtx =
+                createChildContext(
+                    parent = parentClassCtx,
+                    uniqueId = "$CLASS_ID-inherited/[method:testOne()]",
+                    stores = stores,
+                    failureProvider = { IllegalStateException("constructor failed") },
+                    suiteSink = sink,
+                    testClass = ConfiguredTestClass::class.java,
+                )
+            inheritedExt.beforeEach(failedMethodCtx)
+            val failedCapture = assertNotNull(inheritedExt.captureOrNull(failedMethodCtx))
+            assertEquals(emptyList(), lockManager.serialsHeldBy(failedCapture))
+
+            inheritedExt.afterEach(failedMethodCtx)
+            inheritedExt.afterAll(parentClassCtx)
+            assertFalse(lockManager.isLocked(FAKE_SERIAL))
+        }
+
+    @Test
+    fun resolveParameterWaitsForMatchingDeviceWhenUnrelatedDeviceIsAlreadyOnline() =
+        withSuiteSink { sink ->
+            val targetDevice = FakeAdbDevice(SERIAL_2, allowStubbedOnlineDevices = true)
+            targetDevice.stubOnlineDevices(SERIAL_1 to 34, SERIAL_2 to 34)
+            targetDevice.onShell { cmd ->
+                if (cmd == "pm clear com.example.outer") shellOutput("Success\n") else null
+            }
+
+            fun connectedDevice(serial: String, state: DeviceState): ConnectedDevice =
+                mock(ConnectedDevice::class.java).also { cd ->
+                    `when`(cd.session).thenReturn(targetDevice.session)
+                    `when`(cd.deviceInfoFlow)
+                        .thenReturn(
+                            MutableStateFlow(DeviceInfo(serialNumber = serial, deviceState = state))
+                        )
+                }
+
+            val devicesFlow =
+                MutableStateFlow(
+                    ConnectedDeviceList(
+                        listOf(
+                            connectedDevice(SERIAL_1, DeviceState.ONLINE),
+                            connectedDevice(SERIAL_2, DeviceState.OFFLINE),
+                        ),
+                        StateFlowStatus.active,
+                    )
+                )
+            val tracker = mock(ConnectedDevicesTracker::class.java)
+            `when`(tracker.session).thenReturn(targetDevice.session)
+            `when`(tracker.connectedDevices).thenReturn(devicesFlow)
+            `when`(targetDevice.session.connectedDevicesTracker).thenReturn(tracker)
+
+            val suiteFile = suitePropertiesFile(AGP_SERIAL_IDS to SERIAL_2)
+            val extension =
+                BackupRestoreExtension(
+                    adbSessionProvider = { targetDevice.session },
+                    fileAttachmentPublisher = sink,
+                    adbTimeoutMs = 3_000L,
+                    suitePropertiesPathProvider = { suiteFile.path },
+                )
+            val testClass = childContext(context, CLASS_ID, suiteSink = sink)
+            val test =
+                childContext(
+                    testClass,
+                    TEST_ID,
+                    suiteSink = sink,
+                    testClass = AutomaticallyIsolatedConfiguredClass::class.java,
+                )
+            val method =
+                BackupRestoreExtensionTest::class
+                    .java
+                    .getDeclaredMethod(
+                        "dummyMethod",
+                        BackupRestoreController::class.java,
+                        String::class.java,
+                    )
+            val scheduler = Executors.newSingleThreadScheduledExecutor()
+            try {
+                extension.beforeAll(testClass)
+                extension.beforeEach(test)
+                scheduler.schedule(
+                    {
+                        devicesFlow.value =
+                            ConnectedDeviceList(
+                                listOf(
+                                    connectedDevice(SERIAL_1, DeviceState.ONLINE),
+                                    connectedDevice(SERIAL_2, DeviceState.ONLINE),
+                                ),
+                                StateFlowStatus.active,
+                            )
+                    },
+                    100L,
+                    TimeUnit.MILLISECONDS,
+                )
+                val resolved =
+                    extension.resolveParameter(parameterContext(method, 0), test)
+                        as BackupRestoreControllerImpl
+                assertEquals(SERIAL_2, resolved.serialNumber)
+                extension.afterEach(test)
+                extension.afterAll(testClass)
+            } finally {
+                scheduler.shutdownNow()
+            }
+        }
+
+    @Test
+    fun concurrentTestsWithAgpPoolAcquireUnlockedDevicesInParallelAndPinMultiParamAssignments() =
+        withDeviceProperties {
+            val lockManager = DeviceSerialLockManager()
+            val multiDevice = FakeAdbDevice(SERIAL_1, allowStubbedOnlineDevices = true)
+            multiDevice.stubOnlineDevices(SERIAL_1 to 34, SERIAL_2 to 34, "emulator-5558" to 34)
+            multiDevice.onShell { cmd ->
+                if (cmd == "pm clear com.example.outer") shellOutput("Success\n") else null
+            }
+            val suiteFile = suitePropertiesFile(AGP_SERIAL_IDS to "$SERIAL_1,$SERIAL_2")
+            val singleMethod =
+                BackupRestoreExtensionTest::class
+                    .java
+                    .getDeclaredMethod(
+                        "dummyMethod",
+                        BackupRestoreController::class.java,
+                        String::class.java,
+                    )
+            val bothHoldingLocks = CyclicBarrier(2)
+            val pool = Executors.newFixedThreadPool(2)
+            try {
+                fun runSingle(id: String): String {
+                    val localRootStore = FakeStore()
+                    val localStores = mutableListOf(localRootStore)
+                    val localRoot = contextWithRootStore(localRootStore)
+                    val ext =
+                        BackupRestoreExtension(
+                            adbSessionProvider = { multiDevice.session },
+                            deviceLockManager = lockManager,
+                            suitePropertiesPathProvider = { suiteFile.path },
+                        )
+                    val classCtx = createChildContext(localRoot, "$CLASS_ID-$id", localStores)
+                    val testCtx =
+                        createChildContext(
+                            parent = classCtx,
+                            uniqueId = "$CLASS_ID-$id/[method:testOne()]",
+                            stores = localStores,
+                            testClass = AutomaticallyIsolatedConfiguredClass::class.java,
+                        )
+                    return try {
+                        ext.beforeAll(classCtx)
+                        ext.beforeEach(testCtx)
+                        val ctrl =
+                            ext.resolveParameter(parameterContext(singleMethod, 0), testCtx)
+                                as BackupRestoreControllerImpl
+                        // Both workers must reach the barrier concurrently on different devices.
+                        bothHoldingLocks.await(5, TimeUnit.SECONDS)
+                        ctrl.serialNumber
+                    } finally {
+                        ext.afterEach(testCtx)
+                        ext.afterAll(classCtx)
+                        localStores.asReversed().forEach { it.closeAll() }
+                    }
+                }
+
+                val f1 = pool.submit(Callable { runSingle("p1") })
+                val f2 = pool.submit(Callable { runSingle("p2") })
+                assertEquals(
+                    setOf(SERIAL_1, SERIAL_2),
+                    setOf(f1.get(10, TimeUnit.SECONDS), f2.get(10, TimeUnit.SECONDS)),
+                )
+            } finally {
+                pool.shutdownNow()
+            }
+            assertFalse(lockManager.isLocked(SERIAL_1))
+            assertFalse(lockManager.isLocked(SERIAL_2))
+
+            // Multi-parameter assignment pins chosen unlocked devices across parameter calls even
+            // if an earlier-ordered serial unlocks between param 0 and param 1.
+            val busyLease = lockManager.acquireAll(listOf(SERIAL_1), owner = "other-test")
+            val multiExt =
+                BackupRestoreExtension(
+                    adbSessionProvider = { multiDevice.session },
+                    deviceLockManager = lockManager,
+                )
+            val multiClassCtx = childContext(context, "$CLASS_ID-multi")
+            val multiTestCtx =
+                createChildContext(
+                    parent = multiClassCtx,
+                    uniqueId = "$CLASS_ID-multi/[method:testTwo()]",
+                    stores = stores,
+                    testClass = AutomaticallyIsolatedConfiguredClass::class.java,
+                )
+            val migrationMethod =
+                BackupRestoreExtensionTest::class
+                    .java
+                    .getDeclaredMethod(
+                        "migrationMethod",
+                        BackupRestoreController::class.java,
+                        Path::class.java,
+                        BackupRestoreController::class.java,
+                    )
+            try {
+                multiExt.beforeAll(multiClassCtx)
+                multiExt.beforeEach(multiTestCtx)
+                val source =
+                    multiExt.resolveParameter(parameterContext(migrationMethod, 0), multiTestCtx)
+                        as BackupRestoreControllerImpl
+                assertEquals(SERIAL_2, source.serialNumber)
+                // Unlock SERIAL_1 before param 1 resolves; param 1 must still get emulator-5558.
+                busyLease.close()
+                val target =
+                    multiExt.resolveParameter(parameterContext(migrationMethod, 2), multiTestCtx)
+                        as BackupRestoreControllerImpl
+                assertEquals("emulator-5558", target.serialNumber)
+            } finally {
+                busyLease.close()
+                multiExt.afterEach(multiTestCtx)
+                multiExt.afterAll(multiClassCtx)
+            }
+            assertFalse(lockManager.isLocked(SERIAL_2))
+            assertFalse(lockManager.isLocked("emulator-5558"))
+        }
+
+    @Test
+    fun deviceSerialLockManagerDetectsDeadlockCyclesAndFailsFast() {
+        val lockManager = DeviceSerialLockManager()
+        val ownerA =
+            TestExecutionCapture(
+                start = Instant.now(),
+                isShared = false,
+                testClassName = "com.example.TestA",
+                testMethodName = "testAlpha",
+            )
+        val ownerB =
+            TestExecutionCapture(
+                start = Instant.now(),
+                isShared = false,
+                testClassName = "com.example.TestB",
+                testMethodName = "testBeta",
+            )
+        val classA =
+            TestExecutionCapture(
+                start = Instant.now(),
+                isShared = true,
+                testClassName = "com.example.ClassA",
+                testMethodName = null,
+            )
+        val classB =
+            TestExecutionCapture(
+                start = Instant.now(),
+                isShared = true,
+                testClassName = "com.example.ClassB",
+                testMethodName = null,
+            )
+        val methodA =
+            TestExecutionCapture(
+                start = Instant.now(),
+                isShared = false,
+                testClassName = "com.example.ClassA",
+                testMethodName = "testOne",
+                parent = classA,
+            )
+        val methodB =
+            TestExecutionCapture(
+                start = Instant.now(),
+                isShared = false,
+                testClassName = "com.example.ClassB",
+                testMethodName = "testTwo",
+                parent = classB,
+            )
+        val pool = Executors.newFixedThreadPool(2)
+        try {
+            // 1. Direct AB-BA across two incremental acquireAll calls fails fast instead of waiting
+            // for the timeout.
+            val bothAcquiredFirst = CyclicBarrier(2)
+            val futureA =
+                pool.submit(
+                    Callable {
+                        lockManager.acquireAll(listOf(SERIAL_1), owner = ownerA).use {
+                            bothAcquiredFirst.await(5, TimeUnit.SECONDS)
+                            try {
+                                lockManager
+                                    .acquireAll(
+                                        serials = listOf(SERIAL_2),
+                                        owner = ownerA,
+                                        timeoutMs = 60_000L,
+                                    )
+                                    .use {}
+                                null
+                            } catch (e: IllegalStateException) {
+                                e
+                            }
+                        }
+                    }
+                )
+            val futureB =
+                pool.submit(
+                    Callable {
+                        lockManager.acquireAll(listOf(SERIAL_2), owner = ownerB).use {
+                            bothAcquiredFirst.await(5, TimeUnit.SECONDS)
+                            try {
+                                lockManager
+                                    .acquireAll(
+                                        serials = listOf(SERIAL_1),
+                                        owner = ownerB,
+                                        timeoutMs = 60_000L,
+                                    )
+                                    .use {}
+                                null
+                            } catch (e: IllegalStateException) {
+                                e
+                            }
+                        }
+                    }
+                )
+
+            val errors =
+                listOfNotNull(futureA.get(5, TimeUnit.SECONDS), futureB.get(5, TimeUnit.SECONDS))
+            assertEquals(1, errors.size, "Exactly the cycle-closing waiter should fail fast")
+            val deadlockMsg = errors.single().message.orEmpty()
+            assertContains(deadlockMsg, "Deadlock detected")
+            assertContains(deadlockMsg, SERIAL_1)
+            assertContains(deadlockMsg, SERIAL_2)
+            assertContains(deadlockMsg, "com.example.TestA#testAlpha")
+            assertContains(deadlockMsg, "com.example.TestB#testBeta")
+
+            // 2. Class-scoped holder + child method AB-BA deadlock fails fast even with unbounded
+            // class waits (timeoutMs = null).
+            val classHoldBarrier = CyclicBarrier(2)
+            val classFutureA =
+                pool.submit(
+                    Callable {
+                        lockManager.acquireAll(listOf(SERIAL_1), owner = classA).use {
+                            classHoldBarrier.await(5, TimeUnit.SECONDS)
+                            try {
+                                lockManager
+                                    .acquireAll(
+                                        serials = listOf(SERIAL_2),
+                                        owner = methodA,
+                                        ancestorOwners = setOf(classA),
+                                        timeoutMs = null,
+                                    )
+                                    .use {}
+                                null
+                            } catch (e: IllegalStateException) {
+                                e
+                            }
+                        }
+                    }
+                )
+            val classFutureB =
+                pool.submit(
+                    Callable {
+                        lockManager.acquireAll(listOf(SERIAL_2), owner = classB).use {
+                            classHoldBarrier.await(5, TimeUnit.SECONDS)
+                            try {
+                                lockManager
+                                    .acquireAll(
+                                        serials = listOf(SERIAL_1),
+                                        owner = methodB,
+                                        ancestorOwners = setOf(classB),
+                                        timeoutMs = null,
+                                    )
+                                    .use {}
+                                null
+                            } catch (e: IllegalStateException) {
+                                e
+                            }
+                        }
+                    }
+                )
+
+            val classErrors =
+                listOfNotNull(
+                    classFutureA.get(5, TimeUnit.SECONDS),
+                    classFutureB.get(5, TimeUnit.SECONDS),
+                )
+            assertEquals(1, classErrors.size)
+            val classDeadlockMsg = classErrors.single().message.orEmpty()
+            assertContains(classDeadlockMsg, "Deadlock detected")
+            assertContains(classDeadlockMsg, "com.example.ClassA")
+            assertContains(classDeadlockMsg, "com.example.ClassB")
+            assertFalse(lockManager.isLocked(SERIAL_1))
+            assertFalse(lockManager.isLocked(SERIAL_2))
+        } finally {
+            pool.shutdownNow()
+            methodA.close()
+            methodB.close()
+            classA.close()
+            classB.close()
+            ownerA.close()
+            ownerB.close()
+        }
+    }
+
+    @Test
+    fun deviceSerialLockManagerTimesOutWithHolderDetailsAndWaitsBehindClassScopedHolders() {
+        val lockManager = DeviceSerialLockManager(defaultTimeoutMs = 100L)
+        val classHolder =
+            TestExecutionCapture(
+                start = Instant.now(),
+                isShared = true,
+                testClassName = "com.example.LongPerClassTest",
+                testMethodName = null,
+            )
+        val childMethod =
+            TestExecutionCapture(
+                start = Instant.now(),
+                isShared = false,
+                testClassName = "com.example.LongPerClassTest",
+                testMethodName = "stepOne",
+                parent = classHolder,
+            )
+        val waitingClass =
+            TestExecutionCapture(
+                start = Instant.now(),
+                isShared = true,
+                testClassName = "com.example.WaitingClassTest",
+                testMethodName = null,
+            )
+        val methodHolder =
+            TestExecutionCapture(
+                start = Instant.now(),
+                isShared = false,
+                testClassName = "com.example.TestA",
+                testMethodName = "testAlpha",
+            )
+        val waitingMethod =
+            TestExecutionCapture(
+                start = Instant.now(),
+                isShared = false,
+                testClassName = "com.example.TestB",
+                testMethodName = "testBeta",
+            )
+        val scheduler = Executors.newSingleThreadScheduledExecutor()
+        try {
+            // 1. Waiting behind a class-scoped holder (even with a child method frame on top)
+            // exceeds defaultTimeoutMs without timing out when no explicit property is set.
+            val classLease = lockManager.acquireAll(listOf(SERIAL_1), owner = classHolder)
+            val childLease =
+                lockManager.acquireAll(
+                    listOf(SERIAL_1),
+                    owner = childMethod,
+                    ancestorOwners = setOf(classHolder),
+                )
+            val releaseFuture =
+                scheduler.schedule(
+                    {
+                        childLease.close()
+                        classLease.close()
+                    },
+                    220L,
+                    TimeUnit.MILLISECONDS,
+                )
+            lockManager.acquireAll(listOf(SERIAL_1), owner = waitingClass, timeoutMs = null).close()
+            releaseFuture.get(5, TimeUnit.SECONDS)
+
+            // 2. Waiting behind a method-level holder still times out at defaultTimeoutMs with
+            // holder details.
+            lockManager.acquireAll(listOf(SERIAL_1), owner = methodHolder).use {
+                val err =
+                    assertFailsWith<IllegalStateException> {
+                        lockManager.acquireAll(
+                            listOf(SERIAL_1),
+                            owner = waitingMethod,
+                            timeoutMs = null,
+                        )
+                    }
+                val msg = err.message.orEmpty()
+                assertContains(msg, "Timed out after 100ms")
+                assertContains(msg, "$SERIAL_1 (held by com.example.TestA#testAlpha)")
+                assertContains(msg, "requested by com.example.TestB#testBeta")
+                assertContains(msg, DeviceSerialLockManager.PROP_DEVICE_LOCK_TIMEOUT_MS)
+                assertFalse("consistent order" in msg)
+            }
+
+            // 3. Explicit PROP_DEVICE_LOCK_TIMEOUT_MS still bounds waits behind class holders.
+            withDeviceProperties(DeviceSerialLockManager.PROP_DEVICE_LOCK_TIMEOUT_MS to "120") {
+                lockManager.acquireAll(listOf(SERIAL_1), owner = classHolder).use {
+                    val err =
+                        assertFailsWith<IllegalStateException> {
+                            lockManager.acquireAll(listOf(SERIAL_1), owner = waitingClass)
+                        }
+                    assertContains(err.message.orEmpty(), "Timed out after 120ms")
+                    assertContains(
+                        err.message.orEmpty(),
+                        "$SERIAL_1 (held by com.example.LongPerClassTest)",
+                    )
+                }
+            }
+            assertFalse(lockManager.isLocked(SERIAL_1))
+        } finally {
+            scheduler.shutdownNow()
+            waitingMethod.close()
+            methodHolder.close()
+            waitingClass.close()
+            childMethod.close()
+            classHolder.close()
+        }
+    }
+
+    @Test
+    fun deviceSerialLockTimeoutPropertyControlsWaitAndTestCaptureToStringFormatsNames() {
+        val lockManager = DeviceSerialLockManager()
+        val warnings = mutableListOf<String>()
+        val lockLogger = Logger.getLogger(DeviceSerialLockManager::class.java.name)
+        val handler =
+            object : Handler() {
+                override fun publish(record: LogRecord) {
+                    if (record.level == Level.WARNING) warnings += record.message.orEmpty()
+                }
+
+                override fun flush() {}
+
+                override fun close() {}
+            }
+        lockLogger.addHandler(handler)
+        try {
+            withDeviceProperties(DeviceSerialLockManager.PROP_DEVICE_LOCK_TIMEOUT_MS to "120") {
+                assertEquals(120L, DeviceSerialLockManager.resolveTimeoutMs())
+                lockManager.acquireAll(listOf(SERIAL_1), owner = "holder-owner").use {
+                    val err =
+                        assertFailsWith<IllegalStateException> {
+                            lockManager.acquireAll(listOf(SERIAL_1), owner = "waiter-owner")
+                        }
+                    assertContains(err.message.orEmpty(), "Timed out after 120ms")
+                    assertContains(err.message.orEmpty(), "$SERIAL_1 (held by holder-owner)")
+                    assertContains(err.message.orEmpty(), "requested by waiter-owner")
+                }
+
+                // Suite properties take precedence over system properties.
+                val suiteProps =
+                    Properties().apply {
+                        setProperty(DeviceSerialLockManager.PROP_DEVICE_LOCK_TIMEOUT_MS, "250")
+                    }
+                assertEquals(250L, DeviceSerialLockManager.resolveTimeoutMs(suiteProps))
+            }
+
+            // Invalid or non-positive values log a warning and fall back to DEFAULT_TIMEOUT_MS.
+            for (bad in listOf("0", "-10", "abc", "   ")) {
+                withDeviceProperties(DeviceSerialLockManager.PROP_DEVICE_LOCK_TIMEOUT_MS to bad) {
+                    assertEquals(
+                        DeviceSerialLockManager.DEFAULT_TIMEOUT_MS,
+                        DeviceSerialLockManager.resolveTimeoutMs(),
+                    )
+                }
+            }
+            assertEquals(4, warnings.size)
+        } finally {
+            lockLogger.removeHandler(handler)
+        }
+
+        // TestExecutionCapture.toString() formats class/method names cleanly.
+        val methodCapture =
+            TestExecutionCapture(
+                start = Instant.now(),
+                isShared = false,
+                testClassName = "com.example.BackupTest",
+                testMethodName = "restoresData",
+            )
+        val classCapture =
+            TestExecutionCapture(
+                start = Instant.now(),
+                isShared = true,
+                testClassName = "com.example.BackupTest",
+                testMethodName = null,
+            )
+        val methodOnlyCapture =
+            TestExecutionCapture(
+                start = Instant.now(),
+                isShared = false,
+                testClassName = null,
+                testMethodName = "restoresData",
+            )
+        val unnamedCapture =
+            TestExecutionCapture(
+                start = Instant.now(),
+                isShared = false,
+                testClassName = null,
+                testMethodName = null,
+            )
+        try {
+            assertEquals("com.example.BackupTest#restoresData", methodCapture.toString())
+            assertEquals("com.example.BackupTest", classCapture.toString())
+            assertEquals("restoresData", methodOnlyCapture.toString())
+            assertTrue(unnamedCapture.toString().contains("TestExecutionCapture@"))
+        } finally {
+            methodCapture.close()
+            classCapture.close()
+            methodOnlyCapture.close()
+            unnamedCapture.close()
+        }
+    }
+
+    @Test
     fun constructorInjectionFailureFinalizesDetailRecordAndLogsOnStoreClose() =
         withSuiteSink { sink ->
             device.stubOnlineDevices(FAKE_SERIAL to 34)
@@ -1762,6 +3167,12 @@ class BackupRestoreExtensionTest {
         @TestInstance(TestInstance.Lifecycle.PER_CLASS) inner class NestedPerClass
     }
 
+    @BackupRestoreConfig(applicationId = PACKAGE)
+    private class TwoParamPerMethodCtorTestClass(
+        @Device(serial = SERIAL_1) val source: BackupRestoreController,
+        @Device(serial = SERIAL_2) val target: BackupRestoreController,
+    )
+
     /**
      * Returns a child context of [parent] with [uniqueId] and a store of its own, for a test or a
      * test class that failed with [failure], unless it is null.
@@ -1862,6 +3273,30 @@ class BackupRestoreExtensionTest {
         /** Test suite input with the application ID of the tested app. */
         const val TESTED_APPLICATION_ID = "com.android.junit.engine.tested.application.id"
 
+        /** Test suite input with the comma-separated serial numbers selected by AGP. */
+        const val AGP_SERIAL_IDS = "com.android.junit.engine.serial.ids"
+
+        /** Stubs [session] with connected devices in arbitrary [DeviceState]s. */
+        fun stubConnectedDevicesWithStates(
+            session: AdbSession,
+            vararg devices: Pair<String, DeviceState>,
+        ) {
+            val connectedList = devices.map { (serial, state) ->
+                val info = DeviceInfo(serialNumber = serial, deviceState = state)
+                mock(ConnectedDevice::class.java).also { cd ->
+                    `when`(cd.session).thenReturn(session)
+                    `when`(cd.deviceInfoFlow).thenReturn(MutableStateFlow(info))
+                }
+            }
+            val tracker = mock(ConnectedDevicesTracker::class.java)
+            `when`(tracker.session).thenReturn(session)
+            `when`(tracker.connectedDevices)
+                .thenReturn(
+                    MutableStateFlow(ConnectedDeviceList(connectedList, StateFlowStatus.active))
+                )
+            `when`(session.connectedDevicesTracker).thenReturn(tracker)
+        }
+
         /** Unique ID of a test class, and of a test method in it. */
         const val CLASS_ID = "[engine:junit-jupiter]/[class:com.example.BackupTest]"
         const val TEST_ID =
@@ -1961,34 +3396,36 @@ internal class FakeStore : ExtensionContext.Store {
 
     /** Stored values in insertion order. */
     val storedValues: Collection<Any?>
-        get() = values.values
+        get() = synchronized(this) { ArrayList(values.values) }
 
     /** Closes stored [CloseableResource]s in reverse insertion order. */
     fun closeAll() {
-        values.values.reversed().filterIsInstance<CloseableResource>().forEach { it.close() }
+        val snapshot = synchronized(this) { values.values.reversed() }
+        snapshot.filterIsInstance<CloseableResource>().forEach { it.close() }
     }
 
-    override fun get(key: Any): Any? = values[key]
+    override fun get(key: Any): Any? = synchronized(this) { values[key] }
 
-    override fun <V> get(key: Any, requiredType: Class<V>): V? = requiredType.cast(values[key])
+    override fun <V> get(key: Any, requiredType: Class<V>): V? =
+        synchronized(this) { requiredType.cast(values[key]) }
 
     override fun <K, V> getOrComputeIfAbsent(key: K, defaultCreator: Function<K, V>): Any? =
-        values.getOrPut(key as Any) { defaultCreator.apply(key) }
+        synchronized(this) { values.getOrPut(key as Any) { defaultCreator.apply(key) } }
 
     override fun <K, V> getOrComputeIfAbsent(
         key: K,
         defaultCreator: Function<K, V>,
         requiredType: Class<V>,
-    ): V = requiredType.cast(getOrComputeIfAbsent(key, defaultCreator))
+    ): V = synchronized(this) { requiredType.cast(getOrComputeIfAbsent(key, defaultCreator)) }
 
     override fun put(key: Any, value: Any?) {
-        values[key] = value
+        synchronized(this) { values[key] = value }
     }
 
-    override fun remove(key: Any): Any? = values.remove(key)
+    override fun remove(key: Any): Any? = synchronized(this) { values.remove(key) }
 
     override fun <V> remove(key: Any, requiredType: Class<V>): V? =
-        requiredType.cast(values.remove(key))
+        synchronized(this) { requiredType.cast(values.remove(key)) }
 }
 
 /** Returns a mocked root [ExtensionContext] backed by [store]. */

@@ -18,6 +18,7 @@ package androidx.test.backup.host
 
 import androidx.annotation.VisibleForTesting
 import java.io.IOException
+import java.lang.reflect.Executable
 import java.nio.file.Files
 import java.nio.file.Path
 import java.nio.file.StandardCopyOption
@@ -197,6 +198,8 @@ internal class TestExecutionCapture(
         val attached: Boolean = true,
     )
 
+    internal data class PreCapturedLogcat(val file: Path?, val truncated: Boolean = false)
+
     internal data class ArchiveSnapshot(
         val fileName: String,
         val summaryValues: Map<String, String>,
@@ -215,6 +218,9 @@ internal class TestExecutionCapture(
     private val ownStorages = ArrayList<StorageDomain>()
     private val ownActionTargets = ArrayList<BackupRulesChecker.TargetCoordinate>()
     private val tempFilesToDelete = ArrayList<Path>()
+    private val preCapturedLogcatFiles = LinkedHashMap<String, PreCapturedLogcat>()
+    private val assignedSerialsByExecutable = HashMap<Executable, List<String?>>()
+    private val onCloseCallbacks = ArrayList<() -> Unit>()
     private val publishedReportEntries = LinkedHashMap<String, String>()
 
     private var ownTransportMode: BackupTransportMode? = null
@@ -238,6 +244,7 @@ internal class TestExecutionCapture(
 
     @Volatile var publishedFlowTelemetry: Boolean = false
     @Volatile var preconditionFailed: Boolean = false
+    @Volatile var deviceLogsPreCaptured: Boolean = false
 
     init {
         HostLogManager.register(hostLogCollector)
@@ -924,6 +931,72 @@ internal class TestExecutionCapture(
         }
     }
 
+    /**
+     * Records a logcat file captured for [serialNumber] while its device lock was held, scheduling
+     * [file] for deletion when this capture closes.
+     */
+    fun recordPreCapturedLogcat(serialNumber: String, file: Path?, truncated: Boolean) {
+        val deleteNow =
+            synchronized(lock) {
+                if (isClosed) {
+                    true
+                } else {
+                    preCapturedLogcatFiles[serialNumber] = PreCapturedLogcat(file, truncated)
+                    if (file != null) {
+                        tempFilesToDelete.add(file)
+                    }
+                    false
+                }
+            }
+        if (deleteNow && file != null) {
+            try {
+                Files.deleteIfExists(file)
+            } catch (_: Exception) {}
+        }
+    }
+
+    /** Returns any pre-captured logcat for [serialNumber], or `null` if none was recorded. */
+    fun preCapturedLogcat(serialNumber: String): PreCapturedLogcat? =
+        synchronized(lock) { preCapturedLogcatFiles[serialNumber] }
+
+    /** Records the resolved serial assignment for [executable] so later parameters stay aligned. */
+    fun recordAssignedSerials(executable: Executable, serials: List<String?>) {
+        synchronized(lock) { assignedSerialsByExecutable[executable] = serials }
+    }
+
+    /** Returns the pinned serial assignment for [executable], or `null` if none was recorded. */
+    fun assignedSerialsFor(executable: Executable): List<String?>? =
+        synchronized(lock) { assignedSerialsByExecutable[executable] }
+
+    /**
+     * Registers [callback] to run once when this capture closes, or immediately if already closed.
+     */
+    fun addOnClose(callback: () -> Unit) {
+        val alreadyClosed =
+            synchronized(lock) {
+                if (isClosed) {
+                    true
+                } else {
+                    onCloseCallbacks += callback
+                    false
+                }
+            }
+        if (alreadyClosed) {
+            callback()
+        }
+    }
+
+    override fun toString(): String {
+        val className = testClassName?.takeIf { it.isNotBlank() }
+        val methodName = testMethodName?.takeIf { it.isNotBlank() }
+        return when {
+            className != null && methodName != null -> "$className#$methodName"
+            className != null -> className
+            methodName != null -> methodName
+            else -> super.toString()
+        }
+    }
+
     override fun close() {
         val unfinalizedHook =
             synchronized(lock) {
@@ -936,6 +1009,7 @@ internal class TestExecutionCapture(
             }
         } finally {
             var shouldCleanup = false
+            var callbacks: List<() -> Unit> = emptyList()
             val files =
                 synchronized(lock) {
                     if (isClosed) {
@@ -943,6 +1017,7 @@ internal class TestExecutionCapture(
                     } else {
                         isClosed = true
                         shouldCleanup = true
+                        callbacks = ArrayList(onCloseCallbacks).also { onCloseCallbacks.clear() }
                         ArrayList(tempFilesToDelete).also { tempFilesToDelete.clear() }
                     }
                 }
@@ -952,6 +1027,11 @@ internal class TestExecutionCapture(
                 for (file in files) {
                     try {
                         Files.deleteIfExists(file)
+                    } catch (_: Exception) {}
+                }
+                for (callback in callbacks.asReversed()) {
+                    try {
+                        callback()
                     } catch (_: Exception) {}
                 }
             }

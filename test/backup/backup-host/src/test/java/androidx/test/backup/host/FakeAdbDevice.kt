@@ -278,6 +278,7 @@ internal fun packageDump(
 internal class FakeAdbDevice(
     val serialNumber: String = FAKE_SERIAL,
     scopeDispatcher: CoroutineDispatcher = Dispatchers.Unconfined,
+    private val allowStubbedOnlineDevices: Boolean = false,
 ) {
 
     private val thisDevice: DeviceSelector = DeviceSelector.fromSerialNumber(serialNumber)
@@ -588,8 +589,15 @@ internal class FakeAdbDevice(
      * so that code under test that handles exceptions cannot swallow it.
      */
     private fun checkAddressedToThisDevice(selector: DeviceSelector) {
-        if (selector.toString() != thisDevice.toString()) {
-            throw AssertionError("Expected a request for $thisDevice, but got one for $selector")
+        if (selector.toString() == thisDevice.toString()) return
+        if (
+            allowStubbedOnlineDevices &&
+                onlineDevicesApi.keys.any {
+                    DeviceSelector.fromSerialNumber(it).toString() == selector.toString()
+                }
+        ) {
+            return
         }
+        throw AssertionError("Expected a request for $thisDevice, but got one for $selector")
     }
 }
