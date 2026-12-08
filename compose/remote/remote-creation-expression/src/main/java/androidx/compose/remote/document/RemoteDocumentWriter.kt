@@ -567,6 +567,59 @@ public interface RemoteDocumentWriter {
      */
     public fun bindComponentValue(valueId: RemoteFloatId, type: Int, componentId: Int = -1)
 
+    /**
+     * Adds a `PropertyBundleLookupOperation` targeting [componentId].
+     *
+     * @param valueId handle to the destination integer variable
+     * @param componentId target component identifier, or `-1` for the enclosing component
+     * @param propertyId property identifier to look up
+     * @param defaultValue fallback value used when the component, bundle, or property is missing
+     */
+    public fun addPropertyBundleLookupOperation(
+        valueId: RemoteIntId,
+        componentId: Int,
+        propertyId: Int,
+        defaultValue: Int,
+    )
+
+    /**
+     * Adds a `PropertyBundleLookupOperation` targeting the enclosing component.
+     *
+     * @param valueId handle to the destination integer variable
+     * @param propertyId property identifier to look up
+     * @param defaultValue fallback value used when the component, bundle, or property is missing
+     */
+    public fun addPropertyBundleLookupOperation(
+        valueId: RemoteIntId,
+        propertyId: Int,
+        defaultValue: Int,
+    )
+
+    /**
+     * Allocates an integer variable and emits a `PropertyBundleLookupOperation` targeting
+     * [componentId].
+     *
+     * @param componentId target component identifier, or `-1` for the enclosing component
+     * @param propertyId property identifier to look up
+     * @param defaultValue fallback value used when the component, bundle, or property is missing
+     * @return handle to the destination integer variable
+     */
+    public fun addPropertyBundleLookup(
+        componentId: Int,
+        propertyId: Int,
+        defaultValue: Int,
+    ): RemoteIntId
+
+    /**
+     * Allocates an integer variable and emits a `PropertyBundleLookupOperation` targeting the
+     * enclosing component.
+     *
+     * @param propertyId property identifier to look up
+     * @param defaultValue fallback value used when the component, bundle, or property is missing
+     * @return handle to the destination integer variable
+     */
+    public fun addPropertyBundleLookup(propertyId: Int, defaultValue: Int): RemoteIntId
+
     // ---- 3. Variables, Constants & Expressions ----
 
     /**

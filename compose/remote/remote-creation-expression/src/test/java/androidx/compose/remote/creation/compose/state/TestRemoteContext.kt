@@ -112,6 +112,39 @@ internal class TestRemoteDocumentWriter(val delegate: RemoteComposeWriter) :
         }
     }
 
+    override fun addPropertyBundleLookupOperation(
+        valueId: RemoteIntId,
+        componentId: Int,
+        propertyId: Int,
+        defaultValue: Int,
+    ) {
+        delegate.addPropertyBundleLookupOperation(valueId.id, componentId, propertyId, defaultValue)
+    }
+
+    override fun addPropertyBundleLookupOperation(
+        valueId: RemoteIntId,
+        propertyId: Int,
+        defaultValue: Int,
+    ) {
+        delegate.addPropertyBundleLookupOperation(valueId.id, propertyId, defaultValue)
+    }
+
+    override fun addPropertyBundleLookup(
+        componentId: Int,
+        propertyId: Int,
+        defaultValue: Int,
+    ): RemoteIntId =
+        RemoteIntId(
+            NanEncoding.decodeLongId(
+                delegate.addPropertyBundleLookup(componentId, propertyId, defaultValue)
+            )
+        )
+
+    override fun addPropertyBundleLookup(propertyId: Int, defaultValue: Int): RemoteIntId =
+        RemoteIntId(
+            NanEncoding.decodeLongId(delegate.addPropertyBundleLookup(propertyId, defaultValue))
+        )
+
     override fun addFloatConstant(value: Float): RemoteFloatId =
         RemoteFloatId(NanEncoding.idFromNan(delegate.addFloatConstant(value)))
 
