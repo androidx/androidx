@@ -505,3 +505,16 @@ patterns:
 
 Any exception requires prior API Council approval and must be documented in
 these guidelines to inform future use cases.
+
+### Type aliases {#kotlin-type-aliases}
+
+Do not define type aliases in AndroidX public API.
+
+A type alias cannot be changed after released as usages of the alias are erased
+in JVM and replaced with the actual type. Changing the alias results in a binary
+breaking changes for all APIs using the alias.
+
+The pattern of defining an `expect class` with an `actual typealias` in
+multiplatform code is also discouraged. See
+[the compose guidelines](https://android.googlesource.com/platform/frameworks/support/+/androidx-main/docs/api_guidelines/compose_api_guidelines/cross_platform_patterns.md)
+for more details on this case.
