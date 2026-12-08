@@ -211,6 +211,14 @@ class RemoteModifierEqualityTest {
         )
         assertStructurallyEqual(RemoteModifier.componentId(42), RemoteModifier.componentId(42))
         assertThat(RemoteModifier.componentId(42)).isNotEqualTo(RemoteModifier.componentId(43))
+        assertStructurallyEqual(
+            RemoteModifier.propertyBundle(intArrayOf(10, 20), intArrayOf(100, 200)),
+            RemoteModifier.propertyBundle(intArrayOf(10, 20), intArrayOf(100, 200)),
+        )
+        assertThat(RemoteModifier.propertyBundle(intArrayOf(10), intArrayOf(100)))
+            .isNotEqualTo(RemoteModifier.propertyBundle(intArrayOf(11), intArrayOf(100)))
+        assertThat(RemoteModifier.propertyBundle(intArrayOf(10), intArrayOf(100)))
+            .isNotEqualTo(RemoteModifier.propertyBundle(intArrayOf(10), intArrayOf(101)))
     }
 
     @Test
