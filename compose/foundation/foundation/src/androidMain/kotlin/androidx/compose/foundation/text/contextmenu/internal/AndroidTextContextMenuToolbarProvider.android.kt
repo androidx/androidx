@@ -22,6 +22,7 @@ import android.content.res.Resources
 import android.graphics.Rect as AndroidRect
 import android.graphics.drawable.Drawable
 import android.os.Build
+import android.os.Handler
 import android.os.LocaleList as AndroidLocaleList
 import android.os.Looper
 import android.view.ActionMode
@@ -32,6 +33,7 @@ import android.view.textclassifier.TextClassification
 import androidx.annotation.RequiresApi
 import androidx.annotation.VisibleForTesting
 import androidx.compose.foundation.AndroidComposeFoundationFlags
+import androidx.compose.foundation.ComposeFoundationFlags
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.MutatorMutex
 import androidx.compose.foundation.internal.checkPreconditionNotNull
@@ -65,10 +67,12 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.intl.LocaleList
 import androidx.compose.ui.util.fastForEach
 import androidx.compose.ui.util.fastRoundToInt
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.android.asCoroutineDispatcher
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.job
+import kotlinx.coroutines.withContext
 
 // TODO(grantapher) Consider making public.
 @Composable
@@ -139,7 +143,7 @@ internal class AndroidTextContextMenuToolbarProvider(
     private val view: View,
     private val callbackInjector: ((TextActionModeCallback) -> TextActionModeCallback)?,
     private val coordinatesProvider: () -> LayoutCoordinates,
-) : TextContextMenuProvider {
+) : TextContextMenuProvider, Runnable {
     private val mutatorMutex = MutatorMutex()
     private val snapshotStateObserver =
         SnapshotStateObserver(
@@ -154,28 +158,104 @@ internal class AndroidTextContextMenuToolbarProvider(
             }
         )
 
-    private val onDataChange: (Any) -> Unit = {
-        if (session?.isOpen == true) {
+    @Volatile private var pendingInvalidations: Int = 0
+
+    private var actionMode: ActionMode? = null
+    @Volatile private var activeSession: TextContextMenuSessionImpl? = null
+    private var isDisposed: Boolean = false
+
+    // TODO(b/587115296): Remove once isTextContextMenuToolbarDismissAnimationFixEnabled is removed.
+    private var startActionModeRunnable: Runnable? = null
+    private var finishActionModeRunnable: Runnable? = null
+
+    private fun isSessionActive(): Boolean = actionMode != null && activeSession?.isActive == true
+
+    @OptIn(ExperimentalFoundationApi::class)
+    internal fun onDataChange() {
+        if (ComposeFoundationFlags.isTextContextMenuToolbarDismissAnimationFixEnabled) {
+            scheduleInvalidation(PendingDataInvalidation)
+        } else if (activeSession?.isActive == true) {
             actionMode?.invalidate()
         }
     }
-    private val onPositionChange: (Any) -> Unit = {
-        if (session?.isOpen == true) {
+
+    @OptIn(ExperimentalFoundationApi::class)
+    internal fun onPositionChange() {
+        if (ComposeFoundationFlags.isTextContextMenuToolbarDismissAnimationFixEnabled) {
+            scheduleInvalidation(PendingPositionInvalidation)
+        } else if (activeSession?.isActive == true) {
             actionMode?.let(TextToolbarHelper::invalidateContentRect)
         }
     }
 
-    private var actionMode: ActionMode? = null
-    private var session: TextContextMenuSessionImpl? = null
+    private fun scheduleInvalidation(flag: Int) {
+        if (!isSessionActive()) return
+        val wasEmpty = pendingInvalidations == 0
+        pendingInvalidations = pendingInvalidations or flag
+        if (wasEmpty) {
+            view.post(this)
+        }
+    }
 
-    private var startActionModeRunnable: Runnable? = null
-    private var finishActionModeRunnable: Runnable? = null
+    override fun run() {
+        val pending = pendingInvalidations
+        pendingInvalidations = 0
+        if (!isSessionActive()) return
+        if ((pending and PendingDataInvalidation) != 0) {
+            actionMode?.invalidate()
+        }
+        if ((pending and PendingPositionInvalidation) != 0) {
+            actionMode?.let(TextToolbarHelper::invalidateContentRect)
+        }
+    }
 
+    private fun clearPendingInvalidations() {
+        if (pendingInvalidations != 0) {
+            pendingInvalidations = 0
+            view.removeCallbacks(this)
+        }
+    }
+
+    @OptIn(ExperimentalFoundationApi::class)
     override suspend fun showTextContextMenu(dataProvider: TextContextMenuDataProvider) {
+        if (!ComposeFoundationFlags.isTextContextMenuToolbarDismissAnimationFixEnabled) {
+            showTextContextMenuLegacy(dataProvider)
+            return
+        }
+        mutatorMutex.mutate {
+            val uiDispatcher =
+                (view.handler ?: Handler(Looper.getMainLooper())).asCoroutineDispatcher().immediate
+            withContext(uiDispatcher) {
+                if (isDisposed) return@withContext
+                val session = TextContextMenuSessionImpl(currentCoroutineContext().job)
+                val callback = createActionModeCallback(session, dataProvider)
+                var mode: ActionMode? = null
+                activeSession = session
+                try {
+                    mode = TextToolbarHelper.startActionMode(view, callback) ?: return@withContext
+                    actionMode = mode
+                    session.awaitClose()
+                } finally {
+                    snapshotStateObserver.clear()
+                    clearPendingInvalidations()
+                    if (activeSession === session) {
+                        activeSession = null
+                    }
+                    if (mode != null && actionMode === mode) {
+                        actionMode = null
+                        mode.finish()
+                    }
+                }
+            }
+        }
+    }
+
+    // TODO(b/587115296): Remove once isTextContextMenuToolbarDismissAnimationFixEnabled is removed.
+    private suspend fun showTextContextMenuLegacy(dataProvider: TextContextMenuDataProvider) {
         mutatorMutex.mutate {
             val session = TextContextMenuSessionImpl(currentCoroutineContext().job)
-            this.session = session
             val callback = createActionModeCallback(session, dataProvider)
+            activeSession = session
 
             try {
                 if (Looper.myLooper() !== view.handler?.looper) {
@@ -200,6 +280,8 @@ internal class AndroidTextContextMenuToolbarProvider(
                 session.awaitClose()
             } finally {
                 snapshotStateObserver.clear()
+                clearPendingInvalidations()
+                activeSession = null
                 if (Looper.myLooper() !== view.handler?.looper) {
                     val finishActionModeRunnable =
                         finishActionModeRunnable
@@ -211,21 +293,24 @@ internal class AndroidTextContextMenuToolbarProvider(
                 }
                 startActionModeRunnable?.let { view.removeCallbacks(it) }
                 actionMode = null
-                this.session = null
             }
         }
     }
 
     fun start() {
+        isDisposed = false
         snapshotStateObserver.start()
     }
 
     fun dispose() {
+        isDisposed = true
         snapshotStateObserver.stop()
         snapshotStateObserver.clear()
+        clearPendingInvalidations()
+        activeSession?.close()
+        activeSession = null
         actionMode?.finish()
         actionMode = null
-        session = null
     }
 
     private fun createActionModeCallback(
@@ -243,10 +328,10 @@ internal class AndroidTextContextMenuToolbarProvider(
     }
 
     private fun observeAndGetData(dataProvider: TextContextMenuDataProvider): TextContextMenuData =
-        observeReadsAndGet("dataBuilder", onDataChange) { dataProvider.data() }
+        observeReadsAndGet(this, DataChangeObserver) { dataProvider.data() }
 
     private fun observeAndGetBounds(dataProvider: TextContextMenuDataProvider): Rect =
-        observeReadsAndGet("positioner", onPositionChange) {
+        observeReadsAndGet(this, PositionChangeObserver) {
             val destinationCoordinates =
                 coordinatesProvider().takeIf { it.isAttached }
                     ?: return@observeReadsAndGet Rect.Zero
@@ -298,10 +383,14 @@ internal class AndroidTextContextMenuToolbarProvider(
         }
 
         /** @return whether the menu has changed */
+        @OptIn(ExperimentalFoundationApi::class)
         private fun updateMenuItems(mode: ActionMode, menu: Menu): Boolean {
-            if (!session.isOpen) return false
+            if (!session.isActive) return false
             val data = dataBuilder()
             if (data == previousData) return false
+            if (ComposeFoundationFlags.isTextContextMenuToolbarDismissAnimationFixEnabled) {
+                previousData = data
+            }
 
             menu.clear()
 
@@ -395,20 +484,33 @@ internal class AndroidTextContextMenuToolbarProvider(
     }
 
     private class TextContextMenuSessionImpl(private val job: Job) : TextContextMenuSession {
-        private val channel = Channel<Unit>()
-        private var isClosed = false
+        private val closed = CompletableDeferred<Unit>()
 
-        val isOpen: Boolean
-            get() = !isClosed && job.isActive
+        val isActive: Boolean
+            get() = !closed.isCompleted && job.isActive
 
         override fun close() {
-            isClosed = true
-            channel.trySend(Unit)
+            closed.complete(Unit)
         }
 
         suspend fun awaitClose() {
-            channel.receive()
+            closed.await()
         }
+    }
+}
+
+private const val PendingDataInvalidation = 1 shl 0
+private const val PendingPositionInvalidation = 1 shl 1
+
+private object DataChangeObserver : (AndroidTextContextMenuToolbarProvider) -> Unit {
+    override fun invoke(provider: AndroidTextContextMenuToolbarProvider) {
+        provider.onDataChange()
+    }
+}
+
+private object PositionChangeObserver : (AndroidTextContextMenuToolbarProvider) -> Unit {
+    override fun invoke(provider: AndroidTextContextMenuToolbarProvider) {
+        provider.onPositionChange()
     }
 }
 

@@ -23,6 +23,7 @@ import android.view.KeyEvent.ACTION_DOWN
 import android.view.Menu
 import android.view.MenuItem
 import android.view.View
+import androidx.compose.foundation.ComposeFoundationFlags
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.content.contentReceiver
 import androidx.compose.foundation.content.createClipData
@@ -63,9 +64,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.input.InputMode
 import androidx.compose.ui.input.InputModeManager
 import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.Clipboard
 import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.LocalInputModeManager
@@ -107,7 +111,9 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.LargeTest
 import androidx.test.filters.SdkSuppress
 import com.google.common.truth.Truth.assertThat
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.test.runTest as coroutineRunTest
+import org.junit.Assume.assumeTrue
 import org.junit.Ignore
 import org.junit.Rule
 import org.junit.Test
@@ -768,6 +774,66 @@ class TextFieldTextContextMenuToolbarTest : FocusedWindowTest {
 
             assertTextToolbarHasItem("Copiar")
         }
+
+    @OptIn(ExperimentalFoundationApi::class)
+    @Test
+    fun toolbarContentBounds_retainsPreviousBoundsWhenSelectionClears() {
+        assumeTrue(ComposeFoundationFlags.isTextContextMenuToolbarDismissAnimationFixEnabled)
+        val (boundsWhileSelected, boundsAfterClear) = captureBoundsBeforeAndAfterSelectionClear()
+        assertThat(boundsAfterClear).isEqualTo(boundsWhileSelected)
+    }
+
+    @OptIn(ExperimentalFoundationApi::class)
+    @Test
+    fun toolbarContentBounds_whenDismissAnimationFixDisabled_resetsToZeroWhenSelectionClears() {
+        val originalFlag = ComposeFoundationFlags.isTextContextMenuToolbarDismissAnimationFixEnabled
+        ComposeFoundationFlags.isTextContextMenuToolbarDismissAnimationFixEnabled = false
+        try {
+            val (_, boundsAfterClear) = captureBoundsBeforeAndAfterSelectionClear()
+            assertThat(boundsAfterClear.size.width).isEqualTo(0f)
+            assertThat(boundsAfterClear.size.height).isEqualTo(0f)
+        } finally {
+            ComposeFoundationFlags.isTextContextMenuToolbarDismissAnimationFixEnabled = originalFlag
+        }
+    }
+
+    private fun captureBoundsBeforeAndAfterSelectionClear(): Pair<Rect, Rect> {
+        val textFieldState = TextFieldState("Hello")
+        var capturedProvider: TextContextMenuDataProvider? = null
+        var rootCoordinates: LayoutCoordinates? = null
+        val fakeProvider = FakeTextContextMenuProvider { dataProvider ->
+            capturedProvider = dataProvider
+            awaitCancellation()
+        }
+
+        rule.setTextFieldTestContent {
+            CompositionLocalProvider(LocalTextContextMenuToolbarProvider provides fakeProvider) {
+                Box(Modifier.onGloballyPositioned { rootCoordinates = it }) {
+                    BasicTextField(
+                        state = textFieldState,
+                        modifier = Modifier.width(100.dp).testTag(TAG),
+                        textStyle = TextStyle(fontFamily = TEST_FONT_FAMILY, fontSize = fontSize),
+                    )
+                }
+            }
+        }
+
+        rule.onNodeWithTag(TAG).performTouchInput {
+            longClick(Offset(fontSizePx * 2, fontSizePx / 2))
+        }
+        rule.waitUntil(5_000) { capturedProvider != null }
+        rule.waitForIdle()
+
+        val dataProvider = assertNotNull(capturedProvider) { "Expected toolbar dataProvider" }
+        val coords = assertNotNull(rootCoordinates) { "Expected root coordinates" }
+        val boundsWhileSelected = rule.runOnUiThread { dataProvider.contentBounds(coords) }
+        assertThat(boundsWhileSelected).isNotEqualTo(Rect.Zero)
+        assertThat(boundsWhileSelected.width).isGreaterThan(0f)
+
+        rule.runOnUiThread { textFieldState.edit { placeCursorAtEnd() } }
+        val boundsAfterClear = rule.runOnUiThread { dataProvider.contentBounds(coords) }
+        return boundsWhileSelected to boundsAfterClear
+    }
 
     private fun runTest(
         textFieldState: TextFieldState = TextFieldState("Hello"),

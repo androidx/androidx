@@ -487,6 +487,22 @@ public object ComposeFoundationFlags {
     @field:Suppress("MutableBareField")
     @JvmField
     public var isIndirectPointerRtlScrollDirectionFixEnabled: Boolean = true
+
+    /**
+     * Controls whether the floating text context menu toolbar provided by
+     * [androidx.compose.foundation.text.contextmenu.provider.LocalTextContextMenuToolbarProvider]
+     * keeps its items and last anchor bounds while fading out on dismiss in
+     * [androidx.compose.foundation.text.selection.SelectionContainer] and
+     * [androidx.compose.foundation.text.BasicTextField].
+     *
+     * When true, dismissing the toolbar (such as tapping Copy or clearing selection) lets it fade
+     * out cleanly with its items and last position intact. When false, clearing selection may morph
+     * the toolbar items or hide the toolbar without a fade animation.
+     */
+    // TODO: Remove this flag once it has soaked (b/587115296)
+    @field:Suppress("MutableBareField")
+    @JvmField
+    public var isTextContextMenuToolbarDismissAnimationFixEnabled: Boolean = true
 }
 
 /** The initial value of [ComposeFoundationFlags.isNewContextMenuEnabled] */
