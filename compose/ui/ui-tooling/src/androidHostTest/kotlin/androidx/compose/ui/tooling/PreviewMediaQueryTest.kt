@@ -42,7 +42,7 @@ class PreviewMediaQueryTest {
         val nullSpecScope = createPreviewUiMediaScope(fakeWindowInfo(), null)
         assertTrue(nullSpecScope.windowPosture.isFlat)
         assertEquals(UiMediaScope.PointerPrecision.Coarse, nullSpecScope.pointerPrecision)
-        assertEquals(UiMediaScope.KeyboardKind.Virtual, nullSpecScope.keyboardKind)
+        assertEquals(UiMediaScope.KeyboardKind.None, nullSpecScope.keyboardKind)
         assertTrue(nullSpecScope.hasCamera)
         assertTrue(nullSpecScope.hasMicrophone)
         assertEquals(UiMediaScope.ViewingDistance.Near, nullSpecScope.viewingDistance)
@@ -51,9 +51,36 @@ class PreviewMediaQueryTest {
 
         val emptySpecScope = createPreviewUiMediaScope(fakeWindowInfo(), "")
         assertTrue(emptySpecScope.windowPosture.isFlat)
+        assertEquals(UiMediaScope.KeyboardKind.None, emptySpecScope.keyboardKind)
 
         val idSpecScope = createPreviewUiMediaScope(fakeWindowInfo(), "id:pixel_7")
         assertTrue(idSpecScope.windowPosture.isFlat)
+        assertEquals(UiMediaScope.KeyboardKind.None, idSpecScope.keyboardKind)
+    }
+
+    @Test
+    fun testKeyboardKindParsing() {
+        assertEquals(
+            UiMediaScope.KeyboardKind.Virtual,
+            createPreviewUiMediaScope(fakeWindowInfo(), "spec:keyboardKind=virtual").keyboardKind,
+        )
+        assertEquals(
+            UiMediaScope.KeyboardKind.Physical,
+            createPreviewUiMediaScope(fakeWindowInfo(), "spec:keyboardKind=physical").keyboardKind,
+        )
+        assertEquals(
+            UiMediaScope.KeyboardKind.None,
+            createPreviewUiMediaScope(fakeWindowInfo(), "spec:keyboardKind=none").keyboardKind,
+        )
+        assertEquals(
+            UiMediaScope.KeyboardKind.None,
+            createPreviewUiMediaScope(fakeWindowInfo(), "spec:width=411dp,height=891dp")
+                .keyboardKind,
+        )
+        assertEquals(
+            UiMediaScope.KeyboardKind.None,
+            createPreviewUiMediaScope(fakeWindowInfo(), "spec:keyboardKind=invalid").keyboardKind,
+        )
     }
 
     @Test
@@ -425,7 +452,7 @@ class PreviewMediaQueryTest {
             spec = Devices.PHONE,
             isTabletop = false,
             pointerPrecision = UiMediaScope.PointerPrecision.Coarse,
-            keyboardKind = UiMediaScope.KeyboardKind.Virtual,
+            keyboardKind = UiMediaScope.KeyboardKind.None,
             viewingDistance = UiMediaScope.ViewingDistance.Near,
         )
     }
@@ -436,7 +463,7 @@ class PreviewMediaQueryTest {
             spec = Devices.FOLDABLE,
             isTabletop = true,
             pointerPrecision = UiMediaScope.PointerPrecision.Coarse,
-            keyboardKind = UiMediaScope.KeyboardKind.Virtual,
+            keyboardKind = UiMediaScope.KeyboardKind.None,
             viewingDistance = UiMediaScope.ViewingDistance.Near,
         )
     }
@@ -447,7 +474,7 @@ class PreviewMediaQueryTest {
             spec = Devices.TABLET,
             isTabletop = false,
             pointerPrecision = UiMediaScope.PointerPrecision.Coarse,
-            keyboardKind = UiMediaScope.KeyboardKind.Virtual,
+            keyboardKind = UiMediaScope.KeyboardKind.None,
             viewingDistance = UiMediaScope.ViewingDistance.Medium,
         )
     }
@@ -469,7 +496,7 @@ class PreviewMediaQueryTest {
             spec = Devices.TV_720p,
             isTabletop = false,
             pointerPrecision = UiMediaScope.PointerPrecision.None,
-            keyboardKind = UiMediaScope.KeyboardKind.Virtual,
+            keyboardKind = UiMediaScope.KeyboardKind.None,
             hasCamera = false,
             viewingDistance = UiMediaScope.ViewingDistance.Far,
         )
@@ -481,7 +508,7 @@ class PreviewMediaQueryTest {
             spec = Devices.TV_1080p,
             isTabletop = false,
             pointerPrecision = UiMediaScope.PointerPrecision.None,
-            keyboardKind = UiMediaScope.KeyboardKind.Virtual,
+            keyboardKind = UiMediaScope.KeyboardKind.None,
             hasCamera = false,
             viewingDistance = UiMediaScope.ViewingDistance.Far,
         )
@@ -515,8 +542,8 @@ class PreviewMediaQueryTest {
             )
             assertEquals(
                 spec,
-                UiMediaScope.KeyboardKind.None,
-                scopeWith("keyboardKind", "none").keyboardKind,
+                UiMediaScope.KeyboardKind.Virtual,
+                scopeWith("keyboardKind", "virtual").keyboardKind,
             )
             assertFalse(spec, scopeWith("hasCamera", "false").hasCamera)
             assertTrue(spec, scopeWith("hasCamera", "true").hasCamera)
