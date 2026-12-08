@@ -899,8 +899,6 @@ class CompositionalMeasureLeanPropertyTest {
 
                 curX = nextX
                 curY = nextY
-                curW = nextW
-                curH = nextH
                 curVis = nextVis
             }
         }

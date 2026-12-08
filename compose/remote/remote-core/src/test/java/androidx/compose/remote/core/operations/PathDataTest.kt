@@ -112,7 +112,6 @@ class PathDataTest {
     @Test
     fun pathData_insideLayoutComponent_isRetainedAndUpdatedOnPaint() {
         var pathId = -1
-        var dynamicX = 0f
         val writer =
             RemoteComposeWriter(
                 RcPlatformServices.None,
@@ -120,7 +119,7 @@ class PathDataTest {
                 RemoteComposeWriter.hTag(Header.DOC_HEIGHT, 200),
                 RemoteComposeWriter.hTag(Header.DOC_PROFILES, RcProfiles.PROFILE_ANDROIDX),
             )
-        dynamicX = writer.addFloatConstant(10f)
+        var dynamicX = writer.addFloatConstant(10f)
         writer.root {
             writer.startColumn(RecordingModifier().size(200, 200), 0, 0)
             pathId =

@@ -47,7 +47,7 @@ class RecordingRemoteComposeBufferTest {
             Profile(CoreDocument.DOCUMENT_API_LEVEL, RcProfiles.PROFILE_ANDROIDX, rcPlatform) {
                 creationDisplayInfo,
                 profile,
-                callbacks ->
+                _ ->
                 RemoteComposeWriter(
                     profile,
                     recordingRemoteComposeBuffer,
@@ -61,7 +61,7 @@ class RecordingRemoteComposeBufferTest {
             Profile(CoreDocument.DOCUMENT_API_LEVEL, RcProfiles.PROFILE_ANDROIDX, rcPlatform) {
                 creationDisplayInfo,
                 profile,
-                callbacks ->
+                _ ->
                 RemoteComposeWriter(
                     profile,
                     RemoteComposeBuffer(),

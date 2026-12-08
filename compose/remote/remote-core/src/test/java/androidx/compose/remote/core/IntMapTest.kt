@@ -39,7 +39,7 @@ class IntMapTest {
             map.put(v, "($v)")
         }
         r = Random(45678)
-        var start = System.nanoTime()
+        val start = System.nanoTime()
         for (i in 1 until insert) {
             val v = r.nextInt(32324)
             assertEquals("($v)", map.get(v))

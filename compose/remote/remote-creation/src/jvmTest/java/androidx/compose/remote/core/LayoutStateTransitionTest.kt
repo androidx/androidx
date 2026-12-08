@@ -262,7 +262,6 @@ class LayoutStateTransitionTest : BaseLayoutTest() {
 
     @Test
     fun testFirstTransitionJumpDueToMFirstLayout() {
-        var stateVarId = -1
         var doc: CoreDocument? = null
         var context: MockRemoteContext? = null
 
@@ -270,7 +269,6 @@ class LayoutStateTransitionTest : BaseLayoutTest() {
             arrayListOf<TestOperation>(
                 TestLayout {
                     val sv = writer.addInteger(0)
-                    stateVarId = (sv - 0x100000000L).toInt()
                     val toggleExpr =
                         integerExpression(
                             sv,
@@ -524,7 +522,6 @@ class LayoutStateTransitionTest : BaseLayoutTest() {
         c.currentTime = startTime + 150L
         d.paint(c, 0)
         val gAnimX = b1.mAnimateMeasure?.getX() ?: b1.x
-        val gAnimY = b1.mAnimateMeasure?.getY() ?: b1.y
         Assert.assertTrue("Green box X should interpolate leftward", gAnimX in 0f..50f)
 
         c.currentTime = startTime + 600L
@@ -790,7 +787,7 @@ class LayoutStateTransitionTest : BaseLayoutTest() {
 
         // Switch to State 1 (Column)
         c.overrideInteger(stateVarId, 1)
-        var startTime = c.currentTime + 10L
+        val startTime = c.currentTime + 10L
         c.currentTime = startTime
         d.paint(c, 0)
         d.measure(c, 0f, 400f, 0f, 300f)
@@ -1013,7 +1010,6 @@ class LayoutStateTransitionTest : BaseLayoutTest() {
             d.measure(c, 0f, 400f, 0f, 300f)
         }
         d.paint(c, 0)
-        val f6x = b0.mAnimateMeasure?.getX() ?: b0.x
 
         // Assertions:
     }
@@ -1178,7 +1174,6 @@ class LayoutStateTransitionTest : BaseLayoutTest() {
         val d = doc!!
         val c = context!!
         c.setAnimationEnabled(true)
-        val box0 = d.getComponent(-9)!!
 
         c.currentTime = 1000L
         d.paint(c, 0)
@@ -1194,7 +1189,6 @@ class LayoutStateTransitionTest : BaseLayoutTest() {
         c.currentTime = 1110L
         if (d.needsMeasure()) d.measure(c, 0f, 400f, 0f, 300f)
         d.paint(c, 0)
-        val posBeforeInterrupt = box0.mAnimateMeasure?.getX() ?: box0.x
 
         // Interrupt mid-flight by changing state to 2 (x=350)
         c.overrideInteger(stateVarId, 2)

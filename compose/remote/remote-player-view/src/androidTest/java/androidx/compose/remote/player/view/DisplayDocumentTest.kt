@@ -225,7 +225,7 @@ setTheme(-1)
         // debugContext.clearResults()
         doc.paint(debugContext, Theme.DARK)
 
-        var result = removeTime(debugContext.getTestResults())
+        val result = removeTime(debugContext.getTestResults())
         val expectedResult =
             """header(1, 1, 0) 600 x 600, 0
 loadText(42)

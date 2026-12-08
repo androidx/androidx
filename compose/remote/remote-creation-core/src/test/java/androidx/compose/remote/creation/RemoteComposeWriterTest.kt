@@ -49,7 +49,6 @@ class RemoteComposeWriterTest {
     @Test
     fun createTextFromFloat_deduplicates_calls() {
         val writer = createProfile().create(creationDisplayInfo, "test")
-        val initialBufferSize = writer.bufferSize()
         val id1 = writer.createTextFromFloat(1.0f, 2, 2, 0)
         val sizeAfterFirstCall = writer.bufferSize()
 

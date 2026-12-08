@@ -679,7 +679,7 @@ class RcDocTest {
         // actionResultVar
         val hostWriter = createWriter(width = 400, height = 400)
         val actionResultVar = hostWriter.addNamedString("actionResult", "none")
-        var docId = -1
+        var docId: Int
         hostWriter.root {
             hostWriter.box(
                 RecordingModifier().padding(10, 20, 0, 0),
