@@ -3006,7 +3006,7 @@ public class ViewCompat {
         final WindowInsets unwrapped = insets.toWindowInsets();
         if (unwrapped != null) {
             WindowInsets result = view.onApplyWindowInsets(unwrapped);
-            if (!result.equals(unwrapped)) {
+            if (result != null && !result.equals(unwrapped)) {
                 // If the value changed, return a newly wrapped instance
                 return WindowInsetsCompat.toWindowInsetsCompat(result, view);
             }
@@ -3034,7 +3034,7 @@ public class ViewCompat {
             final WindowInsets result = Build.VERSION.SDK_INT >= 30
                     ? Api30Impl.dispatchApplyWindowInsets(view, unwrapped)
                     : Api20Impl.dispatchApplyWindowInsets(view, unwrapped);
-            if (!result.equals(unwrapped)) {
+            if (result != null && !result.equals(unwrapped)) {
                 // If the value changed, return a newly wrapped instance
                 return WindowInsetsCompat.toWindowInsetsCompat(result, view);
             }
